@@ -2859,7 +2859,8 @@
       const filmBranch = adjustments[lane === "sdr" && adjustments.sdr.linked_to_hdr ? "hdr" : lane];
       const stocks = window.HDRFilmStocks;
       const current = () => sourceOptions?.isCurrent?.() !== false && !sourceOptions?.signal?.aborted;
-      if (await stocks?.prepare(filmBranch) === false || !current()) {
+      const stockPreparation = stocks?.prepare(filmBranch);
+      if ((stockPreparation && stockPreparation !== true && !await stockPreparation) || !current()) {
         return { rendered: false, refusals: [current() ? "film-stock-unavailable" : "superseded-before-stock"] };
       }
       // The source this pass reads is pinned for the pass: a cache allocation
