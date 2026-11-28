@@ -1,3 +1,9 @@
+### November 29 - Warm Clean Grain Fit comparisons
+
+A bypassed Clean Grain Fit view keeps one matching prepared picture during
+ordinary cache reclaim. Turning Denoise back on can reuse it. Critical
+pressure and new allocations can still reclaim it.
+
 ### November 29 - Denoise in whole-photo SDR Match
 
 Whole-photo Match fits a denoised HDR target against denoised SDR

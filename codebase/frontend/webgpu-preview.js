@@ -7351,11 +7351,19 @@
       const activeGrainSelector = selector?.selected === "resolved" && selector.cache?.grain?.gpu ? selector : null;
       const activeClean = activeGrainSelector?.controls?.method === "clean_grain";
       const reducedKey = activeGrainSelector?.original ? this.reducedGrainKey(selector.original, selector) : null;
+      // An ordinary eye-off comparison parks one committed Clean Grain Fit
+      // picture. Real admission requests and critical pressure can evict it.
+      const parkedClean = protectActive && selector?.selected === "original"
+        && selector.cache?.grain?.gpu && selector.controls?.method === "clean_grain";
+      const parkedCurrent = parkedClean && selector.original ? this.reducedGrainKey(selector.original, selector) : null;
+      const parkedKey = parkedClean && (this.fineGrainReduced?.has(parkedCurrent) ? parkedCurrent
+        : [...(this.fineGrainReduced || [])].findLast(([key, entry]) =>
+          entry.sourceFrame && key === this.reducedGrainKey(entry.sourceFrame, selector))?.[0]);
       const activeGlow = this.lensGlowTileFrameKey && this.lensGlowTileFrameKey === this.presentedLensGlowTileFrameKey;
       const entries = [], activeGrain = [], presentedMasks = [];
       for (const entry of allocator?.entries.values() || []) {
         if (entry.kind === "mask-tile" && this.presentedMaskKeys?.has(entry.key)) presentedMasks.push(entry);
-        else if (entry.kind === "grain-preview-layer" || (entry.kind === "fine-grain-reduced" && (entry.key === reducedKey || (activeClean
+        else if (entry.kind === "grain-preview-layer" || (entry.kind === "fine-grain-reduced" && (entry.key === reducedKey || entry.key === parkedKey || (activeClean
           && this.fineGrainReduced?.get(entry.key)?.sourceFrame
           && entry.key === this.reducedGrainKey(this.fineGrainReduced.get(entry.key).sourceFrame, selector))))
           || (entry.kind === "denoise-tile" && this.presentedDenoiseTileKeys?.has(entry.key))
