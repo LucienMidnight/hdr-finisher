@@ -1,3 +1,10 @@
+### November 29 - Denoise in whole-photo SDR Match
+
+Whole-photo Match fits a denoised HDR target against denoised SDR
+candidates before saving the copied HDR Denoise settings. Its quality
+readout describes a bounded analysis, not native delivery.
+[SDR Match](../../technical/sdr-match.md#november-29-denoise-during-whole-photo-match)
+
 ### November 29 - Global HSL sampling
 
 The Global HSL picker and Show selection use the selected rendition's

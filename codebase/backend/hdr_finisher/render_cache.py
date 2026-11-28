@@ -921,7 +921,7 @@ class SessionRenderCache:
 
     def proxy_denoise_filter(self, adjustments, edge, controls, *, epoch, usage, is_current=None):
         """Resolve Denoise after geometry on an already bounded CPU proxy."""
-        from .denoise_adaptive import AdaptiveControls, estimate_adaptive_model, resolve_adaptive
+        from .denoise_adaptive import _BLOCK, AdaptiveControls, estimate_adaptive_model, resolve_adaptive
 
         recipe = AdaptiveControls(**controls.model_dump())
         if recipe.method == "micro_grain":
@@ -933,6 +933,10 @@ class SessionRenderCache:
             return None
 
         def filter_source(pixels, authored):
+            # Without one complete calibration block the proxy carries no
+            # reliable noise measurement. Keep the tiny picture as it is.
+            if min(pixels.shape[:2]) < _BLOCK:
+                return pixels
             model = self.cpu_denoise_model(
                 epoch=epoch, authored=authored, geometry=adjustments.shared.geometry,
                 size=pixels.shape[:2], processing_size=edge,

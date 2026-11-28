@@ -14,9 +14,10 @@ from .models import PreviewKind
 
 
 class _MatchInputs:
-    def __init__(self, source, sdr_reference, reference_white_nits):
+    def __init__(self, source, sdr_reference, reference_white_nits, source_filter):
         self.source = source
         self.sdr_reference = sdr_reference
+        self.source_filter = source_filter
         self.reference_geometry = {}
         self.color_context = RenderColorContext(reference_white_nits)
         self.fixed_sources = {}
@@ -34,7 +35,8 @@ class _MatchInputs:
         geometry = adjustments.shared.geometry
         key = geometry.model_dump_json()
         if key not in self.fixed_sources:
-            self.fixed_sources[key] = apply_geometry(self.source, geometry)
+            fixed = apply_geometry(self.source, geometry)
+            self.fixed_sources[key] = self.source_filter(fixed, False) if self.source_filter is not None else fixed
         authored = kind == PreviewKind.SDR and adjustments.sdr.use_authored_base and self.sdr_reference is not None
         if authored and key not in self.reference_geometry:
             self.reference_geometry[key] = apply_geometry(self.sdr_reference, geometry)
@@ -57,7 +59,8 @@ def reuse_match_render_inputs(function):
     def scoped(source, *args, **kwargs):
         source = np.asarray(source, dtype=np.float32)
         token = _INPUTS.set(_MatchInputs(source, kwargs.get("sdr_reference"),
-                                         kwargs.get("reference_white_nits", 203)))
+                                         kwargs.get("reference_white_nits", 203),
+                                         kwargs.get("source_filter")))
         try:
             return function(source, *args, **kwargs)
         finally:

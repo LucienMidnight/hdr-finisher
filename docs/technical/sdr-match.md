@@ -1,5 +1,16 @@
 # HDR-to-SDR Match
 
+## November 29: Denoise during whole-photo Match
+
+With HDR Denoise on, whole-photo Match shares one denoised 384-pixel CPU
+source between the HDR target and all generated SDR candidates. It applies
+Denoise after geometry and before the grade. This is a bounded analysis,
+not a measurement of the full-size delivery image. Clean Grain is run
+at proxy size and Micro Grain uses the reduced wavelet preview recipe.
+Those fits stay on the CPU because the browser's candidate route reads
+the original source. Denoise off retains that GPU candidate route. The
+partial Tone and Highlight Compression matches do not copy Denoise.
+
 ## November 27: picture-based independent Match
 
 Whole-photo Match builds a temporary target from the settled HDR picture.

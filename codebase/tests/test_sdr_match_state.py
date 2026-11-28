@@ -364,3 +364,45 @@ def test_repeated_materialized_match_recomputes_and_copies_current_hdr_denoise(t
 
     undone = store.apply_edit_commands(session_id, [EditCommand(expected_revision=3, command_type="undo")])
     assert undone.document.denoise.sdr.controls.amount == 0.62
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_whole_match_certifies_the_same_denoised_source_it_will_copy(tmp_path, enabled):
+    from hdr_finisher.color_context import RenderColorContext
+    from hdr_finisher.denoise_adaptive import AdaptiveControls, estimate_adaptive_model, resolve_adaptive
+    from hdr_finisher.finishing import apply_geometry
+    from hdr_finisher.sdr_match import MATCH_ANALYSIS_EDGE, _acescg_luma, _quality_metrics, match_uncompressed_luma
+
+    rng = np.random.default_rng(17)
+    noise = rng.normal(0, 16, (112, 144, 3))
+    source_path = tmp_path / "noisy-match.png"
+    Image.fromarray(np.clip(np.array([55, 49, 44]) + noise, 0, 255).astype(np.uint8)).save(source_path)
+    store = SessionStore()
+    session_id = store.create_session(source_path, owns_source_path=False).session_id
+    session = store.get(session_id)
+    grade = session.adjustments
+    grade.shared.geometry.flip_horizontal = True
+    grade.hdr.exposure = -.3
+    settings = session.denoise.hdr
+    settings.enabled = enabled
+    settings.controls.amount = settings.controls.color_noise = settings.controls.luminance = 1
+    source, _ = session.render_cache.source_pair(MATCH_ANALYSIS_EDGE)
+    fixed = apply_geometry(source, grade.shared.geometry)
+    filtered = resolve_adaptive(fixed, estimate_adaptive_model(fixed),
+                                AdaptiveControls(**settings.controls.model_dump()))
+    assert float(np.max(np.abs(filtered - fixed))) > 0.005
+
+    timing = {}
+    result = store.apply_sdr_match_action(session_id, expected_revision=0, authored_sdr_override_consent=True,
+                                          timing=timing)
+    assert (timing.get("denoise_input") == "bounded_cpu_proxy") == enabled
+    assert result.document.denoise.sdr == settings
+    source_filter = (lambda _source, _authored: filtered) if enabled else None
+    final_grade = result.document.global_adjustments
+    context = RenderColorContext(session.hdr_reference_white_nits)
+    hdr = apply_adjustments(source, grade, PreviewKind.HDR, include_grain=False, color_context=context,
+                            source_filter=source_filter)
+    sdr = apply_adjustments(source, final_grade, PreviewKind.SDR, include_grain=False, color_context=context,
+                            source_filter=source_filter)
+    body = match_uncompressed_luma(_acescg_luma(hdr)) <= MATCH_SHOULDER_START
+    assert result.document.sdr_match.materialized_metrics == _quality_metrics(build_sdr_match_target(hdr), sdr, body)

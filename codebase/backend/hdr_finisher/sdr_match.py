@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from contextvars import ContextVar
 from contextlib import contextmanager
 from time import perf_counter
-from typing import Iterator, Literal
+from typing import Callable, Iterator, Literal
 
 import numpy as np
 
@@ -127,6 +127,7 @@ def materialize_sdr_match(
     candidate_bridge: RemoteCandidateBridge | None = None,
     section: MatchSection = "whole",
     sdr_reference: np.ndarray | None = None,
+    source_filter: Callable[[np.ndarray, bool], np.ndarray] | None = None,
 ) -> MaterializedSDRMatch:
     """Fit a temporary HDR target into normal, editable SDR controls.
 
@@ -174,6 +175,16 @@ def materialize_sdr_match(
                 timing["settled_hdr_ms"] = round((perf_counter() - target_started) * 1000.0, 3)
         if not np.isfinite(settled_hdr).all():
             raise SDRMatchMaterializationError("The HDR analysis produced invalid values.")
+        if source_filter is not None:
+            # The page's candidate renderer reads the unfiltered source.
+            # Keep every candidate and its final certification on the
+            # same bounded Denoise input as the HDR target.
+            if candidate_bridge is not None:
+                candidate_bridge.close()
+            if timing is not None:
+                timing["candidate_renderer"] = "cpu"
+                timing["denoise_input"] = "bounded_cpu_proxy"
+            return run()
         if candidate_bridge is None:
             return run()
         remote_token = _MATCH_REMOTE.set(candidate_bridge)
