@@ -2817,7 +2817,7 @@ PRD 6.3 -- progressive disclosure for the Denoise controls. Runs assertions and 
 
 #### `tests/denoise-tile-cache.js`
 
-Denoise zoomed in: a grade edit reuses the tiles Denoise already reconstructed. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Simple Denoise at native zoom: grade edits and warm eye toggles reuse exact tiles, while changed settings and geometry reconstruct fresh ones. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

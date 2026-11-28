@@ -3664,11 +3664,11 @@
         "detail"
       ],
       "tier": "full",
-      "protects": "Denoise zoomed in: a grade edit reuses the tiles Denoise already reconstructed.",
+      "protects": "Simple Denoise at native zoom: grade edits and warm eye toggles reuse exact tiles, while changed settings and geometry reconstruct fresh ones.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Denoise zoomed in: a grade edit reuses the tiles Denoise already reconstructed. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Simple Denoise at native zoom: grade edits and warm eye toggles reuse exact tiles, while changed settings and geometry reconstruct fresh ones. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null

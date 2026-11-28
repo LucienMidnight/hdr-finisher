@@ -1,3 +1,17 @@
+## November 29, 2026 — Simple Denoise warm native bypass
+
+MacBook Neo, A18 Pro, 8 GB, 1408 × 794, shared GPU lock, lens correction off.
+IMG_7723.CR3 in HDR at 100%, 6024-pixel processing. Three alternating
+off/on pairs per case in one disposable Electron session. The comparison
+disabled first-viewport tile retention only for the old policy. The timing
+is the whole enable action through the GPU completion fence. The restored
+picture matched the first exact picture in every sampled crop.
+
+| Action | Old policy | First exact viewport seeds admitted tiles | Coverage |
+| --- | --- | --- | --- |
+| First enable with warm preparation but an empty tile cache | 302 ms median (282–374) | 281 ms (281–297) | 0 versus 24 retained tiles. No first-draw speed claim. |
+| Next enable after bypass | 289 ms median (281–289) | 61 ms (59–65) | 0 versus 24 cache hits. No cache limit changed. |
+
 ## November 29, 2026 — Mac fast Film Look (consistent Grain and eight-lobe Mist), whole slider wait
 
 MacBook Neo, A18 Pro, 8 GB, 1408×794, GPU lock, nothing else running. Driver
