@@ -358,7 +358,14 @@ function installObserve() {
     if (!audit.stable(drain)) return false;
     const last = r.frames.findLast(f => f.accepted === accepted && f.currentAtCompletion);
     if (!last && r.retainedAt == null) return false;
-    if (drain) return { drainedAt: performance.now() };
+    if (drain) {
+      // Snapshot the exact frame that satisfied the wait. A newer accepted
+      // frame between this poll and readout may not have fenced yet.
+      r.settled = { accepted, completedAt: last?.completedAt ?? r.retainedAt,
+        retainedPicture: !last && accepted === r.beforePicture,
+        requestedLongEdge: requiredProcessingLongEdge(), reduced: audit.reduced(accepted) };
+      return { drainedAt: performance.now() };
+    }
     return true;
   };
 }
@@ -396,25 +403,58 @@ async function reveal(page, selector) {
   return locator;
 }
 
+async function dragPoints(page, points, pause = 0) {
+  const viewport = await page.evaluate(() => [innerWidth, innerHeight]);
+  if (points.some(point => point.some((n, axis) => !Number.isFinite(n) || n < 0 || n >= viewport[axis]))) {
+    throw Error('Audit drag would leave the viewport.');
+  }
+  await page.mouse.move(...points[0]);
+  await page.mouse.down();
+  try {
+    for (const point of points.slice(1)) {
+      await page.mouse.move(...point);
+      if (pause) await delay(pause);
+    }
+  } finally { await page.mouse.up(); }
+}
+
+const dragPath = (x, y, dx, dy, samples) => Array.from({ length: samples }, (_, i) =>
+  [x + dx * i / (samples - 1), y + dy * i / (samples - 1)]);
+
 async function pointerDrag(page, locator, target) {
   const box = await locator.boundingBox();
   if (!box) throw Error('Slider is not visible');
-  const [fraction, targetFraction] = await locator.evaluate((c, target) => {
+  const [fraction, targetFraction, thumbWidth] = await locator.evaluate((c, target) => {
     const fractionOf = n => (Number(n) - Number(c.min)) / (Number(c.max) - Number(c.min));
-    return [fractionOf(c.value), target == null ? null : fractionOf(target)];
+    // Instrument ranges map pointer positions across the full box, unlike
+    // unstyled native sliders, whose thumb stays inside the track.
+    const thumb = c.closest('.range-shell') ? 0 : parseFloat(getComputedStyle(c, '::-webkit-slider-thumb').width);
+    return [fractionOf(c.value), target == null ? null : fractionOf(target), thumb];
   }, target);
   if (!Number.isFinite(fraction)) throw Error('Slider lacks a finite range');
-  const start = Math.max(.02, Math.min(.98, fraction));
+  const start = Math.max(0, Math.min(1, fraction));
   const end = targetFraction ?? (start > .73 ? start - .18 : start + .18);
-  const x = box.x + box.width * start, y = box.y + box.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  try {
-    for (let i = 1; i <= 9; i++) {
-      await page.mouse.move(x + box.width * (end - start) * i / 9, y);
-      await delay(20);
-    }
-  } finally { await page.mouse.up(); }
+  if (end < 0 || end > 1) throw Error('Audit slider target is outside its native range.');
+  const inset = thumbWidth > 0 && thumbWidth < box.width / 2 ? thumbWidth / 2 : 0;
+  const span = box.width - 2 * inset;
+  // A clamped Film slider can start at 100%. The exact right boundary is
+  // outside the input's hit box, even though it's inside the viewport.
+  const xAt = fraction => box.x + Math.max(1, Math.min(box.width - 1, inset + span * fraction));
+  const x = xAt(start), y = box.y + box.height / 2;
+  const hit = await locator.evaluate((el, point) => document.elementFromPoint(...point) === el, [x, y]);
+  if (!hit) throw Error('Cannot hit the native slider at its current position.');
+  await dragPoints(page, dragPath(x, y, xAt(end) - x, 0, 10), 20);
+}
+
+// Both zooms author spatial edits against the full image at Fit. Validate
+// hit-testing as well as coordinates, since a panel can cover the picture.
+function imagePoints(points) {
+  const box = activePreviewElement().getBoundingClientRect();
+  const pixels = points.map(([x, y]) => {
+    const p = sourcePointToDisplay({ x, y });
+    return p && [Math.round(box.left + p.x * box.width), Math.round(box.top + p.y * box.height)];
+  });
+  return pixels.every(p => p && document.elementFromPoint(...p) === els.localMaskOverlay) ? pixels : null;
 }
 
 // Use one compositor method for the actual ON/OFF comparison, even if the
@@ -487,14 +527,12 @@ function measureWith(page, memory) {
       const { drainedAt } = await drained.jsonValue();
       await drained.dispose();
       outcome = await page.evaluate(drainedAt => {
-        const r = __moduleAudit.step, a = state.acceptedPresentation;
-        const last = r.frames.findLast(f => f.accepted === a && f.currentAtCompletion);
-        const completedAt = last?.completedAt ?? r.retainedAt;
+        const r = __moduleAudit.step;
+        const { accepted: a, completedAt, retainedPicture, requestedLongEdge, reduced } = r.settled;
         const first = r.frames.filter(f => f.fenced && f.currentAtCompletion)
           .sort((a, b) => a.completedAt - b.completedAt)[0];
         const fallbacks = new Set(r.frames.flatMap(f => f.accepted.fallbackReason ? [f.accepted.fallbackReason] : []));
         if (a.grainRoute?.fallback) fallbacks.add(String(a.grainRoute.fallback));
-        const reduced = __moduleAudit.reduced(a);
         if (reduced) fallbacks.add(reduced);
         const grain = a.grainRoute;
         if (grain?.route === 'cpu' && grain.reason) fallbacks.add(grain.reason);
@@ -509,9 +547,9 @@ function measureWith(page, memory) {
           settle_ms: Math.max(0, completedAt - r.releaseAt),
           drained_ms: Math.max(0, drainedAt - r.releaseAt),
           whole_wait_ms: completedAt - r.firstAt, route, fallbacks: [...fallbacks],
-          retainedPicture: !last && a === r.beforePicture,
+          retainedPicture,
           processedLongEdge: a.processedLongEdge, allocator: r.allocator, errors: r.errors,
-          reduced: reduced ? { requestedLongEdge: requiredProcessingLongEdge(), actualLongEdge: a.processedLongEdge, reason: reduced } : null,
+          reduced: reduced ? { requestedLongEdge, actualLongEdge: a.processedLongEdge, reason: reduced } : null,
           rawPhases: __moduleAudit.rawPhases.slice(r.rawPhaseIndex),
           preparationBefore: r.preparationBefore, preparationAfter: __moduleAudit.preparation(),
           denoisePreparation: { selectorSetups: countEvent('selector-setup'), selectorMisses: countEvent('selector-miss'),
@@ -558,7 +596,8 @@ function addSample(target, sample) {
   }
   (target.samplesDetail ||= []).push({ route: sample.route, processedLongEdge: sample.processedLongEdge,
     preparationBefore: sample.preparationBefore, preparationAfter: sample.preparationAfter,
-    denoisePreparation: sample.denoisePreparation, ...(sample.rawPhases.length ? { rawPhases: sample.rawPhases } : {}) });
+    denoisePreparation: sample.denoisePreparation, ...(sample.rawPhases.length ? { rawPhases: sample.rawPhases } : {}),
+    ...(sample.gestureValues ? { gestureValues: sample.gestureValues } : {}) });
   for (const key of MEMORY) {
     const n = sample.memory_mb[key];
     if (n !== null) target.memory_mb[key] = Math.max(target.memory_mb[key] ?? 0, n);
@@ -724,19 +763,13 @@ async function seedHeals(page, recipe) {
         control.dispatchEvent(new Event('input', { bubbles: true }));
       }
     }, recipe);
-    const target = await page.waitForFunction(({ source, destination }) => {
-      if (!retouchOwns() || retouchUI.mode !== 'heal' || retouchUI.busy || retouchUI.source) return null;
-      const box = activePreviewElement().getBoundingClientRect();
-      const points = [source, destination].map(([x, y]) => {
-        const p = sourcePointToDisplay({ x, y });
-        return p && [box.left + p.x * box.width, box.top + p.y * box.height];
-      });
-      return points.every(p => p && document.elementFromPoint(...p) === els.localMaskOverlay) ? points : null;
-    }, spot, { timeout: 5000 }).catch(async cause => {
+    await page.waitForFunction(() => retouchOwns() && retouchUI.mode === 'heal' && !retouchUI.busy && !retouchUI.source,
+      null, { timeout: 5000 }).catch(async cause => {
       throw Error(`${step}: the picture is not ready to accept both Heal clicks. ${await message()}`, { cause });
     });
-    const [source, destination] = await target.jsonValue();
-    await target.dispose();
+    const points = await page.evaluate(imagePoints, [spot.source, spot.destination]);
+    if (!points) throw Error(`${step}: both Heal points must hit the visible picture at Fit.`);
+    const [source, destination] = points;
     await page.mouse.click(...source);
     if (!await page.evaluate(() => Boolean(retouchUI.source)))
       throw Error(`${step}: first click did not pick a donor. ${await message()}`);
@@ -746,13 +779,21 @@ async function seedHeals(page, recipe) {
       throw Error(`${step}: Heal did not finish within 30 s. ${await message()}`, { cause });
     });
     await idle.dispose();
-    const saved = await page.evaluate(({ i, size, feather, texture, opacity }) => {
+    const saved = await page.evaluate(({ i, size, feather, texture, opacity, spot }) => {
       const repairs = state.editDocument.repairs;
       const repair = repairs[i]?.recipe;
+      const box = activePreviewElement().getBoundingClientRect();
+      const at = (point, [x, y]) => {
+        const expected = sourcePointToDisplay({ x, y });
+        const actual = point && sourcePointToDisplay(point);
+        return expected && actual && Math.abs(actual.x - expected.x) * box.width <= 1
+          && Math.abs(actual.y - expected.y) * box.height <= 1;
+      };
       return repairs.length === i + 1 && repair?.mode === 'heal' && repair.radius_px * 2 === size
         && valuesEqual(repair.edge_feather, feather / 100) && valuesEqual(repair.texture_amount, texture / 100)
-        && valuesEqual(repair.strength, opacity / 100);
-    }, { ...recipe, i });
+        && valuesEqual(repair.strength, opacity / 100)
+        && at(repair.source_point, spot.source) && at(repair.points[0], spot.destination);
+    }, { ...recipe, i, spot });
     if (!saved) throw Error(`${step}: second click did not save the requested Heal. ${await message()}`);
     await stable(page);
   }
@@ -796,23 +837,37 @@ async function seed(page, id, recipe, rendition, zoom) {
     for (const local of recipe.locals) {
       const id = await selectLocalDraft(page, local.type);
       const { from, to, samples } = recipe.stroke;
-      const points = await page.evaluate(async ({ from, to, brush }) => {
+      await page.evaluate(async brush => {
         if (brush) Object.assign(selectedMaskLeaf(), brush);
         await ensureGeometryCoordinateMap();
-        const box = activePreviewElement().getBoundingClientRect();
-        return [from, to].map(([x, y]) => [box.x + x * box.width, box.y + y * box.height]);
-      }, { from, to, brush: local.brush });
-      await page.mouse.move(...points[0]);
-      await page.mouse.down();
-      try { await page.mouse.move(...points[1], { steps: samples - 1 }); }
-      finally { await page.mouse.up(); }
+      }, local.brush);
+      const points = await page.evaluate(imagePoints, dragPath(...from, to[0] - from[0], to[1] - from[1], samples));
+      if (!points) throw Error(`Local ${local.type}: gesture must hit the visible picture at Fit.`);
+      await dragPoints(page, points, 20);
       await page.waitForFunction(id => !state.localMaskCommitDepth
         && state.editDocument.local_adjustments.some(local => local.id === id), id, { timeout: LIMIT });
-      await page.evaluate(async ({ rendition, exposure, saturation }) => {
+      await page.evaluate(async ({ id, localRecipe, stroke, rendition }) => {
+        const saved = state.editDocument.local_adjustments.find(local => local.id === id);
+        const leaf = firstMaskLeaf(saved.mask, localRecipe.type);
+        const box = activePreviewElement().getBoundingClientRect();
+        const at = (point, [x, y]) => {
+          const expected = sourcePointToDisplay({ x, y });
+          const actual = point && sourcePointToDisplay(point);
+          return expected && actual && Math.abs(actual.x - expected.x) * box.width <= 1
+            && Math.abs(actual.y - expected.y) * box.height <= 1;
+        };
+        const points = leaf?.strokes?.[0]?.points;
+        const accepted = localRecipe.brush
+          ? leaf && Object.entries(localRecipe.brush).every(([k, v]) => valuesEqual(leaf[k], v))
+            && points?.length === stroke.samples && points.every((p, i) => p.pressure === stroke.pressure
+              && at(p, stroke.from.map((n, axis) => n + (stroke.to[axis] - n) * i / (stroke.samples - 1))))
+          : leaf && at(leaf.start, stroke.from) && at(leaf.end, stroke.to);
+        if (!accepted) throw Error(`Local ${localRecipe.type} did not retain its authored mask.`);
         const local = structuredClone(selectedLocal());
+        const { exposure, saturation } = localRecipe;
         Object.assign(local[`${rendition}_grade`], { exposure, saturation });
         if (!await queueEditCommand('update_local', { local }, local.id)) throw Error('Local grade setup was rejected');
-      }, { rendition, exposure: local.exposure, saturation: local.saturation });
+      }, { id, localRecipe: local, stroke: recipe.stroke, rendition });
       await stable(page);
     }
     await setZoom(page, zoom);
@@ -859,7 +914,14 @@ async function moduleState(page, id, recipe, rendition, zoom, on, snapshots) {
     await setModuleEye(page, id, rendition, on);
   } else if (id === 'retouch') {
     await bounded(page.evaluate(async on => {
-      await commitRetouch(state.editDocument.repairs.map(repair => ({ ...repair, enabled: on })));
+      const repairs = state.editDocument.repairs;
+      if (repairs.some(repair => repair.enabled !== on)
+        && !await commitRetouch(repairs.map(repair => ({ ...repair, enabled: on })))) {
+        throw Error('Could not set both Heal eyes.');
+      }
+      if (state.editDocument.repairs.length !== 2 || state.editDocument.repairs.some(repair => repair.enabled !== on)) {
+        throw Error('Expected both Heal eyes in the requested state.');
+      }
     }, on), 'Set repair eyes');
   } else if (id === 'geometry' || id === 'sdr_match') {
     // These have no section eye. The OFF recipe is a genuinely fresh grade,
@@ -891,15 +953,9 @@ async function canvasDrag(page, locator, gesture) {
     }
     throw Error(`Unknown canvas gesture: ${gesture}`);
   }, gesture);
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  try {
-    for (let i = 1; i <= 9; i++) {
-      await page.mouse.move(x + dx * i / 9, y + dy * i / 9);
-      await delay(20);
-    }
-  }
-  finally { await page.mouse.up(); }
+  const hit = await locator.evaluate((el, point) => el.contains(document.elementFromPoint(...point)), [x, y]);
+  if (!hit) throw Error(`Cannot hit the ${gesture} control at its authored position.`);
+  await dragPoints(page, dragPath(x, y, dx, dy, 10), 20);
 }
 
 const TIMINGS = [...CLOCKS, 'first_frame_ms', 'whole_wait_ms'];
@@ -978,15 +1034,43 @@ async function performControl(page, measure, row, descriptor) {
     await page.waitForFunction(() => document.querySelector('#hsl-selection-overlay')?.complete, null, { timeout: LIMIT });
   }
   if (descriptor.repair) await page.locator('#retouch-list .local-adjustment-select').first().click();
-  try { return await measure({ ...descriptor, step: row.step }, async locator => {
-    if (descriptor.type === 'canvas') await canvasDrag(page, locator, descriptor.gesture);
-    else if (descriptor.type === 'range') await pointerDrag(page, locator, descriptor.target);
-    else if (descriptor.selector === '#sdr-match-entire') await openMatch(page);
-    else await locator.click();
-    if (descriptor.applyRaw) await page.locator('#apply-raw-settings').click();
-    if (descriptor.geometry) await page.locator('#rotate-apply').click();
-    if (descriptor.repair) await page.locator('#retouch-apply').click();
-  }); } finally {
+  const controlState = () => page.evaluate(d => {
+    const lane = state.adjustments[state.currentView];
+    if (d.selectBand) return lane.tone_equalizer_nodes.find(node => node.input_ev === 0)?.adjustment_ev;
+    if (d.gesture === 'curve') return lane.luma_curve[2];
+    if (d.gesture === 'wheel') {
+      const { hue, saturation } = lane.color_grading.shadows;
+      return [hue, saturation];
+    }
+    if (d.gesture === 'hsl-range') return lane.hsl.channels.find(c => c.id === 'red')?.recipe.ranges[0];
+    if (d.geometry) return state.editDocument.global_adjustments.shared.geometry.straighten_angle;
+    if (d.repair) return selectedRetouchRecord()?.recipe.radius_px;
+    if (d.type === 'range') return document.querySelector(d.selector)?.value;
+    return null;
+  }, descriptor);
+  try {
+    const before = await controlState();
+    const result = await measure({ ...descriptor, step: row.step }, async locator => {
+      if (descriptor.type === 'canvas') await canvasDrag(page, locator, descriptor.gesture);
+      else if (descriptor.type === 'range') await pointerDrag(page, locator, descriptor.target);
+      else if (descriptor.selector === '#sdr-match-entire') await openMatch(page);
+      else await locator.click();
+      if (descriptor.applyRaw) await page.locator('#apply-raw-settings').click();
+      if (descriptor.geometry) await (await reveal(page, '#rotate-apply')).click();
+      if (descriptor.repair) await page.locator('#retouch-apply').click();
+    });
+    if (descriptor.type !== 'click') {
+      const after = await controlState();
+      if (before == null || after == null || recipeHash(before) === recipeHash(after))
+        throw Error('Native drag did not change its intended control.');
+      result.gestureValues = { before, after };
+    }
+    if (descriptor.selector === '#hdr-compression-start'
+      && await page.evaluate(() => state.adjustments.hdr.highlight_compression_target_nits) !== 600) {
+      throw Error('Start drag changed the seeded 600-nit target.');
+    }
+    return result;
+  } finally {
     if (descriptor.gesture === 'hsl-range' && await page.locator(showSelection).getAttribute('aria-pressed') === 'true')
       await page.locator(showSelection).click();
   }
@@ -1062,8 +1146,9 @@ async function highlightPeakNits(page) {
 async function auditModule(page, measure, row, cfg, defaults) {
   const { module: id, lane: rendition, recipe } = row;
   const zoom = cfg.zoom;
-  const count = isRaw(id) ? 3 : cfg.samples;
-  const warmups = isRaw(id) ? 1 : cfg.warmups;
+  const count = cfg.samples;
+  const warmups = cfg.warmups;
+  if (isRaw(id)) row.sampleCount = count;
   const denoiseEye = button('#denoise-bypass', 'eye');
   const sample = async (target, descriptor, warm = false) => {
     let measured;
@@ -1108,7 +1193,8 @@ async function auditModule(page, measure, row, cfg, defaults) {
       if (!id.startsWith('raw.')) return null;
       const extra = state.session.metadata.extra;
       return { phases: __moduleAudit.rawPhases.filter(p => p.generation === state.importGeneration),
-        lane: state.currentView, lens: extra.lens_correction ?? null, highlight: extra.raw_development?.highlight_reconstruction ?? null,
+        lane: state.currentView, cleanup: extra.raw_pixel_cleanup ?? null, lens: extra.lens_correction ?? null,
+        highlight: extra.raw_development?.highlight_reconstruction ?? null, development: extra.raw_development ?? null,
         preparation: __moduleAudit.preparation() };
     }, { id, rendition, on });
     if (evidence) (row.rawStates ||= {})[on ? 'on' : 'off'] = evidence;
@@ -1141,6 +1227,12 @@ async function auditModule(page, measure, row, cfg, defaults) {
   if (id === 'sdr_match') await openMatch(page);
   if (id === 'retouch') row.microGrainSkipped = await denoiseUnavailable(page, 'micro_grain');
   const seeded = await gradeSnapshot(page);
+  if (id === 'sdr_match') {
+    if (recipeHash(bypassed.global_adjustments.hdr) !== recipeHash(seeded.global_adjustments.hdr)
+      || recipeHash(bypassed.global_adjustments.sdr) === recipeHash(seeded.global_adjustments.sdr)) {
+      throw Error('SDR Match must change the SDR grade and preserve the same HDR seed.');
+    }
+  }
 
   if (id === 'denoise') {
     row.methods = {};

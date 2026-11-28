@@ -173,6 +173,23 @@ picture still current at the next frame (see the measurement note in
 | Unchanged RAW Apply, Sony _DSC7970.ARW 42 MP | 5.57 s | 0.33 s | O3; changed RAW controls still do the full work |
 | Black Pro-Mist GPU time, quick lens fixture 1520 px HDR / SDR | 2.59 / 1.81 s | 0.78 / 0.59 s | O1, pixel-identical |
 
+### November 29 audit driver verification
+
+MacBook Neo, A18 Pro, 8 GB, 1408×794, 2× DPR, mains power, shared GPU lock,
+tooling at `a73be6ef`. Typical Canon IMG_7723.CR3, two samples and one warmup
+per state. This verifies control placement and evidence collection, not an
+app speed change. At 100%, the native Local exposure drag settled in 75–80 ms
+and the selected Heal resize and Apply in 1309–1372 ms. Both retained distinct
+ON/OFF pictures. At Fit the HDR Highlight Compression cap measured
+599.999832 nits ON versus 3547.84 nits OFF, and the Start drag moved from
+200 to 300 nits without changing the 600-nit target.
+The focused Film rerun at `6f6b0b87` hit the Halation Amount slider at the
+stock-relative upper stop. Both samples moved its UI value from 200 to 164
+and settled in 16–35 ms. The typical Fit checks and the archived large Fit
+checks in `2026-11-28-mac` used matching recipe hashes and returned distinct
+ON/OFF pictures for all affected modules. Lens and RAW Highlight
+Reconstruction use their dedicated RAW fixtures in both runs.
+
 ## November 29, 2026 — Mac Grade RAW settings, paired HDR Fit rebuilds
 
 MacBook Neo, A18 Pro, 8 GB, 1408×794, shared GPU lock. Baseline has
