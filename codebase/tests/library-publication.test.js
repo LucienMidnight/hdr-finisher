@@ -61,3 +61,35 @@ test('native detail cannot start a source request during preparation',async()=>{
   const context={state,selected:()=>({path:'photo'}),window:{devicePixelRatio:1},$:()=>({}),AbortController,publicationGuard:()=>()=>false};
   vm.runInNewContext(native+';this.show=showNative;',context);await context.show();assert.equal(state.nativeLoading,false);
 });
+
+test('a stored thumbnail still loading during an HDR toggle publishes only the new rendition',async()=>{
+  const makeCell=source.slice(source.indexOf('  function makeCell('),source.indexOf('  // Finished cached-picture cells'));
+  const state={active:true,hdr:false,displayEpoch:0},space={},photo={path:'photo.exr',name:'photo.exr'};
+  const requests=[],presented=[];
+  function element(){
+    return {isConnected:true,hidden:false,dataset:{},style:{},classList:{add(){},remove(){}},width:16,
+      append(){},remove(){this.isConnected=false;},setAttribute(){},addEventListener(){},querySelector(){return null;},
+      getContext:()=>({unconfigure(){}})};
+  }
+  let releaseFirst;
+  const first=new Promise(resolve=>releaseFirst=resolve);
+  const context={state,space,pasteProgress:new Map(),performance,AbortController,
+    document:{createElement:element},make:element,thumbnailEdge:()=>640,pictureIdentity:p=>p.path,
+    pictureErrors:{paint(){}},HDRLibraryStopwatch(){},window:{},aborted:error=>error.name==='AbortError',
+    overlays:{attach(_photo,canvas,meta){presented.push({canvas,meta});}},
+    HDRLibraryFinishedThumbnails:{async load(_photo,canvas,_signal,owns,hdr){
+      requests.push({canvas,hdr});
+      if(!hdr)await first;
+      if(!owns())throw new DOMException('Invalidated','AbortError');
+      return {key:hdr?'hdr':'sdr',route:'finished-thumbnail'};
+    }}};
+  vm.runInNewContext(makeCell+';this.cell=makeCell;',context);
+  const cell=context.cell(photo,element(),0);
+  assert.deepEqual(requests.map(r=>r.hdr),[false]);
+  state.hdr=true;state.displayEpoch++;
+  releaseFirst();await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(presented.map(result=>result.meta.key),['hdr']);
+  assert.deepEqual(requests.map(r=>r.hdr),[false,true]);
+  assert.equal(requests[0].canvas.width,0);
+  assert.equal(cell.fallback,presented[0].canvas);
+});
