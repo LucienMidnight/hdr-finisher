@@ -775,7 +775,7 @@ function registerIpc() {
     if (typeof text !== "string" || text.length > 2*1024*1024) throw Error("Invalid preset file.");
     const { format, presets } = JSON.parse(text);
     if (format !== "hdr-finisher-grading-presets") throw Error("Invalid preset file.");
-    const result = await dialog.showSaveDialog(mainWindow, {title:"Export grading presets", defaultPath:require("../frontend/grading-preset-files").exportName(presets, presets[0]?.groupId?.replace(/^(hdr|sdr)-/, "")), filters:[{name:"HDR Finisher presets",extensions:["json"]}]});
+    const result = await dialog.showSaveDialog(mainWindow, {title:"Export grading presets", defaultPath:require(app.isPackaged ? "./shared/grading-preset-files" : "../frontend/grading-preset-files").exportName(presets, presets[0]?.groupId?.replace(/^(hdr|sdr)-/, "")), filters:[{name:"HDR Finisher presets",extensions:["json"]}]});
     if (result.canceled || !result.filePath) return false;
     await fs.promises.writeFile(result.filePath, text, "utf8");
     return true;
