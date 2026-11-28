@@ -468,6 +468,35 @@ test('tiled global Detail bands follow the curve LUT and source epoch', async ()
   assert.deepEqual(await render(), [2, 3]);
 });
 
+test('Clarity-only tiled Grade skips global bands until Texture or Sharpen is enabled', async () => {
+  const { preview, detail, context, Scheduler, proxy, params } = tiledFixture();
+  const allocate = preview.ensureTileGraph;
+  const scratchRequests = [];
+  preview.ensureTileGraph = (...args) => {
+    scratchRequests.push(args.at(-1));
+    return allocate(...args);
+  };
+  // The GPU parity driver checks the finished map and pixels separately.
+  preview.planClarityFrameMap = () => null;
+  params[indices.DETAIL_ENABLED] = 1;
+  params[indices.CLARITY_AMOUNT] = 0.3;
+  const render = async () => {
+    const result = await preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+      Scheduler, gradePreview: true, tileSize: 64, boundedPresentation: true,
+    });
+    assert.equal(result.rendered, true);
+    return preview.tiledExecutionMetrics.detailBandStacks;
+  };
+  assert.equal(await render(), 0);
+  params[indices.TEXTURE_AMOUNT] = -0.3;
+  assert.equal(await render(), 1);
+  params[indices.TEXTURE_AMOUNT] = 0;
+  assert.equal(await render(), 0);
+  params[indices.SHARPEN_AMOUNT] = 0.4;
+  assert.equal(await render(), 1);
+  assert.deepEqual(scratchRequests, [false, true, false, true]);
+});
+
 test('abandoned and validation-rejected Detail writes do not become cache hits', async () => {
   for (const failure of ['cancelled', 'validation', 'cancelled-after-submit']) {
     const { preview, detail, context, Scheduler, proxy, params } = tiledFixture(128);

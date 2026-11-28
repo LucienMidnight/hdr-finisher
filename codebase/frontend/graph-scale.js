@@ -136,6 +136,12 @@
       .some((value) => Math.abs(Number(value) || 0) > 0.000001);
   }
 
+  function globalDetailReadsPackedBands(params) {
+    const threshold = Math.fround(0.000001);
+    return params[GPU_PARAMS.DETAIL_ENABLED] > 0.5
+      && (Math.abs(params[GPU_PARAMS.TEXTURE_AMOUNT]) > threshold || params[GPU_PARAMS.SHARPEN_AMOUNT] > threshold);
+  }
+
   function localDetailReadsPackedBands(params) {
     const threshold = Math.fround(0.000001);
     return Math.abs(params[MASK_PARAMS.LOCAL.TEXTURE_AMOUNT]) > threshold
@@ -614,6 +620,7 @@
     processingScaleFor,
     graphActivity,
     localDetailActive,
+    globalDetailReadsPackedBands,
     localDetailReadsPackedBands,
     detailRadii,
     detailReach,

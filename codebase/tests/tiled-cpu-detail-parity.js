@@ -26,6 +26,7 @@ const fs = require("fs");
 const { importTestPattern } = require("./helpers/import-test-pattern");
 const path = require("path");
 const { chromium } = require("playwright");
+const { installFilmParityCapture, waitForFilmParityIdle } = require("./helpers/film-parity-capture.cjs");
 
 function argument(name, fallback = null) {
   const index = process.argv.indexOf(name);
@@ -35,6 +36,70 @@ function argument(name, fallback = null) {
 // In 8-bit levels of per-line mean absolute error. A real seam at maximum
 // Detail radii moves an edge line by whole levels; measured values are ~0.01.
 const MAX_SEAM_ELEVATION = 0.5;
+
+// The old Clarity-only route generated unused texture/sharpen bands. Force
+// that demand (without changing the shader recipe) as the before control.
+async function checkClarityBands(page, edge) {
+  await installFilmParityCapture(page);
+  await waitForFilmParityIdle(page);
+  await page.waitForFunction(() => !state.gpuScopeRequestInFlight && !state.scopeRequestInFlight
+    && state.gpuPreview.resourceRenderCount === 0 && state.gpuPreview.activeScopeCount === 0, null, { timeout: 60000 });
+  const result = await page.evaluate(async edge => {
+    const renderer = state.gpuPreview, scale = window.HDRGraphScale;
+    const oldOverride = renderer.executionOverride;
+    const canvas = els.previewCanvas;
+    const size = state.session.source;
+    const grade = structuredClone(state.adjustments);
+    grade.hdr.detail_section_enabled = true;
+    grade.hdr.highlight_section_enabled = false;
+    Object.assign(grade.hdr.detail, { texture_amount: 0, sharpen_amount: 0, clarity_amount: 30 });
+    const longEdge = edge || requiredProcessingLongEdge();
+    const elapsed = { direct: { before: [], after: [] }, tiled: { before: [], after: [] } };
+    try {
+      for (const route of ["direct", "tiled"]) {
+        const draw = async (before, clarity, exposure) => {
+          grade.hdr.detail.clarity_amount = clarity;
+          grade.hdr.exposure = exposure;
+          renderer.clarityFrameMap = null;
+          renderer.executionOverride = route;
+          window.HDRGraphScale = before ? { ...scale, globalDetailReadsPackedBands: p => scale.graphActivity(p).detailActive } : scale;
+          const start = performance.now();
+          return window.__filmParity.capture(async onFrameSubmitted => {
+            const frame = await renderer.renderTo(canvas, state.session.session_id, "hdr", grade, sampleCurvePoints,
+              longEdge, [], state.editRevision, null, projectReferenceWhiteNits(), size,
+              { gradePreview: true, tier: "settled", tileSize: 512, onFrameSubmitted });
+            if (frame?.execution !== route) return { error: `Expected ${route}: ${JSON.stringify(renderer.lastRenderRefusal)}` };
+            await renderer.device.queue.onSubmittedWorkDone();
+            const scratch = route === "direct"
+              ? Boolean(renderer.intermediates.get(canvas)?.detailATexture) : Boolean(renderer.tileGraph?.detailScratch);
+            return { elapsed: performance.now() - start, scratch };
+          });
+        };
+        for (let i = -1; i < 5; i += 1) {
+          // Paired, alternating order. Reset Clarity coverage for both paths.
+          const first = i % 2 === 0;
+          const amount = 30 + i;
+          const exposure = .25 + i / 100;
+          const earlier = await draw(first, amount, exposure);
+          const later = await draw(!first, amount, exposure);
+          const difference = window.__filmParity.compare(earlier.id, later.id);
+          if (difference.maxDelta !== 0) throw new Error(`${route} Clarity changed its pixels: ${JSON.stringify(difference)}`);
+          const before = first ? earlier : later;
+          const after = first ? later : earlier;
+          if (!before.scratch || after.scratch) throw new Error(`${route} Clarity scratch did not match band demand`);
+          if (i >= 0) { elapsed[route].before.push(before.elapsed); elapsed[route].after.push(after.elapsed); }
+          window.__filmParity.drop(earlier.id);
+          window.__filmParity.drop(later.id);
+        }
+      }
+      return { longEdge, elapsed };
+    } finally {
+      window.HDRGraphScale = scale;
+      renderer.executionOverride = oldOverride;
+    }
+  }, edge);
+  console.log("Clarity-only GPU-fenced render pairs (ms), byte-exact", JSON.stringify(result));
+}
 
 (async () => {
   const url = argument("--url", process.env.HDR_FINISHER_URL || "http://127.0.0.1:8000");
@@ -73,6 +138,11 @@ const MAX_SEAM_ELEVATION = 0.5;
         state.previewScheduler?.cancel();
       });
     };
+
+    if (process.argv.includes("--clarity-bands-only")) {
+      await checkClarityBands(page, Number(argument("--band-edge", 0)));
+      return;
+    }
 
     // A Brush local and a Path local, each carrying its own Detail, so the
     // comparison covers local Detail and mask transport as well as global.

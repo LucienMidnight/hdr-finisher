@@ -16,6 +16,20 @@ The table shows medians of `first_frame_ms` / `settle_ms`. IMG_7723.CR3 is 24 MP
 | Film own sliders, 50 MP at 100% | 930–1047 ms / 1641–1765 ms | 383–400 ms / 412–457 ms | |
 | Peak footprint during the Film run | Fit 1.6 GB, 100% 2.5 GB | Fit 1.6 GB, 100% 2.5 GB | No new caches |
 
+## November 29, 2026 — Grade renderer audit dispositions
+
+Same MacBook Neo, A18 Pro, 8 GB, 1408×794, mains power and shared GPU lock.
+These existing pairs put a bound on the gain from an extra cache, not a
+new performance promise. The audit floor is the larger of 15 ms and 10%.
+
+| Action | Effect on / off | Conditions |
+| --- | --- | --- |
+| Exposure first feedback with B&W mix, Fit | 32.9 / 32.6 ms (24 MP); 35.3 / 33.4 ms (50 MP) | Five interleaved samples, Direct, at `29b3f93a`. Turning off the whole effect saves at most 1.9 ms in these cases. No separate guide cache. |
+| Contrast first feedback with B&W mix, Fit | 33.1 / 34.0 ms (24 MP); 35.7 / 34.9 ms (50 MP) | Same audit. This does not cover native or stacked HSL. |
+| Whole tiled render with stock plus low-radius Halation | 30 / 28 ms | Earlier matched 2.26 MP production probe, Mist and Grain off. The same probe with Mist on took 3.11–3.18 s vs about 3.10 s with Halation off. Leave that work uncached. |
+| Clarity-only GPU-fenced preview, Direct | 68.6 → 38.8 ms | Five interleaved pairs on the 3072px synthetic test pattern, cold Clarity coverage on each sample. Old band demand forced in the same renderer. Preview RGB bytes identical. Excludes pointer scheduling. |
+| Clarity-only GPU-fenced preview, Tiled | 114.7 → 69.4 ms | Same test, 512px tiles. Measures the render through GPU completion, not the full drag gesture. |
+
 ## November 28, 2026 — Fast Film Grain, isolated GPU work
 
 MacBook Neo, A18 Pro / 8 GB, 1408×794, shared GPU lock. The production Grain

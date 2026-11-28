@@ -4358,7 +4358,8 @@
       const activeLocals = options.activeLocals || [];
       const { detailActive, spatialActive, filmNeighbourhoodActive } = this.graphActivity(params);
       const localDetailActive = activeLocals.some((local) => gpuLocalDetailActive(local[`${lane}_grade`]));
-      const detailScratch = detailActive || localDetailActive || !options.gradePreview;
+      const globalBandReads = graphScaleContract().globalDetailReadsPackedBands(params);
+      const detailScratch = globalBandReads || localDetailActive || !options.gradePreview;
       writeClarityPlan(params, proxy.width, proxy.height, params[GPU_PARAMS.CLARITY_RADIUS]);
       // Denoise reconstructs into a tile-sized texture rather than reading a
       // whole-frame resolved one. The alignment is the wavelet grid: a Haar
@@ -4924,7 +4925,7 @@
       }
       const peakTarget = noiseView || floatPeak ? null : this.ensureScopePeakTarget();
       const peakView = peakTarget?.texture.createView() || null;
-      const globalInputIdentity = detailBandIdentity(params, detailInputIdentity, "global");
+      const globalInputIdentity = globalBandReads ? detailBandIdentity(params, detailInputIdentity, "global") : null;
       const pinnedDetail = [];
       const pinnedMasks = maskMatrix.flat().map((entry) => entry?.key).filter(Boolean);
       const cacheBefore = { ...this.detailCacheCounters };
@@ -5156,7 +5157,7 @@
       // The Clarity pre-pass: fill whatever the frame map is missing for these
       // tiles, then re-blur it if anything changed. Only the base grade runs
       // over each region, and every tile below reads the finished map.
-      let clarityMapView = detailResultView;
+      let clarityMapView = detailResultView || baseView;
       if (clarityFrame) {
         const [reduced] = clarityFrame.textures;
         const bindWith = (view, binding) => this.bindGraphResources(view, view, binding, view);
@@ -5286,24 +5287,27 @@
           let localSource = graph.baseTexture;
 
           if (detailActive) {
-            const prefix = `global|${globalInputIdentity}`;
-            const key = bandTileKey(prefix, tile);
-            const packed = bandFor(key, tile, "global");
-            pinnedDetail.push(key);
-            const assembled = packed.hit && assemblePackedHalo(prefix, tile);
-            if (!assembled) {
-              pass(scratchView, pipelines.detailHorizontal, bind(baseView, baseView), width, height, 0);
-              pass(detailResultView, pipelines.detailVertical, bind(scratchView, scratchView), width, height, 0);
-              encoder.copyTextureToTexture(
-                { texture: graph.detailResultTexture, origin: { x: tile.rect.x - tile.haloRect.x, y: tile.rect.y - tile.haloRect.y, z: 0 } },
-                { texture: packed.texture },
-                { width: tile.rect.width, height: tile.rect.height, depthOrArrayLayers: 1 },
-              );
+            if (globalBandReads) {
+              const prefix = `global|${globalInputIdentity}`;
+              const key = bandTileKey(prefix, tile);
+              const packed = bandFor(key, tile, "global");
+              pinnedDetail.push(key);
+              const assembled = packed.hit && assemblePackedHalo(prefix, tile);
+              if (!assembled) {
+                pass(scratchView, pipelines.detailHorizontal, bind(baseView, baseView), width, height, 0);
+                pass(detailResultView, pipelines.detailVertical, bind(scratchView, scratchView), width, height, 0);
+                encoder.copyTextureToTexture(
+                  { texture: graph.detailResultTexture, origin: { x: tile.rect.x - tile.haloRect.x, y: tile.rect.y - tile.haloRect.y, z: 0 } },
+                  { texture: packed.texture },
+                  { width: tile.rect.width, height: tile.rect.height, depthOrArrayLayers: 1 },
+                );
+              }
             }
             const globalClarityView = surround?.global && graphScaleContract().clarityActive(params)
               ? this.encodeSurroundClarityMap(encoder, pipelines, surround, surround.global, params[GPU_PARAMS.CLARITY_RADIUS], proxy, tile.haloRect).createView()
               : clarityMapView;
-            pass(localView, pipelines.detailComposite, bind(baseView, detailResultView, globalClarityView), width, height);
+            pass(localView, pipelines.detailComposite,
+              bind(baseView, globalBandReads ? detailResultView : baseView, globalClarityView), width, height);
             localSource = graph.localTexture;
           }
 
@@ -5732,7 +5736,7 @@
         denoiseTileCacheBytes,
         clarityMapReblurred: Boolean(clarityFrame?.reblur),
         clarityMapScale: clarityFrame ? clarityFrame.plan.scale : null,
-        detailBandStacks: (detailActive ? 1 : 0) + localBandReads.filter(Boolean).length,
+        detailBandStacks: (globalBandReads ? 1 : 0) + localBandReads.filter(Boolean).length,
         presentableGeneration: scheduler.presentableGeneration(plan), durationMs,
       };
       this.recordStage("detail-cache", { ...this.tiledExecutionMetrics });
@@ -5987,8 +5991,10 @@
       if (stocks?.required(filmBranch) && params[GPU_PARAMS.FILM_STOCK_SLOT] === 0) return refuse("film-stock-unavailable");
       const { spatialActive, detailActive } = this.graphActivity(params);
       const localDetailActive = activeLocals.some((local) => gpuLocalDetailActive(local[`${lane}_grade`]));
+      const globalBandReads = graphScaleContract().globalDetailReadsPackedBands(params);
+      const detailScratch = globalBandReads || localDetailActive;
       const releaseGradeScratch = this.committedGradeScratch(sourceOptions, params, activeLocals, lane,
-        detailActive, localDetailActive, spatialActive);
+        globalBandReads, localDetailActive, spatialActive);
       const retainedIntermediate = this.intermediates.get(canvas);
       const lensGlowCache = !releaseGradeScratch?.spatial && Boolean((retainedIntermediate?.width === proxy.width
           && retainedIntermediate?.height === proxy.height && retainedIntermediate?.lensGlowTexture)
@@ -6012,7 +6018,7 @@
         // the whole frame is loaded below, so admission charges it now.
         pendingSourceBytes: proxy.region ? proxy.width * proxy.height * (proxy.pixelFormat === "rgba16float" ? 8 : 16) : 0,
         cleanGrain: Boolean(cleanGrain?.token && !quickCpuGrain),
-        detailActive: detailActive || localDetailActive,
+        detailActive: detailScratch,
         spatialActive,
         lensGlowCache,
         lensKernelActive: lensGlowActive(params),
@@ -6059,7 +6065,7 @@
           const clarityGrowth = sourceOptions?.noiseView ? 0 : this.gradeClarityMapGrowth("work", width, height, clarityRadii);
           return this.gradeCanvasSwapGrowth(canvas, width, height, surface.format) + clarityGrowth
             + (resident ? 0 : pixels * 8 * 4)
-            + ((detailActive || localDetailActive) && !resident?.detailATexture ? pixels * 8 * 2 : 0)
+            + (detailScratch && !resident?.detailATexture ? pixels * 8 * 2 : 0)
             + (spatialActive && !resident?.spatialATexture ? spatialBytes * 2 : 0)
             + (lensGlowCache && !resident?.lensGlowTexture ? spatialBytes : 0);
         }, currentRender, sourceOptions?.action);
@@ -6291,7 +6297,7 @@
         proxy.width,
         proxy.height,
         spatialActive,
-        detailActive || localDetailActive,
+        detailScratch,
         lensGlowCache,
         !backgroundUnderlayer,
       );
@@ -6330,14 +6336,15 @@
       // move continuously instead of jumping between integer texels. Each pass
       // binds its immutable input to both sampled slots; neither aliases that
       // pass's render attachment.
-      const detailHorizontalBindGroup = detailActive
+      const detailHorizontalBindGroup = globalBandReads
         ? makeBindGroup(intermediate.baseTexture.createView(), intermediate.baseTexture.createView())
         : null;
-      const detailVerticalBindGroup = detailActive
+      const detailVerticalBindGroup = globalBandReads
         ? makeBindGroup(intermediate.detailATexture.createView(), intermediate.detailATexture.createView())
         : null;
+      const detailBandsView = globalBandReads ? intermediate.detailBTexture.createView() : null;
       const detailCompositeBindGroup = detailActive
-        ? makeBindGroup(intermediate.baseTexture.createView(), intermediate.detailBTexture.createView())
+        ? makeBindGroup(intermediate.baseTexture.createView(), detailBandsView || intermediate.baseTexture.createView())
         : null;
       if (!intermediate.compositeParamBuffer
         || intermediate.compositeParamBuffer.size < Math.max(16, Math.ceil(params.byteLength / 4) * 4)) {
@@ -6387,31 +6394,33 @@
       if (!noiseView) {
         let localSource = intermediate.baseTexture;
         if (detailActive) {
-          const detailHorizontalPass = encoder.beginRenderPass({
-            colorAttachments: [{
-              view: intermediate.detailATexture.createView(),
-              clearValue: { r: 0, g: 0, b: 0, a: 0 },
-              loadOp: "clear",
-              storeOp: "store",
-            }],
-          });
-          detailHorizontalPass.setPipeline(pipelines.detailHorizontal);
-          detailHorizontalPass.setBindGroup(0, detailHorizontalBindGroup);
-          detailHorizontalPass.draw(3);
-          detailHorizontalPass.end();
+          if (globalBandReads) {
+            const detailHorizontalPass = encoder.beginRenderPass({
+              colorAttachments: [{
+                view: intermediate.detailATexture.createView(),
+                clearValue: { r: 0, g: 0, b: 0, a: 0 },
+                loadOp: "clear",
+                storeOp: "store",
+              }],
+            });
+            detailHorizontalPass.setPipeline(pipelines.detailHorizontal);
+            detailHorizontalPass.setBindGroup(0, detailHorizontalBindGroup);
+            detailHorizontalPass.draw(3);
+            detailHorizontalPass.end();
 
-          const detailVerticalPass = encoder.beginRenderPass({
-            colorAttachments: [{
-              view: intermediate.detailBTexture.createView(),
-              clearValue: { r: 0, g: 0, b: 0, a: 0 },
-              loadOp: "clear",
-              storeOp: "store",
-            }],
-          });
-          detailVerticalPass.setPipeline(pipelines.detailVertical);
-          detailVerticalPass.setBindGroup(0, detailVerticalBindGroup);
-          detailVerticalPass.draw(3);
-          detailVerticalPass.end();
+            const detailVerticalPass = encoder.beginRenderPass({
+              colorAttachments: [{
+                view: intermediate.detailBTexture.createView(),
+                clearValue: { r: 0, g: 0, b: 0, a: 0 },
+                loadOp: "clear",
+                storeOp: "store",
+              }],
+            });
+            detailVerticalPass.setPipeline(pipelines.detailVertical);
+            detailVerticalPass.setBindGroup(0, detailVerticalBindGroup);
+            detailVerticalPass.draw(3);
+            detailVerticalPass.end();
+          }
 
           let compositeBindGroup = detailCompositeBindGroup;
           if (graphScaleContract().clarityActive(params)) {
@@ -6427,7 +6436,7 @@
               sourceOptions.captureClarity.global = this.captureClarityMap(encoder, map, extents);
             }
             compositeBindGroup = makeBindGroup(
-              intermediate.baseTexture.createView(), intermediate.detailBTexture.createView(), this.paramBuffer, map.createView(),
+              intermediate.baseTexture.createView(), detailBandsView || intermediate.baseTexture.createView(), this.paramBuffer, map.createView(),
             );
           }
           const detailCompositePass = encoder.beginRenderPass({
@@ -11335,6 +11344,15 @@
       return detailBandIdentity(baseParams, inputIdentity, "global");
     }
 
+    /** The same bound is used for chunk reads and the earlier ROI fetch. */
+    clarityFrameReach(frame, params, consumerHalo, alignment) {
+      const contract = graphScaleContract();
+      const plan = writeClarityPlan(new Float32Array(PARAM_COUNT), frame.width, frame.height, params[GPU_PARAMS.CLARITY_RADIUS]);
+      const prefix = contract.blackAndWhiteGuideReach(params) + contract.hslSelectionReach(params);
+      const map = consumerHalo + plan.reach;
+      return { plan, map, prefix, source: map + plan.scale - 1 + prefix + alignment - 1 };
+    }
+
     /**
      * Decide what the tiled path's whole-frame Clarity map still needs.
      *
@@ -11348,14 +11366,6 @@
      * `alignment` is Denoise's wavelet grid, which a reconstructed region
      * has to start on.
      */
-    clarityFrameReach(frame, params, consumerHalo, alignment) {
-      const contract = graphScaleContract();
-      const plan = writeClarityPlan(new Float32Array(PARAM_COUNT), frame.width, frame.height, params[GPU_PARAMS.CLARITY_RADIUS]);
-      const prefix = contract.blackAndWhiteGuideReach(params) + contract.hslSelectionReach(params);
-      const map = consumerHalo + plan.reach;
-      return { plan, map, prefix, source: map + plan.scale - 1 + prefix + alignment - 1 };
-    }
-
     planClarityFrameMap({ proxy, params, identity, tiles, workWidth, workHeight,
       consumerHalo = 0, alignment = 1, analysis = false }) {
       const { plan, map, prefix } = this.clarityFrameReach(proxy, params, consumerHalo, alignment);

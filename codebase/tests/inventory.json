@@ -550,7 +550,7 @@
       "suite": "node",
       "area": "film",
       "purpose": "arrows are temporary; a changed commit makes exactly one undo to the opening value",
-      "test_count": 6,
+      "test_count": 8,
       "seconds": {
         "windows": 0.0024,
         "mac": null
@@ -858,7 +858,7 @@
       "suite": "node",
       "area": "grade",
       "purpose": "scheduled coarse requests reach the renderer without downgrading settled requests",
-      "test_count": 15,
+      "test_count": 22,
       "seconds": {
         "windows": 0.1095,
         "mac": null
@@ -928,7 +928,7 @@
       "suite": "node",
       "area": "graph",
       "purpose": "the declared contract names every module the sprint asks about",
-      "test_count": 16,
+      "test_count": 17,
       "seconds": {
         "windows": 0.0075,
         "mac": null
