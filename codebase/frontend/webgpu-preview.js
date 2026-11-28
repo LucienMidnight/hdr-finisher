@@ -2856,6 +2856,12 @@
       const serial = (this.renderSerials.get(canvas) || 0) + 1;
       // Read-only reductions do not supersede the visible canvas generation.
       if (!sourceOptions?.measureOnly) this.renderSerials.set(canvas, serial);
+      const filmBranch = adjustments[lane === "sdr" && adjustments.sdr.linked_to_hdr ? "hdr" : lane];
+      const stocks = window.HDRFilmStocks;
+      const current = () => sourceOptions?.isCurrent?.() !== false && !sourceOptions?.signal?.aborted;
+      if (await stocks?.prepare(filmBranch) === false || !current()) {
+        return { rendered: false, refusals: [current() ? "film-stock-unavailable" : "superseded-before-stock"] };
+      }
       // The source this pass reads is pinned for the pass: a cache allocation
       // inside the pass may trigger global eviction, and the texture being
       // copied from must never be the victim.
@@ -2920,6 +2926,9 @@
         lane, adjustments, proxy.workingSpace, surface.hdr, referenceWhiteNits,
         this.sourcePixelScaleFor(proxy, sourceSize),
       );
+      if (stocks?.required(filmBranch) && params[GPU_PARAMS.FILM_STOCK_SLOT] === 0) {
+        return { rendered: false, refusals: ["film-stock-unavailable"] };
+      }
       const { spatialActive, detailActive } = this.graphActivity(params);
 
       const refusals = this.tiledExecutionRefusals({
@@ -5858,8 +5867,11 @@
       const currentRender = () => resourceGeneration === this.resourceGeneration && serial === this.renderSerials.get(canvas)
         && sourceOptions?.isCurrent?.() !== false;
       // Physical paper/scan variants must arrive before this recipe is drawn.
-      const filmRecipe = adjustments[lane === "sdr" && adjustments.sdr.linked_to_hdr ? "hdr" : lane]?.film_look || {};
-      await this.waitForUnderlayerPreparation(window.HDRFilmStocks?.request(filmRecipe.film_stock || "none", filmRecipe), backgroundSignal);
+      const filmBranch = adjustments[lane === "sdr" && adjustments.sdr.linked_to_hdr ? "hdr" : lane];
+      const stocks = window.HDRFilmStocks;
+      if (await this.waitForUnderlayerPreparation(stocks?.prepare(filmBranch), backgroundSignal) === false) {
+        return refuse("film-stock-unavailable");
+      }
       if (resourceGeneration !== this.resourceGeneration || serial !== this.renderSerials.get(canvas)
         || sourceOptions?.isCurrent?.() === false) return refuse("superseded-before-stock");
       const geometrySignature = JSON.stringify(adjustments.shared?.geometry || {});
@@ -5971,6 +5983,7 @@
       // source the pass will actually use. They read only grade-derived
       // parameter slots, so the surface-format rebuild below cannot change
       // them.
+      if (stocks?.required(filmBranch) && params[GPU_PARAMS.FILM_STOCK_SLOT] === 0) return refuse("film-stock-unavailable");
       const { spatialActive, detailActive } = this.graphActivity(params);
       const localDetailActive = activeLocals.some((local) => gpuLocalDetailActive(local[`${lane}_grade`]));
       const releaseGradeScratch = this.committedGradeScratch(sourceOptions, params, activeLocals, lane,
@@ -6183,6 +6196,7 @@
       params[GPU_PARAMS.FRAME_WIDTH] = proxy.width;
       params[GPU_PARAMS.FRAME_HEIGHT] = proxy.height;
       this.uploadParamsAndCurves(lane, adjustments, curveSampler, params, activeLocals);
+      if (stocks?.required(filmBranch) && params[GPU_PARAMS.FILM_STOCK_SLOT] === 0) return refuse("film-stock-unavailable");
       if (plan.decision.mode === "tiled") {
         const refusals = this.tiledExecutionRefusals({
           activeLocals,

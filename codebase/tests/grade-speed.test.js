@@ -545,13 +545,15 @@ function stockFixture() {
     print_table: table, scan_table: table };
 }
 
-function filmStockHarness() {
+function filmStockHarness(fail = () => null) {
   const paths = [];
   const base = stockFixture();
   const calibrated = { ...base, scan_table: { ...base.scan_table, values: base.scan_table.values.map(x => x / 2) } };
   const rowsFor = contrast => base.print_curves.map(row => row.map(x => Math.fround(x * (1 + contrast / 100))));
   const ctx = vm.createContext({ window: {}, console, URLSearchParams, Float32Array, fetch: async path => {
     paths.push(path);
+    const refused = fail(path);
+    if (refused) return refused;
     const url = new URL(path, 'http://local.test');
     if (url.pathname.endsWith('/print-curve')) {
       const data = new DataView(new ArrayBuffer(256 * 3 * 4));
@@ -627,4 +629,48 @@ test('stock loads redraw only previews that looked up a missing slot without wai
   assert.equal(paths.at(-1), '/api/film-stocks/fujifilm_velvia_100?lab_levels=true');
   assert.equal(stocks.slot('fujifilm_velvia_100', { print_contrast: -80, lab_levels: true }),
     stocks.slot('fujifilm_velvia_100', { lab_levels: true }));
+});
+
+
+test('stock preparation retries transport errors in base and Print tables, not missing or invalid data', async () => {
+  const requests = new Map();
+  const { stocks } = filmStockHarness(path => {
+    requests.set(path, (requests.get(path) ?? 0) + 1);
+    if (path.includes('kodak_ektar_100')) return { ok: false, status: 404 };
+    if (path.includes('kodak_portra_160')) return { ok: true, json: () => ({ format: 'unknown' }) };
+    if (requests.get(path) !== 1) return null;
+    if (path.includes('print-curve')) throw new TypeError('response connection lost');
+    return { ok: false, status: 503 };
+  });
+  const film = { film_stock: 'kodak_portra_400', print_paper: 'kodak_2383', print_contrast: 44 };
+  assert.equal(await stocks.prepare({ film_look: film }), true);
+  assert.ok(stocks.slot(film.film_stock, film) > 0);
+  assert.deepEqual([...requests.values()], [2, 2]);
+  for (const id of ['kodak_ektar_100', 'kodak_portra_160']) {
+    const grade = { film_look: { film_stock: id } };
+    assert.equal(await stocks.prepare(grade), false);
+    assert.equal(await stocks.prepare(grade), false);
+    assert.equal(requests.get(`/api/film-stocks/${id}`), 1);
+  }
+});
+
+test('a failed stock never draws a stock-less frame as exact and a later request can recover', async () => {
+  let attempts = 0;
+  const { stocks } = filmStockHarness(() => ++attempts <= 2 ? { ok: false, status: 503 } : null);
+  const branch = { film_look: { film_stock: 'kodak_portra_400' } };
+  context.window.HDRFilmStocks = stocks;
+  try {
+    const preview = new Preview(null);
+    preview.available = true;
+    preview.sessionId = 'photo';
+    const canvas = { getContext: () => assert.fail("unqualified frame entered the GPU graph") };
+    const result = await preview.renderToFrame(canvas, 'photo', 'hdr', { hdr: branch }, () => [], 64, [], 1);
+    assert.equal(result, false);
+    assert.equal(preview.lastRenderRefusal.reason, 'film-stock-unavailable');
+    assert.equal(attempts, 2);
+    assert.equal(await stocks.prepare(branch), true);
+    assert.ok(stocks.slot(branch.film_look.film_stock) > 0);
+  } finally {
+    delete context.window.HDRFilmStocks;
+  }
 });
