@@ -25,6 +25,10 @@ First run: [sprint brief, November 28, 2026](../briefs/sprint-cleanup-audit-2026
    wins. Use `--module denoise --photo noisy --zoom fit` for the additional
    `IMG_0790.CR2` Denoise run. Add `--resume` to continue an existing run.
    (`.venv/Scripts/python.exe` on Windows.)
+
+   For a short check use `--module <comma-separated ids> --samples 2 --warmup 1`.
+   Those counts apply to RAW modules as well. RAW ON and OFF still run in
+   blocks to avoid re-developing the source between samples.
 3. Summarise and compare with the previous run on the same machine:
 
    ```sh
@@ -142,8 +146,24 @@ One JSON object per line:
   exact reduced misses and CPU preparation misses. `denoiseRebuilds` counts
   timed samples with at least one miss. RAW steps also record Apply phases when
   available. `rawStates` records the developed ON/OFF routes and phases before
-  priming. Denoise `methods` records each control map's hash, settled ON/OFF
-  signatures, and any eligibility skip.
+  priming, with cleanup counts and the source's lens and development metadata
+  when available. Zero hot-pixel repairs on the typical photo does not mean
+  Even Out Specks was a no-op. The Lens fixture covers distortion, not
+  calibrated vignetting. Denoise `methods` records each control map's hash,
+  settled ON/OFF signatures, and any eligibility skip.
+- `samplesDetail[].gestureValues` is optional evidence of what a timed drag
+  actually changed. For Bands it records the 0 EV node, for Curves the luma
+  midpoint, for Wheels the Shadows hue and saturation, and for HSL the chosen
+  range. Other drags record the slider or the applied Geometry/Heal value. No
+  change to the intended control is an error, even if a different frame
+  appeared. This field does not change the v1 timing or validation rules.
+- Local and Retouch gestures are authored at Fit, with image coordinates
+  mapped to visible, hit-tested points. The driver checks the saved masks or
+  Heal placements before returning to the requested zoom. Their OFF states
+  retain the authored edits and bypass only Local or both Heal eyes.
+  SDR Match OFF restores the pre-Match SDR grade with the same HDR seed.
+  The compositor signatures show whether pixels differed. They are not a
+  perceptual just-noticeable-difference measurement.
 - `reducedSamples` records accepted reduced CPU fallbacks with requested and
   actual long edges, reason, timing, signature and memory. Their timings do
   not count toward the regular step statistics.

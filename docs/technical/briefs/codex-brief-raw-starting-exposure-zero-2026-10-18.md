@@ -97,6 +97,14 @@ median 34 ms; kept by median 4.86 s / p90 4.93 s. Application caches were empty,
 Windows' file cache was not flushed, and no speed optimization was attempted.
 Steve's final visual review remains open; do not archive this brief yet.
 
+**November 29 audit status.** The zero starting Exposure is implemented.
+Keep the brief active until Steve's visual review and Library-to-Grade RAW
+picture agreement are recorded, or a later decision explicitly supersedes
+them. The live tracking is under Open work in the [Import and RAW PRD](../../product/modules/import-and-raw.md)
+and in the [Photo Library PRD](../../product/modules/photo-library.md).
+The passing scene-cache comparison below is not sign-off on the finished
+Library picture.
+
 Follow-up validation: all 16 Grade-decoded thumbnail sources pass the
 agreed SDR/HDR limits after scene-cache storage. The unchanged kept JPEG
 transport passes 7/16 SDR and 14/16 HDR; compression agreement remains open

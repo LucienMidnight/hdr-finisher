@@ -22,6 +22,14 @@ an edited photo shows its new grade in about 1 s.
 
 ## Where things stand
 
+**November 29 audit status.** The following bullets describe the October 19
+starting point. The [Photo Library PRD](../../product/modules/photo-library.md)
+now limits live drawing to developed and edited photos. Do not apply this
+brief's original every-photo rule to undeveloped RAWs that should show the
+camera picture. Keep this brief active until the unresolved whole-grid
+measurements and Library-to-Grade picture agreement are closed or assigned
+explicitly in a superseding brief. Current scope and open work live in the PRD.
+
 - **Develop once is mostly built.** Camera RAWs develop on the GPU (grid,
   filmstrip, Single, full-screen, saved grades, paste starting documents),
   and grid, Single and full-screen share one development. Shared GPU memory

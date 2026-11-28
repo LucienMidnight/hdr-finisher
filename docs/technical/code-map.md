@@ -11,6 +11,11 @@ For how the application works (data flow, session lifecycle, preview
 scheduling) see [architecture](architecture.md). For testing rules see
 `AGENTS.md` at the repository root.
 
+The November 28 cleanup audit deferred splitting `webgpu-preview.js`,
+`webgpu-shaders.js`, `adjustments.py`, `render_cache.py` and `exporters.py`.
+They still span multiple responsibilities. Assess seams and the targeted
+behaviour checks for each in separate work.
+
 ## Tooltip editing catalogue (November 16, 2026)
 
 `codebase/tools/tooltip-catalogue.cjs` reads frontend and desktop HTML/JavaScript

@@ -1281,7 +1281,8 @@ menu wording, size label and Library toolbar; workflow tab font only).
   features); work packages, audit plan, tolerances and data formats.
 - `docs/technical/audits/README.md`: repeatable code and Grade module audits:
   `findings-v1` and `module-impact-v1` formats, how to re-run and compare.
-  One folder per run (`<date>-mac`, `<date>-pc`).
+  One folder per run (`<date>-mac`, `<date>-pc`). Includes native gesture
+  evidence, fixture overrides, and Fit authoring for 100% Local and Retouch.
 
 - `docs/technical/briefs/film-fast-look-2026-11-28.md`: approved fast Film
   Look (consistent Grain and compact Mist, same in preview and export) on
@@ -1326,11 +1327,13 @@ menu wording, size label and Library toolbar; workflow tab font only).
 
 - `docs/technical/briefs/codex-brief-library-draw-live-2026-10-19.md`:
 
-  Library develops once and draws live.
+  Library live drawing for developed and edited photos. Whole-grid
+  measurements and picture agreement are still open.
 
 - `docs/technical/briefs/codex-brief-raw-starting-exposure-zero-2026-10-18.md`:
 
-  RAW starting exposure.
+  Implemented zero RAW starting Exposure. Steve’s visual review and
+  Library-to-Grade picture agreement are still open.
 
 - `docs/technical/briefs/prerelease-remediation-plan-2026-10-24.md`:
 
@@ -1503,6 +1506,7 @@ menu wording, size label and Library toolbar; workflow tab font only).
   `predemosaic-round4.md` records the quieter fine-grain trial, the six-step
 
   luminance sweep, the native crops and the remaining hair and mark issues.
+  Reproduction needs the untracked Round 3 trial sources and staged crops.
 
 - `docs/technical/archive/briefs/denoise-experimental-grain-modes-2026-11-19.md`:
 

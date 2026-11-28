@@ -136,6 +136,14 @@ The highest measured process peak was **641.9 MiB** during the Canon finalist co
 
 ## Native crops and reproduction
 
+A clean checkout does not contain the Round 3 prerequisites. Recover
+`codebase/output/predemosaic-round3-2026-11-20/trial.py`, its imported local
+helpers, and the hash-checked staging windows before running Round 4. Check
+`cache/<tag>/raw.json` and its referenced arrays for each of `canon`, `sony`,
+`ordinary` and `atrium` under that same Round 3 directory. The tracked Round 4
+scripts alone cannot recreate these inputs. Reproduction remains open until
+the original prerequisites can be recovered and verified.
+
 The [review gallery][review] shows Off, Clean Grain, round 3, round 4 and the Canon-only DxO Standard at native dimensions. It includes the dark patches, floor, face, forehead, skirt, flame, hair, marks and atrium lights. The two Sony sections show hair, face detail and dark flats. Run [reproduce.sh][runner] from `codebase` with the local trial source and staged crop cache from [Round 3](predemosaic-round3.md) in place. The runner writes the final JSON, six-strength sweep and gallery to the [output folder][output], then checks continuity and crop dimensions. [Initial method screen][screen] · [Finalist ablations][finalists]
 
 [output]: ../../../../codebase/output/predemosaic-round4-2026-11-20/
