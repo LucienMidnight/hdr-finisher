@@ -1447,19 +1447,21 @@ class SessionRenderCache:
         edge = max(256, int(long_edge))
         geometry = adjustments.shared.geometry
         signature = geometry.model_dump_json()
-        with self._lock:
-            use_authored_sdr = (
-                kind == PreviewKind.SDR
-                and self.sdr_reference_image is not None
-                and adjustments.sdr.use_authored_base
-            )
-            proxy = self._one_proxy_locked(edge, use_authored_sdr, is_current=is_current, persist=persist_mips)
-            native = self.sdr_reference_image if use_authored_sdr else self.image
-        working_space = "linear-srgb" if use_authored_sdr else "acescg"
+        proxy, working_space, native, _ = self._geometry_input(
+            kind, edge, adjustments, is_current, persist=persist_mips
+        )
         fixed = apply_geometry(proxy, geometry, screen=getattr(self, "library_screen", False))
         if edge < max(native.shape[:2]):
             fixed = limit_geometry_overshoot(proxy, geometry, fixed)
         return downsample_image(fixed, edge), working_space, signature
+
+    def _geometry_input(self, kind, edge, adjustments, is_current, *, native=False, persist=True):
+        with self._lock:
+            authored = (kind == PreviewKind.SDR and self.sdr_reference_image is not None
+                        and adjustments.sdr.use_authored_base)
+            original = self.sdr_reference_image if authored else self.image
+            base = original if native else self._one_proxy_locked(edge, authored, is_current=is_current, persist=persist)
+            return base, "linear-srgb" if authored else "acescg", original, self._source_epoch
 
     def native_source_stream(
         self,
@@ -1529,21 +1531,13 @@ class SessionRenderCache:
         """
         edge = max(256, int(long_edge))
         geometry = adjustments.shared.geometry
-        source, sdr_reference = (self.image, self.sdr_reference_image) if native else self._proxies(edge, is_current=is_current)
-        use_authored_sdr = (
-            kind == PreviewKind.SDR
-            and sdr_reference is not None
-            and adjustments.sdr.use_authored_base
+        base, working_space, original, source_epoch = self._geometry_input(
+            kind, edge, adjustments, is_current, native=native
         )
-        base = sdr_reference if use_authored_sdr else source
-        working_space = "linear-srgb" if use_authored_sdr else "acescg"
-        with self._lock:
-            source_epoch = self._source_epoch
         output_width, output_height = geometry_output_dimensions(base.shape[1], base.shape[0], geometry)
         if not native and max(output_width, output_height) > edge:
             return None
 
-        original = self.sdr_reference_image if use_authored_sdr else self.image
         reduced = not native and edge < max(original.shape[:2])
 
         def read(y0: int, x0: int, y1: int, x1: int) -> np.ndarray:
@@ -1584,17 +1578,7 @@ class SessionRenderCache:
         signature = geometry.model_dump_json()
         halo = max(0, int(halo))
 
-        source, sdr_reference = self._proxies(edge, is_current=is_current)
-        use_authored_sdr = (
-            kind == PreviewKind.SDR
-            and sdr_reference is not None
-            and adjustments.sdr.use_authored_base
-        )
-        base = sdr_reference if use_authored_sdr else source
-        working_space = "linear-srgb" if use_authored_sdr else "acescg"
-
-        with self._lock:
-            source_epoch = self._source_epoch
+        base, working_space, native, source_epoch = self._geometry_input(kind, edge, adjustments, is_current)
 
         output_width, output_height = geometry_output_dimensions(base.shape[1], base.shape[0], geometry)
         if max(output_width, output_height) > edge:
@@ -1619,7 +1603,6 @@ class SessionRenderCache:
             range_cache=self._source_ranges,
             range_cache_key=(source_epoch, edge, working_space),
         )
-        native = self.sdr_reference_image if use_authored_sdr else self.image
         if edge < max(native.shape[:2]):
             tile = limit_geometry_overshoot(base, geometry, tile, haloed[:2])
         placement = {

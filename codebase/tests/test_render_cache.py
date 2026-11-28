@@ -1397,3 +1397,15 @@ def test_single_lane_proxy_does_not_build_the_other_authored_source(monkeypatch)
     np.testing.assert_array_equal(authored, plain)
     assert space == "linear-srgb"
     assert reduced == [.75, .25]
+
+    reduced.clear()
+    cache = SessionRenderCache(hdr, sdr, eager_peak_candidates=False)
+    tile, space, _, _ = cache.geometry_source_tile(PreviewKind.SDR, 256, grade, (2, 3, 19, 15))
+    assert space == "linear-srgb"
+    np.testing.assert_array_equal(tile, authored[3:15, 2:19])
+    assert reduced == [.25]
+    reduced.clear()
+    cache = SessionRenderCache(hdr, sdr, eager_peak_candidates=False)
+    _, _, read_window = cache.geometry_source_windows(PreviewKind.SDR, 256, grade)
+    np.testing.assert_array_equal(read_window(3, 2, 15, 19), tile)
+    assert reduced == [.25]
