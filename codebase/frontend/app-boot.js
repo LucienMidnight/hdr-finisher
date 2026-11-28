@@ -674,7 +674,7 @@ function bindEvents() {
     window.clearTimeout(lensSearchTimer);
     lensSearchTimer = window.setTimeout(loadLensProfiles, 250);
   });
-  els.applyRawSettings?.addEventListener("click", applyRawImportSettings);
+  els.applyRawSettings?.addEventListener("click", () => applyRawImportSettings({ includeLensDraft: true }));
   els.rawRemoveHotPixels?.addEventListener("change", applyRawImportSettings);
   els.rawEvenOutSpecks?.addEventListener("change", async () => {
     renderRawSpeckControls();
