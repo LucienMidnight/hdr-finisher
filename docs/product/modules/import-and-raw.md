@@ -1,3 +1,17 @@
+### November 29, 2026: shorter waits for Grade RAW changes
+
+Grade develops independent signed Bayer bands on the existing CPU workers.
+The bands include the same neighbouring sensor rows and are sized so all
+workers together use no more native scratch than one previous strip. The
+serial and parallel results match exactly. Lens-only changes can reuse an
+exact pre-lens image after the first change. The cache has no cost on a
+normal open and does not change DNG or active Edge colour work.
+
+Re-developing keeps the current HDR or SDR view. Cleanup Undo/Redo changes
+only cleanup, leaving any later Lensfun and Highlight Reconstruction
+choices alone. Automatic cleanup and highlight changes keep the applied
+Lensfun choice until the user selects Apply.
+
 ### November 26: faster CPU correction for camera DNGs
 
 On CPU fallback, GainMap reuses its horizontal interpolation and can update
