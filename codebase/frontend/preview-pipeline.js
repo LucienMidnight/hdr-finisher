@@ -1272,6 +1272,9 @@ async function renderGpuDraftForView(lane, request) {
     : state.previewGeneration[lane];
   const requestedGeometrySignature = geometrySignature();
   const sourceIdentity = gradeSourceIdentity(lane);
+  if (state.denoise[lane]?.controls.method === "micro_grain") {
+    clearStaleMicroGrainBackup(lane, sessionId, requestedGeometrySignature, sourceIdentity);
+  }
   const canvas = els.previewCanvas;
   const denoiseViewport = !allowInactive && !request.underlayerOnly && !roiCatchUp
     && nativeDenoiseViewport(lane) && Boolean(request.viewport)

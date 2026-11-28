@@ -400,3 +400,32 @@ test('Reset from Simple prepares and draws the Clean Grain defaults', async () =
   assert.equal(method, 'clean_grain');
   assert.deepEqual(h.calls.renders, ['hdr']);
 });
+
+test("Micro Grain stays on CPU for the rejected crop but uses GPU after Undo", async () => {
+  const h = harness();
+  const { state, context } = h;
+  state.activeWorkflow = "grade";
+  state.session.metadata = { extra: { micro_grain_bayer: true } };
+  state.session.source = { width: 1200, height: 800 };
+  state.denoise.hdr.controls.method = "micro_grain";
+  context.nativeDenoiseViewport = () => false;
+  let geometry = '{"crop":true}';
+  context.geometrySignature = () => geometry;
+  context.gradeSourceIdentity = () => "source";
+  const renderer = state.gpuPreview;
+  renderer.grainSourceKey = (...args) => JSON.stringify(args);
+  renderer.grainFailureCanRun = () => false;
+  const key = renderer.grainSourceKey("first", geometry, "source", 0, "micro_grain");
+  const runtime = state.denoiseRuntime.hdr;
+  runtime.microBackup = { key, reason: "unsupported_geometry" };
+  const analyses = [];
+  renderer.analyzeDenoiseProxy = async (...args) => { analyses.push(args[9].gradeGpuGrain); return true; };
+  assert.equal(await context.recalculateDenoise("hdr", { renderAfter: false }), false);
+  assert.deepEqual(analyses, []);
+  assert.equal(runtime.microBackup.key, key);
+
+  geometry = "{}";
+  assert.equal(await context.recalculateDenoise("hdr", { renderAfter: false }), true);
+  assert.equal(runtime.microBackup, null);
+  assert.deepEqual(analyses, [true]);
+});

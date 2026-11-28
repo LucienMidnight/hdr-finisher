@@ -4,6 +4,9 @@ The shared Local Adjustments eye is saved for both renditions. Turning
 Denoise on or off no longer resets it, including when a Denoise save is
 already in flight.
 
+Undoing a crop that sent Micro Grain to the CPU lets it use the GPU again
+when the restored source and geometry are eligible.
+
 ### November 27 - Denoise in HDR/SDR comparisons
 
 The inactive comparison pane now uses the backend's lane-specific denoised

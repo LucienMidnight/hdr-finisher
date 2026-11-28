@@ -733,6 +733,7 @@ test("a temporary Micro Grain failure retries the exact Fit frame without drawin
     renderDenoiseControls: noop, hidePreviewMessage: noop, requestAnimationFrame: noop,
   });
   vm.runInContext(frontendSource("preview-pipeline.js"), context);
+  vm.runInContext(declarations("clearStaleMicroGrainBackup"), context);
   assert.equal(await context.renderGpuDraftInner("hdr", { longEdge: 1600 }), true);
   assert.deepEqual(draws, [true, false, false]);
 });
