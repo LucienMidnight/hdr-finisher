@@ -212,8 +212,12 @@ function listGradingPresets(groupId) {
   if (!GRADING_PRESET_GROUPS.has(groupId)) throw new Error("Unknown grading preset group.");
   const directory = gradingPresetDirectory();
   return inGradingPresetOrder(async () => {
-    const filenames = (await fs.promises.readdir(directory))
-      .filter((filename) => filename.endsWith(".hdrf-grade.json")).slice(0, 500);
+    const filenames = (await fs.promises.readdir(directory)).filter((filename) => {
+      if (!filename.endsWith(".hdrf-grade.json")) return false;
+      const match = /^([a-z-]+)--[a-zA-Z0-9-]+--[0-9a-f]{12}\.hdrf-grade\.json$/.exec(filename);
+      // Preserve the read cap and still validate all candidates by payload.
+      return !match || !GRADING_PRESET_GROUPS.has(match[1]) || match[1] === groupId;
+    }).slice(0, 500);
     const presets = [];
     for (const filename of filenames) {
       try {
