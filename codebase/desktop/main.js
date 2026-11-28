@@ -884,7 +884,10 @@ function registerIpc() {
     return choosePhotoTransition(options.actionLabel);
   });
   handle("desktop:complete-photo-close", (allowed) => {
-    if (allowed !== true && mainWindow?.pendingCloseAfterSave) mainWindow.pendingCloseAfterSave = false;
+    if (allowed !== true) {
+      if (mainWindow?.pendingCloseAfterSave || mainWindow?.pendingSidecarClose) quitRequested = false;
+      if (mainWindow?.pendingCloseAfterSave) mainWindow.pendingCloseAfterSave = false;
+    }
     if (!mainWindow?.pendingSidecarClose) return false;
     mainWindow.pendingSidecarClose = false;
     if (allowed !== true) return false;
@@ -1364,7 +1367,11 @@ async function requestClose() {
       return false;
     },
   });
-  if (!allowed) return;
+  if (!allowed) {
+    // A Save command completes via IPC; Cancel has no later acknowledgement.
+    if (!mainWindow?.pendingCloseAfterSave) quitRequested = false;
+    return;
+  }
   if (quitRequested) beginShutdown();
   else {
     forceClose = true;
