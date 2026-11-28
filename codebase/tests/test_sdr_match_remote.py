@@ -9,6 +9,7 @@ with export (``verify_gpu_candidates`` measures that in the running app).
 from __future__ import annotations
 
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -17,7 +18,8 @@ import tifffile
 
 from hdr_finisher.adjustments import _acescg_luma, apply_adjustments
 from hdr_finisher.color_context import RenderColorContext
-from hdr_finisher.models import AdjustmentState, LocalAdjustment, PreviewKind
+from hdr_finisher.models import AdjustmentState, EditCommand, LocalAdjustment, PreviewKind
+from hdr_finisher.sessions import RevisionConflictError, SessionStore
 from hdr_finisher.sdr_match import (
     MATCH_SHOULDER_START,
     match_uncompressed_luma,
@@ -225,3 +227,47 @@ def test_invalid_page_results_fall_back_to_the_cpu_fit(failure: str) -> None:
         item.model_dump() for item in baseline.local_adjustments
     ]
     assert result.quality == baseline.quality and result.status == baseline.status
+
+
+def test_switching_photo_while_candidate_waits_abandons_match_without_cpu_restart(monkeypatch):
+    store = SessionStore()
+    session = store.create_session(FIXTURE, owns_source_path=False)
+    bridge = RemoteCandidateBridge()
+    bridge.FIRST_TIMEOUT_S = 30.0
+    timing = {}
+    def unexpected_cpu(*args, **kwargs):
+        pytest.fail("obsolete Match must not render CPU candidates")
+    monkeypatch.setattr("hdr_finisher.sdr_match.render_match_candidate", unexpected_cpu)
+    with ThreadPoolExecutor() as worker:
+        match = worker.submit(store.apply_sdr_match_action, session.session_id,
+                              expected_revision=session.edit_revision, candidate_bridge=bridge, timing=timing)
+        try:
+            assert bridge.next_job(5.0) is not None
+            store.clear()
+            with pytest.raises(KeyError):
+                match.result(timeout=2.0)
+        finally:
+            bridge.close()
+    assert "gpu_candidate_fallback" not in timing
+    assert bridge.closed
+
+
+def test_cpu_fit_checks_revision_between_candidates(monkeypatch):
+    store = SessionStore()
+    session = store.create_session(FIXTURE, owns_source_path=False)
+    sid, revision = session.session_id, session.edit_revision
+    from hdr_finisher.sdr_match import render_match_candidate
+    calls = 0
+    def supersede(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        assert calls == 1, "obsolete Match started another CPU candidate"
+        store.apply_edit_commands(sid, [EditCommand(expected_revision=revision,
+            command_type="set_global_adjustments", payload={"adjustments": session.adjustments.model_dump(mode="json")})])
+        return render_match_candidate(*args, **kwargs)
+    monkeypatch.setattr("hdr_finisher.sdr_match.render_match_candidate", supersede)
+    with pytest.raises(RevisionConflictError):
+        store.apply_sdr_match_action(sid, expected_revision=revision)
+    assert store.get(sid).edit_revision == revision + 1
+    assert calls == 1
+    store.clear()

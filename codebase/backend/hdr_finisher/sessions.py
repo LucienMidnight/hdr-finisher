@@ -791,10 +791,20 @@ class SessionStore:
             current_denoise = session.denoise.model_copy(deep=True)
             reference_white = session.hdr_reference_white_nits
             has_authored_sdr = session.sdr_reference_image is not None
+            is_grade = self._current is session
+
+        def check_current():
+            # The candidate bridge calls this while holding its condition.
+            # Read Grade's owner and revision without taking the store lock.
+            if is_grade and self._current is not session:
+                raise KeyError(f"Session '{session_id}' was not found.")
+            if session.edit_revision != expected_revision:
+                raise RevisionConflictError(expected_revision, session.edit_revision)
 
         if section == "whole" and has_authored_sdr and not authored_sdr_override_consent:
             raise EditCommandError("Replacing the authored SDR rendition requires explicit consent.")
 
+        check_current()
         source_started = perf_counter()
         source, reference = session.render_cache.source_pair(MATCH_ANALYSIS_EDGE)
         if timing is not None:
@@ -810,6 +820,7 @@ class SessionStore:
                 candidate_bridge=candidate_bridge,
                 section=section,
                 sdr_reference=reference if section != "whole" else None,
+                checkpoint=check_current,
             )
         except SDRMatchMaterializationError as exc:
             raise EditCommandError(str(exc)) from exc

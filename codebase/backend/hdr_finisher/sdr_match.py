@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from contextvars import ContextVar
 from contextlib import contextmanager
 from time import perf_counter
-from typing import Iterator, Literal
+from typing import Callable, Iterator, Literal
 
 import numpy as np
 
@@ -50,8 +50,18 @@ _MATCH_TIMING: ContextVar[dict[str, object] | None] = ContextVar("sdr_match_timi
 _MATCH_REMOTE: ContextVar[RemoteCandidateBridge | None] = ContextVar("sdr_match_remote", default=None)
 
 
+_MATCH_CHECKPOINT: ContextVar[Callable[[], None] | None] = ContextVar("sdr_match_checkpoint", default=None)
+
+
+def _check_current_match() -> None:
+    checkpoint = _MATCH_CHECKPOINT.get()
+    if checkpoint is not None:
+        checkpoint()
+
+
 @contextmanager
 def _match_stage(name: str) -> Iterator[None]:
+    _check_current_match()
     timing = _MATCH_TIMING.get()
     previous = timing.get("candidate_label") if timing is not None else None
     started = perf_counter()
@@ -127,6 +137,7 @@ def materialize_sdr_match(
     candidate_bridge: RemoteCandidateBridge | None = None,
     section: MatchSection = "whole",
     sdr_reference: np.ndarray | None = None,
+    checkpoint: Callable[[], None] | None = None,
 ) -> MaterializedSDRMatch:
     """Fit a temporary HDR target into normal, editable SDR controls.
 
@@ -137,6 +148,7 @@ def materialize_sdr_match(
     fit runs again on the CPU exactly as it does without a bridge.
     """
     timing_token = _MATCH_TIMING.set(timing)
+    checkpoint_token = _MATCH_CHECKPOINT.set(checkpoint)
     materialize_started = perf_counter()
     if timing is not None:
         timing.setdefault("stage_ms", {})
@@ -144,6 +156,7 @@ def materialize_sdr_match(
         timing["analysis_edge"] = MATCH_ANALYSIS_EDGE
 
     def run() -> MaterializedSDRMatch:
+        _check_current_match()
         return _materialize_sdr_match_impl(
             source,
             adjustments,
@@ -155,6 +168,7 @@ def materialize_sdr_match(
         )
 
     try:
+        _check_current_match()
         if reference_white_nits not in {100, 203}:
             raise SDRMatchMaterializationError("SDR Match requires the app-wide 100/203-nit reference convention.")
         if settled_hdr is not None and not np.isfinite(settled_hdr).all():
@@ -183,6 +197,8 @@ def materialize_sdr_match(
                 timing["candidate_renderer"] = "gpu"
             return result
         except (RemoteCandidateUnavailable, SDRMatchMaterializationError) as exc:
+            # A refusal of current work may fall back. Supersession must not.
+            _check_current_match()
             if timing is not None:
                 timing["gpu_candidate_fallback"] = str(exc)
                 timing["gpu_attempt_ms"] = round((perf_counter() - materialize_started) * 1000.0, 3)
@@ -205,6 +221,7 @@ def materialize_sdr_match(
             timing["materialize_total_ms"] = round((perf_counter() - materialize_started) * 1000.0, 3)
             timing.pop("candidate_label", None)
         _MATCH_TIMING.reset(timing_token)
+        _MATCH_CHECKPOINT.reset(checkpoint_token)
 
 
 def _materialize_sdr_match_impl(
@@ -559,6 +576,7 @@ def _render_candidate(
     local_adjustments: list[LocalAdjustment],
     source_pixel_scale: float,
 ) -> np.ndarray:
+    _check_current_match()
     timing = _MATCH_TIMING.get()
     label = str(timing.get("candidate_label") or "unclassified") if timing is not None else ""
     started = perf_counter()
@@ -593,7 +611,7 @@ def _render_remote_candidate(
     if bridge.locals_identity != id(local_adjustments):
         payload["local_adjustments"] = [item.model_dump(mode="json") for item in local_adjustments]
         bridge.locals_identity = id(local_adjustments)
-    candidate = bridge.render(payload, int(width), int(height))
+    candidate = bridge.render(payload, int(width), int(height), checkpoint=_MATCH_CHECKPOINT.get())
     timing = _MATCH_TIMING.get()
     if timing is not None and timing.get("verify_gpu_candidates"):
         reference = render_match_candidate(source, adjustments, local_adjustments, source_pixel_scale)
