@@ -36,6 +36,7 @@ from .models import (
     PreviewKind,
     PreviewSettings,
     RawImportSettings,
+    RawPixelCleanupSettings,
     RepairRecord,
     SdrMatchState,
     SessionPayload,
@@ -454,10 +455,10 @@ class SessionStore:
             developed.redo_history = current.redo_history
             developed.history_bytes = current.history_bytes
             if developed.raw_import_settings.pixel_cleanup != current.raw_import_settings.pixel_cleanup:
-                forward = EditCommand(expected_revision=current.edit_revision, command_type="set_raw_import_settings",
-                    payload={"settings": developed.raw_import_settings.model_dump(mode="json")})
-                inverse = EditCommand(expected_revision=current.edit_revision, command_type="set_raw_import_settings",
-                    payload={"settings": current.raw_import_settings.model_dump(mode="json")})
+                forward = EditCommand(expected_revision=current.edit_revision, command_type="set_raw_pixel_cleanup",
+                    payload={"pixel_cleanup": developed.raw_import_settings.pixel_cleanup.model_dump(mode="json")})
+                inverse = EditCommand(expected_revision=current.edit_revision, command_type="set_raw_pixel_cleanup",
+                    payload={"pixel_cleanup": current.raw_import_settings.pixel_cleanup.model_dump(mode="json")})
                 entry = HistoryEntry(forward=forward, inverse=inverse,
                     byte_size=len(json.dumps([forward.model_dump(mode="json"), inverse.model_dump(mode="json")]).encode()))
                 developed.undo_history = [*current.undo_history, entry]
@@ -598,7 +599,7 @@ class SessionStore:
             session = self.get(session_id)
             history = session.undo_history if commands and commands[0].command_type == "undo" else session.redo_history
             raw_history = bool(commands and commands[0].command_type in {"undo", "redo"} and history
-                and history[-1].forward.command_type == "set_raw_import_settings")
+                and history[-1].forward.command_type == "set_raw_pixel_cleanup")
         if raw_history:
             if len(commands) != 1:
                 raise EditCommandError("RAW development history must be applied one step at a time.")
@@ -934,9 +935,10 @@ class SessionStore:
         command_type = command.command_type
         payload = command.payload
 
-        if command_type == "set_raw_import_settings":
+        if command_type == "set_raw_pixel_cleanup":
             previous = session.raw_import_settings
-            settings = RawImportSettings.model_validate(payload.get("settings"))
+            cleanup = RawPixelCleanupSettings.model_validate(payload.get("pixel_cleanup"))
+            settings = previous.model_copy(update={"pixel_cleanup": cleanup})
             image, source, metadata, analysis, reference = load_image(session.source_path,
                 overrides=session.interpretation_override.model_dump(mode="json"), raw_import_settings=settings,
                 retained_session_bytes=self._retained_session_bytes(), hdr_reference_white_nits=session.hdr_reference_white_nits)
@@ -965,7 +967,7 @@ class SessionStore:
             if session.adjustments.hdr.highlight_compression_peak_measurement != "manual":
                 session._sync_highlight_source_peaks()
             return EditCommand(expected_revision=current_revision, command_type=command_type,
-                payload={"settings": previous.model_dump(mode="json")})
+                payload={"pixel_cleanup": previous.pixel_cleanup.model_dump(mode="json")})
 
         if command_type == "replace_document":
             previous = session.edit_document()
