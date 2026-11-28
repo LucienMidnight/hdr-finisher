@@ -919,6 +919,35 @@ class SessionRenderCache:
             raise StaleRender("The Denoise measurement source changed.")
         return model
 
+    def proxy_denoise_filter(self, adjustments, edge, controls, *, epoch, usage, is_current=None):
+        """Resolve Denoise after geometry on an already bounded CPU proxy."""
+        from .denoise_adaptive import _BLOCK, AdaptiveControls, estimate_adaptive_model, resolve_adaptive
+
+        recipe = AdaptiveControls(**controls.model_dump())
+        if recipe.method == "micro_grain":
+            # A scene proxy has no Bayer mosaic. Use the same reduced recipe
+            # as the quick Grade picture, without starting native RAW work.
+            recipe = AdaptiveControls(amount=.75, luminance=.4 * recipe.micro_luminance,
+                                      color_noise=.8 * recipe.micro_color, detail_recovery=recipe.micro_detail)
+        if recipe.amount <= 0 or not (recipe.luminance or recipe.color_noise):
+            return None
+
+        def filter_source(pixels, authored):
+            # Without one complete calibration block the proxy carries no
+            # reliable noise measurement. Keep the tiny picture as it is.
+            if min(pixels.shape[:2]) < _BLOCK:
+                return pixels
+            model = self.cpu_denoise_model(
+                epoch=epoch, authored=authored, geometry=adjustments.shared.geometry,
+                size=pixels.shape[:2], processing_size=edge,
+                measure=lambda: estimate_adaptive_model(pixels), usage=usage,
+            )
+            if is_current is not None and not is_current():
+                raise StaleRender("A newer adjustment replaced this render.")
+            return resolve_adaptive(pixels, model, recipe)
+
+        return filter_source
+
     def _micro_preview_key(self, frame, controls, edge, epoch):
         from .denoise_micro_grain import preparation_key
 
@@ -1695,7 +1724,7 @@ class SessionRenderCache:
             self._rebalance_locked()
         return result
 
-    def hsl_stage_input(self, adjustments: AdjustmentState, edge: int, lane: PreviewKind):
+    def hsl_stage_input(self, adjustments: AdjustmentState, edge: int, lane: PreviewKind, *, denoise_controls=None):
         from .hsl_sampling import capture_stage_input, stage_input_signature
         lane = PreviewKind(lane)
         with self._lock:
@@ -1703,15 +1732,18 @@ class SessionRenderCache:
             context = self.color_context
             key = (epoch, edge, lane.value, repr(context.cache_key),
                    adjustments.shared.geometry.model_dump_json(),
-                   json.dumps(stage_input_signature(adjustments, lane), separators=(",", ":")))
+                   json.dumps(stage_input_signature(adjustments, lane), separators=(",", ":")),
+                   denoise_controls.model_dump_json() if denoise_controls is not None else None)
             cached = self._hsl_inputs.get(key)
             if cached is not None:
                 self._touch_ram_locked('_hsl_inputs', key)
                 return cached
             source, reference = self._proxies_locked(edge)
             scale = min(1.0, edge / max(self.image.shape[:2]))
+        source_filter = (self.proxy_denoise_filter(adjustments, edge, denoise_controls, epoch=epoch, usage="HSL sampling")
+                         if denoise_controls is not None else None)
         pixels = capture_stage_input(source, adjustments, lane, reference=reference,
-                                     color_context=context, source_pixel_scale=scale)
+                                     color_context=context, source_pixel_scale=scale, source_filter=source_filter)
         pixels.setflags(write=False)
         with self._lock:
             if epoch == self._source_epoch:
@@ -2056,19 +2088,9 @@ class SessionRenderCache:
                 scope_source=scope_source,
             )
             from .grain_work import render_work
-            source_filter = None
-            if denoise_controls is not None:
-                from .denoise_adaptive import AdaptiveControls, estimate_adaptive_model, resolve_adaptive
-
-                def source_filter(pixels, authored):
-                    model = self.cpu_denoise_model(
-                        epoch=source_epoch, authored=authored, geometry=adjustments.shared.geometry,
-                        size=pixels.shape[:2], processing_size=edge,
-                        measure=lambda: estimate_adaptive_model(pixels), usage="CPU preview",
-                    )
-                    if is_current is not None and not is_current():
-                        raise StaleRender("A newer adjustment replaced this render.")
-                    return resolve_adaptive(pixels, model, AdaptiveControls(**denoise_controls.model_dump()))
+            source_filter = (self.proxy_denoise_filter(adjustments, edge, denoise_controls, epoch=source_epoch,
+                                                       usage="CPU preview", is_current=is_current)
+                             if denoise_controls is not None else None)
 
             scale = min(1.0, edge / max(self.image.shape[:2]))
             with render_work(is_current):

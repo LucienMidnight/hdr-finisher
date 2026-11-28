@@ -10,8 +10,8 @@
 //   - the picture drawn from kept tiles is the picture a fresh reconstruction
 //     draws, to the pixel;
 //   - a Denoise control, a pan to a new place and a geometry change each
-//     reconstruct, so a kept tile never stands in for a stale one, and a
-//     changed Denoise state keeps nothing until a second pass draws it;
+//     reconstruct, so a kept tile never stands in for a stale one;
+//   - the first exact visible picture seeds tiles for an immediate off/on;
 //   - a new session keeps nothing, and the kept bytes are reported.
 
 const { chromium } = require("playwright");
@@ -98,6 +98,7 @@ function assert(condition, message) {
         .filter((stage) => stage.stage === "tiled-render" && (stage.denoiseTileResolves > 0 || stage.denoiseTileHits > 0));
       return {
         passes: drawn.length,
+        first: drawn.length ? { hits: drawn[0].denoiseTileHits, resolves: drawn[0].denoiseTileResolves } : null,
         resolves: drawn.reduce((sum, stage) => sum + stage.denoiseTileResolves, 0),
         hits: drawn.reduce((sum, stage) => sum + stage.denoiseTileHits, 0),
         durations: drawn.map((stage) => Math.round(stage.durationMs)),
@@ -117,7 +118,8 @@ function assert(condition, message) {
       await settle();
     };
 
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
+      await commitDenoiseControl("method", "standard");
       const group = document.querySelector(".denoise-group .group-toggle");
       if (group.getAttribute("aria-expanded") !== "true") group.click();
       const amount = document.querySelector("#denoise-amount");
@@ -175,11 +177,22 @@ function assert(condition, message) {
     });
     await settle();
     const controlled = await passes(mark);
-    assert(controlled.resolves > 0 && controlled.hits === 0,
+    assert(controlled.first?.resolves > 0 && controlled.first.hits === 0,
       `A Denoise Amount change drew stale tiles: ${JSON.stringify(controlled)}`);
-    assert(controlled.kept === 0, `A Denoise Amount change kept tiles for a state drawn once: ${JSON.stringify(controlled)}`);
-    const weaker = await difference(fromKept, await capture());
+    assert(controlled.kept > 0, `The exact Denoise Amount change did not seed its tiles: ${JSON.stringify(controlled)}`);
+    const atNewStrength = await capture();
+    const weaker = await difference(fromKept, atNewStrength);
     assert(weaker.max > 0, "A Denoise Amount change did not change the picture.");
+
+    await page.evaluate(() => setDenoiseEnabled(false));
+    await settle();
+    mark = await stageCount();
+    await page.evaluate(() => setDenoiseEnabled(true));
+    await settle();
+    const reenabled = await passes(mark);
+    assert(reenabled.hits > 0 && reenabled.resolves === 0,
+      `A warm eye toggle reconstructed Denoise again: ${JSON.stringify(reenabled)}`);
+    assert.equal((await difference(atNewStrength, await capture())).max, 0, "Warm Denoise restored different pixels.");
 
     // A pan to a part of the picture not seen before.
     mark = await stageCount();
@@ -206,14 +219,14 @@ function assert(condition, message) {
     await page.click("#zoom-actual");
     await settle();
     const straightened = await passes(mark);
-    assert(straightened.resolves > 0 && straightened.hits === 0,
+    assert(straightened.first?.resolves > 0 && straightened.first.hits === 0,
       `A straighten was drawn from tiles kept before it: ${JSON.stringify(straightened)}`);
 
     await page.evaluate(() => state.gpuPreview.resetSession(state.session.session_id));
     assert(await page.evaluate(() => state.gpuPreview.denoiseTiles.size) === 0, "A session reset kept denoised tiles.");
 
     assert(!pageErrors.length, "Page errors: " + pageErrors.join("; "));
-    console.log(JSON.stringify({ first, graded, fresh, controlled, panned, regraded, straightened }));
+    console.log(JSON.stringify({ first, graded, fresh, controlled, reenabled, panned, regraded, straightened }));
     console.log(`Denoise tile cache: an Exposure edit reused ${graded.hits} tile(s) and reconstructed none, `
       + `identical to a fresh reconstruction; ${(first.keptBytes / 1048576).toFixed(0)} MiB kept.`);
   } finally {

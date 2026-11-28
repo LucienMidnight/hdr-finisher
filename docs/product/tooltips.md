@@ -543,7 +543,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| option.title | unavailable | dynamic expression | codebase/frontend/denoise-ui.js:149 · [source](../../codebase/frontend/denoise-ui.js#L149) |
+| option.title | unavailable | dynamic expression | codebase/frontend/denoise-ui.js:164 · [source](../../codebase/frontend/denoise-ui.js#L164) |
 
 ### geometry tools
 
@@ -597,13 +597,13 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | Show selection | Show where the active selection applies. Stronger overlay means more coverage. | fixed | codebase/frontend/hsl-panel.js:51 · [source](../../codebase/frontend/hsl-panel.js#L51) |
 | input.dataset.tooltip | hslSliderTips[key] | dynamic expression | codebase/frontend/hsl-panel.js:59 · [source](../../codebase/frontend/hsl-panel.js#L59) |
 | hslSliderTips — text used by dynamic tooltips | { width: 'Widen the band of colours that get the full adjustment.', feather: 'Higher values blend the adjustment into more neighbouring hues.', edge_feather: 'Higher values spread the fade farther across the photo at selection edges.', edge: 'Negative values shrink selected areas. Positive values grow them.', edge_detail: 'Higher values follow light and dark edges more closely. Lower values smooth over texture.', hue: 'Shift selected colours around the wheel. Positive and negative values turn in opposite directions.', saturation: 'Raise to make selected colours richer. Lower to mute them.', luminance: 'Raise to brighten selected colours. Lower to darken them.', uniformity: 'Raise to pull selected colours closer to the middle of their hue range.', opacity: 'Raise to apply more of the adjustment. Zero turns its effect off.', } | dynamic supporting definition | codebase/frontend/hsl-panel.js:24 · [source](../../codebase/frontend/hsl-panel.js#L24) |
-| button aria-label | global?&#96;${ch.name} channel&#96;:&#96;${ch.name} quick start&#96; | dynamic expression | codebase/frontend/hsl-panel.js:202 · [source](../../codebase/frontend/hsl-panel.js#L202) |
-| button.dataset.tooltip | global ? ch.kind==='all' ? 'Adjust all colours together.' : &#96;Adjust the ${ch.name.toLowerCase()} colour band.&#96; : &#96;Use ${ch.name.toLowerCase()} as a starting colour for Pick, Add or Subtract.&#96; | dynamic expression | codebase/frontend/hsl-panel.js:206 · [source](../../codebase/frontend/hsl-panel.js#L206) |
-| b.dataset.tooltip | Edit this custom colour selection. | fixed | codebase/frontend/hsl-panel.js:217 · [source](../../codebase/frontend/hsl-panel.js#L217) |
-| add.dataset.tooltip | add.disabled?'All four Custom channels are in use.':'Create a separate channel for colours you pick.' | dynamic expression | codebase/frontend/hsl-panel.js:219 · [source](../../codebase/frontend/hsl-panel.js#L219) |
-| group.dataset.tooltip | handleTips[kind.replace(/-?1$/, '')] | dynamic expression | codebase/frontend/hsl-panel.js:260 · [source](../../codebase/frontend/hsl-panel.js#L260) |
-| handleTips — text used by dynamic tooltips | { move: 'Drag to move the whole band to another colour.', edge: 'Drag to widen or narrow the band of fully selected colours.', feather: 'Drag to change how far the selection fades into nearby hues.', target: 'Drag to shift the selected colours toward this hue.', } | dynamic supporting definition | codebase/frontend/hsl-panel.js:253 · [source](../../codebase/frontend/hsl-panel.js#L253) |
-| target — text used by dynamic tooltips | event.target.closest('[data-hsl-handle]') | dynamic supporting definition | codebase/frontend/hsl-panel.js:292 · [source](../../codebase/frontend/hsl-panel.js#L292) |
+| button aria-label | global?&#96;${ch.name} channel&#96;:&#96;${ch.name} quick start&#96; | dynamic expression | codebase/frontend/hsl-panel.js:212 · [source](../../codebase/frontend/hsl-panel.js#L212) |
+| button.dataset.tooltip | global ? ch.kind==='all' ? 'Adjust all colours together.' : &#96;Adjust the ${ch.name.toLowerCase()} colour band.&#96; : &#96;Use ${ch.name.toLowerCase()} as a starting colour for Pick, Add or Subtract.&#96; | dynamic expression | codebase/frontend/hsl-panel.js:216 · [source](../../codebase/frontend/hsl-panel.js#L216) |
+| b.dataset.tooltip | Edit this custom colour selection. | fixed | codebase/frontend/hsl-panel.js:227 · [source](../../codebase/frontend/hsl-panel.js#L227) |
+| add.dataset.tooltip | add.disabled?'All four Custom channels are in use.':'Create a separate channel for colours you pick.' | dynamic expression | codebase/frontend/hsl-panel.js:229 · [source](../../codebase/frontend/hsl-panel.js#L229) |
+| group.dataset.tooltip | handleTips[kind.replace(/-?1$/, '')] | dynamic expression | codebase/frontend/hsl-panel.js:270 · [source](../../codebase/frontend/hsl-panel.js#L270) |
+| handleTips — text used by dynamic tooltips | { move: 'Drag to move the whole band to another colour.', edge: 'Drag to widen or narrow the band of fully selected colours.', feather: 'Drag to change how far the selection fades into nearby hues.', target: 'Drag to shift the selected colours toward this hue.', } | dynamic supporting definition | codebase/frontend/hsl-panel.js:263 · [source](../../codebase/frontend/hsl-panel.js#L263) |
+| target — text used by dynamic tooltips | event.target.closest('[data-hsl-handle]') | dynamic supporting definition | codebase/frontend/hsl-panel.js:302 · [source](../../codebase/frontend/hsl-panel.js#L302) |
 
 ### sdr match ui
 

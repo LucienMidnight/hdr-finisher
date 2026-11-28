@@ -1,3 +1,25 @@
+function toggleSectionBypass(button) {
+  const path = resolveAdjustmentPath(button.dataset.sectionPath);
+  setValueByPath(state.adjustments, path, getValueByPath(state.adjustments, path) === false);
+  // A bypassed tool hides its overlays and handles on the picture.
+  renderVignetteCenter();
+  renderLocalMaskOverlay();
+  if (path.startsWith("shared.")) {
+    // The Local Adjustments eye belongs to both renditions and is saved
+    // before another edit command can reload the document.
+    markGlobalEditDirty();
+    invalidatePreview("hdr", { local: true });
+    invalidatePreview("sdr", { local: true });
+    renderControlState();
+    debouncePreview(state.currentView);
+    void syncGlobalEditState();
+    return;
+  }
+  invalidatePreview(path.startsWith("sdr.") ? "sdr" : "hdr");
+  renderControlState();
+  debouncePreview(path.startsWith("sdr.") ? "sdr" : "hdr");
+}
+
 async function boot() {
   initializeControlPanel();
   initializeHslPanels();
@@ -1016,24 +1038,7 @@ function bindEvents() {
   bindPerspectiveEditor();
   bindVignetteCenter();
   els.sectionBypasses.forEach((button) => {
-    button.addEventListener("click", () => {
-      const path = resolveAdjustmentPath(button.dataset.sectionPath);
-      setValueByPath(state.adjustments, path, getValueByPath(state.adjustments, path) === false);
-      // A bypassed tool hides its overlays and handles on the picture.
-      renderVignetteCenter();
-      renderLocalMaskOverlay();
-      if (path.startsWith("shared.")) {
-        // The Local Adjustments eye belongs to both renditions.
-        invalidatePreview("hdr", { local: true });
-        invalidatePreview("sdr", { local: true });
-        renderControlState();
-        debouncePreview(state.currentView);
-        return;
-      }
-      invalidatePreview(path.startsWith("sdr.") ? "sdr" : "hdr");
-      renderControlState();
-      debouncePreview(path.startsWith("sdr.") ? "sdr" : "hdr");
-    });
+    button.addEventListener("click", () => toggleSectionBypass(button));
   });
 
   els.zoomFit.addEventListener("click", () => setZoomMode("fit"));

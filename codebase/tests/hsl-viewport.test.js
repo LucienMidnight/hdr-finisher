@@ -60,7 +60,7 @@ test('selection retains the last overlay until its replacement decodes and ignor
       return new Promise(resolve => { deliver = resolve; });
     }, hslPlaceOverlay() {},
     hslNotice: (_ui, message) => assert.fail(message) });
-  vm.runInContext(declarations('hslDownstreamKeys', 'hslGlobalSelectionKey', 'stablePreviewJson', 'renderHslPanels', 'hslSelection', 'hslDrainSelection', 'hslRenderSelection', 'hslClearSelection'), context);
+  vm.runInContext(declarations('hslDownstreamKeys', 'hslGlobalDenoiseControls', 'hslGlobalSelectionKey', 'refreshHslSelection', 'stablePreviewJson', 'renderHslPanels', 'hslSelection', 'hslDrainSelection', 'hslRenderSelection', 'hslClearSelection'), context);
   const first = context.hslSelection(ui);
   assert.equal(active, previous);
   deliver({ selection_overlay: 'valid-png' });

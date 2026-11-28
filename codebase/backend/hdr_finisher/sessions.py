@@ -45,7 +45,7 @@ from .models import (
     SourceReference,
 )
 from .raw_import import RAW_EXTENSIONS, raw_apply_matches
-from .render_cache import SessionRenderCache, SourceMipIdentity, default_source_mip_store
+from .render_cache import SessionRenderCache, SourceMipIdentity, StaleRender, default_source_mip_store
 from .source_luminance import describe_source_luminance
 from .sdr_match import MATCH_ANALYSIS_EDGE, MatchSection, SDRMatchMaterializationError, materialize_sdr_match
 from .sdr_match_remote import RemoteCandidateBridge
@@ -792,6 +792,7 @@ class SessionStore:
             reference_white = session.hdr_reference_white_nits
             has_authored_sdr = session.sdr_reference_image is not None
             is_grade = self._current is session
+            source_epoch = session.render_cache.source_epoch
 
         def check_current():
             # The candidate bridge calls this while holding its condition.
@@ -809,6 +810,16 @@ class SessionStore:
         source, reference = session.render_cache.source_pair(MATCH_ANALYSIS_EDGE)
         if timing is not None:
             timing["source_proxy_ms"] = round((perf_counter() - source_started) * 1000.0, 3)
+        source_filter = None
+        if section == "whole" and current_denoise.hdr.enabled:
+            from .denoise_micro_grain import unavailable_reason
+
+            controls = current_denoise.hdr.controls
+            if controls.method != "micro_grain" or not unavailable_reason(session, check_source=False):
+                source_filter = session.render_cache.proxy_denoise_filter(
+                    current_adjustments, MATCH_ANALYSIS_EDGE, controls, epoch=source_epoch, usage="SDR Match",
+                    is_current=lambda: session.edit_revision == expected_revision,
+                )
         try:
             materialized = materialize_sdr_match(
                 source,
@@ -821,7 +832,12 @@ class SessionStore:
                 section=section,
                 sdr_reference=reference if section != "whole" else None,
                 checkpoint=check_current,
+                source_filter=source_filter,
             )
+        except StaleRender as exc:
+            if session.edit_revision != expected_revision:
+                raise RevisionConflictError(expected_revision, session.edit_revision) from exc
+            raise EditCommandError("The source changed during SDR Match. Try again.") from exc
         except SDRMatchMaterializationError as exc:
             raise EditCommandError(str(exc)) from exc
 

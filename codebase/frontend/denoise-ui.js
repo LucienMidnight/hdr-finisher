@@ -62,6 +62,20 @@ function useMicroGrainCpu(lane, error, action) {
   if (lane === state.currentView) renderDenoiseControls();
 }
 
+function clearStaleMicroGrainBackup(lane, sessionId, geometry, sourceIdentity) {
+  const runtime = state.denoiseRuntime[lane];
+  const key = runtime?.microBackup?.key;
+  const renderer = state.gpuPreview;
+  // An unkeyed refusal is renderer-wide, not a rejection of this geometry.
+  if (!key || !renderer?.available) return;
+  const currentKey = renderer.grainSourceKey(sessionId, geometry, sourceIdentity,
+    state.repairSourceGeneration || 0, "micro_grain");
+  if (key !== currentKey) {
+    runtime.microBackup = null;
+    runtime.dirty = true;
+  }
+}
+
 function currentGrainFrame(lane) {
   const frame = state.acceptedPresentation;
   const route = frame?.grainRoute;
@@ -131,6 +145,7 @@ async function trackGrainCpuWork(lane, method, run) {
 
 function renderDenoiseControls() {
   if (!els.denoiseBypass) return;
+  if (typeof refreshHslSelection === "function") refreshHslSelection();
   const lane = state.currentView;
   const settings = state.denoise[lane];
   const runtime = state.denoiseRuntime[lane];
@@ -524,6 +539,7 @@ async function recalculateDenoiseForView(lane, options) {
     }
     return false;
   }
+  if (method === "micro_grain") clearStaleMicroGrainBackup(lane, sessionId, geometrySignature(), sourceIdentity);
   if (method === "micro_grain" && runtime.microBackup && runtime.microBackup.key
     && state.gpuPreview.grainFailureCanRun(runtime.microBackup.key)) {
     runtime.microBackup = null;

@@ -183,3 +183,53 @@ test("Before and uncached lane peeks cancel the underlayer before starting work"
   await context.peekOtherLane();
   assert.deepEqual(calls, ["cancel", "before", "cancel", "other lane"]);
 });
+
+for (const unlink of [false, true]) {
+  test(`the shared Local eye stays off through Denoise acknowledgements (SDR unlink: ${unlink})`, async () => {
+    const { declarations } = require("./frontend-source.js");
+    const adjustment = enabled => ({ shared: { local_adjustments_enabled: enabled }, sdr: { linked_to_hdr: true } });
+    const state = { currentView: "hdr", session: { session_id: "photo" },
+      adjustments: adjustment(true), editRevision: 1, globalEditGeneration: 0 };
+    let saved = adjustment(true);
+    let finishFirst;
+    let requestStarted;
+    const started = new Promise(resolve => { requestStarted = resolve; });
+    const sent = [];
+    const redraw = [];
+    const noop = () => {};
+    const context = vm.createContext({ state, console, window: {}, status: { get: () => null, post: noop },
+      resolveAdjustmentPath: path => path, renderVignetteCenter: noop, renderLocalMaskOverlay: noop,
+      renderControlState: noop, syncProjectBadge: noop, updateExportAvailability: noop,
+      geometryDraftActive: () => false, geometrySignature: () => "{}", invalidatePreview: noop, resetRepairSource: noop,
+      recordAcknowledgedLocals: noop, debouncePreview: () => redraw.push(state.adjustments.shared.local_adjustments_enabled),
+      renderLocalAdjustments: () => redraw.push(state.adjustments.shared.local_adjustments_enabled),
+      safeJson: response => response.body,
+      fetch: async (_url, request) => {
+        const [command] = JSON.parse(request.body).commands;
+        sent.push(command.command_type);
+        if (sent.length === 1) {
+          await new Promise(resolve => { finishFirst = resolve; requestStarted(); });
+          if (unlink) saved.sdr.linked_to_hdr = false;
+        }
+        if (command.command_type === "set_global_adjustments") saved = command.payload.adjustments;
+        return { ok: true, body: { revision: command.expected_revision + 1,
+          document: { global_adjustments: structuredClone(saved) } } };
+      },
+    });
+    vm.runInContext(declarations("toggleSectionBypass", "getValueByPath", "setValueByPath", "markGlobalEditDirty",
+      "syncGlobalEditState", "queueEditCommand", "stablePreviewJson"), context);
+    const earlier = context.queueEditCommand("set_denoise_settings", {});
+    await started;
+    context.toggleSectionBypass({ dataset: { sectionPath: "shared.local_adjustments_enabled" } });
+    const later = context.queueEditCommand("set_denoise_settings", {});
+    finishFirst();
+    assert.equal(await earlier, true);
+    assert.equal(await later, true);
+    assert.deepEqual(sent, ["set_denoise_settings", "set_global_adjustments", "set_denoise_settings"]);
+    assert.equal(saved.shared.local_adjustments_enabled, false);
+    assert.equal(state.adjustments.shared.local_adjustments_enabled, false);
+    assert.equal(saved.sdr.linked_to_hdr, !unlink);
+    assert.equal(state.adjustments.sdr.linked_to_hdr, !unlink);
+    assert.ok(redraw.length > 0 && redraw.every(enabled => enabled === false));
+  });
+}

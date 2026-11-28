@@ -2635,6 +2635,8 @@ def hsl_sample(session_id: str, request: HSLSampleRequest):
     _guard_preview_resources(session, request.long_edge)
     try:
         return sample_stage(session.render_cache, request)
+    except StaleRender as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

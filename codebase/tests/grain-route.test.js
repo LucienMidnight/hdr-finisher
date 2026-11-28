@@ -522,3 +522,33 @@ test("replacing a tiled frame makes its mask tiles reclaimable without new GPU g
   renderer.acceptGrainMemorySample(sample);
   assert.deepEqual(destroyed, ["visible"]);
 });
+
+test("moderate reclaim keeps only the most recent matching Clean Grain Fit while bypassed", () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) {
+    vm.runInContext(frontendSource(name), context);
+  }
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  renderer.fineGrainReduced = new Map();
+  renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 1000 });
+  renderer.memoryBudgetBytes = () => 1000;
+  mockGpuMemorySnapshot(renderer, () => renderer.gpuAllocator.usedBytes() - renderer.pendingGpuRetireBytes);
+  const selector = renderer.denoiseSourceSelector = {
+    selected: "original", original: null,
+    controls: { method: "clean_grain", cleanSplotches: true },
+    cache: { grain: { gpu: true, fitKey: "photo" } },
+  };
+  const released = [];
+  const put = (width, suffix = "") => {
+    const sourceFrame = { width, height: width, workingSpace: "acescg" };
+    const key = renderer.reducedGrainKey(sourceFrame, selector) + suffix;
+    renderer.fineGrainReduced.set(key, { sourceFrame });
+    renderer.gpuAllocator.register({ kind: "fine-grain-reduced", key, bytes: 100, evict: () => released.push(key) });
+    return key;
+  };
+  const older = put(240), committed = put(320), stale = put(480, "|old-controls");
+  renderer.reclaimGrainResources({ ...renderer.grainMemorySnapshot(), pressure_level: "moderate" });
+  assert.deepEqual(released, [older, stale]);
+  renderer.reclaimGrainResources(renderer.grainMemorySnapshot(980));
+  assert.deepEqual(released, [older, stale, committed]);
+});

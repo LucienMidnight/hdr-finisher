@@ -4633,10 +4633,9 @@
       // the tile (or the frame ends first), so a kept tile is exactly what the
       // whole frame would give. Show noise and measurement passes reconstruct.
       //
-      // Tiles are kept for one Denoise state at a time, and only from the
-      // second pass that draws it: a Denoise control drag, a geometry edit or a
-      // new zoom level changes the state every pass, and keeping a set of tiles
-      // for each would fill the budget with tiles nothing will read again.
+      // Keep the first exact viewport, including the picture an eye toggle
+      // will park. Transient draws still need a second use of the same state
+      // before keeping tiles, so moving controls cannot churn the cache.
       const gpuGrain = adaptiveDenoise && denoiseSelector.cache.grain?.gpu;
       const colourMargin = gpuGrain ? cleanGrainMargin(denoiseControls) : 0;
       const micro = adaptiveDenoise && denoiseSelector.cache.grain?.micro && !options.microQuick;
@@ -4656,7 +4655,9 @@
         )).map(([key]) => key));
         this.denoiseTileIdentity = denoiseTileIdentity;
       }
-      const denoiseTilePrefix = denoiseStateSeen || cacheGrainEndpoints || micro ? denoiseTileIdentity : null;
+      const primeDenoiseTiles = options.primeDenoiseTiles && !options.quickCpuGrain && !options.microQuick;
+      const denoiseTilePrefix = denoiseStateSeen || cacheGrainEndpoints || micro || primeDenoiseTiles
+        ? denoiseTileIdentity : null;
       const denoiseHeld = proxy.region || { x: 0, y: 0, width: proxy.width, height: proxy.height };
       const denoiseTileKey = (region) => {
         if (!denoiseTilePrefix) return null;
@@ -6265,6 +6266,8 @@
           allowPlaceholder: true,
           panPass: sourceOptions?.panPass,
           boundedPresentation: sourceOptions?.boundedPresentation,
+          primeDenoiseTiles: sourceOptions?.gradePreview && sourceOptions.boundedPresentation && sourceOptions.viewport
+            && sourceOptions.tier !== "interactive" && !sourceOptions.coarse && !sourceOptions.roiCatchUp,
           underlayerOnly: sourceOptions?.underlayerOnly,
           backendLumaMasks: region?.backendLumaMasks,
           nativeGeometryViewport: sourceOptions?.nativeGeometryViewport,
@@ -7445,11 +7448,19 @@
       const activeGrainSelector = selector?.selected === "resolved" && selector.cache?.grain?.gpu ? selector : null;
       const activeClean = activeGrainSelector?.controls?.method === "clean_grain";
       const reducedKey = activeGrainSelector?.original ? this.reducedGrainKey(selector.original, selector) : null;
+      // An ordinary eye-off comparison parks one committed Clean Grain Fit
+      // picture. Real admission requests and critical pressure can evict it.
+      const parkedClean = protectActive && selector?.selected === "original"
+        && selector.cache?.grain?.gpu && selector.controls?.method === "clean_grain";
+      const parkedCurrent = parkedClean && selector.original ? this.reducedGrainKey(selector.original, selector) : null;
+      const parkedKey = parkedClean && (this.fineGrainReduced?.has(parkedCurrent) ? parkedCurrent
+        : [...(this.fineGrainReduced || [])].findLast(([key, entry]) =>
+          entry.sourceFrame && key === this.reducedGrainKey(entry.sourceFrame, selector))?.[0]);
       const activeGlow = this.lensGlowTileFrameKey && this.lensGlowTileFrameKey === this.presentedLensGlowTileFrameKey;
       const entries = [], activeGrain = [], presentedMasks = [];
       for (const entry of allocator?.entries.values() || []) {
         if (entry.kind === "mask-tile" && this.presentedMaskKeys?.has(entry.key)) presentedMasks.push(entry);
-        else if (entry.kind === "grain-preview-layer" || (entry.kind === "fine-grain-reduced" && (entry.key === reducedKey || (activeClean
+        else if (entry.kind === "grain-preview-layer" || (entry.kind === "fine-grain-reduced" && (entry.key === reducedKey || entry.key === parkedKey || (activeClean
           && this.fineGrainReduced?.get(entry.key)?.sourceFrame
           && entry.key === this.reducedGrainKey(this.fineGrainReduced.get(entry.key).sourceFrame, selector))))
           || (entry.kind === "denoise-tile" && this.presentedDenoiseTileKeys?.has(entry.key))

@@ -209,3 +209,38 @@ def test_library_paste_lists_independent_hsl_sections_and_complete_channel_recip
             f"global_adjustments.{lane}.hsl.channels",
             f"global_adjustments.{lane}.hsl_section_enabled",
         }
+
+
+@pytest.mark.parametrize("lane,authored,linked", [
+    (PreviewKind.HDR, False, False),
+    (PreviewKind.SDR, True, False),
+    (PreviewKind.SDR, True, True),
+])
+def test_global_picker_and_selection_use_the_same_denoised_lane(lane, authored, linked):
+    from hdr_finisher.denoise_adaptive import AdaptiveControls, estimate_adaptive_model, resolve_adaptive
+    from hdr_finisher.models import DenoiseLiveControls
+
+    rng = np.random.default_rng(37)
+    source = np.float32([.19, .13, .09]) + rng.normal(0, .04, (112, 144, 3)).astype(np.float32)
+    reference = np.float32([.03, .13, .2]) + rng.normal(0, .023, source.shape).astype(np.float32) if authored else None
+    grade = AdjustmentState()
+    grade.sdr.linked_to_hdr = linked
+    controls = DenoiseLiveControls(method="clean_grain", amount=1, color_noise=1, luminance=1)
+    recipe = AdaptiveControls(**controls.model_dump())
+    uses_reference = lane == PreviewKind.SDR and authored and not linked
+    pixels = reference if uses_reference else source
+    filtered = resolve_adaptive(pixels, estimate_adaptive_model(pixels), recipe)
+    cache = SessionRenderCache(source, reference)
+    cleaned = SessionRenderCache(source if uses_reference else filtered, filtered if uses_reference else reference)
+    request = HSLSampleRequest(lane=lane, adjustments=grade, points=[{"x": .5, "y": .5}], edit_revision=0)
+    original = sample_stage(cache, request)["samples"]
+    expected = sample_stage(cleaned, request)["samples"]
+    assert original != expected
+    request.denoise_controls = controls
+    assert sample_stage(cache, request)["samples"] == expected
+    hue = 240 if uses_reference else 60
+    request.selection_recipe = HSLRecipe(ranges=[HSLRange(center=hue, width=10, feather=10)])
+    actual_overlay = sample_stage(cache, request)["selection_overlay"]
+    request.denoise_controls = None
+    assert actual_overlay == sample_stage(cleaned, request)["selection_overlay"]
+    assert actual_overlay != sample_stage(cache, request)["selection_overlay"]

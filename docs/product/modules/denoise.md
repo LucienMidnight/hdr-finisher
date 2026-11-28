@@ -1,3 +1,39 @@
+### November 29 - Warm Clean Grain Fit comparisons
+
+A bypassed Clean Grain Fit view keeps one matching prepared picture during
+ordinary cache reclaim. Turning Denoise back on can reuse it. Critical
+pressure and new allocations can still reclaim it.
+
+At native zoom, Simple can keep the first exact viewport's tiles and reuse
+them after an off/on comparison. Temporary drag pictures still need a repeat
+draw before they can fill that cache.
+
+### November 29 - Denoise in whole-photo SDR Match
+
+Whole-photo Match fits a denoised HDR target against denoised SDR
+candidates before saving the copied HDR Denoise settings. Its quality
+readout describes a bounded analysis, not native delivery.
+[SDR Match](../../technical/sdr-match.md#november-29-denoise-during-whole-photo-match)
+
+### November 29 - Global HSL sampling
+
+The Global HSL picker and Show selection use the selected rendition and
+its Denoise settings on bounded CPU proxies. With Denoise bypassed
+they use the original. The reduced source approximates native-zoom
+Denoise, and Micro Grain uses the quick wavelet recipe instead of Bayer
+development. There is no extra GPU readback while editing HSL.
+
+### November 29 - Independent Local Adjustments bypass
+
+The shared Local Adjustments eye is saved for both renditions. Turning
+Denoise on or off no longer resets it, including when a Denoise save is
+already in flight.
+
+### November 29 - Micro Grain after crop Undo
+
+Undoing a crop that sent Micro Grain to the CPU lets it use the GPU again
+when the restored source and geometry are eligible.
+
 ### November 27 - Denoise in HDR/SDR comparisons
 
 The inactive comparison pane now uses the backend's lane-specific denoised

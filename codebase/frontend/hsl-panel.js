@@ -151,13 +151,20 @@ const hslDownstreamKeys = new Set(['hsl','hsl_section_enabled','curves_section_e
   'film_look','film_look_section_enabled','vignette','vignette_section_enabled',
   'color_grading','color_grading_section_enabled','output_exposure']);
 
+function hslGlobalDenoiseControls(lane) {
+  const settings = state.denoise?.[lane];
+  if (!settings?.enabled || state.denoiseRuntime?.[lane]?.showOriginal) return null;
+  if (settings.controls.method === "micro_grain" && microGrainUnavailable(lane)) return null;
+  return settings.controls;
+}
+
 function hslGlobalSelectionKey(ui){
   const lane=state.currentView, adjustments=state.adjustments;
   const channel=hslChannel(ui), recipe=channel?.recipe;
   const beforeHsl=branch=>Object.fromEntries(Object.entries(branch||{}).filter(([key])=>!hslDownstreamKeys.has(key)));
   return stablePreviewJson([state.session?.session_id,lane,state.renderCoordinator?.generation(lane,'source'),
     state.repairSourceGeneration,state.editDocument?.hdr_reference_white_nits,adjustments?.shared?.geometry,
-    beforeHsl(adjustments?.[lane]),lane==='sdr'&&adjustments?.sdr?.linked_to_hdr?beforeHsl(adjustments.hdr):null,
+    hslGlobalDenoiseControls(lane),beforeHsl(adjustments?.[lane]),lane==='sdr'&&adjustments?.sdr?.linked_to_hdr?beforeHsl(adjustments.hdr):null,
     channel?.id,recipe?.ranges,recipe?.edge,recipe?.edge_feather,recipe?.edge_detail]);
 }
 
@@ -170,6 +177,9 @@ function renderHslPanels(){
     const signature=JSON.stringify([hslOwner(ui)?.hsl,hslOwner(ui)?.hsl_section_enabled,ui.channel,ui.range,Boolean(state.session)]);
     if(signature!==ui.signature){ui.signature=signature;hslSync(ui);}
   }
+  refreshHslSelection();
+}
+function refreshHslSelection(){
   let overlayOwner=hslUI.panels.find(ui=>ui.host.querySelector('[data-hsl-selection]').getAttribute('aria-pressed')==='true');
   // A bypassed tool shows no selection.
   if(overlayOwner&&hslBypassed(overlayOwner)){hslClearSelection();overlayOwner=null;}
@@ -316,8 +326,14 @@ async function hslFetchStage(ui,points,extra={}, {draft=false, isCurrent=()=>tru
   }
   if(!isCurrent())return null;
   if(typeof extra==='function')extra=extra();
-  const response=await fetch(`/api/session/${state.session.session_id}/hsl-sample`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lane:state.currentView,local_id:ui.scope==='local'?selectedLocal()?.id:null,points,adjustments:state.adjustments,local_adjustments:localAdjustments(),edit_revision:state.editRevision,long_edge:1000,...extra})});
-  const result=await safeJson(response);if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'HSL stage sampling failed.');return result;
+  const lane=state.currentView;
+  const stageDenoise=()=>ui.scope==='global'?hslGlobalDenoiseControls(lane):null;
+  const controls=stageDenoise(), denoiseKey=JSON.stringify(controls);
+  const response=await fetch(`/api/session/${state.session.session_id}/hsl-sample`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lane:state.currentView,local_id:ui.scope==='local'?selectedLocal()?.id:null,points,adjustments:state.adjustments,local_adjustments:localAdjustments(),denoise_controls:controls,edit_revision:state.editRevision,long_edge:1000,...extra})});
+  const result=await safeJson(response);
+  if(!isCurrent()||lane!==state.currentView||denoiseKey!==JSON.stringify(stageDenoise()))return null;
+  if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'HSL stage sampling failed.');
+  return result;
 }
 async function hslPickSamples(stroke){
   const {ui}=stroke,identity=hslUI.identity,channel=ui.channel,mode=ui.mode,generation=ui.pickGeneration;
