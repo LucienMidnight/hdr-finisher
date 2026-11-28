@@ -464,13 +464,19 @@ function renderRawImportControls(session) {
   if (manual && els.lensProfile.options.length <= 1) loadLensProfiles();
   if (bridgeQualified) {
     const highlight = settings?.highlight_reconstruction || {};
-    if (els.rawHighlightGroup.dataset.sessionId !== String(session.session_id)) {
+    const recipe = JSON.stringify([highlight.enabled, highlight.method, highlight.clipping_threshold,
+      highlight.edge_colour_expand_percent]);
+    const group = els.rawHighlightGroup.dataset;
+    const changed = group.sessionId !== String(session.session_id) || group.recipe !== recipe;
+    if (changed) {
       els.rawHighlightMethod.value = highlight.method || "opposed_color_v1";
       els.rawHighlightThreshold.value = String(highlight.clipping_threshold ?? 1.0);
       if (els.rawEdgeColourExpand) els.rawEdgeColourExpand.value = String(highlight.edge_colour_expand_percent ?? 0.5);
-      els.rawHighlightGroup.dataset.sessionId = String(session.session_id);
+      group.sessionId = String(session.session_id);
+      group.recipe = recipe;
     }
-    renderRawHighlightState({ enabled: highlight.enabled !== false });
+    renderRawHighlightState({ enabled: changed ? highlight.enabled !== false
+      : els.rawHighlightBypass.getAttribute("aria-pressed") === "true" });
   }
 }
 

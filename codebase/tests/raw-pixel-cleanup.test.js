@@ -101,3 +101,23 @@ test('Missing saved cleanup fields mean on and the threshold round trips', () =>
   assert.equal(payload.pixel_cleanup.even_out_specks, true);
   assert.equal(payload.pixel_cleanup.speck_threshold, 4);
 });
+
+
+test('same-session RAW restore resets highlights but an unrelated repaint keeps a draft', () => {
+  const fixture = context();
+  const {els, state} = fixture;
+  const session = {raw: true, session_id: 'bayer', source: {suffix: '.arw'},
+    metadata: {extra: {raw_pipeline: 'camera_linear_signed_ahd_opposed_v3'}}};
+  fixture.renderRawImportControls(session);
+  els.rawHighlightThreshold.value = '1.2';
+  fixture.renderRawImportControls(session);
+  assert.equal(els.rawHighlightThreshold.value, '1.2');
+
+  const restored = {enabled: false, method: 'opposed_color_v1', clipping_threshold: .95, edge_colour_expand_percent: .25};
+  state.editDocument.source.raw_import_settings.highlight_reconstruction = restored;
+  fixture.renderRawImportControls(session);
+  assert.equal(els.rawHighlightThreshold.value, '0.95');
+  assert.equal(els.rawHighlightMethod.value, 'opposed_color_v1');
+  assert.equal(els.rawEdgeColourExpand.value, '0.25');
+  assert.deepEqual(JSON.parse(JSON.stringify(fixture.rawImportSettingsPayload().highlight_reconstruction)), restored);
+});
