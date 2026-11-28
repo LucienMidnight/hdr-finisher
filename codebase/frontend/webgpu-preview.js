@@ -6,6 +6,11 @@
   const CLEAN_GRAIN_LARGE_MARGIN = 76;
   const CLEAN_GRAIN_FRINGE_MARGIN = 24;
 
+  function gpuLumaMaskCacheKey(sessionId, longEdge, geometrySignature, mask, regionIdentity = "") {
+    return `${sessionId}:${longEdge}:${geometrySignature}:gpu-luma:${gpuLumaBaseIdentity(mask)}${regionIdentity}`
+      + `:refinement:${Number(mask.leaf.mask_feather) || 0}:${Boolean(mask.inverted)}`;
+  }
+
   function cleanGrainMargin(controls) {
     if (controls.method !== "clean_grain") return 0;
     if (controls.cleanSplotches !== false) return controls.splotchSize === "large" ? CLEAN_GRAIN_LARGE_MARGIN : CLEAN_GRAIN_SMALL_MARGIN;
@@ -10793,12 +10798,10 @@
         sessionId, longEdge, editRevision, geometrySignature, isCurrent, signal, sourceOverride,
       );
       if (!scene || signal?.aborted || !isCurrent()) return null;
-      const baseSignature = gpuLumaBaseIdentity(local.mask);
       // Different locals may share range stops but have different feathers.
       // One mutable refinement used to be overwritten for each local on every
       // frame; cache each immutable refinement independently.
-      const key = `${sessionId}:${longEdge}:${geometrySignature}:gpu-luma:${baseSignature}${scene.regionIdentity || ""}`
-        + `:refinement:${Number(local.mask.leaf.mask_feather)||0}:${Boolean(local.mask.inverted)}`;
+      const key = gpuLumaMaskCacheKey(sessionId, longEdge, geometrySignature, local.mask, scene.regionIdentity);
       let entry = this.localMasks.get(key);
       let baseRegenerated = false;
       if (!entry) {
@@ -11097,7 +11100,7 @@
       const visit = (expression) => {
         if (expression?.operator === "leaf") {
           mark(isGpuLumaMask(expression)
-            ? `${prefix}gpu-luma:${gpuLumaBaseIdentity(expression)}${regionIdentity}`
+            ? gpuLumaMaskCacheKey(sessionId, longEdge, geometrySignature, expression, regionIdentity)
             : `${prefix}cpu-spatial-leaf:${gpuMaskIdentity(expression)}`);
         } else for (const child of expression?.children || []) visit(child);
       };
