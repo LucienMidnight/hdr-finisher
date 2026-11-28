@@ -12088,11 +12088,11 @@
         "detail"
       ],
       "tier": "full",
-      "protects": "Phase 5 exit gate 4: global and local Detail match the CPU reference across",
+      "protects": "Phase 5 exit gate 4: global and local Detail match the CPU reference across tile boundaries.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Phase 5 exit gate 4: global and local Detail match the CPU reference across. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Phase 5 exit gate 4: global and local Detail match the CPU reference across tile boundaries. Optional --clarity-bands-only compares Clarity-only GPU-fenced renders and exact preview RGB bytes with and without packed Detail bands. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null

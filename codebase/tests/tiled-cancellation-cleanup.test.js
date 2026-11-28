@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const { frontendSource } = require('./frontend-source.js');
 const source = frontendSource('webgpu-preview.js');
 const begin = source.indexOf('      let encodeError = null;', source.indexOf('async encodeTiledGeneration'));
-const end = source.indexOf('      if (validationError) {', begin);
+const end = source.indexOf('      if (validationError) {', source.indexOf('      if (encodeError) {', begin));
 
 function encoding({ cancelled = false, throws = false, patchCoversViewport = null, microBand = false } = {}) {
   let scopes = 0, released = 0, freed = 0, submissions = 0;

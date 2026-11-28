@@ -1132,6 +1132,13 @@ this is not waived or repaired here. Native-size original-photo validation
 with Denoise/grain remains unverified. Review crops and metric conditions:
 `codebase/output/review/detail-highlights/`.
 
+**November 29 audit follow-up.** Direct and Tiled Grade no longer generate the
+packed Texture and Sharpen bands when Global Clarity is the only active Detail
+control. Clarity keeps its own brightness map. Local Detail still gets its
+working textures, and switching on Texture or Sharpen restores the Global
+bands. At 3072px the before/after GPU renders produced identical preview RGB
+bytes. First-to-fenced render timings are in the performance table.
+
 
 
 ## November 14: round 2 fixed chrome and joined dividers

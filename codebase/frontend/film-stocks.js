@@ -184,17 +184,30 @@
     return null;
   }
 
-  async function download(path, id) {
-    const response = await fetch(`/api/film-stocks/${path}`);
-    if (!response.ok) throw new Error(`Film stock ${id} is unavailable (${response.status}).`);
-    return response;
+  async function download(path, id, read) {
+    for (let attempt = 0; ; attempt += 1) {
+      let response;
+      try {
+        response = await fetch(`/api/film-stocks/${path}`);
+        if (response.ok) return await read(response);
+      } catch (error) {
+        // Fetch and response-body transport failures reject with TypeError.
+        // A malformed JSON document is a SyntaxError and should not retry.
+        if (attempt === 0 && error?.name === "TypeError") continue;
+        throw error;
+      }
+      const status = response.status;
+      const transient = status === 408 || status === 429 || status >= 500;
+      if (attempt === 0 && transient) continue;
+      throw Object.assign(new Error(`Film stock ${id} is unavailable (${status}).`), { transient });
+    }
   }
 
   function requestBase(id, key) {
     const loaded = findBase(key);
     if (loaded) return loaded;
     if (!pendingBases.has(key)) {
-      const task = download(key, id).then(response => response.json()).then(document => {
+      const task = download(key, id, response => response.json()).then(document => {
         const base = { key, token: Symbol(key), data: packFilmStock(document) };
         // Publish the base as soon as it arrives, including when a saved
         // grade opens with a nonzero contrast. No separate retained cache.
@@ -207,8 +220,8 @@
   }
 
   async function requestPrintCurve(id, query) {
-    const response = await download(`${id}/print-curve?${query}`, id);
-    const bytes = new DataView(await response.arrayBuffer());
+    const data = await download(`${id}/print-curve?${query}`, id, response => response.arrayBuffer());
+    const bytes = new DataView(data);
     if (bytes.byteLength !== CURVE_FLOATS * 4) throw new Error(`Film stock ${id} has an invalid print curve.`);
     const curve = Float32Array.from({ length: CURVE_FLOATS }, (_, i) => bytes.getFloat32(i * 4, true));
     if (!curve.every(Number.isFinite)) throw new Error(`Film stock ${id} has a non-finite print curve.`);
@@ -235,8 +248,10 @@
         if (!findRecipe(key)) retain(id, key, base, curve);
       })
       .catch((error) => {
-        if (failed.size === ALL_IDS.length) failed.delete(failed.values().next().value);
-        failed.add(key);
+        if (!error?.transient && error?.name !== "TypeError") {
+          if (failed.size === ALL_IDS.length) failed.delete(failed.values().next().value);
+          failed.add(key);
+        }
         console.warn(error?.message || error);
       })
       .finally(() => {
@@ -257,6 +272,22 @@
 
   function request(stockId, film = {}) {
     return usesStock(stockId, film) ? requestRecipe(recipe(stockId, film)) : null;
+  }
+
+  function required(branch) {
+    const film = branch?.film_look;
+    return Boolean(film && branch.film_look_section_enabled !== false && (film.look_strength ?? 100) > 0
+      && (Number(film.stock_tone ?? 100) > 0
+        || (branch.black_and_white_section_enabled !== true && Number(film.stock_color ?? 100) > 0))
+      && usesStock(film.film_stock || "none", film));
+  }
+
+  function prepare(branch) {
+    if (!required(branch)) return true;
+    const film = branch.film_look;
+    const resolved = recipe(film.film_stock || "none", film);
+    if (findRecipe(resolved.key)) return true;
+    return Promise.resolve(requestRecipe(resolved)).then(() => Boolean(findRecipe(resolved.key)));
   }
 
   // Zero means the stock is not ready. For callers that cannot await the
@@ -297,6 +328,8 @@
     maxTableSize: MAX_TABLE_SIZE,
     packFilmStock,
     request,
+    required,
+    prepare,
     slot,
     writeLoadedSlots,
     get loadedCount() { return fixed.size + variants.size; },

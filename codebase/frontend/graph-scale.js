@@ -136,6 +136,12 @@
       .some((value) => Math.abs(Number(value) || 0) > 0.000001);
   }
 
+  function globalDetailReadsPackedBands(params) {
+    const threshold = Math.fround(0.000001);
+    return params[GPU_PARAMS.DETAIL_ENABLED] > 0.5
+      && (Math.abs(params[GPU_PARAMS.TEXTURE_AMOUNT]) > threshold || params[GPU_PARAMS.SHARPEN_AMOUNT] > threshold);
+  }
+
   function localDetailReadsPackedBands(params) {
     const threshold = Math.fround(0.000001);
     return Math.abs(params[MASK_PARAMS.LOCAL.TEXTURE_AMOUNT]) > threshold
@@ -371,7 +377,12 @@
     }
 
     if (params[GPU_PARAMS.SCAN_SHARPENING] > 0) direct += Math.floor(4 * 0.7 * clamp(finiteNumber(params[GPU_PARAMS.SOURCE_PIXEL_SCALE], 1), 0.05, 1) + 0.5);
-    const total = (Math.ceil(blurTexels) + (bloomActive ? 1 : 0)) * grid + Math.ceil(direct);
+    // Each extraction samples inside its grid cell. The full-size mix then
+    // bilinearly reads the neighboring cell at a sub-texel phase. At grid 1
+    // Halation reads exactly at the texel centre; keep the existing lens
+    // guard, and add independent interpolation support when the two chain.
+    const sampleTexels = (bloomActive ? 1 : 0) + (halationActive && grid > 1 ? 1 : 0);
+    const total = (Math.ceil(blurTexels) + sampleTexels) * grid + Math.ceil(direct);
     return {
       quarter,
       blurTexels,
@@ -609,6 +620,7 @@
     processingScaleFor,
     graphActivity,
     localDetailActive,
+    globalDetailReadsPackedBands,
     localDetailReadsPackedBands,
     detailRadii,
     detailReach,

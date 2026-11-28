@@ -1326,9 +1326,10 @@ for (const route of ["foreground", "scope", "navigation"]) {
     const seen = [];
     let preview;
     const Preview = loadPreview(async () => assert.fail("Unexpected source request"), { setup: context => {
-      context.window.HDRFilmStocks = { request(stock) {
+      context.window.HDRFilmStocks = { prepare(branch) {
+        const stock = branch?.film_look?.film_stock || "none";
         seen.push([stock, preview.activeRenderCount]);
-        return stock === "waiting" ? neverPrepare : undefined;
+        return stock === "waiting" ? neverPrepare : true;
       } };
       context.document = { createElement: () => canvas };
     } });

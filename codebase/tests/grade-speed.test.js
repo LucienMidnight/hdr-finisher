@@ -34,6 +34,30 @@ test('scheduled coarse requests reach the renderer without downgrading settled r
   assert.equal(requests.length, 3);
 });
 
+test('Global HSL and Local hue reuse only the same upstream picture', () => {
+  const preview = new Preview(null);
+  const params = new Float32Array(HDRGpuParamLayout.count);
+  const source = { texture: {}, width: 256, height: 200, sourceEpoch: 1 };
+  const keys = () => [
+    preview.hslPrepareKey(source.texture, params, source.width, source.height, source.sourceEpoch),
+    preview.hueContextIdentity({ lane: 'hdr', params }, source),
+  ];
+  const original = keys();
+  for (const field of ['WHITES', 'TONE_LIMITER', 'TONE_GREY', 'TONE_PEAK', 'TONE_KNEE', 'EXPOSURE',
+    'BLACK_AND_WHITE_MAGENTAS', 'PRIMARIES_MATRIX_22', 'TONE_EQUALIZER_ADJUSTMENT_EV_15']) {
+    params[indices[field]] = 0.5;
+    keys().forEach((key, i) => assert.notEqual(key, original[i], field));
+    params[indices[field]] = 0;
+  }
+  for (const field of ['CURVES_ENABLED', 'HIGHLIGHT_ANCHOR', 'FILM_LOOK_ENABLED', 'COLOR_GRADING_ENABLED', 'HSL_CHANNEL_COUNT']) {
+    params[indices[field]] = 1;
+    assert.deepEqual(keys(), original, field);
+    params[indices[field]] = 0;
+  }
+  source.sourceEpoch = 2;
+  keys().forEach((key, i) => assert.notEqual(key, original[i]));
+});
+
 test('lens glow identity follows its source and kernel and ignores downstream edits', () => {
   const preview = new Preview(null);
   const proxy = { identity: 'proxy-a', texture: {}, sourceEpoch: 1, width: 1200, height: 800 };
@@ -319,7 +343,7 @@ test('presentation records processing resolution and never accepts a draft as se
   }
 });
 
-test('the bounded zoom canvas reuses Mist tiles and invalidates them on a changed input', async () => {
+function tiledFixture(width = 64) {
   const preview = new Preview({});
   const detail = {};
   const texture = () => ({ createView: () => ({}), destroy() {} });
@@ -328,7 +352,7 @@ test('the bounded zoom canvas reuses Mist tiles and invalidates them on a change
   graph.spatialGrid = 4;
   const noop = () => {};
   const draw = { setViewport: noop, setScissorRect: noop, setPipeline: noop, setBindGroup: noop, draw: noop, end: noop };
-  const region = { x: 0, y: 0, width: 64, height: 64 };
+  const region = { x: 0, y: 0, width, height: 64 };
   const used = [];
   const context = { getCurrentTexture: texture };
   const Scheduler = require('../frontend/tile-scheduler.js').HDRTileScheduler;
@@ -349,8 +373,13 @@ test('the bounded zoom canvas reuses Mist tiles and invalidates them on a change
     encodeFilmChain: (_encoder, _pipelines, _graph, _source, _bind, _params, _width, _height, { lensGlowTile }) => used.push(lensGlowTile),
   });
   const params = new Float32Array(HDRGpuParamLayout.count);
+  const proxy = { identity: 'photo', ...region, texture: texture(), pixelFormat: 'rgba16float' };
+  return { preview, detail, context, Scheduler, proxy, params, used };
+}
+
+test('the bounded zoom canvas reuses Mist tiles and invalidates them on a changed input', async () => {
+  const { preview, detail, context, Scheduler, proxy, params, used } = tiledFixture();
   for (const field of ['FILM_RESPONSE_ENABLED', 'FILM_LOOK_STRENGTH', 'LENS_FILTER', 'LENS_SCATTER']) params[indices[field]] = 1;
-  const proxy = { identity: 'photo', width: 64, height: 64, texture: texture(), pixelFormat: 'rgba16float' };
   const render = async (exposure, { measureOnly = false, comparison = false } = {}) => {
     const result = await preview.encodeTiledGeneration(comparison ? {} : detail, context, proxy, { format: 'rgba16float' }, {}, params, {
       Scheduler, measureOnly, tileSize: 64, boundedPresentation: !measureOnly && !comparison, lensGlowRecipe: { hdr: { exposure } },
@@ -375,6 +404,129 @@ test('the bounded zoom canvas reuses Mist tiles and invalidates them on a change
   assert.deepEqual([...preview.presentedMaskKeys], ['visible-mask']);
   assert.deepEqual([...preview.presentedDenoiseTileKeys], ['visible-denoise']);
   assert.equal(preview.presentedLensGlowTileFrameKey, viewerGlow);
+});
+
+test('a Clarity ROI covers downstream readers and pads the base chunks for B&W', () => {
+  const preview = new Preview(null);
+  const proxy = { width: 5120, height: 3900 };
+  const params = new Float32Array(HDRGpuParamLayout.count);
+  params[indices.CLARITY_RADIUS] = 1.1;
+  params[indices.BLACK_AND_WHITE_ENABLED] = 1;
+  params[indices.BLACK_AND_WHITE_REDS] = 0.5;
+  const entry = { textures: [] };
+  preview.clarityMapTextures = () => entry;
+  const rect = { x: 1700, y: 900, width: 512, height: 512 };
+  const consumerHalo = 264;
+  const alignment = 8;
+  const args = {
+    proxy, params, identity: 'same source', tiles: [{ rect }], workWidth: 768, workHeight: 768,
+    consumerHalo, alignment,
+  };
+  const reach = preview.clarityFrameReach(proxy, params, consumerHalo, alignment);
+  const map = preview.planClarityFrameMap(args);
+  const scale = map.plan.baseScale;
+  const leftmost = Math.min(...map.chunks.map(({ texels }) => texels.x * scale));
+  const rightmost = Math.max(...map.chunks.map(({ texels }) => (texels.x + texels.width) * scale));
+  assert.ok(leftmost <= rect.x - consumerHalo - map.plan.reach);
+  assert.ok(rightmost >= rect.x + rect.width + consumerHalo + map.plan.reach);
+  assert.ok(map.chunks.length > 1);
+  for (const { texels, region } of map.chunks) {
+    assert.equal(region.x % alignment, 0);
+    assert.equal(region.y % alignment, 0);
+    assert.ok(region.width <= args.workWidth && region.height <= args.workHeight);
+    assert.ok(region.x >= rect.x - reach.source);
+    assert.ok(region.x + region.width <= rect.x + rect.width + reach.source);
+    for (const [x, w, t, n] of [[region.x, region.width, texels.x, texels.width],
+      [region.y, region.height, texels.y, texels.height]]) {
+      assert.ok(x <= t * scale - 4);
+      assert.ok(x + w >= (t + n) * scale + 4);
+    }
+  }
+  map.commit();
+  assert.equal(preview.planClarityFrameMap(args).chunks.length, 0, 'a covered ROI needs no additional base work');
+});
+
+test('tiled global Detail bands follow the curve LUT and source epoch', async () => {
+  const { preview, detail, context, Scheduler, proxy, params } = tiledFixture();
+  params[indices.DETAIL_ENABLED] = 1;
+  params[indices.SHARPEN_AMOUNT] = 1;
+  const signatures = { global: 'original curve', locals: new Map() };
+  const render = async () => {
+    const result = await preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+      Scheduler, gradePreview: true, tileSize: 64, boundedPresentation: true, detailCurveSignatures: signatures,
+    });
+    assert.equal(result.rendered, true);
+    return [preview.detailCacheCounters.globalHits, preview.detailCacheCounters.globalMisses];
+  };
+  assert.deepEqual(await render(), [0, 1]);
+  signatures.locals.set('other', 'changed');
+  assert.deepEqual(await render(), [1, 1], 'a local curve must not affect Global Detail');
+  signatures.global = 'moved a point with the same channel enabled';
+  assert.deepEqual(await render(), [1, 2]);
+  proxy.sourceEpoch = 2;
+  assert.deepEqual(await render(), [1, 3]);
+  assert.deepEqual(await render(), [2, 3]);
+});
+
+test('Clarity-only tiled Grade skips global bands until Texture or Sharpen is enabled', async () => {
+  const { preview, detail, context, Scheduler, proxy, params } = tiledFixture();
+  const allocate = preview.ensureTileGraph;
+  const scratchRequests = [];
+  preview.ensureTileGraph = (...args) => {
+    scratchRequests.push(args.at(-1));
+    return allocate(...args);
+  };
+  // The GPU parity driver checks the finished map and pixels separately.
+  preview.planClarityFrameMap = () => null;
+  params[indices.DETAIL_ENABLED] = 1;
+  params[indices.CLARITY_AMOUNT] = 0.3;
+  const render = async () => {
+    const result = await preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+      Scheduler, gradePreview: true, tileSize: 64, boundedPresentation: true,
+    });
+    assert.equal(result.rendered, true);
+    return preview.tiledExecutionMetrics.detailBandStacks;
+  };
+  assert.equal(await render(), 0);
+  params[indices.TEXTURE_AMOUNT] = -0.3;
+  assert.equal(await render(), 1);
+  params[indices.TEXTURE_AMOUNT] = 0;
+  assert.equal(await render(), 0);
+  params[indices.SHARPEN_AMOUNT] = 0.4;
+  assert.equal(await render(), 1);
+  assert.deepEqual(scratchRequests, [false, true, false, true]);
+});
+
+test('abandoned and validation-rejected Detail writes do not become cache hits', async () => {
+  for (const failure of ['cancelled', 'validation', 'cancelled-after-submit']) {
+    const { preview, detail, context, Scheduler, proxy, params } = tiledFixture(128);
+    params[indices.DETAIL_ENABLED] = 1;
+    params[indices.SHARPEN_AMOUNT] = 1;
+    let current = true;
+    let inject = true;
+    const band = preview.detailBandTile.bind(preview);
+    preview.detailBandTile = (...args) => {
+      const entry = band(...args);
+      if (inject && failure.startsWith('cancelled')) current = false;
+      return entry;
+    };
+    preview.device.popErrorScope = async () => (
+      inject && failure === 'validation' ? { message: 'test rejected batch' } : null
+    );
+    const render = () => preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+      Scheduler, gradePreview: true, tileSize: 64, boundedPresentation: true,
+      isCurrent: () => current, tileBatchSize: failure === 'cancelled-after-submit' ? 1 : 4,
+    });
+    assert.equal((await render()).rendered, false, failure);
+    const submitted = failure === 'cancelled-after-submit';
+    assert.equal(preview.detailBandTiles.size, submitted ? 1 : 0, failure);
+    const before = preview.detailCacheCounters.globalHits;
+    current = true;
+    inject = false;
+    assert.equal((await render()).rendered, true, failure);
+    assert.equal(preview.detailBandTiles.size, 2, failure);
+    assert.equal(preview.detailCacheCounters.globalHits - before, submitted ? 1 : 0, failure);
+  }
 });
 
 test('only a Direct viewer presentation releases the previous tiled pins', async () => {
@@ -422,13 +574,15 @@ function stockFixture() {
     print_table: table, scan_table: table };
 }
 
-function filmStockHarness() {
+function filmStockHarness(fail = () => null) {
   const paths = [];
   const base = stockFixture();
   const calibrated = { ...base, scan_table: { ...base.scan_table, values: base.scan_table.values.map(x => x / 2) } };
   const rowsFor = contrast => base.print_curves.map(row => row.map(x => Math.fround(x * (1 + contrast / 100))));
   const ctx = vm.createContext({ window: {}, console, URLSearchParams, Float32Array, fetch: async path => {
     paths.push(path);
+    const refused = fail(path);
+    if (refused) return refused;
     const url = new URL(path, 'http://local.test');
     if (url.pathname.endsWith('/print-curve')) {
       const data = new DataView(new ArrayBuffer(256 * 3 * 4));
@@ -504,4 +658,48 @@ test('stock loads redraw only previews that looked up a missing slot without wai
   assert.equal(paths.at(-1), '/api/film-stocks/fujifilm_velvia_100?lab_levels=true');
   assert.equal(stocks.slot('fujifilm_velvia_100', { print_contrast: -80, lab_levels: true }),
     stocks.slot('fujifilm_velvia_100', { lab_levels: true }));
+});
+
+
+test('stock preparation retries transport errors in base and Print tables, not missing or invalid data', async () => {
+  const requests = new Map();
+  const { stocks } = filmStockHarness(path => {
+    requests.set(path, (requests.get(path) ?? 0) + 1);
+    if (path.includes('kodak_ektar_100')) return { ok: false, status: 404 };
+    if (path.includes('kodak_portra_160')) return { ok: true, json: () => ({ format: 'unknown' }) };
+    if (requests.get(path) !== 1) return null;
+    if (path.includes('print-curve')) throw new TypeError('response connection lost');
+    return { ok: false, status: 503 };
+  });
+  const film = { film_stock: 'kodak_portra_400', print_paper: 'kodak_2383', print_contrast: 44 };
+  assert.equal(await stocks.prepare({ film_look: film }), true);
+  assert.ok(stocks.slot(film.film_stock, film) > 0);
+  assert.deepEqual([...requests.values()], [2, 2]);
+  for (const id of ['kodak_ektar_100', 'kodak_portra_160']) {
+    const grade = { film_look: { film_stock: id } };
+    assert.equal(await stocks.prepare(grade), false);
+    assert.equal(await stocks.prepare(grade), false);
+    assert.equal(requests.get(`/api/film-stocks/${id}`), 1);
+  }
+});
+
+test('a failed stock never draws a stock-less frame as exact and a later request can recover', async () => {
+  let attempts = 0;
+  const { stocks } = filmStockHarness(() => ++attempts <= 2 ? { ok: false, status: 503 } : null);
+  const branch = { film_look: { film_stock: 'kodak_portra_400' } };
+  context.window.HDRFilmStocks = stocks;
+  try {
+    const preview = new Preview(null);
+    preview.available = true;
+    preview.sessionId = 'photo';
+    const canvas = { getContext: () => assert.fail("unqualified frame entered the GPU graph") };
+    const result = await preview.renderToFrame(canvas, 'photo', 'hdr', { hdr: branch }, () => [], 64, [], 1);
+    assert.equal(result, false);
+    assert.equal(preview.lastRenderRefusal.reason, 'film-stock-unavailable');
+    assert.equal(attempts, 2);
+    assert.equal(await stocks.prepare(branch), true);
+    assert.ok(stocks.slot(branch.film_look.film_stock) > 0);
+  } finally {
+    delete context.window.HDRFilmStocks;
+  }
 });
