@@ -597,6 +597,15 @@ function checkedLibraryState(snapshot) {
   return JSON.parse(text);
 }
 
+function cancelLibraryPastesFor(window) {
+  for (const [requestId, pending] of pendingLibraryPastes) {
+    if (pending.editor !== window && pending.requester !== window) continue;
+    clearTimeout(pending.timer);
+    pendingLibraryPastes.delete(requestId);
+    pending.resolve(false);
+  }
+}
+
 function registerIpc() {
   ipcMain.on("desktop:diagnostic-event", (event, value) => {
     if (!value || typeof value !== "object") return;
@@ -661,7 +670,7 @@ function registerIpc() {
     const requestId = ++libraryPasteRequest;
     return new Promise(resolve => {
       const timer = setTimeout(() => { pendingLibraryPastes.delete(requestId); resolve(false); }, 300000);
-      pendingLibraryPastes.set(requestId, { resolve, timer });
+      pendingLibraryPastes.set(requestId, { resolve, timer, editor: mainWindow, requester: record.window });
       mainWindow.show(); mainWindow.focus();
       mainWindow.webContents.send("desktop:library-window", { action: "prepare-paste", requestId, paths });
     });
@@ -1226,6 +1235,7 @@ async function createWindow(role = "main") {
     if (!backend || new URL(url).origin !== new URL(backend.url).origin) event.preventDefault();
   });
   window.webContents.on("render-process-gone", (_event, details) => {
+    cancelLibraryPastesFor(window);
     record.ready = false;
     desktopEvent("app", "renderer_exited", { level: "warn", role, exit_reason: details.reason, exit_code: details.exitCode });
   });
@@ -1257,6 +1267,7 @@ async function createWindow(role = "main") {
     }).catch((error) => console.warn("Could not show the Windows session-end dialog:", error));
   });
   window.on("closed", () => {
+    cancelLibraryPastesFor(window);
     clearTimeout(record.displayTimer);
     windows.delete(role);
     if (!isMain && !shuttingDown && mainWindow && !mainWindow.isDestroyed()) {
