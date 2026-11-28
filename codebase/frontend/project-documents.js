@@ -372,17 +372,18 @@ async function activateDesktopSession(session, projectPath, openGeneration = nul
   { stayOnTab = false, openingJobId = null, replaceSessionId = null, reuseRawSource = false } = {}) {
   const redevelopment = Boolean(replaceSessionId && state.session?.session_id === replaceSessionId
     && session.session_id === replaceSessionId);
+  const lane = redevelopment && state.currentView === "sdr" ? "sdr" : "hdr";
   const zoom = redevelopment ? retainedRedevelopmentZoom(session) : null;
   const applyDefaultWhite = !projectPath && !window.HDRGradeSaving?.hasGrade(session.session_id);
   const defaultWhite = Number(state.appPreferences?.defaultReferenceWhiteNits) === 100 ? 100 : 203;
   // A lane, draft or framing change still needs its usual redraw. When
   // the settled picture is already the one Apply would show, keep it too.
-  const retainPreview = reuseRawSource && state.activeWorkflow === "grade" && state.currentView === "hdr"
+  const retainPreview = reuseRawSource && state.activeWorkflow === "grade"
     && (state.zoomMode === "fit" || zoom) && state.compareLayout === "single" && !state.comparePeekActive
-    && !state.beforePeekWanted && !state.denoiseNoiseView && !state.denoiseRuntime.hdr.showOriginal
+    && !state.beforePeekWanted && !state.denoiseNoiseView && !state.denoiseRuntime[lane].showOriginal
     && !state.localPreviewDirty && !state.localMaskDraftDirty && !state.localPointerGesture
     && !state.cropMode && !geometryDraftActive() && !holdingNativeDenoisePictureForFit()
-    && scopePresentationMatches(state.acceptedPresentation, "hdr") && viewerState().status === "ready"
+    && scopePresentationMatches(state.acceptedPresentation, lane) && viewerState().status === "ready"
     && (!applyDefaultWhite || session.edit_document.hdr_reference_white_nits === defaultWhite);
   retireActiveSession(session.session_id, { preservePicture: redevelopment, retainPreview });
   if (!reuseRawSource) gradeOpening.reset(openingJobId);
@@ -400,7 +401,7 @@ async function activateDesktopSession(session, projectPath, openGeneration = nul
   state.documentDirty = Boolean(session.dirty);
   state.selectedLocalId = state.editDocument.local_adjustments[0]?.id || null;
   state.projectPath = projectPath || "";
-  state.currentView = "hdr";
+  state.currentView = lane;
   state.zoomMode = zoom ? "custom" : "fit";
   state.zoomPercent = zoom?.percent ?? 100;
   if (!retainPreview) state.zoomReferenceFrame = null;
@@ -431,34 +432,34 @@ async function activateDesktopSession(session, projectPath, openGeneration = nul
     window.HDRGradeSaving?.activated(session, projectPath);
     return;
   }
-  let gpuReady = await renderGpuDraft("hdr", { hideStatus: false, longEdge: settledProxyLongEdge() });
+  let gpuReady = await renderGpuDraft(lane, { hideStatus: false, longEdge: settledProxyLongEdge() });
   if (openGeneration !== null && openGeneration !== state.importGeneration) return;
   // The first photo with a film stock waits for that stock's tables, and
   // their arrival re-renders the lane, superseding this draft. That is
   // cancellation, not a GPU failure: draw again on the GPU. Answering it with
   // the CPU preview took over two minutes for a 24 MP film-stock grade.
   if (!gpuReady && transientGpuRefusal()) {
-    gpuReady = await renderGpuDraft("hdr", { hideStatus: false, longEdge: settledProxyLongEdge() });
+    gpuReady = await renderGpuDraft(lane, { hideStatus: false, longEdge: settledProxyLongEdge() });
     if (openGeneration !== null && openGeneration !== state.importGeneration) return;
   }
   // A second supersession means newer scheduled work will present the frame.
   const sourceCapacityRefused = !gpuReady && previewSourceCapacityRefused();
   const useCpuPreview = !gpuReady && !transientGpuRefusal() && !sourceCapacityRefused;
-  const denoiseFallback = useCpuPreview && state.denoise.hdr.enabled;
+  const denoiseFallback = useCpuPreview && state.denoise[lane]?.enabled;
   if (useCpuPreview) {
     const options = { progressSteps: [36, 76, 92], denoiseFallback };
-    if (zoom) await renderPreviewForLane("hdr", true, settledProxyLongEdge(), options);
+    if (zoom) await renderPreviewForLane(lane, true, settledProxyLongEdge(), options);
     else await refreshPreview(options);
   }
   if (openGeneration !== null && openGeneration !== state.importGeneration) return;
   gradeOpenStage("grade_open_first_frame");
   if(state.gpuPreview)state.gpuPreview.deferDenoiseWarm = false;
   requestAnimationFrame(()=>{
-    if(denoiseFallback || state.session?.session_id!==session.session_id)return;
+    if(denoiseFallback || state.currentView!==lane || state.session?.session_id!==session.session_id)return;
     if(state.acceptedPresentation?.generation!==state.previewGeneration[state.currentView]
         ||state.acceptedPresentation?.lane!==state.currentView)return;
     const native = Math.max(session.source.width, session.source.height);
-    void state.gpuPreview?.warmDenoiseModel?.(session.session_id, "hdr", native);
+    void state.gpuPreview?.warmDenoiseModel?.(session.session_id, lane, native);
   });
 
   void Promise.all([
@@ -468,11 +469,11 @@ async function activateDesktopSession(session, projectPath, openGeneration = nul
     if (state.session?.session_id === session.session_id) console.error("Photo analysis could not finish.", error);
   });
   if (openGeneration !== null && openGeneration !== state.importGeneration) return;
-  if (!denoiseFallback && !sourceCapacityRefused && state.denoise.hdr.enabled) await recalculateDenoise();
+  if (!denoiseFallback && !sourceCapacityRefused && state.denoise[lane]?.enabled) await recalculateDenoise(lane);
   if (openGeneration !== null && openGeneration !== state.importGeneration) return;
   if (!sourceCapacityRefused) hidePreviewMessage();
   prepareInactivePreview();
-  if (!denoiseFallback && !sourceCapacityRefused && previewNeedsRefinement()) debouncePreview("hdr");
+  if (!denoiseFallback && !sourceCapacityRefused && previewNeedsRefinement()) debouncePreview(lane);
   syncDesktopDocumentState();
   window.HDRGradeSaving?.activated(session, projectPath);
 }
