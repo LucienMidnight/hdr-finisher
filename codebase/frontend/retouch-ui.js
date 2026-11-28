@@ -128,7 +128,7 @@ function retouchNextStepText() {
 
 function renderRetouchRoute() {
   if (typeof status === "undefined" || !status.post) return;
-  const cpu=(state.session?.repair_rendering || []).filter(r=>r.renderer==="cpu");
+  const cpu=(state.session?.repair_rendering || []).filter(r=>r.renderer==="cpu" && r.fallback_reason);
   if (!cpu.length) { status.clear("retouch-route"); return; }
   const photo=state.session?.source?.filename || "Photo";
   const message=`${photo} · Retouch CPU fallback: ${cpu.map(r=>`${r.name} (${r.mode}): ${r.fallback_reason}`).join("; ")}`;

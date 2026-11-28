@@ -25,6 +25,35 @@ test('Retouch still cancels locally if the backend cancel notification cannot be
   assert.deepEqual(errors, [cancelError]);
 });
 
+test('Retouch only announces a real fallback and clears it after undo or photo switch', () => {
+  const vm = require('node:vm');
+  const {frontendSource} = require('./frontend-source.js');
+  const notices = new Map();
+  const normal = [{ name: 'Heal', mode: 'heal', renderer: 'cpu', fallback_reason: null },
+    { name: 'Clone', mode: 'clone', renderer: 'cpu', fallback_reason: null }];
+  const fallback = { name: 'Spot', mode: 'inpaint', renderer: 'cpu', fallback_reason: 'Device unavailable' };
+  const state = { session: { source: { filename: 'first.jpg' }, repair_rendering: normal } };
+  const context = vm.createContext({ state, status: {
+    clear: id => notices.delete(id), get: id => notices.get(id), post: notice => notices.set(notice.id, notice),
+  } });
+  vm.runInContext(frontendSource('retouch-ui.js'), context);
+  const render = () => context.renderRetouchRoute();
+  render();
+  assert.equal(notices.size, 0);
+  state.session.repair_rendering = [...normal, fallback];
+  render();
+  assert.match(notices.get('retouch-route').message, /first.jpg.*Spot.*Device unavailable/);
+  assert.doesNotMatch(notices.get('retouch-route').message, /Heal|Clone/);
+  state.session.repair_rendering = normal;
+  render();
+  assert.equal(notices.size, 0);
+  state.session.repair_rendering = [fallback];
+  render();
+  state.session = { source: { filename: 'second.jpg' } };
+  render();
+  assert.equal(notices.size, 0);
+});
+
 function fixture() {
   const pixels = new Float32Array(8*6*4).fill(1);
   const texture = {pixels, destroyed:false, destroy(){this.destroyed=true;}};
