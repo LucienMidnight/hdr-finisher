@@ -557,9 +557,15 @@ function installSliderMarkings(control, shell) {
     renderSliderModifierMarkings(control, ""); hoveredInstrumentSlider = null;
     document.body.classList.remove("slider-hover");
   });
+  let markingsFramePending = false;
   control.addEventListener("input", () => {
-    if (hoveredInstrumentSlider === control) requestAnimationFrame(() => {
-      sliderOrdinaryReadouts.delete(control); renderSliderModifierMarkings(control);
+    if (hoveredInstrumentSlider !== control) return;
+    sliderOrdinaryReadouts.delete(control);
+    if (markingsFramePending) return;
+    markingsFramePending = true;
+    requestAnimationFrame(() => {
+      markingsFramePending = false;
+      if (hoveredInstrumentSlider === control) renderSliderModifierMarkings(control);
     });
   });
   if (!sliderModifierListenersInstalled) {

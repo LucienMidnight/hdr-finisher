@@ -1,3 +1,16 @@
+## November 29: desktop reliability follow-ups
+
+Cancelling Quit disarms it, including a declined or failed save. Detached
+Library paste requests end when either participating window closes or its
+renderer exits. Startup no longer publishes readiness for a backend that
+exits during its health check. Failed batch-delivery shutdown notifications
+are recorded in the diagnostic log without changing the cleanup order.
+
+Grading preset listing filters app-named files for the selected group before
+taking the existing file-read limit. Hand-named files still use payload
+validation. Packaged builds include the filename helper used by Export
+Grading Presets.
+
 ## November 27: startup progress and process ownership
 
 The desktop now waits for distinct backend startup progress instead of

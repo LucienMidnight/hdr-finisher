@@ -7,6 +7,20 @@ the implementation. Proposal decision 9 still needs Steve's list of remaining
 Retouch changes and an example photo/grade that reproduces the Match fault.
 Those are separate from the Retouch and Match fixes already documented below.
 
+## November 29: Grade reliability follow-ups
+
+Heal and Clone use the CPU by design. Grade reports a Retouch fallback only
+when the renderer gives a fallback reason, such as an Inpaint attempt that
+could not run on the GPU. Naming a repair, including undo or redo of its
+name, keeps the same source pixels and existing mask and Denoise preparation.
+A slider change made during a repair survives the repair's acknowledgement.
+
+A clean sidecar check no longer replaces an edit made while the check was
+in flight. The next check can surface the usual conflict. An HDR-to-SDR Match
+that has lost its photo or revision stops before another candidate and does
+not retry on the CPU. Genuine failures for a current Match still fall back
+and require the same certification.
+
 ## November 27: keep the denoised rendition in Compare
 
 A lane switch keeps the already finished whole picture in the comparison

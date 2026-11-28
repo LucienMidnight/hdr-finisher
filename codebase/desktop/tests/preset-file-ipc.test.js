@@ -7,14 +7,14 @@ const vm = require('node:vm');
 const { createRequire } = require('node:module');
 const presets = require('../../frontend/grading-preset-files');
 
-function ipc(dialog) {
+function ipc(dialog, packagedRequire = null) {
   const handlers = new Map();
   const main = require.resolve('../main.js');
   const source = fs.readFileSync(main, 'utf8');
   const context = vm.createContext({
     ipcMain: { handle: (name, callback) => handlers.set(name, callback), on() {} },
     validateSender: () => ({ role: 'main' }),
-    mainWindow: {}, app: { isPackaged: false }, dialog, require: createRequire(main),
+    mainWindow: {}, app: { isPackaged: Boolean(packagedRequire) }, dialog, require: packagedRequire || createRequire(main),
     // The desktop must not block its event loop on the selected storage.
     fs: { promises: fs.promises },
   });
@@ -50,4 +50,26 @@ test('cancelling portable preset dialogs has no file result', async () => {
   const text = presets.encode([{ groupId: 'hdr-tone', name: 'Test', values: {} }]);
   assert.equal(await invoke('export', text), false);
   assert.equal(await invoke('import'), null);
+});
+
+test('packaged preset export can load its filename helper from bundled files', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hdr-packaged-preset-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const pkg = require('../package.json');
+  const file = 'grading-preset-files.js';
+  const bundle = pkg.build.files.find(entry => entry.to === 'shared');
+  const appDir = path.join(dir, 'app');
+  const shared = path.join(appDir, bundle.to);
+  fs.mkdirSync(shared, { recursive: true });
+  if (bundle.filter.includes(file)) fs.copyFileSync(require.resolve('../../frontend/grading-preset-files'), path.join(shared, file));
+  let suggested;
+  const invoke = ipc({
+    async showSaveDialog(_parent, options) {
+      suggested = options.defaultPath;
+      return { canceled: true };
+    },
+  }, createRequire(path.join(appDir, 'main.js')));
+  const text = presets.encode([{ groupId: 'hdr-tone', name: 'Packed tone', values: {} }]);
+  assert.equal(await invoke('export', text), false);
+  assert.equal(suggested, 'Packed-tone-preset.json');
 });

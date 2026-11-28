@@ -212,8 +212,12 @@ function listGradingPresets(groupId) {
   if (!GRADING_PRESET_GROUPS.has(groupId)) throw new Error("Unknown grading preset group.");
   const directory = gradingPresetDirectory();
   return inGradingPresetOrder(async () => {
-    const filenames = (await fs.promises.readdir(directory))
-      .filter((filename) => filename.endsWith(".hdrf-grade.json")).slice(0, 500);
+    const filenames = (await fs.promises.readdir(directory)).filter((filename) => {
+      if (!filename.endsWith(".hdrf-grade.json")) return false;
+      const match = /^([a-z-]+)--[a-zA-Z0-9-]+--[0-9a-f]{12}\.hdrf-grade\.json$/.exec(filename);
+      // Preserve the read cap and still validate all candidates by payload.
+      return !match || !GRADING_PRESET_GROUPS.has(match[1]) || match[1] === groupId;
+    }).slice(0, 500);
     const presets = [];
     for (const filename of filenames) {
       try {
@@ -457,6 +461,9 @@ async function startBackend() {
     throw new Error("The image-processing backend failed its health check.");
   }
   if (shuttingDown) return;
+  if (child.exitCode != null || child.signalCode != null) {
+    throw new Error("The image-processing backend exited during its startup health check.");
+  }
   current.url = url;
   backend = current;
   child.once("exit", (code) => {
@@ -590,6 +597,15 @@ function checkedLibraryState(snapshot) {
   return JSON.parse(text);
 }
 
+function cancelLibraryPastesFor(window) {
+  for (const [requestId, pending] of pendingLibraryPastes) {
+    if (pending.editor !== window && pending.requester !== window) continue;
+    clearTimeout(pending.timer);
+    pendingLibraryPastes.delete(requestId);
+    pending.resolve(false);
+  }
+}
+
 function registerIpc() {
   ipcMain.on("desktop:diagnostic-event", (event, value) => {
     if (!value || typeof value !== "object") return;
@@ -654,7 +670,7 @@ function registerIpc() {
     const requestId = ++libraryPasteRequest;
     return new Promise(resolve => {
       const timer = setTimeout(() => { pendingLibraryPastes.delete(requestId); resolve(false); }, 300000);
-      pendingLibraryPastes.set(requestId, { resolve, timer });
+      pendingLibraryPastes.set(requestId, { resolve, timer, editor: mainWindow, requester: record.window });
       mainWindow.show(); mainWindow.focus();
       mainWindow.webContents.send("desktop:library-window", { action: "prepare-paste", requestId, paths });
     });
@@ -771,7 +787,7 @@ function registerIpc() {
     if (typeof text !== "string" || text.length > 2*1024*1024) throw Error("Invalid preset file.");
     const { format, presets } = JSON.parse(text);
     if (format !== "hdr-finisher-grading-presets") throw Error("Invalid preset file.");
-    const result = await dialog.showSaveDialog(mainWindow, {title:"Export grading presets", defaultPath:require("../frontend/grading-preset-files").exportName(presets, presets[0]?.groupId?.replace(/^(hdr|sdr)-/, "")), filters:[{name:"HDR Finisher presets",extensions:["json"]}]});
+    const result = await dialog.showSaveDialog(mainWindow, {title:"Export grading presets", defaultPath:require(app.isPackaged ? "./shared/grading-preset-files" : "../frontend/grading-preset-files").exportName(presets, presets[0]?.groupId?.replace(/^(hdr|sdr)-/, "")), filters:[{name:"HDR Finisher presets",extensions:["json"]}]});
     if (result.canceled || !result.filePath) return false;
     await fs.promises.writeFile(result.filePath, text, "utf8");
     return true;
@@ -880,7 +896,10 @@ function registerIpc() {
     return choosePhotoTransition(options.actionLabel);
   });
   handle("desktop:complete-photo-close", (allowed) => {
-    if (allowed !== true && mainWindow?.pendingCloseAfterSave) mainWindow.pendingCloseAfterSave = false;
+    if (allowed !== true) {
+      if (mainWindow?.pendingCloseAfterSave || mainWindow?.pendingSidecarClose) quitRequested = false;
+      if (mainWindow?.pendingCloseAfterSave) mainWindow.pendingCloseAfterSave = false;
+    }
     if (!mainWindow?.pendingSidecarClose) return false;
     mainWindow.pendingSidecarClose = false;
     if (allowed !== true) return false;
@@ -1216,6 +1235,7 @@ async function createWindow(role = "main") {
     if (!backend || new URL(url).origin !== new URL(backend.url).origin) event.preventDefault();
   });
   window.webContents.on("render-process-gone", (_event, details) => {
+    cancelLibraryPastesFor(window);
     record.ready = false;
     desktopEvent("app", "renderer_exited", { level: "warn", role, exit_reason: details.reason, exit_code: details.exitCode });
   });
@@ -1247,6 +1267,7 @@ async function createWindow(role = "main") {
     }).catch((error) => console.warn("Could not show the Windows session-end dialog:", error));
   });
   window.on("closed", () => {
+    cancelLibraryPastesFor(window);
     clearTimeout(record.displayTimer);
     windows.delete(role);
     if (!isMain && !shuttingDown && mainWindow && !mainWindow.isDestroyed()) {
@@ -1360,7 +1381,11 @@ async function requestClose() {
       return false;
     },
   });
-  if (!allowed) return;
+  if (!allowed) {
+    // A Save command completes via IPC; Cancel has no later acknowledgement.
+    if (!mainWindow?.pendingCloseAfterSave) quitRequested = false;
+    return;
+  }
   if (quitRequested) beginShutdown();
   else {
     forceClose = true;
@@ -1384,8 +1409,17 @@ async function beginShutdown() {
       if (!record.window.isDestroyed()) record.window.destroy();
     }
     if (backend) {
-      await fetch(`${backend.url}/api/batch-export/shutdown`, {method:"POST",
-        headers:{"X-HDR-Finisher-Token":backend.authoringSecret},signal:AbortSignal.timeout(7000)}).catch(()=>{});
+      try {
+        const response = await fetch(`${backend.url}/api/batch-export/shutdown`, {method:"POST",
+          headers:{"X-HDR-Finisher-Token":backend.authoringSecret},signal:AbortSignal.timeout(7000)});
+        if (!response.ok) desktopEvent("app", "delivery_shutdown_failed", {
+          action, level: "warn", reason: "http_error", http_status: response.status,
+        });
+      } catch (error) {
+        desktopEvent("app", "delivery_shutdown_failed", {
+          action, level: "warn", reason: "request_failed", error_message: error.message,
+        });
+      }
     }
     if (deliveryWindow && !deliveryWindow.isDestroyed()) deliveryWindow.destroy();
     deliveryWindow = null;

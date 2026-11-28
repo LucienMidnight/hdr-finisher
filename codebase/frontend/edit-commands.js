@@ -79,6 +79,9 @@ function queueEditCommand(commandType, payload = {}, targetId = null, { refreshP
       ? queueEditCommand(commandType, payload, targetId, { refreshPreview, globalEditGeneration, historyGroup, isCurrent })
       : false);
   }
+  // Retouch changes repairs/source, not the global adjustment values. A
+  // slider edit that arrives while it is queued or rendering owns those.
+  const adjustmentGeneration = commandType === "set_repairs" ? state.globalEditGeneration : globalEditGeneration;
   state.editCommandQueue = (state.editCommandQueue || Promise.resolve()).then(async () => {
     if (!sessionId || state.session?.session_id !== sessionId || !isCurrent()) return false;
     const response = await fetch(`/api/session/${state.session.session_id}/edit-commands`, {
@@ -99,9 +102,6 @@ function queueEditCommand(commandType, payload = {}, targetId = null, { refreshP
     const optimisticLocals = (state.localMaskCommitDepth > 0 || state.localPointerGesture)
       ? state.editDocument?.local_adjustments
       : null;
-    const preserveNewerGlobalEdit = globalEditGeneration !== null
-      && globalEditGeneration !== state.globalEditGeneration;
-    const optimisticAdjustments = preserveNewerGlobalEdit ? state.adjustments : null;
     const draftGeometry = geometryDraftActive() ? state.adjustments.shared.geometry : null;
     const previousGeometrySignature = geometrySignature();
     const shownInputs = refreshPreview === "if-changed"
@@ -131,6 +131,9 @@ function queueEditCommand(commandType, payload = {}, targetId = null, { refreshP
     }
     await resetRepairSource(previousRepairs, result.document, result.source_epoch);
     if (state.session?.session_id !== sessionId || state.editRevision !== result.revision) return false;
+    const preserveNewerGlobalEdit = adjustmentGeneration !== null
+      && adjustmentGeneration !== state.globalEditGeneration;
+    const optimisticAdjustments = preserveNewerGlobalEdit ? state.adjustments : null;
     recordAcknowledgedLocals(result.document);
     if (commandType === "replace_document") loadDenoiseDocument(state.editDocument);
     if (optimisticLocals) {
@@ -247,6 +250,20 @@ async function syncGlobalEditState() {
 
 async function resetRepairSource(previousRepairs, documentState, sourceEpoch) {
   if (previousRepairs === JSON.stringify(documentState.repairs || [])) return;
+  // Only enabled recipes and their order affect native repair pixels.
+  // A different RAW source is reset independently by its import/edit path.
+  const oldRepairs = JSON.parse(previousRepairs).filter(r => r.enabled);
+  const newRepairs = (documentState.repairs || []).filter(r => r.enabled);
+  const changedRepairs = (from, to) => from.filter(record => !to.some(r =>
+    r.id === record.id && stablePreviewJson(r.recipe) === stablePreviewJson(record.recipe)));
+  const oldIds = new Set(oldRepairs.map(r => r.id));
+  const newIds = new Set(newRepairs.map(r => r.id));
+  const reordered = JSON.stringify(oldRepairs.filter(r => newIds.has(r.id)).map(r => r.id)) !==
+    JSON.stringify(newRepairs.filter(r => oldIds.has(r.id)).map(r => r.id));
+  const records = reordered ? [...oldRepairs, ...newRepairs] :
+    [...changedRepairs(oldRepairs, newRepairs), ...changedRepairs(newRepairs, oldRepairs)];
+  if (!records.length) return;
+
   state.repairSourceGeneration = (state.repairSourceGeneration || 0) + 1;
   const sessionId = state.session.session_id, revision = state.editRevision;
   const displayed = state.acceptedPresentation;
@@ -261,18 +278,11 @@ async function resetRepairSource(previousRepairs, documentState, sourceEpoch) {
   }
   renderLaneChrome();
   const renderer = state.gpuPreview;
-  const oldRepairs = JSON.parse(previousRepairs), newRepairs = documentState.repairs || [];
-  const changedRepairs = (from, to) => from.filter(record => !to.some(r =>
-    r.id === record.id && r.enabled === record.enabled && JSON.stringify(r.recipe) === JSON.stringify(record.recipe)));
-  const oldIds = new Set(oldRepairs.filter(r => r.enabled).map(r => r.id));
-  const newIds = new Set(newRepairs.filter(r => r.enabled).map(r => r.id));
-  const reordered = JSON.stringify(oldRepairs.filter(r => r.enabled && newIds.has(r.id)).map(r => r.id)) !==
-    JSON.stringify(newRepairs.filter(r => r.enabled && oldIds.has(r.id)).map(r => r.id));
   if (renderer) await HDRSourceTransport.refreshRepairs(renderer, {
     sessionId, editRevision: revision, fitSource, sourceEpoch,
     sourceSize: [state.session.source.width, state.session.source.height],
     geometry: documentState.global_adjustments.shared.geometry,
-    records: reordered ? [...oldRepairs, ...newRepairs] : [...changedRepairs(oldRepairs, newRepairs), ...changedRepairs(newRepairs, oldRepairs)],
+    records,
     isCurrent: () => state.session?.session_id === sessionId && state.editRevision === revision,
   });
 }

@@ -9,16 +9,17 @@ function harness() {
   const requests = [], listeners = [];
   const timers = new Map();
   let suspended = 0;
+  let tick;
   const c = { suspendGradeInstruments:()=>suspended++, state: { activeWorkflow: "grade" },
     document: { createElement: () => ({hidden:true,contains:()=>true,setAttribute(){},addEventListener(){}}), body:{append(){}},
       getElementById: () => ({hidden:true,contains:()=>true,addEventListener(){}}),
       addEventListener: (name, fn, capture) => listeners.push({surface:"document",name,fn,capture}) },
     addEventListener: (name, fn, capture) => listeners.push({surface:"window",name,fn,capture}),
-    setInterval(){}, setTimeout: fn => {const id=Symbol();timers.set(id,fn);return id;}, clearTimeout:id=>timers.delete(id),
+    setInterval(fn){tick=fn;}, setTimeout: fn => {const id=Symbol();timers.set(id,fn);return id;}, clearTimeout:id=>timers.delete(id),
     HDRLibraryHost:{isDetached:()=>detached}, fetch: async (url,options)=>{requests.push(JSON.parse(options.body));return {ok:true};} };
   c.window=c; vm.createContext(c);
   vm.runInContext(fs.readFileSync(path.join(__dirname,"../frontend/grade-saving.js"),"utf8"),c);
-  return {c,requests,get suspended(){return suspended;},async fire(name,{swallowed=false,elementBlur=false}={}) {
+  return {c,requests,poll:()=>tick(),get suspended(){return suspended;},async fire(name,{swallowed=false,elementBlur=false}={}) {
     // A canvas tool stops the event during document capture (HSL) or at the target (Retouch).
     for(const l of listeners.filter(l=>l.name===name).sort((a,b)=>Number(Boolean(b.capture))-Number(Boolean(a.capture)))) {
       if(elementBlur && !l.capture)continue;
@@ -29,6 +30,57 @@ function harness() {
     for(let i=0;i<8;i++)await Promise.resolve();
   }};
 }
+
+test("Grade does not reload an external edit over a slider change made while checking", async () => {
+  const {c, poll} = harness();
+  const session = {session_id: "original", source: {filename: "photo.png"}};
+  const external = {session_id: "external", source: session.source};
+  const actions = [], checks = [], activated = [], messages = [];
+  const {promise, resolve} = Promise.withResolvers();
+  const node = () => ({setAttribute() {}, querySelector: () => ({})});
+  Object.assign(c, {
+    els: {sessionName: {}}, performance: {now: () => 0},
+    syncDesktopDocumentState() {}, geometryDraftActive: () => false,
+    status: {post: value => messages.push(value)},
+    activateDesktopSession: async next => {
+      c.state.session = next;
+      c.HDRGradeSaving.activated(next);
+      activated.push(next.session_id);
+    },
+    fetch: async (_url, {body}) => {
+      const {action, unsaved} = JSON.parse(body);
+      actions.push(action);
+      if (action === "check") checks.push(unsaved);
+      const payload = action === "attach" ? {session} : action === "load" ? {session: external}
+        : checks.length === 1 ? await promise : unsaved ? {} : {reload: true, grade: {}};
+      return {ok: true, json: async () => payload};
+    },
+  });
+  Object.assign(c.state, {session, documentDirty: false, globalEditGeneration: 0, editRevision: 0,
+    previewGeneration: {hdr: 1, sdr: 1}});
+  c.document.getElementById = node;
+  await c.HDRGradeSaving.open(session);
+  c.HDRGradeSaving.activated(session);
+  const drain = async () => (await c.HDRGradeSaving.pauseForProjectOpen())();
+
+  poll();
+  c.state.globalEditGeneration++;
+  c.state.documentDirty = true;
+  resolve({reload: true, grade: {}});
+  await drain();
+  assert.deepEqual(activated, []);
+  assert.equal(c.state.documentDirty, true);
+  assert.deepEqual(messages, []);
+  poll();
+  await drain();
+  assert.deepEqual(checks, [false, true]);
+
+  c.state.documentDirty = false;
+  poll();
+  await drain();
+  assert.deepEqual(actions, ["attach", "check", "check", "check", "load"]);
+  assert.deepEqual(activated, ["external"]);
+});
 
 for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) {
   test(`Grade resumes when a canvas tool consumes ${end}`, async () => {

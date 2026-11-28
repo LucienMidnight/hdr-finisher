@@ -738,8 +738,19 @@
         fallback.hidden = true; frame.append(fallback);
         // Stored finished pixels get the first opportunity; a camera preview
         // is requested only on a miss. Local edits invalidate this cell's owner.
-        const finished=await HDRLibraryFinishedThumbnails.load(photo,fallback,cell.controller.signal,current,state.hdr);
-        if(!current())return;
+        let finished;
+        for(;;){
+          const epoch=state.displayEpoch;
+          try{finished=await HDRLibraryFinishedThumbnails.load(photo,fallback,owner.signal,
+            ()=>current()&&epoch===state.displayEpoch,state.hdr);}
+          catch(error){if(!aborted(error)||!current()||epoch===state.displayEpoch)throw error;}
+          if(!current())return;
+          if(epoch===state.displayEpoch)break;
+          // A rendition change can land while the old upload is in flight.
+          // Retry on a fresh surface, without publishing or pooling old pixels.
+          fallback.getContext("webgpu")?.unconfigure();fallback.width=fallback.height=0;fallback.remove();
+          fallback=document.createElement("canvas");cell.fallback=fallback;fallback.hidden=true;frame.append(fallback);
+        }
         if(finished){
           cell.meta=cell.scene=finished;cell.displayEpoch=state.displayEpoch;cell.elapsed=performance.now()-started;
           fallback.hidden=false;canvas.hidden=true;element.classList.remove("loading"); frame.querySelector(".library-picture-status")?.remove();

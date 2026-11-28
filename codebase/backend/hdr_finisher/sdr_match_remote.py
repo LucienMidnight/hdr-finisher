@@ -17,7 +17,7 @@ from __future__ import annotations
 import threading
 from collections import deque
 from time import monotonic, perf_counter
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 
@@ -44,10 +44,13 @@ class RemoteCandidateBridge:
         # The shoulder anchor the page measured for its latest candidate (diagnostic).
         self.last_anchor: float | None = None
 
-    def render(self, payload: dict[str, Any], width: int, height: int) -> np.ndarray:
+    def render(self, payload: dict[str, Any], width: int, height: int,
+               *, checkpoint: Callable[[], None] | None = None) -> np.ndarray:
         """Offer one candidate and wait for the page's pixels."""
         started = perf_counter()
         with self._condition:
+            if checkpoint is not None:
+                checkpoint()
             if self._closed:
                 raise RemoteCandidateUnavailable(self.failure or "closed")
             job_id = self._next_id
@@ -56,12 +59,18 @@ class RemoteCandidateBridge:
             self._condition.notify_all()
             deadline = monotonic() + (self.FIRST_TIMEOUT_S if self.rendered == 0 else self.TIMEOUT_S)
             while job_id not in self._results and not self._closed:
+                if checkpoint is not None:
+                    checkpoint()
                 remaining = deadline - monotonic()
                 if remaining <= 0:
                     self._fail("the page did not return a candidate in time")
                     break
-                self._condition.wait(remaining)
+                # A Grade revision or photo can change without a bridge
+                # notification. Check promptly without shortening its deadline.
+                self._condition.wait(min(remaining, 0.1) if checkpoint is not None else remaining)
             result = self._results.pop(job_id, None)
+            if checkpoint is not None:
+                checkpoint()
             if result is None:
                 self._fail(self.failure or "the page declined a candidate")
                 raise RemoteCandidateUnavailable(self.failure)

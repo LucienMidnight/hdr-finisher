@@ -180,6 +180,12 @@
     if (projectOpenPauses || !current || readySession !== current || busy || asking || state.importInProgress || state.session?.session_id !== current) return;
     const sessionId = current;
     const isCurrent = () => current === sessionId && state.session?.session_id === sessionId;
+    const { editRevision, globalEditGeneration, editCommandQueue } = state;
+    const canReload = () => isCurrent() && !state.documentDirty && !state.localPreviewDirty
+      && !state.localPointerGesture && !state.localPathDraft && !state.cropMode && !geometryDraftActive()
+      && !state.previewScheduler?.interacting && !state.filmSelectDraft
+      && state.editRevision === editRevision && state.globalEditGeneration === globalEditGeneration
+      && state.editCommandQueue === editCommandQueue;
     busy = true;
     try {
       const checked = await command("check", { unsaved: state.documentDirty }, sessionId);
@@ -187,6 +193,11 @@
       result = checked;
       if (result.session) await refresh(result.session);
       if (result.reload) {
+        // The sidecar check used an earlier clean snapshot. A newer local
+        // edit must reach the normal conflict check, not be replaced here.
+        if (!canReload()) return;
+        await editCommandQueue;
+        if (!canReload()) return;
         await load(result.grade);
         status.post({ id: "grade-external", severity: "info", message: `The grade for ${state.session.source.filename} changed elsewhere. Grade now shows the file's grade.` });
       }

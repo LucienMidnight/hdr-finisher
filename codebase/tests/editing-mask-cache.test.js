@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const {test} = require('node:test');
 const { frontendSource } = require('./frontend-source.js');
-const context = vm.createContext({window:{}, document:{}, navigator:{}, console});
+const context = vm.createContext({window:{}, document:{}, navigator:{}, performance, console});
 for (const file of ['graph-scale.js', 'webgpu-shaders.js', 'webgpu-preview.js']) {
   vm.runInContext(frontendSource(file), context);
 }
@@ -81,4 +81,55 @@ test('a queued stale scope picture never starts a render',async()=>{
   const args=['stale',null,null,null,null,null,null,null,null,{isCurrent:()=>current}];
   const queued=target.renderScopeProxy(...args);current=false;release();await first;
   assert.equal(await queued,null);assert.deepEqual(calls,['first']);
+});
+
+test('mask diagnostics are opt-in and retain the newest events across mask types', () => {
+  const target = Object.create(proto);
+  target.setInstrumentationEnabled();
+  target.setInstrumentationEnabled(false);
+  target.recordMaskEvent({ kind: 'gpu-mask-extent' });
+  assert.equal(target.performanceMetrics.maskEvents.length, 0);
+  target.setInstrumentationEnabled();
+  for (let id = 0; id < 600; id++) {
+    target.recordMaskEvent({ kind: id % 2 ? 'gpu-luma' : 'cpu-spatial-leaf', id });
+  }
+  assert.deepEqual(Array.from(target.performanceMetrics.maskEvents, event => event.id),
+    Array.from({ length: 480 }, (_, index) => index + 120));
+  target.setInstrumentationEnabled(false);
+  target.recordMaskEvent({ kind: 'oriented-luminance-tile', id: 600 });
+  assert.equal(target.performanceMetrics.maskEvents.at(-1).id, 599);
+});
+
+test('regional luma refinements survive cache pressure while the frame uses them', async () => {
+  const mib = 1024 * 1024, destroyed = [], passes = [];
+  const region = { x: 100, y: 200, width: 600, height: 400 };
+  const scene = { width: 600, height: 400, frameWidth: 7968, frameHeight: 5320,
+    regionIdentity: `:region:${JSON.stringify(region)}` };
+  const locals = [0.01, 0.02].map((feather, i) => ({
+    id: String(i), mask: { operator: 'leaf', inverted: i === 1,
+      leaf: { type: 'luminance_range', mask_feather: feather } },
+  }));
+  const target = Object.create(proto);
+  Object.assign(target, { localMasks: new Map(), maskUseSerial: 1,
+    loadSceneLuminance: async () => scene, createMaskTexture: () => ({}),
+    device: { queue: { writeBuffer() {}, submit() {} }, createCommandEncoder: () => ({ finish() {} }) },
+    createStorageBuffer() {}, createMaskBindGroup() {}, maskPipelines: { qualify: 'qualify' },
+    encodeMaskPass: () => passes.push('qualify'),
+    refineLumaMask: entry => { entry.byteSize = 90 * mib; passes.push('refine'); },
+    destroyAfterActiveRenders: fn => fn(), destroyLocalMaskEntry: entry => destroyed.push(entry),
+  });
+  const load = local => target.loadGpuLumaMask('session', local, 7968, 7, '{}');
+  const first = await load(locals[0]), second = await load(locals[1]);
+  assert.notEqual(first, second);
+  assert.deepEqual(passes, ['qualify', 'refine', 'qualify', 'refine']);
+  target.maskUseSerial++;
+  target.markResidentMaskFrame('session', locals, 7968, '{}', region);
+  assert.equal(await load(locals[0]), first);
+  assert.equal(await load(locals[1]), second);
+  assert.equal(passes.length, 4);
+  assert.equal(destroyed.length, 0);
+  target.maskUseSerial++;
+  target.markResidentMaskFrame('session', [locals[0]], 7968, '{}', region);
+  await load(locals[0]);
+  assert.deepEqual(destroyed, [second], 'a mask no longer used by the frame can be evicted');
 });

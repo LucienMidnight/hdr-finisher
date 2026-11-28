@@ -6,6 +6,11 @@
   const CLEAN_GRAIN_LARGE_MARGIN = 76;
   const CLEAN_GRAIN_FRINGE_MARGIN = 24;
 
+  function gpuLumaMaskCacheKey(sessionId, longEdge, geometrySignature, mask, regionIdentity = "") {
+    return `${sessionId}:${longEdge}:${geometrySignature}:gpu-luma:${gpuLumaBaseIdentity(mask)}${regionIdentity}`
+      + `:refinement:${Number(mask.leaf.mask_feather) || 0}:${Boolean(mask.inverted)}`;
+  }
+
   function cleanGrainMargin(controls) {
     if (controls.method !== "clean_grain") return 0;
     if (controls.cleanSplotches !== false) return controls.splotchSize === "large" ? CLEAN_GRAIN_LARGE_MARGIN : CLEAN_GRAIN_SMALL_MARGIN;
@@ -1179,6 +1184,13 @@
       };
     }
 
+    recordMaskEvent(event) {
+      if (!this.instrumentationEnabled) return;
+      const entries = this.performanceMetrics.maskEvents;
+      entries.push(event);
+      if (entries.length > 480) entries.shift();
+    }
+
     recordStage(stage, detail = {}) {
       if (!this.instrumentationEnabled) return;
       const entries = this.performanceMetrics.stages;
@@ -2247,8 +2259,7 @@
           // Range drags at Fit reuse the prepared data; a big frame's scratch goes.
           if (!single) engine.release();
           if (this.instrumentationEnabled) {
-            this.performanceMetrics.maskEvents ||= [];
-            this.performanceMetrics.maskEvents.push({ kind: "gpu-hue", longEdge, width, height, bands: single ? 1 : Math.ceil(height / bandRows),
+            this.recordMaskEvent({ kind: "gpu-hue", longEdge, width, height, bands: single ? 1 : Math.ceil(height / bandRows),
               encodeSubmitMs: performance.now() - startedAt, cpuMaskRequest: false });
           }
         }
@@ -3477,8 +3488,7 @@
               byteSize: region.width * region.height * 2, kind: "gpu-composed-graph", wholeFrame: true,
               frameRect: [region.x / proxy.width, region.y / proxy.height, region.width / proxy.width, region.height / proxy.height]};
             this.localMasks.set(key, generated);
-            this.performanceMetrics.maskEvents ||= [];
-            this.performanceMetrics.maskEvents.push({kind: generated.kind, longEdge, width: region.width, height: region.height,
+            this.recordMaskEvent({kind: generated.kind, longEdge, width: region.width, height: region.height,
               gpuPrepareMs: performance.now() - started, cpuMaskRequest: false});
             return generated;
           })();
@@ -3551,8 +3561,7 @@
             total -= this.orientedLuminance.get(oldKey).byteSize;
             this.evictGpuCacheEntry("oriented-luminance", oldKey);
           }
-          this.performanceMetrics.maskEvents ||= [];
-          this.performanceMetrics.maskEvents.push({kind: "oriented-luminance-tile", longEdge, ...rect,
+          this.recordMaskEvent({kind: "oriented-luminance-tile", longEdge, ...rect,
             requestMs: performance.now() - started, cpuMaskRequest: false});
           return entry;
         })().catch(() => null).finally(() => {
@@ -3780,8 +3789,7 @@
           buffer.unmap();
           if (!current()) return null;
           const extent = {max: Math.round(values[0] * 255), min: Math.round((1 - values[1]) * 255)};
-          this.performanceMetrics.maskEvents ||= [];
-          this.performanceMetrics.maskEvents.push({kind: "gpu-mask-extent", longEdge, width: frame.width, height: frame.height,
+          this.recordMaskEvent({kind: "gpu-mask-extent", longEdge, width: frame.width, height: frame.height,
             tiles: count, gpuPrepareMs: performance.now() - started, ...extent, cpuMaskRequest: false});
           return extent;
         } finally { void scratch.dispose(); }
@@ -3817,8 +3825,7 @@
             const generated = {cacheKey: key, texture, width: rect.width, height: rect.height, byteSize: rect.width * rect.height * 2,
               kind: `gpu-resampled-${expression.leaf?.type || "graph"}`};
             this.localMasks.set(key, generated);
-            this.performanceMetrics.maskEvents ||= [];
-            this.performanceMetrics.maskEvents.push({kind: generated.kind, longEdge, width: rect.width, height: rect.height,
+            this.recordMaskEvent({kind: generated.kind, longEdge, width: rect.width, height: rect.height,
               sourceRegion: source, gpuPrepareMs: performance.now() - started, cpuMaskRequest: false});
             return generated;
           })();
@@ -3943,8 +3950,7 @@
             Object.assign(generated,{cacheKey:key,wholeFrame:true,frameRect:[region.x/proxy.width,
               region.y/proxy.height,region.width/proxy.width,region.height/proxy.height]});
             this.localMasks.set(key,generated);
-            this.performanceMetrics.maskEvents||=[];
-            this.performanceMetrics.maskEvents.push({kind:generated.kind,longEdge,width:generated.width,height:generated.height,
+            this.recordMaskEvent({kind:generated.kind,longEdge,width:generated.width,height:generated.height,
               ...generated.timings,scratchRegion:generated.scratchRegion,cpuMaskRequest:false});
             return generated;
           })();
@@ -3977,8 +3983,7 @@
               if(!current()){generated.texture.destroy();return null;}
               generated.cacheKey=key;
               this.localMasks.set(key,generated);
-              this.performanceMetrics.maskEvents||=[];
-              this.performanceMetrics.maskEvents.push({kind:generated.kind,longEdge,width:generated.width,height:generated.height,
+              this.recordMaskEvent({kind:generated.kind,longEdge,width:generated.width,height:generated.height,
                 ...generated.timings,factor:generated.factor,bands:generated.bands,cpuMaskRequest:false});
               return generated;
             })();
@@ -4031,8 +4036,7 @@
         entry={cacheKey:key,texture,width:rect.width,height:rect.height,byteSize:rect.width*rect.height*2,
           kind:'gpu-brush-regional-erase',wholeFrame:true,frameRect:[rect.x/proxy.width,rect.y/proxy.height,rect.width/proxy.width,rect.height/proxy.height]};
         this.localMasks.set(key,entry);
-        this.performanceMetrics.maskEvents||=[];
-        this.performanceMetrics.maskEvents.push({kind:entry.kind,longEdge,width:rect.width,height:rect.height,
+        this.recordMaskEvent({kind:entry.kind,longEdge,width:rect.width,height:rect.height,
           paintLongEdge:soft.longEdge,paintEstimate:soft.softEstimate,cpuMaskRequest:false});
       }
       this.retainLocalMask(entry,longEdge);
@@ -4176,8 +4180,7 @@
       if (generated) {
         this.device.queue.submit([encoder.finish()]);
         this.destroyAfterActiveRenders(() => buffers.forEach((buffer) => buffer.destroy()));
-        this.performanceMetrics.maskEvents ||= [];
-        this.performanceMetrics.maskEvents.push({ kind: "gpu-linear-gradient", longEdge, tiles: generated,
+        this.recordMaskEvent({ kind: "gpu-linear-gradient", longEdge, tiles: generated,
           cpuMaskRequest: false });
       }
       return { localIndex: batch.localIndex, entries };
@@ -4215,8 +4218,7 @@
       if (generated) {
         this.device.queue.submit([encoder.finish()]);
         this.destroyAfterActiveRenders(()=>buffers.forEach(buffer=>buffer.destroy()));
-        this.performanceMetrics.maskEvents ||= [];
-        this.performanceMetrics.maskEvents.push({kind:`gpu-${batch.local.mask.leaf.type}-raster`,longEdge,tiles:generated,cpuMaskRequest:false});
+        this.recordMaskEvent({kind:`gpu-${batch.local.mask.leaf.type}-raster`,longEdge,tiles:generated,cpuMaskRequest:false});
       }
       return {localIndex:batch.localIndex,entries};
     }
@@ -10443,8 +10445,7 @@
         entry = {texture,width,height,byteSize:width*height*2,
           kind:gradient ? 'gpu-linear-gradient' : `gpu-${expression.leaf.type}-raster`};
         this.localMasks.set(key,entry);
-        this.performanceMetrics.maskEvents ||= [];
-        this.performanceMetrics.maskEvents.push({kind:entry.kind,longEdge,width,height,cpuMaskRequest:false});
+        this.recordMaskEvent({kind:entry.kind,longEdge,width,height,cpuMaskRequest:false});
       } else {this.localMasks.delete(key);this.localMasks.set(key,entry);}
       this.retainLocalMask(entry,longEdge);
       return entry;
@@ -10561,8 +10562,7 @@
             body:requestBody});
           const classificationRoundTripMs=performance.now()-classificationStarted;
           if(!response.ok||response.headers.get('X-Geometry-Signature')!==geometrySignature||!current()){
-            this.performanceMetrics.maskEvents ||= [];
-            this.performanceMetrics.maskEvents.push({kind:'gpu-brush-verdict-refusal',longEdge,width:entry.width,height:entry.height,
+            this.recordMaskEvent({kind:'gpu-brush-verdict-refusal',longEdge,width:entry.width,height:entry.height,
               status:response.status,current:current(),detail:response.ok?'':(await response.text()).slice(0,500)});
             return null;
           }
@@ -10574,8 +10574,7 @@
             frameRect:response.headers.get('X-Mask-Frame-Rect').split(',').map(Number)});
           this.localMasks.set(key,entry);this.rememberSoftMask(sessionId,geometrySignature,signature,entry);
           this.retainLocalMask(entry,longEdge);
-          this.performanceMetrics.maskEvents ||= [];
-          this.performanceMetrics.maskEvents.push({kind:entry.kind,longEdge,width,height,requestMs:performance.now()-started,
+          this.recordMaskEvent({kind:entry.kind,longEdge,width,height,requestMs:performance.now()-started,
             ...entry.timings,transportPackMs,classificationRoundTripMs,soft:entry.soft,softReason:entry.softReason,
             softTerms:entry.softTerms,
             classificationCpuMs:Number(response.headers.get('X-Mask-Classification-Ms')),
@@ -10726,8 +10725,7 @@
       if (!remember) this.retainEditingMask(entry);
       else this.retainLocalMask(entry, longEdge);
       if (this.instrumentationEnabled) {
-        this.performanceMetrics.maskEvents ||= [];
-        this.performanceMetrics.maskEvents.push({
+        this.recordMaskEvent({
           kind: "gpu-mask-graph",
           longEdge,
           width: entry.width,
@@ -10800,12 +10798,10 @@
         sessionId, longEdge, editRevision, geometrySignature, isCurrent, signal, sourceOverride,
       );
       if (!scene || signal?.aborted || !isCurrent()) return null;
-      const baseSignature = gpuLumaBaseIdentity(local.mask);
       // Different locals may share range stops but have different feathers.
       // One mutable refinement used to be overwritten for each local on every
       // frame; cache each immutable refinement independently.
-      const key = `${sessionId}:${longEdge}:${geometrySignature}:gpu-luma:${baseSignature}${scene.regionIdentity || ""}`
-        + `:refinement:${Number(local.mask.leaf.mask_feather)||0}:${Boolean(local.mask.inverted)}`;
+      const key = gpuLumaMaskCacheKey(sessionId, longEdge, geometrySignature, local.mask, scene.regionIdentity);
       let entry = this.localMasks.get(key);
       let baseRegenerated = false;
       if (!entry) {
@@ -10876,9 +10872,7 @@
           encodeSubmitMs: performance.now() - startedAt,
           cpuMaskRequest: false,
         };
-        this.performanceMetrics.maskEvents ||= [];
-        this.performanceMetrics.maskEvents.push(event);
-        if (this.performanceMetrics.maskEvents.length > 480) this.performanceMetrics.maskEvents.shift();
+        this.recordMaskEvent(event);
       }
       return entry;
     }
@@ -11106,7 +11100,7 @@
       const visit = (expression) => {
         if (expression?.operator === "leaf") {
           mark(isGpuLumaMask(expression)
-            ? `${prefix}gpu-luma:${gpuLumaBaseIdentity(expression)}${regionIdentity}`
+            ? gpuLumaMaskCacheKey(sessionId, longEdge, geometrySignature, expression, regionIdentity)
             : `${prefix}cpu-spatial-leaf:${gpuMaskIdentity(expression)}`);
         } else for (const child of expression?.children || []) visit(child);
       };
