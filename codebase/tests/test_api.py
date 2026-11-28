@@ -360,6 +360,15 @@ def test_source_mip_levels_persist_across_sessions() -> None:
     progress = client.get(f"/api/session/{first_id}/source-mip-progress")
     assert progress.status_code == 200
     assert progress.json() == {"active_builds": []}
+    assert source_store.diagnostics()["cold_builds"] == builds_before + 1
+
+    # The file carries an authored SDR rendition. Only switching to its
+    # proxy should build that separate level.
+    sdr = client.get(f"/api/session/{first_id}/proxy/sdr?long_edge=256")
+    assert sdr.status_code == 200
+    assert sdr.headers["x-working-space"] == "linear-srgb"
+    assert sdr.headers["x-source-level-state"] == "built"
+    assert source_store.diagnostics()["cold_builds"] == builds_before + 2
 
     source_store.clear_memory()
 
@@ -370,7 +379,10 @@ def test_source_mip_levels_persist_across_sessions() -> None:
     assert restarted.status_code == 200
     assert restarted.headers["x-source-level-state"] == "disk"
     assert restarted.content == cold.content
-    # A plain PNG carries its own SDR rendition, cached beside the scene.
+    restarted_sdr = client.get(f"/api/session/{second_id}/proxy/sdr?long_edge=256")
+    assert restarted_sdr.status_code == 200
+    assert restarted_sdr.headers["x-source-level-state"] == "disk"
+    assert restarted_sdr.content == sdr.content
     assert source_store.diagnostics()["cold_builds"] == builds_before + 2
 
 
@@ -1856,16 +1868,25 @@ def test_proxy_body_is_sent_before_cache_write_and_prune(tmp_path, monkeypatch):
         return prune()
     monkeypatch.setattr(Path, 'open', written)
     monkeypatch.setattr(mips, '_prune_disk', pruned)
-    response = webgpu_proxy(session_id, PreviewKind.HDR, 256, 'rgba16f', None, None, False)
+    # An earlier SDR request can leave a level in memory before it has been
+    # persisted. A subsequent HDR request must not flush that other lane.
+    session.render_cache.geometry_source_proxy(
+        PreviewKind.SDR, 256, session.adjustments, persist_mips=False
+    )
     assert not events
-    async def sent(message):
-        if message['type'] == 'http.response.body':
-            assert message['body'] == response.body
-            events.append('picture')
-    asyncio.run(response({'type': 'http'}, None, sent))
-    # The picture goes out first; the scene and the file's own SDR rendition
-    # are then each written and pruned.
-    assert events[0] == 'picture' and events[1:].count('write') == 2 and events[-1] == 'prune'
+    for kind in (PreviewKind.HDR, PreviewKind.SDR):
+        events.clear()
+        response = webgpu_proxy(session_id, kind, 256, 'rgba16f', None, None, False)
+        assert not events
+
+        async def sent(message):
+            if message['type'] == 'http.response.body':
+                assert message['body'] == response.body
+                events.append('picture')
+
+        asyncio.run(response({'type': 'http'}, None, sent))
+        # Send the requested lane first, then persist only that lane.
+        assert events == ['picture', 'write', 'prune']
 
 
 def test_overlay_omits_grain_without_changing_the_saved_grade(monkeypatch) -> None:

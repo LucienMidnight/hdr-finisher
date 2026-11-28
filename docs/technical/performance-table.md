@@ -153,7 +153,7 @@ changes. Candidate is `c9c81152` with bounded parallel signed Bayer
 development, the Lensfun checkpoint and the unclipped RAW fast path.
 One warmup and four alternating changes per photo. The wait includes the
 source replacement and GPU completion of the new exact Grade picture.
-Seconds shown as median (range). The agreed noise allowance was 10%,
+Seconds shown as median (range). The noise allowance was 10%,
 since the two app runs shared the Mac with other audit workers.
 
 | RAW setting | Before | After |
