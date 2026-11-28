@@ -772,6 +772,29 @@ def test_raw_redevelopment_preserves_edit_document_and_session_identity(tmp_path
     assert reloaded.raw_import_settings.lens.mode == "off"
 
 
+def test_raw_redevelopment_refreshes_derived_peaks_not_compression_controls(tmp_path: Path) -> None:
+    source = tmp_path / "source.png"
+    Image.new("RGB", (64, 32), (80, 120, 160)).save(source)
+    store = SessionStore()
+    initial = store.create_session(source)
+    current = store.get(initial.session_id)
+    current.adjustments.hdr.highlight_compression_target_nits = 600
+    current.adjustments.hdr.highlight_compression_peak_measurement = "manual"
+    current.adjustments.hdr.highlight_compression_manual_peak_nits = 1250
+    current.adjustments.hdr.highlight_compression_source_peak_nits = 4300
+    current.adjustments.sdr.highlight_compression_source_peak_percent = 430
+    expected = current.adjustments.model_copy(deep=True)
+    developed = store.prepare_session(source)
+    developed._sync_highlight_source_peaks(expected)
+
+    result = store.redevelop_session(initial.session_id, developed)
+
+    assert result.adjustments == expected
+    assert result.adjustments.hdr.highlight_compression_source_peak_nits != 4300
+    assert result.adjustments.sdr.highlight_compression_source_peak_percent != 430
+    assert current.adjustments.hdr.highlight_compression_source_peak_nits == 4300
+
+
 @pytest.mark.parametrize("change", ["interpretation", "reference-white"])
 def test_raw_redevelopment_rejects_pixels_prepared_before_a_source_context_change(tmp_path: Path, change: str) -> None:
     source = tmp_path / "source.png"

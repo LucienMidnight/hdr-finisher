@@ -439,7 +439,8 @@ class SessionStore:
             developed.source.filename = current.source.filename
             developed.owns_source_path = current.owns_source_path
             developed.durable_source_path = current.durable_source_path
-            developed.adjustments = current.adjustments
+            developed.adjustments = current.adjustments.model_copy(deep=True)
+            developed._sync_highlight_source_peaks()
             developed.local_adjustments = current.local_adjustments
             developed.repairs = current.repairs
             developed.sdr_match = current.sdr_match.model_copy(deep=True)
