@@ -1409,8 +1409,17 @@ async function beginShutdown() {
       if (!record.window.isDestroyed()) record.window.destroy();
     }
     if (backend) {
-      await fetch(`${backend.url}/api/batch-export/shutdown`, {method:"POST",
-        headers:{"X-HDR-Finisher-Token":backend.authoringSecret},signal:AbortSignal.timeout(7000)}).catch(()=>{});
+      try {
+        const response = await fetch(`${backend.url}/api/batch-export/shutdown`, {method:"POST",
+          headers:{"X-HDR-Finisher-Token":backend.authoringSecret},signal:AbortSignal.timeout(7000)});
+        if (!response.ok) desktopEvent("app", "delivery_shutdown_failed", {
+          action, level: "warn", reason: "http_error", http_status: response.status,
+        });
+      } catch (error) {
+        desktopEvent("app", "delivery_shutdown_failed", {
+          action, level: "warn", reason: "request_failed", error_message: error.message,
+        });
+      }
     }
     if (deliveryWindow && !deliveryWindow.isDestroyed()) deliveryWindow.destroy();
     deliveryWindow = null;
