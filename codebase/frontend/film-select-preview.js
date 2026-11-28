@@ -3,19 +3,27 @@
 (function(root) {
   'use strict';
   function transaction({flush, read, preview, restore, commit}) {
-    let baseline, latest, ready=false, closed=false;
+    let baseline, latest, visible, ready=false, closed=false, touched=false;
+    const show=value=>{
+      if(value===undefined || value===visible) return;
+      visible=value; touched=true;
+      preview(baseline,value);
+    };
     const pending=Promise.resolve(flush()).then(ok=>{
       if(ok===false) throw Error('The previous edit could not be saved.');
-      baseline=read(); ready=true;
-      if(!closed && latest!==undefined) preview(baseline,latest);
+      baseline=read(); visible=baseline.value; ready=true;
+      if(!closed) show(latest);
     });
     pending.catch(()=>{}); // Report flush failures on close, without an unhandled rejection.
     return {
-      choose(value) { if(closed) return; latest=value; if(ready) preview(baseline,value); },
+      choose(value) { if(closed) return; latest=value; if(ready) show(value); },
       close(accept, value=latest) {
         if(closed) return pending;
         closed=true;
-        const finish=()=>{ restore(baseline); if(accept && value!==undefined && value!==baseline.value) return commit(value); };
+        const finish=()=>{
+          if(touched) restore(baseline,visible!==baseline.value);
+          if(accept && value!==undefined && value!==baseline.value) return commit(value);
+        };
         return ready ? Promise.resolve(finish()) : pending.then(finish);
       },
     };
@@ -48,13 +56,15 @@
           invalidatePreview(lane,{markDirty:false});
           debouncePreview(lane);
         },
-        restore:base=>{
+        restore:(base,changedPicture)=>{
           if(state.filmSelectDraft===base) state.filmSelectDraft=null;
           if(current()!==session || state.currentView!==lane) return;
           state.adjustments=base.before;
-          // Retire every render made from an intermediate option, including Escape.
-          invalidatePreview(lane,{markDirty:false});
-          syncControlsFromState(); renderControlState(); debouncePreview(lane);
+          // Escape must retire a different picture. If focus already moved
+          // back to the opening value, that render is the one we want to keep.
+          if(changedPicture) invalidatePreview(lane,{markDirty:false});
+          syncControlsFromState(); renderControlState();
+          if(changedPicture) debouncePreview(lane);
         },
         commit:value=>{
           if(current()!==session || state.currentView!==lane) return;
