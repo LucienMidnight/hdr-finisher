@@ -382,6 +382,28 @@ test('the bounded zoom canvas reuses Mist tiles and invalidates them on a change
   assert.equal(preview.presentedLensGlowTileFrameKey, viewerGlow);
 });
 
+test('tiled global Detail bands follow the curve LUT and source epoch', async () => {
+  const { preview, detail, context, Scheduler, proxy, params } = tiledFixture();
+  params[indices.DETAIL_ENABLED] = 1;
+  params[indices.SHARPEN_AMOUNT] = 1;
+  const signatures = { global: 'original curve', locals: new Map() };
+  const render = async () => {
+    const result = await preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+      Scheduler, gradePreview: true, tileSize: 64, boundedPresentation: true, detailCurveSignatures: signatures,
+    });
+    assert.equal(result.rendered, true);
+    return [preview.detailCacheCounters.globalHits, preview.detailCacheCounters.globalMisses];
+  };
+  assert.deepEqual(await render(), [0, 1]);
+  signatures.locals.set('other', 'changed');
+  assert.deepEqual(await render(), [1, 1], 'a local curve must not affect Global Detail');
+  signatures.global = 'moved a point with the same channel enabled';
+  assert.deepEqual(await render(), [1, 2]);
+  proxy.sourceEpoch = 2;
+  assert.deepEqual(await render(), [1, 3]);
+  assert.deepEqual(await render(), [2, 3]);
+});
+
 test('abandoned and validation-rejected Detail writes do not become cache hits', async () => {
   for (const failure of ['cancelled', 'validation', 'cancelled-after-submit']) {
     const { preview, detail, context, Scheduler, proxy, params } = tiledFixture(128);

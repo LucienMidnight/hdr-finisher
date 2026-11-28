@@ -2005,6 +2005,24 @@
       return curves;
     }
 
+    detailCurveSignatures(lane, locals) {
+      return {
+        global: this.curveSampleCache.get(lane + ":packed")?.signature,
+        locals: new Map(locals.map(({ id }) => [id,
+          this.localCurveOffsets.has(id) ? this.curveSampleCache.get(lane + ":local:" + id + ":packed")?.signature : null,
+        ])),
+      };
+    }
+
+    tiledDetailInputIdentity(proxy, options, selector, controls) {
+      return JSON.stringify([
+        proxy.identity, proxy.sourceEpoch, options.detailCurveSignatures?.global,
+        options.fineGrainReduced ? this.lensGlowSourceKey(options.fineGrainReduced, false) : null,
+        selector ? [this.lensGlowDenoiseKey(selector, controls, options), this.highlightSourceToken(proxy)] : null,
+        proxy === this.denoiseSourceSelector?.resolved ? this.highlightSourceToken(proxy) : null,
+      ]);
+    }
+
     /** The one bind-group shape every pass on either route uses. */
     bindGraphResources(sourceView, spatialView, parameterBinding = { buffer: this.paramBuffer }, overlayView = spatialView,
       hslSelectionView = this.hslSelectionPlaceholderView) {
@@ -2931,6 +2949,7 @@
         analysisPatch: sourceOptions?.analysisPatch,
         peakReadback: sourceOptions?.peakReadback,
         lensGlowRecipe: adjustments,
+        detailCurveSignatures: this.detailCurveSignatures(lane, activeLocals),
         neutralPaperAnchor: highlightAnchorOnly && adjustments[lane].film_look.film_stock === "none",
         analysisMasks: sourceOptions?.analysisMasks,
         analysisNativeLuma: sourceOptions?.analysisNativeLuma,
@@ -4387,6 +4406,9 @@
       const denoiseIdentity = denoiseActive
         ? `|denoise:${denoiseSelector.identity}:${JSON.stringify(denoiseControls)}`
         : "";
+      // LUT samples and the resolved source live outside the parameter array.
+      const detailInputIdentity = this.tiledDetailInputIdentity(proxy, options,
+        denoiseActive ? denoiseSelector : null, denoiseControls);
       const gradeTileParams = options.gradePreview && !activeLocals.length && !denoiseActive
         ? new Float32Array(params) : null;
       const previous = this.lastPresentedFrame;
@@ -4734,7 +4756,7 @@
         ? this.planClarityFrameMap({
           proxy,
           params,
-          identity: this.clarityFrameInputIdentity(params, proxy, denoiseActive ? denoiseControls : null),
+          identity: this.clarityFrameInputIdentity(params, detailInputIdentity),
           tiles: foregroundTiles,
           workWidth,
           workHeight,
@@ -4818,7 +4840,8 @@
       this.device.queue.writeBuffer(tileParams, 0, slots);
 
       const tiledLocalState = buildTiledLocalState(
-        proxy.identity, params, activeLocals, lane, options.sourcePixelScale || 1,this.localCurveOffsets,
+        detailInputIdentity, params, activeLocals, lane, options.sourcePixelScale || 1, this.localCurveOffsets,
+        options.detailCurveSignatures?.locals,
       );
       const localBandReads = tiledLocalState.map(({ params }) => graphScaleContract().localDetailReadsPackedBands(params));
       const localBuffers = activeLocals.map((local, localIndex) => {
@@ -4875,7 +4898,7 @@
       }
       const peakTarget = noiseView || floatPeak ? null : this.ensureScopePeakTarget();
       const peakView = peakTarget?.texture.createView() || null;
-      const globalInputIdentity = detailBandIdentity(params, proxy.identity, "global");
+      const globalInputIdentity = detailBandIdentity(params, detailInputIdentity, "global");
       const pinnedDetail = [];
       const pinnedMasks = maskMatrix.flat().map((entry) => entry?.key).filter(Boolean);
       const cacheBefore = { ...this.detailCacheCounters };
@@ -6184,6 +6207,7 @@
           action: sourceOptions?.action,
           originalSource: sourceOptions?.originalSource,
           gradePreview: sourceOptions?.gradePreview,
+          detailCurveSignatures: this.detailCurveSignatures(lane, activeLocals),
           lensGlowRecipe: sourceOptions?.gradePreview ? adjustments : null,
           requestSignal: coarseFetchSignal,
           delivery: sourceOptions?.delivery,
@@ -11274,10 +11298,10 @@
       maps?.forEach(entry => this.retireClarityTextures(entry));
     }
 
-    clarityFrameInputIdentity(params, proxy, denoiseControls) {
+    clarityFrameInputIdentity(params, inputIdentity) {
       const baseParams = params.slice();
       CLARITY_IGNORED_FILM_PARAMS.forEach((index) => { baseParams[index] = 0; });
-      return `${detailBandIdentity(baseParams, proxy.identity, "global")}|${proxy.sourceEpoch}|${JSON.stringify(denoiseControls)}`;
+      return detailBandIdentity(baseParams, inputIdentity, "global");
     }
 
     /**

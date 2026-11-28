@@ -345,7 +345,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
   // Tile position changes the uniform slots, but neither the local grade nor
   // the picture entering its Detail bands. Build those once per generation,
   // especially for brush masks whose serialized stroke history can be large.
-  function buildTiledLocalState(proxyIdentity, params, locals, lane, sourcePixelScale = 1, curveOffsets = new Map()) {
+  function buildTiledLocalState(proxyIdentity, params, locals, lane, sourcePixelScale = 1, curveOffsets = new Map(), curveSignatures) {
     const states = locals.map((local) => ({
       params: buildLocalParams(local, lane, sourcePixelScale,curveOffsets.get(local.id) || 0, params), detailPrefix: null,
     }));
@@ -358,7 +358,8 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
     locals.forEach((local, index) => {
       if (index > lastDetail) return;
       if (gpuLocalDetailActive(local[`${lane}_grade`])) {
-        states[index].detailPrefix = `local:${local.id}|${detailBandIdentity(states[index].params, precedingIdentity, "local")}`;
+        const candidateIdentity = `${precedingIdentity}|${curveSignatures?.get(local.id) ?? ""}`;
+        states[index].detailPrefix = `local:${local.id}|${detailBandIdentity(states[index].params, candidateIdentity, "local")}`;
       }
       if (index < lastDetail) {
         precedingIdentity += `|${JSON.stringify(gpuMaskRenderPayload(local.mask))}|${JSON.stringify(local[`${lane}_grade`])}|${local.opacity}`;
