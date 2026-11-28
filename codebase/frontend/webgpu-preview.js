@@ -2709,7 +2709,7 @@
         this.sourcePixelScaleFor(frame, sourceSize),
       );
       const surround = sourceOptions?.claritySurround || null;
-      let { halo } = this.composedTileHalo(frame.width, frame.height, surroundHaloParams(params, surround),
+      let { halo, detailHalo, spatialHalo } = this.composedTileHalo(frame.width, frame.height, surroundHaloParams(params, surround),
         surroundHaloLocals(activeLocals, lane, surround), lane);
       const selector = this.denoiseSourceSelector;
       const adaptive = !sourceOptions?.originalSource && this.adaptiveDenoiseSelected();
@@ -2723,10 +2723,10 @@
       if (halo % alignment) halo = Math.ceil(halo / alignment) * alignment;
       // Adaptive Denoise reconstructs a tile from the source around it, so the
       // region has to reach that far past every tile's halo.
-      if (adaptive) {
-        const margin = ADAPTIVE_DENOISE_MARGIN + (selector.cache.grain?.gpu ? cleanGrainMargin(selector.controls) : 0);
-        halo += Math.ceil(margin / alignment) * alignment;
-      }
+      const denoiseMargin = adaptive
+        ? Math.ceil((ADAPTIVE_DENOISE_MARGIN + (selector.cache.grain?.gpu ? cleanGrainMargin(selector.controls) : 0)) / alignment) * alignment
+        : 0;
+      halo += denoiseMargin;
       // Global Clarity's map pre-pass reads the picture around the tiles, not
       // just their halos: its reach, rounded out to whole blocks and to the
       // denoise grid. The source region has to cover that too.
@@ -2737,8 +2737,8 @@
         if (grid) halo += grid.reach + grid.cell + contract.blackAndWhiteGuideReach(params);
       }
       if (contract.clarityActive(params) && !surround?.global) {
-        const clarity = contract.clarityMapPlan(contract.claritySigma(frame.width, frame.height, params[GPU_PARAMS.CLARITY_RADIUS]));
-        halo = Math.max(halo, clarity.reach + clarity.scale + alignment);
+        const clarity = this.clarityFrameReach(frame, params, detailHalo + spatialHalo, alignment);
+        halo = Math.max(halo, clarity.source + denoiseMargin);
       }
       const referenceScale = this.featherReferenceScale?.(JSON.stringify(adjustments.shared?.geometry || {})) || 1;
       if (!sourceOptions?.analysisMasks && lumaSceneSource(lane, sourceOptions?.identity, frame.workingSpace)) {
@@ -4774,6 +4774,7 @@
           tiles: foregroundTiles,
           workWidth,
           workHeight,
+          consumerHalo: detailHalo + spatialHalo,
           alignment: denoiseAlignment,
           analysis: Boolean(options.analysisMasks),
         })
@@ -11331,8 +11332,17 @@
      * `alignment` is Denoise's wavelet grid, which a reconstructed region
      * has to start on.
      */
-    planClarityFrameMap({ proxy, params, identity, tiles, workWidth, workHeight, alignment = 1, analysis = false }) {
-      const plan = writeClarityPlan(new Float32Array(PARAM_COUNT), proxy.width, proxy.height, params[GPU_PARAMS.CLARITY_RADIUS]);
+    clarityFrameReach(frame, params, consumerHalo, alignment) {
+      const contract = graphScaleContract();
+      const plan = writeClarityPlan(new Float32Array(PARAM_COUNT), frame.width, frame.height, params[GPU_PARAMS.CLARITY_RADIUS]);
+      const prefix = contract.blackAndWhiteGuideReach(params) + contract.hslSelectionReach(params);
+      const map = consumerHalo + plan.reach;
+      return { plan, map, prefix, source: map + plan.scale - 1 + prefix + alignment - 1 };
+    }
+
+    planClarityFrameMap({ proxy, params, identity, tiles, workWidth, workHeight,
+      consumerHalo = 0, alignment = 1, analysis = false }) {
+      const { plan, map, prefix } = this.clarityFrameReach(proxy, params, consumerHalo, alignment);
       const extents = clarityMapExtents(plan, 0, 0, proxy.width, proxy.height);
       // The frame keeps its base map, which every radius shares; only the
       // finished map depends on the radius.
@@ -11356,10 +11366,10 @@
       // Whole blocks of the finished map, in base texels.
       const ratio = plan.scale / scale;
       const needed = {
-        x0: Math.floor(Math.max(0, bounds.x0 - plan.reach) / plan.scale) * ratio,
-        y0: Math.floor(Math.max(0, bounds.y0 - plan.reach) / plan.scale) * ratio,
-        x1: Math.min(columns, Math.ceil(Math.min(proxy.width, bounds.x1 + plan.reach) / plan.scale) * ratio),
-        y1: Math.min(rows, Math.ceil(Math.min(proxy.height, bounds.y1 + plan.reach) / plan.scale) * ratio),
+        x0: Math.floor(Math.max(0, bounds.x0 - map) / plan.scale) * ratio,
+        y0: Math.floor(Math.max(0, bounds.y0 - map) / plan.scale) * ratio,
+        x1: Math.min(columns, Math.ceil(Math.min(proxy.width, bounds.x1 + map) / plan.scale) * ratio),
+        y1: Math.min(rows, Math.ceil(Math.min(proxy.height, bounds.y1 + map) / plan.scale) * ratio),
       };
       const missing = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
       for (let y = needed.y0; y < needed.y1; y += 1) {
@@ -11373,9 +11383,9 @@
       }
       const chunks = [];
       if (missing.x1 > missing.x0) {
-        // A chunk's region is its blocks widened to the alignment grid, which
-        // adds under one alignment step at each end.
-        const pad = 2 * Math.max(0, alignment - 1);
+        // Widen the source by the B&W and HSL neighborhoods, then snap out
+        // to the Denoise grid. Only the original texel blocks are written.
+        const pad = 2 * (prefix + alignment - 1);
         const stepX = Math.max(1, Math.floor((workWidth - pad) / scale));
         const stepY = Math.max(1, Math.floor((workHeight - pad) / scale));
         for (let ty = missing.y0; ty < missing.y1; ty += stepY) {
@@ -11385,10 +11395,10 @@
               width: Math.min(stepX, missing.x1 - tx),
               height: Math.min(stepY, missing.y1 - ty),
             };
-            const x0 = Math.floor((texels.x * scale) / alignment) * alignment;
-            const y0 = Math.floor((texels.y * scale) / alignment) * alignment;
-            const x1 = Math.min(proxy.width, Math.ceil(Math.min(proxy.width, (texels.x + texels.width) * scale) / alignment) * alignment);
-            const y1 = Math.min(proxy.height, Math.ceil(Math.min(proxy.height, (texels.y + texels.height) * scale) / alignment) * alignment);
+            const x0 = Math.floor(Math.max(0, texels.x * scale - prefix) / alignment) * alignment;
+            const y0 = Math.floor(Math.max(0, texels.y * scale - prefix) / alignment) * alignment;
+            const x1 = Math.min(proxy.width, Math.ceil(Math.min(proxy.width, (texels.x + texels.width) * scale + prefix) / alignment) * alignment);
+            const y1 = Math.min(proxy.height, Math.ceil(Math.min(proxy.height, (texels.y + texels.height) * scale + prefix) / alignment) * alignment);
             chunks.push({ texels, region: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } });
           }
         }

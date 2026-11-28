@@ -406,6 +406,46 @@ test('the bounded zoom canvas reuses Mist tiles and invalidates them on a change
   assert.equal(preview.presentedLensGlowTileFrameKey, viewerGlow);
 });
 
+test('a Clarity ROI covers downstream readers and pads the base chunks for B&W', () => {
+  const preview = new Preview(null);
+  const proxy = { width: 5120, height: 3900 };
+  const params = new Float32Array(HDRGpuParamLayout.count);
+  params[indices.CLARITY_RADIUS] = 1.1;
+  params[indices.BLACK_AND_WHITE_ENABLED] = 1;
+  params[indices.BLACK_AND_WHITE_REDS] = 0.5;
+  const entry = { textures: [] };
+  preview.clarityMapTextures = () => entry;
+  const rect = { x: 1700, y: 900, width: 512, height: 512 };
+  const consumerHalo = 264;
+  const alignment = 8;
+  const args = {
+    proxy, params, identity: 'same source', tiles: [{ rect }], workWidth: 768, workHeight: 768,
+    consumerHalo, alignment,
+  };
+  const reach = preview.clarityFrameReach(proxy, params, consumerHalo, alignment);
+  const map = preview.planClarityFrameMap(args);
+  const scale = map.plan.baseScale;
+  const leftmost = Math.min(...map.chunks.map(({ texels }) => texels.x * scale));
+  const rightmost = Math.max(...map.chunks.map(({ texels }) => (texels.x + texels.width) * scale));
+  assert.ok(leftmost <= rect.x - consumerHalo - map.plan.reach);
+  assert.ok(rightmost >= rect.x + rect.width + consumerHalo + map.plan.reach);
+  assert.ok(map.chunks.length > 1);
+  for (const { texels, region } of map.chunks) {
+    assert.equal(region.x % alignment, 0);
+    assert.equal(region.y % alignment, 0);
+    assert.ok(region.width <= args.workWidth && region.height <= args.workHeight);
+    assert.ok(region.x >= rect.x - reach.source);
+    assert.ok(region.x + region.width <= rect.x + rect.width + reach.source);
+    for (const [x, w, t, n] of [[region.x, region.width, texels.x, texels.width],
+      [region.y, region.height, texels.y, texels.height]]) {
+      assert.ok(x <= t * scale - 4);
+      assert.ok(x + w >= (t + n) * scale + 4);
+    }
+  }
+  map.commit();
+  assert.equal(preview.planClarityFrameMap(args).chunks.length, 0, 'a covered ROI needs no additional base work');
+});
+
 test('tiled global Detail bands follow the curve LUT and source epoch', async () => {
   const { preview, detail, context, Scheduler, proxy, params } = tiledFixture();
   params[indices.DETAIL_ENABLED] = 1;
