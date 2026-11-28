@@ -6264,7 +6264,7 @@
       "suite": "python",
       "area": "retouch",
       "purpose": "Interactive repairs publish one native source transaction for every consumer.",
-      "test_count": 35,
+      "test_count": 36,
       "seconds": {
         "windows": 39.6381,
         "mac": null

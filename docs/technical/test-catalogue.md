@@ -426,7 +426,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_raw_pixel_cleanup.py | Checks raw pixel cleanup behavior and regression contracts. | 24 | 0.1582 | unknown |  |
 | tests/test_raw_speck_cleanup.py | Checks raw speck cleanup behavior and regression contracts. | 25 | 0.0854 | unknown |  |
 | tests/test_render_cache.py | Checks render cache behavior and regression contracts. | 59 | 7.6057 | unknown |  |
-| tests/test_retouch_integration.py | Interactive repairs publish one native source transaction for every consumer. | 35 | 39.6381 | unknown | needs_native_helper; Conditional skip: capabilities['jpegxl_export'].status != CapabilityStatus.AVAILABLE; pytest.skip("JPEG XL encoder unavailable") |
+| tests/test_retouch_integration.py | Interactive repairs publish one native source transaction for every consumer. | 36 | 39.6381 | unknown | needs_native_helper; Conditional skip: capabilities['jpegxl_export'].status != CapabilityStatus.AVAILABLE; pytest.skip("JPEG XL encoder unavailable") |
 | tests/test_retouch_methods.py | Behavioral tests for the explicitly selectable native repair prototypes. | 11 | 0.8049 | unknown |  |
 | tests/test_retouch_parallel.py | Parallel score lanes preserve the serial candidate scores and donor ordering. | 3 | 0.0083 | unknown |  |
 | tests/test_retouch_recipe.py | Checks retouch recipe behavior and regression contracts. | 22 | 2.7964 | unknown |  |

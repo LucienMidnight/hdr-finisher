@@ -40,17 +40,25 @@ def edit(store, session, kind="set_repairs", records=None, **payload):
         expected_revision=session.edit_revision, command_type=kind, payload=payload)])
 
 
-def test_memory_refusal_preserves_repair_pixels_and_document(photo, monkeypatch):
+@pytest.mark.parametrize("previous_repair", [False, True])
+def test_memory_refusal_preserves_repair_pixels_and_document(photo, monkeypatch, previous_repair):
     from hdr_finisher import resource_preflight
     store, session = photo
+    first = record()
+    if previous_repair:
+        edit(store, session, records=[first])
     before = session.image.copy()
+    accepted = list(session.repairs)
+    revision = session.edit_revision
+    history = list(session.undo_history)
+    pending = [*accepted, record().model_copy(update={"id": "another-dust"})]
     monkeypatch.setattr(resource_preflight, "detect_memory_resources", lambda:
         resource_preflight.ResourceSnapshot(8 * resource_preflight.GIB, 2 * resource_preflight.GIB, "test"))
     with pytest.raises(ValueError, match="Not enough memory to publish this repair"):
-        edit(store, session, records=[record()])
+        edit(store, session, records=pending)
     np.testing.assert_array_equal(session.image, before)
-    assert session.repairs == [] and session.edit_revision == 0
-    assert session.undo_history == []
+    assert session.repairs == accepted and session.edit_revision == revision
+    assert session.undo_history == history
 
 
 def test_parallel_transfers_keep_overlap_order_and_original_donors(photo):
