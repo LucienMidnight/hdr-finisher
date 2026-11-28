@@ -40,7 +40,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/brush-native-shift.test.js | native Shift plan uses native sigma and the complete summed finite halo | 8 | 0.2699 | unknown |  |
 | tests/brush-regional-erase.test.js | paint qualification excludes erasers; native attenuation retains repaint and frame placement | 4 | 0.1596 | unknown |  |
 | tests/color-wheels.test.js | hdr: stationary puck is exact; pad input and drawing share radius | 2 | 0.0056 | unknown |  |
-| tests/control-panel-values.test.js | edited status ignores object key order and default roundoff but preserves real changes and array order | 4 | 0.0156 | unknown |  |
+| tests/control-panel-values.test.js | edited status ignores object key order and default roundoff but preserves real changes and array order | 7 | 0.0156 | unknown |  |
 | tests/cpu-preview-singleflight.test.js | Concurrent identical CPU preview requests share one computation | 6 | 0.126 | unknown |  |
 | tests/curve-sampling.test.js | index.html samples the same bounded monotone curves | 3 | 0.0249 | unknown |  |
 | tests/delivery-activity.test.js | active exports can exceed 60 seconds indefinitely | 3 | 0.006 | unknown |  |
@@ -58,8 +58,8 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/direct-mask-coordination.test.js | Direct masks use the foreground coordinator and preserve local order | 4 | 0.0448 | unknown |  |
 | tests/display-driven-scale.test.js | Fit uses the source scale needed by the displayed aspect and crop | 5 | 6.9058 | unknown |  |
 | tests/edge-colour-range.test.js | non-finite input goes straight to CPU before reconstruction | 2 | 0.0033 | unknown |  |
-| tests/edit-sync-retry.test.js | refreshScopes() stops retrying with perspective draft | 14 | 0.2989 | unknown |  |
-| tests/editing-mask-cache.test.js | measurement and magnified masks cannot evict unchanged Fit bitmaps | 5 | 0.0034 | unknown |  |
+| tests/edit-sync-retry.test.js | refreshScopes() stops retrying with perspective draft | 15 | 0.2989 | unknown |  |
+| tests/editing-mask-cache.test.js | measurement and magnified masks cannot evict unchanged Fit bitmaps | 7 | 0.0034 | unknown |  |
 | tests/electron-initial-load.test.js | initial load completes when finish-load has passed but stop-loading is pending | 8 | 0.1987 | unknown |  |
 | tests/exact-peak-singleflight.test.js | Repeated robust highlight anchor measurements retain one dedicated set of intermediates | 18 | 0.3419 | unknown |  |
 | tests/export-patterns.test.js | live exported filename expands every token and sanitizes reserved characters | 2 | 0.0016 | unknown |  |
@@ -81,7 +81,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/gpu-param-layout.test.js | the global parameter list pins Tone endpoint allocations without moving existing positions | 8 | 0.1846 | unknown |  |
 | tests/gpu-pass-layout.test.js | local and mask pass slots have one frozen position list | 7 | 0.1265 | unknown |  |
 | tests/gpu-pass-probe.test.js | GPU pass probe leaves disabled encoders untouched | 3 | 0.0072 | unknown |  |
-| tests/grade-background-pause.test.js | Grade resumes when a canvas tool consumes pointerup | 8 | 0.019 | unknown |  |
+| tests/grade-background-pause.test.js | Grade resumes when a canvas tool consumes pointerup | 10 | 0.019 | unknown |  |
 | tests/grade-library-pictures.test.js | publication starts after saving, defers capture, and preserves release timing | 11 | 0.035 | unknown |  |
 | tests/grade-module-collapse.test.js | opening a photo closes modules and RAW settings without changing adjustments | 1 | 0.0022 | unknown |  |
 | tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 17 | 0.3822 | unknown |  |
@@ -132,7 +132,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-overlays.test.js | switching Exposure preserves Focus request and switching Focus preserves Exposure | 27 | 0.0672 | unknown |  |
 | tests/library-picture-errors.test.js | interpretation refusal stays blocked through folder rechecks, until explicitly cleared or source changes | 7 | 0.0098 | unknown |  |
 | tests/library-picture-shape.test.js | Library camera-raw-gpu keeps old shape during loading | 3 | 0.0108 | unknown |  |
-| tests/library-publication.test.js | a saved-thumbnail flight cannot publish after Undo | 8 | 0.0095 | unknown |  |
+| tests/library-publication.test.js | a saved-thumbnail flight cannot publish after Undo | 9 | 0.0095 | unknown |  |
 | tests/library-query.test.js | Capture dates sort with unknown dates last in both directions | 8 | 0.005 | unknown |  |
 | tests/library-quick-draw.test.js | quick work runs independently and selected sharp follows only the in-flight neighbour | 2 | 0.0146 | unknown |  |
 | tests/library-ram.test.js | ready surfaces and direct scenes share one byte ceiling | 2 | 0.003 | unknown |  |
@@ -188,7 +188,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/render-coordinator.test.js | queued preview keeps the action that requested it | 24 | 0.012 | unknown |  |
 | tests/render-failure.test.js | every Section 5.8 class is recognized from the error it produces | 7 | 0.0022 | unknown |  |
 | tests/render-plan-admission.test.js | a recorded graph produces an identical plan every time | 23 | 0.012 | unknown |  |
-| tests/retouch-source-refresh.test.js | repair refresh changes only bounded native pixels and discards reduced evidence | 9 | 0.0373 | unknown |  |
+| tests/retouch-source-refresh.test.js | repair refresh changes only bounded native pixels and discards reduced evidence | 12 | 0.0373 | unknown |  |
 | tests/reuse-test-photo.test.js | persistent test copies reuse pixels and restore disposable sidecars on success or failure | 2 | 0.1993 | unknown |  |
 | tests/roi-source-region.test.js | a magnified fetch region covers every foreground tile's halo rect | 4 | 0.0304 | unknown |  |
 | tests/saved-preset-read.test.js | saved Film Look reaches recovery before unknown or damaged data is discarded: {"bloom_amount":20} | 3 | 0.0066 | unknown |  |
@@ -442,7 +442,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_sdr_match_editable.py | Match commits one editable recipe, shared by persistence and rendering. | 3 | 15.193 | unknown |  |
 | tests/test_sdr_match_inputs.py | Checks sdr match inputs behavior and regression contracts. | 6 | 0.0717 | unknown |  |
 | tests/test_sdr_match_materialization.py | Checks sdr match materialization behavior and regression contracts. | 14 | 26.8237 | unknown |  |
-| tests/test_sdr_match_remote.py | Match candidates rendered by the page instead of the CPU. | 6 | 14.0824 | unknown |  |
+| tests/test_sdr_match_remote.py | Match candidates rendered by the page instead of the CPU. | 8 | 14.0824 | unknown |  |
 | tests/test_sdr_match_state.py | Checks sdr match state behavior and regression contracts. | 13 | 0.5914 | unknown |  |
 | tests/test_signed_ahd.py | Checks signed ahd behavior and regression contracts. | 17 | 0.0237 | unknown |  |
 | tests/test_signed_raw_development.py | Checks signed raw development behavior and regression contracts. | 29 | 0.047 | unknown |  |

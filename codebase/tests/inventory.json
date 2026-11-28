@@ -172,7 +172,7 @@
       "suite": "node",
       "area": "control",
       "purpose": "edited status ignores object key order and default roundoff but preserves real changes and array order",
-      "test_count": 4,
+      "test_count": 7,
       "seconds": {
         "windows": 0.0156,
         "mac": null
@@ -424,7 +424,7 @@
       "suite": "node",
       "area": "edit",
       "purpose": "refreshScopes() stops retrying with perspective draft",
-      "test_count": 14,
+      "test_count": 15,
       "seconds": {
         "windows": 0.2989,
         "mac": null
@@ -438,7 +438,7 @@
       "suite": "node",
       "area": "editing",
       "purpose": "measurement and magnified masks cannot evict unchanged Fit bitmaps",
-      "test_count": 5,
+      "test_count": 7,
       "seconds": {
         "windows": 0.0034,
         "mac": null
@@ -746,7 +746,7 @@
       "suite": "node",
       "area": "grade",
       "purpose": "Grade resumes when a canvas tool consumes pointerup",
-      "test_count": 8,
+      "test_count": 10,
       "seconds": {
         "windows": 0.019,
         "mac": null
@@ -1460,7 +1460,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "a saved-thumbnail flight cannot publish after Undo",
-      "test_count": 8,
+      "test_count": 9,
       "seconds": {
         "windows": 0.0095,
         "mac": null
@@ -2248,7 +2248,7 @@
       "suite": "node",
       "area": "retouch",
       "purpose": "repair refresh changes only bounded native pixels and discards reduced evidence",
-      "test_count": 9,
+      "test_count": 12,
       "seconds": {
         "windows": 0.0373,
         "mac": null
@@ -6511,7 +6511,7 @@
       "suite": "python",
       "area": "sdr",
       "purpose": "Match candidates rendered by the page instead of the CPU.",
-      "test_count": 6,
+      "test_count": 8,
       "seconds": {
         "windows": 14.0824,
         "mac": null

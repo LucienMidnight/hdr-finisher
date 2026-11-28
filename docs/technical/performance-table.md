@@ -4912,6 +4912,26 @@ memory and navigation checks. Whole-app peak was 3.18–3.25 GB, settling to
 5.0–5.7 s, prepared-neighbour navigation took 67 ms in each run, and the
 complete driver took 158.3–158.6 s. No pixel or memory tolerance changed.
 
+## November 29: Native Retouch publication audit
+
+MacBook Neo A18 Pro, 8 GB, 1408×794 points, DPR 2, AC, unpackaged Electron
+under the shared lock. `DSC00636.ARW` (50.09 MP), audit at 100% following
+Local, base `fb25f2d6` with the shutdown diagnostic in the working tree.
+The two Heals were placed at Fit as the audit driver specifies. The resize
+and bypass below were measured at 100%. One diagnostic sample per action,
+not a repeatable baseline or a substitute for the established targets.
+
+| Action | Whole wait to current picture | Native copy within backend replay |
+| --- | ---: | ---: |
+| Apply the new size of one of two Heals | 2.851 s | 0.168 s of 0.806 s |
+| Hide one Heal with another still active | 1.106 s | 0.099 s of 0.101 s |
+
+The second seed needed 0.107 s of copying and 0.381 s of solve work. Even
+making the copy instantaneous would remove only about 6% and 9% of the two
+measured waits. Both actions briefly added about 0.6 GB to whole-app footprint.
+Revisit the ownership rewrite if transient memory, rather than wait time,
+proves to be the blocker. Evidence: `output/audits/w4/retouch-audit`.
+
 ## November 26: Grade Retouch spot removal
 
 MacBook Neo A18 Pro, 8 GB, 1408x794 points, unpackaged Electron under the

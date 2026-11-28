@@ -1,5 +1,11 @@
 ### November 28, 2026: source too large for the configured GPU
 
+## November 29: stored thumbnails follow the current rendition
+
+If HDR is toggled while a saved thumbnail is loading, Library discards the
+old upload and requests the current rendition on a fresh surface. A completed
+thumbnail from the previous mode cannot replace the current picture.
+
 When a Library source and the existing draw reserve cannot fit even an empty
 GPU, a confirmed budget lets Library stop waiting on that GPU request and use
 its normal CPU development route. It asks for a fresh CPU grant before taking
