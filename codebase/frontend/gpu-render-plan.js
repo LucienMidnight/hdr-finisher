@@ -358,7 +358,8 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
     locals.forEach((local, index) => {
       if (index > lastDetail) return;
       if (gpuLocalDetailActive(local[`${lane}_grade`])) {
-        const candidateIdentity = `${precedingIdentity}|${curveSignatures?.get(local.id) ?? ""}`;
+        const curveSignature = curveSignatures?.get(local.id);
+        const candidateIdentity = curveSignature == null ? precedingIdentity : `${precedingIdentity}|${curveSignature}`;
         states[index].detailPrefix = `local:${local.id}|${detailBandIdentity(states[index].params, candidateIdentity, "local")}`;
       }
       if (index < lastDetail) {

@@ -2141,7 +2141,7 @@
       if (!id) this.hslTextureIds.set(sourceTexture, id = ++this.hslTextureSerial);
       const selector = this.denoiseSourceSelector;
       const resolvedVersion = selector?.resolved?.texture === sourceTexture ? selector.resolvedVersion : "";
-      const above = HSL_PREPARE_FIELDS.map(index => params[index]);
+      const above = HSL_PREPARE_FIELDS.map(index => params.at(index));
       return `${id}|${width}x${height}|${sourceEpoch ?? ""}|${resolvedVersion ?? ""}|${above.join(",")}`;
     }
 
@@ -2963,7 +2963,8 @@
         analysisPatch: sourceOptions?.analysisPatch,
         peakReadback: sourceOptions?.peakReadback,
         lensGlowRecipe: adjustments,
-        detailCurveSignatures: this.detailCurveSignatures(lane, activeLocals),
+        detailCurveSignatures: detailActive || activeLocals.some(local => gpuLocalDetailActive(local[`${lane}_grade`]))
+          ? this.detailCurveSignatures(lane, activeLocals) : null,
         neutralPaperAnchor: highlightAnchorOnly && adjustments[lane].film_look.film_stock === "none",
         analysisMasks: sourceOptions?.analysisMasks,
         analysisNativeLuma: sourceOptions?.analysisNativeLuma,
@@ -6222,7 +6223,7 @@
           action: sourceOptions?.action,
           originalSource: sourceOptions?.originalSource,
           gradePreview: sourceOptions?.gradePreview,
-          detailCurveSignatures: this.detailCurveSignatures(lane, activeLocals),
+          detailCurveSignatures: detailActive || localDetailActive ? this.detailCurveSignatures(lane, activeLocals) : null,
           lensGlowRecipe: sourceOptions?.gradePreview ? adjustments : null,
           requestSignal: coarseFetchSignal,
           delivery: sourceOptions?.delivery,
