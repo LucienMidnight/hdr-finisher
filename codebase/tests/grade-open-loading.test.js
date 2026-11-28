@@ -328,7 +328,7 @@ test('Electron load barrier remains blocked until main-frame completion and reje
 async function activateAtZoom({
   replace = true, previousSize = [6000, 4000], size = [6000, 4000],
   pan = [800, 600], extent = [1600, 1200], rotation = 0, pictureVisible = true, geometryDraft = false,
-  nativeDetail = false, cpuDetail = false, capacityRefusal = false,
+  nativeDetail = false, cpuDetail = false, capacityRefusal = false, lane = "hdr",
 } = {}) {
   const { c } = harness();
   const view = { scrollLeft: pan[0], scrollTop: pan[1], clientWidth: 1000, clientHeight: 700 };
@@ -341,7 +341,7 @@ async function activateAtZoom({
   };
   Object.assign(c.state.session, { source: { width: previousSize[0], height: previousSize[1] } });
   Object.assign(c.state, { zoomMode: 'custom', zoomPercent: 78, adjustments: { shared: { geometry: {} } },
-    denoise: { hdr: { enabled: true } } });
+    currentView: lane, denoise: { hdr: { enabled: true }, sdr: { enabled: true } } });
   c.els.dropzone = view;
   c.els.previewCanvas = { style: { display: 'block' }, hdrFrameRegion: nativeDetail ? { x: 10 } : null,
     hdrCpuMicroRegion: cpuDetail };
@@ -363,6 +363,7 @@ async function activateAtZoom({
     },
     settledProxyLongEdge: () => c.state.zoomMode === 'custom' ? 4096 : 1280,
     renderGpuDraft: async (lane, { longEdge }) => {
+      assert.equal(lane, replace ? c.state.currentView : "hdr");
       if (nativeDetail) {
         assert.equal(Boolean(c.els.previewCanvas.hdrFrameRegion), cpuDetail || c.state.zoomMode === 'custom');
       }
@@ -371,13 +372,18 @@ async function activateAtZoom({
       return false;
     },
     transientGpuRefusal: () => false,
-    renderPreviewForLane: async (lane, display, longEdge) => renders.push(['cpu', longEdge, ...snapshot()]),
+    renderPreviewForLane: async (lane, display, longEdge, options) => {
+      assert.equal(lane, c.state.currentView);
+      assert.equal(options.denoiseFallback, true);
+      renders.push(['cpu', longEdge, ...snapshot()]);
+    },
     refreshPreview: async () => renders.push(['fit', ...snapshot()]),
     requestAnimationFrame: noop, refreshOverlay: noop, refreshScopes: noop, scopeLongEdge: noop,
     prepareInactivePreview: noop, syncDesktopDocumentState: noop,
     HDRGradeSaving: { activated: noop },
   });
   await c.activateDesktopSession(session, 'grade.hdrfinisher', null, { replaceSessionId: 'old' });
+  assert.equal(c.state.currentView, replace ? lane : "hdr");
   return renders;
 }
 
@@ -386,6 +392,11 @@ test('same-photo RAW redevelopment preserves zoom and pan for the first GPU and 
     ['gpu', 4096, 'custom', 78, 800, 600],
     ['cpu', 4096, 'custom', 78, 800, 600],
   ]);
+});
+
+test('RAW replacement keeps SDR for the first drawn image, while new photos start in HDR', async () => {
+  await activateAtZoom({ lane: 'sdr' });
+  await activateAtZoom({ lane: 'sdr', replace: false });
 });
 
 test('opening a Grade session leaves the existing picture after a bounded source capacity refusal', async () => {

@@ -181,3 +181,20 @@ def test_signed_input_keeps_exact_hdr_cap_in_every_compression_mode(exposure, mo
     finished = adjustments.apply_hdr_output_highlight_compression(source, state, color_context=RenderColorContext(203))
     assert np.isfinite(finished).all()
     assert np.max(hdr_ceiling.channel_nits(finished, 203)) <= 1000
+
+
+@pytest.mark.parametrize("half_size", [False, True])
+@pytest.mark.parametrize("phase", [0, 1, 2, 3])
+def test_grade_parallel_signed_ahd_matches_serial_across_band_seams(monkeypatch, half_size, phase):
+    from hdr_finisher import signed_raw
+    from hdr_finisher.import_bands import grade_import_bands
+
+    monkeypatch.setattr(signed_raw, "logical_cpus", lambda: 6)
+    sensor = np.random.default_rng(29).integers(0, 8192, (271, 119), np.uint16)
+    pattern = np.roll(np.array([[0, 1], [1, 2]]), (phase // 2, phase % 2), axis=(0, 1))
+    black = np.array([[100, 200], [300, 400]], np.float32)
+    matrix = np.array([[.57, .18, .25], [.24, .61, .15], [.10, .15, .75]], np.float32)
+    expected = signed_raw.demosaic(sensor, pattern, black, matrix, half_size=half_size)
+    with grade_import_bands():
+        actual = signed_raw.demosaic(sensor, pattern, black, matrix, half_size=half_size)
+    assert actual.tobytes() == expected.tobytes()

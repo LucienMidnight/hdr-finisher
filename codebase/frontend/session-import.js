@@ -443,7 +443,11 @@ function renderRawImportControls(session) {
   }
   const settings = state.editDocument?.source?.raw_import_settings;
   const lens = settings?.lens || {};
-  if (!els.rawSettingsPanel.dataset.initialized) {
+  const panel = els.rawSettingsPanel.dataset;
+  const recipe = JSON.stringify(lens);
+  const resetLens = !panel.initialized || panel.lensSessionId !== String(session.session_id) || panel.lensRecipe !== recipe;
+  if (resetLens) {
+    state.lensProfileGeneration += 1;
     els.lensMode.value = lens.mode || (session.source.suffix === ".dng" && session.metadata.extra?.raw_mosaiced === false ? "off" : "auto");
     els.lensDistortion.checked = lens.distortion !== false;
     els.lensChromaticAberration.checked = lens.chromatic_aberration !== false;
@@ -451,7 +455,10 @@ function renderRawImportControls(session) {
     els.lensFocal.value = lens.focal_length_mm || "";
     els.lensAperture.value = lens.aperture || "";
     els.lensDistance.value = lens.focus_distance_m || "";
-    els.rawSettingsPanel.dataset.initialized = "true";
+    selectManualLensProfile(lens.mode === "manual" ? lens.profile_id : null);
+    panel.initialized = "true";
+    panel.lensSessionId = String(session.session_id);
+    panel.lensRecipe = recipe;
   }
   els.rawSettingsPanel.classList.toggle("hidden", !state.rawSettingsOpen);
   els.rawSettingsToggle.setAttribute("aria-expanded", String(state.rawSettingsOpen));
@@ -461,16 +468,22 @@ function renderRawImportControls(session) {
   els.lensSettingsNote.dataset.tooltip = applied?.applied
     ? `Applied ${applied.profile?.lens_maker || ""} ${applied.profile?.lens_model || "selected profile"}. Re-development is required after changing these controls.`
     : applied?.warning || applied?.reason || "Auto applies only one exact profile match. Off and Manual are always available.";
-  if (manual && els.lensProfile.options.length <= 1) loadLensProfiles();
+  if (manual && (resetLens || els.lensProfile.options.length <= 1)) loadLensProfiles();
   if (bridgeQualified) {
     const highlight = settings?.highlight_reconstruction || {};
-    if (els.rawHighlightGroup.dataset.sessionId !== String(session.session_id)) {
+    const recipe = JSON.stringify([highlight.enabled, highlight.method, highlight.clipping_threshold,
+      highlight.edge_colour_expand_percent]);
+    const group = els.rawHighlightGroup.dataset;
+    const changed = group.sessionId !== String(session.session_id) || group.recipe !== recipe;
+    if (changed) {
       els.rawHighlightMethod.value = highlight.method || "opposed_color_v1";
       els.rawHighlightThreshold.value = String(highlight.clipping_threshold ?? 1.0);
       if (els.rawEdgeColourExpand) els.rawEdgeColourExpand.value = String(highlight.edge_colour_expand_percent ?? 0.5);
-      els.rawHighlightGroup.dataset.sessionId = String(session.session_id);
+      group.sessionId = String(session.session_id);
+      group.recipe = recipe;
     }
-    renderRawHighlightState({ enabled: highlight.enabled !== false });
+    renderRawHighlightState({ enabled: changed ? highlight.enabled !== false
+      : els.rawHighlightBypass.getAttribute("aria-pressed") === "true" });
   }
 }
 
@@ -520,6 +533,19 @@ function renderRawHighlightState({ enabled }) {
   updateRangeVisual(els.rawHighlightThreshold);
 }
 
+function selectManualLensProfile(id) {
+  if (id && ![...els.lensProfile.options].some(option => option.value === id)) {
+    // A saved profile can be outside the current search results. Its ID
+    // encodes the camera and lens names even if no correction was applied.
+    const [maker, camera, , lensMaker, lens] = id.split("|");
+    const option = document.createElement("option");
+    option.value = id;
+    option.textContent = lens ? `${maker} ${camera} · ${lensMaker} ${lens}`.trim() : id;
+    els.lensProfile.append(option);
+  }
+  els.lensProfile.value = id || "";
+}
+
 async function loadLensProfiles() {
   const generation = ++state.lensProfileGeneration;
   const query = els.lensProfileSearch.value.trim();
@@ -527,7 +553,7 @@ async function loadLensProfiles() {
   const payload = await safeJson(response);
   if (generation !== state.lensProfileGeneration) return;
   if (!response.ok) return;
-  const selected = state.editDocument?.source?.raw_import_settings?.lens?.profile_id || els.lensProfile.value;
+  const selected = els.lensProfile.value;
   els.lensProfile.innerHTML = "";
   const prompt = document.createElement("option");
   prompt.value = "";
@@ -540,7 +566,7 @@ async function loadLensProfiles() {
     option.title = `${profile.mount || "Unknown mount"} · ${profile.distortion ? "distortion" : "no distortion data"} · ${profile.chromatic_aberration ? "CA" : "no CA data"} · ${profile.vignetting ? "vignetting" : "no vignetting data"}`;
     els.lensProfile.append(option);
   }
-  if ([...els.lensProfile.options].some((option) => option.value === selected)) els.lensProfile.value = selected;
+  selectManualLensProfile(selected);
 }
 
 function optionalPositiveNumber(element) {
@@ -557,7 +583,7 @@ function renderRawSpeckControls() {
   if (els.rawSpeckThresholdValue) els.rawSpeckThresholdValue.textContent = `×${Number(els.rawSpeckThreshold?.value || 2.5).toFixed(1)}`;
 }
 
-function rawImportSettingsPayload() {
+function rawImportSettingsPayload({ includeLensDraft = true } = {}) {
   return {
     white_balance: "as_shot",
     demosaic: "ahd",
@@ -572,35 +598,37 @@ function rawImportSettingsPayload() {
       clipping_threshold: Number(els.rawHighlightThreshold?.value || 1.0),
       edge_colour_expand_percent: rawEdgeColourExpand(),
     },
-    lens: {
-      mode: els.lensMode.value,
-      profile_id: els.lensMode.value === "manual" ? els.lensProfile.value || null : null,
-      database_version: null,
-      distortion: els.lensDistortion.checked,
-      chromatic_aberration: els.lensChromaticAberration.checked,
-      vignetting: els.lensVignetting.checked,
-      focal_length_mm: optionalPositiveNumber(els.lensFocal),
-      aperture: optionalPositiveNumber(els.lensAperture),
-      focus_distance_m: optionalPositiveNumber(els.lensDistance),
-    },
+    lens: !includeLensDraft && state.editDocument?.source?.raw_import_settings?.lens
+      ? { ...state.editDocument.source.raw_import_settings.lens }
+      : {
+          mode: els.lensMode.value,
+          profile_id: els.lensMode.value === "manual" ? els.lensProfile.value || null : null,
+          database_version: null,
+          distortion: els.lensDistortion.checked,
+          chromatic_aberration: els.lensChromaticAberration.checked,
+          vignetting: els.lensVignetting.checked,
+          focal_length_mm: optionalPositiveNumber(els.lensFocal),
+          aperture: optionalPositiveNumber(els.lensAperture),
+          focus_distance_m: optionalPositiveNumber(els.lensDistance),
+        },
   };
 }
 
-async function applyRawImportSettings() {
+async function applyRawImportSettings({ includeLensDraft = true } = {}) {
   if (!desktop || !isRawSession(state.session)) return;
   const sourcePath = sourcePathForClipboard();
   if (!sourcePath) {
     els.lensSettingsNote.dataset.tooltip = "Save or relink the durable source before re-development.";
     return;
   }
-  if (els.lensMode.value === "manual" && !els.lensProfile.value) {
+  const rawImportSettings = rawImportSettingsPayload({ includeLensDraft });
+  if (rawImportSettings.lens.mode === "manual" && !rawImportSettings.lens.profile_id) {
     els.lensSettingsNote.dataset.tooltip = "Choose a manual Lensfun profile or switch to Auto/Off.";
     return;
   }
   // Read the settings and owner before the grant wait, so a photo switch
   // during it cannot apply this photo's settings to the next one.
   const sessionId = state.session.session_id;
-  const rawImportSettings = rawImportSettingsPayload();
   const selection = await desktop.grantSourcePath(sourcePath);
   if (!selection || state.session?.session_id !== sessionId) return;
   els.applyRawSettings.disabled = true;
@@ -610,6 +638,7 @@ async function applyRawImportSettings() {
       rawImportSettings,
       replaceSessionId: sessionId,
       checkRawReuse: true,
+      preserveRawLensDraft: !includeLensDraft,
     });
   } finally {
     els.applyRawSettings.disabled = false;

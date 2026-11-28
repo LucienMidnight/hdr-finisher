@@ -1624,11 +1624,11 @@ def webgpu_proxy(
     # carry only store + identity/epoch metadata, never session/image owners.
     background = BackgroundTasks()
     mip_store = session.render_cache.mip_store
-    if mip_store is not None:
-        for identity in (session.render_cache.source_identity, session.render_cache.sdr_identity):
-            if identity is not None:
-                background.add_task(mip_store.persist_cached, identity, long_edge,
-                                    is_current=lambda: store.is_source_current(session_id, epoch))
+    identity = (session.render_cache.sdr_identity if working_space == "linear-srgb"
+                else session.render_cache.source_identity)
+    if mip_store is not None and identity is not None:
+        background.add_task(mip_store.persist_cached, identity, long_edge,
+                            is_current=lambda: store.is_source_current(session_id, epoch))
     return Response(
         background=background,
         content=body,

@@ -1,10 +1,15 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from contextlib import contextmanager, suppress
+from contextvars import ContextVar
+from copy import deepcopy
+from dataclasses import dataclass, replace
 from functools import lru_cache
 import hashlib
 from pathlib import Path
+from sqlite3 import Error as SqliteError
 from typing import TYPE_CHECKING, Any, Callable
+from weakref import finalize
 
 import numpy as np
 
@@ -135,6 +140,87 @@ class _RawCorrectionResult:
     opcode_audit: dict[str, Any] | None
 
 
+class RawLensCheckpoint:
+    """An immutable pre-Lensfun scene in Grade's existing disk scratch allowance."""
+
+    def __init__(self, key, handle, close, image, inspection, plan, decoded):
+        self.key = key
+        self.path = Path(handle.name)
+        self.shape = image.shape
+        self.inspection = inspection
+        self.plan = plan
+        self.decoded = deepcopy(replace(decoded, developed=np.empty((0,), dtype=np.uint16)))
+        self._close = finalize(self, close)
+
+    def read(self, cancelled):
+        result = empty_source_array(self.shape)
+        # The private scratch frame never reaches Lensfun or the loader,
+        # either of which may mutate the working pixels.
+        with self.path.open("rb", buffering=0) as stored:
+            for top in range(0, len(result), 128):
+                _raise_if_cancelled(cancelled)
+                band = memoryview(result[top:top + 128]).cast("B")
+                if stored.readinto(band) != len(band):
+                    raise OSError("Incomplete RAW lens checkpoint.")
+        return result
+
+
+@dataclass
+class RawLensWork:
+    stat: tuple[int, ...]
+    fingerprint: Callable[[], str]
+    previous: RawLensCheckpoint | None
+    result: RawLensCheckpoint | None = None
+
+    def key(self, path, settings, plan):
+        from .denoise_quality import enabled
+        from .raw_pixel_cleanup import source_stamp
+
+        if (source_stamp(path) != self.stat or
+                (settings.highlight_reconstruction.enabled and settings.highlight_reconstruction.method == EDGE_COLOUR_METHOD)):
+            return None
+        return (str(path.resolve()), self.stat, self.fingerprint(),
+                getattr(plan.rawpy, "__version__", None), tuple(getattr(plan.rawpy, "libraw_version", ())),
+                CAMERA_LINEAR_PIPELINE, enabled("RAW_LEVELS"), raw_lens_inputs(settings))
+
+    def store(self, key, image, inspection, plan, decoded, cancelled):
+        from .config import APP_DATA_DIR
+        from .library_cache import LibraryCache
+
+        close = None
+        try:
+            handle, close = LibraryCache(APP_DATA_DIR).open_grade_scratch(image.nbytes, preallocate=False)
+            for top in range(0, len(image), 128):
+                _raise_if_cancelled(cancelled)
+                data = memoryview(np.ascontiguousarray(image[top:top + 128])).cast("B")
+                if handle.write(data) != len(data):
+                    raise OSError("Incomplete RAW lens checkpoint.")
+            self.result = RawLensCheckpoint(key, handle, close, image, inspection, plan, decoded)
+            close = None
+        except (OSError, SqliteError):
+            pass  # No scratch room or I/O error: the normal decode is still usable.
+        finally:
+            if close is not None:
+                with suppress(OSError, SqliteError):
+                    close()
+
+
+def raw_lens_inputs(settings):
+    return settings.model_dump_json(exclude={"lens"})
+
+
+_raw_lens_work: ContextVar[RawLensWork | None] = ContextVar("raw_lens_work", default=None)
+
+
+@contextmanager
+def raw_lens_work(work):
+    token = _raw_lens_work.set(work)
+    try:
+        yield
+    finally:
+        _raw_lens_work.reset(token)
+
+
 def decode_raw(
     path: Path,
     settings: RawImportSettings,
@@ -163,9 +249,31 @@ def decode_raw(
 
 
 def _decode_raw(path, settings, *, progress, cancelled, dng_inspection):
-    inspection = _inspect_raw(path, dng_inspection=dng_inspection, progress=progress, cancelled=cancelled)
-    plan = _build_raw_decode_plan(settings, inspection)
-    decoded = _execute_raw_decode(path, settings, inspection, plan, progress=progress, cancelled=cancelled)
+    from .raw_pixel_cleanup import source_stamp
+
+    work = _raw_lens_work.get() if dng_inspection is None and path.suffix.lower() != ".dng" else None
+    key, pre_lens = None, None
+    previous = work.previous if work is not None else None
+    if previous is not None and raw_lens_inputs(settings) == previous.key[-1]:
+        key = work.key(path, settings, previous.plan)
+        if key == previous.key and source_stamp(path) == work.stat:
+            try:
+                if progress:
+                    progress("raw_lens_checkpoint", "Developing RAW image")
+                pre_lens = previous.read(cancelled)
+            except (OSError, ValueError):
+                pass  # Missing or incomplete scratch: repeat the normal decode.
+
+    if pre_lens is None:
+        inspection = _inspect_raw(path, dng_inspection=dng_inspection, progress=progress, cancelled=cancelled)
+        plan = _build_raw_decode_plan(settings, inspection)
+        decoded = _execute_raw_decode(path, settings, inspection, plan, progress=progress, cancelled=cancelled)
+        if work is not None and decoded.bridge_metadata is not None:
+            key = work.key(path, settings, plan)
+    else:
+        inspection, plan = previous.inspection, previous.plan
+        decoded = deepcopy(previous.decoded)
+        work.result = previous
     corrected = _apply_raw_corrections(
         path,
         settings,
@@ -174,6 +282,9 @@ def _decode_raw(path, settings, *, progress, cancelled, dng_inspection):
         decoded,
         progress=progress,
         cancelled=cancelled,
+        pre_lens=pre_lens,
+        checkpoint_work=work if pre_lens is None else None,
+        checkpoint_key=key,
     )
     metadata = _build_raw_provenance(path, settings, inspection, plan, decoded, corrected)
     return corrected.image, metadata
@@ -320,11 +431,16 @@ def _apply_raw_corrections(
     *,
     progress: Callable[[str, str], None] | None,
     cancelled: Callable[[], bool] | None,
+    pre_lens: np.ndarray | None = None,
+    checkpoint_work: RawLensWork | None = None,
+    checkpoint_key: tuple | None = None,
 ) -> _RawCorrectionResult:
     rawpy = plan.rawpy
     _raise_if_cancelled(cancelled)
     opcode_audit: dict[str, Any] | None = None
-    if plan.opcode_plan:
+    if pre_lens is not None:
+        image = pre_lens
+    elif plan.opcode_plan:
         from .dng_color import build_color_transform, transform_normalized_to_acescg_in_place
         from .dng_opcodes import apply_opcode_list3
         from .linear_dng import color_metadata_from_mapping, crop_and_orient
@@ -424,6 +540,10 @@ def _apply_raw_corrections(
         aces2065 = source_float32(np.asarray(decoded.developed))
         aces2065 *= np.float32(1.0 / 65535.0)
         decoded.developed = np.empty((0,), dtype=np.uint16)
+    if checkpoint_work is not None and checkpoint_key is not None and decoded.bridge_metadata is not None:
+        if progress:
+            progress("raw_lens_checkpoint_store", "Applying RAW white balance and converting camera RGB to ACEScg")
+        checkpoint_work.store(checkpoint_key, image, inspection, plan, decoded, cancelled)
     lens_metadata: dict[str, Any] = {}
     lens_settings = settings.lens
     if plan.opcode_plan and lens_settings.mode == "auto":
@@ -823,19 +943,18 @@ def _apply_raw_highlight_reconstruction(
             "LibRaw's visible RAW mosaic must be a writable uint16 two-dimensional array."
         )
 
-    normalized = _normalize_raw_mosaic_float32(
-        mosaic,
-        metadata,
-        cancelled=cancelled,
-    )
     rgb_pattern = metadata.raw_channel_to_rgb[metadata.raw_pattern]
     pattern_height, pattern_width = rgb_pattern.shape
-    height, width = normalized.shape
     wb = metadata.as_shot_wb.astype(np.float32)
     channel_thresholds = wb * np.float32(effective_threshold)
     diagnostics["effective_threshold_per_rgb_after_white_balance"] = (
         channel_thresholds.astype(float).tolist()
     )
+    if not _mosaic_can_clip(mosaic, metadata, wb, channel_thresholds, cancelled):
+        diagnostics["applied"] = True
+        diagnostics["reason"] = "no_photosites_at_or_above_threshold"
+        return diagnostics
+    normalized = _normalize_raw_mosaic_float32(mosaic, metadata, cancelled=cancelled)
     # darktable's RAW opposed method receives the white-balanced mosaic and
     # scales each clipping threshold by the same coefficient. Do that in this
     # temporary float domain, then divide repaired values by WB when returning
@@ -900,6 +1019,29 @@ def _apply_raw_highlight_reconstruction(
     diagnostics["reconstructed_photosites_per_rgb"] = reconstructed_counts.astype(int).tolist()
     diagnostics["uint16_transport_overflow_count"] = overflow_count
     return diagnostics
+
+
+def _mosaic_can_clip(mosaic, metadata, wb, thresholds, cancelled):
+    """The same monotone float32 operations on each CFA phase's largest DN."""
+    pattern = metadata.raw_pattern
+    height, width = pattern.shape
+    phases = []
+    for row in range(height):
+        for column in range(width):
+            raw_channel = int(pattern[row, column])
+            rgb = metadata.raw_channel_to_rgb[raw_channel]
+            black = np.float32(metadata.raw_black_level[raw_channel])
+            span = np.float32(metadata.raw_white_level[raw_channel] - metadata.raw_black_level[raw_channel])
+            phases.append((row, column, black, np.float32(1.0) / span, wb[rgb], thresholds[rgb]))
+    rows = 64 * height  # Stay phase-aligned and stop at the first clipped strip.
+    for top in range(0, len(mosaic), rows):
+        _raise_if_cancelled(cancelled)
+        strip = mosaic[top:top + rows]
+        for row, column, black, inverse_span, gain, threshold in phases:
+            part = strip[row::height, column::width]
+            if part.size and (np.float32(part.max()) - black) * inverse_span * gain >= threshold:
+                return True
+    return False
 
 
 def _normalize_raw_mosaic_float32(

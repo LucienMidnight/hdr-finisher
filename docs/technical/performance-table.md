@@ -173,6 +173,33 @@ picture still current at the next frame (see the measurement note in
 | Unchanged RAW Apply, Sony _DSC7970.ARW 42 MP | 5.57 s | 0.33 s | O3; changed RAW controls still do the full work |
 | Black Pro-Mist GPU time, quick lens fixture 1520 px HDR / SDR | 2.59 / 1.81 s | 0.78 / 0.59 s | O1, pixel-identical |
 
+## November 29, 2026 — Mac Grade RAW settings, paired HDR Fit rebuilds
+
+MacBook Neo, A18 Pro, 8 GB, 1408×794, shared GPU lock. Baseline has
+the approved RAW fixes through `87b1f964`, before the three performance
+changes. Candidate is `c9c81152` with bounded parallel signed Bayer
+development, the Lensfun checkpoint and the unclipped RAW fast path.
+One warmup and four alternating changes per photo. The wait includes the
+source replacement and GPU completion of the new exact Grade picture.
+Seconds shown as median (range). The noise allowance was 10%,
+since the two app runs shared the Mac with other audit workers.
+
+| RAW setting | Before | After |
+| --- | ---: | ---: |
+| Even Out Specks, 24 MP Canon IMG_7723.CR3 | 3.64 (3.49–4.09) | 2.44 (2.23–2.45) |
+| Even Out Specks, 50 MP Sony DSC00636.ARW | 6.69 (6.40–7.41) | 5.12 (5.09–5.34) |
+| Repeat Lensfun distortion, 42 MP Sony _DSC7970.ARW | 5.04 (5.03–5.09) | 2.07 (1.94–2.46) |
+| Opposed Color clipping threshold, Canon IMG_3129.CR2 | 5.30 (4.77–5.58) | 4.54 (4.26–4.97) |
+
+The Lensfun result is for repeat changes after the first change builds the
+checkpoint. All 20 matching settings, including the warmups, produced
+identical SHA-256 hashes of the developed 960 px RGBA32F HDR proxy. The clipped
+Canon improvement is the least certain: its ranges overlap, unlike the other
+three. In isolation on the unclipped 50 MP Sony, the clipping precheck reduced
+the stage from 159–166 ms to 18–20 ms and removed about 250 MB of transient
+arrays. The exact cleanup sensor hash took 45–54 ms on the same photo and
+stays in place, since it is less than 2% of the measured whole wait.
+
 ## November 28, 2026 — Mac Library fallback for a source too large for the GPU
 
 MacBook Neo, A18 Pro, 8 GB, 1408×794, v0.9.4 plus the change in this commit.

@@ -414,3 +414,107 @@ def test_bridge_applies_lensfun_after_float_color_development(
     assert events == ["float_color", "lensfun"]
     assert np.all(image == np.float32(2.5))
     assert metadata["lens_correction"]["applied"] is True
+
+
+def test_grade_lens_checkpoint_reapplies_lens_to_exact_unmodified_pixels(tmp_path, monkeypatch):
+    from hashlib import sha256
+    from hdr_finisher import config
+    from hdr_finisher.raw_pixel_cleanup import source_stamp
+
+    monkeypatch.setattr(config, "APP_DATA_DIR", tmp_path / "profile")
+    _, fake = _install_rawpy(monkeypatch, np.full((4, 4, 3), 100, np.uint16))
+    reads = []
+    monkeypatch.setattr(sys.modules["rawpy"], "imread", lambda path: reads.append(path) or fake())
+    photo = tmp_path / "photo.cr2"
+    photo.write_bytes(b"camera image")
+
+    def vignette(image, settings, *, consume_input, **kwargs):
+        assert consume_input and image.flags.writeable
+        image *= np.float32(1.5 if settings.vignetting else 1)
+        return image, {"mode": settings.mode, "vignetting": settings.vignetting}
+
+    monkeypatch.setattr(raw_import, "apply_lens_correction", vignette)
+    on = RawImportSettings(lens=LensCorrectionSettings(mode="auto"))
+    off = on.model_copy(deep=True)
+    off.lens.vignetting = False
+
+    expected_on, expected_metadata_on = decode_raw(photo, on)
+    expected_off, expected_metadata_off = decode_raw(photo, off)
+    reads.clear()
+
+    def prep(settings, previous=None, fingerprint=None):
+        work = raw_import.RawLensWork(
+            source_stamp(photo), lambda: fingerprint or sha256(photo.read_bytes()).hexdigest(), previous,
+        )
+        with raw_import.raw_lens_work(work):
+            pixels, metadata = decode_raw(photo, settings)
+        return pixels, metadata, work.result
+
+    initial, _, checkpoint = prep(on)
+    np.testing.assert_array_equal(initial, expected_on)
+    assert checkpoint is not None and checkpoint.path.is_file()
+    changed, metadata, reused = prep(off, checkpoint)
+    np.testing.assert_array_equal(changed, expected_off)
+    assert metadata == expected_metadata_off and reused is checkpoint
+    again, metadata, reused = prep(on, reused)
+    np.testing.assert_array_equal(again, expected_on)
+    assert metadata == expected_metadata_on and reused is checkpoint
+    assert len(reads) == 1
+
+    # Even with the same stat and recipe, unverifiable source bytes do not
+    # get the held picture. A missing/incomplete checkpoint also decodes.
+    _, _, rebuilt = prep(off, checkpoint, fingerprint="different bytes")
+    assert rebuilt is not checkpoint and len(reads) == 2
+    checkpoint._close()
+    _, _, rebuilt = prep(off, checkpoint)
+    assert rebuilt is not checkpoint and len(reads) == 3
+
+
+def test_grade_lens_checkpoint_refusal_does_not_fail_import(tmp_path, monkeypatch):
+    from hdr_finisher.library_cache import LibraryCache
+    from hdr_finisher.raw_pixel_cleanup import source_stamp
+
+    _install_rawpy(monkeypatch, np.full((4, 4, 3), 100, np.uint16))
+    photo = tmp_path / "photo.cr2"
+    photo.write_bytes(b"camera image")
+    settings = RawImportSettings(lens=LensCorrectionSettings(mode="off"))
+    expected, _ = decode_raw(photo, settings)
+
+    def refuse(*args, **kwargs):
+        raise OSError("No space in the existing disk allowance")
+
+    monkeypatch.setattr(LibraryCache, "open_grade_scratch", refuse)
+    work = raw_import.RawLensWork(source_stamp(photo), lambda: "sha", None)
+    with raw_import.raw_lens_work(work):
+        actual, _ = decode_raw(photo, settings)
+    assert work.result is None
+    np.testing.assert_array_equal(actual, expected)
+
+
+@pytest.mark.parametrize("threshold", [.5, .946, 1., 1.49])
+@pytest.mark.parametrize("maximum", [494, 1042, 1050, 1127, 2000])
+def test_opposed_clip_preflight_matches_full_float32_comparison(monkeypatch, threshold, maximum):
+    metadata = _metadata(
+        raw_black_level=np.asarray([15.25, 100.5, 80.7, 100.125]),
+        raw_white_level=np.asarray([1800.5, 1100.25, 1200.125, 1100.125]),
+        as_shot_wb=np.asarray([2.83, 1.01, 1.63]),
+    )
+    # Odd dimensions and a padded row stride, with the peak in the last strip.
+    buffer = np.full((259, 22), 120, dtype=np.uint16)
+    sensor = buffer[:, :19]
+    sensor[-3:, -2:] = maximum
+    recipe = RawImportSettings(highlight_reconstruction={"clipping_threshold": threshold})
+    expected_sensor = sensor.copy()
+    with monkeypatch.context() as original:
+        original.setattr(raw_import, "_mosaic_can_clip", lambda *_: True)
+        expected = _apply_raw_highlight_reconstruction(
+            SimpleNamespace(raw_image_visible=expected_sensor), metadata, recipe,
+        )
+
+    if sum(expected["clipped_photosites_per_rgb"]) == 0:
+        def no_full_frame(*args, **kwargs):
+            pytest.fail("Unclipped CFA allocated normalization scratch")
+        monkeypatch.setattr(raw_import, "_normalize_raw_mosaic_float32", no_full_frame)
+    actual = _apply_raw_highlight_reconstruction(SimpleNamespace(raw_image_visible=sensor), metadata, recipe)
+    assert actual == expected
+    np.testing.assert_array_equal(sensor, expected_sensor)

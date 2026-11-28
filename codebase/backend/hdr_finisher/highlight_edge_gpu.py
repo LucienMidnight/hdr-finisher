@@ -113,7 +113,10 @@ def reconstruct(image, ratio, expand, cancelled=None):
         })
         frame = SimpleNamespace(delivery_cancelled=cancelled or (lambda: False))
         reply = delivery._wait_for_result(directory, root, frame)
-        while reply.get("error") in delivery.PREEMPTED_REASONS:
+        if reply.get("error") in delivery.PREEMPTED_REASONS:
+            from .diagnostics import log
+            log("raw", "highlight_edge_colour_retry", level="warn", route="gpu",
+                reason="gpu_preempted", retry_count=1)
             for name in ("result.json", "claimed"):
                 (directory / name).unlink(missing_ok=True)
             reply = delivery._wait_for_result(directory, root, frame)

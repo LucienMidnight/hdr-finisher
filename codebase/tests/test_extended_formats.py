@@ -772,6 +772,54 @@ def test_raw_redevelopment_preserves_edit_document_and_session_identity(tmp_path
     assert reloaded.raw_import_settings.lens.mode == "off"
 
 
+def test_raw_redevelopment_refreshes_derived_peaks_not_compression_controls(tmp_path: Path) -> None:
+    source = tmp_path / "source.png"
+    Image.new("RGB", (64, 32), (80, 120, 160)).save(source)
+    store = SessionStore()
+    initial = store.create_session(source)
+    current = store.get(initial.session_id)
+    current.adjustments.hdr.highlight_compression_target_nits = 600
+    current.adjustments.hdr.highlight_compression_peak_measurement = "manual"
+    current.adjustments.hdr.highlight_compression_manual_peak_nits = 1250
+    current.adjustments.hdr.highlight_compression_source_peak_nits = 4300
+    current.adjustments.sdr.highlight_compression_source_peak_percent = 430
+    expected = current.adjustments.model_copy(deep=True)
+    developed = store.prepare_session(source)
+    developed._sync_highlight_source_peaks(expected)
+
+    result = store.redevelop_session(initial.session_id, developed)
+
+    assert result.adjustments == expected
+    assert result.adjustments.hdr.highlight_compression_source_peak_nits != 4300
+    assert result.adjustments.sdr.highlight_compression_source_peak_percent != 430
+    assert current.adjustments.hdr.highlight_compression_source_peak_nits == 4300
+
+
+@pytest.mark.parametrize("change", ["interpretation", "reference-white"])
+def test_raw_redevelopment_rejects_pixels_prepared_before_a_source_context_change(tmp_path: Path, change: str) -> None:
+    source = tmp_path / "source.png"
+    Image.new("RGB", (64, 32), (80, 120, 160)).save(source)
+    sessions = SessionStore()
+    initial = sessions.create_session(source, hdr_reference_white_nits=203)
+    developed = sessions.prepare_session(source, hdr_reference_white_nits=203)
+
+    if change == "interpretation":
+        sessions.update_source_interpretation(initial.session_id, SourceInterpretationOverride(color_space="Display P3"))
+    else:
+        sessions.apply_edit_commands(initial.session_id, [EditCommand(expected_revision=0,
+            command_type="set_hdr_reference_white", payload={"hdr_reference_white_nits": 100})])
+    current = sessions.get(initial.session_id)
+    previous = current.image.copy()
+    revision = current.edit_revision
+    if change == "interpretation":
+        assert not np.array_equal(developed.image, previous)
+
+    with pytest.raises(ValueError, match="RAW re-development source no longer matches"):
+        sessions.redevelop_session(initial.session_id, developed)
+    assert sessions.get(initial.session_id) is current and current.edit_revision == revision
+    np.testing.assert_array_equal(current.image, previous)
+
+
 def test_import_job_redevelopment_preserves_project_reference_white(tmp_path: Path, monkeypatch) -> None:
     source = tmp_path / "source.png"
     Image.new("RGB", (512, 256), (80, 120, 160)).save(source)

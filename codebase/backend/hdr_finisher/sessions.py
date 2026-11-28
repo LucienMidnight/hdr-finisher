@@ -20,7 +20,7 @@ from .capabilities import probe_capabilities
 from .color_context import DEFAULT_HDR_REFERENCE_WHITE_NITS, RenderColorContext
 from .delivery_frames import DeliveryFrame, batch_source_buffers
 from .import_bands import grade_import_bands
-from .loader import SOURCE_COLOR_TRANSFORM_VERSION, load_image, source_decoder_version
+from .loader import LoaderError, SOURCE_COLOR_TRANSFORM_VERSION, load_image, source_decoder_version
 from .metadata import extract_metadata
 from .models import (
     AdjustmentState,
@@ -36,6 +36,7 @@ from .models import (
     PreviewKind,
     PreviewSettings,
     RawImportSettings,
+    RawPixelCleanupSettings,
     RepairRecord,
     SdrMatchState,
     SessionPayload,
@@ -44,7 +45,9 @@ from .models import (
     SourceInterpretationOverride,
     SourceReference,
 )
-from .raw_import import RAW_EXTENSIONS, raw_apply_matches
+from .raw_import import (
+    RAW_EXTENSIONS, RawLensCheckpoint, RawLensWork, raw_apply_matches, raw_lens_inputs, raw_lens_work,
+)
 from .render_cache import SessionRenderCache, SourceMipIdentity, StaleRender, default_source_mip_store
 from .source_luminance import describe_source_luminance
 from .sdr_match import MATCH_ANALYSIS_EDGE, MatchSection, SDRMatchMaterializationError, materialize_sdr_match
@@ -149,6 +152,7 @@ class LoadedSession:
     render_cache: SessionRenderCache = field(init=False, repr=False)
     file_back_sources: bool = field(default=False, repr=False)
     source_decode: SourceDecode | None = field(default=None, init=False, repr=False)
+    raw_lens_checkpoint: RawLensCheckpoint | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self, prepared_fingerprint: str | None, eager_peak_candidates: bool) -> None:
         self.retouch_original = self.image
@@ -313,6 +317,7 @@ class SessionStore:
         hdr_reference_white_nits: int = DEFAULT_HDR_REFERENCE_WHITE_NITS,
         library_edge: int | None = None,
         eager_peak_candidates: bool = True,
+        replace_session_id: str | None = None,
     ) -> LoadedSession:
         try:
             resolved_raw_settings = raw_import_settings or RawImportSettings()
@@ -325,27 +330,35 @@ class SessionStore:
             with buffers, grade_import_bands(enabled=self._grade_import_parallel), ThreadPoolExecutor(max_workers=1, thread_name_prefix="source-hash") as pool:
                 initial_stat = source_stat_key(source_path)
                 fingerprint = pool.submit(_sha256_file, source_path)
-                image, source, metadata, analysis, sdr_reference_image = load_image(
-                    source_path,
-                    overrides={
-                        "color_space": resolved_override.color_space,
-                        "transfer_function": resolved_override.transfer_function,
-                        "linear_reference": resolved_override.linear_reference,
-                    },
-                    raw_import_settings=resolved_raw_settings,
-                    progress=progress,
-                    cancelled=cancelled,
-                    retained_session_bytes=self._retained_session_bytes(),
-                    hdr_reference_white_nits=hdr_reference_white_nits,
-                    **({"library_edge":library_edge} if library_edge is not None else {}),
-                )
+                lens_work = None
+                if (replace_session_id is not None and file_back_sources and not owns_source_path
+                        and source_path.suffix.lower() != ".dng" and source_path.suffix.lower() in RAW_EXTENSIONS):
+                    previous = self.get(replace_session_id)
+                    # Normal opens and actual cleanup/highlight changes
+                    # must not pay to write a speculative Lensfun checkpoint.
+                    if raw_lens_inputs(previous.raw_import_settings) == raw_lens_inputs(resolved_raw_settings):
+                        lens_work = RawLensWork(initial_stat, fingerprint.result, previous.raw_lens_checkpoint)
+                    del previous
+                with raw_lens_work(lens_work):
+                    image, source, metadata, analysis, sdr_reference_image = load_image(
+                        source_path,
+                        overrides={
+                            "color_space": resolved_override.color_space,
+                            "transfer_function": resolved_override.transfer_function,
+                            "linear_reference": resolved_override.linear_reference,
+                        },
+                        raw_import_settings=resolved_raw_settings,
+                        progress=progress,
+                        cancelled=cancelled,
+                        retained_session_bytes=self._retained_session_bytes(),
+                        hdr_reference_white_nits=hdr_reference_white_nits,
+                        **({"library_edge":library_edge} if library_edge is not None else {}),
+                    )
                 prepared_fingerprint = fingerprint.result()
             final_stat = source_stat_key(source_path)
-            stable_source = initial_stat == final_stat
-            if not stable_source:
-                # An external source edit is exceptional: retain the old
-                # post-decode fingerprint rather than trust the early hash.
-                prepared_fingerprint = _sha256_file(source_path)
+            if initial_stat != final_stat:
+                # Rehashing the new file cannot make it the file we decoded.
+                raise LoaderError("Photo changed during decoding; open the folder again.")
             lens_result = metadata.get("lens_correction") or {}
             if (
                 source_path.suffix.lower() == ".dng"
@@ -397,7 +410,9 @@ class SessionStore:
                 raw_import_settings=resolved_raw_settings,
                 file_back_sources=file_back_sources,
             )
-            if stable_source and library_edge is None:
+            if lens_work is not None:
+                session.raw_lens_checkpoint = lens_work.result
+            if library_edge is None:
                 session.source_decode = SourceDecode(
                     final_stat, (raw_import_settings or RawImportSettings()).model_copy(deep=True),
                     resolved_override.model_copy(deep=True), hdr_reference_white_nits, ref(image),
@@ -432,14 +447,17 @@ class SessionStore:
         """Atomically replace source pixels while preserving the edit document."""
         with self._lock:
             current = self.get(session_id)
-            if developed.source_fingerprint_sha256 != current.source_fingerprint_sha256:
+            if (developed.source_fingerprint_sha256 != current.source_fingerprint_sha256
+                    or developed.interpretation_override != current.interpretation_override
+                    or developed.hdr_reference_white_nits != current.hdr_reference_white_nits):
                 raise ValueError("RAW re-development source no longer matches the active session.")
 
             developed.session_id = current.session_id
             developed.source.filename = current.source.filename
             developed.owns_source_path = current.owns_source_path
             developed.durable_source_path = current.durable_source_path
-            developed.adjustments = current.adjustments
+            developed.adjustments = current.adjustments.model_copy(deep=True)
+            developed._sync_highlight_source_peaks()
             developed.local_adjustments = current.local_adjustments
             developed.repairs = current.repairs
             developed.sdr_match = current.sdr_match.model_copy(deep=True)
@@ -455,10 +473,10 @@ class SessionStore:
             developed.redo_history = current.redo_history
             developed.history_bytes = current.history_bytes
             if developed.raw_import_settings.pixel_cleanup != current.raw_import_settings.pixel_cleanup:
-                forward = EditCommand(expected_revision=current.edit_revision, command_type="set_raw_import_settings",
-                    payload={"settings": developed.raw_import_settings.model_dump(mode="json")})
-                inverse = EditCommand(expected_revision=current.edit_revision, command_type="set_raw_import_settings",
-                    payload={"settings": current.raw_import_settings.model_dump(mode="json")})
+                forward = EditCommand(expected_revision=current.edit_revision, command_type="set_raw_pixel_cleanup",
+                    payload={"pixel_cleanup": developed.raw_import_settings.pixel_cleanup.model_dump(mode="json")})
+                inverse = EditCommand(expected_revision=current.edit_revision, command_type="set_raw_pixel_cleanup",
+                    payload={"pixel_cleanup": current.raw_import_settings.pixel_cleanup.model_dump(mode="json")})
                 entry = HistoryEntry(forward=forward, inverse=inverse,
                     byte_size=len(json.dumps([forward.model_dump(mode="json"), inverse.model_dump(mode="json")]).encode()))
                 developed.undo_history = [*current.undo_history, entry]
@@ -469,6 +487,7 @@ class SessionStore:
             developed.preview = current.preview
             from .retouch_source import restore_repairs
             restore_repairs(developed, _source_mip_identity(developed))
+            developed.render_cache.advance_source_epoch_after(current.render_cache.source_epoch)
             payload = developed.to_payload()
             self._current = developed
             self._publish_retained_session_bytes()
@@ -598,7 +617,7 @@ class SessionStore:
             session = self.get(session_id)
             history = session.undo_history if commands and commands[0].command_type == "undo" else session.redo_history
             raw_history = bool(commands and commands[0].command_type in {"undo", "redo"} and history
-                and history[-1].forward.command_type == "set_raw_import_settings")
+                and history[-1].forward.command_type == "set_raw_pixel_cleanup")
         if raw_history:
             if len(commands) != 1:
                 raise EditCommandError("RAW development history must be applied one step at a time.")
@@ -962,9 +981,10 @@ class SessionStore:
         command_type = command.command_type
         payload = command.payload
 
-        if command_type == "set_raw_import_settings":
+        if command_type == "set_raw_pixel_cleanup":
             previous = session.raw_import_settings
-            settings = RawImportSettings.model_validate(payload.get("settings"))
+            cleanup = RawPixelCleanupSettings.model_validate(payload.get("pixel_cleanup"))
+            settings = previous.model_copy(update={"pixel_cleanup": cleanup})
             image, source, metadata, analysis, reference = load_image(session.source_path,
                 overrides=session.interpretation_override.model_dump(mode="json"), raw_import_settings=settings,
                 retained_session_bytes=self._retained_session_bytes(), hdr_reference_white_nits=session.hdr_reference_white_nits)
@@ -993,7 +1013,7 @@ class SessionStore:
             if session.adjustments.hdr.highlight_compression_peak_measurement != "manual":
                 session._sync_highlight_source_peaks()
             return EditCommand(expected_revision=current_revision, command_type=command_type,
-                payload={"settings": previous.model_dump(mode="json")})
+                payload={"pixel_cleanup": previous.pixel_cleanup.model_dump(mode="json")})
 
         if command_type == "replace_document":
             previous = session.edit_document()

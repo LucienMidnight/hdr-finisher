@@ -1167,7 +1167,7 @@ class EditCommand(BaseModel):
     expected_revision: int = Field(ge=0)
     command_type: Literal[
         "replace_document",
-        "set_raw_import_settings",
+        "set_raw_pixel_cleanup",
         "set_hdr_reference_white",
         "set_global_adjustments",
         "set_denoise_settings",

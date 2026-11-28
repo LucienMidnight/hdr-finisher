@@ -158,3 +158,24 @@ def test_rejected_gpu_pixels_go_straight_to_the_cpu(monkeypatch, tmp_path):
         result, diagnostics = future.result(timeout=5)
         assert result is None and diagnostics == {"renderer": "cpu", "fallback_reason": reason}
         assert client.get("/api/delivery/gpu/next").json() is None
+
+
+def test_repeated_preemption_uses_cpu_after_one_retry(monkeypatch, tmp_path):
+    available_renderer(monkeypatch, tmp_path)
+    reasons = iter(sorted(gpu_delivery.PREEMPTED_REASONS)[:2])
+    calls = []
+
+    def preempt(directory, *_):
+        assert not (directory / "claimed").exists()
+        assert not (directory / "result.json").exists()
+        (directory / "claimed").touch()
+        (directory / "result.json").touch()
+        calls.append(next(reasons))
+        return {"error": calls[-1]}
+
+    monkeypatch.setattr(gpu_delivery, "_wait_for_result", preempt)
+    image = np.ones((12, 16, 3), np.float32)
+    result, diagnostics = highlight_edge_gpu.reconstruct(image, image[..., 0], .5)
+    assert len(calls) == 2
+    assert result is None and diagnostics == {"renderer": "cpu", "fallback_reason": calls[-1]}
+    assert not list(tmp_path.glob("delivery-*"))

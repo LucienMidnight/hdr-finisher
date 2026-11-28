@@ -8,7 +8,9 @@ import sys
 import numpy as np
 
 from .config import BIN_DIR
+from .cpu_budget import logical_cpus
 from .delivery_frames import empty_source_array, mapped_source_array
+from .import_bands import parallel_import_enabled, run_bands
 
 
 @lru_cache(maxsize=1)
@@ -42,11 +44,21 @@ def demosaic(sensor, pattern, black, matrix, *, rows=256, half_size=False, cance
     step = 2 if half_size else 1
     result = empty_source_array(((height + step - 1) // step, (width + step - 1) // step, 3))
     library = _library()
-    for top in range(0, height, rows):
+    halo = 8
+    workers = 1
+    if parallel_import_enabled():
+        # Count each band's two halos against the old single-band scratch
+        # envelope. Even band origins keep the Bayer phase and half-size
+        # sampling aligned. The native filter only reaches five rows.
+        scratch_rows = rows + 2 * halo
+        workers = min(logical_cpus(), max(1, scratch_rows // (16 + 2 * halo)))
+        rows = ((scratch_rows // workers - 2 * halo) // 2) * 2
+
+    def band(top):
         if cancelled is not None and cancelled():
             raise InterruptedError("RAW development cancelled")
         bottom = min(height, top + rows)
-        first, last = max(0, top - 8), min(height, bottom + 8)
+        first, last = max(0, top - halo), min(height, bottom + halo)
         strip = source[first:last].astype(np.float32, order="C")
         for phase_row in range(2):
             for phase_column in range(2):
@@ -56,6 +68,11 @@ def demosaic(sensor, pattern, black, matrix, *, rows=256, half_size=False, cance
         if status:
             raise MemoryError(f"Signed AHD strip failed ({status})")
         result[top // step:(bottom + step - 1) // step] = output[top - first:bottom - first:step, ::step]
+
+    starts = range(0, height, rows)
+    for offset in range(0, len(starts), workers):
+        for _ in run_bands(band, starts[offset:offset + workers]):
+            pass
     return result
 
 
