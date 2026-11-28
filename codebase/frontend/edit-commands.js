@@ -105,6 +105,14 @@ function queueEditCommand(commandType, payload = {}, targetId = null, { refreshP
       ? commandType === "set_denoise_settings" && Boolean(state.globalEditDirty || state.globalEditSyncPending)
       : globalEditGeneration !== state.globalEditGeneration;
     const optimisticAdjustments = preserveNewerGlobalEdit ? state.adjustments : null;
+    if (optimisticAdjustments && commandType === "set_denoise_settings"
+      && result.document.global_adjustments?.sdr?.linked_to_hdr === false) {
+      // Editing SDR Denoise independently can unlink it. Keep the newer
+      // Global values without accidentally restoring the old SDR link on save.
+      if (optimisticAdjustments.sdr) optimisticAdjustments.sdr.linked_to_hdr = false;
+      const sync = state.globalEditSyncPayload;
+      if (sync?.sessionId === sessionId && sync.adjustments.sdr) sync.adjustments.sdr.linked_to_hdr = false;
+    }
     const draftGeometry = geometryDraftActive() ? state.adjustments.shared.geometry : null;
     const previousGeometrySignature = geometrySignature();
     const shownInputs = refreshPreview === "if-changed"
@@ -233,11 +241,14 @@ async function syncGlobalEditState() {
   }
   // A plain global save only re-renders if the backend's document differs from
   // the optimistic values already drawn.
+  const sync = { sessionId, adjustments };
   const pending = queueEditCommand("set_global_adjustments", { adjustments }, null, {
     globalEditGeneration: generation, historyGroup, refreshPreview: "if-changed",
   });
+  state.globalEditSyncPayload = sync;
   state.globalEditSyncPending = pending;
   const applied = await pending;
+  if (state.globalEditSyncPayload === sync) state.globalEditSyncPayload = null;
   if (state.session?.session_id !== sessionId) return false;
   if (state.globalEditSyncPending === pending) state.globalEditSyncPending = null;
   if (!applied) state.globalEditDirty = true;
