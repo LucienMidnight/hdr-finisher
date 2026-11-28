@@ -79,6 +79,9 @@ function queueEditCommand(commandType, payload = {}, targetId = null, { refreshP
       ? queueEditCommand(commandType, payload, targetId, { refreshPreview, globalEditGeneration, historyGroup, isCurrent })
       : false);
   }
+  // Retouch changes repairs/source, not the global adjustment values. A
+  // slider edit that arrives while it is queued or rendering owns those.
+  const adjustmentGeneration = commandType === "set_repairs" ? state.globalEditGeneration : globalEditGeneration;
   state.editCommandQueue = (state.editCommandQueue || Promise.resolve()).then(async () => {
     if (!sessionId || state.session?.session_id !== sessionId || !isCurrent()) return false;
     const response = await fetch(`/api/session/${state.session.session_id}/edit-commands`, {
@@ -99,9 +102,6 @@ function queueEditCommand(commandType, payload = {}, targetId = null, { refreshP
     const optimisticLocals = (state.localMaskCommitDepth > 0 || state.localPointerGesture)
       ? state.editDocument?.local_adjustments
       : null;
-    const preserveNewerGlobalEdit = globalEditGeneration !== null
-      && globalEditGeneration !== state.globalEditGeneration;
-    const optimisticAdjustments = preserveNewerGlobalEdit ? state.adjustments : null;
     const draftGeometry = geometryDraftActive() ? state.adjustments.shared.geometry : null;
     const previousGeometrySignature = geometrySignature();
     const shownInputs = refreshPreview === "if-changed"
@@ -131,6 +131,9 @@ function queueEditCommand(commandType, payload = {}, targetId = null, { refreshP
     }
     await resetRepairSource(previousRepairs, result.document, result.source_epoch);
     if (state.session?.session_id !== sessionId || state.editRevision !== result.revision) return false;
+    const preserveNewerGlobalEdit = adjustmentGeneration !== null
+      && adjustmentGeneration !== state.globalEditGeneration;
+    const optimisticAdjustments = preserveNewerGlobalEdit ? state.adjustments : null;
     recordAcknowledgedLocals(result.document);
     if (commandType === "replace_document") loadDenoiseDocument(state.editDocument);
     if (optimisticLocals) {
