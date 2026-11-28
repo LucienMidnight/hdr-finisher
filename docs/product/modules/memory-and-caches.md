@@ -117,6 +117,14 @@ rebuildable backend caches before decoding. The mounted canvas retains the
 last picture. The backend keeps the decoded source so the current edit can
 continue if re-development fails or is cancelled.
 
+Repeated Grade Lensfun edits can reuse one disk-backed pre-lens source for
+the active photo. The backend captures it on the first Lensfun-only
+re-development, not on ordinary open or changes upstream. It uses the
+existing full-size scene disk allowance, retains no extra pixel array in
+RAM, and does not evict previews to make room. If scratch is refused or
+unreadable, normal RAW development runs. Changing photos or upstream RAW
+settings releases the checkpoint. DNG and active Edge colour are excluded.
+
 When magnified Micro Grain uses native GPU processing, the existing viewport
 presentation also applies below 100% zoom. The window shows native tiles over
 the Fit-size picture, without allocating a photo-size HDR presentation surface.

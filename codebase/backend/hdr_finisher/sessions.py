@@ -45,7 +45,9 @@ from .models import (
     SourceInterpretationOverride,
     SourceReference,
 )
-from .raw_import import RAW_EXTENSIONS, raw_apply_matches
+from .raw_import import (
+    RAW_EXTENSIONS, RawLensCheckpoint, RawLensWork, raw_apply_matches, raw_lens_inputs, raw_lens_work,
+)
 from .render_cache import SessionRenderCache, SourceMipIdentity, default_source_mip_store
 from .source_luminance import describe_source_luminance
 from .sdr_match import MATCH_ANALYSIS_EDGE, MatchSection, SDRMatchMaterializationError, materialize_sdr_match
@@ -149,6 +151,7 @@ class LoadedSession:
     render_cache: SessionRenderCache = field(init=False, repr=False)
     file_back_sources: bool = field(default=False, repr=False)
     source_decode: SourceDecode | None = field(default=None, init=False, repr=False)
+    raw_lens_checkpoint: RawLensCheckpoint | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self, prepared_fingerprint: str | None, eager_peak_candidates: bool) -> None:
         self.retouch_original = self.image
@@ -313,6 +316,7 @@ class SessionStore:
         hdr_reference_white_nits: int = DEFAULT_HDR_REFERENCE_WHITE_NITS,
         library_edge: int | None = None,
         eager_peak_candidates: bool = True,
+        replace_session_id: str | None = None,
     ) -> LoadedSession:
         try:
             resolved_raw_settings = raw_import_settings or RawImportSettings()
@@ -325,20 +329,30 @@ class SessionStore:
             with buffers, grade_import_bands(enabled=self._grade_import_parallel), ThreadPoolExecutor(max_workers=1, thread_name_prefix="source-hash") as pool:
                 initial_stat = source_stat_key(source_path)
                 fingerprint = pool.submit(_sha256_file, source_path)
-                image, source, metadata, analysis, sdr_reference_image = load_image(
-                    source_path,
-                    overrides={
-                        "color_space": resolved_override.color_space,
-                        "transfer_function": resolved_override.transfer_function,
-                        "linear_reference": resolved_override.linear_reference,
-                    },
-                    raw_import_settings=resolved_raw_settings,
-                    progress=progress,
-                    cancelled=cancelled,
-                    retained_session_bytes=self._retained_session_bytes(),
-                    hdr_reference_white_nits=hdr_reference_white_nits,
-                    **({"library_edge":library_edge} if library_edge is not None else {}),
-                )
+                lens_work = None
+                if (replace_session_id is not None and file_back_sources and not owns_source_path
+                        and source_path.suffix.lower() != ".dng" and source_path.suffix.lower() in RAW_EXTENSIONS):
+                    previous = self.get(replace_session_id)
+                    # Normal opens and actual cleanup/highlight changes
+                    # must not pay to write a speculative Lensfun checkpoint.
+                    if raw_lens_inputs(previous.raw_import_settings) == raw_lens_inputs(resolved_raw_settings):
+                        lens_work = RawLensWork(initial_stat, fingerprint.result, previous.raw_lens_checkpoint)
+                    del previous
+                with raw_lens_work(lens_work):
+                    image, source, metadata, analysis, sdr_reference_image = load_image(
+                        source_path,
+                        overrides={
+                            "color_space": resolved_override.color_space,
+                            "transfer_function": resolved_override.transfer_function,
+                            "linear_reference": resolved_override.linear_reference,
+                        },
+                        raw_import_settings=resolved_raw_settings,
+                        progress=progress,
+                        cancelled=cancelled,
+                        retained_session_bytes=self._retained_session_bytes(),
+                        hdr_reference_white_nits=hdr_reference_white_nits,
+                        **({"library_edge":library_edge} if library_edge is not None else {}),
+                    )
                 prepared_fingerprint = fingerprint.result()
             final_stat = source_stat_key(source_path)
             if initial_stat != final_stat:
@@ -395,6 +409,8 @@ class SessionStore:
                 raw_import_settings=resolved_raw_settings,
                 file_back_sources=file_back_sources,
             )
+            if lens_work is not None:
+                session.raw_lens_checkpoint = lens_work.result
             if library_edge is None:
                 session.source_decode = SourceDecode(
                     final_stat, (raw_import_settings or RawImportSettings()).model_copy(deep=True),
