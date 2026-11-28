@@ -82,3 +82,20 @@ test('a queued stale scope picture never starts a render',async()=>{
   const queued=target.renderScopeProxy(...args);current=false;release();await first;
   assert.equal(await queued,null);assert.deepEqual(calls,['first']);
 });
+
+test('mask diagnostics are opt-in and retain the newest events across mask types', () => {
+  const target = Object.create(proto);
+  target.setInstrumentationEnabled();
+  target.setInstrumentationEnabled(false);
+  target.recordMaskEvent({ kind: 'gpu-mask-extent' });
+  assert.equal(target.performanceMetrics.maskEvents.length, 0);
+  target.setInstrumentationEnabled();
+  for (let id = 0; id < 600; id++) {
+    target.recordMaskEvent({ kind: id % 2 ? 'gpu-luma' : 'cpu-spatial-leaf', id });
+  }
+  assert.deepEqual(Array.from(target.performanceMetrics.maskEvents, event => event.id),
+    Array.from({ length: 480 }, (_, index) => index + 120));
+  target.setInstrumentationEnabled(false);
+  target.recordMaskEvent({ kind: 'oriented-luminance-tile', id: 600 });
+  assert.equal(target.performanceMetrics.maskEvents.at(-1).id, 599);
+});

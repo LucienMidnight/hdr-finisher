@@ -119,8 +119,7 @@
       if (!remember && longEdge <= 1600) renderer.retainEditingMask(entry);
       else renderer.retainLocalMask(entry, longEdge);
       if (renderer.instrumentationEnabled) {
-        renderer.performanceMetrics.maskEvents ||= [];
-        renderer.performanceMetrics.maskEvents.push({
+        renderer.recordMaskEvent({
           kind: "cpu-spatial-leaf",
           maskPath: maskPath || "root",
           longEdge,
@@ -195,8 +194,7 @@
       }
     }
     if (renderer.instrumentationEnabled) {
-      renderer.performanceMetrics.maskEvents ||= [];
-      renderer.performanceMetrics.maskEvents.push({ kind: "cpu-mask-tile-cache", hits: entries.size, misses: missing.length });
+      renderer.recordMaskEvent({ kind: "cpu-mask-tile-cache", hits: entries.size, misses: missing.length });
     }
     if (!missing.length || !isCurrent() || signal?.aborted) return { localIndex: batch.localIndex, entries };
     const region = batch.sharedRegion && renderer.maskTileBatch?.cover(missing.map(({ tile }) => tile));
