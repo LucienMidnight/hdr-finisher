@@ -431,7 +431,9 @@ class SessionStore:
         """Atomically replace source pixels while preserving the edit document."""
         with self._lock:
             current = self.get(session_id)
-            if developed.source_fingerprint_sha256 != current.source_fingerprint_sha256:
+            if (developed.source_fingerprint_sha256 != current.source_fingerprint_sha256
+                    or developed.interpretation_override != current.interpretation_override
+                    or developed.hdr_reference_white_nits != current.hdr_reference_white_nits):
                 raise ValueError("RAW re-development source no longer matches the active session.")
 
             developed.session_id = current.session_id
