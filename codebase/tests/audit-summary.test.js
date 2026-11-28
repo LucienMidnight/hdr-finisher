@@ -87,7 +87,26 @@ test('validates audit recipes, timing statistics, actual photos and reduced CPU 
   m.recipe.strength = .4;
   assert.throws(() => validateRun(run), /recipeHash/);
   checkPhotoAndReducedSamples();
+  checkBlockedSampleCounts();
 });
+
+function checkBlockedSampleCounts() {
+  const run = fixture(), [m] = run.modules;
+  m.module = 'raw.lens';
+  m.alternation = 'blocked';
+  run.samples = 2;
+  const add = values => {
+    for (const s of m.steps) {
+      s.first_feedback_ms = s.settle_ms = s.drained_ms = stats(values);
+    }
+  };
+  add([1, 2, 3]);
+  assert.equal(validateRun(run), run); // Legacy blocked rows use three.
+  m.sampleCount = run.samples;
+  assert.throws(() => validateRun(run), /samples/);
+  add([1, 2]);
+  assert.equal(validateRun(run), run); // Newly recorded count.
+}
 
 function checkPhotoAndReducedSamples() {
   const run = fixture(), [m] = run.modules;

@@ -358,7 +358,14 @@ function installObserve() {
     if (!audit.stable(drain)) return false;
     const last = r.frames.findLast(f => f.accepted === accepted && f.currentAtCompletion);
     if (!last && r.retainedAt == null) return false;
-    if (drain) return { drainedAt: performance.now() };
+    if (drain) {
+      // Snapshot the exact frame that satisfied the wait. A newer accepted
+      // frame between this poll and readout may not have fenced yet.
+      r.settled = { accepted, completedAt: last?.completedAt ?? r.retainedAt,
+        retainedPicture: !last && accepted === r.beforePicture,
+        requestedLongEdge: requiredProcessingLongEdge(), reduced: audit.reduced(accepted) };
+      return { drainedAt: performance.now() };
+    }
     return true;
   };
 }
@@ -513,14 +520,12 @@ function measureWith(page, memory) {
       const { drainedAt } = await drained.jsonValue();
       await drained.dispose();
       outcome = await page.evaluate(drainedAt => {
-        const r = __moduleAudit.step, a = state.acceptedPresentation;
-        const last = r.frames.findLast(f => f.accepted === a && f.currentAtCompletion);
-        const completedAt = last?.completedAt ?? r.retainedAt;
+        const r = __moduleAudit.step;
+        const { accepted: a, completedAt, retainedPicture, requestedLongEdge, reduced } = r.settled;
         const first = r.frames.filter(f => f.fenced && f.currentAtCompletion)
           .sort((a, b) => a.completedAt - b.completedAt)[0];
         const fallbacks = new Set(r.frames.flatMap(f => f.accepted.fallbackReason ? [f.accepted.fallbackReason] : []));
         if (a.grainRoute?.fallback) fallbacks.add(String(a.grainRoute.fallback));
-        const reduced = __moduleAudit.reduced(a);
         if (reduced) fallbacks.add(reduced);
         const grain = a.grainRoute;
         if (grain?.route === 'cpu' && grain.reason) fallbacks.add(grain.reason);
@@ -535,9 +540,9 @@ function measureWith(page, memory) {
           settle_ms: Math.max(0, completedAt - r.releaseAt),
           drained_ms: Math.max(0, drainedAt - r.releaseAt),
           whole_wait_ms: completedAt - r.firstAt, route, fallbacks: [...fallbacks],
-          retainedPicture: !last && a === r.beforePicture,
+          retainedPicture,
           processedLongEdge: a.processedLongEdge, allocator: r.allocator, errors: r.errors,
-          reduced: reduced ? { requestedLongEdge: requiredProcessingLongEdge(), actualLongEdge: a.processedLongEdge, reason: reduced } : null,
+          reduced: reduced ? { requestedLongEdge, actualLongEdge: a.processedLongEdge, reason: reduced } : null,
           rawPhases: __moduleAudit.rawPhases.slice(r.rawPhaseIndex),
           preparationBefore: r.preparationBefore, preparationAfter: __moduleAudit.preparation(),
           denoisePreparation: { selectorSetups: countEvent('selector-setup'), selectorMisses: countEvent('selector-miss'),
@@ -1032,7 +1037,7 @@ async function performControl(page, measure, row, descriptor) {
     }
     if (d.gesture === 'hsl-range') return lane.hsl.channels.find(c => c.id === 'red')?.recipe.ranges[0];
     if (d.geometry) return state.editDocument.global_adjustments.shared.geometry.straighten_angle;
-    if (d.repair) return state.editDocument.repairs[0]?.recipe.radius_px;
+    if (d.repair) return selectedRetouchRecord()?.recipe.radius_px;
     if (d.type === 'range') return document.querySelector(d.selector)?.value;
     return null;
   }, descriptor);
@@ -1136,6 +1141,7 @@ async function auditModule(page, measure, row, cfg, defaults) {
   const zoom = cfg.zoom;
   const count = cfg.samples;
   const warmups = cfg.warmups;
+  if (isRaw(id)) row.sampleCount = count;
   const denoiseEye = button('#denoise-bypass', 'eye');
   const sample = async (target, descriptor, warm = false) => {
     let measured;

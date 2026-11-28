@@ -151,6 +151,7 @@ function validateRun(run, where = 'module-impact-v1') {
       if (m.photo.role !== 'override')
         need(m.photo, p => p.role === run.photo.role && p.file === run.photo.file && p.sha256 === run.photo.sha256, `${at}.photo`);
     }
+    if ('sampleCount' in m) need(m.sampleCount, x => integer(x) && x > 0, `${at}.sampleCount`);
     need(m.recipeHash, x => x === recipeHash(m.recipe), `${at}.recipeHash`);
     unique(m.steps, s => `${s.step}/${s.state}`, `${at}.steps`);
     unique(m.impact, x => x.probe, `${at}.impact`);
@@ -159,7 +160,9 @@ function validateRun(run, where = 'module-impact-v1') {
       fields(s, { step: string, kind: oneOf('own', 'probe', 'cold'), state: oneOf('on', 'off'),
         processedLongEdge: integer, route: nullable(string), fallbacks: array(string), signature: nullable(string),
         memory_mb: object, skipped: nullable(string), errors: array(string) }, stepAt);
-      const count = s.kind === 'cold' ? 1 : m.alternation === 'blocked' ? 3 : run.samples;
+      // Older blocked runs always took three samples, even if the run
+      // requested another count. New rows explicitly record their count.
+      const count = s.kind === 'cold' ? 1 : m.sampleCount ?? (m.alternation === 'blocked' ? 3 : run.samples);
       const reduced = 'reducedSamples' in s ? s.reducedSamples : [];
       need(reduced, x => array(object)(x) && x.length <= count, `${stepAt}.reducedSamples`);
       for (const [k, sample] of reduced.entries()) {

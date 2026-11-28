@@ -182,6 +182,8 @@ One JSON object per line:
     No p95 below 10 samples.
 - `alternation`: `interleaved` (ON/OFF order alternates per sample) or
   `blocked` (RAW modules: a settled ON block, then an OFF block).
+  New RAW rows record their configured `sampleCount`. Older blocked rows
+  without that field still read as three samples.
 - `skipped`: null, or the reason a step was not run (e.g. Micro Grain
   unavailable with Retouch repairs).
 - `state`: `on` or `off`. `offMethod`: `eye` (bypass eye), `neutral`
