@@ -1,0 +1,200 @@
+diff --git a/codebase/backend/hdr_finisher/adjustments.py b/codebase/backend/hdr_finisher/adjustments.py
+index ae4908b2..199ce35f 100644
+--- a/codebase/backend/hdr_finisher/adjustments.py
++++ b/codebase/backend/hdr_finisher/adjustments.py
+@@ -462,7 +462,18 @@ def _clip_to_output_target(
+     # negative, so a strip has to use the whole frame's maximum, not its own.
+     measured_max = float(np.max(transport)) if transport_max is None else float(transport_max)
+     if measured_max <= float(target):
+-        return np.clip(image, 0.0, None).astype(np.float32, copy=False)
++        # Match WGSL's delivery-primary clip for signed colours. Keep the
++        # exact original RGB for pixels already in range in both spaces.
++        # Limit scratch to a band even when the caller passed a whole frame.
++        result = image.astype(np.float32, copy=True)
++        for top in range(0, result.shape[0], 128):
++            rows = result[top:top + 128]
++            delivered = transport[top:top + 128]
++            signed = np.any(rows < 0.0, axis=-1) | np.any(delivered < 0.0, axis=-1)
++            if signed.any():
++                bounded = np.clip(delivered[signed], np.float32(0.0), target)
++                rows[signed] = np.maximum(linear_bt2020_to_acescg(bounded), np.float32(0.0))
++        return result
+     np.clip(transport, np.float32(0.0), target, out=transport)
+     return np.clip(linear_bt2020_to_acescg(transport), 0.0, None).astype(np.float32, copy=False)
+
+diff --git a/codebase/tests/gpu-highlight-compression-parity.js b/codebase/tests/gpu-highlight-compression-parity.js
+index 60124134..973f5262 100644
+--- a/codebase/tests/gpu-highlight-compression-parity.js
++++ b/codebase/tests/gpu-highlight-compression-parity.js
+@@ -1,5 +1,8 @@
+ const { importTestPattern } = require("./helpers/import-test-pattern");
+ const { chromium } = require("playwright");
++const { execFileSync } = require("node:child_process");
++const path = require("node:path");
++const { pythonExecutable } = require("../tools/lib/platform.cjs");
+
+ const baseUrl = process.env.HDR_FINISHER_URL || "http://127.0.0.1:8765";
+
+@@ -179,19 +182,49 @@ function assert(condition, message) {
+       // Exercise the actual final shader in isolation, with float32 readback.
+       // This catches matrix/unit rounding without involving a lossy encoder.
+       const P = window.HDRGpuParamLayout.indices;
++      device.pushErrorScope("validation");
+       const exactModule = device.createShaderModule({code: window.HDRWebGPUShaders.SHADER_SOURCE + `
+-        @compute @workgroup_size(64) fn exactCeilingMain(@builtin(global_invocation_id) id: vec3u) {
+-          if (id.x >= arrayLength(&gamutParityInputs)) { return; }
+-          gamutParityOutputs[id.x] = vec4f(applyOutputHighlights(gamutParityInputs[id.x].rgb), 1.0);
++        @fragment fn exactCeilingMain(input: VertexOut) -> @location(0) vec4f {
++          let rgb = textureLoad(sourceTexture, vec2i(input.position.xy), 0).rgb;
++          return vec4f(applyOutputHighlights(rgb), 1.0);
+         }`});
+-      const exactPipeline = await device.createComputePipelineAsync({layout:"auto", compute:{module:exactModule,entryPoint:"exactCeilingMain"}});
++      const exactPipeline = await device.createRenderPipelineAsync({
++        layout: renderer.pipelineLayout,
++        vertex: { module: exactModule, entryPoint: "vertexMain" },
++        fragment: { module: exactModule, entryPoint: "exactCeilingMain", targets: [{ format: "rgba32float" }] },
++        primitive: { topology: "triangle-list" },
++      });
+       const count = 128;
+-      const inputBuffer = device.createBuffer({size:count*16,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+-      const outputBuffer = device.createBuffer({size:count*16,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
++      const inputTexture = device.createTexture({
++        size: [count, 1], format: "rgba32float", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
++      });
++      const outputTexture = device.createTexture({
++        size: [count, 1], format: "rgba32float", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
++      });
++      const dummy = renderer.createMaskTexture(1, 1);
+       const readBuffer = device.createBuffer({size:count*16,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+       const paramBuffer = device.createBuffer({size:window.HDRGpuParamLayout.count*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+-      const group = device.createBindGroup({layout:exactPipeline.getBindGroupLayout(0),entries:[
+-        {binding:1,resource:{buffer:paramBuffer}},{binding:10,resource:{buffer:inputBuffer}},{binding:11,resource:{buffer:outputBuffer}}]});
++      const dummyView = dummy.createView();
++      const group = renderer.bindGraphResources(inputTexture.createView(), dummyView, { buffer: paramBuffer }, dummyView);
++      async function applyExactHighlights(values, params) {
++        device.queue.writeTexture({ texture: inputTexture }, values, { bytesPerRow: count * 16 }, [count, 1]);
++        device.queue.writeBuffer(paramBuffer, 0, params);
++        const encoder = device.createCommandEncoder();
++        const pass = encoder.beginRenderPass({ colorAttachments: [{
++          view: outputTexture.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0],
++        }] });
++        pass.setPipeline(exactPipeline);
++        pass.setBindGroup(0, group);
++        pass.draw(3);
++        pass.end();
++        encoder.copyTextureToBuffer({ texture: outputTexture }, { buffer: readBuffer, bytesPerRow: count * 16 }, [count, 1]);
++        device.queue.submit([encoder.finish()]);
++        await readBuffer.mapAsync(GPUMapMode.READ);
++        const output = new Float32Array(readBuffer.getMappedRange().slice(0));
++        readBuffer.unmap();
++        if (output[3] !== 1) throw new Error("Exact ceiling readback was not written by the GPU");
++        return output;
++      }
+       let ceilingCases = 0, largestOvershoot = 0;
+       for (const hdr of [false,true]) for (const reference of [100,203]) for (const target of [203,600,1000,4000]) for (const mode of [1,2,3,4]) for (const colour of [0,1,2,3]) {
+         const limit = hdr ? target*.18/reference : 1;
+@@ -204,11 +237,7 @@ function assert(condition, message) {
+         params[P.PROJECT_REFERENCE_WHITE_NITS]=reference;params[P.HIGHLIGHT_START]=limit*.4;
+         params[P.HIGHLIGHT_ANCHOR]=limit*4;params[P.HIGHLIGHT_SOFTNESS]=60;
+         params[P.HIGHLIGHT_PEAK_DETAIL]=.35;params[P.HIGHLIGHT_COLOR_HANDLING]=colour;
+-        device.queue.writeBuffer(inputBuffer,0,values);device.queue.writeBuffer(paramBuffer,0,params);
+-        const encoder=device.createCommandEncoder(),pass=encoder.beginComputePass();
+-        pass.setPipeline(exactPipeline);pass.setBindGroup(0,group);pass.dispatchWorkgroups(count/64);pass.end();
+-        encoder.copyBufferToBuffer(outputBuffer,0,readBuffer,0,count*16);device.queue.submit([encoder.finish()]);
+-        await readBuffer.mapAsync(GPUMapMode.READ);const output=new Float32Array(readBuffer.getMappedRange().slice(0));readBuffer.unmap();
++        const output = await applyExactHighlights(values, params);
+         for(let i=0;i<count;i++) {
+           const rgb=Array.from(output.slice(i*4,i*4+3));
+           // Float32 conversion at the same delivery boundary as the CPU checker.
+@@ -219,10 +248,31 @@ function assert(condition, message) {
+         }
+         ceilingCases++;
+       }
+-      for(const buffer of [inputBuffer,outputBuffer,readBuffer,paramBuffer])buffer.destroy();
++      const signedCases = [];
++      const signed = [[.12,-.10,.03],[-.10,.1,.012],[.05,.06,-.12],
++        [-.04,-.06,.08],[.10,-.06,.12],[.16,.004,-.04]];
++      for (const overTarget of [false, true]) {
++        const target = 600;
++        const over = target * .18 / 203 * 1.00001;
++        const inputs = overTarget ? [...signed, [over, over, over]] : signed;
++        const values = new Float32Array(count * 4);
++        inputs.forEach((rgb, i) => values.set([...rgb, 1], i * 4));
++        const params = new Float32Array(window.HDRGpuParamLayout.count);
++        params[P.HDR_LANE] = 1;
++        params[P.HIGHLIGHT_MODE] = 3;
++        params[P.HIGHLIGHT_TARGET] = target * .18 / 203;
++        params[P.HIGHLIGHT_TARGET_NITS] = target;
++        params[P.PROJECT_REFERENCE_WHITE_NITS] = 203;
++        const output = await applyExactHighlights(values, params);
++        signedCases.push({ inputs, pixels: inputs.map((_, i) => Array.from(output.slice(i * 4, i * 4 + 3))), target });
++      }
++      for (const resource of [inputTexture, outputTexture, dummy, readBuffer, paramBuffer]) resource.destroy();
++      const exactError = await device.popErrorScope();
++      if (exactError) throw new Error(`Exact ceiling GPU validation: ${exactError.message}`);
+       return {
+         ceilingCases,
+         largestOvershoot,
++        signedCases,
+         measured,
+         expected,
+         measuredSmooth,
+@@ -256,6 +306,31 @@ function assert(condition, message) {
+       };
+     });
+
++    result.signedParity = JSON.parse(execFileSync(pythonExecutable(), ["-c", `
++import json,sys
++from dataclasses import asdict
++import numpy as np
++from hdr_finisher.adjustments import clip_hdr_output_target
++from hdr_finisher.delivery_colour import compare_finished_pixels
++from hdr_finisher.hdr_ceiling import channel_nits
++from hdr_finisher.models import AdjustmentState
++
++results=[]
++for fixture in json.load(sys.stdin):
++    state = AdjustmentState()
++    target = state.hdr.highlight_compression_target_nits = fixture["target"]
++    src = np.array([fixture["inputs"]], np.float32)
++    gpu = np.array([fixture["pixels"]], np.float32)
++    cpu = clip_hdr_output_target(src, state)
++    delta = compare_finished_pixels(cpu, gpu, "hdr")
++    peaks = [float(channel_nits(img).max()) for img in (src, cpu, gpu)]
++    assert max(peaks[1:]) <= target, peaks
++    assert delta.passed, (delta, peaks, cpu.tolist(), gpu.tolist())
++    results.append(dict(peaks=peaks, **asdict(delta)))
++print(json.dumps(results))
++`], { input: JSON.stringify(result.signedCases), encoding: "utf8",
++      env: { ...process.env, PYTHONPATH: path.resolve(__dirname, "../backend") } }));
++    delete result.signedCases;
+     assert(Math.abs(result.measured - result.expected) / result.expected < 0.00002,
+       `Image-based saturated peak reduction diverged: ${JSON.stringify(result)}`);
+     assert(Math.abs(result.measuredSmooth - result.expectedSmooth) / result.expectedSmooth < 0.00002,
+diff --git a/codebase/tests/test_exact_highlight_ceiling.py b/codebase/tests/test_exact_highlight_ceiling.py
+index d429f95d..728c0eca 100644
+--- a/codebase/tests/test_exact_highlight_ceiling.py
++++ b/codebase/tests/test_exact_highlight_ceiling.py
+@@ -60,3 +60,22 @@ def test_exact_correction_leaves_already_compliant_results_byte_identical():
+     compliant = channel_nits(previous) <= target
+     np.testing.assert_array_equal(result[compliant], previous[compliant])
+     assert channel_nits(result).max() <= target
++
++
++def test_subtarget_signed_hdr_is_clipped_in_delivery_primaries():
++    from hdr_finisher.adjustments import _clip_to_output_target
++    from hdr_finisher.color import acescg_to_linear_bt2020
++    from hdr_finisher.delivery_colour import compare_finished_pixels
++
++    signed = np.array([[[.12, -.10, .03], [-.10, .1, .012], [.05, .06, -.12],
++                        [-.04, -.06, .08], [.10, -.06, .12], [.16, .004, -.04]]], np.float32)
++    transport = acescg_to_linear_bt2020(signed)
++    assert channel_nits(signed).max() < 203
++    expected = linear_bt2020_to_acescg(np.maximum(transport, 0))
++    actual = _clip_to_output_target(signed, 600, 203)
++    assert compare_finished_pixels(actual, expected, "hdr").passed
++    np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-7)
++
++    # The positive in-gamut path stays byte-identical below target.
++    in_gamut = np.array([[[.12, .1, .03]]], np.float32)
++    np.testing.assert_array_equal(_clip_to_output_target(in_gamut, 600, 203), in_gamut)

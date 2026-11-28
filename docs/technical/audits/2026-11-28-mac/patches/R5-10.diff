@@ -1,0 +1,163 @@
+diff --git a/codebase/frontend/preview-scheduler.js b/codebase/frontend/preview-scheduler.js
+index fa9e9d68..0b39c9fd 100644
+--- a/codebase/frontend/preview-scheduler.js
++++ b/codebase/frontend/preview-scheduler.js
+@@ -219,13 +219,13 @@
+         } finally {
+           this.frameInFlight = false;
+           this.frameDuringInteraction = false;
+-          const deferredScope = this.scopeAfterFrame;
+-          this.scopeAfterFrame = null;
+-          if (deferredScope && this.current === deferredScope) this.startInteractiveScope(deferredScope);
+           if (this.framePending) {
+             this.framePending = false;
+             if (this.current) this.requestFrame(this.current);
+           }
++          const deferredScope = this.scopeAfterFrame;
++          this.scopeAfterFrame = null;
++          if (deferredScope && this.current === deferredScope) this.startInteractiveScope(deferredScope);
+           // Release or a pause in input can owe a settle. Give the latest
+           // queued frame a chance to finish before spending work on it.
+           const deferredSettle = this.settleAfterFrame;
+@@ -238,9 +238,9 @@
+     }
+
+     startInteractiveScope(task) {
+-      // A scope readback competes with the preview for the GPU. While a frame
+-      // is in flight it waits for that frame, then runs in the gap.
+-      if (this.frameInFlight) {
++      // A scope readback competes with the preview for the GPU. Wait for an
++      // already queued frame as well as one encoding, then use the gap.
++      if (this.frameInFlight || this.frame !== null) {
+         this.scopeAfterFrame = task;
+         return;
+       }
+@@ -348,8 +348,11 @@
+         const pending = this.scopePending;
+         this.scopePending = null;
+         if (pending) {
+-          if (this.current === pending.task) this.executeScope(pending);
+-          else pending.resolve(false);
++          if (this.current !== pending.task) pending.resolve(false);
++          else if (pending.tier === "interactive" && (this.frameInFlight || this.frame !== null)) {
++            this.scopeAfterFrame = pending.task;
++            pending.resolve(false);
++          } else this.executeScope(pending);
+         }
+       }
+     }
+diff --git a/codebase/tests/preview-scheduler-pacing.test.js b/codebase/tests/preview-scheduler-pacing.test.js
+index e3d5d312..9ff994f1 100644
+--- a/codebase/tests/preview-scheduler-pacing.test.js
++++ b/codebase/tests/preview-scheduler-pacing.test.js
+@@ -81,6 +81,30 @@ test("an interactive scope waits for the frame in flight", async () => {
+   assert.deepEqual(events, ["frame-start", "frame-end", "scope"]);
+ });
+
++test("a coalesced drag frame precedes the live scope for that edit", async () => {
++  animationFrames = [];
++  const events = [], complete = [];
++  const scheduler = new global.HDRPreviewScheduler({
++    onFrame: ({ imageGeneration }) => new Promise(resolve => {
++      events.push(`frame-${imageGeneration}`);
++      complete.push(resolve);
++    }),
++    onScope: ({ scopeGeneration }) => events.push(`scope-${scopeGeneration}`),
++  });
++  const first = scheduler.schedule("hdr", 1);
++  const firstDraw = animationFrames.shift()(0);
++  assert.deepEqual(events, [`frame-${first.imageGeneration}`]);
++  const next = scheduler.schedule("hdr", 2);
++  scheduler.startInteractiveScope(next);
++  complete.shift()();
++  await firstDraw;
++  assert.deepEqual(events, [`frame-${first.imageGeneration}`]);
++  const secondDraw = animationFrames.shift()(17);
++  complete.shift()();
++  await secondDraw;
++  assert.deepEqual(events, [`frame-${first.imageGeneration}`, `frame-${next.imageGeneration}`, `scope-${next.scopeGeneration}`]);
++});
++
+ test("interactive scopes run at most every 100 ms", () => {
+   const scheduler = new global.HDRPreviewScheduler({});
+   assert.ok(scheduler.timings.interactiveScopeMs >= 100);
+diff --git a/codebase/frontend/webgpu-preview.js b/codebase/frontend/webgpu-preview.js
+--- a/codebase/frontend/webgpu-preview.js
++++ b/codebase/frontend/webgpu-preview.js
+@@ -9286,8 +9286,8 @@
+       return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+     }
+
+-    async analyzeScope(canvas, { width = 256, height = 128, generation = 0, tier = "interactive", raw = false, snapshot = false, transient = false } = {}) {
+-      if (!this.available) return null;
++    async analyzeScope(canvas, { width = 256, height = 128, generation = 0, tier = "interactive", raw = false, snapshot = false, transient = false, isCurrent } = {}) {
++      if (!this.available || isCurrent?.() === false) return null;
+       const source = this.scopeSources.get(canvas);
+       if (!source) return null;
+       const resource = this.acquireScopeResource(width, height);
+@@ -9337,7 +9337,7 @@
+         const submittedAt = performance.now();
+         return scopeReadback().readAnalysis(this, {
+           canvas, source, resource, width, height, generation, tier,
+-          startedAt, encodedAt, submittedAt, halfToFloat, raw, snapshot, transient,
++          startedAt, encodedAt, submittedAt, halfToFloat, raw, snapshot, transient, isCurrent,
+         });
+       } catch (error) {
+         scopeReadback().releaseAnalysis(this, resource, width, height, transient);
+diff --git a/codebase/frontend/scope-readback.js b/codebase/frontend/scope-readback.js
+--- a/codebase/frontend/scope-readback.js
++++ b/codebase/frontend/scope-readback.js
+@@ -37,10 +37,11 @@
+     raw = false,
+     snapshot = false,
+     transient = false,
++    isCurrent,
+   }) {
+     try {
+       await resource.readBuffer.mapAsync(GPUMapMode.READ);
+-      if (!snapshot && renderer.scopeSources.get(canvas) !== source) return null;
++      if (isCurrent?.() === false || (!snapshot && renderer.scopeSources.get(canvas) !== source)) return null;
+       const mappedAt = performance.now();
+       const sourceBytes = new Uint16Array(resource.readBuffer.getMappedRange());
+       if (raw === "rgba") return {body:sourceBytes.slice().buffer, width, height, stride:resource.bytesPerRow};
+diff --git a/codebase/frontend/scope-requests.js b/codebase/frontend/scope-requests.js
+--- a/codebase/frontend/scope-requests.js
++++ b/codebase/frontend/scope-requests.js
+@@ -313,6 +313,7 @@
+       height: sampleHeight,
+       generation,
+       tier,
++      isCurrent: () => isCurrent() && analysisRevision === state.editRevision,
+     });
+   } catch (error) {
+     if (analysisRevision !== undefined && analysisRevision !== state.editRevision) return false;
+diff --git a/codebase/tests/scope-readback.test.js b/codebase/tests/scope-readback.test.js
+--- a/codebase/tests/scope-readback.test.js
++++ b/codebase/tests/scope-readback.test.js
+@@ -74,6 +74,26 @@
+   assert.equal(resource.busy, false);
+   assert.equal(renderer.activeScopeCount, 0);
+   assert.equal(readBuffer.unmapped, 1);
++});
++
++test("an outdated requested edit is discarded before scope unpacking", async () => {
++  const canvas = {}, source = { lane: "hdr" };
++  let read = false, current = true;
++  const readBuffer = mappedBuffer(new Uint16Array(128));
++  const map = readBuffer.mapAsync;
++  readBuffer.mapAsync = async (...args) => { await map(...args); current = false; };
++  readBuffer.getMappedRange = () => { read = true; throw Error("unpack should not start"); };
++  const resource = { readBuffer, bytesPerRow: 256, busy: true };
++  const renderer = { scopeSources: new Map([[canvas, source]]), instrumentationEnabled: false,
++    activeScopeCount: 1, flushDeferredDestroy() {} };
++  const result = await HDRScopeReadback.readAnalysis(renderer, {
++    canvas, source, resource, width: 1, height: 1, generation: 1, tier: "interactive",
++    startedAt: 0, encodedAt: 0, submittedAt: 0, halfToFloat: (value) => value, isCurrent: () => current,
++  });
++  assert.equal(result, null);
++  assert.equal(read, false);
++  assert.equal(resource.busy, false);
++  assert.equal(renderer.activeScopeCount, 0);
+ });
+
+ test("peak readback returns the maximum and releases the bounded target", async () => {
