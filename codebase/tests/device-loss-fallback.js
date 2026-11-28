@@ -55,6 +55,51 @@ async function waitForRebuilt(page) {
   }));
 }
 
+// Exercise the two resource paths independently of whether this small
+// photo is big enough to choose Tiled during the recovery draw.
+async function checkPeakResources(page, epoch) {
+  await page.evaluate(async (epoch) => {
+    const renderer = state.gpuPreview;
+    const device = renderer.device;
+    const target = renderer.ensureScopePeakTarget();
+    if (!target) throw new Error("No tiled peak readback target");
+    const pipeline = await renderer.ensurePeakReductionPipeline();
+    const scaled = await renderer.ensurePeakReductionPipeline("scaledFilmPeakReductionMain");
+    const prior = window.__peakResources;
+    if (prior && (prior.target === target || prior.pipeline === pipeline || prior.scaled === scaled)) {
+      throw new Error("Peak resources survived loss of their owning device");
+    }
+    window.__peakResources = { target, pipeline, scaled };
+
+    device.pushErrorScope("validation");
+    try {
+      const encoder = device.createCommandEncoder();
+      const pass = encoder.beginRenderPass({ colorAttachments: [{
+        view: target.texture.createView(), clearValue: [0.5, 0.5, 0.5, 1],
+        loadOp: "clear", storeOp: "store",
+      }] });
+      pass.end();
+      encoder.copyTextureToBuffer({ texture: target.texture }, {
+        buffer: target.readBuffer, bytesPerRow: target.bytesPerRow,
+      }, [target.size, target.size]);
+      device.queue.submit([encoder.finish()]);
+      const tiledPeak = await renderer.readScopePeak(target);
+      if (tiledPeak !== 0.5) throw new Error(`Unexpected tiled peak: ${tiledPeak}`);
+      const p = HDRGpuParamLayout.indices;
+      const params = new Float32Array(p.HSL_CHANNEL_COUNT + 1);
+      params[p.SOURCE_LINEAR_SRGB] = 1;
+      params[p.SDR_PEAK_LANE] = 1;
+      const peak = await renderer.runPeakReduction(pipeline, target.texture,
+        target.size, target.size, params, "maximum", `device-loss-test:${epoch}`);
+      if (!(peak > 0.49 && peak < 0.51)) throw new Error(`Unexpected compute peak: ${peak}`);
+    } finally {
+      target.busy = false;
+      const error = await device.popErrorScope();
+      if (error) throw new Error(error.message);
+    }
+  }, epoch);
+}
+
 (async () => {
   const browser = await chromium.launch({ headless: true, channel: "msedge" });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
@@ -74,10 +119,12 @@ async function waitForRebuilt(page) {
     assert(await page.locator("#preview-canvas").isVisible(), "The WebGPU canvas was not visible before device loss.");
 
     const rebuilt = [];
+    await checkPeakResources(page, 0);
     for (const cycle of [1, 2]) {
       fallbackResponses.length = 0;
       await loseDevice(page);
       const after = await waitForRebuilt(page);
+      await checkPeakResources(page, cycle);
       rebuilt.push({ cycle, ...after });
       // A successful rebuild resets the consecutive-failure budget, so each
       // isolated loss gets a fresh attempt.

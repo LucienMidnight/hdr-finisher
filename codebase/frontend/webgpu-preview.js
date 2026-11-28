@@ -172,7 +172,8 @@
       this.scopeSources = new WeakMap();
       this.scopeResources = new Map();
       this.scopePeakTargets = [];
-      this.peakReductionPipeline = null;
+      this.peakReductionPipelines = new Map();
+      this.peakReductionModule = null;
       this.scaledFilmPeakReductionModule = null;
       this.peakReductionCache = new Map();
       // The last real highlight measurement per lane, with the estimate it was
@@ -881,7 +882,13 @@
       this.lensBlurLayout = null;
       this.filmStockPlaceholder = null;
       this.filmStockUploads = new Map();
-      this.peakReductionPipeline = null;
+      const oldPeakTargets = this.scopePeakTargets;
+      this.scopePeakTargets = [];
+      for (const target of oldPeakTargets) {
+        this.destroyAfterActiveRenders(() => { target.texture.destroy(); target.readBuffer.destroy(); });
+      }
+      this.peakReductionPipelines = new Map();
+      this.peakReductionModule = null;
       this.scaledFilmPeakReductionModule = null;
       this.maskProbePipeline = null;
       this.frameMaskRecord = null;
@@ -10056,24 +10063,31 @@
     }
 
     async ensurePeakReductionPipeline(entryPoint = "peakReductionMain") {
-      this.peakReductionPipelines = this.peakReductionPipelines || new Map();
-      const existing = this.peakReductionPipelines.get(entryPoint);
+      const device = this.device;
+      const pipelines = this.peakReductionPipelines ||= new Map();
+      const assertDevice = () => {
+        if (device !== this.device || this.deviceLost) throw new DOMException("WebGPU peak reduction was superseded", "AbortError");
+      };
+      assertDevice();
+      const existing = pipelines.get(entryPoint);
       if (existing) return existing;
       const scaledFilm = entryPoint === "scaledFilmPeakReductionMain";
       const moduleKey = scaledFilm ? "scaledFilmPeakReductionModule" : "peakReductionModule";
       if (!this[moduleKey]) {
         const code = scaledFilm ? window.HDRWebGPUShaders.SCALED_FILM_PEAK_REDUCTION_SHADER_SOURCE : PEAK_REDUCTION_SHADER_SOURCE;
-        const module = this.device.createShaderModule({code});
+        const module = device.createShaderModule({code});
         const compilation = await module.getCompilationInfo();
+        assertDevice();
         const errors = compilation.messages.filter(message => message.type === "error");
         if(errors.length) throw new Error(errors.map(message => message.message).join("; "));
         this[moduleKey] = module;
       }
-      const pipeline = await this.device.createComputePipelineAsync({
+      const pipeline = await device.createComputePipelineAsync({
         layout: "auto",
         compute: { module: this[moduleKey], entryPoint },
       });
-      this.peakReductionPipelines.set(entryPoint, pipeline);
+      assertDevice();
+      pipelines.set(entryPoint, pipeline);
       return pipeline;
     }
 
