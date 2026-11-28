@@ -823,19 +823,18 @@ def _apply_raw_highlight_reconstruction(
             "LibRaw's visible RAW mosaic must be a writable uint16 two-dimensional array."
         )
 
-    normalized = _normalize_raw_mosaic_float32(
-        mosaic,
-        metadata,
-        cancelled=cancelled,
-    )
     rgb_pattern = metadata.raw_channel_to_rgb[metadata.raw_pattern]
     pattern_height, pattern_width = rgb_pattern.shape
-    height, width = normalized.shape
     wb = metadata.as_shot_wb.astype(np.float32)
     channel_thresholds = wb * np.float32(effective_threshold)
     diagnostics["effective_threshold_per_rgb_after_white_balance"] = (
         channel_thresholds.astype(float).tolist()
     )
+    if not _mosaic_can_clip(mosaic, metadata, wb, channel_thresholds, cancelled):
+        diagnostics["applied"] = True
+        diagnostics["reason"] = "no_photosites_at_or_above_threshold"
+        return diagnostics
+    normalized = _normalize_raw_mosaic_float32(mosaic, metadata, cancelled=cancelled)
     # darktable's RAW opposed method receives the white-balanced mosaic and
     # scales each clipping threshold by the same coefficient. Do that in this
     # temporary float domain, then divide repaired values by WB when returning
@@ -900,6 +899,29 @@ def _apply_raw_highlight_reconstruction(
     diagnostics["reconstructed_photosites_per_rgb"] = reconstructed_counts.astype(int).tolist()
     diagnostics["uint16_transport_overflow_count"] = overflow_count
     return diagnostics
+
+
+def _mosaic_can_clip(mosaic, metadata, wb, thresholds, cancelled):
+    """The same monotone float32 operations on each CFA phase's largest DN."""
+    pattern = metadata.raw_pattern
+    height, width = pattern.shape
+    phases = []
+    for row in range(height):
+        for column in range(width):
+            raw_channel = int(pattern[row, column])
+            rgb = metadata.raw_channel_to_rgb[raw_channel]
+            black = np.float32(metadata.raw_black_level[raw_channel])
+            span = np.float32(metadata.raw_white_level[raw_channel] - metadata.raw_black_level[raw_channel])
+            phases.append((row, column, black, np.float32(1.0) / span, wb[rgb], thresholds[rgb]))
+    rows = 64 * height  # Stay phase-aligned and stop at the first clipped strip.
+    for top in range(0, len(mosaic), rows):
+        _raise_if_cancelled(cancelled)
+        strip = mosaic[top:top + rows]
+        for row, column, black, inverse_span, gain, threshold in phases:
+            part = strip[row::height, column::width]
+            if part.size and (np.float32(part.max()) - black) * inverse_span * gain >= threshold:
+                return True
+    return False
 
 
 def _normalize_raw_mosaic_float32(

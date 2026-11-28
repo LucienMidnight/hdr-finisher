@@ -414,3 +414,32 @@ def test_bridge_applies_lensfun_after_float_color_development(
     assert events == ["float_color", "lensfun"]
     assert np.all(image == np.float32(2.5))
     assert metadata["lens_correction"]["applied"] is True
+
+
+@pytest.mark.parametrize("threshold", [.5, .946, 1., 1.49])
+@pytest.mark.parametrize("maximum", [494, 1042, 1050, 1127, 2000])
+def test_opposed_clip_preflight_matches_full_float32_comparison(monkeypatch, threshold, maximum):
+    metadata = _metadata(
+        raw_black_level=np.asarray([15.25, 100.5, 80.7, 100.125]),
+        raw_white_level=np.asarray([1800.5, 1100.25, 1200.125, 1100.125]),
+        as_shot_wb=np.asarray([2.83, 1.01, 1.63]),
+    )
+    # Odd dimensions and a padded row stride, with the peak in the last strip.
+    buffer = np.full((259, 22), 120, dtype=np.uint16)
+    sensor = buffer[:, :19]
+    sensor[-3:, -2:] = maximum
+    recipe = RawImportSettings(highlight_reconstruction={"clipping_threshold": threshold})
+    expected_sensor = sensor.copy()
+    with monkeypatch.context() as original:
+        original.setattr(raw_import, "_mosaic_can_clip", lambda *_: True)
+        expected = _apply_raw_highlight_reconstruction(
+            SimpleNamespace(raw_image_visible=expected_sensor), metadata, recipe,
+        )
+
+    if sum(expected["clipped_photosites_per_rgb"]) == 0:
+        def no_full_frame(*args, **kwargs):
+            pytest.fail("Unclipped CFA allocated normalization scratch")
+        monkeypatch.setattr(raw_import, "_normalize_raw_mosaic_float32", no_full_frame)
+    actual = _apply_raw_highlight_reconstruction(SimpleNamespace(raw_image_visible=sensor), metadata, recipe)
+    assert actual == expected
+    np.testing.assert_array_equal(sensor, expected_sensor)
