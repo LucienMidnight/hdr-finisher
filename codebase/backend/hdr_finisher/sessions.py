@@ -20,7 +20,7 @@ from .capabilities import probe_capabilities
 from .color_context import DEFAULT_HDR_REFERENCE_WHITE_NITS, RenderColorContext
 from .delivery_frames import DeliveryFrame, batch_source_buffers
 from .import_bands import grade_import_bands
-from .loader import SOURCE_COLOR_TRANSFORM_VERSION, load_image, source_decoder_version
+from .loader import LoaderError, SOURCE_COLOR_TRANSFORM_VERSION, load_image, source_decoder_version
 from .metadata import extract_metadata
 from .models import (
     AdjustmentState,
@@ -340,11 +340,9 @@ class SessionStore:
                 )
                 prepared_fingerprint = fingerprint.result()
             final_stat = source_stat_key(source_path)
-            stable_source = initial_stat == final_stat
-            if not stable_source:
-                # An external source edit is exceptional: retain the old
-                # post-decode fingerprint rather than trust the early hash.
-                prepared_fingerprint = _sha256_file(source_path)
+            if initial_stat != final_stat:
+                # Rehashing the new file cannot make it the file we decoded.
+                raise LoaderError("Photo changed during decoding; open the folder again.")
             lens_result = metadata.get("lens_correction") or {}
             if (
                 source_path.suffix.lower() == ".dng"
@@ -396,7 +394,7 @@ class SessionStore:
                 raw_import_settings=resolved_raw_settings,
                 file_back_sources=file_back_sources,
             )
-            if stable_source and library_edge is None:
+            if library_edge is None:
                 session.source_decode = SourceDecode(
                     final_stat, (raw_import_settings or RawImportSettings()).model_copy(deep=True),
                     resolved_override.model_copy(deep=True), hdr_reference_white_nits, ref(image),
