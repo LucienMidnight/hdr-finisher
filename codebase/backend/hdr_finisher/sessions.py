@@ -468,6 +468,7 @@ class SessionStore:
             developed.preview = current.preview
             from .retouch_source import restore_repairs
             restore_repairs(developed, _source_mip_identity(developed))
+            developed.render_cache.advance_source_epoch_after(current.render_cache.source_epoch)
             payload = developed.to_payload()
             self._current = developed
             self._publish_retained_session_bytes()

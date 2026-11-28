@@ -1486,6 +1486,11 @@ class SessionRenderCache:
         """
         return self._source_epoch
 
+    def advance_source_epoch_after(self, previous: int) -> None:
+        """Continue the source identity when a fresh cache takes over a session ID."""
+        with self._lock:
+            self._source_epoch = max(self._source_epoch, previous + 1)
+
     def native_denoise_source(
         self,
         kind: PreviewKind,
