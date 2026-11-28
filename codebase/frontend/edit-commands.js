@@ -99,8 +99,11 @@ function queueEditCommand(commandType, payload = {}, targetId = null, { refreshP
     const optimisticLocals = (state.localMaskCommitDepth > 0 || state.localPointerGesture)
       ? state.editDocument?.local_adjustments
       : null;
-    const preserveNewerGlobalEdit = globalEditGeneration !== null
-      && globalEditGeneration !== state.globalEditGeneration;
+    // A Denoise-only acknowledgement cannot own a newer Global draft, such
+    // as the shared Local eye while its save waits behind this response.
+    const preserveNewerGlobalEdit = globalEditGeneration === null
+      ? commandType === "set_denoise_settings" && Boolean(state.globalEditDirty || state.globalEditSyncPending)
+      : globalEditGeneration !== state.globalEditGeneration;
     const optimisticAdjustments = preserveNewerGlobalEdit ? state.adjustments : null;
     const draftGeometry = geometryDraftActive() ? state.adjustments.shared.geometry : null;
     const previousGeometrySignature = geometrySignature();
