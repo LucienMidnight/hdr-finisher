@@ -1,3 +1,15 @@
+## November 29: Film stock preview and table recovery
+
+Focusing the same stock again or closing an untouched picker leaves the
+current preview alone. Escape still restores the opening grade after a
+different preview, and a changed selection creates one undo entry.
+
+A transient stock or Print table read is retried once. If the table still
+cannot be read, the GPU route declines the render so an exact picture can
+use the existing fallback. A later render can request the temporarily
+unavailable table again. A missing or invalid table does not stand in for
+the selected stock. Stock math, slot counts and pixel tolerances are unchanged.
+
 ## November 28: Fast Film Grain
 
 Grain keeps its place between Halation and the stock's print/scan response.
