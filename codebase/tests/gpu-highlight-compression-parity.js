@@ -1,5 +1,8 @@
 const { importTestPattern } = require("./helpers/import-test-pattern");
 const { chromium } = require("playwright");
+const { execFileSync } = require("node:child_process");
+const path = require("node:path");
+const { pythonExecutable } = require("../tools/lib/platform.cjs");
 
 const baseUrl = process.env.HDR_FINISHER_URL || "http://127.0.0.1:8765";
 
@@ -192,6 +195,16 @@ function assert(condition, message) {
       const paramBuffer = device.createBuffer({size:window.HDRGpuParamLayout.count*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
       const group = device.createBindGroup({layout:exactPipeline.getBindGroupLayout(0),entries:[
         {binding:1,resource:{buffer:paramBuffer}},{binding:10,resource:{buffer:inputBuffer}},{binding:11,resource:{buffer:outputBuffer}}]});
+      async function applyExactHighlights(values, params) {
+        device.queue.writeBuffer(inputBuffer,0,values);device.queue.writeBuffer(paramBuffer,0,params);
+        const encoder=device.createCommandEncoder(),pass=encoder.beginComputePass();
+        pass.setPipeline(exactPipeline);pass.setBindGroup(0,group);pass.dispatchWorkgroups(count/64);pass.end();
+        encoder.copyBufferToBuffer(outputBuffer,0,readBuffer,0,count*16);device.queue.submit([encoder.finish()]);
+        await readBuffer.mapAsync(GPUMapMode.READ);
+        const output = new Float32Array(readBuffer.getMappedRange().slice(0));
+        readBuffer.unmap();
+        return output;
+      }
       let ceilingCases = 0, largestOvershoot = 0;
       for (const hdr of [false,true]) for (const reference of [100,203]) for (const target of [203,600,1000,4000]) for (const mode of [1,2,3,4]) for (const colour of [0,1,2,3]) {
         const limit = hdr ? target*.18/reference : 1;
@@ -204,11 +217,7 @@ function assert(condition, message) {
         params[P.PROJECT_REFERENCE_WHITE_NITS]=reference;params[P.HIGHLIGHT_START]=limit*.4;
         params[P.HIGHLIGHT_ANCHOR]=limit*4;params[P.HIGHLIGHT_SOFTNESS]=60;
         params[P.HIGHLIGHT_PEAK_DETAIL]=.35;params[P.HIGHLIGHT_COLOR_HANDLING]=colour;
-        device.queue.writeBuffer(inputBuffer,0,values);device.queue.writeBuffer(paramBuffer,0,params);
-        const encoder=device.createCommandEncoder(),pass=encoder.beginComputePass();
-        pass.setPipeline(exactPipeline);pass.setBindGroup(0,group);pass.dispatchWorkgroups(count/64);pass.end();
-        encoder.copyBufferToBuffer(outputBuffer,0,readBuffer,0,count*16);device.queue.submit([encoder.finish()]);
-        await readBuffer.mapAsync(GPUMapMode.READ);const output=new Float32Array(readBuffer.getMappedRange().slice(0));readBuffer.unmap();
+        const output = await applyExactHighlights(values, params);
         for(let i=0;i<count;i++) {
           const rgb=Array.from(output.slice(i*4,i*4+3));
           // Float32 conversion at the same delivery boundary as the CPU checker.
@@ -219,10 +228,29 @@ function assert(condition, message) {
         }
         ceilingCases++;
       }
+      const signedCases = [];
+      const signed = [[.12,-.10,.03],[-.10,.1,.012],[.05,.06,-.12],
+        [-.04,-.06,.08],[.10,-.06,.12],[.16,.004,-.04]];
+      for (const overTarget of [false, true]) {
+        const target = 600;
+        const over = target * .18 / 203 * 1.00001;
+        const inputs = overTarget ? [...signed, [over, over, over]] : signed;
+        const values = new Float32Array(count * 4);
+        inputs.forEach((rgb, i) => values.set([...rgb, 1], i * 4));
+        const params = new Float32Array(window.HDRGpuParamLayout.count);
+        params[P.HDR_LANE] = 1;
+        params[P.HIGHLIGHT_MODE] = 3;
+        params[P.HIGHLIGHT_TARGET] = target * .18 / 203;
+        params[P.HIGHLIGHT_TARGET_NITS] = target;
+        params[P.PROJECT_REFERENCE_WHITE_NITS] = 203;
+        const output = await applyExactHighlights(values, params);
+        signedCases.push({ inputs, pixels: inputs.map((_, i) => Array.from(output.slice(i * 4, i * 4 + 3))), target });
+      }
       for(const buffer of [inputBuffer,outputBuffer,readBuffer,paramBuffer])buffer.destroy();
       return {
         ceilingCases,
         largestOvershoot,
+        signedCases,
         measured,
         expected,
         measuredSmooth,
@@ -256,6 +284,31 @@ function assert(condition, message) {
       };
     });
 
+    result.signedParity = JSON.parse(execFileSync(pythonExecutable(), ["-c", `
+import json,sys
+from dataclasses import asdict
+import numpy as np
+from hdr_finisher.adjustments import clip_hdr_output_target
+from hdr_finisher.delivery_colour import compare_finished_pixels
+from hdr_finisher.hdr_ceiling import channel_nits
+from hdr_finisher.models import AdjustmentState
+
+results=[]
+for fixture in json.load(sys.stdin):
+    state = AdjustmentState()
+    target = state.hdr.highlight_compression_target_nits = fixture["target"]
+    src = np.array([fixture["inputs"]], np.float32)
+    gpu = np.array([fixture["pixels"]], np.float32)
+    cpu = clip_hdr_output_target(src, state)
+    delta = compare_finished_pixels(cpu, gpu, "hdr")
+    peaks = [float(channel_nits(img).max()) for img in (src, cpu, gpu)]
+    assert max(peaks[1:]) <= target, peaks
+    assert delta.passed, delta
+    results.append(dict(peaks=peaks, **asdict(delta)))
+print(json.dumps(results))
+`], { input: JSON.stringify(result.signedCases), encoding: "utf8",
+      env: { ...process.env, PYTHONPATH: path.resolve(__dirname, "../backend") } }));
+    delete result.signedCases;
     assert(Math.abs(result.measured - result.expected) / result.expected < 0.00002,
       `Image-based saturated peak reduction diverged: ${JSON.stringify(result)}`);
     assert(Math.abs(result.measuredSmooth - result.expectedSmooth) / result.expectedSmooth < 0.00002,

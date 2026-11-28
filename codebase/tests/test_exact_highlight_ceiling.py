@@ -60,3 +60,22 @@ def test_exact_correction_leaves_already_compliant_results_byte_identical():
     compliant = channel_nits(previous) <= target
     np.testing.assert_array_equal(result[compliant], previous[compliant])
     assert channel_nits(result).max() <= target
+
+
+def test_subtarget_signed_hdr_is_clipped_in_delivery_primaries():
+    from hdr_finisher.adjustments import _clip_to_output_target
+    from hdr_finisher.color import acescg_to_linear_bt2020
+    from hdr_finisher.delivery_colour import compare_finished_pixels
+
+    signed = np.array([[[.12, -.10, .03], [-.10, .1, .012], [.05, .06, -.12],
+                        [-.04, -.06, .08], [.10, -.06, .12], [.16, .004, -.04]]], np.float32)
+    transport = acescg_to_linear_bt2020(signed)
+    assert channel_nits(signed).max() < 203
+    expected = linear_bt2020_to_acescg(np.maximum(transport, 0))
+    actual = _clip_to_output_target(signed, 600, 203)
+    assert compare_finished_pixels(actual, expected, "hdr").passed
+    np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-7)
+
+    # The positive in-gamut path stays byte-identical below target.
+    in_gamut = np.array([[[.12, .1, .03]]], np.float32)
+    np.testing.assert_array_equal(_clip_to_output_target(in_gamut, 600, 203), in_gamut)

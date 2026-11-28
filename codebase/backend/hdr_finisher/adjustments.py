@@ -462,7 +462,18 @@ def _clip_to_output_target(
     # negative, so a strip has to use the whole frame's maximum, not its own.
     measured_max = float(np.max(transport)) if transport_max is None else float(transport_max)
     if measured_max <= float(target):
-        return np.clip(image, 0.0, None).astype(np.float32, copy=False)
+        # Match WGSL's delivery-primary clip for signed colours. Keep the
+        # exact original RGB for pixels already in range in both spaces.
+        # Limit scratch to a band even when the caller passed a whole frame.
+        result = image.astype(np.float32, copy=True)
+        for top in range(0, result.shape[0], 128):
+            rows = result[top:top + 128]
+            delivered = transport[top:top + 128]
+            signed = np.any(rows < 0.0, axis=-1) | np.any(delivered < 0.0, axis=-1)
+            if signed.any():
+                bounded = np.clip(delivered[signed], np.float32(0.0), target)
+                rows[signed] = np.maximum(linear_bt2020_to_acescg(bounded), np.float32(0.0))
+        return result
     np.clip(transport, np.float32(0.0), target, out=transport)
     return np.clip(linear_bt2020_to_acescg(transport), 0.0, None).astype(np.float32, copy=False)
 
