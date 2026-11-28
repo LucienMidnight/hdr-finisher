@@ -319,7 +319,7 @@ test('presentation records processing resolution and never accepts a draft as se
   }
 });
 
-test('the bounded zoom canvas reuses Mist tiles and invalidates them on a changed input', async () => {
+function tiledFixture(width = 64) {
   const preview = new Preview({});
   const detail = {};
   const texture = () => ({ createView: () => ({}), destroy() {} });
@@ -328,7 +328,7 @@ test('the bounded zoom canvas reuses Mist tiles and invalidates them on a change
   graph.spatialGrid = 4;
   const noop = () => {};
   const draw = { setViewport: noop, setScissorRect: noop, setPipeline: noop, setBindGroup: noop, draw: noop, end: noop };
-  const region = { x: 0, y: 0, width: 64, height: 64 };
+  const region = { x: 0, y: 0, width, height: 64 };
   const used = [];
   const context = { getCurrentTexture: texture };
   const Scheduler = require('../frontend/tile-scheduler.js').HDRTileScheduler;
@@ -349,8 +349,13 @@ test('the bounded zoom canvas reuses Mist tiles and invalidates them on a change
     encodeFilmChain: (_encoder, _pipelines, _graph, _source, _bind, _params, _width, _height, { lensGlowTile }) => used.push(lensGlowTile),
   });
   const params = new Float32Array(HDRGpuParamLayout.count);
+  const proxy = { identity: 'photo', ...region, texture: texture(), pixelFormat: 'rgba16float' };
+  return { preview, detail, context, Scheduler, proxy, params, used };
+}
+
+test('the bounded zoom canvas reuses Mist tiles and invalidates them on a changed input', async () => {
+  const { preview, detail, context, Scheduler, proxy, params, used } = tiledFixture();
   for (const field of ['FILM_RESPONSE_ENABLED', 'FILM_LOOK_STRENGTH', 'LENS_FILTER', 'LENS_SCATTER']) params[indices[field]] = 1;
-  const proxy = { identity: 'photo', width: 64, height: 64, texture: texture(), pixelFormat: 'rgba16float' };
   const render = async (exposure, { measureOnly = false, comparison = false } = {}) => {
     const result = await preview.encodeTiledGeneration(comparison ? {} : detail, context, proxy, { format: 'rgba16float' }, {}, params, {
       Scheduler, measureOnly, tileSize: 64, boundedPresentation: !measureOnly && !comparison, lensGlowRecipe: { hdr: { exposure } },
@@ -375,6 +380,38 @@ test('the bounded zoom canvas reuses Mist tiles and invalidates them on a change
   assert.deepEqual([...preview.presentedMaskKeys], ['visible-mask']);
   assert.deepEqual([...preview.presentedDenoiseTileKeys], ['visible-denoise']);
   assert.equal(preview.presentedLensGlowTileFrameKey, viewerGlow);
+});
+
+test('abandoned and validation-rejected Detail writes do not become cache hits', async () => {
+  for (const failure of ['cancelled', 'validation', 'cancelled-after-submit']) {
+    const { preview, detail, context, Scheduler, proxy, params } = tiledFixture(128);
+    params[indices.DETAIL_ENABLED] = 1;
+    params[indices.SHARPEN_AMOUNT] = 1;
+    let current = true;
+    let inject = true;
+    const band = preview.detailBandTile.bind(preview);
+    preview.detailBandTile = (...args) => {
+      const entry = band(...args);
+      if (inject && failure.startsWith('cancelled')) current = false;
+      return entry;
+    };
+    preview.device.popErrorScope = async () => (
+      inject && failure === 'validation' ? { message: 'test rejected batch' } : null
+    );
+    const render = () => preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+      Scheduler, gradePreview: true, tileSize: 64, boundedPresentation: true,
+      isCurrent: () => current, tileBatchSize: failure === 'cancelled-after-submit' ? 1 : 4,
+    });
+    assert.equal((await render()).rendered, false, failure);
+    const submitted = failure === 'cancelled-after-submit';
+    assert.equal(preview.detailBandTiles.size, submitted ? 1 : 0, failure);
+    const before = preview.detailCacheCounters.globalHits;
+    current = true;
+    inject = false;
+    assert.equal((await render()).rendered, true, failure);
+    assert.equal(preview.detailBandTiles.size, 2, failure);
+    assert.equal(preview.detailCacheCounters.globalHits - before, submitted ? 1 : 0, failure);
+  }
 });
 
 test('only a Direct viewer presentation releases the previous tiled pins', async () => {

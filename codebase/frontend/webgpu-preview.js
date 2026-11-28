@@ -4924,6 +4924,21 @@
       const tileBatchSize = Math.max(1, Math.floor(Number(options.tileBatchSize) || 4));
       let batchTiles = 0;
       let submissions = 0;
+      const createdDetailBands = new Map();
+      const unsubmittedDetailBands = new Map();
+      const bandFor = (key, tile, scope) => {
+        const band = this.detailBandTile(key, tile.rect.width, tile.rect.height, scope);
+        if (options.gradePreview && !band.hit) {
+          createdDetailBands.set(key, band.texture);
+          unsubmittedDetailBands.set(key, band.texture);
+        }
+        return band;
+      };
+      const discardDetailBands = (entries) => {
+        for (const [key, texture] of entries) {
+          if (this.detailBandTiles.get(key)?.texture === texture) this.evictGpuCacheEntry("detail-band-tile", key);
+        }
+      };
       try {
       if (!measureOnly) this.scopeSources.delete(pictureRegion ? this.canvas : canvas);
       this.device.pushErrorScope("validation");
@@ -4932,9 +4947,10 @@
       const flushTiles = () => {
         if (batchTiles === 0) return;
         this.device.queue.submit([encoder.finish()]);
+        denoiseTilesUnsubmitted.length = 0;
+        unsubmittedDetailBands.clear();
         this.recordSubmission(lane, options, batchTiles);
         encoder = this.device.createCommandEncoder();
-        denoiseTilesUnsubmitted.length = 0;
         batchTiles = 0;
         submissions += 1;
         if (cleanGrainTransientTextures.length) {
@@ -5223,7 +5239,7 @@
           if (detailActive) {
             const prefix = `global|${globalInputIdentity}`;
             const key = bandTileKey(prefix, tile);
-            const packed = this.detailBandTile(key, tile.rect.width, tile.rect.height, "global");
+            const packed = bandFor(key, tile, "global");
             pinnedDetail.push(key);
             const assembled = packed.hit && assemblePackedHalo(prefix, tile);
             if (!assembled) {
@@ -5259,7 +5275,7 @@
                 packedBandsView = detailResultView;
                 const prefix = tiledLocalState[localIndex].detailPrefix;
                 const key = bandTileKey(prefix, tile);
-                const packed = this.detailBandTile(key, tile.rect.width, tile.rect.height, "local");
+                const packed = bandFor(key, tile, "local");
                 pinnedDetail.push(key);
                 const assembled = packed.hit && assemblePackedHalo(prefix, tile);
                 if (!assembled) {
@@ -5433,7 +5449,8 @@
         validationError = await this.device.popErrorScope();
         cancelled = !presentation.current() || !isCurrent()
           || options.coversViewport?.(pictureRegion, proxy.width, proxy.height) === false;
-        if (validationError && !cancelled) {
+        if (validationError) {
+          discardDetailBands(createdDetailBands);
           floatPeakRead?.destroy();
           this.dropDenoiseTiles(denoiseTilesCreated);
           if (peakTarget) peakTarget.busy = false;
@@ -5477,6 +5494,7 @@
         sharedPeakReadback?.buffer || floatPeakRead, sharedPeakReadback?.offset ?? 0, 4);
       submissions += 1;
       this.device.queue.submit([encoder.finish()]);
+      unsubmittedDetailBands.clear();
       if (presentationTarget && options.gradeMemory) this.noteGradeCanvasSwap(canvas, surface.format);
       if (presentationTarget) options.onFrameSubmitted?.(canvas.hdrFrameRegion, surface.hdr);
       denoiseTilesUnsubmitted.length = 0;
@@ -5492,17 +5510,20 @@
         for (const source of microBandSources.values()) source.texture.destroy();
         // A cancelled or failed pass never submitted its last encoder.
         this.dropDenoiseTiles(denoiseTilesUnsubmitted);
+        discardDetailBands(unsubmittedDetailBands);
         if (cancelled || encodeError) {
           if (peakTarget) peakTarget.busy = false;
         }
         if (validationScopeOpen) validationError = await this.device.popErrorScope();
       }
       if (encodeError) {
+        discardDetailBands(createdDetailBands);
         floatPeakRead?.destroy();
         if (clarityFrame) this.clarityFrameMap = null;
         throw encodeError;
       }
       if (validationError) {
+        discardDetailBands(createdDetailBands);
         floatPeakRead?.destroy();
         if (clarityFrame) this.clarityFrameMap = null;
         this.dropDenoiseTiles(denoiseTilesCreated);
