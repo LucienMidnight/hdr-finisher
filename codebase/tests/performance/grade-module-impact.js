@@ -426,7 +426,9 @@ async function pointerDrag(page, locator, target) {
   if (!box) throw Error('Slider is not visible');
   const [fraction, targetFraction, thumbWidth] = await locator.evaluate((c, target) => {
     const fractionOf = n => (Number(n) - Number(c.min)) / (Number(c.max) - Number(c.min));
-    const thumb = parseFloat(getComputedStyle(c, '::-webkit-slider-thumb').width);
+    // Instrument ranges map pointer positions across the full box, unlike
+    // unstyled native sliders, whose thumb stays inside the track.
+    const thumb = c.closest('.range-shell') ? 0 : parseFloat(getComputedStyle(c, '::-webkit-slider-thumb').width);
     return [fractionOf(c.value), target == null ? null : fractionOf(target), thumb];
   }, target);
   if (!Number.isFinite(fraction)) throw Error('Slider lacks a finite range');
@@ -435,8 +437,13 @@ async function pointerDrag(page, locator, target) {
   if (end < 0 || end > 1) throw Error('Audit slider target is outside its native range.');
   const inset = thumbWidth > 0 && thumbWidth < box.width / 2 ? thumbWidth / 2 : 0;
   const span = box.width - 2 * inset;
-  await dragPoints(page, dragPath(box.x + inset + span * start, box.y + box.height / 2,
-    span * (end - start), 0, 10), 20);
+  // A clamped Film slider can start at 100%. The exact right boundary is
+  // outside the input's hit box, even though it's inside the viewport.
+  const xAt = fraction => box.x + Math.max(1, Math.min(box.width - 1, inset + span * fraction));
+  const x = xAt(start), y = box.y + box.height / 2;
+  const hit = await locator.evaluate((el, point) => document.elementFromPoint(...point) === el, [x, y]);
+  if (!hit) throw Error('Cannot hit the native slider at its current position.');
+  await dragPoints(page, dragPath(x, y, xAt(end) - x, 0, 10), 20);
 }
 
 // Both zooms author spatial edits against the full image at Fit. Validate
