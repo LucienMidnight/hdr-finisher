@@ -34,6 +34,30 @@ test('scheduled coarse requests reach the renderer without downgrading settled r
   assert.equal(requests.length, 3);
 });
 
+test('Global HSL and Local hue reuse only the same upstream picture', () => {
+  const preview = new Preview(null);
+  const params = new Float32Array(HDRGpuParamLayout.count);
+  const source = { texture: {}, width: 256, height: 200, sourceEpoch: 1 };
+  const keys = () => [
+    preview.hslPrepareKey(source.texture, params, source.width, source.height, source.sourceEpoch),
+    preview.hueContextIdentity({ lane: 'hdr', params }, source),
+  ];
+  const original = keys();
+  for (const field of ['WHITES', 'TONE_LIMITER', 'TONE_GREY', 'TONE_PEAK', 'TONE_KNEE', 'EXPOSURE',
+    'BLACK_AND_WHITE_MAGENTAS', 'PRIMARIES_MATRIX_22', 'TONE_EQUALIZER_ADJUSTMENT_EV_15']) {
+    params[indices[field]] = 0.5;
+    keys().forEach((key, i) => assert.notEqual(key, original[i], field));
+    params[indices[field]] = 0;
+  }
+  for (const field of ['CURVES_ENABLED', 'HIGHLIGHT_ANCHOR', 'FILM_LOOK_ENABLED', 'COLOR_GRADING_ENABLED', 'HSL_CHANNEL_COUNT']) {
+    params[indices[field]] = 1;
+    assert.deepEqual(keys(), original, field);
+    params[indices[field]] = 0;
+  }
+  source.sourceEpoch = 2;
+  keys().forEach((key, i) => assert.notEqual(key, original[i]));
+});
+
 test('lens glow identity follows its source and kernel and ignores downstream edits', () => {
   const preview = new Preview(null);
   const proxy = { identity: 'proxy-a', texture: {}, sourceEpoch: 1, width: 1200, height: 800 };

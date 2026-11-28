@@ -67,6 +67,25 @@
       && params[GPU_PARAMS.LENS_FILTER] > 0.5 && params[GPU_PARAMS.LENS_SCATTER] > 0;
   }
 
+  // Inputs read by hslFieldsFragmentMain before HSL captures the picture.
+  // The contiguous fields below are arrays in the shader, not stage ranges.
+  const HSL_PREPARE_FIELDS = [
+    "HDR_LANE", "SOURCE_LINEAR_SRGB", "SOURCE_PIXEL_SCALE", "TILE_VALID_WIDTH", "TILE_VALID_HEIGHT",
+    "EXPOSURE", "CONTRAST", "CONTRAST_PIVOT", "WHITE_BALANCE_KELVIN", "TINT",
+    "COLOR_ENABLED", "SATURATION", "VIBRANCE", "HIGHLIGHT_DESATURATION", "HIGHLIGHT_DESATURATION_START",
+    "SHADOW_DESATURATION", "SHADOW_DESATURATION_START",
+    "BLACKS", "WHITES", "SHADOWS", "MIDTONES", "HIGHLIGHTS",
+    "SHADOWS_CENTER", "SHADOWS_WIDTH", "MIDTONES_CENTER", "MIDTONES_WIDTH", "HIGHLIGHTS_CENTER", "HIGHLIGHTS_WIDTH",
+    "TONE_LIMITER", "TONE_KNEE", "TONE_GREY", "TONE_PEAK",
+  ].map(name => GPU_PARAMS[name]);
+  for (const [first, last] of [
+    [GPU_PARAMS.TONE_EQUALIZER_ENABLED, GPU_PARAMS.TONE_EQUALIZER_ADJUSTMENT_EV_15],
+    [GPU_PARAMS.PRIMARIES_MATRIX_00, GPU_PARAMS.PRIMARIES_MATRIX_22],
+    [GPU_PARAMS.BLACK_AND_WHITE_ENABLED, GPU_PARAMS.BLACK_AND_WHITE_MAGENTAS],
+  ]) {
+    for (let slot = first; slot <= last; slot += 1) HSL_PREPARE_FIELDS.push(slot);
+  }
+
   const CLARITY_IGNORED_FILM_PARAMS = Object.entries(GPU_PARAMS)
     .filter(([name]) => name === "LENS_SCATTER" || name.startsWith("GRAIN_"))
     .map(([, index]) => index);
@@ -2116,19 +2135,14 @@
      * slot that can change the picture before HSL. HSL's own sliders and the
      * stages after it are left out, so dragging them reuses the selection.
      */
-    hslPrepareKey(sourceTexture, params, width, height) {
+    hslPrepareKey(sourceTexture, params, width, height, sourceEpoch) {
       if (!this.hslTextureIds) { this.hslTextureIds = new WeakMap(); this.hslTextureSerial = 0; }
       let id = this.hslTextureIds.get(sourceTexture);
       if (!id) this.hslTextureIds.set(sourceTexture, id = ++this.hslTextureSerial);
-      const g = GPU_PARAMS, after = [[g.VIGNETTE_SCALE_X, g.VIGNETTE_SCALE_Y], [g.CURVES_ENABLED, g.CURVES_ENABLED],
-        [g.FILM_RESPONSE_ENABLED, g.GRAIN_SEED_LOW], [g.COLOR_GRADING_ENABLED, g.SCOPE_HEIGHT],
-        [g.DETAIL_ENABLED, g.SHARPEN_THRESHOLD], [g.FILM_LOOK_ENABLED, g.GRAIN_VIEW_MAP],
-        [g.CLARITY_MAP_SCALE, g.GRAIN_SEED_HIGH], [g.MASK_RECT_X, g.FILM_STOCK_PREFLASH]];
-      const above = [];
-      for (let i = 0; i < g.HSL_CHANNEL_COUNT; i += 1) {
-        if (!after.some(([lo, hi]) => i >= lo && i <= hi)) above.push(params[i]);
-      }
-      return `${id}|${width}x${height}|${this.denoiseSourceSelector?.resolvedFor ?? ""}|${above.join(",")}`;
+      const selector = this.denoiseSourceSelector;
+      const resolvedVersion = selector?.resolved?.texture === sourceTexture ? selector.resolvedVersion : "";
+      const above = HSL_PREPARE_FIELDS.map(index => params[index]);
+      return `${id}|${width}x${height}|${sourceEpoch ?? ""}|${resolvedVersion ?? ""}|${above.join(",")}`;
     }
 
     /**
@@ -2170,7 +2184,7 @@
       if (!hue?.params || !source?.texture) return "";
       const width = source.textureWidth || source.width, height = source.textureHeight || source.height;
       return `${hue.lane}|${source.region ? `${source.region.x},${source.region.y}` : "0,0"}|`
-        + this.hslPrepareKey(source.texture, hue.params, width, height);
+        + this.hslPrepareKey(source.texture, hue.params, width, height, source.sourceEpoch);
     }
 
     /**
@@ -6325,7 +6339,7 @@
       const hslEngine = noiseView ? null : this.hslSelectionEngine(canvas, "direct");
       const hslSelection = this.encodeHslSelection(hslEngine, encoder, pipelines, baseBindGroup, {
         width: proxy.width, height: proxy.height, params,
-        prepareKey: this.hslPrepareKey(sourceProxy.texture, params, proxy.width, proxy.height),
+        prepareKey: this.hslPrepareKey(sourceProxy.texture, params, proxy.width, proxy.height, sourceProxy.sourceEpoch),
       });
       if (hslSelection) {
         baseBindGroup = this.bindGraphResources(sourceProxy.texture.createView(), spatialAView,
