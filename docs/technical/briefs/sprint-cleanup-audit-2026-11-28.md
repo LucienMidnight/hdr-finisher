@@ -292,6 +292,41 @@ audit with `HDR_FINISHER_ELECTRON_WINDOW_SIZE=2560x1440` into
 `docs/technical/audits/<date>-pc/`, compared only with other PC runs. Add the
 PC follow-ups to AGENTS.md "Waiting on the other machine".
 
+## Round 2 · Remaining findings (Steve, November 29, 2026)
+
+Steve approved all 33 `needs-steve` findings from round 1. They are fixes that correct
+wrong behaviour. Round 2 also works through the 98 `open` findings. The rules for each
+finding:
+
+1. **Check it first.** Look at the current code at the round 2 base. Many were already
+   fixed by O1–O6, Print Contrast or the fast Film branch; their commit messages cite
+   C-5, M1-15, M3-5, M3-9, M3-10, M3-13, M4-2, M4-4, M4-9, M4-10, M4-11, M6-14,
+   R2-12, R3-12 and R4-13. C-1, C-2, C-3, M5-5 and M5-12 were also addressed. If an item
+   is already fixed, record `fixed` with the commit.
+2. **Obvious fix, no change to what the user sees or does:** fix it, test it, and commit.
+3. **Approved `needs-steve` item:** fix it. Use the ready patch in `patches/` where one
+   exists, after checking it still applies and is right.
+4. **Changes the user experience** (behaviour, wording, a choice, or pixels not covered
+   by the approved list): do not commit. Write a patch to `patches/<id>.diff`, set
+   `needs-steve`, and give it a `ux_group` label with a plain explanation of the
+   trade-off. Steve goes through them one by one.
+5. **Major or risky** (a large rewrite, or a pinned limit): set `deferred` with a note
+   for the PC session.
+6. **Performance items without a felt gain:** measure first. If the whole wait doesn't
+   move beyond the tolerances, record `wontfix` with the number.
+
+Workers don't edit `findings-*.jsonl`. Each writes `status-<PKG>.jsonl` with one object
+per line: `id`, `status`, `fix_commit`, `patch`, `ux_group`, `notes`. The coordinator
+applies them.
+
+| Package | Findings |
+| --- | --- |
+| W1 RAW and sources | C-4, M1-*, R4-11, R4-12, R4-14, M6-6, M2-4. Approved: M1-4, M1-6, M1-7, M1-8, M1-17, M1-18, R4-3, R4-7, R4-9 |
+| W2 Denoise | M2-5…M2-9, M2-12, H-1. Approved: M2-2, M2-3, M2-10, M4-5, M6-8 |
+| W3 Grade renderer | C-6, M3-6, M3-7, M3-11, M4-3, M4-6, M4-7, M4-8, M5-2, M5-3, M5-4, M5-8, M5-9, M5-10, M5-11, R5-3, R5-4, R5-5, R5-9, R5-10, R5-11. Approved: M3-8, M3-14, M4-1, M5-6, M5-7, M5-13, R5-6, R5-7, R5-8 |
+| W4 Local, Retouch, Match, desktop and Library | C-7, M6-5, M6-7, M6-9, M6-10, M6-12, M6-13, R1-17, R1-18, R2-10, R2-11. Approved: M6-11, R1-5, R1-6, R1-7, R1-12, R1-13, R2-9, R3-5, R3-6, R3-7 |
+| W5 Audit driver and docs (after W1–W4) | All `test` findings in `grade-module-impact.js` (M1-1…M6-4), T-10, T-11, T-20, T-21 |
+
 ## Decisions log
 
 - 2026-11-28: Steve asked for this sprint: cleanup, tuning, hardening and
@@ -316,3 +351,6 @@ PC follow-ups to AGENTS.md "Waiting on the other machine".
   on its own branch and commits, with before/after crops in the report for Steve
   to review, then tested by Steve on the PC's large screen. Research reports:
   Sol and Neon Film exploration (to be filed under `docs/technical/research/`).
+- 2026-11-29 (Steve): fast Film merged into the sprint for PC testing; all 33
+  `needs-steve` fixes approved; the sprint branch was pushed. Round 2 covers the
+  remaining findings, under the rules above.
