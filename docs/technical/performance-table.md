@@ -4932,6 +4932,12 @@ measured waits. Both actions briefly added about 0.6 GB to whole-app footprint.
 Revisit the ownership rewrite if transient memory, rather than wait time,
 proves to be the blocker. Evidence: `output/audits/w4/retouch-audit`.
 
+Separate fresh-session check at true 100% (`0d344e86`, same machine and RAW):
+both Heals saved. From before the two clicks to acknowledgement and the GPU
+fence took 1.35 s and 1.82 s, with 48 ms and 64 ms in the copy. This does not
+reproduce the original refusal and does not measure a speedup.
+Evidence: `output/audits/w4/retouch-native/results.log`.
+
 ## November 26: Grade Retouch spot removal
 
 MacBook Neo A18 Pro, 8 GB, 1408x794 points, unpackaged Electron under the
