@@ -180,7 +180,7 @@ class RawLensWork:
                 (settings.highlight_reconstruction.enabled and settings.highlight_reconstruction.method == EDGE_COLOUR_METHOD)):
             return None
         return (str(path.resolve()), self.stat, self.fingerprint(),
-                getattr(plan.rawpy, "__version__", None), tuple(plan.rawpy.libraw_version),
+                getattr(plan.rawpy, "__version__", None), tuple(getattr(plan.rawpy, "libraw_version", ())),
                 CAMERA_LINEAR_PIPELINE, enabled("RAW_LEVELS"), raw_lens_inputs(settings))
 
     def store(self, key, image, inspection, plan, decoded, cancelled):
@@ -251,7 +251,7 @@ def decode_raw(
 def _decode_raw(path, settings, *, progress, cancelled, dng_inspection):
     from .raw_pixel_cleanup import source_stamp
 
-    work = _raw_lens_work.get() if path.suffix.lower() != ".dng" else None
+    work = _raw_lens_work.get() if dng_inspection is None and path.suffix.lower() != ".dng" else None
     key, pre_lens = None, None
     previous = work.previous if work is not None else None
     if previous is not None and raw_lens_inputs(settings) == previous.key[-1]:
