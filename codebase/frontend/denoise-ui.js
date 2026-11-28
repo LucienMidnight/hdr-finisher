@@ -145,6 +145,7 @@ async function trackGrainCpuWork(lane, method, run) {
 
 function renderDenoiseControls() {
   if (!els.denoiseBypass) return;
+  if (typeof refreshHslSelection === "function") refreshHslSelection();
   const lane = state.currentView;
   const settings = state.denoise[lane];
   const runtime = state.denoiseRuntime[lane];

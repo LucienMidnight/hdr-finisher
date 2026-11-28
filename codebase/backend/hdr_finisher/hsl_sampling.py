@@ -9,7 +9,7 @@ import math
 from time import perf_counter
 from pydantic import BaseModel, ConfigDict, Field
 
-from .models import AdjustmentState, LocalAdjustment, MaskPoint, PreviewKind
+from .models import AdjustmentState, DenoiseLiveControls, LocalAdjustment, MaskPoint, PreviewKind
 from .hsl import HSLRecipe, sample_neighborhood, selection
 
 _target = ContextVar("hsl_sample_target", default=None)
@@ -42,6 +42,7 @@ class HSLSampleRequest(BaseModel):
     local_adjustments: list[LocalAdjustment] = Field(default_factory=list, max_length=256)
     edit_revision: int = Field(ge=0)
     long_edge: int = Field(default=1000, ge=256, le=1600)
+    denoise_controls: DenoiseLiveControls | None = None
     selection_recipe: HSLRecipe | None = None
     selection_rect: HSLSelectionRect | None = None
 
@@ -83,13 +84,13 @@ def tap(pixels, kind, local_id=None):
         raise _Captured(pixels, kind)
 
 
-def capture_stage_input(source, adjustments, kind, *, reference=None, color_context=None, source_pixel_scale=1.0):
+def capture_stage_input(source, adjustments, kind, *, reference=None, color_context=None, source_pixel_scale=1.0, source_filter=None):
     """The Global HSL stage input of ``source`` (geometry applied), in the lane's space."""
     from .adjustments import apply_adjustments
     token = _target.set(("stage", None))
     try:
         apply_adjustments(source, adjustments, kind, sdr_reference_image=reference,
-                          color_context=color_context, source_pixel_scale=source_pixel_scale)
+                          color_context=color_context, source_pixel_scale=source_pixel_scale, source_filter=source_filter)
     except _Captured as captured:
         if kind == PreviewKind.SDR and captured.kind == PreviewKind.HDR:
             from .color import acescg_to_linear_srgb
@@ -136,7 +137,8 @@ def sample_stage(cache, request):
     try:
         try:
             if request.local_id is None:
-                raise _Captured(cache.hsl_stage_input(request.adjustments, request.long_edge, request.lane), request.lane)
+                raise _Captured(cache.hsl_stage_input(request.adjustments, request.long_edge, request.lane,
+                                                      denoise_controls=request.denoise_controls), request.lane)
             source, reference = cache._proxies(request.long_edge)
             apply_adjustments(source, request.adjustments, request.lane,
                               sdr_reference_image=reference, local_adjustments=locals_,

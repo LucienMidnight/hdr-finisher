@@ -1,3 +1,11 @@
+### November 29 - Global HSL sampling
+
+The Global HSL picker and Show selection use the selected rendition's
+Denoise controls on the same bounded CPU source. With Denoise bypassed
+they use the original. The reduced source approximates native-zoom
+Denoise, and Micro Grain uses the quick wavelet recipe instead of Bayer
+development. There is no extra GPU readback while editing HSL.
+
 ### November 29 - Independent Local Adjustments bypass
 
 The shared Local Adjustments eye is saved for both renditions. Turning

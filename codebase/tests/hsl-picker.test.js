@@ -143,3 +143,29 @@ test('photo cursor follows HSL and local range owners and clears on exit', () =>
   context.ui.picker = {};context.state.activeWorkflow = 'proof';context.syncPhotoPickCursor();assert.equal(armed, false);
   context.state.activeWorkflow = 'grade';context.state.session = null;context.syncPhotoPickCursor();assert.equal(armed, false);
 });
+
+test("Global HSL sends the active lane Denoise and rejects a result after bypass", async () => {
+  const { context } = setup();
+  const controls = { method: "clean_grain", color_noise: .8 };
+  const state = context.state;
+  state.currentView = "sdr";
+  state.denoise = { hdr: { enabled: true, controls: { method: "standard" } }, sdr: { enabled: true, controls } };
+  state.denoiseRuntime = { sdr: { showOriginal: false } };
+  context.localAdjustments = () => [];
+  context.safeJson = response => response.body;
+  let finish;
+  let body;
+  context.fetch = (_url, request) => {
+    body = JSON.parse(request.body);
+    return new Promise(resolve => { finish = () => resolve({ ok: true, body: { samples: [[1, 0, 0]] } }); });
+  };
+  const pending = context.hslFetchStage(context.ui.picker, [{ x: .5, y: .5 }], {}, { draft: true });
+  assert.deepEqual(body.denoise_controls, controls);
+  state.denoiseRuntime.sdr.showOriginal = true;
+  finish();
+  assert.equal(await pending, null);
+  const bypassed = context.hslFetchStage(context.ui.picker, [{ x: .5, y: .5 }], {}, { draft: true });
+  assert.equal(body.denoise_controls, null);
+  finish();
+  assert.deepEqual(await bypassed, { samples: [[1, 0, 0]] });
+});
