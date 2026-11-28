@@ -381,6 +381,7 @@ def test_repair_name_edits_need_no_frame_memory(photo, monkeypatch, action):
     if action == "redo":
         edit(store, session, "undo")
     revision = session.edit_revision
+    epoch = session.render_cache.source_epoch
     monkeypatch.setattr(resource_preflight, "detect_memory_resources", lambda:
         resource_preflight.ResourceSnapshot(8 * resource_preflight.GIB, 2 * resource_preflight.GIB, "test"))
     if action == "rename":
@@ -388,6 +389,7 @@ def test_repair_name_edits_need_no_frame_memory(photo, monkeypatch, action):
     else:
         edit(store, session, action)
     assert session.image is pixels
+    assert session.render_cache.source_epoch == epoch
     assert session.repairs[0].name == (repair.name if action == "undo" else renamed.name)
     assert session.edit_revision == revision + 1
 

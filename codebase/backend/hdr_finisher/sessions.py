@@ -76,7 +76,8 @@ def _source_mip_identity(session: "LoadedSession", lane: str = "hdr") -> SourceM
         {
             "override": session.interpretation_override.model_dump(mode="json"),
             "raw": session.raw_import_settings.model_dump(mode="json"),
-            "repairs": [r.model_dump(mode="json") for r in session.repairs],
+            "repairs": [{"id": r.id, "recipe": r.recipe.model_dump(mode="json")}
+                        for r in session.repairs if r.enabled],
         },
         sort_keys=True,
         separators=(",", ":"),
@@ -643,7 +644,8 @@ class SessionStore:
         try:
             with self._lock:
                 check()
-                return self._commit_edit_commands(session_id, commands, repaired_pixels=pixels, repair_dirty_rects=dirty_rects)
+                return self._commit_edit_commands(session_id, commands, repaired_pixels=pixels if dirty_rects else None,
+                                                  repair_dirty_rects=dirty_rects)
         except CancelledError as exc:
             raise EditCommandError(str(exc)) from exc
 

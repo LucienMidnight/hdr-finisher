@@ -54,6 +54,34 @@ test('Retouch only announces a real fallback and clears it after undo or photo s
   assert.equal(notices.size, 0);
 });
 
+test('Retouch metadata and disabled drafts leave warm renderer state intact, but recipe order does not', async () => {
+  const vm = require('node:vm');
+  const {declarations} = require('./frontend-source.js');
+  const calls = [];
+  const state = { session: { session_id: 'photo', source: { width: 8, height: 6 } },
+    repairSourceGeneration: 1, gpuPreview: {} };
+  const context = vm.createContext({ state, resetLocalSourceMasks: () => calls.push('masks'),
+    clearNavigationThumbnail() {}, invalidateDenoisePreparation: lane => calls.push(lane),
+    invalidatePreview() {}, renderLaneChrome() {}, HDRSourceTransport: {
+      refreshRepairs: (_renderer, options) => calls.push(Array.from(options.records, r => r.id)),
+    } });
+  vm.runInContext(declarations('resetRepairSource', 'stablePreviewJson'), context);
+  const first = { id: 'first', name: 'Spot 1', enabled: true, recipe: { radius_px: 7 } };
+  const second = { ...first, id: 'second' };
+  const renamed = { ...first, name: 'Tree dust' };
+  const disabled = { ...first, id: 'disabled', enabled: false };
+  const run = (previous, repairs, epoch) => context.resetRepairSource(JSON.stringify(previous),
+    { repairs, global_adjustments: { shared: { geometry: {} } } }, epoch);
+  for (const [old, next] of [[first, renamed], [renamed, first], [first, renamed]]) {
+    await run([old, second], [next, second, disabled], 5);
+    assert.equal(state.repairSourceGeneration, 1);
+    assert.deepEqual(calls, []);
+  }
+  await run([renamed, second, disabled], [second, renamed], 6);
+  assert.equal(state.repairSourceGeneration, 2);
+  assert.deepEqual(calls, ['masks', 'hdr', 'sdr', ['first', 'second', 'second', 'first']]);
+});
+
 function fixture() {
   const pixels = new Float32Array(8*6*4).fill(1);
   const texture = {pixels, destroyed:false, destroy(){this.destroyed=true;}};
