@@ -293,6 +293,15 @@ test("the spatial reach is anchored to the quarter-resolution grid and capped", 
   assert.ok(small.blurTexels < larger.blurTexels && larger.blurTexels <= 128);
 });
 
+test("capped coarse Halation reserves a neighboring cell with or without Mist", () => {
+  const halo = activeParams({ 85: 1, 88: 100, 92: 0, 97: 0, 108: 1 });
+  const both = activeParams({ 85: 1, 88: 100, 95: 100, 97: 0, 108: 1 });
+  const grid = Scale.spatialGridScale(NATIVE.width, NATIVE.height);
+  assert.equal(grid, 4);
+  assert.equal(Scale.spatialReach(NATIVE.width, NATIVE.height, halo), 256 + grid + 16);
+  assert.equal(Scale.spatialReach(NATIVE.width, NATIVE.height, both), 512 + 2 * grid + 16);
+});
+
 test("the composed reach composes Detail and the film stage, and rounds to the grid", () => {
   const params = activeParams();
   const local = { id: "l1", enabled: true, opacity: 1, hdr_grade: { detail: { sharpen_amount: 40 } } };
