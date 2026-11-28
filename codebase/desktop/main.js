@@ -461,6 +461,9 @@ async function startBackend() {
     throw new Error("The image-processing backend failed its health check.");
   }
   if (shuttingDown) return;
+  if (child.exitCode != null || child.signalCode != null) {
+    throw new Error("The image-processing backend exited during its startup health check.");
+  }
   current.url = url;
   backend = current;
   child.once("exit", (code) => {
