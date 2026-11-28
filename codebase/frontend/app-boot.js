@@ -674,51 +674,52 @@ function bindEvents() {
     window.clearTimeout(lensSearchTimer);
     lensSearchTimer = window.setTimeout(loadLensProfiles, 250);
   });
-  els.applyRawSettings?.addEventListener("click", () => applyRawImportSettings({ includeLensDraft: true }));
-  els.rawRemoveHotPixels?.addEventListener("change", applyRawImportSettings);
+  els.applyRawSettings?.addEventListener("click", () => applyRawImportSettings());
+  const applyAutomaticRawSettings = () => applyRawImportSettings({ includeLensDraft: false });
+  els.rawRemoveHotPixels?.addEventListener("change", applyAutomaticRawSettings);
   els.rawEvenOutSpecks?.addEventListener("change", async () => {
     renderRawSpeckControls();
-    await applyRawImportSettings();
+    await applyAutomaticRawSettings();
   });
   els.rawSpeckThreshold?.addEventListener("input", renderRawSpeckControls);
   els.rawSpeckThreshold?.addEventListener("change", () => {
-    if (els.rawEvenOutSpecks?.checked) return applyRawImportSettings();
+    if (els.rawEvenOutSpecks?.checked) return applyAutomaticRawSettings();
   });
   els.rawHighlightBypass?.addEventListener("click", async () => {
     const enabled = els.rawHighlightBypass.getAttribute("aria-pressed") !== "true";
     renderRawHighlightState({ enabled });
-    await applyRawImportSettings();
+    await applyAutomaticRawSettings();
   });
   const rawHighlightEnabled = () => els.rawHighlightBypass.getAttribute("aria-pressed") === "true";
   els.rawHighlightMethod?.addEventListener("change", async () => {
     renderRawHighlightState({ enabled: rawHighlightEnabled() });
-    await applyRawImportSettings();
+    await applyAutomaticRawSettings();
   });
   // Edge colour prototype: a preset or a committed typed value re-develops once.
   els.rawEdgeColourControls?.querySelectorAll("[data-edge-expand]").forEach((button) => {
     button.addEventListener("click", async () => {
       els.rawEdgeColourExpand.value = button.dataset.edgeExpand;
       renderRawHighlightState({ enabled: rawHighlightEnabled() });
-      await applyRawImportSettings();
+      await applyAutomaticRawSettings();
     });
   });
   els.rawEdgeColourExpand?.addEventListener("change", async () => {
     els.rawEdgeColourExpand.value = String(rawEdgeColourExpand());
     renderRawHighlightState({ enabled: rawHighlightEnabled() });
-    await applyRawImportSettings();
+    await applyAutomaticRawSettings();
   });
   els.rawHighlightThreshold?.addEventListener("input", () => {
     renderRawHighlightState({
       enabled: els.rawHighlightBypass.getAttribute("aria-pressed") === "true",
     });
   });
-  els.rawHighlightThreshold?.addEventListener("change", applyRawImportSettings);
+  els.rawHighlightThreshold?.addEventListener("change", applyAutomaticRawSettings);
   els.rawHighlightReset?.addEventListener("click", async () => {
     els.rawHighlightMethod.value = "opposed_color_v1";
     els.rawHighlightThreshold.value = "1";
     if (els.rawEdgeColourExpand) els.rawEdgeColourExpand.value = "0.5";
     renderRawHighlightState({ enabled: true });
-    await applyRawImportSettings();
+    await applyAutomaticRawSettings();
   });
   els.metadataToggle.addEventListener("click", () => {
     state.metadataOpen = !state.metadataOpen;

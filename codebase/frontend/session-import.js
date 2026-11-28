@@ -614,7 +614,7 @@ function rawImportSettingsPayload({ includeLensDraft = true } = {}) {
   };
 }
 
-async function applyRawImportSettings({ includeLensDraft = false } = {}) {
+async function applyRawImportSettings({ includeLensDraft = true } = {}) {
   if (!desktop || !isRawSession(state.session)) return;
   const sourcePath = sourcePathForClipboard();
   if (!sourcePath) {
