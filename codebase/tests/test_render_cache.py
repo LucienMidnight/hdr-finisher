@@ -1367,3 +1367,33 @@ def test_preview_recovers_after_source_resize_failure(monkeypatch, request_scope
         assert recovered.model_dump() == baseline.model_dump()
     else:
         np.testing.assert_array_equal(recovered, expected)
+
+
+def test_single_lane_proxy_does_not_build_the_other_authored_source(monkeypatch):
+    hdr = np.full((300, 400, 3), .75, dtype=np.float32)
+    sdr = np.full_like(hdr, .25)
+    original = SessionRenderCache._build_source_level
+    reduced = []
+
+    def measure(self, edge, image, *args, **kwargs):
+        reduced.append(float(image[0, 0, 0]))
+        return original(self, edge, image, *args, **kwargs)
+
+    monkeypatch.setattr(SessionRenderCache, "_build_source_level", measure)
+    cache = SessionRenderCache(hdr, sdr, eager_peak_candidates=False)
+    grade = AdjustmentState()
+    grade.sdr.use_authored_base = False
+    generated, space, _ = cache.geometry_source_proxy(PreviewKind.SDR, 256, grade)
+    np.testing.assert_allclose(generated, .75, atol=1e-6)
+    assert space == "acescg"
+    assert reduced == [.75]
+
+    plain, space = cache.source_proxy(PreviewKind.SDR, 256)
+    np.testing.assert_allclose(plain, .25, atol=1e-6)
+    assert space == "linear-srgb"
+    assert reduced == [.75, .25]
+    grade.sdr.use_authored_base = True
+    authored, space, _ = cache.geometry_source_proxy(PreviewKind.SDR, 256, grade)
+    np.testing.assert_array_equal(authored, plain)
+    assert space == "linear-srgb"
+    assert reduced == [.75, .25]

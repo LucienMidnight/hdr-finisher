@@ -1430,10 +1430,10 @@ class SessionRenderCache:
             self._rebalance_locked()
 
     def source_proxy(self, kind: PreviewKind, long_edge: int) -> tuple[np.ndarray, str]:
-        source, sdr_reference = self._proxies(long_edge)
-        if kind == PreviewKind.SDR and sdr_reference is not None:
-            return sdr_reference, "linear-srgb"
-        return source, "acescg"
+        with self._lock:
+            authored = kind == PreviewKind.SDR and self.sdr_reference_image is not None
+            source = self._one_proxy_locked(max(256, int(long_edge)), authored)
+        return source, "linear-srgb" if authored else "acescg"
 
     def geometry_source_proxy(
         self,
@@ -1447,16 +1447,16 @@ class SessionRenderCache:
         edge = max(256, int(long_edge))
         geometry = adjustments.shared.geometry
         signature = geometry.model_dump_json()
-        source, sdr_reference = self._proxies(edge, is_current=is_current, persist_mips=persist_mips)
-        use_authored_sdr = (
-            kind == PreviewKind.SDR
-            and sdr_reference is not None
-            and adjustments.sdr.use_authored_base
-        )
-        proxy = sdr_reference if use_authored_sdr else source
+        with self._lock:
+            use_authored_sdr = (
+                kind == PreviewKind.SDR
+                and self.sdr_reference_image is not None
+                and adjustments.sdr.use_authored_base
+            )
+            proxy = self._one_proxy_locked(edge, use_authored_sdr, is_current=is_current, persist=persist_mips)
+            native = self.sdr_reference_image if use_authored_sdr else self.image
         working_space = "linear-srgb" if use_authored_sdr else "acescg"
         fixed = apply_geometry(proxy, geometry, screen=getattr(self, "library_screen", False))
-        native = self.sdr_reference_image if use_authored_sdr else self.image
         if edge < max(native.shape[:2]):
             fixed = limit_geometry_overshoot(proxy, geometry, fixed)
         return downsample_image(fixed, edge), working_space, signature
@@ -2387,6 +2387,16 @@ class SessionRenderCache:
         self._remember_proxies_locked(edge, source, reference)
         return source, reference
 
+    def _one_proxy_locked(self, edge, authored, *, is_current=None, persist=True):
+        kind = PreviewKind.SDR if authored else PreviewKind.HDR
+        level = self._source_level_locked(edge, kind, is_current=is_current, persist=persist)
+        if authored:
+            self._remember_proxy_locked('_sdr_proxies', self.sdr_identity, edge, level)
+        else:
+            self._remember_proxy_locked('_source_proxies', self.source_identity, edge, level)
+        self._rebalance_locked()
+        return level
+
     def _scope_proxies(
         self, edge: int, epoch: int, is_current: Callable[[], bool] | None,
     ) -> tuple[np.ndarray, np.ndarray | None]:
@@ -2419,22 +2429,25 @@ class SessionRenderCache:
         return source, reference
 
     def _remember_proxies_locked(self, edge: int, source: np.ndarray, reference: np.ndarray | None, *, scope_source=False) -> None:
-        # The mip store owns persistent levels. Keeping another reference here
-        # would keep its evicted payload alive outside its reported bytes.
         for name, identity, value in (('_source_proxies', self.source_identity, source), ('_sdr_proxies', self.sdr_identity, reference)):
-            cache = getattr(self, name)
-            if self.mip_store is None or identity is None:
-                if not self._store_derived_locked(name, edge, value, protect_micro=scope_source):
-                    continue
-                cache.move_to_end(edge)
-                self._touch_ram_locked(name, edge)
-            while len(cache) > self.max_proxy_levels:
-                cache.popitem(last=False)
-                self._evictions += 1
+            self._remember_proxy_locked(name, identity, edge, value, scope_source=scope_source)
         # A scope store either claimed its bytes or was refused. Rebalancing
         # here could still evict Micro work for bytes the scope did not keep.
         if not scope_source:
             self._rebalance_locked()
+
+    def _remember_proxy_locked(self, name, identity, edge, value, *, scope_source=False):
+        # The mip store owns persistent levels. Retaining another reference
+        # here would keep an evicted payload alive outside its reported bytes.
+        cache = getattr(self, name)
+        if self.mip_store is None or identity is None:
+            if not self._store_derived_locked(name, edge, value, protect_micro=scope_source):
+                return
+            cache.move_to_end(edge)
+            self._touch_ram_locked(name, edge)
+        while len(cache) > self.max_proxy_levels:
+            cache.popitem(last=False)
+            self._evictions += 1
 
     def _source_level_locked(self, edge: int, kind: PreviewKind, *, is_current: Callable[[], bool] | None = None, persist: bool = True) -> np.ndarray:
         """Return one source level, through the persistent mip store when present.
