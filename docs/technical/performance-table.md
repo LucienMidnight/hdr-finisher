@@ -183,6 +183,12 @@ and the selected Heal resize and Apply in 1309–1372 ms. Both retained distinct
 ON/OFF pictures. At Fit the HDR Highlight Compression cap measured
 599.999832 nits ON versus 3547.84 nits OFF, and the Start drag moved from
 200 to 300 nits without changing the 600-nit target.
+The focused Film rerun at `6f6b0b87` hit the Halation Amount slider at the
+stock-relative upper stop. Both samples moved its UI value from 200 to 164
+and settled in 16–35 ms. The typical Fit checks and the archived large Fit
+checks in `2026-11-28-mac` used matching recipe hashes and returned distinct
+ON/OFF pictures for all affected modules. Lens and RAW Highlight
+Reconstruction use their dedicated RAW fixtures in both runs.
 
 ## November 29, 2026 — Mac Grade RAW settings, paired HDR Fit rebuilds
 
