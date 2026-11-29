@@ -394,7 +394,18 @@ class DesktopRequestBoundary:
                 await response(scope, receive, send)
                 return
 
+        # Revisioned pixel transfers reuse the app's source and GPU caches,
+        # not Chromium's profile disk. Library's immutable tiles are distinct.
+        route = request.url.path.split("/", 5)
+        session_pixels = len(route) >= 5 and route[1:3] == ["api", "session"] and route[4] in {
+            "proxy", "proxy-stream", "source-tile", "source-luminance", "local-mask",
+            "local-mask-tile", "local-mask-tiles", "denoise-grain", "denoise-measurement",
+            "denoise-micro", "preview", "preview-raw",
+        }
+
         async def send_hardened(message) -> None:
+            if message["type"] == "http.response.start" and session_pixels:
+                MutableHeaders(scope=message)["Cache-Control"] = "no-store"
             if message["type"] == "http.response.start" and desktop_authoring_secret:
                 headers = MutableHeaders(scope=message)
                 ancestor_policy = "'self'" if request.url.path == "/library" else "'none'"

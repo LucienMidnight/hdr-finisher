@@ -2750,14 +2750,14 @@ def rgba_proxy_pixel_format(image: np.ndarray, prefer_half: bool = True) -> str:
     return "rgba16float"
 
 
-def encode_rgba_proxy_rows(
+def _pack_rgba_proxy_rows(
     image: np.ndarray,
     start_row: int = 0,
     end_row: int | None = None,
     prefer_half: bool = True,
     pixel_format: str | None = None,
-) -> tuple[bytes, int]:
-    """Encode one row range with the whole-frame pixel format and pitch.
+) -> tuple[memoryview, int]:
+    """Pack one row range with the whole-frame pixel format and pitch.
 
     Slicing the frame at row boundaries and encoding each range on its own
     produces exactly the bytes the whole-frame encoder produces for the same
@@ -2782,7 +2782,18 @@ def encode_rgba_proxy_rows(
     rgba = packed[:, : width * 4].reshape(strip.shape[0], width, 4)
     rgba[..., :3] = strip[..., :3]
     rgba[..., 3] = np.float16(1.0) if resolved == "rgba16float" else 1.0
-    return packed.tobytes(), padded_row_bytes
+    return memoryview(packed).cast("B"), padded_row_bytes
+
+
+def encode_rgba_proxy_rows(
+    image: np.ndarray,
+    start_row: int = 0,
+    end_row: int | None = None,
+    prefer_half: bool = True,
+    pixel_format: str | None = None,
+) -> tuple[bytes, int]:
+    body, stride = _pack_rgba_proxy_rows(image, start_row, end_row, prefer_half, pixel_format)
+    return bytes(body), stride
 
 
 def encode_rgba32f_proxy(image: np.ndarray) -> tuple[bytes, int]:
@@ -2800,8 +2811,8 @@ def encode_rgba32f_proxy(image: np.ndarray) -> tuple[bytes, int]:
     return packed.tobytes(), padded_row_bytes
 
 
-def encode_rgba_proxy(image: np.ndarray, prefer_half: bool = True) -> tuple[bytes, int, str]:
-    """Pack an aligned float proxy, using half float when its finite range is safe."""
+def encode_rgba_proxy(image: np.ndarray, prefer_half: bool = True) -> tuple[memoryview, int, str]:
+    """Pack aligned proxy pixels for HTTP without copying the packed rows again."""
     pixel_format = rgba_proxy_pixel_format(image, prefer_half=prefer_half)
-    body, bytes_per_row = encode_rgba_proxy_rows(image, pixel_format=pixel_format)
-    return body, bytes_per_row, pixel_format
+    body, bytes_per_row = _pack_rgba_proxy_rows(image, pixel_format=pixel_format)
+    return body.toreadonly(), bytes_per_row, pixel_format

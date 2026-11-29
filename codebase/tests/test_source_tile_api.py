@@ -78,9 +78,13 @@ def _tile(session_id: str, **params):
 def test_a_tile_response_is_bounded_by_its_rectangle_not_the_image(session_id: str) -> None:
     whole = client.get(f"/api/session/{session_id}/proxy/hdr", params={"long_edge": 512})
     assert whole.status_code == 200
+    stream = client.get(f"/api/session/{session_id}/proxy-stream/hdr", params={"long_edge": 512})
+    assert stream.status_code == 200
+    assert stream.content == whole.content
 
     tile = _tile(session_id, long_edge=512, x=0, y=0, width=32, height=32)
     assert tile.status_code == 200
+    assert [response.headers["cache-control"] for response in (whole, stream, tile)] == ["no-store"] * 3
     assert int(tile.headers["x-tile-width"]) == 32
     assert int(tile.headers["x-tile-height"]) == 32
 
