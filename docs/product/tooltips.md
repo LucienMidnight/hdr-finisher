@@ -569,7 +569,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| revertPopover aria-label | Revert grade | name only (fallback candidate) | codebase/frontend/grade-saving.js:322 · [source](../../codebase/frontend/grade-saving.js#L322) |
+| revertPopover aria-label | Revert grade | name only (fallback candidate) | codebase/frontend/grade-saving.js:366 · [source](../../codebase/frontend/grade-saving.js#L366) |
 
 ### highlight controls
 
@@ -612,9 +612,9 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | --- | --- | --- | --- |
 | ? data-tooltip | Uses HDR tone, colour, local adjustments and Film Look. SDR exposure comp and Highlight Compression stay separate. Editing other SDR controls unlinks this photo. | fixed | codebase/frontend/sdr-match-ui.js:14 · [source](../../codebase/frontend/sdr-match-ui.js#L14) |
 | unlink data-tooltip | Returns to the independent SDR grade. Match SDR tries to link again. Undo restores the link. | fixed | codebase/frontend/sdr-match-ui.js:26 · [source](../../codebase/frontend/sdr-match-ui.js#L26) |
-| button data-tooltip | explanation | dynamic expression | codebase/frontend/sdr-match-ui.js:238 · [source](../../codebase/frontend/sdr-match-ui.js#L238) |
-| explanation — text used by dynamic tooltips | state.adjustments?.sdr?.linked_to_hdr ? "Fits this adjustment in independent SDR. A changed result unlinks this photo; no change keeps the link. The mask stays unchanged." : "Matches this adjustment only. Global grade and mask stay unchanged." | dynamic supporting definition | codebase/frontend/sdr-match-ui.js:234 · [source](../../codebase/frontend/sdr-match-ui.js#L234) |
-| button aria-label | &#96;Match SDR for ${local?.name &#124;&#124; "selected adjustment"}&#96; | dynamic expression | codebase/frontend/sdr-match-ui.js:239 · [source](../../codebase/frontend/sdr-match-ui.js#L239) |
+| button data-tooltip | explanation | dynamic expression | codebase/frontend/sdr-match-ui.js:239 · [source](../../codebase/frontend/sdr-match-ui.js#L239) |
+| explanation — text used by dynamic tooltips | state.adjustments?.sdr?.linked_to_hdr ? "Fits this adjustment in independent SDR. A changed result unlinks this photo; no change keeps the link. The mask stays unchanged." : "Matches this adjustment only. Global grade and mask stay unchanged." | dynamic supporting definition | codebase/frontend/sdr-match-ui.js:235 · [source](../../codebase/frontend/sdr-match-ui.js#L235) |
+| button aria-label | &#96;Match SDR for ${local?.name &#124;&#124; "selected adjustment"}&#96; | dynamic expression | codebase/frontend/sdr-match-ui.js:240 · [source](../../codebase/frontend/sdr-match-ui.js#L240) |
 
 ### tone preview ui
 
@@ -1222,8 +1222,8 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
 | els.viewerBranchNote.textContent | branchCopy[lane] | dynamic expression | codebase/frontend/lanes-compare.js:254 · [source](../../codebase/frontend/lanes-compare.js#L254) |
-| els.viewerBranchNote.textContent | &#96;${branchCopy[other]} Release V to return to the authored preview.&#96; | dynamic expression | codebase/frontend/lanes-compare.js:440 · [source](../../codebase/frontend/lanes-compare.js#L440) |
-| other — text used by dynamic tooltips | state.currentView === "hdr" ? "sdr" : "hdr" | dynamic supporting definition | codebase/frontend/lanes-compare.js:465 · [source](../../codebase/frontend/lanes-compare.js#L465) |
+| els.viewerBranchNote.textContent | &#96;${branchCopy[other]} Release V to return to the authored preview.&#96; | dynamic expression | codebase/frontend/lanes-compare.js:441 · [source](../../codebase/frontend/lanes-compare.js#L441) |
+| other — text used by dynamic tooltips | state.currentView === "hdr" ? "sdr" : "hdr" | dynamic supporting definition | codebase/frontend/lanes-compare.js:466 · [source](../../codebase/frontend/lanes-compare.js#L466) |
 
 ### overlay ui
 

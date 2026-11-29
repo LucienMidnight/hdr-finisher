@@ -1,8 +1,10 @@
 """Batch commands use Library identities and saved documents, never the live grade."""
+import asyncio
 from pathlib import Path
 from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 from .config import APP_DATA_DIR
 from .raw_import import RAW_EXTENSIONS
 from .models import SourceInterpretationOverride
@@ -89,8 +91,13 @@ def create_batch_router(store, grants=None, desktop=False):
             return queue.start(request.paths,request.preset,request.directory)
         except (ValueError,OSError) as error: raise HTTPException(400,str(error)) from error
     @router.post("/batch-export/shutdown")
-    def shutdown():
-        queue.close()
+    async def shutdown():
+        # Electron force-stops the sidecar after this request. Do not rely on
+        # ASGI lifespan for desktop quit, or extend its seven-second budget.
+        closers = [run_in_threadpool(queue.close)]
+        if grades := getattr(store, "library_grades", None):
+            closers.append(run_in_threadpool(grades.recovery.close))
+        await asyncio.gather(*closers)
         return {}
 
     @router.get("/batch-export")
