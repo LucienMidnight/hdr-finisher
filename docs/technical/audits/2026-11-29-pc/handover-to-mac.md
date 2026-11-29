@@ -30,6 +30,13 @@ Measure pictures that are **visible** (which canvas is shown, at which generatio
 
 ## Start on the Mac
 
+0. **Apply `review-findings.md` first** (beside this file). None of it is applied yet.
+   - C5: unused middle-zoom Denoise levels (up to 629 MB) stay protected and can crowd out the 100% Denoise cores, most likely on 8 and 16 GB machines. Smallest fix is small and is the likely reason for 45% not sharpening under 4 GB together with I4.
+   - C1: after the graphics device is lost the old canvas counts as current, so nothing redraws.
+   - C2, C3, C4: zooming or panning can stick, blur or show a lone patch when the GPU refuses a picture, after a lane switch or RAW redevelop, or when the window is resized.
+   - I1: the gesture log counts Denoise rebuilds up to twice, so read `denoise_resolves` as an upper bound.
+   - I9 removes the 14 changed edge samples; Peak Fit crop extension is judged safe (Area 3).
+
 1. **Middle zooms on the 8 GB MacBook Neo.** A 4 GB cap simulation kept the Fit picture at 45% and never sharpened. Check on the real machine: memory admission of the reduced Clean Grain level, and whether the 70% cutoff to native is right there.
 2. **Native Denoise cores on 8 GB**: memory admission with Library work running, clean fallback when a view's cores do not fit, and edge pixels again. Reproduce with Fit, wheel to 80%, first Exposure drag, uncovered pan, cold 100%, Fit, and read the gesture logs.
 3. Held views on Standard Denoise and SDR took 77-124 ms on the PC (aim under 50).
@@ -39,7 +46,6 @@ Measure pictures that are **visible** (which canvas is shown, at which generatio
 
 ## Queued
 
-- A second review (Neon) of the preview, film and zoom work was running when this was written; its findings are not applied here unless a later commit says so.
 - **Library work during Grade.** Wanted: a ticket and priority scheme so background work yields at its next step and resumes; extend the existing scheduler, do not build a second one. PC log: Library pictures overlapped film drags at 5-7 pictures/s with pauses up to 4.1 s; not proven to be the cause.
 - **Pause after the RAW loading bar.** 6.7-7.3 s before the picture: noise measurement 1 s, first denoised Fit picture 5.5-5.7 s, in which one strip waited about 5.8 s after its data arrived.
 - Not reproduced: the 48 s save stall, the 27 s Match, the 5.8 s SDR zoom.
