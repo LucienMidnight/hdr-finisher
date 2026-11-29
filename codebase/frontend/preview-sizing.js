@@ -38,7 +38,7 @@ function gradeFitProcessingEdge() {
 }
 
 function requiredProcessingLongEdge() {
-  if (state.zoomMode === "custom" && cleanGrainZoomViewport(state.currentView)) {
+  if (state.zoomMode === "custom" && cleanGrainZoomPolicy(state.currentView) === "native") {
     return previewTargetLongEdge("full");
   }
   if (state.previewResolutionOverride === false) {

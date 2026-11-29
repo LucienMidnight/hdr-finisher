@@ -6066,13 +6066,16 @@
         && !this.adaptiveDenoiseSelected()
         && this.denoiseSourceSelector?.original?.longEdge === longEdge
         && this.denoiseSourceSelector?.original?.sourceIdentity === sourceIdentity;
-      const region = denoiseAtScale || backgroundUnderlayer ? null : this.roiRegionFor(
+      const reduceCleanZoom = Boolean(sourceOptions?.reducedCleanGrainZoom);
+      // The reduction is defined on the complete processing grid (the same
+      // path as Fit). Grade only the portion visible through that grid.
+      const region = denoiseAtScale || backgroundUnderlayer || reduceCleanZoom ? null : this.roiRegionFor(
         canvas, context, sessionId, lane, adjustments, sourceSize, referenceWhiteNits, sourceOptions, activeLocals, longEdge,
       );
       // Native background measurement used to warm these preview bitmaps.
       // A requested zoom can overlap the same bounded fallback with its source
       // transfer, without compiling a native whole-image measurement mask.
-      const coarseFetchSignal = (sourceOptions?.cancelCoarseFetches || backgroundUnderlayer) && sourceOptions.signal
+      const coarseFetchSignal = (sourceOptions?.cancelCoarseFetches || backgroundUnderlayer || reduceCleanZoom) && sourceOptions.signal
         ? AbortSignal.any([sourceOptions.signal, this.sourceAbortSignal()]) : undefined;
       // A Match candidate grades the scene picture as SDR whatever the SDR
       // lane's own source is, so it names the lane its source comes from.
@@ -6270,9 +6273,13 @@
         } else return refuse("resident-denoise-unavailable");
       } else if (reduceGrain) {
         reducedGrain = await this.ensureFineGrainReduced(proxy, editRevision, currentRender,
-          sourceOptions?.tier === "interactive", sourceOptions?.signal, sourceOptions?.action);
+          sourceOptions?.tier === "interactive" && !reduceCleanZoom, sourceOptions?.signal, sourceOptions?.action);
       }
       if (!currentRender()) return refuse("superseded-before-grain-blend");
+      if (reduceCleanZoom && cleanGrain?.gpu && !reducedGrain
+        && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height)) {
+        return refuse("reduced-clean-grain-unavailable");
+      }
       if (reducedGrain?.cleanGrainDelta) {
         const strength = this.denoiseSourceSelector.controls.colorSplotches;
         cleanGrainBlend = this.blendReducedCleanGrain(reducedGrain, strength);
@@ -6473,7 +6480,7 @@
           panPass: sourceOptions?.panPass,
           boundedPresentation: sourceOptions?.boundedPresentation,
           requireTilePeak: sourceOptions?.requireTilePeak,
-          primeDenoiseTiles: sourceOptions?.gradePreview && sourceOptions.boundedPresentation && sourceOptions.viewport
+          primeDenoiseTiles: !reduceCleanZoom && sourceOptions?.gradePreview && sourceOptions.boundedPresentation && sourceOptions.viewport
             && sourceOptions.tier !== "interactive" && !sourceOptions.coarse && !sourceOptions.roiCatchUp,
           underlayerOnly: sourceOptions?.underlayerOnly,
           backendLumaMasks: region?.backendLumaMasks,

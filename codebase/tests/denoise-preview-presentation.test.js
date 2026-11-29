@@ -466,7 +466,7 @@ for (const method of ["standard", "clean_grain"]) {
     };
     const noop = () => {};
     const context = vm.createContext({
-      state, HDRGrainRoute, performance, pendingCustomZoomViewport: () => null, window: { HDRViewportRequest: require("../frontend/viewport-request").HDRViewportRequest },
+      state, HDRGrainRoute, performance, cleanGrainZoomPolicy: () => null, window: { HDRViewportRequest: require("../frontend/viewport-request").HDRViewportRequest },
       els: { previewCanvas: canvas, previewDenoiseDetail: detail,
         previewImage: { style: {} }, emptyState: { style: {} } },
       geometryDraftActive: () => false, gpuPreviewEligible: () => true, nativeDenoiseViewport: () => true,

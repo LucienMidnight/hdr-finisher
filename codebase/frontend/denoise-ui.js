@@ -412,11 +412,16 @@ async function setDenoiseEnabled(enabled, { action } = {}) {
   }
 }
 
-function cleanGrainZoomViewport(lane) {
-  return state.activeWorkflow === "grade" && lane === state.currentView
-    && state.previewResolutionOverride === false && state.zoomPercent > state.fitZoomPercent
-    && state.denoise?.[lane]?.controls.method === "clean_grain"
-    && gpuPreviewEligible(lane) && gradeGrainGpuEnabled(lane);
+function cleanGrainZoomPolicy(lane) {
+  const denoise = state.denoise?.[lane];
+  if (state.activeWorkflow !== "grade" || lane !== state.currentView
+    || state.previewResolutionOverride !== false || state.zoomMode !== "custom"
+    || state.zoomPercent <= (state.fitZoomPercent || 0) + 0.001 || !denoise?.enabled
+    || state.denoiseRuntime?.[lane]?.showOriginal || denoise.controls.method !== "clean_grain"
+    || !gpuPreviewEligible(lane) || !gradeGrainGpuEnabled(lane)) return null;
+  // At 50% the native visible rectangle is four times its displayed pixels
+  // (before tile support). Further out, grade the existing stepped proxy.
+  return state.zoomPercent >= 50 ? "native" : "reduced";
 }
 
 function nativeDenoiseViewport(lane) {
@@ -428,7 +433,7 @@ function nativeDenoiseViewport(lane) {
   const nativeMicro = state.denoise[lane]?.controls.method === "micro_grain"
     && gradeGrainGpuEnabled(lane)
     && requiredProcessingLongEdge() === previewTargetLongEdge("full");
-  return state.zoomMode === "custom" && (state.zoomPercent >= 100 || nativeMicro || cleanGrainZoomViewport(lane))
+  return state.zoomMode === "custom" && (state.zoomPercent >= 100 || nativeMicro || cleanGrainZoomPolicy(lane))
     && (Boolean(state.denoise[lane]?.enabled) || (gradeGrainGpuPreferred(lane) && !nativeGeometryViewportActive(lane))
       || (state.activeWorkflow === "grade" && lane === state.currentView && Boolean(els.previewCanvas.hdrFrameRegion)
         && !els.previewCanvas.hdrFrameRegion.nativeGeometryViewport));

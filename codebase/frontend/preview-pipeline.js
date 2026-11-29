@@ -1369,6 +1369,8 @@ async function renderGpuDraftForView(lane, request) {
     && !roiCatchUp && request.viewport !== false && (state.zoomMode !== "custom" || request.viewportRequested !== false)
     && nativeGeometryViewportActive(lane, longEdge, capacityRecovery);
   const boundedPresentation = denoiseViewport || nativeGeometryViewport;
+  const reducedCleanGrainZoom = denoiseViewport && cleanGrainZoomPolicy(lane) === "reduced"
+    && longEdge === requiredProcessingLongEdge();
   const sideBySideGeometryViewport = nativeGeometryViewport
     && (state.compareLayout === "side-horizontal" || state.compareLayout === "side-vertical");
   const sourceCapacityRefusal = (error) => {
@@ -1467,7 +1469,7 @@ async function renderGpuDraftForView(lane, request) {
   }
   if (!request.backgroundUnderlayer && denoiseActive && (!microSelected || micro)) {
     if (!allowInactive) {
-      const regionOnly = Boolean(request.viewport && nativeDenoiseViewport(lane)
+      const regionOnly = Boolean(!reducedCleanGrainZoom && request.viewport && nativeDenoiseViewport(lane)
         && longEdge === requiredProcessingLongEdge() && state.gpuPreview.executionOverride !== "direct");
       if (regionOnly) state.panSourceController?.abort();
       await state.gpuPreview.retireDenoiseZoomResources?.(sessionId, lane, longEdge, regionOnly);
@@ -1581,6 +1583,7 @@ async function renderGpuDraftForView(lane, request) {
       ? 0 : boundedPresentation && liveGradeGrainSelected(lane) ? 0.18 : undefined,
     noiseView: denoiseNoiseViewActive(lane),
     boundedPresentation,
+    reducedCleanGrainZoom,
     underlayerOnly: request.underlayerOnly,
     fineGrainUnderlayer: request.underlayerOnly && !request.backgroundUnderlayer,
     microQuick: Boolean(request.microQuick),

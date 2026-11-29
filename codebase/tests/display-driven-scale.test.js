@@ -13,7 +13,7 @@ function scaleFixture(width, height, geometry = {}, zoomMode = "fit", zoomPercen
     gpuPreviewEligible: () => true, gradeGrainGpuEnabled: lane => Boolean(state.denoise[lane]?.enabled),
     previewTargetLongEdge: () => Math.max(width, height) });
   vm.runInContext(declarations("requiredProcessingLongEdge", "gradeFitProcessingEdge",
-    "steppedProcessingLongEdge", "displayedLongEdge", "cleanGrainZoomViewport"), context);
+    "steppedProcessingLongEdge", "displayedLongEdge", "cleanGrainZoomPolicy"), context);
   return { edge: () => context.requiredProcessingLongEdge(), state, view, window: context.window };
 }
 
@@ -26,9 +26,14 @@ test("Fit uses the source scale needed by the displayed aspect and crop", () => 
   assert.equal(scaleFor(2400, 1600, { crop: { width: 0.5, height: 0.5 } }), 2400);
 });
 
-test("Clean Grain zoom uses a native view below 100%, while Fit remains display sized", () => {
+test("Clean Grain uses stepped reduced views until the native visible area is at most four screen areas", () => {
   const clean = { enabled: true, controls: { method: "clean_grain" } };
+  assert.equal(scaleFor(7968, 5320, {}, "custom", 30, clean), 2817);
+  assert.equal(scaleFor(7968, 5320, {}, "custom", 45, clean), 3984);
+  assert.equal(scaleFor(7968, 5320, {}, "custom", 49.9, clean), 3984);
+  assert.equal(scaleFor(7968, 5320, {}, "custom", 50, clean), 7968);
   assert.equal(scaleFor(7968, 5320, {}, "custom", 60.6, clean), 7968);
+  assert.equal(scaleFor(7968, 5320, {}, "custom", 100, clean), 7968);
   assert.equal(scaleFor(7968, 5320, {}, "fit", 60.6, clean), 1198);
   assert.equal(scaleFor(7968, 5320, {}, "custom", 60.6, { ...clean, enabled: false }), 5634);
 });
