@@ -45,7 +45,7 @@ test('live gradient eligibility retains content and resampling fallbacks', () =>
 test('auxiliary analytic masks use source dimensions when only another picture edge is resident', () => {
   const f=fixture(),renderer=f.renderer;
   renderer.maskSourceSize={sessionId:'session',width:4000,height:2000};
-  renderer.proxies.set('resident',{sessionId:'session',longEdge:960,geometrySignature:'{}',width:960,height:480,texture:{}});
+  renderer.proxies.set('resident',{identity:'resident',sessionId:'session',longEdge:960,geometrySignature:'{}',width:960,height:480,texture:{}});
   const mask={operator:'leaf',leaf:{type:'path',nodes:[{x:.2,y:.2},{x:.8,y:.2},{x:.5,y:.8}],feather:.05,feather_mode:'outer_boundary'}};
   const entry=renderer.loadGpuAnalyticLeaf('session',mask,1600,'{}',()=>true);
   assert.equal(entry.width,1600);assert.equal(entry.height,800);assert.deepEqual(f.passes,['shape']);
@@ -109,7 +109,7 @@ test('Fit gradients reuse GPU coverage and decline a stale request before alloca
   const f=fixture(),signature=JSON.stringify({rotation:90,flip_horizontal:true});
   const expression={operator:'leaf',leaf:{type:'linear_gradient',start:{x:.1,y:.2},end:{x:.8,y:.9},
     gradient_midpoint_1:.3,gradient_midpoint_2:.7,gradient_fan:-1}};
-  f.renderer.proxies.set('fit',{sessionId:'session',longEdge:512,geometrySignature:signature,
+  f.renderer.proxies.set('fit',{identity:'fit',sessionId:'session',longEdge:512,geometrySignature:signature,
     width:342,height:512,texture:{}});
   const load=current=>f.renderer.loadMaskLeaf('session',f.batch.local,expression,'',512,1,signature,current);
   const a=await load(()=>true),b=await load(()=>true);
