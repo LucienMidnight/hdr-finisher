@@ -1029,6 +1029,27 @@ native size and 4000 px with export and Proof byte-identical, peaking at
 3.16 GB across backend and encoder helpers (4 GB limit). No speed
 comparison.
 
+## November 29, 2026 — Clean Grain frame-phase trial (I9, not shipped)
+
+MacBook Neo, Apple Metal 3 hardware, 1408 × 794 Electron window and shared
+GPU lock. Synthetic 1025 × 1019 float32 frame. Nine alternating, warmed
+512 × 512 legacy tile reconstructions at the same unaligned origin compare
+the current shader at `cb44ee20` against a frame-anchored 16-pixel prototype.
+The numbers include command encoding and the GPU completion fence, not the
+full interaction.
+
+| Action | Current | Frame-phase prototype |
+| --- | --- | --- |
+| Reconstruct one 512 × 512 Clean Grain tile | 25.0 ms (21.7–27.0) | 23.8 ms (21.8–25.1) |
+
+The prototype was dropped on exactness, not speed. A native packed core
+followed by the production blend and the Direct unpacked output still
+differed at the top edge (2 of 13,568 32-bit words) and interior (4 of
+33,792), with no difference at the left edge (0 of 13,568). Both shaders
+differed at the same words. Like-for-like packed and unpacked comparisons
+were exact independently. The native colour delta is rounded to half
+precision before blending, while Direct uses the unrounded delta.
+
 ## November 24, 2026 — Clean Grain zoom and Fit on the Windows PC
 
 DSC09738.ARW, HDR saved grade, Clean Grain Small, both colour passes on,
