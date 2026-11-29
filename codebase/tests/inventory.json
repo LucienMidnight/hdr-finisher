@@ -2062,9 +2062,9 @@
       "suite": "node",
       "area": "preview",
       "purpose": "drag frames are capped at 60 fps on a 164 Hz display",
-      "test_count": 5,
+      "test_count": 6,
       "seconds": {
-        "windows": 0.0267,
+        "windows": 0.0211,
         "mac": null
       },
       "markers": [],
@@ -7024,9 +7024,9 @@
       "suite": "node",
       "area": "zoom",
       "purpose": "single-action zoom finishes ahead of one settled scope refresh",
-      "test_count": 80,
+      "test_count": 90,
       "seconds": {
-        "windows": 12.9244,
+        "windows": 16.9201,
         "mac": null
       },
       "markers": [],

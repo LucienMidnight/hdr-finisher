@@ -38,6 +38,7 @@
       this.idleHandle = null;
       this.idleKind = null;
       this.interacting = false;
+      this.interactionScope = null;
       this.lastScopeStartedAt = -Infinity;
       this.lastFrameStartedAt = -Infinity;
       this.scopeAfterFrame = false;
@@ -57,6 +58,7 @@
     }
 
     beginInteraction() {
+      if (!this.interacting) this.interactionScope = new AbortController();
       this.interacting = true;
       this.cancelIdleWork();
     }
@@ -78,6 +80,8 @@
      */
     endInteraction({ localCommit = false } = {}) {
       const wasInteracting = this.interacting;
+      this.interactionScope?.abort();
+      this.interactionScope = null;
       this.interacting = false;
       this.framePending = false;
       this.scopeAfterFrame = false;
@@ -166,6 +170,9 @@
     }
 
     cancel() {
+      this.interactionScope?.abort();
+      this.interactionScope = null;
+      this.interacting = false;
       this.current = null;
       this.settleStarted = null;
       this.generations.image += 1;

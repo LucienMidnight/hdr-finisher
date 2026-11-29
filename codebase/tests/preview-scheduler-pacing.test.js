@@ -111,3 +111,19 @@ test("interactive scopes run at most every 100 ms", () => {
   const scheduler = new global.HDRPreviewScheduler({});
   assert.ok(scheduler.timings.interactiveScopeMs >= 100);
 });
+
+test("release and cancel each abort the current gesture's live scope", () => {
+  const scheduler = new global.HDRPreviewScheduler({});
+  scheduler.beginInteraction();
+  const first = scheduler.interactionScope.signal;
+  scheduler.beginInteraction();
+  assert.equal(scheduler.interactionScope.signal, first);
+  scheduler.endInteraction();
+  assert.equal(first.aborted, true);
+  scheduler.beginInteraction();
+  const next = scheduler.interactionScope.signal;
+  assert.equal(next.aborted, false);
+  scheduler.cancel();
+  assert.equal(next.aborted, true);
+  assert.equal(scheduler.interacting, false);
+});

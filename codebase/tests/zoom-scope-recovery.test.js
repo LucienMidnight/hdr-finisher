@@ -34,6 +34,7 @@ function fixture() {
     cancelHighlightAnchorMeasurements() {},
     AbortController,
     AbortSignal,
+    structuredClone,
     els: { scopeFreshness: freshness, previewCanvas: { style: {} }, previewImage: { style: { display: "none" } } },
     scopeUi: { freshnessLabel: () => "Settled" },
     stopPreviewWatchdog() {},
@@ -77,7 +78,9 @@ function fixture() {
   vm.runInContext(declarations(
     "scheduleZoomRefinement", "refineZoomView", "holdingNativeDenoisePictureForFit", "scheduleZoomScopeRefresh",
     "clearZoomScopeRefresh", "refreshScopes", "refreshScopesAfterPresentation", "suspendGradeInstruments",
-    "LIVE_SCOPE_MAX_AGE_MS", "scopeFrameTimes", "cancelCpuScopeRequests", "cancelGpuScopeRequests", "rescheduleGpuScopeAfterPan",
+    "LIVE_SCOPE_MAX_AGE_MS", "scopeFrameTimes", "LIVE_TILED_SCOPE_EDGE", "liveTiledScopePacing",
+    "liveScopeVisible", "liveTiledScopeSlot", "recordLiveTiledScopeCost",
+    "cancelCpuScopeRequests", "cancelGpuScopeRequests", "rescheduleGpuScopeAfterPan",
     "scopePresentationIdentity", "scopePresentationMatches", "wholeScopePresentation", "scopeWaitingForWholePicture",
     "auxiliaryGpuCancelled", "auxiliaryGpuRefusalCancelled", "showUnavailableMicroScope", "microGrainPreviewKey",
     "debouncePreview", "runQueuedGpuScopeRequest",
@@ -990,3 +993,113 @@ test("a recovered WebGPU picture aborts an in-flight CPU scope", async () => {
   await Promise.resolve();
   assert.deepEqual(scopes, [{ mode: "histogram", source: "gpu" }]);
 });
+
+function tiledDragFixture() {
+  const f = fixture();
+  const { c, state, scopes } = f;
+  state.session.source = { width: 7968, height: 5312 };
+  state.acceptedPresentation.execution = "tiled";
+  state.previewScheduler.interacting = true;
+  state.previewScheduler.interactionScope = new AbortController();
+  state.zoomMode = "custom";
+  state.zoomPercent = 100;
+  state.globalEditDirty = true;
+  state.adjustments = { sdr: { exposure: 1 } };
+  state.denoise = { sdr: { enabled: true, controls: { method: "clean_grain" } } };
+  Object.assign(state.acceptedPresentation, c.scopePresentationIdentity("sdr"));
+  const submitted = [];
+  state.gpuPreview = {
+    async renderLiveScopeProxy(_session, _lane, recipe, _curve, edge, locals, _revision, _white, _source, options) {
+      submitted.push({ recipe, edge, locals, options });
+      return { canvas: {}, sourceSerial: 9 };
+    },
+    async analyzeScope() {
+      const { options } = submitted.at(-1);
+      return { sessionId: "photo", sourceSerial: 9, applicationGeneration: options.applicationGeneration,
+        geometrySignature: "crop", metric: { totalMs: 3 } };
+    },
+  };
+  Object.assign(c, {
+    sampleCurvePoints() {}, localAdjustments: () => [{ id: "local" }], projectReferenceWhiteNits: () => 203,
+    syncGlobalEditState() { assert.fail("live scope must not wait for a save"); },
+    enqueueScopeRequest() { assert.fail("live scope must not start a CPU grade"); },
+    measureExactScopePeak() { assert.fail("live scope must not measure delivery peak"); },
+    buildGpuScopePayload: (_analysis, { tier }) => ({ tier }),
+    applyEditingScopePeak() {},
+    recordDisplayedScopePeak() {},
+    presentScopePayload: (payload, detail) => scopes.push({ payload, detail }),
+  });
+  vm.runInContext(declarations("enqueueGpuScopeRequest", "runGpuScopeRequest"), c);
+  const refresh = () => c.refreshScopes(960, { tier: "interactive", generation: 1 });
+  return { ...f, refresh, submitted };
+}
+
+test("a live tiled scope grades the optimistic whole picture without waiting for its save", async () => {
+  const { state, refresh, scopes, submitted } = tiledDragFixture();
+  state.previewGeneration.sdr++;
+  const result = refresh();
+  state.adjustments.sdr.exposure = 2;
+  state.previewGeneration.sdr++;
+  state.editRevision++;
+  assert.equal(await result, true);
+  assert.equal(submitted[0].recipe.sdr.exposure, 1);
+  assert.equal(submitted[0].locals[0].id, "local");
+  assert.equal(submitted[0].edge, 384);
+  assert.equal(scopes[0].detail.presentation.generation, 5);
+  assert.equal(scopes[0].detail.tier, "interactive");
+  assert.equal(scopes[0].payload.live_whole_picture, true);
+  assert.equal(scopes[0].payload.live_denoise_omitted, true);
+});
+
+test("a live tiled scope yields to a busy GPU and waits longer after a slow readback", async () => {
+  const { state, refresh, tick, submitted } = tiledDragFixture();
+  state.gpuPreview.activeRenderCount = 1;
+  assert.equal(await refresh(), false);
+  assert.equal(submitted.length, 0);
+  state.gpuPreview.activeRenderCount = 0;
+  const analyze = state.gpuPreview.analyzeScope;
+  state.gpuPreview.analyzeScope = async () => { await tick(28); return analyze(); };
+  assert.equal(await refresh(), true);
+  await tick(100);
+  assert.equal(await refresh(), false);
+  assert.equal(submitted.length, 1);
+  await tick(96);
+  assert.equal(await refresh(), true);
+  assert.equal(submitted.length, 2);
+});
+
+test("a live tiled scope miss does not start CPU or wait for a save", async () => {
+  const { state, refresh, scopes } = tiledDragFixture();
+  state.gpuPreview.renderLiveScopeProxy = async () => null;
+  assert.equal(await refresh(), false);
+  assert.deepEqual(scopes, []);
+});
+
+for (const [why, invalidate] of [
+  ["release", ({ state }) => state.previewScheduler.interactionScope.abort()],
+  ["zoom", ({ state }) => { state.zoomPercent = 94; }],
+  ["lane switch", ({ state }) => { state.currentView = "hdr"; }],
+  ["photo switch", ({ state }) => { state.session = { session_id: "next" }; }],
+  ["Export", ({ state }) => { state.activeWorkflow = "export"; }],
+  ["collapse", ({ state }) => { state.dockCollapsed = true; }],
+  ["hidden tab", ({ c }) => { c.document.hidden = true; }],
+]) {
+  test(`a live tiled scope cannot present after ${why}`, async () => {
+    const f = tiledDragFixture();
+    const { state, refresh, scopes } = f;
+    const analyze = state.gpuPreview.analyzeScope;
+    let startReadback;
+    const reading = new Promise(resolve => { startReadback = resolve; });
+    let finish;
+    state.gpuPreview.analyzeScope = () => new Promise(resolve => {
+      finish = async () => resolve(await analyze());
+      startReadback();
+    });
+    const result = refresh();
+    await reading;
+    invalidate(f);
+    await finish();
+    assert.equal(await result, false);
+    assert.deepEqual(scopes, []);
+  });
+}

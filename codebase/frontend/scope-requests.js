@@ -28,6 +28,28 @@ function suspendGradeInstruments() {
 
 const LIVE_SCOPE_MAX_AGE_MS = 150;
 const scopeFrameTimes = new WeakMap();
+const LIVE_TILED_SCOPE_EDGE = 384;
+const liveTiledScopePacing = new WeakMap();
+
+function liveScopeVisible() {
+  return !document.hidden && !state.dockCollapsed && !els.scopeView?.classList.contains("hidden");
+}
+
+function liveTiledScopeSlot(renderer) {
+  return !state.previewScheduler?.frameInFlight && !state.gpuDraftInFlight
+    && !state.zoomRefinementInFlight && !renderer.activeRenderCount && !renderer.activeScopeCount
+    && !renderer.scopeProxyFlight && !renderer.geometryUnderlayerRender && !renderer.denoiseRetirement
+    && !renderer.deliveryWaitingCount;
+}
+
+function recordLiveTiledScopeCost(renderer, cost, completedAt) {
+  const previous = liveTiledScopePacing.get(renderer);
+  const recent = previous?.cost == null ? cost : previous.cost * 0.75 + cost * 0.25;
+  // Keep the existing 100 ms cadence on fast hardware. Use at most about
+  // an eighth of wall time at higher costs, and yield after a single spike.
+  const interval = Math.max(100, Math.max(recent, cost) * 8);
+  liveTiledScopePacing.set(renderer, { cost: recent, next: completedAt + Math.max(0, interval - cost) });
+}
 
 function scopeLongEdge(tier) {
   // Interactive scopes favor visible motion; the settled pass restores the
@@ -56,16 +78,17 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
     if (tier === "settled") state.scopeAwaitingPresentation = scopePresentationIdentity(lane);
     return Promise.resolve(false);
   }
-  // A live GPU scope during a drag reads the presented canvas, not the
-  // backend's copy, so it does not wait for a save round trip. Waiting put its
-  // readback on the GPU beside the next drag frame. The save still runs at
-  // release and in the settled pass, and a CPU scope still saves first.
+  // Live scopes use the optimistic edit or the presented pixels. Neither
+  // waits for the save, and neither falls back to a parallel CPU grade.
   const live = tier === "interactive" && generation !== null;
   const useGpu = gpuScopeEligible(lane, live && Boolean(state.previewScheduler?.interacting));
-  // Live GPU scopes read the displayed frame. Don't start a parallel CPU
-  // grade or process a hidden plot for every drag tick.
-  if (live && (!useGpu || state.acceptedPresentation?.execution === "tiled"
-    || state.dockCollapsed || els.scopeView?.classList.contains("hidden"))) return Promise.resolve(false);
+  if (live && (!useGpu || !liveScopeVisible())) return Promise.resolve(false);
+  const liveProxy = live && state.acceptedPresentation?.execution === "tiled";
+  const interactionSignal = live ? state.previewScheduler?.interactionScope?.signal : null;
+  if (liveProxy && (!interactionSignal || interactionSignal.aborted
+    || !state.gpuPreview.renderLiveScopeProxy || state.denoiseNoiseView
+    || !liveTiledScopeSlot(state.gpuPreview)
+    || performance.now() < (liveTiledScopePacing.get(state.gpuPreview)?.next ?? 0))) return Promise.resolve(false);
   if ((state.globalEditDirty || state.globalEditSyncPending) && !(tier === "interactive" && useGpu)) {
     // A deferred or rejected sync can leave edits dirty. Retrying it in a
     // resolved-Promise loop starves input and grows the heap until V8 OOMs.
@@ -104,6 +127,10 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
     longEdge: effectiveLongEdge,
     retryAuxiliary,
     live,
+    liveProxy,
+    interactionSignal,
+    zoomMode: state.zoomMode,
+    zoomPercent: state.zoomPercent,
     resolution,
     maxNits: state.scopeMaxNits,
     edit_revision: state.editRevision,
@@ -227,7 +254,11 @@ function auxiliaryGpuRefusalCancelled(renderer, previousRefusal) {
 
 async function runGpuScopeRequest(request) {
   const { lane, mode, tier, generation, resolution, maxNits, scopeRegion } = request;
-  const signal = request.controller?.signal;
+  const renderer = state.gpuPreview;
+  const liveProxy = Boolean(request.liveProxy);
+  const signal = request.interactionSignal
+    ? AbortSignal.any([request.controller.signal, request.interactionSignal])
+    : request.controller?.signal;
   const widthLimit = tier === "interactive"
     ? state.scopeQuality === "performance" ? 192 : state.scopeQuality === "reference" ? 384 : 320
     : state.scopeQuality === "performance" ? 384 : state.scopeQuality === "reference" ? 768 : 640;
@@ -243,10 +274,13 @@ async function runGpuScopeRequest(request) {
   }
   const accepted = state.acceptedPresentation;
   const live = request.live && state.previewScheduler?.interacting;
-  const frameTime = scopeFrameTimes.get(accepted) ?? performance.now();
+  const frameTime = liveProxy ? performance.now() : scopeFrameTimes.get(accepted) ?? performance.now();
   const allowEditAdvance = () => live && state.previewScheduler?.interacting && !state.previewScheduler.settleInFlight;
   const isCurrent = () => !signal?.aborted && !document.hidden
     && !["import", "export", "proof"].includes(state.activeWorkflow) && !geometryDraftActive()
+    && (!liveProxy || allowEditAdvance() && renderer === state.gpuPreview
+      && state.zoomMode === request.zoomMode && state.zoomPercent === request.zoomPercent
+      && !state.denoiseNoiseView)
     && (allowEditAdvance()
       ? performance.now() - frameTime <= LIVE_SCOPE_MAX_AGE_MS
         && scopePresentationMatches(accepted, lane, true)
@@ -259,8 +293,9 @@ async function runGpuScopeRequest(request) {
     && request.sessionId === state.session?.session_id
     && lane === state.currentView && mode === state.scopeMode
     && !state.comparePeekActive
-    && (!live || !state.dockCollapsed && !els.scopeView?.classList.contains("hidden"));
+    && (!live || liveScopeVisible());
   if (!isCurrent()) return false;
+  if (liveProxy && (!scopePresentationMatches(request.presentation, lane) || !liveTiledScopeSlot(renderer))) return false;
   markScopeUpdating();
   const reschedule = () => {
     if (!isCurrent() || tier === "interactive" || request.retryAuxiliary === false) return false;
@@ -288,8 +323,30 @@ async function runGpuScopeRequest(request) {
   let sourceSerial = accepted?.sourceSerial;
   let analysis;
   let analysisRevision;
+  let applicationGeneration = accepted?.generation;
+  let proxyMs;
+  let liveStarted;
   try {
-    if (accepted?.execution === "tiled") {
+    if (liveProxy) {
+      // Unlike a viewport read, this samples the current optimistic edit.
+      // Hold one recipe across async preparation, not the mutable slider state.
+      liveStarted = performance.now();
+      applicationGeneration = request.presentation.generation;
+      const rendered = await renderer.renderLiveScopeProxy(
+        request.sessionId, lane, structuredClone(state.adjustments), sampleCurvePoints,
+        LIVE_TILED_SCOPE_EDGE, request.include_locals ? structuredClone(localAdjustments()) : [],
+        state.editRevision, projectReferenceWhiteNits(),
+        { width: state.session.source.width, height: state.session.source.height },
+        { applicationGeneration, identity: request.presentation.gradeSourceIdentity, isCurrent, signal,
+          canRender: () => !state.previewScheduler?.frameInFlight && !state.gpuDraftInFlight },
+      );
+      proxyMs = performance.now() - liveStarted;
+      // Do not put analysis in front of another picture if preparation
+      // yielded long enough for it to start.
+      if (!rendered || !isCurrent() || !liveTiledScopeSlot(renderer)) return false;
+      scopeCanvas = rendered.canvas;
+      sourceSerial = rendered.sourceSerial;
+    } else if (accepted?.execution === "tiled") {
       // A tiled canvas retains only the viewport. Grade a bounded GPU proxy
       // for the whole-picture scope after foreground work has settled.
       if (tier === "interactive") return false;
@@ -346,11 +403,16 @@ async function runGpuScopeRequest(request) {
     if (auxiliaryGpuCancelled(error)) return reschedule();
     if (error?.status === 409) return false;
     return fallback();
+  } finally {
+    if (liveStarted !== undefined) {
+      const completedAt = performance.now();
+      recordLiveTiledScopeCost(renderer, completedAt - liveStarted, completedAt);
+    }
   }
   if (!analysis) return analysisRevision === state.editRevision ? fallback() : reschedule();
   if (analysis.sessionId !== request.sessionId
     || analysis.sourceSerial !== sourceSerial
-    || analysis.applicationGeneration !== accepted?.generation
+    || analysis.applicationGeneration !== applicationGeneration
     || analysis.geometrySignature !== accepted?.geometrySignature
     || generation !== state.scopeGeneration
     || lane !== state.currentView
@@ -391,9 +453,15 @@ async function runGpuScopeRequest(request) {
     scopeRegion,
     exactPeak,
   });
+  if (liveProxy) {
+    payload.live_whole_picture = true;
+    payload.live_denoise_omitted = request.presentation.denoiseEnabled && !request.presentation.denoiseOriginal;
+  }
   applyEditingScopePeak(payload, exactPeak, lane);
   recordDisplayedScopePeak(payload, request);
-  presentScopePayload(payload, { generation, tier, lane, mode, source: "gpu", presentation: accepted, metric: analysis.metric });
+  const presentation = liveProxy ? request.presentation : accepted;
+  const metric = liveProxy ? { ...analysis.metric, proxyMs, applicationGeneration } : analysis.metric;
+  presentScopePayload(payload, { generation, tier, lane, mode, source: "gpu", presentation, metric });
   return true;
 }
 

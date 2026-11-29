@@ -175,7 +175,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/presentation-gate.test.js | presentations to one canvas never overlap | 7 | 0.0071 | unknown |  |
 | tests/preview-coarse-scale.test.js | Faster dragging uses a stable 2K coarse source before exact refinement | 1 | 0.0006 | unknown |  |
 | tests/preview-latency-controller.test.js | Precise always starts exact and interaction ends at exact scale | 5 | 0.0019 | unknown |  |
-| tests/preview-scheduler-pacing.test.js | drag frames are capped at 60 fps on a 164 Hz display | 5 | 0.0267 | unknown |  |
+| tests/preview-scheduler-pacing.test.js | drag frames are capped at 60 fps on a 164 Hz display | 6 | 0.0211 | unknown |  |
 | tests/preview-scheduler-settle.test.js | release after a completed drag frame settles without the 110 ms wait | 10 | 0.0402 | unknown |  |
 | tests/preview-source-memory.test.js | a 507 single-response proxy refusal reports Unavailable instead of preparing | 5 | 0.0492 | unknown |  |
 | tests/preview-watchdog.test.js | watchdog waits for real scheduler work {"frameInFlight":true} | 5 | 0.0592 | unknown |  |
@@ -476,7 +476,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/webgpu-memory-diagnostics.test.js | direct model reproduces the approved two-level 24MP logical baseline | 9 | 0.0222 | unknown |  |
 | tests/webgpu-shaders.test.js | the peak and Denoise WGSL sources retain the audited byte identities | 4 | 0.0118 | unknown |  |
 | tests/whole-image-preview-pipe.test.js | whole-image purposes cannot inherit a native Full edge | 3 | 0.0016 | unknown |  |
-| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 80 | 12.9244 | unknown |  |
+| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 90 | 16.9201 | unknown |  |
 
 ## Driver briefs
 

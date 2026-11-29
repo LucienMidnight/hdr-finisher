@@ -26,6 +26,11 @@ function drawHistogram(scope) {
     : scope.scope_type.includes("waveform")
       ? "SDR waveform plots horizontal image position against the nonlinear Rec.709/sRGB output signal. Guides and percentages are signal levels, not scene-linear values."
       : "SDR histogram plots sRGB/Rec.709 signal values from black to white. Density is log-scaled so small tonal populations remain visible.";
+  if (scope.live_whole_picture) {
+    els.scopeNote.textContent = scope.live_denoise_omitted
+      ? "Live whole-picture estimate without Denoise. A finer scope follows after release."
+      : "Live whole-picture estimate. A finer scope follows after release.";
+  }
   canvas.title = scopeGuideTooltip(scope);
   renderScopeStats(scope.stats || []);
 
