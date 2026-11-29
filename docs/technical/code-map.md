@@ -899,7 +899,9 @@ shared grant fields. asked_fields/granted_fields store only earlier values that
 differ from the final shared fields. Exceptional grant events remain. The regular
 memory census emits library_grant_stalled once per waiting/running phase after
 60 seconds (diagnostic only; scheduling unchanged). No existing general grant
-stall threshold/report was present.
+stall threshold/report was present. The November 29 Grade gesture work
+summarizes fast, uncontended upkeep grants in ordinary runs and preserves
+individual events in test mode. See [Desktop diagnostics](logging.md).
 
 ### November 16: offline RawNIND Denoise prototypes
 
