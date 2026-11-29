@@ -83,8 +83,8 @@ function supersededByScheduledWork(task) {
  * GPU generation can render exactly. Showing that CPU refusal between two GPU
  * generations turns an ordinary latest-wins race into a false Unavailable.
  */
-function transientGpuRefusal() {
-  const reason = String(state.lastGpuDraftRefusal?.reason || "");
+function transientGpuRefusal(refusal = state.lastGpuDraftRefusal?.reason) {
+  const reason = String(refusal || "");
   return reason === "superseded-during-render"
     || reason.startsWith("superseded-")
     // The coordinator's name for the same thing: a queued render replaced by
@@ -1088,17 +1088,17 @@ function clearDenoiseDetail() {
 function releaseCleanGrainLayer(layer) {
   layer.renderer.gpuAllocator?.unregister(layer.entry);
   layer.entry = null;
-  layer.renderer.gradeCanvasSwaps.delete(layer.element);
+  layer.renderer.releaseGradeGrainSurface(layer.element);
   layer.element.hdrGrainLayer = null;
   layer.element.remove();
-  layer.element.width = 1;
-  layer.element.height = 1;
   layer.region = null;
 }
 
-function cleanGrainLayerIdentity(lane) {
-  return JSON.stringify([state.session?.session_id, lane, state.previewGeneration[lane], geometrySignature(),
-    state.denoiseRuntime[lane]?.showOriginal, state.comparePeekActive]);
+function cleanGrainLayerIdentity(lane, longEdge, generation = state.previewGeneration[lane]) {
+  return JSON.stringify([state.session?.session_id, lane, generation, geometrySignature(),
+    state.repairSourceGeneration, gradeSourceIdentity(lane), state.denoise[lane]?.controls.method,
+    state.denoiseRuntime[lane]?.showOriginal,
+    state.comparePeekActive, longEdge]);
 }
 
 function cacheCleanGrainLayer(base, layer, key) {
@@ -1121,6 +1121,7 @@ function cacheCleanGrainLayer(base, layer, key) {
   const bytes = renderer.gradeCanvasSwapCost(swap.width, swap.height, swap.format);
   layer.entry = renderer.gpuAllocator.register({ kind: "grain-preview-layer", bytes, evict });
   layer.element.classList.remove("primary");
+  layer.element.hidden = true;
 }
 
 function drawCleanGrainLayer(base, layer, region, key) {
@@ -1150,35 +1151,31 @@ function parkCleanGrainLayers(base, lane) {
   base.hdrSharpLayers = current ? [current] : null;
   base.hdrSharpDetail = null;
   base.hdrFrameRegion = null;
-  if (current) cacheCleanGrainLayer(base, current, cleanGrainLayerIdentity(lane));
-}
-
-function restoreCleanGrainLayer(lane) {
-  const base = els.previewCanvas;
-  if (base.hdrFrameRegion || !base.hdrWholeFrame?.cleanGrain
-      || denoiseNoiseViewActive(lane)
-      || !state.denoise[lane]?.enabled || state.denoise[lane].controls.method !== "clean_grain") return;
-  const key = cleanGrainLayerIdentity(lane);
-  const layer = [...(base.hdrSharpLayers || [])].reverse().find(item => item.key === key);
-  if (!layer) return;
-  drawCleanGrainLayer(base, layer, layer.region, key);
-  base.hdrFrameRegion = layer.region;
+  if (current) cacheCleanGrainLayer(base, current, cleanGrainLayerIdentity(lane, current.longEdge));
 }
 
 function showCachedCleanGrainViewport(lane) {
   const base = els.previewCanvas;
+  const layers = base.hdrSharpLayers;
+  if (!layers?.length) return false;
   const current = base.hdrSharpDetail;
-  if (!current || !state.gpuPreview?.available || state.comparePeekActive || denoiseNoiseViewActive(lane)) return false;
-  const key = cleanGrainLayerIdentity(lane);
-  const { frameWidth: width, frameHeight: height } = current.region;
-  const visible = nativeGeometryOutputRect({ width, height });
-  const covered = layer => layer.key === key && window.HDRViewportRequest.covers(layer.region, visible);
-  if (covered(current)) return true;
-  const cached = base.hdrSharpLayers.find(covered);
+  const key = cleanGrainLayerIdentity(lane, requiredProcessingLongEdge());
+  const covered = (layer) => {
+    if (!layer || layer.key !== key) return false;
+    const { frameWidth: width, frameHeight: height } = layer.region;
+    const visible = nativeGeometryOutputRect({ width, height });
+    return Boolean(visible && window.HDRViewportRequest.covers(layer.region, visible));
+  };
+  const cached = state.zoomMode === "custom" && base.hdrWholeFrame && state.gpuPreview?.available
+    && !state.comparePeekActive && !denoiseNoiseViewActive(lane) && gradeGrainGpuEnabled(lane)
+    && (covered(current) ? current : layers.find(covered));
+  for (const layer of layers) layer.element.hidden = layer !== cached;
   if (!cached) return false;
-  drawCleanGrainLayer(base, cached, cached.region, key);
-  base.hdrFrameRegion = cached.region;
-  applyZoomGeometry();
+  if (cached !== current) {
+    drawCleanGrainLayer(base, cached, cached.region, key);
+    base.hdrFrameRegion = cached.region;
+    applyZoomGeometry();
+  }
   return true;
 }
 
@@ -1228,7 +1225,7 @@ async function renderGpuDraftForView(lane, request) {
   const diagnostics = globalThis.HDRDiagnostics;
   const context = request.action ?? state.gradeOpen?.action;
   const logDecision = tier !== "interactive" && request.reason !== "drag-coarse"
-    && !panPass && !request.backgroundUnderlayer && !state.denoise?.[lane]?.enabled;
+    && !panPass && !request.backgroundUnderlayer && (request.reason === "zoom-scale" || !state.denoise?.[lane]?.enabled);
   const diagnosticFields = () => ({ lane, tier, requested_edge_px: longEdge, photo: gradeDiagnosticPhoto() });
   // Record why a draft declined. A silent false is very hard to diagnose from
   // a failing browser test, and every one of these is a legitimate refusal.
@@ -1462,11 +1459,13 @@ async function renderGpuDraftForView(lane, request) {
   if (sideBySideGeometryViewport && frameSize && !viewport) return deferOffscreen(frameSize);
   if (boundedPresentation && !viewport) return refuse("superseded-before-viewport");
   const sharpKey = !allowInactive && denoiseViewport && !nativeGeometryViewport && denoiseMethod === "clean_grain"
-    && liveGpuGrain && !denoiseNoiseViewActive(lane) ? cleanGrainLayerIdentity(lane) : null;
+    && liveGpuGrain && !denoiseNoiseViewActive(lane) ? cleanGrainLayerIdentity(lane, longEdge, generation) : null;
   const activeSharp = sharpKey && canvas.hdrSharpDetail;
-  const sharpLayer = sharpKey ? (activeSharp?.key === sharpKey && !window.HDRViewportRequest.covers(activeSharp.region, viewport)
-    ? canvas.hdrSharpLayers.find(layer => layer !== activeSharp) : activeSharp) || {
+  const existingSharp = activeSharp?.key === sharpKey && !window.HDRViewportRequest.covers(activeSharp.region, viewport)
+    ? canvas.hdrSharpLayers.find(layer => layer !== activeSharp) : activeSharp;
+  const sharpLayer = sharpKey ? existingSharp || {
     renderer: state.gpuPreview, element: Object.assign(document.createElement("canvas"), { className: "grain-preview-layer" }),
+    longEdge,
   } : null;
   if (sharpLayer) {
     sharpLayer.element.hdrGrainLayer = sharpLayer;
@@ -1480,10 +1479,10 @@ async function renderGpuDraftForView(lane, request) {
   const maskOverlay = gpuLumaMaskOverlayOptions();
   let viewportMoved = false;
   const replacingDetail = !allowInactive && Boolean(canvas.hdrFrameRegion);
-  // Refreshing the lower layer of the same picture must leave the previous
-  // patch mounted until a new sharp patch is ready, even across grade edits.
+  // Only a region of the same edit may stay above the new whole picture.
   const retainedDetail = request.underlayerOnly && replacingDetail && !canvas.hdrCpuMicroRegion
-    && state.acceptedPresentation?.lane === lane
+    && !canvas.hdrSharpDetail && state.acceptedPresentation?.lane === lane
+    && state.acceptedPresentation.generation === generation
     && state.acceptedPresentation.geometrySignature === requestedGeometrySignature
     ? canvas.hdrFrameRegion : null;
   const sourceOptions = {
@@ -1528,7 +1527,14 @@ async function renderGpuDraftForView(lane, request) {
     onFrameSubmitted: boundedPresentation || request.underlayerOnly || replacingDetail ? (region, hdr) => {
       if (request.backgroundUnderlayer) return;
       if (canvas.hdrCpuMicroRegion) clearDenoiseDetail();
-      if (sharpLayer && region) drawCleanGrainLayer(canvas, sharpLayer, region, sharpKey);
+      if (sharpLayer && region) {
+        sharpLayer.longEdge = longEdge;
+        sharpLayer.presentation = null;
+        drawCleanGrainLayer(canvas, sharpLayer, region, sharpKey);
+        // A paced drag may finish an older snapshot. Never show its patch
+        // above the whole picture for a different grade.
+        sharpLayer.element.hidden = sharpKey !== cleanGrainLayerIdentity(lane, requiredProcessingLongEdge());
+      }
       // This pass drew the visible patch into the plain detail canvas. Retire
       // the Grain layers only; clearing the detail canvas would blank the
       // picture just drawn (black view after Denoise off at 100%+).
@@ -1620,8 +1626,14 @@ async function renderGpuDraftForView(lane, request) {
       if (gpuGrain && (reason?.startsWith("tiled-encode-failed:validation:")
         || reason === "tiled-encode-failed:tile graph allocation failed"
         || reason === "intermediate-allocation-failed")) throw new Error(reason);
-      if (viewportMoved && sourceOptions.isCurrent()
-        && !state.renderCoordinator?.notePan(lane)) scheduleZoomRefinement({ continuous: true });
+      if (viewportMoved && sourceOptions.isCurrent()) {
+        // A newer zoom may already be waiting for this same-scale pass to
+        // unwind. Only uncovered panning without that owner needs follow-up.
+        if (!state.zoomRefinementTimer && !state.renderCoordinator?.notePan(lane)) {
+          scheduleZoomRefinement({ continuous: true });
+        }
+        return refuse("superseded-viewport-changed");
+      }
       if (reason === "app-memory-ceiling" && request.reason === "zoom-scale" && sourceOptions.isCurrent()) {
         // Zoom has no settle fallback of its own. Keep the mounted canvas
         // while the bounded CPU picture for this zoom is prepared.
@@ -1693,6 +1705,10 @@ async function renderGpuDraftForView(lane, request) {
         reduced: Boolean(result.approximate || request.microQuick),
       } : null,
     );
+    if (sharpLayer && !sharpLayer.element.hidden && state.acceptedPresentation?.exact
+        && state.acceptedPresentation.generation === generation) {
+      sharpLayer.presentation = state.acceptedPresentation;
+    }
     const exactEdge = refinementProxyLongEdge();
     const visibleEdge = Math.min(exactEdge, Math.max(1, displayedLongEdge()));
     // Total wall time is the model input on purpose. Feeding
@@ -1856,6 +1872,12 @@ async function renderGpuDraftForView(lane, request) {
     state.displayInfo.gpu = state.gpuPreview.detail;
     renderReadouts();
     return false;
+  } finally {
+    // A refused presentation may already have configured its new surface.
+    // A canvas that was never mounted has no presentation owner to retire it.
+    if (sharpLayer && !existingSharp && !canvas.hdrSharpLayers?.includes(sharpLayer)) {
+      releaseCleanGrainLayer(sharpLayer);
+    }
   }
 }
 
@@ -1981,6 +2003,7 @@ function invalidatePreview(lane, { local = false, markDirty = true } = {}) {
     const base = els.previewCanvas;
     for (const layer of base?.hdrSharpLayers || []) {
       if (layer !== base.hdrSharpDetail) releaseCleanGrainLayer(layer);
+      else layer.element.hidden = true;
     }
     if (base?.hdrSharpLayers) base.hdrSharpLayers = base.hdrSharpLayers.filter(layer => layer.region);
   }

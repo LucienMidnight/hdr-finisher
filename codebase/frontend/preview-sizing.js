@@ -153,12 +153,12 @@ function noteViewerPan() {
     return;
   }
   const liveGpuGrain = liveGradeGrainSelected(lane);
-  if (state.zoomMode === "custom" && els.previewCanvas.hdrSharpDetail && liveGpuGrain
-    && showCachedCleanGrainViewport(lane)) {
+  if (state.zoomMode === "custom" && liveGpuGrain && showCachedCleanGrainViewport(lane)) {
     state.renderCoordinator?.cancelPan(lane);
     return;
   }
-  if (region && accepted?.exact && accepted.lane === lane && accepted.generation === state.previewGeneration[lane]
+  if (region && !els.previewCanvas.hdrSharpDetail?.element.hidden
+      && accepted?.exact && accepted.lane === lane && accepted.generation === state.previewGeneration[lane]
       && (liveGpuGrain || region.nativeGeometryViewport) && window.HDRViewportRequest.covers(region,
         visibleOutputRect(region.frameWidth, region.frameHeight, { includeWhole: true }))) {
     state.renderCoordinator?.cancelPan(lane);

@@ -1034,22 +1034,24 @@
       const scaleChanged = previous.longEdge !== longEdge;
       if (!scaleChanged && !regionOnly) return;
       // The swap chain still shows the last completed picture. Its backing
-      // render target, source proxies and resolved tiles are no longer needed
-      // for the next processing size.
+      // render target and large source proxies are no longer needed for the
+      // next processing size. Small Fit source levels can be reused.
       const target = scaleChanged || (regionOnly && !this.presentationTarget?.region) ? this.presentationTarget : null;
       if (target) {
         this.presentationTarget = null;
         this.gpuAllocator?.unregister(target.allocatorEntry);
-        this.destroyAfterActiveRenders(() => target.texture.destroy());
+        this.retireGpuResource(target.byteSize, () => target.texture.destroy());
       }
       if (scaleChanged && !this.denoiseSourceSelector?.cache?.grain?.gpu) {
         this.dropDenoiseTiles();
         this.denoiseTileIdentity = null;
       }
+      const grain = this.denoiseSourceSelector?.cache?.grain;
       let retiredProxy = false;
       for (const [key, proxy] of this.proxies) {
         if (proxy.sessionId === sessionId && proxy.lane === lane
-          && (proxy.longEdge !== longEdge || (regionOnly && !proxy.region))) {
+          && (proxy.longEdge !== longEdge || (regionOnly && !proxy.region))
+          && (proxy.region || proxy.longEdge === longEdge || !grain?.gpu || proxy.longEdge >= grain.nativeEdge)) {
           const selector = this.denoiseSourceSelector;
           if (proxy === selector?.original) {
             if (!this.adaptiveDenoiseSelected()) continue;
@@ -1057,7 +1059,7 @@
             selector.original = null;
             selector.resolved = null;
             selector.resolvedFor = null;
-            if (resolved) this.destroyAfterActiveRenders(() => resolved.texture.destroy());
+            if (resolved) this.retireGpuResource(resolved.byteSize, () => resolved.texture.destroy());
           }
           this.evictGpuCacheEntry("source-proxy", key);
           retiredProxy = true;
@@ -3227,6 +3229,23 @@
         }
       }
       return bytes;
+    }
+
+    releaseGradeGrainSurface(canvas) {
+      const swap = this.gradeCanvasSwaps.get(canvas);
+      this.gradeCanvasSwaps.delete(canvas);
+      this.scopeSources.delete(canvas);
+      const intermediate = this.intermediates.get(canvas);
+      this.intermediates.delete(canvas);
+      // A removed canvas can still be referenced by queued copies and by
+      // its scope source. Keep charging the swap until that work retires.
+      const bytes = swap ? this.gradeCanvasSwapCost(swap.width, swap.height, swap.format) : 0;
+      this.retireGpuResource(bytes, () => {
+        canvas.getContext?.("webgpu")?.unconfigure?.();
+        canvas.width = 1;
+        canvas.height = 1;
+        if (intermediate) this.destroyIntermediate(intermediate);
+      });
     }
 
     cachedGrainCanvasBytes() {
@@ -7222,6 +7241,7 @@
       const key = this.reducedGrainKey(proxy, selector);
       const cached = this.fineGrainReduced.get(key);
       if (cached) {
+        cached.sourceLanes.add(proxy.lane);
         this.fineGrainReduced.delete(key);
         this.fineGrainReduced.set(key, cached);
         this.gpuAllocator?.touch(cached.allocatorEntry);
@@ -7458,11 +7478,20 @@
       const parkedKey = parkedClean && (this.fineGrainReduced?.has(parkedCurrent) ? parkedCurrent
         : [...(this.fineGrainReduced || [])].findLast(([key, entry]) =>
           entry.sourceFrame && key === this.reducedGrainKey(entry.sourceFrame, selector))?.[0]);
+      // The inactive lane can still be the next view (and the same reduced
+      // entry can serve both). Keep its most recently used exact reduction
+      // during opportunistic, noncritical reclaim. Real admission and
+      // critical pressure can still take it, and the existing three-entry
+      // limit and byte cap continue to apply.
+      const otherLane = visible?.lane === "sdr" ? "hdr" : "sdr";
+      const alternateKey = protectActive && activeClean && visible
+        ? [...this.fineGrainReduced].findLast(([, entry]) => entry.sourceLanes?.has(otherLane)
+          && entry.sessionId === visible.sessionId && entry.geometrySignature === visible.geometrySignature)?.[0] : null;
       const activeGlow = this.lensGlowTileFrameKey && this.lensGlowTileFrameKey === this.presentedLensGlowTileFrameKey;
       const entries = [], activeGrain = [], presentedMasks = [];
       for (const entry of allocator?.entries.values() || []) {
         if (entry.kind === "mask-tile" && this.presentedMaskKeys?.has(entry.key)) presentedMasks.push(entry);
-        else if (entry.kind === "grain-preview-layer" || (entry.kind === "fine-grain-reduced" && (entry.key === reducedKey || entry.key === parkedKey || (activeClean
+        else if (entry.kind === "grain-preview-layer" || (entry.kind === "fine-grain-reduced" && (entry.key === reducedKey || entry.key === parkedKey || entry.key === alternateKey || (activeClean
           && this.fineGrainReduced?.get(entry.key)?.sourceFrame
           && entry.key === this.reducedGrainKey(this.fineGrainReduced.get(entry.key).sourceFrame, selector))))
           || (entry.kind === "denoise-tile" && this.presentedDenoiseTileKeys?.has(entry.key))
@@ -7822,7 +7851,9 @@
         const fault = await completion;
         if (fault) throw fault;
         assertCurrent();
-        const entry = { ...result, sourceFrame: { width: proxy.width, height: proxy.height, workingSpace: proxy.workingSpace } };
+        const entry = { ...result, sessionId: proxy.sessionId, geometrySignature: proxy.geometrySignature,
+          sourceLanes: new Set([proxy.lane]),
+          sourceFrame: { width: proxy.width, height: proxy.height, workingSpace: proxy.workingSpace } };
         const budget = this.denoiseTileBudget();
         if (entry.byteSize <= budget) {
           while (this.fineGrainReduced.size && (this.fineGrainReduced.size >= FINE_GRAIN_REDUCED_CACHE_SIZE
@@ -8350,7 +8381,7 @@
         generation,
       };
       this.setDenoiseControls(controls);
-      this.destroyAfterActiveRenders(() => this.destroyDenoiseSelector(previous));
+      this.retireDenoiseSelector(previous);
       this.denoiseCounters.allocations += cache.textureCount;
       this.denoiseCounters.allocatedBytes += cache.byteSize;
       this.denoiseCounters.evidenceBytes = 0;
@@ -8371,7 +8402,7 @@
       const identity = `${sessionId}:${lane}:${longEdge}:${geometrySignature}:${sourceIdentity}`;
       if (selector.identity !== identity) {
         const resolved = selector.resolved;
-        if (resolved) this.destroyAfterActiveRenders(() => resolved.texture.destroy());
+        if (resolved) this.retireGpuResource(resolved.byteSize, () => resolved.texture.destroy());
         selector.resolved = null;
         selector.resolvedFor = null;
         selector.identity = identity;
@@ -9216,7 +9247,7 @@
       this.denoiseSelectorGeneration += 1;
       const selector = this.denoiseSourceSelector;
       this.denoiseSourceSelector = null;
-      this.destroyAfterActiveRenders(() => this.destroyDenoiseSelector(selector));
+      this.retireDenoiseSelector(selector);
       this.denoiseCounters = this.emptyDenoiseCounters();
     }
 
@@ -9224,8 +9255,14 @@
       this.denoiseSelectorGeneration += 1;
       const selector = this.denoiseSourceSelector;
       this.denoiseSourceSelector = null;
-      this.destroyAfterActiveRenders(() => this.destroyDenoiseSelector(selector));
+      this.retireDenoiseSelector(selector);
       this.recordStage("denoise-cache-evicted", {});
+    }
+
+    retireDenoiseSelector(selector) {
+      if (!selector) return;
+      const bytes = (selector.cache?.byteSize || 0) + (selector.resolved?.byteSize || 0);
+      this.retireGpuResource(bytes, () => this.destroyDenoiseSelector(selector));
     }
 
     destroyDenoiseSelector(selector) {

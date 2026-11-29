@@ -551,4 +551,21 @@ test("moderate reclaim keeps only the most recent matching Clean Grain Fit while
   assert.deepEqual(released, [older, stale]);
   renderer.reclaimGrainResources(renderer.grainMemorySnapshot(980));
   assert.deepEqual(released, [older, stale, committed]);
+
+  // The same opportunistic trim must keep the last Fit view in either lane
+  // while Clean Grain is on. The other lane can have different controls.
+  renderer.fineGrainReduced.clear();
+  renderer.lastPresentedFrame = { lane: "hdr", sessionId: "photo", geometrySignature: "{}" };
+  selector.selected = "resolved";
+  const active = put(250);
+  const alternate = put(260, "|sdr");
+  Object.assign(renderer.fineGrainReduced.get(alternate), {
+    sessionId: "photo", geometrySignature: "{}", sourceLanes: new Set(["sdr"]),
+  });
+  const obsolete = put(270, "|old-source");
+  renderer.reclaimGrainResources({ ...renderer.grainMemorySnapshot(), pressure_level: "moderate" });
+  assert.deepEqual(released, [older, stale, committed, obsolete]);
+  assert.ok(!released.includes(active) && !released.includes(alternate));
+  renderer.reclaimGrainResources({ ...renderer.grainMemorySnapshot(), pressure_level: "critical" });
+  assert.deepEqual(new Set(released.slice(-2)), new Set([active, alternate]));
 });

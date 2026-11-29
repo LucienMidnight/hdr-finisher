@@ -6,7 +6,7 @@ const { frontendSource, declarations } = require("./frontend-source.js");
 const { HDRPresentationGate } = require("../frontend/presentation-gate");
 const { HDRRenderCoordinator } = require("../frontend/render-coordinator");
 
-test("panning back reveals a covering Clean Grain picture immediately and skips a stale grade", () => {
+test("a cached Clean Grain patch covers a return to zoom, but not a different viewport, scale or grade", async () => {
   const frame = { frameWidth: 5202, frameHeight: 3464, y: 0, width: 100, height: 100 };
   const accepted = { ...frame, x: 0 };
   const other = { ...frame, x: 200 };
@@ -22,30 +22,55 @@ test("panning back reveals a covering Clean Grain picture immediately and skips 
   };
   const versions = { hdr: 1 };
   const base = {};
+  const state = { gpuPreview: renderer, session: { session_id: "photo" }, currentView: "hdr",
+    denoise: { hdr: { controls: { method: "clean_grain" } } }, zoomMode: "custom",
+    denoiseRuntime: { hdr: {} }, previewGeneration: versions };
+  let reused;
   let visible = accepted;
-  let layouts = 0;
+  let edge = 5202, layouts = 0;
   const context = vm.createContext({
-    els: { previewCanvas: base }, state: { gpuPreview: renderer, session: { session_id: "photo" },
-      denoiseRuntime: { hdr: {} }, previewGeneration: versions },
+    els: { previewCanvas: base }, state,
+    cpuMicroPreviewSelected: () => false,
+    renderGpuDraft: () => { throw new Error("A covering cached picture does not need a GPU draw"); },
+    acceptPresentation: (...args) => { reused = args; },
     geometrySignature: () => "{}", denoiseNoiseViewActive: () => false,
+    gradeSourceIdentity: () => "source", gradeGrainGpuEnabled: () => true,
+    requiredProcessingLongEdge: () => edge,
     nativeGeometryOutputRect: () => visible, HDRGrainRoute,
     window: { HDRViewportRequest: require("../frontend/viewport-request").HDRViewportRequest },
     applyZoomGeometry: () => layouts++,
   });
   vm.runInContext(declarations("cleanGrainLayerIdentity", "cacheCleanGrainLayer",
-    "drawCleanGrainLayer", "showCachedCleanGrainViewport"), context);
-  const key = context.cleanGrainLayerIdentity("hdr");
+    "drawCleanGrainLayer", "showCachedCleanGrainViewport", "refineZoomView"), context);
+  const key = context.cleanGrainLayerIdentity("hdr", edge);
   const first = { key, element: element(), renderer, region: accepted, entry: {} };
   const second = { key, element: element(), renderer, region: other };
   for (const layer of [first, second]) renderer.gradeCanvasSwaps.set(layer.element, layer.element);
-  Object.assign(base, { hdrSharpLayers: [first, second], hdrSharpDetail: second, hdrFrameRegion: other });
+  Object.assign(base, { hdrWholeFrame: {}, hdrSharpLayers: [first, second], hdrSharpDetail: second, hdrFrameRegion: other });
   assert.equal(context.showCachedCleanGrainViewport("hdr"), true);
   assert.equal(base.hdrSharpDetail, first);
   assert.equal(base.hdrFrameRegion, accepted);
   assert.equal(layouts, 1);
+  assert.equal(second.element.hidden, true);
+  first.presentation = { exact: true, processedLongEdge: edge, generation: versions.hdr,
+    sourceSerial: 54, schedulerTier: "refinement", execution: "tiled" };
+  state.acceptedPresentation = { ...first.presentation, lane: "hdr", processedLongEdge: 1600 };
+  assert.equal(await context.refineZoomView(null, edge, "hdr", "photo"), true);
+  assert.equal(reused[6], 54);
+  assert.equal(reused[9], edge);
+  visible = { ...frame, x: 400 };
+  assert.equal(context.showCachedCleanGrainViewport("hdr"), false);
+  assert.equal(first.element.hidden, true);
+  visible = accepted;
+  edge = 4096;
+  assert.equal(context.showCachedCleanGrainViewport("hdr"), false);
+  edge = 5202;
+  assert.equal(context.showCachedCleanGrainViewport("hdr"), true);
   visible = other;
   versions.hdr++;
   assert.equal(context.showCachedCleanGrainViewport("hdr"), false);
+  assert.equal(first.element.hidden, true);
+  assert.equal(second.element.hidden, true);
   assert.equal(base.hdrFrameRegion, accepted);
 });
 
@@ -295,7 +320,7 @@ test("a validation failure drawing the quick CPU Grain picture still requests th
 });
 
 for (const method of ["standard", "clean_grain"]) {
-  test(`${method} keeps the sharp patch mounted while the replacement is drawn`, async () => {
+  test(`${method} does not keep an old grade's sharp patch over the replacement underlayer`, async () => {
     const previous = { x: 10, y: 20, width: 900, height: 600, frameWidth: 5202, frameHeight: 3464 };
     const next = { ...previous };
     const canvas = { hdrFrameRegion: previous, style: { display: "block" },
@@ -303,7 +328,7 @@ for (const method of ["standard", "clean_grain"]) {
     const detail = { width: previous.width, height: previous.height };
     const state = {
       currentView: "hdr", session: { session_id: "photo", source: { width: 5202, height: 3464 } },
-      previewGeneration: { hdr: 2 }, acceptedPresentation: { lane: "hdr", geometrySignature: "{}" },
+      previewGeneration: { hdr: 2 }, acceptedPresentation: { lane: "hdr", generation: 1, geometrySignature: "{}" },
       adjustments: {}, denoise: { hdr: { enabled: true, controls: { method } } },
       denoiseRuntime: { hdr: {} }, gpuDraftRefusals: {}, gpuPreparedLane: {}, previewInfoByLane: {},
       zoomMode: "custom", displayInfo: {},
@@ -348,7 +373,7 @@ for (const method of ["standard", "clean_grain"]) {
     context.nativeGeometryOutputRect = () => previous;
     assert.equal(await context.renderGpuDraftInner("hdr", { longEdge: 5202, viewport: previous }), true);
     assert.equal(underlayerDraws, 1);
-    assert.deepEqual(detailBeforeReplacement, { target: detail, region: previous, width: previous.width });
+    assert.deepEqual(detailBeforeReplacement, { target: detail, region: null, width: 1 });
     assert.equal(canvas.hdrFrameRegion, next);
   });
 }
