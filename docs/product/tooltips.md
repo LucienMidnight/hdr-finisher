@@ -10,7 +10,7 @@ Dynamic entries show the JavaScript expression/template, with supporting definit
 
 ## Coverage and limits
 
-This inventory contains **825 source entries**, not 825 distinct hover messages. Shared helpers can produce many messages; multiple sources can feed one control. It scans HTML and JavaScript in frontend and the desktop shell (including embedded markup), title/data-tooltip/data-tip/data-native-tooltip attributes and assignments, authored title-tooltip spans, accessible-label fallbacks, and selected-option names. No app or photo is opened.
+This inventory contains **827 source entries**, not 827 distinct hover messages. Shared helpers can produce many messages; multiple sources can feed one control. It scans HTML and JavaScript in frontend and the desktop shell (including embedded markup), title/data-tooltip/data-tip/data-native-tooltip attributes and assignments, authored title-tooltip spans, accessible-label fallbacks, and selected-option names. No app or photo is opened.
 
 Runtime names, paths, errors, backend capability messages, custom album/label meanings and selected values have no finite list of text: their expression is recorded. Arbitrary computed property names, new helper APIs, external content and native operating-system menus are not discoverable by this static scanner. Supporting expressions are conservative and may include strings that are not shown as tooltips. When adding a new tooltip mechanism, extend the extractor and its fixture test.
 
@@ -431,6 +431,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | --- | --- | --- | --- |
 | Detail | Scale-selective detail: fine texture, mid-scale clarity, qualified edges, and an overall softness and microcontrast. | fixed | codebase/frontend/index.html:1484 · [source](../../codebase/frontend/index.html#L1484) |
 | ◉ | Toggle Detail preview | name only (fallback) | codebase/frontend/index.html:1485 · [source](../../codebase/frontend/index.html#L1485) |
+| Clarity Radius | Clarity Radius sets the size of the areas whose contrast Clarity changes, as a percent of the photo diagonal, with smaller values for fine detail and larger values for broad shapes. | fixed | codebase/frontend/index.html::for=detail-clarity-radius · [source](../../codebase/frontend/index.html#L1492) |
 | Softness | Softens hard digital edges across the whole picture, in colour. Runs after local adjustments, before grain. | fixed | codebase/frontend/index.html::for=detail-softness · [source](../../codebase/frontend/index.html#L1494) |
 | Microcontrast | Lowers or raises fine local contrast across the whole picture, in colour. It works differently from Texture. Runs after local adjustments, before grain. | fixed | codebase/frontend/index.html::for=detail-microcontrast · [source](../../codebase/frontend/index.html#L1495) |
 | Sharpen | Judge sharpening at 100% zoom. | fixed | codebase/frontend/index.html::for=detail-sharpen · [source](../../codebase/frontend/index.html#L1498) |
@@ -666,6 +667,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
+| Clarity Radius | Clarity Radius sets the size of the areas whose contrast Clarity changes, as a percent of the photo diagonal, with smaller values for fine detail and larger values for broad shapes. | fixed | codebase/frontend/index.html:894 · [source](../../codebase/frontend/index.html#L894) |
 | Sharpen | Judge sharpening at 100% zoom. | fixed | codebase/frontend/index.html:895 · [source](../../codebase/frontend/index.html#L895) |
 
 ### local adjustments ui
