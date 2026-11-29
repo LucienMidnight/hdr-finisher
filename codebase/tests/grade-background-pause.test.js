@@ -80,6 +80,7 @@ test("Grade does not reload an external edit over a slider change made while che
   await drain();
   assert.deepEqual(actions, ["attach", "check", "check", "check", "load"]);
   assert.deepEqual(activated, ["external"]);
+  assert.equal(c.state.documentDirty, false, "a reloaded grade is clean, not unknown");
 });
 
 test("Grade shows Saving until the newest ticket is durable", async () => {
@@ -184,6 +185,22 @@ test("Autosave off can discard a failed recovery without waiting for durability"
   saving.trackRecovery(session.session_id, {recovery_ticket: 3, recovery_durable: false});
   c.HDRDialogs = {choose: async (_message, choices) => {
     assert.ok(choices.some(choice => choice.value === "discard"));
+    return "discard";
+  }};
+  assert.equal(await saving.leave("closing the app"), true);
+  assert.deepEqual(h.actions, ["attach", "discard"]);
+  assert.deepEqual(h.errors, []);
+});
+
+test("the background check stays quiet while Save changes is open", async () => {
+  const h = savingHarness(async action => action === "discard" ? {discarded: true} : {detail: "disk full"});
+  const {c, session, saving} = h;
+  await saving.open(session);
+  saving.activated(session);
+  Object.assign(c.state, {documentDirty: true, appPreferences: {gradeAutosave: false}});
+  c.HDRDialogs = {choose: async () => {
+    h.poll();
+    await new Promise(resolve => setImmediate(resolve));
     return "discard";
   }};
   assert.equal(await saving.leave("closing the app"), true);

@@ -569,7 +569,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| revertPopover aria-label | Revert grade | name only (fallback candidate) | codebase/frontend/grade-saving.js:366 · [source](../../codebase/frontend/grade-saving.js#L366) |
+| revertPopover aria-label | Revert grade | name only (fallback candidate) | codebase/frontend/grade-saving.js:370 · [source](../../codebase/frontend/grade-saving.js#L370) |
 
 ### highlight controls
 

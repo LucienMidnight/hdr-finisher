@@ -2,6 +2,7 @@
 from pathlib import Path
 from contextlib import nullcontext
 import json
+import sqlite3
 from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel
@@ -171,5 +172,5 @@ def add_grade_routes(router, marks, store):
                     return {"session": session.to_payload()}
         except KeyError as error:
             raise HTTPException(status_code=404, detail="That photo is no longer open.") from error
-        except (ValueError, OSError) as error:
+        except (ValueError, OSError, sqlite3.Error) as error:
             raise HTTPException(status_code=400, detail=str(error)) from error

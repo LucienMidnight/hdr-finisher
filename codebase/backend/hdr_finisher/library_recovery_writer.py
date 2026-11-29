@@ -19,6 +19,7 @@ class GradeRecoveryWriter:
         self.sequence = 0
         self.thread = None
         self.stop_at = None
+        self.closing = 0
 
     def _start(self):
         if self.thread is None:
@@ -31,7 +32,8 @@ class GradeRecoveryWriter:
             self.sequence += 1
             self.pending.pop(path, None)
             self.pending[path] = (self.sequence, document, start, run)
-            self.stop_at = None
+            if not self.closing:
+                self.stop_at = None
             self._start()
             self.changed.notify_all()
             return self.sequence
@@ -68,6 +70,7 @@ class GradeRecoveryWriter:
         # Same join budget as the settings writer. A blocked SQLite call
         # cannot be interrupted safely, or its connection closed cross-thread.
         with self.changed:
+            self.closing += 1
             deadline = self.stop_at = monotonic() + timeout
             if self.pending:
                 self._start()
@@ -80,6 +83,7 @@ class GradeRecoveryWriter:
                     break
                 thread = self.thread
         with self.changed:
+            self.closing -= 1
             unwritten = {p: entry[0] for p, entry in self.pending.items()}
         if unwritten:
             log("grade_recovery_shutdown_incomplete", drafts=unwritten,

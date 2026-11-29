@@ -1,6 +1,6 @@
 /* Settings-file saving is independent of Grade's rendering and edit commands. */
 (() => {
-  let current = null, currentPath = null, currentName = null, readySession = null, loadedGrade = false, result = {}, busy = false, saving = false, lastChange = 0, lastToken = "", asking = false, conflictShown = false;
+  let current = null, currentPath = null, currentName = null, readySession = null, loadedGrade = false, result = {}, busy = false, saving = false, lastChange = 0, lastToken = "", asking = false, leaving = false, conflictShown = false;
   const byId = id => document.getElementById(id);
   let recovery = null, observedSession = null;
   const queuedEdits = new Map();
@@ -85,23 +85,25 @@
       if (!recoveryPending() && queue === state.editCommandQueue && generation === state.globalEditGeneration) return;
     }
   }
-  async function load(grade, recovery = false) {
-    const payload = await command("load", { document: grade, recovery });
+  async function load(grade) {
+    const payload = await command("load", { document: grade });
     current = payload.session.session_id;
     recovery = null;
     loadedGrade = true;
     result = {};
     await activateDesktopSession(payload.session, "", null, { stayOnTab: true });
-    state.documentDirty = recovery;
+    state.documentDirty = false;
     syncDesktopDocumentState();
     render();
   }
   async function resolve() {
     if (asking) return false;
     asking = true;
+    const id = current;
     try {
       await flush();
-      const checked = await command("check", { unsaved: state.documentDirty });
+      const checked = await command("check", { unsaved: state.documentDirty }, id);
+      if (id !== current) return false;
       result = checked;
       if (!result.conflict) return true;
       conflictShown = true;
@@ -111,7 +113,8 @@
         [{ label: "Cancel", value: "cancel", cancel: true },
          { label: "Keep both", value: "both" }, { label: "Use the file's grade", value: "file" }, { label: "Keep my grade", value: "mine", primary: true }],
         { title: "Grade changed elsewhere" });
-      result = await command("resolve", { choice: choice || "cancel", document: checked.external });
+      if (id !== current) return false;
+      result = await command("resolve", { choice: choice || "cancel", document: checked.external }, id);
       if (!choice || choice === "cancel" || result.changed_again) return false;
       if (result.reload) await load(result.grade);
       else state.documentDirty = Boolean(result.dirty);
@@ -179,6 +182,7 @@
   async function leave(actionLabel) {
     const id = current;
     if (!id) return null;
+    leaving = true;  // The background check must not ask or report over this choice.
     try {
       await saveFlight;
       if (id !== current) return false;
@@ -211,7 +215,7 @@
     } catch (error) {
       status.post({ id: "grade-save", severity: "error", message: error.message });
       return false;
-    }
+    } finally { leaving = false; }
   }
   async function prepare(selection) {
     const response = await fetch("/api/library/open-settings", { method: "POST",
@@ -260,7 +264,7 @@
     return session;
   }
   async function tick() {
-    if (projectOpenPauses || !current || readySession !== current || busy || asking || state.importInProgress || state.session?.session_id !== current) return;
+    if (projectOpenPauses || !current || readySession !== current || busy || asking || leaving || state.importInProgress || state.session?.session_id !== current) return;
     const sessionId = current;
     const isCurrent = () => current === sessionId && state.session?.session_id === sessionId;
     const { editRevision, globalEditGeneration, editCommandQueue } = state;
@@ -272,7 +276,7 @@
     busy = true;
     try {
       const checked = await command("check", { unsaved: state.documentDirty }, sessionId);
-      if (!isCurrent()) return;
+      if (!isCurrent() || leaving) return;
       result = checked;
       if (result.session) await refresh(result.session);
       if (result.reload) {
@@ -290,7 +294,7 @@
         busy = false; await save({ automatic: true });
       }
     } catch (error) {
-      if (isCurrent()) status.post({ id: "grade-save", severity: "error", message: error.message });
+      if (isCurrent() && !leaving) status.post({ id: "grade-save", severity: "error", message: error.message });
     } finally { busy = false; render(); }
   }
   function activated(session, projectPath) {
