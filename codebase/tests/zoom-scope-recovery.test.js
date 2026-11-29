@@ -61,7 +61,8 @@ function fixture() {
     gradeSourceIdentity: () => viewer.source,
     geometryDraftActive: () => viewer.draft,
     cancelGeometryUnderlayer() {},
-    showCachedCleanGrainViewport: () => false,
+    adoptCachedCleanGrainPatch: () => false,
+    syncSharpPatchVisibility() {}, pendingCustomZoom: () => null,
     interactiveScaleDecision: () => ({ coarse: false }),
     noteViewerPan() {},
     scopeLongEdge: () => 960,
@@ -1110,7 +1111,7 @@ test("refinement can adopt a covering Clean Grain patch parked by Fit", async ()
   state.zoomMode = "custom";
   const parked = { presentation: { exact: true, processedLongEdge: viewer.target, sourceSerial: 27 } };
   c.els.previewCanvas.hdrSharpLayers = [parked];
-  c.showCachedCleanGrainViewport = lane => {
+  c.adoptCachedCleanGrainPatch = lane => {
     assert.equal(lane, "sdr");
     c.els.previewCanvas.hdrSharpDetail = c.els.previewCanvas.hdrSharpLayers[0];
     return true;

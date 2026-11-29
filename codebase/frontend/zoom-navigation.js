@@ -1,3 +1,19 @@
+let customZoomHandoff = null;
+
+function pendingCustomZoom() {
+  const pending = customZoomHandoff;
+  return pending && state.zoomMode === "custom" && state.zoomPercent === pending.percent
+    && state.session?.session_id === pending.sessionId && state.currentView === pending.lane ? pending : null;
+}
+
+function pendingCustomZoomViewport({ width, height }) {
+  const rect = pendingCustomZoom()?.viewport;
+  if (!rect) return null;
+  const x = Math.floor(rect.x * width);
+  const y = Math.floor(rect.y * height);
+  return { x, y, width: Math.ceil(rect.right * width) - x, height: Math.ceil(rect.bottom * height) - y };
+}
+
 function setZoomMode(mode) {
   if (mode === "actual") {
     setCustomZoom(100);
@@ -9,12 +25,11 @@ function setZoomMode(mode) {
   }
   const changed = state.zoomMode !== "fit";
   if (changed) cancelGeometryUnderlayer();
+  const pending = pendingCustomZoom();
+  if (pending) state.zoomPercent = pending.previousPercent;
+  customZoomHandoff = null;
   state.zoomMode = "fit";
-  const canvas = els.previewCanvas;
-  // A patch sized for the old viewport isn't a Fit picture. Show the
-  // whole underlayer immediately, but keep the region record until a
-  // whole frame at the requested processing size actually presents.
-  if (canvas.hdrSharpDetail && canvas.hdrWholeFrame) showCachedCleanGrainViewport(state.currentView);
+  syncSharpPatchVisibility(state.currentView);
   const cpuRegion = Boolean(els.previewCanvas.hdrCpuMicroRegion);
   const hdrMicro = Boolean(els.previewCanvas.hdrCpuMicroUrls);
   if (cpuRegion) {
@@ -37,12 +52,13 @@ function setZoomMode(mode) {
 }
 
 function holdingNativeDenoisePictureForFit() {
-  const region = els.previewCanvas.hdrFrameRegion;
-  const completeGeometry = region?.nativeGeometryViewport && region.x === 0 && region.y === 0
-    && region.width === region.frameWidth && region.height === region.frameHeight;
-  return state.zoomMode === "fit" && els.previewCanvas.style.display !== "none"
-    && Boolean(region) && !completeGeometry && !els.previewCanvas.hdrCpuMicroRegion
-    && els.chromeProofImage?.style.display === "none";
+  const canvas = els.previewCanvas;
+  const region = canvas.hdrFrameRegion;
+  const lane = state.currentView;
+  return state.zoomMode === "fit" && canvas.style.display !== "none"
+    && Boolean(region) && !regionCoversWholeFrame(region) && !canvas.hdrCpuMicroRegion
+    && els.chromeProofImage?.style.display === "none"
+    && (!hasValidWholeBase(canvas, lane) || canvas.hdrWholeFrame.key !== currentWholeFrameKey(lane));
 }
 
 const navigationThumbnail = { timer: 0, controller: null, key: "", url: "", inflightKey: "", waitingForMicro: null };
@@ -329,7 +345,8 @@ function scheduleZoomScopeRefresh({ sessionId, lane, generation, signature, targ
 
 function scheduleZoomRefinement({ continuous = false } = {}) {
   clearZoomScopeRefresh();
-  if (!state.session || (!gpuPreviewEligible(state.currentView) && !cpuMicroPreviewSelected(state.currentView))) return;
+  if (!state.session || (!gpuPreviewEligible(state.currentView) && !cpuMicroPreviewSelected(state.currentView)
+    && !holdingNativeDenoisePictureForFit() && !pendingCustomZoom())) return;
   const lane = state.currentView;
   const sessionId = state.session.session_id;
   if ([state.scopeRequestInFlight, state.pendingScopeRequest, state.gpuScopeRequestInFlight, state.pendingGpuScopeRequest]
@@ -346,6 +363,7 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
   // supersede the new viewport or fill the device queue in the meantime.
   const target = requiredProcessingLongEdge();
   const mode = state.zoomMode;
+  const percent = state.zoomPercent;
   const generation = state.previewGeneration[lane];
   const previous = state.zoomRefinementInFlight;
   // 94% to 100% can be the same native processing size. Let a running
@@ -365,16 +383,31 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
   });
   // Single navigation actions need no gesture debounce. Retain it for wheel
   // and slider input so a gesture replaces pending work instead of flooding it.
-  const current = () => state.session?.session_id === sessionId && state.currentView === lane
-    && state.previewGeneration[lane] === generation && state.zoomMode === mode
+  const ownsZoom = () => state.session?.session_id === sessionId && state.currentView === lane
+    && state.zoomMode === mode && (mode === "fit" || state.zoomPercent === percent);
+  const current = () => ownsZoom() && state.previewGeneration[lane] === generation
     && requiredProcessingLongEdge() === target;
+  const releaseUnfulfilledZoom = () => {
+    const pending = pendingCustomZoom();
+    if (pending) {
+      customZoomHandoff = null;
+      state.zoomPercent = pending.previousPercent;
+    } else if (!holdingNativeDenoisePictureForFit()) return;
+    state.zoomMode = "custom";
+    applyZoomGeometry();
+    syncSharpPatchVisibility(lane);
+    renderViewerStatus();
+  };
   const timer = window.setTimeout(async () => {
     // Keep the timer identity until the prior flight unwinds. A newer zoom
     // can still replace this queued intent, including at the very same edge.
     if (sameScale) await previous.done.catch(() => false);
     if (state.zoomRefinementTimer !== timer) return;
     state.zoomRefinementTimer = 0;
-    if (!current() || (!gpuPreviewEligible(lane) && !cpuMicroPreviewSelected(lane))) return;
+    if (!current()) {
+      if (ownsZoom() && (holdingNativeDenoisePictureForFit() || pendingCustomZoom())) scheduleZoomRefinement();
+      return;
+    }
     const action = globalThis.HDRDiagnostics?.start("grade", "zoom", gradeDiagnosticPhoto(), {
       lane, requested_edge_px: target,
     });
@@ -394,7 +427,13 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
       action?.finish("error", { level: "error", route: "refused", reason: "zoom_render_failed" });
       throw error;
     } finally {
-      if (state.zoomRefinementInFlight === flight) state.zoomRefinementInFlight = null;
+      if (state.zoomRefinementInFlight === flight) {
+        state.zoomRefinementInFlight = null;
+        if (ownsZoom() && !state.zoomRefinementTimer) {
+          if (!current() && (holdingNativeDenoisePictureForFit() || pendingCustomZoom())) scheduleZoomRefinement();
+          else releaseUnfulfilledZoom();
+        }
+      }
     }
   }, continuous ? 80 : 0);
   state.zoomRefinementTimer = timer;
@@ -408,12 +447,13 @@ async function refineZoomView(action, target, lane, sessionId, isCurrent = () =>
     const frame = state.acceptedPresentation;
     return frame?.lane === lane && frame.exact && frame.processedLongEdge === target
       && frame.generation === state.previewGeneration[lane] && frame.geometrySignature === geometrySignature()
-      && !holdingNativeDenoisePictureForFit();
+      && !holdingNativeDenoisePictureForFit() && !pendingCustomZoom();
   };
   // Fit may have replaced the accepted record while the previous native
   // picture was parked. If it still covers this viewport, adopt it instead
   // of submitting the same pixels again.
-  if (state.zoomMode === "custom" && !exactAtTarget() && showCachedCleanGrainViewport(lane)) {
+  if (state.zoomMode === "custom" && !exactAtTarget() && adoptCachedCleanGrainPatch(lane)) {
+    syncSharpPatchVisibility(lane);
     const frame = els.previewCanvas.hdrSharpDetail.presentation;
     if (frame?.exact && frame.processedLongEdge === target) {
       acceptPresentation(lane, frame.schedulerTier, frame.width, frame.height, frame.transport, frame.fallbackReason,
@@ -424,7 +464,8 @@ async function refineZoomView(action, target, lane, sessionId, isCurrent = () =>
   let rendered = true;
   if (!exactAtTarget()) {
     const decision = interactiveScaleDecision(lane);
-    if (decision.coarse && decision.edge < target && !state.denoise[lane]?.enabled) {
+    if (decision.coarse && decision.edge < target && !state.denoise[lane]?.enabled
+      && !holdingNativeDenoisePictureForFit() && !pendingCustomZoom()) {
       // Zoom can require the tiled renderer even for its reduced pass.
       // Interactive tier explicitly refuses tiles; refinement tier accepts
       // them while the coarse flag keeps the presentation truthful.
@@ -436,7 +477,20 @@ async function refineZoomView(action, target, lane, sessionId, isCurrent = () =>
     if (!isCurrent() || state.session?.session_id !== sessionId || state.currentView !== lane
       || requiredProcessingLongEdge() !== target) return;
     if (!exactAtTarget()) {
-      rendered = await renderGpuDraft(lane, { tier: "refinement", longEdge: target, reason: "zoom-scale", action });
+      const holdingFit = holdingNativeDenoisePictureForFit();
+      const holdingZoom = holdingFit || pendingCustomZoom();
+      try {
+        rendered = (!holdingZoom || gpuPreviewEligible(lane))
+          && await renderGpuDraft(lane, { tier: "refinement", longEdge: target, reason: "zoom-scale", action,
+            ...(holdingFit ? { viewport: false, preservePicture: true } : {}) });
+      } catch (error) {
+        if (!holdingZoom) throw error;
+        rendered = false;
+      }
+      if (!rendered && holdingZoom && isCurrent() && (holdingNativeDenoisePictureForFit() || pendingCustomZoom())) {
+        rendered = await renderPreviewForLane(lane, true, Math.min(target, denoiseUnderlayerEdge()),
+          { denoiseFallback: true, raw: false, showProgress: false, action, isCurrent });
+      }
     }
   } else {
     noteViewerPan();
@@ -454,6 +508,10 @@ function setCustomZoom(percent, anchor = null, { continuous = false } = {}) {
   const nextPercent = clamp(Number(percent) || 100, MIN_ZOOM_PERCENT, MAX_ZOOM_PERCENT);
   const changed = state.zoomMode !== "custom" || Math.abs(state.zoomPercent - nextPercent) > 0.001;
   if (changed) cancelGeometryUnderlayer();
+  const canvas = els.previewCanvas;
+  const lane = state.currentView;
+  const previousMode = state.zoomMode;
+  const previousPercent = pendingCustomZoom()?.previousPercent ?? state.zoomPercent;
   const preview = anchor?.previewElement || activePreviewElement();
   const imageVisible = previewIsVisible();
   const oldRect = imageVisible ? preview.getBoundingClientRect() : null;
@@ -462,6 +520,13 @@ function setCustomZoom(percent, anchor = null, { continuous = false } = {}) {
   const normalizedX = oldRect?.width ? clamp((anchorX - oldRect.left) / oldRect.width, 0, 1) : 0.5;
   const normalizedY = oldRect?.height ? clamp((anchorY - oldRect.top) / oldRect.height, 0, 1) : 0.5;
 
+  if (!changed && pendingCustomZoom()) {
+    applyZoomGeometry();
+    return;
+  }
+  customZoomHandoff = null;
+  const previousLeft = els.dropzone.scrollLeft;
+  const previousTop = els.dropzone.scrollTop;
   state.zoomMode = "custom";
   state.zoomPercent = nextPercent;
   applyZoomGeometry();
@@ -471,14 +536,42 @@ function setCustomZoom(percent, anchor = null, { continuous = false } = {}) {
     els.dropzone.scrollLeft += (newRect.left + normalizedX * newRect.width) - anchorX;
     els.dropzone.scrollTop += (newRect.top + normalizedY * newRect.height) - anchorY;
   }
-  showCachedCleanGrainViewport(state.currentView);
+  const region = canvas.hdrFrameRegion;
+  if (oldRect && region && !canvas.hdrCpuMicroRegion && nextPercent < previousPercent
+    && !hasValidWholeBase(canvas, lane) && !sharpPatchCoversViewport(region)) {
+    // A retired underlayer cannot fill the pixels this zoom would expose.
+    // Measure the requested layout, then restore the mounted layout before
+    // yielding to the compositor. The renderer measures the requested view.
+    const { frameWidth, frameHeight } = region;
+    const visible = nativeGeometryOutputRect({ width: frameWidth, height: frameHeight });
+    if (visible) {
+      const { scrollLeft, scrollTop } = els.dropzone;
+      state.zoomMode = previousMode === "fit" ? "custom" : previousMode;
+      state.zoomPercent = previousPercent;
+      applyZoomGeometry();
+      els.dropzone.scrollLeft = previousLeft;
+      els.dropzone.scrollTop = previousTop;
+      state.zoomMode = "custom";
+      state.zoomPercent = nextPercent;
+      customZoomHandoff = { region, lane, sessionId: state.session.session_id, percent: nextPercent, previousPercent,
+        scrollLeft, scrollTop, viewport: { x: visible.x / frameWidth, y: visible.y / frameHeight,
+          right: (visible.x + visible.width) / frameWidth, bottom: (visible.y + visible.height) / frameHeight } };
+    }
+  }
+  if (!pendingCustomZoom()) {
+    adoptCachedCleanGrainPatch(lane);
+    syncSharpPatchVisibility(lane);
+  }
   syncOverlayPlacement();
   scheduleNavigationThumbnail();
   if (changed) scheduleZoomRefinement({ continuous });
 }
 
 function applyZoomGeometry() {
-  if (holdingNativeDenoisePictureForFit() && !els.previewCanvas.hdrWholeFrame) return;
+  if (holdingNativeDenoisePictureForFit()) return;
+  const pending = pendingCustomZoom();
+  if (pending && els.previewCanvas.hdrFrameRegion === pending.region) return;
+  customZoomHandoff = null;
   const preview = activePreviewElement();
   const visible = previewIsVisible();
   els.dropzone.classList.toggle("zoom-custom", state.zoomMode === "custom");
@@ -618,11 +711,6 @@ function applyZoomGeometry() {
       element.style.height = `${100 * bounds.height / bounds.frameHeight}%`;
     };
     place(detail, region);
-    for (const layer of pictureCanvas.hdrSharpLayers || []) {
-      if (layer.element === detail) continue;
-      // Never expose an older patch underneath a new one as the view moves.
-      layer.element.hidden = true;
-    }
     pictureCanvas.style.width = "100%";
     pictureCanvas.style.height = "100%";
   } else {
@@ -649,6 +737,10 @@ function applyZoomGeometry() {
     element.classList.toggle("pixel-magnified", magnified);
   }
   for (const layer of pictureCanvas.hdrSharpLayers || []) layer.element.classList.toggle("pixel-magnified", magnified);
+  if (pending) {
+    els.dropzone.scrollLeft = pending.scrollLeft;
+    els.dropzone.scrollTop = pending.scrollTop;
+  }
   state.zoomPercent = percent;
   updateZoomReadout();
   syncOverlayPlacement();

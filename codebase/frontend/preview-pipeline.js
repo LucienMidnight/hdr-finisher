@@ -136,6 +136,8 @@ function geometryViewportLayout() {
 function nativeGeometryOutputRect(frameSize) {
   const { width, height } = frameSize;
   if (state.zoomMode === "fit") return { x: 0, y: 0, width, height };
+  const requested = pendingCustomZoomViewport(frameSize);
+  if (requested) return requested;
   if (!state.geometryPresentationPending && state.zoomReferenceFrame?.geometrySignature === geometrySignature()) {
     const visible = visibleOutputRect(width, height, { includeWhole: true, element: activePreviewElement() });
     if (visible) return visible;
@@ -504,7 +506,8 @@ async function renderPreviewForLaneInner(
   displayWhenReady,
   longEdge = 1600,
   { showProgress = true, progressSteps = [12, 76, 92], raw = !state.gpuPreview?.available,
-    denoiseFallback = false, memoryFallback = false, memoryFallbackCurrent = null, action = null } = {},
+    denoiseFallback = false, memoryFallback = false, memoryFallbackCurrent = null, action = null,
+    isCurrent = () => true } = {},
 ) {
   // Perspective owns its transient preview until Apply/Cancel. Revision-based
   // renders still contain the committed geometry, even when the controls reset.
@@ -513,7 +516,7 @@ async function renderPreviewForLaneInner(
   const workGeneration = state.gradeWorkGeneration;
   if (await syncGlobalEditState() === false) return false;
   if (workGeneration !== state.gradeWorkGeneration || geometryDraftActive()
-    || state.session?.session_id !== sessionId || memoryFallbackCurrent?.() === false) return false;
+    || state.session?.session_id !== sessionId || memoryFallbackCurrent?.() === false || !isCurrent()) return false;
   if (raw) return renderRawPreviewForLane(lane, displayWhenReady, longEdge, { showProgress, action });
   const cached = state.previewCache[lane];
   const generation = state.previewGeneration[lane];
@@ -522,7 +525,11 @@ async function renderPreviewForLaneInner(
   if (cached?.generation === generation && cached.geometrySignature === signature
     && (cached.microKey ?? null) === microKey
     && (cached.requestedLongEdge || cached.longEdge || 0) >= longEdge) {
-    if (displayWhenReady && state.currentView === lane && !state.comparePeekActive) showCachedPreview(lane, { skipGpu: denoiseFallback });
+    if (displayWhenReady && state.currentView === lane && !state.comparePeekActive) {
+      const shown = await showCachedPreview(lane, { skipGpu: denoiseFallback, isCurrent });
+      renderCompareStatus();
+      return shown;
+    }
     renderCompareStatus();
     return true;
   }
@@ -559,7 +566,7 @@ async function renderPreviewForLaneInner(
   if (!response || response.aborted) return;
   const requestIsCurrent = () => controller === state.previewControllers[lane]
     && !geometryDraftActive()
-    && state.session?.session_id === sessionId && memoryFallbackCurrent?.() !== false
+    && state.session?.session_id === sessionId && memoryFallbackCurrent?.() !== false && isCurrent()
     && generation === state.previewGeneration[lane]
     && microKey === microGrainPreviewKey(lane)
     && signature === geometrySignature();
@@ -1014,7 +1021,7 @@ function renderGpuDraft(lane = state.currentView, options = {}) {
     // and handed to the coordinator so the deferred pan pass can use the same
     // model without measuring DOM state from inside the state machine.
     const frame = gpuFrameSizeAt(longEdge) || approximateGpuFrameSizeAt(longEdge);
-    coordinator.noteViewport(lane, visibleOutputRect(frame.width, frame.height));
+    coordinator.noteViewport(lane, pendingCustomZoomViewport(frame) || visibleOutputRect(frame.width, frame.height));
     coordinator.noteScale(lane, { tier, longEdge });
   }
   const pending = coordinator
@@ -1068,6 +1075,7 @@ function releaseCleanGrainLayers(canvas) {
 function clearDenoiseDetail() {
   const canvas = els.previewCanvas;
   releaseCleanGrainLayers(canvas);
+  canvas.parentElement.removeAttribute("data-grain-region");
   if (!canvas.hdrFrameRegion && !canvas.parentElement.hasAttribute("data-region")) return;
   canvas.hdrFrameRegion = null;
   if (canvas.hdrCpuMicroRegion) {
@@ -1120,7 +1128,6 @@ function cacheCleanGrainLayer(base, layer, key) {
   }
   const bytes = renderer.gradeCanvasSwapCost(swap.width, swap.height, swap.format);
   layer.entry = renderer.gpuAllocator.register({ kind: "grain-preview-layer", bytes, evict });
-  layer.element.classList.remove("primary");
   layer.element.hidden = true;
 }
 
@@ -1138,8 +1145,6 @@ function drawCleanGrainLayer(base, layer, region, key) {
   base.hdrSharpLayers ||= [];
   if (!base.hdrSharpLayers.includes(layer)) base.hdrSharpLayers.push(layer);
   base.hdrSharpDetail = layer;
-  layer.element.hidden = false;
-  layer.element.classList.add("primary");
   if (!layer.element.isConnected) base.parentElement.append(layer.element);
 }
 
@@ -1154,29 +1159,70 @@ function parkCleanGrainLayers(base, lane) {
   if (current) cacheCleanGrainLayer(base, current, cleanGrainLayerIdentity(lane, current.longEdge));
 }
 
-function showCachedCleanGrainViewport(lane) {
+function currentWholeFrameKey(lane, generation = state.previewGeneration[lane]) {
+  const liveGpuGrain = liveGradeGrainSelected(lane);
+  const denoise = state.denoise[lane];
+  const edit = liveGpuGrain ? [state.adjustments, localAdjustments(), localsBypassed()] : generation;
+  return JSON.stringify([state.session?.session_id, lane, geometrySignature(), edit, gradeSourceIdentity(lane),
+    state.editRevision, state.repairSourceGeneration, liveGpuGrain ? {
+      ...denoise, controls: { ...denoise.controls, grain_evenness: undefined, color_splotches: undefined, splotch_size: undefined },
+    } : denoise, state.denoiseRuntime[lane]?.showOriginal,
+    denoiseNoiseViewActive(lane), gpuLumaMaskOverlayOptions(), projectReferenceWhiteNits(),
+    Boolean(window.matchMedia?.("(dynamic-range: high)").matches)]);
+}
+
+function hasValidWholeBase(canvas, lane) {
+  const base = canvas.hdrWholeFrame;
+  return Boolean(base && canvas.style.display !== "none" && canvas.width > 1 && canvas.height > 1
+    && base.sessionId === state.session?.session_id && base.lane === lane
+    && base.geometrySignature === geometrySignature() && !state.geometryPresentationPending);
+}
+
+function regionCoversWholeFrame(region) {
+  return region.x === 0 && region.y === 0 && region.width === region.frameWidth && region.height === region.frameHeight;
+}
+
+function sharpPatchCoversViewport(region) {
+  const visible = nativeGeometryOutputRect({ width: region.frameWidth, height: region.frameHeight });
+  return Boolean(visible && window.HDRViewportRequest.covers(region, visible));
+}
+
+function adoptCachedCleanGrainPatch(lane) {
   const base = els.previewCanvas;
-  const layers = base.hdrSharpLayers;
-  if (!layers?.length) return false;
-  const current = base.hdrSharpDetail;
+  if (state.zoomMode !== "custom" || !base.hdrSharpLayers?.length || !state.gpuPreview?.available
+    || state.comparePeekActive || denoiseNoiseViewActive(lane) || !gradeGrainGpuEnabled(lane)) return false;
   const key = cleanGrainLayerIdentity(lane, requiredProcessingLongEdge());
-  const covered = (layer) => {
-    if (!layer || layer.key !== key) return false;
-    const { frameWidth: width, frameHeight: height } = layer.region;
-    const visible = nativeGeometryOutputRect({ width, height });
-    return Boolean(visible && window.HDRViewportRequest.covers(layer.region, visible));
-  };
-  const cached = state.zoomMode === "custom" && base.hdrWholeFrame && state.gpuPreview?.available
-    && !state.comparePeekActive && !denoiseNoiseViewActive(lane) && gradeGrainGpuEnabled(lane)
-    && (covered(current) ? current : layers.find(covered));
-  for (const layer of layers) layer.element.hidden = layer !== cached;
+  const covered = layer => layer?.region && layer.key === key && sharpPatchCoversViewport(layer.region);
+  const current = base.hdrSharpDetail;
+  if (covered(current)) return true;
+  const cached = base.hdrSharpLayers.find(covered);
   if (!cached) return false;
-  if (cached !== current) {
-    drawCleanGrainLayer(base, cached, cached.region, key);
-    base.hdrFrameRegion = cached.region;
-    applyZoomGeometry();
-  }
+  drawCleanGrainLayer(base, cached, cached.region, key);
+  base.hdrFrameRegion = cached.region;
+  applyZoomGeometry();
   return true;
+}
+
+function syncSharpPatchVisibility(lane) {
+  const canvas = els.previewCanvas;
+  const region = canvas.hdrFrameRegion;
+  if (!region || canvas.hdrCpuMicroRegion) return;
+  const validBase = hasValidWholeBase(canvas, lane);
+  if (state.zoomMode === "fit" && validBase && canvas.hdrWholeFrame.key === currentWholeFrameKey(lane)) {
+    if (canvas.hdrSharpDetail) parkCleanGrainLayers(canvas, lane);
+    else clearDenoiseDetail();
+    return;
+  }
+  // An edit changes what should render next, not whether the current
+  // picture can be displayed. Only navigation changes coverage.
+  // A held Fit has not moved the viewport yet. If the whole base was
+  // already showing after a pan, do not restore an uncovered patch over it.
+  if (state.zoomMode === "fit" && validBase && !regionCoversWholeFrame(region)) return;
+  const show = state.zoomMode === "fit" || !validBase || sharpPatchCoversViewport(region);
+  for (const layer of canvas.hdrSharpLayers || []) {
+    layer.element.hidden = layer !== canvas.hdrSharpDetail || !show;
+  }
+  els.previewDenoiseDetail.hidden = Boolean(canvas.hdrSharpDetail) || !show;
 }
 
 function denoiseUnderlayerEdge() {
@@ -1273,7 +1319,7 @@ async function renderGpuDraftForView(lane, request) {
     clearStaleMicroGrainBackup(lane, sessionId, requestedGeometrySignature, sourceIdentity);
   }
   const canvas = els.previewCanvas;
-  const denoiseViewport = !allowInactive && !request.underlayerOnly && !roiCatchUp
+  const denoiseViewport = state.zoomMode === "custom" && !allowInactive && !request.underlayerOnly && !roiCatchUp
     && nativeDenoiseViewport(lane) && Boolean(request.viewport)
     && state.gpuPreview.executionOverride !== "direct";
   const geometryViewport = !allowInactive && !request.underlayerOnly && !roiCatchUp
@@ -1322,14 +1368,7 @@ async function renderGpuDraftForView(lane, request) {
     }
     return refuse("micro-grain-cpu");
   }
-  const underlayerDenoise = state.denoise[lane];
-  const underlayerEdit = liveGpuGrain ? [state.adjustments, localAdjustments(), localsBypassed()] : generation;
-  const wholeFrameKey = JSON.stringify([sessionId, lane, requestedGeometrySignature, underlayerEdit, sourceIdentity,
-    state.editRevision, state.repairSourceGeneration, liveGpuGrain ? {
-      ...underlayerDenoise, controls: { ...underlayerDenoise.controls, grain_evenness: undefined, color_splotches: undefined, splotch_size: undefined },
-    } : underlayerDenoise, state.denoiseRuntime[lane]?.showOriginal,
-    denoiseNoiseViewActive(lane), gpuLumaMaskOverlayOptions(), projectReferenceWhiteNits(),
-    Boolean(window.matchMedia?.("(dynamic-range: high)").matches)]);
+  const wholeFrameKey = currentWholeFrameKey(lane, generation);
   const viewportCurrent = () => request.isCurrent?.() !== false && state.session?.session_id === sessionId
     && (generation === state.previewGeneration[lane]
       || (request.interactiveSnapshot && state.previewScheduler?.interacting))
@@ -1370,7 +1409,7 @@ async function renderGpuDraftForView(lane, request) {
     const samePicturePan = liveGpuGrain && panPass && canvas.hdrFrameRegion && accepted?.exact
       && accepted.lane === lane && accepted.generation === generation
       && accepted.geometrySignature === requestedGeometrySignature;
-    const reusable = !state.geometryPresentationPending && canvas.hdrWholeFrame && canvas.style.display !== "none"
+    const reusable = hasValidWholeBase(canvas, lane)
       && (samePicturePan || (canvas.hdrWholeFrame.key === wholeFrameKey
         && (denoiseActive && denoiseMethod === "clean_grain" || canvas.hdrWholeFrame.edge <= softEdge + 1))
         || (denoiseActive && denoiseMethod === "clean_grain" && canvas.hdrWholeFrame.cleanGrain
@@ -1478,13 +1517,10 @@ async function renderGpuDraftForView(lane, request) {
     : JSON.parse(JSON.stringify(localAdjustments()));
   const maskOverlay = gpuLumaMaskOverlayOptions();
   let viewportMoved = false;
-  const replacingDetail = !allowInactive && Boolean(canvas.hdrFrameRegion);
-  // Only a region of the same edit may stay above the new whole picture.
-  const retainedDetail = request.underlayerOnly && replacingDetail && !canvas.hdrCpuMicroRegion
-    && !canvas.hdrSharpDetail && state.acceptedPresentation?.lane === lane
-    && state.acceptedPresentation.generation === generation
-    && state.acceptedPresentation.geometrySignature === requestedGeometrySignature
-    ? canvas.hdrFrameRegion : null;
+  const replacingDetail = Boolean(canvas.hdrFrameRegion);
+  // This intermediate whole image is not the replacement for the sharp
+  // picture. The render that requested it will submit that replacement.
+  const retainedDetail = request.underlayerOnly ? canvas.hdrFrameRegion : null;
   const sourceOptions = {
     identity: sourceIdentity,
     tier,
@@ -1524,16 +1560,14 @@ async function renderGpuDraftForView(lane, request) {
       viewportMoved = !window.HDRViewportRequest.covers(region, visible);
       return !viewportMoved;
     } : null,
-    onFrameSubmitted: boundedPresentation || request.underlayerOnly || replacingDetail ? (region, hdr) => {
+    onFrameSubmitted: boundedPresentation || request.underlayerOnly || replacingDetail || allowInactive ? (region, hdr) => {
       if (request.backgroundUnderlayer) return;
-      if (canvas.hdrCpuMicroRegion) clearDenoiseDetail();
+      if (allowInactive) canvas.hdrWholeFrame = null;
+      if (canvas.hdrCpuMicroRegion && !retainedDetail) clearDenoiseDetail();
       if (sharpLayer && region) {
         sharpLayer.longEdge = longEdge;
         sharpLayer.presentation = null;
         drawCleanGrainLayer(canvas, sharpLayer, region, sharpKey);
-        // A paced drag may finish an older snapshot. Never show its patch
-        // above the whole picture for a different grade.
-        sharpLayer.element.hidden = sharpKey !== cleanGrainLayerIdentity(lane, requiredProcessingLongEdge());
       }
       // This pass drew the visible patch into the plain detail canvas. Retire
       // the Grain layers only; clearing the detail canvas would blank the
@@ -1542,7 +1576,7 @@ async function renderGpuDraftForView(lane, request) {
       if (region || retainedDetail) canvas.hdrFrameRegion = nativeGeometryViewport && region
         ? { ...region, nativeGeometryViewport: true, capacityRecovery: capacityRecovery || Boolean(recoveredRegion) }
         : (region || retainedDetail);
-      else if (denoiseActive && denoiseMethod === "clean_grain" && state.zoomMode === "fit" && canvas.hdrSharpDetail) {
+      else if (!allowInactive && denoiseActive && denoiseMethod === "clean_grain" && state.zoomMode === "fit" && canvas.hdrSharpDetail) {
         parkCleanGrainLayers(canvas, lane);
       } else clearDenoiseDetail();
       if (retireGeometryUnderlayer) {
@@ -1560,6 +1594,7 @@ async function renderGpuDraftForView(lane, request) {
         if (!retainedDetail) acceptPreviewGeometry(region?.frameWidth || canvas.width, region?.frameHeight || canvas.height, longEdge);
       } else {
         applyZoomGeometry();
+        syncSharpPatchVisibility(lane);
       }
     } : null,
     // Adaptive reconstruction reads ungraded source pixels. A slider changes
@@ -1651,7 +1686,7 @@ async function renderGpuDraftForView(lane, request) {
         cleanGrain: denoiseActive && denoiseMethod === "clean_grain" && !sourceOptions.noiseView && !result.approximate,
       } : null;
     }
-    if (request.underlayerOnly) return true;
+    if (request.underlayerOnly || request.backgroundUnderlayer) return true;
     if (logDecision && diagnostics) {
       const plan = renderer.lastRenderPlan;
       const execution = result.execution || "direct";
@@ -2003,7 +2038,6 @@ function invalidatePreview(lane, { local = false, markDirty = true } = {}) {
     const base = els.previewCanvas;
     for (const layer of base?.hdrSharpLayers || []) {
       if (layer !== base.hdrSharpDetail) releaseCleanGrainLayer(layer);
-      else layer.element.hidden = true;
     }
     if (base?.hdrSharpLayers) base.hdrSharpLayers = base.hdrSharpLayers.filter(layer => layer.region);
   }
@@ -2153,7 +2187,7 @@ function cacheReady(lane) {
   );
 }
 
-async function showCachedPreview(lane, { skipGpu = false } = {}) {
+async function showCachedPreview(lane, { skipGpu = false, isCurrent = () => true } = {}) {
   if (geometryDraftActive()) return false;
   const sessionId = state.session?.session_id;
   const cached = state.previewCache[lane];
@@ -2167,13 +2201,13 @@ async function showCachedPreview(lane, { skipGpu = false } = {}) {
     longEdge: refinementProxyLongEdge(),
     tier: "refinement",
   })) return true;
-  const isCurrent = () => !geometryDraftActive() && state.session?.session_id === sessionId
+  const cacheIsCurrent = () => isCurrent() && !geometryDraftActive() && state.session?.session_id === sessionId
     && cached === state.previewCache[lane] && cached?.generation === state.previewGeneration[lane]
     && cached.geometrySignature === geometrySignature();
-  if (!cached || !isCurrent()) return false;
+  if (!cached || !cacheIsCurrent()) return false;
   if (cached.raw) applyRawPreview(cached);
   else if (cached.url) {
-    if (!await applyPreviewUrl(cached.url, isCurrent)) return false;
+    if (!await applyPreviewUrl(cached.url, cacheIsCurrent)) return false;
     const cachedProcessedEdge = cached.reducedEdge || cached.requestedLongEdge || cached.longEdge;
     acceptPresentation(lane, cachedProcessedEdge >= refinementProxyLongEdge() ? "refinement" : "settled", cached.width, cached.height, state.previewInfoByLane[lane].transport, "CPU/backend", null, cached.generation, null, cachedProcessedEdge, cached.scopePeak, false, false, cached.memoryNotice || describeReducedDenoisePreview(cached.reducedEdge), cached.grainRoute);
   }

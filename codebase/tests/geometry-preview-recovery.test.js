@@ -34,16 +34,17 @@ function fixture() {
     normalizedPreviewResolution: () => "full", previewTargetLongEdge: () => 6000,
     requiredProcessingLongEdge: () => 4096, perspectiveDraftLongEdge: () => 1600,
     previewCanvasFrameSize: () => state.acceptedPresentation,
-    geometryDraftActive: () => false, cpuMicroPreviewSelected: () => false, interactiveScaleDecision: () => ({ coarse: false }),
+    geometryDraftActive: () => false, gpuPreviewEligible: () => true, cpuMicroPreviewSelected: () => false, interactiveScaleDecision: () => ({ coarse: false }),
     updateZoomReadout() {}, syncOverlayPlacement() {}, renderCurrentPreviewSize() {}, renderReadouts() {},
     clearRotateDraftTransformProperties() {}, clearInteractiveStraightenPreview() {}, debounceOverlayAndScopes() {},
-    noteViewerPan() {}, renderViewerStatus() { return context.viewerState(); },
+    noteViewerPan() {}, pendingCustomZoom: () => null, pendingCustomZoomViewport: () => null,
+    currentWholeFrameKey: () => "current", renderViewerStatus() { return context.viewerState(); },
   });
   vm.runInContext(frontendSource("viewport-request.js"), context);
   vm.runInContext('let previewCapacityRecovery = null; const PREVIEW_RESOLUTION_OPTIONS = new Set(["full", "auto"]);\n' + declarations(
     "nativeGeometryViewportActive", "geometryViewportLayout", "nativeGeometryOutputRect", "previewIsVisible",
     "activePreviewElement", "visibleOutputRect", "clearPreviewCapacityRecovery", "schedulePreviewCapacityRecovery",
-    "refineZoomView", "holdingNativeDenoisePictureForFit", "applyZoomGeometry", "acceptPreviewGeometry",
+    "refineZoomView", "holdingNativeDenoisePictureForFit", "regionCoversWholeFrame", "hasValidWholeBase", "currentWholeFrameKey", "applyZoomGeometry", "acceptPreviewGeometry",
     "markPreviewUnavailable", "previewStatusText", "finishFailedGeometryHandoff", "viewerState", "deriveViewerState",
   ), context);
   return { context, els, state, accepted, box, retry: () => retry };
@@ -85,6 +86,123 @@ test("Fit replaces a partial picture even at the same processing edge", async ()
   await context.refineZoomView(null, 4096, "hdr", "photo");
   assert.equal(draws, 1);
   assert.equal(context.viewerState().status, "ready");
+});
+
+function mountPartialPicture(readyBase = false) {
+  const { context: c, els, state, box, retry } = fixture();
+  const attributes = new Set(["data-region", "data-grain-region"]);
+  const canvas = els.previewCanvas;
+  const region = { x: 400, y: 230, width: 600, height: 440, frameWidth: 1400, frameHeight: 900,
+    nativeGeometryViewport: true };
+  Object.assign(canvas, {
+    width: readyBase ? 1600 : 1, height: readyBase ? 1029 : 1,
+    hdrWholeFrame: readyBase ? { key: "previous-grade", lane: "hdr", sessionId: "photo",
+      geometrySignature: c.geometrySignature() } : null,
+    hdrFrameRegion: region,
+  });
+  Object.assign(canvas.parentElement, {
+    hasAttribute: name => attributes.has(name),
+    removeAttribute: name => attributes.delete(name),
+    toggleAttribute(name, present) { if (present) attributes.add(name); else attributes.delete(name); },
+    getBoundingClientRect: () => {
+      const width = Number.parseFloat(canvas.parentElement.style.width);
+      const height = Number.parseFloat(canvas.parentElement.style.height);
+      return box(Math.max(0, (800 - width) / 2) - els.dropzone.scrollLeft,
+        Math.max(0, (600 - height) / 2) - els.dropzone.scrollTop, width, height);
+    },
+  });
+  Object.assign(els.previewDenoiseDetail, { width: region.width, height: region.height, hidden: false });
+  const noop = () => {};
+  Object.assign(c, {
+    gpuPreviewEligible: () => true, clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+    MIN_ZOOM_PERCENT: 1, MAX_ZOOM_PERCENT: 400,
+    cancelGeometryUnderlayer: noop, clearZoomScopeRefresh: noop, scheduleZoomScopeRefresh: noop,
+    scopePresentationIdentity: noop, previewCanvasFrameSize: () => ({ width: region.frameWidth, height: region.frameHeight }),
+  });
+  vm.runInContext(frontendSource("zoom-navigation.js") + declarations("syncSharpPatchVisibility", "sharpPatchCoversViewport",
+    "adoptCachedCleanGrainPatch", "releaseCleanGrainLayers", "clearDenoiseDetail"), c);
+  c.currentWholeFrameKey = () => "current";
+  c.updateZoomReadout = c.scheduleNavigationThumbnail = c.scheduleZoomScopeRefresh = c.clearZoomScopeRefresh = noop;
+  for (const [axis, size, viewport] of [["scrollLeft", "width", 800], ["scrollTop", "height", 600]]) {
+    let position = 0;
+    const limit = () => Math.max(0, (Number.parseFloat(els.previewStage.style[size]) || viewport) - viewport);
+    Object.defineProperty(els.dropzone, axis, {
+      get: () => Math.min(position, limit()), set: value => { position = Math.max(0, Math.min(value, limit())); },
+    });
+  }
+  state.zoomMode = "custom";
+  state.zoomPercent = 150;
+  c.applyZoomGeometry();
+  els.dropzone.scrollLeft = 600;
+  els.dropzone.scrollTop = 345;
+  return { c, els, state, attributes, canvas, region, retry };
+}
+
+test("Fit waits for the new grade and a failed GPU and CPU render return to the intact zoom", async () => {
+  for (const validBase of [true, false]) {
+    const { c, els, state, canvas, region, retry } = mountPartialPicture(validBase);
+    const mountedWidth = canvas.parentElement.style.width;
+    state.previewScheduler = { interacting: true, cancel() {} };
+    c.setZoomMode("fit");
+    assert.equal(state.zoomMode, "fit");
+    assert.equal(c.holdingNativeDenoisePictureForFit(), true);
+    assert.equal(canvas.parentElement.style.width, mountedWidth);
+    assert.equal(els.dropzone.scrollLeft, 600);
+    assert.equal(els.previewDenoiseDetail.hidden, false);
+
+    let attempts = 0;
+    c.renderGpuDraft = async (_lane, options) => {
+      attempts++;
+      assert.equal(options.viewport, false);
+      assert.equal(canvas.hdrFrameRegion, region);
+      if (!validBase) throw new Error("injected render failure");
+      return false;
+    };
+    c.denoiseUnderlayerEdge = () => 1500;
+    c.renderPreviewForLane = async (_lane, _display, edge, options) => {
+      attempts++;
+      assert.equal(edge, 1500);
+      assert.equal(options.denoiseFallback, true);
+      assert.equal(els.previewDenoiseDetail.hidden, false);
+      return false;
+    };
+    await retry().fn();
+    assert.equal(attempts, 2);
+    assert.equal(state.zoomMode, "custom");
+    assert.equal(state.zoomPercent, 150);
+    assert.equal(c.holdingNativeDenoisePictureForFit(), false);
+    assert.equal(els.previewDenoiseDetail.hidden, false);
+  }
+});
+
+test("Fit immediately uses an exact whole picture and clears the sharp overlay", () => {
+  const { c, state, canvas, attributes } = mountPartialPicture(true);
+  c.currentWholeFrameKey = () => "current";
+  canvas.hdrWholeFrame.key = "current";
+  c.setZoomMode("fit");
+  assert.equal(c.holdingNativeDenoisePictureForFit(), false);
+  assert.equal(state.zoomMode, "fit");
+  assert.equal(canvas.hdrFrameRegion, null);
+  assert.equal(attributes.has("data-grain-region"), false);
+  assert.equal(attributes.has("data-region"), false);
+});
+
+test("custom zoom-out holds its old layout over a retired base until the wider picture submits", () => {
+  const { c, els, state, canvas } = mountPartialPicture();
+  const mountedWidth = canvas.parentElement.style.width;
+  c.setCustomZoom(50);
+  assert.equal(state.zoomPercent, 50);
+  assert.equal(canvas.parentElement.style.width, mountedWidth);
+  assert.equal(els.previewDenoiseDetail.hidden, false);
+  const requested = c.nativeGeometryOutputRect({ width: 1400, height: 900 });
+  assert.deepEqual({ ...requested }, { x: 0, y: 0, width: 1400, height: 900 });
+  // The renderer replaces the patch before layout moves to the new scale.
+  canvas.hdrFrameRegion = { ...requested, frameWidth: 1400, frameHeight: 900 };
+  c.applyZoomGeometry();
+  c.syncSharpPatchVisibility("hdr");
+  assert.notEqual(canvas.parentElement.style.width, mountedWidth);
+  assert.equal(state.zoomPercent, 50);
+  assert.equal(els.previewDenoiseDetail.hidden, false);
 });
 
 test("returning to a matching, already accepted picture clears Unavailable without a redraw", () => {

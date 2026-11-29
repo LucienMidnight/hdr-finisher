@@ -142,6 +142,7 @@ function cancelRoiPanRefinement() {
 function noteViewerPan() {
   const lane = state.currentView;
   if (state.gpuScopeRequestInFlight || state.pendingGpuScopeRequest) rescheduleGpuScopeAfterPan(lane);
+  if (holdingNativeDenoisePictureForFit() || pendingCustomZoom()) return;
   const region = els.previewCanvas.hdrFrameRegion;
   const accepted = state.acceptedPresentation;
   if (cpuMicroPreviewSelected(lane) && cpuMicroViewport(lane)) {
@@ -153,7 +154,9 @@ function noteViewerPan() {
     return;
   }
   const liveGpuGrain = liveGradeGrainSelected(lane);
-  if (state.zoomMode === "custom" && liveGpuGrain && showCachedCleanGrainViewport(lane)) {
+  const adopted = state.zoomMode === "custom" && liveGpuGrain && adoptCachedCleanGrainPatch(lane);
+  syncSharpPatchVisibility(lane);
+  if (adopted) {
     state.renderCoordinator?.cancelPan(lane);
     return;
   }

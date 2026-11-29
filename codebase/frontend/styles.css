@@ -1253,7 +1253,7 @@ input[type="text"] {
   dynamic-range-limit: no-limit;
 }
 
-#preview-canvas-frame[data-region]:not([data-grain-region]) > #preview-denoise-detail {
+#preview-canvas-frame[data-region]:not([data-grain-region]) > #preview-denoise-detail:not([hidden]) {
   display: block;
   z-index: 2;
 }
@@ -1267,10 +1267,6 @@ input[type="text"] {
 #preview-canvas-frame[data-region]:not([data-micro-region]) > .grain-preview-layer:not([hidden]) {
   display: block;
   z-index: 2;
-}
-
-#preview-canvas-frame[data-region] > .grain-preview-layer.primary {
-  z-index: 3;
 }
 
 #preview-micro-underlayer,
