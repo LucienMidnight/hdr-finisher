@@ -1,6 +1,7 @@
 let heldZoom = null;
 let queuedContinuousZoom = null;
 let zoomMotionTimer = 0;
+let zoomMotionAnchor = null;
 
 function gradeZoomMoving() {
   return Boolean(queuedContinuousZoom || (state.zoomRefinementTimer && state.zoomRefinementTimer === zoomMotionTimer));
@@ -8,6 +9,7 @@ function gradeZoomMoving() {
 
 function discardQueuedZoom() {
   queuedContinuousZoom = null;
+  zoomMotionAnchor = null;
 }
 
 function requestedZoomPercent() {
@@ -40,8 +42,8 @@ function rememberZoomScroll() {
   const previous = safeZoomScroll;
   safeZoomScroll = { sessionId: state.session?.session_id, lane: state.currentView,
     left: els.dropzone.scrollLeft, top: els.dropzone.scrollTop };
-  return previous?.sessionId === safeZoomScroll.sessionId && previous?.lane === safeZoomScroll.lane
-    && (previous.left !== safeZoomScroll.left || previous.top !== safeZoomScroll.top);
+  return Boolean(previous && previous.sessionId === safeZoomScroll.sessionId && previous.lane === safeZoomScroll.lane
+    && (previous.left !== safeZoomScroll.left || previous.top !== safeZoomScroll.top));
 }
 
 function holdUncoveredGradePan(region) {
@@ -638,16 +640,30 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
     ? (anchoredRect?.width > 0 ? anchoredRect : activePreviewElement().getBoundingClientRect()) : null;
   const anchorX = anchor?.clientX ?? (els.dropzone.getBoundingClientRect().left + els.dropzone.clientWidth / 2);
   const anchorY = anchor?.clientY ?? (els.dropzone.getBoundingClientRect().top + els.dropzone.clientHeight / 2);
-  const normalizedX = oldRect?.width ? clamp((anchorX - oldRect.left) / oldRect.width, 0, 1) : 0.5;
-  const normalizedY = oldRect?.height ? clamp((anchorY - oldRect.top) / oldRect.height, 0, 1) : 0.5;
+  // Scroll positions are reported in whole CSS pixels. Keep the exact
+  // photo point for a stationary pointer so those roundings do not accumulate
+  // over a wheel or trackpad burst. A moved pointer anchors its new point.
+  const sessionId = state.session?.session_id;
+  const oldAnchor = continuous && !replay && gradeZoomMoving() ? zoomMotionAnchor : null;
+  const reuseAnchor = oldAnchor?.sessionId === sessionId && oldAnchor?.lane === lane
+    && oldAnchor?.x === anchorX && oldAnchor?.y === anchorY;
+  const normalizedX = reuseAnchor ? oldAnchor.normalizedX
+    : oldRect?.width ? clamp((anchorX - oldRect.left) / oldRect.width, 0, 1) : 0.5;
+  const normalizedY = reuseAnchor ? oldAnchor.normalizedY
+    : oldRect?.height ? clamp((anchorY - oldRect.top) / oldRect.height, 0, 1) : 0.5;
+  zoomMotionAnchor = continuous && oldRect ? { sessionId, lane, x: anchorX, y: anchorY, normalizedX, normalizedY } : null;
   state.zoomMode = "custom";
   state.zoomPercent = nextPercent;
   applyZoomGeometry();
 
   if (oldRect) {
     const newRect = activePreviewElement().getBoundingClientRect();
-    els.dropzone.scrollLeft += (newRect.left + normalizedX * newRect.width) - anchorX;
-    els.dropzone.scrollTop += (newRect.top + normalizedY * newRect.height) - anchorY;
+    const left = els.dropzone.scrollLeft + newRect.left + normalizedX * newRect.width - anchorX;
+    const top = els.dropzone.scrollTop + newRect.top + normalizedY * newRect.height - anchorY;
+    els.dropzone.scrollLeft = left;
+    els.dropzone.scrollTop = top;
+    if (zoomMotionAnchor && (Math.abs(els.dropzone.scrollLeft - left) > 1
+      || Math.abs(els.dropzone.scrollTop - top) > 1)) zoomMotionAnchor = null;
   }
   rememberZoomScroll();
   adoptCachedCleanGrainPatch(lane);
