@@ -869,3 +869,32 @@ test('gesture diagnostics count each resolve once and evaluate each zoom key onc
   assert.equal(zoom.sharp_ms, 250);
   assert.equal(zoom.stale_frames, 0);
 });
+
+
+test('a cancelled Mist generation evicts its incomplete tile and the next draw caches it', async () => {
+  const { preview, detail, context, Scheduler, proxy, params, used } = tiledFixture();
+  for (const field of ['FILM_RESPONSE_ENABLED', 'FILM_LOOK_STRENGTH', 'LENS_FILTER', 'LENS_SCATTER']) params[indices[field]] = 1;
+  let current = true, cancel = true, destroys = 0;
+  const createTexture = preview.device.createTexture;
+  preview.device.createTexture = desc => desc?.label === 'lens-glow-tile'
+    ? { ...createTexture(), destroy() { destroys++; } } : createTexture();
+  const encode = preview.encodeFilmChain;
+  preview.encodeFilmChain = (...args) => {
+    encode(...args);
+    if (cancel && used.at(-1)) current = false;
+  };
+  const render = () => preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+    Scheduler, tileSize: 64, boundedPresentation: true, lensGlowRecipe: { hdr: {} }, isCurrent: () => current,
+  });
+  assert.equal((await render()).rendered, false);
+  assert.equal(used[0]?.ready, false);
+  assert.equal(preview.lensGlowTiles.size, 0);
+  assert.equal(destroys, 1);
+  current = true;
+  cancel = false;
+  assert.equal((await render()).rendered, true);
+  assert.ok(used[1]?.ready);
+  assert.notEqual(used[1], used[0]);
+  assert.equal((await render()).rendered, true);
+  assert.equal(used[2], used[1]);
+});
