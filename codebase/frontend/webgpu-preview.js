@@ -3413,12 +3413,15 @@
       return Math.max(0, Math.max(64 * 1024 * 1024, Math.floor(free * 0.25)) - canvasBytes);
     }
 
-    /** The reduction to keep for zooming out: the nearest level to Fit's edge. */
+    /** The reduction to keep for zooming out: Fit's own level, never a middle zoom. */
     fitGrainReducedKey(levels) {
       const edge = this.canvas?.hdrWholeFrame?.edge || 1600;
       let best = null, distance = Infinity;
       for (const [key, { sourceFrame }] of levels) {
-        const away = sourceFrame ? Math.abs((sourceFrame.longEdge || Math.max(sourceFrame.width, sourceFrame.height)) - edge) : Infinity;
+        if (!sourceFrame) continue;
+        const size = sourceFrame.longEdge || Math.max(sourceFrame.width, sourceFrame.height);
+        if (size > edge * 1.15) continue;
+        const away = Math.abs(size - edge);
         if (away <= distance) { best = key; distance = away; }
       }
       return best;
@@ -3431,7 +3434,7 @@
     nativeDenoiseBudget(bytes, allowance = 0) {
       const budget = this.denoiseTileBudget() + allowance;
       let reduced = this.fineGrainReducedBytes();
-      if (bytes + reduced > budget && this.fineGrainReduced?.size > 1) {
+      if (bytes + reduced > budget && this.fineGrainReduced?.size) {
         const fit = this.fitGrainReducedKey(this.fineGrainReduced);
         for (const [key, entry] of [...this.fineGrainReduced]) {
           if (bytes + reduced <= budget) break;
@@ -4497,6 +4500,7 @@
         || this.presentedLensGlowTileFrameKey !== lensGlowFrameKey) {
         this.emptyGrainReclaimBytes = null;
       }
+      if (!denoise.size) this.nativeCoreViewBytes = 0;
       this.presentedMaskKeys = masks;
       this.presentedDenoiseTileKeys = denoise;
       this.presentedLensGlowTileFrameKey = lensGlowFrameKey;
@@ -4628,10 +4632,10 @@
         options.geometrySignature || "{}", tileSize, halo,
       );
       // Without cores a batch holds four packed Grain tiles of scratch on top
-      // of its kept tiles. Cores need none, so one view may use that instead
+      // of its kept tiles. Cores need one to assemble, so a view may use the rest
       // of rebuilding its Denoise every picture for a few missing megabytes.
       const coreAllowance = corePrefix && cacheGrainEndpoints ? (Math.min(proxy.width, tileSize + halo * 2)
-        * Math.min(proxy.height, tileSize + halo * 2) * 16 * 4) : 0;
+        * Math.min(proxy.height, tileSize + halo * 2) * 16 * 3) : 0;
       if (!corePrefix && !options.measureOnly) this.nativeCoreViewBytes = 0;
       const scheduler = this.tileScheduler instanceof Scheduler
         ? this.tileScheduler
@@ -5308,9 +5312,6 @@
         const total = [...nativeCores.values()].reduce((sum, core) => sum + coreBytes(core), 0);
         const budget = this.nativeDenoiseBudget(total, coreAllowance);
         const fits = total <= budget;
-        // Keep this view's own cores through the trim that follows it, even as
-        // the rest of the picture's textures shrink the ordinary share.
-        this.nativeCoreViewBytes = fits ? total : 0;
         useNativeCores = (proxy.coreOnly || fits) && (!proxy.coreOnly || !needed.length)
           && [...nativeCores.keys()].every(key => this.denoiseTiles.get(key)?.ready !== false)
           && needed.every(([, core]) => {
@@ -5334,6 +5335,9 @@
           }
           useNativeCores = proxy.coreOnly || bytes <= budget;
         }
+        // Keep this view's own cores through the trim that follows it, even as
+        // the rest of the picture's textures shrink the ordinary share.
+        if (!measureOnly) this.nativeCoreViewBytes = useNativeCores ? total : 0;
       }
       if (proxy.coreOnly && !useNativeCores) {
         cancelled = true;
@@ -6349,6 +6353,7 @@
       let draftPresentation = null;
       let cleanGrainBlend = null;
       let reducedGrain = null;
+      let reducedGrainPin = null;
       let fitDenoiseScratch = null;
       let fitDenoisePin = null;
       let draftReturned = false;
@@ -6646,6 +6651,8 @@
         cleanGrainBlend = this.blendReducedCleanGrain(reducedGrain, strength);
       }
       const fineGrainReduced = cleanGrainBlend || reducedGrain;
+      // Another view may retire levels for its tiles while this one waits.
+      if (reducedGrain?.allocatorEntry && this.gpuAllocator) reducedGrainPin = this.gpuAllocator.pin(reducedGrain.allocatorEntry);
       const approximateDenoise = Boolean(reduceGrain && sourceOptions?.tier === "interactive"
         && cleanGrain?.gpu && !fineGrainReduced
         && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height));
@@ -7393,6 +7400,7 @@
           this.gpuAllocator?.unregister(fitDenoisePin);
           this.retireGpuResource(fitDenoiseScratch.byteSize, () => fitDenoiseScratch.texture.destroy());
         }
+        if (reducedGrainPin) this.gpuAllocator.unpin(reducedGrainPin);
         reducedGrain?.releaseAfterRender?.();
         for (const pin of sourceCorePins) this.gpuAllocator?.unpin(pin);
         if (proxyPin) this.gpuAllocator.unpin(proxyPin);
@@ -7907,15 +7915,27 @@
       if (!isCurrent()) return false;
       if (!sample || performance.now() - sample.receivedAt >= 5000) await this.refreshGrainMemorySample();
       if (!isCurrent()) return false;
+      // The estimate can retire middle-zoom levels. Their memory must be free
+      // before this generation allocates over it, not after it ends.
+      const previous = this.deferredDestroy.length;
+      const canReclaim = this.resourceRenderCount === 1 && !this.activeScopeCount;
       let snapshot = this.grainMemorySnapshot(requestedBytes());
       const fitsSample = ({ requested_bytes, app_headroom_bytes, app_ram_bytes, app_budget_bytes }) =>
         requested_bytes <= (app_headroom_bytes ?? Infinity) && !(app_ram_bytes > app_budget_bytes);
-      if (fitsSample(snapshot)) return true;
+      if (fitsSample(snapshot)) {
+        const replaced = canReclaim ? this.deferredDestroy.splice(previous) : [];
+        if (replaced.length) {
+          try {
+            await this.waitForSubmittedWork();
+          } finally {
+            replaced.forEach(destroy => destroy());
+          }
+        }
+        return true;
+      }
       // This generation has not encoded its graph. With no other encoder or
       // scope active, it can reclaim unused inputs and parked (never active)
       // canvases. Release only destruction work added by this reclaim.
-      const canReclaim = this.resourceRenderCount === 1 && !this.activeScopeCount;
-      const previous = this.deferredDestroy.length;
       if (canReclaim) this.reclaimGrainResources(snapshot, action, true, true);
       const retired = canReclaim ? this.deferredDestroy.splice(previous) : [];
       try {
@@ -9591,6 +9611,7 @@
     cancelDenoiseProcessing({ selectOriginal = true, replaceMethod = false } = {}) {
       const generation = ++this.denoiseSelectorGeneration;
       this.denoisePreparationController?.abort();
+      this.nativeCoreViewBytes = 0;
       const selector = this.denoiseSourceSelector;
       if (selectOriginal && !replaceMethod && selector) {
         // Bypass keeps the one committed Denoise picture so turning Denoise

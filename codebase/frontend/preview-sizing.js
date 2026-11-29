@@ -4,8 +4,12 @@ function normalizedPreviewResolution(value = state.previewResolution) {
 }
 
 function previewResolutionLabel(value = state.previewResolution) {
-  if (value === "display") return state.zoomMode === "custom" && state.zoomPercent >= 100
-    ? "Native region exact" : "Display exact";
+  if (value === "display") {
+    if (state.zoomMode !== "custom") return "Display exact";
+    if (state.zoomPercent >= 100) return "Native region exact";
+    return cleanGrainZoomPolicy(state.currentView) === "reduced" && requiredProcessingLongEdge() < Math.floor(displayedLongEdge())
+      ? "Reduced to fit memory" : "Display exact";
+  }
   if (value === "native-region") return "Native region";
   const normalized = normalizedPreviewResolution(value);
   if (normalized === "full") return "Full";
@@ -85,16 +89,15 @@ function steppedProcessingLongEdge(nativeEdge, displayedEdge) {
  * for the machine's budget so the size never changes while working.
  */
 function reducedGrainZoomEdge(nativeEdge, edge) {
-  const budget = state.gpuPreview?.memoryBudgetBytes?.();
+  const budget = state.gpuPreview?.configuredGpuBudgetBytes?.();
   if (!(budget > 0) || state.zoomMode !== "custom" || cleanGrainZoomPolicy(state.currentView) !== "reduced") return edge;
   const { width = 1, height = 1 } = state.session?.source || {};
   const pixels = level => (level / nativeEdge) ** 2 * width * height;
   // Half the Denoise share of an otherwise empty budget, at 16 bytes a pixel.
   const limit = budget * 0.9 * 0.25 / 2;
   let level = edge;
-  while (pixels(level) * 16 > limit && level / Math.SQRT2 >= gradeFitProcessingEdge()) {
-    level = Math.round(level / Math.SQRT2);
-  }
+  const fit = gradeFitProcessingEdge();
+  while (pixels(level) * 16 > limit && level > fit) level = Math.max(fit, Math.round(level / Math.SQRT2));
   return level;
 }
 

@@ -44,10 +44,8 @@ function resetZoomNavigation() {
   discardQueuedZoom();
   heldZoom = null;
   safeZoomScroll = null;
-  if (state.zoomRefinementTimer && state.zoomRefinementTimer === zoomMotionTimer) {
-    window.clearTimeout(state.zoomRefinementTimer);
-    state.zoomRefinementTimer = 0;
-  }
+  window.clearTimeout(state.zoomRefinementTimer);
+  state.zoomRefinementTimer = 0;
   zoomMotionTimer = 0;
 }
 
@@ -68,7 +66,9 @@ function holdUncoveredGradePan(region) {
     rememberZoomScroll();
     return holdZoomForWholePicture({ mode: "pan", left, top });
   }
-  if (left === saved.left && top === saved.top) return true;
+  if (left === saved.left && top === saved.top) {
+    return Boolean(pendingCustomZoom()) || holdZoomForWholePicture({ mode: "pan", left, top });
+  }
   els.dropzone.scrollLeft = saved.left;
   els.dropzone.scrollTop = saved.top;
   return holdZoomForWholePicture({ mode: "pan", left, top });
@@ -111,6 +111,7 @@ function holdZoomForWholePicture(intent) {
     try {
       if (!inSession()) return;
       const generation = state.previewGeneration[lane];
+      const wholeKey = currentWholeFrameKey(lane);
       const current = () => inSession() && generation === state.previewGeneration[lane];
       const edge = denoiseUnderlayerEdge();
       const draw = async (render) => {
@@ -132,7 +133,8 @@ function holdZoomForWholePicture(intent) {
       if (!inSession()) return;
       const latest = task.intent;
       heldZoom = null;
-      if (generation !== state.previewGeneration[lane]) {
+      // Live Denoise edits change the picture without a new edit generation.
+      if (generation !== state.previewGeneration[lane] || wholeKey !== currentWholeFrameKey(lane)) {
         holdZoomForWholePicture(latest);
         return;
       }
@@ -691,7 +693,9 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   if (hadRegion && !els.previewCanvas.hdrFrameRegion) applyZoomGeometry();
   syncOverlayPlacement();
   scheduleNavigationThumbnail();
-  if (changed) scheduleZoomRefinement({ continuous });
+  // A replay can return to the zoom it started from, whose sharp picture the
+  // new base just hid.
+  if (changed || replay) scheduleZoomRefinement({ continuous });
 }
 
 function applyZoomGeometry() {

@@ -656,6 +656,12 @@ test("native Denoise takes the allowance back from visited middle zooms and keep
   assert.equal(renderer.nativeDenoiseBudget(372), 372);
   assert.deepEqual([...renderer.fineGrainReduced.keys()], [1610]);
   assert.equal(renderer.nativeDenoiseBudget(5000), 372, "Fit is never traded for tiles");
+  renderer.fineGrainReduced.clear();
+  put(4331, 200);
+  assert.equal(renderer.nativeDenoiseBudget(300), 400, "a lone middle level is not mistaken for Fit");
+  put(4331, 200);
+  renderer.gpuAllocator.pin(renderer.fineGrainReduced.get(4331).allocatorEntry);
+  assert.equal(renderer.nativeDenoiseBudget(300), 200, "a level another render holds stays");
 });
 
 test("pressure takes visited middle-zoom Clean Grain before the Fit level", () => {
@@ -719,7 +725,29 @@ test("one view's native cores may use the scratch they replace, and no more", ()
   renderer.nativeCoreViewBytes = 300;
   renderer.trimDenoiseTiles();
   assert.deepEqual(destroyed, [0], "the view's cores stay; other cores go first");
-  renderer.nativeCoreViewBytes = 0;
+  renderer.retainPresentedTiles();
+  assert.equal(renderer.nativeCoreViewBytes, 0, "leaving the view gives its extra back");
   renderer.trimDenoiseTiles();
   assert.equal(destroyed.length, 2);
+});
+
+test("memory retired by an admission estimate is free before the render it admits", async () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  renderer.unifiedGrainMemory = true;
+  renderer.grainMemorySample = { unifiedMemory: true, ceilingBytes: 4000, totalBytes: 100, reservedBytes: 0, gpuBytes: 0,
+    receivedAt: performance.now() };
+  mockGpuMemorySnapshot(renderer, () => 0);
+  renderer.memoryBudgetBytes = () => 10000;
+  renderer.waitForSubmittedWork = async () => {};
+  Object.defineProperty(renderer, "resourceRenderCount", { value: 1 });
+  const order = ["old"];
+  renderer.deferredDestroy.push(() => order.push("someone else's"));
+  assert.equal(await renderer.admitGradeMemory("tiled", () => {
+    renderer.deferredDestroy.push(() => order.push("middle level"));
+    return 10;
+  }), true);
+  assert.deepEqual(order, ["old", "middle level"]);
+  assert.equal(renderer.deferredDestroy.length, 1);
 });

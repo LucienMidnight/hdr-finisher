@@ -101,9 +101,16 @@ async function initializeGpuPreview() {
 function forgetLostGpuPicture() {
   cancelGeometryUnderlayer();
   resetZoomNavigation();
+  for (const lane of ["hdr", "sdr"]) state.renderCoordinator?.cancelLane(lane, "device-lost", { detach: true });
   els.previewCanvas.hdrWholeFrame = null;
   clearDenoiseDetail();
   if (state.acceptedPresentation?.transport === "WebGPU") state.acceptedPresentation = null;
+}
+
+function settleAfterLostDevice() {
+  if (!state.session) return;
+  forgetLostGpuPicture();
+  settlePreview(state.currentView).catch(() => null);
 }
 
 /**
@@ -123,6 +130,7 @@ async function rebuildGpuPreview(reason = "") {
         { init: true },
       );
       markPreviewUnavailable(`WebGPU device rebuild failed: ${state.gpuPreview.detail || reason}`);
+      settleAfterLostDevice();
       return false;
     }
     warmGradeDenoisePipelines();
@@ -139,6 +147,7 @@ async function rebuildGpuPreview(reason = "") {
     action?.finish("error", { level: "error", route: "refused", reason: "gpu_rebuild_failed" });
     state.gpuFailurePolicy?.record(error, { init: true });
     markPreviewUnavailable(`WebGPU device rebuild failed: ${error?.message || error}`);
+    settleAfterLostDevice();
     return false;
   }
 }
@@ -590,10 +599,11 @@ function observeScopeSize() {
 
 /** A bigger viewer can show more photo than the sharp picture on screen holds. */
 function refreshPictureForViewerSize() {
-  if (!state.session || state.activeWorkflow !== "grade" || geometryDraftActive() || gradeZoomMoving()) return;
+  if (!state.session || state.activeWorkflow !== "grade" || geometryDraftActive() || gradeZoomMoving()
+    || state.comparePeekActive || state.beforePeekWanted) return;
   const region = els.previewCanvas.hdrFrameRegion;
-  if (state.zoomMode === "custom") {
-    if (!region || els.previewCanvas.hdrCpuMicroRegion || sharpPatchCoversViewport(region) || pendingCustomZoom()) return;
+  if (state.zoomMode === "custom" && region) {
+    if (els.previewCanvas.hdrCpuMicroRegion || sharpPatchCoversViewport(region) || pendingCustomZoom()) return;
     const { scrollLeft: left, scrollTop: top } = els.dropzone;
     if (!holdZoomForWholePicture({ mode: "pan", left, top })) {
       syncSharpPatchVisibility(state.currentView);
@@ -1296,10 +1306,7 @@ function bindEvents() {
       return;
     }
     markPreviewUnavailable(`${message}. WebGPU could not be rebuilt for this session.`);
-    if (state.session) {
-      forgetLostGpuPicture();
-      settlePreview(state.currentView).catch(() => null);
-    }
+    settleAfterLostDevice();
   });
   if (window.matchMedia) {
     watchDisplayScale();

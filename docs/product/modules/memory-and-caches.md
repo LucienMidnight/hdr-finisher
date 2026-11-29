@@ -1944,7 +1944,7 @@ No app ceiling, GPU budget, cache share or tile dimensions changed.
 Visited middle-zoom Clean Grain levels give way to native Denoise; only the
 level nearest Fit, the visible one and the other lane's stay protected.
 **Waiting on Steve:** one view's native cores may exceed the Denoise share by
-at most the four-tile scratch the non-core route holds (never both). This
+at most three of the four scratch tiles the non-core route holds (never both). This
 stopped every 80-100% picture being rebuilt on the MacBook Neo. They stay
 evictable under pressure and pass the app and GPU admission gates.
 **Waiting on Steve:** below 70%, Clean Grain uses the largest zoom level within

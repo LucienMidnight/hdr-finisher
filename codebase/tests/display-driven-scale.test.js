@@ -84,7 +84,7 @@ test("a middle-zoom Clean Grain level the machine cannot keep steps down, and on
   const clean = { enabled: true, controls: { method: "clean_grain" } };
   const edgeAt = (zoom, budget, denoise = clean) => {
     const f = scaleFixture(7968, 5320, {}, "custom", zoom, denoise);
-    f.state.gpuPreview = { memoryBudgetBytes: () => budget };
+    f.state.gpuPreview = { configuredGpuBudgetBytes: () => budget };
     return f.edge();
   };
   const small = 2 ** 31, large = 6 * 2 ** 30;

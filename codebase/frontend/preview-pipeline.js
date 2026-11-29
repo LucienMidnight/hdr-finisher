@@ -531,7 +531,7 @@ async function renderPreviewForLaneInner(
   displayWhenReady,
   longEdge = 1600,
   { showProgress = true, progressSteps = [12, 76, 92], raw = !state.gpuPreview?.available,
-    denoiseFallback = false, memoryFallback = false, memoryFallbackCurrent = null, action = null,
+    denoiseFallback = false, memoryFallback = false, memoryFallbackCurrent = null, action = null, wholePicture = false,
     isCurrent = () => true } = {},
 ) {
   // Perspective owns its transient preview until Apply/Cancel. Revision-based
@@ -542,7 +542,7 @@ async function renderPreviewForLaneInner(
   if (await syncGlobalEditState() === false) return false;
   if (workGeneration !== state.gradeWorkGeneration || geometryDraftActive()
     || state.session?.session_id !== sessionId || memoryFallbackCurrent?.() === false || !isCurrent()) return false;
-  if (raw) return renderRawPreviewForLane(lane, displayWhenReady, longEdge, { showProgress, action });
+  if (raw) return renderRawPreviewForLane(lane, displayWhenReady, longEdge, { showProgress, action, wholePicture });
   const cached = state.previewCache[lane];
   const generation = state.previewGeneration[lane];
   const signature = geometrySignature();
@@ -579,7 +579,7 @@ async function renderPreviewForLaneInner(
       // (line scans, panoramas) show that size scaled up rather than nothing.
       cpu_fallback_reason: cpuPreviewReason(lane),
       long_edge: Math.min(longEdge, CPU_PREVIEW_MAX_LONG_EDGE),
-      execution: cpuPreviewExecution(longEdge),
+      execution: cpuPreviewExecution(longEdge, wholePicture),
       hdr_display: mediaQueryMatch("(dynamic-range: high)"),
     }),
     signal: controller.signal,
@@ -681,8 +681,8 @@ async function renderPreviewForLaneInner(
 }
 
 // A bounded picture is drawn whole: strips refuse locals and spatial Film.
-function cpuPreviewExecution(longEdge) {
-  return longEdge < previewTargetLongEdge("full") ? "whole" : previewExecutionForTier();
+function cpuPreviewExecution(longEdge, wholePicture = false) {
+  return wholePicture || longEdge < previewTargetLongEdge("full") ? "whole" : previewExecutionForTier();
 }
 
 function cpuMicroPreviewSelected(lane, fallback = false) {
@@ -846,7 +846,7 @@ function microGrainPreviewKey(lane) {
   ]) : null;
 }
 
-async function renderRawPreviewForLane(lane, displayWhenReady, longEdge, { showProgress = false, action = null } = {}) {
+async function renderRawPreviewForLane(lane, displayWhenReady, longEdge, { showProgress = false, action = null, wholePicture = false } = {}) {
   if (!state.session || geometryDraftActive()) return false;
   const generation = state.previewGeneration[lane];
   const signature = geometrySignature();
@@ -874,7 +874,7 @@ async function renderRawPreviewForLane(lane, displayWhenReady, longEdge, { showP
       long_edge: Math.min(longEdge, CPU_PREVIEW_MAX_LONG_EDGE),
       generation,
       tier: "settled",
-      execution: cpuPreviewExecution(longEdge),
+      execution: cpuPreviewExecution(longEdge, wholePicture),
       hdr_display: false,
     }),
     signal: controller.signal,
@@ -1764,6 +1764,7 @@ async function renderGpuDraftForView(lane, request) {
     }
     if (request.underlayerOnly || request.backgroundUnderlayer) return true;
     if (heldSharpDetail) {
+      if (hideStatus) hidePreviewMessage();
       syncSharpPatchVisibility(lane);
       return true;
     }

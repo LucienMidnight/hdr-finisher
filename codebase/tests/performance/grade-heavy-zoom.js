@@ -124,7 +124,7 @@ async function drag(page, seconds = 3) {
   try {
     folder = fs.mkdtempSync(path.join(photoFolder, 'test-heavy-zoom-'));
     const photo = path.join(folder, path.basename(input));
-    fs.linkSync(input, photo);
+    try { fs.linkSync(input, photo); } catch { fs.copyFileSync(input, photo); }  // exFAT has no links
     page.on('pageerror', error => report.errors.push(error.message));
     await page.goto(process.env.HDR_FINISHER_URL, { waitUntil: 'networkidle' });
     await page.evaluate(() => { state.appPreferences.gradeAutosave = false; });
@@ -159,20 +159,22 @@ async function drag(page, seconds = 3) {
       await row(`zoom ${zoom}`, await zoomTo(page, zoom));
       await row(`drag ${zoom}`, await drag(page));
       if (zoom >= 80) {
+        await watch(page);
         await page.evaluate(() => { els.dropzone.scrollLeft += els.dropzone.clientWidth * 1.2; });
         await page.waitForTimeout(100);
         let failure = null;
         try { await settled(page); } catch (error) { failure = error.message.split('\n')[0]; }
-        await row(`pan ${zoom}`, { failure });
+        const list = await frames(page);
+        await row(`pan ${zoom}`, { failure, lone: list.filter(frame => frame.lone).length, blank: list.filter(frame => frame.blank).length });
       }
       await row(`fit after ${zoom}`, await zoomTo(page, 'fit'));
       await page.waitForTimeout(800);
     }
     for (const zoom of zooms) await row(`step ${zoom}`, await zoomTo(page, zoom));
     await row('last drag', await drag(page));
-    const problems = report.rows.filter(entry => entry.lone || entry.blank || entry.failure);
+    const problems = report.rows.filter(entry => entry.lone || entry.blank || entry.failure || entry.memory.unavailable || entry.picturesPerSecond === 0);
     assert.deepEqual(report.errors, []);
-    assert.deepEqual(problems.map(entry => [entry.action, entry.lone, entry.blank, entry.failure]), []);
+    assert.deepEqual(problems.map(entry => [entry.action, entry.lone, entry.blank, entry.failure, entry.memory.unavailable, entry.picturesPerSecond]), []);
   } finally {
     fs.writeFileSync(output, JSON.stringify(report, null, 1));
     await browser.close();
