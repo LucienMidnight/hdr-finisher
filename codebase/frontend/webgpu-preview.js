@@ -3414,7 +3414,38 @@
       return Math.max(0, Math.max(64 * 1024 * 1024, Math.floor(free * 0.25)) - canvasBytes);
     }
 
+    /** The reduction to keep for zooming out: the nearest level to Fit's edge. */
+    fitGrainReducedKey(levels) {
+      const edge = this.canvas?.hdrWholeFrame?.edge || 1600;
+      let best = null, distance = Infinity;
+      for (const [key, { sourceFrame }] of levels) {
+        const away = sourceFrame ? Math.abs((sourceFrame.longEdge || Math.max(sourceFrame.width, sourceFrame.height)) - edge) : Infinity;
+        if (away <= distance) { best = key; distance = away; }
+      }
+      return best;
+    }
+
+    /**
+     * The tile allowance left for native Denoise. Reductions of other zooms
+     * give way first, so a visited middle zoom cannot crowd out the 100% one.
+     */
+    nativeDenoiseBudget(bytes) {
+      const budget = this.denoiseTileBudget();
+      let reduced = this.fineGrainReducedBytes();
+      if (bytes + reduced > budget && this.fineGrainReduced?.size > 1) {
+        const fit = this.fitGrainReducedKey(this.fineGrainReduced);
+        for (const [key, entry] of [...this.fineGrainReduced]) {
+          if (bytes + reduced <= budget) break;
+          if (key === fit || entry.allocatorEntry?.pins) continue;
+          this.releaseFineGrainReduced(key);
+          reduced -= entry.byteSize;
+        }
+      }
+      return Math.max(0, budget - reduced);
+    }
+
     canRetainDenoiseTile(byteSize) {
+      this.nativeDenoiseBudget(byteSize + [...this.denoiseTiles.values()].reduce((sum, entry) => sum + entry.byteSize, 0));
       return this.trimDenoiseTiles([], byteSize) + byteSize
         <= Math.max(0, this.denoiseTileBudget() - this.fineGrainReducedBytes());
     }
@@ -4809,7 +4840,7 @@
               total += bytes;
               if (!this.denoiseTiles.get(key)?.ready) missing += bytes;
             }
-            const budget = Math.max(0, this.denoiseTileBudget() - this.fineGrainReducedBytes());
+            const budget = this.nativeDenoiseBudget(total);
             const alreadyAssembled = graphMatches && graph.denoiseCoreAssembly?.format === (cacheColourDelta ? "rgba32uint" : "rgba16float");
             const assembly = cacheGrainEndpoints && regions.length && !alreadyAssembled ? workWidth * workHeight * coreBpp : 0;
             if (proxy.coreOnly) grainScratch = assembly;
@@ -5259,8 +5290,9 @@
         const full = globalThis.HDRViewportRequest.covers;
         const needed = [...nativeCores].filter(([key]) => !this.denoiseTiles.has(key));
         const coreBytes = ({ width, height }) => width * height * coreBpp;
-        const budget = Math.max(0, this.denoiseTileBudget() - this.fineGrainReducedBytes());
-        const fits = [...nativeCores.values()].reduce((sum, core) => sum + coreBytes(core), 0) <= budget;
+        const total = [...nativeCores.values()].reduce((sum, core) => sum + coreBytes(core), 0);
+        const budget = this.nativeDenoiseBudget(total);
+        const fits = total <= budget;
         useNativeCores = (proxy.coreOnly || fits) && (!proxy.coreOnly || !needed.length)
           && [...nativeCores.keys()].every(key => this.denoiseTiles.get(key)?.ready !== false)
           && needed.every(([, core]) => {
@@ -8039,6 +8071,8 @@
       const alternateKey = activeClean && visible
         ? [...(this.fineGrainReduced || [])].findLast(([, entry]) => entry.sourceLanes?.has(otherLane)
           && entry.sessionId === visible.sessionId && entry.geometrySignature === visible.geometrySignature)?.[0] : null;
+      const fitReducedKey = activeClean ? this.fitGrainReducedKey([...(this.fineGrainReduced || [])].filter(([key, entry]) =>
+        entry.sourceFrame && key === this.reducedGrainKey(entry.sourceFrame, selector))) : null;
       const activeGlow = this.lensGlowTileFrameKey && this.lensGlowTileFrameKey === this.presentedLensGlowTileFrameKey;
       const currentSource = (proxy) => Boolean(visible) && proxy.sessionId === visible.sessionId
         && proxy.lane === visible.lane && proxy.geometrySignature === visible.geometrySignature
@@ -8078,10 +8112,8 @@
         } else if (kind === "detail-band-tile") {
           if (this.presentedDetailPrefixes.has(detailBands.get(key)?.prefix)) tier = 2;
         } else if (kind === "fine-grain-reduced") {
-          const frame = this.fineGrainReduced?.get(key)?.sourceFrame;
-          if (key === reducedKey || key === parkedKey || key === alternateKey
-            || (activeClean && frame && key === this.reducedGrainKey(frame, selector))) tier = 2;
-          else tier = 1;
+          if (key === reducedKey || key === parkedKey || key === alternateKey || key === fitReducedKey) tier = 2;
+          else tier = this.fineGrainReduced?.has(key) ? 0 : 1;
         } else if ((kind === "denoise-tile" && this.presentedDenoiseTileKeys?.has(key))
           || (kind === "mask-tile" && this.presentedMaskKeys?.has(key))
           || (kind === "lens-glow-tile" && activeGlow)) tier = 2;

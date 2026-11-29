@@ -633,3 +633,52 @@ test("moderate reclaim keeps only the most recent matching Clean Grain Fit while
   renderer.reclaimGrainResources({ ...renderer.grainMemorySnapshot(), pressure_level: "critical" });
   assert.deepEqual(new Set(released.slice(-2)), new Set([active, alternate]));
 });
+
+test("native Denoise takes the allowance back from visited middle zooms and keeps Fit", () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview({ hdrWholeFrame: { edge: 1610 } });
+  renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 5000 });
+  renderer.denoiseTileBudget = () => 400;
+  renderer.fineGrainReduced = new Map();
+  const released = [];
+  const put = (longEdge, byteSize) => {
+    const entry = { byteSize, sourceFrame: { width: longEdge, height: longEdge, longEdge }, texture: { destroy() {} } };
+    entry.allocatorEntry = renderer.gpuAllocator.register({ kind: "fine-grain-reduced", key: longEdge, bytes: byteSize, evict() {} });
+    renderer.fineGrainReduced.set(longEdge, entry);
+  };
+  renderer.releaseFineGrainReduced = key => { released.push(key); renderer.fineGrainReduced.delete(key); };
+  put(1610, 28); put(4331, 200); put(6124, 100);
+  assert.equal(renderer.nativeDenoiseBudget(50), 72, "levels stay while the tiles fit beside them");
+  assert.deepEqual(released, []);
+  assert.equal(renderer.nativeDenoiseBudget(227), 272);
+  assert.deepEqual(released, [4331]);
+  assert.equal(renderer.nativeDenoiseBudget(372), 372);
+  assert.deepEqual([...renderer.fineGrainReduced.keys()], [1610]);
+  assert.equal(renderer.nativeDenoiseBudget(5000), 372, "Fit is never traded for tiles");
+});
+
+test("pressure takes visited middle-zoom Clean Grain before the Fit level", () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview({ hdrWholeFrame: {
+    edge: 1610, sessionId: "photo", lane: "hdr", geometrySignature: "{}" } });
+  renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 5000 });
+  renderer.memoryBudgetBytes = () => 5000;
+  mockGpuMemorySnapshot(renderer, () => renderer.gpuAllocator.usedBytes() - renderer.pendingGpuRetireBytes);
+  const selector = renderer.denoiseSourceSelector = {
+    selected: "resolved", original: { width: 9000, height: 6000, longEdge: 9000, workingSpace: "acescg" },
+    controls: { method: "clean_grain", cleanSplotches: true }, cache: { grain: { gpu: true, fitKey: "photo" } },
+  };
+  renderer.lastPresentedFrame = { lane: "hdr", sessionId: "photo", geometrySignature: "{}" };
+  renderer.fineGrainReduced = new Map();
+  const released = [];
+  for (const longEdge of [1610, 4331, 6124]) {
+    const sourceFrame = { width: longEdge, height: 1000, longEdge, workingSpace: "acescg" };
+    const key = renderer.reducedGrainKey(sourceFrame, selector);
+    renderer.fineGrainReduced.set(key, { sourceFrame });
+    renderer.gpuAllocator.register({ kind: "fine-grain-reduced", key, bytes: 100, evict: () => released.push(longEdge) });
+  }
+  renderer.reclaimGrainResources({ ...renderer.grainMemorySnapshot(), pressure_level: "moderate" });
+  assert.deepEqual(released, [4331, 6124]);
+});
