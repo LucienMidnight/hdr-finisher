@@ -78,7 +78,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/gpu-budget.test.js | with nothing verified, Auto is the stated policy and says it is the fallback | 12 | 0.0158 | unknown |  |
 | tests/gpu-delivery-finishing.test.js | finish: job cleanup releases every allocation after failure at any setup or submission step | 10 | 0.4849 | unknown |  |
 | tests/gpu-delivery-lifetime.test.js | completed delivery buffers are unreachable before the next job, on success, failure, cancellation and hand-over | 1 | 2.8878 | unknown |  |
-| tests/gpu-param-layout.test.js | the global parameter list pins Tone endpoint allocations without moving existing positions | 8 | 0.1846 | unknown |  |
+| tests/gpu-param-layout.test.js | the global parameter list pins Tone endpoint allocations without moving existing positions | 9 | 0.1846 | unknown |  |
 | tests/gpu-pass-layout.test.js | local and mask pass slots have one frozen position list | 7 | 0.1265 | unknown |  |
 | tests/gpu-pass-probe.test.js | GPU pass probe leaves disabled encoders untouched | 3 | 0.0072 | unknown |  |
 | tests/grade-background-pause.test.js | Grade resumes when a canvas tool consumes pointerup | 10 | 0.019 | unknown |  |
@@ -277,7 +277,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_file_gate.py | The Library's file gate: which files are listed and read (design section 6.9, edge cases F1-F18). | 38 | 1.662 | unknown | windows_only; pytest.mark.skipif(not WINDOWS, reason="Windows file attributes"); pytest.mark.skipif(not WINDOWS, reason="Windows junctions") |
 | tests/test_film_character.py | Stock metadata and saved ownership; rendering equations remain unchanged. | 23 | 0.0683 | unknown |  |
 | tests/test_film_controls.py | Physical paper/development controls; measured source data stays immutable. | 31 | 3.7415 | unknown |  |
-| tests/test_film_grain.py | The film grain field: statistics, texture, film types and strip exactness. | 17 | 4.3681 | unknown |  |
+| tests/test_film_grain.py | The film grain field: statistics, texture, film types and strip exactness. | 21 | 8.1235 | unknown |  |
 | tests/test_film_stock.py | Checks film stock behavior and regression contracts. | 237 | 12.33 | unknown | Conditional skip: not (REAL_STOCK_DIR / 'kodak_portra_400.json').is_file(); pytest.skip("kodak_portra_400.json has not been baked yet") |
 | tests/test_focus_cached_map.py | Checks focus cached map behavior and regression contracts. | 3 | 0.7316 | unknown |  |
 | tests/test_focus_camera_api.py | Checks focus camera api behavior and regression contracts. | 4 | 1.1004 | unknown |  |
@@ -302,7 +302,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_graceful_grades.py | Result checks for damaged and future saved grades. All files are disposable. | 45 | 3.3949 | unknown |  |
 | tests/test_grade_open_reuse.py | Fast source identity and single-decode checks using disposable pixels. | 6 | 1.1631 | unknown |  |
 | tests/test_grade_sweep_summary.py | Release reporting distinguishes frame noise and cancelled work from failures. | 2 | 0.0016 | unknown |  |
-| tests/test_grain_work.py | Film Grain cancellation, priority and deterministic output. | 13 | 6.0651 | unknown | Conditional skip: cpu_budget.logical_cpus() < 2; pytest.skip("Multiple CPU workers are needed") |
+| tests/test_grain_work.py | Film Grain cancellation, priority and deterministic output. | 14 | 6.0241 | unknown | Conditional skip: cpu_budget.logical_cpus() < 2; pytest.skip("Multiple CPU workers are needed") |
 | tests/test_hdr_ceiling.py | Decoded HDR target enforcement and local correction. | 94 | 502.9115 | unknown | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; Conditional skip: not (resolve_binary('avifgainmaputil') and resolve_binary('avifdec')); pytest.skip("Bundled AVIF gain-map tools are unavailable."); pytest.skip(backend.capability.detail) |
 | tests/test_hdr_delivery.py | Checks hdr delivery behavior and regression contracts. | 6 | 24.2887 | unknown | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_hdr_from_sdr.py | Checks hdr from sdr behavior and regression contracts. | 17 | 0.4837 | unknown |  |
@@ -704,7 +704,7 @@ Shared Edge colour reconstruction executes on hardware GPU and agrees with CPU s
 
 #### `tests/grain-sampling.js`
 
-A GPU grain pixel matches the mean of the same field sampled with sixteen aligned finer pixel footprints. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+GPU and CPU agree on packed grain integers. Reduced GPU grain retains the RMS of an area-averaged native render at quarter, 40% and half scale. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.057.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -926,7 +926,7 @@ Film grain: the WebGPU preview matches the CPU export. Runs assertions and captu
 
 #### `tests/grain-sampling.js`
 
-A GPU grain pixel matches the mean of the same field sampled with sixteen aligned finer pixel footprints. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+GPU and CPU agree on packed grain integers. Reduced GPU grain retains the RMS of an area-averaged native render at quarter, 40% and half scale. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.057.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3340,7 +3340,7 @@ Real Leica/DJI Grade DNG import preserves finished SDR/HDR and borders through b
 
 #### `tests/grain-sampling.js`
 
-A GPU grain pixel matches the mean of the same field sampled with sixteen aligned finer pixel footprints. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+GPU and CPU agree on packed grain integers. Reduced GPU grain retains the RMS of an area-averaged native render at quarter, 40% and half scale. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.057.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

@@ -187,6 +187,50 @@
     return Math.max(0.0018, peak);
   }
 
+  // Mirrored by variance_gain in film_grain.py. One gain per full
+  // frame/layer, from pair separations on a discrete native grid.
+  function grainVarianceGain(pitch, scale, edge, silver) {
+    if (scale >= 0.5) return 1;
+    const width = 1 / pitch;
+    const n = 1 / scale;
+    const lower = Math.floor(n);
+    const fraction = n - lower;
+    const axis = (count, sigma) => {
+      const step = width / (count * sigma);
+      let total = count;
+      for (let d = 1; d < count; d++) total += 2 * (count - d) * Math.exp(-0.5 * (d * step) ** 2);
+      return total / (count * count);
+    };
+    const grid = sigma => [
+      (axis(lower, sigma) * (1 - fraction) + axis(lower + 1, sigma) * fraction) ** 2,
+      axis(2, sigma) ** 2,
+    ];
+    const [native, sampled] = grid(0.278 + 0.055 * edge);
+    const [nativeMottle, sampledMottle] = grid(2.5);
+    const mottle = silver ? 0.032 : 0.012;
+    return Math.fround(Math.sqrt(((1 - mottle) * native + mottle * nativeMottle)
+      / ((1 - mottle) * sampled + mottle * sampledMottle)));
+  }
+
+  function writeGrainVarianceGains(params, width, height) {
+    const scale = params[GPU_PARAMS.SOURCE_PIXEL_SCALE];
+    if (scale >= 0.5 || !params[GPU_PARAMS.GRAIN_ENABLED] || !params[GPU_PARAMS.GRAIN_AMOUNT]) return;
+    const f = Math.fround;
+    const x = f(width / params[GPU_PARAMS.FILM_GATE_WIDTH_MM]);
+    const y = f(height / params[GPU_PARAMS.FILM_GATE_HEIGHT_MM]);
+    const axis = params[GPU_PARAMS.FILM_GATE_AXIS];
+    const pixelsPerMm = axis === 1 ? y : axis === 2 ? x : Math.max(x, y);
+    const pitch = f(f(pixelsPerMm * f(6 + f(24 * params[GPU_PARAMS.GRAIN_SIZE]))) / 1000);
+    const silver = params[GPU_PARAMS.GRAIN_FILM_TYPE] > 0.5;
+    const edge = f(f(silver ? 0.45 : 0.25) * f(1 - params[GPU_PARAMS.GRAIN_SOFTNESS]));
+    const gain = size => grainVarianceGain(Math.max(scale, f(pitch * f(size))), scale, edge, silver);
+    params[GPU_PARAMS.GRAIN_GAMMA_G] = gain(1);
+    if (!silver) {
+      params[GPU_PARAMS.GRAIN_GAMMA_R] = gain(0.9);
+      params[GPU_PARAMS.GRAIN_GAMMA_B] = gain(1.3);
+    }
+  }
+
   function buildParams(lane, adjustments, workingSpace, hdrSurface, referenceWhiteNits = 203, sourcePixelScale = 1) {
     if (lane === "sdr" && adjustments.sdr.linked_to_hdr) {
       const params = buildParams("hdr", adjustments, workingSpace, hdrSurface, referenceWhiteNits, sourcePixelScale);

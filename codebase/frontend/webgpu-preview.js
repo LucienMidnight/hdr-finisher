@@ -2974,6 +2974,7 @@
       params[GPU_PARAMS.OVERLAY_GREEN] = Number(overlayColor[1]) || 0;
       params[GPU_PARAMS.OVERLAY_BLUE] = Number(overlayColor[2]) || 0;
 
+      writeGrainVarianceGains(params, proxy.width, proxy.height);
       this.uploadParamsAndCurves(lane, adjustments, curveSampler, params, activeLocals);
 
       const result = await this.encodeTiledGeneration(canvas, context, proxy, surface, pipelines, params, {
@@ -6205,6 +6206,7 @@
       // frame is stated rather than inferred.
       params[GPU_PARAMS.FRAME_WIDTH] = proxy.width;
       params[GPU_PARAMS.FRAME_HEIGHT] = proxy.height;
+      writeGrainVarianceGains(params, proxy.width, proxy.height);
       this.uploadParamsAndCurves(lane, adjustments, curveSampler, params, activeLocals);
       if (stocks?.required(filmBranch) && params[GPU_PARAMS.FILM_STOCK_SLOT] === 0) return refuse("film-stock-unavailable");
       if (plan.decision.mode === "tiled") {

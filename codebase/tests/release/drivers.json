@@ -4871,11 +4871,11 @@
         "export-proof"
       ],
       "tier": "area",
-      "protects": "A GPU grain pixel matches the mean of the same field sampled with sixteen aligned finer pixel footprints.",
+      "protects": "GPU and CPU agree on packed grain integers. Reduced GPU grain retains the RMS of an area-averaged native render at quarter, 40% and half scale.",
       "launch": {
         "method": "electron"
       },
-      "brief": "A GPU grain pixel matches the mean of the same field sampled with sixteen aligned finer pixel footprints. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "GPU and CPU agree on packed grain integers. Reduced GPU grain retains the RMS of an area-averaged native render at quarter, 40% and half scale. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null

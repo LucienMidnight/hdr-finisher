@@ -704,7 +704,7 @@
       "suite": "node",
       "area": "gpu",
       "purpose": "the global parameter list pins Tone endpoint allocations without moving existing positions",
-      "test_count": 8,
+      "test_count": 9,
       "seconds": {
         "windows": 0.1846,
         "mac": null
@@ -3744,9 +3744,9 @@
       "suite": "python",
       "area": "film",
       "purpose": "The film grain field: statistics, texture, film types and strip exactness.",
-      "test_count": 17,
+      "test_count": 21,
       "seconds": {
-        "windows": 4.3681,
+        "windows": 8.1235,
         "mac": null
       },
       "markers": [
@@ -4132,9 +4132,9 @@
       "suite": "python",
       "area": "grain",
       "purpose": "Film Grain cancellation, priority and deterministic output.",
-      "test_count": 13,
+      "test_count": 14,
       "seconds": {
-        "windows": 6.0651,
+        "windows": 6.0241,
         "mac": null
       },
       "markers": [

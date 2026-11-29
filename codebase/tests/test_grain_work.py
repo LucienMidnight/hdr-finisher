@@ -31,20 +31,40 @@ def test_uncancelled_pixels_equal_the_normal_output():
         np.testing.assert_array_equal(pixels, normal, err_msg=key)
 
 
-def test_cancel_inside_a_layer(monkeypatch):
+def test_cancel_inside_a_band(monkeypatch):
     active = True
     calls = []
-    original = film_grain._axis
-    def axis(*args, **kwargs):
+    original = film_grain._band_grains
+    def band_grains(*args, **kwargs):
         nonlocal active
         calls.append(1)
         result = original(*args, **kwargs)
         active = False
         return result
-    monkeypatch.setattr(film_grain, "_axis", axis)
+    monkeypatch.setattr(film_grain, "_band_grains", band_grains)
     with render_work(lambda: active), pytest.raises(StaleRender):
         next(grain_cases())
     assert len(calls) == 1
+
+
+def test_cancel_between_bands(monkeypatch):
+    active = True
+    visited = []
+    original = film_grain._splat_sample
+
+    def splat(*args, **kwargs):
+        nonlocal active
+        visited.append(1)
+        pixels = original(*args, **kwargs)
+        active = False
+        return pixels
+
+    # Native renders only one sample, so the next checkpoint is at the
+    # next band, not another sample in the first band.
+    monkeypatch.setattr(film_grain, "_splat_sample", splat)
+    with render_work(lambda: active), pytest.raises(StaleRender):
+        next(grain_cases())
+    assert len(visited) == 1
 
 
 def test_unchanged_cancellation_does_not_leave_live_grain_work():
@@ -75,12 +95,12 @@ def test_abandoned_scope_cancels_inside_grain(monkeypatch):
             disconnected = False
             async def is_disconnected(self): return self.disconnected
         request = Request()
-        original = film_grain._axis
-        def axis(*args, **kwargs):
+        original = film_grain._band_grains
+        def band_grains(*args, **kwargs):
             entered.set()
             assert released.wait(2)
             return original(*args, **kwargs)
-        monkeypatch.setattr(film_grain, "_axis", axis)
+        monkeypatch.setattr(film_grain, "_band_grains", band_grains)
         task = asyncio.create_task(queue.run(("old-session", "hdr", "scopes"), request, lambda current: next(grain_cases())))
         while not entered.is_set(): await asyncio.sleep(.001)
         request.disconnected = True

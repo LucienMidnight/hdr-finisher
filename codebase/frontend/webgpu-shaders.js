@@ -2389,6 +2389,15 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       return result;
     }
     // Same seeded, box-filtered tent field as backend film_grain.py.
+    // Film grain: exposure develops individual grains, which overlap as
+    // a union. The CPU splats the same packed grains that the GPU gathers.
+    fn grainCount(draw: f32) -> u32 {
+      return select(0u, 1u, draw > 0.052865729) + select(0u, 1u, draw > 0.208290971)
+        + select(0u, 1u, draw > 0.436766078) + select(0u, 1u, draw > 0.660671682)
+        + select(0u, 1u, draw > 0.825242301) + select(0u, 1u, draw > 0.922009825)
+        + select(0u, 1u, draw > 0.969425912) + select(0u, 1u, draw > 0.989340669)
+        + select(0u, 1u, draw > 0.996659342);
+    }
     fn grainMix(value: u32) -> u32 {
       var x = value;
       x = x ^ (x >> 16u);
@@ -2403,52 +2412,137 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       let seed = u32(p[${GPU_PARAMS.GRAIN_SEED_LOW}]) | (u32(p[${GPU_PARAMS.GRAIN_SEED_HIGH}]) << 16u);
       return grainMix(seed + salt * 0x9e3779b9u);
     }
-    fn grainTentCdf(x: vec4f) -> vec4f {
-      let edge = 1.0 - min(abs(x), vec4f(1.0));
-      let area = 0.5 * edge * edge;
-      return select(1.0 - area, area, x < vec4f(0.0));
+    fn grainMottleCell(cell: vec2i, seeded: u32) -> u32 {
+      return grainMix(grainMix(seeded ^ bitcast<u32>(cell.x)) ^ bitcast<u32>(cell.y));
     }
-    fn grainMix4(value: vec4u) -> vec4u {
-      var x = value;
-      x = (x ^ (x >> vec4u(16u))) * 0x7feb352du;
-      x = (x ^ (x >> vec4u(15u))) * 0x846ca68bu;
-      return x ^ (x >> vec4u(16u));
+    fn grainMottleValue(hashed: u32) -> f32 {
+      return f32(grainMix(hashed) >> 8u) * (1.0 / 16777216.0);
     }
-    fn grainFootprint(frame: vec2f, pitch: f32, salt: u32) -> vec2f {
-      let centre = frame / pitch;
-      let halfBox = vec2f(0.5 / pitch);
-      let first = vec2i(floor(centre - halfBox));
-      let last = vec2i(ceil(centre + halfBox));
-      let seeded = grainSeed(salt);
-      var field = vec2f(0.0);
-      for (var y = first.y; y <= last.y; y++) {
-        let rowKey = bitcast<u32>(y);
-        var row = vec2f(0.0);
-        for (var x = first.x; x <= last.x; x += 4) {
-          let nodes = vec4i(x) + vec4i(0, 1, 2, 3);
-          let delta = centre.x - vec4f(nodes);
-          let weight = (grainTentCdf(delta + halfBox.x) - grainTentCdf(delta - halfBox.x)) * pitch;
-          let hash = grainMix4(grainMix4(vec4u(seeded) ^ bitcast<vec4u>(nodes)) ^ vec4u(rowKey));
-          let value = vec4f(hash >> vec4u(8u)) * (1.0 / 8388608.0) - 1.0;
-          let square = value * value;
-          row += vec2f(dot(select(square, -square, value < vec4f(0.0)), weight),
-                       dot(square - 1.0 / 3.0, weight));
+    fn grainMottle(coordinate: vec2f, seeded: u32) -> f32 {
+      let cell = floor(coordinate);
+      let local = coordinate - cell;
+      let blend = local * local * (vec2f(3.0) - 2.0 * local);
+      let c = vec2i(cell);
+      let v00 = grainMottleValue(grainMottleCell(c, seeded)) * 2.0 - 1.0;
+      let v10 = grainMottleValue(grainMottleCell(c + vec2i(1, 0), seeded)) * 2.0 - 1.0;
+      let v01 = grainMottleValue(grainMottleCell(c + vec2i(0, 1), seeded)) * 2.0 - 1.0;
+      let v11 = grainMottleValue(grainMottleCell(c + vec2i(1, 1), seeded)) * 2.0 - 1.0;
+      let top = v00 + (v10 - v00) * blend.x;
+      let bottom = v01 + (v11 - v01) * blend.x;
+      return top + (bottom - top) * blend.y;
+    }
+    fn grainDevelop(signal: f32) -> f32 {
+      return 0.06 + 0.88 * clamp(signal, 0.0, 1.0);
+    }
+    // Mean and spread of coverage for a flat exposure, in closed form for a
+    // Poisson field of grains with this profile.
+    fn grainCoverageStats(develop: f32, opacity: f32, edge: f32) -> vec2f {
+      let run = 1.0 - edge;
+      let first = 6.2831853 * (edge * edge * 0.5 + run * (edge * 0.5 + 0.15 * run));
+      let second = 6.2831853 * (edge * edge * 0.5 + run * (edge * 13.0 / 35.0 + run * 3.0 / 35.0));
+      let density = 6.0 * 0.26333333;
+      let meanLoss = density * opacity * develop * first;
+      let squareLoss = density * (2.0 * opacity * develop * first - opacity * opacity * (develop - 0.04 / 6.0) * second);
+      let transmit = exp(-meanLoss);
+      return vec2f(1.0 - transmit, sqrt(max(exp(-squareLoss) - transmit * transmit, 0.0)));
+    }
+    fn grainPack(hashed: u32, slot: u32) -> u32 {
+      var x = hashed + (slot + 1u) * 0x85ebca6bu;
+      x = (x ^ (x >> 16u)) * 0x045d9f3bu;
+      return x ^ (x >> 16u);
+    }
+    fn grainCell(c: vec2i, seeded: u32) -> u32 {
+      let key = (bitcast<u32>(c.x) * 0x9e3779b1u) ^ (bitcast<u32>(c.y) * 0x85ebca77u);
+      return grainMix(key + seeded);
+    }
+    fn grainRadius(bits: u32) -> f32 {
+      return 0.428571429 + f32((bits >> 18u) & 63u) * (4.0 / (7.0 * 63.0));
+    }
+    fn grainPosition(bits: u32) -> vec2f {
+      return vec2f(f32(bits & 511u), f32((bits >> 9u) & 511u)) * (1.0 / 512.0);
+    }
+    fn grainActivation(bits: u32, develop: f32) -> f32 {
+      return (develop - f32(bits >> 24u) * (1.0 / 255.0)) * 25.0 + 0.5;
+    }
+    fn grainGatherFour(ux: vec4f, uy: vec4f, lo: vec2i, hi: vec2i, develop: f32,
+        seeded: u32, opacity: f32, edge: f32) -> vec4f {
+      var transmit = vec4f(1.0);
+      let invEdge = 1.0 / (1.0 - edge);
+      for (var cy = lo.y; cy <= hi.y; cy++) {
+        for (var cx = lo.x; cx <= hi.x; cx++) {
+          let h = grainCell(vec2i(cx, cy), seeded);
+          let count = grainCount(f32(h >> 8u) * (1.0 / 16777216.0));
+          for (var k = 0u; k < count; k++) {
+            let bits = grainPack(h, k);
+            let dev = grainActivation(bits, develop);
+            if (dev <= 0.0) { continue; }
+            let pos = grainPosition(bits);
+            let dx = ux - f32(cx) - pos.x;
+            let dy = uy - f32(cy) - pos.y;
+            let r = grainRadius(bits);
+            let d2 = dx * dx + dy * dy;
+            if (all(d2 >= vec4f(r * r))) { continue; }
+            let t = clamp((sqrt(d2) / r - edge) * invEdge, vec4f(0.0), vec4f(1.0));
+            transmit *= 1.0 - opacity * min(dev, 1.0) * (1.0 - t * t * (3.0 - 2.0 * t));
+          }
         }
-        let delta = vec4f(centre.y - f32(y));
-        let weight = (grainTentCdf(delta + halfBox.y) - grainTentCdf(delta - halfBox.y)) * pitch;
-        field += row * weight.x;
       }
-      return field;
+      return transmit;
     }
-    fn grainLayerNoise(frame: vec2f, pitch: f32, scale: f32, signal: f32, salt: u32, mono: bool) -> f32 {
-      let field = grainFootprint(frame, pitch, salt);
-      let inv = 1.0 - signal;
-      let skew = 1.35 * inv * inv - select(0.42, 0.95, mono) * signal;
-      let nativeGain = length(vec2f(1.0, 0.58 * scale / pitch));
-      let normal = 3.35 * nativeGain / sqrt(1.0 + (4.0 / 9.0) * skew * skew);
-      let develop = 0.06 + 0.88 * signal;
-      let contrast = sqrt(sqrt(develop / 0.5)) * (1.0 - select(0.40, 0.58, mono) * (develop - 0.5));
-      return (field.x + skew * field.y) * (normal * contrast);
+    fn grainGatherOne(u: vec2f, develop: f32, seeded: u32, opacity: f32, edge: f32) -> f32 {
+      var transmit = 1.0;
+      let base = vec2i(floor(u));
+      let invEdge = 1.0 / (1.0 - edge);
+      for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+          let cell = base + vec2i(x, y);
+          let h = grainCell(cell, seeded);
+          let count = grainCount(f32(h >> 8u) * (1.0 / 16777216.0));
+          for (var k = 0u; k < count; k++) {
+            let bits = grainPack(h, k);
+            let dev = grainActivation(bits, develop);
+            if (dev <= 0.0) { continue; }
+            let d = u - vec2f(cell) - grainPosition(bits);
+            let r = grainRadius(bits);
+            let d2 = dot(d, d);
+            if (d2 >= r * r) { continue; }
+            let t = clamp((sqrt(d2) / r - edge) * invEdge, 0.0, 1.0);
+            transmit *= 1.0 - opacity * min(dev, 1.0) * (1.0 - t * t * (3.0 - 2.0 * t));
+          }
+        }
+      }
+      return transmit;
+    }
+    fn grainLayerNoise(frame: vec2f, pitch: f32, scale: f32, signal: f32, salt: u32,
+        opacity: f32, clumping: f32, edge: f32, midSpread: f32, gamma: f32) -> f32 {
+      let cellPitch = 0.7 * pitch;
+      let seeded = grainSeed(salt);
+      let shift = 0.5 * (1.0 - scale);
+      let centre = frame + vec2f(shift);
+      let mottle = grainMottle(centre / (5.0 * pitch), grainSeed(salt + 101u));
+      let develop = grainDevelop(signal + clumping * mottle);
+      var transmit: f32;
+      if (scale >= 1.0) {
+        transmit = grainGatherOne(frame / cellPitch, develop, seeded, opacity, edge);
+      } else {
+        let spread = min(0.25, shift);
+        let lo = (frame + vec2f(shift - spread)) / cellPitch;
+        let hi = (frame + vec2f(shift + spread)) / cellPitch;
+        if (pitch < 0.32 && spread == 0.25) {
+          // These samples are farther than two radii apart. Four 3x3
+          // gathers bound the work without visiting the cells between them.
+          transmit = (grainGatherOne(lo, develop, seeded, opacity, edge)
+            + grainGatherOne(vec2f(hi.x, lo.y), develop, seeded, opacity, edge)
+            + grainGatherOne(vec2f(lo.x, hi.y), develop, seeded, opacity, edge)
+            + grainGatherOne(hi, develop, seeded, opacity, edge)) * 0.25;
+        } else {
+          let t = grainGatherFour(vec4f(lo.x, hi.x, lo.x, hi.x), vec4f(lo.y, lo.y, hi.y, hi.y),
+            vec2i(floor(lo)) - vec2i(1), vec2i(floor(hi)) + vec2i(1), develop, seeded, opacity, edge);
+          transmit = (((t.x + t.y) + t.z) + t.w) * 0.25;
+        }
+      }
+      let stats = grainCoverageStats(grainDevelop(signal), opacity, edge);
+      return gamma * ((1.0 - transmit) - stats.x) / sqrt(max(stats.y, 0.0001) * midSpread);
     }
     fn filmModuleActive() -> bool {
       return p[${GPU_PARAMS.FILM_LOOK_ENABLED}] > 0.5 && p[${GPU_PARAMS.FILM_FINISH_STRENGTH}] > 0.0
@@ -2464,13 +2558,20 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       let scale = clamp(p[${GPU_PARAMS.SOURCE_PIXEL_SCALE}], 0.05, 1.0);
       let pixelsPerMm = filmPixelsPerMm(frameDimensions());
       let physicalPitch = pixelsPerMm * (6.0 + 24.0 * p[${GPU_PARAMS.GRAIN_SIZE}]) / 1000.0;
+      let pitch = max(scale, physicalPitch);
       let pixelCoverage = min(1.0, physicalPitch / scale);
-      let frame = vec2f(frameCoordinate(coordinate)) + vec2f(0.5);
+      let frame = vec2f(frameCoordinate(coordinate));
       let signal = clamp(filmSignalFromLuma(max(filmLuma(rgb), 0.0)), 0.0, 1.0);
       // Color negative: three dye layers, blue coarsest, each developed by
       // its own channel. Black & white: one layer of sharper, denser silver.
       let blackAndWhite = p[${GPU_PARAMS.GRAIN_FILM_TYPE}] > 0.5;
-      let spacing = 0.43 * (1.11 - 0.22 * p[${GPU_PARAMS.GRAIN_SOFTNESS}]);
+      let opacity = select(0.45, 0.55, blackAndWhite);
+      let clumping = select(0.12, 0.20, blackAndWhite);
+      let edge = select(0.25, 0.45, blackAndWhite) * (1.0 - p[${GPU_PARAMS.GRAIN_SOFTNESS}]);
+      let midSpread = grainCoverageStats(grainDevelop(0.5), opacity, edge).y;
+      // Reduced-scale gains are computed once using the full render size.
+      let gamma = select(vec3f(1.0), vec3f(p[${GPU_PARAMS.GRAIN_GAMMA_R}],
+        p[${GPU_PARAMS.GRAIN_GAMMA_G}], p[${GPU_PARAMS.GRAIN_GAMMA_B}]), scale < 0.5);
       // Both lanes develop the same grains (_grain_development_signals in
       // adjustments.py): HDR in sRGB primaries, reference white scaled onto
       // SDR's, encoded as SDR is, and fully developed by signal 0.45 before
@@ -2479,22 +2580,16 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       let developLuma = clamp(srgbEncode(clamp(lumaSrgb(developLinear), 0.0, 1.0)) / 0.45, 0.0, 1.0);
       var grain = vec3f(0.0);
       if (blackAndWhite) {
-        let silverPitch = max(scale, physicalPitch);
-        var silver = grainLayerNoise(frame, spacing * silverPitch, scale, developLuma, 239u, true);
-        if (developLuma < 1.0) {
-          let shadow = 1.0 - developLuma;
-          silver += ((3.35 * 0.46) * (shadow * shadow)) * grainFootprint(frame, 1.5 * silverPitch, 341u).x;
-        }
-        grain = vec3f(silver);
+        grain = vec3f(grainLayerNoise(frame, pitch, scale, developLuma, 239u, opacity, clumping, edge, midSpread, gamma.g));
       } else {
         let developRgb = clamp(developLinear, vec3f(0.0), vec3f(1.0));
         let channelSignal = clamp(
           vec3f(srgbEncode(developRgb.r), srgbEncode(developRgb.g), srgbEncode(developRgb.b)) / 0.45, vec3f(0.0), vec3f(1.0)
         );
         let layers = vec3f(
-          grainLayerNoise(frame, spacing * max(scale, physicalPitch * 0.9), scale, channelSignal.r, 211u, false),
-          grainLayerNoise(frame, spacing * max(scale, physicalPitch), scale, channelSignal.g, 223u, false),
-          grainLayerNoise(frame, spacing * max(scale, physicalPitch * 1.3), scale, channelSignal.b, 227u, false)
+          grainLayerNoise(frame, max(scale, physicalPitch * 0.9), scale, channelSignal.r, 211u, opacity, clumping, edge, midSpread, gamma.r),
+          grainLayerNoise(frame, max(scale, physicalPitch), scale, channelSignal.g, 223u, opacity, clumping, edge, midSpread, gamma.g),
+          grainLayerNoise(frame, max(scale, physicalPitch * 1.3), scale, channelSignal.b, 227u, opacity, clumping, edge, midSpread, gamma.b)
         );
         let weights = vec3f(0.2126, 0.7152, 0.0722);
         let mono = dot(layers, weights) / length(weights);

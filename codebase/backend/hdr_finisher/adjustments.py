@@ -2721,8 +2721,14 @@ def _grain_development_signals(image: np.ndarray, kind: PreviewKind) -> tuple[np
 
 def _grain_pitch_pixels(width: int, height: int, look: object) -> float:
     """Return the physical grain correlation pitch at this render resolution."""
-    grain_diameter_mm = (6.0 + 24.0 * float(look.grain_size) / 100.0) / 1000.0
-    return _film_pixels_per_mm(width, height, look) * grain_diameter_mm
+    # Use the shader's float32 pitch arithmetic. A rounding difference
+    # here is magnified when the full-frame coordinate is divided by pitch.
+    f = np.float32
+    gate_width, gate_height = _film_gate_dimensions_mm(look)
+    x, y = f(width) / f(gate_width), f(height) / f(gate_height)
+    geometry = look.grain_capture_geometry
+    pixels_per_mm = y if geometry == "horizontal_strip" else x if geometry == "vertical_strip" else max(x, y)
+    return float(pixels_per_mm * (f(6) + f(24) * f(float(look.grain_size) / 100.0)) / f(1000))
 
 
 def _curve_is_neutral_points(curve: np.ndarray) -> bool:

@@ -1,8 +1,7 @@
 // Film grain: the WebGPU preview matches the CPU export.
 //
-// The GPU gathers the analytic box-filter weights while the CPU applies
-// them in horizontal and vertical passes. They hash the same nodes and
-// apply the same tonal calibration, up to float rounding. The test
+// The GPU gathers developed grains and the CPU splats the same packed
+// grains. Their union and tonal calibration agree up to rounding. The test
 // renders one picture through both and asks how much grain adds to their
 // disagreement: the difference with grain on, less the difference with grain
 // off, which is the rest of the graph's own GPU/CPU gap. The grain view map

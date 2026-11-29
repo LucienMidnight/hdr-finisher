@@ -38,13 +38,19 @@ def _spectral_spike(field: np.ndarray) -> float:
     return float(ratio.max())
 
 
-@pytest.mark.parametrize("pitch", [0.07, 0.5, 1.3, 6.2])
-def test_box_filter_matches_averaging_aligned_finer_pixels(pitch: float) -> None:
-    # A wider pixel averages the very same field, including at Fit.
-    seeded = film_grain.seed_hash(271828, 239)
-    coarse = film_grain._layer_features(8, 14, 24, 31, np.float32(pitch), seeded)
-    finer = film_grain._layer_features(24, 42, 72, 93, np.float32(3 * pitch), seeded)
-    np.testing.assert_allclose(coarse, finer.reshape(24, 3, 31, 3, 2).mean(axis=(1, 3)), atol=3e-5)
+@pytest.mark.parametrize("film_type", ["color_negative", "black_and_white"])
+@pytest.mark.parametrize("softness", [0.0, 0.25, 1.0])
+def test_closed_form_coverage_matches_the_simulated_field(film_type: str, softness: float) -> None:
+    # Normalisation divides by these, so they must describe the field itself.
+    kind = film_grain.film_type(film_type)
+    flat = film_grain.FilmType(kind.layers, kind.opacity, 0.0, kind.edge_hard)  # no mottle: stationary
+    edge = film_grain.edge_start(kind, softness)
+    for level in (0.05, 0.5, 0.95):
+        signal = np.full((320, 320), level, dtype=np.float32)
+        coverage = film_grain.layer_coverage(signal, 3000, 2000, 4.0, 271828, kind.layers[0], flat, edge)
+        mean, spread = film_grain.coverage_statistics(film_grain.develop_level(np.float64(level)), flat, edge)
+        assert float(coverage.mean()) == pytest.approx(float(mean), abs=0.01)
+        assert float(coverage.std()) == pytest.approx(float(spread), rel=0.03)
 
 
 @pytest.mark.parametrize("level", [0.05, 0.5, 0.85])
@@ -84,7 +90,7 @@ def test_black_and_white_is_a_different_field_from_color_negative() -> None:
     assert abs(float(np.corrcoef(mono.ravel(), colour.ravel())[0, 1])) < 0.2
 
 
-@pytest.mark.parametrize("scale", [0.15, 0.52, 1.0])
+@pytest.mark.parametrize("scale", [0.09, 0.15, 0.52, 1.0])
 def test_strips_and_tiles_render_the_same_grain_bit_for_bit(scale: float) -> None:
     state = AdjustmentState()
     look = state.sdr.film_look
@@ -120,13 +126,30 @@ def test_threaded_row_chunks_match_a_single_pass() -> None:
 
 
 def test_full_seed_changes_the_field_without_moving_it() -> None:
-    first = film_grain.seed_hash(271828, 223)
-    second = film_grain.seed_hash(271828 + (1 << 16), 223)
-    def draw(key):
-        return film_grain._layer_features(2000, 3000, 128, 128, np.float32(0.63), key)[..., 0]
-    a, b = draw(first), draw(second)
-    np.testing.assert_array_equal(draw(first), a)
+    kind = film_grain.film_type("color_negative")
+    signal = np.full((128, 128), 0.5, dtype=np.float32)
+
+    def draw(seed):
+        return film_grain.layer_coverage(signal, 2000, 3000, 1, seed, kind.layers[1], kind, 0.2)
+
+    a, b = draw(271828), draw(271828 + (1 << 16))
+    np.testing.assert_array_equal(draw(271828), a)
     assert abs(float(np.corrcoef(a.ravel(), b.ravel())[0, 1])) < 0.05
+
+
+def test_exposure_develops_new_grains_and_midtones_are_not_gaussian():
+    kind = film_grain.film_type("color_negative")
+    edge = film_grain.edge_start(kind, 0.25)
+
+    def draw(level):
+        signal = np.full((320, 320), level, dtype=np.float32)
+        return film_grain.layer_coverage(signal, 310, 219, 3, 731823, kind.layers[1], kind, edge)
+
+    dark, middle, bright = (draw(level) for level in (0.3, 0.5, 0.7))
+    correlation = float(np.corrcoef(dark.ravel(), bright.ravel())[0, 1])
+    assert 0.64 < correlation < 0.76
+    kurtosis = float(np.mean(((middle - middle.mean()) / middle.std()) ** 4) - 3)
+    assert kurtosis < -0.3
 
 
 def test_hdr_and_sdr_develop_the_same_grain() -> None:
