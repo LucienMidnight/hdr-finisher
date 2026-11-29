@@ -2421,7 +2421,9 @@ class SessionRenderCache:
             if image is None or cached is not None:
                 levels.append(cached)
                 continue
-            level, state = self._build_source_level(edge, image, identity, current, True, bounded=True)
+            # A CPU scope is a background probe, not a reason to block a
+            # picture on persistence of a new source mip.
+            level, state = self._build_source_level(edge, image, identity, current, False, bounded=True)
             levels.append(level)
             states.append(state)
         source, reference = levels

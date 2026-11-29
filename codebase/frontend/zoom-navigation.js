@@ -277,6 +277,7 @@ async function refreshNavigationThumbnail(retry = true) {
 
 function scheduleZoomScopeRefresh({ sessionId, lane, generation, signature, target }) {
   // Keep the last scope visible while foreground work settles at this zoom.
+  cancelCpuScopeRequests();
   if (state.gpuScopeRequestInFlight || state.pendingGpuScopeRequest) cancelGpuScopeRequests();
   state.zoomScopeTimer = window.setTimeout(() => {
     const scopeOwed = scopePresentationMatches(state.scopeAwaitingPresentation, lane);

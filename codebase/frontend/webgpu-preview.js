@@ -1583,7 +1583,9 @@
         const response = await fetch(`/api/session/${sessionId}/peak-candidates/${lane}?edit_revision=${revision}`, {
           signal: requestSignal,
         });
-        if (!response.ok) throw new Error(`Peak candidate evidence: ${response.status}`);
+        if (!response.ok) {
+          throw Object.assign(new Error(`Peak candidate evidence: ${response.status}`), { status: response.status });
+        }
         evidence = await response.json();
         if (!isCurrent()) return null;
         if (!evidence.samples?.length || evidence.samples.length > 16384) throw new Error("Bounded peak evidence is unavailable");
@@ -1699,7 +1701,8 @@
         const work = (async () => {
           const signature = JSON.stringify(adjustments.shared?.geometry || {});
           const identity = options.identity || "source";
-          const proxy = await this.loadProxy(sessionId, lane, 1600, signature, revision, identity, {isCurrent: current});
+          const proxy = await this.loadProxy(sessionId, lane, 1600, signature, revision, identity,
+            { isCurrent: current, signal: options.signal, scopeRequest: Boolean(options.signal) });
           if (!proxy || !current()) return null;
           const params = buildParams(lane, adjustments, proxy.workingSpace, lane === "hdr", white, this.sourcePixelScaleFor(proxy, sourceSize));
           const anchor = this.highlightAnchorRequest(lane, adjustments, proxy, params, locals);
@@ -1710,10 +1713,13 @@
           const uncompressed = structuredClone(adjustments);
           uncompressed[lane].highlight_section_enabled = false;
           const rendered = await this.renderTo(anchorCanvas, sessionId, lane, uncompressed, curveSampler, 1600, locals, revision,
-            null, white, sourceSize, {identity, isCurrent: current, measureOnly: true});
+            null, white, sourceSize,
+            { identity, isCurrent: current, measureOnly: true, signal: options.signal, cancelCoarseFetches: true });
           const finished = this.scopeSources.get(anchorCanvas);
           if (!rendered?.width || !finished || !current()) return null;
-          const value = await this.runPeakReduction(pipeline, finished.filmTexture, finished.width, finished.height, params, "robust", anchor.key);
+          const value = await this.runPeakReduction(
+            pipeline, finished.filmTexture, finished.width, finished.height, params, "robust", anchor.key, options.signal,
+          );
           return current() ? {highlightAnchor: {key: anchor.key, value}} : null;
         })();
         this.highlightAnchorInflight = work;
