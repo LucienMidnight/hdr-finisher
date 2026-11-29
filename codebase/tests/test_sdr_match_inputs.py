@@ -176,3 +176,24 @@ def test_output_tail_trials_reuse_only_identical_creative_work(monkeypatch, lane
     fit(source, sdr_reference=reference, source_filter=filter_source, timing=timing)
     assert counts == {"geometry": 2 if lane == "authored" else 1, "denoise": 1}
     assert timing["cpu_creative_passes"] == 3
+
+
+def test_hue_masked_locals_match_the_ordinary_render():
+    from hdr_finisher.models import MaskExpression, MaskLeaf
+    source, adjustments, locals_ = fixture()
+    adjustments.hdr.exposure = .6
+    adjustments.hdr.white_balance_kelvin = adjustments.sdr.white_balance_kelvin = 4200
+    locals_[0].hdr_grade.exposure = .8
+    adjustments.sdr.use_authored_base = False
+    locals_[0].mask = MaskExpression(leaf=MaskLeaf(type="hue_range", hue_center=230, hue_width=60))
+
+    @cache.reuse_match_render_inputs
+    def fit(source):
+        return (cache.render_match_candidate(source, adjustments, locals_, 1),
+                cache.render_match_target(source, adjustments, locals_, 1, RenderColorContext(203)))
+
+    sdr, hdr = fit(source)
+    np.testing.assert_array_equal(sdr, apply_adjustments(source, adjustments, PreviewKind.SDR,
+                                  include_grain=False, local_adjustments=locals_))
+    np.testing.assert_array_equal(hdr, apply_adjustments(source, adjustments, PreviewKind.HDR,
+                                  include_grain=False, local_adjustments=locals_))

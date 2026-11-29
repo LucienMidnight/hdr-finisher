@@ -261,11 +261,13 @@ def test_cpu_fit_checks_revision_between_candidates(monkeypatch):
 
     def supersede(*args, **kwargs):
         render = cpu_match_candidate_renderer(*args, **kwargs)
+        own = 0
 
         def candidate():
-            nonlocal calls
+            nonlocal calls, own
             calls += 1
-            assert calls == 1, "obsolete Match started another CPU candidate"
+            own += 1
+            assert own == 1, "obsolete Match started another CPU candidate"
             store.apply_edit_commands(sid, [EditCommand(expected_revision=revision,
                 command_type="set_global_adjustments", payload={"adjustments": session.adjustments.model_dump(mode="json")})])
             return render()
@@ -276,7 +278,7 @@ def test_cpu_fit_checks_revision_between_candidates(monkeypatch):
     with pytest.raises(RevisionConflictError):
         store.apply_sdr_match_action(sid, expected_revision=revision)
     assert store.get(sid).edit_revision == revision + 1
-    assert calls == 1
+    assert 1 <= calls <= 2  # Each of the two parallel searches may start one.
     store.clear()
 
 

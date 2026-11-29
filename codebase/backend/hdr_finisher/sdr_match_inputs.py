@@ -4,6 +4,7 @@ from __future__ import annotations
 from contextvars import ContextVar
 from functools import wraps
 from hashlib import sha256
+from threading import RLock
 from time import perf_counter
 
 import numpy as np
@@ -14,7 +15,7 @@ from .adjustments import (
 )
 from .color_context import RenderColorContext
 from .finishing import apply_geometry
-from .local_adjustments import compile_geometry_fixed_mask, spatial_mask_signature
+from .local_adjustments import compile_geometry_fixed_mask, has_hue_mask, spatial_mask_signature
 from .models import PreviewKind
 
 
@@ -28,6 +29,7 @@ class _MatchInputs:
         self.color_context = RenderColorContext(reference_white_nits)
         self.fixed_sources = {}
         self.masks = {}
+        self.lock = RLock()  # Parallel searches share these fills.
 
     def mask(self, expression, geometry):
         key = (geometry.model_dump_json(), spatial_mask_signature(expression))
@@ -52,20 +54,29 @@ class _MatchInputs:
             self.fixed_sources[key] = fixed, shape
         return self.fixed_sources[key]
 
-    def render(self, adjustments, locals, source_pixel_scale, *, kind=PreviewKind.SDR, color_context=None,
-               include_output_highlight_compression=True):
+    def prepared(self, adjustments, locals, kind):
         geometry = adjustments.shared.geometry
         key = geometry.model_dump_json()
-        fixed, _shape = self.fixed_source(geometry, key)
-        authored = kind == PreviewKind.SDR and adjustments.sdr.use_authored_base and self.sdr_reference is not None
-        if authored and key not in self.reference_geometry:
-            self.reference_geometry[key] = apply_geometry(self.sdr_reference, geometry)
-        masks = {local.id: self.mask(local.mask, geometry)
-                 for local in locals if local.enabled and local.opacity > 0.0}
+        with self.lock:
+            fixed, _shape = self.fixed_source(geometry, key)
+            reference = None
+            if kind == PreviewKind.SDR and adjustments.sdr.use_authored_base and self.sdr_reference is not None:
+                if key not in self.reference_geometry:
+                    self.reference_geometry[key] = apply_geometry(self.sdr_reference, geometry)
+                reference = self.reference_geometry[key]
+            # Hue masks select from the graded frame, so the local stack
+            # evaluates them during the render, as apply_adjustments does.
+            masks = {local.id: self.mask(local.mask, geometry) for local in locals
+                     if local.enabled and local.opacity > 0.0 and not has_hue_mask(local.mask)}
+        return fixed, reference, masks
+
+    def render(self, adjustments, locals, source_pixel_scale, *, kind=PreviewKind.SDR, color_context=None,
+               include_output_highlight_compression=True):
+        fixed, reference, masks = self.prepared(adjustments, locals, kind)
         return apply_fixed_source_adjustments(
             fixed, adjustments, kind,
             include_output_highlight_compression=include_output_highlight_compression,
-            fixed_sdr_reference=self.reference_geometry[key] if authored else None,
+            fixed_sdr_reference=reference,
             include_grain=False, local_adjustments=locals,
             compiled_local_masks=masks, source_pixel_scale=source_pixel_scale,
             color_context=color_context or self.color_context,
@@ -137,7 +148,7 @@ def cpu_match_candidate_renderer(source, adjustments, locals, source_pixel_scale
     ordinary renderer, independently of this search shortcut.
     """
     inputs = _INPUTS.get()
-    if inputs is None:
+    if inputs is None or inputs.source is not source:
         return lambda: render_match_candidate(source, adjustments, locals, source_pixel_scale)
     if timing is None:
         timing = inputs.timing

@@ -189,13 +189,13 @@ class PictureToneFit:
                 for fraction in (.25, .125):
                     for axis, step in tone_axes + shoulder_axes:
                         best = search._axis(sdr, best, axis, (step * fraction, -step * fraction), tone)
-            return sdr, best
+            return sdr, best, search
 
         modes = ("soft_ceiling", "peak_fit") if shoulder else (None,)
         results = map_modes(fit_mode, modes) if map_modes is not None else map(fit_mode, modes)
-        sdr, best = min(results, key=lambda pair: pair[1].rank)
+        sdr, best, search = min(results, key=lambda result: result[1].rank)
         if tone and shoulder and best.safe and sdr.highlight_compression_mode == "soft_ceiling":
-            sdr, best = self._protect_highlight_headroom(sdr, best)
+            sdr, best = search._protect_highlight_headroom(sdr, best)
         return sdr, best
 
     def _protect_highlight_headroom(self, sdr, best):
