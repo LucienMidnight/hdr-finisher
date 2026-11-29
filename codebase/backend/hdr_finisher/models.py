@@ -373,7 +373,7 @@ class DetailAdjustments(BaseModel):
     clarity_radius_percent: float = Field(default=0.75, ge=0.2, le=3.0)
     sharpen_amount: float = Field(default=0.0, ge=0.0, le=200.0)
     sharpen_radius_px: float = Field(default=0.8, ge=0.3, le=3.0)
-    sharpen_threshold: float = Field(default=10.0, ge=0.0, le=100.0)
+    sharpen_threshold: float = Field(default=1.0, ge=0.0, le=100.0)
 
 
 class BlackAndWhiteAdjustments(BaseModel):

@@ -26,7 +26,7 @@ function defaultLocalGrade(lane = "hdr") {
     hsl_section_enabled: true,
     hsl: HDRHSL.newRecipe(),
     color_grading: defaultColorGrading(),
-    detail: { texture_amount: 0, clarity_amount: 0, clarity_radius_percent: 0.75, sharpen_amount: 0, sharpen_radius_px: 0.8, sharpen_threshold: 10 },
+    detail: { texture_amount: 0, clarity_amount: 0, clarity_radius_percent: 0.75, sharpen_amount: 0, sharpen_radius_px: 0.8, sharpen_threshold: 1 },
   };
 }
 

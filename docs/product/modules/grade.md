@@ -1146,9 +1146,13 @@ bytes. First-to-fenced render timings are in the performance table.
 **November 29 PC fix.** Sharpen's halo guard now limits only the change that
 Sharpen adds. It no longer trims existing Texture or Clarity when Amount
 moves off zero or Threshold blocks the edge. The guard, Threshold and radius
-are unchanged. Threshold 10 can still give a small response on smooth or
-denoised detail. Judge the result at 100% and lower Threshold if the intended
-edges do not respond.
+are unchanged.
+
+New grades, locals and resets start Sharpen Threshold at 1 instead of 10
+(owner decision, November 29), so soft detail responds after Denoise. Sharpen
+stays after Denoise and starts at Amount 0. Grades that store a Threshold keep
+it. On noisy photos with Denoise off, raise Threshold to keep grain from being
+sharpened. A noise-aware Threshold was researched and not adopted.
 
 
 
@@ -2937,8 +2941,8 @@ of that difference. The blur approximates a Gaussian using three separable box
 passes, so radius changes are quantized rather than continuously changing every
 sample. Amount (0–200) scales that added contrast; zero is off, and the default
 is zero. Radius (0.3–3 original pixels, default 0.8) sets the width of affected
-edges. Threshold (0–100, default 10) rejects small contrast differences: 100
-means 0.5 EV, default 10 means 0.05 EV, with a smooth 0.04 EV transition. It
+edges. Threshold (0–100, default 1) rejects small contrast differences: 100
+means 0.5 EV, default 1 means 0.005 EV, with a smooth 0.04 EV transition. It
 is a contrast gate, not a subject-edge/noise mask. A high-ISO grain sample may
 still qualify. The change is applied as one RGB gain to preserve colour ratios.
 
