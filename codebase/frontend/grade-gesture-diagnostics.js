@@ -89,7 +89,7 @@
       if (base && canvas.style.display !== "none" && !covered && !hasValidWholeBase(canvas, entry.lane)) entry.stale++;
       entry.edge = covered ? state.acceptedPresentation?.processedLongEdge : base?.edge ?? state.acceptedPresentation?.processedLongEdge;
     }
-    if (!state.zoomRefinementTimer && !state.zoomRefinementInFlight && now - entry.stepAt >= 230) {
+    if (!held && !state.zoomRefinementTimer && !state.zoomRefinementInFlight && now - entry.stepAt >= 230) {
       endZoom(entry, entry.sharp == null ? "no_sharp_picture" : "settled");
     } else requestAnimationFrame(next => observeZoom(entry, next));
   }

@@ -117,6 +117,7 @@ function mountPartialPicture(readyBase = false) {
     gpuPreviewEligible: () => true, clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
     MIN_ZOOM_PERCENT: 1, MAX_ZOOM_PERCENT: 400,
     cancelGeometryUnderlayer: noop, clearZoomScopeRefresh: noop, scheduleZoomScopeRefresh: noop,
+    drawResidentGradeUnderlayer: async () => false, adoptGradeWholePicture: () => false,
     scopePresentationIdentity: noop, previewCanvasFrameSize: () => ({ width: region.frameWidth, height: region.frameHeight }),
   });
   vm.runInContext(frontendSource("zoom-navigation.js") + declarations("syncSharpPatchVisibility", "sharpPatchCoversViewport",
@@ -144,7 +145,7 @@ test("Fit waits for the new grade and a failed GPU and CPU render return to the 
     const mountedWidth = canvas.parentElement.style.width;
     state.previewScheduler = { interacting: true, cancel() {} };
     c.setZoomMode("fit");
-    assert.equal(state.zoomMode, "fit");
+    assert.equal(state.zoomMode, "custom", "the old layout still owns the viewer");
     assert.equal(c.holdingNativeDenoisePictureForFit(), true);
     assert.equal(canvas.parentElement.style.width, mountedWidth);
     assert.equal(els.dropzone.scrollLeft, 600);
@@ -187,22 +188,28 @@ test("Fit immediately uses an exact whole picture and clears the sharp overlay",
   assert.equal(attributes.has("data-region"), false);
 });
 
-test("custom zoom-out holds its old layout over a retired base until the wider picture submits", () => {
-  const { c, els, state, canvas } = mountPartialPicture();
+test("custom zoom-out coalesces steps and keeps the old layout until there is a matching whole picture", async () => {
+  const { c, els, state, canvas, retry } = mountPartialPicture();
   const mountedWidth = canvas.parentElement.style.width;
-  c.setCustomZoom(50);
-  assert.equal(state.zoomPercent, 50);
+  c.setCustomZoom(60, { clientX: 400, clientY: 300 }, { continuous: true });
+  const timer = retry();
+  c.setCustomZoom(50, { clientX: 400, clientY: 300 }, { continuous: true });
+  assert.equal(timer, retry(), "later steps share a single whole-picture request");
+  assert.equal(state.zoomPercent, 150);
   assert.equal(canvas.parentElement.style.width, mountedWidth);
   assert.equal(els.previewDenoiseDetail.hidden, false);
-  const requested = c.nativeGeometryOutputRect({ width: 1400, height: 900 });
-  assert.deepEqual({ ...requested }, { x: 0, y: 0, width: 1400, height: 900 });
-  // The renderer replaces the patch before layout moves to the new scale.
-  canvas.hdrFrameRegion = { ...requested, frameWidth: 1400, frameHeight: 900 };
-  c.applyZoomGeometry();
-  c.syncSharpPatchVisibility("hdr");
+  c.denoiseUnderlayerEdge = () => 1500;
+  c.drawResidentGradeUnderlayer = async () => {
+    canvas.width = 1500;
+    canvas.height = 964;
+    canvas.hdrWholeFrame = { key: "current", lane: "hdr", sessionId: "photo",
+      geometrySignature: c.geometrySignature() };
+    return true;
+  };
+  await timer.fn();
   assert.notEqual(canvas.parentElement.style.width, mountedWidth);
   assert.equal(state.zoomPercent, 50);
-  assert.equal(els.previewDenoiseDetail.hidden, false);
+  assert.equal(els.previewDenoiseDetail.hidden, true);
 });
 
 test("returning to a matching, already accepted picture clears Unavailable without a redraw", () => {

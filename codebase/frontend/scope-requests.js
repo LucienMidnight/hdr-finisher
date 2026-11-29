@@ -366,7 +366,6 @@ async function runGpuScopeRequest(request) {
       if (tier === "interactive") return false;
       const renderProxy = async (revision) => {
         if (!isCurrent()) return null;
-        cancelGeometryUnderlayer();
         while (isCurrent() && (state.gpuDraftInFlight || state.gpuPreview.activeRenderCount > 0)) {
           await new Promise((resolve) => window.setTimeout(resolve, 16));
         }

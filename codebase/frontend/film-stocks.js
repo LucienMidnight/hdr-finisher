@@ -282,6 +282,12 @@
       && usesStock(film.film_stock || "none", film));
   }
 
+  function resident(branch) {
+    if (!required(branch)) return true;
+    const film = branch.film_look;
+    return Boolean(findRecipe(recipe(film.film_stock || "none", film).key));
+  }
+
   function prepare(branch) {
     if (!required(branch)) return true;
     const film = branch.film_look;
@@ -329,6 +335,7 @@
     packFilmStock,
     request,
     required,
+    resident,
     prepare,
     slot,
     writeLoadedSlots,

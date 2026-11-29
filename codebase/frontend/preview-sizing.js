@@ -142,8 +142,9 @@ function cancelRoiPanRefinement() {
 function noteViewerPan() {
   const lane = state.currentView;
   if (state.gpuScopeRequestInFlight || state.pendingGpuScopeRequest) rescheduleGpuScopeAfterPan(lane);
-  if (holdingNativeDenoisePictureForFit() || pendingCustomZoom()) return;
   const region = els.previewCanvas.hdrFrameRegion;
+  if (holdUncoveredGradePan(region) || pendingCustomZoom()) return;
+  rememberZoomScroll();
   const accepted = state.acceptedPresentation;
   window.HDRGradeGesture?.pan(!region || sharpPatchCoversViewport(region));
   if (cpuMicroPreviewSelected(lane) && cpuMicroViewport(lane)) {

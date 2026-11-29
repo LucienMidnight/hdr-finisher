@@ -1339,6 +1339,14 @@ for (const route of ["foreground", "scope", "navigation"]) {
     preview.roiRegionFor = () => null;
     preview.prefetchZoomMasks = () => {};
     const options = { nativeGeometryViewport: true, isCurrent: () => true };
+    const originalFrame = preview.renderToFrame.bind(preview);
+    preview.renderToFrame = async (...args) => {
+      if (!args.at(-1).backgroundUnderlayer) return originalFrame(...args);
+      preview.activeRenderCount++;
+      seen.push(["waiting", preview.activeRenderCount]);
+      try { return await preview.waitForUnderlayerPreparation(neverPrepare, controller.signal); }
+      finally { preview.activeRenderCount--; }
+    };
     const background = preview.render("session", "hdr", { hdr: { film_look: { film_stock: "waiting" } } }, null,
       1600, [], 0, null, 203, null, { ...options, backgroundUnderlayer: true,
         cancelUnderlayer: () => controller.abort(), signal: controller.signal });
@@ -1352,6 +1360,7 @@ for (const route of ["foreground", "scope", "navigation"]) {
     await rejected;
     assert.equal(preview.activeRenderCount, 0);
     const foregroundRefusal = preview.lastRenderRefusal;
+    preview.renderToFrame = originalFrame;
     await preview.render("", "hdr", {}, null, 1600, [], 0, null, 203, null, { backgroundUnderlayer: true });
     assert.equal(preview.lastRenderRefusal, foregroundRefusal);
   });

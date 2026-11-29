@@ -39,6 +39,7 @@ test("a cached Clean Grain patch covers a return to zoom, but not a different vi
     nativeGeometryOutputRect: () => visible, HDRGrainRoute,
     window: { HDRViewportRequest: require("../frontend/viewport-request").HDRViewportRequest },
     applyZoomGeometry: () => { layouts++; context.syncSharpPatchVisibility("hdr"); },
+    currentWholeFrameKey: () => String(versions.hdr),
   });
   vm.runInContext(declarations("cleanGrainLayerIdentity", "cacheCleanGrainLayer",
     "drawCleanGrainLayer", "adoptCachedCleanGrainPatch", "sharpPatchCoversViewport",
@@ -47,7 +48,7 @@ test("a cached Clean Grain patch covers a return to zoom, but not a different vi
   const first = { key, element: element(), renderer, region: accepted, entry: {} };
   const second = { key, element: element(), renderer, region: other };
   for (const layer of [first, second]) renderer.gradeCanvasSwaps.set(layer.element, layer.element);
-  Object.assign(base, { hdrWholeFrame: { sessionId: "photo", lane: "hdr", geometrySignature: "{}" }, hdrSharpLayers: [first, second], hdrSharpDetail: second, hdrFrameRegion: other });
+  Object.assign(base, { hdrWholeFrame: { key: "1", sessionId: "photo", lane: "hdr", geometrySignature: "{}" }, hdrSharpLayers: [first, second], hdrSharpDetail: second, hdrFrameRegion: other });
   assert.equal(context.adoptCachedCleanGrainPatch("hdr"), true);
   assert.equal(base.hdrSharpDetail, first);
   assert.equal(base.hdrFrameRegion, accepted);
@@ -485,7 +486,9 @@ for (const method of ["standard", "clean_grain"]) {
     assert.equal(await context.renderGpuDraftInner("hdr", { longEdge: 5202, viewport: previous }), true);
     assert.equal(underlayerDraws, 1);
     assert.deepEqual(detailBeforeReplacement, { target: detail, region: previous, width: previous.width, hidden: false });
-    assert.equal(canvas.hdrFrameRegion, next);
+    const { gradeKey, ...bounds } = canvas.hdrFrameRegion;
+    assert.equal(gradeKey, context.currentWholeFrameKey("hdr"));
+    assert.deepEqual({ ...bounds }, next);
   });
 }
 
@@ -588,9 +591,11 @@ async function checkGeometryPatchOrder(scenario) {
     acceptPresentation: () => { state.acceptedPresentation = { lane, generation: 2, exact: true, geometrySignature: signature }; },
     refinementProxyLongEdge: () => 5202, displayedLongEdge: () => 5202,
     renderReadouts: noop, hidePreviewMessage: noop, requestAnimationFrame: callback => animationFrames.push(callback), setZoomMode: noop,
-    cpuMicroPreviewSelected: () => false,
+    cpuMicroPreviewSelected: () => false, holdUncoveredGradePan: () => false, rememberZoomScroll: noop,
+    holdZoomForWholePicture: () => false,
   });
   vm.runInContext(frontendSource("preview-pipeline.js"), context);
+  context.denoiseUnderlayerEdge = () => 1600;
   context.visibleOutputRect = () => visible;
   state.renderCoordinator = new HDRRenderCoordinator({ sessionId: "photo", activeLane: lane,
     dispatch: request => context.renderGpuDraftInner(request.lane, request) });
@@ -613,14 +618,16 @@ async function checkGeometryPatchOrder(scenario) {
   if (submitted && pending) assert.deepEqual(handoffState, { ...newFrame, base: null, baseWidth: 1 });
   assert.equal(Boolean(canvas.hdrFrameRegion?.nativeGeometryViewport), submitted);
   if (submitted) assert.equal(canvas.width, 1, "the old underlayer retires at the sharp handoff");
-  if (scenario === "scopes busy before submit") state.zoomScopeTimer = 1;
+  if (scenario === "scopes busy before submit") state.scopeRequestInFlight = true;
   while (animationFrames.length) void animationFrames.shift()(0);
   if (scenario === "scopes busy before submit") {
     assert.deepEqual(drawn, ["detail", "presented"]);
     assert.equal(idleTimers.length, 1);
-    state.zoomScopeTimer = null;
     void idleTimers.shift()();
+    assert.deepEqual(drawn, ["detail", "presented"]);
+    state.scopeRequestInFlight = null;
   }
+  if (idleTimers.length) void idleTimers.shift()();
   await new Promise(resolve => setImmediate(resolve));
   if (!submitted || cropped) {
     assert.ok(!drawn.includes("underlayer 1600"));

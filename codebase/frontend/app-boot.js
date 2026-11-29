@@ -216,7 +216,10 @@ function initializePreviewScheduler() {
   if (!window.HDRPreviewScheduler) return;
   state.previewScheduler = new window.HDRPreviewScheduler({
     highQuality: () => previewNeedsRefinement(),
-    onInteractionStart: control => window.HDRGradeGesture?.beginSlider(control),
+    onInteractionStart: control => {
+      cancelGeometryUnderlayer();
+      window.HDRGradeGesture?.beginSlider(control);
+    },
     onInteractionEnd: outcome => window.HDRGradeGesture?.endSlider(outcome),
     onFrame: async (task) => {
       if (state.localMaskDraftDirty) return false;

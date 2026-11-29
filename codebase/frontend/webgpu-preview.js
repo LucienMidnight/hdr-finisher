@@ -6045,7 +6045,8 @@
       // Physical paper/scan variants must arrive before this recipe is drawn.
       const filmBranch = adjustments[lane === "sdr" && adjustments.sdr.linked_to_hdr ? "hdr" : lane];
       const stocks = window.HDRFilmStocks;
-      if (!liveScopeProxy && await this.waitForUnderlayerPreparation(stocks?.prepare(filmBranch), backgroundSignal) === false) {
+      if (backgroundUnderlayer && stocks?.resident?.(filmBranch) === false) return refuse("resident-film-stock-unavailable");
+      if (!backgroundUnderlayer && !liveScopeProxy && await this.waitForUnderlayerPreparation(stocks?.prepare(filmBranch), backgroundSignal) === false) {
         return refuse("film-stock-unavailable");
       }
       if (resourceGeneration !== this.resourceGeneration || serial !== this.renderSerials.get(canvas)
@@ -6065,7 +6066,7 @@
         && !this.adaptiveDenoiseSelected()
         && this.denoiseSourceSelector?.original?.longEdge === longEdge
         && this.denoiseSourceSelector?.original?.sourceIdentity === sourceIdentity;
-      const region = denoiseAtScale ? null : this.roiRegionFor(
+      const region = denoiseAtScale || backgroundUnderlayer ? null : this.roiRegionFor(
         canvas, context, sessionId, lane, adjustments, sourceSize, referenceWhiteNits, sourceOptions, activeLocals, longEdge,
       );
       // Native background measurement used to warm these preview bitmaps.
@@ -6087,9 +6088,11 @@
         if (!currentRender()) return refuse("superseded-before-proxy");
         if (!fits) return refuse("app-memory-ceiling");
       }
-      this.prefetchZoomMasks(canvas, sessionId, activeLocals, editRevision, geometrySignature, sourceOptions, serial, longEdge, coarseFetchSignal);
+      if (!backgroundUnderlayer) this.prefetchZoomMasks(canvas, sessionId, activeLocals, editRevision, geometrySignature, sourceOptions, serial, longEdge, coarseFetchSignal);
       const sourceStartedAt = performance.now();
-      const loadSource = (region, requireRegion = false) => this.loadProxy(
+      const loadSource = (region, requireRegion = false) => backgroundUnderlayer
+        ? this.proxies.get(`${sessionId}:${sourceLane}:${longEdge}:${geometrySignature}:${sourceIdentity}`)
+        : this.loadProxy(
         sessionId,
         sourceLane,
         longEdge,
@@ -6130,7 +6133,7 @@
         || serial !== this.renderSerials.get(canvas)
         || sourceOptions?.isCurrent?.() === false) return refuse("superseded-before-proxy");
       if (!proxy) return refuse(requireRegion ? "required-source-region-unavailable" : "superseded-before-proxy");
-      let sourceProxy = this.selectedDenoiseSource(proxy);
+      let sourceProxy = backgroundUnderlayer ? proxy : this.selectedDenoiseSource(proxy);
       // Export's Match analysis reads the source as decoded, not a reconstruction.
       // So does the Before view, which shows the picture without Denoise.
       if (sourceOptions?.frameAnchor || sourceOptions?.originalSource) sourceProxy = proxy;
@@ -6168,7 +6171,11 @@
       const releaseGradeScratch = this.committedGradeScratch(sourceOptions, params, activeLocals, lane,
         globalBandReads, localDetailActive, spatialActive);
       const retainedIntermediate = this.intermediates.get(canvas);
-      const lensGlowCache = !releaseGradeScratch?.spatial && Boolean((retainedIntermediate?.width === proxy.width
+      if (backgroundUnderlayer && (retainedIntermediate?.width !== proxy.width
+          || retainedIntermediate?.height !== proxy.height
+          || (detailScratch && !retainedIntermediate.detailATexture)
+          || (spatialActive && !retainedIntermediate.spatialATexture))) return refuse("resident-underlayer-intermediate-unavailable");
+      const lensGlowCache = !backgroundUnderlayer && !releaseGradeScratch?.spatial && Boolean((retainedIntermediate?.width === proxy.width
           && retainedIntermediate?.height === proxy.height && retainedIntermediate?.lensGlowTexture)
         || (!sourceOptions?.delivery && !sourceOptions?.measureOnly
           && params[GPU_PARAMS.FILM_RESPONSE_ENABLED] >= 0.5 && params[GPU_PARAMS.FILM_LOOK_STRENGTH] > 0
@@ -6178,7 +6185,11 @@
       // Stale levels leave before admission, so the plan charges what the
       // device will actually hold for this render.
       if (!sourceOptions?.scopeAnalysis && !sourceOptions?.keepProxies) this.evictStaleProxies({ sessionId, lane, geometrySignature, sourceIdentity, keep: proxy.identity });
-      const cleanGrain = this.adaptiveDenoiseFor(proxy) ? this.denoiseSourceSelector.cache.grain : null;
+      const underlayerSelector = backgroundUnderlayer && !sourceOptions?.originalSource ? this.denoiseSourceSelector : null;
+      const underlayerGrain = underlayerSelector?.selected === "resolved" && underlayerSelector.cache?.grain?.gpu
+        && !underlayerSelector.cache.grain.stale
+        && underlayerSelector.cache.preparedFrame === JSON.stringify([sessionId, lane, geometrySignature, sourceIdentity]);
+      const cleanGrain = this.adaptiveDenoiseFor(proxy) || underlayerGrain ? this.denoiseSourceSelector.cache.grain : null;
       const quickCpuGrain = Boolean(cleanGrain?.token && sourceOptions?.fineGrainUnderlayer);
       const useMicro = cleanGrain?.micro && !sourceOptions?.originalSource;
       const microNative = useMicro && proxy.width === cleanGrain.width && proxy.height === cleanGrain.height;
@@ -6247,8 +6258,20 @@
       }
       const reduceGrain = !microQuick && !sourceOptions?.fineGrainUnderlayer && !sourceOptions?.originalSource
         && !sourceOptions?.delivery && !sourceOptions?.frameAnchor && !sourceOptions?.measureOnly;
-      reducedGrain = reduceGrain
-        ? await this.ensureFineGrainReduced(proxy, editRevision, currentRender, sourceOptions?.tier === "interactive", sourceOptions?.signal, sourceOptions?.action) : null;
+      if (backgroundUnderlayer && !sourceOptions?.originalSource) {
+        if (underlayerGrain) {
+          reducedGrain = this.fineGrainReduced.get(this.reducedGrainKey(proxy, underlayerSelector)) ?? null;
+          if (!reducedGrain) return refuse("resident-grain-reduction-unavailable");
+          reducedGrain = { ...proxy, ...reducedGrain, bindGroups: new Map() };
+        } else if (underlayerSelector?.selected === "resolved" && underlayerSelector.identity === proxy.identity
+            && underlayerSelector.resolvedFor === JSON.stringify(underlayerSelector.controls || {})
+            && !underlayerSelector.resolvedQuickCpuGrain && underlayerSelector.resolved) {
+          sourceProxy = underlayerSelector.resolved;
+        } else return refuse("resident-denoise-unavailable");
+      } else if (reduceGrain) {
+        reducedGrain = await this.ensureFineGrainReduced(proxy, editRevision, currentRender,
+          sourceOptions?.tier === "interactive", sourceOptions?.signal, sourceOptions?.action);
+      }
       if (!currentRender()) return refuse("superseded-before-grain-blend");
       if (reducedGrain?.cleanGrainDelta) {
         const strength = this.denoiseSourceSelector.controls.colorSplotches;
@@ -6259,7 +6282,7 @@
         && cleanGrain?.gpu && !fineGrainReduced
         && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height));
       if (fineGrainReduced && plan.decision.mode !== "tiled") sourceProxy = fineGrainReduced;
-      else if (!sourceOptions?.originalSource && plan.decision.mode !== "tiled"
+      else if (!backgroundUnderlayer && !sourceOptions?.originalSource && plan.decision.mode !== "tiled"
         && await this.ensureDenoiseResolved(proxy, currentRender, sourceOptions?.signal, quickCpuGrain)) {
         if (resourceGeneration !== this.resourceGeneration
           || serial !== this.renderSerials.get(canvas)
@@ -6280,7 +6303,10 @@
       const finishedSdrAnchor = anchor && !liveScopeProxy && lane === "sdr" && plan.decision.mode !== "tiled"
         && (sourceOptions?.tier !== "interactive" || sourceOptions?.frameAnchor || this.liveMode);
       // A live scope may borrow an automatic anchor, but never measure or record one.
-      if (liveScopeProxy || (backgroundUnderlayer && anchor && !finishedSdrAnchor)) {
+      if (backgroundUnderlayer && anchor && !finishedSdrAnchor) {
+        if (anchor.cached === undefined) return refuse("resident-highlight-anchor-unavailable");
+        params[GPU_PARAMS.HIGHLIGHT_ANCHOR] = anchor.cached;
+      } else if (liveScopeProxy) {
         params[GPU_PARAMS.HIGHLIGHT_ANCHOR] = this.borrowHighlightAnchor(anchor, lane, sourceProxy, params);
       } else if (anchor && !finishedSdrAnchor) {
         const interactive = sourceOptions?.tier === "interactive";
@@ -6311,7 +6337,9 @@
         const isMaskCurrent = () => resourceGeneration === this.resourceGeneration
           && serial === this.renderSerials.get(canvas)
           && sourceOptions?.isCurrent?.() !== false;
-        const loadedMasks = liveScopeProxy
+        if (backgroundUnderlayer && activeLocals.some(local => local.mask?.operator !== "leaf"
+          || isGpuLumaMask(local.mask))) return refuse("resident-underlayer-masks-unavailable");
+        const loadedMasks = liveScopeProxy || backgroundUnderlayer
           ? await this.loadLiveScopeMasks(activeLocals, sessionId, longEdge, editRevision, geometrySignature,
             isMaskCurrent, coarseFetchSignal, { lane, params: new Float32Array(params), proxy: sourceProxy })
           : await this.loadDirectMasks({
@@ -6484,7 +6512,7 @@
         spatialActive,
         detailScratch,
         lensGlowCache,
-        !backgroundUnderlayer,
+        true,
       );
       if (!intermediate) {
         if (backgroundUnderlayer) return refuse("underlayer-scratch-allocation-failed");
