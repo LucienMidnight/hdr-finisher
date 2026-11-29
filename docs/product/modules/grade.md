@@ -9,6 +9,10 @@ Those are separate from the Retouch and Match fixes already documented below.
 
 ## November 29: Grade reliability follow-ups
 
+Both Grade split views have a draggable divider. The arrow keys move the
+focused divider in its direction of travel. Its position carries across the
+split views for the app session. Side-by-side, Proof and exports are unchanged.
+
 Heal and Clone use the CPU by design. Grade reports a Retouch fallback only
 when the renderer gives a fallback reason, such as an Inpaint attempt that
 could not run on the GPU. Naming a repair, including undo or redo of its

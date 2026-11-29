@@ -47,7 +47,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/delivery-memory-ack.test.js | delivery idle reports await the main process collection acknowledgement | 1 | 0.0025 | unknown |  |
 | tests/delivery-settings.test.js | delivery setting saves a CPU override and can turn it off | 2 | 0.0025 | unknown |  |
 | tests/denoise-analysis-singleflight.test.js | Denoise method controls recover after a rejected save, missing GPU, or expired preparation | 8 | 0.9084 | unknown |  |
-| tests/denoise-compare-presentation.test.js | hdr standard split-vertical waits for and presents its denoised comparison | 41 | 0.8207 | unknown |  |
+| tests/denoise-compare-presentation.test.js | hdr standard split-vertical waits for and presents its denoised comparison | 42 | 0.8207 | unknown |  |
 | tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 11 | 0.0069 | unknown |  |
 | tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 21 | 1.2629 | unknown |  |
 | tests/denoise-preview-presentation.test.js | panning back reveals a covering Clean Grain picture immediately and skips a stale grade | 49 | 2.4151 | unknown |  |
@@ -82,7 +82,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/gpu-pass-layout.test.js | local and mask pass slots have one frozen position list | 7 | 0.1265 | unknown |  |
 | tests/gpu-pass-probe.test.js | GPU pass probe leaves disabled encoders untouched | 3 | 0.0072 | unknown |  |
 | tests/grade-background-pause.test.js | Grade resumes when a canvas tool consumes pointerup | 10 | 0.019 | unknown |  |
-| tests/grade-library-pictures.test.js | publication starts after saving, defers capture, and preserves release timing | 11 | 0.035 | unknown |  |
+| tests/grade-library-pictures.test.js | publication starts after saving, defers capture, and preserves release timing | 13 | 0.035 | unknown |  |
 | tests/grade-module-collapse.test.js | opening a photo closes modules and RAW settings without changing adjustments | 1 | 0.0022 | unknown |  |
 | tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 17 | 0.3822 | unknown |  |
 | tests/grade-opening.test.js | a failed http presentation POST retries without another picture and success is idempotent | 5 | 0.0094 | unknown |  |
@@ -347,8 +347,8 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_folder_commands.py | Checks library folder commands behavior and regression contracts. | 20 | 0.0592 | unknown |  |
 | tests/test_library_folder_stream.py | Folder streaming reads the index first and bounds discovery/reconciliation. | 12 | 2.3324 | unknown |  |
 | tests/test_library_gpu_raw.py | Camera RAW Library thumbnails developed on the GPU: the backend half. | 29 | 0.7311 | unknown | Conditional skip: profile is None; pytest.skip("Lensfun profile unavailable") |
-| tests/test_library_grade_pictures.py | Saved-grade hand-offs: identity, persistent pixels, and no development. | 16 | 6.9316 | unknown |  |
-| tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 24 | 47.6083 | unknown | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip(f"{capability} is not available") |
+| tests/test_library_grade_pictures.py | Saved-grade hand-offs: identity, persistent pixels, and no development. | 18 | 6.9316 | unknown |  |
+| tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 28 | 47.6083 | unknown | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip(f"{capability} is not available") |
 | tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 6 | 0.0415 | unknown |  |
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 24.733 | unknown |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 10 | 6.2582 | unknown |  |

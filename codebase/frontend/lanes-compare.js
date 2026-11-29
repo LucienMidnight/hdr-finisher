@@ -306,6 +306,7 @@ function renderCompareStatus() {
 }
 
 function bindCompareControl() {
+  bindComparisonDivider(els.previewStage);
   els.compareLayoutButtons.forEach((button) => {
     button.addEventListener("click", async () => {
       const layout = button.dataset.compareLayout;
@@ -320,6 +321,57 @@ function bindCompareControl() {
       }
       await setCompareLayout(layout);
     });
+  });
+}
+
+function bindComparisonDivider(stage) {
+  const handle = stage.querySelector(".comparison-divider");
+  let position = 50, drag = null;
+  const axis = () => {
+    const layout = stage.dataset.compareLayout;
+    return layout === "split-vertical" ? "x" : layout === "split-horizontal" ? "y" : null;
+  };
+  const moveTo = (value) => {
+    position = Math.max(5, Math.min(95, value));
+    stage.style.setProperty("--comparison-split", `${position}%`);
+    handle.setAttribute("aria-valuenow", String(Math.round(position)));
+  };
+  const coordinate = (event, direction) => direction === "x" ? event.clientX : event.clientY;
+  handle.addEventListener("pointerdown", (event) => {
+    const direction = axis();
+    if (event.button !== 0 || drag || !direction) return;
+    drag = { id: event.pointerId, direction, start: coordinate(event, direction), position };
+    handle.focus({ preventScroll: true });
+    handle.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  handle.addEventListener("pointermove", (event) => {
+    if (!drag || event.pointerId !== drag.id || axis() !== drag.direction) return;
+    const rect = stage.getBoundingClientRect();
+    const size = drag.direction === "x" ? rect.width : rect.height;
+    if (size) moveTo(drag.position + 100 * (coordinate(event, drag.direction) - drag.start) / size);
+    event.stopPropagation();
+  });
+  const finish = (event) => {
+    if (drag?.id !== event.pointerId) return;
+    drag = null;
+    if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+    event.stopPropagation();
+  };
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) handle.addEventListener(type, finish);
+  handle.addEventListener("click", (event) => event.stopPropagation());
+  handle.addEventListener("keydown", (event) => {
+    const direction = axis();
+    if (!direction) return;
+    const [decrease, increase] = direction === "x" ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
+    if (event.key === decrease) moveTo(position - 2);
+    else if (event.key === increase) moveTo(position + 2);
+    else if (event.key === "Home") moveTo(5);
+    else if (event.key === "End") moveTo(95);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
   });
 }
 
@@ -417,6 +469,8 @@ async function setCompareLayout(layout) {
 function renderCompareLayout() {
   const layout = COMPARE_LAYOUTS.has(state.compareLayout) ? state.compareLayout : "single";
   els.previewStage.dataset.compareLayout = layout;
+  els.previewStage.querySelector(".comparison-divider").setAttribute(
+    "aria-orientation", layout === "split-horizontal" ? "vertical" : "horizontal");
   els.previewSecondaryPane.setAttribute("aria-hidden", String(layout === "single"));
   els.compareLayoutButtons.forEach((button) => {
     const active = button.dataset.compareLayout === layout;

@@ -124,3 +124,54 @@ test('a settled denoised picture survives Match and all four layouts without a C
   f.finish();
   assert.equal(await stale,false,'The older fallback frame cannot publish');
 });
+
+test('Grade split divider moves only the presentation, on either axis', () => {
+  const listeners = new Map();
+  const properties = new Map();
+  const attributes = new Map();
+  let captured;
+  const handle = {
+    addEventListener(type, fn) { listeners.set(type, fn); },
+    setAttribute(key, value) { attributes.set(key, value); },
+    focus() {},
+    setPointerCapture(id) { captured = id; },
+    hasPointerCapture(id) { return captured === id; },
+    releasePointerCapture() { captured = undefined; },
+  };
+  const stage = {
+    dataset: {compareLayout:'split-vertical'},
+    style: {setProperty(name, value) { properties.set(name, value); }},
+    querySelector: () => handle,
+    getBoundingClientRect: () => ({width:500,height:250}),
+  };
+  const context = vm.createContext({});
+  vm.runInContext(declarations('bindComparisonDivider'), context);
+  context.bindComparisonDivider(stage);
+  function emit(type, args) {
+    const event = {button:0,pointerId:1,preventDefault(){this.prevented=true;},stopPropagation(){this.stopped=true;},...args};
+    listeners.get(type)(event);
+    return event;
+  }
+  assert.equal(emit('pointerdown',{clientX:252}).stopped,true);
+  assert.equal(captured,1);
+  emit('pointermove',{pointerId:2,clientX:20});
+  assert.equal(properties.size,0);
+  emit('pointermove',{clientX:352,clientY:500});
+  assert.equal(properties.get('--comparison-split'),'70%');
+  emit('pointerup',{});
+  assert.equal(captured,undefined);
+  assert.equal(emit('click',{}).stopped,true);
+  stage.dataset.compareLayout='side-horizontal';
+  assert.equal(emit('pointerdown',{clientX:140}).stopped,undefined);
+  stage.dataset.compareLayout='split-horizontal';
+  emit('pointerdown',{clientY:175});
+  emit('pointermove',{clientX:10,clientY:150});
+  assert.equal(properties.get('--comparison-split'),'60%');
+  emit('pointercancel',{});
+  assert.equal(emit('keydown',{key:'ArrowUp'}).prevented,true);
+  assert.equal(attributes.get('aria-valuenow'),'58');
+  emit('keydown',{key:'End'});
+  assert.equal(properties.get('--comparison-split'),'95%');
+  emit('keydown',{key:'Home'});
+  assert.equal(properties.get('--comparison-split'),'5%');
+});
