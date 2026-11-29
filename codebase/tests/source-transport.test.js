@@ -1644,3 +1644,33 @@ test("Micro Grain's Bayer work limit follows the padded region and device storag
   assert.equal(regionLimit(device, { width: 2048, height: 2049 }).reason, "source_too_large");
   assert.equal(regionLimit(device, { width: 8193, height: 128 }).reason, "source_too_large");
 });
+
+
+test("native Denoise fetch snaps the actual consumer before adding one source margin", () => {
+  const Preview = loadPreview(() => assert.fail("No fetch needed"), {
+    setup: context => {
+      context.HDRTone = require("../frontend/tone-engine.js");
+      vm.runInContext(frontendSource("viewport-request.js"), context);
+    },
+  });
+  const preview = new Preview(null);
+  const frame = { width: 3072, height: 2048 };
+  preview.adaptiveDenoiseSelected = () => true;
+  preview.denoiseSourceSelector = { controls: { method: "standard" }, cache: { settings: { levels: 4 } } };
+  preview.maskSourceSize = frame;
+  preview.presentationTarget = { valid: true };
+  preview.configureSurface = () => ({ format: "rgba16float", hdr: true });
+  preview.composedTileHalo = () => ({ halo: 0, detailHalo: 0, spatialHalo: 0 });
+  preview.lastPresentedFrame = { ...frame, sessionId: "session", lane: "hdr", sourceIdentity: "source",
+    geometrySignature: "{}", execution: "tiled", format: "rgba16float", workingSpace: "acescg" };
+  const viewport = { x: 512, y: 512, width: 512, height: 512 };
+  preview.tileViewportRequest = (...args) => ({ visible: viewport, halo: args.at(-1), minimumRoiFraction: 0 });
+  const getRegion = boundedPresentation => preview.roiRegionFor({}, {}, "session", "hdr", { hdr: {} },
+    frame, 203, { viewport, boundedPresentation, executionOverride: "tiled" }, [], frame.width);
+  const region = getRegion(true);
+  assert.deepEqual({ ...region, denoiseCoreCoverage: { ...region.denoiseCoreCoverage } },
+    { x: 446, y: 446, width: 644, height: 644, denoiseCoreCoverage: viewport });
+  const legacy = getRegion(false);
+  assert.equal(legacy.x, 432);
+  assert.equal(legacy.width, 672);
+});

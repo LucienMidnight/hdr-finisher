@@ -444,12 +444,14 @@ test("native Denoise cores cover overlapping consumers once, including physical 
   assert.deepEqual({ ...union.get("1536,1024") }, { x: 1536, y: 1024, width: 205, height: 181 });
   for (const core of union.values()) assert.equal(core.x % 16 + core.y % 16, 0);
 
-  // Add the source margin before snapping, then preserve that same margin
-  // beyond the actual cores. Clipped edges are never extended off the image.
-  assert.deepEqual({ ...helpers.nativeDenoiseSourceRect({ x: 282, y: 282, width: 1459, height: 923 }, frame, 106) },
+  // Unpadded consumer boundaries snap first, including a consumer exactly
+  // on core boundaries. The margin is then added once, clipped to the photo.
+  assert.deepEqual({ ...helpers.nativeDenoiseSourceRect(picture, frame, 106) },
     { x: 0, y: 0, width: 1741, height: 1205 });
-  assert.deepEqual({ ...helpers.nativeDenoiseSourceRect({ x: 530, y: 590, width: 560, height: 606 }, frame, 106) },
-    { x: 406, y: 406, width: 724, height: 799 });
+  assert.deepEqual({ ...helpers.nativeDenoiseSourceRect({ x: 512, y: 512, width: 512, height: 512 }, frame, 106) },
+    { x: 406, y: 406, width: 724, height: 724 });
+  assert.deepEqual({ ...helpers.nativeDenoiseSourceRect({ x: 513, y: 511, width: 511, height: 514 }, frame, 106) },
+    { x: 406, y: 0, width: 724, height: 1205 });
 });
 
 test("source bypass requires every ready core from the same native preparation and epoch", () => {

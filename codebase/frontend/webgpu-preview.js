@@ -46,10 +46,10 @@
 
   function nativeDenoiseSourceRect(rect, frame, margin) {
     const edge = ADAPTIVE_DENOISE_TILE;
-    const x = Math.max(0, Math.floor((rect.x + (rect.x ? margin : 0)) / edge) * edge - margin);
-    const y = Math.max(0, Math.floor((rect.y + (rect.y ? margin : 0)) / edge) * edge - margin);
-    const end = (start, size, limit) => Math.min(limit, start + size >= limit
-      ? limit : Math.ceil((start + size - margin) / edge) * edge + margin);
+    // Snap the consumer union, then fetch the source margin exactly once.
+    const x = Math.max(0, Math.floor(rect.x / edge) * edge - margin);
+    const y = Math.max(0, Math.floor(rect.y / edge) * edge - margin);
+    const end = (start, size, limit) => Math.min(limit, Math.ceil((start + size) / edge) * edge + margin);
     return { x, y, width: end(rect.x, rect.width, frame.width) - x, height: end(rect.y, rect.height, frame.height) - y };
   }
 
@@ -2658,9 +2658,11 @@
       // A mask finished in source space is not feathered on the picture.
       const pictureLumaLocals = (activeLocals || []).filter(local =>
         !this.sourceSpaceMask(sessionId, local.mask, longEdge, geometrySignature));
+      const selector = this.denoiseSourceSelector;
+      const nativeCores = this.nativeDenoiseCoreMode(sourceOptions, previousFrame, selector, longEdge);
       const halo = this.roiSourceHalo(
         lane, adjustments, previousFrame, sourceSize, surface, referenceWhiteNits, sourceOptions, activeLocals,
-        pictureLumaLocals,
+        pictureLumaLocals, nativeCores,
       );
       const request = this.tileViewportRequest(
         sessionId, lane, previousFrame, sourceSize, sourceOptions, geometrySignature, tileSize, halo,
@@ -2675,8 +2677,7 @@
       );
       if (region) {
         let denoiseCoreCoverage = null;
-        const selector = this.denoiseSourceSelector;
-        if (this.nativeDenoiseCoreMode(sourceOptions, previousFrame, selector, longEdge)) {
+        if (nativeCores) {
           const margin = ADAPTIVE_DENOISE_MARGIN + (selector.cache.grain?.gpu ? cleanGrainMargin(selector.controls) : 0);
           region = nativeDenoiseSourceRect(region, previousFrame, margin);
           denoiseCoreCoverage = nativeDenoiseCoverage(region, previousFrame);
@@ -2802,7 +2803,7 @@
      * `encodeTiledGeneration` derives after the proxy arrives.
      */
     roiSourceHalo(lane, adjustments, frame, sourceSize, surface, referenceWhiteNits, sourceOptions, activeLocals,
-      lumaLocals = activeLocals) {
+      lumaLocals = activeLocals, omitDenoiseMargin = false) {
       if (!frame?.workingSpace) return 0;
       const params = buildParams(
         lane, adjustments, frame.workingSpace, surface.hdr, referenceWhiteNits,
@@ -2823,7 +2824,7 @@
       if (halo % alignment) halo = Math.ceil(halo / alignment) * alignment;
       // Adaptive Denoise reconstructs a tile from the source around it, so the
       // region has to reach that far past every tile's halo.
-      const denoiseMargin = adaptive
+      const denoiseMargin = adaptive && !omitDenoiseMargin
         ? Math.ceil((ADAPTIVE_DENOISE_MARGIN + (selector.cache.grain?.gpu ? cleanGrainMargin(selector.controls) : 0)) / alignment) * alignment
         : 0;
       halo += denoiseMargin;
