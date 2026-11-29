@@ -321,7 +321,7 @@
       // no larger than this.
       this.maxSourceChunkBytes = 16 * 1024 * 1024;
       this.sourceTransportMetrics = null;
-      this.gestureCounters = { sourceHits: 0, reducedHits: 0, reducedMisses: 0, trims: 0, pressureEvictions: 0, tileResolves: 0 };
+      this.gestureCounters = { sourceHits: 0, reducedHits: 0, reducedMisses: 0, trims: 0, pressureEvictions: 0 };
       // Which route carries an above-budget source frame.
       // "stream" reads one chunked row-strip response through the staging ring,
       // "single" reads one prebuilt whole-frame response the same way, and
@@ -5472,6 +5472,7 @@
           if (!prepared) cleanGrainTransientTextures.push(encoded.source);
           if (!noiseView) encoder.copyTextureToTexture({ texture, origin }, { texture: graph.sourceTexture, origin }, extent);
           if (kept) encoder.copyTextureToTexture({ texture, origin }, { texture: kept.texture, origin }, extent);
+          this.denoiseCounters.resolveCalls++;
           denoiseTileResolves += 1;
           return;
         }
@@ -6227,7 +6228,6 @@
         detailBandStacks: (globalBandReads ? 1 : 0) + localBandReads.filter(Boolean).length,
         presentableGeneration: scheduler.presentableGeneration(plan), durationMs,
       };
-      if (this.gestureCounters) this.gestureCounters.tileResolves += denoiseTileResolves;
       this.recordStage("detail-cache", { ...this.tiledExecutionMetrics });
       // Likewise the diagnostics: `tiledExecutionMetrics` describes the
       // generation on screen, and a measurement pass has not put one there.

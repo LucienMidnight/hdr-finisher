@@ -823,3 +823,49 @@ test('only an unmeasured interactive picture with highlights off skips the tile 
     assert.equal(skip(picture, params, options), false, mode);
   }
 });
+
+test('gesture diagnostics count each resolve once and evaluate each zoom key once', () => {
+  let at = 0, keyReads = 0, layoutReads = 0, key = 'today';
+  const rafs = [], events = [];
+  const canvas = { width: 640, height: 480, style: {},
+    hdrWholeFrame: { key, lane: 'hdr', sessionId: 'photo', geometrySignature: 'geo', edge: 640 } };
+  const renderer = { denoiseCounters: { resolveCalls: 10 }, gestureCounters: { tileResolves: 5 } };
+  const state = { session: { session_id: 'photo' }, activeWorkflow: 'grade', currentView: 'hdr',
+    zoomPercent: 40, fitZoomPercent: 40, gpuPreview: renderer };
+  const ui = vm.createContext({ state, window: { addEventListener() {} }, els: { previewCanvas: canvas, previewDenoiseDetail: {} },
+    HDRDiagnostics: { event: (_group, name, fields) => events.push({ name, fields }) },
+    performance: { now: () => at }, requestAnimationFrame: cb => rafs.push(cb),
+    setTimeout() {}, clearTimeout() {}, pendingCustomZoom: () => null, holdingNativeDenoisePictureForFit: () => false,
+    requiredProcessingLongEdge: () => 640, geometrySignature: () => 'geo',
+    currentWholeFrameKey: () => { keyReads++; return key; },
+    sharpPatchCoversViewport: () => { layoutReads++; return true; } });
+  vm.runInContext(declarations('hasValidWholeBase'), ui);
+  vm.runInContext(frontendSource('grade-gesture-diagnostics.js'), ui);
+  const gesture = ui.window.HDRGradeGesture;
+  gesture.beginSlider('detail.texture');
+  renderer.denoiseCounters.resolveCalls += 3;
+  renderer.gestureCounters.tileResolves += 2; // two of the same resolves finished in tiles
+  gesture.endSlider();
+  assert.equal(events.shift().fields.denoise_resolves, 3);
+
+  gesture.zoomStep(100, 40, false);
+  at = 50; rafs.shift()(at);
+  assert.equal(keyReads, 1);
+  key = 'new-grade';
+  at = 250; rafs.shift()(at);
+  assert.equal(keyReads, 2);
+  let zoom = events.shift().fields;
+  assert.equal(zoom.sharp_ms, 50);
+  assert.equal(zoom.stale_frames, 1);
+  assert.equal(layoutReads, 0);
+
+  canvas.hdrFrameRegion = { gradeKey: key };
+  canvas.hdrSharpDetail = { element: {}, longEdge: 640 };
+  gesture.zoomStep(40, 100, false);
+  at = 500; rafs.shift()(at);
+  assert.equal(keyReads, 3);
+  assert.equal(layoutReads, 1);
+  zoom = events.shift().fields;
+  assert.equal(zoom.sharp_ms, 250);
+  assert.equal(zoom.stale_frames, 0);
+});
