@@ -1,4 +1,4 @@
-"""Compare finished grain statistics with the pre-F1 Poisson model.
+"""Compare the original Film Grain with the working-tree trial.
 
 Run from codebase with the venv Python. This uses flat SDR patches, not photo
 crops, to measure the grain itself after each stock's density development.
@@ -81,7 +81,7 @@ def patches(args):
                                               grain_softness=25, grain_film_type=style)
                     for tone in TONES:
                         card = np.full((n, n, 3), tone, dtype=np.float32)
-                        for label, engine in (("old", baseline), ("new", film_grain)):
+                        for label, engine in (("original", baseline), ("trial", film_grain)):
                             adjustments.film_grain = engine
                             try:
                                 variant = look.model_copy(update={"film_stock": "none"})
@@ -118,7 +118,7 @@ def main():
     parser.add_argument("--film-type", choices=("color_negative", "black_and_white"))
     parser.add_argument("--size", default=[0, 30, 50, 100], nargs="+", type=int)
     parser.add_argument("--photo", choices=tuple(FRAME_SIZES), action="append")
-    parser.add_argument("--output", type=Path, default=Path("output/f1-grain/calibration.csv"))
+    parser.add_argument("--output", type=Path, default=Path("output/original-grain-trial/calibration.csv"))
     args = parser.parse_args()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", newline="", encoding="utf-8") as stream:

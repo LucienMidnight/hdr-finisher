@@ -1,3 +1,28 @@
+## November 29: Developed Film Grain (unapproved trial)
+
+The November 28 field below looked too flat where bright and dark clouds
+meet. This trial restores individual grains that develop with exposure and
+overlap, with three dye layers in colour and one silver layer in black and
+white. Size, Amount, Softness, Chroma and the tone controls retain their
+original roles. Exact specks change in existing grades and saved test
+projects. The Mist and Print Contrast changes stay.
+
+Preview, Proof and export use one model. A drag and its settled frame at
+the same scale use the same samples. Native size uses one sample. Reduced
+views use four samples with calibrated strength. At the smallest pitch, the
+GPU uses four small neighbourhoods to bound the work. The CPU works in
+bounded bands and can stop obsolete work between and within bands.
+
+On the Windows sampling check, grain strength is within 1.1% of the native
+box average at quarter and half scale, and up to 14% stronger at 40%. At
+70%, the tested samples are 24-33% stronger. That scale is still open for
+visual review.
+
+The calibration tool now compares the working-tree trial with the original
+Poisson field and writes to a separate output folder. The November 28 results
+below are historical. Visual approval, minimum-Mac timing and release
+qualification remain open.
+
 ## November 29: Film stock preview and table recovery
 
 Focusing the same stock again or closing an untouched picker leaves the
@@ -41,8 +66,7 @@ For example, on the Canon Fit midtone swatch at Size 30, RMS in stops went
 measurements, not a claim that visible specks or colour are identical.
 `codebase/output/f1-grain/calibration.csv` contains all 1,408 paired
 comparisons, including contrast, chroma, skew and the radial frequencies.
-Reproduce with `.venv/bin/python tools/film-grain-calibration.py` from
-`codebase`.
+These figures used the November 28 version of `tools/film-grain-calibration.py`.
 
 Grain alone measured 6.7 ms at Fit on both RAWs and 2.1 ms for a native
 1024² tile. Full-size CPU export was 36–38% shorter in the measured SDR PNG
