@@ -28,6 +28,7 @@ def micro_frame(tmp_path, monkeypatch):
     path.touch()
     image = np.linspace(-0.05, 1.6, 320 * 272 * 3, dtype=np.float32).reshape(272, 320, 3)
     frame = SimpleNamespace(
+        session_id="session",
         image=image, source_path=path, raw_import_settings=RawImportSettings(),
         metadata={"raw_development": {"signed_sensor_samples": True},
                   "lens_correction": {"applied": True}, "raw_exif": {"aperture": 8.0}},

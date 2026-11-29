@@ -101,7 +101,9 @@ def test_link_survives_saved_document_roundtrip():
 
 
 def test_new_match_materializes_even_when_a_link_would_be_safe():
+    from hdr_finisher.color_context import RenderColorContext
     from hdr_finisher.sdr_match import materialize_sdr_match, _materialize_sdr_match_impl
+    from hdr_finisher.sdr_match_inputs import render_match_target
     # Neutral ramp with both body and highlights, without the inversions
     # exposed by the brighter target on the coloured fixture.
     ramp = np.linspace(.01, .17, 96, dtype=np.float32)[None, :, None]
@@ -110,7 +112,9 @@ def test_new_match_materializes_even_when_a_link_would_be_safe():
     old, reason = try_linked_match(source, a, [], None, reference_white_nits=203, source_pixel_scale=1)
     assert old is not None, reason
     result = materialize_sdr_match(source, a, [], reference_white_nits=203, source_pixel_scale=1)
-    expected = _materialize_sdr_match_impl(source, a, [], reference_white_nits=203, source_pixel_scale=1)
+    settled = render_match_target(source, a, [], 1, RenderColorContext(203))
+    expected = _materialize_sdr_match_impl(source, a, [], reference_white_nits=203, source_pixel_scale=1,
+                                           settled_hdr=settled)
     assert not result.adjustments.sdr.linked_to_hdr
     assert result.adjustments == expected.adjustments
     assert result.local_adjustments == expected.local_adjustments
