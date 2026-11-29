@@ -383,7 +383,7 @@ async function checkGeometryPatchOrder(scenario) {
   const gateStart = rendererSource.lastIndexOf("const presentation = this.presentationGate");
   const gateEnd = rendererSource.indexOf("this.configureSurface", gateStart);
   const acquireDirectPresentation = vm.runInNewContext(`(async function (canvas, proxy, sourceOptions, backgroundUnderlayer) {
-    const serial = 1, resourceGeneration = this.resourceGeneration, refuse = () => null;
+    const serial = 1, resourceGeneration = this.resourceGeneration, refuse = () => null, liveScopeProxy = false;
     ${rendererSource.slice(gateStart, gateEnd)}
     return presentation;
   })`).bind({

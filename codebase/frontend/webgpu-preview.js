@@ -605,7 +605,7 @@
         allocationBackoff: this.allocationBackoff?.reason || null,
         ...options,
       });
-      if (!options.backgroundUnderlayer) this.lastRenderPlan = plan;
+      if (!options.backgroundUnderlayer && !options.liveScopeProxy) this.lastRenderPlan = plan;
       return plan;
     }
 
@@ -880,6 +880,7 @@
       this.pipelines = new Map();
       this.surfaceKeys = new WeakMap();
       this.fineGrainResizePipelines = null;
+      this.liveScopeResize = null;
       this.cleanGrainResizePipelines = null;
       const adaptive = this.adaptiveDenoisePipelines;
       adaptive?.dummySampled.destroy();
@@ -5869,7 +5870,8 @@
     async renderToFrame(canvas, sessionId, lane, adjustments, curveSampler, longEdge, localAdjustments, editRevision, maskOverlay, referenceWhiteNits, sourceSize, sourceOptions) {
       const backgroundUnderlayer = Boolean(sourceOptions?.backgroundUnderlayer);
       const backgroundSignal = backgroundUnderlayer ? sourceOptions.signal : null;
-      const refuse = (reason) => this.refuseRender(reason, backgroundUnderlayer);
+      const liveScopeProxy = Boolean(sourceOptions?.liveScopeProxy);
+      const refuse = (reason) => this.refuseRender(reason, backgroundUnderlayer || liveScopeProxy);
       const gradeMemory = this.observeGradeMemory && !sourceOptions?.delivery && !sourceOptions?.measureOnly
         && !sourceOptions?.scopeAnalysis && !sourceOptions?.frameAnchor && !sourceOptions?.gradeLibraryPicture;
       if (!this.available || !sessionId) return refuse("unavailable-or-no-session");
@@ -5892,7 +5894,7 @@
       let draftReturned = false;
       let lensGlowKey = null;
       try {
-      if (this.deliveryActivityTimer && !backgroundUnderlayer) await this.acquireForegroundDeliveryBudget();
+      if (this.deliveryActivityTimer && !backgroundUnderlayer && !liveScopeProxy) await this.acquireForegroundDeliveryBudget();
       if (this.sessionId !== sessionId) this.resetSession(sessionId);
       if (sourceSize) this.maskSourceSize = {sessionId,...sourceSize};
       const resourceGeneration = this.resourceGeneration;
@@ -5903,7 +5905,7 @@
       // Physical paper/scan variants must arrive before this recipe is drawn.
       const filmBranch = adjustments[lane === "sdr" && adjustments.sdr.linked_to_hdr ? "hdr" : lane];
       const stocks = window.HDRFilmStocks;
-      if (await this.waitForUnderlayerPreparation(stocks?.prepare(filmBranch), backgroundSignal) === false) {
+      if (!liveScopeProxy && await this.waitForUnderlayerPreparation(stocks?.prepare(filmBranch), backgroundSignal) === false) {
         return refuse("film-stock-unavailable");
       }
       if (resourceGeneration !== this.resourceGeneration || serial !== this.renderSerials.get(canvas)
@@ -5970,7 +5972,8 @@
       );
       // The transport can fall through from a regional miss to a whole
       // upload. Do not fund that bigger allocation with the region estimate.
-      let proxy = await loadSource(region, requireRegion || Boolean(gradeMemory && region));
+      let proxy = liveScopeProxy ? sourceOptions.residentSource
+        : await loadSource(region, requireRegion || Boolean(gradeMemory && region));
       if (!proxy && gradeMemory && region && !requireRegion && currentRender()) {
         const fits = await gateSource(null);
         if (!currentRender()) return refuse("superseded-before-proxy");
@@ -6042,7 +6045,8 @@
       const microQuick = useMicro && !microNative && (sourceOptions?.microQuick || sourceOptions?.fineGrainUnderlayer
         || sourceOptions?.tier === "interactive" || sourceOptions?.measureOnly || sourceOptions?.scopeAnalysis);
       const plan = this.planRender(proxy.width, proxy.height, {
-        executionOverride: microNative ? "tiled" : this.executionOverrideFor(sourceOptions),
+        executionOverride: liveScopeProxy ? null : microNative ? "tiled" : this.executionOverrideFor(sourceOptions),
+        liveScopeProxy,
         // A region proxy covers only the visible area; if Direct is admitted
         // the whole frame is loaded below, so admission charges it now.
         pendingSourceBytes: proxy.region ? proxy.width * proxy.height * (proxy.pixelFormat === "rgba16float" ? 8 : 16) : 0,
@@ -6061,7 +6065,7 @@
         hslSelectionChannels: this.hslSelectionTemplate ? this.hslSelectionChannels(params).length : 0,
         backgroundUnderlayer,
       });
-      if (backgroundUnderlayer && plan.decision.mode !== "direct") return null;
+      if ((backgroundUnderlayer || liveScopeProxy) && plan.decision.mode !== "direct") return null;
       // A region source belongs to the tiled route. When admission chooses
       // Direct for a viewport request, Direct executes every active node over
       // the whole frame, so it needs the whole-frame source: load it here.
@@ -6131,7 +6135,13 @@
       // after the reduction lands, rather than an await inside the render.
       // Show noise never reaches the output mapping, so it has no peak to anchor.
       const noiseView = Boolean(sourceOptions?.noiseView);
-      const anchor = noiseView ? null : this.highlightAnchorRequest(lane, adjustments, sourceProxy, params, localAdjustments);
+      // A live scope may borrow an anchor, but must never schedule or record one.
+      if (liveScopeProxy) {
+        const carried = this.carriedHighlightAnchor(lane, sourceProxy, params);
+        if (carried != null) params[GPU_PARAMS.HIGHLIGHT_ANCHOR] = carried;
+      }
+      const anchor = noiseView || liveScopeProxy ? null
+        : this.highlightAnchorRequest(lane, adjustments, sourceProxy, params, localAdjustments);
       const finishedSdrAnchor = anchor && lane === "sdr" && plan.decision.mode !== "tiled"
         && (sourceOptions?.tier !== "interactive" || sourceOptions?.frameAnchor || this.liveMode);
       if (backgroundUnderlayer && anchor && !finishedSdrAnchor) {
@@ -6162,11 +6172,14 @@
       // skips this entirely: it carries bounded per-tile masks instead.
       if (plan.decision.mode !== "tiled") {
         if (!sourceOptions?.measureOnly) this.maskUseSerial += 1;
-        this.markResidentMaskFrame(sessionId, activeLocals, longEdge, geometrySignature);
+        if (!liveScopeProxy) this.markResidentMaskFrame(sessionId, activeLocals, longEdge, geometrySignature);
         const isMaskCurrent = () => resourceGeneration === this.resourceGeneration
           && serial === this.renderSerials.get(canvas)
           && sourceOptions?.isCurrent?.() !== false;
-        const loadedMasks = await this.loadDirectMasks({
+        const loadedMasks = liveScopeProxy
+          ? await this.loadLiveScopeMasks(activeLocals, sessionId, longEdge, editRevision, geometrySignature,
+            isMaskCurrent, coarseFetchSignal, { lane, params: new Float32Array(params), proxy: sourceProxy })
+          : await this.loadDirectMasks({
           generation: `${sessionId}:${lane}:${longEdge}:${geometrySignature}:${Number(sourceOptions?.applicationGeneration ?? 0)}:${serial}`,
           sessionId,
           activeLocals,
@@ -6324,6 +6337,7 @@
         this.retireInactiveGradeScratch(releaseGradeScratch, currentRender);
         return { ...tiled, approximate: tiled.approximate || approximateDenoise, sourceSerial: serial, processedLongEdge: proxy.longEdge };
       }
+      if (liveScopeProxy && !currentRender()) return refuse("superseded-before-scope-encode");
       const intermediate = this.ensureIntermediate(
         canvas,
         proxy.width,
@@ -6646,7 +6660,14 @@
       // only part that takes the gate. The intermediate graph, the bind groups
       // and the whole command encoder are ready before the frame is replaced,
       // and a superseded generation refuses here without clearing it.
-      const presentation = this.presentationGate
+      // This private canvas has no foreground presentation to serialize with.
+      // Keep the scope's buffer writes and submission in one turn.
+      if (liveScopeProxy) {
+        if (!currentRender()) return refuse("superseded-before-scope-submit");
+        if (canvas.width !== proxy.width) canvas.width = proxy.width;
+        if (canvas.height !== proxy.height) canvas.height = proxy.height;
+      }
+      const presentation = this.presentationGate && !liveScopeProxy
         ? await this.presentationGate.acquire(
           canvas,
           () => serial === this.renderSerials.get(canvas)
@@ -9282,6 +9303,146 @@
       for (const texture of Object.values(selector.cache?.adaptiveScratch?.textures || {})) texture.destroy();
     }
 
+    // Use a little source mip already on the device, even when the picture
+    // on screen is only a region. Never download a new level to feed a drag.
+    liveScopeSource(sessionId, lane, longEdge, geometrySignature, sourceIdentity) {
+      const key = `${sessionId}:${lane}:${longEdge}:${geometrySignature}:${sourceIdentity}`;
+      const resident = this.proxies.get(key);
+      if (resident) return resident;
+      const source = [...this.proxies.values()].filter(proxy => !proxy.region
+        && proxy.sessionId === sessionId && proxy.lane === lane
+        && proxy.geometrySignature === geometrySignature && proxy.sourceIdentity === sourceIdentity
+        && !proxy.identity.includes(":analysis:"))
+        .sort((a, b) => Math.abs(Math.log(a.longEdge / longEdge)) - Math.abs(Math.log(b.longEdge / longEdge)))[0];
+      if (!source) return null;
+      const liveKey = `${key}:analysis:live-scope`;
+      const cached = this.proxies.get(liveKey);
+      if (cached && cached.sourceEpoch === source.sourceEpoch) return cached;
+      if (cached) this.evictGpuCacheEntry("source-proxy", liveKey);
+      const ratio = Math.min(1, longEdge / source.longEdge);
+      const width = Math.max(1, Math.round(source.width * ratio));
+      const height = Math.max(1, Math.round(source.height * ratio));
+      // This is opportunistic work. Never evict a foreground resource to
+      // fund it. Leave slack for graph, swap, local masks and readback.
+      const memory = this.grainMemorySnapshot();
+      const headroom = memory.reservation_limit_bytes - Math.max(memory.resident_bytes, memory.allocator_bytes);
+      const growth = width * height * 96;
+      if (growth > headroom || (memory.app_headroom_bytes != null && growth > memory.app_headroom_bytes)) return null;
+      if (this.liveScopeResize?.device !== this.device) {
+        const module = this.device.createShaderModule({code: `
+          @group(0) @binding(0) var inputPhoto: texture_2d<f32>;
+          @group(0) @binding(1) var outputPhoto: texture_storage_2d<rgba16float, write>;
+          @compute @workgroup_size(8, 8)
+          fn main(@builtin(global_invocation_id) id: vec3u) {
+            let size = textureDimensions(outputPhoto);
+            if (any(id.xy >= size)) { return; }
+            let extent = textureDimensions(inputPhoto);
+            let stride = vec2f(extent) / vec2f(size);
+            var value = vec4f(0);
+            for (var y = 0; y < 4; y++) {
+              for (var x = 0; x < 4; x++) {
+                let uv = (vec2f(id.xy) + (vec2f(f32(x), f32(y)) + 0.5) / 4.0) * stride;
+                value += textureLoad(inputPhoto, min(vec2i(uv), vec2i(extent) - 1), 0);
+              }
+            }
+            textureStore(outputPhoto, vec2i(id.xy), value / 16.0);
+          }
+        `});
+        const layout = this.device.createBindGroupLayout({entries: [
+          {binding: 0, visibility: GPUShaderStage.COMPUTE, texture: {sampleType: "unfilterable-float"}},
+          {binding: 1, visibility: GPUShaderStage.COMPUTE, storageTexture: {format: "rgba16float"}},
+        ]});
+        const pipeline = this.device.createComputePipeline({
+          layout: this.device.createPipelineLayout({bindGroupLayouts: [layout]}), compute: {module, entryPoint: "main"},
+        });
+        this.liveScopeResize = {device: this.device, pipeline, layout};
+      }
+      const {pipeline, layout} = this.liveScopeResize;
+      const texture = this.device.createTexture({label: "Live scope source", size: [width, height],
+        format: "rgba16float", usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING});
+      try {
+        const encoder = this.device.createCommandEncoder();
+        const pass = encoder.beginComputePass();
+        pass.setPipeline(pipeline);
+        pass.setBindGroup(0, this.device.createBindGroup({layout, entries: [
+          {binding: 0, resource: source.texture.createView()}, {binding: 1, resource: texture.createView()},
+        ]}));
+        pass.dispatchWorkgroups(Math.ceil(width / 8), Math.ceil(height / 8));
+        pass.end();
+        this.device.queue.submit([encoder.finish()]);
+      } catch (error) {
+        texture.destroy();
+        throw error;
+      }
+      const proxy = {sessionId, lane, longEdge, geometrySignature, sourceIdentity, identity: liveKey,
+        texture, width, height, workingSpace: source.workingSpace, pixelFormat: "rgba16float",
+        sourceEpoch: source.sourceEpoch, byteSize: width * height * 8, bindGroups: new Map()};
+      this.proxies.set(liveKey, proxy);
+      this.recordAllocation("source-proxy", proxy.byteSize, {width, height, lane, longEdge, purpose: "live-scope"});
+      return proxy;
+    }
+
+    async loadLiveScopeMasks(activeLocals, sessionId, edge, revision, geometry, current, signal, hue) {
+      const results = [];
+      for (const local of activeLocals) {
+        if (!current()) break;
+        results.push(local.mask?.operator === "leaf"
+          ? await this.loadLiveScopeMaskLeaf(sessionId, local, local.mask, edge, revision, geometry, current, signal, hue)
+          : await this.loadGpuMaskGraph(sessionId, local, edge, revision, geometry, current, signal,
+            false, null, hue, undefined, true));
+      }
+      return {results, current: current() && results.length === activeLocals.length};
+    }
+
+    async loadLiveScopeMaskLeaf(sessionId, local, mask, edge, revision, geometry, current, signal, hue) {
+      if (!current()) return null;
+      if (mask.leaf?.type === "hue_range") return this.loadGpuHueLeaf(sessionId, mask, hue, edge, current, null, true);
+      if (isGpuLumaMask(mask)) {
+        const sceneSource = this.liveScopeSource(sessionId, "hdr", edge, geometry, "source");
+        return sceneSource ? this.loadGpuLumaMask(sessionId, {...local, mask}, edge, revision, geometry,
+          current, signal, true, sceneSource, ":analysis:live-scope") : null;
+      }
+      const analytic = this.gpuAnalyticMasksEnabled
+        ? this.loadGpuAnalyticLeaf(sessionId, mask, edge, geometry, current) : null;
+      if (analytic) return analytic;
+      // A bitmap can require backend qualification (including GPU brushes).
+      // A miss skips this scope rather than showing a grade without its local.
+      const key = `${sessionId}:${edge}:${geometry}`;
+      const signature = gpuMaskIdentity(mask);
+      return this.localMasks.get(`${key}:gpu-brush:${signature}`)
+        || this.localMasks.get(`${key}:cpu-spatial-leaf:${signature}`) || null;
+    }
+
+    async renderLiveScopeProxy(sessionId, lane, adjustments, curveSampler, longEdge, locals, revision, white, sourceSize, options) {
+      if (this.scopeProxyFlight || this.activeRenderCount || this.activeScopeCount
+        || this.geometryUnderlayerRender || this.denoiseRetirement || this.deliveryWaitingCount
+        || this.sessionId !== sessionId || !options.isCurrent() || !options.canRender()) return null;
+      const geometry = JSON.stringify(adjustments.shared?.geometry || {});
+      const proxy = this.liveScopeSource(sessionId, lane, longEdge, geometry, options.identity);
+      if (!proxy) return null;
+      const canvas = this.liveScopeAnalysisCanvas ||= document.createElement("canvas");
+      clearTimeout(this.liveScopeIdleTimer);
+      // Retire the drag's private source levels and graph after idle.
+      // Shared source levels, masks and readback keep the normal cache rules.
+      this.liveScopeIdleTimer = setTimeout(() => {
+        if (canvas !== this.liveScopeAnalysisCanvas) return;
+        this.liveScopeAnalysisCanvas = null;
+        for (const key of this.proxies.keys()) {
+          if (key.endsWith(":analysis:live-scope")) this.evictGpuCacheEntry("source-proxy", key);
+        }
+        const engine = this.hslSelectionEngines.get(canvas)?.direct;
+        this.hslSelectionEngines.delete(canvas);
+        if (engine) this.retireHslSelectionEngine(engine);
+        this.releaseGradeGrainSurface(canvas);
+      }, 1000);
+      return this.renderScopeProxyFrame(sessionId, lane, adjustments, curveSampler, longEdge, locals,
+        revision, white, sourceSize, {
+          ...options, liveScopeProxy: true, tier: "interactive",
+          originalSource: true, residentSource: proxy, cancelCoarseFetches: true,
+          isCurrent: () => options.isCurrent() && options.canRender() && this.activeRenderCount <= 1,
+        });
+    }
+
     async renderScopeProxy(...args) {
       while(this.scopeProxyFlight)await this.scopeProxyFlight.catch(()=>{});
       const options=args[9];
@@ -9293,9 +9454,12 @@
     }
 
     async renderScopeProxyFrame(sessionId, lane, adjustments, curveSampler, longEdge, locals, revision, white, sourceSize, options) {
-      this.scopeAnalysisCanvas ||= document.createElement("canvas");
-      const canvas = this.scopeAnalysisCanvas;
-      const rendered = await this.renderTo(canvas, sessionId, lane, adjustments, curveSampler,
+      const canvas = options?.liveScopeProxy ? this.liveScopeAnalysisCanvas
+        : (this.scopeAnalysisCanvas ||= document.createElement("canvas"));
+      // The live caller has already checked for competing work. Do not take
+      // renderTo's waiting path or cancel geometry work for the private pass.
+      const draw = options?.liveScopeProxy ? this.renderToFrame : this.renderTo;
+      const rendered = await draw.call(this, canvas, sessionId, lane, adjustments, curveSampler,
         Math.max(1, Math.min(1600, longEdge)), locals, revision, null, white, sourceSize,
         { ...options, measureOnly: true, scopeAnalysis: true });
       // A whole-picture scope cannot sample a viewport-only retained target.
@@ -10768,12 +10932,14 @@
       sourceOverride = null,
       hue = null,
       retainMask,
+      liveScopeProxy = false,
     ) {
       const startedAt = performance.now();
       const layoutIdentity = gpuMaskGraphLayoutIdentity(local.mask);
       const hueIdentity = maskHasHueLeaf(local.mask) ? (hue ? this.hueContextIdentity(hue, sourceOverride || hue.proxy) : "cpu") : "";
       const key = `${sessionId}:${local.id}:${longEdge}:${geometrySignature}:gpu-mask-graph:${layoutIdentity}`
-        + (sourceOverride?.region ? `:region:${JSON.stringify(sourceOverride.region)}` : "") + (hueIdentity ? `:hue:${hue?.lane}` : "");
+        + (sourceOverride?.region ? `:region:${JSON.stringify(sourceOverride.region)}` : "") + (hueIdentity ? `:hue:${hue?.lane}` : "")
+        + (liveScopeProxy ? ":analysis:live-scope" : "");
       let entry = this.localMasks.get(key);
       const influenceIdentity = JSON.stringify(gpuMaskRenderPayload(local.mask)) + hueIdentity;
       if (entry?.influenceIdentity === influenceIdentity) {
@@ -10785,6 +10951,11 @@
 
       const resolveNode = async (expression, path) => {
         if (expression.operator === "leaf") {
+          if (liveScopeProxy) {
+            const leafEntry = await this.loadLiveScopeMaskLeaf(sessionId, local, expression, longEdge,
+              editRevision, geometrySignature, isCurrent, signal, hue);
+            return leafEntry ? { expression, leafEntry, children: [] } : null;
+          }
           if (hue && expression.leaf?.type === "hue_range") {
             const leafEntry = await this.loadGpuHueLeaf(sessionId, expression, hue, longEdge, isCurrent, sourceOverride, !remember);
             return leafEntry ? { expression, leafEntry, children: [] } : null;
@@ -10896,8 +11067,9 @@
     async loadSceneLuminance(
       sessionId, longEdge, editRevision, geometrySignature, isCurrent = () => true, signal = undefined,
       sourceOverride = null,
+      analysisIdentity = "",
     ) {
-      const regionIdentity = sourceOverride?.region ? `:region:${JSON.stringify(sourceOverride.region)}` : "";
+      const regionIdentity = sourceOverride?.region ? `:region:${JSON.stringify(sourceOverride.region)}` : analysisIdentity;
       const key = `${sessionId}:${longEdge}:${geometrySignature}${regionIdentity}`;
       const cached = this.sceneLuminance.get(key);
       if (cached) return { ...cached, created: false };
@@ -10947,10 +11119,11 @@
       sessionId, local, longEdge, editRevision, geometrySignature, isCurrent = () => true, signal = undefined,
       editingMeasurement = false,
       sourceOverride = null,
+      analysisIdentity = "",
     ) {
       const startedAt = performance.now();
       const scene = await this.loadSceneLuminance(
-        sessionId, longEdge, editRevision, geometrySignature, isCurrent, signal, sourceOverride,
+        sessionId, longEdge, editRevision, geometrySignature, isCurrent, signal, sourceOverride, analysisIdentity,
       );
       if (!scene || signal?.aborted || !isCurrent()) return null;
       // Different locals may share range stops but have different feathers.

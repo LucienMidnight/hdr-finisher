@@ -283,10 +283,6 @@ function initializePreviewScheduler() {
       // runs beside them rather than inside this callback so an overlay render
       // never delays or inflates the scope pass.
       if (task.lane === state.currentView) requestLiveOverlay(task.tier);
-      // Tiled previews get a whole-picture scope proxy at settle. An
-      // interactive request before the frame arrives would also ask for a
-      // settled proxy on presentation, racing the scheduler's settled scope.
-      if (task.tier === "interactive" && interactiveDraftGuaranteedTiled(task.lane)) return false;
       return refreshScopes(scopeLongEdge(task.tier), {
         tier: task.tier,
         generation: task.scopeGeneration,
