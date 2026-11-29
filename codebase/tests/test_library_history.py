@@ -15,6 +15,7 @@ def test_session_start_is_first_change_and_survives_restart_without_autosaving(s
     default = deepcopy(grades._get(str(photo))["default"])
     edit(store, session, 1)
     edit(store, session, 2)
+    grades.wait_session(str(session.session_id))
     assert not Path(str(photo)+".hdrf").exists()
     assert grades._get(str(photo))["session_start"] == default
     restarted = LibraryGrades(LibraryMarks(marks.database.parent), SessionStore())

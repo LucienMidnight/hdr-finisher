@@ -78,7 +78,9 @@ def test_webgpu_pipeline_preserves_cpu_section_order_and_lane_specific_exposure_
     # ringing instead of picture.
     assert "const SHARPEN_HALO_ALLOWANCE_EV: f32 = 0.25;" in shader
     assert "const DETAIL_LUMA_FLOOR: f32 = 0.0001;" in shader
-    assert shader.count("min(0.12 * (extrema.y - extrema.x), SHARPEN_HALO_ALLOWANCE_EV)") == 2
+    # Global and Local Sharpen share the one bounded function.
+    assert shader.count("min(0.12 * (extrema.y - extrema.x), SHARPEN_HALO_ALLOWANCE_EV)") == 1
+    assert shader.count("= applyDetailSharpen(coordinate, adjusted, edge,") == 2
     assert "0.12 * (extrema.y - extrema.x);" not in shader
     assert "let y = max(select(lumaSrgb(input), lumaAces(input), p[0] > 0.5), 0.0)" in shader
     assert "if (value <= 0.18) { return 0.5 * pow(value / 0.18, 1.0 / log(100.0)); }" in shader

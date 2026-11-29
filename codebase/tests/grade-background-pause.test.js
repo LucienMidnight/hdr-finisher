@@ -99,19 +99,19 @@ test("Grade shows Saving until the newest ticket is durable", async () => {
   const label = () => nodes.get("grade-save-state").textContent;
   assert.equal(label(), "All changes saved");
   const editApplied = saving.queueing("one");
-  assert.equal(label(), "Saving?");
+  assert.equal(label(), "Saving…");
   saving.trackRecovery("one", {recovery_ticket: 1, recovery_durable: false});
   editApplied();
   saving.trackRecovery("one", {recovery_ticket: 2, recovery_durable: false});
   saving.trackRecovery("one", {recovery_ticket: 1, recovery_durable: true});
   saving.trackRecovery("other", {recovery_ticket: 3, recovery_durable: true});
-  assert.equal(label(), "Saving?");
+  assert.equal(label(), "Saving…");
   saving.trackRecovery("one", {recovery_ticket: 2, recovery_durable: true});
   saving.trackRecovery("one", {recovery_ticket: 2, recovery_durable: false});
   assert.equal(label(), "All changes saved");
 });
 
-for (const transition of ["leaving Grade", "opening another photo", "closing the app"]) {
+for (const transition of ["opening another photo", "closing the app"]) {
   test(transition + " waits for recovery and stops on a write error", async () => {
     const {c} = harness();
     const session = {session_id: "one", source: {filename: "photo.png"}};
@@ -134,7 +134,7 @@ for (const transition of ["leaving Grade", "opening another photo", "closing the
     await saving.open(session);
     saving.trackRecovery("one", {recovery_ticket: 1, recovery_durable: false});
     let finished = false;
-    const leave = (transition === "leaving Grade" ? saving.beforeLeavingGrade() : saving.leave(transition))
+    const leave = saving.leave(transition)
       .then(allowed => { finished = true; return allowed; });
     await started;
     assert.equal(finished, false);

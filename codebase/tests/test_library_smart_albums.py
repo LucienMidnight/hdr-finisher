@@ -113,7 +113,7 @@ def test_rebuild_candidates_from_saved_settings_after_database_loss(setup,tmp_pa
     saved(setup)
     preference=SimpleNamespace(preferences_path=tmp_path/"preferences.json",_state=RLock())
     service=SmartAlbums(marks,preference);create(service,name="Edited",filters={"rules":[{"field":"state","value":"edited"}]})
-    before=service.list();marks.database.unlink()
+    before=service.list();grades.recovery.close();marks.database.unlink()
     rebuilt=LibraryMarks(marks.database.parent);LibraryGrades(rebuilt,store);LibraryCopies(rebuilt)
     rebuilt.read([photo])
     db=rebuilt._connect()

@@ -187,6 +187,8 @@ def startup_imports():
 class MarksLock:
     """RLock with the outer owner's call site, including unlabelled callers."""
     def __init__(self):
+        # Lock order: marks, then the session lock. Never take marks while
+        # holding the session lock; an edit must not wait for Library work.
         # Serialize whole-record database updates with the recovery writer,
         # which owns only this lane and never takes the marks lock.
         self.database_lane = RLock()

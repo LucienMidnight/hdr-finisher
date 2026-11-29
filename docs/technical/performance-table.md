@@ -8760,3 +8760,16 @@ measured median 451.31 ms before and 469.40 ms after over five paired samples
 inside the existing 5% comparison band; no speedup or whole-app latency claim.
 Other reviewers and Steve's app were running on the PC. This is an allocation
 cleanup and CPU diagnostic, not a new timing baseline or GPU qualification.
+
+## November 29, 2026 ? Grade edit recovery and Library publication
+
+On the Windows PC, the DSC05622.ARW session recorded one 47.86 s Library
+lock hold in edit recovery, followed by 2.66 s, 3.66 s and about 4.1 s. The
+Denoise redraw itself was about 0.3 s. One event-loop lag sample reached 3.82 s.
+The E fix keeps the recovery commit before acknowledgement. It removes the
+edit's status lookup and avoids the duplicate recovery write on autosave
+when the exact acknowledged document is already safe, leaving one SQLite
+write transaction instead of two in that case. A stalled-commit test confirms
+that the remaining durability wait is still present. A simulated slow
+Library settings read no longer blocks the next Grade edit. No comparable
+app-session timing was run, so there is no after figure for the 47.86 s stall.

@@ -148,8 +148,13 @@ async function ejectCurrentSession() {
   if (activeJobId) await projectIo.cancelImportJob(fetch, activeJobId).catch(() => null);
   await state.byteUploadQueue.catch(() => null);
   if (generation !== state.importGeneration) return;
-  await projectIo.ejectCurrentSession(fetch).catch(() => null);
-  clearCurrentSessionView();
+  try {
+    const response = await projectIo.ejectCurrentSession(fetch);
+    if (!response.ok) throw Error(projectIo.responseErrorMessage(await safeJson(response), "The photo could not be closed. It remains open in Grade."));
+    clearCurrentSessionView();
+  } catch (error) {
+    showUploadError(error.message);
+  }
 }
 
 function clearCurrentSessionView() {

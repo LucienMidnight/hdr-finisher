@@ -48,7 +48,7 @@
     const token = `${state.editRevision}:${state.globalEditGeneration}:${dirty}`;
     if (token !== lastToken) { lastToken = token; lastChange = performance.now(); if (dirty) window.HDRGradeLibraryPictures?.changed(`${state.session?.session_id}:${state.previewGeneration.hdr}:${state.previewGeneration.sdr}:${state.globalEditGeneration}`); }
     renderText(byId("grade-save-state"), result.grade_notice ? "Saving paused — grade needs attention" : result.conflict ? "Saving paused — grade changed elsewhere"
-      : applying() || recoveryPending() ? "Saving?"
+      : applying() || recoveryPending() ? "Saving…"
       : result.reason ? "Waiting to write settings — grade kept safely in the Library"
       : saving || result.pending ? "Saving…" : dirty ? "Unsaved changes"
       : auto ? "All changes saved" : "No unsaved changes");
@@ -57,26 +57,17 @@
     const dot = byId("grade-unsaved-dot");
     dot.hidden = !dirty && !result.conflict && !recoveryPending();
   }
-  async function flush({ durable = true, force = false } = {}) {
+  async function flush({ durable = true } = {}) {
     const id = current;
     while (true) {
       const queue = state.editCommandQueue;
       if (await (queue || Promise.resolve(true)) === false || await syncGlobalEditState() === false)
         throw new Error("The latest edit could not be saved. Your grade remains open.");
       if (queue !== state.editCommandQueue) continue;
-      if (!durable || !id || id !== current || (!force && !recoveryPending())) return;
+      if (!durable || !id || id !== current || !recoveryPending()) return;
       const generation = state.globalEditGeneration;
       await command("durability", {}, id);
       if (!recoveryPending() && queue === state.editCommandQueue && generation === state.globalEditGeneration) return;
-    }
-  }
-  async function beforeLeavingGrade() {
-    try {
-      await flush({ force: true });
-      return true;
-    } catch (error) {
-      status.post({ id: "grade-save", severity: "error", message: error.message });
-      return false;
     }
   }
   async function load(grade, recovery = false) {
@@ -384,9 +375,7 @@
     if(!response.ok)throw Error(projectIo.responseErrorMessage(value,"The photo could not be reverted."));
     await activateDesktopSession(value.session,state.projectPath,null,{stayOnTab:true});
   }, reviewGradeNotice: () => {noticeSession = null; return reviewGradeNotice();}, pauseForProjectOpen, refresh, prepare, open, save, saveProject, leave, render, activated, resolve, offerRecovery,
-    beforeLeavingGrade, trackRecovery, queueing,
-    hasRecoveryWork: () => Boolean(current && state.session?.session_id === current
-      && (recoveryPending() || state.documentDirty || applying())),
+    trackRecovery, queueing,
     item: () => currentPath, ready: () => Boolean(current && readySession === current),
     active: () => Boolean(current && state.session?.session_id === current),
     hasGrade: id => id === current && loadedGrade, conflict: () => Boolean(result.conflict) };

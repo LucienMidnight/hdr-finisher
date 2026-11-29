@@ -1,6 +1,5 @@
 """Ordered, full-durability recovery for live Grade edits."""
 import json
-import sqlite3
 from threading import Condition, Thread
 
 from .library_diagnostics import log
@@ -89,7 +88,9 @@ class GradeRecoveryWriter:
                             db = self.marks._connect()
                             db.execute("PRAGMA synchronous=FULL")
                         self._write(db, path, document, start, run)
-                    except (OSError, sqlite3.Error) as error:
+                    except Exception as error:
+                        # Any failure keeps the draft queued. A dead writer
+                        # would leave every later save waiting forever.
                         if db is not None:
                             db.close()
                             db = None

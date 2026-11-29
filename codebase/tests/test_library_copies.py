@@ -138,7 +138,7 @@ def test_rename_open_copy_and_undo_preserve_everything_but_name(setup):
     c.rename(key,"Shared");marks.writer.drain()
     expected=deepcopy(doc);expected["virtual_copies"][0]["name"]="Shared"
     assert settings(photo)==expected
-    assert grades.status(str(opened.session_id))["name"]=="Shared"
+    assert grades.check(str(opened.session_id))["name"]=="Shared"
     assert opened.edit_document().model_dump(mode="json")==grade and opened.dirty==dirty
     marks.undo();marks.writer.drain();assert settings(photo)==doc
     for name in ("   ","x"*121):
@@ -265,8 +265,10 @@ def test_rename_undo_does_not_block_session_owner(setup):
         with store._lock:
             held.set()
             proceed.wait(2)
-            with marks._lock:
-                owner_finished.set()
+            # Marks come before the session lock, so an edit made while Undo
+            # holds marks must finish without taking them.
+            edit(store, session, 2)
+            owner_finished.set()
     def undo():
         marks.undo()
         undone.set()
@@ -277,7 +279,7 @@ def test_rename_undo_does_not_block_session_owner(setup):
     worker.start()
     sleep(.05)
     proceed.set()
-    assert owner_finished.wait(2), "Undo must not hold marks while waiting for the session"
+    assert owner_finished.wait(2), "an edit must not wait for an Undo that is waiting for the session"
     assert undone.wait(2)
     owner.join(2)
     worker.join(2)

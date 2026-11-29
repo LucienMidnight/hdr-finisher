@@ -616,7 +616,7 @@ def create_import_job(request: ImportJobRequest) -> dict[str, object]:
             grade=store.library_grades.open_settings(source_path, request.item_key, recovery=request.recovery) if request.replace_session_id is None else None,
             opening_owner=request.opening_owner,
         ).payload()
-    except (KeyError, ValueError) as exc:
+    except (KeyError, ValueError, OSError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
@@ -627,10 +627,13 @@ def reuse_raw_apply(session_id: str, request: RawApplyReuseRequest) -> SessionSu
         path = desktop_path_grants.resolve(request.grant, "source-open")
     except ValueError:
         return SessionSummary(session=None)
-    return SessionSummary(session=store.reuse_raw_apply(
-        session_id, path, request.raw_import_settings, request.expected_revision,
-        lambda: desktop_path_grants.consume(request.grant, "source-open"),
-    ))
+    try:
+        return SessionSummary(session=store.reuse_raw_apply(
+            session_id, path, request.raw_import_settings, request.expected_revision,
+            lambda: desktop_path_grants.consume(request.grant, "source-open"),
+        ))
+    except OSError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.post("/api/import-jobs/presented")
@@ -784,8 +787,11 @@ def get_session(session_id: str) -> SessionSummary:
 @app.delete("/api/session/current")
 def clear_session() -> dict[str, str]:
     import_jobs.retire()
+    try:
+        store.clear()
+    except OSError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     library_worker.grade_active(False)
-    store.clear()
     return {"status": "cleared"}
 
 
@@ -1402,7 +1408,7 @@ def _micro_preview_raw(session_id, session, kind, request, adjustments):
 @app.post("/api/session/{session_id}/overlay/{kind}")
 async def overlay(session_id: str, kind: PreviewKind, request: PreviewRequest, http_request: Request) -> Response:
     try:
-        session, adjustments = _resolve_edit_request(session_id, request.adjustments, request.edit_revision)
+        session, adjustments = await run_in_threadpool(_resolve_edit_request, session_id, request.adjustments, request.edit_revision)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RevisionConflictError as exc:
@@ -1489,7 +1495,7 @@ async def scopes(
     edit_revision: int | None = Query(default=None, ge=0),
 ):
     try:
-        session = store.get(session_id)
+        session = await run_in_threadpool(store.get, session_id)
         _check_revision(session.edit_revision, edit_revision)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -1534,7 +1540,7 @@ async def scopes_for_adjustments(
     display_peak_nits: float = Query(default=1000.0, gt=0, allow_inf_nan=False),
 ):
     try:
-        session, adjustments = _resolve_edit_request(session_id, request.adjustments, request.edit_revision)
+        session, adjustments = await run_in_threadpool(_resolve_edit_request, session_id, request.adjustments, request.edit_revision)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RevisionConflictError as exc:
