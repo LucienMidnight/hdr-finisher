@@ -182,8 +182,11 @@ function resumeOffscreenGeometryPreview(lane) {
 
 let geometryUnderlayerTask = null;
 
-function cancelGeometryUnderlayer() {
+function cancelGeometryUnderlayer({ runningOnly = false } = {}) {
   const task = geometryUnderlayerTask;
+  // An already-running idle draw yields to scopes, but a queued refresh
+  // can run after the scopes have unwound instead of being silently lost.
+  if (runningOnly && (!task || task.timer != null)) return;
   geometryUnderlayerTask = null;
   if (task) {
     window.clearTimeout(task.timer);
@@ -216,6 +219,7 @@ function scheduleGradeUnderlayer(lane) {
     && !state.beforePeekWanted && !state.comparePendingPeek && !state.previewScheduler?.interacting;
   const deadline = performance.now() + 380;
   const dispatch = async () => {
+    task.timer = null;
     try {
       if (!isCurrent() || hasValidWholeBase(canvas, lane)) {
         if (geometryUnderlayerTask === task) geometryUnderlayerTask = null;
