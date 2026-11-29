@@ -1329,8 +1329,6 @@
         0,
       );
       const intermediateEntries = [...this.intermediates.values()];
-      const underlayerIntermediate = this.geometryUnderlayerRender?.intermediate;
-      if (underlayerIntermediate) intermediateEntries.push(underlayerIntermediate);
       const gradingCoreBytes = intermediateEntries.reduce(
         (sum, entry) => sum + entry.width * entry.height * 8 * 4,
         0,
@@ -6136,18 +6134,6 @@
         // mapping a result with no consumer.
         await this.waitForSubmittedWork();
       }
-      if (measuredPeak !== null && !measureOnly) {
-        this.exactScopePeak = {
-          peak: measuredPeak,
-          lane,
-          longEdge: Math.max(proxy.width, proxy.height),
-          width: proxy.width,
-          height: proxy.height,
-          editRevision,
-          applicationGeneration: Number(options.applicationGeneration ?? 0),
-          identity: proxy.identity,
-        };
-      }
       const detailCacheBytes = viewerTiles ? this.trimDetailBandTiles(pinnedDetail)
         : [...this.detailBandTiles.values()].reduce((bytes, entry) => bytes + entry.byteSize, 0);
       const maskCacheBytes = this.trimMaskTiles(pinnedMasks);
@@ -6911,7 +6897,6 @@
         spatialActive,
         detailScratch,
         lensGlowCache,
-        true,
       );
       if (!intermediate) {
         if (backgroundUnderlayer) return refuse("underlayer-scratch-allocation-failed");
@@ -7412,11 +7397,6 @@
         if (proxyPin) this.gpuAllocator.unpin(proxyPin);
         this.gpuAllocator?.unpin(replacementProxyPin);
         this.gpuAllocator?.unpin(canvasPin);
-        const underlayer = backgroundUnderlayer ? this.geometryUnderlayerRender : null;
-        if (underlayer?.intermediate) {
-          this.destroyIntermediate(underlayer.intermediate);
-          underlayer.intermediate = null;
-        }
         this.finishActiveRender();
       }
     }
@@ -10886,8 +10866,8 @@
       for (const resource of Object.values(intermediate)) resource?.destroy?.();
     }
 
-    ensureIntermediate(canvas, width, height, spatialActive = false, detailActive = false, lensGlowCache = false, retain = true) {
-      const current = retain ? this.intermediates.get(canvas) : null;
+    ensureIntermediate(canvas, width, height, spatialActive = false, detailActive = false, lensGlowCache = false) {
+      const current = this.intermediates.get(canvas);
       const spatialGrid = spatialGridScale(width, height);
       const spatialWidth = Math.max(1, Math.ceil(width / spatialGrid));
       const spatialHeight = Math.max(1, Math.ceil(height / spatialGrid));
@@ -10909,7 +10889,7 @@
         try {
           return create();
         } catch (error) {
-          if (retain) this.recordAllocationFailure(kind, error, { width, height });
+          this.recordAllocationFailure(kind, error, { width, height });
           throw error;
         }
       };
@@ -10982,8 +10962,7 @@
         // and leaves the previous accepted presentation on screen.
         return null;
       }
-      if (retain) this.intermediates.set(canvas, intermediate);
-      else if (this.geometryUnderlayerRender) this.geometryUnderlayerRender.intermediate = intermediate;
+      this.intermediates.set(canvas, intermediate);
       this.recordAllocation(
         "grading-intermediates",
         width * height * 8 * (4 + (detailActive ? 2 : 0)) + (spatialActive ? spatialWidth * spatialHeight * 8 * 2 : 0)

@@ -392,7 +392,7 @@ function tiledFixture(width = 64) {
   Object.assign(preview, {
     device: {
       createBuffer: ({ size }) => ({ size, destroy: noop }),
-      createCommandEncoder: () => ({ beginRenderPass: () => draw, copyTextureToTexture: noop, finish: noop }),
+      createCommandEncoder: () => ({ beginRenderPass: () => draw, copyTextureToTexture: noop, copyTextureToBuffer: noop, finish: noop }),
       createTexture: texture, pushErrorScope: noop, popErrorScope: async () => null,
       queue: { submit: noop, writeBuffer: noop },
     },
@@ -937,4 +937,20 @@ test('Local Texture crossing zero retains warm bands only for the same upstream 
   const changed = await render(-30);
   assert.equal(changed.detailLocalCacheHits, 0);
   assert.equal(changed.detailAnalysisPasses, 2);
+});
+
+
+test('a separate scope measurement receives the exact peak without replacing viewer metrics', async () => {
+  const { preview, detail, context, Scheduler, proxy, params } = tiledFixture();
+  const texture = proxy.texture;
+  preview.ensureScopePeakTarget = () => ({ texture });
+  preview.readScopePeak = async () => 7.125;
+  const viewerMetrics = { exactPeak: 1 };
+  preview.tiledExecutionMetrics = viewerMetrics;
+  const result = await preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+    Scheduler, tileSize: 64, measureOnly: true,
+  });
+  assert.equal(result.rendered, true);
+  assert.equal(result.metrics.exactPeak, 7.125);
+  assert.equal(preview.tiledExecutionMetrics, viewerMetrics);
 });

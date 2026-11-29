@@ -1366,17 +1366,15 @@ for (const route of ["foreground", "scope", "navigation"]) {
   });
 }
 
-test("underlayer Direct scratch is not retained, and replacing shared scratch defers disposal", () => {
+test("reusing Direct scratch avoids reallocation, and replacing it defers disposal", () => {
   const Preview = loadPreview(async () => assert.fail("Unexpected source request"));
   const canvas = {};
   const preview = new Preview(canvas);
   preview.device = createDevice().device;
   const retained = preview.ensureIntermediate(canvas, 1800, 1200);
   preview.activeRenderCount = 1;
-  const scratch = preview.ensureIntermediate(canvas, 1600, 900, true, true, true, false);
+  assert.equal(preview.ensureIntermediate(canvas, 1800, 1200), retained);
   assert.equal(preview.intermediates.get(canvas), retained);
-  preview.destroyIntermediate(scratch);
-  assert.equal(scratch.finishTexture.__entry.destroyed, true);
   const replacement = preview.ensureIntermediate(canvas, 1900, 1200);
   assert.equal(preview.intermediates.get(canvas), replacement);
   assert.equal(retained.finishTexture.__entry.destroyed, false);
@@ -1399,19 +1397,19 @@ test("a live underlayer reports resident scratch without requesting export preem
   preview.activeRenderCount = 1;
   await preview.reportDeliveryActivity();
   preview.geometryUnderlayerRender = {};
-  const scratch = preview.ensureIntermediate(canvas, 1600, 900, true, true, true, false);
+  const scratch = preview.ensureIntermediate(canvas, 1600, 900, true, true, true);
   await preview.reportDeliveryActivity();
-  preview.destroyIntermediate(scratch);
   preview.geometryUnderlayerRender = null;
   preview.finishActiveRender();
   await preview.reportDeliveryActivity();
   const scratchBytes = textures.reduce((sum, entry) => sum + entry.width * entry.height * 8, 0);
   assert.ok(scratchBytes > 0);
   assert.deepEqual(heartbeats.map(beat => beat.active), [true, false, false]);
-  assert.deepEqual(heartbeats.map(beat => beat.bytes - heartbeats[0].bytes), [0, scratchBytes, 0]);
+  assert.deepEqual(heartbeats.map(beat => beat.bytes - heartbeats[0].bytes), [0, scratchBytes, scratchBytes]);
+  assert.equal(preview.ensureIntermediate(canvas, 1600, 900, true, true, true), scratch);
 });
 
-test("fill scratch allocation failure releases partial textures and preserves foreground backoff", () => {
+test("Direct scratch allocation failure releases partial textures and records backoff", () => {
   const Preview = loadPreview(async () => assert.fail("Unexpected source request"));
   const preview = new Preview({});
   const { device, textures } = createDevice();
@@ -1421,15 +1419,12 @@ test("fill scratch allocation failure releases partial textures and preserves fo
     if (textures.at(-1)?.destroyed !== false) return createTexture(descriptor);
     throw Error("Injected allocation failure");
   };
-  const backoff = preview.recordAllocationFailure("foreground", Error("previous failure"));
+  const canvas = {};
   preview.geometryUnderlayerRender = {};
-  assert.equal(preview.ensureIntermediate({}, 1600, 900, false, false, false, false), null);
-  assert.equal(preview.allocationBackoff, backoff);
-  assert.equal(preview.geometryUnderlayerRender.intermediate, undefined);
+  assert.equal(preview.ensureIntermediate(canvas, 1600, 900), null);
+  assert.equal(preview.intermediates.has(canvas), false);
   assert.equal(textures.length, 1);
   assert.equal(textures[0].destroyed, true);
-  preview.geometryUnderlayerRender = null;
-  assert.equal(preview.ensureIntermediate({}, 1600, 900, false, false), null);
   assert.match(preview.allocationBackoff.reason, /grading-film: Injected allocation failure/);
 });
 
