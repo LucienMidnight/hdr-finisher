@@ -8794,3 +8794,24 @@ write transaction instead of two in that case. A stalled-commit test confirms
 that the remaining durability wait is still present. A simulated slow
 Library settings read no longer blocks the next Grade edit. No comparable
 app-session timing was run, so there is no after figure for the 47.86 s stall.
+
+## November 29: heavy grade zooms and drags (MacBook Neo, Mac baseline)
+
+`tests/performance/grade-heavy-zoom.js`, `DSC00264.ARW` (42 MP) with the owner's
+`heavy-grade.json` (Clean Grain, Portra, print, halation, Pro-Mist, Grain,
+Detail), 1408x794 window, 4 GB app ceiling, single runs. Pictures are the ones
+visible, not accepted renders. "Before" is commit `8350b9d3` (review fixes only).
+
+| Action | Before | After |
+| --- | --- | --- |
+| Fit drag | 22 pictures/s | 22-25 |
+| 30% first sharp / drag | 8.7-10.3 s / 4.5 | 8.0 s / 5 |
+| 45% first sharp / drag | 10.1 s / 2.5 | 8.9-9.0 s / 2.7 |
+| 60% | mostly never sharp (capacity refused, Fit enlarged) | uses the 45% level: instant after 45% / 3.7 |
+| 80% first sharp | 12.3-15.5 s | 3.9-4.5 s |
+| 80% drag / release to settled | 0 / 11-13 s | 1.0 / under 0.3 s |
+| 100% drag (after 80%) / settled | 0-0.3 / 7-8 s | 1.7 / under 0.1 s |
+| Stale, lone-patch or blank frames | 0 | 0 |
+
+Middle zooms reduce the whole native photo once per level (about 8 s). Trial,
+not shipped: 1024 px tiles at 100% gave 2.0-2.3 pictures/s for 131 MB more.

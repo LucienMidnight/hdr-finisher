@@ -1939,6 +1939,19 @@ since the census already includes graphics memory. Presented Denoise
 tiles have retention priority only within the existing allowance.
 No app ceiling, GPU budget, cache share or tile dimensions changed.
 
+### November 29: native Denoise cores and middle zooms on 8 GB
+
+Visited middle-zoom Clean Grain levels give way to native Denoise; only the
+level nearest Fit, the visible one and the other lane's stay protected.
+**Waiting on Steve:** one view's native cores may exceed the Denoise share by
+at most the four-tile scratch the non-core route holds (never both). This
+stopped every 80-100% picture being rebuilt on the MacBook Neo. They stay
+evictable under pressure and pass the app and GPU admission gates.
+**Waiting on Steve:** below 70%, Clean Grain uses the largest zoom level within
+half the Denoise share of an empty budget (16 bytes a pixel). On the Neo a
+42 MP photo at 60% uses the 45% level, so it is slightly soft instead of being
+refused. Reclaim now includes reservations and growth since the last census.
+
 ## 8. Open work
 
 - **Grade Grain reclaim at the same byte count.** An empty reclaim can stay
