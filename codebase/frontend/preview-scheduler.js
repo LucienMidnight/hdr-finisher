@@ -169,10 +169,10 @@
       arm();
     }
 
-    cancel() {
+    cancel({ keepInteraction = false } = {}) {
       this.interactionScope?.abort();
-      this.interactionScope = null;
-      this.interacting = false;
+      this.interacting = keepInteraction && this.interacting;
+      this.interactionScope = this.interacting ? new AbortController() : null;
       this.current = null;
       this.settleStarted = null;
       this.generations.image += 1;

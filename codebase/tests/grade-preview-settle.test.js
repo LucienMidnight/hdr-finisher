@@ -155,6 +155,7 @@ function grade({ tiled = true, cpu = false, faster = false, blockDrag = false, c
     markScopeUpdating() {},
     restoreScopeFreshnessIfIdle() {},
     renderViewerStatus() {},
+    showCachedCleanGrainViewport: () => false,
   });
   vm.runInContext(frontendSource("preview-scheduler.js"), c);
   vm.runInContext(declarations("initializePreviewScheduler", "interactiveDraftGuaranteedTiled", "previewSourceCapacityRefused",

@@ -339,7 +339,8 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
   window.clearTimeout(state.zoomRefinementTimer);
   // A pending adjustment settle from the previous scale can otherwise race
   // this zoom and start a whole-frame CPU fallback at the new edge.
-  state.previewScheduler?.cancel();
+  // Drop its live-scope signal too, but keep the current slider drag active.
+  state.previewScheduler?.cancel({ keepInteraction: true });
   // A zoom owns a new scale even before its deferred dispatch runs. Retire
   // the previous scale's catch-up/pan now, rather than letting that work
   // supersede the new viewport or fill the device queue in the meantime.
@@ -412,8 +413,7 @@ async function refineZoomView(action, target, lane, sessionId, isCurrent = () =>
   // Fit may have replaced the accepted record while the previous native
   // picture was parked. If it still covers this viewport, adopt it instead
   // of submitting the same pixels again.
-  const cached = state.zoomMode === "custom" && els.previewCanvas.hdrSharpDetail?.presentation;
-  if (!exactAtTarget() && cached?.processedLongEdge === target && showCachedCleanGrainViewport(lane)) {
+  if (state.zoomMode === "custom" && !exactAtTarget() && showCachedCleanGrainViewport(lane)) {
     const frame = els.previewCanvas.hdrSharpDetail.presentation;
     if (frame?.exact && frame.processedLongEdge === target) {
       acceptPresentation(lane, frame.schedulerTier, frame.width, frame.height, frame.transport, frame.fallbackReason,
@@ -475,6 +475,44 @@ function setCustomZoom(percent, anchor = null, { continuous = false } = {}) {
   syncOverlayPlacement();
   scheduleNavigationThumbnail();
   if (changed) scheduleZoomRefinement({ continuous });
+}
+
+function bindViewerSpacePan(viewport) {
+  let space = false, drag = null;
+  const canPan = () => state.session && state.activeWorkflow === "grade" && state.zoomMode === "custom";
+  const stop = () => {
+    space = false;
+    viewport.classList.remove("space-pan");
+    if (drag && viewport.hasPointerCapture(drag.id)) viewport.releasePointerCapture(drag.id);
+    drag = null;
+  };
+  window.addEventListener("keydown", (event) => {
+    if (event.code !== "Space" || !canPan() || event.defaultPrevented
+      || event.altKey || event.ctrlKey || event.metaKey
+      || event.target.closest?.("input, textarea, select, button, [contenteditable]")) return;
+    space = true;
+    viewport.classList.add("space-pan");
+    event.preventDefault();
+  });
+  window.addEventListener("keyup", (event) => { if (event.code === "Space") stop(); });
+  window.addEventListener("blur", stop);
+  viewport.addEventListener("pointerdown", (event) => {
+    if (!space || !canPan() || event.button !== 0 || drag) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
+      left: viewport.scrollLeft, top: viewport.scrollTop };
+    viewport.setPointerCapture(drag.id);
+    event.preventDefault();
+    event.stopPropagation();
+  }, { capture: true });
+  viewport.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== drag?.id) return;
+    if (!canPan()) return stop();
+    viewport.scrollLeft = drag.left + drag.x - event.clientX;
+    viewport.scrollTop = drag.top + drag.y - event.clientY;
+  });
+  viewport.addEventListener("lostpointercapture", (event) => {
+    if (event.pointerId === drag?.id) drag = null;
+  });
 }
 
 function applyZoomGeometry() {

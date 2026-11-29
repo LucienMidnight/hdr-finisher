@@ -61,6 +61,7 @@ function fixture() {
     gradeSourceIdentity: () => viewer.source,
     geometryDraftActive: () => viewer.draft,
     cancelGeometryUnderlayer() {},
+    showCachedCleanGrainViewport: () => false,
     interactiveScaleDecision: () => ({ coarse: false }),
     noteViewerPan() {},
     scopeLongEdge: () => 960,
@@ -1009,9 +1010,9 @@ function tiledDragFixture() {
   Object.assign(state.acceptedPresentation, c.scopePresentationIdentity("sdr"));
   const submitted = [];
   state.gpuPreview = {
-    async renderLiveScopeProxy(_session, _lane, recipe, _curve, edge, locals, _revision, _white, _source, options) {
+    async renderLiveScopeProxy(_session, _lane, recipe, _curve, edge, locals, _revision, _white, _source, options, readScope) {
       submitted.push({ recipe, edge, locals, options });
-      return { canvas: {}, sourceSerial: 9 };
+      return readScope({ canvas: {}, sourceSerial: 9 }, options.isCurrent);
     },
     async analyzeScope() {
       const { options } = submitted.at(-1);
@@ -1103,3 +1104,45 @@ for (const [why, invalidate] of [
     assert.deepEqual(scopes, []);
   });
 }
+
+test("refinement can adopt a covering Clean Grain patch parked by Fit", async () => {
+  const { c, state, viewer } = fixture();
+  state.zoomMode = "custom";
+  const parked = { presentation: { exact: true, processedLongEdge: viewer.target, sourceSerial: 27 } };
+  c.els.previewCanvas.hdrSharpLayers = [parked];
+  c.showCachedCleanGrainViewport = lane => {
+    assert.equal(lane, "sdr");
+    c.els.previewCanvas.hdrSharpDetail = c.els.previewCanvas.hdrSharpLayers[0];
+    return true;
+  };
+  c.renderGpuDraft = () => assert.fail("an exact covering patch must not redraw");
+  let accepted;
+  c.acceptPresentation = (...args) => { accepted = args; };
+  assert.equal(await c.refineZoomView(null, viewer.target, "sdr", "photo"), true);
+  assert.equal(accepted[6], 27);
+  assert.equal(accepted[9], viewer.target);
+});
+
+test("zoom and resize cancellation turn over the live signal without ending the drag", async () => {
+  const fs = require("node:fs");
+  const { c, state, refresh, submitted } = tiledDragFixture();
+  vm.runInContext(fs.readFileSync(require.resolve("../frontend/preview-scheduler.js"), "utf8"), c);
+  state.previewScheduler = new c.window.HDRPreviewScheduler({});
+  state.previewScheduler.beginInteraction();
+  for (const continuous of [false, true]) {
+    const before = state.previewScheduler.interactionScope.signal;
+    c.scheduleZoomRefinement({ continuous });
+    assert.equal(before.aborted, true);
+    assert.equal(state.previewScheduler.interacting, true);
+    assert.equal(state.previewScheduler.interactionScope.signal.aborted, false);
+  }
+  const after = state.previewScheduler.interactionScope.signal;
+  c.clearZoomScopeRefresh();
+  assert.equal(await refresh(), true);
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0].options.isCurrent(), true);
+  c.suspendGradeInstruments();
+  assert.equal(after.aborted, true);
+  assert.equal(state.previewScheduler.interactionScope, null);
+  assert.equal(state.previewScheduler.interacting, false);
+});

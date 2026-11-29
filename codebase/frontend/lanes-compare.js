@@ -307,6 +307,7 @@ function renderCompareStatus() {
 
 function bindCompareControl() {
   bindComparisonDivider(els.previewStage);
+  bindViewerSpacePan(els.dropzone);
   els.compareLayoutButtons.forEach((button) => {
     button.addEventListener("click", async () => {
       const layout = button.dataset.compareLayout;
@@ -326,6 +327,7 @@ function bindCompareControl() {
 
 function bindComparisonDivider(stage) {
   const handle = stage.querySelector(".comparison-divider");
+  if (!handle) return;
   let position = 50, drag = null;
   const axis = () => {
     const layout = stage.dataset.compareLayout;
@@ -469,7 +471,7 @@ async function setCompareLayout(layout) {
 function renderCompareLayout() {
   const layout = COMPARE_LAYOUTS.has(state.compareLayout) ? state.compareLayout : "single";
   els.previewStage.dataset.compareLayout = layout;
-  els.previewStage.querySelector(".comparison-divider").setAttribute(
+  els.previewStage.querySelector(".comparison-divider")?.setAttribute(
     "aria-orientation", layout === "split-horizontal" ? "vertical" : "horizontal");
   els.previewSecondaryPane.setAttribute("aria-hidden", String(layout === "single"));
   els.compareLayoutButtons.forEach((button) => {

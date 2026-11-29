@@ -127,3 +127,26 @@ test("release and cancel each abort the current gesture's live scope", () => {
   assert.equal(next.aborted, true);
   assert.equal(scheduler.interacting, false);
 });
+
+test("navigation cancels queued work but the next frame and scope are still interactive", async () => {
+  animationFrames = [];
+  const events = [];
+  const scheduler = new global.HDRPreviewScheduler({
+    onFrame: task => events.push(["picture", task.applicationGeneration, scheduler.frameDuringInteraction]),
+    onScope: task => events.push(["scope", task.applicationGeneration, scheduler.interactionScope.signal]),
+  });
+  scheduler.beginInteraction();
+  const oldSignal = scheduler.interactionScope.signal;
+  scheduler.schedule("hdr", 1);
+  scheduler.cancel({ keepInteraction: true });
+  assert.equal(oldSignal.aborted, true);
+  assert.equal(scheduler.current, null);
+  const signal = scheduler.interactionScope.signal;
+  assert.notEqual(signal, oldSignal);
+  animationFrames = []; // Deliver only the animation frame that survived cancellation.
+  scheduler.schedule("hdr", 2);
+  await animationFrames.shift()(0);
+  assert.deepEqual(events, [["picture", 2, true], ["scope", 2, signal]]);
+  scheduler.cancel();
+  assert.equal(signal.aborted, true);
+});

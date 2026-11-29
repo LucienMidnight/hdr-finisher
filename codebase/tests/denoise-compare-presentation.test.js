@@ -175,3 +175,41 @@ test('Grade split divider moves only the presentation, on either axis', () => {
   emit('keydown',{key:'Home'});
   assert.equal(properties.get('--comparison-split'),'5%');
 });
+
+test("Space-pan takes the divider's pointer before it can capture it", () => {
+  const events = new Map();
+  const keys = new Map();
+  const classes = new Set();
+  let capture = null;
+  const viewport = {
+    classList: { add: name => classes.add(name), remove: name => classes.delete(name) },
+    addEventListener: (type, fn, options) => events.set(type, { fn, options }),
+    setPointerCapture: id => { capture = id; },
+    hasPointerCapture: id => capture === id,
+    releasePointerCapture: () => { capture = null; },
+    scrollLeft: 100, scrollTop: 150,
+  };
+  const c = vm.createContext({
+    state: { session: {}, activeWorkflow: "grade", zoomMode: "custom" },
+    window: { addEventListener: (type, fn) => keys.set(type, fn) },
+  });
+  vm.runInContext(declarations("bindViewerSpacePan", "bindComparisonDivider"), c);
+  c.bindViewerSpacePan(viewport);
+  c.bindComparisonDivider({ querySelector: () => null });
+  const key = { code: "Space", target: {}, preventDefault() {} };
+  const down = { button: 0, pointerId: 5, clientX: 42, clientY: 43, preventDefault() {},
+    stopPropagation() { this.stopped = true; } };
+  assert.equal(events.get("pointerdown").options.capture, true);
+  keys.get("keydown")(key);
+  assert.equal(classes.has("space-pan"), true);
+  events.get("pointerdown").fn(down);
+  assert.equal(down.stopped, true);
+  assert.equal(capture, 5);
+  events.get("pointermove").fn({ pointerId: 5, clientX: 62, clientY: 33 });
+  assert.deepEqual([viewport.scrollLeft, viewport.scrollTop], [80, 160]);
+  keys.get("keyup")(key);
+  assert.equal(classes.has("space-pan"), false);
+  assert.equal(capture, null);
+  events.get("pointermove").fn({ pointerId: 5, clientX: 82, clientY: 13 });
+  assert.deepEqual([viewport.scrollLeft, viewport.scrollTop], [80, 160]);
+});
