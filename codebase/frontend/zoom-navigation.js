@@ -477,44 +477,6 @@ function setCustomZoom(percent, anchor = null, { continuous = false } = {}) {
   if (changed) scheduleZoomRefinement({ continuous });
 }
 
-function bindViewerSpacePan(viewport) {
-  let space = false, drag = null;
-  const canPan = () => state.session && state.activeWorkflow === "grade" && state.zoomMode === "custom";
-  const stop = () => {
-    space = false;
-    viewport.classList.remove("space-pan");
-    if (drag && viewport.hasPointerCapture(drag.id)) viewport.releasePointerCapture(drag.id);
-    drag = null;
-  };
-  window.addEventListener("keydown", (event) => {
-    if (event.code !== "Space" || !canPan() || event.defaultPrevented
-      || event.altKey || event.ctrlKey || event.metaKey
-      || event.target.closest?.("input, textarea, select, button, [contenteditable]")) return;
-    space = true;
-    viewport.classList.add("space-pan");
-    event.preventDefault();
-  });
-  window.addEventListener("keyup", (event) => { if (event.code === "Space") stop(); });
-  window.addEventListener("blur", stop);
-  viewport.addEventListener("pointerdown", (event) => {
-    if (!space || !canPan() || event.button !== 0 || drag) return;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
-      left: viewport.scrollLeft, top: viewport.scrollTop };
-    viewport.setPointerCapture(drag.id);
-    event.preventDefault();
-    event.stopPropagation();
-  }, { capture: true });
-  viewport.addEventListener("pointermove", (event) => {
-    if (event.pointerId !== drag?.id) return;
-    if (!canPan()) return stop();
-    viewport.scrollLeft = drag.left + drag.x - event.clientX;
-    viewport.scrollTop = drag.top + drag.y - event.clientY;
-  });
-  viewport.addEventListener("lostpointercapture", (event) => {
-    if (event.pointerId === drag?.id) drag = null;
-  });
-}
-
 function applyZoomGeometry() {
   if (holdingNativeDenoisePictureForFit() && !els.previewCanvas.hdrWholeFrame) return;
   const preview = activePreviewElement();

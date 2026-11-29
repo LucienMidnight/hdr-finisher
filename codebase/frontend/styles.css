@@ -998,8 +998,7 @@ input[type="text"] {
   touch-action: none;
 }
 
-/* Let active canvas tools and Space-pan receive the pointer through the split line. */
-.viewport-frame.space-pan .comparison-divider,
+/* Let active canvas tools receive the pointer through the split line. */
 .preview-stage:has(:is(.crop-editor-overlay, .perspective-editor-overlay, .vignette-center-handle, .scope-region-overlay):not(.hidden),
   .local-mask-overlay.editing, .photo-pick-armed) .comparison-divider {
   pointer-events: none;

@@ -307,7 +307,6 @@ function renderCompareStatus() {
 
 function bindCompareControl() {
   bindComparisonDivider(els.previewStage);
-  bindViewerSpacePan(els.dropzone);
   els.compareLayoutButtons.forEach((button) => {
     button.addEventListener("click", async () => {
       const layout = button.dataset.compareLayout;
