@@ -273,6 +273,7 @@
       // no larger than this.
       this.maxSourceChunkBytes = 16 * 1024 * 1024;
       this.sourceTransportMetrics = null;
+      this.gestureCounters = { sourceHits: 0, reducedHits: 0, reducedMisses: 0, trims: 0, pressureEvictions: 0 };
       // Which route carries an above-budget source frame.
       // "stream" reads one chunked row-strip response through the staging ring,
       // "single" reads one prebuilt whole-frame response the same way, and
@@ -1231,6 +1232,7 @@
     }
 
     recordStage(stage, detail = {}) {
+      if (stage === "proxy-request" && detail.cacheHit && this.gestureCounters) this.gestureCounters.sourceHits++;
       if (!this.instrumentationEnabled) return;
       const entries = this.performanceMetrics.stages;
       entries.push({ stage, at: performance.now(), ...detail });
@@ -7413,11 +7415,13 @@
         this.fineGrainReduced.set(key, cached);
         this.gpuAllocator?.touch(cached.allocatorEntry);
         this.recordStage("fine-grain-reduced-hit", { lane: proxy.lane, width: proxy.width, height: proxy.height });
+        if (this.gestureCounters) this.gestureCounters.reducedHits++;
         globalThis.HDRDiagnostics?.event?.("denoise", "grain_reduced_cache", { hit: true, lane: proxy.lane, long_edge_px: proxy.longEdge }, action);
         return { ...proxy, ...cached, bindGroups: new Map() };
       }
       if (interactive) return null;
       this.recordStage("fine-grain-reduced-miss", { lane: proxy.lane, width: proxy.width, height: proxy.height });
+      if (this.gestureCounters) this.gestureCounters.reducedMisses++;
       globalThis.HDRDiagnostics?.event?.("denoise", "grain_reduced_cache", { hit: false, lane: proxy.lane, long_edge_px: proxy.longEdge }, action);
       const current = () => !signal?.aborted && isCurrent()
         && selector === this.denoiseSourceSelector && selector.controls === controls;
@@ -7724,6 +7728,10 @@
           if (target > 0 && released >= appTarget && released + alreadyRetiring >= gpuTarget) break reclaim;
         }
         if (!canReclaimActive && target === 0 && released > 0) break;
+      }
+      if (count && this.gestureCounters) {
+        this.gestureCounters.trims++;
+        this.gestureCounters.pressureEvictions += count;
       }
       this.grainEvent?.("grain_eviction", count ? "gpu" : "refused",
         count ? "rebuildable_cache_released" : "no_reclaimable_resources", context, {

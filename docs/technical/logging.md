@@ -71,6 +71,26 @@ per-frame details in the optional instrumentation, or aggregate them.
 Pass specific numeric fields and local paths as needed. Keep pixels,
 credentials, full requests and opaque payloads out of the log.
 
+## Grade gestures and Library noise
+
+The Grade summaries are independent of optional frame tracing.
+`slider_gesture` covers the active drag and reports accepted pictures,
+pictures still mounted at the next animation frame, scope publications,
+picture intervals, renderer counter deltas, memory at both endpoints and
+overlapping Library picture jobs from the main app and docked Library.
+`zoom_gesture` tracks compositor opportunities and sharp refinement,
+including time spent holding the previous layout. `pan_gesture` counts
+covered and uncovered scroll steps. These are not physical scanout
+measurements. Missing timings mean no matching picture was observed.
+
+Full Library grant records remain for picture work and all slow, failed,
+waited or memory-relevant grants. Only quiet, fast upkeep completions
+are counted in `library_upkeep_summary`. Source-tile holds inside an
+already-held gate are counted in `helper_tile_hold_summary` when under
+100 ms. Longer holds and actual helper gate changes remain visible.
+Test-mode launches retain the individual records for per-photo metrics.
+Log rotation and retention are unchanged.
+
 ## Grade Grain reason codes
 
 | Reason | Meaning |

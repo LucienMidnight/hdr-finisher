@@ -43,6 +43,9 @@ class LibraryWorker:
         self._recovering = False
         self._restart_limit = 3
         self._paused: set[str] = set()
+        self._tile_hold_starts = {}
+        self._tile_hold_sample = None
+        self._full_hold_log = os.environ.get("HDR_FINISHER_TEST_MODE") == "1"
         self._grade_holds: set[str] = set()
         self._grade_active = True
         self._native_caches = WeakSet()
@@ -270,7 +273,7 @@ class LibraryWorker:
             else:
                 self._paused.discard(reason)
             if owner_was_paused != paused:
-                log("helper_hold", owner=reason, action=action, acquired=paused, owners=sorted(self._paused))
+                self._log_hold(reason, paused, action, was_paused != bool(self._paused))
             if bool(self._paused) != was_paused:
                 log("helper_pause" if self._paused else "helper_resume", reason="Grade/import/export" if reason != "manual" else "manual", owner=reason, owners=sorted(self._paused), action=action)
             if paused:
@@ -280,6 +283,34 @@ class LibraryWorker:
             for cache in self._native_caches:
                 cache.pause_native(bool(self._paused))
             self._send({"command": "pause", "paused": bool(self._paused)})
+
+    def _log_hold(self, owner, paused, action, gate_changed):
+        # Source chunks often borrow an already-held gate. Preserve actual gate
+        # changes and long holds; the individual fast nested chunks add no wait.
+        now = time.monotonic()
+        sample = self._tile_hold_sample
+        if sample and now - sample["since"] >= 10:
+            self._tile_hold_sample = None
+            log("helper_tile_hold_summary", count=sample["count"], max_hold_ms=sample["max_ms"],
+                interval_seconds=round(now - sample["since"], 2))
+        if not self._full_hold_log and owner.startswith("GET /api/session/") and "/source-tile/" in owner:
+            if paused:
+                self._tile_hold_starts[owner] = now
+            else:
+                started = self._tile_hold_starts.pop(owner, now)
+                held_ms = round((now - started) * 1000)
+                if not gate_changed:
+                    if held_ms >= 100:
+                        log("helper_hold", owner=owner, action=action, acquired=False, hold_ms=held_ms, owners=sorted(self._paused))
+                    else:
+                        if self._tile_hold_sample is None:
+                            self._tile_hold_sample = dict(since=now, count=0, max_ms=0)
+                        sample = self._tile_hold_sample
+                        sample["count"] += 1
+                        sample["max_ms"] = max(sample["max_ms"], held_ms)
+            # helper_pause / helper_resume already records real transitions.
+            return
+        log("helper_hold", owner=owner, action=action, acquired=paused, owners=sorted(self._paused))
 
     def foreground_source(self, key, active):
         # Source reads/LibRaw run outside this helper; indexing must see them too.

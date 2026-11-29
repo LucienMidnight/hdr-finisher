@@ -231,6 +231,7 @@ function acceptPresentation(lane, schedulerTier, width, height, transport, fallb
     reducedNotice,
     grainRoute,
   };
+  if (lane === state.currentView) window.HDRGradeGesture?.picture(state.acceptedPresentation);
   if (transport !== "WebGPU" && lane === state.currentView && longEdge > 0) {
     const sessionId=state.session?.session_id;
     window.requestAnimationFrame?.(()=>{

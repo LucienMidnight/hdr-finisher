@@ -9,6 +9,8 @@ window.HDRLibraryScenes = (() => {
   // Lightweight cache discovery never queues behind full developments. Keep
   // likely lighter work first; expensive work can borrow an otherwise idle slot.
   const changed = (job,state,error) => {
+    const gradeHost = window.location.pathname === "/library" ? window.parent : window;
+    gradeHost.HDRGradeGesture?.libraryWork(job, state);
     window.dispatchEvent?.(new Event("library-work-changed"));
     window.HDRLibraryStopwatch?.("picture_work_"+String(state).replaceAll("-","_"),{path:job.path,request:String(job.sequence),
       ...window.HDRLibraryPictureLog?.(job),work_stage:job.stage,duration_ms:performance.now()-(job.loggedAt || performance.now()),reason:error?.message});

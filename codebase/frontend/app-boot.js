@@ -216,6 +216,8 @@ function initializePreviewScheduler() {
   if (!window.HDRPreviewScheduler) return;
   state.previewScheduler = new window.HDRPreviewScheduler({
     highQuality: () => previewNeedsRefinement(),
+    onInteractionStart: control => window.HDRGradeGesture?.beginSlider(control),
+    onInteractionEnd: outcome => window.HDRGradeGesture?.endSlider(outcome),
     onFrame: async (task) => {
       if (state.localMaskDraftDirty) return false;
       // A softer frame is only for an active gesture with Faster
@@ -841,7 +843,7 @@ function bindEvents() {
       if (transactionOwnedControl) return;
       beginGlobalEditGesture(control);
       beginGlobalDetailInteraction(control.dataset.path);
-      state.previewScheduler?.beginInteraction();
+      state.previewScheduler?.beginInteraction(control.dataset.path);
     });
     ["pointerup", "pointercancel", "change"].forEach((eventName) => {
       control.addEventListener(eventName, () => {
@@ -858,7 +860,7 @@ function bindEvents() {
         control.dataset.historyKeyboardActive = "true";
         beginGlobalEditGesture(control);
         beginGlobalDetailInteraction(control.dataset.path);
-        state.previewScheduler?.beginInteraction();
+        state.previewScheduler?.beginInteraction(control.dataset.path);
       }
     }, true);
     control.addEventListener("keyup", () => {
@@ -907,7 +909,7 @@ function bindEvents() {
     // Capture phase: the instrument slider's own pointerdown moves the value
     // to the click and fires `input` at once, and that first reconstruction
     // must already count as part of the drag (else it is a whole-frame one).
-    control?.addEventListener("pointerdown", () => state.previewScheduler?.beginInteraction(), { capture: true });
+    control?.addEventListener("pointerdown", () => state.previewScheduler?.beginInteraction(control.id), { capture: true });
     control?.addEventListener("input", () => updateLiveDenoiseControl(key, Number(control.value)));
     for (const eventName of ["pointerup", "pointercancel", "change"]) {
       control?.addEventListener(eventName, () => {

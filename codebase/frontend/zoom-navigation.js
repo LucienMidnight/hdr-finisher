@@ -24,6 +24,7 @@ function setZoomMode(mode) {
     return;
   }
   const changed = state.zoomMode !== "fit";
+  const initialPercent = state.zoomPercent;
   if (changed) cancelGeometryUnderlayer();
   const pending = pendingCustomZoom();
   if (pending) state.zoomPercent = pending.previousPercent;
@@ -41,7 +42,10 @@ function setZoomMode(mode) {
     els.dropzone.scrollTop = 0;
   }
   applyZoomGeometry();
-  if (changed) scheduleZoomRefinement();
+  if (changed) {
+    window.HDRGradeGesture?.zoomStep(initialPercent, state.fitZoomPercent, false);
+    scheduleZoomRefinement();
+  }
   if (cpuRegion) {
     const base = hdrMicro ? els.previewMicroHdrUnderlayer : els.previewMicroUnderlayer;
     acceptPresentation(state.currentView, "settled", base.naturalWidth || base.width, base.naturalHeight || base.height,
@@ -412,6 +416,7 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
       lane, requested_edge_px: target,
     });
     const previousRefusal = state.lastGpuDraftRefusal;
+    const finishDiagnostic = window.HDRGradeGesture?.zoomRender();
     const done = refineZoomView(action, target, lane, sessionId, current);
     const flight = { mode, target, sessionId, lane, generation, done };
     state.zoomRefinementInFlight = flight;
@@ -419,10 +424,14 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
       const rendered = await done;
       const refusal = state.lastGpuDraftRefusal !== previousRefusal ? state.lastGpuDraftRefusal?.reason : null;
       if (!current() || (rendered === false && refusal && transientGpuRefusal(refusal))) {
+        finishDiagnostic?.("cancelled");
         action?.finish("cancelled", { route: "refused", reason: "superseded", render_reason: refusal });
       } else if (rendered === false) {
         action?.finish("refused", { route: "refused", reason: "zoom_render_refused", render_reason: refusal });
-      } else action?.finish("success");
+      } else {
+        finishDiagnostic?.("success");
+        action?.finish("success");
+      }
     } catch (error) {
       action?.finish("error", { level: "error", route: "refused", reason: "zoom_render_failed" });
       throw error;
@@ -564,7 +573,10 @@ function setCustomZoom(percent, anchor = null, { continuous = false } = {}) {
   }
   syncOverlayPlacement();
   scheduleNavigationThumbnail();
-  if (changed) scheduleZoomRefinement({ continuous });
+  if (changed) {
+    window.HDRGradeGesture?.zoomStep(previousPercent, nextPercent, continuous);
+    scheduleZoomRefinement({ continuous });
+  }
 }
 
 function applyZoomGeometry() {

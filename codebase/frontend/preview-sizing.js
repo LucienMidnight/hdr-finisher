@@ -145,6 +145,7 @@ function noteViewerPan() {
   if (holdingNativeDenoisePictureForFit() || pendingCustomZoom()) return;
   const region = els.previewCanvas.hdrFrameRegion;
   const accepted = state.acceptedPresentation;
+  window.HDRGradeGesture?.pan(!region || sharpPatchCoversViewport(region));
   if (cpuMicroPreviewSelected(lane) && cpuMicroViewport(lane)) {
     cancelGeometryUnderlayer();
     if (els.previewCanvas.hdrCpuMicroRegion !== cpuMicroViewportKey(lane)

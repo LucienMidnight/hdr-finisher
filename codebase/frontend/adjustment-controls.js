@@ -74,7 +74,7 @@ function commitAdjustmentValue(path, value, { manual = false, deferToneUi = fals
   const resolvedPath = resolveAdjustmentPath(path);
   if (manual) {
     beginGlobalDetailInteraction(resolvedPath);
-    state.previewScheduler?.beginInteraction();
+    state.previewScheduler?.beginInteraction(resolvedPath);
   }
   if (resolvedPath.startsWith("sdr.") && state.adjustments.sdr.linked_to_hdr
     && !resolvedPath.startsWith("sdr.highlight_compression_")

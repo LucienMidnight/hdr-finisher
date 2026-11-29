@@ -924,7 +924,7 @@ function bindLocalPreviewInteraction(control) {
   control.dataset.previewInteractionBound = "true";
   control.addEventListener("pointerdown", () => {
     beginLocalDetailInteraction(control);
-    state.previewScheduler?.beginInteraction();
+    state.previewScheduler?.beginInteraction(control.dataset.key || control.id || control.getAttribute("aria-label") || "local_adjustment");
   });
   ["pointerup", "pointercancel", "change"].forEach((eventName) => {
     control.addEventListener(eventName, () => state.previewScheduler?.endInteraction());
@@ -932,7 +932,7 @@ function bindLocalPreviewInteraction(control) {
   control.addEventListener("keydown", (event) => {
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(event.key)) {
       beginLocalDetailInteraction(control);
-      state.previewScheduler?.beginInteraction();
+      state.previewScheduler?.beginInteraction(control.dataset.key || control.id || control.getAttribute("aria-label") || "local_adjustment");
     }
   });
   control.addEventListener("keyup", () => state.previewScheduler?.endInteraction());

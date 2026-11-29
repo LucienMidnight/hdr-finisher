@@ -1,0 +1,172 @@
+/* Bounded aggregates at gesture boundaries, independent of frame tracing. */
+(() => {
+  let slider, zoom, pan;
+  const library = new Set();
+  let libraryStarted = 0;
+  let libraryFinished = 0;
+  const ms = value => Number.isFinite(value) ? Math.round(value * 10) / 10 : null;
+  const mp = (width, height) => ms((Number(width) || 0) * (Number(height) || 0) / 1e6);
+  const emit = (name, fields) => globalThis.HDRDiagnostics?.event("grade", name, fields);
+  const lane = () => state.currentView;
+  const enabled = () => state.session && state.activeWorkflow === "grade";
+  const snapshot = () => {
+    const renderer = state.gpuPreview;
+    const ledger = renderer?.gpuAllocator;
+    return {
+      resident: renderer?.resourceMemorySnapshot?.().resident?.totalBytes ?? null,
+      allocator: ledger?.usedBytes?.() ?? null,
+      denoise_hits: (renderer?.denoiseTileCounters?.hits || 0) + (renderer?.gestureCounters?.reducedHits || 0),
+      denoise_misses: (renderer?.denoiseTileCounters?.misses || 0) + (renderer?.gestureCounters?.reducedMisses || 0),
+      denoise_resolves: (renderer?.denoiseCounters?.resolveCalls || 0) + (renderer?.denoiseTileCounters?.misses || 0),
+      detail_hits: renderer?.detailCacheCounters?.hits || 0,
+      source_hits: renderer?.gestureCounters?.sourceHits || 0,
+      evictions: (ledger?.evictions || 0) + (renderer?.gestureCounters?.pressureEvictions || 0),
+      trims: renderer?.gestureCounters?.trims || 0,
+    };
+  };
+  const start = () => ({ lane: lane(), session: state.session?.session_id, at: performance.now() });
+  const current = entry => entry?.lane === lane() && entry?.session === state.session?.session_id;
+  const pictureFields = frame => {
+    const renderer = state.gpuPreview;
+    const region = els.previewCanvas.hdrFrameRegion;
+    const tiles = frame.transport === "WebGPU" && frame.execution === "tiled" ? renderer?.tiledExecutionMetrics : null;
+    return { processed_edge_px: frame.processedLongEdge, execution: frame.execution, transport: frame.transport,
+      region_mp: mp(region?.width ?? frame.width, region?.height ?? frame.height),
+      presentation_mp: mp(frame.width, frame.height), tiles: tiles?.viewportTiles ?? tiles?.tileCount ?? null };
+  };
+  function endSlider(outcome = "released") {
+    const entry = slider;
+    if (!entry) return;
+    slider = null;
+    const end = snapshot();
+    const intervals = entry.intervals.sort((a, b) => a - b);
+    const middle = intervals.length >> 1;
+    const median = intervals.length % 2 ? intervals[middle] : (intervals[middle - 1] + intervals[middle]) / 2;
+    const deltas = {};
+    for (const key of Object.keys(end)) {
+      if (key !== "resident" && key !== "allocator") deltas[key] = Math.max(0, end[key] - entry.before[key]);
+    }
+    emit("slider_gesture", { lane: entry.lane, control: entry.control, zoom_percent: entry.percent, outcome,
+      duration_ms: ms(performance.now() - entry.at), ...entry.picture, ...deltas,
+      accepted: entry.accepted, shown: entry.shown, scopes: entry.scopes,
+      first_picture_ms: ms(entry.first - entry.at), median_interval_ms: ms(median), worst_interval_ms: ms(entry.worst),
+      gpu_resident_start_bytes: entry.before.resident, gpu_resident_end_bytes: end.resident,
+      gpu_allocator_start_bytes: entry.before.allocator, gpu_allocator_end_bytes: end.allocator,
+      library_active_at_start: entry.libraryActive, library_started: libraryStarted - entry.libraryStarted,
+      library_finished: libraryFinished - entry.libraryFinished, library_active_at_end: library.size });
+  }
+  function endZoom(entry, outcome) {
+    if (!entry || zoom !== entry) return;
+    clearTimeout(entry.timer);
+    zoom = null;
+    emit("zoom_gesture", { lane: entry.lane, outcome, start_percent: entry.initial, end_percent: entry.percent,
+      steps: entry.steps, renders_started: entry.started, renders_cancelled: entry.cancelled,
+      renders_completed: entry.completed, first_frame_ms: ms(entry.first - entry.at), sharp_ms: ms(entry.sharp - entry.at),
+      hold_ms: ms(entry.hold), worst_frame_gap_ms: ms(entry.worst), shown_level_px: entry.edge,
+      stale_frames: entry.stale, duration_ms: ms(performance.now() - entry.at) });
+  }
+  function endPan(entry, outcome) {
+    if (!entry || pan !== entry) return;
+    clearTimeout(entry.timer);
+    pan = null;
+    emit("pan_gesture", { lane: entry.lane, outcome, covered: entry.covered, uncovered: entry.uncovered,
+      sharp_ms: ms(entry.sharp - entry.at), duration_ms: ms(performance.now() - entry.at) });
+  }
+  function observeZoom(entry, now) {
+    if (zoom !== entry) return;
+    if (!current(entry) || !enabled()) { endZoom(entry, "cancelled"); return; }
+    if (entry.last != null) entry.worst = Math.max(entry.worst || 0, now - entry.last);
+    entry.last = now;
+    const canvas = els.previewCanvas;
+    const held = holdingNativeDenoisePictureForFit() || Boolean(pendingCustomZoom());
+    if (held && !entry.holdAt) entry.holdAt = now;
+    if (!held) {
+      if (entry.holdAt) { entry.hold += now - entry.holdAt; entry.holdAt = null; }
+      entry.first ??= now;
+      const base = canvas.hdrWholeFrame;
+      const detail = canvas.hdrSharpDetail?.element || els.previewDenoiseDetail;
+      const covered = canvas.hdrFrameRegion && !detail.hidden && sharpPatchCoversViewport(canvas.hdrFrameRegion);
+      if (base && canvas.style.display !== "none" && !covered && !hasValidWholeBase(canvas, entry.lane)) entry.stale++;
+      entry.edge = covered ? state.acceptedPresentation?.processedLongEdge : base?.edge ?? state.acceptedPresentation?.processedLongEdge;
+    }
+    if (!state.zoomRefinementTimer && !state.zoomRefinementInFlight && now - entry.stepAt >= 230) {
+      endZoom(entry, entry.sharp == null ? "no_sharp_picture" : "settled");
+    } else requestAnimationFrame(next => observeZoom(entry, next));
+  }
+  window.HDRGradeGesture = {
+    beginSlider(control) {
+      if (!enabled()) return;
+      endSlider("replaced");
+      slider = { ...start(), control: String(control || "grade_control").slice(0, 120), percent: ms(state.zoomPercent),
+        before: snapshot(), accepted: 0, shown: 0, scopes: 0, intervals: [],
+        libraryActive: library.size, libraryStarted, libraryFinished };
+    },
+    endSlider,
+    picture(frame) {
+      const entry = slider;
+      const sliderCurrent = current(entry);
+      if (sliderCurrent) { entry.accepted++; entry.picture = pictureFields(frame); }
+      if (!sliderCurrent && !pan) return;
+      requestAnimationFrame(() => {
+        if (state.acceptedPresentation !== frame || lane() !== frame.lane) return;
+        const now = performance.now();
+        if (entry && slider === entry) {
+          entry.shown++;
+          entry.first ??= now;
+          if (entry.last != null) {
+            const interval = now - entry.last;
+            entry.worst = Math.max(entry.worst || 0, interval);
+            entry.intervals[(entry.shown - 2) % 240] = interval;
+          }
+          entry.last = now;
+        }
+        if (current(pan) && frame.exact) pan.sharp = now;
+      });
+    },
+    zoomStep(initial, percent, continuous) {
+      if (!enabled()) return;
+      if (!continuous || !current(zoom) || performance.now() - zoom.stepAt > 230) endZoom(zoom, "superseded");
+      if (!zoom) {
+        const entry = zoom = { ...start(), initial: ms(initial), steps: 0, started: 0, completed: 0, cancelled: 0, stale: 0, hold: 0 };
+        entry.timer = setTimeout(() => endZoom(entry, "timeout"), 15000);
+        requestAnimationFrame(now => observeZoom(entry, now));
+      }
+      zoom.steps++;
+      zoom.sharp = null;
+      zoom.percent = ms(percent);
+      zoom.stepAt = performance.now();
+    },
+    zoomRender() {
+      const entry = zoom;
+      if (!current(entry)) return () => {};
+      entry.started++;
+      return (outcome) => {
+        if (outcome === "cancelled") entry.cancelled++;
+        else if (outcome === "success") {
+          entry.completed++;
+          requestAnimationFrame(now => { if (zoom === entry && !state.zoomRefinementTimer) entry.sharp = now; });
+        }
+      };
+    },
+    pan(covered) {
+      if (!enabled() || zoom || state.zoomMode !== "custom") return;
+      if (!current(pan)) {
+        endPan(pan, "cancelled");
+        pan = { ...start(), covered: 0, uncovered: 0 };
+      }
+      const entry = pan;
+      entry[covered ? "covered" : "uncovered"]++;
+      if (covered && !entry.uncovered) entry.sharp = performance.now();
+      clearTimeout(entry.timer);
+      entry.timer = setTimeout(() => endPan(entry, entry.sharp == null ? "no_sharp_picture" : "settled"), covered ? 250 : 2500);
+    },
+    libraryWork(job, phase) {
+      if (phase === "running" && !job.resourceWaiting) {
+        if (!library.has(job)) { library.add(job); libraryStarted++; }
+      } else if (phase !== "stopping" && library.delete(job)) libraryFinished++;
+    },
+  };
+  window.addEventListener("hdrfinisher:scope-presented", ({ detail }) => {
+    if (current(slider) && detail.lane === slider.lane) slider.scopes++;
+  });
+})();

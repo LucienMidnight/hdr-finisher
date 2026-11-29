@@ -57,8 +57,11 @@
       };
     }
 
-    beginInteraction() {
-      if (!this.interacting) this.interactionScope = new AbortController();
+    beginInteraction(control) {
+      if (!this.interacting) {
+        this.interactionScope = new AbortController();
+        this.callbacks.onInteractionStart?.(control);
+      }
       this.interacting = true;
       this.cancelIdleWork();
     }
@@ -80,6 +83,7 @@
      */
     endInteraction({ localCommit = false } = {}) {
       const wasInteracting = this.interacting;
+      if (wasInteracting) this.callbacks.onInteractionEnd?.("released");
       this.interactionScope?.abort();
       this.interactionScope = null;
       this.interacting = false;
@@ -170,6 +174,7 @@
     }
 
     cancel({ keepInteraction = false } = {}) {
+      if (this.interacting && !keepInteraction) this.callbacks.onInteractionEnd?.("cancelled");
       this.interactionScope?.abort();
       this.interacting = keepInteraction && this.interacting;
       this.interactionScope = this.interacting ? new AbortController() : null;

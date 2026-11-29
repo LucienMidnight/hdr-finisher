@@ -111,10 +111,13 @@ class Scheduler:
         self.reclaim_sequence = 0
         self.drained_at = float("-inf")
         self.sample_started = float("-inf")
+        self.upkeep_log_sample = None
+        self.full_grant_log = os.environ.get("HDR_FINISHER_TEST_MODE") == "1"
 
     def update(self, *, caches=0, grade_bytes=0, grade_name="", total=None,
                available=None, ram=None, pressure="none", sampled_grants=None, sample_started=None):
         with self.lock:
+            self._flush_upkeep_log(self.clock())
             grade_changed = (self.grade_bytes, self.grade_name) != (grade_bytes, grade_name)
             self.caches, self.grade_bytes, self.grade_name = caches, grade_bytes, grade_name
             self.total, self.available, self.ram, self.pressure = total, available, ram, pressure
@@ -688,8 +691,28 @@ class Scheduler:
             return job.estimate
         return max(0, job.estimate-(job.peak or 0))
 
+    def _flush_upkeep_log(self, now):
+        sample = self.upkeep_log_sample
+        if sample and now - sample["since"] >= 10:
+            self.upkeep_log_sample = None
+            log("library_upkeep_summary", count=sample["count"], max_wait_ms=sample["wait"],
+                max_run_ms=sample["run"], interval_seconds=round(now - sample["since"], 2))
+
     def _log(self, job, event, **extra):
         now = self.clock()
+        if (not self.full_grant_log and event == "completed" and job.kind == "upkeep"
+                and extra.get("outcome") == "finished" and job.granted is not None
+                and not (job.reason or job.size_reason or job.peak or job.gpu_bytes or job.floor
+                         or job.reclaimed or job.bypassed or job.stall_phases)
+                and job.granted - job.asked < 0.010 and now - job.granted < 0.100):
+            self._flush_upkeep_log(now)
+            if self.upkeep_log_sample is None:
+                self.upkeep_log_sample = dict(since=now, count=0, wait=0, run=0)
+            sample = self.upkeep_log_sample
+            sample["count"] += 1
+            sample["wait"] = max(sample["wait"], round((job.granted - job.asked) * 1000))
+            sample["run"] = max(sample["run"], round((now - job.granted) * 1000))
+            return
         fields = dict(request=job.id, owner=job.owner, path=job.path,
             kind=job.kind, priority_class=job.cls, estimate_bytes=job.estimate, gpu_estimate_bytes=job.gpu_bytes, gpu_unified=job.gpu_unified, saving=job.saving,
             alone=job.alone, floor=job.floor, measured_total_bytes=self.total,
