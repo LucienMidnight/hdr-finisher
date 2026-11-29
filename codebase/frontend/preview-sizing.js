@@ -20,13 +20,33 @@ function previewTargetLongEdge(value = state.previewResolution) {
   return Math.max(256, Math.min(sourceEdge || requested, requested));
 }
 
+function gradeFitProcessingEdge() {
+  const source = state.session?.source;
+  const geometry = state.adjustments?.shared?.geometry;
+  const crop = geometry?.crop;
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  // Classify by window and display, not the space left after opening a
+  // panel or changing comparison layout. Small window resizes share a class.
+  const key = [state.session?.session_id, source?.width, source?.height, geometry?.rotation,
+    crop?.width, crop?.height, dpr, Math.round((window.innerWidth || 0) / 128),
+    Math.round((window.innerHeight || 0) / 128)].join(":");
+  if (state.gradeFitSize?.key === key) return state.gradeFitSize.edge;
+  const measured = displayedLongEdge("fit");
+  const edge = Math.round(Math.max(256, Math.min(previewTargetLongEdge("full"), measured)));
+  if (source && measured > 0 && state.activeWorkflow === "grade") state.gradeFitSize = { key, edge };
+  return edge;
+}
+
 function requiredProcessingLongEdge() {
   if (state.zoomMode === "custom" && cleanGrainZoomViewport(state.currentView)) {
     return previewTargetLongEdge("full");
   }
   if (state.previewResolutionOverride === false) {
     const nativeEdge = previewTargetLongEdge("full");
-    const edge = state.zoomMode !== "custom" ? displayedLongEdge()
+    const gradeFit = state.activeWorkflow === "grade" && (state.zoomMode !== "custom"
+      || state.zoomPercent < 100 && state.zoomPercent <= (state.fitZoomPercent || 0) + 0.001);
+    const edge = gradeFit ? gradeFitProcessingEdge()
+      : state.zoomMode !== "custom" ? displayedLongEdge()
       : state.zoomPercent >= 100 ? nativeEdge : steppedProcessingLongEdge(nativeEdge, displayedLongEdge());
     return Math.round(Math.max(256, Math.min(nativeEdge, edge)));
   }
@@ -254,7 +274,7 @@ async function runRoiParity(options = {}) {
   };
 }
 
-function displayedLongEdge() {
+function displayedLongEdge(zoomMode = state.zoomMode) {
   const rect = els.dropzone.getBoundingClientRect();
   const paneWidth = state.compareLayout === "side-horizontal" ? rect.width / 2 : rect.width;
   const paneHeight = state.compareLayout === "side-vertical" ? rect.height / 2 : rect.height;
@@ -270,7 +290,7 @@ function displayedLongEdge() {
   };
   const dpr = Math.max(1, window.devicePixelRatio || 1);
   const fitScale = Math.min(paneWidth * dpr / frame.width, paneHeight * dpr / frame.height);
-  return Math.max(source.width, source.height) * (state.zoomMode === "fit"
+  return Math.max(source.width, source.height) * (zoomMode === "fit"
     ? fitScale : Math.min(1, state.zoomPercent / 100));
 }
 

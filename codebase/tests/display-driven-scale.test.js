@@ -3,17 +3,22 @@ const vm = require("node:vm");
 const test = require("node:test");
 
 const { declarations } = require("./frontend-source.js");
-function scaleFor(width, height, geometry = {}, zoomMode = "fit", zoomPercent = 100, denoise = null) {
+function scaleFixture(width, height, geometry = {}, zoomMode = "fit", zoomPercent = 100, denoise = null) {
+  const view = { width: 1200, height: 800 };
   const state = { session: { source: { width, height } }, adjustments: { shared: { geometry } },
-    previewResolutionOverride: false, zoomMode, zoomPercent, compareLayout: "single", fitZoomPercent: 20,
+    previewResolutionOverride: false, zoomMode, zoomPercent, compareLayout: "single", fitZoomPercent: Math.min(1200 / width, 800 / height) * 100,
     activeWorkflow: "grade", currentView: "hdr", denoise: { hdr: denoise } };
   const context = vm.createContext({ state, window: { devicePixelRatio: 1 },
-    els: { dropzone: { getBoundingClientRect: () => ({ width: 1200, height: 800 }) } },
+    els: { dropzone: { getBoundingClientRect: () => view } },
     gpuPreviewEligible: () => true, gradeGrainGpuEnabled: lane => Boolean(state.denoise[lane]?.enabled),
     previewTargetLongEdge: () => Math.max(width, height) });
-  vm.runInContext(declarations("requiredProcessingLongEdge", "steppedProcessingLongEdge", "displayedLongEdge", "cleanGrainZoomViewport")
-    + "\nglobalThis.edge = requiredProcessingLongEdge();", context);
-  return context.edge;
+  vm.runInContext(declarations("requiredProcessingLongEdge", "gradeFitProcessingEdge",
+    "steppedProcessingLongEdge", "displayedLongEdge", "cleanGrainZoomViewport"), context);
+  return { edge: () => context.requiredProcessingLongEdge(), state, view, window: context.window };
+}
+
+function scaleFor(...args) {
+  return scaleFixture(...args).edge();
 }
 
 test("Fit uses the source scale needed by the displayed aspect and crop", () => {
@@ -26,6 +31,19 @@ test("Clean Grain zoom uses a native view below 100%, while Fit remains display 
   assert.equal(scaleFor(7968, 5320, {}, "custom", 60.6, clean), 7968);
   assert.equal(scaleFor(7968, 5320, {}, "fit", 60.6, clean), 1198);
   assert.equal(scaleFor(7968, 5320, {}, "custom", 60.6, { ...clean, enabled: false }), 5634);
+});
+
+test("Fit shares an edge across panel layouts and at or below Fit", () => {
+  const f = scaleFixture(7968, 5320);
+  assert.equal(f.edge(), 1198);
+  f.view.height = 600;
+  f.state.zoomMode = "custom";
+  f.state.zoomPercent = 12;
+  assert.equal(f.edge(), 1198);
+  f.state.zoomMode = "fit";
+  assert.equal(f.edge(), 1198);
+  f.window.innerHeight = 1600;
+  assert.equal(f.edge(), 899, "a new window/display class recalculates");
 });
 
 test("a quarter-turn recomputes Fit without undersampling portrait sources", () => {
@@ -48,9 +66,9 @@ test("arbitrary zoom percentages share a few processing sizes", () => {
     assert.ok(edge <= Math.ceil(7968 * percent / 100 * Math.SQRT2) + 1 || edge <= 1409, `${percent}% is not oversampled beyond one step`);
     sizes.add(edge);
   }
-  assert.deepEqual([...sizes].sort((a, b) => a - b), [1409, 1992, 2817, 3984, 5634, 7968]);
+  assert.deepEqual([...sizes].sort((a, b) => a - b), [1198, 1409, 1992, 2817, 3984, 5634, 7968]);
   assert.equal(scaleFor(7968, 5320, {}, "custom", 98.288), 7968, "near 100% is processed at native, not at a 98% copy");
   assert.equal(scaleFor(7968, 5320, {}, "custom", 78.878), 7968);
   assert.equal(scaleFor(7968, 5320, {}, "custom", 63.3), 5634);
-  assert.equal(scaleFor(7968, 5320, {}, "custom", 5), 1409);
+  assert.equal(scaleFor(7968, 5320, {}, "custom", 5), 1198);
 });

@@ -1260,6 +1260,7 @@ function syncSharpPatchVisibility(lane) {
 }
 
 function denoiseUnderlayerEdge() {
+  if (state.activeWorkflow === "grade" && state.previewResolutionOverride === false) return gradeFitProcessingEdge();
   const dpr = Math.max(1, window.devicePixelRatio || 1);
   const native = approximateGpuFrameSizeAt(previewTargetLongEdge("full"));
   const width = els.dropzone.clientWidth * dpr / (state.compareLayout === "side-horizontal" ? 2 : 1);
