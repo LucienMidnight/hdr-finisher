@@ -1204,6 +1204,8 @@ class SdrMatchActionRequest(BaseModel):
 
 
 class EditStateResponse(BaseModel):
+    recovery_ticket: int | None = None
+    recovery_durable: bool = True
     repair_rendering: list[dict] = Field(default_factory=list)
     revision: int = Field(ge=0)
     source_epoch: int = Field(ge=0)

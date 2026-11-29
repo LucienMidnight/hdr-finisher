@@ -1,7 +1,6 @@
 """Culling, tag and album commands: one database writer, atomic settings-only sidecars."""
 from __future__ import annotations
 
-from contextlib import nullcontext
 from collections import deque
 from copy import deepcopy
 import json
@@ -368,9 +367,10 @@ class LibraryMarks:
             with self._lock:
                 if revision is not None and not self.writer.is_current(str(path), revision):
                     return False
-                if fingerprint is not None and self.writer.fingerprint(self._document(path)) != fingerprint:
-                    return False  # External edit during preparation; reread next pass.
-                os.replace(temporary, destination)
+                with self._lock.photo_io():
+                    if fingerprint is not None and self.writer.fingerprint(self._document(path)) != fingerprint:
+                        return False  # External edit during preparation; reread next pass.
+                    os.replace(temporary, destination)
                 if getattr(self, "grades", None):
                     self.grades.acknowledge(str(path), document)
                 if revision is not None:
@@ -472,10 +472,8 @@ class LibraryMarks:
                 if entry in self._undo: self._undo.remove(entry)
                 result["undo_available"] = bool(self._undo)
             return result
-        # Copy/history commands take the session lock before the marks lock,
-        # as the settings writer does. Reversing them deadlocks rename Undo.
         grades = getattr(self, "grades", None)
-        with (grades.store._lock if grades else nullcontext()), self._lock:
+        with (grades.store.recovery_guard(library=True) if grades else self._lock):
             if not self._undo:
                 return self._result([], [])
             entry = self._undo[-1]

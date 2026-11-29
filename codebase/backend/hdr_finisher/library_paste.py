@@ -301,7 +301,7 @@ class LibraryPaste:
     def copy(self,path,cancelled=lambda:False):
         path=str(self.marks._path(path))
         self.document(path, cancelled=cancelled)
-        with self.grades.store._lock,self.marks._lock:
+        with self.grades.store.recovery_guard(library=True):
             grade,start=self.document(path)
             self.clipboard={'path':path,'grade':grade,'start':start,'name':(self.marks._document(Path(path)) or {}).get('name') or self.marks.source_path(path).name}
         return self.describe()
@@ -330,7 +330,7 @@ class LibraryPaste:
                     self._operations[token][1] = True
         targets={}; warnings=[]; unchecked=0
         raw_prefix='source.raw_import_settings.'
-        with self.grades.store._lock,self.marks._lock:
+        with self.grades.store.recovery_guard(library=True):
             for path in paths:
                 session=self.grades.history.current(path)
                 if session and session.dirty and not preview: raise ValueError('Save or discard the open photo changes before pasting.')

@@ -35,7 +35,7 @@ class LibraryHistory:
 
     def available(self, values):
         grades = self.grades; marks = grades.marks
-        with grades.store._lock, marks._lock:
+        with grades.store.recovery_guard(library=True):
             paths = list(dict.fromkeys(str(marks._path(p)) for p in values))
             documents = marks._documents(paths)
             marks.read(paths, documents=documents, canonical=True)
@@ -57,7 +57,7 @@ class LibraryHistory:
 
     def rewrite(self, values, *, kind=None, targets=None, expected=None, undo=True, save_open=False, allow_protected=False):
         grades = self.grades; marks = grades.marks
-        with grades.store._lock, marks._lock:
+        with grades.store.recovery_guard(library=True):
             paths = list(dict.fromkeys(str(marks._path(p)) for p in values))
             documents = marks._documents(paths)  # Validate every file before changing any item.
             records = marks.read(paths, documents=documents, canonical=True)["photos"]
@@ -110,13 +110,15 @@ class LibraryHistory:
                 if session:
                     model = validate_saved(EditDocument, target)
                     if model.source == session.source_reference() and model.interpretation_override == session.interpretation_override:
-                        grades.store.replace_edit_document(str(session.session_id), model, session.edit_revision)
+                        grades.store.replace_edit_document(str(session.session_id), model, session.edit_revision, capture_recovery=False)
                     else:
                         from .projects import open_document
                         session = open_document(grades.store, model, marks.source_path(path))
                         grades.sessions[str(session.session_id)] = path
                         grades.starts[str(session.session_id)] = deepcopy(target)
                     session.dirty = kind != "saved" and not save_open
+                    session._grade_store = grades.store
+                    session._recovery_draft = None
                     state = grades._get(path)
                     if session.dirty: state["recovery"] = deepcopy(target)
                     else: state.pop("recovery", None)

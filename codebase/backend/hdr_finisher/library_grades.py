@@ -7,6 +7,7 @@ from time import perf_counter
 from .projects import validate_saved_document
 from .library_marks import Marks
 from .library_diagnostics import log
+from .library_recovery_writer import GradeRecoveryWriter
 
 
 def grade_key(value):
@@ -38,11 +39,17 @@ def grade_key(value):
     return grade
 
 
+def unsaved_recovery(state):
+    recovery = state.get("recovery")
+    return recovery if not state.get("pending") or recovery != state.get("desired") else None
+
+
 class LibraryGrades:
     def __init__(self, marks, store):
         self.marks, self.store = marks, store
         self.sessions = {}
         self.starts = {}
+        self.recovery = GradeRecoveryWriter(marks)
         from .library_history import LibraryHistory
         self.history = LibraryHistory(self)
         store.grade_recovery_observer = self.capture_edit
@@ -57,19 +64,43 @@ class LibraryGrades:
     def open_settings(self, source_path, item_key=None, recovery=False):
         """Read the same saved/pending grade attach will use, before decoding."""
         from .library_documents import LibraryDocuments
+        self.wait_path(item_key or source_path)
         result = LibraryDocuments(self.marks).request(item_key or str(source_path), recovery=recovery)
         if self.marks.source_path(result["path"]).resolve() != Path(source_path).resolve():
             raise ValueError("The copy belongs to another photo.")
         grade = result["grade"]
         return validate_saved_document(grade) if grade else None
 
-    def capture_edit(self, session):
+    def capture_edit(self, session, document=None, *, force=False, reuse=False):
         path = self.sessions.get(str(session.session_id))
-        if path is not None and session.dirty:
-            # The session mutation already holds the store lock. It needs a
-            # durable recovery record, not a save status or a copy-name read.
-            with self.marks._lock:
-                self._capture_recovery(path, session)
+        if path is not None:
+            session._grade_store = self.store
+        if path is not None and (session.dirty or force):
+            document = document if document is not None else session.edit_document().model_dump(mode="json")
+            if not reuse or getattr(session, "_recovery_draft", None) != (path, document):
+                session._recovery_draft = (path, document)
+                session._recovery_ticket = self.recovery.submit(
+                    path, document, self.starts[str(session.session_id)], self.history.run)
+
+    def recovery_info(self, session):
+        path = self.sessions.get(str(session.session_id))
+        ticket = getattr(session, "_recovery_ticket", None)
+        if path is not None and ticket is not None:
+            return self.recovery.info(path, ticket)
+        return {"recovery_ticket": None, "recovery_durable": True}
+
+    def wait_session(self, session_id):
+        while True:
+            with self.store._lock:
+                session = self.store.get(session_id)
+                path = self.path(session_id)
+                if not self.recovery.has_pending(lambda key: key == path):
+                    return self.recovery_info(session)
+            self.wait_path(path)
+
+    def wait_path(self, path, *, descendants=False):
+        from .library_file_state import mapped
+        self.recovery.wait(lambda key: key == str(path) or descendants and mapped(key, str(path), "") != key)
 
     def _get(self, path):
         rows = self.marks._query("SELECT state FROM photo_grades WHERE path=?", (str(path),))
@@ -88,17 +119,23 @@ class LibraryGrades:
             db.close()
 
     def attach(self, session_id, item_key=None):
-        with self.store._lock, self.marks._lock:
+        with self.store._lock:
             session = self.store.get(session_id)
-            path = session.source_reference().durable_path
-            if path is None:
-                raise ValueError("This photo has no original path for a settings file.")
-            path = str(Path(path))
-            if item_key:
-                key = str(self.marks._path(item_key))
-                if self.marks.source_path(key) != Path(path): raise ValueError("The copy belongs to another photo.")
-                path = key
-            document = self.marks._document(Path(path))
+            source = session.source_reference().durable_path
+            previous_path = self.sessions.get(session_id)
+        if source is None:
+            raise ValueError("This photo has no original path for a settings file.")
+        path = str(self.marks._path(item_key)) if item_key else str(Path(source))
+        if self.marks.source_path(path) != Path(source):
+            raise ValueError("The copy belongs to another photo.")
+        if previous_path is not None and previous_path != path:
+            self.wait_path(previous_path)
+        self.wait_path(path)
+        # Keep the document and index in order with the sidecar writer, but
+        # don't make Grade's recovery writer wait on the photo drive.
+        with self.marks._lock:
+            with self.marks._lock.photo_io():
+                document = self.marks._document(Path(path))
             grade = (document or {}).get("grade")
             if grade is not None:
                 from .saved_grades import notice
@@ -106,22 +143,39 @@ class LibraryGrades:
                 errors = getattr(self.marks, "picture_errors", None) or PictureErrors(self.marks)
                 errors.observe_grade(path, notice(validate_saved_document(grade)))
             state = self._get(path)
-            recovery = state.get("recovery")
-            self.sessions[session_id] = path
+            recovery = unsaved_recovery(state)
+            with self.store._lock:
+                if self.store.get(session_id) is not session:
+                    raise ValueError("The photo changed while reading its settings.")
+                default = session.edit_document().model_dump(mode="json")
             # A pending grade belongs to the durable queue, not a new session.
             if not state.get("pending") and not state.get("conflict") and not recovery:
                 state["baseline"] = grade
             if grade is None and not state.get("pending") and not recovery:
-                state["default"] = session.edit_document().model_dump(mode="json")
+                state["default"] = default
             else:
-                state.setdefault("default", session.edit_document().model_dump(mode="json"))
+                state.setdefault("default", default)
             for field in ("session_start", "previous_grade"):
                 if field in (document or {}).get("grade_history", {}) and field not in state:
                     state[field] = deepcopy(document["grade_history"][field])
-            self.starts[session_id] = deepcopy(state.get("desired") if state.get("pending") else grade or state["default"])
             self._put(path, state)
-            return {"grade": state.get("desired") if state.get("pending") else grade,
-                    "recovery": recovery if not state.get("pending") else None, "conflict": bool(state.get("conflict")), "path": path, "name": (document or {}).get("name")}
+            with self.store._lock:
+                if self.store.get(session_id) is not session:
+                    raise ValueError("The photo changed while reading its settings.")
+                if self.sessions.get(session_id) != previous_path:
+                    raise ValueError("The photo changed while reading its settings.")
+                if previous_path != path:
+                    if previous_path is not None and self.recovery.has_pending(lambda key: key == previous_path):
+                        raise ValueError("The grade changed while attaching. Try again when it is ready.")
+                    session._recovery_ticket = None
+                    session._recovery_draft = None
+                self.sessions[session_id] = path
+                self.starts[session_id] = deepcopy(state.get("desired") if state.get("pending") else grade or state["default"])
+                self.capture_edit(session, reuse=True)
+        self.wait_path(path)
+        return {"grade": state.get("desired") if state.get("pending") else grade,
+                "recovery": unsaved_recovery(self._get(path)), "conflict": bool(state.get("conflict")),
+                "path": path, "name": (document or {}).get("name")}
 
     def observe_documents(self, paths, documents):
         if len(paths)>1:
@@ -177,24 +231,14 @@ class LibraryGrades:
             raise ValueError("The photo is not attached to Library saving.")
         return self.sessions[session_id]
 
-    def capture(self, session_id):
-        with self.store._lock, self.marks._lock:
-            path = self.path(session_id)
+    def capture(self, session_id, *, unsaved=False):
+        with self.store._lock:
             session = self.store.get(session_id)
-            if session.dirty:
-                self._capture_recovery(path, session)
-            return self.status(session_id)
-
-    def _capture_recovery(self, path, session):
-        state = self._get(path)
-        desired = session.edit_document().model_dump(mode="json")
-        if state.get("session_run") != self.history.run:
-            state["session_start"] = deepcopy(self.starts.get(str(session.session_id), state.get("baseline") or state["default"]))
-            state["session_run"] = self.history.run
-        elif state.get("recovery") == desired:
-            return
-        state["recovery"] = desired
-        self._put(path, state)
+            if unsaved:
+                session.dirty = True
+            self.capture_edit(session, reuse=True)
+        self.wait_session(session_id)
+        return self.status(session_id)
 
     def _check(self, path, state, grade):
         baseline = state.get("baseline")
@@ -219,16 +263,15 @@ class LibraryGrades:
 
     def save(self, session_id):
         started = perf_counter()
-        with self.store._lock, self.marks._lock:
+        with self.store._lock:
             locked = perf_counter()
             path = self.path(session_id)
             session = self.store.get(session_id)
-            state = self._get(path)
             desired = session.edit_document().model_dump(mode="json")
             revision = session.edit_revision
-            if state.get("recovery") != desired:
-                state["recovery"] = desired
-                self._put(path, state)  # Safe before any filesystem preflight.
+            self.capture_edit(session, desired, force=True, reuse=True)
+            ticket = session._recovery_ticket
+        self.wait_path(path)
         prepared = perf_counter()
         # Folder/network reads never hold the lock that Grade's edits need.
         try:
@@ -242,11 +285,15 @@ class LibraryGrades:
         if not folder_available:
             unreadable = True  # An unplugged drive has no external grade to compare.
         preflight = perf_counter()
-        with self.store._lock, self.marks._lock:
+        def current():
+            return (self.store.get(session_id) is session and session.edit_revision == revision
+                    and session._recovery_ticket == ticket and self.path(session_id) == path)
+        with self.marks._lock:
             relocked = perf_counter()
-            if self.store.get(session_id) is not session or session.edit_revision != revision or self.path(session_id) != path:
-                # A slow preflight may finish after a newer edit has already
-                # committed its recovery. Don't queue or publish older pixels.
+            with self.store._lock:
+                fresh = current()
+                grade_notice = session.grade_notice
+            if not fresh:
                 return self.status(session_id)
             state = self._get(path)
             from .saved_grades import notice
@@ -254,9 +301,11 @@ class LibraryGrades:
             report = notice(validate_saved_document(raw_grade)) if raw_grade is not None else None
             from .library_documents import identity
             consented = state.get("grade_read_consent") == identity(raw_grade)
-            if (report or session.grade_notice) and not consented:
-                session.grade_notice = report or session.grade_notice
-                return {**self.status(session_id), "grade_notice": session.grade_notice}
+            if (report or grade_notice) and not consented:
+                with self.store._lock:
+                    if current():
+                        session.grade_notice = report or grade_notice
+                return self.status(session_id)
             if not unreadable and self._check(path, state, raw_grade):
                 return self.status(session_id)
             state.update(desired=desired, pending=True)
@@ -270,7 +319,10 @@ class LibraryGrades:
             self.marks._save([row], [document], finalize=lambda db: db.execute(
                 "INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state))),
                 folder_available=folder_available)
-            session.dirty = False
+            with self.store._lock:
+                fresh = current()
+                if fresh:
+                    session.dirty = False
             registered = perf_counter()
             from time import time
             available_at = time()*1000
@@ -279,9 +331,10 @@ class LibraryGrades:
             result = self.status(session_id)
             # Pixels may only follow the grade already selected by the Library.
             # Recovery (autosave off) never receives a publication ticket.
-            result["picture"] = dict(path=path, revision=revision,
-                grade_identity=identity(desired), edited=grade_key(desired) != grade_key(state.get("default")),
-                available_at=available_at)
+            if fresh and result["recovery_ticket"] == ticket:
+                result["picture"] = dict(path=path, revision=revision,
+                    grade_identity=identity(desired), edited=grade_key(desired) != grade_key(state.get("default")),
+                    available_at=available_at)
             ended = perf_counter()
             log("grade_save_timing", photo=path, duration_ms=(ended-started)*1000,
                 lock_wait_ms=((locked-started)+(relocked-preflight))*1000,
@@ -326,59 +379,62 @@ class LibraryGrades:
         state = self._get(path)
         if state.get("pending") and grade_key(document.get("grade")) == grade_key(state.get("desired")):
             state.update(baseline=state["desired"], indexed_grade=state["desired"], pending=False)
-            if grade_key(state.get("recovery")) == grade_key(state["desired"]):
+            if state.get("recovery") == state["desired"]:
                 state.pop("recovery", None)
             self._put(path, state)
             log("grade_saved", photo=path, action="whole settings file replaced")
 
-    def status(self, session_id):
-        with self.store._lock, self.marks._lock:
+    def status(self, session_id, *, name=None):
+        with self.marks._lock:
             path = self.path(session_id)
             state = self._get(path)
-            session = self.store.get(session_id)
             rows = self.marks._rows([path])
             reason = rows.get(path, {}).get("write_reason", "")
-            name = {}
-            if "|copy|" in path:
-                try: name["name"] = (self.marks._document(Path(path)) or {}).get("name")
-                except (ValueError, OSError): pass  # Saving/status must still work while settings are unreadable.
-            return {"conflict": bool(state.get("conflict")), "pending": bool(state.get("pending")),
-                    "dirty": bool(session.dirty), "reason": reason,
-                    "revision": session.edit_revision, "grade_notice": session.grade_notice, **name}
+            with self.store._lock:
+                session = self.store.get(session_id)
+                return {"conflict": bool(state.get("conflict")), "pending": bool(state.get("pending")),
+                        "dirty": bool(session.dirty), "reason": reason, "revision": session.edit_revision,
+                        "grade_notice": session.grade_notice, **(name or {}), **self.recovery_info(session)}
 
     def check(self, session_id, unsaved=False):
         path = self.path(session_id)
-        current = self.store._current
+        self.wait_path(path)
+        current = self.store.current()
         if current and str(current.session_id) != session_id and self.sessions.get(str(current.session_id)) == path:
             return {"session": current.to_payload().model_dump(mode="json"), "dirty": current.dirty}
-        if not Path(path).parent.is_dir():
+        if not self.marks.source_path(path).parent.is_dir():
             return self.status(session_id)
         with self.marks._lock:
             before_read = deepcopy(self._get(path).get("baseline"))
         try:
-            grade = (self.marks._document(Path(path)) or {}).get("grade")
+            document = self.marks._document(Path(path)) or {}
         except (ValueError, OSError):
             return self.status(session_id)
-        with self.store._lock, self.marks._lock:
+        grade = document.get("grade")
+        name = {"name": document.get("name")} if "|copy|" in path else {}
+        with self.marks._lock:
             state = self._get(path)
             if grade_key(state.get("baseline")) != grade_key(before_read):
-                return self.status(session_id)  # Writer acknowledged while this read was in flight.
-            session = self.store.get(session_id)
+                return self.status(session_id, name=name)
+            with self.store._lock:
+                dirty = self.store.get(session_id).dirty
             if grade_key(grade) != grade_key(state.get("baseline")):
-                if unsaved or session.dirty or state.get("pending") or state.get("conflict"):
+                if unsaved or dirty or state.get("pending") or state.get("conflict"):
                     self._check(path, state, grade)
                 else:
-                    result = self.status(session_id)
-                    result.update(reload=True, grade=grade)
+                    result = self.status(session_id, name=name)
+                    if not result["dirty"] and result["recovery_durable"]:
+                        result.update(reload=True, grade=grade)
                     return result
             elif state.get("conflict"):
                 self._check(path, state, grade)
-            return self.status(session_id)
+            return self.status(session_id, name=name)
 
     def resolve(self, session_id, choice, expected_external):
+        self.wait_session(session_id)
         path = self.path(session_id)
         grade = (self.marks._document(Path(path)) or {}).get("grade")
-        with self.store._lock, self.marks._lock:
+        with self.store.recovery_guard(library=True):
             state = self._get(path)
             if grade_key(grade) != grade_key(expected_external):
                 if self._check(path, state, grade):
@@ -423,7 +479,7 @@ class LibraryGrades:
         if action not in ("continue", "original", "leave", "dismiss"):
             raise ValueError("Choose Continue without them, Revert to original or Leave as is.")
         errors = getattr(self.marks, "picture_errors", None) or PictureErrors(self.marks)
-        with self.store._lock, self.marks._lock:
+        with self.store.recovery_guard(library=True):
             targets, originals = {}, {}
             for choice in choices:
                 path = str(self.marks._path(choice["path"]))
@@ -467,8 +523,11 @@ class LibraryGrades:
             return result
 
     def discard_recovery(self, session_id):
-        with self.store._lock, self.marks._lock:
+        with self.store.recovery_guard(library=True):
             path = self.path(session_id)
             state = self._get(path)
             state.pop("recovery", None)
             self._put(path, state)
+            current = self.store._current
+            if current is not None and self.sessions.get(str(current.session_id)) == path:
+                current._recovery_draft = None

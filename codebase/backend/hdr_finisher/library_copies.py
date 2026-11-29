@@ -200,7 +200,7 @@ class LibraryCopies:
 
     def create_many(self, values, start="current", name="", grade=None):
         grades = self.marks.grades
-        with grades.store._lock, self.marks._lock:
+        with grades.store.recovery_guard(library=True):
             if start not in ("current", "clean"): raise ValueError("Choose Current grade or Clean start.")
             if name: name = clean_names([name], "Copy names")[0]
             keys, changes = self.selection(values)
@@ -230,7 +230,7 @@ class LibraryCopies:
 
     def rename(self, value, name, undo=True, expected=None):
         grades = self.marks.grades
-        with grades.store._lock, self.marks._lock:
+        with grades.store.recovery_guard(library=True):
             name = clean_names([name], "Copy names")[0]
             keys, changes = self.selection([value]); key = keys[0]; path = source(key)
             if not is_copy(key): raise ValueError("Select a virtual copy to rename.")
@@ -249,7 +249,7 @@ class LibraryCopies:
 
     def remove_many(self, values, undo=True, skip_open=True):
         grades = self.marks.grades
-        with grades.store._lock, self.marks._lock:
+        with grades.store.recovery_guard(library=True):
             keys, changes = self.selection(values)
             removed, warnings = [], []
             for key in keys:
@@ -266,7 +266,7 @@ class LibraryCopies:
             changed = {p:changes[p] for p,_,_ in removed}
             self.commit_many(changed)
             def restore():
-                with grades.store._lock, self.marks._lock:
+                with grades.store.recovery_guard(library=True):
                     _, plans = self.selection(list(changed))
                     for path, position, item in reversed(removed):
                         items, doc = plans[path]

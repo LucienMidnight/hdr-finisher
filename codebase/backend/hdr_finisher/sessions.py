@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import InitVar, dataclass, field
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 import os
 import hashlib
 import json
@@ -164,6 +164,9 @@ class LoadedSession:
             )
         self.source_fingerprint_sha256 = prepared_fingerprint if prepared_fingerprint is not None else _sha256_file(self.source_path)
         self.source_byte_size = self.source_path.stat().st_size
+        # Resolve once at open/relink, not on every edit or preview snapshot.
+        if self.durable_source_path is not None or not self.owns_source_path:
+            self.durable_source_path = (self.durable_source_path or self.source_path).resolve()
         session_at = perf_counter()
         self._apply_import_defaults(self.adjustments)
         self.metadata.setdefault("import_timings_ms", {})["sdr_defaults"] = (perf_counter()-session_at)*1000
@@ -199,12 +202,10 @@ class LoadedSession:
 
     def source_reference(self) -> SourceReference:
         durable = self.durable_source_path
-        if durable is None and not self.owns_source_path:
-            durable = self.source_path
         return SourceReference(
             filename=self.source.filename,
             fingerprint_sha256=self.source_fingerprint_sha256,
-            durable_path=str(durable.resolve()) if durable is not None else None,
+            durable_path=str(durable) if durable is not None else None,
             byte_size=self.source_byte_size,
             raw_import_settings=self.raw_import_settings,
             luminance=self.source_luminance,
@@ -423,9 +424,24 @@ class SessionStore:
             raise
         return session
 
+    @contextmanager
+    def recovery_guard(self, *, library=False):
+        """Wait without holding either lock, and reject a raced draft before entering."""
+        grades = getattr(self, "library_grades", None)
+        if grades is None:
+            with self._lock:
+                yield
+            return
+        while True:
+            grades.recovery.wait(lambda _: True)
+            with (grades.marks._lock if library else nullcontext()), self._lock:
+                if not grades.recovery.has_pending(lambda _: True):
+                    yield
+                    return
+
     def activate_session(self, session: LoadedSession) -> SessionPayload:
         payload = session.to_payload()
-        with self._lock:
+        with self.recovery_guard():
             reserved = getattr(self, "file_command_sources", ())
             if reserved:
                 source = session.source_reference().durable_path
@@ -445,7 +461,7 @@ class SessionStore:
 
     def redevelop_session(self, session_id: str, developed: LoadedSession) -> SessionPayload:
         """Atomically replace source pixels while preserving the edit document."""
-        with self._lock:
+        with self.recovery_guard():
             current = self.get(session_id)
             if (developed.source_fingerprint_sha256 != current.source_fingerprint_sha256
                     or developed.interpretation_override != current.interpretation_override
@@ -502,7 +518,7 @@ class SessionStore:
     def reuse_raw_apply(self, session_id: str, path: Path, settings: RawImportSettings,
                         expected_revision: int, consume_grant: Callable[[], Path]) -> SessionPayload | None:
         """Accept an exact Apply without replacing any source or render resources."""
-        with self._lock:
+        with self.recovery_guard():
             current = self._current
             if (current is None or current.session_id != session_id or current.edit_revision != expected_revision
                     or current.grade_notice or current.owns_source_path or path.suffix.lower() not in RAW_EXTENSIONS):
@@ -556,7 +572,7 @@ class SessionStore:
         self._published_retained_bytes = sum(retained.values())
 
     def clear(self) -> None:
-        with self._lock:
+        with self.recovery_guard():
             previous = self._current
             self._current = None
             self._publish_retained_session_bytes()
@@ -590,17 +606,22 @@ class SessionStore:
                 self.grade_recovery_observer(session)
             return session
 
+    def _edit_response(self, session):
+        response = session.edit_state()
+        grades = getattr(self, "library_grades", None)
+        return response.model_copy(update=grades.recovery_info(session)) if grades else response
+
     def edit_state(self, session_id: str) -> EditStateResponse:
         with self._lock:
-            return self.get(session_id).edit_state()
+            return self._edit_response(self.get(session_id))
 
-    def replace_edit_document(self, session_id: str, document: EditDocument, expected_revision: int) -> EditStateResponse:
+    def replace_edit_document(self, session_id: str, document: EditDocument, expected_revision: int, *, capture_recovery=True) -> EditStateResponse:
         command = EditCommand(
             expected_revision=expected_revision,
             command_type="replace_document",
             payload={"document": document.model_dump(mode="json")},
         )
-        return self.apply_edit_commands(session_id, [command])
+        return self.apply_edit_commands(session_id, [command], capture_recovery=capture_recovery)
 
     def cancel_repair(self, session_id: str, request_id: str | None = None) -> None:
         with self._lock:
@@ -611,19 +632,23 @@ class SessionStore:
             if session.retouch_worker is not None:
                 session.retouch_worker.set_current(None)
 
-    def apply_edit_commands(self, session_id: str, commands: list[EditCommand]) -> EditStateResponse:
+    def apply_edit_commands(self, session_id: str, commands: list[EditCommand], *, capture_recovery=True) -> EditStateResponse:
         """Prepare repair pixels before committing document/history atomically."""
         with self._lock:
             session = self.get(session_id)
             history = session.undo_history if commands and commands[0].command_type == "undo" else session.redo_history
             raw_history = bool(commands and commands[0].command_type in {"undo", "redo"} and history
                 and history[-1].forward.command_type == "set_raw_pixel_cleanup")
+        raw_redevelopment = raw_history or any(c.command_type == "set_raw_pixel_cleanup" for c in commands)
+        commit_guard = self.recovery_guard if raw_redevelopment else nullcontext
         if raw_history:
             if len(commands) != 1:
                 raise EditCommandError("RAW development history must be applied one step at a time.")
-            return self._commit_edit_commands(session_id, commands)
+            with self.recovery_guard():
+                return self._commit_edit_commands(session_id, commands, capture_recovery=capture_recovery)
         if not any(c.command_type in {"set_repairs", "undo", "redo", "replace_document"} for c in commands):
-            return self._commit_edit_commands(session_id, commands)
+            with commit_guard():
+                return self._commit_edit_commands(session_id, commands, capture_recovery=capture_recovery)
         from copy import copy
         from types import SimpleNamespace
         from concurrent.futures import CancelledError
@@ -650,7 +675,8 @@ class SessionStore:
                 from .retouch_jobs import RepairWorker
                 session.retouch_worker = RepairWorker()
         if not changed:
-            return self._commit_edit_commands(session_id, commands)
+            with commit_guard():
+                return self._commit_edit_commands(session_id, commands, capture_recovery=capture_recovery)
 
         def check():
             if (session.edit_revision != revision or session.retouch_generation != generation
@@ -661,14 +687,14 @@ class SessionStore:
         except CancelledError as exc:
             raise EditCommandError(str(exc)) from exc
         try:
-            with self._lock:
+            with commit_guard(), self._lock:
                 check()
                 return self._commit_edit_commands(session_id, commands, repaired_pixels=pixels if dirty_rects else None,
-                                                  repair_dirty_rects=dirty_rects)
+                                                  repair_dirty_rects=dirty_rects, capture_recovery=capture_recovery)
         except CancelledError as exc:
             raise EditCommandError(str(exc)) from exc
 
-    def _commit_edit_commands(self, session_id: str, commands: list[EditCommand], *, repaired_pixels=None, repair_dirty_rects=None) -> EditStateResponse:
+    def _commit_edit_commands(self, session_id: str, commands: list[EditCommand], *, repaired_pixels=None, repair_dirty_rects=None, capture_recovery=True) -> EditStateResponse:
         with self._lock:
             session = self.get(session_id)
             previous_image = session.image
@@ -738,11 +764,11 @@ class SessionStore:
                 session.render_cache.clear_adjusted()
                 self._publish_retained_session_bytes()
                 raise
-            if getattr(self, "grade_recovery_observer", None):
+            if capture_recovery and getattr(self, "grade_recovery_observer", None):
                 self.grade_recovery_observer(session)
             if session.image is not previous_image:
                 self._publish_retained_session_bytes()
-            return session.edit_state()
+            return self._edit_response(session)
 
     def apply_local_sdr_match_action(self, session_id: str, *, expected_revision: int, target_id: str):
         from .models import LocalSdrMatch

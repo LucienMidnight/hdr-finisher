@@ -5,13 +5,13 @@ import json
 from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel
-from .library_grades import LibraryGrades
+from .library_grades import LibraryGrades, unsaved_recovery
 from .models import EditDocument, EditCommand
 from .projects import open_document, validate_saved_document
 
 
 class GradeRequest(BaseModel):
-    action: Literal["attach", "capture", "save", "check", "resolve", "load", "discard", "discard-for-paste"]
+    action: Literal["attach", "capture", "save", "check", "resolve", "load", "discard", "discard-for-paste", "durability"]
     choice: Literal["mine", "file", "both", "cancel"] = "cancel"
     document: dict | None = None
     recovery: bool = False
@@ -24,7 +24,7 @@ class GradeRequest(BaseModel):
 
 
 def add_grade_routes(router, marks, store):
-    grades = LibraryGrades(marks, store)
+    grades = getattr(marks, "grades", None) or LibraryGrades(marks, store)
     from .library_copies import LibraryCopies
     copies = LibraryCopies(marks)
     from .library_paste import add_paste_routes
@@ -40,10 +40,9 @@ def add_grade_routes(router, marks, store):
             source = marks.source_path(request.item_key or request.path)
             if source.resolve() != Path(request.path).resolve():
                 raise ValueError("The copy belongs to another photo.")
-            with marks._lock:
-                key = str(marks._path(request.item_key or request.path))
-                state = grades._get(key)
-                return {"recovery": bool(state.get("recovery") and not state.get("pending"))}
+            key = str(marks._path(request.item_key or request.path))
+            grades.wait_path(key)
+            return {"recovery": bool(unsaved_recovery(grades._get(key)))}
         except (ValueError, OSError) as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -85,7 +84,7 @@ def add_grade_routes(router, marks, store):
     def recovery():
         with marks._lock:
             return {"photos": [{"path": path} for path, value in marks._query("SELECT path, state FROM photo_grades")
-                               if json.loads(value).get("recovery") and not json.loads(value).get("pending")]}
+                               if unsaved_recovery(json.loads(value))]}
 
     @router.post("/grade/{session_id}")
     def grade_command(session_id: str, request: GradeRequest):
@@ -111,10 +110,10 @@ def add_grade_routes(router, marks, store):
                 if not attached["grade"]:
                     attached["session"] = store.get(session_id).to_payload()
                 return attached
+            if request.action == "durability":
+                return grades.wait_session(session_id)
             if request.action == "capture":
-                if request.unsaved:
-                    store.get(session_id).dirty = True
-                return grades.capture(session_id)
+                return grades.capture(session_id, unsaved=request.unsaved)
             if request.action == "save":
                 return grades.save(session_id)
             if request.action == "check":
@@ -124,44 +123,49 @@ def add_grade_routes(router, marks, store):
             if request.action == "resolve":
                 return grades.resolve(session_id, request.choice, request.document)
             if request.action == "discard-for-paste":
-                path = grades.path(session_id)
-                document, _ = grades.paste.document(path)
-                session = open_document(store, validate_saved_document(document), marks.source_path(path), reuse_session_id=session_id)
-                errors = getattr(marks, "picture_errors", None)
-                warning = errors.get(path) if errors else None
-                if session.grade_notice and warning and warning.get("ignored"):
-                    session.grade_notice = {**session.grade_notice, "dismissed": True}
-                new_id = str(session.session_id)
-                grades.sessions[new_id] = path
-                grades.starts[new_id] = document
-                session.dirty = False
-                session.undo_history.clear()
-                session.redo_history.clear()
-                grades.discard_recovery(new_id)
-                return {"session": session.to_payload()}
+                with store.recovery_guard(library=True):
+                    path = grades.path(session_id)
+                    document, _ = grades.paste.document(path)
+                    session = open_document(store, validate_saved_document(document), marks.source_path(path), reuse_session_id=session_id)
+                    errors = getattr(marks, "picture_errors", None)
+                    warning = errors.get(path) if errors else None
+                    if session.grade_notice and warning and warning.get("ignored"):
+                        session.grade_notice = {**session.grade_notice, "dismissed": True}
+                    new_id = str(session.session_id)
+                    grades.sessions[new_id] = path
+                    session._grade_store = store
+                    grades.starts[new_id] = document
+                    session.dirty = False
+                    session.undo_history.clear()
+                    session.redo_history.clear()
+                    grades.discard_recovery(new_id)
+                    return {"session": session.to_payload()}
             if request.action == "discard":
                 grades.discard_recovery(session_id)
                 return {"discarded": True}
             if request.action == "load":
-                path = grades.path(session_id)
-                state = grades._get(path)
-                document = request.document or state["default"]
-                session = open_document(store, validate_saved_document(document), marks.source_path(path), reuse_session_id=session_id if request.reuse_source else None)
-                errors = getattr(marks, "picture_errors", None)
-                warning = errors.get(path) if errors else None
-                if session.grade_notice and warning and warning.get("ignored"):
-                    session.grade_notice = {**session.grade_notice, "dismissed": True}
-                new_id = str(session.session_id)
-                grades.sessions[new_id] = path
-                grades.starts[new_id] = document
-                if not request.recovery and not request.preserve_recovery and not state.get("pending") and not state.get("conflict"):
-                    state["baseline"] = request.document
-                    grades._put(path, state)
-                if request.recovery:
-                    session.dirty = True
-                elif not request.preserve_recovery:
-                    grades.discard_recovery(session_id)
-                return {"session": session.to_payload()}
+                with store.recovery_guard(library=True):
+                    path = grades.path(session_id)
+                    state = grades._get(path)
+                    document = request.document or state["default"]
+                    session = open_document(store, validate_saved_document(document), marks.source_path(path), reuse_session_id=session_id if request.reuse_source else None)
+                    errors = getattr(marks, "picture_errors", None)
+                    warning = errors.get(path) if errors else None
+                    if session.grade_notice and warning and warning.get("ignored"):
+                        session.grade_notice = {**session.grade_notice, "dismissed": True}
+                    new_id = str(session.session_id)
+                    grades.sessions[new_id] = path
+                    session._grade_store = store
+                    grades.starts[new_id] = document
+                    if not request.recovery and not request.preserve_recovery and not state.get("pending") and not state.get("conflict"):
+                        state["baseline"] = request.document
+                        grades._put(path, state)
+                    session._recovery_draft = None
+                    if request.recovery:
+                        session.dirty = True
+                    elif not request.preserve_recovery:
+                        grades.discard_recovery(session_id)
+                    return {"session": session.to_payload()}
         except KeyError as error:
             raise HTTPException(status_code=404, detail="That photo is no longer open.") from error
         except (ValueError, OSError) as error:

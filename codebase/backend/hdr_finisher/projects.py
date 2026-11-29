@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import nullcontext
 import hashlib
 import json
 import logging
@@ -39,7 +40,6 @@ def save_project(session: LoadedSession, path: Path, source_path: Path | None = 
             raise ProjectError(f"Source file '{durable_source}' was not found.")
         if _sha256_file(durable_source) != session.source_fingerprint_sha256:
             raise ProjectError("The selected source does not match the loaded image fingerprint.")
-        session.durable_source_path = durable_source
     elif session.durable_source_path is None and session.owns_source_path:
         raise ProjectError("The first project save requires the durable original source path.")
 
@@ -52,7 +52,15 @@ def save_project(session: LoadedSession, path: Path, source_path: Path | None = 
             old = validate_saved_document(_read_state(existing))
         if getattr(old, "_saved_grade_notice", None) and getattr(session, "grade_project_consent", None) != current_hash:
             raise ProjectError("This project's grade needs a choice before it can be replaced.")
-    document = session.edit_document()
+    store = getattr(session, "_grade_store", None)
+    with store.recovery_guard() if store else nullcontext():
+        if store and store.get(str(session.session_id)) is not session:
+            raise ProjectError("The photo changed before the project could be saved.")
+        if source_path is not None:
+            session.durable_source_path = durable_source
+        document = session.edit_document().model_copy(deep=True)
+        revision = session.edit_revision
+        ticket = getattr(session, "_recovery_ticket", None)
     manifest = {
         "format": "HDR Finisher Project",
         "schema_version": document.schema_version,
@@ -77,10 +85,15 @@ def save_project(session: LoadedSession, path: Path, source_path: Path | None = 
     finally:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
-    session.dirty = False
-    session.grade_project_fingerprint = _sha256_file(destination)
-    session.grade_project_path = destination
-    return ProjectResponse(path=str(destination), revision=session.edit_revision, document=document)
+    fingerprint = _sha256_file(destination)
+    with store._lock if store else nullcontext():
+        if store and (store._current is not session or session.edit_revision != revision
+                      or getattr(session, "_recovery_ticket", None) != ticket):
+            raise ProjectError("The project was written, but newer edits remain unsaved.")
+        session.dirty = False
+        session.grade_project_fingerprint = fingerprint
+        session.grade_project_path = destination
+    return ProjectResponse(path=str(destination), revision=revision, document=document)
 
 
 def _read_state(archive):
@@ -122,7 +135,7 @@ def open_project(store: SessionStore, path: Path, source_path: Path | None = Non
 def open_document(store: SessionStore, document: EditDocument, source_path: Path | None = None,
                   reuse_session_id: str | None = None, *, prepared_session: LoadedSession | None = None) -> LoadedSession:
     """Open the same grade document from a project container or photo settings."""
-    with store._lock:
+    with store.recovery_guard():
         return _open_document(store, document, source_path, reuse_session_id, prepared_session)
 
 
@@ -210,7 +223,7 @@ def _open_document(store, document, source_path, reuse_session_id, prepared_sess
 
 def choose_saved_grade(store, session_id, action):
     """Explicit choice for a project; Library choices use its existing writer."""
-    with store._lock:
+    with store.recovery_guard(library=True):
         session = store.get(session_id)
         if action == "leave" or not session.grade_notice and action != "original":
             return {"session": session.to_payload()}

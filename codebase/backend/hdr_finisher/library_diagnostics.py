@@ -187,6 +187,9 @@ def startup_imports():
 class MarksLock:
     """RLock with the outer owner's call site, including unlabelled callers."""
     def __init__(self):
+        # Serialize whole-record database updates with the recovery writer,
+        # which owns only this lane and never takes the marks lock.
+        self.database_lane = RLock()
         self._lock = RLock()
         self._depth = 0
         self._owner = None
@@ -198,12 +201,16 @@ class MarksLock:
             if reset: self._longest_hold = {"hold_ms":0,"holder":None}
             return value
 
-    def acquire(self, *args, **kwargs):
+    def acquire(self, blocking=True, timeout=-1):
         import threading
         started = time.monotonic()
         previous = self._owner
-        acquired = self._lock.acquire(*args, **kwargs)
-        if not acquired: return False
+        if not self._lock.acquire(blocking, timeout):
+            return False
+        remaining = max(0, timeout - (time.monotonic() - started)) if timeout >= 0 else -1
+        if not self.database_lane.acquire(blocking, remaining):
+            self._lock.release()
+            return False
         if not self._depth:
             # Read frame metadata only; traceback/linecache can read source
             # files from disk, which would itself extend this critical section.
@@ -228,9 +235,21 @@ class MarksLock:
         held = time.monotonic()-owner["since"] if owner else 0
         if owner and held*1000 > self._longest_hold["hold_ms"]:
             self._longest_hold = {"hold_ms":round(held*1000,3),"holder":owner}
+        self.database_lane.release()
         self._lock.release()
         if owner and held >= .25:
             log("marks_lock_hold",hold_ms=round(held*1000,3),holder=owner)
+
+    @contextmanager
+    def photo_io(self):
+        # Keep competing marks/settings revisions excluded across replace.
+        # The recovery writer can progress because this region never writes DB.
+        assert self._depth == 1
+        self.database_lane.release()
+        try:
+            yield
+        finally:
+            self.database_lane.acquire()
 
     def __enter__(self):
         self.acquire()

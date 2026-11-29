@@ -28,6 +28,7 @@ def setup(tmp_path):
     grades.attach(str(session.session_id))
     yield photo, store, session, marks, grades
     store.clear()
+    grades.recovery.close()
 
 
 def edit(store, session, exposure=1):
@@ -63,44 +64,231 @@ def test_browsing_and_attaching_write_no_settings(setup):
     assert not grades._get(str(photo)).get("recovery")
 
 
-def test_edit_acknowledgement_waits_for_recovery_without_a_save_status_lookup(setup, monkeypatch):
+def test_stalled_full_commit_leaves_edit_preview_tile_and_loop_responsive(setup, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import sqlite3
+    from threading import Event, current_thread
+    from time import perf_counter
+    from fastapi.testclient import TestClient
+    from hdr_finisher import main
+    photo, store, session, marks, grades = setup
+    ready, resume, latest_ready, latest_resume = Event(), Event(), Event(), Event()
+    connection = marks._connect()
+    connection_type = type(connection)
+    connection.close()
+    original_exit = connection_type.__exit__
+    commits = []
+    def stalled_commit(connection, *exc):
+        if current_thread().name == "grade-recovery":
+            assert connection.execute("PRAGMA synchronous").fetchone()[0] == 2
+            assert not store._lock._is_owned()
+            assert not marks._lock._lock._is_owned()
+            commits.append(connection)
+            entered, released = (ready, resume) if len(commits) == 1 else (latest_ready, latest_resume)
+            entered.set()
+            assert released.wait(30), "injected recovery commit never released"
+        return original_exit(connection, *exc)
+    monkeypatch.setattr(connection_type, "__exit__", stalled_commit)
+    monkeypatch.setattr(main, "store", store)
+    monkeypatch.setattr(grades, "status", lambda *_: pytest.fail("edit acknowledgement did a save-status lookup"))
+    client = TestClient(main.app)
+    url = f"/api/session/{session.session_id}"
+    def apply(revision, exposure):
+        adjustments = session.adjustments.model_dump(mode="json")
+        adjustments["hdr"]["exposure"] = exposure
+        response = client.post(url + "/edit-commands", json={"commands": [{
+            "command_type": "set_global_adjustments", "expected_revision": revision,
+            "payload": {"adjustments": adjustments},
+        }]})
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def restart_recovery():
+        # Reopen SQLite with the live writer/transaction still open. This is
+        # the state a crash restart would see, not a clean worker shutdown.
+        with sqlite3.connect(marks.database) as db:
+            row = db.execute("SELECT state FROM photo_grades WHERE path=?", (str(photo),)).fetchone()
+            return json.loads(row[0]).get("recovery")
+
+    with ThreadPoolExecutor(max_workers=2) as threads:
+        try:
+            first = threads.submit(apply, 0, 1).result(timeout=6)
+            assert ready.wait(3) and not first["recovery_durable"]
+            assert restart_recovery() is None
+            waiting = threads.submit(grades.wait_session, str(session.session_id))
+            started = perf_counter()
+            middle = apply(1, 2)
+            latest = apply(2, 3)
+            assert first["recovery_ticket"] < middle["recovery_ticket"] < latest["recovery_ticket"]
+            assert not latest["recovery_durable"] and not waiting.done()
+            assert client.post(url + "/overlay/hdr", json={"edit_revision": 3}).status_code == 204
+            assert client.get(url + "/source-tile/hdr", params={"left": 0, "top": 0, "width": 32, "height": 32,
+                "source_epoch": latest["source_epoch"], "edit_revision": 3}).status_code == 200
+            assert client.post(url + "/preview/hdr", json={"long_edge": 256, "edit_revision": 3}).status_code == 200
+            assert client.get("/health").status_code == 200
+            assert not resume.is_set()
+            print(f"Two edits, async overlay, tile, preview and health while commit blocked: {perf_counter() - started:.3f} s")
+            resume.set()
+            assert latest_ready.wait(5)
+            assert restart_recovery() == first["document"]
+        finally:
+            resume.set()
+            latest_resume.set()
+        assert waiting.result(timeout=5) == {"recovery_ticket": latest["recovery_ticket"], "recovery_durable": True}
+    assert len(commits) == 2 and commits[0] is commits[1]
+    assert restart_recovery() == latest["document"]
+    assert not Path(str(photo) + ".hdrf").exists()
+
+
+@pytest.mark.parametrize("barrier", ["attach", "save", "switch", "quit", "project"])
+def test_photo_barriers_wait_without_locking_edits(setup, monkeypatch, barrier):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    photo, store, session, marks, grades = setup
+    session_id = str(session.session_id)
+    ready, release, waiting = Event(), Event(), Event()
+    write = grades.recovery._write
+    wait = grades.recovery.wait
+    def stall(*args):
+        ready.set()
+        assert release.wait(30)
+        return write(*args)
+    def observed(*args):
+        waiting.set()
+        return wait(*args)
+    monkeypatch.setattr(grades.recovery, "_write", stall)
+    monkeypatch.setattr(grades.recovery, "wait", observed)
+    replacement = store.prepare_session(photo)
+    action = {"attach": lambda: grades.attach(session_id), "save": lambda: grades.save(session_id),
+        "switch": lambda: store.activate_session(replacement), "quit": store.clear,
+        "project": lambda: save_project(session, photo.with_suffix(".hdrfinisher"))}[barrier]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        try:
+            edit(store, session)
+            assert ready.wait(5)
+            transition = pool.submit(action)
+            assert waiting.wait(5) and not transition.done()
+            assert pool.submit(store.edit_state, session_id).result(timeout=5).revision == 1
+        finally:
+            release.set()
+        transition.result(timeout=5)
+    assert grades._get(str(photo)).get("recovery") == session.edit_document().model_dump(mode="json")
+
+
+def test_failed_recovery_keeps_latest_draft_queued_until_retry(setup, monkeypatch):
+    import sqlite3
+    from threading import Event
+    photo, store, session, marks, grades = setup
+    session_id = str(session.session_id)
+    failed, retry = Event(), Event()
+    write = grades.recovery._write
+    def fail_once(db, path, document, *args):
+        if not failed.is_set():
+            failed.set()
+            raise sqlite3.OperationalError("database or disk is full")
+        assert retry.wait(30)
+        return write(db, path, document, *args)
+    monkeypatch.setattr(grades.recovery, "_write", fail_once)
+    try:
+        edit(store, session)
+        assert failed.wait(5)
+        with pytest.raises(OSError, match="disk is full"):
+            grades.check(session_id)
+        latest = edit(store, session, 2)
+        assert not store.edit_state(session_id).recovery_durable
+    finally:
+        retry.set()
+    with grades.recovery.changed:
+        assert grades.recovery.changed.wait_for(lambda: not grades.recovery.pending, timeout=5)
+    assert grades.wait_session(session_id)["recovery_durable"]
+    assert grades._get(str(photo))["recovery"] == latest
+
+
+def test_restart_offers_newer_recovery_even_with_an_older_pending_sidecar(setup):
+    photo, store, session, marks, grades = setup
+    session_id = str(session.session_id)
+    old = edit(store, session)
+    assert grades.save(session_id)["pending"]
+    latest = edit(store, session, 2)
+    grades.wait_session(session_id)
+    reopened = SessionStore()
+    fresh = reopened.create_session(photo, owns_source_path=False)
+    restarted = LibraryGrades(LibraryMarks(marks.database.parent), reopened)
+    try:
+        result = restarted.attach(str(fresh.session_id))
+        assert result["grade"] == old
+        assert result["recovery"] == latest
+        assert restarted.open_settings(photo, recovery=True).model_dump(mode="json") == latest
+    finally:
+        reopened.clear()
+
+
+def test_rename_revalidates_against_recovery_and_carries_the_durable_grade(setup, monkeypatch):
+    from hdr_finisher.library_file_commands import FILE_COMMANDS_SUPPORTED, FileCommands, FileRequest
+    from hdr_finisher.library_index import LibraryIndex
+    from hdr_finisher.media_browser import MediaBrowserStore
+    if not FILE_COMMANDS_SUPPORTED:
+        pytest.skip("File commands require Windows or macOS.")
+    photo, store, session, marks, grades = setup
+    browser = MediaBrowserStore(marks.database.parent)
+    service = FileCommands(marks, browser, LibraryIndex(marks, browser, None), store=store)
+    request = FileRequest(action="rename", paths=[str(photo)], name="new")
+    store.clear()
+    stale = service.plan(request)["token"]
+    store.activate_session(session)
+    expected = edit(store, session, 2)
+    # Close is the first barrier, and the old plan must not retarget its
+    # stale grade snapshot after that barrier has persisted the edit.
+    store.clear()
+    with pytest.raises(ValueError, match="Marks or grades changed"):
+        service.execute(stale)
+    calls = []
+    wait = grades.wait_path
+    def observe(path, **options):
+        calls.append((path, options))
+        wait(path, **options)
+    monkeypatch.setattr(grades, "wait_path", observe)
+    assert service.execute(service.plan(request)["token"])["count"] == 1
+    new = photo.with_name("new.png")
+    expected["source"].update(durable_path=str(new), filename=new.name)
+    assert calls and all(options["descendants"] for _, options in calls)
+    assert not grades._get(str(photo))
+    assert grades._get(str(new))["recovery"] == expected
+
+
+def test_recovery_commits_while_atomic_sidecar_replace_waits(setup, monkeypatch):
+    import os
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
     photo, store, session, marks, grades = setup
     ready, resume = Event(), Event()
-    db = marks._connect()
-    connection_type = type(db)
-    original_exit = connection_type.__exit__
-    db.close()
-    def stalled_commit(connection, *exc):
-        ready.set()
-        assert resume.wait(5)
-        return original_exit(connection, *exc)
-    with monkeypatch.context() as patch:
-        patch.setattr(connection_type, "__exit__", stalled_commit)
-        patch.setattr(grades, "status", lambda *_: pytest.fail("edit acknowledgement did a save-status lookup"))
-        with ThreadPoolExecutor(max_workers=1) as thread:
-            edited = thread.submit(edit, store, session)
-            try:
-                assert ready.wait(5)
-                assert not edited.done()
-            finally:
-                resume.set()
-            expected = edited.result(timeout=5)
-    # Simulate a restart before the settings file has been queued or written.
-    reopened = SessionStore()
-    try:
-        fresh = reopened.create_session(photo, owns_source_path=False)
-        recovery = LibraryGrades(LibraryMarks(marks.database.parent), reopened).attach(str(fresh.session_id))
-        assert recovery["recovery"] == expected
-        assert not Path(str(photo) + ".hdrf").exists()
-    finally:
-        reopened.clear()
+    original = os.replace
+    def block(source, target):
+        if Path(target) == marks._sidecar(photo):
+            ready.set()
+            assert resume.wait(30)
+        return original(source, target)
+    monkeypatch.setattr(os, "replace", block)
+    first = edit(store, session)
+    session_id = str(session.session_id)
+    grades.save(session_id)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        writer = pool.submit(marks.writer.drain)
+        try:
+            assert ready.wait(5)
+            latest = edit(store, session, 2)
+            assert pool.submit(grades.wait_session, session_id).result(timeout=5)["recovery_durable"]
+        finally:
+            resume.set()
+        writer.result(timeout=5)
+    assert settings(photo)["grade"] == first
+    assert grades._get(str(photo))["recovery"] == latest
 
 
 def test_autosave_reuses_the_already_durable_edit_recovery(setup, monkeypatch):
     photo, store, session, marks, grades = setup
     desired = edit(store, session)
+    grades.wait_session(str(session.session_id))
     assert grades._get(str(photo))["recovery"] == desired
     # The autosave registers the sidecar queue through marks._save, which
     # includes the grade row in the same transaction as the queue.
@@ -133,6 +321,7 @@ def test_new_edit_supersedes_an_autosave_waiting_on_the_photo_drive(setup, monke
             resume.set()
         result = save.result(timeout=5)
     assert result["dirty"] and not result["pending"] and "picture" not in result
+    grades.wait_session(session_id)
     assert grades._get(str(photo))["recovery"] == desired
     assert not Path(str(photo) + ".hdrf").exists()
     grades.save(session_id)
@@ -162,6 +351,7 @@ def test_stalled_sidecar_fsync_leaves_latest_edit_recoverable(setup, monkeypatch
             assert ready.wait(5)
             with ThreadPoolExecutor(max_workers=1) as editor:
                 newer = editor.submit(edit, store, session, 2).result(timeout=1)
+            grades.wait_session(session_id)
             assert grades._get(str(photo))["recovery"] == newer
         finally:
             resume.set()
@@ -301,6 +491,7 @@ def test_autosave_off_recovery_and_conflict_survive_restart_without_applying(set
     photo, store, session, marks, grades = setup
     initial = saved(setup)
     mine = edit(store, session, 2)
+    grades.wait_session(str(session.session_id))
     assert settings(photo)["grade"] == initial
     restarted_store = SessionStore()
     restarted_session = restarted_store.get(restarted_store.create_session(photo).session_id)

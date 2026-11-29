@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from .library_grades import grade_key
+from .library_grades import grade_key, unsaved_recovery
 from .library_diagnostics import log
 import sqlite3
 from time import perf_counter
@@ -35,13 +35,16 @@ class LibraryDocuments:
         """Read committed grade state before the atomically replaced sidecar.
 
         Pending desired grades win, including the interval between replacement
-        and acknowledgement. This reader takes neither the session nor Library
-        lock, so it cannot reverse their session-before-Library order.
+        and acknowledgement. This reader holds neither the session nor marks
+        lock while it reads the index or sidecar.
         """
         from .library_copies import source, is_copy, LibraryCopies
         started = perf_counter()
         physical = self.marks._path(source(path))
         path = str(physical) + ("|copy|" + str(path).split("|copy|", 1)[1] if is_copy(path) else "")
+        grades = getattr(self.marks, "grades", None)
+        if recovery and grades:
+            grades.wait_path(path)
         state, copies = {}, {}
         # Never initialise schema or journal mode from a foreground reader.
         if self.marks.database.exists():
@@ -64,8 +67,8 @@ class LibraryDocuments:
                 raise ValueError("That virtual copy is no longer available. Nothing was changed.")
             doc = {**item, "grade_default": item.get("grade_default") or doc.get("grade_default")}
         grade = state.get("desired") if state.get("pending") else doc.get("grade")
-        if recovery and not state.get("pending"):
-            grade = state.get("recovery") or grade
+        if recovery:
+            grade = unsaved_recovery(state) or grade
         default = doc.get("grade_default") or state.get("default")
         result = {"path":path,"grade":deepcopy(grade),"grade_identity":identity(grade),
             "edited":grade is not None and grade_key(grade)!=grade_key(default)}

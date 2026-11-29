@@ -24,34 +24,36 @@ def create_batch_router(store, grants=None, desktop=False):
     def snapshot(path):
         grades = store.library_grades
         marks = grades.marks
-        # Match grade saving/status: session first, then Library marks.
-        with store._lock, marks._lock:
-            key = str(marks._path(path))
-            source = marks.source_path(key)
+        key = str(marks._path(path))
+        source = marks.source_path(key)
+        grades.wait_path(key)
+        with marks._lock:
             document = marks._document(Path(key)) or {}
             state = grades._get(key)
             grade = state.get("desired") if state.get("pending") else document.get("grade")
             rows = marks._query("SELECT facts FROM files WHERE path=?", (str(source),))
             import json
             facts = json.loads(rows[0][0]) if rows and rows[0][0] else {}
+        with store._lock:
             current = store.current()
             unsaved = bool(current and grades.sessions.get(str(current.session_id)) == key and current.dirty)
-            compatibility = "known" if grade or source.suffix.lower() in RAW_EXTENSIONS else "unknown"
-            sdr_only = False
-            if not grade and current and current.interpretation_override == SourceInterpretationOverride() and Path(current.source_path).resolve() == source.resolve():
-                sdr_only = current.analysis.classification.value == "SDR_ONLY"
-                compatibility = "known"
-            width = height = None
-            if current and Path(current.source_path).resolve() == source.resolve():
-                width, height = current.source.width, current.source.height
-            elif isinstance(grade, dict) and isinstance(grade.get("source"), dict):
-                width, height = grade["source"].get("width"), grade["source"].get("height")
-            if not (width and height):
-                width, height = facts.get("width"), facts.get("height")
-            megapixels = round((int(width) * int(height)) / 1_000_000, 1) if width and height else None
-            return {"path":key,"source_path":str(source),"name":document.get("name") or source.name,"copy_name":document.get("name", "") if "|copy|" in key else "",
-                    "grade":grade,"rating":document.get("marks",{}).get("rating",0),"capture_time":facts.get("capture_time"),"unsaved":unsaved,
-                    "sdr_only":sdr_only,"hdr_compatibility":compatibility,"megapixels":megapixels}
+        compatibility = "known" if grade or source.suffix.lower() in RAW_EXTENSIONS else "unknown"
+        sdr_only = False
+        same_source = current and Path(current.source_path).resolve() == source
+        if not grade and same_source and current.interpretation_override == SourceInterpretationOverride():
+            sdr_only = current.analysis.classification.value == "SDR_ONLY"
+            compatibility = "known"
+        width = height = None
+        if same_source:
+            width, height = current.source.width, current.source.height
+        elif isinstance(grade, dict) and isinstance(grade.get("source"), dict):
+            width, height = grade["source"].get("width"), grade["source"].get("height")
+        if not (width and height):
+            width, height = facts.get("width"), facts.get("height")
+        megapixels = round((int(width) * int(height)) / 1_000_000, 1) if width and height else None
+        return {"path":key,"source_path":str(source),"name":document.get("name") or source.name,"copy_name":document.get("name", "") if "|copy|" in key else "",
+                "grade":grade,"rating":document.get("marks",{}).get("rating",0),"capture_time":facts.get("capture_time"),"unsaved":unsaved,
+                "sdr_only":sdr_only,"hdr_compatibility":compatibility,"megapixels":megapixels}
     queue = BatchExports(snapshot, shared_source=lambda photo, directory: share_grade_source(store, photo, directory))
     store.batch_exports = queue
     store.batch_export = queue

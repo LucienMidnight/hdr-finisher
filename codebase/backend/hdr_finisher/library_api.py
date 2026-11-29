@@ -390,6 +390,8 @@ def create_library_router(worker, browser, store=None):
             file_commands._stop.set()
             index.close()
             await run_in_threadpool(marks.writer.close)
+            if grades := getattr(marks, "grades", None):
+                await run_in_threadpool(grades.recovery.close)
 
     router = APIRouter(prefix="/api/library", lifespan=lifespan, route_class=LibraryRoute)
     add_grant_routes(router, marks)
