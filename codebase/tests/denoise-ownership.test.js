@@ -451,3 +451,46 @@ test("native Denoise cores cover overlapping consumers once, including physical 
   assert.deepEqual({ ...helpers.nativeDenoiseSourceRect({ x: 530, y: 590, width: 560, height: 606 }, frame, 106) },
     { x: 406, y: 406, width: 724, height: 799 });
 });
+
+test("source bypass requires every ready core from the same native preparation and epoch", () => {
+  const context = vm.createContext({ window: {}, performance });
+  for (const name of ["webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const gpu = new context.window.HDRWebGPUPreview(null);
+  const frame = { sessionId: "photo", lane: "hdr", longEdge: 7300, geometrySignature: "{}",
+    sourceIdentity: "source", sourceEpoch: 9, pixelFormat: "rgba16float", workingSpace: "acescg",
+    width: 7300, height: 5003, preparation: 4 };
+  const options = { boundedPresentation: true };
+  const selector = gpu.denoiseSourceSelector = {
+    selected: "resolved", identity: "photo:hdr:7300:{}:source", generation: 4,
+    controls: { method: "clean_grain", colorSplotches: 1 }, cache: {
+      algorithmVersion: vm.runInContext("ADAPTIVE_DENOISE_ALGORITHM_VERSION", context),
+      grain: { gpu: true, fitKey: "fit", width: frame.width, height: frame.height },
+    },
+  };
+  gpu.nativeDenoiseCoreSource = frame;
+  const region = { x: 406, y: 0, width: 1236, height: 618,
+    denoiseCoreCoverage: { x: 512, y: 0, width: 1024, height: 512 } };
+  const source = () => gpu.residentNativeDenoiseSource(region, options, "photo", "hdr", 7300, "{}", "source");
+  const prefix = gpu.nativeDenoiseCorePrefix(frame, selector, true, true);
+  const first = { ready: true }, last = { ready: false };
+  gpu.denoiseTiles.set(prefix + "|512,0", first);
+  assert.equal(source(), null);
+  gpu.denoiseTiles.set(prefix + "|1024,0", last);
+  assert.equal(source(), null);
+  last.ready = true;
+  assert.deepEqual(Array.from(source().entries), [first, last]);
+  assert.equal(source().proxy.texture, undefined);
+  selector.controls.colorSplotches = .5;
+  assert.equal(source().entries.length, 2, "packed endpoints can blend a new strength");
+  selector.controls.grainEvenness = .7;
+  assert.equal(source(), null);
+  delete selector.controls.grainEvenness;
+  selector.generation += 1;
+  assert.equal(source(), null);
+  selector.generation -= 1;
+  gpu.proxies.set("repaired", { ...frame, sourceEpoch: 10 });
+  assert.equal(source(), null);
+  gpu.proxies.delete("repaired");
+  options.noiseView = true;
+  assert.equal(source(), null);
+});

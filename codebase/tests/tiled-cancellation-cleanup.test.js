@@ -33,6 +33,7 @@ function encoding({ cancelled = false, throws = false, patchCoversViewport = nul
     denoiseTilesUnsubmitted: ['unwritten'], denoiseTilesCreated: ['unwritten'], denoiseTilesUsed: [],
     denoiseTileKey: () => null, denoiseSource: null, denoiseControls: {}, noiseView: false,
     detailResultView: {}, clarityFrame: null, plan: { tiles: [] }, foregroundTiles: [],
+    corePrefix: null, corePins: [],
     scaleContract: require('../frontend/graph-scale.js').HDRGraphScale,
   });
   const run = vm.runInContext(`(async function() { ${source.slice(begin, end)} return { rendered: true }; }).call(renderer)`, context);

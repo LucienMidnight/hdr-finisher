@@ -452,6 +452,7 @@ test("app ceiling reclaim stops at its shortfall and preserves Fit and visible D
   put(renderer.proxies, "photo:analysis:live-scope", { ...source, longEdge: 500 });
   put(renderer.proxies, "stale", { ...source, sessionId: "old", longEdge: 1300 });
   put(renderer.denoiseTiles, "offscreen-denoise", {});
+  put(renderer.denoiseTiles, "offscreen-core", { nativeCore: true });
   renderer.retainPresentedTiles([], ["active-denoise"]);
 
   const snapshot = (over, requested_bytes = null, pressure_level = "moderate") => ({
@@ -461,9 +462,11 @@ test("app ceiling reclaim stops at its shortfall and preserves Fit and visible D
   assert.deepEqual(destroyed, ["stale"]);
   assert.equal(renderer.reclaimGrainResources(snapshot(100, 75), null, false, true), true);
   assert.deepEqual(destroyed, ["stale", "offscreen-denoise", "fit-extra"]);
+  assert.equal(renderer.reclaimGrainResources(snapshot(0)), true);
+  assert.deepEqual(destroyed, ["stale", "offscreen-denoise", "fit-extra", "offscreen-core"]);
   assert.equal(renderer.reclaimGrainResources(snapshot(0)), false);
   assert.equal(renderer.reclaimGrainResources(snapshot(50, null, "critical")), true);
-  assert.deepEqual(destroyed, ["stale", "offscreen-denoise", "fit-extra", "active-denoise"]);
+  assert.deepEqual(destroyed, ["stale", "offscreen-denoise", "fit-extra", "offscreen-core", "active-denoise"]);
   assert.ok(renderer.proxies.has("fit-nearest") && renderer.proxies.has("active-region"));
 });
 
@@ -495,6 +498,25 @@ test("Clean Grain's Fit result survives moderate pressure after the original pro
   assert.deepEqual(released, ["different settings"]);
   renderer.reclaimGrainResources({ ...renderer.grainMemorySnapshot(), pressure_level: "critical" });
   assert.deepEqual(released, ["different settings", key]);
+});
+
+test("Denoise trimming leaves borrowed native cores alive until their reader unpins them", () => {
+  const context = vm.createContext({ window: {}, performance });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 1000 });
+  renderer.denoiseTileBudget = () => 100;
+  const destroyed = [];
+  for (const key of ["borrowed", "offscreen", "visible"]) {
+    renderer.denoiseTiles.set(key, { nativeCore: true, byteSize: 100, texture: { destroy: () => destroyed.push(key) } });
+  }
+  renderer.retainPresentedTiles([], ["visible"]);
+  const pin = renderer.gpuAllocator.pin(renderer.denoiseTiles.get("borrowed").allocatorEntry);
+  renderer.trimDenoiseTiles();
+  assert.deepEqual(destroyed, ["offscreen", "visible"]);
+  renderer.gpuAllocator.unpin(pin);
+  renderer.trimDenoiseTiles([], 100);
+  assert.deepEqual(destroyed, ["offscreen", "visible", "borrowed"]);
 });
 
 test("idle cache trimming keeps presented Denoise tiles until a real allocation needs them", async () => {
