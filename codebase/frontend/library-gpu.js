@@ -520,8 +520,8 @@ const HDRLibraryPictureFactory = (quick = false) => {
       await gpu.waitForSubmittedWork();
       if(meta.handoff)await thumbnailSave;
       if (result?.rendered || result?.execution === "direct")
-        if(meta.buildPreview || meta.handoff)await window.HDRLibraryScreenPreviews.capture(gpu,meta,canvas,hdr);
-        else window.HDRLibraryScreenPreviews?.capture(gpu,meta,canvas,hdr);
+        if(meta.buildPreview || meta.handoff)await window.HDRLibraryScreenPreviews.capture(gpu,meta,canvas,hdr,isCurrent,signal);
+        else window.HDRLibraryScreenPreviews?.capture(gpu,meta,canvas,hdr,isCurrent,signal);
       window.HDRLibraryTrace?.mark(meta.trace,"picture_render",rendering,{...window.HDRLibraryPictureLog?.(meta),key:meta.key,
         duration_ms:performance.now()-rendering-gpu.libraryFetchMs-gpu.libraryUploadMs});
       refusal = gpu.lastRenderRefusal?.reason;

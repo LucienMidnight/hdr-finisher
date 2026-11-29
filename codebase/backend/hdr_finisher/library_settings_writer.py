@@ -56,8 +56,7 @@ class LibrarySettingsWriter:
         self._serial += 1
         self._events.append({"id": self._serial, "message": message})
 
-    def enqueue(self, db, row, document):
-        offline = not Path(row["path"]).parent.exists()
+    def enqueue(self, db, row, document, *, offline):
         db.execute("INSERT INTO settings_writes VALUES (?, ?, ?, ?, '', 0, 0) ON CONFLICT(path) DO UPDATE SET revision=excluded.revision, reason=excluded.reason, detail='', next_try=0, attempts=0",
             (row["path"], str(uuid4()), "unknown" if offline else self.fingerprint(document), "offline" if offline else ""))
 

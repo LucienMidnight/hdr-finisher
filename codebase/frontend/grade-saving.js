@@ -88,7 +88,8 @@
       await flush();
       const savedToken = `${state.editRevision}:${state.globalEditGeneration}`;
       result = await command("save");
-      if (result.picture) window.HDRGradeLibraryPictures?.available(result.picture);
+      if (result.picture && result.picture.revision === state.editRevision && savedToken === `${state.editRevision}:${state.globalEditGeneration}`)
+        window.HDRGradeLibraryPictures?.available(result.picture);
       if(waitForDisk){
         const started=performance.now();
         // Saving is queued durably first; Close also requires the file write.
@@ -103,7 +104,7 @@
         busy = false;
         return await resolve();
       }
-      return waitForDisk ? !result.conflict && !result.reason && !result.pending && !state.documentDirty : !result.conflict;
+      return !result.conflict && !state.documentDirty && (!waitForDisk || (!result.reason && !result.pending));
     } catch (error) {
       state.documentDirty = true;
       status.post({ id: "grade-save", severity: "error", message: error.message });

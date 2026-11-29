@@ -380,7 +380,7 @@ class LibraryMarks:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
 
-    def _save(self, rows, documents, finalize=None):
+    def _save(self, rows, documents, finalize=None, *, folder_available=None):
         if any("|copy|" in row["path"] for row in rows):
             return self.copies.save_rows(rows, documents, finalize)
         # The pending flag is the durable queue; there is no command journal.
@@ -397,9 +397,10 @@ class LibraryMarks:
                         row.pop("write_reason", None)
                         continue
                     row["storage"] = "database"
-                    row["write_reason"] = "offline" if not path.parent.exists() else ""
+                    offline = not (path.parent.exists() if folder_available is None else folder_available)
+                    row["write_reason"] = "offline" if offline else ""
                     self._index(db, row)
-                    self.writer.enqueue(db, row, document)
+                    self.writer.enqueue(db, row, document, offline=offline)
                 if finalize is not None:
                     finalize(db)
             self.writer.wake()

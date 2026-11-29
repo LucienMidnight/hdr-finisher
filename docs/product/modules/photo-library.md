@@ -1548,6 +1548,9 @@ Measured peaks on the same steps (RAM / graphics memory): darktable
    for that photo are made from Grade's displayed picture, not developed
    again. Library and Grade share one set of thumbnails; moving between them
    never empties or redevelops the filmstrip or grid.
+   A new Grade edit retires unfinished capture and deferred encoding for the
+   previous revision. An opportunistic screen preview without a matching
+   indexed photo is skipped. Building previews explicitly still reports failures.
 8. **Grade keeps its memory while open,** because the Library can be popped
    out on another display. Sharing memory between Library and Grade (the
    Library shrinking while hidden, giving memory back when idle) is tuned

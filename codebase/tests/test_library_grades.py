@@ -63,6 +63,112 @@ def test_browsing_and_attaching_write_no_settings(setup):
     assert not grades._get(str(photo)).get("recovery")
 
 
+def test_edit_acknowledgement_waits_for_recovery_without_a_save_status_lookup(setup, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    photo, store, session, marks, grades = setup
+    ready, resume = Event(), Event()
+    db = marks._connect()
+    connection_type = type(db)
+    original_exit = connection_type.__exit__
+    db.close()
+    def stalled_commit(connection, *exc):
+        ready.set()
+        assert resume.wait(5)
+        return original_exit(connection, *exc)
+    with monkeypatch.context() as patch:
+        patch.setattr(connection_type, "__exit__", stalled_commit)
+        patch.setattr(grades, "status", lambda *_: pytest.fail("edit acknowledgement did a save-status lookup"))
+        with ThreadPoolExecutor(max_workers=1) as thread:
+            edited = thread.submit(edit, store, session)
+            try:
+                assert ready.wait(5)
+                assert not edited.done()
+            finally:
+                resume.set()
+            expected = edited.result(timeout=5)
+    # Simulate a restart before the settings file has been queued or written.
+    reopened = SessionStore()
+    try:
+        fresh = reopened.create_session(photo, owns_source_path=False)
+        recovery = LibraryGrades(LibraryMarks(marks.database.parent), reopened).attach(str(fresh.session_id))
+        assert recovery["recovery"] == expected
+        assert not Path(str(photo) + ".hdrf").exists()
+    finally:
+        reopened.clear()
+
+
+def test_autosave_reuses_the_already_durable_edit_recovery(setup, monkeypatch):
+    photo, store, session, marks, grades = setup
+    desired = edit(store, session)
+    assert grades._get(str(photo))["recovery"] == desired
+    # The autosave registers the sidecar queue through marks._save, which
+    # includes the grade row in the same transaction as the queue.
+    with monkeypatch.context() as patch:
+        patch.setattr(grades, "_put", lambda *_: pytest.fail("duplicate recovery transaction"))
+        assert grades.save(str(session.session_id))["pending"]
+    marks.writer.drain()
+    assert settings(photo)["grade"] == desired
+
+
+def test_new_edit_supersedes_an_autosave_waiting_on_the_photo_drive(setup, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    photo, store, session, marks, grades = setup
+    session_id = str(session.session_id)
+    edit(store, session)
+    original = marks._document
+    ready, resume = Event(), Event()
+    def slow_read(path):
+        ready.set()
+        assert resume.wait(5)
+        return original(path)
+    with monkeypatch.context() as patch, ThreadPoolExecutor(max_workers=2) as thread:
+        patch.setattr(marks, "_document", slow_read)
+        save = thread.submit(grades.save, session_id)
+        try:
+            assert ready.wait(5)
+            desired = thread.submit(edit, store, session, 2).result(timeout=1)
+        finally:
+            resume.set()
+        result = save.result(timeout=5)
+    assert result["dirty"] and not result["pending"] and "picture" not in result
+    assert grades._get(str(photo))["recovery"] == desired
+    assert not Path(str(photo) + ".hdrf").exists()
+    grades.save(session_id)
+    marks.writer.drain()
+    assert settings(photo)["grade"] == desired
+
+
+def test_stalled_sidecar_fsync_leaves_latest_edit_recoverable(setup, monkeypatch):
+    import os
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event, current_thread
+    photo, store, session, marks, grades = setup
+    session_id = str(session.session_id)
+    original = os.fsync
+    ready, resume = Event(), Event()
+    def slow_flush(fd):
+        if current_thread().name.startswith("slow-sidecar"):
+            ready.set()
+            assert resume.wait(5)
+        return original(fd)
+    monkeypatch.setattr(os, "fsync", slow_flush)
+    edit(store, session)
+    grades.save(session_id)
+    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="slow-sidecar") as writer:
+        write = writer.submit(marks.writer.drain)
+        try:
+            assert ready.wait(5)
+            with ThreadPoolExecutor(max_workers=1) as editor:
+                newer = editor.submit(edit, store, session, 2).result(timeout=1)
+            assert grades._get(str(photo))["recovery"] == newer
+        finally:
+            resume.set()
+        write.result(timeout=5)
+    assert grades._get(str(photo))["recovery"] == newer
+
+
 def test_settings_poll_and_save_do_not_pause_helper_but_loading_grade_does(setup, monkeypatch):
     from contextlib import contextmanager
     from fastapi import APIRouter, FastAPI

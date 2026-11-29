@@ -5,12 +5,13 @@ window.HDRLibraryScreenPreviews = (() => {
   const pipelines = new WeakMap();
   // A 25-40 MB capture body streamed by the frame's own fetch blocks its main
   // thread for most of a second. The upload worker owns the whole request.
-  const upload=(url,body)=>HDRLibraryUpload.send(url,{body});
+  const upload=(url,body,signal)=>HDRLibraryUpload.send(url,{body,signal});
   const display = () => ({display_width:Math.min(2560,Math.round(screen.width*(devicePixelRatio||1))),
     display_height:Math.min(2560,Math.round(screen.height*(devicePixelRatio||1)))});
   function query(path,hdr) { return new URLSearchParams({path,lane:hdr?'hdr':'sdr',...display()}); }
-  function capture(gpu,meta,canvas,hdr) {
-    if (meta.edge !== 2560 || meta.route !== 'library-live' || (!meta.buildPreview && pending >= 2)) return;
+  function capture(gpu,meta,canvas,hdr,isCurrent=()=>true,signal) {
+    const current=()=>!signal?.aborted&&isCurrent();
+    if (!current() || meta.edge !== 2560 || meta.route !== 'library-live' || (!meta.buildPreview && pending >= 2)) return;
     pending++;
     const status={lane:hdr?'hdr':'sdr',stage:'readback'};captures.push(status);if(captures.length>20)captures.shift();
     HDRLibraryStopwatch('picture_stored_screen_preview_capture',{path:meta.path,picture_size:'screen preview'});
@@ -22,12 +23,20 @@ window.HDRLibraryScreenPreviews = (() => {
     // are deliberately not awaited by the draw or its scene lease.
     const task=gpu.analyzeScope(canvas,{width:meta.width,height:meta.height,tier:'picture',raw:'rgba',snapshot:true})
       .then(async pixels => {
+        if (!current()) { status.stage='superseded';return; }
         status.stage='upload';
         if (!pixels) throw Error('No finished GPU pixels for screen preview.');
         for (const name of ['width','height','stride']) params.set(name,pixels[name]);
-        const response = await upload('/api/library/stored-screen-preview?'+params,pixels.body);
-        status.stage='accepted';status.http=response.status;
+        const response = await upload('/api/library/stored-screen-preview?'+params,pixels.body,signal);
+        status.http=response.status;
+        // Opportunistic uploads can lose their indexed photo/grade before
+        // arrival. Only an explicit Build Previews request needs an error.
+        if (!meta.buildPreview && response.status===409) { status.stage='superseded';return; }
         if (!response.ok || (meta.buildPreview && response.status!==200)) throw Error('Stored screen preview was not saved: '+response.status);
+        status.stage='accepted';
+      }).catch(error=>{
+        if (!current()) { status.stage='superseded';return; }
+        throw error;
       }).finally(()=>pending--);
     if(meta.buildPreview || meta.handoff)return task;
     void task.catch(error=>{status.stage='failed';status.error=error.message;console.debug('Stored screen preview:',error.message);});

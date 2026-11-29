@@ -30,6 +30,46 @@ test('an older asynchronous capture never publishes after a newer save',async()=
   assert.deepEqual(s.sent.filter(p=>p.stage==='picture').map(p=>p.grade_identity),['new']);
   assert.deepEqual(s.finished,['new']);
 });
+test('a new edit cancels old Library work without waiting for another save',async()=>{
+  const s=setup();let release;
+  s.api.changed('first edit');
+  s.wait(new Promise(resolve=>release=resolve));
+  s.api.available({path:'photo',revision:1,grade_identity:'previous'});
+  const old=s.tasks.shift()();await tick();
+  s.api.changed('first edit');
+  assert.equal(s.sent.at(-1).stage,'pending');
+  s.api.changed('new edit');
+  assert.equal(s.sent.at(-1).superseded,true);
+  assert.equal(s.sent.at(-1).grade_identity,'previous');
+  release();await old;
+  assert.deepEqual(s.finished,[]);
+  assert.ok(!s.sent.some(packet=>packet.stage==='picture'));
+});
+test('superseded screen capture skips upload and an opportunistic 409 is not a failure',async()=>{
+  const vm=require('node:vm');
+  const {frontendSource}=require('./frontend-source');
+  let current=true,release,uploads=0;
+  const logs=[],window={};
+  vm.runInNewContext(frontendSource('library-screen-previews.js'),{
+    window,screen:{width:2560,height:1440},devicePixelRatio:1,URLSearchParams,
+    HDRLibraryStopwatch(){},console:{debug(...args){logs.push(args);}},
+    HDRLibraryUpload:{async send(){uploads++;return {ok:false,status:409};}},
+  });
+  const api=window.HDRLibraryScreenPreviews;
+  const meta={path:'photo',edge:2560,width:32,height:16,route:'library-live',handoff:true};
+  const pixels={width:32,height:16,stride:256,body:new ArrayBuffer(4096)};
+  const gpu={analyzeScope:()=>new Promise(resolve=>release=resolve)};
+  const stale=api.capture(gpu,meta,{},false,()=>current);
+  current=false;release(pixels);
+  await stale;assert.equal(uploads,0);
+  current=true;gpu.analyzeScope=async()=>pixels;
+  await api.capture(gpu,meta,{},false,()=>current);
+  assert.equal(uploads,1);
+  assert.equal(api.snapshot().captures.at(-1).stage,'superseded');
+  await assert.rejects(api.capture(gpu,{...meta,buildPreview:true},{},false,()=>current),/409/);
+  assert.equal(api.snapshot().pending,0);
+  assert.deepEqual(logs,[]);
+});
 test('zoom or overlays without a clean full frame use only the developed-source fallback',async()=>{
   const s=setup();s.setFrame({clean:false,reason:'Tiled frame'});
   s.api.available({path:'photo',revision:1,grade_identity:'saved'});await s.tasks.shift()();

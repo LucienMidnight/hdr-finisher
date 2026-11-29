@@ -2,14 +2,23 @@
 (function(root) {
   "use strict";
   function create({snapshot, capture, store, sources, send, defer, now=Date.now}) {
-    let latest=0, flight=null, releasedAt=0, changedAt=0, changeKey=null;
-    function changed(key){if(key!==undefined&&key===changeKey)return;changeKey=key;changedAt=now();releasedAt=0;}
+    let latest=0, flight=null, published=null, releasedAt=0, changedAt=0, changeKey=null;
+    function changed(key){
+      if(key!==undefined&&key===changeKey)return;
+      changeKey=key;changedAt=now();releasedAt=0;
+      if(published){
+        flight?.abort();
+        send({...published,stage:"failed",superseded:true,reason:"Superseded by a newer edit"});
+        published=null;flight=null;
+      }
+    }
     function released(){releasedAt=now();}
     function available(ticket) {
       const id=++latest, session=snapshot(), controller=new AbortController();
       flight?.abort();flight=controller;
       const packet={...ticket,id:session.sessionId+":"+id,sessionId:session.sessionId,
         audience:session.detached?"standalone":"docked",settled_at:releasedAt||changedAt||ticket.available_at};
+      published=packet;
       const current=()=>id===latest&&!controller.signal.aborted;
       send({...packet,stage:"pending"});
       // Run after the frame has had a presentation opportunity. Nothing here
@@ -47,10 +56,12 @@
             source:"finishing redraw",reason:lane?"Grade only supplied "+lane:reason});
         } catch(error) {
           if(current())send({...packet,stage:"failed",reason:error.message});
+        } finally {
+          if(flight===controller)flight=null;
         }
       });
     }
-    return Object.freeze({available,changed,released,getSnapshot:snapshot,dispose(){latest++;flight?.abort();}});
+    return Object.freeze({available,changed,released,getSnapshot:snapshot,dispose(){latest++;flight?.abort();flight=null;published=null;}});
   }
   const api={create};
   if(typeof module!=="undefined"&&module.exports){module.exports=api;return;}

@@ -64,8 +64,12 @@ class LibraryGrades:
         return validate_saved_document(grade) if grade else None
 
     def capture_edit(self, session):
-        if str(session.session_id) in self.sessions:
-            self.capture(str(session.session_id))
+        path = self.sessions.get(str(session.session_id))
+        if path is not None and session.dirty:
+            # The session mutation already holds the store lock. It needs a
+            # durable recovery record, not a save status or a copy-name read.
+            with self.marks._lock:
+                self._capture_recovery(path, session)
 
     def _get(self, path):
         rows = self.marks._query("SELECT state FROM photo_grades WHERE path=?", (str(path),))
@@ -177,14 +181,20 @@ class LibraryGrades:
         with self.store._lock, self.marks._lock:
             path = self.path(session_id)
             session = self.store.get(session_id)
-            state = self._get(path)
             if session.dirty:
-                if state.get("session_run") != self.history.run:
-                    state["session_start"] = deepcopy(self.starts.get(session_id, state.get("baseline") or state["default"]))
-                    state["session_run"] = self.history.run
-                state["recovery"] = session.edit_document().model_dump(mode="json")
-                self._put(path, state)
+                self._capture_recovery(path, session)
             return self.status(session_id)
+
+    def _capture_recovery(self, path, session):
+        state = self._get(path)
+        desired = session.edit_document().model_dump(mode="json")
+        if state.get("session_run") != self.history.run:
+            state["session_start"] = deepcopy(self.starts.get(str(session.session_id), state.get("baseline") or state["default"]))
+            state["session_run"] = self.history.run
+        elif state.get("recovery") == desired:
+            return
+        state["recovery"] = desired
+        self._put(path, state)
 
     def _check(self, path, state, grade):
         baseline = state.get("baseline")
@@ -216,8 +226,9 @@ class LibraryGrades:
             state = self._get(path)
             desired = session.edit_document().model_dump(mode="json")
             revision = session.edit_revision
-            state["recovery"] = desired
-            self._put(path, state)  # Safe before any filesystem preflight.
+            if state.get("recovery") != desired:
+                state["recovery"] = desired
+                self._put(path, state)  # Safe before any filesystem preflight.
         prepared = perf_counter()
         # Folder/network reads never hold the lock that Grade's edits need.
         try:
@@ -227,11 +238,16 @@ class LibraryGrades:
             unreadable = True
         else:
             unreadable = False
-        if not Path(path).parent.is_dir():
+        folder_available = Path(path).parent.is_dir()
+        if not folder_available:
             unreadable = True  # An unplugged drive has no external grade to compare.
         preflight = perf_counter()
         with self.store._lock, self.marks._lock:
             relocked = perf_counter()
+            if self.store.get(session_id) is not session or session.edit_revision != revision or self.path(session_id) != path:
+                # A slow preflight may finish after a newer edit has already
+                # committed its recovery. Don't queue or publish older pixels.
+                return self.status(session_id)
             state = self._get(path)
             from .saved_grades import notice
             raw_grade = (document or {}).get("grade")
@@ -252,9 +268,9 @@ class LibraryGrades:
             else:
                 row["storage"] = "database"
             self.marks._save([row], [document], finalize=lambda db: db.execute(
-                "INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state))))
-            if session.edit_revision == revision:
-                session.dirty = False
+                "INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state))),
+                folder_available=folder_available)
+            session.dirty = False
             registered = perf_counter()
             from time import time
             available_at = time()*1000

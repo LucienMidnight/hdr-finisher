@@ -112,6 +112,47 @@ def test_fallback_loans_the_open_grade_source_without_another_import(setup, monk
         assert cache.live.cache.open(scene["source_key"])
 
 
+def test_slow_library_settings_read_does_not_block_an_edit(setup, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    photo, store, session, marks, grades = setup
+    cache = service(setup)
+    edit(store, session)
+    ticket = grades.save(str(session.session_id))["picture"]
+    read = cache.live.document
+    ready, resume = Event(), Event()
+    def slow_read(path):
+        ready.set()
+        assert resume.wait(5)
+        return read(path)
+    monkeypatch.setattr(cache.live, "document", slow_read)
+    with ThreadPoolExecutor(max_workers=2) as thread:
+        picture = thread.submit(cache.owner, str(session.session_id), ticket["grade_identity"], ticket["revision"])
+        try:
+            assert ready.wait(5)
+            thread.submit(edit, store, session, 2).result(timeout=1)
+        finally:
+            resume.set()
+        with pytest.raises(HTTPException) as error:
+            picture.result(timeout=5)
+        assert error.value.status_code == 409
+
+
+def test_new_unsaved_edit_drops_deferred_library_encoding(setup, monkeypatch):
+    photo, store, session, marks, grades = setup
+    cache = service(setup)
+    edit(store, session)
+    ticket = grades.save(str(session.session_id))["picture"]
+    later = []
+    cache.write(str(session.session_id), ticket["grade_identity"], ticket["revision"], "sdr",
+                pixels().tobytes(), 32, 16, 256, later.append, "rgba8unorm")
+    edit(store, session, 2)
+    assert grades.indexed_grade(str(photo))["global_adjustments"]["hdr"]["exposure"] == 1
+    monkeypatch.setattr(cache.screens, "write", lambda *_a, **_kw: pytest.fail("stale encoding started"))
+    monkeypatch.setattr(cache, "write_thumbnails", lambda *_a, **_kw: pytest.fail("stale thumbnail started"))
+    assert later.pop()() is False
+
+
 def test_sony_fallback_never_enters_the_raw_band_decoder(setup, monkeypatch):
     photo, store, session, marks, grades = setup
     cache = service(setup)
@@ -173,7 +214,7 @@ def test_surface_validation_reuse_cannot_authorize_a_new_grade(setup):
     cache = service(setup)
     edit(store, session, 1)
     ticket = grades.save(str(session.session_id))["picture"]
-    path, document, session = cache.owner(str(session.session_id), ticket["grade_identity"])
+    path, document, session, _ = cache.owner(str(session.session_id), ticket["grade_identity"])
     meta = cache.thumbnail_meta(path, document, session)
     validation = {}
     body = bytes(256 * 16)

@@ -1,4 +1,6 @@
 """Grade-owned pixels and developed-source loans; never opens/develops a photo."""
+from concurrent.futures import CancelledError
+
 import numpy as np
 from fastapi import BackgroundTasks, HTTPException, Request
 from fastapi.responses import Response
@@ -29,17 +31,23 @@ class GradePictures:
         with self.store._lock:
             session = self.store.get(session_id)
             path = self.store.library_grades.path(session_id)
-            if revision is not None and session.edit_revision != revision:
+            captured_revision = session.edit_revision
+            if revision is not None and captured_revision != revision:
                 raise HTTPException(409, "Grade changed before picture capture.")
-            document = self.live.document(path)
-            if not self.current(path, grade) or identity(document) != grade:
-                raise HTTPException(409, "The Library has a newer grade.")
             live = session.edit_document().model_dump(mode="json")
-            if revision is not None and identity(live) != grade:
-                raise HTTPException(409, "Captured picture does not match the saved grade.")
-            if quality(live) != quality(document):
-                raise HTTPException(409, "The developed source changed.")
-            return path, document, session
+        # Settings can live on an unplugged drive. Snapshot Grade first, then
+        # recheck it after reading settings without holding the session lock.
+        document = self.live.document(path)
+        def valid():
+            return (self.store._current is session and session.edit_revision == captured_revision
+                    and self.store.library_grades.sessions.get(session_id) == path and self.current(path, grade))
+        if not valid() or identity(document) != grade:
+            raise HTTPException(409, "The photo or grade changed before picture capture.")
+        if revision is not None and identity(live) != grade:
+            raise HTTPException(409, "Captured picture does not match the saved grade.")
+        if quality(live) != quality(document):
+            raise HTTPException(409, "The developed source changed.")
+        return path, document, session, valid
 
     def thumbnail_meta(self, path, document, session):
         # Publication identity is the same as an ordinary Library finishing draw.
@@ -51,12 +59,13 @@ class GradePictures:
             adjustments=document["global_adjustments"]), document=document)
 
     def write(self, session_id, grade, revision, lane, body, width, height, stride, defer_screen=None, thumbnail_format=None):
-        path, document, session = self.owner(session_id, grade, revision)
+        path, document, session, valid = self.owner(session_id, grade, revision)
         hdr = document["global_adjustments"]["hdr"]
         if lane == "hdr" and hdr["highlight_section_enabled"] and hdr["highlight_compression_target_nits"] != 1000:
             raise HTTPException(409, "Library output target requires a finishing redraw.")
-        valid = lambda: self.current(path, grade)
         current = self.screens.identity(path, 2560, 2560, lane)
+        if not valid():
+            raise HTTPException(409, "Grade changed before storing its picture.")
         pixels = np.frombuffer(body, dtype="<f2").reshape(height, stride//2)[:, :width*4].reshape(height, width, 4)
         if not np.isfinite(pixels).all():
             raise HTTPException(400, "Invalid Grade picture pixels.")
@@ -76,6 +85,8 @@ class GradePictures:
             self.write_thumbnails(path, document, session, lane, pixels[..., :3], cache_epoch=current["cache_epoch"],
                 requested_formats={thumbnail_format} if thumbnail_format else None)
             def finish_pictures():
+                if not valid():
+                    return False
                 if thumbnail_format:
                     self.write_thumbnails(path, document, session, lane, pixels[..., :3], cache_epoch=current["cache_epoch"],
                         requested_formats={"rgba16float", "rgba8unorm", "bgra8unorm"}-{thumbnail_format})
@@ -133,19 +144,24 @@ class GradePictures:
                 raise HTTPException(409, "Grade changed while storing its thumbnail.")
 
     def sources(self, session_id, grade):
-        path, document, session = self.owner(session_id, grade)
+        path, document, session, valid = self.owner(session_id, grade)
         from .library_live import _develop_cpu
         # `prepared` supplies Grade's existing developed planes. This function
         # only reduces/stores them; its import branch is never entered.
         scenes = []
         for edge in (640, 2560):
-            meta = _develop_cpu(self.live.root, source(path), document, edge,
-                cancelled=lambda: not self.current(path, grade), cache=self.live.cache,
-                prepared={"source": session})
+            if not valid():
+                raise HTTPException(409, "Grade changed before its developed source could be shared.")
+            try:
+                meta = _develop_cpu(self.live.root, source(path), document, edge,
+                    cancelled=lambda: not valid(), cache=self.live.cache,
+                    prepared={"source": session})
+            except CancelledError as error:
+                raise HTTPException(409, "Grade changed before its developed source could be shared.") from error
             scene = self.live.describe(path, meta, document=document)
             scene["screen_grade_identity"] = self.screens.identity(path, 2560, 2560, "hdr")["grade_identity"]
             scenes.append(scene)
-        if not self.current(path, grade): raise HTTPException(409, "The Library has a newer grade.")
+        if not valid(): raise HTTPException(409, "Grade changed before its developed source could be shared.")
         return dict(path=path, grade_identity=grade, scenes=scenes)
 
 
