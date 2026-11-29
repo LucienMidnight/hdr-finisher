@@ -7954,11 +7954,13 @@
       const sampledGpu = sample?.measurement === "proportional-resident" ? 0 : (sample?.gpuBytes || 0);
       const unified = sample?.unifiedMemory ?? this.unifiedGrainMemory;
       const currentSample = sample && performance.now() - sample.receivedAt < 5000;
-      const appHeadroom = !unified ? null : currentSample ? Math.max(0, sample.ceilingBytes - sample.totalBytes
-        - sample.reservedBytes - Math.max(0, Math.max(totalBytes, allocatorBytes) - sampledGpu)) : 0;
+      const rawHeadroom = currentSample ? sample.ceilingBytes - sample.totalBytes
+        - sample.reservedBytes - Math.max(0, Math.max(totalBytes, allocatorBytes) - sampledGpu) : 0;
+      const appHeadroom = unified ? Math.max(0, rawHeadroom) : null;
       return { requested_bytes: requestedBytes, budget_bytes: this.memoryBudgetBytes(),
         reservation_limit_bytes: 0.9 * this.memoryBudgetBytes(), resident_bytes: totalBytes,
         allocator_bytes: allocatorBytes, resident_by_kind: categories, app_headroom_bytes: appHeadroom,
+        app_deficit_bytes: unified ? Math.max(0, -rawHeadroom) : 0,
         app_ram_bytes: sample?.totalBytes, app_budget_bytes: sample?.ceilingBytes,
         pressure_level: sample?.gradePressure };
     }
@@ -8083,7 +8085,7 @@
       let fitKey = null, fitDistance = Infinity;
       for (const [key, proxy] of proxies) {
         if (currentSource(proxy) && !proxy.region && !String(proxy.identity || key).includes(":analysis:")
-          && proxy.byteSize <= 32 * 1024 * 1024) {
+          && (proxy.longEdge === fitEdge || proxy.byteSize <= 32 * 1024 * 1024)) {
           const distance = Math.abs(proxy.longEdge - fitEdge);
           if (distance <= fitDistance) {
             fitKey = key;
@@ -8125,7 +8127,10 @@
       // bytes to estimate the shortfall, then let admission get a fresh census.
       const requestedAppBytes = requested != null
         ? Math.max(0, requested - (before.app_headroom_bytes ?? Infinity)) : 0;
-      const appTarget = overAppBytes + (overAppBytes ? (requested || 0) : requestedAppBytes);
+      // Reservations and growth since the census can overdraw the ceiling
+      // even when the sampled process itself is still below it.
+      const shortfall = requested != null ? Math.max(overAppBytes, before.app_deficit_bytes || 0) : overAppBytes;
+      const appTarget = shortfall + (overAppBytes ? (requested || 0) : requestedAppBytes);
       const gpuTarget = requested != null && !previewPreflight
         ? Math.max(0, requested + Math.max(before.resident_bytes, before.allocator_bytes)
           - before.reservation_limit_bytes) : 0;

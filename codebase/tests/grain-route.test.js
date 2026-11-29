@@ -682,3 +682,23 @@ test("pressure takes visited middle-zoom Clean Grain before the Fit level", () =
   renderer.reclaimGrainResources({ ...renderer.grainMemorySnapshot(), pressure_level: "moderate" });
   assert.deepEqual(released, [4331, 6124]);
 });
+
+test("reclaim frees the shortfall that reservations and growth cause below the app ceiling", () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 10000 });
+  renderer.memoryBudgetBytes = () => 10000;
+  mockGpuMemorySnapshot(renderer, () => 0);
+  renderer.grainMemorySample = { unifiedMemory: true, ceilingBytes: 4000, totalBytes: 3900, reservedBytes: 300,
+    gpuBytes: 500, receivedAt: performance.now() };
+  const released = [];
+  for (let key = 0; key < 5; key++) {
+    renderer.gpuAllocator.register({ kind: "denoise-tile", key, bytes: 100, evict: () => released.push(key) });
+  }
+  const snapshot = renderer.grainMemorySnapshot(150);
+  assert.equal(snapshot.app_headroom_bytes, 0);
+  assert.equal(snapshot.app_deficit_bytes, 200);
+  renderer.reclaimGrainResources(snapshot);
+  assert.equal(released.length, 4, "150 requested plus the 200 already overdrawn");
+});

@@ -579,7 +579,7 @@ async function renderPreviewForLaneInner(
       // (line scans, panoramas) show that size scaled up rather than nothing.
       cpu_fallback_reason: cpuPreviewReason(lane),
       long_edge: Math.min(longEdge, CPU_PREVIEW_MAX_LONG_EDGE),
-      execution: previewExecutionForTier(),
+      execution: cpuPreviewExecution(longEdge),
       hdr_display: mediaQueryMatch("(dynamic-range: high)"),
     }),
     signal: controller.signal,
@@ -678,6 +678,11 @@ async function renderPreviewForLaneInner(
   }
   renderCompareStatus();
   return true;
+}
+
+// A bounded picture is drawn whole: strips refuse locals and spatial Film.
+function cpuPreviewExecution(longEdge) {
+  return longEdge < previewTargetLongEdge("full") ? "whole" : previewExecutionForTier();
 }
 
 function cpuMicroPreviewSelected(lane, fallback = false) {
@@ -869,7 +874,7 @@ async function renderRawPreviewForLane(lane, displayWhenReady, longEdge, { showP
       long_edge: Math.min(longEdge, CPU_PREVIEW_MAX_LONG_EDGE),
       generation,
       tier: "settled",
-      execution: previewExecutionForTier(),
+      execution: cpuPreviewExecution(longEdge),
       hdr_display: false,
     }),
     signal: controller.signal,
@@ -1191,6 +1196,8 @@ function currentWholeFrameKey(lane, generation = state.previewGeneration[lane]) 
   // analysis after the first Fit must not invalidate that same picture.
   return JSON.stringify([state.session?.session_id, lane, geometrySignature(), generation, gradeSourceIdentity(lane),
     state.repairSourceGeneration || 0, Boolean(denoise?.enabled), denoise?.controls.method,
+    // Live Denoise edits and Recalculate redraw without a new edit generation.
+    denoise?.enabled ? denoiseRendererControls(denoise.controls) : null,
     Boolean(state.denoiseRuntime[lane]?.showOriginal), denoiseNoiseViewActive(lane),
     gpuLumaMaskOverlayOptions(), projectReferenceWhiteNits(),
     Boolean(window.matchMedia?.("(dynamic-range: high)").matches)]);
@@ -1565,6 +1572,8 @@ async function renderGpuDraftForView(lane, request) {
   // This intermediate whole image is not the replacement for the sharp
   // picture. The render that requested it will submit that replacement.
   const retainedDetail = request.underlayerOnly ? canvas.hdrFrameRegion : null;
+  const heldSharpDetail = request.reason === "zoom-whole-picture" && state.zoomMode === "custom"
+    && replacingDetail && !canvas.hdrCpuMicroRegion && !state.geometryPresentationPending;
   const sourceOptions = {
     identity: sourceIdentity,
     tier,
@@ -1612,8 +1621,14 @@ async function renderGpuDraftForView(lane, request) {
     onFrameSubmitted: boundedPresentation || request.underlayerOnly || replacingDetail || allowInactive ? (region, hdr) => {
       if (request.backgroundUnderlayer) return;
       if (allowInactive) canvas.hdrWholeFrame = null;
+      // The held view still shows its sharp picture. Only the base under it
+      // is new; the replay decides what that layout needs next.
+      if (heldSharpDetail) {
+        setGpuSurfaceHdr(lane, hdr);
+        return;
+      }
       if (canvas.hdrCpuMicroRegion && !retainedDetail) clearDenoiseDetail();
-      if (region) region = { ...region, gradeKey: wholeFrameKey };
+      if (region) region = { ...region, gradeKey: wholeFrameKey, lane };
       if (sharpLayer && region) {
         sharpLayer.longEdge = longEdge;
         sharpLayer.presentation = null;
@@ -1645,6 +1660,7 @@ async function renderGpuDraftForView(lane, request) {
       } else {
         applyZoomGeometry();
         syncSharpPatchVisibility(lane);
+        if (region && state.zoomMode === "custom" && sharpPatchCoversViewport(region)) rememberZoomScroll();
       }
     } : null,
     // Adaptive reconstruction reads ungraded source pixels. A slider changes
@@ -1741,7 +1757,16 @@ async function renderGpuDraftForView(lane, request) {
           ? { method: denoiseMethod, sessionId, route: cpuGrainToken ? "cpu" : "gpu" } : null },
       } : null;
     }
+    if (request.underlayerOnly && canvas.hdrFrameRegion?.lane && canvas.hdrFrameRegion.lane !== lane) {
+      // The sharp picture of the lane just left must not sit on this one's base.
+      for (const layer of canvas.hdrSharpLayers || []) layer.element.hidden = true;
+      els.previewDenoiseDetail.hidden = true;
+    }
     if (request.underlayerOnly || request.backgroundUnderlayer) return true;
+    if (heldSharpDetail) {
+      syncSharpPatchVisibility(lane);
+      return true;
+    }
     if (logDecision && diagnostics) {
       const plan = renderer.lastRenderPlan;
       const execution = result.execution || "direct";
@@ -2185,6 +2210,7 @@ function clearPreviewCache({ preservePicture = false } = {}) {
   state.scopeUnavailable = null;
   state.scopeResultPresentation = null;
   state.acceptedPresentation = null;
+  resetZoomNavigation();
   state.overlayAbortController?.abort();
   state.overlayAbortController = null;
   // The coordinator retires every lane's tokens, retained-frame facts and

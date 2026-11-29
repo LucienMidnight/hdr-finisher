@@ -348,3 +348,62 @@ test("a refused tall crop keeps the wide picture's layout until replacement pixe
   context.acceptPreviewGeometry(500, 1000, 4096);
   assert.deepEqual(dimensions(), ["300px", "600px"]);
 });
+
+test("an uncovered pan with no remembered position still waits for a current base", () => {
+  const { c, els, state, region, retry } = mountPartialPicture(true);
+  // A lane switch or RAW redevelop leaves the remembered position stale.
+  c.resetZoomNavigation();
+  els.dropzone.scrollLeft = 900;
+  assert.equal(c.sharpPatchCoversViewport(region), false);
+  assert.equal(c.holdUncoveredGradePan(region), true);
+  assert.equal(c.pendingCustomZoom()?.intent.mode, "pan");
+  assert.equal(els.dropzone.scrollLeft, 900);
+  assert.ok(retry());
+});
+
+test("a held zoom stops when Before is requested, and replacing the photo forgets it", async () => {
+  const { c, state, retry } = mountPartialPicture(true);
+  let draws = 0;
+  c.drawResidentGradeUnderlayer = c.renderGpuDraft = c.renderPreviewForLane = async () => { draws++; return false; };
+  c.setZoomMode("fit");
+  state.beforePeekWanted = true;
+  await retry().fn();
+  assert.equal(draws, 0);
+  assert.equal(state.zoomMode, "custom");
+  state.beforePeekWanted = false;
+  c.setZoomMode("fit");
+  assert.ok(c.pendingCustomZoom());
+  c.resetZoomNavigation();
+  assert.equal(c.pendingCustomZoom(), null);
+});
+
+test("a viewer that grows past the sharp picture holds for a current base", () => {
+  const { c, els, state, region } = mountPartialPicture(true);
+  vm.runInContext(declarations("refreshPictureForViewerSize"), c);
+  let refinements = 0;
+  c.scheduleZoomRefinement = () => { refinements++; };
+  c.refreshPictureForViewerSize();
+  assert.equal(c.pendingCustomZoom(), null, "a covered view needs nothing");
+  els.dropzone.clientWidth = 1600;
+  els.dropzone.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1600, height: 600, right: 1600, bottom: 600 });
+  assert.equal(c.sharpPatchCoversViewport(region), false);
+  c.refreshPictureForViewerSize();
+  assert.equal(c.pendingCustomZoom()?.intent.mode, "pan");
+  c.resetZoomNavigation();
+  state.zoomMode = "fit";
+  state.acceptedPresentation.processedLongEdge = 1200;
+  c.refreshPictureForViewerSize();
+  assert.equal(refinements, 1, "Fit redraws at the size this display needs");
+});
+
+test("after device loss nothing mounted counts as the current picture", () => {
+  const { c, state, canvas } = mountPartialPicture(true);
+  vm.runInContext(declarations("forgetLostGpuPicture"), c);
+  state.acceptedPresentation.transport = "WebGPU";
+  canvas.hdrWholeFrame.key = "current";
+  assert.equal(c.hasValidWholeBase(canvas, "hdr"), true);
+  c.forgetLostGpuPicture();
+  assert.equal(c.hasValidWholeBase(canvas, "hdr"), false);
+  assert.equal(canvas.hdrFrameRegion, null);
+  assert.equal(state.acceptedPresentation, null);
+});

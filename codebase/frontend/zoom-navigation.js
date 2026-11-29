@@ -27,6 +27,7 @@ function queueContinuousZoom(percent, anchor = null) {
     queuedContinuousZoom.steps++;
     return;
   }
+  cancelGeometryUnderlayer();
   const intent = queuedContinuousZoom = { percent, anchor, steps: 1, lane: state.currentView, session: state.session?.session_id };
   requestAnimationFrame(() => {
     if (queuedContinuousZoom !== intent) return;
@@ -38,6 +39,18 @@ function queueContinuousZoom(percent, anchor = null) {
 }
 let safeZoomScroll = null;
 
+/** The photo or its device was replaced; no earlier zoom or pan intent applies. */
+function resetZoomNavigation() {
+  discardQueuedZoom();
+  heldZoom = null;
+  safeZoomScroll = null;
+  if (state.zoomRefinementTimer && state.zoomRefinementTimer === zoomMotionTimer) {
+    window.clearTimeout(state.zoomRefinementTimer);
+    state.zoomRefinementTimer = 0;
+  }
+  zoomMotionTimer = 0;
+}
+
 function rememberZoomScroll() {
   const previous = safeZoomScroll;
   safeZoomScroll = { sessionId: state.session?.session_id, lane: state.currentView,
@@ -48,9 +61,13 @@ function rememberZoomScroll() {
 
 function holdUncoveredGradePan(region) {
   const saved = safeZoomScroll;
-  if (!region || !zoomNeedsWholePicture(state.currentView) || sharpPatchCoversViewport(region)
-    || saved?.sessionId !== state.session?.session_id || saved?.lane !== state.currentView) return false;
+  if (!region || !zoomNeedsWholePicture(state.currentView) || sharpPatchCoversViewport(region)) return false;
   const { scrollLeft: left, scrollTop: top } = els.dropzone;
+  if (saved?.sessionId !== state.session?.session_id || saved?.lane !== state.currentView) {
+    // No position known to be covered. Stay here until the base is current.
+    rememberZoomScroll();
+    return holdZoomForWholePicture({ mode: "pan", left, top });
+  }
   if (left === saved.left && top === saved.top) return true;
   els.dropzone.scrollLeft = saved.left;
   els.dropzone.scrollTop = saved.top;
@@ -90,7 +107,7 @@ function holdZoomForWholePicture(intent) {
   // The old layout is still mounted. Only the latest intent is replayed.
   window.setTimeout(async () => {
     const inSession = () => pendingCustomZoom() === task && state.activeWorkflow === "grade"
-      && !state.comparePeekActive && !geometryDraftActive();
+      && !state.comparePeekActive && !state.beforePeekWanted && !geometryDraftActive();
     try {
       if (!inSession()) return;
       const generation = state.previewGeneration[lane];
@@ -124,7 +141,9 @@ function holdZoomForWholePicture(intent) {
       else if (latest.mode === "pan") {
         els.dropzone.scrollLeft = latest.left;
         els.dropzone.scrollTop = latest.top;
-        noteViewerPan();
+        // A whole picture was drawn, so the retained viewport may no longer be
+        // a pan candidate. Never leave the soft base as the final picture.
+        if (!noteViewerPan()) scheduleZoomRefinement({ continuous: true });
       } else setCustomZoom(latest.percent, latest.anchor, { continuous: latest.continuous, replay: true });
     } catch (error) {
       if (inSession()) console.warn("Could not refresh the whole Grade picture for zoom", error);

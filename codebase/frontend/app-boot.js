@@ -95,6 +95,18 @@ async function initializeGpuPreview() {
 }
 
 /**
+ * A lost device takes its canvases with it. Nothing still mounted may count
+ * as the current picture, or the redraw is skipped as already done.
+ */
+function forgetLostGpuPicture() {
+  cancelGeometryUnderlayer();
+  resetZoomNavigation();
+  els.previewCanvas.hdrWholeFrame = null;
+  clearDenoiseDetail();
+  if (state.acceptedPresentation?.transport === "WebGPU") state.acceptedPresentation = null;
+}
+
+/**
  * Rebuild the GPU device after device loss, then re-render. Section 5.8 makes
  * device loss recoverable; only a rebuild that cannot initialize is permanent,
  * and that decision is recorded through the failure policy.
@@ -118,7 +130,10 @@ async function rebuildGpuPreview(reason = "") {
     state.displayInfo.gpu = state.gpuPreview.detail;
     renderReadouts();
     action?.finish("success", { route: "gpu", reason: "device_rebuilt" });
-    if (state.session) await settlePreview(state.currentView);
+    if (state.session) {
+      forgetLostGpuPicture();
+      await settlePreview(state.currentView);
+    }
     return true;
   } catch (error) {
     action?.finish("error", { level: "error", route: "refused", reason: "gpu_rebuild_failed" });
@@ -573,6 +588,33 @@ function observeScopeSize() {
   scopeResizeObserver.observe(els.histogram);
 }
 
+/** A bigger viewer can show more photo than the sharp picture on screen holds. */
+function refreshPictureForViewerSize() {
+  if (!state.session || state.activeWorkflow !== "grade" || geometryDraftActive() || gradeZoomMoving()) return;
+  const region = els.previewCanvas.hdrFrameRegion;
+  if (state.zoomMode === "custom") {
+    if (!region || els.previewCanvas.hdrCpuMicroRegion || sharpPatchCoversViewport(region) || pendingCustomZoom()) return;
+    const { scrollLeft: left, scrollTop: top } = els.dropzone;
+    if (!holdZoomForWholePicture({ mode: "pan", left, top })) {
+      syncSharpPatchVisibility(state.currentView);
+      scheduleZoomRefinement({ continuous: true });
+    }
+  } else if (state.acceptedPresentation?.exact && state.acceptedPresentation.lane === state.currentView
+    && state.acceptedPresentation.processedLongEdge !== requiredProcessingLongEdge()) {
+    scheduleZoomRefinement({ continuous: true });
+  }
+}
+
+/** Moving between displays changes the pixels Fit needs without resizing it. */
+function watchDisplayScale() {
+  const media = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+  media.addEventListener?.("change", () => {
+    watchDisplayScale();
+    applyZoomGeometry();
+    refreshPictureForViewerSize();
+  }, { once: true });
+}
+
 function observeViewerSize() {
   const refreshGeometry = () => {
     if (viewerResizeFrame !== null) cancelAnimationFrame(viewerResizeFrame);
@@ -580,6 +622,7 @@ function observeViewerSize() {
       viewerResizeFrame = null;
       applyZoomGeometry();
       scheduleNavigationThumbnail();
+      refreshPictureForViewerSize();
     });
   };
   if (!window.ResizeObserver) {
@@ -1253,9 +1296,13 @@ function bindEvents() {
       return;
     }
     markPreviewUnavailable(`${message}. WebGPU could not be rebuilt for this session.`);
-    if (state.session) settlePreview(state.currentView).catch(() => null);
+    if (state.session) {
+      forgetLostGpuPicture();
+      settlePreview(state.currentView).catch(() => null);
+    }
   });
   if (window.matchMedia) {
+    watchDisplayScale();
     ["(dynamic-range: high)", "(color-gamut: p3)", "(color-gamut: rec2020)"].forEach((query) => {
       const media = window.matchMedia(query);
       media.addEventListener?.("change", () => {

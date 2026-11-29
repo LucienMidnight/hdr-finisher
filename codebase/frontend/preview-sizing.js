@@ -31,7 +31,7 @@ function gradeFitProcessingEdge() {
     crop?.width, crop?.height, dpr, Math.round((window.innerWidth || 0) / 128),
     Math.round((window.innerHeight || 0) / 128)].join(":");
   if (state.gradeFitSize?.key === key) return state.gradeFitSize.edge;
-  const measured = displayedLongEdge("fit");
+  const measured = displayedLongEdge("fit", "single");
   const edge = Math.round(Math.max(256, Math.min(previewTargetLongEdge("full"), measured)));
   if (source && measured > 0 && state.activeWorkflow === "grade") state.gradeFitSize = { key, edge };
   return edge;
@@ -163,7 +163,7 @@ function noteViewerPan() {
   const lane = state.currentView;
   if (state.gpuScopeRequestInFlight || state.pendingGpuScopeRequest) rescheduleGpuScopeAfterPan(lane);
   const region = els.previewCanvas.hdrFrameRegion;
-  if (gradeZoomMoving() || holdUncoveredGradePan(region) || pendingCustomZoom()) return;
+  if (gradeZoomMoving() || holdUncoveredGradePan(region) || pendingCustomZoom()) return true;
   const moved = rememberZoomScroll();
   const accepted = state.acceptedPresentation;
   if (moved) window.HDRGradeGesture?.pan(!region || sharpPatchCoversViewport(region));
@@ -173,25 +173,25 @@ function noteViewerPan() {
       || !window.HDRViewportRequest.covers(region, visibleOutputRect(region.frameWidth, region.frameHeight, { includeWhole: true }))) {
       scheduleZoomRefinement({ continuous: true });
     }
-    return;
+    return true;
   }
   const liveGpuGrain = liveGradeGrainSelected(lane);
   const adopted = state.zoomMode === "custom" && liveGpuGrain && adoptCachedCleanGrainPatch(lane);
   syncSharpPatchVisibility(lane);
   if (adopted) {
     state.renderCoordinator?.cancelPan(lane);
-    return;
+    return true;
   }
   if (region && !els.previewCanvas.hdrSharpDetail?.element.hidden
       && accepted?.exact && accepted.lane === lane && accepted.generation === state.previewGeneration[lane]
       && (liveGpuGrain || region.nativeGeometryViewport) && window.HDRViewportRequest.covers(region,
         visibleOutputRect(region.frameWidth, region.frameHeight, { includeWhole: true }))) {
     state.renderCoordinator?.cancelPan(lane);
-    return;
+    return true;
   }
   cancelGeometryUnderlayer();
   const cleanGrain = state.denoise[lane]?.controls.method === "clean_grain";
-  state.renderCoordinator?.notePan(lane, liveGpuGrain ? (cleanGrain ? 33 : 70) : undefined);
+  return state.renderCoordinator?.notePan(lane, liveGpuGrain ? (cleanGrain ? 33 : 70) : undefined);
 }
 
 async function requestRoiPanRefinement() {
@@ -274,10 +274,10 @@ async function runRoiParity(options = {}) {
   };
 }
 
-function displayedLongEdge(zoomMode = state.zoomMode) {
+function displayedLongEdge(zoomMode = state.zoomMode, layout = state.compareLayout) {
   const rect = els.dropzone.getBoundingClientRect();
-  const paneWidth = state.compareLayout === "side-horizontal" ? rect.width / 2 : rect.width;
-  const paneHeight = state.compareLayout === "side-vertical" ? rect.height / 2 : rect.height;
+  const paneWidth = layout === "side-horizontal" ? rect.width / 2 : rect.width;
+  const paneHeight = layout === "side-vertical" ? rect.height / 2 : rect.height;
   // Keep this calculation independent of the geometry coordinate-map cache:
   // that cache keys itself by settledProxyLongEdge(), which calls this helper.
   const source = { width: state.session?.source?.width || 1, height: state.session?.source?.height || 1 };
