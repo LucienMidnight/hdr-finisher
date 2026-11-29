@@ -197,6 +197,10 @@ class MarksLock:
         self._owner = None
         self._longest_hold = {"hold_ms":0,"holder":None}
 
+    def assert_recovery_can_wait(self):
+        assert not (self._lock._is_owned() or self.database_lane._is_owned()), (
+            "Drain Grade recovery before taking the marks lock or database lane.")
+
     def metrics(self, reset=False):
         with self._lock:
             value = dict(self._longest_hold)

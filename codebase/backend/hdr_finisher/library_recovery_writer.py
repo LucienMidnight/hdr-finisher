@@ -1,11 +1,15 @@
 """Ordered, full-durability recovery for live Grade edits."""
 import json
 from threading import Condition, Thread
+from time import monotonic
 
 from .library_diagnostics import log
 
 
 class GradeRecoveryWriter:
+    RETRY_DELAY = .5
+    IDLE_CLOSE = 1
+
     def __init__(self, marks):
         self.marks = marks
         self.changed = Condition()
@@ -14,20 +18,32 @@ class GradeRecoveryWriter:
         self.errors = {}
         self.sequence = 0
         self.thread = None
-        self.stopping = False
+        self.stop_at = None
+
+    def _start(self):
+        if self.thread is None:
+            self.thread = Thread(target=self._run, name="grade-recovery", daemon=True)
+            self.thread.start()
 
     def submit(self, path, document, start, run):
-        # Called under the session lock. Publishing intent is memory-only and
-        # atomic with the edit, so a transition cannot miss its ticket.
+        # Publish intent under the session lock, with no disk or Library locks.
         with self.changed:
             self.sequence += 1
             self.pending.pop(path, None)
             self.pending[path] = (self.sequence, document, start, run)
-            if self.thread is None:
-                self.thread = Thread(target=self._run, name="grade-recovery", daemon=True)
-                self.thread.start()
+            self.stop_at = None
+            self._start()
             self.changed.notify_all()
             return self.sequence
+
+    def cancel_path(self, path):
+        # The caller removes any stored draft under the same lane. A worker
+        # selected before cancellation must recheck its ticket under the lane.
+        assert self.marks._lock.database_lane._is_owned()
+        with self.changed:
+            self.pending.pop(path, None)
+            self.errors.pop(path, None)
+            self.changed.notify_all()
 
     def info(self, path, ticket):
         with self.changed:
@@ -40,22 +56,34 @@ class GradeRecoveryWriter:
     def wait(self, matches):
         with self.changed:
             while any(map(matches, self.pending)):
-                for path, message in self.errors.items():
-                    if matches(path):
+                self.marks._lock.assert_recovery_can_wait()
+                for path, (ticket, message, _) in self.errors.items():
+                    if self.pending[path][0] == ticket and matches(path):
                         raise OSError(message)
+                if self.thread is None:
+                    raise OSError("Grade recovery stopped before the draft could be written.")
                 self.changed.wait()
 
-    def close(self):
+    def close(self, timeout=1):
+        # Same join budget as the settings writer. A blocked SQLite call
+        # cannot be interrupted safely, or its connection closed cross-thread.
         with self.changed:
-            self.wait(lambda _: True)
-            self.stopping = True
+            deadline = self.stop_at = monotonic() + timeout
+            if self.pending:
+                self._start()
             thread = self.thread
             self.changed.notify_all()
-        if thread is not None:
-            thread.join()
+        while thread is not None:
+            thread.join(max(0, deadline - monotonic()))
+            with self.changed:
+                if thread is self.thread or monotonic() >= deadline:
+                    break
+                thread = self.thread
         with self.changed:
-            self.thread = None
-            self.stopping = False
+            unwritten = {p: entry[0] for p, entry in self.pending.items()}
+        if unwritten:
+            log("grade_recovery_shutdown_incomplete", drafts=unwritten,
+                reason="Shutdown ended before these drafts were confirmed durable.")
 
     def _write(self, db, path, document, start, run):
         with db:
@@ -70,46 +98,84 @@ class GradeRecoveryWriter:
             state["recovery"] = document
             db.execute("INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state)))
 
+    @staticmethod
+    def _close_db(db):
+        if db is not None:
+            try:
+                db.close()
+            except Exception:
+                # The connection is never reused after close was attempted.
+                pass
+
     def _run(self):
         db = None
         try:
             while True:
                 with self.changed:
-                    self.changed.wait_for(lambda: self.pending or self.stopping)
-                    if self.stopping:
+                    if not self.pending and not self.changed.wait_for(
+                        lambda: self.pending or self.stop_at is not None, timeout=self.IDLE_CLOSE
+                    ):
                         return
-                # Coordinate with transactions that replace the whole grade
-                # record. Never take the marks lock or the session lock here.
+                    now = monotonic()
+                    if self.stop_at is not None and (not self.pending or now >= self.stop_at):
+                        return
+                    wake_at = self.stop_at
+                    for path, draft in self.pending.items():
+                        failed_ticket, _, retry_at = self.errors.get(path, (None, None, 0))
+                        if draft[0] != failed_ticket or retry_at <= now:
+                            break
+                        wake_at = retry_at if wake_at is None else min(retry_at, wake_at)
+                    else:
+                        self.changed.wait(wake_at - now)
+                        continue
+
+                failure = None
+                # Whole-record DB writes share this lane. The recovery worker
+                # never takes the marks or session lock.
                 with self.marks._lock.database_lane:
                     with self.changed:
-                        path, (ticket, document, start, run) = next(iter(self.pending.items()))
+                        if self.pending.get(path) is not draft:
+                            continue
+                        if self.stop_at is not None and monotonic() >= self.stop_at:
+                            return
+                    ticket, document, start, run = draft
                     try:
                         if db is None:
                             db = self.marks._connect()
                             db.execute("PRAGMA synchronous=FULL")
                         self._write(db, path, document, start, run)
                     except Exception as error:
-                        # Any failure keeps the draft queued. A dead writer
-                        # would leave every later save waiting forever.
-                        if db is not None:
-                            db.close()
-                            db = None
-                        with self.changed:
-                            self.errors[path] = str(error)
-                            self.changed.notify_all()
-                        log("grade_recovery_failed", photo=path, ticket=ticket, reason=str(error))
-                    else:
-                        with self.changed:
+                        failure = str(error)
+                    with self.changed:
+                        if failure is None:
                             self.written[path] = ticket
                             self.errors.pop(path, None)
-                            if self.pending[path][0] == ticket:
+                            if self.pending.get(path) is draft:
                                 del self.pending[path]
-                            self.changed.notify_all()
-                        continue
-                with self.changed:
-                    # Back off on disk-full/locked DB, without dropping a
-                    # newer submission or making subsequent edits wait.
-                    self.changed.wait_for(lambda: self.stopping, timeout=.5)
+                            report = False
+                        elif self.pending.get(path) is draft:
+                            previous = self.errors.get(path)
+                            report = previous is None or previous[1] != failure
+                            self.errors[path] = (ticket, failure, monotonic() + self.RETRY_DELAY)
+                            # Rotate behind the others, even if both retry timers expire together.
+                            self.pending[path] = self.pending.pop(path)
+                        else:
+                            report = False
+                        self.changed.notify_all()
+
+                if failure is not None:
+                    self._close_db(db)
+                    db = None
+                    if report:
+                        log("grade_recovery_failed", photo=path, ticket=ticket, reason=failure)
         finally:
-            if db is not None:
-                db.close()
+            try:
+                self._close_db(db)
+            finally:
+                with self.changed:
+                    self.thread = None
+                    # A submit racing idle/shutdown teardown needs a successor
+                    # unless the shutdown deadline has already expired.
+                    if self.pending and (self.stop_at is None or monotonic() < self.stop_at):
+                        self._start()
+                    self.changed.notify_all()
