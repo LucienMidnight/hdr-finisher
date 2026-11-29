@@ -808,7 +808,7 @@ test('a failed stock never draws a stock-less frame as exact and a later request
   }
 });
 
-test('only an unmeasured interactive picture with highlights off skips the tile grid', () => {
+test('only an unmeasured interactive picture skips the tile peak grid', () => {
   const skip = vm.runInContext('skipInteractiveTilePeak', context);
   const params = new Float32Array(HDRGpuParamLayout.count);
   const picture = { x: 1, y: 2, width: 3, height: 4 };
@@ -819,10 +819,13 @@ test('only an unmeasured interactive picture with highlights off skips the tile 
   for (const consumer of ['measureOnly', 'delivery', 'analysisPatch', 'neutralPaperAnchor', 'peakReadback', 'requireTilePeak']) {
     assert.equal(skip(picture, params, { ...options, [consumer]: true }), false, consumer);
   }
-  for (const mode of [-1, 1, 2, 3, 4]) {
+  for (const mode of [1, 2, 3, 4]) {
     params[indices.HIGHLIGHT_MODE] = mode;
-    assert.equal(skip(picture, params, options), false, mode);
+    assert.equal(skip(picture, params, options), true, mode);
+    assert.equal(skip(picture, params, { ...options, measureOnly: true }), false, mode);
   }
+  params[indices.HIGHLIGHT_MODE] = -1;
+  assert.equal(skip(picture, params, options), false, 'anchor measurement');
 });
 
 test('gesture diagnostics count each resolve once and evaluate each zoom key once', () => {

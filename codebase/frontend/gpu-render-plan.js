@@ -76,13 +76,14 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
   }
 
   // Live scopes render their own bounded source. They do not read the
-  // foreground tile grid. Explicit measurements and settled frames still
-  // read it, as do interactive previews with Highlight Compression on.
+  // foreground tile grid. Peak Fit already has its shoulder anchor before
+  // these tiles run. Explicit measurements (including the -1 anchor mode)
+  // and settled frames still read the reduction.
   function skipInteractiveTilePeak(pictureRegion, params, options) {
     return Boolean(pictureRegion && options.tier === "interactive"
       && !options.measureOnly && !options.delivery && !options.analysisPatch
       && !options.neutralPaperAnchor && !options.peakReadback
-      && !options.requireTilePeak && params[GPU_PARAMS.HIGHLIGHT_MODE] === 0);
+      && !options.requireTilePeak && params[GPU_PARAMS.HIGHLIGHT_MODE] >= 0);
   }
 
   function graphScaleContract() {
