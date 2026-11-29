@@ -131,3 +131,48 @@ def test_match_scope_releases_inputs_on_failure_and_isolates_concurrent_calls():
         np.testing.assert_array_equal(output, apply_adjustments(input_, adjustments, PreviewKind.SDR,
                                       include_grain=False, local_adjustments=locals_))
     assert cache._INPUTS.get() is None
+
+
+
+@pytest.mark.parametrize("lane", ["generated", "authored", "linked"])
+def test_output_tail_trials_reuse_only_identical_creative_work(monkeypatch, lane):
+    source, adjustments, locals_ = fixture()
+    adjustments.shared.geometry.flip_horizontal = True
+    adjustments.sdr.use_authored_base = lane == "authored"
+    adjustments.sdr.linked_to_hdr = lane == "linked"
+    reference = source * np.float32(.5) if lane == "authored" else None
+    counts = {"geometry": 0, "denoise": 0}
+
+    def filter_source(fixed, authored):
+        assert not authored
+        counts["denoise"] += 1
+        return fixed * np.float32(.95)
+
+    def geometry(*args, **kwargs):
+        counts["geometry"] += 1
+        return original(*args, **kwargs)
+
+    original = cache.apply_geometry
+    monkeypatch.setattr(cache, "apply_geometry", geometry)
+
+    @cache.reuse_match_render_inputs
+    def fit(source, **kwargs):
+        context = RenderColorContext(203)
+        target = cache.render_match_target(source, adjustments, locals_, .6, context)
+        assert cache.match_geometry_shape(source, adjustments.shared.geometry) == target.shape[:2]
+        render = cache.cpu_match_candidate_renderer(source, adjustments, locals_, .6)
+        for contrast in (.1, .2, .1):
+            adjustments.sdr.contrast = contrast
+            for mode, start, ev in (
+                ("soft_ceiling", 75, 0.), ("soft_ceiling", 90, .3), ("peak_fit", 88, -.2), ("clip", 90, .2)
+            ):
+                adjustments.sdr.highlight_compression_mode = mode
+                adjustments.sdr.highlight_compression_start_percent = start
+                adjustments.sdr.output_exposure = ev
+                expected = cache.render_match_candidate(source, adjustments, locals_, .6)
+                np.testing.assert_array_equal(render(), expected)
+
+    timing = {}
+    fit(source, sdr_reference=reference, source_filter=filter_source, timing=timing)
+    assert counts == {"geometry": 2 if lane == "authored" else 1, "denoise": 1}
+    assert timing["cpu_creative_passes"] == 3

@@ -15,9 +15,10 @@ from typing import Callable, Iterator, Literal
 
 import numpy as np
 
-from .adjustments import _acescg_luma, _linear_luma, apply_adjustments
+from .adjustments import _acescg_luma, _linear_luma
 from .color import acescg_to_linear_srgb, linear_srgb_to_acescg
 from .color_context import RenderColorContext
+from .diagnostics import log as diagnostic
 from .finishing import apply_geometry, geometry_output_dimensions
 from .local_adjustments import _apply_local_grade
 from .models import (
@@ -31,7 +32,10 @@ from .models import (
     SDRMatchQualityMetrics,
 )
 from .sdr_gamut import compress_to_srgb_gamut, linear_srgb_to_oklab
-from .sdr_match_inputs import match_spatial_mask, render_match_candidate, render_match_target, reuse_match_render_inputs
+from .sdr_match_inputs import (
+    cpu_match_candidate_renderer, match_geometry_shape, match_spatial_mask,
+    render_match_candidate, render_match_target, reuse_match_render_inputs,
+)
 from .sdr_match_remote import RemoteCandidateBridge, RemoteCandidateUnavailable
 from .sdr_match_tone import PictureToneFit
 
@@ -43,6 +47,7 @@ MATCH_SHOULDER_WIDTH = np.float32(1.0) - MATCH_SHOULDER_START
 MATCH_ANALYSIS_EDGE = 384
 MatchSection = Literal["whole", "tone", "highlight"]
 MATCH_REVIEW_P95_LUMA_LIMIT = 0.06
+_GPU_DENOISED_PROXY_UNSUPPORTED = "gpu_denoised_match_proxy_unsupported"
 
 
 _MATCH_TIMING: ContextVar[dict[str, object] | None] = ContextVar("sdr_match_timing", default=None)
@@ -195,9 +200,13 @@ def materialize_sdr_match(
             # same bounded Denoise input as the HDR target.
             if candidate_bridge is not None:
                 candidate_bridge.close()
+                diagnostic("match", "candidate_skipped", route="cpu", reason=_GPU_DENOISED_PROXY_UNSUPPORTED)
             if timing is not None:
                 timing["candidate_renderer"] = "cpu"
                 timing["denoise_input"] = "bounded_cpu_proxy"
+                if candidate_bridge is not None:
+                    timing["gpu_candidate_skip"] = _GPU_DENOISED_PROXY_UNSUPPORTED
+                    timing["gpu_candidates"] = 0
             return run()
         if candidate_bridge is None:
             return run()
@@ -242,29 +251,14 @@ def _materialize_sdr_match_impl(
     *,
     reference_white_nits: int,
     source_pixel_scale: float,
-    settled_hdr: np.ndarray | None = None,
+    settled_hdr: np.ndarray,
     section: MatchSection = "whole",
 ) -> MaterializedSDRMatch:
-    if reference_white_nits not in {100, 203}:
-        raise SDRMatchMaterializationError("SDR Match requires the app-wide 100/203-nit reference convention.")
-    source = np.asarray(source, dtype=np.float32)
-    if settled_hdr is None:
-        settled_hdr = apply_adjustments(
-            source,
-            adjustments,
-            PreviewKind.HDR,
-            include_grain=False,
-            local_adjustments=local_adjustments,
-            color_context=RenderColorContext(reference_white_nits),
-            source_pixel_scale=source_pixel_scale,
-        )
-    if not np.isfinite(settled_hdr).all():
-        raise SDRMatchMaterializationError("The HDR analysis produced invalid values.")
     with _match_stage("target_build"):
         target = build_sdr_match_target(settled_hdr)
     hdr_normalized_luma = match_uncompressed_luma(_acescg_luma(settled_hdr))
     body = hdr_normalized_luma <= MATCH_SHOULDER_START
-    if target.shape[:2] != apply_geometry(source, adjustments.shared.geometry).shape[:2]:
+    if target.shape[:2] != match_geometry_shape(source, adjustments.shared.geometry):
         raise SDRMatchMaterializationError("The HDR analysis target has inconsistent geometry.")
     if not np.isfinite(target).all():
         raise SDRMatchMaterializationError("The HDR analysis produced invalid values.")
@@ -284,9 +278,12 @@ def _materialize_sdr_match_impl(
                 # rendition. Highlight Compression alone can keep an HDR link.
                 result_adjustments.sdr.linked_to_hdr = False
 
+    cpu_render = (cpu_match_candidate_renderer(source, result_adjustments, result_locals, source_pixel_scale)
+                  if _MATCH_REMOTE.get() is None else None)
+
     def render(sdr):
         result_adjustments.sdr = sdr
-        return _render_candidate(source, result_adjustments, result_locals, source_pixel_scale)
+        return _render_candidate(source, result_adjustments, result_locals, source_pixel_scale, cpu_render)
 
     with _match_stage("picture_tone_fit"):
         fit = PictureToneFit(target, body, render, MATCH_REVIEW_P95_LUMA_LIMIT,
@@ -586,6 +583,7 @@ def _render_candidate(
     adjustments: AdjustmentState,
     local_adjustments: list[LocalAdjustment],
     source_pixel_scale: float,
+    cpu_render: Callable[[], np.ndarray] | None,
 ) -> np.ndarray:
     _check_current_match()
     timing = _MATCH_TIMING.get()
@@ -595,7 +593,8 @@ def _render_candidate(
     try:
         if bridge is not None:
             return _render_remote_candidate(bridge, source, adjustments, local_adjustments, source_pixel_scale)
-        return render_match_candidate(source, adjustments, local_adjustments, source_pixel_scale)
+        assert cpu_render is not None
+        return cpu_render()
     finally:
         if timing is not None:
             passes = timing.setdefault("candidate_passes", {})

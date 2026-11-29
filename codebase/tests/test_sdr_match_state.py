@@ -372,6 +372,7 @@ def test_whole_match_certifies_the_same_denoised_source_it_will_copy(tmp_path, e
     from hdr_finisher.denoise_adaptive import AdaptiveControls, estimate_adaptive_model, resolve_adaptive
     from hdr_finisher.finishing import apply_geometry
     from hdr_finisher.sdr_match import MATCH_ANALYSIS_EDGE, _acescg_luma, _quality_metrics, match_uncompressed_luma
+    from hdr_finisher.sdr_match_remote import RemoteCandidateBridge
 
     rng = np.random.default_rng(17)
     noise = rng.normal(0, 16, (112, 144, 3))
@@ -393,9 +394,13 @@ def test_whole_match_certifies_the_same_denoised_source_it_will_copy(tmp_path, e
     assert float(np.max(np.abs(filtered - fixed))) > 0.005
 
     timing = {}
+    bridge = RemoteCandidateBridge() if enabled else None
     result = store.apply_sdr_match_action(session_id, expected_revision=0, authored_sdr_override_consent=True,
-                                          timing=timing)
+                                          timing=timing, candidate_bridge=bridge)
     assert (timing.get("denoise_input") == "bounded_cpu_proxy") == enabled
+    if bridge is not None:
+        assert bridge.closed and timing["gpu_candidates"] == 0
+        assert timing["gpu_candidate_skip"] == "gpu_denoised_match_proxy_unsupported"
     assert result.document.denoise.sdr == settings
     source_filter = (lambda _source, _authored: filtered) if enabled else None
     final_grade = result.document.global_adjustments

@@ -237,7 +237,7 @@ def test_switching_photo_while_candidate_waits_abandons_match_without_cpu_restar
     timing = {}
     def unexpected_cpu(*args, **kwargs):
         pytest.fail("obsolete Match must not render CPU candidates")
-    monkeypatch.setattr("hdr_finisher.sdr_match.render_match_candidate", unexpected_cpu)
+    monkeypatch.setattr("hdr_finisher.sdr_match.cpu_match_candidate_renderer", unexpected_cpu)
     with ThreadPoolExecutor() as worker:
         match = worker.submit(store.apply_sdr_match_action, session.session_id,
                               expected_revision=session.edit_revision, candidate_bridge=bridge, timing=timing)
@@ -256,16 +256,23 @@ def test_cpu_fit_checks_revision_between_candidates(monkeypatch):
     store = SessionStore()
     session = store.create_session(FIXTURE, owns_source_path=False)
     sid, revision = session.session_id, session.edit_revision
-    from hdr_finisher.sdr_match import render_match_candidate
+    from hdr_finisher.sdr_match import cpu_match_candidate_renderer
     calls = 0
+
     def supersede(*args, **kwargs):
-        nonlocal calls
-        calls += 1
-        assert calls == 1, "obsolete Match started another CPU candidate"
-        store.apply_edit_commands(sid, [EditCommand(expected_revision=revision,
-            command_type="set_global_adjustments", payload={"adjustments": session.adjustments.model_dump(mode="json")})])
-        return render_match_candidate(*args, **kwargs)
-    monkeypatch.setattr("hdr_finisher.sdr_match.render_match_candidate", supersede)
+        render = cpu_match_candidate_renderer(*args, **kwargs)
+
+        def candidate():
+            nonlocal calls
+            calls += 1
+            assert calls == 1, "obsolete Match started another CPU candidate"
+            store.apply_edit_commands(sid, [EditCommand(expected_revision=revision,
+                command_type="set_global_adjustments", payload={"adjustments": session.adjustments.model_dump(mode="json")})])
+            return render()
+
+        return candidate
+
+    monkeypatch.setattr("hdr_finisher.sdr_match.cpu_match_candidate_renderer", supersede)
     with pytest.raises(RevisionConflictError):
         store.apply_sdr_match_action(sid, expected_revision=revision)
     assert store.get(sid).edit_revision == revision + 1
