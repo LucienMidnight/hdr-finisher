@@ -691,9 +691,13 @@ class Scheduler:
             return job.estimate
         return max(0, job.estimate-(job.peak or 0))
 
-    def _flush_upkeep_log(self, now):
+    def flush_upkeep_log(self):
+        with self.lock:
+            self._flush_upkeep_log(self.clock(), force=True)
+
+    def _flush_upkeep_log(self, now, *, force=False):
         sample = self.upkeep_log_sample
-        if sample and now - sample["since"] >= 10:
+        if sample and (force or now - sample["since"] >= 10):
             self.upkeep_log_sample = None
             log("library_upkeep_summary", count=sample["count"], max_wait_ms=sample["wait"],
                 max_run_ms=sample["run"], interval_seconds=round(now - sample["since"], 2))

@@ -94,7 +94,11 @@ Full Library grant records remain for picture work and all slow, failed,
 waited or memory-relevant grants. Only quiet, fast upkeep completions
 are counted in `library_upkeep_summary`. Source-tile holds inside an
 already-held gate are counted in `helper_tile_hold_summary` when under
-100 ms. Longer holds and actual helper gate changes remain visible.
+100 ms. A longer nested hold logs only the release (`acquired=False`),
+with its full duration in `hold_ms`. Actual gate changes still log
+separately. Closing the application flushes both incomplete summary
+windows. A helper restart also flushes its window and drops unfinished
+hold timings.
 Test-mode launches retain the individual records for per-photo metrics.
 Log rotation and retention are unchanged.
 
