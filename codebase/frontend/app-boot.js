@@ -222,7 +222,7 @@ function initializePreviewScheduler() {
     },
     onInteractionEnd: outcome => window.HDRGradeGesture?.endSlider(outcome),
     onFrame: async (task) => {
-      if (state.localMaskDraftDirty) return false;
+      if (state.localMaskDraftDirty || gradeZoomMoving() || pendingCustomZoom()) return false;
       // A softer frame is only for an active gesture with Faster
       // dragging on. A frame that runs after release (a coalesced one, or an
       // edit with no gesture) is exact, so nothing coarse follows the release.
@@ -301,7 +301,7 @@ function initializePreviewScheduler() {
       }
       coordinator?.dropPending(lane, "drag-released", "drag-coarse");
     },
-    onSettle: (task) => settlePreview(task.lane, task),
+    onSettle: (task) => gradeZoomMoving() || pendingCustomZoom() ? false : settlePreview(task.lane, task),
     onRefine: (task) => refinePreview(task.lane, task),
     onInactive: (task) => preloadInactiveLane(task.lane, task.applicationGeneration),
   });
@@ -1048,7 +1048,7 @@ function bindEvents() {
   els.zoomOut.addEventListener("click", () => stepZoom(-1));
   els.zoomIn.addEventListener("click", () => stepZoom(1));
   els.zoomSlider.addEventListener("input", () => {
-    setCustomZoom(sliderToZoomPercent(Number(els.zoomSlider.value)), null, { continuous: true });
+    queueContinuousZoom(sliderToZoomPercent(Number(els.zoomSlider.value)));
   });
   els.zoomReadout.addEventListener("focus", () => els.zoomReadout.select());
   els.zoomReadout.addEventListener("change", commitZoomReadout);

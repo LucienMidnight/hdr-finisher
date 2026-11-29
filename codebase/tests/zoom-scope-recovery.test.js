@@ -64,7 +64,7 @@ function fixture() {
     adoptCachedCleanGrainPatch: () => false,
     syncSharpPatchVisibility() {}, pendingCustomZoom: () => null,
     interactiveScaleDecision: () => ({ coarse: false }),
-    noteViewerPan() {},
+    noteViewerPan() {}, zoomRefinementViewport: () => null,
     scopeLongEdge: () => 960,
     localsBypassed: () => false,
     activeScopeRegion: () => null,
@@ -77,7 +77,7 @@ function fixture() {
       return true;
     },
   });
-  vm.runInContext(declarations(
+  vm.runInContext('let zoomMotionTimer = 0;\n' + declarations(
     "scheduleZoomRefinement", "refineZoomView", "holdingNativeDenoisePictureForFit", "scheduleZoomScopeRefresh",
     "clearZoomScopeRefresh", "refreshScopes", "refreshScopesAfterPresentation", "suspendGradeInstruments",
     "LIVE_SCOPE_MAX_AGE_MS", "scopeFrameTimes", "LIVE_TILED_SCOPE_EDGE", "liveTiledScopePacing",
@@ -114,14 +114,18 @@ for (const continuous of [false, true]) {
     const { c, state, scopes, tick } = fixture();
     c.scheduleZoomRefinement({ continuous });
     assert.equal(await c.refreshScopes(), false);
-    await tick(continuous ? 80 : 0);
+    if (continuous) {
+      await tick(199);
+      assert.equal(state.acceptedPresentation.processedLongEdge, 7000);
+      await tick(1);
+    } else await tick(0);
     assert.equal(state.acceptedPresentation.processedLongEdge, 1600);
-    await tick(continuous ? 119 : 199);
+    await tick(199);
     assert.equal(scopes.length, 0);
     await tick(1);
     assert.equal(state.zoomScopeTimer, 0);
     assert.equal(state.scopeAwaitingPresentation, null);
-    assert.deepEqual(scopes.map(({ lane, tier, at }) => [lane, tier, at]), [["sdr", "settled", 200]]);
+    assert.deepEqual(scopes.map(({ lane, tier, at }) => [lane, tier, at]), [["sdr", "settled", continuous ? 400 : 200]]);
   });
 }
 
@@ -137,7 +141,7 @@ test("five rapid zooms produce one scope refresh for the final exact picture", a
   assert.equal(scopes.length, 0);
   await tick(1);
   await tick(200);
-  assert.deepEqual(scopes.map(({ at }) => at), [440]);
+  assert.deepEqual(scopes.map(({ at }) => at), [640]);
 });
 
 test("the watchdog waits through wheel debounce, then hands a refused zoom back to the scheduler", async () => {
@@ -148,12 +152,12 @@ test("the watchdog waits through wheel debounce, then hands a refused zoom back 
   c.scheduleZoomRefinement({ continuous: true });
   c.watchdogTick();
   assert.equal(edits.length, 0);
-  await tick(80);
+  await tick(200);
   c.watchdogTick();
   assert.equal(edits.length, 1);
   assert.equal(await c.refreshScopes(), true);
   await tick(400);
-  assert.deepEqual(scopes.map(({ at }) => at), [80]);
+  assert.deepEqual(scopes.map(({ at }) => at), [200]);
 });
 
 test("a refused zoom still refreshes a scope owed to the current edit", async () => {
@@ -1146,4 +1150,15 @@ test("zoom and resize cancellation turn over the live signal without ending the 
   assert.equal(after.aborted, true);
   assert.equal(state.previewScheduler.interactionScope, null);
   assert.equal(state.previewScheduler.interacting, false);
+});
+
+
+test("a zoom only waits for a region that covers the new view without excessive work", () => {
+  const { HDRViewportRequest } = require("../frontend/viewport-request");
+  const c = vm.createContext({ window: { HDRViewportRequest } });
+  vm.runInContext(declarations("zoomRenderCoversNewView"), c);
+  const view = { x: 25, y: 35, width: 100, height: 100 };
+  assert.equal(c.zoomRenderCoversNewView({ x: 20, y: 30, width: 110, height: 110 }, view), true);
+  assert.equal(c.zoomRenderCoversNewView({ x: 20, y: 30, width: 500, height: 500 }, view), false);
+  assert.equal(c.zoomRenderCoversNewView({ x: 30, y: 30, width: 110, height: 110 }, view), false);
 });

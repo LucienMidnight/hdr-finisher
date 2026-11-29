@@ -1022,7 +1022,7 @@ async function applyPreviewUrl(url, isCurrent = () => true) {
   els.previewImage.style.display = "block";
   els.emptyState.style.display = "none";
   clearInteractiveStraightenPreview();
-  setZoomMode(state.zoomMode);
+  applyZoomGeometry();
   syncOverlayPlacement();
   updateZoomReadout();
   hidePreviewMessage();
@@ -1790,8 +1790,7 @@ async function renderGpuDraftForView(lane, request) {
     // upload and that upload is exactly the cost the coarse frame buys down.
     state.previewLatencyController?.record({ graph: previewGraphTimingKey(lane), edge: longEdge,
       exactEdge, visiblePixels: visibleEdge * visibleEdge, elapsedMs: performance.now() - renderStartedAt });
-    if (state.zoomMode === "custom" && boundedPresentation) applyZoomGeometry();
-    else setZoomMode(state.zoomMode);
+    applyZoomGeometry();
     renderReadouts();
     if (micro) renderDenoiseControls();
     if (denoiseActive && (!microSelected || micro) && !request.microQuick && !result.approximate && tier !== "interactive") {

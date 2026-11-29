@@ -155,10 +155,11 @@ function grade({ tiled = true, cpu = false, faster = false, blockDrag = false, c
     markScopeUpdating() {},
     restoreScopeFreshnessIfIdle() {},
     renderViewerStatus() {},
-    adoptCachedCleanGrainPatch: () => false, pendingCustomZoom: () => null, pendingCustomZoomViewport: () => null,
+    adoptCachedCleanGrainPatch: () => false, pendingCustomZoom: () => null,
+    gradeZoomMoving: () => false, zoomRefinementViewport: () => null, scheduleGradeUnderlayer() {},
   });
   vm.runInContext(frontendSource("preview-scheduler.js"), c);
-  vm.runInContext(declarations("initializePreviewScheduler", "interactiveDraftGuaranteedTiled", "previewSourceCapacityRefused",
+  vm.runInContext('let zoomMotionTimer = 0;\n' + declarations("initializePreviewScheduler", "interactiveDraftGuaranteedTiled", "previewSourceCapacityRefused",
     "settlePreview", "settlePreviewInner", "settlePreviewFrame", "holdingNativeDenoisePictureForFit", "refreshScopes", "cancelGpuScopeRequests",
     "gpuScopeEligible", "liveScopeVisible", "liveTiledScopeSlot", "liveTiledScopePacing", "scopeFrameTimes", "refreshScopesAfterPresentation", "cancelCpuScopeRequests",
     "scopePresentationIdentity", "scopePresentationMatches", "scopeWaitingForWholePicture", "wholeScopePresentation",

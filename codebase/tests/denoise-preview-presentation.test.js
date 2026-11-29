@@ -592,7 +592,7 @@ async function checkGeometryPatchOrder(scenario) {
     refinementProxyLongEdge: () => 5202, displayedLongEdge: () => 5202,
     renderReadouts: noop, hidePreviewMessage: noop, requestAnimationFrame: callback => animationFrames.push(callback), setZoomMode: noop,
     cpuMicroPreviewSelected: () => false, holdUncoveredGradePan: () => false, rememberZoomScroll: noop,
-    holdZoomForWholePicture: () => false,
+    holdZoomForWholePicture: () => false, gradeZoomMoving: () => false, discardQueuedZoom: noop,
   });
   vm.runInContext(frontendSource("preview-pipeline.js"), context);
   context.denoiseUnderlayerEdge = () => 1600;

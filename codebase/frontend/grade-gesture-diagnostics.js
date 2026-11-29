@@ -123,7 +123,7 @@
         if (current(pan) && frame.exact) pan.sharp = now;
       });
     },
-    zoomStep(initial, percent, continuous) {
+    zoomStep(initial, percent, continuous, steps = 1) {
       if (!enabled()) return;
       if (!continuous || !current(zoom) || performance.now() - zoom.stepAt > 230) endZoom(zoom, "superseded");
       if (!zoom) {
@@ -131,7 +131,7 @@
         entry.timer = setTimeout(() => endZoom(entry, "timeout"), 15000);
         requestAnimationFrame(now => observeZoom(entry, now));
       }
-      zoom.steps++;
+      zoom.steps += steps;
       zoom.sharp = null;
       zoom.percent = ms(percent);
       zoom.stepAt = performance.now();
@@ -142,11 +142,14 @@
       entry.started++;
       return (outcome) => {
         if (outcome === "cancelled") entry.cancelled++;
-        else if (outcome === "success") {
-          entry.completed++;
-          requestAnimationFrame(now => { if (zoom === entry && !state.zoomRefinementTimer) entry.sharp = now; });
-        }
+        else if (outcome === "success") entry.completed++;
       };
+    },
+    zoomSharp() {
+      const entry = zoom;
+      if (current(entry)) requestAnimationFrame(now => {
+        if (zoom === entry && !state.zoomRefinementTimer) entry.sharp = now;
+      });
     },
     pan(covered) {
       if (!enabled() || zoom || state.zoomMode !== "custom") return;

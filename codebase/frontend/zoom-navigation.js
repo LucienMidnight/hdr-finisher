@@ -1,4 +1,39 @@
 let heldZoom = null;
+let queuedContinuousZoom = null;
+let zoomMotionTimer = 0;
+
+function gradeZoomMoving() {
+  return Boolean(queuedContinuousZoom || (state.zoomRefinementTimer && state.zoomRefinementTimer === zoomMotionTimer));
+}
+
+function discardQueuedZoom() {
+  queuedContinuousZoom = null;
+}
+
+function requestedZoomPercent() {
+  return queuedContinuousZoom?.percent ?? pendingCustomZoom()?.intent.percent ?? state.zoomPercent ?? 100;
+}
+
+function queueContinuousZoom(percent, anchor = null) {
+  if (state.activeWorkflow !== "grade") {
+    setCustomZoom(percent, anchor, { continuous: true });
+    return;
+  }
+  if (queuedContinuousZoom) {
+    queuedContinuousZoom.percent = percent;
+    queuedContinuousZoom.anchor = anchor;
+    queuedContinuousZoom.steps++;
+    return;
+  }
+  const intent = queuedContinuousZoom = { percent, anchor, steps: 1, lane: state.currentView, session: state.session?.session_id };
+  requestAnimationFrame(() => {
+    if (queuedContinuousZoom !== intent) return;
+    queuedContinuousZoom = null;
+    if (state.session?.session_id !== intent.session || state.currentView !== intent.lane
+      || state.activeWorkflow !== "grade") return;
+    setCustomZoom(intent.percent, intent.anchor, { continuous: true, steps: intent.steps });
+  });
+}
 let safeZoomScroll = null;
 
 function rememberZoomScroll() {
@@ -95,6 +130,7 @@ function holdZoomForWholePicture(intent) {
 }
 
 function setZoomMode(mode, { replay = false } = {}) {
+  if (!replay) discardQueuedZoom();
   if (mode === "actual") {
     setCustomZoom(100);
     return;
@@ -446,14 +482,12 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
   const target = requiredProcessingLongEdge();
   const mode = state.zoomMode;
   const percent = state.zoomPercent;
-  const generation = state.previewGeneration[lane];
   const previous = state.zoomRefinementInFlight;
-  // 94% to 100% can be the same native processing size. Let a running
-  // region finish if it covers the new viewport instead of re-fetching and
-  // denoising the same tiles. The renderer checks coverage before submitting.
   const sameScale = mode === "custom" && previous?.mode === mode && previous.target === target
-    && previous.sessionId === sessionId && previous.lane === lane && previous.generation === generation;
-  if (!sameScale) state.renderCoordinator?.cancelLane(lane, "superseded-by-zoom");
+    && previous.sessionId === sessionId && previous.lane === lane
+    && previous.generation === state.previewGeneration[lane] && previous.region
+    && zoomRenderCoversNewView(previous.region, zoomRefinementViewport(target));
+  if (!sameScale) state.renderCoordinator?.cancelLane(lane, "superseded-by-zoom", { detach: true });
   state.inactiveSourceController?.abort();
   state.inactiveSourceController = null;
   // Zoom changes the requested processing scale without changing the edit
@@ -467,33 +501,33 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
   // and slider input so a gesture replaces pending work instead of flooding it.
   const ownsZoom = () => state.session?.session_id === sessionId && state.currentView === lane
     && state.zoomMode === mode && (mode === "fit" || state.zoomPercent === percent);
-  const current = () => ownsZoom() && state.previewGeneration[lane] === generation
-    && requiredProcessingLongEdge() === target;
+  const currentScale = () => ownsZoom() && requiredProcessingLongEdge() === target;
   const timer = window.setTimeout(async () => {
     // Keep the timer identity until the prior flight unwinds. A newer zoom
     // can still replace this queued intent, including at the very same edge.
     if (sameScale) await previous.done.catch(() => false);
     if (state.zoomRefinementTimer !== timer) return;
     state.zoomRefinementTimer = 0;
-    if (!current()) return;
+    if (!currentScale() || pendingCustomZoom()) return;
+    const generation = state.previewGeneration[lane];
+    const current = () => currentScale() && generation === state.previewGeneration[lane];
     const action = globalThis.HDRDiagnostics?.start("grade", "zoom", gradeDiagnosticPhoto(), {
       lane, requested_edge_px: target,
     });
     const previousRefusal = state.lastGpuDraftRefusal;
-    const finishDiagnostic = window.HDRGradeGesture?.zoomRender();
+    const region = mode === "custom" ? zoomRefinementViewport(target) : null;
     const done = refineZoomView(action, target, lane, sessionId, current);
-    const flight = { mode, target, sessionId, lane, generation, done };
+    const flight = { mode, target, sessionId, lane, generation, region, done };
     state.zoomRefinementInFlight = flight;
     try {
       const rendered = await done;
       const refusal = state.lastGpuDraftRefusal !== previousRefusal ? state.lastGpuDraftRefusal?.reason : null;
       if (!current() || (rendered === false && refusal && transientGpuRefusal(refusal))) {
-        finishDiagnostic?.("cancelled");
         action?.finish("cancelled", { route: "refused", reason: "superseded", render_reason: refusal });
       } else if (rendered === false) {
         action?.finish("refused", { route: "refused", reason: "zoom_render_refused", render_reason: refusal });
       } else {
-        finishDiagnostic?.("success");
+        window.HDRGradeGesture?.zoomSharp();
         action?.finish("success");
       }
     } catch (error) {
@@ -502,22 +536,39 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
     } finally {
       if (state.zoomRefinementInFlight === flight) {
         state.zoomRefinementInFlight = null;
-
       }
     }
-  }, continuous ? 80 : 0);
+  }, continuous ? 200 : 0);
   state.zoomRefinementTimer = timer;
+  zoomMotionTimer = continuous ? timer : 0;
+}
+
+function zoomRefinementViewport(edge) {
+  const frame = gpuFrameSizeAt(edge) || approximateGpuFrameSizeAt(edge);
+  return nativeGeometryOutputRect(frame);
+}
+
+function zoomRenderCoversNewView(previous, next) {
+  return Boolean(previous && next && previous.width * previous.height <= 1.5 * next.width * next.height
+    && window.HDRViewportRequest.covers(previous, next));
 }
 
 async function refineZoomView(action, target, lane, sessionId, isCurrent = () => true) {
+  const draw = async (render) => {
+    const finish = window.HDRGradeGesture?.zoomRender();
+    let result;
+    try { return result = await render(); }
+    finally { finish?.(result ? "success" : isCurrent() ? "refused" : "cancelled"); }
+  };
   if (cpuMicroPreviewSelected(lane)) {
-    return renderPreviewForLane(lane, true, target, { denoiseFallback: true, showProgress: false, action });
+    return draw(() => renderPreviewForLane(lane, true, target, { denoiseFallback: true, showProgress: false, action }));
   }
   const exactAtTarget = () => {
     const frame = state.acceptedPresentation;
     return frame?.lane === lane && frame.exact && frame.processedLongEdge === target
       && frame.generation === state.previewGeneration[lane] && frame.geometrySignature === geometrySignature()
-      && !holdingNativeDenoisePictureForFit() && !pendingCustomZoom();
+      && !holdingNativeDenoisePictureForFit() && !pendingCustomZoom()
+      && (!els.previewCanvas.hdrFrameRegion || sharpPatchCoversViewport(els.previewCanvas.hdrFrameRegion));
   };
   // Fit may have replaced the accepted record while the previous native
   // picture was parked. If it still covers this viewport, adopt it instead
@@ -539,15 +590,15 @@ async function refineZoomView(action, target, lane, sessionId, isCurrent = () =>
       // Zoom can require the tiled renderer even for its reduced pass.
       // Interactive tier explicitly refuses tiles; refinement tier accepts
       // them while the coarse flag keeps the presentation truthful.
-      await renderGpuDraft(lane, { tier: "refinement", longEdge: responseCoarseLongEdge(target),
-        coarse: true, reason: "zoom-current-coarse", action });
+      await draw(() => renderGpuDraft(lane, { tier: "refinement", longEdge: responseCoarseLongEdge(target),
+        coarse: true, reason: "zoom-current-coarse", action }));
     }
     // A failed, cancelled, or superseded coarse pass never cancels the exact
     // obligation. A newer zoom owns its own request and wins at presentation.
     if (!isCurrent() || state.session?.session_id !== sessionId || state.currentView !== lane
       || requiredProcessingLongEdge() !== target) return;
     if (!exactAtTarget()) {
-      rendered = await renderGpuDraft(lane, { tier: "refinement", longEdge: target, reason: "zoom-scale", action });
+      rendered = await draw(() => renderGpuDraft(lane, { tier: "refinement", longEdge: target, reason: "zoom-scale", action }));
     }
   } else {
     noteViewerPan();
@@ -561,13 +612,14 @@ function shouldKeepHdrGpuSurface(lane) {
     && !state.comparePeekActive;
 }
 
-function setCustomZoom(percent, anchor = null, { continuous = false, replay = false } = {}) {
+function setCustomZoom(percent, anchor = null, { continuous = false, replay = false, steps = 1 } = {}) {
+  if (!continuous && !replay) discardQueuedZoom();
   const nextPercent = clamp(Number(percent) || 100, MIN_ZOOM_PERCENT, MAX_ZOOM_PERCENT);
   const previousPercent = state.zoomPercent;
   const changed = state.zoomMode !== "custom" || Math.abs(previousPercent - nextPercent) > 0.001;
   const lane = state.currentView;
   if (changed && !replay) {
-    window.HDRGradeGesture?.zoomStep(previousPercent, nextPercent, continuous);
+    window.HDRGradeGesture?.zoomStep(previousPercent, nextPercent, continuous, steps);
     if (holdZoomForWholePicture({ mode: "custom", percent: nextPercent, anchor, continuous })) return;
   }
   if (changed) cancelGeometryUnderlayer();
@@ -819,8 +871,8 @@ function handleViewerWheel(event) {
     : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
       ? event.deltaY * els.dropzone.clientHeight
       : event.deltaY;
-  const nextPercent = (pendingCustomZoom()?.intent.percent || state.zoomPercent || 100) * Math.exp(-delta * 0.0022);
-  setCustomZoom(nextPercent, { clientX: event.clientX, clientY: event.clientY, previewElement: preview }, { continuous: true });
+  const nextPercent = clamp(requestedZoomPercent() * Math.exp(-delta * 0.0022), MIN_ZOOM_PERCENT, MAX_ZOOM_PERCENT);
+  queueContinuousZoom(nextPercent, { clientX: event.clientX, clientY: event.clientY, previewElement: preview });
 }
 
 function zoomPercentToSlider(percent) {

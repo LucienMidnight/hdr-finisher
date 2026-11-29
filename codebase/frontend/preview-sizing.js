@@ -143,7 +143,7 @@ function noteViewerPan() {
   const lane = state.currentView;
   if (state.gpuScopeRequestInFlight || state.pendingGpuScopeRequest) rescheduleGpuScopeAfterPan(lane);
   const region = els.previewCanvas.hdrFrameRegion;
-  if (holdUncoveredGradePan(region) || pendingCustomZoom()) return;
+  if (gradeZoomMoving() || holdUncoveredGradePan(region) || pendingCustomZoom()) return;
   rememberZoomScroll();
   const accepted = state.acceptedPresentation;
   window.HDRGradeGesture?.pan(!region || sharpPatchCoversViewport(region));
