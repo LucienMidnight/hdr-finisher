@@ -605,8 +605,7 @@ Baseline spread 295.8% (start, middle, end). [Run JSON](module-impact-typical-fi
 | severity | medium | 112 |
 | status | deferred | 38 |
 | status | duplicate | 1 |
-| status | fixed | 172 |
-| status | needs-steve | 1 |
+| status | fixed | 173 |
 | status | open | 1 |
 | status | wontfix | 4 |
 
@@ -806,7 +805,7 @@ Baseline spread 295.8% (start, middle, end). [Run JSON](module-impact-typical-fi
 | R5-7 | fixed | high | bug | grade-frontend | A cancelled or failed tile encoder can leave an unwritten Detail band cached as a hit. |
 | R5-8 | fixed | high | bug | grade-frontend | Grade device rebuild keeps GPU peak resources from the lost device. |
 | R5-9 | deferred | medium | perf | grade-frontend | Output-stage controls invalidate earlier Detail caches that never read those controls. |
-| R5-10 | needs-steve | medium | perf | grade-frontend | A live scope can get ahead of the next already pending drag frame on the GPU. |
+| R5-10 | fixed | medium | perf | grade-frontend | A live scope can get ahead of the next already pending drag frame on the GPU. |
 | R5-11 | fixed | medium | bug | grade-frontend | Staging cleanup can fence the wrong device or miss destruction during a rebuild. |
 | T-1 | fixed | low | test | repo | The ordinary fast Node run misses the fit-filtering unit tests. |
 | T-2 | fixed | low | tidy | repo | Four tracked Round 4 research scripts are stored under disposable output. |

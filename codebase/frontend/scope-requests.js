@@ -313,6 +313,7 @@ async function runGpuScopeRequest(request) {
       height: sampleHeight,
       generation,
       tier,
+      isCurrent: () => isCurrent() && analysisRevision === state.editRevision,
     });
   } catch (error) {
     if (analysisRevision !== undefined && analysisRevision !== state.editRevision) return false;

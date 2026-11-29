@@ -9299,8 +9299,8 @@
       return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     }
 
-    async analyzeScope(canvas, { width = 256, height = 128, generation = 0, tier = "interactive", raw = false, snapshot = false, transient = false } = {}) {
-      if (!this.available) return null;
+    async analyzeScope(canvas, { width = 256, height = 128, generation = 0, tier = "interactive", raw = false, snapshot = false, transient = false, isCurrent } = {}) {
+      if (!this.available || isCurrent?.() === false) return null;
       const source = this.scopeSources.get(canvas);
       if (!source) return null;
       const resource = this.acquireScopeResource(width, height);
@@ -9350,7 +9350,7 @@
         const submittedAt = performance.now();
         return scopeReadback().readAnalysis(this, {
           canvas, source, resource, width, height, generation, tier,
-          startedAt, encodedAt, submittedAt, halfToFloat, raw, snapshot, transient,
+          startedAt, encodedAt, submittedAt, halfToFloat, raw, snapshot, transient, isCurrent,
         });
       } catch (error) {
         scopeReadback().releaseAnalysis(this, resource, width, height, transient);

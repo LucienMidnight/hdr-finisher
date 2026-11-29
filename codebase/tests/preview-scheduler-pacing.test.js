@@ -81,6 +81,30 @@ test("an interactive scope waits for the frame in flight", async () => {
   assert.deepEqual(events, ["frame-start", "frame-end", "scope"]);
 });
 
+test("a coalesced drag frame precedes the live scope for that edit", async () => {
+  animationFrames = [];
+  const events = [], complete = [];
+  const scheduler = new global.HDRPreviewScheduler({
+    onFrame: ({ imageGeneration }) => new Promise(resolve => {
+      events.push(`frame-${imageGeneration}`);
+      complete.push(resolve);
+    }),
+    onScope: ({ scopeGeneration }) => events.push(`scope-${scopeGeneration}`),
+  });
+  const first = scheduler.schedule("hdr", 1);
+  const firstDraw = animationFrames.shift()(0);
+  assert.deepEqual(events, [`frame-${first.imageGeneration}`]);
+  const next = scheduler.schedule("hdr", 2);
+  scheduler.startInteractiveScope(next);
+  complete.shift()();
+  await firstDraw;
+  assert.deepEqual(events, [`frame-${first.imageGeneration}`]);
+  const secondDraw = animationFrames.shift()(17);
+  complete.shift()();
+  await secondDraw;
+  assert.deepEqual(events, [`frame-${first.imageGeneration}`, `frame-${next.imageGeneration}`, `scope-${next.scopeGeneration}`]);
+});
+
 test("interactive scopes run at most every 100 ms", () => {
   const scheduler = new global.HDRPreviewScheduler({});
   assert.ok(scheduler.timings.interactiveScopeMs >= 100);

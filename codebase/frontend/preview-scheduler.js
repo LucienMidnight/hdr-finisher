@@ -219,12 +219,16 @@
         } finally {
           this.frameInFlight = false;
           this.frameDuringInteraction = false;
-          const deferredScope = this.scopeAfterFrame;
-          this.scopeAfterFrame = null;
-          if (deferredScope && this.current === deferredScope) this.startInteractiveScope(deferredScope);
           if (this.framePending) {
             this.framePending = false;
             if (this.current) this.requestFrame(this.current);
+          }
+          // A picture queued behind this one goes first. Its completion then
+          // starts the scope, which would otherwise be ahead of it on the GPU.
+          if (this.frame === null) {
+            const deferredScope = this.scopeAfterFrame;
+            this.scopeAfterFrame = null;
+            if (deferredScope && this.current === deferredScope) this.startInteractiveScope(deferredScope);
           }
           // Release or a pause in input can owe a settle. Give the latest
           // queued frame a chance to finish before spending work on it.

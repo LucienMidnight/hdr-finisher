@@ -76,6 +76,26 @@ test("a stale scope source publishes nothing but still releases its resource", a
   assert.equal(readBuffer.unmapped, 1);
 });
 
+test("an outdated requested edit is discarded before scope unpacking", async () => {
+  const canvas = {}, source = { lane: "hdr" };
+  let read = false, current = true;
+  const readBuffer = mappedBuffer(new Uint16Array(128));
+  const map = readBuffer.mapAsync;
+  readBuffer.mapAsync = async (...args) => { await map(...args); current = false; };
+  readBuffer.getMappedRange = () => { read = true; throw Error("unpack should not start"); };
+  const resource = { readBuffer, bytesPerRow: 256, busy: true };
+  const renderer = { scopeSources: new Map([[canvas, source]]), instrumentationEnabled: false,
+    activeScopeCount: 1, flushDeferredDestroy() {} };
+  const result = await HDRScopeReadback.readAnalysis(renderer, {
+    canvas, source, resource, width: 1, height: 1, generation: 1, tier: "interactive",
+    startedAt: 0, encodedAt: 0, submittedAt: 0, halfToFloat: (value) => value, isCurrent: () => current,
+  });
+  assert.equal(result, null);
+  assert.equal(read, false);
+  assert.equal(resource.busy, false);
+  assert.equal(renderer.activeScopeCount, 0);
+});
+
 test("peak readback returns the maximum and releases the bounded target", async () => {
   const words = new Uint16Array([3, 0, 0, 0, 9, 0, 0, 0, 4, 0, 0, 0]);
   const readBuffer = mappedBuffer(words);

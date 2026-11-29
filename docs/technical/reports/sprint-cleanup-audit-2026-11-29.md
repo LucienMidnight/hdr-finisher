@@ -13,6 +13,11 @@
 >   `gpu-denoise-measurement` depends on free memory and passed at 7d24ab29.
 >   `hsl-selection-delivery` falls back to the CPU; 729cdfce, which passed on November 28,
 >   now fails twice in the same way, so the Mac's state changed, not the code. Re-run after a restart.
+> - **After the restart (10:40):** a restart did not clear HSL, so "the Mac's state changed" above is not
+>   established. `hsl-selection-delivery --all` still fails: its Local export falls back to the CPU
+>   ("released the shared memory budget for Grade"); cause open. Denoise (63 s), scope parity and
+>   `library-grade-saving` (13, 14, 14 s) pass. The last one's 30 s stalls were a Library/Grade mutual
+>   wait, also in v0.9.4, now fixed. R5-10 is applied in a narrowed form.
 > - The disk was full on November 29. The 22 GB figure counts only the project's output folders
 >   (finding C-8).
 

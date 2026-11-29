@@ -37,10 +37,11 @@
     raw = false,
     snapshot = false,
     transient = false,
+    isCurrent,
   }) {
     try {
       await resource.readBuffer.mapAsync(GPUMapMode.READ);
-      if (!snapshot && renderer.scopeSources.get(canvas) !== source) return null;
+      if (isCurrent?.() === false || (!snapshot && renderer.scopeSources.get(canvas) !== source)) return null;
       const mappedAt = performance.now();
       const sourceBytes = new Uint16Array(resource.readBuffer.getMappedRange());
       if (raw === "rgba") return {body:sourceBytes.slice().buffer, width, height, stride:resource.bytesPerRow};
