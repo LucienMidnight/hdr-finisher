@@ -197,7 +197,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/scope-peak-disclosure.test.js | a refused editing measurement cannot become an exact peak through CPU fallback | 3 | 0.0038 | unknown |  |
 | tests/scope-readback.test.js | scope analysis unpacks padded half-float rows and releases its resource | 7 | 0.0518 | unknown |  |
 | tests/scope-ui.test.js | scope quality and freshness policies are pure inputs | 5 | 0.0022 | unknown |  |
-| tests/sdr-match-session.test.js | a Match response (200) for a replaced photo cannot update the new photo | 4 | 0.0067 | unknown |  |
+| tests/sdr-match-session.test.js | Match responses and candidate polling stop when their work is no longer current. | 6 | 0.008 | unknown |  |
 | tests/shared-export-status.test.js | shared export progress offers pause/resume and cancel, completion removes controls | 4 | 0.0111 | unknown |  |
 | tests/shortcut-labels.test.js | Mac explicit bindings use Apple modifier order and distinguish Control from Command | 5 | 0.0049 | unknown |  |
 | tests/source-interpretation.test.js | unresolved interpretation stays visible and export stays blocked until real resolution | 1 | 0.0032 | unknown |  |
@@ -440,9 +440,9 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_sdr_link.py | Checks sdr link behavior and regression contracts. | 14 | 4.3346 | unknown |  |
 | tests/test_sdr_local_match.py | Checks sdr local match behavior and regression contracts. | 17 | 13.4718 | unknown |  |
 | tests/test_sdr_match_editable.py | Match commits one editable recipe, shared by persistence and rendering. | 3 | 15.193 | unknown |  |
-| tests/test_sdr_match_inputs.py | Checks sdr match inputs behavior and regression contracts. | 6 | 0.0717 | unknown |  |
+| tests/test_sdr_match_inputs.py | Match reuses fixed source and output-tail inputs without changing pixels. | 9 | 0.5631 | unknown |  |
 | tests/test_sdr_match_materialization.py | Checks sdr match materialization behavior and regression contracts. | 14 | 26.8237 | unknown |  |
-| tests/test_sdr_match_remote.py | Match candidates rendered by the page instead of the CPU. | 8 | 14.0824 | unknown |  |
+| tests/test_sdr_match_remote.py | GPU candidate bridge, CPU fallback, ordered parallel search and exact repeat reuse. | 9 | 14.0824 | unknown |  |
 | tests/test_sdr_match_state.py | Checks sdr match state behavior and regression contracts. | 13 | 0.5914 | unknown |  |
 | tests/test_signed_ahd.py | Checks signed ahd behavior and regression contracts. | 17 | 0.0237 | unknown |  |
 | tests/test_signed_raw_development.py | Checks signed raw development behavior and regression contracts. | 29 | 0.047 | unknown |  |

@@ -2373,10 +2373,10 @@
       "file": "tests/sdr-match-session.test.js",
       "suite": "node",
       "area": "sdr",
-      "purpose": "a Match response (200) for a replaced photo cannot update the new photo",
-      "test_count": 4,
+      "purpose": "Match responses and candidate polling stop when their work is no longer current.",
+      "test_count": 6,
       "seconds": {
-        "windows": 0.0067,
+        "windows": 0.008,
         "mac": null
       },
       "markers": [],
@@ -6478,10 +6478,10 @@
       "file": "tests/test_sdr_match_inputs.py",
       "suite": "python",
       "area": "sdr",
-      "purpose": "Checks sdr match inputs behavior and regression contracts.",
-      "test_count": 6,
+      "purpose": "Match reuses fixed source and output-tail inputs without changing pixels.",
+      "test_count": 9,
       "seconds": {
-        "windows": 0.0717,
+        "windows": 0.5631,
         "mac": null
       },
       "markers": [
@@ -6510,8 +6510,8 @@
       "file": "tests/test_sdr_match_remote.py",
       "suite": "python",
       "area": "sdr",
-      "purpose": "Match candidates rendered by the page instead of the CPU.",
-      "test_count": 8,
+      "purpose": "GPU candidate bridge, CPU fallback, ordered parallel search and exact repeat reuse.",
+      "test_count": 9,
       "seconds": {
         "windows": 14.0824,
         "mac": null

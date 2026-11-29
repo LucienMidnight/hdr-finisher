@@ -335,6 +335,18 @@ MacBook Neo, A18 Pro, 8 GB, at 1408×794. Standalone Electron runs under the sha
 | DSC00950 100% preview against pre-encode export | 171.59 s for both lanes and all six viewports | Parent `84fd0991` plus mounted detail capture correction. Native-relinked protected project, unchanged pixel and mask gates, exact GPU editing and offline CPU export reference. |
 | Library rendition matrix | 30.30 s after TIFF measurement correction | Parent `231d7369` plus reduced TIFF float32 noise inputs. BT.709 HDR p99.9 3.261 before and 0.170 after, with the 3.0 limit unchanged. |
 
+## November 29: SDR Match with Clean Grain (Windows PC)
+
+| Action | Before | After | Conditions |
+| --- | ---: | ---: | --- |
+| CPU materialization with Clean Grain | 9.27 s median | 8.56 s median | Windows PC, same 384 x 256 IMG_3129 proxy and Detail/local grade, three alternating-order pairs vs cae17066, excluding file open and UI. 175 trials each, 34 fewer full creative renders. Recipe, status and quality scores identical. |
+| Match to exact SDR picture, Clean Grain off | Not paired | 4.48 s | Windows PC Electron, same IMG_3129 test copy, lighter HDR grade, 2560 x 1440, cold Match proxy. 175 GPU candidates, 4.12 s request including 27 ms CPU certification. |
+| Match to exact SDR picture, Clean Grain on | Not paired | 7.60 s | Same Electron session with Clean Grain enabled, lighter grade and warm proxy. 5.46 s request including 61 ms in Denoise. The GPU cannot read the filtered Match proxy, so candidates stayed on the CPU. |
+| Whole SDR Match on the DSC05622 saved grade | 2.38 s | 1.54 s | Same Windows PC and in-process warmed 384 x 256 proxy, Clean Grain enabled, Film off. Before is 4708e347. No file open or UI. 125 candidates in both. |
+| Whole SDR Match, same photo with Film enabled | 10.82 s | 6.24 s | As above with saved Portra stock enabled. 125 candidates in both. |
+| Whole SDR Match, same photo with Film and HDR contrast +0.12 | 14.24 s | 8.65 s | 144 candidates in both. Identical recipes, quality and status for all three CPU rows. |
+| Exact repeat on the DSC05622 saved grade | 2.38 s | 0.15 s | Same Windows PC and warmed proxy. Reuses a previous CPU recipe only when source, target and grade inputs are exact. Runs a fresh CPU render and quality checks, with no candidate search on a hit. |
+
 ## November 27: Brighter SDR Match target (PC)
 
 Match click to exact SDR presentation, or to refusal, in disposable Electron at
