@@ -2388,7 +2388,6 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       }
       return result;
     }
-    // Same seeded, box-filtered tent field as backend film_grain.py.
     // Film grain: exposure develops individual grains, which overlap as
     // a union. The CPU splats the same packed grains that the GPU gathers.
     fn grainCount(draw: f32) -> u32 {
@@ -2525,10 +2524,10 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       if (scale >= 1.0) {
         transmit = grainGatherOne(frame / cellPitch, develop, seeded, opacity, edge);
       } else {
-        let spread = min(0.25, shift);
+        let spread = 0.25;
         let lo = (frame + vec2f(shift - spread)) / cellPitch;
         let hi = (frame + vec2f(shift + spread)) / cellPitch;
-        if (pitch < 0.32 && spread == 0.25) {
+        if (pitch < 0.32) {
           // These samples are farther than two radii apart. Four 3x3
           // gathers bound the work without visiting the cells between them.
           transmit = (grainGatherOne(lo, develop, seeded, opacity, edge)

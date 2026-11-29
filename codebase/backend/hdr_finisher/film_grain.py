@@ -288,9 +288,9 @@ def layer_coverage(signal, left, top, pitch, seed, layer, kind, edge, *, scale=1
     pitch, scale = F32(pitch), F32(scale)
     cell_pitch = F32(CELL_SCALE) * pitch
     shift = F32(0.5) * (F32(1) - scale)
-    # Keep the strata at +/- 1/4 below half scale. Above half scale,
-    # converge to the native sample at 100% without a jump in the field.
-    spread = min(F32(0.25), shift)
+    # The original's 2x2 spacing at every reduced scale. Narrowing it toward
+    # 100% made grain up to 40% too strong against a shrunk export.
+    spread = F32(0.25)
     offsets = np.array([shift - spread, shift + spread] if scale < 1 else [0], dtype=F32)
     seeded = seed_hash(seed, layer.salt)
     mottle_seed = seed_hash(seed, layer.salt + MOTTLE_SALT)

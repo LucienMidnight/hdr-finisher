@@ -123,7 +123,7 @@ print(json.dumps(np.stack([h, p, c], axis=1).ravel().tolist()))
     assert.deepEqual(results.integers, cpu);
     console.log('GPU reduced/native box RMS ratios:', results.rms);
     for (const row of results.rms) {
-      if (row.scale <= .5) assert.ok(row.ratio > .80 && row.ratio < 1.20, JSON.stringify(row));
+      assert.ok(row.ratio > .80 && row.ratio < 1.20, JSON.stringify(row));
     }
     console.log('PASS: packed CPU/GPU grains match exactly and reduced GPU grain retains native box RMS');
   } finally { await browser.close(); }
