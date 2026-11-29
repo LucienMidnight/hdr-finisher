@@ -1221,6 +1221,8 @@ class PreviewSettings(BaseModel):
 
 
 class SessionPayload(BaseModel):
+    recovery_ticket: int | None = None
+    recovery_durable: bool = True
     repair_rendering: list[dict] = Field(default_factory=list)
     grade_notice: dict | None = None
     session_id: str

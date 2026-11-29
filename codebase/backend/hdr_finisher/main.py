@@ -449,7 +449,8 @@ app.add_middleware(
 )
 instrument_work = InstrumentWork()
 store = SessionStore(grade_import_parallel=True, file_back_sources=True)
-atexit.register(store.clear)
+# Lifespan owns the bounded recovery drain. Do not wait on the disk again at exit.
+atexit.register(store.clear, drain_recovery=False)
 capabilities = None
 export_backends = None
 _capability_lock = Lock()

@@ -135,6 +135,9 @@ def test_file_hash_and_decode_overlap_without_another_image(tmp_path, monkeypatc
 
 def test_unchanged_raw_apply_retains_pixels_preparation_and_save_state(tmp_path, monkeypatch):
     import lensfunpy
+    from threading import Event
+    from hdr_finisher.library_grades import LibraryGrades
+    from hdr_finisher.library_marks import LibraryMarks
     from types import SimpleNamespace
     from fastapi.testclient import TestClient
     from hdr_finisher import main, raw_import, sessions
@@ -178,13 +181,27 @@ def test_unchanged_raw_apply_retains_pixels_preparation_and_save_state(tmp_path,
     client = TestClient(main.app)
     settings = RawImportSettings()
     observed = []
-    store.grade_recovery_observer = lambda session: observed.append(session.edit_state())
+    grades = LibraryGrades(LibraryMarks(tmp_path / 'app'), store)
+    release = Event()
+    persist = grades.recovery._write
+
+    def capture(session):
+        grades.capture_edit(session)
+        observed.append(session.edit_state())
+
+    def stall(*args):
+        assert release.wait(8)
+        return persist(*args)
+
+    store.grade_recovery_observer = capture
+    monkeypatch.setattr(grades.recovery, '_write', stall)
     # A stored Auto grade carries resolved provenance. The Apply form does not.
     saved = settings.model_copy(deep=True)
     saved.lens.profile_id, saved.lens.database_version = 'resolved profile', bundle_identity
     try:
         initial = store.create_session(photo, raw_import_settings=saved)
         session = store.get(initial.session_id)
+        grades.attach(initial.session_id)
         image, cache = session.image, session.render_cache
         preview, _ = cache.source_pair(32)
         url = f'/api/session/{initial.session_id}/raw-apply-reuse'
@@ -200,6 +217,9 @@ def test_unchanged_raw_apply_retains_pixels_preparation_and_save_state(tmp_path,
         accepted = apply(grant=grant)
         assert len(decodes) == 1
         assert accepted['dirty'] and accepted['edit_revision'] == initial.edit_revision + 1
+        assert accepted['recovery_ticket'] is not None and not accepted['recovery_durable']
+        release.set()
+        assert grades.wait_session(initial.session_id)['recovery_durable']
         assert store.get(initial.session_id) is session and session.image is image and session.render_cache is cache
         assert observed[0].dirty and observed[0].revision == accepted['edit_revision']
         assert apply(grant=grant) is None
@@ -257,8 +277,10 @@ def test_unchanged_raw_apply_retains_pixels_preparation_and_save_state(tmp_path,
         assert len(decodes) == before + 1
         assert store.get(initial.session_id) is not session
     finally:
+        release.set()
         manager.close()
-        store.clear()
+        grades.recovery.close()
+        store.clear(drain_recovery=False)
         legacy.clear()
 
 

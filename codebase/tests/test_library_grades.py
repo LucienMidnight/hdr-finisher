@@ -27,8 +27,8 @@ def setup(tmp_path):
     grades = LibraryGrades(marks, store)
     grades.attach(str(session.session_id))
     yield photo, store, session, marks, grades
-    store.clear()
     grades.recovery.close()
+    store.clear(drain_recovery=False)
 
 
 def edit(store, session, exposure=1):
@@ -203,6 +203,366 @@ def test_failed_recovery_keeps_latest_draft_queued_until_retry(setup, monkeypatc
     assert grades.wait_session(session_id)["recovery_durable"]
     assert grades._get(str(photo))["recovery"] == latest
 
+
+
+def test_shutdown_retries_failed_drafts_within_its_budget(setup, monkeypatch):
+    from hdr_finisher import library_recovery_writer
+    photo, store, session, _, grades = setup
+    writer = grades.recovery
+    calls, logs = [], []
+    monkeypatch.setattr(writer, "RETRY_DELAY", .01)
+    monkeypatch.setattr(library_recovery_writer, "log", lambda event, **data: logs.append((event, data)))
+
+    def disk_full(*args):
+        calls.append(args[1])
+        raise OSError("disk full")
+
+    monkeypatch.setattr(writer, "_write", disk_full)
+    with writer.changed:
+        ticket = writer.submit(str(photo), {}, {}, "test")
+        assert writer.changed.wait_for(lambda: str(photo) in writer.errors, timeout=2)
+    writer.close(timeout=.12)
+    assert len(calls) >= 2 and writer.pending[str(photo)][0] == ticket
+    assert not writer.info(str(photo), ticket)["recovery_durable"]
+    assert [event for event, _ in logs].count("grade_recovery_failed") == 1
+    assert logs[-1][1]["drafts"] == {str(photo): ticket}
+    with pytest.raises(OSError, match="disk full"):
+        writer.wait({str(photo)}.__contains__)
+
+
+def test_stalled_shutdown_is_bounded_and_worker_accepts_later_submits(setup, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event, current_thread
+    photo, _, _, marks, grades = setup
+    writer = grades.recovery
+    writing, release_write, closing, release_close = Event(), Event(), Event(), Event()
+    write = writer._write
+    db = marks._connect()
+    cls, close = type(db), type(db).close
+    db.close()
+
+    def stall_write(*args):
+        if not writing.is_set():
+            writing.set()
+            assert release_write.wait(5)
+        return write(*args)
+
+    def stall_close(connection):
+        if current_thread().name == "grade-recovery" and not closing.is_set():
+            closing.set()
+            assert release_close.wait(5)
+        return close(connection)
+
+    monkeypatch.setattr(writer, "_write", stall_write)
+    monkeypatch.setattr(cls, "close", stall_close)
+    other = str(photo.with_name("other.png"))
+    writer.submit(str(photo), {"draft": 1}, {}, "test")
+    with ThreadPoolExecutor(max_workers=1) as threads:
+        try:
+            assert writing.wait(2)
+            threads.submit(writer.close, .03).result(timeout=2)
+            assert not closing.is_set()
+            release_write.set()
+            assert closing.wait(2)
+            ticket = writer.submit(other, {"draft": 2}, {}, "test")
+        finally:
+            release_write.set()
+            release_close.set()
+        threads.submit(writer.wait, {other}.__contains__).result(timeout=2)
+    assert writer.info(other, ticket)["recovery_durable"]
+    assert grades._get(other)["recovery"] == {"draft": 2}
+
+
+def test_recovery_failure_and_close_error_do_not_starve_other_photos(setup, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event, current_thread
+    photo, _, _, marks, grades = setup
+    writer = grades.recovery
+    db = marks._connect()
+    cls, close = type(db), type(db).close
+    db.close()
+    failed, close_failed = Event(), Event()
+    write = writer._write
+
+    def write_one(db, path, *args):
+        if path == str(photo):
+            failed.set()
+            raise OSError("invalid row")
+        return write(db, path, *args)
+
+    def fail_close(connection):
+        close(connection)
+        if current_thread().name == "grade-recovery" and failed.is_set() and not close_failed.is_set():
+            close_failed.set()
+            raise OSError("connection close failed")
+
+    monkeypatch.setattr(writer, "_write", write_one)
+    monkeypatch.setattr(cls, "close", fail_close)
+    writer.submit(str(photo), {}, {}, "test")
+    assert close_failed.wait(2)
+    other = str(photo.with_name("healthy.png"))
+    ticket = writer.submit(other, {"draft": 3}, {}, "test")
+    with ThreadPoolExecutor(max_workers=1) as threads:
+        threads.submit(writer.wait, {other}.__contains__).result(timeout=2)
+    assert writer.info(other, ticket)["recovery_durable"]
+    assert grades._get(other)["recovery"] == {"draft": 3}
+    with pytest.raises(OSError, match="invalid row"):
+        grades.wait_path(photo)
+
+
+def test_error_for_superseded_recovery_ticket_does_not_fail_the_next_wait(setup, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    photo, _, _, _, grades = setup
+    writer = grades.recovery
+    older, newer, release_old, release_new = Event(), Event(), Event(), Event()
+    write = writer._write
+
+    def inject(db, path, doc, *args):
+        if doc["draft"] == 1:
+            older.set()
+            assert release_old.wait(5)
+            raise OSError("old write failed")
+        newer.set()
+        assert release_new.wait(5)
+        return write(db, path, doc, *args)
+
+    monkeypatch.setattr(writer, "_write", inject)
+    with ThreadPoolExecutor(max_workers=1) as threads:
+        try:
+            writer.submit(str(photo), {"draft": 1}, {}, "test")
+            assert older.wait(2)
+            ticket = writer.submit(str(photo), {"draft": 2}, {}, "test")
+            release_old.set()
+            assert newer.wait(2)
+            assert not writer.errors
+            future = threads.submit(grades.wait_path, photo)
+        finally:
+            release_old.set()
+            release_new.set()
+        future.result(timeout=2)
+    assert writer.info(str(photo), ticket)["recovery_durable"]
+
+
+def test_failed_recovery_does_not_gate_unrelated_undo_copy_history_or_switch(setup, monkeypatch):
+    from hdr_finisher.library_copies import LibraryCopies
+    photo, store, session, marks, grades = setup
+    other = photo.with_name("other.png")
+    other.write_bytes(photo.read_bytes())
+    copies = LibraryCopies(marks)
+    marks.change([other], MarkChange(rating=3))
+    writer = grades.recovery
+    write = writer._write
+
+    # Also queue a non-active draft to check the scope of session clearing.
+    detached = str(photo.with_name("detached.png"))
+
+    def fail_selected(db, path, *args):
+        if path in {str(photo), detached}:
+            raise OSError("unwritable recovery")
+        return write(db, path, *args)
+
+    monkeypatch.setattr(writer, "_write", fail_selected)
+    writer.submit(detached, {}, {}, "test")
+    edit(store, session)
+    with pytest.raises(OSError, match="unwritable recovery"):
+        grades.wait_session(session.session_id)
+    assert marks.undo()["photos"][0]["marks"]["rating"] == 0
+    virtual = copies.create(other)["path"]
+    copies.rename(virtual, "Renamed")
+    assert copies.document(virtual)["name"] == "Renamed"
+    marks.undo()
+    assert copies.document(virtual)["name"] != "Renamed"
+    assert grades.history.available([other])["counts"]["original"] == 0
+    with pytest.raises(OSError, match="unwritable recovery"):
+        store.clear()
+    grades.discard_recovery(session.session_id)
+    store.clear()
+    assert writer.has_pending({detached}.__contains__)
+
+
+def test_discard_after_disk_full_needs_no_write_if_no_recovery_committed(setup, monkeypatch):
+    photo, store, session, _, grades = setup
+    writer = grades.recovery
+
+    def full(*args):
+        raise OSError("disk full")
+
+    with monkeypatch.context() as injection:
+        injection.setattr(writer, "_write", full)
+        injection.setattr(grades, "_put", full)
+        edit(store, session)
+        with pytest.raises(OSError, match="disk full"):
+            grades.wait_session(session.session_id)
+        grades.discard_recovery(session.session_id)
+        assert grades.wait_session(session.session_id)["recovery_ticket"] is None
+    assert "recovery" not in grades._get(str(photo))
+    latest = edit(store, session, 2)
+    assert grades.wait_session(session.session_id)["recovery_durable"]
+    assert grades._get(str(photo))["recovery"] == latest
+
+
+def test_discard_serializes_with_in_flight_recovery_and_does_not_resurrect(setup, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    photo, store, session, _, grades = setup
+    writer = grades.recovery
+    writing, release, discarding = Event(), Event(), Event()
+    write = writer._write
+
+    def stall(*args):
+        writing.set()
+        assert release.wait(5)
+        return write(*args)
+
+    def discard():
+        discarding.set()
+        grades.discard_recovery(session.session_id)
+
+    monkeypatch.setattr(writer, "_write", stall)
+    edit(store, session)
+    with ThreadPoolExecutor(max_workers=1) as threads:
+        try:
+            assert writing.wait(2)
+            result = threads.submit(discard)
+            assert discarding.wait(2) and not result.done()
+        finally:
+            release.set()
+        result.result(timeout=2)
+    assert grades.wait_session(session.session_id)["recovery_ticket"] is None
+    assert "recovery" not in grades._get(str(photo))
+
+
+
+def test_edit_during_discard_retains_the_newer_draft(setup, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    photo, store, session, _, grades = setup
+    edit(store, session, 1)
+    assert grades.wait_session(session.session_id)["recovery_durable"]
+    removing, release = Event(), Event()
+    remove = grades._remove_stored_recovery
+
+    def stall(path):
+        removing.set()
+        assert release.wait(5)
+        remove(path)
+
+    monkeypatch.setattr(grades, "_remove_stored_recovery", stall)
+    with ThreadPoolExecutor(max_workers=2) as threads:
+        result = threads.submit(grades.discard_recovery, session.session_id)
+        try:
+            assert removing.wait(2)
+            latest = threads.submit(edit, store, session, 2).result(timeout=2)
+        finally:
+            release.set()
+        with pytest.raises(ValueError, match="grade changed while discarding"):
+            result.result(timeout=2)
+    assert grades.wait_session(session.session_id)["recovery_durable"]
+    assert grades._get(str(photo))["recovery"] == latest
+
+
+def test_discard_fails_safely_if_an_existing_recovery_cannot_be_removed(setup, monkeypatch):
+    photo, store, session, _, grades = setup
+    durable = edit(store, session, 1)
+    assert grades.wait_session(session.session_id)["recovery_durable"]
+
+    def disk_full(*args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(grades, "_put", disk_full)
+    with pytest.raises(OSError, match="disk full"):
+        grades.discard_recovery(session.session_id)
+    assert store.edit_state(session.session_id).recovery_durable
+    assert grades._get(str(photo))["recovery"] == durable
+
+
+def test_unrelated_library_history_io_does_not_hold_the_grade_session_lock(setup, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    photo, store, session, marks, grades = setup
+    other = photo.with_name("other.png")
+    other.write_bytes(photo.read_bytes())
+    reading, release = Event(), Event()
+    documents = marks._documents
+
+    def stall(paths):
+        if paths == [str(other)]:
+            reading.set()
+            assert release.wait(5)
+        return documents(paths)
+
+    monkeypatch.setattr(marks, "_documents", stall)
+    with ThreadPoolExecutor(max_workers=2) as threads:
+        result = threads.submit(grades.history.available, [other])
+        try:
+            assert reading.wait(2)
+            latest = threads.submit(edit, store, session, 2).result(timeout=2)
+            assert not store.edit_state(session.session_id).recovery_durable
+        finally:
+            release.set()
+        assert result.result(timeout=2)["counts"]["original"] == 0
+    assert grades.wait_session(session.session_id)["recovery_durable"]
+    assert grades._get(str(photo))["recovery"] == latest
+
+def test_idle_writer_releases_the_sqlite_handle_and_reopens_on_edit(setup, monkeypatch):
+    from threading import Event, current_thread
+    photo, store, session, marks, grades = setup
+    closed = Event()
+    db = marks._connect()
+    cls, close = type(db), type(db).close
+    db.close()
+
+    def observe_close(connection):
+        close(connection)
+        if current_thread().name == "grade-recovery":
+            closed.set()
+
+    monkeypatch.setattr(cls, "close", observe_close)
+    monkeypatch.setattr(grades.recovery, "IDLE_CLOSE", .02)
+    edit(store, session)
+    assert grades.wait_session(session.session_id)["recovery_durable"]
+    assert closed.wait(2)
+    latest = edit(store, session, 3)
+    assert grades.wait_session(session.session_id)["recovery_durable"]
+    assert grades._get(str(photo))["recovery"] == latest
+
+
+def test_wait_under_marks_or_database_lane_asserts_only_for_matching_draft(setup):
+    photo, _, _, marks, grades = setup
+    writer = grades.recovery
+    for lock in (marks._lock, marks._lock.database_lane):
+        with lock:
+            writer.submit(str(photo), {}, {}, "test")
+            grades.wait_path(photo.with_name("other.png"))
+            with pytest.raises(AssertionError, match="before taking the marks lock"):
+                grades.wait_path(photo)
+    grades.wait_path(photo)
+
+
+def test_source_payload_reports_pending_recovery_for_redevelopment_and_interpretation(setup, monkeypatch):
+    from threading import Event
+    from hdr_finisher.models import SourceInterpretationOverride
+    photo, store, session, _, grades = setup
+    developed = store.prepare_session(photo)
+    release = Event()
+    write = grades.recovery._write
+
+    def stall(*args):
+        assert release.wait(8)
+        return write(*args)
+
+    monkeypatch.setattr(grades.recovery, "_write", stall)
+    try:
+        first = store.redevelop_session(session.session_id, developed)
+        assert first.recovery_ticket is not None and not first.recovery_durable
+        current = store.update_source_interpretation(session.session_id, SourceInterpretationOverride())
+        latest = current.to_payload()
+        assert latest.recovery_ticket > first.recovery_ticket and not latest.recovery_durable
+    finally:
+        release.set()
+    assert grades.wait_session(session.session_id)["recovery_durable"]
+    assert grades._get(str(photo))["recovery"] == latest.edit_document.model_dump(mode="json")
 
 def test_restart_offers_newer_recovery_even_with_an_older_pending_sidecar(setup):
     photo, store, session, marks, grades = setup

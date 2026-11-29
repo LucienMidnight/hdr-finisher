@@ -597,7 +597,7 @@ class FileCommands:
             if record.get('copy_undo') and not any(e.get('copy_record')==record['id'] for e in self.marks._undo):
                 def restore():
                     copies=self.marks.copies
-                    with copies.marks.grades.store.recovery_guard(library=True):
+                    with self.marks._lock:
                         entries=[e for e in record['copy_undo'] if e[0]+'|copy|'+e[2]['photo_id'] not in record.get('copies_skipped',[])]
                         _,plans=copies.selection(list(dict.fromkeys(e[0] for e in entries)))
                         for source,position,item in entries:

@@ -35,8 +35,8 @@ class LibraryHistory:
 
     def available(self, values):
         grades = self.grades; marks = grades.marks
-        with grades.store.recovery_guard(library=True):
-            paths = list(dict.fromkeys(str(marks._path(p)) for p in values))
+        paths = list(dict.fromkeys(str(marks._path(p)) for p in values))
+        with grades.store.recovery_guard(paths, library=True):
             documents = marks._documents(paths)
             marks.read(paths, documents=documents, canonical=True)
             result = {kind: 0 for kind in TARGETS}
@@ -57,8 +57,8 @@ class LibraryHistory:
 
     def rewrite(self, values, *, kind=None, targets=None, expected=None, undo=True, save_open=False, allow_protected=False):
         grades = self.grades; marks = grades.marks
-        with grades.store.recovery_guard(library=True):
-            paths = list(dict.fromkeys(str(marks._path(p)) for p in values))
+        paths = list(dict.fromkeys(str(marks._path(p)) for p in values))
+        with grades.store.recovery_guard(paths, library=True):
             documents = marks._documents(paths)  # Validate every file before changing any item.
             records = marks.read(paths, documents=documents, canonical=True)["photos"]
             plans = []
@@ -118,7 +118,7 @@ class LibraryHistory:
                         grades.starts[str(session.session_id)] = deepcopy(target)
                     session.dirty = kind != "saved" and not save_open
                     session._grade_store = grades.store
-                    session._recovery_draft = None
+                    session._recovery_draft = session._recovery_ticket = None
                     state = grades._get(path)
                     if session.dirty: state["recovery"] = deepcopy(target)
                     else: state.pop("recovery", None)
@@ -136,7 +136,8 @@ class LibraryHistory:
                         db.execute("INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state)))
                 marks._save(rows, docs, finalize)
             if undo and plans:
-                marks._undo.append({"command": lambda: self.rewrite(list(before), targets=before, expected=after, undo=False, save_open=save_open)})
+                marks._undo.append({"recovery_paths": before,
+                                    "command": lambda: self.rewrite(list(before), targets=before, expected=after, undo=False, save_open=save_open)})
             descriptions = grades.describe([row["path"] for row in rows])
             for row in rows:
                 row.update(descriptions.get(row["path"], {}))

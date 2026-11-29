@@ -53,7 +53,8 @@ def save_project(session: LoadedSession, path: Path, source_path: Path | None = 
         if getattr(old, "_saved_grade_notice", None) and getattr(session, "grade_project_consent", None) != current_hash:
             raise ProjectError("This project's grade needs a choice before it can be replaced.")
     store = getattr(session, "_grade_store", None)
-    with store.recovery_guard() if store else nullcontext():
+    grade_path = store.library_grades.sessions.get(str(session.session_id)) if store else None
+    with store.recovery_guard([grade_path]) if store else nullcontext():
         if store and store.get(str(session.session_id)) is not session:
             raise ProjectError("The photo changed before the project could be saved.")
         if source_path is not None:
@@ -223,7 +224,9 @@ def _open_document(store, document, source_path, reuse_session_id, prepared_sess
 
 def choose_saved_grade(store, session_id, action):
     """Explicit choice for a project; Library choices use its existing writer."""
-    with store.recovery_guard(library=True):
+    grades = getattr(store, "library_grades", None)
+    path = grades.sessions.get(session_id) if grades else None
+    with store.recovery_guard([path], library=True):
         session = store.get(session_id)
         if action == "leave" or not session.grade_notice and action != "original":
             return {"session": session.to_payload()}

@@ -431,10 +431,10 @@ class LibraryGrades:
             return self.status(session_id, name=name)
 
     def resolve(self, session_id, choice, expected_external):
-        self.wait_session(session_id)
         path = self.path(session_id)
         grade = (self.marks._document(Path(path)) or {}).get("grade")
-        with self.store.recovery_guard(library=True):
+        with self.store.recovery_guard([path], library=True):
+            self.store.get(session_id)
             state = self._get(path)
             if grade_key(grade) != grade_key(expected_external):
                 if self._check(path, state, grade):
@@ -479,10 +479,10 @@ class LibraryGrades:
         if action not in ("continue", "original", "leave", "dismiss"):
             raise ValueError("Choose Continue without them, Revert to original or Leave as is.")
         errors = getattr(self.marks, "picture_errors", None) or PictureErrors(self.marks)
-        with self.store.recovery_guard(library=True):
+        paths = [str(self.marks._path(choice["path"])) for choice in choices]
+        with self.store.recovery_guard(paths, library=True):
             targets, originals = {}, {}
-            for choice in choices:
-                path = str(self.marks._path(choice["path"]))
+            for path, choice in zip(paths, choices):
                 if choice["revision"] != errors.revision(path):
                     raise ValueError("The photo or settings changed. Review it again before choosing.")
                 raw = LibraryDocuments(self.marks).request(path)["grade"]
@@ -522,12 +522,27 @@ class LibraryGrades:
                 errors.clear(path)
             return result
 
-    def discard_recovery(self, session_id):
-        with self.store.recovery_guard(library=True):
-            path = self.path(session_id)
-            state = self._get(path)
-            state.pop("recovery", None)
+    def _remove_stored_recovery(self, path):
+        state = self._get(path)
+        if "recovery" in state:
+            del state["recovery"]
             self._put(path, state)
-            current = self.store._current
-            if current is not None and self.sessions.get(str(current.session_id)) == path:
-                current._recovery_draft = None
+
+    def discard_recovery(self, session_id):
+        # The DB lane excludes an in-flight write or a worker that has merely
+        # selected a ticket. Don't drain/retry the draft the user is discarding.
+        with self.marks._lock:
+            with self.store._lock:
+                session = self.store.get(session_id)
+                path = self.path(session_id)
+                revision = session.edit_revision
+                ticket = getattr(session, "_recovery_ticket", None)
+            # Disk-full can still serve reads. If no draft was committed there
+            # is nothing to write, so discard can succeed on that volume.
+            self._remove_stored_recovery(path)
+            with self.store._lock:
+                if (self.store._current is not session or self.path(session_id) != path
+                        or session.edit_revision != revision or getattr(session, "_recovery_ticket", None) != ticket):
+                    raise ValueError("The grade changed while discarding. Review the latest edits before leaving.")
+                self.recovery.cancel_path(path)
+                session._recovery_draft = session._recovery_ticket = None

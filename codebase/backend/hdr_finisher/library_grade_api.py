@@ -123,8 +123,9 @@ def add_grade_routes(router, marks, store):
             if request.action == "resolve":
                 return grades.resolve(session_id, request.choice, request.document)
             if request.action == "discard-for-paste":
-                with store.recovery_guard(library=True):
-                    path = grades.path(session_id)
+                path = grades.path(session_id)
+                with store.recovery_guard([path], library=True):
+                    store.get(session_id)
                     document, _ = grades.paste.document(path)
                     session = open_document(store, validate_saved_document(document), marks.source_path(path), reuse_session_id=session_id)
                     errors = getattr(marks, "picture_errors", None)
@@ -138,14 +139,16 @@ def add_grade_routes(router, marks, store):
                     session.dirty = False
                     session.undo_history.clear()
                     session.redo_history.clear()
-                    grades.discard_recovery(new_id)
+                    grades._remove_stored_recovery(path)
+                    session._recovery_draft = session._recovery_ticket = None
                     return {"session": session.to_payload()}
             if request.action == "discard":
                 grades.discard_recovery(session_id)
                 return {"discarded": True}
             if request.action == "load":
-                with store.recovery_guard(library=True):
-                    path = grades.path(session_id)
+                path = grades.path(session_id)
+                with store.recovery_guard([path], library=True):
+                    store.get(session_id)
                     state = grades._get(path)
                     document = request.document or state["default"]
                     session = open_document(store, validate_saved_document(document), marks.source_path(path), reuse_session_id=session_id if request.reuse_source else None)
@@ -160,11 +163,11 @@ def add_grade_routes(router, marks, store):
                     if not request.recovery and not request.preserve_recovery and not state.get("pending") and not state.get("conflict"):
                         state["baseline"] = request.document
                         grades._put(path, state)
-                    session._recovery_draft = None
+                    session._recovery_draft = session._recovery_ticket = None
                     if request.recovery:
                         session.dirty = True
                     elif not request.preserve_recovery:
-                        grades.discard_recovery(session_id)
+                        grades._remove_stored_recovery(path)
                     return {"session": session.to_payload()}
         except KeyError as error:
             raise HTTPException(status_code=404, detail="That photo is no longer open.") from error

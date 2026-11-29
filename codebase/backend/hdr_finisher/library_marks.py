@@ -473,10 +473,13 @@ class LibraryMarks:
                 result["undo_available"] = bool(self._undo)
             return result
         grades = getattr(self, "grades", None)
-        with (grades.store.recovery_guard(library=True) if grades else self._lock):
-            if not self._undo:
+        paths = entry.get("recovery_paths") if entry else None
+        with (grades.store.recovery_guard(paths, library=True) if paths else self._lock):
+            latest = self._undo[-1] if self._undo else None
+            if entry is not latest:
+                raise ValueError("The last Library change changed while preparing Undo. Try again.")
+            if entry is None:
                 return self._result([], [])
-            entry = self._undo[-1]
             if "command" in entry:
                 result = entry["command"]()
                 self._undo.pop()

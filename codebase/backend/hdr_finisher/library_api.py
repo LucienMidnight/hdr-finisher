@@ -389,9 +389,10 @@ def create_library_router(worker, browser, store=None):
             grant_runtime.close()
             file_commands._stop.set()
             index.close()
-            await run_in_threadpool(marks.writer.close)
+            closers = [run_in_threadpool(marks.writer.close)]
             if grades := getattr(marks, "grades", None):
-                await run_in_threadpool(grades.recovery.close)
+                closers.append(run_in_threadpool(grades.recovery.close))
+            await asyncio.gather(*closers)
 
     router = APIRouter(prefix="/api/library", lifespan=lifespan, route_class=LibraryRoute)
     add_grant_routes(router, marks)
