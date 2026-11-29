@@ -1210,7 +1210,8 @@ function adoptGradeWholePicture(lane) {
   if (!hasValidWholeBase(canvas, lane) || !base.presentation
     || base.edge !== requiredProcessingLongEdge()) return false;
   const frame = base.presentation;
-  if (!canvas.hdrFrameRegion && state.acceptedPresentation?.sourceSerial === frame.sourceSerial
+  if (!canvas.hdrFrameRegion && state.acceptedPresentation?.exact
+    && state.acceptedPresentation?.lane === lane && state.acceptedPresentation.sourceSerial === frame.sourceSerial
     && state.acceptedPresentation?.processedLongEdge === base.edge
     && state.acceptedPresentation?.generation === frame.generation) return true;
   acceptPresentation(lane, "refinement", frame.width, frame.height, "WebGPU", "", frame.sourceSerial,

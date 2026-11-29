@@ -76,11 +76,12 @@
     emit("pan_gesture", { lane: entry.lane, outcome, covered: entry.covered, uncovered: entry.uncovered,
       sharp_ms: ms(entry.sharp - entry.at), duration_ms: ms(performance.now() - entry.at) });
   }
-  function observeZoom(entry, now) {
+  function observeZoom(entry, at) {
     if (zoom !== entry) return;
     if (!current(entry) || !enabled()) { endZoom(entry, "cancelled"); return; }
-    if (entry.last != null) entry.worst = Math.max(entry.worst || 0, now - entry.last);
-    entry.last = now;
+    const now = performance.now();
+    if (entry.last != null) entry.worst = Math.max(entry.worst || 0, at - entry.last);
+    entry.last = at;
     const canvas = els.previewCanvas;
     const held = holdingNativeDenoisePictureForFit() || Boolean(pendingCustomZoom());
     if (held && entry.holdAt == null) entry.holdAt = now;
@@ -128,7 +129,9 @@
           }
           entry.last = now;
         }
-        if (current(pan) && frame.exact) pan.sharp = now;
+        const region = els.previewCanvas.hdrFrameRegion;
+        if (current(pan) && frame.exact && state.zoomMode === "custom"
+          && (!region || sharpPatchCoversViewport(region))) pan.sharp ??= now;
       });
     },
     zoomStep(initial, percent, continuous, steps = 1) {
@@ -158,8 +161,8 @@
     },
     zoomSharp() {
       const entry = zoom;
-      if (current(entry)) requestAnimationFrame(now => {
-        if (zoom === entry && !state.zoomRefinementTimer) entry.sharp ??= now;
+      if (current(entry)) requestAnimationFrame(() => {
+        if (zoom === entry && !state.zoomRefinementTimer) entry.sharp ??= performance.now();
       });
     },
     pan(covered) {

@@ -212,6 +212,26 @@ test("custom zoom-out coalesces steps and keeps the old layout until there is a 
   assert.equal(els.previewDenoiseDetail.hidden, true);
 });
 
+test("a whole picture drawn while the native view was held becomes exact after Fit is applied", () => {
+  const { context: c, els, state } = fixture();
+  state.zoomMode = "fit";
+  c.currentWholeFrameKey = () => "same look";
+  const canvas = els.previewCanvas;
+  canvas.hdrWholeFrame = { key: "same look", edge: 4096, sessionId: "photo", lane: "hdr",
+    geometrySignature: c.geometrySignature(), presentation: {
+      generation: 4, sourceSerial: 8, execution: "direct", width: 4096, height: 2653,
+    } };
+  canvas.width = 4096;
+  canvas.height = 2653;
+  state.acceptedPresentation = { lane: "hdr", generation: 4, processedLongEdge: 4096, sourceSerial: 8, exact: false };
+  let adopts = 0;
+  c.acceptPresentation = () => { state.acceptedPresentation.exact = true; adopts++; };
+  vm.runInContext(declarations("adoptGradeWholePicture"), c);
+  assert.equal(c.adoptGradeWholePicture("hdr"), true);
+  assert.equal(c.adoptGradeWholePicture("hdr"), true);
+  assert.equal(adopts, 1);
+});
+
 test("returning to a matching, already accepted picture clears Unavailable without a redraw", () => {
   const { context, state, accepted } = fixture();
   accepted.processedLongEdge = 5634;
