@@ -264,6 +264,18 @@ test('lens cache skips only the summed glow and keeps the same Film finish', () 
   preview.encodeFilmChain(encoder, pipelines, graph, 'original', () => ({}), params, 1200, 800);
   assert.equal(graph.lensGlowKey, 'same');
   assert.equal(copies, 1);
+  graph.lensGlowKey = null;
+  passes.length = 0;
+  const lensWeightEncoders = new WeakSet();
+  const tiled = commands => preview.encodeFilmChain(commands, pipelines, graph, 'original', () => ({}),
+    params, 1200, 800, { lensWeightEncoders });
+  tiled(encoder);
+  tiled(encoder);
+  tiled({ ...encoder });
+  assert.equal(passes.filter(pass => pass === 'lensWeights').length, 2,
+    'the first tile writes weights in each command buffer before any dependent blur');
+  assert.equal(passes.filter(pass => pass === 'lensVertical').length, 24,
+    'every tile still runs all eight blur lobes');
   params[indices.LENS_SCATTER] = 0;
   assert.equal(render(), false);
 });

@@ -4403,6 +4403,7 @@
       if (!Scheduler) return { rendered: false, refusals: ["tile scheduler is unavailable"] };
       let analysisTileParams = null;
       const newLensGlowTiles = new Map();
+      const lensWeightEncoders = new WeakSet();
       const maskPins = new Set();
       try {
       const tileSize = Math.max(64, Math.floor(Number(options.tileSize) || Scheduler.DEFAULT_TILE_SIZE));
@@ -5526,7 +5527,7 @@
           );
           this.encodeFilmChain(encoder, pipelines, graph, localSource.createView(),
             (source, spatial, original) => bind(source, spatial, original), params, width, height,
-            { lensGlowTile, parameterBinding, writes: writes?.film, filmDetailBytes });
+            { lensGlowTile, parameterBinding, writes: writes?.film, filmDetailBytes, lensWeightEncoders });
         }
         if (options.delivery) {
           encoder.copyTextureToTexture(
@@ -10127,9 +10128,14 @@
             const [taps, components] = window.HDRWebGPUShaders.LENS_KERNEL_SIZE;
             const kernel = this.ensureLensKernel();
             const extractionInput = bind(originalView, fallback, originalView);
-            // Regenerate in the same command stream that consumes it. A tile
-            // or generation can abort without leaving a cached kernel marked ready.
-            pass(kernel.view, pipelines.lensWeights, extractionInput, taps, components);
+            // All tiles in this batch have the same gate, scale and Mist
+            // recipe. Keep the write and its consumers in one command buffer:
+            // another generation may use the shared texture between batches.
+            const prepared = options.lensWeightEncoders;
+            if (!prepared?.has(encoder)) {
+              pass(kernel.view, pipelines.lensWeights, extractionInput, taps, components);
+              prepared?.add(encoder);
+            }
             pass(finishView, pipelines.lensExtract, extractionInput, sw, sh, 0, false, null, writes?.mist.extract);
             const horizontalInput = bind(originalView, finishView, originalView);
             const verticalInput = bind(originalView, a, originalView);
