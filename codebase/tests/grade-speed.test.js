@@ -5,6 +5,7 @@ const { frontendSource, declarations } = require('./frontend-source.js');
 const { HDRGpuParamLayout } = require('../frontend/gpu-param-layout.js');
 
 const context = vm.createContext({ window: {}, performance: { now: () => 0 }, console,
+  HDRTone: require('../frontend/tone-engine.js'),
   GPUTextureUsage: { TEXTURE_BINDING: 4, COPY_DST: 2, RENDER_ATTACHMENT: 16 },
   GPUBufferUsage: { STORAGE: 1, COPY_DST: 2 } });
 vm.runInContext(frontendSource('graph-scale.js'), context);
@@ -897,4 +898,43 @@ test('a cancelled Mist generation evicts its incomplete tile and the next draw c
   assert.notEqual(used[1], used[0]);
   assert.equal((await render()).rendered, true);
   assert.equal(used[2], used[1]);
+});
+
+
+test('Local Texture crossing zero retains warm bands only for the same upstream picture', async () => {
+  const { preview, detail, context, Scheduler, proxy, params } = tiledFixture();
+  const before = { id: 'before', opacity: 1, mask: {}, hdr_grade: { exposure: 0 } };
+  const local = { id: 'texture', opacity: 1, mask: {}, hdr_grade: { detail: { texture_amount: 30 } } };
+  preview.localCurveOffsets = new Map([[local.id, 16]]);
+  preview.curveSampleCache.set('hdr:packed', { signature: 'global LUT' });
+  preview.curveSampleCache.set('hdr:local:texture:packed', { signature: 'local LUT' });
+  preview.maskTileBatch = { plan: ({ locals, tiles }) => locals.map((_, localIndex) => ({ localIndex, tiles })) };
+  preview.maskRequestCoordinator = { run: async (_generation, batches) => ({ current: true,
+    results: batches.map(({ localIndex, tiles }) => ({ localIndex,
+      entries: new Map(tiles.map(({ key }) => [key, { texture: proxy.texture }])) })) }) };
+  const render = async (amount, tier = 'interactive') => {
+    local.hdr_grade.detail.texture_amount = amount;
+    const activeLocals = [before, local];
+    const result = await preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+      Scheduler, tier, tileSize: 64, boundedPresentation: true, gradePreview: true, activeLocals,
+      detailCurveSignatures: amount ? preview.detailCurveSignatures('hdr', activeLocals) : null,
+    });
+    assert.equal(result.rendered, true, result.refusals?.join(', '));
+    return result.metrics;
+  };
+
+  assert.equal((await render(30, 'settled')).detailLocalCacheMisses, 1);
+  const [warmBand] = preview.detailBandTiles.keys();
+  assert.equal((await render(0)).detailAnalysisPasses, 0);
+  assert.ok(preview.detailBandTiles.has(warmBand));
+  const reused = await render(-30);
+  assert.equal(reused.detailLocalCacheHits, 1);
+  assert.equal(reused.detailAnalysisPasses, 0);
+
+  before.hdr_grade.exposure = 1;
+  assert.equal((await render(0)).detailAnalysisPasses, 0);
+  assert.equal(preview.detailBandTiles.size, 0);
+  const changed = await render(-30);
+  assert.equal(changed.detailLocalCacheHits, 0);
+  assert.equal(changed.detailAnalysisPasses, 2);
 });

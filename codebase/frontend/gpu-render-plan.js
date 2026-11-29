@@ -355,19 +355,18 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
   // Tile position changes the uniform slots, but neither the local grade nor
   // the picture entering its Detail bands. Build those once per generation,
   // especially for brush masks whose serialized stroke history can be large.
-  function buildTiledLocalState(proxyIdentity, params, locals, lane, sourcePixelScale = 1, curveOffsets = new Map(), curveSignatures) {
+  function buildTiledLocalState(proxyIdentity, params, locals, lane, sourcePixelScale = 1, curveOffsets = new Map(), curveSignatures, warmLocalIds = new Set()) {
     const states = locals.map((local) => ({
       params: buildLocalParams(local, lane, sourcePixelScale,curveOffsets.get(local.id) || 0, params), detailPrefix: null,
     }));
-    let lastDetail = -1;
-    locals.forEach((local, index) => {
-      if (gpuLocalDetailActive(local[`${lane}_grade`])) lastDetail = index;
-    });
+    const detailCandidates = locals.map(local =>
+      gpuLocalDetailActive(local[`${lane}_grade`]) || warmLocalIds.has(local.id));
+    const lastDetail = detailCandidates.lastIndexOf(true);
     if (lastDetail < 0) return states;
     let precedingIdentity = `${proxyIdentity}|${JSON.stringify(Array.from(params))}`;
     locals.forEach((local, index) => {
       if (index > lastDetail) return;
-      if (gpuLocalDetailActive(local[`${lane}_grade`])) {
+      if (detailCandidates[index]) {
         const curveSignature = curveSignatures?.get(local.id);
         const candidateIdentity = curveSignature == null ? precedingIdentity : `${precedingIdentity}|${curveSignature}`;
         states[index].detailPrefix = `local:${local.id}|${detailBandIdentity(states[index].params, candidateIdentity, "local")}`;

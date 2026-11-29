@@ -4650,6 +4650,19 @@
       const denoiseIdentity = denoiseActive
         ? `|denoise:${denoiseSelector.identity}:${JSON.stringify(denoiseControls)}`
         : "";
+      // Keep a previously presented Detail reader warm through the zero
+      // tick of an amount drag, but only if its full input key still agrees.
+      const mayCrossZero = options.tier === "interactive" && this.presentedDetailPrefixes.size > 0;
+      const warmLocalIds = new Set();
+      if (mayCrossZero && activeLocals.length) {
+        for (const prefix of this.presentedDetailPrefixes) {
+          if (prefix.startsWith("local:")) warmLocalIds.add(prefix.slice(6, prefix.indexOf("|")));
+        }
+      }
+      const warmGlobal = mayCrossZero && params[GPU_PARAMS.DETAIL_ENABLED] > 0.5;
+      if (!options.detailCurveSignatures && (warmGlobal || warmLocalIds.size)) {
+        options = { ...options, detailCurveSignatures: this.detailCurveSignatures(lane, activeLocals) };
+      }
       // LUT samples and the resolved source live outside the parameter array.
       const detailInputIdentity = this.tiledDetailInputIdentity(proxy, options,
         denoiseActive ? denoiseSelector : null, denoiseControls);
@@ -5134,7 +5147,7 @@
 
       const tiledLocalState = buildTiledLocalState(
         detailInputIdentity, params, activeLocals, lane, options.sourcePixelScale || 1, this.localCurveOffsets,
-        options.detailCurveSignatures?.locals,
+        options.detailCurveSignatures?.locals, warmLocalIds,
       );
       const localBandReads = tiledLocalState.map(({ params }) => graphScaleContract().localDetailReadsPackedBands(params));
       const globalDetailSupport = cropPasses && globalBandReads
@@ -5195,14 +5208,11 @@
       }
       const peakTarget = noiseView || floatPeak || skipTilePeak ? null : this.ensureScopePeakTarget();
       const peakView = peakTarget?.texture.createView() || null;
-      // At the centre of a Texture amount drag the only reader may be
-      // momentarily off. Keep the previous bands warm if the input still agrees.
-      const mayCrossZero = options.tier === "interactive" && params[GPU_PARAMS.DETAIL_ENABLED] > 0.5
-        && this.presentedDetailPrefixes.size;
-      const globalPrefix = !noiseView && (globalBandReads || mayCrossZero)
+      const globalPrefix = !noiseView && (globalBandReads || warmGlobal)
         ? `global|${detailBandIdentity(params, detailInputIdentity, "global")}` : null;
       const localPrefixes = tiledLocalState.map(({ detailPrefix }, index) =>
-        !noiseView && localBandReads[index] ? detailPrefix : null);
+        !noiseView && (localBandReads[index] || (mayCrossZero && this.presentedDetailPrefixes.has(detailPrefix)))
+          ? detailPrefix : null);
       const warmGlobalPrefix = globalBandReads || this.presentedDetailPrefixes.has(globalPrefix) ? globalPrefix : null;
       const detailPrefixes = new Set([warmGlobalPrefix, ...localPrefixes].filter(Boolean));
       const pinnedDetail = [];
