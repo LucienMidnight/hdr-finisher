@@ -9,3 +9,5 @@ the [code map](../code-map.md) and the [architecture](../architecture.md).
 
 Do not add new files here while their work is open. When a sprint closes, move
 its dated records in and update the links in the same commit.
+
+`grain-original-poisson/`: the Film Grain recipe used until November 28, 2026.

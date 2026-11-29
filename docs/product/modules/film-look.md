@@ -1,7 +1,10 @@
-## November 29: Developed Film Grain (unapproved trial)
+## November 29: Developed Film Grain
+
+Approved by Steve from unshrunken 100% crops. The original recipe is kept in
+`docs/technical/archive/grain-original-poisson/`.
 
 The November 28 field below looked too flat where bright and dark clouds
-meet. This trial restores individual grains that develop with exposure and
+meet. It restores individual grains that develop with exposure and
 overlap, with three dye layers in colour and one silver layer in black and
 white. Size, Amount, Softness, Chroma and the tone controls retain their
 original roles. Exact specks change in existing grades and saved test
@@ -14,13 +17,13 @@ GPU uses four small neighbourhoods to bound the work. The CPU works in
 bounded bands and can stop obsolete work between and within bands.
 
 On the Windows sampling check, grain strength is within 1.1% of the native
-box average at quarter and half scale, and up to 14% stronger at 40%. At
-70%, the tested samples are 24-33% stronger. That scale is still open for
-visual review.
+box average at quarter and half scale, and up to 14% stronger at 40%. At 70%
+it is 0.99 to 1.13 times, which matches the original Grain. Reduced sizes keep
+the original's fixed sample spacing; narrowing it toward 100% made grain too strong.
 
 The calibration tool now compares the working-tree trial with the original
 Poisson field and writes to a separate output folder. The November 28 results
-below are historical. Visual approval, minimum-Mac timing and release
+below are historical. Minimum-Mac timing, reduced-view review and release
 qualification remain open.
 
 ## November 29: Film stock preview and table recovery
