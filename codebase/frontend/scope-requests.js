@@ -326,26 +326,40 @@ async function runGpuScopeRequest(request) {
   let applicationGeneration = accepted?.generation;
   let proxyMs;
   let liveStarted;
+  const readScope = (canvas, current = isCurrent) => {
+    if (!current()) return null;
+    analysisRevision = state.editRevision;
+    return renderer.analyzeScope(canvas, {
+      width: sampleWidth,
+      height: sampleHeight,
+      generation,
+      tier,
+      snapshot: Boolean(live),
+      // A save acknowledgement alone cannot change the accepted GPU pixels.
+      isCurrent: current,
+    });
+  };
   try {
     if (liveProxy) {
       // Unlike a viewport read, this samples the current optimistic edit.
       // Hold one recipe across async preparation, not the mutable slider state.
       liveStarted = performance.now();
       applicationGeneration = request.presentation.generation;
-      const rendered = await renderer.renderLiveScopeProxy(
+      analysis = await renderer.renderLiveScopeProxy(
         request.sessionId, lane, structuredClone(state.adjustments), sampleCurvePoints,
         LIVE_TILED_SCOPE_EDGE, request.include_locals ? structuredClone(localAdjustments()) : [],
         state.editRevision, projectReferenceWhiteNits(),
         { width: state.session.source.width, height: state.session.source.height },
         { applicationGeneration, identity: request.presentation.gradeSourceIdentity, isCurrent, signal,
           canRender: () => !state.previewScheduler?.frameInFlight && !state.gpuDraftInFlight },
+        (rendered, current) => {
+          proxyMs = performance.now() - liveStarted;
+          // A picture may have started while proxy preparation yielded.
+          if (!liveTiledScopeSlot(renderer)) return null;
+          sourceSerial = rendered.sourceSerial;
+          return readScope(rendered.canvas, current);
+        },
       );
-      proxyMs = performance.now() - liveStarted;
-      // Do not put analysis in front of another picture if preparation
-      // yielded long enough for it to start.
-      if (!rendered || !isCurrent() || !liveTiledScopeSlot(renderer)) return false;
-      scopeCanvas = rendered.canvas;
-      sourceSerial = rendered.sourceSerial;
     } else if (accepted?.execution === "tiled") {
       // A tiled canvas retains only the viewport. Grade a bounded GPU proxy
       // for the whole-picture scope after foreground work has settled.
@@ -386,18 +400,7 @@ async function runGpuScopeRequest(request) {
       scopeCanvas = rendered.canvas;
       sourceSerial = rendered.sourceSerial;
     }
-    if (!isCurrent()) return false;
-    analysisRevision = state.editRevision;
-    analysis = await state.gpuPreview.analyzeScope(scopeCanvas, {
-      width: sampleWidth,
-      height: sampleHeight,
-      generation,
-      tier,
-      snapshot: Boolean(live),
-      // The accepted GPU frame identifies these pixels. A save acknowledgement
-      // alone cannot change them, even on a settled read.
-      isCurrent,
-    });
+    if (!liveProxy) analysis = await readScope(scopeCanvas);
   } catch (error) {
     if (analysisRevision !== undefined && analysisRevision !== state.editRevision) return false;
     if (auxiliaryGpuCancelled(error)) return reschedule();

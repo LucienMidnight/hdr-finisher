@@ -65,6 +65,7 @@ function createRecordingDevice() {
     };
     // GPUBuffer exposes `size`; the diagnostics read it for parameter buffers.
     if (kind === "buffer") handle.size = byteSize;
+    else Object.assign(handle, detail);
     return handle;
   }
 
@@ -93,7 +94,7 @@ function createRecordingDevice() {
   return { device, ledger };
 }
 
-function loadPreviewModule() {
+function loadPreviewModule(overrides) {
   const source = frontendSource("webgpu-preview.js");
   // The renderer's halo math is the declared processing-scale contract, which
   // the page loads as its own script. The harness mirrors that script set.
@@ -118,6 +119,7 @@ function loadPreviewModule() {
       MAP_READ: 1, MAP_WRITE: 2, COPY_SRC: 4, COPY_DST: 8, UNIFORM: 64,
       STORAGE: 128, QUERY_RESOLVE: 512,
     },
+    ...overrides,
   });
   vm.runInContext(graphScaleSource, context);
   vm.runInContext(allocatorSource, context);
@@ -128,8 +130,8 @@ function loadPreviewModule() {
   return { Preview: context.window.HDRWebGPUPreview, Hsl: context.HDRHslSelectionGpu };
 }
 
-function createPreview() {
-  const { Preview, Hsl } = loadPreviewModule();
+function createPreview(overrides) {
+  const { Preview, Hsl } = loadPreviewModule(overrides);
   const preview = new Preview(null);
   const { device, ledger } = createRecordingDevice();
   preview.device = device;
@@ -519,4 +521,133 @@ test("a detected card raises Auto to half its video memory, and a manual limit s
   // A lower manual limit overrides Auto, and returning to Auto restores it.
   assert.equal(preview.setMemoryBudget(1), GIB);
   assert.equal(preview.setMemoryBudget("auto"), 6 * GIB);
+});
+
+test("releasing a private Grade surface charges its graph and swap through the queue fence", async () => {
+  const { preview, ledger } = createPreview();
+  const fence = Promise.withResolvers();
+  preview.device.queue = { onSubmittedWorkDone: () => fence.promise };
+  const canvas = { width: 320, height: 240 };
+  const graph = preview.ensureIntermediate(canvas, canvas.width, canvas.height, true, true, true);
+  graph.compositeParamBuffer = preview.device.createBuffer({ size: 1024 });
+  preview.noteGradeCanvasSwap(canvas, "rgba16float");
+  const bytes = preview.gradeCanvasSwapBytes() + ledger.liveBytes;
+  preview.scopeSources.set(canvas, graph);
+  preview.activeScopeCount = 1;
+  preview.releaseGradeGrainSurface(canvas);
+  assert.equal(preview.scopeSources.has(canvas), false);
+  assert.equal(preview.intermediates.has(canvas), false);
+  assert.equal(preview.pendingGpuRetireBytes, bytes);
+  assert.ok(ledger.liveBytes > 0);
+  preview.activeScopeCount = 0;
+  preview.flushDeferredDestroy();
+  assert.equal(ledger.liveBytes, 0);
+  assert.equal(preview.pendingGpuRetireBytes, bytes);
+  await Promise.resolve();
+  fence.resolve();
+  await Promise.resolve();
+  assert.equal(preview.pendingGpuRetireBytes, 0);
+});
+
+test("the live scope borrows only an automatic peak, preferring an exact cache hit", () => {
+  const { preview } = createPreview();
+  const { indices: p, count } = require("../frontend/gpu-param-layout.js").HDRGpuParamLayout;
+  const params = new Float32Array(count);
+  params[p.HIGHLIGHT_MODE] = 1;
+  params[p.HIGHLIGHT_ANCHOR] = 3;
+  const source = { sessionId: "photo", sourceIdentity: "source" };
+  const hdr = { highlight_compression_peak_measurement: "manual" };
+  const borrow = () => preview.borrowHighlightAnchor(preview.highlightAnchorRequest("hdr", { hdr }, source, params),
+    "hdr", source, params);
+  let borrowed = 0;
+  preview.carriedHighlightAnchor = () => { borrowed++; return 9; };
+  assert.equal(borrow(), 3);
+  hdr.highlight_compression_peak_measurement = "maximum";
+  const anchor = preview.highlightAnchorRequest("hdr", { hdr }, source, params);
+  assert.equal(borrow(), 9);
+  preview.peakReductionCache.set(anchor.key, 7);
+  assert.equal(borrow(), 7);
+  params[p.HIGHLIGHT_MODE] = 0;
+  assert.equal(borrow(), 3);
+  assert.equal(borrowed, 1);
+});
+
+test("idle cleanup starts after live scope readback and reset or rebuild invalidates old work", async () => {
+  let next = 0;
+  const timers = new Map();
+  const { preview } = createPreview({
+    document: { createElement: () => ({}) },
+    setTimeout: (fn, delay) => { assert.equal(delay, 1000); timers.set(++next, fn); return next; },
+    clearTimeout: id => timers.delete(id),
+  });
+  preview.sessionId = "photo";
+  preview.hslSelectionEngines = new Map();
+  preview.initialize = async () => true;
+  preview.liveScopeSource = () => ({});
+  const start = read => preview.renderLiveScopeProxy("photo", "hdr", {}, null, 384, [], 0, 203, null,
+    { isCurrent: () => true, canRender: () => true }, read);
+  const canvasResult = () => ({ canvas: preview.liveScopeAnalysisCanvas });
+  preview.renderScopeProxyFrame = async () => canvasResult();
+  assert.equal(await start(() => "warm"), "warm");
+  assert.equal(timers.size, 1);
+
+  const render = Promise.withResolvers(), readStarted = Promise.withResolvers(), readback = Promise.withResolvers();
+  preview.renderScopeProxyFrame = () => render.promise;
+  const flight = start((_rendered, isCurrent) => { readStarted.resolve(isCurrent); return readback.promise; });
+  assert.equal(timers.size, 0, "the previous idle timer cannot outlive a new draw");
+  render.resolve(canvasResult());
+  const isCurrent = await readStarted.promise;
+  assert.equal(timers.size, 0, "no timeout during readback");
+  assert.equal(await start(() => assert.fail("live work must not overlap")), null);
+  const oldCanvas = preview.liveScopeAnalysisCanvas;
+  const originalKey = "photo:hdr:384:source";
+  const liveKey = originalKey + ":analysis:live-scope";
+  preview.proxies.set(originalKey, { texture: { destroy() {} } });
+  preview.proxies.set(liveKey, { texture: { destroy() {} } });
+  const engine = {};
+  preview.hslSelectionEngines.set(oldCanvas, { direct: engine });
+  const retired = [];
+  preview.retireHslSelectionEngine = value => retired.push(value);
+
+  preview.resetSession("photo");
+  assert.equal(preview.liveScopeAnalysisCanvas, null);
+  assert.equal(isCurrent(), false);
+  assert.deepEqual(retired, [engine]);
+  readback.resolve("stale");
+  assert.equal(await flight, null);
+  assert.equal(timers.size, 0, "an old completion must not rearm");
+
+  preview.renderScopeProxyFrame = async () => canvasResult();
+  assert.equal(await start(() => "new"), "new");
+  preview.proxies.set(originalKey, { texture: { destroy() {} } });
+  preview.proxies.set(liveKey, { texture: { destroy() {} } });
+  timers.values().next().value();
+  assert.equal(timers.size, 0);
+  assert.equal(preview.proxies.has(originalKey), true);
+  assert.equal(preview.proxies.has(liveKey), false);
+  assert.equal(preview.liveScopeAnalysisCanvas, null);
+
+  assert.equal(await start(() => "again"), "again");
+  assert.equal(timers.size, 1);
+  assert.equal(await preview.rebuild(), true);
+  assert.equal(timers.size, 0);
+  assert.equal(preview.liveScopeAnalysisCanvas, null);
+});
+
+test("ordinary mask loaders skip the private live scope dimensions", async () => {
+  const { preview } = createPreview();
+  const live = { identity: "photo:hdr:384:{}:source:analysis:live-scope",
+    sessionId: "photo", geometrySignature: "{}", longEdge: 384, width: 384, height: 257 };
+  const normal = { ...live, identity: "photo:hdr:384:{}:source", height: 256 };
+  preview.proxies.set(live.identity, live);
+  preview.proxies.set(normal.identity, normal);
+  const canRead = () => true;
+  preview.resamplePlan = () => ({ width: 384, height: 256 });
+  preview.loadGpuResampledMask = (...args) => args[4].height;
+  assert.equal(await preview.loadGpuResampledLeaf("photo", {}, 384, "{}", canRead), 256);
+  const heights = [];
+  preview.analyticMaskFrame = (_id, _edge, _geometry, _width, height) => { heights.push(height); return null; };
+  preview.loadGpuAnalyticLeaf("photo", {}, 384, "{}", canRead);
+  preview.loadGpuAnalyticLeaf("photo", {}, 384, "{}", canRead, live);
+  assert.deepEqual(heights, [256, 257], "only the live caller may opt in to the live dimensions");
 });

@@ -252,6 +252,7 @@
       this.activeRenderCount = 0;
       this.geometryUnderlayerRender = null;
       this.activeScopeCount = 0;
+      this.liveScopeIdleTimer = null;
       this.deferredDestroy = [];
       this.pendingGpuRetireBytes = 0;
       this.gpuRetireFences = new Map();
@@ -928,6 +929,7 @@
     resetSession(sessionId = null) {
       if (typeof window !== "undefined") window.HDRSourceTransport?.clearCapacityRefusals(this);
       this.resourceGeneration += 1;
+      this.clearLiveScope();
       this.denoisePreparationController?.abort();
       this.fineGrainFits = new Map();
       this.releaseFineGrainReduced();
@@ -1859,6 +1861,13 @@
         [adjustments[lane], lane === "sdr" && adjustments.sdr.linked_to_hdr ? adjustments.hdr : null, locals],
       ]);
       return { measurement, key, cached: this.peakReductionCache.get(key) };
+    }
+
+    borrowHighlightAnchor(anchor, lane, sourceProxy, params) {
+      const estimate = params[GPU_PARAMS.HIGHLIGHT_ANCHOR];
+      if (!anchor) return estimate;
+      return this.peakReductionCache.get(anchor.key) ?? anchor.cached
+        ?? this.carriedHighlightAnchor(lane, sourceProxy, params) ?? estimate;
     }
 
     requestCanonicalHighlightAnchor(anchor, lane, used) {
@@ -3245,9 +3254,11 @@
       const intermediate = this.intermediates.get(canvas);
       this.intermediates.delete(canvas);
       // A removed canvas can still be referenced by queued copies and by
-      // its scope source. Keep charging the swap until that work retires.
-      const bytes = swap ? this.gradeCanvasSwapCost(swap.width, swap.height, swap.format) : 0;
-      this.retireGpuResource(bytes, () => {
+      // its scope source. Charge both until that work retires.
+      const swapBytes = swap ? this.gradeCanvasSwapCost(swap.width, swap.height, swap.format) : 0;
+      const intermediateBytes = Object.values(intermediate || {}).reduce((bytes, texture) =>
+        bytes + (texture?.format === "rgba16float" ? texture.width * texture.height * 8 : 0), intermediate?.compositeParamBuffer?.size || 0);
+      this.retireGpuResource(swapBytes + intermediateBytes, () => {
         canvas.getContext?.("webgpu")?.unconfigure?.();
         canvas.width = 1;
         canvas.height = 1;
@@ -3921,8 +3932,8 @@
     async loadGpuResampledLeaf(sessionId, expression, longEdge, geometrySignature, isCurrent, signal) {
       const recipe = this.resamplePlan(sessionId, expression, longEdge, geometrySignature);
       if (!recipe) return null;
-      const picture = [...this.proxies.values()].find(proxy => !proxy.region && proxy.sessionId === sessionId
-        && proxy.longEdge === longEdge && proxy.geometrySignature === geometrySignature);
+      const picture = [...this.proxies.values()].find(proxy => !proxy.region && !proxy.identity.includes(":analysis:")
+        && proxy.sessionId === sessionId && proxy.longEdge === longEdge && proxy.geometrySignature === geometrySignature);
       if (picture && (picture.width !== recipe.width || picture.height !== recipe.height)) return null;
       return this.loadGpuResampledMask(sessionId, expression, longEdge, geometrySignature, recipe,
         {x: 0, y: 0, width: recipe.width, height: recipe.height}, isCurrent, signal);
@@ -6135,18 +6146,13 @@
       // after the reduction lands, rather than an await inside the render.
       // Show noise never reaches the output mapping, so it has no peak to anchor.
       const noiseView = Boolean(sourceOptions?.noiseView);
-      // A live scope may borrow an anchor, but must never schedule or record one.
-      if (liveScopeProxy) {
-        const carried = this.carriedHighlightAnchor(lane, sourceProxy, params);
-        if (carried != null) params[GPU_PARAMS.HIGHLIGHT_ANCHOR] = carried;
-      }
-      const anchor = noiseView || liveScopeProxy ? null
+      const anchor = noiseView ? null
         : this.highlightAnchorRequest(lane, adjustments, sourceProxy, params, localAdjustments);
-      const finishedSdrAnchor = anchor && lane === "sdr" && plan.decision.mode !== "tiled"
+      const finishedSdrAnchor = anchor && !liveScopeProxy && lane === "sdr" && plan.decision.mode !== "tiled"
         && (sourceOptions?.tier !== "interactive" || sourceOptions?.frameAnchor || this.liveMode);
-      if (backgroundUnderlayer && anchor && !finishedSdrAnchor) {
-        params[GPU_PARAMS.HIGHLIGHT_ANCHOR] = this.peakReductionCache.get(anchor.key) ?? anchor.cached
-          ?? this.carriedHighlightAnchor(lane, sourceProxy, params) ?? params[GPU_PARAMS.HIGHLIGHT_ANCHOR];
+      // A live scope may borrow an automatic anchor, but never measure or record one.
+      if (liveScopeProxy || (backgroundUnderlayer && anchor && !finishedSdrAnchor)) {
+        params[GPU_PARAMS.HIGHLIGHT_ANCHOR] = this.borrowHighlightAnchor(anchor, lane, sourceProxy, params);
       } else if (anchor && !finishedSdrAnchor) {
         const interactive = sourceOptions?.tier === "interactive";
         // An interactive frame that stopped for a whole-image reduction would
@@ -7512,7 +7518,7 @@
       // limit and byte cap continue to apply.
       const otherLane = visible?.lane === "sdr" ? "hdr" : "sdr";
       const alternateKey = protectActive && activeClean && visible
-        ? [...this.fineGrainReduced].findLast(([, entry]) => entry.sourceLanes?.has(otherLane)
+        ? [...(this.fineGrainReduced || [])].findLast(([, entry]) => entry.sourceLanes?.has(otherLane)
           && entry.sessionId === visible.sessionId && entry.geometrySignature === visible.geometrySignature)?.[0] : null;
       const activeGlow = this.lensGlowTileFrameKey && this.lensGlowTileFrameKey === this.presentedLensGlowTileFrameKey;
       const entries = [], activeGrain = [], presentedMasks = [];
@@ -9403,7 +9409,7 @@
           current, signal, true, sceneSource, ":analysis:live-scope") : null;
       }
       const analytic = this.gpuAnalyticMasksEnabled
-        ? this.loadGpuAnalyticLeaf(sessionId, mask, edge, geometry, current) : null;
+        ? this.loadGpuAnalyticLeaf(sessionId, mask, edge, geometry, current, hue.proxy) : null;
       if (analytic) return analytic;
       // A bitmap can require backend qualification (including GPU brushes).
       // A miss skips this scope rather than showing a grade without its local.
@@ -9413,34 +9419,52 @@
         || this.localMasks.get(`${key}:cpu-spatial-leaf:${signature}`) || null;
     }
 
-    async renderLiveScopeProxy(sessionId, lane, adjustments, curveSampler, longEdge, locals, revision, white, sourceSize, options) {
-      if (this.scopeProxyFlight || this.activeRenderCount || this.activeScopeCount
+    clearLiveScope() {
+      if (this.liveScopeIdleTimer !== null) clearTimeout(this.liveScopeIdleTimer);
+      this.liveScopeIdleTimer = null;
+      const canvas = this.liveScopeAnalysisCanvas;
+      this.liveScopeAnalysisCanvas = null;
+      this.liveScopeFlight = null;
+      if (!canvas) return;
+      for (const key of this.proxies.keys()) {
+        if (key.endsWith(":analysis:live-scope")) this.evictGpuCacheEntry("source-proxy", key);
+      }
+      const engine = this.hslSelectionEngines.get(canvas)?.direct;
+      this.hslSelectionEngines.delete(canvas);
+      if (engine) this.retireHslSelectionEngine(engine);
+      this.releaseGradeGrainSurface(canvas);
+    }
+
+    async renderLiveScopeProxy(sessionId, lane, adjustments, curveSampler, longEdge, locals, revision, white, sourceSize, options, readScope) {
+      if (this.liveScopeFlight || this.scopeProxyFlight || this.activeRenderCount || this.activeScopeCount
         || this.geometryUnderlayerRender || this.denoiseRetirement || this.deliveryWaitingCount
         || this.sessionId !== sessionId || !options.isCurrent() || !options.canRender()) return null;
       const geometry = JSON.stringify(adjustments.shared?.geometry || {});
       const proxy = this.liveScopeSource(sessionId, lane, longEdge, geometry, options.identity);
       if (!proxy) return null;
       const canvas = this.liveScopeAnalysisCanvas ||= document.createElement("canvas");
-      clearTimeout(this.liveScopeIdleTimer);
-      // Retire the drag's private source levels and graph after idle.
-      // Shared source levels, masks and readback keep the normal cache rules.
-      this.liveScopeIdleTimer = setTimeout(() => {
-        if (canvas !== this.liveScopeAnalysisCanvas) return;
-        this.liveScopeAnalysisCanvas = null;
-        for (const key of this.proxies.keys()) {
-          if (key.endsWith(":analysis:live-scope")) this.evictGpuCacheEntry("source-proxy", key);
+      this.liveScopeFlight = canvas;
+      if (this.liveScopeIdleTimer !== null) clearTimeout(this.liveScopeIdleTimer);
+      this.liveScopeIdleTimer = null;
+      const isCurrent = () => canvas === this.liveScopeAnalysisCanvas && options.isCurrent();
+      try {
+        const rendered = await this.renderScopeProxyFrame(sessionId, lane, adjustments, curveSampler, longEdge, locals,
+          revision, white, sourceSize, {
+            ...options, liveScopeProxy: true, tier: "interactive",
+            originalSource: true, residentSource: proxy, cancelCoarseFetches: true,
+            isCurrent: () => isCurrent() && options.canRender() && this.activeRenderCount <= 1,
+          });
+        if (!rendered || !isCurrent()) return null;
+        const analysis = await readScope(rendered, isCurrent);
+        return isCurrent() ? analysis : null;
+      } finally {
+        // This pass owns the private graph through readback, not just submit.
+        // Reset/device rebuild may already have retired it.
+        if (this.liveScopeFlight === canvas) {
+          this.liveScopeFlight = null;
+          this.liveScopeIdleTimer = setTimeout(() => this.clearLiveScope(), 1000);
         }
-        const engine = this.hslSelectionEngines.get(canvas)?.direct;
-        this.hslSelectionEngines.delete(canvas);
-        if (engine) this.retireHslSelectionEngine(engine);
-        this.releaseGradeGrainSurface(canvas);
-      }, 1000);
-      return this.renderScopeProxyFrame(sessionId, lane, adjustments, curveSampler, longEdge, locals,
-        revision, white, sourceSize, {
-          ...options, liveScopeProxy: true, tier: "interactive",
-          originalSource: true, residentSource: proxy, cancelCoarseFetches: true,
-          isCurrent: () => options.isCurrent() && options.canRender() && this.activeRenderCount <= 1,
-        });
+      }
     }
 
     async renderScopeProxy(...args) {
@@ -10717,11 +10741,12 @@
       );
     }
 
-    loadGpuAnalyticLeaf(sessionId, expression, longEdge, geometrySignature, isCurrent) {
+    loadGpuAnalyticLeaf(sessionId, expression, longEdge, geometrySignature, isCurrent, liveSource = null) {
       if (!isCurrent()) return null;
       // Fit/Direct already loaded this frame. Geometry-only masks need its
       // dimensions, but never another source fetch or a backend compile.
-      let source = [...this.proxies.values()].find(proxy => !proxy.region
+      let source = liveSource || [...this.proxies.values()].find(proxy => !proxy.region
+        && !proxy.identity.includes(":analysis:")
         && proxy.sessionId === sessionId && proxy.longEdge === longEdge && proxy.geometrySignature === geometrySignature);
       if (!source && this.maskSourceSize?.sessionId===sessionId) {
         // Auxiliary masks can request a different bounded edge than the
@@ -10730,7 +10755,7 @@
         // does not sample the texture required by the shared bind layout.
         const size=this.maskSourceSize,geometry=JSON.parse(geometrySignature),crop=geometry.crop||{};
         const normalized=JSON.stringify({...geometry,crop:{x:0,y:0,width:1,height:1}});
-        const binding=[...this.proxies.values()].find(proxy=>proxy.sessionId===sessionId)?.texture;
+        const binding=[...this.proxies.values()].find(proxy=>proxy.sessionId===sessionId && !proxy.identity.includes(":analysis:"))?.texture;
         if(binding && (window.HDRMaskRaster?.eligible(expression,normalized) || isGpuLinearGradientMask(expression,normalized))){
           const scale=Math.min(1,longEdge/Math.max(size.width,size.height));
           let width=Math.max(1,lumaEvenRound(size.width*scale)),height=Math.max(1,lumaEvenRound(size.height*scale));
@@ -10747,7 +10772,8 @@
       if(!frame)return null;
       const gradient = isGpuLinearGradientMask(expression,frame.geometrySignature);
       if(!gradient&&!window.HDRMaskRaster?.eligible(expression,frame.geometrySignature))return null;
-      const key = `${sessionId}:${longEdge}:${geometrySignature}:gpu-shape:${gpuMaskIdentity(expression)}`;
+      const key = `${sessionId}:${longEdge}:${geometrySignature}:gpu-shape:${gpuMaskIdentity(expression)}`
+        + (liveSource ? `:analysis:live-scope:${source.width}x${source.height}` : "");
       let entry = this.localMasks.get(key);
       if (!entry) {
         const {width,height} = source, rect = {x:frame.x,y:frame.y,width,height};

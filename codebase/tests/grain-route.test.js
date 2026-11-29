@@ -433,7 +433,6 @@ test("Clean Grain's Fit result survives moderate pressure after the original pro
     vm.runInContext(frontendSource(name), context);
   }
   const renderer = new context.window.HDRWebGPUPreview(null);
-  renderer.fineGrainReduced = new Map();
   renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 1000 });
   renderer.memoryBudgetBytes = () => 1000;
   mockGpuMemorySnapshot(renderer, () => renderer.gpuAllocator.usedBytes() - renderer.pendingGpuRetireBytes);
@@ -443,6 +442,9 @@ test("Clean Grain's Fit result survives moderate pressure after the original pro
     controls: { method: "clean_grain", cleanSplotches: true, cleanFringes: false },
     cache: { grain: { gpu: true, fitKey: "photo" } },
   };
+  renderer.lastPresentedFrame = { lane: "hdr", sessionId: "photo", geometrySignature: "{}" };
+  assert.doesNotThrow(() => renderer.reclaimGrainResources({ ...renderer.grainMemorySnapshot(), pressure_level: "moderate" }));
+  renderer.fineGrainReduced = new Map();
   const key = renderer.reducedGrainKey(sourceFrame, selector);
   const released = [];
   for (const id of [key, "different settings"]) {
