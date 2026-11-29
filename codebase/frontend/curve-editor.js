@@ -9,7 +9,7 @@ function bindCurveEditor() {
   const beginDrag = (startEvent, pointIndex) => {
     if (!state.session) return;
     const { clientX, clientY, pointerId } = startEvent;
-    state.previewScheduler?.beginInteraction();
+    state.previewScheduler?.beginInteraction("tone_curve");
     state.activeCurvePoint = pointIndex;
     state.selectedCurvePoint = state.activeCurvePoint;
     const dragOrigin = {

@@ -78,8 +78,15 @@ The Grade summaries are independent of optional frame tracing.
 pictures still mounted at the next animation frame, scope publications,
 picture intervals, renderer counter deltas, memory at both endpoints and
 overlapping Library picture jobs from the main app and docked Library.
+For tiled pictures, processed megapixels include tile support, the region is
+the covered output patch and the presentation is the backing picture size.
+The median interval uses up to the last 240 samples. The worst interval is
+over the whole drag. A picture made ready without being mounted is not
+counted as shown.
 `zoom_gesture` tracks compositor opportunities and sharp refinement,
-including time spent holding the previous layout. `pan_gesture` counts
+including time spent holding the previous layout. At and below Fit the
+current whole picture can satisfy the final zoom with no render. A
+sharpening time is therefore not necessarily a GPU time. `pan_gesture` counts
 covered and uncovered scroll steps. These are not physical scanout
 measurements. Missing timings mean no matching picture was observed.
 

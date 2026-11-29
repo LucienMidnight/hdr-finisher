@@ -17,7 +17,7 @@
       allocator: ledger?.usedBytes?.() ?? null,
       denoise_hits: (renderer?.denoiseTileCounters?.hits || 0) + (renderer?.gestureCounters?.reducedHits || 0),
       denoise_misses: (renderer?.denoiseTileCounters?.misses || 0) + (renderer?.gestureCounters?.reducedMisses || 0),
-      denoise_resolves: (renderer?.denoiseCounters?.resolveCalls || 0) + (renderer?.denoiseTileCounters?.misses || 0),
+      denoise_resolves: (renderer?.denoiseCounters?.resolveCalls || 0) + (renderer?.gestureCounters?.tileResolves || 0),
       detail_hits: renderer?.detailCacheCounters?.hits || 0,
       source_hits: renderer?.gestureCounters?.sourceHits || 0,
       evictions: (ledger?.evictions || 0) + (renderer?.gestureCounters?.pressureEvictions || 0),
@@ -30,9 +30,13 @@
     const renderer = state.gpuPreview;
     const region = els.previewCanvas.hdrFrameRegion;
     const tiles = frame.transport === "WebGPU" && frame.execution === "tiled" ? renderer?.tiledExecutionMetrics : null;
+    const canvas = els.previewCanvas;
+    const detail = canvas.hdrSharpDetail?.element || els.previewDenoiseDetail;
+    const width = region?.width ?? frame.width, height = region?.height ?? frame.height;
     return { processed_edge_px: frame.processedLongEdge, execution: frame.execution, transport: frame.transport,
-      region_mp: mp(region?.width ?? frame.width, region?.height ?? frame.height),
-      presentation_mp: mp(frame.width, frame.height), tiles: tiles?.viewportTiles ?? tiles?.tileCount ?? null };
+      processed_mp: tiles ? ms(tiles.processedPixels / 1e6) : mp(width, height),
+      region_mp: mp(width, height), presentation_mp: region ? mp(detail.width, detail.height) : mp(frame.width, frame.height),
+      tiles: tiles?.foregroundTiles ?? null };
   };
   function endSlider(outcome = "released") {
     const entry = slider;
@@ -79,15 +83,19 @@
     entry.last = now;
     const canvas = els.previewCanvas;
     const held = holdingNativeDenoisePictureForFit() || Boolean(pendingCustomZoom());
-    if (held && !entry.holdAt) entry.holdAt = now;
+    if (held && entry.holdAt == null) entry.holdAt = now;
     if (!held) {
-      if (entry.holdAt) { entry.hold += now - entry.holdAt; entry.holdAt = null; }
+      if (entry.holdAt != null) { entry.hold += now - entry.holdAt; entry.holdAt = null; }
       entry.first ??= now;
       const base = canvas.hdrWholeFrame;
       const detail = canvas.hdrSharpDetail?.element || els.previewDenoiseDetail;
       const covered = canvas.hdrFrameRegion && !detail.hidden && sharpPatchCoversViewport(canvas.hdrFrameRegion);
       if (base && canvas.style.display !== "none" && !covered && !hasValidWholeBase(canvas, entry.lane)) entry.stale++;
       entry.edge = covered ? state.acceptedPresentation?.processedLongEdge : base?.edge ?? state.acceptedPresentation?.processedLongEdge;
+      if ((base && !covered && state.zoomPercent <= state.fitZoomPercent + 0.001
+          && base.edge === requiredProcessingLongEdge() && hasValidWholeBase(canvas, entry.lane))
+        || (covered && canvas.hdrSharpDetail && canvas.hdrSharpDetail.longEdge === requiredProcessingLongEdge()
+          && canvas.hdrFrameRegion.gradeKey === currentWholeFrameKey(entry.lane))) entry.sharp ??= now;
     }
     if (!held && !state.zoomRefinementTimer && !state.zoomRefinementInFlight && now - entry.stepAt >= 230) {
       endZoom(entry, entry.sharp == null ? "no_sharp_picture" : "settled");
@@ -136,6 +144,9 @@
       zoom.percent = ms(percent);
       zoom.stepAt = performance.now();
     },
+    zoomHold() {
+      if (current(zoom)) zoom.holdAt ??= performance.now();
+    },
     zoomRender() {
       const entry = zoom;
       if (!current(entry)) return () => {};
@@ -148,11 +159,11 @@
     zoomSharp() {
       const entry = zoom;
       if (current(entry)) requestAnimationFrame(now => {
-        if (zoom === entry && !state.zoomRefinementTimer) entry.sharp = now;
+        if (zoom === entry && !state.zoomRefinementTimer) entry.sharp ??= now;
       });
     },
     pan(covered) {
-      if (!enabled() || zoom || state.zoomMode !== "custom") return;
+      if (!enabled() || state.zoomMode !== "custom") return;
       if (!current(pan)) {
         endPan(pan, "cancelled");
         pan = { ...start(), covered: 0, uncovered: 0 };

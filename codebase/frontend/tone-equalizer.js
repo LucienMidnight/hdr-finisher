@@ -10,7 +10,7 @@ function bindToneEqualizerEditorForLane(lane) {
   const beginDrag = (startEvent, bandIndex) => {
     if (!state.session) return;
     const { clientX, clientY, pointerId } = startEvent;
-    state.previewScheduler?.beginInteraction();
+    state.previewScheduler?.beginInteraction("tone_equalizer");
     const rect = canvas.getBoundingClientRect();
     state.activeToneEqualizerBand = bandIndex;
     state.selectedToneEqualizerBand = state.activeToneEqualizerBand;
@@ -116,7 +116,7 @@ function bindToneEqualizerEditorForLane(lane) {
     if (!state.session) return;
     setToneEqualizerBand(state.selectedToneEqualizerBand, Number(ui.bandValue.value), lane);
   });
-  ui.bandValue.addEventListener("pointerdown", () => state.previewScheduler?.beginInteraction());
+  ui.bandValue.addEventListener("pointerdown", () => state.previewScheduler?.beginInteraction("tone_equalizer.band_value"));
   ["pointerup", "pointercancel"].forEach((eventName) => {
     ui.bandValue.addEventListener(eventName, () => {
       flushToneEqualizerDraw(lane);

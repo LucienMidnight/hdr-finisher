@@ -125,7 +125,7 @@ function hslBegin(ui){
   ui.gestureLane=state.currentView;
   ui.before=JSON.stringify([hslOwner(ui)?.hsl,hslOwner(ui)?.hsl_section_enabled]);
   if(ui.scope==='global')beginGlobalEditGesture(ui.host);
-  state.previewScheduler?.beginInteraction();
+  state.previewScheduler?.beginInteraction("hsl");
 }
 function hslPreview(ui, selectionChanged = false){
   if(ui.scope==='local'){hideLocalMaskOverlayForGradePreview();scheduleLocalPreview();}

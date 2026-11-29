@@ -87,7 +87,7 @@ function bindColorWheels() {
         lane: state.currentView, session: state.session?.session_id,
         offsetX: rect ? event.clientX - rect.left - rect.width / 2 : 0,
         offsetY: rect ? event.clientY - rect.top - rect.height / 2 : 0 };
-      state.previewScheduler?.beginInteraction();
+      state.previewScheduler?.beginInteraction("color_wheel");
       if (!puck) {
         pending = { x: event.clientX, y: event.clientY };
         flush();
@@ -208,7 +208,7 @@ function bindVignetteCenter() {
       grabOffsetX: event.clientX - (rect.left + rect.width * vignette.center_x),
       grabOffsetY: event.clientY - (rect.top + rect.height * vignette.center_y),
     };
-    state.previewScheduler?.beginInteraction();
+    state.previewScheduler?.beginInteraction("vignette.center");
     window.addEventListener("pointermove", movePointerGesture);
     window.addEventListener("pointerup", finishPointerGesture);
     window.addEventListener("pointercancel", finishPointerGesture);
