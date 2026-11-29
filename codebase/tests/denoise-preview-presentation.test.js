@@ -874,7 +874,7 @@ test("a temporary Micro Grain failure retries the exact Fit frame without drawin
     gpuFrameSizeAt: () => ({ width: 1600, height: 1065 }), localsBypassed: () => true,
     sampleCurvePoints: noop, setGpuSurfaceHdr: noop, acceptPresentation: noop, setZoomMode: noop,
     refinementProxyLongEdge: () => 1600, displayedLongEdge: () => 1600, renderReadouts: noop,
-    renderDenoiseControls: noop, hidePreviewMessage: noop, requestAnimationFrame: noop,
+    renderDenoiseControls: noop, hidePreviewMessage: noop, requestAnimationFrame: noop, applyZoomGeometry: noop,
   });
   vm.runInContext(frontendSource("preview-pipeline.js"), context);
   vm.runInContext(declarations("clearStaleMicroGrainBackup"), context);
