@@ -1,7 +1,7 @@
 (function () {
   const DEFAULTS = {
-    // P6 (Preview Responsiveness Tuning Sprint): live scopes during a drag at
-    // most every 100 ms, and never while a preview frame is on the GPU.
+    // Give a due live scope one slot between pictures without queuing
+    // another scope or making the picture wait for the CPU readback.
     interactiveScopeMs: 100,
     settleMs: 110,
     refinementMs: 520,
@@ -40,7 +40,7 @@
       this.interacting = false;
       this.lastScopeStartedAt = -Infinity;
       this.lastFrameStartedAt = -Infinity;
-      this.scopeAfterFrame = null;
+      this.scopeAfterFrame = false;
       this.settleAfterFrame = null;
       this.metrics = {
         inputCount: 0,
@@ -80,6 +80,9 @@
       const wasInteracting = this.interacting;
       this.interacting = false;
       this.framePending = false;
+      this.scopeAfterFrame = false;
+      window.clearTimeout(this.scopeTimer);
+      this.scopeTimer = null;
       if (!this.current) return;
       if (wasInteracting && this.frameInFlight) this.callbacks.onRelease?.(this.current);
       if (localCommit) {
@@ -171,7 +174,7 @@
       if (this.frame !== null) cancelAnimationFrame(this.frame);
       this.frame = null;
       this.framePending = false;
-      this.scopeAfterFrame = null;
+      this.scopeAfterFrame = false;
       this.settleAfterFrame = null;
       if (this.scopePending) this.scopePending.resolve(false);
       this.scopePending = null;
@@ -223,12 +226,11 @@
             this.framePending = false;
             if (this.current) this.requestFrame(this.current);
           }
-          // A picture queued behind this one goes first. Its completion then
-          // starts the scope, which would otherwise be ahead of it on the GPU.
-          if (this.frame === null) {
-            const deferredScope = this.scopeAfterFrame;
-            this.scopeAfterFrame = null;
-            if (deferredScope && this.current === deferredScope) this.startInteractiveScope(deferredScope);
+          // Submit a due scope from the picture that just finished, before
+          // the next picture's rAF. Continuous input cannot replace this slot.
+          if (this.interacting || this.scopeAfterFrame) {
+            this.scopeAfterFrame = false;
+            if (this.current) this.startInteractiveScope(this.current);
           }
           // Release or a pause in input can owe a settle. Give the latest
           // queued frame a chance to finish before spending work on it.
@@ -242,24 +244,27 @@
     }
 
     startInteractiveScope(task) {
-      // A scope readback competes with the preview for the GPU. While a frame
-      // is in flight it waits for that frame, then runs in the gap.
+      if (this.settleStarted === task || this.settleAfterFrame === task
+        || this.scopeInFlight || performance.now() - this.lastScopeStartedAt < this.timings.interactiveScopeMs) return;
       if (this.frameInFlight) {
-        this.scopeAfterFrame = task;
+        this.scopeAfterFrame = true;
         return;
       }
       this.lastScopeStartedAt = performance.now();
-      this.runScope({ task, tier: "interactive" });
+      void this.runScope({ task, tier: "interactive" });
     }
 
     armInteractiveScope(task) {
       window.clearTimeout(this.scopeTimer);
       const elapsed = performance.now() - this.lastScopeStartedAt;
       const delay = Math.max(0, this.timings.interactiveScopeMs - elapsed);
-      this.scopeTimer = window.setTimeout(async () => {
+      this.scopeTimer = window.setTimeout(() => {
         if (this.current !== task) return;
-        this.startInteractiveScope(task);
-      }, delay);
+        // Keep the first picture ahead of its scope. After it completes the
+        // frame fence can service this request even with another rAF queued.
+        if (this.frame !== null) this.scopeAfterFrame = true;
+        else this.startInteractiveScope(task);
+      }, Math.ceil(delay));
     }
 
     get settleInFlight() {

@@ -424,9 +424,9 @@
       "suite": "node",
       "area": "edit",
       "purpose": "refreshScopes() stops retrying with perspective draft",
-      "test_count": 15,
+      "test_count": 17,
       "seconds": {
-        "windows": 0.2989,
+        "windows": 0.4122,
         "mac": null
       },
       "markers": [],
@@ -846,7 +846,7 @@
       "purpose": "a zoomed tiled edit settles exactly once after edit sync and requests one scope",
       "test_count": 14,
       "seconds": {
-        "windows": 3.3591,
+        "windows": 2.0596,
         "mac": null
       },
       "markers": [],
@@ -916,7 +916,7 @@
       "purpose": "CPU reason distinguishes eligibility and actual renderer refusal",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0125,
+        "windows": 0.0249,
         "mac": null
       },
       "markers": [],
@@ -1894,9 +1894,9 @@
       "suite": "node",
       "area": "native",
       "purpose": "Native anchors coalesce latest inputs and wait for foreground presentation",
-      "test_count": 5,
+      "test_count": 9,
       "seconds": {
-        "windows": 0.212,
+        "windows": 0.5857,
         "mac": null
       },
       "markers": [],
@@ -2062,9 +2062,9 @@
       "suite": "node",
       "area": "preview",
       "purpose": "drag frames are capped at 60 fps on a 164 Hz display",
-      "test_count": 4,
+      "test_count": 5,
       "seconds": {
-        "windows": 0.0184,
+        "windows": 0.0267,
         "mac": null
       },
       "markers": [],
@@ -2318,9 +2318,9 @@
       "suite": "node",
       "area": "scope",
       "purpose": "first GPU picture defers CPU scopes, while an accepted CPU picture retains fallback",
-      "test_count": 4,
+      "test_count": 5,
       "seconds": {
-        "windows": 0.0944,
+        "windows": 0.0952,
         "mac": null
       },
       "markers": [],
@@ -6383,9 +6383,9 @@
       "suite": "python",
       "area": "scope",
       "purpose": "Checks scope correctness behavior and regression contracts.",
-      "test_count": 6,
+      "test_count": 7,
       "seconds": {
-        "windows": 0.4931,
+        "windows": 0.4288,
         "mac": null
       },
       "markers": [
@@ -7024,9 +7024,9 @@
       "suite": "node",
       "area": "zoom",
       "purpose": "single-action zoom finishes ahead of one settled scope refresh",
-      "test_count": 75,
+      "test_count": 80,
       "seconds": {
-        "windows": 12.125,
+        "windows": 12.9244,
         "mac": null
       },
       "markers": [],

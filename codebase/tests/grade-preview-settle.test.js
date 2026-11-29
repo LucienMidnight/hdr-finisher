@@ -159,7 +159,7 @@ function grade({ tiled = true, cpu = false, faster = false, blockDrag = false, c
   vm.runInContext(frontendSource("preview-scheduler.js"), c);
   vm.runInContext(declarations("initializePreviewScheduler", "interactiveDraftGuaranteedTiled", "previewSourceCapacityRefused",
     "settlePreview", "settlePreviewInner", "settlePreviewFrame", "holdingNativeDenoisePictureForFit", "refreshScopes", "cancelGpuScopeRequests",
-    "gpuScopeEligible", "refreshScopesAfterPresentation",
+    "gpuScopeEligible", "scopeFrameTimes", "refreshScopesAfterPresentation", "cancelCpuScopeRequests",
     "scopePresentationIdentity", "scopePresentationMatches", "scopeWaitingForWholePicture", "wholeScopePresentation",
     "gradeSourceIdentity", "microGrainPreviewKey",
     "clearZoomScopeRefresh", "debouncePreview", "scheduleZoomRefinement", "scheduleZoomScopeRefresh", "refineZoomView",
@@ -256,8 +256,8 @@ test("a direct Fit edit draws feedback before the synced exact frame", async () 
   const { events, edit, tick } = grade({ tiled: false });
   edit();
   await tick(160);
-  assert.deepEqual(events.filter(([kind]) => kind === "gpu"), [
-    ["gpu", "interactive", 1741, false, 2], ["gpu", "refinement", 1841, false, 2],
+  assert.deepEqual(events.filter(([kind]) => kind === "gpu" || kind === "sync"), [
+    ["gpu", "interactive", 1741, false, 1], ["sync", 2], ["gpu", "refinement", 1841, false, 2],
   ]);
 });
 

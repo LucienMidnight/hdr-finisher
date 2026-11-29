@@ -30,6 +30,8 @@ function fixture() {
   };
   const c = vm.createContext({
     state,
+    performance: { now: () => now },
+    cancelHighlightAnchorMeasurements() {},
     AbortController,
     AbortSignal,
     els: { scopeFreshness: freshness, previewCanvas: { style: {} }, previewImage: { style: { display: "none" } } },
@@ -75,7 +77,7 @@ function fixture() {
   vm.runInContext(declarations(
     "scheduleZoomRefinement", "refineZoomView", "holdingNativeDenoisePictureForFit", "scheduleZoomScopeRefresh",
     "clearZoomScopeRefresh", "refreshScopes", "refreshScopesAfterPresentation", "suspendGradeInstruments",
-    "cancelGpuScopeRequests", "rescheduleGpuScopeAfterPan",
+    "LIVE_SCOPE_MAX_AGE_MS", "scopeFrameTimes", "cancelCpuScopeRequests", "cancelGpuScopeRequests", "rescheduleGpuScopeAfterPan",
     "scopePresentationIdentity", "scopePresentationMatches", "wholeScopePresentation", "scopeWaitingForWholePicture",
     "auxiliaryGpuCancelled", "auxiliaryGpuRefusalCancelled", "showUnavailableMicroScope", "microGrainPreviewKey",
     "debouncePreview", "runQueuedGpuScopeRequest",
@@ -940,4 +942,51 @@ test("failed auxiliary scope fallback is rescheduled once and then stops", async
   assert.equal(gpuCalls, 2);
   assert.equal(cpuCalls, 2);
   assert.equal(state.zoomScopeTimer, undefined);
+});
+
+for (const change of ["next edit", "expired", "release", "new geometry"]) {
+  test(`a live scope snapshot handles ${change} before readback`, async () => {
+    const fixtureState = fixture();
+    const { c, state, viewer, scopes, tick } = fixtureState;
+    useRealGpuScopes(fixtureState);
+    state.previewScheduler.interacting = true;
+    const sampled = state.acceptedPresentation;
+    c.refreshScopesAfterPresentation("sdr");
+    const readback = Promise.withResolvers();
+    let options;
+    state.gpuPreview.analyzeScope = async (_canvas, opts) => {
+      options = opts;
+      await readback.promise;
+      if (!opts.isCurrent()) return null;
+      return { sessionId: "photo", sourceSerial: sampled.sourceSerial,
+        applicationGeneration: sampled.generation, geometrySignature: sampled.geometrySignature };
+    };
+    const scope = c.refreshScopes(960, { tier: "interactive", generation: 1 });
+    assert.equal(options.snapshot, true);
+    state.previewGeneration.sdr++;
+    state.editRevision = 8;
+    state.acceptedPresentation = { ...c.scopePresentationIdentity("sdr"), transport: "WebGPU", sourceSerial: 13 };
+    if (change === "release") state.previewScheduler.interacting = false;
+    if (change === "new geometry") viewer.signature = "different";
+    await tick(change === "expired" ? 151 : 30);
+    readback.resolve();
+    assert.equal(await scope, change === "next edit");
+    assert.equal(scopes.length, change === "next edit" ? 1 : 0);
+  });
+}
+
+test("a recovered WebGPU picture aborts an in-flight CPU scope", async () => {
+  const f = fixture();
+  const { c, state, scopes } = f;
+  useRealGpuScopes(f);
+  vm.runInContext(declarations("enqueueGpuScopeRequest"), c);
+  let finished = false;
+  const controller = new AbortController();
+  state.scopeRequestInFlight = { acceptedAtStart: { transport: "PNG" }, generation: 0, controller };
+  controller.signal.addEventListener("abort", () => { finished = true; });
+  c.refreshScopesAfterPresentation("sdr");
+  assert.equal(finished, true);
+  await new Promise(resolve => setImmediate(resolve));
+  await Promise.resolve();
+  assert.deepEqual(scopes, [{ mode: "histogram", source: "gpu" }]);
 });

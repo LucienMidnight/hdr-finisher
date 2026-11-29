@@ -81,7 +81,7 @@ test("an interactive scope waits for the frame in flight", async () => {
   assert.deepEqual(events, ["frame-start", "frame-end", "scope"]);
 });
 
-test("a coalesced drag frame precedes the live scope for that edit", async () => {
+test("a due live scope gets a slot before the next coalesced drag frame", async () => {
   animationFrames = [];
   const events = [], complete = [];
   const scheduler = new global.HDRPreviewScheduler({
@@ -91,18 +91,20 @@ test("a coalesced drag frame precedes the live scope for that edit", async () =>
     }),
     onScope: ({ scopeGeneration }) => events.push(`scope-${scopeGeneration}`),
   });
+  scheduler.beginInteraction();
   const first = scheduler.schedule("hdr", 1);
   const firstDraw = animationFrames.shift()(0);
   assert.deepEqual(events, [`frame-${first.imageGeneration}`]);
   const next = scheduler.schedule("hdr", 2);
   scheduler.startInteractiveScope(next);
+  const latest = scheduler.schedule("hdr", 3);
   complete.shift()();
   await firstDraw;
-  assert.deepEqual(events, [`frame-${first.imageGeneration}`]);
+  assert.deepEqual(events, [`frame-${first.imageGeneration}`, `scope-${latest.scopeGeneration}`]);
   const secondDraw = animationFrames.shift()(17);
   complete.shift()();
   await secondDraw;
-  assert.deepEqual(events, [`frame-${first.imageGeneration}`, `frame-${next.imageGeneration}`, `scope-${next.scopeGeneration}`]);
+  assert.deepEqual(events, [`frame-${first.imageGeneration}`, `scope-${latest.scopeGeneration}`, `frame-${latest.imageGeneration}`]);
 });
 
 test("interactive scopes run at most every 100 ms", () => {

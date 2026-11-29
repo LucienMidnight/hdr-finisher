@@ -49,7 +49,7 @@ for (const operation of ["refreshScopes()", 'queueEditCommand("undo")']) {
     test(`${operation} stops retrying with ${scenario}`, async () => {
       let syncCalls = 0;
       const context = vm.createContext({ document: {hidden:false}, localsBypassed: () => false,
-        discardUnusedLocal: () => false,
+        discardUnusedLocal: () => false, gpuScopeEligible: () => false,
         state: { session: {}, currentView: "hdr", globalEditDirty: true,
           perspectiveMode: scenario === "perspective draft" },
         // Bound a regression before it can starve the test process or OOM.
@@ -79,7 +79,7 @@ test("scope refresh proceeds after one successful sync", async () => {
     enqueueGpuScopeRequest: async () => true,
   });
   vm.runInContext(declarations("geometryDraftActive", "gradeSourceIdentity", "microGrainPreviewKey",
-    "scopePresentationIdentity", "refreshScopes", "cancelGpuScopeRequests"), context);
+    "scopePresentationIdentity", "scopePresentationMatches", "refreshScopes", "cancelGpuScopeRequests"), context);
   assert.equal(await vm.runInContext("refreshScopes()", context), true);
   assert.equal(syncCalls, 1);
 });
@@ -102,7 +102,8 @@ test("leaving Grade cancels queued and running instruments without clearing the 
     pendingScopeRequest:{resolve:value=>calls.push(value)},
     pendingGpuScopeRequest:{resolve:value=>calls.push(value)},
     overlayAbortController:{abort:()=>calls.push("overlay")},scopeAwaitingPresentation:{} }});
-  vm.runInContext(declarations("clearZoomScopeRefresh", "cancelGpuScopeRequests", "suspendGradeInstruments")
+  vm.runInContext(declarations("clearZoomScopeRefresh", "cancelCpuScopeRequests", "cancelGpuScopeRequests",
+    "exactHighlightAnchorInflight", "pendingHighlightAnchors", "cancelHighlightAnchorMeasurements", "suspendGradeInstruments")
     + ";suspendGradeInstruments()", context);
   assert.deepEqual(calls,["underlayer","scheduler","scope",false,false,"overlay"]);
   assert.equal(context.state.scopeGeneration,5);

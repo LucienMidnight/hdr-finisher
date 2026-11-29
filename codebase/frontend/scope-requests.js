@@ -19,13 +19,15 @@ function suspendGradeInstruments() {
     state.previewControllers[lane] = null;
   }
   state.scopeGeneration += 1;
-  state.scopeRequestInFlight?.controller?.abort();
-  state.pendingScopeRequest?.resolve(false);
+  cancelCpuScopeRequests();
   cancelGpuScopeRequests();
-  state.pendingScopeRequest = null;
+  cancelHighlightAnchorMeasurements();
   state.scopeAwaitingPresentation = null;
   state.overlayAbortController?.abort();
 }
+
+const LIVE_SCOPE_MAX_AGE_MS = 150;
+const scopeFrameTimes = new WeakMap();
 
 function scopeLongEdge(tier) {
   // Interactive scopes favor visible motion; the settled pass restores the
@@ -45,6 +47,7 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
   if (state.rawRedevelopGeneration != null && state.rawRedevelopGeneration === state.importGeneration) {
     return Promise.resolve(false);
   }
+  if (state.suspendedHighlightAnchor) resumeHighlightAnchorMeasurement(lane);
   // Scopes describe the lane on screen. A request left over from the lane just
   // switched away from could only be a whole-picture CPU grade, and its answer
   // is discarded on arrival.
@@ -57,11 +60,13 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
   // backend's copy, so it does not wait for a save round trip. Waiting put its
   // readback on the GPU beside the next drag frame. The save still runs at
   // release and in the settled pass, and a CPU scope still saves first.
-  const liveGpuScope = tier === "interactive" && gpuScopeEligible(lane);
-  if (tier === "interactive" && generation !== null && !liveGpuScope && cpuMicroPreviewSelected(lane)) {
-    return Promise.resolve(false);
-  }
-  if (state.globalEditDirty && !liveGpuScope) {
+  const live = tier === "interactive" && generation !== null;
+  const useGpu = gpuScopeEligible(lane, live && Boolean(state.previewScheduler?.interacting));
+  // Live GPU scopes read the displayed frame. Don't start a parallel CPU
+  // grade or process a hidden plot for every drag tick.
+  if (live && (!useGpu || state.acceptedPresentation?.execution === "tiled"
+    || state.dockCollapsed || els.scopeView?.classList.contains("hidden"))) return Promise.resolve(false);
+  if ((state.globalEditDirty || state.globalEditSyncPending) && !(tier === "interactive" && useGpu)) {
     // A deferred or rejected sync can leave edits dirty. Retrying it in a
     // resolved-Promise loop starves input and grows the heap until V8 OOMs.
     const workGeneration = state.gradeWorkGeneration;
@@ -98,6 +103,7 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
     generation: requestGeneration,
     longEdge: effectiveLongEdge,
     retryAuxiliary,
+    live,
     resolution,
     maxNits: state.scopeMaxNits,
     edit_revision: state.editRevision,
@@ -111,20 +117,17 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
     controller: null,
   };
 
-  const useGpu = gpuScopeEligible(lane);
   // Before the first picture, a GPU-eligible lane is about to draw on the
   // canvas: defer its CPU scope instead of building one for a frame that
   // the GPU will replace (November 16).
-  const canvasVisible = !useGpu && (!state.acceptedPresentation || els.previewCanvas.style.display !== "none");
-  const imageVisible = !useGpu && els.previewImage && els.previewImage.style.display !== "none";
-  if (!useGpu && !scopePresentationMatches(state.acceptedPresentation, lane)
-    && ((canvasVisible && (gpuPreviewEligible(lane) || state.acceptedPresentation?.execution === "cpu-viewport"))
-      || (cpuMicroPreviewSelected(lane) && (canvasVisible || imageVisible)))
+  const currentPicture = useGpu || scopePresentationMatches(state.acceptedPresentation, lane);
+  if (!useGpu && ((gpuPreviewEligible(lane) && (!currentPicture || state.gpuDraftInFlight))
+    || (!currentPicture && (state.acceptedPresentation?.execution === "cpu-viewport" || cpuMicroPreviewSelected(lane))))
     && !state.comparePeekActive
     && state.activeWorkflow !== "proof") {
     // The grading render owns source identity. Keep the last scope until the
     // matching picture arrives; a scheduler gesture already owns its settle.
-    if (tier === "interactive" && generation !== null) return Promise.resolve(false);
+    cancelCpuScopeRequests();
     state.scopeAwaitingPresentation = request.presentation;
     markScopeUpdating();
     return Promise.resolve(false);
@@ -157,10 +160,10 @@ function scopePresentationIdentity(lane) {
   };
 }
 
-function scopePresentationMatches(presentation, lane) {
+function scopePresentationMatches(presentation, lane, live = false) {
   const current = scopePresentationIdentity(lane);
   return Boolean(current.sessionId && lane === state.currentView && presentation
-    && Object.keys(current).every((key) => presentation[key] === current[key]));
+    && Object.keys(current).every((key) => (live && key === "generation") || presentation[key] === current[key]));
 }
 
 function wholeScopePresentation(presentation) {
@@ -175,21 +178,35 @@ function scopeWaitingForWholePicture(lane) {
 }
 
 function refreshScopesAfterPresentation(lane) {
-  if (state.zoomScopeTimer || !scopePresentationMatches(state.acceptedPresentation, lane)) return;
+  const accepted = state.acceptedPresentation;
+  if (accepted && !scopeFrameTimes.has(accepted)) scopeFrameTimes.set(accepted, performance.now());
+  if (state.zoomScopeTimer || lane !== state.currentView) return;
+  if (state.previewScheduler?.interacting) {
+    // The first picture in a new gesture retires any CPU scope that started
+    // while Grade was idle. Its response must not hold up the live queue.
+    cancelCpuScopeRequests();
+    return;
+  }
+  if (!scopePresentationMatches(accepted, lane)) return;
+  const cpu = state.scopeRequestInFlight;
+  // A recovered GPU picture replaces the CPU grade already in progress.
+  // Compare the accepted frame to the one the fallback started against so
+  // an actual GPU refusal does not loop back to the same GPU source.
+  const recoveredGpu = cpu && cpu.acceptedAtStart !== accepted && gpuScopeEligible(lane);
   // A display move can replace the accepted preview more than once while
   // the desktop surface and browser media queries settle. Keep requesting
   // the new threshold on acceptance until a matching scope is shown.
   const staleDisplayThreshold = lane === "hdr" && state.lastScope?.preview_kind === "hdr"
     && state.lastScope.stats.at(-1)?.label !== `% > ${scopeDisplayPeakNits()} nit`;
-  if (!staleDisplayThreshold && !scopePresentationMatches(state.scopeAwaitingPresentation, lane)
+  if (!recoveredGpu && !staleDisplayThreshold && !scopePresentationMatches(state.scopeAwaitingPresentation, lane)
     && !scopeWaitingForWholePicture(lane)) return;
   void refreshScopes(scopeLongEdge("settled"), { tier: "settled", lane });
 }
 
-function gpuScopeEligible(lane) {
+function gpuScopeEligible(lane, live = false) {
   return Boolean(
     state.gpuPreview?.available
-    && scopePresentationMatches(state.acceptedPresentation, lane)
+    && scopePresentationMatches(state.acceptedPresentation, lane, live)
     && state.acceptedPresentation?.transport === "WebGPU"
     && Number.isInteger(state.acceptedPresentation?.sourceSerial)
     && els.previewCanvas.style.display !== "none"
@@ -218,25 +235,31 @@ async function runGpuScopeRequest(request) {
   const sampleHeight = tier === "interactive"
     ? state.scopeQuality === "performance" ? 128 : state.scopeQuality === "reference" ? 256 : 192
     : state.scopeQuality === "performance" ? 256 : state.scopeQuality === "reference" ? 512 : 384;
-  // A live scope never shares the GPU with a drag frame. The scheduler
-  // starts it in the gap after a frame; if a frame has started since, this
-  // pass stands down and the next one (at most 100 ms later) runs instead.
+  // The scheduler finds a gap on the GPU. A queued request may only get
+  // here after another frame started, so leave that picture alone.
   if (tier === "interactive" && state.previewScheduler?.frameInFlight) {
     state.previewScheduler.recordStaleResult();
     return false;
   }
   const accepted = state.acceptedPresentation;
+  const live = request.live && state.previewScheduler?.interacting;
+  const frameTime = scopeFrameTimes.get(accepted) ?? performance.now();
+  const allowEditAdvance = () => live && state.previewScheduler?.interacting && !state.previewScheduler.settleInFlight;
   const isCurrent = () => !signal?.aborted && !document.hidden
     && !["import", "export", "proof"].includes(state.activeWorkflow) && !geometryDraftActive()
-    && scopePresentationMatches(request.presentation, lane)
-    && state.acceptedPresentation === accepted && scopePresentationMatches(accepted, lane)
+    && (allowEditAdvance()
+      ? performance.now() - frameTime <= LIVE_SCOPE_MAX_AGE_MS
+        && scopePresentationMatches(accepted, lane, true)
+      : state.acceptedPresentation === accepted && scopePresentationMatches(accepted, lane)
+        && scopePresentationMatches(request.presentation, lane))
     && request.importGeneration === state.importGeneration
     && request.rawRedevelopGeneration === state.rawRedevelopGeneration
-    && accepted?.generation === state.previewGeneration[lane]
     && generation === state.scopeGeneration
     && !state.zoomScopeTimer
     && request.sessionId === state.session?.session_id
-    && lane === state.currentView && mode === state.scopeMode;
+    && lane === state.currentView && mode === state.scopeMode
+    && !state.comparePeekActive
+    && (!live || !state.dockCollapsed && !els.scopeView?.classList.contains("hidden"));
   if (!isCurrent()) return false;
   markScopeUpdating();
   const reschedule = () => {
@@ -254,7 +277,7 @@ async function runGpuScopeRequest(request) {
     // Requeue the same bounded whole-picture request on the CPU. Cancellation
     // of the GPU request still cancels the fallback, including its peak work.
     const applied = await new Promise(resolve => enqueueScopeRequest({
-      ...request, edit_revision: state.editRevision, signal, resolve,
+      ...request, edit_revision: state.editRevision, signal, resolve, gpuFallback: true,
     }));
     // Micro waits for a matching whole-picture source, not a timer. For
     // other failures allow one quiet retry and then wait for the next input.
@@ -313,7 +336,10 @@ async function runGpuScopeRequest(request) {
       height: sampleHeight,
       generation,
       tier,
-      isCurrent: () => isCurrent() && analysisRevision === state.editRevision,
+      snapshot: Boolean(live),
+      // The accepted GPU frame identifies these pixels. A save acknowledgement
+      // alone cannot change them, even on a settled read.
+      isCurrent,
     });
   } catch (error) {
     if (analysisRevision !== undefined && analysisRevision !== state.editRevision) return false;
@@ -325,7 +351,6 @@ async function runGpuScopeRequest(request) {
   if (analysis.sessionId !== request.sessionId
     || analysis.sourceSerial !== sourceSerial
     || analysis.applicationGeneration !== accepted?.generation
-    || accepted?.generation !== state.previewGeneration[lane]
     || analysis.geometrySignature !== accepted?.geometrySignature
     || generation !== state.scopeGeneration
     || lane !== state.currentView
@@ -341,6 +366,7 @@ async function runGpuScopeRequest(request) {
   // proxy peak is the right trade, and it is labelled as such.
   let exactPeak = null;
   if (tier === "settled" && !scopeRegion) {
+    const peakRevision = state.editRevision;
     exactPeak = await measureExactScopePeak({ lane, signal });
     // The measurement is a render of its own and takes time. Anything that
     // moved underneath it invalidates this payload exactly as it would have
@@ -348,11 +374,11 @@ async function runGpuScopeRequest(request) {
     // number against a generation that is no longer on screen.
     if (generation !== state.scopeGeneration
       || lane !== state.currentView
-      || state.previewGeneration[lane] !== accepted?.generation
       || !isCurrent()) {
       state.previewScheduler?.recordStaleResult();
       return false;
     }
+    if (peakRevision !== state.editRevision) exactPeak = null;
   }
   const payload = buildGpuScopePayload(analysis, {
     lane,
@@ -367,8 +393,14 @@ async function runGpuScopeRequest(request) {
   });
   applyEditingScopePeak(payload, exactPeak, lane);
   recordDisplayedScopePeak(payload, request);
-  presentScopePayload(payload, { generation, tier, lane, mode, source: "gpu", metric: analysis.metric });
+  presentScopePayload(payload, { generation, tier, lane, mode, source: "gpu", presentation: accepted, metric: analysis.metric });
   return true;
+}
+
+function cancelCpuScopeRequests() {
+  state.scopeRequestInFlight?.controller?.abort();
+  state.pendingScopeRequest?.resolve(false);
+  state.pendingScopeRequest = null;
 }
 
 function cancelGpuScopeRequests() {
@@ -492,6 +524,12 @@ async function runScopeRequest(request) {
 
   try {
     const { sessionId, lane, mode, tier, generation, longEdge, resolution, maxNits, edit_revision, include_locals, localAdjustments: requestLocals, channelMode, scopeRegion } = request;
+    globalThis.HDRDiagnostics?.event?.("scope", "cpu_scope_started", {
+      lane, mode, tier, long_edge_px: longEdge,
+      reason: request.gpuFallback ? "gpu_scope_refused" : "no_eligible_gpu_picture",
+      transport: request.acceptedAtStart?.transport ?? null,
+      execution: request.acceptedAtStart?.execution ?? null,
+    });
     const requestedChannels = channelMode === "luma" ? "luma" : "rgb";
     const resolutionQuery = `&bins=${resolution.bins}&columns=${resolution.columns}&channels=${requestedChannels}`
       + (lane === "hdr" ? `&display_peak_nits=${scopeDisplayPeakNits()}` : "");
@@ -684,15 +722,15 @@ function scopeQualityProfile() {
   return scopeUi.qualityProfile(SCOPE_QUALITY_PROFILES, state.scopeQuality, DEFAULT_SCOPE_QUALITY);
 }
 
-function presentScopePayload(payload, { generation, tier, lane, mode, source, metric = null }) {
+function presentScopePayload(payload, { generation, tier, lane, mode, source, metric = null, presentation }) {
   state.scopeUnavailable = null;
-  state.scopeResultPresentation = scopePresentationIdentity(lane);
+  state.scopeResultPresentation = presentation ?? scopePresentationIdentity(lane);
   state.lastScope = payload;
   els.scopeFreshness.textContent = scopeFreshnessLabel(tier);
   els.scopeFreshness.classList.remove("updating");
   drawHistogram(payload);
   renderDockSummary();
-  updateExportAvailability();
+  if (tier !== "interactive") updateExportAvailability();
   const scopeFingerprint = payload.channels.reduce((total, channel, channelIndex) => {
     const channelWeight = channelIndex + 1;
     const binTotal = (channel.bins || []).reduce(

@@ -17,11 +17,11 @@ test('first GPU picture defers CPU scopes, while an accepted CPU picture retains
     cancelGpuScopeRequests() {}, cpuMicroPreviewSelected: () => false, microGrainPreviewRequest: () => null,
   });
   vm.runInContext(declarations('scopePresentationIdentity', 'scopePresentationMatches'), ctx);
-  vm.runInContext(declaration('refreshScopes'), ctx);
+  vm.runInContext(declarations('refreshScopes', 'cancelCpuScopeRequests'), ctx);
   assert.equal(await ctx.refreshScopes(), false);
   assert.equal(cpu, 0);
   assert.equal(state.scopeAwaitingPresentation.sessionId, 'photo');
-  state.acceptedPresentation = { transport: 'PNG', lane: 'hdr' };
+  state.acceptedPresentation = { ...ctx.scopePresentationIdentity('hdr'), transport: 'PNG' };
   assert.equal(await ctx.refreshScopes(), true);
   assert.equal(cpu, 1);
 });

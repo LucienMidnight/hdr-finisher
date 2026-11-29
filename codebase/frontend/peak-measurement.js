@@ -140,29 +140,66 @@ async function measureExactScopePeakInner(lane, key, signal) {
  * resolution, so every zoom reuses the same value for an unchanged recipe.
  */
 const pendingHighlightAnchors = new Map();
+
+function highlightAnchorViewActive() {
+  return !document.hidden && !["import", "export"].includes(state.activeWorkflow) && !state.importInProgress;
+}
+
+function cancelHighlightAnchorMeasurements() {
+  const lane = state.currentView;
+  const sessionId = state.session?.session_id;
+  const pending = pendingHighlightAnchors.get(lane);
+  for (const flight of exactHighlightAnchorInflight.values()) {
+    if (flight.sessionId === sessionId && flight.request.lane === lane && !flight.controller.signal.aborted) {
+      state.suspendedHighlightAnchor = { sessionId, request: flight.request };
+    }
+    flight.controller.abort();
+  }
+  if (pending && pending.sessionId === sessionId) {
+    state.suspendedHighlightAnchor = { sessionId, request: pending.request };
+  }
+  for (const queued of pendingHighlightAnchors.values()) window.clearTimeout(queued.timer);
+  pendingHighlightAnchors.clear();
+  exactHighlightAnchorInflight.clear();
+}
+
+function resumeHighlightAnchorMeasurement(lane) {
+  const suspended = state.suspendedHighlightAnchor;
+  if (!suspended || lane !== state.currentView || !highlightAnchorViewActive()) return;
+  state.suspendedHighlightAnchor = null;
+  if (suspended.sessionId === state.session?.session_id && suspended.request.lane === lane
+    && !pendingHighlightAnchors.has(lane)) {
+    scheduleExactHighlightAnchor(suspended.request);
+  }
+}
+
 function scheduleExactHighlightAnchor(request) {
   const { lane, key } = request;
+  // Renderer deduplication is for dispatched work, not for a request that
+  // was parked, superseded, or emitted from a render while Grade was hidden.
+  state.gpuPreview?.requestedCanonicalHighlightKeys?.delete(key);
+  if (!highlightAnchorViewActive()) return;
+  for (const flight of exactHighlightAnchorInflight.values()) {
+    if (flight.request.lane === lane && flight.request.key !== key) flight.controller.abort();
+  }
   const previous = pendingHighlightAnchors.get(lane);
   if (previous) window.clearTimeout(previous.timer);
-  // Renderer deduplication covers dispatched work. Pending work belongs to
-  // this latest-input queue and must not suppress a later generation's event.
-  state.gpuPreview?.requestedCanonicalHighlightKeys?.delete(key);
   const pending = { request, sessionId: state.session?.session_id, timer: null, dispatch: null };
   const dispatch = () => {
     if (pendingHighlightAnchors.get(lane) !== pending) return;
     pending.timer = null;
-    if (state.session?.session_id !== pending.sessionId || state.currentView !== lane || state.importInProgress) {
+    if (state.session?.session_id !== pending.sessionId || state.currentView !== lane || !highlightAnchorViewActive()) {
       pendingHighlightAnchors.delete(lane);
       return;
     }
     const scheduler = state.previewScheduler;
     const busy = scheduler?.interacting || scheduler?.frameInFlight || scheduler?.framePending
-      || state.gpuDraftInFlight;
+      || state.gpuDraftInFlight || state.globalEditSyncPending;
     const accepted = state.acceptedPresentation;
-    const current = accepted?.generation === state.previewGeneration[lane];
+    const current = accepted?.lane === lane && accepted.generation === state.previewGeneration[lane];
     // A reduced fallback is a settled refusal, not a frame still being built.
     // Keep the latest anchor parked until presentation or recovery wakes it.
-    if (!busy && current && accepted?.lane === lane && !accepted.exact && accepted.reducedNotice) return;
+    if (!busy && current && !accepted.exact && accepted.reducedNotice) return;
     if (busy || !accepted?.exact || !current) {
       pending.timer = window.setTimeout(dispatch, 200);
       return;
@@ -186,16 +223,36 @@ function wakePendingHighlightAnchor(lane, { parkedOnly = false } = {}) {
   pending.timer = window.setTimeout(pending.dispatch, 0);
 }
 
-async function measureExactHighlightAnchor({ lane, key, used }) {
-  if (!state.gpuPreview?.available || !state.session || !key || state.importInProgress) return null;
-  if (exactHighlightAnchorInflight.has(key)) return exactHighlightAnchorInflight.get(key);
+async function measureExactHighlightAnchor({ lane, key, used, retryRevision = true }) {
+  if (!state.gpuPreview?.available || !state.session || !key || !highlightAnchorViewActive()) return null;
   const sessionId = state.session.session_id;
   const importGeneration = state.importGeneration;
   const foregroundSerial = state.gpuRenderSerial;
   const previewGeneration = state.previewGeneration[lane];
   const revision = state.editRevision;
   const requestedEdge = requiredProcessingLongEdge();
-  const run = (async () => {
+  const previous = exactHighlightAnchorInflight.get(key);
+  if (previous && !previous.controller.signal.aborted && previous.current()) return previous.run;
+  previous?.controller.abort();
+  const controller = new AbortController();
+  const { signal } = controller;
+  const sameView = () => !signal.aborted && highlightAnchorViewActive()
+    && state.session?.session_id === sessionId && state.importGeneration === importGeneration
+    && state.currentView === lane;
+  const current = () => sameView() && state.gpuRenderSerial === foregroundSerial
+    && state.editRevision === revision && state.previewGeneration[lane] === previewGeneration
+    && requiredProcessingLongEdge() === requestedEdge;
+  const restart = () => {
+    if (sameView() && !pendingHighlightAnchors.has(lane)) {
+      scheduleExactHighlightAnchor({ lane, key, used, retryRevision: false });
+    }
+    return null;
+  };
+  const flight = {
+    sessionId, request: { lane, key, used, retryRevision }, controller, current, run: null,
+  };
+  exactHighlightAnchorInflight.set(key, flight);
+  flight.run = (async () => {
     try {
       const result = await state.gpuPreview.measureEditingPeak(
         els.previewCanvas,
@@ -204,7 +261,7 @@ async function measureExactHighlightAnchor({ lane, key, used }) {
         JSON.parse(JSON.stringify(state.adjustments)),
         sampleCurvePoints,
         localsBypassed() ? [] : JSON.parse(JSON.stringify(localAdjustments())),
-        state.editRevision,
+        revision,
         projectReferenceWhiteNits(),
         { width: state.session.source.width, height: state.session.source.height },
         {
@@ -212,23 +269,16 @@ async function measureExactHighlightAnchor({ lane, key, used }) {
           measureOnly: true,
           highlightAnchorOnly: true,
           applicationGeneration: previewGeneration,
-          isCurrent: () => state.session?.session_id === sessionId
-            && state.importGeneration === importGeneration && !state.importInProgress
-            && state.gpuRenderSerial === foregroundSerial
-            && state.currentView === lane && state.editRevision === revision
-            && state.previewGeneration[lane] === previewGeneration
-            && requiredProcessingLongEdge() === requestedEdge,
+          isCurrent: current,
+          signal,
         },
       );
-      if (state.session?.session_id !== sessionId || state.importGeneration !== importGeneration
-        || state.editRevision !== revision || state.currentView !== lane
-        || state.previewGeneration[lane] !== previewGeneration) return null;
+      if (!current()) return restart();
       if (!Number.isFinite(result?.highlightAnchor?.value)) return null;
       const measured = result.highlightAnchor.value;
       // A request queued during a drag can carry an earlier input's key. The
       // measurement is of the recipe in hand all the same (the checks above),
-      // so it is kept as evidence; `used` then belongs to that earlier input
-      // and the frame is redrawn.
+      // so it is kept as evidence; `used` belongs to that earlier input.
       recordEditingMeasurement(lane, {anchor: measured});
       // One redraw per measured key: if the redraw asks again under a key the
       // measurement can never answer, repeating it would never settle.
@@ -242,13 +292,19 @@ async function measureExactHighlightAnchor({ lane, key, used }) {
       }
       return measured;
     } catch (error) {
-      console.warn("Editing highlight anchor measurement failed", error);
+      if (!sameView()) return null;
+      if (error?.status === 409) {
+        // The backend may have committed before the browser received the
+        // new revision. Let that write finish before queuing a replacement.
+        await state.editCommandQueue;
+        return !current() || retryRevision ? restart() : null;
+      }
+      if (!current()) return restart();
+      if (!auxiliaryGpuCancelled(error)) console.warn("Editing highlight anchor measurement failed", error);
       return null;
     } finally {
-      exactHighlightAnchorInflight.delete(key);
+      if (exactHighlightAnchorInflight.get(key) === flight) exactHighlightAnchorInflight.delete(key);
     }
   })();
-  exactHighlightAnchorInflight.set(key, run);
-  return run;
+  return flight.run;
 }
-

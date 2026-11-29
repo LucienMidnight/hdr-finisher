@@ -58,7 +58,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/direct-mask-coordination.test.js | Direct masks use the foreground coordinator and preserve local order | 4 | 0.0448 | unknown |  |
 | tests/display-driven-scale.test.js | Fit uses the source scale needed by the displayed aspect and crop | 5 | 6.9058 | unknown |  |
 | tests/edge-colour-range.test.js | non-finite input goes straight to CPU before reconstruction | 2 | 0.0033 | unknown |  |
-| tests/edit-sync-retry.test.js | refreshScopes() stops retrying with perspective draft | 15 | 0.2989 | unknown |  |
+| tests/edit-sync-retry.test.js | refreshScopes() stops retrying with perspective draft | 17 | 0.4122 | unknown |  |
 | tests/editing-mask-cache.test.js | measurement and magnified masks cannot evict unchanged Fit bitmaps | 7 | 0.0034 | unknown |  |
 | tests/electron-initial-load.test.js | initial load completes when finish-load has passed but stop-loading is pending | 8 | 0.1987 | unknown |  |
 | tests/exact-peak-singleflight.test.js | Repeated robust highlight anchor measurements retain one dedicated set of intermediates | 18 | 0.3419 | unknown |  |
@@ -88,12 +88,12 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-opening.test.js | a failed http presentation POST retries without another picture and success is idempotent | 5 | 0.0094 | unknown |  |
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 3 | 0.0093 | unknown |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 18 | 0.036 | unknown |  |
-| tests/grade-preview-settle.test.js | a zoomed tiled edit settles exactly once after edit sync and requests one scope | 14 | 3.3591 | unknown |  |
+| tests/grade-preview-settle.test.js | a zoomed tiled edit settles exactly once after edit sync and requests one scope | 14 | 2.0596 | unknown |  |
 | tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 22 | 0.1095 | unknown |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.0636 | unknown |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0106 | unknown |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 21 | 0.7219 | unknown |  |
-| tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0125 | unknown |  |
+| tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0249 | unknown |  |
 | tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 17 | 0.0075 | unknown |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 14 | 0.0078 | unknown |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.004 | unknown |  |
@@ -163,7 +163,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/mask-sampling.test.js | range sampling waits for saved upstream edits and reacquires the acknowledged mask | 7 | 0.0181 | unknown |  |
 | tests/match-preview-recovery.test.js | Match retries a peak handoff on GPU without CPU fallback | 15 | 0.2756 | unknown |  |
 | tests/micro-grain-transport.test.js | Micro Grain cancels an unread superseded response | 5 | 0.0069 | unknown |  |
-| tests/native-anchor-scheduling.test.js | Native anchors coalesce latest inputs and wait for foreground presentation | 5 | 0.212 | unknown |  |
+| tests/native-anchor-scheduling.test.js | Native anchors coalesce latest inputs and wait for foreground presentation | 9 | 0.5857 | unknown |  |
 | tests/navigation-thumbnail-scheduling.test.js | Navigate uses the retained lower picture once active zoom work settles | 6 | 0.3183 | unknown |  |
 | tests/parity-bytes.test.js | byte histogram preserves the former sorted full-frame parity calculation exactly | 2 | 2.2143 | unknown |  |
 | tests/perspective-draft-preview.test.js | perspective draft cancellation leaves the current status alone | 2 | 0.0475 | unknown |  |
@@ -175,7 +175,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/presentation-gate.test.js | presentations to one canvas never overlap | 7 | 0.0071 | unknown |  |
 | tests/preview-coarse-scale.test.js | Faster dragging uses a stable 2K coarse source before exact refinement | 1 | 0.0006 | unknown |  |
 | tests/preview-latency-controller.test.js | Precise always starts exact and interaction ends at exact scale | 5 | 0.0019 | unknown |  |
-| tests/preview-scheduler-pacing.test.js | drag frames are capped at 60 fps on a 164 Hz display | 4 | 0.0184 | unknown |  |
+| tests/preview-scheduler-pacing.test.js | drag frames are capped at 60 fps on a 164 Hz display | 5 | 0.0267 | unknown |  |
 | tests/preview-scheduler-settle.test.js | release after a completed drag frame settles without the 110 ms wait | 10 | 0.0402 | unknown |  |
 | tests/preview-source-memory.test.js | a 507 single-response proxy refusal reports Unavailable instead of preparing | 5 | 0.0492 | unknown |  |
 | tests/preview-watchdog.test.js | watchdog waits for real scheduler work {"frameInFlight":true} | 5 | 0.0592 | unknown |  |
@@ -193,7 +193,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/roi-source-region.test.js | a magnified fetch region covers every foreground tile's halo rect | 4 | 0.0304 | unknown |  |
 | tests/saved-preset-read.test.js | saved Film Look reaches recovery before unknown or damaged data is discarded: {"bloom_amount":20} | 3 | 0.0066 | unknown |  |
 | tests/scope-analysis.test.js | scope transport conversion retains the exact pre-cleanup double-precision results | 9 | 0.0312 | unknown |  |
-| tests/scope-gpu-handoff.test.js | first GPU picture defers CPU scopes, while an accepted CPU picture retains fallback | 4 | 0.0944 | unknown |  |
+| tests/scope-gpu-handoff.test.js | first GPU picture defers CPU scopes, while an accepted CPU picture retains fallback | 5 | 0.0952 | unknown |  |
 | tests/scope-peak-disclosure.test.js | a refused editing measurement cannot become an exact peak through CPU fallback | 3 | 0.0038 | unknown |  |
 | tests/scope-readback.test.js | scope analysis unpacks padded half-float rows and releases its resource | 7 | 0.0518 | unknown |  |
 | tests/scope-ui.test.js | scope quality and freshness policies are pure inputs | 5 | 0.0022 | unknown |  |
@@ -434,7 +434,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_retouch_transfer.py | Native clone/heal behavior, independent of UI wording or code structure. | 8 | 0.1104 | unknown |  |
 | tests/test_retouch.py | Checks retouch behavior and regression contracts. | 27 | 4.6089 | unknown | Conditional skip: logical_cpus() < 2; pytest.skip("needs two logical CPUs") |
 | tests/test_revert_rendition.py | Checks revert rendition behavior and regression contracts. | 9 | 0.1774 | unknown |  |
-| tests/test_scope_correctness.py | Checks scope correctness behavior and regression contracts. | 6 | 0.4931 | unknown | needs_test_photos |
+| tests/test_scope_correctness.py | Checks scope correctness behavior and regression contracts. | 7 | 0.4288 | unknown | needs_test_photos |
 | tests/test_sdr_export.py | Checks sdr export behavior and regression contracts. | 13 | 0.3853 | unknown |  |
 | tests/test_sdr_gamut.py | Checks sdr gamut behavior and regression contracts. | 34 | 0.0587 | unknown |  |
 | tests/test_sdr_link.py | Checks sdr link behavior and regression contracts. | 14 | 4.3346 | unknown |  |
@@ -476,7 +476,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/webgpu-memory-diagnostics.test.js | direct model reproduces the approved two-level 24MP logical baseline | 9 | 0.0222 | unknown |  |
 | tests/webgpu-shaders.test.js | the peak and Denoise WGSL sources retain the audited byte identities | 4 | 0.0118 | unknown |  |
 | tests/whole-image-preview-pipe.test.js | whole-image purposes cannot inherit a native Full edge | 3 | 0.0016 | unknown |  |
-| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 75 | 12.125 | unknown |  |
+| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 80 | 12.9244 | unknown |  |
 
 ## Driver briefs
 

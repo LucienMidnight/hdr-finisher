@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 function context(state) {
   const ctx = vm.createContext({state, window:{clearTimeout(){}}, document:{hidden:false}, localsBypassed:()=>false, localAdjustments:()=>[]});
-  for(const name of ['preview-pipeline.js','scope-requests.js']) vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../frontend',name),'utf8'),ctx);
+  for(const name of ['preview-pipeline.js','scope-requests.js','peak-measurement.js']) vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../frontend',name),'utf8'),ctx);
   return ctx;
 }
 test('CPU reason distinguishes eligibility and actual renderer refusal',()=>{
