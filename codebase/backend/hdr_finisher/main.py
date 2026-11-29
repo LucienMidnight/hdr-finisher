@@ -858,11 +858,13 @@ def cancel_retouch(session_id: str, payload: dict = Body(default={})) -> dict:
 def get_sdr_match_candidate(session_id: str, wait_ms: int = Query(default=500, ge=0, le=2000)) -> Response:
     """Hand the page the next Match candidate to render, or 204 when none is waiting."""
     bridge = bridge_for(session_id)
-    if bridge is None or bridge.closed:
+    if bridge is None:
         return Response(status_code=204, headers={"X-Match-Active": "0"})
+    if bridge.closed:
+        return Response(status_code=204, headers={"X-Match-Active": "closed"})
     job = bridge.next_job(wait_ms / 1000.0)
     if job is None:
-        return Response(status_code=204, headers={"X-Match-Active": "0" if bridge.closed else "1"})
+        return Response(status_code=204, headers={"X-Match-Active": "closed" if bridge.closed else "1"})
     return JSONResponse(job)
 
 
@@ -924,10 +926,19 @@ def post_sdr_match(session_id: str, request: SdrMatchActionRequest, response: Re
         from .diagnostics import log as diagnostic
         route = timing.get("candidate_renderer", "cpu")
         fallback = timing.get("gpu_candidate_fallback")
-        reason = ("gpu_candidate_unavailable" if fallback else
-                  "gpu_candidates_completed" if route == "gpu" else "cpu_candidates_selected")
+        reason = timing.get("gpu_candidate_skip") or (
+            "gpu_candidate_unavailable" if fallback else
+            "gpu_candidates_completed" if route == "gpu" else "cpu_candidates_selected"
+        )
         diagnostic("match", "candidate_result", route=route, reason=reason,
-                   candidate_count=timing.get("gpu_candidates"), duration_ms=timing["request_total_ms"])
+                   candidate_count=timing.get("gpu_candidates"), duration_ms=timing["request_total_ms"],
+                   gpu_fallback_detail=fallback, stage_ms=timing.get("stage_ms"),
+                   source_proxy_ms=timing.get("source_proxy_ms"),
+                   source_geometry_ms=timing.get("source_geometry_ms"),
+                   source_denoise_ms=timing.get("source_denoise_ms"),
+                   cpu_creative_passes=timing.get("cpu_creative_passes"),
+                   candidate_passes=timing.get("candidate_passes"),
+                   cpu_fit_cache_hit=timing.get("cpu_fit_cache_hit", False))
         response.headers["X-SDR-Match-Timing"] = json.dumps(timing, separators=(",", ":"))
         return result
     except KeyError as exc:
