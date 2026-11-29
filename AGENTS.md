@@ -59,6 +59,11 @@ per change. GPU checks run one at a time through `tests/run-in-electron.js`
 `HDR_FINISHER_ELECTRON_WINDOW_SIZE` set to the machine's window size (see
 "Machines": 2560x1440 on the PC, 1408x794 on the MacBook). Never overlap them. Always wrap real-app/GPU commands in `tools/gpu-run-lock.py`, including quick Library and release runs; see `docs/technical/development.md` for commands. The release runner's internal lock alone does not coordinate standalone checks.
 
+The coordinating agent checks every test run and sub-agent thread it is
+waiting on: every 5 minutes when the work is estimated at 30 minutes or less,
+every 10 minutes when it is estimated at more. Look for real progress (new
+output, commits or CPU use), and investigate a stalled one at that check.
+
 For a speed investigation, add `--durations=50` to the Python command.
 Use targeted test files while iterating; keep the complete suites for grouped
 verification. Setup installs pinned pytest-xdist. The automatic worker count is
