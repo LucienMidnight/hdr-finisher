@@ -4450,6 +4450,7 @@
         && denoiseSelector.original.width === proxy.width
         && denoiseSelector.original.height === proxy.height,
       ));
+      const micro = adaptiveDenoise && denoiseSelector.cache.grain?.micro && !options.microQuick;
       const denoiseSource = adaptiveDenoise ? proxy : null;
       const denoiseControls = denoiseSelector?.controls
         || { amount: 0.75, luminance: 0.5, colorNoise: 0.75, detailRecovery: 0.5 };
@@ -4558,7 +4559,9 @@
       const scaleContract = graphScaleContract();
       // A peak consumer keeps the existing reduction domain, including the
       // halo. Never infer permission to crop from a failed peak allocation.
-      const cropPasses = skipTilePeak && !noiseView;
+      // Native Micro keeps its full pass footprints until its tile output
+      // has been byte-qualified against the same source on the old route.
+      const cropPasses = skipTilePeak && !noiseView && !micro;
       const filmSupport = cropPasses ? scaleContract.filmPassSupport(proxy.width, proxy.height, params) : null;
       const pictureWidth = pictureRegion?.width || proxy.width;
       const pictureHeight = pictureRegion?.height || proxy.height;
@@ -4701,7 +4704,6 @@
       // before keeping tiles, so moving controls cannot churn the cache.
       const gpuGrain = adaptiveDenoise && denoiseSelector.cache.grain?.gpu;
       const colourMargin = gpuGrain ? cleanGrainMargin(denoiseControls) : 0;
-      const micro = adaptiveDenoise && denoiseSelector.cache.grain?.micro && !options.microQuick;
       const microControls = micro ? denoiseSelector.controls : null;
       const cacheGrainEndpoints = gpuGrain && !denoiseSelector.cache.grain?.micro && options.boundedPresentation && !noiseView;
       const cacheColourDelta = cacheGrainEndpoints && colourMargin > 0;
