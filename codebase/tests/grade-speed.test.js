@@ -468,6 +468,78 @@ test('tiled global Detail bands follow the curve LUT and source epoch', async ()
   assert.deepEqual(await render(), [2, 3]);
 });
 
+test('tiled Detail retains only the presented input and skips unseen interactive writes', async () => {
+  const { preview, detail, context, Scheduler, proxy, params } = tiledFixture();
+  params[indices.DETAIL_ENABLED] = 1;
+  params[indices.SHARPEN_AMOUNT] = 0.5;
+  const render = async ({ tier = 'interactive', measureOnly = false, delivery = null } = {}) => {
+    const result = await preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+      Scheduler, tier, measureOnly, delivery, tileSize: 64, boundedPresentation: !measureOnly && !delivery,
+    });
+    assert.equal(result.rendered, true);
+    return result.metrics;
+  };
+  await render({ tier: 'settled' });
+  const [settledKey] = preview.detailBandTiles.keys();
+  assert.ok(settledKey);
+  params[indices.SHARPEN_AMOUNT] = 0.75;
+  const amount = await render();
+  assert.equal(amount.detailGlobalCacheHits, 1);
+  assert.equal(amount.detailAnalysisPasses, 0);
+  params[indices.SHARPEN_AMOUNT] = 0;
+  assert.equal((await render()).detailAnalysisPasses, 0);
+  assert.ok(preview.detailBandTiles.has(settledKey), 'an amount drag can cross zero');
+  params[indices.SHARPEN_AMOUNT] = 0.75;
+  assert.equal((await render()).detailGlobalCacheHits, 1);
+
+  params[indices.EXPOSURE] = 0.5;
+  const unsettled = await render();
+  assert.equal(unsettled.detailCacheMisses, 0, 'no texture to fill or copy');
+  assert.equal(unsettled.detailAnalysisPasses, 2, 'the scratch bands still compute');
+  assert.equal(preview.detailBandTiles.size, 0, 'the replaced input retires');
+  assert.equal((await render()).detailCacheMisses, 1, 'a repeated interactive input is warm');
+  const [warmKey] = preview.detailBandTiles.keys();
+  assert.notEqual(warmKey, settledKey);
+
+  for (const options of [{ measureOnly: true }, { delivery: { texture: {} } }]) {
+    const auxiliary = await render(options);
+    assert.equal(auxiliary.detailCacheHits, 0);
+    assert.equal(auxiliary.detailCacheMisses, 0);
+    assert.equal(auxiliary.detailAnalysisPasses, 2);
+    assert.deepEqual([...preview.detailBandTiles.keys()], [warmKey]);
+  }
+  params[indices.EXPOSURE] = 1;
+  assert.equal((await render({ tier: 'settled' })).detailCacheMisses, 1);
+  assert.equal(preview.detailBandTiles.size, 1);
+  assert.ok(!preview.detailBandTiles.has(warmKey));
+});
+
+test('a warm Detail core with a missing neighbour computes scratch without recopying the core', async () => {
+  const { preview, detail, context, Scheduler, proxy, params } = tiledFixture(128);
+  params[indices.DETAIL_ENABLED] = 1;
+  params[indices.SHARPEN_AMOUNT] = 0.5;
+  // Real composed reach supplies neighbours to the assembler. Keep the
+  // fixture's presentation rectangle the same between warm and live passes.
+  preview.composedTileHalo = () => ({ halo: 8, detailHalo: 8, spatialHalo: 0 });
+  const render = tier => preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+    Scheduler, tier, tileSize: 64, boundedPresentation: true,
+  });
+  assert.equal((await render('settled')).rendered, true);
+  const [[, existing], [missingKey]] = [...preview.detailBandTiles];
+  preview.evictGpuCacheEntry('detail-band-tile', missingKey);
+  let existingWrites = 0;
+  const commandEncoder = preview.device.createCommandEncoder;
+  preview.device.createCommandEncoder = () => ({
+    ...commandEncoder(),
+    copyTextureToTexture: (src, dst) => { if (dst.texture === existing.texture) existingWrites++; },
+  });
+  const { metrics } = await render('interactive');
+  assert.equal(metrics.detailGlobalCacheHits, 1);
+  assert.equal(metrics.detailAnalysisPasses, 4);
+  assert.equal(existingWrites, 0);
+  assert.equal(preview.detailBandTiles.size, 2);
+});
+
 test('Clarity-only tiled Grade skips global bands until Texture or Sharpen is enabled', async () => {
   const { preview, detail, context, Scheduler, proxy, params } = tiledFixture();
   const allocate = preview.ensureTileGraph;
@@ -518,14 +590,13 @@ test('abandoned and validation-rejected Detail writes do not become cache hits',
       isCurrent: () => current, tileBatchSize: failure === 'cancelled-after-submit' ? 1 : 4,
     });
     assert.equal((await render()).rendered, false, failure);
-    const submitted = failure === 'cancelled-after-submit';
-    assert.equal(preview.detailBandTiles.size, submitted ? 1 : 0, failure);
+    assert.equal(preview.detailBandTiles.size, 0, failure);
     const before = preview.detailCacheCounters.globalHits;
     current = true;
     inject = false;
     assert.equal((await render()).rendered, true, failure);
     assert.equal(preview.detailBandTiles.size, 2, failure);
-    assert.equal(preview.detailCacheCounters.globalHits - before, submitted ? 1 : 0, failure);
+    assert.equal(preview.detailCacheCounters.globalHits - before, 0, failure);
   }
 });
 

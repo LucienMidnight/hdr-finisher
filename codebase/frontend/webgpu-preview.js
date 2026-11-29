@@ -303,6 +303,7 @@
       this.tiledExecutionMetrics = null;
       this.pendingCacheTrim = null;
       this.detailBandTiles = new Map();
+      this.presentedDetailPrefixes = new Set();
       this.maskTiles = new Map();
       this.denoiseTiles = new Map();
       this.lensGlowTiles = this.trackGpuCache("lens-glow-tile", new Map());
@@ -476,7 +477,14 @@
           if (property === "set") {
             return (key, value) => {
               const previous = target.get(key);
-              if (previous && previous !== value) {
+              if (previous === value && previous) {
+                // Move a reused tile to the MRU end without detaching its
+                // allocator entry (and rerunning admission on a cache hit).
+                target.delete(key);
+                target.set(key, renderer.touchGpuCache(value));
+                return this;
+              }
+              if (previous) {
                 // A same-key replacement is still an allocation: the old
                 // texture must be released, or it becomes unreferenced live
                 // memory the registry no longer knows about.
@@ -971,7 +979,7 @@
       this.disposeDenoiseSelectorSeam();
       this.destroyTileGraph();
       this.destroyTileGraph("analysisTileGraph");
-      for (const key of this.detailBandTiles.keys()) this.evictGpuCacheEntry("detail-band-tile", key);
+      this.retainPresentedDetailBands();
       this.clearLensGlowTiles();
       for (const key of this.maskTiles.keys()) this.evictGpuCacheEntry("mask-tile", key);
       this.dropDenoiseTiles();
@@ -2997,6 +3005,10 @@
 
       const result = await this.encodeTiledGeneration(canvas, context, proxy, surface, pipelines, params, {
         measureOnly,
+        tier: sourceOptions?.tier,
+        originalSource: sourceOptions?.originalSource,
+        backgroundUnderlayer: sourceOptions?.backgroundUnderlayer,
+        underlayerOnly: sourceOptions?.underlayerOnly,
         delivery: sourceOptions?.delivery,
         beforeDeliverySubmit: sourceOptions?.beforeDeliverySubmit,
         tileBatchSize: sourceOptions?.tileBatchSize,
@@ -3054,10 +3066,9 @@
     // band, while the local bands below it legitimately regenerate, since the
     // global Detail composite is their input. One combined counter cannot tell
     // correct downstream invalidation from a cache that simply does not work.
-    detailBandTile(key, width, height, scope = "global") {
+    detailBandTile(key, width, height, prefix, scope) {
       let entry = this.detailBandTiles.get(key);
       if (entry && entry.width === width && entry.height === height) {
-        this.detailBandTiles.delete(key);
         this.detailBandTiles.set(key, entry);
         this.detailCacheCounters.hits += 1;
         this.detailCacheCounters[`${scope}Hits`] += 1;
@@ -3068,12 +3079,18 @@
         format: "rgba16float",
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC,
       });
-      entry = { texture, width, height, byteSize: width * height * 8 };
+      entry = { texture, width, height, prefix, byteSize: width * height * 8 };
       this.detailBandTiles.set(key, entry);
       this.detailCacheCounters.misses += 1;
       this.detailCacheCounters[`${scope}Misses`] += 1;
-      this.detailCacheCounters.analysisPasses += 2;
       return { ...entry, hit: false };
+    }
+
+    retainPresentedDetailBands(prefixes = new Set()) {
+      for (const [key, entry] of this.detailBandTiles) {
+        if (!prefixes.has(entry.prefix)) this.evictGpuCacheEntry("detail-band-tile", key);
+      }
+      this.presentedDetailPrefixes = prefixes;
     }
 
     /**
@@ -3310,6 +3327,7 @@
     }
 
     trimDetailBandTiles(pinned = []) {
+      if (!this.detailBandTiles.size) return 0;
       const protectedKeys = new Set(pinned);
       const budget = this.cacheBudgetBytes(0.80, 64 * 1024 * 1024);
       let bytes = [...this.detailBandTiles.values()].reduce((sum, entry) => sum + entry.byteSize, 0);
@@ -4966,7 +4984,16 @@
       }
       const peakTarget = noiseView || floatPeak ? null : this.ensureScopePeakTarget();
       const peakView = peakTarget?.texture.createView() || null;
-      const globalInputIdentity = globalBandReads ? detailBandIdentity(params, detailInputIdentity, "global") : null;
+      // At the centre of a Texture amount drag the only reader may be
+      // momentarily off. Keep the previous bands warm if the input still agrees.
+      const mayCrossZero = options.tier === "interactive" && params[GPU_PARAMS.DETAIL_ENABLED] > 0.5
+        && this.presentedDetailPrefixes.size;
+      const globalPrefix = !noiseView && (globalBandReads || mayCrossZero)
+        ? `global|${detailBandIdentity(params, detailInputIdentity, "global")}` : null;
+      const localPrefixes = tiledLocalState.map(({ detailPrefix }, index) =>
+        !noiseView && localBandReads[index] ? detailPrefix : null);
+      const warmGlobalPrefix = globalBandReads || this.presentedDetailPrefixes.has(globalPrefix) ? globalPrefix : null;
+      const detailPrefixes = new Set([warmGlobalPrefix, ...localPrefixes].filter(Boolean));
       const pinnedDetail = [];
       const pinnedMasks = maskMatrix.flat().map((entry) => entry?.key).filter(Boolean);
       const cacheBefore = { ...this.detailCacheCounters };
@@ -5004,7 +5031,12 @@
       }
       let encodeError = null;
       const viewerTiles = (canvas === this.canvas || pictureRegion)
-        && !measureOnly && !options.delivery && !options.underlayerOnly;
+        && !measureOnly && !options.auxiliaryFrame && !options.delivery && !options.underlayerOnly && !options.backgroundUnderlayer;
+      // An interactive input usually changes again by the next picture. Keep
+      // bands only for inputs we just presented (including Detail amount edits).
+      const reusableDetailPrefixes = this.presentedDetailPrefixes;
+      const keepBand = (prefix) => viewerTiles
+        && (options.tier !== "interactive" || reusableDetailPrefixes.has(prefix));
       let validationError = null;
       let validationScopeOpen = false;
       let processedTiles = 0;
@@ -5017,12 +5049,16 @@
       let submissions = 0;
       const createdDetailBands = new Map();
       const unsubmittedDetailBands = new Map();
-      const bandFor = (key, tile, scope) => {
-        const band = this.detailBandTile(key, tile.rect.width, tile.rect.height, scope);
-        if (options.gradePreview && !band.hit) {
+      const bandTileKey = (prefix, candidate) => `${prefix}|${candidate.rect.x},${candidate.rect.y},${candidate.rect.width},${candidate.rect.height}|h${candidate.halo}`;
+      const bandFor = (tile, prefix, scope) => {
+        if (!keepBand(prefix)) return null;
+        const key = bandTileKey(prefix, tile);
+        const band = this.detailBandTile(key, tile.rect.width, tile.rect.height, prefix, scope);
+        if (!band.hit) {
           createdDetailBands.set(key, band.texture);
           unsubmittedDetailBands.set(key, band.texture);
         }
+        pinnedDetail.push(key);
         return band;
       };
       const discardDetailBands = (entries) => {
@@ -5170,7 +5206,6 @@
         }
         fill.end();
       }
-      const bandTileKey = (prefix, candidate) => `${prefix}|${candidate.rect.x},${candidate.rect.y},${candidate.rect.width},${candidate.rect.height}|h${candidate.halo}`;
       const intersect = (left, right) => {
         const x0 = Math.max(left.x, right.x);
         const y0 = Math.max(left.y, right.y);
@@ -5179,12 +5214,14 @@
         return x1 > x0 && y1 > y0 ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } : null;
       };
       const assemblePackedHalo = (prefix, targetTile) => {
-        const pieces = plan.tiles.map((candidate) => ({
-          candidate,
-          overlap: intersect(candidate.rect, targetTile.haloRect),
-          entry: this.detailBandTiles.get(bandTileKey(prefix, candidate)),
-        })).filter((piece) => piece.overlap);
-        if (pieces.some((piece) => !piece.entry)) return false;
+        const pieces = [];
+        for (const candidate of plan.tiles) {
+          const overlap = intersect(candidate.rect, targetTile.haloRect);
+          if (!overlap) continue;
+          const entry = this.detailBandTiles.get(bandTileKey(prefix, candidate));
+          if (!entry) return false;
+          pieces.push({ candidate, overlap, entry });
+        }
         pieces.forEach(({ candidate, overlap, entry }) => {
           encoder.copyTextureToTexture(
             { texture: entry.texture, origin: { x: overlap.x - candidate.rect.x, y: overlap.y - candidate.rect.y, z: 0 } },
@@ -5329,15 +5366,14 @@
 
           if (detailActive) {
             if (globalBandReads) {
-              const prefix = `global|${globalInputIdentity}`;
-              const key = bandTileKey(prefix, tile);
-              const packed = bandFor(key, tile, "global");
-              pinnedDetail.push(key);
-              const assembled = packed.hit && assemblePackedHalo(prefix, tile);
+              const prefix = globalPrefix;
+              const packed = bandFor(tile, prefix, "global");
+              const assembled = packed?.hit && assemblePackedHalo(prefix, tile);
               if (!assembled) {
+                this.detailCacheCounters.analysisPasses += 2;
                 pass(scratchView, pipelines.detailHorizontal, bind(baseView, baseView), width, height, 0);
                 pass(detailResultView, pipelines.detailVertical, bind(scratchView, scratchView), width, height, 0);
-                encoder.copyTextureToTexture(
+                if (packed && !packed.hit) encoder.copyTextureToTexture(
                   { texture: graph.detailResultTexture, origin: { x: tile.rect.x - tile.haloRect.x, y: tile.rect.y - tile.haloRect.y, z: 0 } },
                   { texture: packed.texture },
                   { width: tile.rect.width, height: tile.rect.height, depthOrArrayLayers: 1 },
@@ -5367,17 +5403,16 @@
               let packedBandsView = finishView;
               if (localBandReads[localIndex]) {
                 packedBandsView = detailResultView;
-                const prefix = tiledLocalState[localIndex].detailPrefix;
-                const key = bandTileKey(prefix, tile);
-                const packed = bandFor(key, tile, "local");
-                pinnedDetail.push(key);
-                const assembled = packed.hit && assemblePackedHalo(prefix, tile);
+                const prefix = localPrefixes[localIndex];
+                const packed = bandFor(tile, prefix, "local");
+                const assembled = packed?.hit && assemblePackedHalo(prefix, tile);
                 if (!assembled) {
+                  this.detailCacheCounters.analysisPasses += 2;
                   pass(scratchView, pipelines.localDetailHorizontal,
                     bind(finishView, finishView, finishView, localBinding), width, height, 0);
                   pass(detailResultView, pipelines.localDetailVertical,
                     bind(scratchView, scratchView, scratchView, localBinding), width, height, 0);
-                  encoder.copyTextureToTexture(
+                  if (packed && !packed.hit) encoder.copyTextureToTexture(
                     { texture: graph.detailResultTexture, origin: { x: tile.rect.x - tile.haloRect.x, y: tile.rect.y - tile.haloRect.y, z: 0 } },
                     { texture: packed.texture },
                     { width: tile.rect.width, height: tile.rect.height, depthOrArrayLayers: 1 },
@@ -5609,6 +5644,16 @@
           if (peakTarget) peakTarget.busy = false;
         }
         if (validationScopeOpen) validationError = await this.device.popErrorScope();
+        if (cancelled) {
+          // Only already-submitted, valid additions to the current picture's
+          // cohort are warm. A superseded input must not accumulate bands.
+          for (const [key, texture] of createdDetailBands) {
+            const entry = this.detailBandTiles.get(key);
+            if (entry?.texture === texture && (validationError || !this.presentedDetailPrefixes.has(entry.prefix))) {
+              this.evictGpuCacheEntry("detail-band-tile", key);
+            }
+          }
+        }
       }
       if (encodeError) {
         discardDetailBands(createdDetailBands);
@@ -5628,11 +5673,12 @@
       for (const entry of newLensGlowTiles.values()) entry.ready = true;
       newLensGlowTiles.clear();
       if (viewerTiles) {
+        this.retainPresentedDetailBands(detailPrefixes);
         const keptDenoise = denoiseActive && !options.fineGrainReduced
           ? reusedTiles.map(tile => denoiseTileKey(tile.haloRect)).filter(Boolean) : [];
         this.retainPresentedTiles(pinnedMasks, [...denoiseTilesUsed, ...keptDenoise], lensTileFrameKey);
       }
-      if (!measureOnly) {
+      if (viewerTiles) {
         // What the canvas now shows. A later ROI pass of this exact size and
         // identity may keep it and process only its foreground tiles.
         this.lastPresentedFrame = {
@@ -5644,6 +5690,8 @@
           width: proxy.width,
           height: proxy.height,
           execution: "tiled",
+          tier: options.tier,
+          sourceRegion: proxy.region,
           longEdge: proxy.longEdge,
           format: surface.format,
           // A retained pass that wants a region source needs this pass's
@@ -5693,7 +5741,8 @@
           identity: proxy.identity,
         };
       }
-      const detailCacheBytes = this.trimDetailBandTiles(pinnedDetail);
+      const detailCacheBytes = viewerTiles ? this.trimDetailBandTiles(pinnedDetail)
+        : [...this.detailBandTiles.values()].reduce((bytes, entry) => bytes + entry.byteSize, 0);
       const maskCacheBytes = this.trimMaskTiles(pinnedMasks);
       const denoiseTileCacheBytes = this.trimDenoiseTiles(denoiseTilesUsed);
       const durationMs = performance.now() - startedAt;
@@ -6293,6 +6342,9 @@
           action: sourceOptions?.action,
           originalSource: sourceOptions?.originalSource,
           gradePreview: sourceOptions?.gradePreview,
+          tier: sourceOptions?.tier,
+          backgroundUnderlayer,
+          auxiliaryFrame: sourceOptions?.measureOnly,
           detailCurveSignatures: detailActive || localDetailActive ? this.detailCurveSignatures(lane, activeLocals) : null,
           lensGlowRecipe: sourceOptions?.gradePreview ? adjustments : null,
           requestSignal: coarseFetchSignal,
@@ -6728,6 +6780,7 @@
       if ((canvas === this.canvas || sourceOptions?.boundedPresentation)
         && !sourceOptions?.measureOnly && !sourceOptions?.delivery && !backgroundUnderlayer && !sourceOptions?.underlayerOnly) {
         this.retainPresentedTiles();
+        this.retainPresentedDetailBands();
         this.setLensGlowTileFrameKey(null);
       }
       if (lensGlowKey) intermediate.lensGlowKey = lensGlowKey;
@@ -6751,6 +6804,8 @@
         width: proxy.width,
         height: proxy.height,
         execution: "direct",
+        tier: sourceOptions?.tier,
+        sourceRegion: proxy.region,
         longEdge: proxy.longEdge,
         sourceIdentity: proxy.sourceIdentity,
         workingSpace: proxy.workingSpace,
@@ -7496,16 +7551,16 @@
       const presentation = this.presentationTarget;
       const evictedByKind = {};
       const requested = before.requested_bytes;
-      const appAlreadyOver = previewPreflight && before.app_ram_bytes > before.app_budget_bytes;
-      if (!appAlreadyOver && requested != null && HDRGrainRoute.headroom(before) >= requested) return false;
-      const protectActive = requested == null
-        && before.pressure_level !== "critical" && this.grainReclaimPressure !== "critical";
+      const overAppBytes = Math.max(0, (before.app_ram_bytes ?? 0) - (before.app_budget_bytes ?? Infinity));
+      if (!overAppBytes && requested != null && HDRGrainRoute.headroom(before) >= requested) return false;
+      const critical = before.pressure_level === "critical" || this.grainReclaimPressure === "critical";
+      const canReclaimActive = requested != null || critical;
       const activeGrainSelector = selector?.selected === "resolved" && selector.cache?.grain?.gpu ? selector : null;
       const activeClean = activeGrainSelector?.controls?.method === "clean_grain";
       const reducedKey = activeGrainSelector?.original ? this.reducedGrainKey(selector.original, selector) : null;
       // An ordinary eye-off comparison parks one committed Clean Grain Fit
       // picture. Real admission requests and critical pressure can evict it.
-      const parkedClean = protectActive && selector?.selected === "original"
+      const parkedClean = selector?.selected === "original"
         && selector.cache?.grain?.gpu && selector.controls?.method === "clean_grain";
       const parkedCurrent = parkedClean && selector.original ? this.reducedGrainKey(selector.original, selector) : null;
       const parkedKey = parkedClean && (this.fineGrainReduced?.has(parkedCurrent) ? parkedCurrent
@@ -7517,43 +7572,79 @@
       // critical pressure can still take it, and the existing three-entry
       // limit and byte cap continue to apply.
       const otherLane = visible?.lane === "sdr" ? "hdr" : "sdr";
-      const alternateKey = protectActive && activeClean && visible
+      const alternateKey = activeClean && visible
         ? [...(this.fineGrainReduced || [])].findLast(([, entry]) => entry.sourceLanes?.has(otherLane)
           && entry.sessionId === visible.sessionId && entry.geometrySignature === visible.geometrySignature)?.[0] : null;
       const activeGlow = this.lensGlowTileFrameKey && this.lensGlowTileFrameKey === this.presentedLensGlowTileFrameKey;
-      const entries = [], activeGrain = [], presentedMasks = [];
-      for (const entry of allocator?.entries.values() || []) {
-        if (entry.kind === "mask-tile" && this.presentedMaskKeys?.has(entry.key)) presentedMasks.push(entry);
-        else if (entry.kind === "grain-preview-layer" || (entry.kind === "fine-grain-reduced" && (entry.key === reducedKey || entry.key === parkedKey || entry.key === alternateKey || (activeClean
-          && this.fineGrainReduced?.get(entry.key)?.sourceFrame
-          && entry.key === this.reducedGrainKey(this.fineGrainReduced.get(entry.key).sourceFrame, selector))))
-          || (entry.kind === "denoise-tile" && this.presentedDenoiseTileKeys?.has(entry.key))
-          || (entry.kind === "lens-glow-tile" && activeGlow)) activeGrain.push(entry);
-        else entries.push(entry);
+      const currentSource = (proxy) => Boolean(visible) && proxy.sessionId === visible.sessionId
+        && proxy.lane === visible.lane && proxy.geometrySignature === visible.geometrySignature
+        && proxy.sourceIdentity === visible.sourceIdentity;
+      const fit = this.canvas?.hdrWholeFrame;
+      const fitEdge = fit?.sessionId === visible?.sessionId && fit?.lane === visible?.lane
+        && fit?.geometrySignature === visible?.geometrySignature ? (fit?.edge || 1600) : 1600;
+      let fitKey = null, fitDistance = Infinity;
+      for (const [key, proxy] of proxies) {
+        if (currentSource(proxy) && !proxy.region && !String(proxy.identity || key).includes(":analysis:")
+          && proxy.byteSize <= 32 * 1024 * 1024) {
+          const distance = Math.abs(proxy.longEdge - fitEdge);
+          if (distance <= fitDistance) {
+            fitKey = key;
+            fitDistance = distance;
+          }
+        }
       }
-      if (!protectActive) entries.push(...activeGrain);
-      if (requested != null) entries.push(...presentedMasks);
-      for (const entry of entries) {
-        if (entry.pins || !entry.evict || !reclaimable.has(entry.kind)
-            || (busy && !previewPreflight && entry.kind !== "source-proxy" && entry.kind !== "mask-tile")) continue;
-        if (entry.kind === "source-proxy") {
-          const proxy = proxies.get(entry.key);
-          if (this.proxyInflight.size || !proxy || proxy === selector?.original || (proxy.lane === visible?.lane
-              && proxy.longEdge === visible.longEdge && proxy.geometrySignature === visible.geometrySignature)) continue;
+      const tiers = [[], [], []];
+      const detailBands = new Map(this.detailBandTiles);
+      for (const entry of allocator?.entries.values() || []) {
+        const { key, kind } = entry;
+        if (entry.pins || !entry.evict || !reclaimable.has(kind)
+            || (busy && !previewPreflight && kind !== "source-proxy" && kind !== "mask-tile")) continue;
+        let tier = 0;
+        if (kind === "source-proxy") {
+          const proxy = proxies.get(key);
+          if (this.proxyInflight.size || !proxy || proxy === selector?.original) continue;
+          const analysis = String(proxy.identity || key).includes(":analysis:");
+          if (!analysis && currentSource(proxy) && proxy.longEdge === visible.longEdge
+            && proxy.region === visible.sourceRegion) continue;
+          const liveScope = currentSource(proxy) && String(proxy.identity || key).endsWith(":analysis:live-scope");
+          if (liveScope && this.liveScopeFlight) continue;
+          if (key === fitKey || (liveScope && visible.tier === "interactive")) tier = 2;
+          else if (visible && proxy.sessionId === visible.sessionId && (currentSource(proxy) || proxy.lane !== visible.lane)) tier = 1;
+        } else if (kind === "detail-band-tile") {
+          if (this.presentedDetailPrefixes.has(detailBands.get(key)?.prefix)) tier = 2;
+        } else if (kind === "fine-grain-reduced") {
+          const frame = this.fineGrainReduced?.get(key)?.sourceFrame;
+          if (key === reducedKey || key === parkedKey || key === alternateKey
+            || (activeClean && frame && key === this.reducedGrainKey(frame, selector))) tier = 2;
+          else tier = 1;
+        } else if ((kind === "denoise-tile" && this.presentedDenoiseTileKeys?.has(key))
+          || (kind === "mask-tile" && this.presentedMaskKeys?.has(key))
+          || (kind === "lens-glow-tile" && activeGlow)) tier = 2;
+        else if (kind === "scene-luminance" || kind === "grain-preview-layer") tier = 1;
+        tiers[tier].push(entry);
+      }
+      // The app census does not change while we retire textures. Use released
+      // bytes to estimate the shortfall, then let admission get a fresh census.
+      const requestedAppBytes = requested != null
+        ? Math.max(0, requested - (before.app_headroom_bytes ?? Infinity)) : 0;
+      const appTarget = overAppBytes + (overAppBytes ? (requested || 0) : requestedAppBytes);
+      const gpuTarget = requested != null && !previewPreflight
+        ? Math.max(0, requested + Math.max(before.resident_bytes, before.allocator_bytes)
+          - before.reservation_limit_bytes) : 0;
+      const target = Math.max(appTarget, gpuTarget);
+      const alreadyRetiring = this.pendingGpuRetireBytes;
+      reclaim: for (const [tier, entries] of tiers.entries()) {
+        if (tier === 2 && !canReclaimActive) break;
+        for (const entry of entries) {
+          if (busy && !previewPreflight) this.evictGpuCacheEntry(entry.kind, entry.key, true);
+          else entry.evict();
+          allocator.unregister(entry);
+          count++;
+          released += entry.bytes;
+          evictedByKind[entry.kind] = (evictedByKind[entry.kind] || 0) + entry.bytes;
+          if (target > 0 && released >= appTarget && released + alreadyRetiring >= gpuTarget) break reclaim;
         }
-        if (busy && !previewPreflight) this.evictGpuCacheEntry(entry.kind, entry.key, true);
-        else entry.evict();
-        allocator.unregister(entry);
-        count++;
-        released += entry.bytes;
-        evictedByKind[entry.kind] = (evictedByKind[entry.kind] || 0) + entry.bytes;
-        if (!appAlreadyOver && requested != null) {
-          const projected = this.grainMemorySnapshot();
-          const retiring = this.pendingGpuRetireBytes;
-          projected.resident_bytes = Math.max(0, projected.resident_bytes - retiring);
-          projected.allocator_bytes = Math.max(0, projected.allocator_bytes - retiring);
-          if (HDRGrainRoute.headroom(projected) >= requested) break;
-        }
+        if (!canReclaimActive && target === 0 && released > 0) break;
       }
       this.grainEvent?.("grain_eviction", count ? "gpu" : "refused",
         count ? "rebuildable_cache_released" : "no_reclaimable_resources", context, {

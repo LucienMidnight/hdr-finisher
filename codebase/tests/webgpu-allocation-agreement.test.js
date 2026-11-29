@@ -326,6 +326,22 @@ test("every cache map registers through the allocator, so a set is an allocation
   assert.equal(preview.gpuAllocator.snapshot().byKind["mask-tile"], undefined);
 });
 
+test("a Detail band hit refreshes cache order without re-registering its texture", () => {
+  const { preview, ledger } = createPreview();
+  const band = cacheTexture(preview, 16, 16);
+  preview.detailBandTiles.set("older", band);
+  preview.detailBandTiles.set("newer", cacheTexture(preview, 16, 16));
+  const registration = band.allocatorEntry;
+  preview.gpuAllocator.pin(registration);
+  const before = ledger.liveBytes;
+  assert.equal(preview.detailBandTile("older", 16, 16, "global", "global").hit, true);
+  assert.deepEqual([...preview.detailBandTiles.keys()], ["newer", "older"]);
+  assert.equal(band.allocatorEntry, registration);
+  assert.equal([...preview.gpuAllocator.entries.values()].at(-1), registration);
+  assert.equal(registration.pins, 1);
+  assert.equal(preview.gpuAllocator.usedBytes(), before);
+});
+
 test("luminance refinement scratch growth and release update registered device bytes", () => {
   const { preview, ledger } = createPreview();
   const entry = cacheTexture(preview, 32, 16);

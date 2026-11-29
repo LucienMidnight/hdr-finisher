@@ -419,12 +419,52 @@ test("idle pressure keeps active Grain and Mist work until a real allocation or 
   renderer.memoryBudgetBytes = () => 1000;
 
   renderer.acceptGrainMemorySample({ unifiedMemory: false, pressure: "moderate", grainReclaim: true });
-  assert.deepEqual(destroyed, ["offscreen", "previous"]);
+  assert.deepEqual(destroyed, ["offscreen"]);
   assert.equal(renderer.reclaimGrainResources(renderer.grainMemorySnapshot(450)), true);
   assert.deepEqual(destroyed, ["offscreen", "previous", reduced]);
 
   renderer.acceptGrainMemorySample({ unifiedMemory: false, pressure: "critical", grainReclaim: true });
   assert.deepEqual(destroyed, ["offscreen", "previous", reduced, "visible", "mist"]);
+});
+
+test("app ceiling reclaim stops at its shortfall and preserves Fit and visible Denoise", () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) {
+    vm.runInContext(frontendSource(name), context);
+  }
+  const renderer = new context.window.HDRWebGPUPreview({ hdrWholeFrame: {
+    sessionId: "photo", lane: "hdr", edge: 1300, geometrySignature: "{}",
+  } });
+  renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 1000 });
+  renderer.memoryBudgetBytes = () => 1000;
+  mockGpuMemorySnapshot(renderer, () => renderer.gpuAllocator.usedBytes() - renderer.pendingGpuRetireBytes);
+  const source = { sessionId: "photo", lane: "hdr", geometrySignature: "{}", sourceIdentity: "source" };
+  const destroyed = [];
+  function put(cache, key, extra) {
+    cache.set(key, { ...extra, byteSize: 100, texture: { destroy: () => destroyed.push(key) } });
+  }
+  const region = {};
+  renderer.lastPresentedFrame = { ...source, longEdge: 8000, sourceRegion: region, tier: "interactive" };
+  put(renderer.denoiseTiles, "active-denoise", {});
+  put(renderer.proxies, "fit-nearest", { ...source, longEdge: 1300 });
+  put(renderer.proxies, "active-region", { ...source, longEdge: 8000, region });
+  put(renderer.proxies, "fit-extra", { ...source, longEdge: 1600 });
+  put(renderer.proxies, "photo:analysis:live-scope", { ...source, longEdge: 500 });
+  put(renderer.proxies, "stale", { ...source, sessionId: "old", longEdge: 1300 });
+  put(renderer.denoiseTiles, "offscreen-denoise", {});
+  renderer.retainPresentedTiles([], ["active-denoise"]);
+
+  const snapshot = (over, requested_bytes = null, pressure_level = "moderate") => ({
+    ...renderer.grainMemorySnapshot(requested_bytes), app_ram_bytes: 1000 + over, app_budget_bytes: 1000, pressure_level,
+  });
+  assert.equal(renderer.reclaimGrainResources(snapshot(80)), true);
+  assert.deepEqual(destroyed, ["stale"]);
+  assert.equal(renderer.reclaimGrainResources(snapshot(100, 75), null, false, true), true);
+  assert.deepEqual(destroyed, ["stale", "offscreen-denoise", "fit-extra"]);
+  assert.equal(renderer.reclaimGrainResources(snapshot(0)), false);
+  assert.equal(renderer.reclaimGrainResources(snapshot(50, null, "critical")), true);
+  assert.deepEqual(destroyed, ["stale", "offscreen-denoise", "fit-extra", "active-denoise"]);
+  assert.ok(renderer.proxies.has("fit-nearest") && renderer.proxies.has("active-region"));
 });
 
 test("Clean Grain's Fit result survives moderate pressure after the original proxy is retired", () => {
