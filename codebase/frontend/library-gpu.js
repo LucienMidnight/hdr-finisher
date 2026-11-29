@@ -86,7 +86,7 @@ class HDRLibraryGPU extends HDRWebGPUPreview {
     return super.warmDenoiseModel(...args);
   }
   async fetchDenoiseModel(url) {
-    await window.HDRLibraryGrants?.waitForGrade(this.librarySignal);
+    await this.pauseForGrade();
     return this.libraryMeta?.fullscreen ? libraryDenoiseModel(url,this.libraryMeta,()=>super.fetchDenoiseModel(url)) : super.fetchDenoiseModel(url);
   }
   async reportDeliveryActivity(active) {
@@ -205,13 +205,25 @@ class HDRLibraryGPU extends HDRWebGPUPreview {
     await this.prepareLibraryDraw();
     return super.renderTiledTo(...args);
   }
-  async prepareLibraryPipelines(format, names, beforeNext = async()=>{}) {
+  // Grade's first picture waits for every Library reservation to be released,
+  // so a draw that holds one must give it up instead of waiting for Grade.
+  async pauseForGrade() {
+    if (this.libraryLease && window.HDRLibraryGrants?.gradeOpening?.())
+      throw Object.assign(Error("Library draw yielded to a photo opening in Grade."),{libraryYield:true});
+    await window.HDRLibraryGrants?.waitForGrade(this.librarySignal);
+  }
+  async prepareLibraryPipelines(format, names, beforeNext = null) {
     const pipelines=this.pipelineFor(format);
     const tokens = this.libraryPipelineTokens?.get(format);
     if (!tokens) return;
     for (const name of names || Object.keys(tokens)) {
-      await window.HDRLibraryGrants?.waitForGrade(this.librarySignal);
-      await beforeNext();
+      // A built pipeline has nothing to pause for.
+      if (!tokens[name] || tokens[name].pipeline) continue;
+      // Idle warm-up holds no reservation, even beside a draw that does.
+      if (beforeNext) {
+        await window.HDRLibraryGrants?.waitForGrade(this.librarySignal);
+        await beforeNext();
+      } else await this.pauseForGrade();
       if(this.pipelines.get(format)!==pipelines)return;
       const token=tokens[name];
       if (!token || token.pipeline) continue;
@@ -423,7 +435,7 @@ const HDRLibraryPictureFactory = (quick = false) => {
     const queued = performance.now();
     foreground++;
     const originalCurrent = isCurrent, originalSignal = signal;
-    const render = async (shared = originalSignal) => {
+    const attempt = async shared => {
       signal = shared === originalSignal ? originalSignal : AbortSignal.any([originalSignal,shared]);
       isCurrent = () => !signal.aborted && originalCurrent();
       if (signal.aborted || !isCurrent()) return;
@@ -448,6 +460,12 @@ const HDRLibraryPictureFactory = (quick = false) => {
       const adjustments = structuredClone(meta.adjustments);
       const started = performance.now();
       const native = meta.edge === 100000 && gpu.liveMode;
+      // Compile before reserving memory: compilation pauses for Grade.
+      if (meta.route === "library-live") {
+        if (!quick && meta.edge === 2560) await prepareScreen(hdr);
+        await gpu.prepareLibraryDraw();
+        if (signal.aborted || !isCurrent()) return;
+      }
       const leasing = performance.now();
       const lease = meta.route === "library-live" ? await HDRLibraryScenes.lease(meta, signal, native) : null;
       window.HDRLibraryTrace?.mark(meta.trace,"picture_lease_wait",leasing,{...window.HDRLibraryPictureLog?.(meta),key:meta.key});
@@ -455,8 +473,9 @@ const HDRLibraryPictureFactory = (quick = false) => {
       const rendering = performance.now();
       gpu.libraryFetchMs = 0; gpu.libraryUploadMs = 0;
       const previousBudget = gpu.deliveryBudgetBytes;
+      if (lease) gpu.libraryLease = lease;
       try {
-      if (!quick && meta.edge === 2560) await prepareScreen(hdr);
+      if (!lease && !quick && meta.edge === 2560) await prepareScreen(hdr);
       if (gpu.liveMode && gpu.sessionId !== meta.key) gpu.resetSession(meta.key);
       const lane = hdr ? "hdr" : "sdr", denoise = meta.denoise?.[lane];
       const identity = lane === "sdr" && adjustments.sdr?.use_authored_base && meta.has_reference ? "authored-sdr" : "source";
@@ -513,7 +532,11 @@ const HDRLibraryPictureFactory = (quick = false) => {
           await fetch(`${grain.url}/${grain.token}`, {method:"DELETE"}).catch(()=>{});
         }
         if (native) { gpu.deliveryBudgetBytes = previousBudget; gpu.gpuAllocator?.setBudget(gpu.memoryBudgetBytes()); }
-        if (lease) { if (native) gpu.resetSession(null); await lease.release(); }
+        if (lease) {
+          if (gpu.libraryLease === lease) gpu.libraryLease = null;
+          if (native) gpu.resetSession(null);
+          await lease.release();
+        }
       }
       if (signal.aborted || !isCurrent()) return;
       if (!result?.rendered && result?.execution !== "direct") throw new Error("The Library preview could not be drawn: " + (result?.reason || refusal || "render refused"));
@@ -532,6 +555,17 @@ const HDRLibraryPictureFactory = (quick = false) => {
       if (meta.route === "library-live" && !meta.fullscreen)
         HDRLibraryScenes.save(meta);
       return result;
+    };
+    const render = async (shared = originalSignal) => {
+      for (;;) {
+        try { return await attempt(shared); }
+        catch (error) {
+          // A save from Grade draws its thumbnail once and has no caller to
+          // retry it. Other draws keep their own retry.
+          if (!meta.handoff || !error.libraryYield || signal.aborted || !isCurrent()) throw error;
+          await new Promise(resolve => setTimeout(resolve,50));
+        }
+      }
     };
     const priority = typeof meta.draw_priority === "function" ? meta.draw_priority() : meta.draw_priority ?? 10;
     const logLabels = {edge:meta.edge,log_view:meta.trace?.view || meta.log_view,log_step:meta.log_step};

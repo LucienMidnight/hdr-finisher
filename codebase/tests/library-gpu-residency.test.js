@@ -90,3 +90,45 @@ test('ordinary Library draws do not leave a Grade activity timer running',async(
  assert.deepEqual(drawn,['one']);
  assert.equal(timers.size,0);
 });
+
+for (const where of ['a pipeline', 'the Denoise model']) test(`a photo opening in Grade gets the reservation back from a draw waiting on ${where}`,async()=>{
+ let opening=false,held=0,leases=0,waitedHolding=false;
+ const drawn=[];
+ class Base {
+  constructor(){this.surfaceKeys=new Map();this.pipelines=new Map();this.proxies=new Map();}
+  setDetectedVideoMemory(){}
+  memoryBudgetBytes(){return 1024;}
+  async initialize(){this.available=true;this.device={createRenderPipelineAsync:async()=>({})};return true;}
+  pipelineFor(format,factory){return factory?{base:factory({})}:this.pipelines.get(format);}
+  resetSession(id){this.sessionId=id;}
+  async fetchDenoiseModel(){return {};}
+  async renderTo(canvas,key){
+   // The real renderer prepares pipelines again and reads the Denoise model here.
+   if(where==='a pipeline'&&leases===1)Object.assign(this.libraryPipelineTokens.get('rgba16float').base,{pipeline:null,pending:null});
+   if(where==='a pipeline')await this.prepareLibraryPipelines('rgba16float');
+   else await this.fetchDenoiseModel('model');
+   drawn.push(key);this.surfaceKeys.set(canvas,key);return {rendered:true};
+  }
+  async waitForSubmittedWork(){}
+ }
+ const context=vm.createContext({document:{createElement:()=>({})},performance,structuredClone,setTimeout,AbortSignal,
+  navigator:{gpu:{getPreferredCanvasFormat:()=>'rgba16float'}},HDRWebGPUPreview:Base,HDRLibraryStopwatch:()=>{},sampleCurvePoints:()=>{},
+  HDRLibraryScreenPreviews:{capture:async()=>{}},
+  HDRLibrarySceneScheduler:require('../frontend/library-scene-scheduler'),
+  HDRLibraryGrants:{gradeOpening:()=>opening,waitForGrade:async()=>{
+   if(opening&&held)waitedHolding=true;
+   // Grade presents, ending its opening, only once no reservation is held.
+   for(let i=0;opening&&i<40;i++)await new Promise(r=>setTimeout(r,5));
+   if(opening)throw Error('deadlock');
+  }},
+  HDRLibraryScenes:{draw:(task,signal)=>task(signal),quickDraw:(task,signal)=>task(signal),save(){},
+   lease:async()=>{held++;if(++leases===1)opening=true;
+    return {bytes:1,check:async()=>{},release:async()=>{held--;opening=false;}};}}});
+ context.window=context;
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../frontend/library-gpu.js'),'utf8'),context);
+ await context.HDRLibraryPictures.show({path:'photo',key:'one',edge:640,route:'library-live',handoff:true,adjustments:{}, width:240,height:160},
+  {dataset:{}},new AbortController().signal,()=>true);
+ assert.equal(waitedHolding,false);
+ assert.deepEqual(drawn,['one'],'the Grade hand-off thumbnail is still drawn');
+ assert.equal(leases,2);assert.equal(held,0);
+});
