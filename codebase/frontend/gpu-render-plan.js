@@ -75,6 +75,16 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
     return longEdge >= 2048 ? 2 : 1;
   }
 
+  // Live scopes render their own bounded source. They do not read the
+  // foreground tile grid. Explicit measurements and settled frames still
+  // read it, as do interactive previews with Highlight Compression on.
+  function skipInteractiveTilePeak(pictureRegion, params, options) {
+    return Boolean(pictureRegion && options.tier === "interactive"
+      && !options.measureOnly && !options.delivery && !options.analysisPatch
+      && !options.neutralPaperAnchor && !options.peakReadback
+      && !options.requireTilePeak && params[GPU_PARAMS.HIGHLIGHT_MODE] === 0);
+  }
+
   function graphScaleContract() {
     const module = (typeof window !== "undefined" && window.HDRGraphScale) || null;
     if (!module) {

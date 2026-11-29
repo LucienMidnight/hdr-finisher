@@ -775,3 +775,20 @@ test('a failed stock never draws a stock-less frame as exact and a later request
     delete context.window.HDRFilmStocks;
   }
 });
+
+test('only an unmeasured interactive picture with highlights off skips the tile grid', () => {
+  const skip = vm.runInContext('skipInteractiveTilePeak', context);
+  const params = new Float32Array(HDRGpuParamLayout.count);
+  const picture = { x: 1, y: 2, width: 3, height: 4 };
+  const options = { tier: 'interactive' };
+  assert.equal(skip(picture, params, options), true);
+  assert.equal(skip(null, params, options), false);
+  assert.equal(skip(picture, params, { tier: 'settled' }), false);
+  for (const consumer of ['measureOnly', 'delivery', 'analysisPatch', 'neutralPaperAnchor', 'peakReadback', 'requireTilePeak']) {
+    assert.equal(skip(picture, params, { ...options, [consumer]: true }), false, consumer);
+  }
+  for (const mode of [-1, 1, 2, 3, 4]) {
+    params[indices.HIGHLIGHT_MODE] = mode;
+    assert.equal(skip(picture, params, options), false, mode);
+  }
+});

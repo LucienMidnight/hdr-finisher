@@ -4982,7 +4982,8 @@
         this.device.queue.writeBuffer(floatPeakResult,0,new Uint32Array(1+PEAK_HISTOGRAM_BINS));
         localBuffers.push({buffer:floatPeakResult});
       }
-      const peakTarget = noiseView || floatPeak ? null : this.ensureScopePeakTarget();
+      const skipTilePeak = skipInteractiveTilePeak(pictureRegion, params, options);
+      const peakTarget = noiseView || floatPeak || skipTilePeak ? null : this.ensureScopePeakTarget();
       const peakView = peakTarget?.texture.createView() || null;
       // At the centre of a Texture amount drag the only reader may be
       // momentarily off. Keep the previous bands warm if the input still agrees.
@@ -5728,6 +5729,10 @@
       if (peakTarget) {
         if (processedTiles > 0) measuredPeak = await this.readScopePeak(peakTarget);
         else peakTarget.busy = false;
+      } else if (skipTilePeak && !noiseView && processedTiles > 0) {
+        // Preserve the readback's queue backpressure without copying or
+        // mapping a result with no consumer.
+        await this.waitForSubmittedWork();
       }
       if (measuredPeak !== null && !measureOnly) {
         this.exactScopePeak = {
@@ -6364,6 +6369,7 @@
           allowPlaceholder: true,
           panPass: sourceOptions?.panPass,
           boundedPresentation: sourceOptions?.boundedPresentation,
+          requireTilePeak: sourceOptions?.requireTilePeak,
           primeDenoiseTiles: sourceOptions?.gradePreview && sourceOptions.boundedPresentation && sourceOptions.viewport
             && sourceOptions.tier !== "interactive" && !sourceOptions.coarse && !sourceOptions.roiCatchUp,
           underlayerOnly: sourceOptions?.underlayerOnly,
