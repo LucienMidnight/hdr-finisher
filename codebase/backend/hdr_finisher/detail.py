@@ -108,7 +108,14 @@ def _finish_detail(image, log_luma, detail, diagonal, source_pixel_scale, read_b
         # bounded where the local range is itself large, so a specular edge
         # cannot be sharpened into a value the picture never contained.
         allowance = np.minimum(np.float32(0.12) * (local_max - local_min), _SHARPEN_HALO_ALLOWANCE_EV)
-        adjusted = np.clip(sharpened, local_min - allowance, local_max + allowance)
+        # Limit only Sharpen's contribution. An already adjusted sample may
+        # move toward the fence but must not be snapped back by switching on
+        # Sharpen (including when the threshold suppresses its contribution).
+        local_min -= allowance
+        local_max += allowance
+        np.minimum(local_min, adjusted, out=local_min)
+        np.maximum(local_max, adjusted, out=local_max)
+        adjusted = np.clip(sharpened, local_min, local_max)
         del base, edge, qualification, qualified, sharpened, local_min, local_max, allowance
 
     def finish(part, rows):

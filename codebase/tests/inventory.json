@@ -3217,9 +3217,9 @@
       "suite": "python",
       "area": "detail",
       "purpose": "Checks detail processing behavior and regression contracts.",
-      "test_count": 9,
+      "test_count": 10,
       "seconds": {
-        "windows": 0.4265,
+        "windows": 4.8365,
         "mac": null
       },
       "markers": [],

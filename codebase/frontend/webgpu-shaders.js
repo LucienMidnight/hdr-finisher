@@ -3144,6 +3144,17 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       return vec2f(minimum, maximum);
     }
 
+    fn applyDetailSharpen(coordinate: vec2i, adjusted: f32, edge: f32, amount: f32, threshold: f32) -> f32 {
+      let qualification = select(smoothRange(threshold, threshold + 0.04, abs(edge)), 1.0, threshold <= 0.000001);
+      let correction = edge * qualification * amount;
+      if (correction == 0.0) { return adjusted; }
+      let extrema = detailLocalExtrema(coordinate);
+      let allowance = min(0.12 * (extrema.y - extrema.x), SHARPEN_HALO_ALLOWANCE_EV);
+      // Don't clamp contrast already added by Texture or Clarity. Sharpen
+      // can move it toward the fence, but not farther outside it.
+      return clamp(adjusted + correction, min(adjusted, extrema.x - allowance), max(adjusted, extrema.y + allowance));
+    }
+
     @fragment fn detailHorizontalFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let dimensions = vec2u(validTileDimensions());
       let coordinate = clamp(vec2i(input.position.xy), vec2i(0), vec2i(dimensions) - vec2i(1));
@@ -3185,11 +3196,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       }
       if (p[${GPU_PARAMS.SHARPEN_AMOUNT}] > 0.000001) {
         let edge = logY - (blurred.w + blurred.z);
-        let qualification = select(smoothRange(p[${GPU_PARAMS.SHARPEN_THRESHOLD}], p[${GPU_PARAMS.SHARPEN_THRESHOLD}] + 0.04, abs(edge)), 1.0, p[${GPU_PARAMS.SHARPEN_THRESHOLD}] <= 0.000001);
-        let qualified = edge * qualification;
-        let extrema = detailLocalExtrema(coordinate);
-        let allowance = min(0.12 * (extrema.y - extrema.x), SHARPEN_HALO_ALLOWANCE_EV);
-        adjusted = clamp(adjusted + qualified * p[${GPU_PARAMS.SHARPEN_AMOUNT}], extrema.x - allowance, extrema.y + allowance);
+        adjusted = applyDetailSharpen(coordinate, adjusted, edge, p[${GPU_PARAMS.SHARPEN_AMOUNT}], p[${GPU_PARAMS.SHARPEN_THRESHOLD}]);
       }
       let delta = clamp(adjusted - logY, -16.0, 16.0);
       if (abs(delta) <= 0.0000001) { return vec4f(source, 1.0); }
@@ -3250,11 +3257,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       }
       if (p[${MASK_PARAMS.LOCAL.SHARPEN_AMOUNT}] > 0.000001) {
         let edge = logY - (blurred.w + blurred.z);
-        let qualification = select(smoothRange(p[${MASK_PARAMS.LOCAL.SHARPEN_THRESHOLD}], p[${MASK_PARAMS.LOCAL.SHARPEN_THRESHOLD}] + 0.04, abs(edge)), 1.0, p[${MASK_PARAMS.LOCAL.SHARPEN_THRESHOLD}] <= 0.000001);
-        let qualified = edge * qualification;
-        let extrema = detailLocalExtrema(coordinate);
-        let allowance = min(0.12 * (extrema.y - extrema.x), SHARPEN_HALO_ALLOWANCE_EV);
-        adjusted = clamp(adjusted + qualified * p[${MASK_PARAMS.LOCAL.SHARPEN_AMOUNT}], extrema.x - allowance, extrema.y + allowance);
+        adjusted = applyDetailSharpen(coordinate, adjusted, edge, p[${MASK_PARAMS.LOCAL.SHARPEN_AMOUNT}], p[${MASK_PARAMS.LOCAL.SHARPEN_THRESHOLD}]);
       }
       let delta = clamp(adjusted - logY, -16.0, 16.0);
       if (abs(delta) <= 0.0000001) { return vec4f(source, 1.0); }

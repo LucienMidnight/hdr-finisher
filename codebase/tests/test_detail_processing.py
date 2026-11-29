@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from backend.hdr_finisher.detail import apply_detail
+from backend.hdr_finisher.denoise_adaptive import AdaptiveControls, AdaptiveNoiseModel, resolve_adaptive
+from backend.hdr_finisher.delivery_frames import DeliveryFrame
+from backend.hdr_finisher.detail import apply_detail, apply_detail_to_frame
 from backend.hdr_finisher.models import DetailAdjustments, PreviewKind
 
 
@@ -37,6 +39,49 @@ def test_sharpen_amount_is_continuous_and_increases_edge_energy() -> None:
 
     assert 0.0 < changes[0] < changes[1] < changes[2]
     assert _horizontal_gradient(results[-1]) > _horizontal_gradient(image)
+
+
+def test_sharpen_limits_only_its_own_contrast_in_preview_and_delivery(tmp_path) -> None:
+    for scale, size in ((0.5, 192), (1.0, 384)):
+        y, x = np.mgrid[:size, :size].astype(np.float32) / scale
+        center = size * 0.5 / scale
+        log_luma = 0.36 * np.tanh((x - center + 0.18 * (y - center)) / 2.5)
+        log_luma += 0.15 * np.sin(x * 0.71) * np.cos(y * 0.43)
+        noisy = np.repeat((0.54 * np.exp2(log_luma))[..., None], 3, axis=2)
+        noisy += np.random.default_rng(19).normal(0, 0.002, noisy.shape).astype(np.float32)
+        model = AdaptiveNoiseModel(0.0003, 0.00008, 0, ((1., 0.6, 0.36, 0.21, 0.12),) * 3)
+        clean = resolve_adaptive(noisy, model, AdaptiveControls(method="clean_grain"))
+        assert not np.array_equal(clean, noisy)
+        for source in (noisy, clean):
+            src_frame = DeliveryFrame.spill(tmp_path / "source.rgb", source)
+            dst_frame = DeliveryFrame(tmp_path / "detail.rgb", source.shape)
+            for kind in (PreviewKind.SDR, PreviewKind.HDR):
+                for texture, clarity in ((-32, 61), (-32, 0), (0, 61), (0, 0)):
+                    def grade(amount, threshold=10):
+                        return DetailAdjustments(texture_amount=texture, clarity_amount=clarity,
+                                                 clarity_radius_percent=0.25, sharpen_amount=amount,
+                                                 sharpen_radius_px=0.8, sharpen_threshold=threshold)
+
+                    def draw(amount, threshold=10):
+                        return apply_detail(source, grade(amount, threshold), kind, source_pixel_scale=scale)
+
+                    baseline = draw(0)
+                    # The fixture's sharpen band is below the highest threshold:
+                    # even Amount 200 must leave the other controls bit-exact.
+                    np.testing.assert_array_equal(draw(200, 100), baseline)
+                    near_zero, seven, full = (draw(amount) for amount in (0.0002, 7, 200))
+                    assert _mean_change(baseline, near_zero) < 1e-6
+                    assert _mean_change(baseline, seven) < _mean_change(baseline, full)
+                    if source is noisy:
+                        assert _horizontal_gradient(baseline) < _horizontal_gradient(seven) < _horizontal_gradient(full)
+                    # At Threshold 10 even real edges can be effectively
+                    # gated after Clean Grain. Threshold 0 must respond.
+                    assert _mean_change(baseline, draw(200, 0)) > _mean_change(baseline, full)
+
+                    if texture and clarity:
+                        apply_detail_to_frame(src_frame, dst_frame, grade(200), kind, scale, rows=67)
+                        with dst_frame.map("r") as delivered:
+                            np.testing.assert_array_equal(delivered, full)
 
 
 def test_sharpen_radius_and_threshold_have_independent_effects() -> None:

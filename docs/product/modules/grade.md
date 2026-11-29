@@ -1139,6 +1139,13 @@ working textures, and switching on Texture or Sharpen restores the Global
 bands. At 3072px the before/after GPU renders produced identical preview RGB
 bytes. First-to-fenced render timings are in the performance table.
 
+**November 29 PC fix.** Sharpen's halo guard now limits only the change that
+Sharpen adds. It no longer trims existing Texture or Clarity when Amount
+moves off zero or Threshold blocks the edge. The guard, Threshold and radius
+are unchanged. Threshold 10 can still give a small response on smooth or
+denoised detail. Judge the result at 100% and lower Threshold if the intended
+edges do not respond.
+
 
 
 ## November 14: round 2 fixed chrome and joined dividers

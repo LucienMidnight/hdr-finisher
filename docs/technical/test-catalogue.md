@@ -247,7 +247,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_rawnind.py | Optional result tests: local verified weights only, no download. | 15 | 0.164 | unknown | Conditional skip: candidate.kind != 'bayer'; Conditional skip: not (MODEL_ROOT / f'model_{request.param}.onnx').is_file(); pytest.skip('Bayer camera-RGB gain only'); pytest.skip('Bayer downstream scene-linear colour tail only'); pytest.skip('Bayer sensor convention only'); pytest.skip('Research-only RawNIND model not installed') |
 | tests/test_denoise_speck_cleanup.py | Result-based research tests; no photographs or network weights needed. | 12 | 1.0249 | unknown |  |
 | tests/test_desktop_security.py | Checks desktop security behavior and regression contracts. | 6 | 0.1755 | unknown |  |
-| tests/test_detail_processing.py | Checks detail processing behavior and regression contracts. | 9 | 0.4265 | unknown |  |
+| tests/test_detail_processing.py | Checks detail processing behavior and regression contracts. | 10 | 4.8365 | unknown |  |
 | tests/test_detail_softness_microcontrast.py | Softness and Microcontrast moved from Film Look to Detail (NEXT-01 #2). | 6 | 0.0249 | unknown |  |
 | tests/test_diagnostics.py | Checks diagnostics behavior and regression contracts. | 2 | 0.0357 | unknown |  |
 | tests/test_dng_color.py | Checks dng color behavior and regression contracts. | 16 | 0.0233 | unknown | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
