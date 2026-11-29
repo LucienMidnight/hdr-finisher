@@ -4553,6 +4553,12 @@
       const viewport = viewportRequest.fit ? null : viewportRequest.visible;
       const foregroundRegion = viewport ? viewportRequest.roi : null;
       const pictureRegion = options.boundedPresentation ? viewportRequest.roi : null;
+      const skipTilePeak = skipInteractiveTilePeak(pictureRegion, params, options);
+      const scaleContract = graphScaleContract();
+      // A peak consumer keeps the existing reduction domain, including the
+      // halo. Never infer permission to crop from a failed peak allocation.
+      const cropPasses = skipTilePeak && !noiseView;
+      const filmSupport = cropPasses ? scaleContract.filmPassSupport(proxy.width, proxy.height, params) : null;
       const pictureWidth = pictureRegion?.width || proxy.width;
       const pictureHeight = pictureRegion?.height || proxy.height;
       const spatialGrid = spatialGridScale(proxy.width, proxy.height);
@@ -4865,7 +4871,9 @@
       const clarityChunks = clarityFrame ? clarityFrame.chunks.length : 0;
 
       const alignment = 256;
-      const stride = Math.ceil(params.byteLength / alignment) * alignment;
+      const filmDetailBytes = filmSupport && (filmSupport.scatter || filmSupport.structure)
+        ? window.HDRWebGPUShaders.FILM_DETAIL_REGION_FLOATS * 4 : 0;
+      const stride = Math.ceil((params.byteLength + filmDetailBytes) / alignment) * alignment;
       const compositeStart = plan.tileCount + clarityChunks;
       const required = stride * (compositeStart + (pictureRegion ? foregroundTiles.length : 0));
       const tileParamsDescriptor = {
@@ -4892,6 +4900,7 @@
         slots[base + GPU_PARAMS.FRAME_WIDTH] = proxy.width;
         slots[base + GPU_PARAMS.FRAME_HEIGHT] = proxy.height;
       });
+      const tileWrites = new Map();
       plan.tiles.forEach((tile, index) => {
         const base = index * (stride / 4);
         slots.set(params, base);
@@ -4918,6 +4927,19 @@
       const planIndexOf = new Map(plan.tiles.map((tile, index) => [tile, index]));
       if (pictureRegion) foregroundTiles.forEach((tile, index) => {
         const source = planIndexOf.get(tile) * stride / 4;
+        if (filmSupport) {
+          const { width, height } = tile.haloRect;
+          const core = scaleContract.tilePassRect(tile.rect, tile.haloRect);
+          const visible = scaleContract.intersectPassRect(tile.rect, pictureRegion);
+          const bounds = { x: 0, y: 0, width, height };
+          const film = scaleContract.filmTilePassRects(scaleContract.tilePassRect(visible, tile.haloRect), bounds, filmSupport);
+          tileWrites.set(tile, { core, bounds, film });
+          if (filmDetailBytes) {
+            const { scatter, output } = film;
+            slots.set([scatter.x, scatter.y, scatter.width, scatter.height,
+              output.x, output.y, output.width, output.height], source + params.length);
+          }
+        }
         const destination = (compositeStart + index) * stride / 4;
         slots.copyWithin(destination, source, source + stride / 4);
         slots[destination + GPU_PARAMS.TILE_ORIGIN_X] -= pictureRegion.x;
@@ -4930,6 +4952,10 @@
         options.detailCurveSignatures?.locals,
       );
       const localBandReads = tiledLocalState.map(({ params }) => graphScaleContract().localDetailReadsPackedBands(params));
+      const globalDetailSupport = cropPasses && globalBandReads
+        ? scaleContract.detailPassSupport(proxy.width, proxy.height, params) : null;
+      const localDetailSupports = cropPasses ? tiledLocalState.map(({ params: values }, index) => localBandReads[index]
+        ? scaleContract.detailPassSupport(proxy.width, proxy.height, values, true) : null) : null;
       const localBuffers = activeLocals.map((local, localIndex) => {
         const localStride = Math.ceil(PARAM_COUNT * 4 / alignment) * alignment;
         const buffer = this.device.createBuffer({
@@ -4982,7 +5008,6 @@
         this.device.queue.writeBuffer(floatPeakResult,0,new Uint32Array(1+PEAK_HISTOGRAM_BINS));
         localBuffers.push({buffer:floatPeakResult});
       }
-      const skipTilePeak = skipInteractiveTilePeak(pictureRegion, params, options);
       const peakTarget = noiseView || floatPeak || skipTilePeak ? null : this.ensureScopePeakTarget();
       const peakView = peakTarget?.texture.createView() || null;
       // At the centre of a Texture amount drag the only reader may be
@@ -5173,12 +5198,13 @@
         encoder.copyTextureToTexture({ texture: graph.denoiseResolvedTexture, origin }, { texture: graph.sourceTexture, origin }, extent);
         if (kept) encoder.copyTextureToTexture({ texture: graph.denoiseResolvedTexture, origin }, { texture: kept.texture, origin }, extent);
       };
-      const pass = (view, pipeline, bindGroup, width, height, alpha = 1) => {
+      const pass = (view, pipeline, bindGroup, width, height, alpha = 1, rect = null) => {
         const renderPass = encoder.beginRenderPass({
           colorAttachments: [{ view, clearValue: { r: 0, g: 0, b: 0, a: alpha }, loadOp: "clear", storeOp: "store" }],
         });
         renderPass.setViewport(0, 0, width, height, 0, 1);
-        renderPass.setScissorRect(0, 0, width, height);
+        if (rect) renderPass.setScissorRect(rect.x, rect.y, rect.width, rect.height);
+        else renderPass.setScissorRect(0, 0, width, height);
         renderPass.setPipeline(pipeline);
         renderPass.setBindGroup(0, bindGroup);
         renderPass.draw(3);
@@ -5207,13 +5233,7 @@
         }
         fill.end();
       }
-      const intersect = (left, right) => {
-        const x0 = Math.max(left.x, right.x);
-        const y0 = Math.max(left.y, right.y);
-        const x1 = Math.min(left.x + left.width, right.x + right.width);
-        const y1 = Math.min(left.y + left.height, right.y + right.height);
-        return x1 > x0 && y1 > y0 ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } : null;
-      };
+      const intersect = scaleContract.intersectPassRect;
       const assemblePackedHalo = (prefix, targetTile) => {
         const pieces = [];
         for (const candidate of plan.tiles) {
@@ -5263,7 +5283,8 @@
           });
           pass(baseView, pipelines.base, chunkSelection
             ? this.bindGraphResources(sourceView, sourceView, binding, sourceView, chunkSelection.view)
-            : bindWith(sourceView, binding), region.width, region.height);
+            : bindWith(sourceView, binding), region.width, region.height, 1,
+          cropPasses ? scaleContract.clarityBasePassRect(texels, clarityFrame.plan.baseScale, region) : null);
           this.encodeClarityPass(encoder, reduced.createView(), pipelines.clarityReduce, bindWith(baseView, binding), texels, true);
           batchTiles += 1;
           if (batchTiles >= tileBatchSize) {
@@ -5322,6 +5343,7 @@
         processedTiles += 1;
         const width = tile.haloRect.width;
         const height = tile.haloRect.height;
+        const writes = tileWrites.get(tile);
         const parameterBinding = {
           buffer: tileParams, offset: index * stride, size: params.byteLength,
         };
@@ -5351,6 +5373,54 @@
             { width, height, depthOrArrayLayers: 1 },
           );
         }
+        // A band cache miss can also publish the full core. Reserve that
+        // additional consumer only after the cache has admitted it.
+        const localBands = [];
+        let globalBands = null;
+        let baseRect = null, detailRects = null;
+        const localRects = [];
+        if (writes) {
+          const { bounds, core, film } = writes;
+          if (globalDetailSupport) globalBands = bandFor(tile, globalPrefix, "global");
+          localDetailSupports.forEach((support, j) => {
+            if (support) localBands[j] = bandFor(tile, localPrefixes[j], "local");
+          });
+          let need = film.input;
+          for (let j = activeLocals.length - 1; j >= 0; j--) {
+            const local = activeLocals[j], grade = local[`${lane}_grade`];
+            const composite = need;
+            if (!gpuLocalDetailActive(grade)) {
+              localRects[j] = { composite };
+              continue;
+            }
+            const support = localDetailSupports[j];
+            if (support) {
+              const packed = localBands[j];
+              const bands = scaleContract.detailTilePassRects(composite, bounds, support, packed && !packed.hit ? core : null);
+              localRects[j] = bands;
+              need = bands.input;
+            } else {
+              localRects[j] = { composite };
+            }
+            if (!surround?.locals.has(local.id) && scaleContract.localClarityActive(grade)) {
+              const radius = Number(grade.detail?.clarity_radius_percent) || 0.75;
+              const clarity = writeClarityPlan(new Float32Array(PARAM_COUNT), proxy.width, proxy.height, radius);
+              const extents = clarityMapExtents(clarity, tile.haloRect.x, tile.haloRect.y, width, height);
+              const map = scaleContract.localClarityTilePassRects(composite, tile.haloRect, { ...clarity, ...extents });
+              localRects[j].clarity = { extents, map };
+              need = scaleContract.unionPassRect(need, map.input);
+            }
+            localRects[j].input = need;
+          }
+          if (globalDetailSupport) {
+            detailRects = scaleContract.detailTilePassRects(need, bounds, globalDetailSupport,
+              globalBands && !globalBands.hit ? core : null);
+            baseRect = detailRects.input;
+          } else {
+            detailRects = { composite: need };
+            baseRect = need;
+          }
+        }
         // Each tile selects over its halo rectangle; the halo covers the
         // selection's reach, so the kept interior matches the whole frame.
         const tileSelection = noiseView ? null : this.encodeHslSelection(hslTileEngine, encoder, pipelines, bind(sourceView), {
@@ -5360,7 +5430,7 @@
           ? bind(sourceView, sourceView, graph.denoiseResolvedTexture.createView())
           : (tileSelection
             ? this.bindGraphResources(sourceView, sourceView, parameterBinding, sourceView, tileSelection.view)
-            : bind(sourceView)), width, height);
+            : bind(sourceView)), width, height, 1, baseRect);
         // Show noise presents the base pass itself; the grade never runs.
         if (!noiseView) {
           let localSource = graph.baseTexture;
@@ -5368,12 +5438,12 @@
           if (detailActive) {
             if (globalBandReads) {
               const prefix = globalPrefix;
-              const packed = bandFor(tile, prefix, "global");
+              const packed = writes ? globalBands : bandFor(tile, prefix, "global");
               const assembled = packed?.hit && assemblePackedHalo(prefix, tile);
               if (!assembled) {
                 this.detailCacheCounters.analysisPasses += 2;
-                pass(scratchView, pipelines.detailHorizontal, bind(baseView, baseView), width, height, 0);
-                pass(detailResultView, pipelines.detailVertical, bind(scratchView, scratchView), width, height, 0);
+                pass(scratchView, pipelines.detailHorizontal, bind(baseView, baseView), width, height, 0, detailRects?.horizontal);
+                pass(detailResultView, pipelines.detailVertical, bind(scratchView, scratchView), width, height, 0, detailRects?.vertical);
                 if (packed && !packed.hit) encoder.copyTextureToTexture(
                   { texture: graph.detailResultTexture, origin: { x: tile.rect.x - tile.haloRect.x, y: tile.rect.y - tile.haloRect.y, z: 0 } },
                   { texture: packed.texture },
@@ -5385,11 +5455,12 @@
               ? this.encodeSurroundClarityMap(encoder, pipelines, surround, surround.global, params[GPU_PARAMS.CLARITY_RADIUS], proxy, tile.haloRect).createView()
               : clarityMapView;
             pass(localView, pipelines.detailComposite,
-              bind(baseView, globalBandReads ? detailResultView : baseView, globalClarityView), width, height);
+              bind(baseView, globalBandReads ? detailResultView : baseView, globalClarityView), width, height, 1, detailRects?.composite);
             localSource = graph.localTexture;
           }
 
           activeLocals.forEach((local, localIndex) => {
+            const rects = localRects[localIndex];
             const target = localSource === graph.baseTexture ? graph.localTexture : graph.baseTexture;
             const targetView = target.createView();
             const localBinding = {
@@ -5400,19 +5471,19 @@
             const maskView = maskMatrix[index][localIndex].texture.createView();
             if (gpuLocalDetailActive(local[`${lane}_grade`])) {
               pass(finishView, pipelines.localCandidate,
-                bind(localSource.createView(), localSource.createView(), localSource.createView(), localBinding), width, height);
+                bind(localSource.createView(), localSource.createView(), localSource.createView(), localBinding), width, height, 1, rects?.input);
               let packedBandsView = finishView;
               if (localBandReads[localIndex]) {
                 packedBandsView = detailResultView;
                 const prefix = localPrefixes[localIndex];
-                const packed = bandFor(tile, prefix, "local");
+                const packed = writes ? localBands[localIndex] : bandFor(tile, prefix, "local");
                 const assembled = packed?.hit && assemblePackedHalo(prefix, tile);
                 if (!assembled) {
                   this.detailCacheCounters.analysisPasses += 2;
                   pass(scratchView, pipelines.localDetailHorizontal,
-                    bind(finishView, finishView, finishView, localBinding), width, height, 0);
+                    bind(finishView, finishView, finishView, localBinding), width, height, 0, rects?.horizontal);
                   pass(detailResultView, pipelines.localDetailVertical,
-                    bind(scratchView, scratchView, scratchView, localBinding), width, height, 0);
+                    bind(scratchView, scratchView, scratchView, localBinding), width, height, 0, rects?.vertical);
                   if (packed && !packed.hit) encoder.copyTextureToTexture(
                     { texture: graph.detailResultTexture, origin: { x: tile.rect.x - tile.haloRect.x, y: tile.rect.y - tile.haloRect.y, z: 0 } },
                     { texture: packed.texture },
@@ -5430,33 +5501,32 @@
                   encoder, pipelines, surround, surround.locals.get(local.id), radiusPercent, proxy, tile.haloRect,
                 ).createView();
               } else if (graphScaleContract().localClarityActive(local[`${lane}_grade`])) {
-                const clarity = writeClarityPlan(
+                const extents = rects?.clarity?.extents || clarityMapExtents(writeClarityPlan(
                   new Float32Array(PARAM_COUNT), proxy.width, proxy.height, radiusPercent,
-                );
-                const extents = clarityMapExtents(clarity, tile.haloRect.x, tile.haloRect.y, width, height);
+                ), tile.haloRect.x, tile.haloRect.y, width, height);
                 const maps = this.clarityMapTextures("work", extents.baseWidth, extents.baseHeight);
                 localClarityView = this.encodeClarityMap(
                   encoder, pipelines, (view) => bind(view, view, view, localBinding),
-                  finishView, maps.textures, extents,
+                  finishView, maps.textures, extents, rects?.clarity?.map,
                 ).createView();
               }
               pass(scratchView, pipelines.localDetailComposite,
-                bind(finishView, packedBandsView, localClarityView, localBinding), width, height);
+                bind(finishView, packedBandsView, localClarityView, localBinding), width, height, 1, rects?.composite);
               pass(targetView, pipelines.localDetailMix,
-                bind(localSource.createView(), maskView, scratchView, localBinding), width, height);
+                bind(localSource.createView(), maskView, scratchView, localBinding), width, height, 1, rects?.composite);
             } else {
               pass(targetView, pipelines.local,
-                bind(localSource.createView(), maskView, maskView, localBinding), width, height);
+                bind(localSource.createView(), maskView, maskView, localBinding), width, height, 1, rects?.composite);
             }
             localSource = target;
           });
 
           const lensGlowTile = this.lensGlowTileFor(
-            lensTileFrameKey, tile.haloRect, graph.spatialGrid, maskMatrix[index], newLensGlowTiles,
+            lensTileFrameKey, tile.haloRect, graph.spatialGrid, maskMatrix[index], newLensGlowTiles, writes?.film.mist?.output,
           );
           this.encodeFilmChain(encoder, pipelines, graph, localSource.createView(),
             (source, spatial, original) => bind(source, spatial, original), params, width, height,
-            { lensGlowTile, parameterBinding });
+            { lensGlowTile, parameterBinding, writes: writes?.film, filmDetailBytes });
         }
         if (options.delivery) {
           encoder.copyTextureToTexture(
@@ -9892,15 +9962,18 @@
       this.lensGlowTileFrameKey = key;
     }
 
-    lensGlowTileFor(frameKey, { x, y, width, height }, grid, masks, pending) {
+    lensGlowTileFor(frameKey, { x, y, width, height }, grid, masks, pending, region) {
       if (!frameKey || this.lensGlowTileFrameKey !== frameKey) return null;
       const key = `${x},${y},${width},${height}`;
       const maskKey = this.lensMaskKey(masks);
-      const cached = this.lensGlowTiles.get(key);
-      if (cached && cached.maskKey === maskKey) return cached.ready ? cached : null;
-      if (cached) this.evictGpuCacheEntry("lens-glow-tile", key);
       const spatialWidth = Math.ceil(width / grid);
       const spatialHeight = Math.ceil(height / grid);
+      const extent = region || { x: 0, y: 0, width: spatialWidth, height: spatialHeight };
+      const cached = this.lensGlowTiles.get(key);
+      if (cached?.maskKey === maskKey && cached.region.x <= extent.x && cached.region.y <= extent.y
+          && cached.region.x + cached.region.width >= extent.x + extent.width
+          && cached.region.y + cached.region.height >= extent.y + extent.height) return cached.ready ? cached : null;
+      if (cached) this.evictGpuCacheEntry("lens-glow-tile", key);
       const byteSize = spatialWidth * spatialHeight * 8;
       const resident = this.resourceMemorySnapshot().resident.totalBytes;
       if (byteSize + Math.max(resident, this.gpuAllocator?.usedBytes() || 0) > this.memoryBudgetBytes() * 0.9) return null;
@@ -9908,7 +9981,7 @@
         label: "lens-glow-tile", size: [spatialWidth, spatialHeight], format: "rgba16float",
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
       });
-      const entry = { texture, byteSize, maskKey, ready: false };
+      const entry = { texture, byteSize, maskKey, region: extent, ready: false };
       this.lensGlowTiles.set(key, entry);
       pending.set(key, entry);
       return entry;
@@ -9987,6 +10060,7 @@
     }
 
     encodeFilmChain(encoder, pipelines, graph, originalView, bind, params, width, height, options = {}) {
+      const { writes } = options;
       const filmView = graph.filmTexture.createView();
       const finishView = graph.finishTexture.createView();
       const fallback = originalView;
@@ -9996,12 +10070,13 @@
       const glow = glowTexture?.createView();
       const glowHit = options.lensGlowTile ? options.lensGlowTile.ready
         : Boolean(glow && graph.lensGlowKey === options.lensGlowKey);
-      const pass = (view, pipeline, group, w = width, h = height, instance = 0, accumulate = false, kernel = null) => {
+      const pass = (view, pipeline, group, w = width, h = height, instance = 0, accumulate = false, kernel = null, rect = null) => {
         const render = encoder.beginRenderPass({ colorAttachments: [{
           view, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: accumulate ? "load" : "clear", storeOp: "store",
         }] });
         render.setViewport(0, 0, w, h, 0, 1);
-        render.setScissorRect(0, 0, w, h);
+        if (rect) render.setScissorRect(rect.x, rect.y, rect.width, rect.height);
+        else render.setScissorRect(0, 0, w, h);
         render.setPipeline(pipeline);
         render.setBindGroup(0, group);
         if (kernel) render.setBindGroup(1, kernel);
@@ -10010,9 +10085,11 @@
       };
       const detailPass = (name, source, target) => {
         const pipeline = pipelines[name];
+        const rect = name === "scatter" ? writes?.scatter : writes?.output;
+        const param = options.parameterBinding ?? { buffer: this.paramBuffer };
         const entries = [
           { binding: 0, resource: source },
-          { binding: 1, resource: options.parameterBinding ?? { buffer: this.paramBuffer } },
+          { binding: 1, resource: rect ? { ...param, size: param.size + options.filmDetailBytes } : param },
           { binding: 8, resource: target },
         ];
         if (name === "structure") entries.push({ binding: 6, resource: this.filmStockBinding() });
@@ -10021,7 +10098,9 @@
         const compute = encoder.beginComputePass({ label: `film-detail-${name}` });
         compute.setPipeline(pipeline);
         compute.setBindGroup(0, group);
-        compute.dispatchWorkgroups(Math.ceil(width / block.width), Math.ceil(height / block.height));
+        const groups = (origin, size, step) => Math.ceil((origin + size) / step) - Math.floor(origin / step);
+        compute.dispatchWorkgroups(groups(rect?.x ?? 0, rect?.width ?? width, block.width),
+          groups(rect?.y ?? 0, rect?.height ?? height, block.height));
         compute.end();
       };
       const active = params[GPU_PARAMS.FILM_RESPONSE_ENABLED] >= 0.5 && params[GPU_PARAMS.FILM_LOOK_STRENGTH] > 0;
@@ -10035,9 +10114,9 @@
       const spatial = () => {
         const grid = graph.spatialGrid || spatialGridScale(width, height);
         const sw = Math.ceil(width / grid), sh = Math.ceil(height / grid);
-        pass(a, pipelines.extract, bind(filmInput, b, originalView), sw, sh);
-        pass(b, pipelines.blurHorizontal, bind(filmInput, a, originalView), sw, sh);
-        pass(a, pipelines.blurVertical, bind(filmInput, b, originalView), sw, sh);
+        pass(a, pipelines.extract, bind(filmInput, b, originalView), sw, sh, 0, false, null, writes?.halation.extract);
+        pass(b, pipelines.blurHorizontal, bind(filmInput, a, originalView), sw, sh, 0, false, null, writes?.halation.across[0]);
+        pass(a, pipelines.blurVertical, bind(filmInput, b, originalView), sw, sh, 0, false, null, writes?.halation.output);
       };
       if (bloom || scatter) {
         if (bloom) {
@@ -10051,20 +10130,25 @@
             // Regenerate in the same command stream that consumes it. A tile
             // or generation can abort without leaving a cached kernel marked ready.
             pass(kernel.view, pipelines.lensWeights, extractionInput, taps, components);
-            pass(finishView, pipelines.lensExtract, extractionInput, sw, sh);
+            pass(finishView, pipelines.lensExtract, extractionInput, sw, sh, 0, false, null, writes?.mist.extract);
             const horizontalInput = bind(originalView, finishView, originalView);
             const verticalInput = bind(originalView, a, originalView);
             for (let component = 0; component < components; component++) {
-              pass(a, pipelines.lensHorizontal, horizontalInput, sw, sh, component, false, kernel.group);
-              pass(b, pipelines.lensVertical, verticalInput, sw, sh, component, component > 0, kernel.group);
+              pass(a, pipelines.lensHorizontal, horizontalInput, sw, sh, component, false, kernel.group, writes?.mist.across[component]);
+              pass(b, pipelines.lensVertical, verticalInput, sw, sh, component, component > 0, kernel.group, writes?.mist.output);
             }
-            if (glow) encoder.copyTextureToTexture({ texture: graph.spatialBTexture }, { texture: glowTexture }, [sw, sh]);
+            if (glow) {
+              const rect = writes?.mist.output;
+              const origin = rect ? [rect.x, rect.y] : [0, 0];
+              encoder.copyTextureToTexture({ texture: graph.spatialBTexture, origin }, { texture: glowTexture, origin },
+                [rect?.width ?? sw, rect?.height ?? sh]);
+            }
             this.recordStage("lens-glow", { reused: false, width, height });
           } else this.recordStage("lens-glow", { reused: true, width, height });
         }
         // On a lens-only frame the mixed picture already belongs in the
         // half-float film input. Scatter still needs its own separate store.
-        pass(scatter ? finishView : filmView, pipelines.lens, bind(originalView, glow || b, originalView));
+        pass(scatter ? finishView : filmView, pipelines.lens, bind(originalView, glow || b, originalView), width, height, 0, false, null, writes?.lens);
         if (scatter) detailPass("scatter", finishView, filmView);
         filmInput = filmView;
       }
@@ -10077,15 +10161,15 @@
       if (filmInput === originalView && !(structure && !map)) {
         // When no lens/scatter occupies filmView, scan can store directly in
         // the final target without sampling and writing the same texture.
-        pass(filmView, finish, bind(filmInput, a, originalView));
-        pass(finishView, pipelines.scan, bind(filmView, fallback, originalView));
+        pass(filmView, finish, bind(filmInput, a, originalView), width, height, 0, false, null, writes?.finish);
+        pass(finishView, pipelines.scan, bind(filmView, fallback, originalView), width, height, 0, false, null, writes?.scan);
       } else {
-        pass(finishView, finish, bind(filmInput, a, originalView));
-        pass(filmView, pipelines.scan, bind(finishView, fallback, originalView));
+        pass(finishView, finish, bind(filmInput, a, originalView), width, height, 0, false, null, writes?.finish);
+        pass(filmView, pipelines.scan, bind(finishView, fallback, originalView), width, height, 0, false, null, writes?.scan);
         if (structure && !map) {
           detailPass("structure", filmView, finishView);
         } else {
-          pass(finishView, pipelines.response, bind(filmView, fallback, originalView));
+          pass(finishView, pipelines.response, bind(filmView, fallback, originalView), width, height, 0, false, null, writes?.output);
         }
       }
       return Boolean(bloom && glow);
@@ -11801,7 +11885,7 @@
      * holds outside it, which is how the tiled pre-pass fills the frame map a
      * piece at a time.
      */
-    encodeClarityPass(encoder, targetView, pipeline, bindGroup, rect, load = false) {
+    encodeClarityPass(encoder, targetView, pipeline, bindGroup, rect, load = false, scissor = rect) {
       const pass = encoder.beginRenderPass({
         colorAttachments: [{
           view: targetView,
@@ -11811,7 +11895,7 @@
         }],
       });
       pass.setViewport(rect.x, rect.y, rect.width, rect.height, 0, 1);
-      pass.setScissorRect(rect.x, rect.y, rect.width, rect.height);
+      pass.setScissorRect(scissor.x, scissor.y, scissor.width, scissor.height);
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, bindGroup);
       pass.draw(3);
@@ -11825,25 +11909,25 @@
      * `bind(view)` makes the bind group a pass reads `view` through, with the
      * parameter buffer whose Clarity plan this map follows.
      */
-    encodeClarityLevels(encoder, pipelines, bind, textures, plan) {
+    encodeClarityLevels(encoder, pipelines, bind, textures, plan, writes) {
       const [base, finished, scratch] = textures;
       const rect = { x: 0, y: 0, width: plan.width, height: plan.height };
       let source = base;
       if (plan.scale > plan.baseScale) {
-        this.encodeClarityPass(encoder, finished.createView(), pipelines.clarityLevel, bind(base.createView()), rect);
+        this.encodeClarityPass(encoder, finished.createView(), pipelines.clarityLevel, bind(base.createView()), rect, false, writes?.level);
         source = finished;
       }
-      this.encodeClarityPass(encoder, scratch.createView(), pipelines.clarityBlurHorizontal, bind(source.createView()), rect);
-      this.encodeClarityPass(encoder, finished.createView(), pipelines.clarityBlurVertical, bind(scratch.createView()), rect);
+      this.encodeClarityPass(encoder, scratch.createView(), pipelines.clarityBlurHorizontal, bind(source.createView()), rect, false, writes?.horizontal);
+      this.encodeClarityPass(encoder, finished.createView(), pipelines.clarityBlurVertical, bind(scratch.createView()), rect, false, writes?.vertical);
       return finished;
     }
 
     /** A whole map in one go, from a picture covering the map's region. */
-    encodeClarityMap(encoder, pipelines, bind, sourceView, textures, plan) {
+    encodeClarityMap(encoder, pipelines, bind, sourceView, textures, plan, writes) {
       this.encodeClarityPass(encoder, textures[0].createView(), pipelines.clarityReduce, bind(sourceView), {
         x: 0, y: 0, width: plan.baseWidth, height: plan.baseHeight,
-      });
-      return this.encodeClarityLevels(encoder, pipelines, bind, textures, plan);
+      }, false, writes?.base);
+      return this.encodeClarityLevels(encoder, pipelines, bind, textures, plan, writes);
     }
 
     /** Keep a finished Clarity map past the render that made it. */

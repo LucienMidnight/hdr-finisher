@@ -4,8 +4,9 @@
     || (typeof module !== "undefined" && module.exports && require("./gpu-param-layout.js").HDRGpuPassLayouts));
   const MASK_PARAMS = PASS_LAYOUTS.indices;
 
-  const GPU_PARAMS = ((typeof window !== "undefined" && window.HDRGpuParamLayout)
-    || (typeof module !== "undefined" && module.exports && require("./gpu-param-layout.js").HDRGpuParamLayout)).indices;
+  const GLOBAL_LAYOUT = ((typeof window !== "undefined" && window.HDRGpuParamLayout)
+    || (typeof module !== "undefined" && module.exports && require("./gpu-param-layout.js").HDRGpuParamLayout));
+  const GPU_PARAMS = GLOBAL_LAYOUT.indices;
 
   // Film stock slots (film-stocks.js packs them; see gpu-param-layout.js).
   const FILM_STOCK = ((typeof window !== "undefined" && window.HDRFilmStockLayout)
@@ -15,6 +16,10 @@
   const HSL_WGSL = globalThis.HDRHslShader || require("./hsl-shader.js");
   const PEAK_HISTOGRAM_BINS = 4096;
   const FILM_DETAIL_BLOCK = Object.freeze({ width: 8, height: 32 });
+  // A tiled compute pass can append two xywh rectangles in its aligned
+  // parameter slot. Direct and other tiled passes bind only the main layout.
+  const FILM_DETAIL_REGION_START = GLOBAL_LAYOUT.count;
+  const FILM_DETAIL_REGION_FLOATS = 8;
   function toneZonesWgsl(indices, name) {
     return `    fn ${name}(input: vec3f, y: f32) -> vec3f {
       if (p[${indices.BLACKS}] == 0.0 && p[${indices.WHITES}] == 0.0 && p[${indices.SHADOWS}] == 0.0 && p[${indices.MIDTONES}] == 0.0 && p[${indices.HIGHLIGHTS}] == 0.0) { return input; }
@@ -3412,25 +3417,35 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       return vec4f(lensDiffusion(coordinate), 1.0);
     }
 
+    fn filmDetailRegion(offset: u32) -> vec4i {
+      let start = ${FILM_DETAIL_REGION_START}u + offset;
+      if (arrayLength(&p) >= ${FILM_DETAIL_REGION_START + FILM_DETAIL_REGION_FLOATS}u) {
+        return vec4i(i32(p[start]), i32(p[start + 1u]), i32(p[start + 2u]), i32(p[start + 3u]));
+      }
+      return vec4i(vec2i(0), validTileDimensions());
+    }
+
     @compute @workgroup_size(${FILM_DETAIL_BLOCK.width}, ${FILM_DETAIL_BLOCK.height})
     fn scatterComputeMain(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_id) local: vec3u) {
-      let coordinate = vec2i(id.xy);
+      let region = filmDetailRegion(0u);
+      let coordinate = vec2i(id.xy) + (region.xy / filmDetailBlock) * filmDetailBlock;
       let bound = validTileDimensions() - vec2i(1);
       let loss = 1.0 - p[${GPU_PARAMS.FILM_RESOLUTION}];
       let radius = filmPhysicalOffset(0.04 + 0.08 * loss, filmResolutionMaxRadius);
       let blur = filmDetailBlur(coordinate, vec2i(local.xy), bound, radius, false);
-      if (any(coordinate > bound)) { return; }
+      if (any(coordinate < region.xy) || any(coordinate >= region.xy + region.zw)) { return; }
       let rgb = textureLoad(sourceTexture, coordinate, 0).rgb;
       textureStore(filmDetailOutput, coordinate, vec4f(resolutionScatter(rgb, blur, loss), 1.0));
     }
 
     @compute @workgroup_size(${FILM_DETAIL_BLOCK.width}, ${FILM_DETAIL_BLOCK.height})
     fn structureComputeMain(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_id) local: vec3u) {
-      let coordinate = vec2i(id.xy);
+      let region = filmDetailRegion(4u);
+      let coordinate = vec2i(id.xy) + (region.xy / filmDetailBlock) * filmDetailBlock;
       let bound = validTileDimensions() - vec2i(1);
       let radius = outputRelativeOffset(0.06, 24);
       let blur = filmDetailBlur(coordinate, vec2i(local.xy), bound, radius, true);
-      if (any(coordinate > bound)) { return; }
+      if (any(coordinate < region.xy) || any(coordinate >= region.xy + region.zw)) { return; }
       let rgb = filmStoredRgb(textureLoad(sourceTexture, coordinate, 0));
       textureStore(filmDetailOutput, coordinate, storeFilm(applyOutputExposure(finishStructure(rgb, blur, coordinate))));
     }
@@ -3993,6 +4008,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
   const HDRWebGPUShaders = Object.freeze({
     BLACK_AND_WHITE_PARAM,
     FILM_DETAIL_BLOCK,
+    FILM_DETAIL_REGION_FLOATS,
     PEAK_REDUCTION_SHADER_SOURCE,
     SCALED_FILM_PEAK_REDUCTION_SHADER_SOURCE,
     ADAPTIVE_DENOISE_SHADER_SOURCE,

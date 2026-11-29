@@ -319,25 +319,14 @@
     // substitutes the tile's edge for the picture and shows a seam.
     let blurTexels = 0;
     if (bloomActive) {
-      let ppm = Math.max(quarter[0]/params[FILM_GATE_WIDTH_INDEX],quarter[1]/params[FILM_GATE_HEIGHT_INDEX]);
-      if (params[FILM_GATE_AXIS_INDEX] > .5 && params[FILM_GATE_AXIS_INDEX] < 1.5) ppm = quarter[1]/params[FILM_GATE_HEIGHT_INDEX];
-      if (params[FILM_GATE_AXIS_INDEX] > 1.5) ppm = quarter[0]/params[FILM_GATE_WIDTH_INDEX];
+      const ppm = filmPixelsPerMm(...quarter, params);
       const maxUm = Math.max(...(LENS_FILTERS.components[Math.round(params[GPU_PARAMS.LENS_FILTER])] || []).map(c=>c[0]));
       blurTexels = Math.max(0,Math.floor(Math.min(blurCap*Math.min(1,Math.max(.05,params[GPU_PARAMS.SOURCE_PIXEL_SCALE])),
         Math.floor(3*maxUm*ppm*params[GPU_PARAMS.LENS_SIZE]/1000+.5))));
     }
     if (halationActive) {
       // `filmPixelsPerMm` over the frame's quarter-resolution size.
-      let pixelsPerMm = Math.max(
-        quarter[0] / params[FILM_GATE_WIDTH_INDEX],
-        quarter[1] / params[FILM_GATE_HEIGHT_INDEX],
-      );
-      if (params[FILM_GATE_AXIS_INDEX] > 0.5 && params[FILM_GATE_AXIS_INDEX] < 1.5) {
-        pixelsPerMm = quarter[1] / params[FILM_GATE_HEIGHT_INDEX];
-      }
-      if (params[FILM_GATE_AXIS_INDEX] > 1.5) {
-        pixelsPerMm = quarter[0] / params[FILM_GATE_WIDTH_INDEX];
-      }
+      const pixelsPerMm = filmPixelsPerMm(...quarter, params);
       // Lens diffusion and halation now run in sequence: their support adds.
       // Each blur keeps its existing cap; the tile must include both reaches.
       blurTexels += clamp(pixelsPerMm * 43.2666153 * Math.max(finiteNumber(params[GPU_PARAMS.HALATION_RADIUS], 0), 0) / 100, 0.25, blurCap);
@@ -350,16 +339,7 @@
     const frameWidth = Math.max(1, finiteNumber(width, 1));
     const frameHeight = Math.max(1, finiteNumber(height, 1));
     const frameDiagonal = Math.hypot(frameWidth, frameHeight);
-    let framePixelsPerMm = Math.max(
-      frameWidth / params[FILM_GATE_WIDTH_INDEX],
-      frameHeight / params[FILM_GATE_HEIGHT_INDEX],
-    );
-    if (params[FILM_GATE_AXIS_INDEX] > 0.5 && params[FILM_GATE_AXIS_INDEX] < 1.5) {
-      framePixelsPerMm = frameHeight / params[FILM_GATE_HEIGHT_INDEX];
-    }
-    if (params[FILM_GATE_AXIS_INDEX] > 1.5) {
-      framePixelsPerMm = frameWidth / params[FILM_GATE_WIDTH_INDEX];
-    }
+    const framePixelsPerMm = filmPixelsPerMm(frameWidth, frameHeight, params);
     const physicalOffset = (percent, maximum) => clamp(
       Math.round(framePixelsPerMm * 43.2666153 * Math.max(percent, 0) / 100), 1, maximum,
     );
@@ -389,6 +369,174 @@
       direct,
       total: total > 0 ? Math.ceil(total / SPATIAL_SCALE) * SPATIAL_SCALE : 0,
     };
+  }
+
+  // All write rectangles below are half-open, relative to the original
+  // work texture. Scissoring never changes viewport, phase or shader bounds.
+  function intersectPassRect(a, b) {
+    const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
+    const width = Math.min(a.x + a.width, b.x + b.width) - x;
+    const height = Math.min(a.y + a.height, b.y + b.height) - y;
+    return width > 0 && height > 0 ? { x, y, width, height } : null;
+  }
+
+  function unionPassRect(a, b) {
+    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+    return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x,
+      height: Math.max(a.y + a.height, b.y + b.height) - y };
+  }
+
+  function expandPassRect(rect, x, y, bounds) {
+    return intersectPassRect({
+      x: rect.x - x, y: rect.y - y, width: rect.width + 2 * x, height: rect.height + 2 * y,
+    }, bounds);
+  }
+
+  function scalePassRect(rect, scale) {
+    return { x: rect.x * scale, y: rect.y * scale, width: rect.width * scale, height: rect.height * scale };
+  }
+
+  // Translate a frame rectangle without moving the texture origin.
+  function tilePassRect(rect, tileRegion) {
+    return { ...rect, x: rect.x - tileRegion.x, y: rect.y - tileRegion.y };
+  }
+
+  function bilinearSpatialRect(rect, grid, bounds) {
+    const first = (p) => Math.floor((p + 0.5) / grid - 0.5);
+    // At grid 1, hardware normalized sampling may round just to either
+    // side of a texel center. Retain both adjacent taps, even at weight 0.
+    const x = first(rect.x) - (grid === 1 ? 1 : 0);
+    const y = first(rect.y) - (grid === 1 ? 1 : 0);
+    return intersectPassRect({ x, y,
+      width: first(rect.x + rect.width - 1) + 2 - x,
+      height: first(rect.y + rect.height - 1) + 2 - y,
+    }, bounds);
+  }
+
+  function filmPixelsPerMm(width, height, params) {
+    const across = width / params[FILM_GATE_WIDTH_INDEX];
+    const down = height / params[FILM_GATE_HEIGHT_INDEX];
+    const axis = params[FILM_GATE_AXIS_INDEX];
+    return axis > 1.5 ? across : axis > 0.5 && axis < 1.5 ? down : Math.max(across, down);
+  }
+
+  function filmPassSupport(width, height, params) {
+    const grid = spatialGridScale(width, height);
+    const active = params[GPU_PARAMS.FILM_RESPONSE_ENABLED] >= 0.5 && params[GPU_PARAMS.FILM_LOOK_STRENGTH] > 0;
+    const bloom = active && params[GPU_PARAMS.LENS_FILTER] > 0.5 && params[GPU_PARAMS.LENS_SCATTER] > 0;
+    const halation = active && params[GPU_PARAMS.HALATION_ENABLED] > 0.5;
+    const scatter = active && params[GPU_PARAMS.FILM_RESOLUTION] < 1;
+    const map = active && ((halation && params[GPU_PARAMS.HALATION_VIEW_MAP] > 0.5)
+      || (params[GPU_PARAMS.GRAIN_ENABLED] > 0.5 && params[GPU_PARAMS.GRAIN_VIEW_MAP] > 0.5));
+    const structure = !map && params[GPU_PARAMS.STRUCTURE_ENABLED] > 0.5
+      && (Math.abs(params[GPU_PARAMS.STRUCTURE_SOFTNESS]) > 0.000001 || Math.abs(params[GPU_PARAMS.STRUCTURE_MICROCONTRAST]) > 0.000001);
+    const clamp = (value, lo, hi) => Math.min(hi, Math.max(value, lo));
+    const scale = clamp(params[GPU_PARAMS.SOURCE_PIXEL_SCALE], 0.05, 1);
+    const ppm = filmPixelsPerMm(width, height, params);
+    const spatialPpm = filmPixelsPerMm(Math.ceil(width / grid), Math.ceil(height / grid), params);
+    const physical = (percent) => ppm * (43.2666153 * Math.max(percent, 0) / 100);
+    // The shader rounds in f32. Bias the upper bound by a fraction of a tap
+    // to include a tap when float32 and float64 straddle the rounding point.
+    const roundUp = (value) => Math.floor(value + 0.5001);
+    const halationPercent = params[GPU_PARAMS.HALATION_RADIUS];
+    const lobes = bloom ? LENS_FILTERS.components[Math.round(params[GPU_PARAMS.LENS_FILTER])]
+      .map(([microns]) => Math.min(Math.floor(256 / grid * scale + 0.0001),
+        roundUp(3 * microns * params[GPU_PARAMS.LENS_SIZE] * ppm / (1000 * grid)))) : [];
+    return {
+      grid, bloom, halation, scatter, structure, lobes,
+      scanRadius: active && !map && params[GPU_PARAMS.SCAN_SHARPENING] > 0 ? roundUp(4 * 0.7 * scale) : 0,
+      structureRadius: structure ? clamp(roundUp(Math.hypot(width, height) * 0.06 / 100), 1, 24) : 0,
+      scatterRadius: scatter ? clamp(roundUp(physical(0.04 + 0.08 * (1 - params[GPU_PARAMS.FILM_RESOLUTION]))), 1, 32) : 0,
+      halationEdge: halation ? clamp(Math.floor(roundUp(physical(halationPercent)) / 4), 1, 16) : 0,
+      halationRadius: halation ? Math.floor(clamp(spatialPpm * (43.2666153 * Math.max(halationPercent, 0) / 100)
+        + 0.0001, 0.25, 256 / grid)) : 0,
+    };
+  }
+
+  function separablePassRects(output, radii, bounds) {
+    const across = radii.map(radius => expandPassRect(output, 0, radius, bounds));
+    const radius = Math.max(...radii);
+    return { across, output, extract: expandPassRect(output, radius, radius, bounds) };
+  }
+
+  // Walk the existing film graph backwards, including the scan blend with
+  // the pre-film image and both reads of the halation edge qualification.
+  function filmTilePassRects(output, bounds, support) {
+    const { grid } = support;
+    const spatial = { x: 0, y: 0, width: Math.ceil(bounds.width / grid), height: Math.ceil(bounds.height / grid) };
+    const scan = expandPassRect(output, support.structureRadius, support.structureRadius, bounds);
+    const finish = expandPassRect(scan, support.scanRadius, support.scanRadius, bounds);
+    let film = finish;
+    let halation, mist;
+    if (support.halation) {
+      halation = separablePassRects(bilinearSpatialRect(finish, grid, spatial), [support.halationRadius], spatial);
+      film = expandPassRect(unionPassRect(finish, scalePassRect(halation.extract, grid)),
+        support.halationEdge, support.halationEdge, bounds);
+    }
+    const lens = expandPassRect(film, support.scatterRadius, support.scatterRadius, bounds);
+    let input = unionPassRect(lens, scan);
+    if (support.bloom) {
+      mist = separablePassRects(bilinearSpatialRect(lens, grid, spatial), support.lobes, spatial);
+      input = unionPassRect(input, intersectPassRect(scalePassRect(mist.extract, grid), bounds));
+    }
+    return { output, scan, finish, scatter: film, lens, mist, halation, input };
+  }
+
+  function detailPassSupport(width, height, params, local = false) {
+    const keys = local ? MASK_PARAMS.LOCAL : GPU_PARAMS;
+    const diagonal = Math.hypot(width, height);
+    const texture = Math.abs(params[keys.TEXTURE_AMOUNT]) > Math.fround(0.000001);
+    const sharpen = params[keys.SHARPEN_AMOUNT] > Math.fround(0.000001);
+    const coarse = Math.max(0.70, diagonal * 0.0012);
+    const sharp = Math.max(0.30, params[keys.SHARPEN_RADIUS] * params[keys.SOURCE_PIXEL_SCALE]);
+    // The packed pass computes all bands, including bands a later amount
+    // drag can use. Its support follows the widest of those bands.
+    const blur = Math.max(sharpenBlurReach(coarse + 0.0001), sharpenBlurReach(sharp + 0.0001));
+    return { bandReach: texture ? Math.ceil(2 * coarse + 0.0001) + 1 : 0, blur, sharpen };
+  }
+
+  function detailTilePassRects(composite, bounds, support, publishCore = null) {
+    const vertical = expandPassRect(composite, support.bandReach, support.bandReach, bounds);
+    const packed = publishCore ? unionPassRect(vertical, publishCore) : vertical;
+    const horizontal = expandPassRect(packed, 0, support.blur, bounds);
+    const input = unionPassRect(expandPassRect(horizontal, support.blur, 0, bounds),
+      expandPassRect(composite, Number(support.sharpen), Number(support.sharpen), bounds));
+    return { composite, vertical: packed, horizontal, input };
+  }
+
+  // A local Clarity map is scratch, not the shared frame cache. Walk its
+  // B-spline, separable blur and two block levels back to candidate pixels.
+  // The map keeps its original origin, including partially covered blocks.
+  function localClarityTilePassRects(output, tile, plan) {
+    const { scale, baseScale, taps, width, height, baseWidth, baseHeight } = plan;
+    const mapBounds = { x: 0, y: 0, width, height };
+    const baseBounds = { x: 0, y: 0, width: baseWidth, height: baseHeight };
+    const origin = { x: Math.floor(tile.x / scale), y: Math.floor(tile.y / scale) };
+    const baseOrigin = { x: Math.floor(tile.x / baseScale), y: Math.floor(tile.y / baseScale) };
+    const fromPixel = (pixel, offset) => scale === 1 ? pixel : Math.floor((pixel + 0.5) / scale - 0.5) + offset;
+    const x = fromPixel(tile.x + output.x, -1) - origin.x;
+    const y = fromPixel(tile.y + output.y, -1) - origin.y;
+    const vertical = intersectPassRect({
+      x, y,
+      width: fromPixel(tile.x + output.x + output.width - 1, 2) - origin.x + 1 - x,
+      height: fromPixel(tile.y + output.y + output.height - 1, 2) - origin.y + 1 - y,
+    }, mapBounds);
+    const horizontal = expandPassRect(vertical, 0, taps, mapBounds);
+    const level = expandPassRect(horizontal, taps, 0, mapBounds);
+    const ratio = scale / baseScale;
+    const base = intersectPassRect({
+      x: (level.x + origin.x) * ratio - baseOrigin.x, y: (level.y + origin.y) * ratio - baseOrigin.y,
+      width: level.width * ratio, height: level.height * ratio,
+    }, baseBounds);
+    const frameBase = { ...base, x: base.x + baseOrigin.x, y: base.y + baseOrigin.y };
+    return { vertical, horizontal, level, base, input: clarityBasePassRect(frameBase, baseScale, tile) };
+  }
+
+  // Convert exactly the blocks written by Clarity reduction back to the
+  // grade pixels it loads. Padding for upstream selection stays on the input
+  // and reconstruction, not on the base grade's output.
+  function clarityBasePassRect(texels, scale, region) {
+    return tilePassRect(intersectPassRect(scalePassRect(texels, scale), region), region);
   }
 
   // BW-01: p[177] turns Black & White on, p[178..185] are its sliders; with
@@ -634,6 +782,16 @@
     localClarityActive,
     clarityMapReach,
     spatialReachDetail,
+    intersectPassRect,
+    unionPassRect,
+    expandPassRect,
+    tilePassRect,
+    filmPassSupport,
+    filmTilePassRects,
+    detailPassSupport,
+    detailTilePassRects,
+    clarityBasePassRect,
+    localClarityTilePassRects,
     spatialReach,
     blackAndWhiteGuideReach,
     hslSelectionReach,

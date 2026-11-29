@@ -200,6 +200,25 @@ test('tiled Mist waits for ready tiles, replaces changed masks and checks live G
   assert.equal(tile(firstRect), null);
 });
 
+test('a scissored Mist cache entry cannot answer a larger draw or exact peak job', () => {
+  const preview = new Preview(null);
+  const pending = new Map();
+  const rect = { x: 0, y: 0, width: 64, height: 64 };
+  preview.memoryBudgetBytes = () => 1e6;
+  preview.resourceMemorySnapshot = () => ({ resident: { totalBytes: 0 } });
+  preview.device = { createTexture: () => ({ destroy() {} }) };
+  preview.setLensGlowTileFrameKey('frame');
+  const tile = region => preview.lensGlowTileFor('frame', rect, 4, [], pending, region);
+  const smaller = tile({ x: 1, y: 2, width: 10, height: 8 });
+  smaller.ready = true;
+  assert.equal(tile({ x: 2, y: 3, width: 2, height: 2 }), smaller);
+  const full = tile();
+  assert.notEqual(full, smaller);
+  assert.equal(full.ready, false);
+  full.ready = true;
+  assert.equal(tile({ x: 2, y: 3, width: 2, height: 2 }), full);
+});
+
 test('lens cache skips only the summed glow and keeps the same Film finish', () => {
   const preview = new Preview(null);
   const texture = name => ({ name, createView: () => name });

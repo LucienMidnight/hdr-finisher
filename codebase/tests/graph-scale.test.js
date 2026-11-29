@@ -395,3 +395,50 @@ test("the renderer's declared contract is the module's", () => {
   const idsOf = (contract) => Array.from(contract, (entry) => entry.id).join("|");
   assert.equal(idsOf(Preview.graphScaleContract()), idsOf(Scale.MODULE_SCALE_CONTRACT));
 });
+
+test("tiled film only writes the support actually read by the next pass", () => {
+  const bounds = { x: 0, y: 0, width: 100, height: 100 };
+  const area = (x, y, width, height) => ({ x, y, width, height });
+  const output = area(36, 20, 8, 6);
+  const writes = Scale.filmTilePassRects(output, bounds, {
+    grid: 4, structureRadius: 2, scanRadius: 3, scatterRadius: 4,
+    halation: true, halationRadius: 2, halationEdge: 1, bloom: true, lobes: [1, 2],
+  });
+  assert.deepEqual(writes.output, output);
+  assert.deepEqual(writes.scan, area(34, 18, 12, 10));
+  assert.deepEqual(writes.finish, area(31, 15, 18, 16));
+  assert.deepEqual(writes.halation, {
+    output: area(7, 3, 6, 6), across: [area(7, 1, 6, 10)], extract: area(5, 1, 10, 10),
+  });
+  assert.deepEqual(writes.scatter, area(19, 3, 42, 42));
+  assert.deepEqual(writes.lens, area(15, 0, 50, 49));
+  assert.deepEqual(writes.mist, {
+    output: area(3, 0, 14, 13), across: [area(3, 0, 14, 14), area(3, 0, 14, 15)],
+    extract: area(1, 0, 18, 15),
+  });
+  assert.deepEqual(writes.input, area(4, 0, 72, 60));
+});
+
+test("Detail grows vertical bands for Texture, then the horizontal pass only down its read axis", () => {
+  const area = (x, y, width, height) => ({ x, y, width, height });
+  const bounds = area(0, 0, 100, 90);
+  const composite = area(0, 16, 8, 10);
+  const support = { bandReach: 4, blur: 9, sharpen: true };
+  assert.deepEqual(Scale.detailTilePassRects(composite, bounds, support), {
+    composite, vertical: area(0, 12, 12, 18), horizontal: area(0, 3, 12, 36), input: area(0, 3, 21, 36),
+  });
+  assert.deepEqual(Scale.detailTilePassRects(composite, bounds, support, area(0, 0, 32, 32)), {
+    composite, vertical: area(0, 0, 32, 32), horizontal: area(0, 0, 32, 41), input: area(0, 0, 41, 41),
+  });
+});
+
+test("Clarity reduction keeps the base block phase and clips only to stored pixels", () => {
+  const area = (x, y, width, height) => ({ x, y, width, height });
+  assert.deepEqual(Scale.clarityBasePassRect(area(2, 3, 4, 3), 8, area(9, 14, 54, 29)), area(7, 10, 32, 19));
+  const tile = area(13, 7, 90, 123);
+  const plan = { scale: 4, baseScale: 2, taps: 2, width: 23, height: 32, baseWidth: 46, baseHeight: 62 };
+  assert.deepEqual(Scale.localClarityTilePassRects(area(39, 49, 12, 12), tile, plan), {
+    vertical: area(8, 11, 7, 7), horizontal: area(8, 9, 7, 11), level: area(6, 9, 11, 11),
+    base: area(12, 17, 22, 22), input: area(23, 33, 44, 44),
+  });
+});
