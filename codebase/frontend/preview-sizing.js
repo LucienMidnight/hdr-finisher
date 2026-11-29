@@ -164,9 +164,9 @@ function noteViewerPan() {
   if (state.gpuScopeRequestInFlight || state.pendingGpuScopeRequest) rescheduleGpuScopeAfterPan(lane);
   const region = els.previewCanvas.hdrFrameRegion;
   if (gradeZoomMoving() || holdUncoveredGradePan(region) || pendingCustomZoom()) return;
-  rememberZoomScroll();
+  const moved = rememberZoomScroll();
   const accepted = state.acceptedPresentation;
-  window.HDRGradeGesture?.pan(!region || sharpPatchCoversViewport(region));
+  if (moved) window.HDRGradeGesture?.pan(!region || sharpPatchCoversViewport(region));
   if (cpuMicroPreviewSelected(lane) && cpuMicroViewport(lane)) {
     cancelGeometryUnderlayer();
     if (els.previewCanvas.hdrCpuMicroRegion !== cpuMicroViewportKey(lane)

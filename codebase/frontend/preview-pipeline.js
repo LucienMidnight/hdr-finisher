@@ -1181,14 +1181,14 @@ function parkCleanGrainLayers(base, lane) {
 }
 
 function currentWholeFrameKey(lane, generation = state.previewGeneration[lane]) {
-  const liveGpuGrain = liveGradeGrainSelected(lane);
   const denoise = state.denoise[lane];
-  const edit = liveGpuGrain ? [state.adjustments, localAdjustments(), localsBypassed()] : generation;
-  return JSON.stringify([state.session?.session_id, lane, geometrySignature(), edit, gradeSourceIdentity(lane),
-    state.repairSourceGeneration, liveGpuGrain ? {
-      ...denoise, controls: { ...denoise.controls, grain_evenness: undefined, color_splotches: undefined, splotch_size: undefined },
-    } : denoise, state.denoiseRuntime[lane]?.showOriginal,
-    denoiseNoiseViewActive(lane), gpuLumaMaskOverlayOptions(), projectReferenceWhiteNits(),
+  // The edit generation names the pixels, not the serialization of the
+  // mutable grade document or Denoise analysis metadata. Saving or warming
+  // analysis after the first Fit must not invalidate that same picture.
+  return JSON.stringify([state.session?.session_id, lane, geometrySignature(), generation, gradeSourceIdentity(lane),
+    state.repairSourceGeneration || 0, Boolean(denoise?.enabled), denoise?.controls.method,
+    Boolean(state.denoiseRuntime[lane]?.showOriginal), denoiseNoiseViewActive(lane),
+    gpuLumaMaskOverlayOptions(), projectReferenceWhiteNits(),
     Boolean(window.matchMedia?.("(dynamic-range: high)").matches)]);
 }
 
@@ -1244,7 +1244,8 @@ function syncSharpPatchVisibility(lane) {
   const region = canvas.hdrFrameRegion;
   if (!region || canvas.hdrCpuMicroRegion) return;
   const validBase = hasValidWholeBase(canvas, lane);
-  if (state.zoomMode === "fit" && validBase) {
+  if (validBase && (state.zoomMode === "fit" || (state.activeWorkflow === "grade"
+      && state.previewResolutionOverride === false && state.zoomPercent <= state.fitZoomPercent + 0.001))) {
     if (canvas.hdrSharpDetail) parkCleanGrainLayers(canvas, lane);
     else clearDenoiseDetail();
     return;
@@ -1573,7 +1574,11 @@ async function renderGpuDraftForView(lane, request) {
     panPass,
     gradePreview: state.activeWorkflow === "grade" && Boolean(request.token)
       && !allowInactive && !request.underlayerOnly,
-    cancelCoarseFetches: request.reason === "drag-coarse",
+    gradeFitBase: state.activeWorkflow === "grade" && !allowInactive && !viewport
+      && !request.backgroundUnderlayer && (state.zoomMode === "fit"
+        || request.reason === "zoom-whole-picture" || (state.previewResolutionOverride === false
+          && state.zoomPercent <= state.fitZoomPercent + 0.001)),
+    cancelCoarseFetches: ["drag-coarse", "zoom-scale", "zoom-current-coarse", "zoom-whole-picture"].includes(request.reason),
     backgroundUnderlayer: request.backgroundUnderlayer,
     cancelUnderlayer: request.backgroundUnderlayer ? () => request.token?.cancel("superseded-at-renderer") : null,
     keepProxies: request.backgroundUnderlayer,
@@ -1719,6 +1724,10 @@ async function renderGpuDraftForView(lane, request) {
       }
       return refuse(reason || "renderer-returned-nothing");
     }
+    // A background submission is not visible until the device has finished
+    // the new swap image. Keep the old layout until that fence, then publish
+    // its key. Cancelled work cannot unlock navigation.
+    if (request.backgroundUnderlayer) await renderer.waitForSubmittedWork?.();
     if (!sourceOptions.isCurrent()) return refuse("superseded-during-render");
     if (!allowInactive && !boundedPresentation) {
       canvas.hdrWholeFrame = !viewport || result.execution === "direct" ? {

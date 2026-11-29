@@ -123,7 +123,7 @@ test("a paced drag keeps every covering sharp picture visible until the next gen
   };
   const c = vm.createContext({
     state, performance, window: { HDRViewportRequest: require("../frontend/viewport-request").HDRViewportRequest },
-    document: { createElement: element }, pendingCustomZoomViewport: () => null,
+    document: { createElement: element }, cleanGrainZoomPolicy: () => null,
     els: { previewCanvas: base, previewDenoiseDetail: detail, previewImage: element(), emptyState: element() },
     geometryDraftActive: () => false, geometryTransformIsNeutral: () => true, gpuPreviewEligible: () => true, nativeDenoiseViewport: () => true,
     liveGradeGrainSelected: () => state.denoise.hdr.enabled, gradeGrainAction: () => null,

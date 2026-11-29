@@ -273,7 +273,7 @@
       // no larger than this.
       this.maxSourceChunkBytes = 16 * 1024 * 1024;
       this.sourceTransportMetrics = null;
-      this.gestureCounters = { sourceHits: 0, reducedHits: 0, reducedMisses: 0, trims: 0, pressureEvictions: 0 };
+      this.gestureCounters = { sourceHits: 0, reducedHits: 0, reducedMisses: 0, trims: 0, pressureEvictions: 0, tileResolves: 0 };
       // Which route carries an above-budget source frame.
       // "stream" reads one chunked row-strip response through the staging ring,
       // "single" reads one prebuilt whole-frame response the same way, and
@@ -1063,6 +1063,8 @@
       for (const [key, proxy] of this.proxies) {
         if (proxy.sessionId === sessionId && proxy.lane === lane
           && (proxy.longEdge !== longEdge || (regionOnly && !proxy.region))
+          && !(proxy.gradeFitDenoiseModel && !proxy.region && proxy.longEdge !== longEdge
+            && proxy.byteSize <= 32 * 1024 * 1024)
           && (proxy.region || proxy.longEdge === longEdge || !grain?.gpu || proxy.longEdge >= grain.nativeEdge)) {
           const selector = this.denoiseSourceSelector;
           if (proxy === selector?.original) {
@@ -5909,6 +5911,7 @@
         detailBandStacks: (globalBandReads ? 1 : 0) + localBandReads.filter(Boolean).length,
         presentableGeneration: scheduler.presentableGeneration(plan), durationMs,
       };
+      if (this.gestureCounters) this.gestureCounters.tileResolves += denoiseTileResolves;
       this.recordStage("detail-cache", { ...this.tiledExecutionMetrics });
       // Likewise the diagnostics: `tiledExecutionMetrics` describes the
       // generation on screen, and a measurement pass has not put one there.
@@ -6031,6 +6034,8 @@
       let draftPresentation = null;
       let cleanGrainBlend = null;
       let reducedGrain = null;
+      let fitDenoiseScratch = null;
+      let fitDenoisePin = null;
       let draftReturned = false;
       let lensGlowKey = null;
       try {
@@ -6193,6 +6198,13 @@
         && !underlayerSelector.cache.grain.stale
         && underlayerSelector.cache.preparedFrame === JSON.stringify([sessionId, lane, geometrySignature, sourceIdentity]);
       const cleanGrain = this.adaptiveDenoiseFor(proxy) || underlayerGrain ? this.denoiseSourceSelector.cache.grain : null;
+      const residentFitDenoise = underlayerSelector?.selected === "resolved" && underlayerSelector.identity === proxy.identity
+        && underlayerSelector.resolvedFor === JSON.stringify(underlayerSelector.controls || {})
+        && !underlayerSelector.resolvedQuickCpuGrain ? underlayerSelector.resolved : null;
+      const fitModel = !residentFitDenoise && underlayerSelector?.selected === "resolved"
+        && underlayerSelector.controls?.method === "standard" && this.adaptiveDenoisePipelines
+        && underlayerSelector.cache?.preparedFrame === JSON.stringify([sessionId, lane, geometrySignature, sourceIdentity])
+        && proxy.gradeFitDenoiseModel?.sourceEpoch === proxy.sourceEpoch ? proxy.gradeFitDenoiseModel?.model : null;
       const quickCpuGrain = Boolean(cleanGrain?.token && sourceOptions?.fineGrainUnderlayer);
       const useMicro = cleanGrain?.micro && !sourceOptions?.originalSource;
       const microNative = useMicro && proxy.width === cleanGrain.width && proxy.height === cleanGrain.height;
@@ -6251,6 +6263,7 @@
           if (graphScaleContract().clarityActive(params)) clarityRadii.push(params[GPU_PARAMS.CLARITY_RADIUS]);
           const clarityGrowth = sourceOptions?.noiseView ? 0 : this.gradeClarityMapGrowth("work", width, height, clarityRadii);
           return this.gradeCanvasSwapGrowth(canvas, width, height, surface.format) + clarityGrowth
+            + (fitModel ? pixels * 8 : 0)
             + (resident ? 0 : pixels * 8 * 4)
             + (detailScratch && !resident?.detailATexture ? pixels * 8 * 2 : 0)
             + (spatialActive && !resident?.spatialATexture ? spatialBytes * 2 : 0)
@@ -6263,13 +6276,35 @@
         && !sourceOptions?.delivery && !sourceOptions?.frameAnchor && !sourceOptions?.measureOnly;
       if (backgroundUnderlayer && !sourceOptions?.originalSource) {
         if (underlayerGrain) {
-          reducedGrain = this.fineGrainReduced.get(this.reducedGrainKey(proxy, underlayerSelector)) ?? null;
+          const key = this.reducedGrainKey(proxy, underlayerSelector);
+          reducedGrain = this.fineGrainReduced.get(key) ?? null;
           if (!reducedGrain) return refuse("resident-grain-reduction-unavailable");
+          this.fineGrainReduced.delete(key);
+          this.fineGrainReduced.set(key, reducedGrain);
+          this.gpuAllocator?.touch(reducedGrain.allocatorEntry);
+          if (this.gestureCounters) this.gestureCounters.reducedHits++;
           reducedGrain = { ...proxy, ...reducedGrain, bindGroups: new Map() };
-        } else if (underlayerSelector?.selected === "resolved" && underlayerSelector.identity === proxy.identity
-            && underlayerSelector.resolvedFor === JSON.stringify(underlayerSelector.controls || {})
-            && !underlayerSelector.resolvedQuickCpuGrain && underlayerSelector.resolved) {
-          sourceProxy = underlayerSelector.resolved;
+        } else if (residentFitDenoise) {
+          sourceProxy = residentFitDenoise;
+        } else if (fitModel) {
+          // Only the model is parked with the exact Fit source. The current
+          // selector and its tiles stay owned by the sharp zoom; the idle
+          // pass borrows its scratch without fetching or changing that state.
+          const { controls, cache } = underlayerSelector;
+          const selector = { ...underlayerSelector, cache: { ...cache, model: fitModel } };
+          const weights = ["amount", "luminance", "colorNoise", "detailRecovery"].map(name => controls[name]);
+          fitDenoiseScratch = this.createDenoiseTexture(proxy.width, proxy.height, "grade-fit-denoise");
+          fitDenoisePin = this.gpuAllocator?.register({ kind: "grade-fit-denoise", bytes: fitDenoiseScratch.byteSize, pinned: true });
+          const encoder = this.device.createCommandEncoder();
+          const encoded = this.encodeAdaptiveDenoise(encoder, selector, weights, controls,
+            { x: 0, y: 0, width: proxy.width, height: proxy.height }, fitDenoiseScratch, { x: 0, y: 0 }, proxy);
+          try {
+            this.device.queue.submit([encoder.finish()]);
+            this.denoiseCounters.resolveCalls++;
+            this.denoiseCounters.resolveDispatches += encoded.dispatches;
+            this.denoiseCounters.resolveTiles += encoded.tiles;
+          } finally { encoded.paramBuffer.destroy(); }
+          sourceProxy = { ...proxy, ...fitDenoiseScratch, pixelFormat: "rgba16float", bindGroups: new Map() };
         } else return refuse("resident-denoise-unavailable");
       } else if (reduceGrain) {
         reducedGrain = await this.ensureFineGrainReduced(proxy, editRevision, currentRender,
@@ -6295,6 +6330,10 @@
           || serial !== this.renderSerials.get(canvas)
           || sourceOptions?.isCurrent?.() === false) return refuse("superseded-before-proxy");
         sourceProxy = sourceOptions?.frameAnchor || sourceOptions?.originalSource ? proxy : this.selectedDenoiseSource(proxy);
+      }
+      if (sourceOptions?.gradeFitBase && !sourceOptions.originalSource && !cleanGrain && !proxy.region
+        && this.adaptiveDenoiseFor(proxy) && this.denoiseSourceSelector.controls?.method === "standard") {
+        proxy.gradeFitDenoiseModel = { sourceEpoch: proxy.sourceEpoch, model: this.denoiseSourceSelector.cache.model };
       }
       // The anchor is measured before anything is encoded, so this render can
       // never await once it owns GPU resources or the canvas. A settled draft
@@ -7011,6 +7050,10 @@
       } finally {
         if (!draftReturned) draftPresentation?.destroy();
         if (cleanGrainBlend) this.destroyAfterActiveRenders(() => cleanGrainBlend.texture.destroy());
+        if (fitDenoiseScratch) {
+          this.gpuAllocator?.unregister(fitDenoisePin);
+          this.retireGpuResource(fitDenoiseScratch.byteSize, () => fitDenoiseScratch.texture.destroy());
+        }
         reducedGrain?.releaseAfterRender?.();
         if (proxyPin) this.gpuAllocator.unpin(proxyPin);
         this.gpuAllocator?.unpin(replacementProxyPin);
@@ -8099,12 +8142,20 @@
         assertCurrent();
         const entry = { ...result, sessionId: proxy.sessionId, geometrySignature: proxy.geometrySignature,
           sourceLanes: new Set([proxy.lane]),
-          sourceFrame: { width: proxy.width, height: proxy.height, workingSpace: proxy.workingSpace } };
+          sourceFrame: { width: proxy.width, height: proxy.height, workingSpace: proxy.workingSpace, longEdge: proxy.longEdge } };
         const budget = this.denoiseTileBudget();
         if (entry.byteSize <= budget) {
+          const fit = this.canvas?.hdrWholeFrame;
+          const fitKey = fit?.sessionId === proxy.sessionId && fit.geometrySignature === proxy.geometrySignature
+            && fit.edge !== proxy.longEdge ? [...this.fineGrainReduced].find(([key, level]) =>
+              level.sessionId === fit.sessionId && level.geometrySignature === fit.geometrySignature
+              && level.sourceFrame?.longEdge === fit.edge && key === this.reducedGrainKey(level.sourceFrame, selector)
+              && level.byteSize + entry.byteSize <= budget)?.[0] : null;
           while (this.fineGrainReduced.size && (this.fineGrainReduced.size >= FINE_GRAIN_REDUCED_CACHE_SIZE
             || this.fineGrainReducedBytes() + entry.byteSize > budget)) {
-            this.releaseFineGrainReduced(this.fineGrainReduced.keys().next().value);
+            const key = [...this.fineGrainReduced.keys()].find(key => key !== fitKey);
+            if (key === undefined) break;
+            this.releaseFineGrainReduced(key);
           }
           entry.allocatorEntry = this.gpuAllocator?.register({ kind: "fine-grain-reduced", key, bytes: entry.byteSize,
             evict: () => this.releaseFineGrainReduced(key) });

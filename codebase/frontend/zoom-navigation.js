@@ -37,8 +37,11 @@ function queueContinuousZoom(percent, anchor = null) {
 let safeZoomScroll = null;
 
 function rememberZoomScroll() {
+  const previous = safeZoomScroll;
   safeZoomScroll = { sessionId: state.session?.session_id, lane: state.currentView,
     left: els.dropzone.scrollLeft, top: els.dropzone.scrollTop };
+  return previous?.sessionId === safeZoomScroll.sessionId && previous?.lane === safeZoomScroll.lane
+    && (previous.left !== safeZoomScroll.left || previous.top !== safeZoomScroll.top);
 }
 
 function holdUncoveredGradePan(region) {
@@ -60,7 +63,7 @@ function pendingCustomZoom() {
 function zoomNeedsWholePicture(lane) {
   const canvas = els.previewCanvas;
   return state.activeWorkflow === "grade" && canvas.style.display !== "none"
-    && Boolean(canvas.hdrFrameRegion) && (canvas.hdrCpuMicroRegion
+    && Boolean(canvas.hdrFrameRegion || canvas.hdrWholeFrame) && (canvas.hdrCpuMicroRegion
       ? state.acceptedPresentation?.generation !== state.previewGeneration[lane]
       : !hasValidWholeBase(canvas, lane));
 }
@@ -81,6 +84,7 @@ function holdZoomForWholePicture(intent) {
   state.previewScheduler?.cancel({ keepInteraction: true });
   state.renderCoordinator?.cancelLane(lane, "zoom-needs-whole-picture", { detach: true });
   const task = heldZoom = { lane, sessionId, intent };
+  window.HDRGradeGesture?.zoomHold();
   // The old layout is still mounted. Only the latest intent is replayed.
   window.setTimeout(async () => {
     const inSession = () => pendingCustomZoom() === task && state.activeWorkflow === "grade"
@@ -90,21 +94,21 @@ function holdZoomForWholePicture(intent) {
       const generation = state.previewGeneration[lane];
       const current = () => inSession() && generation === state.previewGeneration[lane];
       const edge = denoiseUnderlayerEdge();
-      let drawn = false;
-      try { drawn = await drawResidentGradeUnderlayer(lane, edge, generation, current); }
-      catch { /* A resident miss or cancellation can still use the explicit request. */ }
+      const draw = async (render) => {
+        const finish = window.HDRGradeGesture?.zoomRender();
+        let result;
+        try { return result = await render(); }
+        finally { finish?.(result ? "success" : current() ? "refused" : "cancelled"); }
+      };
+      let drawn = await draw(() => drawResidentGradeUnderlayer(lane, edge, generation, current)).catch(() => false);
       if (!drawn && current()) {
-        try {
-          drawn = await renderGpuDraft(lane, { tier: "refinement", longEdge: edge, viewport: false,
-            preservePicture: true, reason: "zoom-whole-picture" });
-        } catch {
-          drawn = false;
-        }
+        drawn = await draw(() => renderGpuDraft(lane, { tier: "refinement", longEdge: edge, viewport: false,
+          preservePicture: true, reason: "zoom-whole-picture" })).catch(() => false);
       }
       if (!drawn && current()) {
-        drawn = await renderPreviewForLane(lane, true, edge, {
+        drawn = await draw(() => renderPreviewForLane(lane, true, edge, {
           denoiseFallback: true, raw: false, wholePicture: true, showProgress: false, isCurrent: current,
-        });
+        }));
       }
       if (!inSession()) return;
       const latest = task.intent;
@@ -508,7 +512,11 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
     if (sameScale) await previous.done.catch(() => false);
     if (state.zoomRefinementTimer !== timer) return;
     state.zoomRefinementTimer = 0;
-    if (!currentScale() || pendingCustomZoom()) return;
+    if (pendingCustomZoom() || !ownsZoom()) return;
+    if (!currentScale()) {
+      scheduleZoomRefinement();
+      return;
+    }
     const generation = state.previewGeneration[lane];
     const current = () => currentScale() && generation === state.previewGeneration[lane];
     const action = globalThis.HDRDiagnostics?.start("grade", "zoom", gradeDiagnosticPhoto(), {
@@ -563,6 +571,8 @@ async function refineZoomView(action, target, lane, sessionId, isCurrent = () =>
   if (cpuMicroPreviewSelected(lane)) {
     return draw(() => renderPreviewForLane(lane, true, target, { denoiseFallback: true, showProgress: false, action }));
   }
+  if (state.activeWorkflow === "grade" && state.previewResolutionOverride === false
+    && state.zoomPercent <= state.fitZoomPercent + 0.001 && adoptGradeWholePicture(lane)) return true;
   const exactAtTarget = () => {
     const frame = state.acceptedPresentation;
     return frame?.lane === lane && frame.exact && frame.processedLongEdge === target
@@ -618,13 +628,14 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   const previousPercent = state.zoomPercent;
   const changed = state.zoomMode !== "custom" || Math.abs(previousPercent - nextPercent) > 0.001;
   const lane = state.currentView;
-  if (changed && !replay) {
+  if ((changed || pendingCustomZoom()) && !replay) {
     window.HDRGradeGesture?.zoomStep(previousPercent, nextPercent, continuous, steps);
     if (holdZoomForWholePicture({ mode: "custom", percent: nextPercent, anchor, continuous })) return;
   }
   if (changed) cancelGeometryUnderlayer();
-  const preview = anchor?.previewElement || activePreviewElement();
-  const oldRect = previewIsVisible() ? preview.getBoundingClientRect() : null;
+  const anchoredRect = anchor?.previewElement?.getBoundingClientRect();
+  const oldRect = previewIsVisible()
+    ? (anchoredRect?.width > 0 ? anchoredRect : activePreviewElement().getBoundingClientRect()) : null;
   const anchorX = anchor?.clientX ?? (els.dropzone.getBoundingClientRect().left + els.dropzone.clientWidth / 2);
   const anchorY = anchor?.clientY ?? (els.dropzone.getBoundingClientRect().top + els.dropzone.clientHeight / 2);
   const normalizedX = oldRect?.width ? clamp((anchorX - oldRect.left) / oldRect.width, 0, 1) : 0.5;
@@ -640,7 +651,9 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   }
   rememberZoomScroll();
   adoptCachedCleanGrainPatch(lane);
+  const hadRegion = Boolean(els.previewCanvas.hdrFrameRegion);
   syncSharpPatchVisibility(lane);
+  if (hadRegion && !els.previewCanvas.hdrFrameRegion) applyZoomGeometry();
   syncOverlayPlacement();
   scheduleNavigationThumbnail();
   if (changed) scheduleZoomRefinement({ continuous });
