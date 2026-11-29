@@ -419,9 +419,10 @@ function cleanGrainZoomPolicy(lane) {
     || state.zoomPercent <= (state.fitZoomPercent || 0) + 0.001 || !denoise?.enabled
     || state.denoiseRuntime?.[lane]?.showOriginal || denoise.controls.method !== "clean_grain"
     || !gpuPreviewEligible(lane) || !gradeGrainGpuEnabled(lane)) return null;
-  // At 50% the native visible rectangle is four times its displayed pixels
-  // (before tile support). Further out, grade the existing stepped proxy.
-  return state.zoomPercent >= 50 ? "native" : "reduced";
+  // 50% is four times the displayed area before padding. At 60% the
+  // measured padded native ROI was still 5.1 times the screen area.
+  // At 70% that same padding is about 3.8 times the display area.
+  return state.zoomPercent >= 70 ? "native" : "reduced";
 }
 
 function nativeDenoiseViewport(lane) {

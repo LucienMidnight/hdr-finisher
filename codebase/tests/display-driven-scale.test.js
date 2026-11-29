@@ -26,13 +26,15 @@ test("Fit uses the source scale needed by the displayed aspect and crop", () => 
   assert.equal(scaleFor(2400, 1600, { crop: { width: 0.5, height: 0.5 } }), 2400);
 });
 
-test("Clean Grain uses stepped reduced views until the native visible area is at most four screen areas", () => {
+test("Clean Grain uses stepped reductions until the padded native ROI is near four screen areas", () => {
   const clean = { enabled: true, controls: { method: "clean_grain" } };
   assert.equal(scaleFor(7968, 5320, {}, "custom", 30, clean), 2817);
   assert.equal(scaleFor(7968, 5320, {}, "custom", 45, clean), 3984);
   assert.equal(scaleFor(7968, 5320, {}, "custom", 49.9, clean), 3984);
-  assert.equal(scaleFor(7968, 5320, {}, "custom", 50, clean), 7968);
-  assert.equal(scaleFor(7968, 5320, {}, "custom", 60.6, clean), 7968);
+  assert.equal(scaleFor(7968, 5320, {}, "custom", 50, clean), 3984);
+  assert.equal(scaleFor(7968, 5320, {}, "custom", 60.6, clean), 5634);
+  assert.equal(scaleFor(7968, 5320, {}, "custom", 69.9, clean), 5634);
+  assert.equal(scaleFor(7968, 5320, {}, "custom", 70, clean), 7968);
   assert.equal(scaleFor(7968, 5320, {}, "custom", 100, clean), 7968);
   assert.equal(scaleFor(7968, 5320, {}, "fit", 60.6, clean), 1198);
   assert.equal(scaleFor(7968, 5320, {}, "custom", 60.6, { ...clean, enabled: false }), 5634);
