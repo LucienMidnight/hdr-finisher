@@ -161,7 +161,12 @@ test("the Detail halo covers the shader's reach at maximum radii", () => {
   const shaderReach = Math.ceil(Math.max(bandReach, (map.taps + 2.5) * map.scale) + 2);
 
   const halo = Scale.detailReach(width, height, params, [local], "hdr");
-  assert.ok(halo >= shaderReach, `halo ${halo} is shorter than the shader's ${shaderReach}`);
+  const ownGlobalReach = Math.ceil(bandReach + 2);
+  const globalOff = Float32Array.from(params);
+  globalOff[148] = 0;
+  assert.equal(Scale.detailReach(width, height, globalOff, [local], "hdr"), shaderReach);
+  assert.equal(halo, ownGlobalReach + shaderReach);
+  assert.equal(Scale.detailReach(width, height, globalOff, [local, local], "hdr"), 2 * shaderReach);
   assert.equal(halo, Preview.detailTileHalo(width, height, params, [local], "hdr"));
   // Global Clarity reads a frame-level map, so however wide its radius it adds
   // nothing to the halo: only texture and sharpen remain.
@@ -172,7 +177,10 @@ test("the Detail halo covers the shader's reach at maximum radii", () => {
   );
   // A local whose Clarity is off builds no map and needs no map reach.
   const clarityOff = { ...local, hdr_grade: { detail: { ...local.hdr_grade.detail, clarity_amount: 0 } } };
-  assert.equal(Scale.detailReach(width, height, params, [clarityOff], "hdr"), Math.ceil(bandReach + 2));
+  assert.equal(Scale.detailReach(width, height, params, [clarityOff], "hdr"), ownGlobalReach);
+  const localTexture = { ...clarityOff, hdr_grade: { detail: { texture_amount: -30, sharpen_radius_px: 3 } } };
+  assert.equal(Scale.detailReach(width, height, globalOff, [localTexture], "hdr"), ownGlobalReach);
+  assert.equal(Scale.detailReach(width, height, params, [localTexture], "hdr"), 2 * ownGlobalReach);
   // The halo grows with the radius it covers rather than being a constant.
   const smallLocal = {
     id: "l1",
