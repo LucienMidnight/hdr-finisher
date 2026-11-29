@@ -3429,8 +3429,8 @@
      * The tile allowance left for native Denoise. Reductions of other zooms
      * give way first, so a visited middle zoom cannot crowd out the 100% one.
      */
-    nativeDenoiseBudget(bytes) {
-      const budget = this.denoiseTileBudget();
+    nativeDenoiseBudget(bytes, allowance = 0) {
+      const budget = this.denoiseTileBudget() + allowance;
       let reduced = this.fineGrainReducedBytes();
       if (bytes + reduced > budget && this.fineGrainReduced?.size > 1) {
         const fit = this.fitGrainReducedKey(this.fineGrainReduced);
@@ -3455,7 +3455,7 @@
       // Do not remove inputs from an encoder that may still be building its
       // batch. A new tile can use scratch instead of entering the cache.
       if (!bytes || (pendingBytes && this.resourceRenderCount)) return bytes;
-      const budget = Math.max(0, this.denoiseTileBudget() - this.fineGrainReducedBytes());
+      const budget = Math.max(0, this.denoiseTileBudget() - this.fineGrainReducedBytes()) + (this.nativeCoreAllowance || 0);
       const recent = new Set([...preferred, ...(this.presentedDenoiseTileKeys || [])]);
       const victims = [...this.denoiseTiles].sort(([a], [b]) => Number(recent.has(a)) - Number(recent.has(b)));
       for (const [key, entry] of victims) {
@@ -4628,6 +4628,12 @@
         { ...options, viewport: options.viewport, editRevision },
         options.geometrySignature || "{}", tileSize, halo,
       );
+      // Without cores a batch holds four packed Grain tiles of scratch on top
+      // of its kept tiles. Cores need none, so one view may use that instead
+      // of rebuilding its Denoise every picture for a few missing megabytes.
+      const coreAllowance = corePrefix && cacheGrainEndpoints ? (Math.min(proxy.width, tileSize + halo * 2)
+        * Math.min(proxy.height, tileSize + halo * 2) * 16 * 4) : 0;
+      if (!corePrefix && !options.measureOnly) this.nativeCoreAllowance = 0;
       const scheduler = this.tileScheduler instanceof Scheduler
         ? this.tileScheduler
         : (this.tileScheduler = new Scheduler({
@@ -4840,7 +4846,7 @@
               total += bytes;
               if (!this.denoiseTiles.get(key)?.ready) missing += bytes;
             }
-            const budget = this.nativeDenoiseBudget(total);
+            const budget = this.nativeDenoiseBudget(total, coreAllowance);
             const alreadyAssembled = graphMatches && graph.denoiseCoreAssembly?.format === (cacheColourDelta ? "rgba32uint" : "rgba16float");
             const assembly = cacheGrainEndpoints && regions.length && !alreadyAssembled ? workWidth * workHeight * coreBpp : 0;
             if (proxy.coreOnly) grainScratch = assembly;
@@ -5291,8 +5297,10 @@
         const needed = [...nativeCores].filter(([key]) => !this.denoiseTiles.has(key));
         const coreBytes = ({ width, height }) => width * height * coreBpp;
         const total = [...nativeCores.values()].reduce((sum, core) => sum + coreBytes(core), 0);
-        const budget = this.nativeDenoiseBudget(total);
+        const budget = this.nativeDenoiseBudget(total, coreAllowance);
         const fits = total <= budget;
+        // Keep only what this view needs above the ordinary share.
+        this.nativeCoreAllowance = fits ? Math.max(0, total - this.nativeDenoiseBudget(total)) : 0;
         useNativeCores = (proxy.coreOnly || fits) && (!proxy.coreOnly || !needed.length)
           && [...nativeCores.keys()].every(key => this.denoiseTiles.get(key)?.ready !== false)
           && needed.every(([, core]) => {

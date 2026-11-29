@@ -47,7 +47,8 @@ function requiredProcessingLongEdge() {
       || state.zoomPercent < 100 && state.zoomPercent <= (state.fitZoomPercent || 0) + 0.001);
     const edge = gradeFit ? gradeFitProcessingEdge()
       : state.zoomMode !== "custom" ? displayedLongEdge()
-      : state.zoomPercent >= 100 ? nativeEdge : steppedProcessingLongEdge(nativeEdge, displayedLongEdge());
+      : state.zoomPercent >= 100 ? nativeEdge
+      : reducedGrainZoomEdge(nativeEdge, steppedProcessingLongEdge(nativeEdge, displayedLongEdge()));
     return Math.round(Math.max(256, Math.min(nativeEdge, edge)));
   }
   return state.zoomMode === "custom" && state.zoomPercent >= 100
@@ -75,6 +76,26 @@ function steppedProcessingLongEdge(nativeEdge, displayedEdge) {
     edge = next;
   }
   return edge;
+}
+
+/**
+ * The largest middle-zoom Clean Grain level a small machine can keep. A level
+ * that cannot stay resident would be reduced from the native photo again for
+ * every picture, or refused, leaving Fit's pixels enlarged. The limit is fixed
+ * for the machine's budget so the size never changes while working.
+ */
+function reducedGrainZoomEdge(nativeEdge, edge) {
+  const budget = state.gpuPreview?.memoryBudgetBytes?.();
+  if (!(budget > 0) || state.zoomMode !== "custom" || cleanGrainZoomPolicy(state.currentView) !== "reduced") return edge;
+  const { width = 1, height = 1 } = state.session?.source || {};
+  const pixels = level => (level / nativeEdge) ** 2 * width * height;
+  // Half the Denoise share of an otherwise empty budget, at 16 bytes a pixel.
+  const limit = budget * 0.9 * 0.25 / 2;
+  let level = edge;
+  while (pixels(level) * 16 > limit && level / Math.SQRT2 >= gradeFitProcessingEdge()) {
+    level = Math.round(level / Math.SQRT2);
+  }
+  return level;
 }
 
 function previewResolutionDimensions(value = state.previewResolution) {

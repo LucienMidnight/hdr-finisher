@@ -13,7 +13,7 @@ function scaleFixture(width, height, geometry = {}, zoomMode = "fit", zoomPercen
     gpuPreviewEligible: () => true, gradeGrainGpuEnabled: lane => Boolean(state.denoise[lane]?.enabled),
     previewTargetLongEdge: () => Math.max(width, height) });
   vm.runInContext(declarations("requiredProcessingLongEdge", "gradeFitProcessingEdge",
-    "steppedProcessingLongEdge", "displayedLongEdge", "cleanGrainZoomPolicy"), context);
+    "steppedProcessingLongEdge", "reducedGrainZoomEdge", "displayedLongEdge", "cleanGrainZoomPolicy"), context);
   return { edge: () => context.requiredProcessingLongEdge(), state, view, window: context.window };
 }
 
@@ -78,4 +78,29 @@ test("arbitrary zoom percentages share a few processing sizes", () => {
   assert.equal(scaleFor(7968, 5320, {}, "custom", 78.878), 7968);
   assert.equal(scaleFor(7968, 5320, {}, "custom", 63.3), 5634);
   assert.equal(scaleFor(7968, 5320, {}, "custom", 5), 1198);
+});
+
+test("a middle-zoom Clean Grain level the machine cannot keep steps down, and only there", () => {
+  const clean = { enabled: true, controls: { method: "clean_grain" } };
+  const edgeAt = (zoom, budget, denoise = clean) => {
+    const f = scaleFixture(7968, 5320, {}, "custom", zoom, denoise);
+    f.state.gpuPreview = { memoryBudgetBytes: () => budget };
+    return f.edge();
+  };
+  const small = 2 ** 31, large = 6 * 2 ** 30;
+  assert.equal(edgeAt(60, large), 5634);
+  assert.equal(edgeAt(60, small), 3984);
+  assert.equal(edgeAt(45, small), 3984);
+  assert.equal(edgeAt(30, small), 2817);
+  assert.equal(edgeAt(80, small), 7968, "native zooms are unaffected");
+  assert.equal(edgeAt(60, small, { ...clean, enabled: false }), 5634);
+});
+
+test("Fit keeps one size whether or not the photo was opened side by side", () => {
+  const f = scaleFixture(7968, 5320);
+  f.state.compareLayout = "side-horizontal";
+  const opened = f.edge();
+  f.state.compareLayout = "single";
+  assert.equal(f.edge(), opened);
+  assert.equal(opened, 1198);
 });

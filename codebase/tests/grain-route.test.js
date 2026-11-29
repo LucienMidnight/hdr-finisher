@@ -702,3 +702,24 @@ test("reclaim frees the shortfall that reservations and growth cause below the a
   renderer.reclaimGrainResources(snapshot);
   assert.equal(released.length, 4, "150 requested plus the 200 already overdrawn");
 });
+
+test("one view's native cores may use the scratch they replace, and no more", () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 10000 });
+  renderer.denoiseTileBudget = () => 200;
+  assert.equal(renderer.nativeDenoiseBudget(230), 200);
+  assert.equal(renderer.nativeDenoiseBudget(230, 100), 300);
+  const destroyed = [];
+  for (let key = 0; key < 4; key++) {
+    renderer.denoiseTiles.set(key, { nativeCore: true, byteSize: 100, texture: { destroy: () => destroyed.push(key) } });
+  }
+  renderer.retainPresentedTiles([], [1, 2, 3]);
+  renderer.nativeCoreAllowance = 100;
+  renderer.trimDenoiseTiles();
+  assert.deepEqual(destroyed, [0], "the view's cores stay; other cores go first");
+  renderer.nativeCoreAllowance = 0;
+  renderer.trimDenoiseTiles();
+  assert.equal(destroyed.length, 2);
+});
