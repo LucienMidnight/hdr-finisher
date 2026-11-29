@@ -1,5 +1,21 @@
 # Cleanup and performance sprint: morning report (Mac, November 29, 2026)
 
+> **Corrections, November 29, 09:50. These replace the statements below where they differ.**
+> - Steve prefers the original Grain. The new field loses individually developed grains and
+>   tone-dependent structure (pattern shared between tones .3 and .7: 0.69 before, 0.90 after;
+>   mid-grey kurtosis -0.83 before, about 0 after). Calibration used flat patches only, and the
+>   first visual check used shrunken crops. Grain acceptance is open. Mist is separate.
+> - Round 2: 32 of the 33 approved fixes are recorded fixed; M3-14 (signed HDR) is deferred.
+> - The release check on ba6438cc is **not clean**: 117 of 124 passed. `grade-dng` and
+>   `jxl-source-colour` also failed at v0.9.4. `tone-preview-overlay` and
+>   `library-export-live-tiles` also failed at cd664192 (the latter passed once and failed once).
+>   `library-grade-saving` timed out twice, then passed alone in 13 s; cause unknown.
+>   `gpu-denoise-measurement` depends on free memory and passed at 7d24ab29.
+>   `hsl-selection-delivery` falls back to the CPU; 729cdfce, which passed on November 28,
+>   now fails twice in the same way, so the Mac's state changed, not the code. Re-run after a restart.
+> - The disk was full on November 29. The 22 GB figure counts only the project's output folders
+>   (finding C-8).
+
 Brief: `docs/technical/briefs/sprint-cleanup-audit-2026-11-28.md`. Nothing has been pushed.
 There are two local branches:
 - `sprint/cleanup-audit-2026-11-28`: cleanup, bug fixes and speed-ups with no change to

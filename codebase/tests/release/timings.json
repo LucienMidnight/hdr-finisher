@@ -3,302 +3,323 @@
   "drivers": {
     "desktop/tests/confirmation-focus.js": {
       "mac": {
-        "medianSeconds": 3.577,
-        "lastSeconds": 3.577,
-        "sampleCount": 1,
+        "medianSeconds": 3.5709999999999997,
+        "lastSeconds": 3.565,
+        "sampleCount": 2,
         "sampleSeconds": [
-          3.577
+          3.577,
+          3.565
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:40:35.559Z|desktop__tests__confirmation-focus.js.1.1795873231982.log"
+        "lastSampleKey": "2026-11-29T01:16:39.508Z|desktop__tests__confirmation-focus.js.1.1795914995943.log"
       }
     },
     "desktop/tests/electron-smoke.js": {
       "mac": {
-        "medianSeconds": 9.618,
-        "lastSeconds": 9.618,
-        "sampleCount": 1,
+        "medianSeconds": 10.005500000000001,
+        "lastSeconds": 10.393,
+        "sampleCount": 2,
         "sampleSeconds": [
-          9.618
+          9.618,
+          10.393
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:41:15.315Z|desktop__tests__electron-smoke.js.2.1795873265697.log"
+        "lastSampleKey": "2026-11-29T01:16:49.943Z|desktop__tests__electron-smoke.js.1.1795914999550.log"
       }
     },
     "desktop/tests/overlay-feedback.js": {
       "mac": {
-        "medianSeconds": 9.641,
-        "lastSeconds": 9.641,
-        "sampleCount": 1,
+        "medianSeconds": 9.7645,
+        "lastSeconds": 9.888,
+        "sampleCount": 2,
         "sampleSeconds": [
-          9.641
+          9.641,
+          9.888
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:08:24.891Z|desktop__tests__overlay-feedback.js.1.1795874895250.log"
+        "lastSampleKey": "2026-11-29T01:43:43.750Z|desktop__tests__overlay-feedback.js.1.1795916613862.log"
       }
     },
     "desktop/tests/platform-panels.js": {
       "mac": {
-        "medianSeconds": 2.997,
-        "lastSeconds": 2.997,
-        "sampleCount": 1,
+        "medianSeconds": 3.06,
+        "lastSeconds": 3.123,
+        "sampleCount": 2,
         "sampleSeconds": [
-          2.997
+          2.997,
+          3.123
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:40:31.951Z|desktop__tests__platform-panels.js.1.1795873228954.log"
+        "lastSampleKey": "2026-11-29T01:16:35.903Z|desktop__tests__platform-panels.js.1.1795914992779.log"
       }
     },
     "desktop/tests/proof-grade-diagnostic.js": {
       "mac": {
-        "medianSeconds": 18.48,
-        "lastSeconds": 18.48,
-        "sampleCount": 1,
+        "medianSeconds": 23.4015,
+        "lastSeconds": 28.323,
+        "sampleCount": 2,
         "sampleSeconds": [
-          18.48
+          18.48,
+          28.323
         ],
-        "revision": "7472bfba",
-        "date": "2026-11-27",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-27T19:33:58.374Z|proof-grade-diagnostic-relink.log"
+        "lastSampleKey": "2026-11-29T01:17:18.329Z|desktop__tests__proof-grade-diagnostic.js.1.1795915009992.log"
       }
     },
     "tests/batch-export-ui.js": {
       "mac": {
-        "medianSeconds": 15.742,
-        "lastSeconds": 15.742,
-        "sampleCount": 1,
+        "medianSeconds": 16.022,
+        "lastSeconds": 16.302,
+        "sampleCount": 2,
         "sampleSeconds": [
-          15.742
+          15.742,
+          16.302
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:09:38.643Z|tests__batch-export-ui.js.1.1795874962902.log"
+        "lastSampleKey": "2026-11-29T01:44:57.812Z|tests__batch-export-ui.js.1.1795916681510.log"
       }
     },
     "tests/brush-mask-interaction.js": {
       "mac": {
-        "medianSeconds": 33.149,
-        "lastSeconds": 33.149,
-        "sampleCount": 1,
+        "medianSeconds": 33.1815,
+        "lastSeconds": 33.214,
+        "sampleCount": 2,
         "sampleSeconds": [
-          33.149
+          33.149,
+          33.214
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:42:51.579Z|tests__brush-mask-interaction.js.1.1795873338430.log"
+        "lastSampleKey": "2026-11-29T01:17:51.582Z|tests__brush-mask-interaction.js.1.1795915038368.log"
       }
     },
     "tests/bw-parity.js": {
       "mac": {
-        "medianSeconds": 144.832,
-        "lastSeconds": 144.832,
-        "sampleCount": 1,
+        "medianSeconds": 143.772,
+        "lastSeconds": 142.712,
+        "sampleCount": 2,
         "sampleSeconds": [
-          144.832
+          144.832,
+          142.712
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:45:16.438Z|tests__bw-parity.js.1.1795873371606.log"
+        "lastSampleKey": "2026-11-29T01:20:14.333Z|tests__bw-parity.js.1.1795915071621.log"
       }
     },
     "tests/clarity-map-parity.js": {
       "mac": {
-        "medianSeconds": 101.227,
-        "lastSeconds": 101.227,
-        "sampleCount": 1,
+        "medianSeconds": 99.9845,
+        "lastSeconds": 98.742,
+        "sampleCount": 2,
         "sampleSeconds": [
-          101.227
+          101.227,
+          98.742
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:46:57.691Z|tests__clarity-map-parity.js.1.1795873516464.log"
+        "lastSampleKey": "2026-11-29T01:21:53.112Z|tests__clarity-map-parity.js.1.1795915214370.log"
       }
     },
     "tests/color-desat-delivery.js": {
       "mac": {
-        "medianSeconds": 4.976,
-        "lastSeconds": 4.976,
-        "sampleCount": 1,
+        "medianSeconds": 5.063,
+        "lastSeconds": 5.063,
+        "sampleCount": 3,
         "sampleSeconds": [
-          4.976
+          4.976,
+          5.309,
+          5.063
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:37:14.937Z|tests__color-desat-delivery.js.1.1795873029961.log"
+        "lastSampleKey": "2026-11-29T01:13:14.374Z|tests__color-desat-delivery.js.1.1795914789311.log"
       }
     },
     "tests/control-panel-polish.js": {
       "mac": {
-        "medianSeconds": 7.357,
-        "lastSeconds": 7.357,
-        "sampleCount": 1,
+        "medianSeconds": 7.4025,
+        "lastSeconds": 7.448,
+        "sampleCount": 2,
         "sampleSeconds": [
-          7.357
+          7.357,
+          7.448
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:38:17.172Z|tests__control-panel-polish.js.1.1795873089815.log"
+        "lastSampleKey": "2026-11-29T01:14:16.837Z|tests__control-panel-polish.js.1.1795914849389.log"
       }
     },
     "tests/curve-editor-interaction.js": {
       "mac": {
-        "medianSeconds": 6.385,
-        "lastSeconds": 6.385,
-        "sampleCount": 1,
+        "medianSeconds": 6.5145,
+        "lastSeconds": 6.644,
+        "sampleCount": 2,
         "sampleSeconds": [
-          6.385
+          6.385,
+          6.644
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:47:04.103Z|tests__curve-editor-interaction.js.1.1795873617718.log"
+        "lastSampleKey": "2026-11-29T01:21:59.793Z|tests__curve-editor-interaction.js.1.1795915313149.log"
       }
     },
     "tests/denoise-adaptive-parity.js": {
       "mac": {
-        "medianSeconds": 27.373,
-        "lastSeconds": 27.373,
-        "sampleCount": 1,
+        "medianSeconds": 27.437,
+        "lastSeconds": 27.501,
+        "sampleCount": 2,
         "sampleSeconds": [
-          27.373
+          27.373,
+          27.501
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:48:35.111Z|tests__denoise-adaptive-parity.js.1.1795873687738.log"
+        "lastSampleKey": "2026-11-29T01:24:28.493Z|tests__denoise-adaptive-parity.js.1.1795915440992.log"
       }
     },
     "tests/denoise-zoomed-region.js": {
       "mac": {
-        "medianSeconds": 20.1,
-        "lastSeconds": 20.1,
-        "sampleCount": 1,
+        "medianSeconds": 21.761499999999998,
+        "lastSeconds": 23.423,
+        "sampleCount": 2,
         "sampleSeconds": [
-          20.1
+          20.1,
+          23.423
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:50:36.531Z|tests__denoise-zoomed-region.js.1.1795873816431.log"
+        "lastSampleKey": "2026-11-29T01:26:30.822Z|tests__denoise-zoomed-region.js.1.1795915567399.log"
       }
     },
     "tests/device-loss-fallback.js": {
       "mac": {
-        "medianSeconds": 9.189,
-        "lastSeconds": 9.189,
-        "sampleCount": 1,
+        "medianSeconds": 9.2695,
+        "lastSeconds": 9.35,
+        "sampleCount": 2,
         "sampleSeconds": [
-          9.189
+          9.189,
+          9.35
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:50:51.404Z|tests__device-loss-fallback.js.1.1795873842215.log"
+        "lastSampleKey": "2026-11-29T01:26:46.324Z|tests__device-loss-fallback.js.1.1795915596974.log"
       }
     },
     "tests/edge-colour-raw.js": {
       "mac": {
-        "medianSeconds": 120.912,
-        "lastSeconds": 120.912,
-        "sampleCount": 1,
+        "medianSeconds": 122.3435,
+        "lastSeconds": 123.775,
+        "sampleCount": 2,
         "sampleSeconds": [
-          120.912
+          120.912,
+          123.775
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:30:44.708Z|tests__edge-colour-raw.js.1.1795876123797.log"
+        "lastSampleKey": "2026-11-29T02:04:26.414Z|tests__edge-colour-raw.js.1.1795917742639.log"
       }
     },
     "tests/export-file-browser-interaction.js": {
       "mac": {
-        "medianSeconds": 11.367,
-        "lastSeconds": 11.367,
-        "sampleCount": 1,
+        "medianSeconds": 11.386,
+        "lastSeconds": 11.405,
+        "sampleCount": 2,
         "sampleSeconds": [
-          11.367
+          11.367,
+          11.405
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:51:02.800Z|tests__export-file-browser-interaction.js.1.1795873851433.log"
+        "lastSampleKey": "2026-11-29T01:26:57.767Z|tests__export-file-browser-interaction.js.1.1795915606362.log"
       }
     },
     "tests/export-presets-interaction.js": {
       "mac": {
-        "medianSeconds": 4.02,
-        "lastSeconds": 4.02,
-        "sampleCount": 1,
+        "medianSeconds": 4.038,
+        "lastSeconds": 4.056,
+        "sampleCount": 2,
         "sampleSeconds": [
-          4.02
+          4.02,
+          4.056
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:51:06.848Z|tests__export-presets-interaction.js.1.1795873862828.log"
+        "lastSampleKey": "2026-11-29T01:27:01.858Z|tests__export-presets-interaction.js.1.1795915617802.log"
       }
     },
     "tests/export-progress-single.js": {
       "mac": {
-        "medianSeconds": 25.074,
-        "lastSeconds": 25.074,
-        "sampleCount": 1,
+        "medianSeconds": 26.384,
+        "lastSeconds": 27.694,
+        "sampleCount": 2,
         "sampleSeconds": [
-          25.074
+          25.074,
+          27.694
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:28:09.996Z|tests__export-progress-single.js.1.1795872464922.log"
+        "lastSampleKey": "2026-11-29T01:03:23.596Z|tests__export-progress-single.js.1.1795914175901.log"
       }
     },
     "tests/film-stock-parity.js": {
       "mac": {
-        "medianSeconds": 131.125,
-        "lastSeconds": 131.125,
-        "sampleCount": 1,
+        "medianSeconds": 125.1445,
+        "lastSeconds": 119.164,
+        "sampleCount": 2,
         "sampleSeconds": [
-          131.125
+          131.125,
+          119.164
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:53:18.014Z|tests__film-stock-parity.js.1.1795873866889.log"
+        "lastSampleKey": "2026-11-29T01:29:01.060Z|tests__film-stock-parity.js.1.1795915621896.log"
       },
       "win": {
         "medianSeconds": 213.582,
@@ -318,66 +339,70 @@
     },
     "tests/geometry-transactions.js": {
       "mac": {
-        "medianSeconds": 8.829,
-        "lastSeconds": 8.829,
-        "sampleCount": 1,
+        "medianSeconds": 8.842500000000001,
+        "lastSeconds": 8.856,
+        "sampleCount": 2,
         "sampleSeconds": [
-          8.829
+          8.829,
+          8.856
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:53:26.878Z|tests__geometry-transactions.js.1.1795873998049.log"
+        "lastSampleKey": "2026-11-29T01:29:09.957Z|tests__geometry-transactions.js.1.1795915741101.log"
       }
     },
     "tests/gpu-delivery-ceiling.js": {
       "mac": {
-        "medianSeconds": 48.838,
-        "lastSeconds": 48.838,
-        "sampleCount": 3,
+        "medianSeconds": 47.453500000000005,
+        "lastSeconds": 46.069,
+        "sampleCount": 4,
         "sampleSeconds": [
           66.826,
           43.741,
-          48.838
+          48.838,
+          46.069
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:12:25.950Z|tests__gpu-delivery-ceiling.js.1.1795875097112.log"
+        "lastSampleKey": "2026-11-29T01:47:38.163Z|tests__gpu-delivery-ceiling.js.1.1795916812095.log"
       }
     },
     "tests/gpu-delivery-repeat.js": {
       "mac": {
-        "medianSeconds": 83.995,
-        "lastSeconds": 87.791,
-        "sampleCount": 3,
+        "medianSeconds": 83.57,
+        "lastSeconds": 83.145,
+        "sampleCount": 4,
         "sampleSeconds": [
           83.995,
           82.898,
-          87.791
+          87.791,
+          83.145
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:11:37.075Z|tests__gpu-delivery-repeat.js.1.1795875009283.log"
+        "lastSampleKey": "2026-11-29T01:46:52.050Z|tests__gpu-delivery-repeat.js.1.1795916728905.log"
       }
     },
     "tests/gpu-delivery-smoke.js": {
       "mac": {
-        "medianSeconds": 22.533,
-        "lastSeconds": 22.533,
-        "sampleCount": 1,
+        "medianSeconds": 22.3855,
+        "lastSeconds": 22.238,
+        "sampleCount": 2,
         "sampleSeconds": [
-          22.533
+          22.533,
+          22.238
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:10:09.256Z|tests__gpu-delivery-smoke.js.1.1795874986723.log"
+        "lastSampleKey": "2026-11-29T01:45:28.869Z|tests__gpu-delivery-smoke.js.1.1795916706631.log"
       }
     },
     "tests/gpu-denoise-measurement.js": {
@@ -399,47 +424,50 @@
     },
     "tests/gpu-edge-colour.js": {
       "mac": {
-        "medianSeconds": 8.125,
-        "lastSeconds": 8.125,
-        "sampleCount": 1,
+        "medianSeconds": 7.989,
+        "lastSeconds": 7.853,
+        "sampleCount": 2,
         "sampleSeconds": [
-          8.125
+          8.125,
+          7.853
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:30:52.876Z|tests__gpu-edge-colour.js.1.1795876244750.log"
+        "lastSampleKey": "2026-11-29T02:04:34.316Z|tests__gpu-edge-colour.js.1.1795917866462.log"
       }
     },
     "tests/gpu-highlight-compression-parity.js": {
       "mac": {
-        "medianSeconds": 6.394,
-        "lastSeconds": 6.394,
-        "sampleCount": 1,
+        "medianSeconds": 6.4055,
+        "lastSeconds": 6.417,
+        "sampleCount": 2,
         "sampleSeconds": [
-          6.394
+          6.394,
+          6.417
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:53:33.303Z|tests__gpu-highlight-compression-parity.js.1.1795874006909.log"
+        "lastSampleKey": "2026-11-29T01:29:16.416Z|tests__gpu-highlight-compression-parity.js.1.1795915749999.log"
       }
     },
     "tests/gpu-scope-parity.js": {
       "mac": {
-        "medianSeconds": 9.653,
-        "lastSeconds": 9.653,
-        "sampleCount": 1,
+        "medianSeconds": 9.693999999999999,
+        "lastSeconds": 9.735,
+        "sampleCount": 2,
         "sampleSeconds": [
-          9.653
+          9.653,
+          9.735
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:54:05.984Z|tests__gpu-scope-parity.js.1.1795874036331.log"
+        "lastSampleKey": "2026-11-29T01:29:49.508Z|tests__gpu-scope-parity.js.1.1795915779773.log"
       }
     },
     "tests/grade-dng.js": {
@@ -460,172 +488,198 @@
         "lastSampleKey": "2026-11-27T19:12:55.777Z|tests__grade-dng.js.2.1795806774706.log"
       }
     },
+    "tests/grade-grain-pruning.js": {
+      "mac": {
+        "medianSeconds": 3.127,
+        "lastSeconds": 3.127,
+        "sampleCount": 3,
+        "sampleSeconds": [
+          3.283,
+          3.059,
+          3.127
+        ],
+        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
+        "date": "2026-11-28",
+        "exitCode": 0,
+        "source": "complete successful release-driver attempts",
+        "lastSampleKey": "2026-11-28T13:54:19.140Z|tests__grade-grain-pruning.js.1.1795874056013.log"
+      }
+    },
     "tests/grade-panel-order.js": {
       "mac": {
-        "medianSeconds": 8.1765,
-        "lastSeconds": 6.966,
-        "sampleCount": 4,
+        "medianSeconds": 8.711,
+        "lastSeconds": 8.711,
+        "sampleCount": 1,
         "sampleSeconds": [
-          9.125,
-          9.366,
-          7.228,
-          6.966
+          8.711
         ],
-        "revision": "c97690cc9f4dba78760310d42109e19dc10d1bdc",
-        "date": "2026-11-27",
-        "exitCode": 1,
-        "source": "release runner history (complete attempts, including failures)",
-        "lastSampleKey": "2026-11-27T18:21:15.240Z|tests__grade-panel-order.js.2.1795803668274.log"
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
+        "exitCode": 0,
+        "source": "complete successful release-driver attempts",
+        "lastSampleKey": "2026-11-29T01:00:55.176Z|tests__grade-panel-order.js.1.1795914046465.log"
       }
     },
     "tests/grading-value-entry.js": {
       "mac": {
-        "medianSeconds": 6.552,
-        "lastSeconds": 6.552,
-        "sampleCount": 1,
+        "medianSeconds": 6.730499999999999,
+        "lastSeconds": 6.909,
+        "sampleCount": 2,
         "sampleSeconds": [
-          6.552
+          6.552,
+          6.909
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:54:12.568Z|tests__grading-value-entry.js.1.1795874046016.log"
+        "lastSampleKey": "2026-11-29T01:29:56.457Z|tests__grading-value-entry.js.1.1795915789548.log"
       }
     },
     "tests/grain-large-photo-parity.js": {
       "mac": {
-        "medianSeconds": 101.26,
-        "lastSeconds": 101.26,
-        "sampleCount": 1,
+        "medianSeconds": 100.03800000000001,
+        "lastSeconds": 98.816,
+        "sampleCount": 2,
         "sampleSeconds": [
-          101.26
+          101.26,
+          98.816
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:50:16.401Z|tests__grain-large-photo-parity.js.1.1795873715141.log"
+        "lastSampleKey": "2026-11-29T01:26:07.353Z|tests__grain-large-photo-parity.js.1.1795915468538.log"
       }
     },
     "tests/grain-parity.js": {
       "mac": {
-        "medianSeconds": 196.849,
-        "lastSeconds": 196.849,
-        "sampleCount": 1,
+        "medianSeconds": 188.511,
+        "lastSeconds": 180.173,
+        "sampleCount": 2,
         "sampleSeconds": [
-          196.849
+          196.849,
+          180.173
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:57:36.020Z|tests__grain-parity.js.1.1795874059171.log"
+        "lastSampleKey": "2026-11-29T01:33:00.104Z|tests__grain-parity.js.1.1795915799931.log"
       }
     },
     "tests/grain-sampling.js": {
       "mac": {
-        "medianSeconds": 3.384,
-        "lastSeconds": 3.384,
-        "sampleCount": 1,
+        "medianSeconds": 3.3905,
+        "lastSeconds": 3.397,
+        "sampleCount": 2,
         "sampleSeconds": [
-          3.384
+          3.384,
+          3.397
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:54:15.983Z|tests__grain-sampling.js.1.1795874052599.log"
+        "lastSampleKey": "2026-11-29T01:29:59.892Z|tests__grain-sampling.js.1.1795915796495.log"
       }
     },
     "tests/hdr-ceiling-delivery.js": {
       "mac": {
         "medianSeconds": 74.724,
-        "lastSeconds": 74.724,
-        "sampleCount": 1,
+        "lastSeconds": 73.562,
+        "sampleCount": 3,
         "sampleSeconds": [
-          74.724
+          74.724,
+          80.572,
+          73.562
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:27:44.894Z|tests__hdr-ceiling-delivery.js.1.1795872390170.log"
+        "lastSampleKey": "2026-11-29T01:02:55.863Z|tests__hdr-ceiling-delivery.js.1.1795914102301.log"
       }
     },
     "tests/highlight-attenuate-parity.js": {
       "mac": {
-        "medianSeconds": 22.523,
-        "lastSeconds": 22.523,
-        "sampleCount": 1,
+        "medianSeconds": 22.644,
+        "lastSeconds": 22.765,
+        "sampleCount": 2,
         "sampleSeconds": [
-          22.523
+          22.523,
+          22.765
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:53:55.859Z|tests__highlight-attenuate-parity.js.1.1795874013336.log"
+        "lastSampleKey": "2026-11-29T01:29:39.220Z|tests__highlight-attenuate-parity.js.1.1795915756454.log"
       }
     },
     "tests/highlight-delivery-floor.js": {
       "mac": {
-        "medianSeconds": 10.43,
-        "lastSeconds": 10.43,
-        "sampleCount": 1,
+        "medianSeconds": 10.370999999999999,
+        "lastSeconds": 10.312,
+        "sampleCount": 2,
         "sampleSeconds": [
-          10.43
+          10.43,
+          10.312
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:00:30.462Z|tests__highlight-delivery-floor.js.1.1795874420032.log"
+        "lastSampleKey": "2026-11-29T01:36:31.915Z|tests__highlight-delivery-floor.js.1.1795916181603.log"
       }
     },
     "tests/hsl-integration.js": {
       "mac": {
-        "medianSeconds": 8.441,
-        "lastSeconds": 8.441,
-        "sampleCount": 1,
+        "medianSeconds": 8.39,
+        "lastSeconds": 8.339,
+        "sampleCount": 2,
         "sampleSeconds": [
-          8.441
+          8.441,
+          8.339
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:31:01.349Z|tests__hsl-integration.js.1.1795876252908.log"
+        "lastSampleKey": "2026-11-29T02:04:42.693Z|tests__hsl-integration.js.1.1795917874354.log"
       }
     },
     "tests/hsl-overlay-review.js": {
       "mac": {
         "medianSeconds": 17.696,
-        "lastSeconds": 17.696,
-        "sampleCount": 1,
+        "lastSeconds": 17.594,
+        "sampleCount": 3,
         "sampleSeconds": [
-          17.696
+          17.696,
+          20.728,
+          17.594
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:37:32.660Z|tests__hsl-overlay-review.js.1.1795873034964.log"
+        "lastSampleKey": "2026-11-29T01:13:32.002Z|tests__hsl-overlay-review.js.1.1795914794408.log"
       }
     },
     "tests/hsl-picking.js": {
       "mac": {
-        "medianSeconds": 17.724,
-        "lastSeconds": 17.724,
-        "sampleCount": 1,
+        "medianSeconds": 17.541,
+        "lastSeconds": 17.358,
+        "sampleCount": 2,
         "sampleSeconds": [
-          17.724
+          17.724,
+          17.358
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:37:50.412Z|tests__hsl-picking.js.1.1795873052688.log"
+        "lastSampleKey": "2026-11-29T01:13:49.398Z|tests__hsl-picking.js.1.1795914812040.log"
       }
     },
     "tests/hsl-selection-delivery.js": {
@@ -658,47 +712,52 @@
     },
     "tests/hsl-selection-engine.js": {
       "mac": {
-        "medianSeconds": 33.997,
-        "lastSeconds": 33.997,
-        "sampleCount": 1,
+        "medianSeconds": 33.628,
+        "lastSeconds": 33.628,
+        "sampleCount": 3,
         "sampleSeconds": [
-          33.997
+          33.997,
+          33.564,
+          33.628
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:29:05.420Z|tests__hsl-selection-engine.js.1.1795872511423.log"
+        "lastSampleKey": "2026-11-29T01:04:21.338Z|tests__hsl-selection-engine.js.1.1795914227710.log"
       }
     },
     "tests/hue-mask-delivery.js": {
       "mac": {
-        "medianSeconds": 6.42,
-        "lastSeconds": 6.42,
-        "sampleCount": 1,
+        "medianSeconds": 6.588,
+        "lastSeconds": 6.756,
+        "sampleCount": 2,
         "sampleSeconds": [
-          6.42
+          6.42,
+          6.756
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:37:56.862Z|tests__hue-mask-delivery.js.1.1795873070442.log"
+        "lastSampleKey": "2026-11-29T01:13:56.191Z|tests__hue-mask-delivery.js.1.1795914829435.log"
       }
     },
     "tests/jpegxl-high-fidelity.js": {
       "mac": {
-        "medianSeconds": 19.569,
-        "lastSeconds": 19.569,
-        "sampleCount": 1,
+        "medianSeconds": 19.496,
+        "lastSeconds": 19.496,
+        "sampleCount": 3,
         "sampleSeconds": [
-          19.569
+          19.569,
+          18.852,
+          19.496
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:25:33.377Z|tests__jpegxl-high-fidelity.js.1.1795872313808.log"
+        "lastSampleKey": "2026-11-29T01:00:46.426Z|tests__jpegxl-high-fidelity.js.1.1795914026930.log"
       }
     },
     "tests/jxl-source-colour.js": {
@@ -723,77 +782,82 @@
     },
     "tests/lens-filter-quick-parity.js": {
       "mac": {
-        "medianSeconds": 30.133,
-        "lastSeconds": 30.133,
-        "sampleCount": 1,
+        "medianSeconds": 27.258,
+        "lastSeconds": 24.383,
+        "sampleCount": 2,
         "sampleSeconds": [
-          30.133
+          30.133,
+          24.383
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:58:06.183Z|tests__lens-filter-quick-parity.js.1.1795874256050.log"
+        "lastSampleKey": "2026-11-29T01:33:24.526Z|tests__lens-filter-quick-parity.js.1.1795915980143.log"
       }
     },
     "tests/library-background-activity.js": {
       "mac": {
-        "medianSeconds": 8.278,
-        "lastSeconds": 8.278,
-        "sampleCount": 1,
+        "medianSeconds": 7.777,
+        "lastSeconds": 7.276,
+        "sampleCount": 2,
         "sampleSeconds": [
-          8.278
+          8.278,
+          7.276
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:58:20.313Z|tests__library-background-activity.js.1.1795874292035.log"
+        "lastSampleKey": "2026-11-29T01:33:37.934Z|tests__library-background-activity.js.1.1795916010658.log"
       }
     },
     "tests/library-codec-native.js": {
       "mac": {
-        "medianSeconds": 51.996,
-        "lastSeconds": 51.996,
-        "sampleCount": 1,
+        "medianSeconds": 52.334500000000006,
+        "lastSeconds": 52.673,
+        "sampleCount": 2,
         "sampleSeconds": [
-          51.996
+          51.996,
+          52.673
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:28:43.763Z|tests__library-codec-native.js.1.1795876071767.log"
+        "lastSampleKey": "2026-11-29T02:02:22.601Z|tests__library-codec-native.js.1.1795917689928.log"
       }
     },
     "tests/library-codec-source.js": {
       "mac": {
-        "medianSeconds": 107.697,
-        "lastSeconds": 107.697,
-        "sampleCount": 1,
+        "medianSeconds": 107.254,
+        "lastSeconds": 106.811,
+        "sampleCount": 2,
         "sampleSeconds": [
-          107.697
+          107.697,
+          106.811
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:27:51.730Z|tests__library-codec-source.js.1.1795875964033.log"
+        "lastSampleKey": "2026-11-29T02:01:29.884Z|tests__library-codec-source.js.1.1795917583074.log"
       }
     },
     "tests/library-dng-warp.js": {
       "mac": {
-        "medianSeconds": 112.041,
-        "lastSeconds": 112.041,
-        "sampleCount": 1,
+        "medianSeconds": 110.9545,
+        "lastSeconds": 109.868,
+        "sampleCount": 2,
         "sampleSeconds": [
-          112.041
+          112.041,
+          109.868
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:23:06.364Z|tests__library-dng-warp.js.1.1795875674323.log"
+        "lastSampleKey": "2026-11-29T01:56:46.319Z|tests__library-dng-warp.js.1.1795917296451.log"
       }
     },
     "tests/library-export-live-tiles.js": {
@@ -813,137 +877,146 @@
     },
     "tests/library-export-menu.js": {
       "mac": {
-        "medianSeconds": 4.716,
-        "lastSeconds": 4.716,
-        "sampleCount": 1,
+        "medianSeconds": 4.944,
+        "lastSeconds": 5.172,
+        "sampleCount": 2,
         "sampleSeconds": [
-          4.716
+          4.716,
+          5.172
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:09:46.693Z|tests__library-export-menu.js.1.1795874981977.log"
+        "lastSampleKey": "2026-11-29T01:45:06.594Z|tests__library-export-menu.js.1.1795916701422.log"
       }
     },
     "tests/library-exposure-culling.js": {
       "mac": {
-        "medianSeconds": 2.649,
-        "lastSeconds": 2.649,
-        "sampleCount": 1,
+        "medianSeconds": 2.7024999999999997,
+        "lastSeconds": 2.756,
+        "sampleCount": 2,
         "sampleSeconds": [
-          2.649
+          2.649,
+          2.756
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:58:22.989Z|tests__library-exposure-culling.js.1.1795874300340.log"
+        "lastSampleKey": "2026-11-29T01:33:40.727Z|tests__library-exposure-culling.js.1.1795916017971.log"
       }
     },
     "tests/library-filmstrip-wheel.js": {
       "mac": {
-        "medianSeconds": 3.276,
-        "lastSeconds": 3.276,
-        "sampleCount": 1,
+        "medianSeconds": 3.4074999999999998,
+        "lastSeconds": 3.539,
+        "sampleCount": 2,
         "sampleSeconds": [
-          3.276
+          3.276,
+          3.539
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:09:41.947Z|tests__library-filmstrip-wheel.js.1.1795874978671.log"
+        "lastSampleKey": "2026-11-29T01:45:01.385Z|tests__library-filmstrip-wheel.js.1.1795916697846.log"
       }
     },
     "tests/library-focus-camera.js": {
       "mac": {
-        "medianSeconds": 2.765,
-        "lastSeconds": 2.765,
-        "sampleCount": 1,
+        "medianSeconds": 2.8145,
+        "lastSeconds": 2.864,
+        "sampleCount": 2,
         "sampleSeconds": [
-          2.765
+          2.765,
+          2.864
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:58:25.786Z|tests__library-focus-camera.js.1.1795874303020.log"
+        "lastSampleKey": "2026-11-29T01:33:43.629Z|tests__library-focus-camera.js.1.1795916020765.log"
       }
     },
     "tests/library-gpu-raw-paste.js": {
       "mac": {
-        "medianSeconds": 16.937,
-        "lastSeconds": 16.937,
-        "sampleCount": 1,
+        "medianSeconds": 17.387999999999998,
+        "lastSeconds": 17.839,
+        "sampleCount": 2,
         "sampleSeconds": [
-          16.937
+          16.937,
+          17.839
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:12:42.920Z|tests__library-gpu-raw-paste.js.1.1795875145982.log"
+        "lastSampleKey": "2026-11-29T01:47:56.055Z|tests__library-gpu-raw-paste.js.1.1795916858216.log"
       }
     },
     "tests/library-gpu-raw-single.js": {
       "mac": {
-        "medianSeconds": 162.416,
-        "lastSeconds": 162.416,
-        "sampleCount": 1,
+        "medianSeconds": 132.40800000000002,
+        "lastSeconds": 102.4,
+        "sampleCount": 2,
         "sampleSeconds": [
-          162.416
+          162.416,
+          102.4
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:15:25.366Z|tests__library-gpu-raw-single.js.1.1795875162950.log"
+        "lastSampleKey": "2026-11-29T01:49:38.492Z|tests__library-gpu-raw-single.js.1.1795916876092.log"
       }
     },
     "tests/library-gpu-raw.js": {
       "mac": {
-        "medianSeconds": 44.473,
-        "lastSeconds": 44.473,
-        "sampleCount": 1,
+        "medianSeconds": 44.022999999999996,
+        "lastSeconds": 43.573,
+        "sampleCount": 2,
         "sampleSeconds": [
-          44.473
+          44.473,
+          43.573
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:09:09.397Z|tests__library-gpu-raw.js.1.1795874904924.log"
+        "lastSampleKey": "2026-11-29T01:44:27.366Z|tests__library-gpu-raw.js.1.1795916623793.log"
       }
     },
     "tests/library-gpu-recovery.js": {
       "mac": {
-        "medianSeconds": 5.417,
-        "lastSeconds": 5.417,
-        "sampleCount": 1,
+        "medianSeconds": 5.6385000000000005,
+        "lastSeconds": 5.86,
+        "sampleCount": 2,
         "sampleSeconds": [
-          5.417
+          5.417,
+          5.86
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:16:37.821Z|tests__library-gpu-recovery.js.1.1795875392404.log"
+        "lastSampleKey": "2026-11-29T01:50:51.942Z|tests__library-gpu-recovery.js.1.1795917046082.log"
       }
     },
     "tests/library-grade-paste.js": {
       "mac": {
-        "medianSeconds": 13.443,
-        "lastSeconds": 13.443,
-        "sampleCount": 1,
+        "medianSeconds": 13.7585,
+        "lastSeconds": 14.074,
+        "sampleCount": 2,
         "sampleSeconds": [
-          13.443
+          13.443,
+          14.074
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:09:22.872Z|tests__library-grade-paste.js.1.1795874949429.log"
+        "lastSampleKey": "2026-11-29T01:44:41.475Z|tests__library-grade-paste.js.1.1795916667401.log"
       }
     },
     "tests/library-grade-saving.js": {
@@ -963,927 +1036,997 @@
     },
     "tests/library-grid-stability.js": {
       "mac": {
-        "medianSeconds": 1.152,
-        "lastSeconds": 1.152,
-        "sampleCount": 1,
+        "medianSeconds": 1.163,
+        "lastSeconds": 1.891,
+        "sampleCount": 3,
         "sampleSeconds": [
-          1.152
+          1.152,
+          1.163,
+          1.891
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:28:11.177Z|tests__library-grid-stability.js.1.1795872490025.log"
+        "lastSampleKey": "2026-11-29T01:03:25.528Z|tests__library-grid-stability.js.1.1795914203637.log"
       }
     },
     "tests/library-iso-source.js": {
       "mac": {
-        "medianSeconds": 31.478,
-        "lastSeconds": 31.478,
-        "sampleCount": 1,
+        "medianSeconds": 31.325499999999998,
+        "lastSeconds": 31.173,
+        "sampleCount": 2,
         "sampleSeconds": [
-          31.478
+          31.478,
+          31.173
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:21:12.071Z|tests__library-iso-source.js.1.1795875640593.log"
+        "lastSampleKey": "2026-11-29T01:54:54.173Z|tests__library-iso-source.js.1.1795917262999.log"
       }
     },
     "tests/library-live-grid.js": {
       "mac": {
-        "medianSeconds": 23.825,
-        "lastSeconds": 23.825,
-        "sampleCount": 1,
+        "medianSeconds": 23.96,
+        "lastSeconds": 24.095,
+        "sampleCount": 2,
         "sampleSeconds": [
-          23.825
+          23.825,
+          24.095
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:16:32.378Z|tests__library-live-grid.js.1.1795875368553.log"
+        "lastSampleKey": "2026-11-29T01:50:46.046Z|tests__library-live-grid.js.1.1795917021950.log"
       }
     },
     "tests/library-live-native.js": {
       "mac": {
-        "medianSeconds": 32.542,
-        "lastSeconds": 32.542,
-        "sampleCount": 1,
+        "medianSeconds": 32.4615,
+        "lastSeconds": 32.381,
+        "sampleCount": 2,
         "sampleSeconds": [
-          32.542
+          32.542,
+          32.381
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:17:41.108Z|tests__library-live-native.js.1.1795875428566.log"
+        "lastSampleKey": "2026-11-29T01:51:54.938Z|tests__library-live-native.js.1.1795917082557.log"
       }
     },
     "tests/library-live-picture.js": {
       "mac": {
-        "medianSeconds": 2.761,
-        "lastSeconds": 2.761,
-        "sampleCount": 1,
+        "medianSeconds": 2.8185000000000002,
+        "lastSeconds": 2.876,
+        "sampleCount": 2,
         "sampleSeconds": [
-          2.761
+          2.761,
+          2.876
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:16:40.611Z|tests__library-live-picture.js.1.1795875397850.log"
+        "lastSampleKey": "2026-11-29T01:50:54.854Z|tests__library-live-picture.js.1.1795917051978.log"
       }
     },
     "tests/library-native-direct.js": {
       "mac": {
-        "medianSeconds": 27.893,
-        "lastSeconds": 27.893,
-        "sampleCount": 1,
+        "medianSeconds": 27.758000000000003,
+        "lastSeconds": 27.623,
+        "sampleCount": 2,
         "sampleSeconds": [
-          27.893
+          27.893,
+          27.623
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:17:08.535Z|tests__library-native-direct.js.1.1795875400642.log"
+        "lastSampleKey": "2026-11-29T01:51:22.518Z|tests__library-native-direct.js.1.1795917054895.log"
       }
     },
     "tests/library-picture-errors.js": {
       "mac": {
-        "medianSeconds": 6.943,
-        "lastSeconds": 6.943,
-        "sampleCount": 1,
+        "medianSeconds": 7.074999999999999,
+        "lastSeconds": 7.207,
+        "sampleCount": 2,
         "sampleSeconds": [
-          6.943
+          6.943,
+          7.207
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:16:08.523Z|tests__library-picture-errors.js.1.1795875361580.log"
+        "lastSampleKey": "2026-11-29T01:50:21.911Z|tests__library-picture-errors.js.1.1795917014704.log"
       }
     },
     "tests/library-picture-startup.js": {
       "mac": {
-        "medianSeconds": 3.297,
-        "lastSeconds": 3.297,
-        "sampleCount": 1,
+        "medianSeconds": 3.1765,
+        "lastSeconds": 3.056,
+        "sampleCount": 2,
         "sampleSeconds": [
-          3.297
+          3.297,
+          3.056
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:58:45.818Z|tests__library-picture-startup.js.1.1795874322521.log"
+        "lastSampleKey": "2026-11-29T01:34:49.781Z|tests__library-picture-startup.js.1.1795916086724.log"
       }
     },
     "tests/library-pipeline-preparation.js": {
       "mac": {
-        "medianSeconds": 3.024,
-        "lastSeconds": 3.024,
-        "sampleCount": 1,
+        "medianSeconds": 2.9105,
+        "lastSeconds": 2.797,
+        "sampleCount": 2,
         "sampleSeconds": [
-          3.024
+          3.024,
+          2.797
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:58:42.490Z|tests__library-pipeline-preparation.js.1.1795874319466.log"
+        "lastSampleKey": "2026-11-29T01:34:46.690Z|tests__library-pipeline-preparation.js.1.1795916083893.log"
       }
     },
     "tests/library-precision-rendition.js": {
       "mac": {
-        "medianSeconds": 32.3015,
-        "lastSeconds": 34.303,
-        "sampleCount": 2,
+        "medianSeconds": 34.303,
+        "lastSeconds": 34.431,
+        "sampleCount": 3,
         "sampleSeconds": [
           30.3,
-          34.303
+          34.303,
+          34.431
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:24:04.580Z|tests__library-precision-rendition.js.1.1795875810277.log"
+        "lastSampleKey": "2026-11-29T01:57:44.167Z|tests__library-precision-rendition.js.1.1795917429736.log"
       }
     },
     "tests/library-precision-source.js": {
       "mac": {
-        "medianSeconds": 57.378,
-        "lastSeconds": 66.896,
-        "sampleCount": 3,
+        "medianSeconds": 61.714,
+        "lastSeconds": 66.05,
+        "sampleCount": 4,
         "sampleSeconds": [
           57.378,
           57.277,
-          66.896
+          66.896,
+          66.05
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:25:11.511Z|tests__library-precision-source.js.1.1795875844616.log"
+        "lastSampleKey": "2026-11-29T01:58:50.259Z|tests__library-precision-source.js.1.1795917464209.log"
       }
     },
     "tests/library-raw-overlays.js": {
       "mac": {
-        "medianSeconds": 67.909,
-        "lastSeconds": 67.909,
-        "sampleCount": 1,
+        "medianSeconds": 66.813,
+        "lastSeconds": 65.717,
+        "sampleCount": 2,
         "sampleSeconds": [
-          67.909
+          67.909,
+          65.717
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:59:53.758Z|tests__library-raw-overlays.js.1.1795874325849.log"
+        "lastSampleKey": "2026-11-29T01:35:55.535Z|tests__library-raw-overlays.js.1.1795916089818.log"
       }
     },
     "tests/library-rgb-native.js": {
       "mac": {
-        "medianSeconds": 45.314,
-        "lastSeconds": 45.314,
-        "sampleCount": 1,
+        "medianSeconds": 45.5135,
+        "lastSeconds": 45.713,
+        "sampleCount": 2,
         "sampleSeconds": [
-          45.314
+          45.314,
+          45.713
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:25:56.872Z|tests__library-rgb-native.js.1.1795875911558.log"
+        "lastSampleKey": "2026-11-29T01:59:36.021Z|tests__library-rgb-native.js.1.1795917530307.log"
       }
     },
     "tests/library-rgb-source.js": {
       "mac": {
-        "medianSeconds": 23.835,
-        "lastSeconds": 23.835,
-        "sampleCount": 1,
+        "medianSeconds": 23.5855,
+        "lastSeconds": 23.336,
+        "sampleCount": 2,
         "sampleSeconds": [
-          23.835
+          23.835,
+          23.336
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:23:30.240Z|tests__library-rgb-source.js.1.1795875786405.log"
+        "lastSampleKey": "2026-11-29T01:57:09.697Z|tests__library-rgb-source.js.1.1795917406361.log"
       }
     },
     "tests/library-scroll-cache.js": {
       "mac": {
-        "medianSeconds": 2.844,
-        "lastSeconds": 2.844,
-        "sampleCount": 1,
+        "medianSeconds": 3.2,
+        "lastSeconds": 3.556,
+        "sampleCount": 2,
         "sampleSeconds": [
-          2.844
+          2.844,
+          3.556
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:15:28.241Z|tests__library-scroll-cache.js.1.1795875325396.log"
+        "lastSampleKey": "2026-11-29T01:49:42.083Z|tests__library-scroll-cache.js.1.1795916978527.log"
       }
     },
     "tests/library-temporary-recovery.js": {
       "mac": {
-        "medianSeconds": 33.273,
-        "lastSeconds": 33.273,
-        "sampleCount": 1,
+        "medianSeconds": 32.908500000000004,
+        "lastSeconds": 32.544,
+        "sampleCount": 2,
         "sampleSeconds": [
-          33.273
+          33.273,
+          32.544
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:16:01.545Z|tests__library-temporary-recovery.js.1.1795875328272.log"
+        "lastSampleKey": "2026-11-29T01:50:14.663Z|tests__library-temporary-recovery.js.1.1795916982119.log"
       }
     },
     "tests/local-adjustments-interaction.js": {
       "mac": {
-        "medianSeconds": 11.875,
-        "lastSeconds": 11.875,
-        "sampleCount": 1,
+        "medianSeconds": 11.786,
+        "lastSeconds": 11.697,
+        "sampleCount": 2,
         "sampleSeconds": [
-          11.875
+          11.875,
+          11.697
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:00:05.666Z|tests__local-adjustments-interaction.js.1.1795874393791.log"
+        "lastSampleKey": "2026-11-29T01:36:07.275Z|tests__local-adjustments-interaction.js.1.1795916155578.log"
       }
     },
     "tests/local-crop-anchor-interaction.js": {
       "mac": {
-        "medianSeconds": 6.966,
-        "lastSeconds": 6.966,
-        "sampleCount": 1,
+        "medianSeconds": 6.9375,
+        "lastSeconds": 6.909,
+        "sampleCount": 2,
         "sampleSeconds": [
-          6.966
+          6.966,
+          6.909
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:00:12.662Z|tests__local-crop-anchor-interaction.js.1.1795874405696.log"
+        "lastSampleKey": "2026-11-29T01:36:14.224Z|tests__local-crop-anchor-interaction.js.1.1795916167315.log"
       }
     },
     "tests/local-detail-film-parity.js": {
       "mac": {
-        "medianSeconds": 5.623,
-        "lastSeconds": 5.623,
-        "sampleCount": 1,
+        "medianSeconds": 5.848000000000001,
+        "lastSeconds": 6.073,
+        "sampleCount": 2,
         "sampleSeconds": [
-          5.623
+          5.623,
+          6.073
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:50:42.185Z|tests__local-detail-film-parity.js.1.1795873836561.log"
+        "lastSampleKey": "2026-11-29T01:26:36.935Z|tests__local-detail-film-parity.js.1.1795915590862.log"
       }
     },
     "tests/local-sdr-match.js": {
       "mac": {
-        "medianSeconds": 7.311,
-        "lastSeconds": 7.311,
-        "sampleCount": 1,
+        "medianSeconds": 7.3085,
+        "lastSeconds": 7.306,
+        "sampleCount": 2,
         "sampleSeconds": [
-          7.311
+          7.311,
+          7.306
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:00:20.002Z|tests__local-sdr-match.js.1.1795874412691.log"
+        "lastSampleKey": "2026-11-29T01:36:21.565Z|tests__local-sdr-match.js.1.1795916174259.log"
       }
     },
     "tests/luma-region-reference.js": {
       "mac": {
-        "medianSeconds": 3.232,
-        "lastSeconds": 3.232,
-        "sampleCount": 1,
+        "medianSeconds": 3.2695,
+        "lastSeconds": 3.307,
+        "sampleCount": 2,
         "sampleSeconds": [
-          3.232
+          3.232,
+          3.307
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:00:33.725Z|tests__luma-region-reference.js.1.1795874430492.log"
+        "lastSampleKey": "2026-11-29T01:36:35.258Z|tests__luma-region-reference.js.1.1795916191951.log"
       }
     },
     "tests/mask-raster-reference.js": {
       "mac": {
-        "medianSeconds": 5.583,
-        "lastSeconds": 5.583,
-        "sampleCount": 1,
+        "medianSeconds": 5.611000000000001,
+        "lastSeconds": 5.639,
+        "sampleCount": 2,
         "sampleSeconds": [
-          5.583
+          5.583,
+          5.639
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:00:39.339Z|tests__mask-raster-reference.js.1.1795874433756.log"
+        "lastSampleKey": "2026-11-29T01:36:40.934Z|tests__mask-raster-reference.js.1.1795916195295.log"
       }
     },
     "tests/menu-shortcuts.js": {
       "mac": {
         "medianSeconds": 20.602,
-        "lastSeconds": 20.602,
-        "sampleCount": 1,
+        "lastSeconds": 20.853,
+        "sampleCount": 3,
         "sampleSeconds": [
-          20.602
+          20.602,
+          20.436,
+          20.853
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:26:04.229Z|tests__menu-shortcuts.js.1.1795872343627.log"
+        "lastSampleKey": "2026-11-29T01:01:16.069Z|tests__menu-shortcuts.js.1.1795914055216.log"
       }
     },
     "tests/overlay-backlog.js": {
       "mac": {
-        "medianSeconds": 42.686,
-        "lastSeconds": 42.873,
-        "sampleCount": 3,
+        "medianSeconds": 42.7795,
+        "lastSeconds": 43.428,
+        "sampleCount": 4,
         "sampleSeconds": [
           42.528,
           42.686,
-          42.873
+          42.873,
+          43.428
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:40:28.921Z|tests__overlay-backlog.js.1.1795873186048.log"
+        "lastSampleKey": "2026-11-29T01:16:32.738Z|tests__overlay-backlog.js.1.1795914949310.log"
       }
     },
     "tests/path-mask-interaction.js": {
       "mac": {
-        "medianSeconds": 9.674,
-        "lastSeconds": 9.674,
-        "sampleCount": 1,
+        "medianSeconds": 9.788,
+        "lastSeconds": 9.902,
+        "sampleCount": 2,
         "sampleSeconds": [
-          9.674
+          9.674,
+          9.902
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:00:49.043Z|tests__path-mask-interaction.js.1.1795874439368.log"
+        "lastSampleKey": "2026-11-29T01:36:50.874Z|tests__path-mask-interaction.js.1.1795916200972.log"
       }
     },
     "tests/performance/export-parity.js": {
       "mac": {
-        "medianSeconds": 44.792,
-        "lastSeconds": 44.792,
-        "sampleCount": 1,
+        "medianSeconds": 44.4215,
+        "lastSeconds": 44.051,
+        "sampleCount": 2,
         "sampleSeconds": [
-          44.792
+          44.792,
+          44.051
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:01:33.867Z|tests__performance__export-parity.js.1.1795874449075.log"
+        "lastSampleKey": "2026-11-29T01:37:34.967Z|tests__performance__export-parity.js.1.1795916210916.log"
       }
     },
     "tests/performance/preview-export-compare.js": {
       "mac": {
-        "medianSeconds": 169.72899999999998,
-        "lastSeconds": 167.868,
-        "sampleCount": 2,
+        "medianSeconds": 167.868,
+        "lastSeconds": 133.94,
+        "sampleCount": 3,
         "sampleSeconds": [
           171.59,
-          167.868
+          167.868,
+          133.94
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:04:21.776Z|tests__performance__preview-export-compare.js.1.1795874493899.log"
+        "lastSampleKey": "2026-11-29T01:39:48.957Z|tests__performance__preview-export-compare.js.1.1795916255006.log"
       }
     },
     "tests/performance/retouch-cpu-fallback.js": {
       "mac": {
-        "medianSeconds": 59.869,
-        "lastSeconds": 59.869,
-        "sampleCount": 1,
+        "medianSeconds": 61.216,
+        "lastSeconds": 62.563,
+        "sampleCount": 2,
         "sampleSeconds": [
-          59.869
+          59.869,
+          62.563
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:39:17.070Z|tests__performance__retouch-cpu-fallback.js.1.1795873097201.log"
+        "lastSampleKey": "2026-11-29T01:15:19.435Z|tests__performance__retouch-cpu-fallback.js.1.1795914856873.log"
       }
     },
     "tests/performance/retouch-latency.js": {
       "mac": {
-        "medianSeconds": 19.136,
-        "lastSeconds": 19.136,
-        "sampleCount": 1,
+        "medianSeconds": 19.4255,
+        "lastSeconds": 19.715,
+        "sampleCount": 2,
         "sampleSeconds": [
-          19.136
+          19.136,
+          19.715
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:39:36.241Z|tests__performance__retouch-latency.js.1.1795873157105.log"
+        "lastSampleKey": "2026-11-29T01:15:39.196Z|tests__performance__retouch-latency.js.1.1795914919481.log"
       }
     },
     "tests/performance/tier-film-consistency.js": {
       "mac": {
-        "medianSeconds": 37.111,
-        "lastSeconds": 37.111,
-        "sampleCount": 1,
+        "medianSeconds": 35.8255,
+        "lastSeconds": 34.54,
+        "sampleCount": 2,
         "sampleSeconds": [
-          37.111
+          37.111,
+          34.54
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:04:58.919Z|tests__performance__tier-film-consistency.js.1.1795874661808.log"
+        "lastSampleKey": "2026-11-29T01:40:23.540Z|tests__performance__tier-film-consistency.js.1.1795916388999.log"
       }
     },
     "tests/perspective-interaction.js": {
       "mac": {
-        "medianSeconds": 14.836,
-        "lastSeconds": 14.836,
-        "sampleCount": 1,
+        "medianSeconds": 15.194500000000001,
+        "lastSeconds": 15.553,
+        "sampleCount": 2,
         "sampleSeconds": [
-          14.836
+          14.836,
+          15.553
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:05:13.799Z|tests__perspective-interaction.js.1.1795874698963.log"
+        "lastSampleKey": "2026-11-29T01:40:39.139Z|tests__perspective-interaction.js.1.1795916423586.log"
       }
     },
     "tests/photo-framing-delivery.js": {
       "mac": {
-        "medianSeconds": 12.846,
-        "lastSeconds": 12.846,
-        "sampleCount": 1,
+        "medianSeconds": 12.688500000000001,
+        "lastSeconds": 12.531,
+        "sampleCount": 2,
         "sampleSeconds": [
-          12.846
+          12.846,
+          12.531
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:31:14.232Z|tests__photo-framing-delivery.js.1.1795876261386.log"
+        "lastSampleKey": "2026-11-29T02:04:55.268Z|tests__photo-framing-delivery.js.1.1795917882737.log"
       }
     },
     "tests/photo-library-stage-a.js": {
       "mac": {
-        "medianSeconds": 26.963,
-        "lastSeconds": 26.963,
-        "sampleCount": 1,
+        "medianSeconds": 27.8385,
+        "lastSeconds": 28.714,
+        "sampleCount": 2,
         "sampleSeconds": [
-          26.963
+          26.963,
+          28.714
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:05:40.792Z|tests__photo-library-stage-a.js.1.1795874713829.log"
+        "lastSampleKey": "2026-11-29T01:41:07.892Z|tests__photo-library-stage-a.js.1.1795916439177.log"
       }
     },
     "tests/photo-library-stage-b.js": {
       "mac": {
-        "medianSeconds": 6.035,
-        "lastSeconds": 6.15,
-        "sampleCount": 2,
+        "medianSeconds": 6.15,
+        "lastSeconds": 6.863,
+        "sampleCount": 3,
         "sampleSeconds": [
           5.92,
-          6.15
+          6.15,
+          6.863
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:05:46.974Z|tests__photo-library-stage-b.js.1.1795874740824.log"
+        "lastSampleKey": "2026-11-29T01:41:14.799Z|tests__photo-library-stage-b.js.1.1795916467936.log"
       }
     },
     "tests/photo-library-stage-c.js": {
       "mac": {
-        "medianSeconds": 39.949,
-        "lastSeconds": 39.949,
-        "sampleCount": 1,
+        "medianSeconds": 40.4895,
+        "lastSeconds": 41.03,
+        "sampleCount": 2,
         "sampleSeconds": [
-          39.949
+          39.949,
+          41.03
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:06:26.953Z|tests__photo-library-stage-c.js.1.1795874747004.log"
+        "lastSampleKey": "2026-11-29T01:41:55.869Z|tests__photo-library-stage-c.js.1.1795916474840.log"
       }
     },
     "tests/proof-size-interaction.js": {
       "mac": {
-        "medianSeconds": 26.731,
-        "lastSeconds": 26.731,
-        "sampleCount": 1,
+        "medianSeconds": 27.445500000000003,
+        "lastSeconds": 28.16,
+        "sampleCount": 2,
         "sampleSeconds": [
-          26.731
+          26.731,
+          28.16
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:06:53.720Z|tests__proof-size-interaction.js.1.1795874786989.log"
+        "lastSampleKey": "2026-11-29T01:42:24.081Z|tests__proof-size-interaction.js.1.1795916515921.log"
       }
     },
     "tests/raw-pixel-cleanup-delivery.js": {
       "mac": {
         "medianSeconds": 142.063,
-        "lastSeconds": 142.063,
-        "sampleCount": 1,
+        "lastSeconds": 157.566,
+        "sampleCount": 3,
         "sampleSeconds": [
-          142.063
+          142.063,
+          133.658,
+          157.566
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:24:38.809Z|tests__raw-pixel-cleanup-delivery.js.1.1795872136747.log"
+        "lastSampleKey": "2026-11-29T00:59:47.358Z|tests__raw-pixel-cleanup-delivery.js.1.1795913829792.log"
       }
     },
     "tests/raw-pixel-cleanup.js": {
       "mac": {
         "medianSeconds": 6.731,
-        "lastSeconds": 6.731,
-        "sampleCount": 1,
+        "lastSeconds": 9.603,
+        "sampleCount": 3,
         "sampleSeconds": [
-          6.731
+          6.731,
+          6.688,
+          9.603
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:24:45.580Z|tests__raw-pixel-cleanup.js.1.1795872278848.log"
+        "lastSampleKey": "2026-11-29T00:59:57.006Z|tests__raw-pixel-cleanup.js.1.1795913987403.log"
       }
     },
     "tests/retouch-gpu-kernels.js": {
       "mac": {
         "medianSeconds": 5.868,
-        "lastSeconds": 5.868,
-        "sampleCount": 1,
+        "lastSeconds": 6.334,
+        "sampleCount": 3,
         "sampleSeconds": [
-          5.868
+          5.868,
+          5.857,
+          6.334
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:28:31.394Z|tests__retouch-gpu-kernels.js.1.1795872505526.log"
+        "lastSampleKey": "2026-11-29T01:03:47.672Z|tests__retouch-gpu-kernels.js.1.1795914221338.log"
       }
     },
     "tests/retouch-interaction.js": {
       "mac": {
-        "medianSeconds": 9.75,
-        "lastSeconds": 9.75,
-        "sampleCount": 1,
+        "medianSeconds": 9.891,
+        "lastSeconds": 10.032,
+        "sampleCount": 2,
         "sampleSeconds": [
-          9.75
+          9.75,
+          10.032
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:39:46.019Z|tests__retouch-interaction.js.1.1795873176269.log"
+        "lastSampleKey": "2026-11-29T01:15:49.271Z|tests__retouch-interaction.js.1.1795914939239.log"
       }
     },
     "tests/retouch-library-gpu.js": {
       "mac": {
         "medianSeconds": 14.291,
-        "lastSeconds": 14.291,
-        "sampleCount": 1,
+        "lastSeconds": 15.725,
+        "sampleCount": 3,
         "sampleSeconds": [
-          14.291
+          14.291,
+          14.288,
+          15.725
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:28:25.494Z|tests__retouch-library-gpu.js.1.1795872491202.log"
+        "lastSampleKey": "2026-11-29T01:03:41.287Z|tests__retouch-library-gpu.js.1.1795914205562.log"
       }
     },
     "tests/retouch-transfer-interaction.js": {
       "mac": {
-        "medianSeconds": 5.646,
-        "lastSeconds": 5.646,
-        "sampleCount": 1,
+        "medianSeconds": 5.727,
+        "lastSeconds": 5.808,
+        "sampleCount": 2,
         "sampleSeconds": [
-          5.646
+          5.646,
+          5.808
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:38:09.785Z|tests__retouch-transfer-interaction.js.1.1795873084139.log"
+        "lastSampleKey": "2026-11-29T01:14:09.351Z|tests__retouch-transfer-interaction.js.1.1795914843543.log"
       }
     },
     "tests/scope-readout-layout.js": {
       "mac": {
-        "medianSeconds": 4.267,
-        "lastSeconds": 4.267,
-        "sampleCount": 1,
+        "medianSeconds": 4.351,
+        "lastSeconds": 4.435,
+        "sampleCount": 2,
         "sampleSeconds": [
-          4.267
+          4.267,
+          4.435
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:06:58.017Z|tests__scope-readout-layout.js.1.1795874813750.log"
+        "lastSampleKey": "2026-11-29T01:42:28.560Z|tests__scope-readout-layout.js.1.1795916544125.log"
       }
     },
     "tests/sdr-gamut-gpu-parity.js": {
       "mac": {
-        "medianSeconds": 3.384,
-        "lastSeconds": 3.384,
-        "sampleCount": 1,
+        "medianSeconds": 3.45,
+        "lastSeconds": 3.516,
+        "sampleCount": 2,
         "sampleSeconds": [
-          3.384
+          3.384,
+          3.516
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:07:01.430Z|tests__sdr-gamut-gpu-parity.js.1.1795874818046.log"
+        "lastSampleKey": "2026-11-29T01:42:32.116Z|tests__sdr-gamut-gpu-parity.js.1.1795916548600.log"
       }
     },
     "tests/sdr-linked-interaction.js": {
       "mac": {
         "medianSeconds": 7.579,
-        "lastSeconds": 7.388,
-        "sampleCount": 2,
+        "lastSeconds": 7.964,
+        "sampleCount": 4,
         "sampleSeconds": [
           7.77,
-          7.388
+          7.388,
+          6.823,
+          7.964
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:24:57.068Z|tests__sdr-linked-interaction.js.1.1795872289680.log"
+        "lastSampleKey": "2026-11-29T01:00:09.890Z|tests__sdr-linked-interaction.js.1.1795914001926.log"
       }
     },
     "tests/sdr-linked-render.js": {
       "mac": {
         "medianSeconds": 16.683,
-        "lastSeconds": 16.683,
-        "sampleCount": 1,
+        "lastSeconds": 16.961,
+        "sampleCount": 3,
         "sampleSeconds": [
-          16.683
+          16.683,
+          15.831,
+          16.961
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:25:13.780Z|tests__sdr-linked-render.js.1.1795872297097.log"
+        "lastSampleKey": "2026-11-29T01:00:26.892Z|tests__sdr-linked-render.js.1.1795914009931.log"
       }
     },
     "tests/session-replacement-interaction.js": {
       "mac": {
-        "medianSeconds": 8.114,
-        "lastSeconds": 8.114,
-        "sampleCount": 1,
+        "medianSeconds": 8.268,
+        "lastSeconds": 8.422,
+        "sampleCount": 2,
         "sampleSeconds": [
-          8.114
+          8.114,
+          8.422
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:07:09.575Z|tests__session-replacement-interaction.js.1.1795874821461.log"
+        "lastSampleKey": "2026-11-29T01:42:40.577Z|tests__session-replacement-interaction.js.1.1795916552155.log"
       }
     },
     "tests/sharpen-blur-reference.js": {
       "mac": {
-        "medianSeconds": 4.199,
-        "lastSeconds": 4.199,
-        "sampleCount": 1,
+        "medianSeconds": 4.294499999999999,
+        "lastSeconds": 4.39,
+        "sampleCount": 2,
         "sampleSeconds": [
-          4.199
+          4.199,
+          4.39
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:07:13.803Z|tests__sharpen-blur-reference.js.1.1795874829603.log"
+        "lastSampleKey": "2026-11-29T01:42:45.006Z|tests__sharpen-blur-reference.js.1.1795916560616.log"
       }
     },
     "tests/signed-raw-parity.js": {
       "mac": {
         "medianSeconds": 4.038,
-        "lastSeconds": 4.038,
-        "sampleCount": 1,
+        "lastSeconds": 4.827,
+        "sampleCount": 3,
         "sampleSeconds": [
-          4.038
+          4.038,
+          3.893,
+          4.827
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:24:49.648Z|tests__signed-raw-parity.js.1.1795872285610.log"
+        "lastSampleKey": "2026-11-29T01:00:01.886Z|tests__signed-raw-parity.js.1.1795913997059.log"
       }
     },
     "tests/startup-state.js": {
       "mac": {
-        "medianSeconds": 7.786,
-        "lastSeconds": 7.786,
-        "sampleCount": 1,
+        "medianSeconds": 7.810499999999999,
+        "lastSeconds": 7.835,
+        "sampleCount": 2,
         "sampleSeconds": [
-          7.786
+          7.786,
+          7.835
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:07:21.621Z|tests__startup-state.js.1.1795874833834.log"
+        "lastSampleKey": "2026-11-29T01:42:52.880Z|tests__startup-state.js.1.1795916565045.log"
       }
     },
     "tests/theme-settings.js": {
       "mac": {
-        "medianSeconds": 5.791,
-        "lastSeconds": 5.791,
-        "sampleCount": 1,
+        "medianSeconds": 5.92,
+        "lastSeconds": 6.049,
+        "sampleCount": 2,
         "sampleSeconds": [
-          5.791
+          5.791,
+          6.049
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:58:12.005Z|tests__theme-settings.js.1.1795874286214.log"
+        "lastSampleKey": "2026-11-29T01:33:30.619Z|tests__theme-settings.js.1.1795916004570.log"
       }
     },
     "tests/tiled-admission-scope-fallback.js": {
       "mac": {
-        "medianSeconds": 5.812,
-        "lastSeconds": 5.812,
-        "sampleCount": 1,
+        "medianSeconds": 6.014,
+        "lastSeconds": 6.216,
+        "sampleCount": 2,
         "sampleSeconds": [
-          5.812
+          5.812,
+          6.216
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:07:27.462Z|tests__tiled-admission-scope-fallback.js.1.1795874841649.log"
+        "lastSampleKey": "2026-11-29T01:42:59.129Z|tests__tiled-admission-scope-fallback.js.1.1795916572913.log"
       }
     },
     "tests/tiled-direct-parity.js": {
       "mac": {
-        "medianSeconds": 12.256,
-        "lastSeconds": 12.256,
-        "sampleCount": 1,
+        "medianSeconds": 12.5245,
+        "lastSeconds": 12.793,
+        "sampleCount": 2,
         "sampleSeconds": [
-          12.256
+          12.256,
+          12.793
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:07:39.745Z|tests__tiled-direct-parity.js.1.1795874847489.log"
+        "lastSampleKey": "2026-11-29T01:43:11.959Z|tests__tiled-direct-parity.js.1.1795916579166.log"
       }
     },
     "tests/tiled-film-parity.js": {
       "mac": {
-        "medianSeconds": 23.153,
-        "lastSeconds": 23.153,
-        "sampleCount": 1,
+        "medianSeconds": 16.247999999999998,
+        "lastSeconds": 9.343,
+        "sampleCount": 2,
         "sampleSeconds": [
-          23.153
+          23.153,
+          9.343
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:08:02.926Z|tests__tiled-film-parity.js.1.1795874859773.log"
+        "lastSampleKey": "2026-11-29T01:43:21.334Z|tests__tiled-film-parity.js.1.1795916591991.log"
       }
     },
     "tests/tone-preview-overlay.js": {
       "mac": {
-        "medianSeconds": 12.742,
-        "lastSeconds": 13.954,
-        "sampleCount": 3,
+        "medianSeconds": 12.171,
+        "lastSeconds": 12.171,
+        "sampleCount": 1,
         "sampleSeconds": [
-          11.623,
-          12.742,
-          13.954
+          12.171
         ],
-        "revision": "c97690cc9f4dba78760310d42109e19dc10d1bdc",
-        "date": "2026-11-27",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-28",
         "exitCode": 0,
-        "source": "release runner history (complete attempts, including failures)",
-        "lastSampleKey": "2026-11-27T18:33:53.255Z|tests__tone-preview-overlay.js.1.1795804419300.log"
+        "source": "complete successful release-driver attempts",
+        "lastSampleKey": "2026-11-28T20:14:37.882Z|tests__tone-preview-overlay.js.1.1795896865711.log"
       }
     },
     "tests/tone-zones-delivery.js": {
       "mac": {
         "medianSeconds": 6.899,
-        "lastSeconds": 6.899,
-        "sampleCount": 1,
+        "lastSeconds": 7.921,
+        "sampleCount": 3,
         "sampleSeconds": [
-          6.899
+          6.899,
+          6.013,
+          7.921
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:36:41.996Z|tests__tone-zones-delivery.js.1.1795872995097.log"
+        "lastSampleKey": "2026-11-29T01:12:41.110Z|tests__tone-zones-delivery.js.1.1795914753189.log"
       }
     },
     "tests/ui-picker-help-selects.js": {
       "mac": {
-        "medianSeconds": 25.891,
-        "lastSeconds": 25.891,
-        "sampleCount": 1,
+        "medianSeconds": 26.16,
+        "lastSeconds": 26.16,
+        "sampleCount": 3,
         "sampleSeconds": [
-          25.891
+          25.891,
+          26.207,
+          26.16
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:26:30.146Z|tests__ui-picker-help-selects.js.1.1795872364255.log"
+        "lastSampleKey": "2026-11-29T01:01:42.267Z|tests__ui-picker-help-selects.js.1.1795914076107.log"
       }
     },
     "tests/vignette-midpoint.js": {
       "mac": {
-        "medianSeconds": 5.877,
-        "lastSeconds": 5.877,
-        "sampleCount": 1,
+        "medianSeconds": 6.342,
+        "lastSeconds": 6.342,
+        "sampleCount": 3,
         "sampleSeconds": [
-          5.877
+          5.877,
+          8.748,
+          6.342
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:22:16.718Z|tests__vignette-midpoint.js.1.1795872130841.log"
+        "lastSampleKey": "2026-11-29T00:57:09.756Z|tests__vignette-midpoint.js.1.1795913823414.log"
       }
     },
     "tests/webgpu-shader-compilation.js": {
       "mac": {
-        "medianSeconds": 4.725,
-        "lastSeconds": 4.725,
-        "sampleCount": 1,
+        "medianSeconds": 4.7669999999999995,
+        "lastSeconds": 4.809,
+        "sampleCount": 2,
         "sampleSeconds": [
-          4.725
+          4.725,
+          4.809
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:08:07.683Z|tests__webgpu-shader-compilation.js.1.1795874882958.log"
+        "lastSampleKey": "2026-11-29T01:43:26.179Z|tests__webgpu-shader-compilation.js.1.1795916601370.log"
       }
     },
     "tests/workflow-stage-overlays.js": {
       "mac": {
-        "medianSeconds": 7.511,
-        "lastSeconds": 7.511,
-        "sampleCount": 1,
+        "medianSeconds": 7.563000000000001,
+        "lastSeconds": 7.615,
+        "sampleCount": 2,
         "sampleSeconds": [
-          7.511
+          7.511,
+          7.615
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T14:08:15.222Z|tests__workflow-stage-overlays.js.1.1795874887711.log"
+        "lastSampleKey": "2026-11-29T01:43:33.829Z|tests__workflow-stage-overlays.js.1.1795916606214.log"
       }
     },
     "tests/workspace-panel-alignment.js": {
       "mac": {
-        "medianSeconds": 7.22,
-        "lastSeconds": 7.22,
-        "sampleCount": 1,
+        "medianSeconds": 7.2485,
+        "lastSeconds": 7.277,
+        "sampleCount": 2,
         "sampleSeconds": [
-          7.22
+          7.22,
+          7.277
         ],
-        "revision": "729cdfcec35deec9b17d1437d9fccd3d3adb2561",
-        "date": "2026-11-28",
+        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
+        "date": "2026-11-29",
         "exitCode": 0,
         "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-28T13:38:04.112Z|tests__workspace-panel-alignment.js.1.1795873076892.log"
+        "lastSampleKey": "2026-11-29T01:14:03.507Z|tests__workspace-panel-alignment.js.1.1795914836230.log"
       }
     }
   }

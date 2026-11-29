@@ -570,11 +570,11 @@ Baseline spread 295.8% (start, middle, end). [Run JSON](module-impact-typical-fi
 
 ## Code findings
 
-216 findings. [Merged evidence](findings.jsonl)
+217 findings. [Merged evidence](findings.jsonl)
 
 | Group | Value | Count |
 | --- | --- | ---: |
-| package | C | 7 |
+| package | C | 8 |
 | package | H | 1 |
 | package | M1 | 18 |
 | package | M2 | 12 |
@@ -596,17 +596,18 @@ Baseline spread 295.8% (start, middle, end). [Run JSON](module-impact-typical-fi
 | package | T | 21 |
 | category | bug | 59 |
 | category | docs | 10 |
-| category | hardening | 14 |
+| category | hardening | 15 |
 | category | perf | 100 |
 | category | test | 23 |
 | category | tidy | 10 |
-| severity | high | 35 |
+| severity | high | 36 |
 | severity | low | 69 |
 | severity | medium | 112 |
 | status | deferred | 38 |
 | status | duplicate | 1 |
 | status | fixed | 172 |
 | status | needs-steve | 1 |
+| status | open | 1 |
 | status | wontfix | 4 |
 
 | ID | Status | Severity | Category | Area | Summary |
@@ -618,6 +619,7 @@ Baseline spread 295.8% (start, middle, end). [Run JSON](module-impact-typical-fi
 | C-5 | fixed | medium | perf | highlight_compression | With Highlight Compression on, Exposure and Contrast drags settle ~0.4 s later at Fit. |
 | C-6 | deferred | low | perf | hsl | With HSL on, Exposure and Contrast drags take +140-290 ms to first feedback at Fit. |
 | C-7 | deferred | medium | bug | retouch | At 100% on the 50 MP Sony, the second Heal of the audit seed was refused ("Repair was not applied"), while the same two Heals work at Fit on both photos. |
+| C-8 | open | high | hardening | backend | Full-size Grade source copies (grade-source-*) in the system temporary folder are removed only by the owning process, so a forced quit or crash appears to leave them behind. |
 | H-1 | fixed | medium | bug | local | Turning on Denoise silently re-enables bypassed Local Adjustments. |
 | M1-1 | fixed | low | test | raw.cleanup | Both baseline RAWs are eligible for cleanup but the typical photo does not exercise hot-pixel repair. |
 | M1-2 | fixed | medium | test | raw.lens | Auto lens coverage requires a known matching photo and an active distortion operation. |
