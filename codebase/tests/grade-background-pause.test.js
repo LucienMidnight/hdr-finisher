@@ -145,6 +145,108 @@ for (const transition of ["opening another photo", "closing the app"]) {
   });
 }
 
+
+function savingHarness(request) {
+  const {c, poll} = harness();
+  const session = {session_id: "photo", source: {filename: "photo.png"}};
+  const nodes = new Map(), actions = [], errors = [];
+  let now = 0;
+  c.document.getElementById = id => {
+    if (!nodes.has(id)) nodes.set(id, {setAttribute() {}, querySelector: () => ({})});
+    return nodes.get(id);
+  };
+  Object.assign(c, {
+    els: {sessionName: {}}, performance: {now: () => now},
+    status: {post: error => errors.push(error)}, syncGlobalEditState: async () => true,
+    syncDesktopDocumentState() {}, geometryDraftActive: () => false,
+    projectIo: {responseErrorMessage: value => value.detail},
+    HDRPhotoTransition: require("../frontend/photo-transition.js"),
+    fetch: async (_url, {body}) => {
+      const {action} = JSON.parse(body);
+      actions.push(action);
+      if (action === "attach") return {ok: true, json: async () => ({session})};
+      const reply = await request(action);
+      return {ok: !reply.detail, json: async () => reply};
+    },
+  });
+  Object.assign(c.state, {session, documentDirty: false, editRevision: 1,
+    globalEditGeneration: 0, previewGeneration: {hdr: 1, sdr: 1}});
+  return {c, session, actions, errors, poll, saving: c.HDRGradeSaving,
+    advance: () => { now = 1000; }, label: () => nodes.get("grade-save-state").textContent};
+}
+
+test("Autosave off can discard a failed recovery without waiting for durability", async () => {
+  const h = savingHarness(async action => action === "discard" ? {discarded: true} : {detail: "disk full"});
+  const {c, session, saving} = h;
+  await saving.open(session);
+  saving.activated(session);
+  Object.assign(c.state, {documentDirty: true, appPreferences: {gradeAutosave: false}});
+  saving.trackRecovery(session.session_id, {recovery_ticket: 3, recovery_durable: false});
+  c.HDRDialogs = {choose: async (_message, choices) => {
+    assert.ok(choices.some(choice => choice.value === "discard"));
+    return "discard";
+  }};
+  assert.equal(await saving.leave("closing the app"), true);
+  assert.deepEqual(h.actions, ["attach", "discard"]);
+  assert.deepEqual(h.errors, []);
+});
+
+test("Autosave off still blocks leaving when a requested save or discard fails", async () => {
+  const h = savingHarness(async () => ({detail: "disk full"}));
+  const {c, session, saving} = h;
+  await saving.open(session);
+  saving.activated(session);
+  Object.assign(c.state, {documentDirty: true, appPreferences: {gradeAutosave: false}});
+  saving.trackRecovery(session.session_id, {recovery_ticket: 3, recovery_durable: false});
+  c.HDRDialogs = {choose: async () => "save"};
+  assert.equal(await saving.leave("opening another photo"), false);
+  c.HDRDialogs.choose = async () => "discard";
+  assert.equal(await saving.leave("opening another photo"), false);
+  assert.deepEqual(h.actions, ["attach", "save", "discard"]);
+  assert.equal(h.errors.at(-1).message, "disk full");
+});
+
+for (const transition of ["manual Save", "leave"]) {
+  test(transition + " joins a running autosave and does not save the same draft again", async () => {
+    const {promise: writing, resolve: finish} = Promise.withResolvers();
+    const {promise: started, resolve: start} = Promise.withResolvers();
+    const h = savingHarness(async action => {
+      if (action === "save") { start(); return writing; }
+      return {};
+    });
+    const {c, session, saving} = h;
+    await saving.open(session);
+    saving.activated(session);
+    c.state.documentDirty = true;
+    saving.render();
+    h.advance();
+    h.poll();
+    await started;
+    let complete = false;
+    const pending = (transition === "leave" ? saving.leave("closing the app") : saving.save())
+      .then(value => { complete = true; return value; });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(complete, false);
+    finish({dirty: false, recovery_durable: true});
+    assert.equal(await pending, true);
+    assert.equal(h.actions.filter(action => action === "save").length, 1);
+    assert.equal(h.label(), "All changes saved");
+  });
+}
+
+test("a source replacement payload is tracked before the next check or leave", async () => {
+  const h = savingHarness(async () => ({detail: "database or disk is full"}));
+  const {c, session, saving} = h;
+  await saving.open(session);
+  saving.activated(session);
+  Object.assign(c.state, {session: {...session, recovery_ticket: 4, recovery_durable: false}, documentDirty: true});
+  saving.render();
+  assert.equal(h.label(), "Saving…");
+  assert.equal(await saving.leave("closing the app"), false);
+  assert.deepEqual(h.actions, ["attach", "durability"]);
+  assert.equal(h.errors.at(-1).message, "database or disk is full");
+});
+
 for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) {
   test(`Grade resumes when a canvas tool consumes ${end}`, async () => {
     const h=harness();await h.fire("pointerdown");await h.fire(end,{swallowed:true});

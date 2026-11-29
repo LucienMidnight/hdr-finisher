@@ -151,6 +151,7 @@ async function setSdrMatchWithDiagnostics(action, section) {
     state.adjustments = result.document.global_adjustments;
     loadDenoiseDocument(state.editDocument);
     state.documentDirty = Boolean(result.dirty);
+    globalThis.HDRGradeSaving?.trackRecovery?.(sessionId, result);
     // Match only changes the SDR rendition. Preserve the already-presented HDR
     // lane, especially in side-by-side mode, instead of blanking both panes.
     state.previewControllers.sdr?.abort();
@@ -276,6 +277,7 @@ async function matchSelectedLocalSdr() {
       if (!current()) return false;
       throw new Error(responseErrorMessage(result, "Local SDR Match failed. Previous settings are unchanged."));
     }
+    globalThis.HDRGradeSaving?.trackRecovery?.(sessionId, result);
     await refreshEditState();
     if (!current()) return false;
     if (result.changed) {

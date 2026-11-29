@@ -2,7 +2,7 @@
 (() => {
   let current = null, currentPath = null, currentName = null, readySession = null, loadedGrade = false, result = {}, busy = false, saving = false, lastChange = 0, lastToken = "", asking = false, conflictShown = false;
   const byId = id => document.getElementById(id);
-  let recovery = null;
+  let recovery = null, observedSession = null;
   const queuedEdits = new Map();
   function queueing(id) {
     if (!id || id !== current) return;
@@ -16,12 +16,23 @@
     };
   }
   const applying = () => Boolean(queuedEdits.get(current) || state.globalEditDirty || state.globalEditSyncPending);
-  function trackRecovery(id, reply) {
+  function rememberRecovery(id, reply) {
     const ticket = reply?.recovery_ticket;
-    if (id !== current || ticket == null || recovery?.id === id && ticket < recovery.ticket) return;
-    const durable = reply.recovery_durable || (recovery?.ticket === ticket && recovery.durable);
+    if (id !== current || ticket == null || recovery?.id === id && ticket < recovery.ticket) return false;
+    const durable = reply.recovery_durable || (recovery?.id === id && recovery.ticket === ticket && recovery.durable);
     recovery = { id, ticket, durable };
-    render();
+    return true;
+  }
+  function trackRecovery(id, reply) {
+    if (rememberRecovery(id, reply)) render();
+  }
+  function readSessionRecovery() {
+    // RAW Apply and Source Interpretation publish a full session payload,
+    // rather than going through the edit-command acknowledgement.
+    const session = state.session;
+    if (!session || session === observedSession || session.session_id !== current) return;
+    observedSession = session;
+    rememberRecovery(session.session_id, session);
   }
   const recoveryPending = () => Boolean(recovery && recovery.id === current && !recovery.durable);
   const autosave = () => state.appPreferences?.gradeAutosave !== false;
@@ -35,6 +46,7 @@
     return payload;
   }
   function render() {
+    readSessionRecovery();
     const auto = autosave();
     const button = byId("grade-autosave");
     button.setAttribute("aria-pressed", String(auto));
@@ -64,15 +76,19 @@
       if (await (queue || Promise.resolve(true)) === false || await syncGlobalEditState() === false)
         throw new Error("The latest edit could not be saved. Your grade remains open.");
       if (queue !== state.editCommandQueue) continue;
+      readSessionRecovery();
       if (!durable || !id || id !== current || !recoveryPending()) return;
-      const generation = state.globalEditGeneration;
-      await command("durability", {}, id);
+      const generation = state.globalEditGeneration, waiting = recovery;
+      const acknowledged = await command("durability", {}, id);
+      // A Library revert or discard may have retired the ticket entirely.
+      if (acknowledged.recovery_ticket === null && recovery === waiting) recovery = null;
       if (!recoveryPending() && queue === state.editCommandQueue && generation === state.globalEditGeneration) return;
     }
   }
   async function load(grade, recovery = false) {
     const payload = await command("load", { document: grade, recovery });
     current = payload.session.session_id;
+    recovery = null;
     loadedGrade = true;
     result = {};
     await activateDesktopSession(payload.session, "", null, { stayOnTab: true });
@@ -103,19 +119,35 @@
       return true;
     } finally { asking = false; render(); syncDesktopDocumentState(); }
   }
-  let tickFlight = Promise.resolve(), revertFlight = Promise.resolve();
+  let tickFlight = Promise.resolve(), revertFlight = Promise.resolve(), saveFlight = null;
   let projectOpenPauses = 0;
   async function pauseForProjectOpen() {
     projectOpenPauses += 1;
     // Drain a check/save already in flight before the backend replaces its session.
     await tickFlight;
+    await saveFlight;
     let released = false;
     return () => { if (!released) { released = true; projectOpenPauses -= 1; } };
   }
   async function save({ automatic = false, waitForDisk = false } = {}) {
-    if (!automatic) await revertFlight;
-    if (busy && !saving && !automatic) await tickFlight;
-    if (!current || busy) return false;
+    const id = current;
+    if (!automatic) {
+      await revertFlight;
+      while (saveFlight || busy) {
+        const previous = saveFlight;
+        const completed = await (previous || tickFlight);
+        if (id !== current) return false;
+        if (!waitForDisk && previous && completed && !state.documentDirty && !applying() && !recoveryPending())
+          return true;
+      }
+    }
+    if (!id || id !== current || busy) return false;
+    const flight = performSave({ automatic, waitForDisk });
+    saveFlight = flight;
+    try { return await flight; }
+    finally { if (saveFlight === flight) saveFlight = null; }
+  }
+  async function performSave({ automatic, waitForDisk }) {
     busy = true; saving = true; render();
     try {
       await flush({ durable: false });  // The save command is itself a recovery barrier.
@@ -145,30 +177,41 @@
     } finally { busy = false; saving = false; render(); syncDesktopDocumentState(); }
   }
   async function leave(actionLabel) {
-    if (!current) return null;
+    const id = current;
+    if (!id) return null;
     try {
-      await flush();
-      result = await command("check", { unsaved: state.documentDirty });
-      if (result.conflict && !await resolve()) return false;
-      if (applying() || recoveryPending()) await flush();
+      await saveFlight;
+      if (id !== current) return false;
+      await flush({ durable: false });
+      // With Autosave off, let the user drop a dirty draft before asking
+      // SQLite to commit it. Save still requires the normal durability gate.
+      if (autosave() || !state.documentDirty) {
+        await flush();
+        result = await command("check", { unsaved: state.documentDirty });
+        if (result.conflict && !await resolve()) return false;
+        if (applying() || recoveryPending()) await flush();
+      }
+      const before = actionLabel.startsWith("opening ") ? actionLabel : actionLabel.includes("close") ? "closing the app" : actionLabel;
+      let discarded = false;
+      const allowed = await window.HDRPhotoTransition.leaveCurrentPhoto({ dirty: state.documentDirty,
+        save: () => save(), choose: async () => {
+          if (autosave()) return "save";
+          const choice = await window.HDRDialogs.choose(
+            `Save changes to ${currentName || state.session.source.filename} before ${before}?`,
+            [{ label: "Cancel", value: "cancel", cancel: true }, { label: "Don't save", value: "discard" },
+             { label: "Save", value: "save", primary: true }], { title: "Unsaved changes" });
+          discarded = choice === "discard";
+          return choice;
+        } });
+      if (allowed && discarded) {
+        await command("discard", {}, id);
+        if (id === current) recovery = null;
+      }
+      return allowed && id === current;
     } catch (error) {
       status.post({ id: "grade-save", severity: "error", message: error.message });
       return false;
     }
-    const before = actionLabel.startsWith("opening ") ? actionLabel : actionLabel.includes("close") ? "closing the app" : actionLabel;
-    let discarded = false;
-    const allowed = await window.HDRPhotoTransition.leaveCurrentPhoto({ dirty: state.documentDirty,
-      save: () => save(), choose: async () => {
-        if (autosave()) return "save";
-        const choice = await window.HDRDialogs.choose(
-          `Save changes to ${currentName || state.session.source.filename} before ${before}?`,
-          [{ label: "Cancel", value: "cancel", cancel: true }, { label: "Don't save", value: "discard" },
-           { label: "Save", value: "save", primary: true }], { title: "Unsaved changes" });
-        discarded = choice === "discard";
-        return choice;
-      } });
-    if (allowed && discarded) await command("discard");
-    return allowed;
   }
   async function prepare(selection) {
     const response = await fetch("/api/library/open-settings", { method: "POST",
@@ -313,6 +356,7 @@
   async function refresh(session) {
     if (!session) return;
     current = session.session_id; readySession = null;
+    if (session.recovery_ticket === null) recovery = null;
     await activateDesktopSession(session, "", null, { stayOnTab: true });
     state.documentDirty = Boolean(session.dirty); result = {}; render(); syncDesktopDocumentState();
   }

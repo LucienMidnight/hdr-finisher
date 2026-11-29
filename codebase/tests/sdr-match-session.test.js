@@ -49,6 +49,26 @@ for (const responseStatus of [200, 409, 500]) {
  });
 }
 
+test('whole Match hands an outstanding recovery ticket to Grade saving', async () => {
+ const tracked = [];
+ const result = {revision: 3, dirty: true, recovery_ticket: 7, recovery_durable: false,
+  document: {global_adjustments: {sdr: {}}}};
+ const noop = () => {};
+ const context = vm.createContext({
+  state: {session: {session_id: 'photo'}, editDocument: {}, editRevision: 2, renderingMode: 'cpu',
+   previewControllers: {}, previewCache: {}, gpuPreparedLane: {}, currentView: 'hdr', compareLayout: 'single'},
+  els: {}, syncGlobalEditState: async () => true, setIndeterminatePreviewMessage: noop,
+  fetch: async () => ({status: 200, ok: true, json: async () => result}),
+  safeJson: response => response.json(), recordAcknowledgedLocals: noop, loadDenoiseDocument: noop,
+  HDRGradeSaving: {trackRecovery: (id, payload) => tracked.push([id, payload.recovery_ticket, payload.recovery_durable])},
+  invalidatePreview: noop, renderLaneChrome: noop, renderLocalAdjustments: noop, prepareInactivePreview: noop,
+  syncDesktopDocumentState: noop, status: {post: noop}, hidePreviewMessage: noop,
+ });
+ vm.runInContext(fs.readFileSync(path.join(__dirname, '../frontend/sdr-match-ui.js'), 'utf8'), context);
+ assert.equal(await context.setSdrMatch(), true);
+ assert.deepEqual(tracked, [['photo', 7, false]]);
+});
+
 test('a Match error still belongs to the photo that requested it', async () => {
  const messages = [], effects = [];
  const context = {
