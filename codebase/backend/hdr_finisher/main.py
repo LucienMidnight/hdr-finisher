@@ -1429,6 +1429,29 @@ def _micro_scope_unavailable():
     return JSONResponse(status_code=409, content={"detail": {"code": "micro_scope_source_unavailable"}})
 
 
+async def _run_scope_instrument(session, kind, http_request, render):
+    from .grain_work import render_work
+
+    # An edit can supersede a scope before the browser asks for another one.
+    # Keep the same cancellation check through source, grade, and scope math.
+    revision = session.edit_revision
+
+    def same_edit():
+        return session.edit_revision == revision
+
+    def scoped_render(connected):
+        def current():
+            return connected() and same_edit()
+
+        with render_work(current):
+            return render(current)
+
+    result = await instrument_work.run((session.session_id, kind, "scopes"), http_request, scoped_render)
+    if not same_edit():
+        raise StaleRender("A newer edit replaced this scope.")
+    return result
+
+
 @app.get("/api/session/{session_id}/scopes")
 async def scopes(
     session_id: str,
@@ -1450,6 +1473,7 @@ async def scopes(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RevisionConflictError as exc:
         raise _revision_conflict(exc) from exc
+
     def render(is_current):
         return session.render_cache.scope_result(
             session.adjustments,
@@ -1466,7 +1490,7 @@ async def scopes(
             **_scope_render_options(session, kind, PreviewRequest(), session.adjustments),
         )
     try:
-        return await instrument_work.run((session_id, kind, "scopes"), http_request, render)
+        return await _run_scope_instrument(session, kind, http_request, render)
     except StaleRender:
         return JSONResponse(status_code=409, content={"detail": "Stale scope request dropped."})
     except MicroScopeSourceUnavailable:
@@ -1493,6 +1517,7 @@ async def scopes_for_adjustments(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RevisionConflictError as exc:
         raise _revision_conflict(exc) from exc
+
     def render(is_current):
         return session.render_cache.scope_result(
             adjustments,
@@ -1519,7 +1544,7 @@ async def scopes_for_adjustments(
             **_scope_render_options(session, kind, request, adjustments),
         )
     try:
-        result = await instrument_work.run((session_id, kind, "scopes"), http_request, render)
+        result = await _run_scope_instrument(session, kind, http_request, render)
     except StaleRender:
         return JSONResponse(status_code=409, content={"detail": "Stale scope request dropped."})
     except MicroScopeSourceUnavailable:

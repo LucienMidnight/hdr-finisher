@@ -5,6 +5,7 @@ import numpy as np
 from .adjustments import apply_adjustments
 from .color import acescg_to_linear_bt2020
 from .color_context import RenderColorContext, nits_to_scene_linear, scene_linear_to_nits
+from .grain_work import checkpoint as grain_checkpoint
 from .models import (
     AdjustmentState,
     HistogramChannel,
@@ -71,6 +72,7 @@ def build_scope_from_processed(
     *,
     display_peak_nits: float = 1000.0,
 ) -> ScopeResponse:
+    grain_checkpoint()
     context = color_context or RenderColorContext()
     if mode == ScopeMode.WAVEFORM:
         return _build_waveform(processed, kind, bins=bins or 256, columns=waveform_columns, max_nits=max_nits, color_context=context, channel_names=channel_names, display_peak_nits=display_peak_nits)
@@ -122,6 +124,7 @@ def _build_hdr_histogram(
 
     channels = []
     for idx, name in enumerate(("R", "G", "B")):
+        grain_checkpoint()
         if name not in selected:
             continue
         channel_nits = _channel_to_reference_nits(transport[..., idx], color_context)
@@ -155,10 +158,11 @@ def _build_sdr_histogram(
     # The authored SDR frame is linear sRGB, but its displayed/exported signal
     # is nonlinear. Analyze the same signal users see instead of overweighting
     # linear-light shadows.
-    signal = _linear_srgb_to_signal(np.clip(linear, 0.0, 1.0))
+    signal = _linear_srgb_to_signal(linear)
     edges = np.linspace(0.0, 1.0, bins + 1, dtype=np.float32)
     channels = []
     for idx, name in enumerate(("R", "G", "B")):
+        grain_checkpoint()
         if name not in selected:
             continue
         hist, _ = np.histogram(signal[..., idx], bins=edges)
@@ -223,6 +227,7 @@ def _build_waveform(
         )
         channel_clipped = False
         for idx, name in enumerate(("R", "G", "B")):
+            grain_checkpoint()
             channel_nits = _channel_to_reference_nits(waveform_rgb[..., idx], color_context)
             channel_clipped = channel_clipped or bool(np.any(channel_nits >= 10000.0))
             if name not in selected:
@@ -252,6 +257,7 @@ def _build_waveform(
     signal = _linear_srgb_to_signal(clipped[..., :3])
     luma = 0.2126 * signal[..., 0] + 0.7152 * signal[..., 1] + 0.0722 * signal[..., 2]
     for idx, name in enumerate(("R", "G", "B")):
+        grain_checkpoint()
         if name not in selected:
             continue
         grid = _waveform_grid(signal[..., idx], edges, columns)

@@ -136,3 +136,42 @@ def test_gpu_waveform_uses_the_same_acescg_to_rec2020_matrix() -> None:
         assert [channel["grid"] for channel in actual["channels"]] == [channel.grid for channel in expected.channels]
         assert actual["peak_value"] == pytest.approx(expected.peak_value, rel=1e-6)
         assert actual["clipped"] is expected.clipped
+
+
+def test_cpu_scope_cancels_for_an_edit_before_a_replacement_request(monkeypatch) -> None:
+    import asyncio
+    from threading import Event
+    from types import SimpleNamespace
+
+    from hdr_finisher import main
+    from hdr_finisher.grain_work import checkpoint
+    from hdr_finisher.instrument_work import InstrumentWork
+    from hdr_finisher.render_cache import StaleRender
+
+    async def run():
+        class Request:
+            async def is_disconnected(self):
+                return False
+
+        monkeypatch.setattr(main, "instrument_work", InstrumentWork())
+        session = SimpleNamespace(session_id="scope-revision", edit_revision=10)
+        entered = Event()
+        release = Event()
+
+        def render(current):
+            assert current()
+            entered.set()
+            assert release.wait(2)
+            checkpoint()
+            pytest.fail("The obsolete scope kept working")
+
+        work = asyncio.create_task(main._run_scope_instrument(session, PreviewKind.SDR, Request(), render))
+        try:
+            assert await asyncio.to_thread(entered.wait, 2)
+            session.edit_revision += 1
+        finally:
+            release.set()
+        with pytest.raises(StaleRender):
+            await work
+
+    asyncio.run(run())
