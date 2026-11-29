@@ -23,6 +23,7 @@ test('scheduled coarse requests reach the renderer without downgrading settled r
     gpuPreviewEligible: () => true, geometrySignature: () => '{}', localsBypassed: () => true,
     gpuLumaMaskOverlayOptions: () => null, gpuFrameSizeAt: () => ({ width: 1024, height: 683 }),
     denoiseNoiseViewActive: () => false, sampleCurvePoints() {}, projectReferenceWhiteNits: () => 203,
+    currentWholeFrameKey: () => 'mock-whole-frame',
     gradeGrainAction: () => null, resolveGpuViewport: async () => ({ frameSize: { width: 1024, height: 683 }, viewport: null }), window: { HDRViewportRequest: { covers: () => false } }, liveGradeGrainSelected: () => null, nativeGeometryViewportActive: () => null, nativeDenoiseViewport: () => null, els: { previewCanvas: { style: {} } }, gradeSourceIdentity: () => null, cancelGeometryUnderlayer: () => null });
   vm.runInContext(declarations('renderGpuDraftInner', 'renderGpuDraftForView') + '\nglobalThis.render = renderGpuDraftInner;', ui);
   for (const request of [{ tier: 'refinement', coarse: true }, { tier: 'interactive' }, { tier: 'settled' }]) {
