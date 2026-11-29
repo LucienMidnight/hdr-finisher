@@ -1869,6 +1869,12 @@ async function renderGpuDraftForView(lane, request) {
       return refuse("superseded-during-render");
     }
     if (error?.status === 507) return sourceCapacityRefusal(error);
+    if (reducedCleanGrainZoom && error?.grainReason === "app_memory_ceiling") {
+      // This level did not fit, not this photo's Denoise recipe. Keep the
+      // current Fit pixels and allow one quiet capacity retry instead of
+      // latching the native Grain source and developing it again on the CPU.
+      return sourceCapacityRefusal(error);
+    }
     if (micro || (gpuGrain && renderer.denoiseSourceSelector?.cache?.grain === gpuGrain)) {
       const current = () => sourceOptions.isCurrent() && state.gpuPreview === renderer;
       const key = gpuGrain?.sourceKey ?? renderer.grainSourceKey(sessionId, requestedGeometrySignature,

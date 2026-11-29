@@ -65,7 +65,7 @@
     zoom = null;
     emit("zoom_gesture", { lane: entry.lane, outcome, start_percent: entry.initial, end_percent: entry.percent,
       steps: entry.steps, renders_started: entry.started, renders_cancelled: entry.cancelled,
-      renders_completed: entry.completed, first_frame_ms: ms(entry.first - entry.at), sharp_ms: ms(entry.sharp - entry.at),
+      renders_completed: entry.completed, first_frame_ms: ms(entry.first - entry.at), sharp_ms: entry.sharp == null ? null : ms(entry.sharp - entry.at),
       hold_ms: ms(entry.hold), worst_frame_gap_ms: ms(entry.worst), shown_level_px: entry.edge,
       stale_frames: entry.stale, duration_ms: ms(performance.now() - entry.at) });
   }
