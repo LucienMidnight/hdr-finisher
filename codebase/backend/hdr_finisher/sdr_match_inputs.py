@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextvars import ContextVar
 from functools import wraps
+from hashlib import sha256
 from time import perf_counter
 
 import numpy as np
@@ -115,7 +116,20 @@ def match_geometry_shape(source, geometry):
     return apply_geometry(source, geometry).shape[:2]
 
 
-def cpu_match_candidate_renderer(source, adjustments, locals, source_pixel_scale):
+def match_picture_signature(source, geometry, settled_hdr):
+    """Identify the exact geometry-fixed, filtered input and settled HDR picture."""
+    inputs = _INPUTS.get()
+    if inputs is None or inputs.source is not source:
+        return None
+    fixed, _ = inputs.fixed_source(geometry, geometry.model_dump_json())
+
+    def signature(pixels):
+        return pixels.shape, pixels.dtype.str, sha256(np.ascontiguousarray(pixels)).digest()
+
+    return signature(fixed), signature(settled_hdr)
+
+
+def cpu_match_candidate_renderer(source, adjustments, locals, source_pixel_scale, *, timing=None):
     """Reuse one finished pre-exposure picture while only the SDR output tail changes.
 
     Scoped to one search: the source, geometry and locals never change. A new
@@ -125,6 +139,8 @@ def cpu_match_candidate_renderer(source, adjustments, locals, source_pixel_scale
     inputs = _INPUTS.get()
     if inputs is None:
         return lambda: render_match_candidate(source, adjustments, locals, source_pixel_scale)
+    if timing is None:
+        timing = inputs.timing
     key = frame = None
     exclude = {"output_exposure", "highlight_section_enabled"}
     exclude.update(name for name in type(adjustments.sdr).model_fields if name.startswith("highlight_compression_"))
@@ -137,8 +153,8 @@ def cpu_match_candidate_renderer(source, adjustments, locals, source_pixel_scale
             unexposed = adjustments.model_copy(update={"sdr": sdr.model_copy(update={"output_exposure": 0.0})})
             frame = inputs.render(unexposed, locals, source_pixel_scale, include_output_highlight_compression=False)
             key = signature
-            if inputs.timing is not None:
-                inputs.timing["cpu_creative_passes"] = inputs.timing.get("cpu_creative_passes", 0) + 1
+            if timing is not None:
+                timing["cpu_creative_passes"] = timing.get("cpu_creative_passes", 0) + 1
         exposed = apply_sdr_output_exposure(frame, sdr.output_exposure)
         return apply_sdr_output_highlight_compression(exposed, adjustments)
 

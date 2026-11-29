@@ -65,3 +65,25 @@ test('a Match error still belongs to the photo that requested it', async () => {
  assert.equal(messages.length,1);assert.equal(messages[0].message,'Cannot match this photo');
  assert.deepEqual(effects,['hide','chrome']);
 });
+
+
+test('candidate polling distinguishes a not-yet-open bridge from an explicitly closed one', async () => {
+ const activeHeaders = ['0', 'closed'];
+ let polls = 0, timers = 0;
+ const context = vm.createContext({
+  state: {session: {session_id: 'photo', source: {width: 800, height: 600}}},
+  fetch: async (_url, options) => {
+   assert.equal(options.cache, "no-store");
+   polls++;
+   assert.ok(activeHeaders.length, 'closed candidate bridge was queried again');
+   const active = activeHeaders.shift();
+   return {ok: true, status: 204, headers: {get: () => active}};
+  },
+  window: {setTimeout(resolve) { timers++; resolve(); }},
+  performance,
+ });
+ vm.runInContext(fs.readFileSync(path.join(__dirname, '../frontend/sdr-match-ui.js'), 'utf8'), context);
+ await context.serveSdrMatchCandidates('photo', 2, () => false);
+ assert.equal(polls, 2);
+ assert.equal(timers, 1);
+});

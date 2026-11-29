@@ -278,3 +278,39 @@ def test_cpu_fit_checks_revision_between_candidates(monkeypatch):
     assert store.get(sid).edit_revision == revision + 1
     assert calls == 1
     store.clear()
+
+
+def test_parallel_cpu_match_keeps_the_serial_choice_and_reuses_only_exact_inputs(monkeypatch):
+    source = tifffile.imread(FIXTURE).astype(np.float32)
+    grade, locals_ = _grade()
+
+    def first_filter(pixels, authored):
+        assert not authored
+        return pixels * np.float32(.95)
+
+    with monkeypatch.context() as serial:
+        serial.setattr("hdr_finisher.sdr_match.logical_cpus", lambda: 1)
+        expected = materialize_sdr_match(source.copy(), grade, locals_, source_filter=first_filter, **OPTIONS)
+
+    timing = {}
+    actual = materialize_sdr_match(source, grade, locals_, source_filter=first_filter, timing=timing, **OPTIONS)
+    assert actual == expected
+    assert timing["candidate_passes"]["picture_tone_fit"]["count"] > 2
+
+    grade.sdr.output_exposure = -3.0  # Whole Match does not consume an earlier SDR recipe.
+    repeated = {}
+    replay = materialize_sdr_match(source, grade, locals_, source_filter=first_filter, timing=repeated, **OPTIONS)
+    assert replay == expected
+    assert repeated["cpu_fit_cache_hit"]
+    assert repeated["candidate_passes"] == {}
+
+    changed = {}
+    new_grade = materialize_sdr_match(source, grade, locals_, timing=changed, **OPTIONS)
+    assert new_grade.quality != expected.quality
+    assert "cpu_fit_cache_hit" not in changed
+    assert changed["candidate_passes"]["picture_tone_fit"]["count"] > 2
+
+    revisit = {}
+    assert materialize_sdr_match(source, grade, locals_, source_filter=first_filter, timing=revisit, **OPTIONS) == expected
+    assert revisit["cpu_fit_cache_hit"]
+    assert revisit["candidate_passes"] == {}

@@ -315,15 +315,16 @@ async function serveSdrMatchCandidates(sessionId, revision, finished, action) {
     let response;
     const polledAt = performance.now();
     try {
-      response = await fetch(`${endpoint}?wait_ms=500`, { headers: globalThis.HDRDiagnostics?.headers(action) });
+      response = await fetch(`${endpoint}?wait_ms=500`, { cache: "no-store", headers: globalThis.HDRDiagnostics?.headers(action) });
     } catch (_) {
       return;
     }
     if (response.status === 204) {
-      // No bridge yet (the Match request has not reached the backend) or no
-      // longer (it finished, or fell back to the CPU).
-      if (response.headers.get("X-Match-Active") !== "1") {
-        if (seen) return;
+      // Explicit closure must stop even the first poll. A missing bridge can
+      // still mean the POST has not reached the backend yet.
+      const active = response.headers.get("X-Match-Active");
+      if (active !== "1") {
+        if (active === "closed" || seen) return;
         await new Promise((resolve) => window.setTimeout(resolve, 25));
       } else {
         seen = true;

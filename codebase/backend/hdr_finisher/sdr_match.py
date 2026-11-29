@@ -10,14 +10,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from contextvars import ContextVar
 from contextlib import contextmanager
+from hashlib import sha256
 from time import perf_counter
 from typing import Callable, Iterator, Literal
+from weakref import ref
 
 import numpy as np
 
 from .adjustments import _acescg_luma, _linear_luma
 from .color import acescg_to_linear_srgb, linear_srgb_to_acescg
 from .color_context import RenderColorContext
+from .cpu_budget import CpuExecutor, logical_cpus
 from .diagnostics import log as diagnostic
 from .finishing import apply_geometry, geometry_output_dimensions
 from .local_adjustments import _apply_local_grade
@@ -33,7 +36,7 @@ from .models import (
 )
 from .sdr_gamut import compress_to_srgb_gamut, linear_srgb_to_oklab
 from .sdr_match_inputs import (
-    cpu_match_candidate_renderer, match_geometry_shape, match_spatial_mask,
+    cpu_match_candidate_renderer, match_geometry_shape, match_picture_signature, match_spatial_mask,
     render_match_candidate, render_match_target, reuse_match_render_inputs,
 )
 from .sdr_match_remote import RemoteCandidateBridge, RemoteCandidateUnavailable
@@ -195,9 +198,7 @@ def materialize_sdr_match(
         if not np.isfinite(settled_hdr).all():
             raise SDRMatchMaterializationError("The HDR analysis produced invalid values.")
         if source_filter is not None:
-            # The page's candidate renderer reads the unfiltered source.
-            # Keep every candidate and its final certification on the
-            # same bounded Denoise input as the HDR target.
+            # The target and all trials must use the same filtered input.
             if candidate_bridge is not None:
                 candidate_bridge.close()
                 diagnostic("match", "candidate_skipped", route="cpu", reason=_GPU_DENOISED_PROXY_UNSUPPORTED)
@@ -244,6 +245,38 @@ def materialize_sdr_match(
         _MATCH_CHECKPOINT.reset(checkpoint_token)
 
 
+def _parallel_cpu_match_modes(fit_mode, modes):
+    """Run the two independent CPU searches on the shared, bounded worker pool."""
+    parent_timing = _MATCH_TIMING.get()
+
+    def measured(mode):
+        timing = {"candidate_label": parent_timing.get("candidate_label")} if parent_timing is not None else None
+        token = _MATCH_TIMING.set(timing)
+        try:
+            return fit_mode(mode), timing
+        finally:
+            _MATCH_TIMING.reset(token)
+
+    with CpuExecutor() as workers:
+        results = list(workers.map(measured, modes))
+    for result, timing in results:
+        if timing:
+            parent_timing["cpu_creative_passes"] = (
+                parent_timing.get("cpu_creative_passes", 0) + timing.get("cpu_creative_passes", 0)
+            )
+            for label, entry in timing.get("candidate_passes", {}).items():
+                total = parent_timing["candidate_passes"].setdefault(label, {"count": 0, "total_ms": 0.0})
+                total["count"] += entry["count"]
+                total["total_ms"] = round(total["total_ms"] + entry["total_ms"], 3)
+        yield result
+
+
+# Two recent recipes, never pixels. Some CPU Denoise inputs alternate at
+# float precision even when the controls don't move. Each entry still
+# requires an exact picture key and the same live session proxy.
+_RECENT_CPU_WHOLE_FITS: tuple = ()
+
+
 def _materialize_sdr_match_impl(
     source: np.ndarray,
     adjustments: AdjustmentState,
@@ -278,22 +311,55 @@ def _materialize_sdr_match_impl(
                 # rendition. Highlight Compression alone can keep an HDR link.
                 result_adjustments.sdr.linked_to_hdr = False
 
-    cpu_render = (cpu_match_candidate_renderer(source, result_adjustments, result_locals, source_pixel_scale)
-                  if _MATCH_REMOTE.get() is None else None)
+    remote = _MATCH_REMOTE.get() is not None
 
-    def render(sdr):
-        result_adjustments.sdr = sdr
-        return _render_candidate(source, result_adjustments, result_locals, source_pixel_scale, cpu_render)
+    def make_render():
+        # Each search owns its mutable lane snapshot and one cached creative frame.
+        trial_adjustments = result_adjustments.model_copy()
+        cpu_render = (None if remote else cpu_match_candidate_renderer(
+            source, trial_adjustments, result_locals, source_pixel_scale, timing=_MATCH_TIMING.get()
+        ))
+
+        def render(sdr):
+            trial_adjustments.sdr = sdr
+            return _render_candidate(source, trial_adjustments, result_locals, source_pixel_scale, cpu_render)
+        return render
+
+    # Whole Match always generates SDR, so the settled HDR pass and semantic
+    # translation have already prepared every fixed source and spatial mask.
+    pictures = (match_picture_signature(source, result_adjustments.shared.geometry, settled_hdr)
+                if not remote and section == "whole" else None)
+    parallel = pictures is not None and logical_cpus() > 1
+    global _RECENT_CPU_WHOLE_FITS
+    cache_key = None
+    cached_recipe = None
+    if pictures is not None:
+        # The translated recipe does not depend on the incoming SDR controls.
+        recipe = sha256(result_adjustments.model_dump_json().encode())
+        for local in result_locals:
+            # Each serialized model starts and ends at a JSON object boundary.
+            recipe.update(local.model_dump_json().encode())
+        cache_key = pictures, reference_white_nits, source_pixel_scale, recipe.digest()
+        cached_recipe = next((sdr for proxy, key, sdr in _RECENT_CPU_WHOLE_FITS
+                              if proxy() is source and key == cache_key), None)
 
     with _match_stage("picture_tone_fit"):
-        fit = PictureToneFit(target, body, render, MATCH_REVIEW_P95_LUMA_LIMIT,
-                             shoulder_start=MATCH_SHOULDER_START)
-        result_adjustments.sdr, trial = fit.fit(
-            result_adjustments.sdr, adjustments.hdr,
-            tone=section != "highlight", shoulder=section != "tone",
-            reference_white_nits=reference_white_nits,
-        )
-        candidate = trial.pixels
+        if cached_recipe is not None:
+            if timing is not None:
+                timing["cpu_fit_cache_hit"] = True
+            result_adjustments.sdr = cached_recipe.model_copy(deep=True)
+            candidate = render_match_candidate(source, result_adjustments, result_locals, source_pixel_scale)
+        else:
+            fit = PictureToneFit(target, body, make_render(), MATCH_REVIEW_P95_LUMA_LIMIT,
+                                 shoulder_start=MATCH_SHOULDER_START)
+            result_adjustments.sdr, trial = fit.fit(
+                result_adjustments.sdr, adjustments.hdr,
+                tone=section != "highlight", shoulder=section != "tone",
+                reference_white_nits=reference_white_nits,
+                map_modes=_parallel_cpu_match_modes if parallel else None,
+                make_render=make_render if parallel else None,
+            )
+            candidate = trial.pixels
         quality = _quality_metrics(target, candidate, body)
 
     if _MATCH_REMOTE.get() is not None:
@@ -328,6 +394,9 @@ def _materialize_sdr_match_impl(
         and quality.p95_oklab_error <= 0.04
         and _highlight_order_is_safe(settled_hdr, candidate)
     )
+    if cache_key is not None and cached_recipe is None:
+        entry = ref(source), cache_key, result_adjustments.sdr.model_copy(deep=True)
+        _RECENT_CPU_WHOLE_FITS = (entry, *_RECENT_CPU_WHOLE_FITS[:1])
     return MaterializedSDRMatch(
         adjustments=result_adjustments,
         local_adjustments=result_locals,

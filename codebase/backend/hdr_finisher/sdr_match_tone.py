@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import copy
 from dataclasses import dataclass
 
 import numpy as np
@@ -134,7 +135,7 @@ class PictureToneFit:
             return _Trial(pixels, float("inf"), False)
         return _Trial(pixels, score, safe)
 
-    def fit(self, current, hdr, *, tone, shoulder, reference_white_nits=203):
+    def fit(self, current, hdr, *, tone, shoulder, reference_white_nits=203, map_modes=None, make_render=None):
         tone_axes = []
         if tone:
             tone_axes.append((("output_exposure", -5., 5.), .36))
@@ -144,8 +145,12 @@ class PictureToneFit:
         seed = _seed_bands(hdr, self.target_luma, self.body,
                            reference_white_nits=reference_white_nits,
                            smoothing=current.tone_equalizer_smoothing) if tone else []
-        results = []
-        for mode in ("soft_ceiling", "peak_fit") if shoulder else (None,):
+        def fit_mode(mode):
+            # The branches read the same target and seed but own their recipe and renderer.
+            search = self
+            if make_render is not None:
+                search = copy(self)
+                search.render = make_render()
             sdr = current.model_copy(deep=True)
             if tone:
                 # Keep the HDR exposure at the input to Film Look. Fit the
@@ -160,31 +165,34 @@ class PictureToneFit:
                     setattr(sdr, name, 0.)
             if mode is not None:
                 self._seed_shoulder(sdr, hdr, mode)
-            best = self.measure(sdr, fitting_tone=tone)
+            best = search.measure(sdr, fitting_tone=tone)
             if tone:
                 # The median body ratio seeds the gain on the finished picture.
                 rendered = _linear_luma(best.pixels)[self.body]
                 ratio = np.log2(np.maximum(self.target_luma[self.body], 1e-6) / np.maximum(rendered, 1e-6))
-                best = self._axis(sdr, best, tone_axes[0][0], [float(np.median(ratio))], tone)
+                best = search._axis(sdr, best, tone_axes[0][0], [float(np.median(ratio))], tone)
             elif current.highlight_section_enabled:
-                best = self._axis(sdr, best, _START,
+                best = search._axis(sdr, best, _START,
                                   [current.highlight_compression_start_percent - sdr.highlight_compression_start_percent], tone)
             for fraction in (1., .5, .25):
                 for axis, step in tone_axes + shoulder_axes:
-                    best = self._axis(sdr, best, axis, (step * fraction, -step * fraction), tone)
+                    best = search._axis(sdr, best, axis, (step * fraction, -step * fraction), tone)
             if tone:
                 # Heavy HDR shoulder/zone edits may need multiple larger
                 # moves before the usual fine search can compare candidates.
                 coarse = (.50, .50, .50) if best.score > .03 and not best.safe else ()
                 for step in (*coarse, .28, .14, .07, .035):
                     for index, node in enumerate(sdr.tone_equalizer_nodes):
-                        best = self._axis(node, best, self._band_limits(sdr.tone_equalizer_nodes, index),
+                        best = search._axis(node, best, self._band_limits(sdr.tone_equalizer_nodes, index),
                                           (step, -step), tone, sdr=sdr)
                 # Settle the global knobs again after the bands change their response.
                 for fraction in (.25, .125):
                     for axis, step in tone_axes + shoulder_axes:
-                        best = self._axis(sdr, best, axis, (step * fraction, -step * fraction), tone)
-            results.append((sdr, best))
+                        best = search._axis(sdr, best, axis, (step * fraction, -step * fraction), tone)
+            return sdr, best
+
+        modes = ("soft_ceiling", "peak_fit") if shoulder else (None,)
+        results = map_modes(fit_mode, modes) if map_modes is not None else map(fit_mode, modes)
         sdr, best = min(results, key=lambda pair: pair[1].rank)
         if tone and shoulder and best.safe and sdr.highlight_compression_mode == "soft_ceiling":
             sdr, best = self._protect_highlight_headroom(sdr, best)
