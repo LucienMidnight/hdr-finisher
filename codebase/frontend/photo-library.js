@@ -2434,6 +2434,14 @@
     }
     const entry=gradeHandoffs.get(packet.path);
     if(!entry||entry.id!==packet.id)return;
+    if(packet.superseded) {
+      // Cancel before the queue. A pending hidden draw can be waiting for
+      // Library to return and must not hold up a newer edit's cancellation.
+      entry.controller.abort();
+      gradeHandoffs.delete(packet.path);
+      checkSettingsNow();
+      return;
+    }
     entry.queue=entry.queue.catch(()=>{}).then(async()=>{
       const current=()=>gradeHandoffs.get(packet.path)===entry&&!entry.controller.signal.aborted;
       if(!current())return;

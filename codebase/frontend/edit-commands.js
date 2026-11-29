@@ -82,6 +82,7 @@ function queueEditCommand(commandType, payload = {}, targetId = null, { refreshP
   // Retouch changes repairs/source, not the global adjustment values. A
   // slider edit that arrives while it is queued or rendering owns those.
   const adjustmentGeneration = commandType === "set_repairs" ? state.globalEditGeneration : globalEditGeneration;
+  const applied = globalThis.HDRGradeSaving?.queueing?.(sessionId);
   state.editCommandQueue = (state.editCommandQueue || Promise.resolve()).then(async () => {
     if (!sessionId || state.session?.session_id !== sessionId || !isCurrent()) return false;
     const response = await fetch(`/api/session/${state.session.session_id}/edit-commands`, {
@@ -96,6 +97,8 @@ function queueEditCommand(commandType, payload = {}, targetId = null, { refreshP
       throw new Error(result?.detail?.message || "The edit state changed in another request.");
     }
     if (!response.ok) throw new Error(result?.detail || "The local edit was rejected.");
+    if (result.dirty) state.documentDirty = true;
+    globalThis.HDRGradeSaving?.trackRecovery?.(sessionId, result);
     // Do not replace the object graph that a newer optimistic stroke is still
     // mutating. A response for an earlier queued commit otherwise detaches the
     // active gesture and can make its erase disappear on pointerup.
@@ -207,14 +210,15 @@ function queueEditCommand(commandType, payload = {}, targetId = null, { refreshP
       debouncePreview(state.currentView);
     }
     if (status.get("edit")?.severity === "error") {
-      status.post({ id: "edit", severity: "success", message: "Edits saved." });
+      if (result.recovery_durable === false) status.clear?.("edit");
+      else status.post({ id: "edit", severity: "success", message: "Edits saved." });
     }
     return true;
   }).catch((error) => {
     console.error(error);
     status.post({ id: "edit", severity: "error", message: error.message });
     return false;
-  });
+  }).finally(() => applied?.());
   return state.editCommandQueue;
 }
 
@@ -255,6 +259,7 @@ async function syncGlobalEditState() {
   if (state.session?.session_id !== sessionId) return false;
   if (state.globalEditSyncPending === pending) state.globalEditSyncPending = null;
   if (!applied) state.globalEditDirty = true;
+  globalThis.HDRGradeSaving?.render?.();
   if (!applied && state.perspectiveApplyOperation?.signature === geometrySignature()) {
     setPerspectiveStatus("Perspective changes could not be saved. Try Reset again or review the edit error.", "failed");
   }
@@ -323,6 +328,8 @@ async function refreshEditState({ preserveLocalDraft = false } = {}) {
   const response = await fetch(`/api/session/${state.session.session_id}/edit-state`);
   const result = await safeJson(response);
   if (!response.ok || state.session?.session_id !== sessionId) return;
+  if (result.dirty) state.documentDirty = true;
+  globalThis.HDRGradeSaving?.trackRecovery?.(sessionId, result);
   const draftGeometry = geometryDraftActive() ? state.adjustments.shared.geometry : null;
   const previousGeometrySignature = geometrySignature();
   const previousRepairs = JSON.stringify(state.editDocument?.repairs || []);

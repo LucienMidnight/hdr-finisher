@@ -82,6 +82,69 @@ test("Grade does not reload an external edit over a slider change made while che
   assert.deepEqual(activated, ["external"]);
 });
 
+test("Grade shows Saving until the newest ticket is durable", async () => {
+  const {c} = harness();
+  const session = {session_id: "one", source: {filename: "photo.png"}};
+  const nodes = new Map();
+  c.document.getElementById = id => {
+    if (!nodes.has(id)) nodes.set(id, {setAttribute() {}, addEventListener() {}, querySelector: () => ({})});
+    return nodes.get(id);
+  };
+  Object.assign(c, {els: {sessionName: {}}, performance: {now: () => 0}, status: {post() {}}});
+  Object.assign(c.state, {session, documentDirty: false, editRevision: 0, globalEditGeneration: 0});
+  c.fetch = async () => ({ok: true, json: async () => ({session})});
+  const saving = c.HDRGradeSaving;
+  await saving.open(session);
+  saving.activated(session);
+  const label = () => nodes.get("grade-save-state").textContent;
+  assert.equal(label(), "All changes saved");
+  const editApplied = saving.queueing("one");
+  assert.equal(label(), "Saving?");
+  saving.trackRecovery("one", {recovery_ticket: 1, recovery_durable: false});
+  editApplied();
+  saving.trackRecovery("one", {recovery_ticket: 2, recovery_durable: false});
+  saving.trackRecovery("one", {recovery_ticket: 1, recovery_durable: true});
+  saving.trackRecovery("other", {recovery_ticket: 3, recovery_durable: true});
+  assert.equal(label(), "Saving?");
+  saving.trackRecovery("one", {recovery_ticket: 2, recovery_durable: true});
+  saving.trackRecovery("one", {recovery_ticket: 2, recovery_durable: false});
+  assert.equal(label(), "All changes saved");
+});
+
+for (const transition of ["leaving Grade", "opening another photo", "closing the app"]) {
+  test(transition + " waits for recovery and stops on a write error", async () => {
+    const {c} = harness();
+    const session = {session_id: "one", source: {filename: "photo.png"}};
+    c.document.getElementById = () => ({setAttribute() {}, addEventListener() {}, querySelector: () => ({})});
+    const {promise, resolve} = Promise.withResolvers();
+    const {promise: started, resolve: requested} = Promise.withResolvers();
+    const actions = [], errors = [];
+    Object.assign(c, {els: {sessionName: {}}, performance: {now: () => 0},
+      status: {post: value => errors.push(value)}, syncGlobalEditState: async () => true,
+      projectIo: {responseErrorMessage: value => value.detail},
+      HDRPhotoTransition: {leaveCurrentPhoto: async () => true}});
+    Object.assign(c.state, {session, documentDirty: false, editRevision: 1, globalEditGeneration: 0});
+    c.fetch = async (_url, {body}) => {
+      const {action} = JSON.parse(body);
+      actions.push(action);
+      if (action === "durability") { requested(); return promise; }
+      return {ok: true, json: async () => ({session})};
+    };
+    const saving = c.HDRGradeSaving;
+    await saving.open(session);
+    saving.trackRecovery("one", {recovery_ticket: 1, recovery_durable: false});
+    let finished = false;
+    const leave = (transition === "leaving Grade" ? saving.beforeLeavingGrade() : saving.leave(transition))
+      .then(allowed => { finished = true; return allowed; });
+    await started;
+    assert.equal(finished, false);
+    assert.deepEqual(actions, ["attach", "durability"]);
+    resolve({ok: false, json: async () => ({detail: "database or disk is full"})});
+    assert.equal(await leave, false);
+    assert.equal(errors.at(-1).message, "database or disk is full");
+  });
+}
+
 for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) {
   test(`Grade resumes when a canvas tool consumes ${end}`, async () => {
     const h=harness();await h.fire("pointerdown");await h.fire(end,{swallowed:true});

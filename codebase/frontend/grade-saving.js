@@ -2,6 +2,28 @@
 (() => {
   let current = null, currentPath = null, currentName = null, readySession = null, loadedGrade = false, result = {}, busy = false, saving = false, lastChange = 0, lastToken = "", asking = false, conflictShown = false;
   const byId = id => document.getElementById(id);
+  let recovery = null;
+  const queuedEdits = new Map();
+  function queueing(id) {
+    if (!id || id !== current) return;
+    queuedEdits.set(id, (queuedEdits.get(id) || 0) + 1);
+    render();
+    return () => {
+      const count = queuedEdits.get(id);
+      if (count > 1) queuedEdits.set(id, count - 1);
+      else queuedEdits.delete(id);
+      render();
+    };
+  }
+  const applying = () => Boolean(queuedEdits.get(current) || state.globalEditDirty || state.globalEditSyncPending);
+  function trackRecovery(id, reply) {
+    const ticket = reply?.recovery_ticket;
+    if (id !== current || ticket == null || recovery?.id === id && ticket < recovery.ticket) return;
+    const durable = reply.recovery_durable || (recovery?.ticket === ticket && recovery.durable);
+    recovery = { id, ticket, durable };
+    render();
+  }
+  const recoveryPending = () => Boolean(recovery && recovery.id === current && !recovery.durable);
   const autosave = () => state.appPreferences?.gradeAutosave !== false;
   const renderText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
   async function command(action, detail = {}, id = current) {
@@ -9,6 +31,7 @@
       headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...detail }) });
     const payload = await response.json();
     if (!response.ok) throw new Error(projectIo.responseErrorMessage(payload, "The grade could not be saved."));
+    trackRecovery(id, payload);
     return payload;
   }
   function render() {
@@ -25,17 +48,36 @@
     const token = `${state.editRevision}:${state.globalEditGeneration}:${dirty}`;
     if (token !== lastToken) { lastToken = token; lastChange = performance.now(); if (dirty) window.HDRGradeLibraryPictures?.changed(`${state.session?.session_id}:${state.previewGeneration.hdr}:${state.previewGeneration.sdr}:${state.globalEditGeneration}`); }
     renderText(byId("grade-save-state"), result.grade_notice ? "Saving paused — grade needs attention" : result.conflict ? "Saving paused — grade changed elsewhere"
+      : applying() || recoveryPending() ? "Saving?"
       : result.reason ? "Waiting to write settings — grade kept safely in the Library"
       : saving || result.pending ? "Saving…" : dirty ? "Unsaved changes"
       : auto ? "All changes saved" : "No unsaved changes");
     byId("grade-save-now").hidden = byId("grade-revert-saved").hidden = auto || !dirty;
     byId("grade-resolve-conflict").hidden = !result.conflict;
     const dot = byId("grade-unsaved-dot");
-    dot.hidden = !dirty && !result.conflict;
+    dot.hidden = !dirty && !result.conflict && !recoveryPending();
   }
-  async function flush() {
-    if (await (state.editCommandQueue || Promise.resolve(true)) === false || await syncGlobalEditState() === false)
-      throw new Error("The latest edit could not be saved. Your grade remains open.");
+  async function flush({ durable = true, force = false } = {}) {
+    const id = current;
+    while (true) {
+      const queue = state.editCommandQueue;
+      if (await (queue || Promise.resolve(true)) === false || await syncGlobalEditState() === false)
+        throw new Error("The latest edit could not be saved. Your grade remains open.");
+      if (queue !== state.editCommandQueue) continue;
+      if (!durable || !id || id !== current || (!force && !recoveryPending())) return;
+      const generation = state.globalEditGeneration;
+      await command("durability", {}, id);
+      if (!recoveryPending() && queue === state.editCommandQueue && generation === state.globalEditGeneration) return;
+    }
+  }
+  async function beforeLeavingGrade() {
+    try {
+      await flush({ force: true });
+      return true;
+    } catch (error) {
+      status.post({ id: "grade-save", severity: "error", message: error.message });
+      return false;
+    }
   }
   async function load(grade, recovery = false) {
     const payload = await command("load", { document: grade, recovery });
@@ -85,7 +127,7 @@
     if (!current || busy) return false;
     busy = true; saving = true; render();
     try {
-      await flush();
+      await flush({ durable: false });  // The save command is itself a recovery barrier.
       const savedToken = `${state.editRevision}:${state.globalEditGeneration}`;
       result = await command("save");
       if (result.picture && result.picture.revision === state.editRevision && savedToken === `${state.editRevision}:${state.globalEditGeneration}`)
@@ -104,7 +146,7 @@
         busy = false;
         return await resolve();
       }
-      return !result.conflict && !state.documentDirty && (!waitForDisk || (!result.reason && !result.pending));
+      return !result.conflict && !state.documentDirty && !applying() && !recoveryPending() && (!waitForDisk || (!result.reason && !result.pending));
     } catch (error) {
       state.documentDirty = true;
       status.post({ id: "grade-save", severity: "error", message: error.message });
@@ -113,9 +155,15 @@
   }
   async function leave(actionLabel) {
     if (!current) return null;
-    await flush();
-    result = await command("check", { unsaved: state.documentDirty });
-    if (result.conflict && !await resolve()) return false;
+    try {
+      await flush();
+      result = await command("check", { unsaved: state.documentDirty });
+      if (result.conflict && !await resolve()) return false;
+      if (applying() || recoveryPending()) await flush();
+    } catch (error) {
+      status.post({ id: "grade-save", severity: "error", message: error.message });
+      return false;
+    }
     const before = actionLabel.startsWith("opening ") ? actionLabel : actionLabel.includes("close") ? "closing the app" : actionLabel;
     let discarded = false;
     const allowed = await window.HDRPhotoTransition.leaveCurrentPhoto({ dirty: state.documentDirty,
@@ -213,7 +261,7 @@
   }
   function activated(session, projectPath) {
     readySession = session.session_id;
-    if (projectPath || session.session_id !== current) { current = null; result = {}; }
+    if (projectPath || session.session_id !== current) { current = null; recovery = null; result = {}; }
     render();
     if (session.grade_notice && !session.grade_notice.dismissed) void reviewGradeNotice();
   }
@@ -252,7 +300,7 @@
   async function saveProject() {
     const dirty = state.documentDirty;
     const saved = await saveProjectFileToPath({ saveAs: true });
-    if (dirty) {
+    if (saved && dirty) {
       await command("capture", { unsaved: true });
       state.documentDirty = true;
       syncDesktopDocumentState(); render();
@@ -336,6 +384,9 @@
     if(!response.ok)throw Error(projectIo.responseErrorMessage(value,"The photo could not be reverted."));
     await activateDesktopSession(value.session,state.projectPath,null,{stayOnTab:true});
   }, reviewGradeNotice: () => {noticeSession = null; return reviewGradeNotice();}, pauseForProjectOpen, refresh, prepare, open, save, saveProject, leave, render, activated, resolve, offerRecovery,
+    beforeLeavingGrade, trackRecovery, queueing,
+    hasRecoveryWork: () => Boolean(current && state.session?.session_id === current
+      && (recoveryPending() || state.documentDirty || applying())),
     item: () => currentPath, ready: () => Boolean(current && readySession === current),
     active: () => Boolean(current && state.session?.session_id === current),
     hasGrade: id => id === current && loadedGrade, conflict: () => Boolean(result.conflict) };
