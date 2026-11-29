@@ -1,0 +1,1079 @@
+{
+ "global_adjustments": {
+  "hdr": {
+   "tone_section_enabled": true,
+   "highlight_section_enabled": false,
+   "tone_equalizer_section_enabled": true,
+   "color_section_enabled": true,
+   "hsl_section_enabled": true,
+   "hsl": {
+    "channels": [
+     {
+      "id": "all",
+      "name": "All",
+      "kind": "all",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 0.0,
+         "width": 180.0,
+         "feather": 1.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "red",
+      "name": "Red",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 27.567096839175015,
+         "width": 10.0,
+         "feather": 14.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "orange",
+      "name": "Orange",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 55.368364312609955,
+         "width": 10.0,
+         "feather": 14.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "yellow",
+      "name": "Yellow",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 104.28494358789258,
+         "width": 15.0,
+         "feather": 21.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "green",
+      "name": "Green",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 145.83171632155384,
+         "width": 15.0,
+         "feather": 21.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "aqua",
+      "name": "Aqua",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 200.90440684867485,
+         "width": 19.0,
+         "feather": 28.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "blue",
+      "name": "Blue",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 263.8626611509791,
+         "width": 10.0,
+         "feather": 15.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "purple",
+      "name": "Purple",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 292.9870430072747,
+         "width": 10.0,
+         "feather": 15.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "magenta",
+      "name": "Magenta",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 343.4308760131638,
+         "width": 15.0,
+         "feather": 22.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     }
+    ]
+   },
+   "curves_section_enabled": true,
+   "detail_section_enabled": true,
+   "black_and_white_section_enabled": false,
+   "film_look_section_enabled": true,
+   "color_grading_section_enabled": true,
+   "vignette_section_enabled": true,
+   "film_look": {
+    "look_strength": 100.0,
+    "film_stock": "kodak_portra_400",
+    "stock_overrides": [
+     "look_strength",
+     "stock_color",
+     "stock_tone",
+     "stock_separation",
+     "lens_filter",
+     "lens_strength",
+     "grain_capture_geometry",
+     "push_pull",
+     "print_exposure",
+     "stock_print_warmth",
+     "stock_print_tint",
+     "stock_preflash",
+     "print_contrast",
+     "highlight_contrast",
+     "stock_exposure"
+    ],
+    "stock_color": 100.0,
+    "stock_tone": 100.0,
+    "stock_exposure": 0.18,
+    "stock_separation": 20.0,
+    "stock_print_warmth": 7.0,
+    "stock_print_tint": 7.0,
+    "stock_preflash": 0.0,
+    "push_pull": 1,
+    "print_paper": "default",
+    "print_exposure": -0.13,
+    "shadow_contrast": 0.0,
+    "highlight_contrast": 20.0,
+    "scan_sharpening": 0.0,
+    "lab_levels": false,
+    "print_contrast": 11.0,
+    "grain_enabled": true,
+    "grain_amount": 24.0,
+    "grain_size": 30.0,
+    "grain_softness": 25.0,
+    "grain_chroma": 0.0,
+    "grain_film_format": "35mm",
+    "grain_capture_geometry": "frame",
+    "grain_film_type": "color_negative",
+    "grain_custom_width_mm": 36.0,
+    "grain_custom_height_mm": 24.0,
+    "grain_shadow_response": 100.0,
+    "grain_midtone_response": 100.0,
+    "grain_highlight_response": 100.0,
+    "grain_view_map": false,
+    "film_resolution": 100.0,
+    "halation_enabled": true,
+    "halation_amount": 3.571429,
+    "halation_radius": 0.450693909,
+    "halation_hue_offset": 21.320152,
+    "halation_saturation": 100.0,
+    "halation_view_map": false,
+    "lens_filter": "black_pro_mist",
+    "lens_strength": 0.326,
+    "lens_size": 1.0
+   },
+   "color_grading": {
+    "shadows": {
+     "hue": 0.0,
+     "saturation": 0.0,
+     "luminance_ev": 0.0
+    },
+    "midtones": {
+     "hue": 0.0,
+     "saturation": 0.0,
+     "luminance_ev": 0.0
+    },
+    "highlights": {
+     "hue": 0.0,
+     "saturation": 0.0,
+     "luminance_ev": 0.0
+    },
+    "blending": 50.0,
+    "balance": 0.0
+   },
+   "vignette": {
+    "amount": 0.0,
+    "midpoint": 25.0,
+    "midpoint_scale_version": 2,
+    "roundness": 0.0,
+    "feather": 75.0,
+    "highlight_protection": 0.0,
+    "center_x": 0.5,
+    "center_y": 0.5,
+    "scale_x": 100.0,
+    "scale_y": 100.0
+   },
+   "detail": {
+    "texture_amount": -32.0,
+    "clarity_amount": 61.0,
+    "clarity_radius_percent": 0.25,
+    "sharpen_amount": 200.0,
+    "sharpen_radius_px": 0.8,
+    "sharpen_threshold": 10.0,
+    "softness": 0.0,
+    "microcontrast": 0.0
+   },
+   "black_and_white": {
+    "reds": 0.0,
+    "oranges": 0.0,
+    "yellows": 0.0,
+    "greens": 0.0,
+    "aquas": 0.0,
+    "blues": 0.0,
+    "purples": 0.0,
+    "magentas": 0.0
+   },
+   "exposure": -0.55,
+   "highlight_compression_start_nits": 400.0,
+   "highlight_compression_target_nits": 1000.0,
+   "highlight_compression_softness": 0.0,
+   "highlight_compression_mode": "peak_fit",
+   "highlight_compression_peak_measurement": "maximum",
+   "highlight_compression_source_peak_nits": 354.652538895607,
+   "highlight_compression_manual_peak_nits": 1000.0,
+   "highlight_compression_peak_detail": 35.0,
+   "highlight_compression_bias": 0.0,
+   "highlight_compression_color_handling": "smooth_rolloff",
+   "highlight_compression_attenuation": 20.0,
+   "tone_equalizer_nodes": [
+    {
+     "input_ev": -6.0,
+     "adjustment_ev": 0.0
+    },
+    {
+     "input_ev": -3.0,
+     "adjustment_ev": 0.0
+    },
+    {
+     "input_ev": 0.0,
+     "adjustment_ev": 0.0
+    },
+    {
+     "input_ev": 3.0,
+     "adjustment_ev": 0.0
+    },
+    {
+     "input_ev": 6.0,
+     "adjustment_ev": 0.0
+    }
+   ],
+   "tone_equalizer_influence_radius": 1.5,
+   "tone_equalizer_smoothing": 0.5,
+   "blacks": 0.0,
+   "whites": 0.0,
+   "shadows": 0.0,
+   "midtones": 0.0,
+   "highlights": 0.0,
+   "shadows_center": -1.5,
+   "shadows_width": 5.0,
+   "midtones_center": 0.0,
+   "midtones_width": 4.0,
+   "highlights_center": 2.25,
+   "highlights_width": 4.5,
+   "contrast": 0.0,
+   "contrast_pivot": 0.1845,
+   "white_balance_kelvin": 6900,
+   "tint": 0.0,
+   "saturation": 0.0,
+   "vibrance": 0.0,
+   "highlight_desaturation": 0.0,
+   "highlight_desaturation_start": 1.0,
+   "shadow_desaturation": 0.0,
+   "shadow_desaturation_start": 0.125,
+   "red_hue": 0.0,
+   "red_purity": 0.0,
+   "green_hue": 0.0,
+   "green_purity": 0.0,
+   "blue_hue": 0.0,
+   "blue_purity": 0.0,
+   "tint_hue": 0.0,
+   "tint_purity": 0.0,
+   "luma_curve": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.25,
+     0.25
+    ],
+    [
+     0.75,
+     0.75
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "red_curve": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.25,
+     0.25
+    ],
+    [
+     0.5,
+     0.5
+    ],
+    [
+     0.75,
+     0.75
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "green_curve": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.25,
+     0.25
+    ],
+    [
+     0.5,
+     0.5
+    ],
+    [
+     0.75,
+     0.75
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "blue_curve": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.25,
+     0.25
+    ],
+    [
+     0.5,
+     0.5
+    ],
+    [
+     0.75,
+     0.75
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  "sdr": {
+   "use_authored_base": false,
+   "linked_to_hdr": false,
+   "output_exposure": 0.9970439672470093,
+   "tone_section_enabled": true,
+   "highlight_section_enabled": true,
+   "tone_equalizer_section_enabled": true,
+   "color_section_enabled": true,
+   "hsl_section_enabled": true,
+   "hsl": {
+    "channels": [
+     {
+      "id": "all",
+      "name": "All",
+      "kind": "all",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 0.0,
+         "width": 180.0,
+         "feather": 1.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "red",
+      "name": "Red",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 27.567096839175015,
+         "width": 10.0,
+         "feather": 14.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "orange",
+      "name": "Orange",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 55.368364312609955,
+         "width": 10.0,
+         "feather": 14.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "yellow",
+      "name": "Yellow",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 104.28494358789258,
+         "width": 15.0,
+         "feather": 21.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "green",
+      "name": "Green",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 145.83171632155384,
+         "width": 15.0,
+         "feather": 21.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "aqua",
+      "name": "Aqua",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 200.90440684867485,
+         "width": 19.0,
+         "feather": 28.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "blue",
+      "name": "Blue",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 263.8626611509791,
+         "width": 10.0,
+         "feather": 15.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "purple",
+      "name": "Purple",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 292.9870430072747,
+         "width": 10.0,
+         "feather": 15.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     },
+     {
+      "id": "magenta",
+      "name": "Magenta",
+      "kind": "band",
+      "recipe": {
+       "version": 1,
+       "ranges": [
+        {
+         "center": 343.4308760131638,
+         "width": 15.0,
+         "feather": 22.0,
+         "subtract": false
+        }
+       ],
+       "hue": 0.0,
+       "saturation": 0.0,
+       "luminance": 0.0,
+       "uniformity": 0.0,
+       "opacity": 1.0,
+       "edge": 0.0,
+       "edge_feather": 0.0,
+       "edge_detail": 50.0
+      }
+     }
+    ]
+   },
+   "curves_section_enabled": true,
+   "detail_section_enabled": true,
+   "black_and_white_section_enabled": false,
+   "film_look_section_enabled": true,
+   "color_grading_section_enabled": true,
+   "vignette_section_enabled": true,
+   "film_look": {
+    "look_strength": 100.0,
+    "film_stock": "kodak_portra_400",
+    "stock_overrides": [
+     "look_strength",
+     "stock_color",
+     "stock_tone",
+     "stock_separation",
+     "lens_filter",
+     "lens_strength",
+     "grain_capture_geometry",
+     "push_pull",
+     "print_exposure",
+     "stock_print_warmth",
+     "stock_print_tint",
+     "stock_preflash",
+     "print_contrast",
+     "highlight_contrast"
+    ],
+    "stock_color": 100.0,
+    "stock_tone": 100.0,
+    "stock_exposure": 0.0,
+    "stock_separation": 20.0,
+    "stock_print_warmth": 7.0,
+    "stock_print_tint": 7.0,
+    "stock_preflash": 0.0,
+    "push_pull": 1,
+    "print_paper": "default",
+    "print_exposure": -0.13,
+    "shadow_contrast": 0.0,
+    "highlight_contrast": 20.0,
+    "scan_sharpening": 0.0,
+    "lab_levels": false,
+    "print_contrast": 11.0,
+    "grain_enabled": true,
+    "grain_amount": 24.0,
+    "grain_size": 30.0,
+    "grain_softness": 25.0,
+    "grain_chroma": 0.0,
+    "grain_film_format": "35mm",
+    "grain_capture_geometry": "frame",
+    "grain_film_type": "color_negative",
+    "grain_custom_width_mm": 36.0,
+    "grain_custom_height_mm": 24.0,
+    "grain_shadow_response": 100.0,
+    "grain_midtone_response": 100.0,
+    "grain_highlight_response": 100.0,
+    "grain_view_map": false,
+    "film_resolution": 100.0,
+    "halation_enabled": true,
+    "halation_amount": 2.8776845541139386,
+    "halation_radius": 0.450693909,
+    "halation_hue_offset": 21.320152,
+    "halation_saturation": 100.0,
+    "halation_view_map": false,
+    "lens_filter": "black_pro_mist",
+    "lens_strength": 0.326,
+    "lens_size": 1.0
+   },
+   "color_grading": {
+    "shadows": {
+     "hue": 0.0,
+     "saturation": 0.0,
+     "luminance_ev": 0.0
+    },
+    "midtones": {
+     "hue": 0.0,
+     "saturation": 0.0,
+     "luminance_ev": 0.0
+    },
+    "highlights": {
+     "hue": 0.0,
+     "saturation": 0.0,
+     "luminance_ev": 0.0
+    },
+    "blending": 50.0,
+    "balance": 0.0
+   },
+   "vignette": {
+    "amount": 0.0,
+    "midpoint": 25.0,
+    "midpoint_scale_version": 2,
+    "roundness": 0.0,
+    "feather": 75.0,
+    "highlight_protection": 0.0,
+    "center_x": 0.5,
+    "center_y": 0.5,
+    "scale_x": 100.0,
+    "scale_y": 100.0
+   },
+   "detail": {
+    "texture_amount": -32.0,
+    "clarity_amount": 61.0,
+    "clarity_radius_percent": 0.25,
+    "sharpen_amount": 200.0,
+    "sharpen_radius_px": 0.8,
+    "sharpen_threshold": 10.0,
+    "softness": 0.0,
+    "microcontrast": 0.0
+   },
+   "black_and_white": {
+    "reds": 0.0,
+    "oranges": 0.0,
+    "yellows": 0.0,
+    "greens": 0.0,
+    "aquas": 0.0,
+    "blues": 0.0,
+    "purples": 0.0,
+    "magentas": 0.0
+   },
+   "exposure": 0.3,
+   "highlight_compression_start_percent": 40.0,
+   "highlight_compression_softness": 0.0,
+   "highlight_compression_mode": "peak_fit",
+   "highlight_compression_peak_measurement": "maximum",
+   "highlight_compression_source_peak_percent": 84.8503682413712,
+   "highlight_compression_manual_peak_percent": 100.0,
+   "highlight_compression_peak_detail": 35.0,
+   "highlight_compression_bias": 0.0,
+   "highlight_compression_color_handling": "preserve_color",
+   "highlight_compression_attenuation": 20.0,
+   "tone_equalizer_nodes": [
+    {
+     "input_ev": -6.0,
+     "adjustment_ev": 0.0
+    },
+    {
+     "input_ev": -4.399272346496582,
+     "adjustment_ev": 0.0
+    },
+    {
+     "input_ev": -3.403200149536133,
+     "adjustment_ev": 0.0
+    },
+    {
+     "input_ev": 0.2906770944595337,
+     "adjustment_ev": 0.0
+    },
+    {
+     "input_ev": 6.0,
+     "adjustment_ev": 0.0
+    }
+   ],
+   "tone_equalizer_influence_radius": 1.5,
+   "tone_equalizer_smoothing": 0.5,
+   "blacks": 0.0,
+   "whites": 0.0,
+   "shadows": 0.0,
+   "midtones": 0.0,
+   "highlights": 0.0,
+   "shadows_center": -1.5,
+   "shadows_width": 5.0,
+   "midtones_center": 0.0,
+   "midtones_width": 4.0,
+   "highlights_center": 1.75,
+   "highlights_width": 3.5,
+   "contrast": 0.0,
+   "contrast_pivot": 0.5,
+   "white_balance_kelvin": 6500,
+   "tint": 0.0,
+   "saturation": 0.0,
+   "vibrance": 0.0,
+   "highlight_desaturation": 0.0,
+   "highlight_desaturation_start": 0.99,
+   "shadow_desaturation": 0.0,
+   "shadow_desaturation_start": 0.125,
+   "red_hue": 0.0,
+   "red_purity": 0.0,
+   "green_hue": 0.0,
+   "green_purity": 0.0,
+   "blue_hue": 0.0,
+   "blue_purity": 0.0,
+   "tint_hue": 0.0,
+   "tint_purity": 0.0,
+   "luma_curve": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.25,
+     0.25
+    ],
+    [
+     0.5,
+     0.5
+    ],
+    [
+     0.75,
+     0.75
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "red_curve": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.25,
+     0.25
+    ],
+    [
+     0.5,
+     0.5
+    ],
+    [
+     0.75,
+     0.75
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "green_curve": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.25,
+     0.25
+    ],
+    [
+     0.5,
+     0.5
+    ],
+    [
+     0.75,
+     0.75
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "blue_curve": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.25,
+     0.25
+    ],
+    [
+     0.5,
+     0.5
+    ],
+    [
+     0.75,
+     0.75
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  "shared": {
+   "overlay_mode": "off",
+   "false_color_band_anchor": "project",
+   "false_color_ceiling_nits": 1000,
+   "overlay_opacity": 0.5,
+   "overlay_threshold": 100.0,
+   "film_grain_seed": 271828,
+   "local_adjustments_enabled": true,
+   "geometry": {
+    "rotation": 0,
+    "flip_horizontal": false,
+    "flip_vertical": false,
+    "straighten_angle": 0.0,
+    "perspective_horizontal": 0.0,
+    "perspective_vertical": 0.0,
+    "perspective_rotate": 0.0,
+    "crop": {
+     "x": 0.0,
+     "y": 0.0,
+     "width": 1.0,
+     "height": 1.0
+    },
+    "ratio_mode": "free",
+    "custom_ratio": {
+     "width": 1.0,
+     "height": 1.0
+    }
+   }
+  }
+ },
+ "denoise": {
+  "schema_version": 1,
+  "hdr": {
+   "enabled": true,
+   "controls": {
+    "amount": 0.7,
+    "luminance": 0.5,
+    "color_noise": 1.0,
+    "detail_recovery": 0.5,
+    "finest_noise": 0.5,
+    "fine_noise": 0.5,
+    "medium_noise": 0.5,
+    "coarse_noise": 0.5,
+    "method": "clean_grain",
+    "micro_luminance": 0.72,
+    "micro_color": 1.0,
+    "micro_detail": 0.5,
+    "grain_evenness": 1.0,
+    "clean_splotches": true,
+    "clean_fringes": true,
+    "protect_color_edges": false,
+    "color_splotches": 1.0,
+    "splotch_size": "large"
+   },
+   "analysis": {
+    "algorithm_version": "adaptive-atrous-v1"
+   }
+  },
+  "sdr": {
+   "enabled": true,
+   "controls": {
+    "amount": 0.7,
+    "luminance": 0.5,
+    "color_noise": 1.0,
+    "detail_recovery": 0.5,
+    "finest_noise": 0.5,
+    "fine_noise": 0.5,
+    "medium_noise": 0.5,
+    "coarse_noise": 0.5,
+    "method": "clean_grain",
+    "micro_luminance": 0.72,
+    "micro_color": 1.0,
+    "micro_detail": 0.5,
+    "grain_evenness": 1.0,
+    "clean_splotches": true,
+    "clean_fringes": true,
+    "protect_color_edges": false,
+    "color_splotches": 1.0,
+    "splotch_size": "large"
+   },
+   "analysis": {
+    "algorithm_version": "adaptive-atrous-v1"
+   }
+  }
+ }
+}
