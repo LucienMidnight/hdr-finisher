@@ -3454,7 +3454,7 @@
       // Do not remove inputs from an encoder that may still be building its
       // batch. A new tile can use scratch instead of entering the cache.
       if (!bytes || (pendingBytes && this.resourceRenderCount)) return bytes;
-      const budget = Math.max(0, this.denoiseTileBudget() - this.fineGrainReducedBytes()) + (this.nativeCoreAllowance || 0);
+      const budget = Math.max(this.nativeCoreViewBytes || 0, this.denoiseTileBudget() - this.fineGrainReducedBytes());
       const recent = new Set([...preferred, ...(this.presentedDenoiseTileKeys || [])]);
       const victims = [...this.denoiseTiles].sort(([a], [b]) => Number(recent.has(a)) - Number(recent.has(b)));
       for (const [key, entry] of victims) {
@@ -4632,7 +4632,7 @@
       // of rebuilding its Denoise every picture for a few missing megabytes.
       const coreAllowance = corePrefix && cacheGrainEndpoints ? (Math.min(proxy.width, tileSize + halo * 2)
         * Math.min(proxy.height, tileSize + halo * 2) * 16 * 4) : 0;
-      if (!corePrefix && !options.measureOnly) this.nativeCoreAllowance = 0;
+      if (!corePrefix && !options.measureOnly) this.nativeCoreViewBytes = 0;
       const scheduler = this.tileScheduler instanceof Scheduler
         ? this.tileScheduler
         : (this.tileScheduler = new Scheduler({
@@ -5308,8 +5308,9 @@
         const total = [...nativeCores.values()].reduce((sum, core) => sum + coreBytes(core), 0);
         const budget = this.nativeDenoiseBudget(total, coreAllowance);
         const fits = total <= budget;
-        // Keep only what this view needs above the ordinary share.
-        this.nativeCoreAllowance = fits ? Math.max(0, total - this.nativeDenoiseBudget(total)) : 0;
+        // Keep this view's own cores through the trim that follows it, even as
+        // the rest of the picture's textures shrink the ordinary share.
+        this.nativeCoreViewBytes = fits ? total : 0;
         useNativeCores = (proxy.coreOnly || fits) && (!proxy.coreOnly || !needed.length)
           && [...nativeCores.keys()].every(key => this.denoiseTiles.get(key)?.ready !== false)
           && needed.every(([, core]) => {

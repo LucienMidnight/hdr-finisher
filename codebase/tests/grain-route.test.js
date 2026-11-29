@@ -716,10 +716,10 @@ test("one view's native cores may use the scratch they replace, and no more", ()
     renderer.denoiseTiles.set(key, { nativeCore: true, byteSize: 100, texture: { destroy: () => destroyed.push(key) } });
   }
   renderer.retainPresentedTiles([], [1, 2, 3]);
-  renderer.nativeCoreAllowance = 100;
+  renderer.nativeCoreViewBytes = 300;
   renderer.trimDenoiseTiles();
   assert.deepEqual(destroyed, [0], "the view's cores stay; other cores go first");
-  renderer.nativeCoreAllowance = 0;
+  renderer.nativeCoreViewBytes = 0;
   renderer.trimDenoiseTiles();
   assert.equal(destroyed.length, 2);
 });
