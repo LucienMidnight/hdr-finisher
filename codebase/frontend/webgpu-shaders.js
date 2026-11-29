@@ -2900,8 +2900,14 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       let bound = validTileDimensions() - vec2i(1);
       let position = select(coordinate.x, coordinate.y, vertical);
       let limit = select(bound.x, bound.y, vertical);
+      let frame = frameCoordinate(coordinate);
+      let size = frameDimensions();
+      let framePosition = select(frame.x, frame.y, vertical);
+      let frameLimit = i32(select(size.x, size.y, vertical)) - 1;
       var total = 0.0;
-      if (position < 3 * radius || position + 3 * radius > limit) {
+      // Only the picture's own edge needs the slow path. A tile's inner edge
+      // lies in its halo, outside the pixels the tile can keep.
+      if (framePosition < 3 * radius || framePosition + 3 * radius > frameLimit) {
         // Extending the original image once is different from clamping after
         // each box. This small boundary strip retains the reference's order.
         // Count the first two clamped passes at each intermediate texel,
@@ -2924,7 +2930,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
         return total / f32(width * width * width);
       }
       for (var offset = -3 * radius; offset <= 3 * radius; offset++) {
-        total += detailBoxSample(coordinate + offset * step, vertical, channel) * sharpenBoxWeight(offset, radius);
+        total += detailBoxSample(clamp(coordinate + offset * step, vec2i(0), bound), vertical, channel) * sharpenBoxWeight(offset, radius);
       }
       return total;
     }
