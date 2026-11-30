@@ -187,6 +187,7 @@ function noteViewerPan() {
   const lane = state.currentView;
   if (state.gpuScopeRequestInFlight || state.pendingGpuScopeRequest) rescheduleGpuScopeAfterPan(lane);
   const region = els.previewCanvas.hdrFrameRegion;
+  if (state.zoomMode === "custom" && !gradeZoomMoving() && holdUncoveredGradePan(region)) return true;
   const moved = rememberZoomScroll();
   if (moved && state.zoomMode === "custom") interruptHeldZoom(lane);
   if (gradeZoomMoving() || pendingCustomZoom()) return true;

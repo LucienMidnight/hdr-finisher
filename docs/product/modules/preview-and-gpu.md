@@ -42,6 +42,27 @@ Exact 74–100% drag frames now arrive on the minimum Mac with the heavy test
 grade. The under-three-second settle target remains open because the same
 selection is still built separately for every Clarity chunk and output tile.
 
+## November 30: panning while the picture behind catches up (Steve)
+
+After an edit at 70% and above, a pan can expose an area that still shows the
+previous edit. Steve chose to keep the short freeze rather than show the two
+edits together, and to make the modules faster first, since that is the cause.
+The freeze has to be about 0.2 seconds to feel right, so a pan waits at most
+200 ms, once per edit, and then goes ahead even if the mismatch is briefly
+visible. **May be revisited** if the mismatch or the freeze keeps coming up
+after the modules are faster.
+
+## November 30: Peak Fit measures the denoised picture
+
+Peak Fit's preview anchor comes from native patches of the brightest areas.
+With Denoise and Detail both on, the patches' margins exceeded the fixed
+measurement budget, nothing was measured and the too-high source-peak guess
+darkened the preview's highlights. The brightest patches that fit the same
+budget are now measured. Grain is applied in those patches from any view size;
+before, a measurement made at Fit read the photo without Denoise. Simple
+(Standard) Denoise still measures without Denoise from a Fit view, because its
+noise model belongs to one size.
+
 ## November 26: frontend review validation
 
 588 targeted Node checks pass across 56 GPU, scheduling, controls, mask,

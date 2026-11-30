@@ -38,12 +38,16 @@ function queueContinuousZoom(percent, anchor = null) {
   });
 }
 let safeZoomScroll = null;
+// The longest a pan may wait for the picture behind it to catch up with an edit.
+const PAN_HOLD_MS = 200;
+let expiredPanHold = null;
 
 /** The photo or its device was replaced; no earlier zoom or pan intent applies. */
 function resetZoomNavigation() {
   discardQueuedZoom();
   heldZoom = null;
   safeZoomScroll = null;
+  expiredPanHold = null;
   window.clearTimeout(state.zoomRefinementTimer);
   state.zoomRefinementTimer = 0;
   zoomMotionTimer = 0;
@@ -55,6 +59,44 @@ function rememberZoomScroll() {
     left: els.dropzone.scrollLeft, top: els.dropzone.scrollTop };
   return Boolean(previous && previous.sessionId === safeZoomScroll.sessionId && previous.lane === safeZoomScroll.lane
     && (previous.left !== safeZoomScroll.left || previous.top !== safeZoomScroll.top));
+}
+
+/**
+ * A pan onto picture that still shows the previous edit waits for it, so the
+ * view never mixes two edits, but only briefly (Steve, Nov 30, 2026). Once the
+ * wait runs out the pan goes ahead and this edit does not hold again.
+ */
+function holdUncoveredGradePan(region) {
+  const lane = state.currentView;
+  const pending = pendingCustomZoom();
+  if (!region || (pending && pending.intent.mode !== "pan")
+    || !zoomNeedsWholePicture(lane) || sharpPatchCoversViewport(region)) return false;
+  const wholeKey = currentWholeFrameKey(lane);
+  const { scrollLeft: left, scrollTop: top } = els.dropzone;
+  const saved = safeZoomScroll;
+  const known = saved?.sessionId === state.session?.session_id && saved?.lane === lane;
+  if (expiredPanHold === wholeKey || !known || (!pending && left === saved.left && top === saved.top)) return false;
+  // Putting the scroll back raises its own scroll event. It is not a new intent.
+  if (left === saved.left && top === saved.top) return true;
+  els.dropzone.scrollLeft = saved.left;
+  els.dropzone.scrollTop = saved.top;
+  if (!holdZoomForWholePicture({ mode: "pan", left, top })) return false;
+  const held = pendingCustomZoom();
+  if (!pending) window.setTimeout(() => {
+    if (pendingCustomZoom() !== held) return;
+    interruptHeldZoom(lane);
+    applyHeldPan(held.intent);
+    renderViewerStatus();
+  }, PAN_HOLD_MS);
+  return true;
+}
+
+/** Let a held pan go ahead, whether or not the picture behind it caught up. */
+function applyHeldPan({ left, top }) {
+  expiredPanHold = currentWholeFrameKey(state.currentView);
+  els.dropzone.scrollLeft = left;
+  els.dropzone.scrollTop = top;
+  if (!noteViewerPan()) scheduleZoomRefinement({ continuous: true });
 }
 
 function interruptHeldZoom(lane) {
@@ -124,6 +166,10 @@ function holdZoomForWholePicture(intent) {
       if (!inSession()) return;
       const latest = task.intent;
       heldZoom = null;
+      if (latest.mode === "pan") {
+        applyHeldPan(latest);
+        return;
+      }
       // Live Denoise edits change the picture without a new edit generation.
       if (generation !== state.previewGeneration[lane] || wholeKey !== currentWholeFrameKey(lane)) {
         holdZoomForWholePicture(latest);
