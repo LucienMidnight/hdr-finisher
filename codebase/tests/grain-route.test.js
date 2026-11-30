@@ -751,3 +751,92 @@ test("memory retired by an admission estimate is free before the render it admit
   assert.deepEqual(order, ["old", "middle level"]);
   assert.equal(renderer.deferredDestroy.length, 1);
 });
+
+test("an interrupted Fit reduction resumes only unfinished strips and publishes after the last completes", async () => {
+  const strips = [], destroyed = [], stages = [];
+  const regionWidth = 2048, regionHeight = 3072;
+  let preempt = true, current = true, picture;
+  const resource = label => ({ createView() { return this; }, destroy() { destroyed.push(label); } });
+  const pass = { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} };
+  const pipeline = { getBindGroupLayout() {} };
+  const context = vm.createContext({ window: { HDRSourceTransport: { SOURCE_TILE_REQUEST_EDGE: 8192, clearCapacityRefusals() {} } }, performance,
+    DOMException, AbortSignal, GPUTextureUsage: {}, GPUBufferUsage: {} });
+  for (const name of ["webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  renderer.resetSession("photo");
+  renderer.device = {
+    limits: { maxTextureDimension2D: 8192, maxComputeWorkgroupsPerDimension: 65535, maxBufferSize: 268435456 },
+    createTexture: desc => {
+      const texture = resource(desc.label);
+      if (desc.label === "grain-reduced") picture = texture;
+      return texture;
+    },
+    createBuffer: () => resource("buffer"), createBindGroup() {},
+    queue: { writeBuffer() {}, submit() {}, onSubmittedWorkDone: async () => {} },
+    createCommandEncoder: () => ({ beginComputePass: () => pass, finish() {} }),
+    pushErrorScope() {}, popErrorScope: async () => null,
+  };
+  renderer.ensureFineGrainResizePipelines = async () => [pipeline, pipeline, pipeline];
+  renderer.reserveFineGrain = async () => null;
+  renderer.releaseFineGrainStrip = async () => {};
+  renderer.denoiseTileBudget = () => 1e9;
+  renderer.adaptiveDenoiseFor = () => true;
+  renderer.recordStage = (name, fields) => stages.push({ name, ...fields });
+  renderer.loadProxyRegion = async (_session, _lane, _edge, _geometry, _revision, _identity, _epoch, region) => {
+    if (preempt && strips.length === 2) {
+      current = false;
+      throw new DOMException("Zoom changed.", "AbortError");
+    }
+    return { width: regionWidth, height: regionHeight, region };
+  };
+  renderer.encodeAdaptiveDenoise = (_encoder, _selector, _weights, _sizes, region) => {
+    strips.push(region.y);
+    return { paramBuffer: resource("adaptive parameter buffer") };
+  };
+  const proxy = { width: 1024, height: 1536, longEdge: 1536, sessionId: "photo", lane: "hdr", geometrySignature: "perspective" };
+  renderer.denoiseSourceSelector = {
+    controls: { method: "clean_grain" },
+    cache: { grain: { gpu: true, width: regionWidth, height: regionHeight, nativeEdge: regionHeight, fitKey: "perspective" } },
+  };
+  const draw = (interactive = false, revision = 4, signal) => renderer.ensureFineGrainReduced(proxy, revision,
+    () => current, interactive, signal, undefined, () => !current);
+  await assert.rejects(draw(), { name: "AbortError" });
+  const retained = picture;
+  assert.ok(!destroyed.includes("grain-reduced"), "zoom freed scratch but must keep the filtered strips");
+  assert.equal(await draw(true), null, "a live render must not sample a partial reduction");
+  preempt = false;
+  current = true;
+  const completed = await draw();
+  assert.equal(completed.texture, retained);
+  assert.ok(strips.length > 2);
+  assert.equal(new Set(strips).size, strips.length, "the same native strip was filtered twice");
+  assert.equal(stages.find(stage => stage.name === "fine-grain-reduced-resumed")?.nextChunk, 2);
+  assert.equal(renderer.fineGrainReductionFlights.size, 0);
+  assert.equal([...renderer.fineGrainReduced.values()].some(entry => entry.nextChunk !== undefined), false);
+
+  renderer.releaseFineGrainReduced();
+  strips.length = 0;
+  preempt = true;
+  await assert.rejects(draw(), { name: "AbortError" });
+  const obsolete = picture;
+  preempt = false;
+  current = true;
+  const edited = await draw(false, 5);
+  assert.notEqual(edited.texture, obsolete, "an edit must not take over an older partial output");
+  assert.deepEqual(strips.slice(2, 4), strips.slice(0, 2), "the new edit must start at the first native strip");
+
+  renderer.releaseFineGrainReduced();
+  let release;
+  const reserve = renderer.reserveFineGrain;
+  renderer.reserveFineGrain = () => new Promise(resolve => { release = resolve; });
+  const owner = draw();
+  await Promise.resolve();
+  const waiter = new AbortController();
+  const waiting = draw(false, 4, waiter.signal);
+  waiter.abort();
+  assert.equal(await waiting, null, "a superseded waiter doesn't block on its predecessor");
+  release(null);
+  await owner;
+  renderer.reserveFineGrain = reserve;
+  assert.equal(renderer.fineGrainReductionFlights.size, 0);
+});

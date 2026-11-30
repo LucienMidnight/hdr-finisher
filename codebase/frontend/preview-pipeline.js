@@ -306,6 +306,7 @@ async function settlePreviewInner(lane, task, action) {
     if (signature && state.geometryPresentationPending && state.session?.session_id === sessionId
       && lane === state.currentView && generation === state.previewGeneration[lane]
       && workGeneration === state.gradeWorkGeneration && signature === geometrySignature()
+      && !state.zoomRefinementTimer && !state.zoomRefinementInFlight
       && !geometryDraftActive() && task.isCurrent?.() !== false
       && !state.offscreenGeometryPreview?.isCurrent()
       && (task.applicationGeneration === undefined || task.applicationGeneration === generation)) {
@@ -1563,6 +1564,7 @@ async function renderGpuDraftForView(lane, request) {
     sharpLayer.element.setAttribute("aria-hidden", "true");
   }
   const repairSourceGeneration = state.repairSourceGeneration || 0;
+  const revision = state.editRevision;
   const adjustmentsSnapshot = JSON.parse(JSON.stringify(state.adjustments));
   const localSnapshot = localsBypassed()
     ? []
@@ -1608,6 +1610,13 @@ async function renderGpuDraftForView(lane, request) {
     fineGrainUnderlayer: request.underlayerOnly && !request.backgroundUnderlayer,
     microQuick: Boolean(request.microQuick),
     signal: request.token?.signal,
+    checkpointGrainReduction: state.activeWorkflow === "grade" && !request.backgroundUnderlayer && !allowInactive && !viewport
+      && denoiseActive && denoiseMethod === "clean_grain"
+      && (state.zoomMode === "fit" || request.reason === "zoom-whole-picture") ? () =>
+        ["superseded-by-zoom", "superseded-by-navigation", "zoom-needs-whole-picture"].includes(request.token?.cancelReason)
+        && state.currentView === lane && state.session?.session_id === sessionId
+        && state.editRevision === revision && currentWholeFrameKey(lane) === wholeFrameKey
+        && !geometryDraftActive() : null,
     fineGrainGrade: liveGradeGrainSelected(lane),
     action: request.action,
     originalSource: !denoiseActive

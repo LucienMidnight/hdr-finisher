@@ -700,7 +700,7 @@ function applyZoomGeometry() {
     updateZoomReadout();
     return;
   }
-  if (state.geometryPresentationPending && !state.perspectiveDraftFrame) {
+  if (state.geometryPresentationPending && !state.perspectiveDraftFrame && !state.perspectiveApplyOperation?.signature) {
     updateZoomReadout();
     syncOverlayPlacement();
     return;

@@ -992,6 +992,7 @@
       this.fineGrainFits = new Map();
       this.releaseFineGrainReduced();
       this.fineGrainReduced = new Map();
+      this.fineGrainReductionFlights = new Map();
       for (const entry of this.gpuAllocator?.entries.values() || []) {
         if (entry.kind === "grain-preview-layer") entry.evict();
       }
@@ -3480,8 +3481,8 @@
     fitGrainReducedKey(levels) {
       const edge = this.canvas?.hdrWholeFrame?.edge || 1600;
       let best = null, distance = Infinity;
-      for (const [key, { sourceFrame }] of levels) {
-        if (!sourceFrame) continue;
+      for (const [key, { sourceFrame, nextChunk }] of levels) {
+        if (!sourceFrame || nextChunk !== undefined) continue;
         const size = sourceFrame.longEdge || Math.max(sourceFrame.width, sourceFrame.height);
         if (size > edge * 1.15) continue;
         const away = Math.abs(size - edge);
@@ -6721,7 +6722,8 @@
         } else return refuse("resident-denoise-unavailable");
       } else if (reduceGrain && !proxy.coreOnly) {
         reducedGrain = await this.ensureFineGrainReduced(proxy, editRevision, currentRender,
-          sourceOptions?.tier === "interactive" && !reduceCleanZoom, sourceOptions?.signal, sourceOptions?.action);
+          sourceOptions?.tier === "interactive" && !reduceCleanZoom, sourceOptions?.signal, sourceOptions?.action,
+          sourceOptions?.checkpointGrainReduction);
       }
       if (!currentRender()) return refuse("superseded-before-grain-blend");
       if (reduceCleanZoom && cleanGrain?.gpu && !reducedGrain
@@ -7903,7 +7905,7 @@
         && this.fineGrainReduced.has(this.reducedGrainKey(proxy, selector)));
     }
 
-    async ensureFineGrainReduced(proxy, revision, isCurrent, interactive, signal, action) {
+    async ensureFineGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint) {
       if (!this.adaptiveDenoiseFor(proxy)) return null;
       const selector = this.denoiseSourceSelector;
       const grain = selector.cache.grain;
@@ -7912,6 +7914,30 @@
       const clean = Boolean(cleanGrainMargin(controls));
       if (interactive && !clean) return null;
       const key = this.reducedGrainKey(proxy, selector);
+      const device = this.device;
+      const resourceGeneration = this.resourceGeneration;
+      const current = () => !signal?.aborted && isCurrent()
+        && this.device === device && !this.deviceLost && this.resourceGeneration === resourceGeneration
+        && selector === this.denoiseSourceSelector && selector.controls === controls && selector.selected !== "original";
+      // Completed pixel caches can survive a grade edit. Incomplete work is
+      // narrower: only a return to the same Fit source and edit may adopt it.
+      const checkpointKey = canCheckpoint && `partial:${JSON.stringify(
+        [key, proxy.lane, proxy.sourceIdentity, proxy.sourceEpoch, revision, controls])}`;
+      this.fineGrainReductionFlights ||= new Map();
+      const flights = this.fineGrainReductionFlights;
+      while (!interactive && current() && flights.has(key)) {
+        const flight = flights.get(key);
+        let wake;
+        try {
+          await Promise.race([flight.catch(() => {}), new Promise(resolve => {
+            wake = resolve;
+            signal?.addEventListener("abort", wake, { once: true });
+          })]);
+        } finally {
+          signal?.removeEventListener("abort", wake);
+        }
+      }
+      if (!current()) return null;
       const cached = this.fineGrainReduced.get(key);
       if (cached) {
         cached.sourceLanes.add(proxy.lane);
@@ -7927,9 +7953,11 @@
       this.recordStage("fine-grain-reduced-miss", { lane: proxy.lane, width: proxy.width, height: proxy.height });
       if (this.gestureCounters) this.gestureCounters.reducedMisses++;
       globalThis.HDRDiagnostics?.event?.("denoise", "grain_reduced_cache", { hit: false, lane: proxy.lane, long_edge_px: proxy.longEdge }, action);
-      const current = () => !signal?.aborted && isCurrent()
-        && selector === this.denoiseSourceSelector && selector.controls === controls;
-      return this.resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action);
+      const work = this.resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action,
+        { checkpointKey, canCheckpoint, controls, device, resourceGeneration });
+      flights.set(key, work);
+      try { return await work; }
+      finally { if (flights.get(key) === work) flights.delete(key); }
     }
 
     get grainFailures() {
@@ -8174,7 +8202,7 @@
       // limit and byte cap continue to apply.
       const otherLane = visible?.lane === "sdr" ? "hdr" : "sdr";
       const alternateKey = activeClean && visible
-        ? [...(this.fineGrainReduced || [])].findLast(([, entry]) => entry.sourceLanes?.has(otherLane)
+        ? [...(this.fineGrainReduced || [])].findLast(([, entry]) => entry.nextChunk === undefined && entry.sourceLanes?.has(otherLane)
           && entry.sessionId === visible.sessionId && entry.geometrySignature === visible.geometrySignature)?.[0] : null;
       const fitReducedKey = activeClean ? this.fitGrainReducedKey([...(this.fineGrainReduced || [])].filter(([key, entry]) =>
         entry.sourceFrame && key === this.reducedGrainKey(entry.sourceFrame, selector))) : null;
@@ -8373,14 +8401,14 @@
       }
     }
 
-    async resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action) {
+    async resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action,
+      { checkpointKey, canCheckpoint, controls = selector.controls, device = this.device,
+        resourceGeneration = this.resourceGeneration } = {}) {
       const start = performance.now();
-      const controls = selector.controls;
       const clean = Boolean(cleanGrainMargin(controls));
       const micro = selector.cache.grain.micro;
       const [horizontal, vertical, baseVertical] = await this.ensureFineGrainResizePipelines(clean);
       if (!current()) throw new DOMException("Grain resize was replaced.", "AbortError");
-      const device = this.device;
       const grain = selector.cache.grain;
       const { width, height } = grain;
       const textureLimit = device.limits.maxTextureDimension2D;
@@ -8442,10 +8470,26 @@
         if (!current()) throw new DOMException("Grain reduction was replaced.", "AbortError");
       };
       const inFlight = [];
+
+      const outputEntry = result => ({ ...result, sessionId: proxy.sessionId, geometrySignature: proxy.geometrySignature,
+        sourceLanes: new Set([proxy.lane]),
+        sourceFrame: { width: proxy.width, height: proxy.height, workingSpace: proxy.workingSpace, longEdge: proxy.longEdge } });
+      let result, nextChunk = 0;
       try {
         assertCurrent();
+        // The partial texture is held inside the ordinary reduced cache. It
+        // cannot be displayed and loses its slot on memory pressure.
+        const saved = checkpointKey && this.fineGrainReduced.get(checkpointKey);
+        if (saved) {
+          this.fineGrainReduced.delete(checkpointKey);
+          this.gpuCacheRelease(saved);
+          nextChunk = saved.nextChunk;
+          result = { texture: saved.texture, width: saved.width, height: saved.height, byteSize: saved.byteSize,
+            cleanGrainDelta: saved.cleanGrainDelta };
+          this.recordStage("fine-grain-reduced-resumed", { lane: proxy.lane, nextChunk, longEdge: proxy.longEdge });
+        }
         const makePicture = clean ? packed : this.createDenoiseTexture.bind(this);
-        const result = makePicture(proxy.width, proxy.height, "grain-reduced");
+        result ||= makePicture(proxy.width, proxy.height, "grain-reduced");
         own(result.texture);
         const native = makePicture(maxWidth, maxRows, "grain-resize-strip");
         own(native.texture);
@@ -8464,11 +8508,13 @@
           pass.dispatchWorkgroups(Math.ceil(cols / 8), Math.ceil(rows / 8));
           pass.end();
         };
+        let chunkIndex = 0;
         for (let row = 0; row < proxy.height; row += stride) {
           const count = Math.min(stride, proxy.height - row);
           const y = Math.max(0, Math.floor(row * rowRatio) - resizeMargin);
           const bottom = Math.min(height, Math.ceil((row + count) * rowRatio) + resizeMargin);
           for (let column = 0; column < proxy.width; column += columns) {
+            if (chunkIndex++ < nextChunk) continue;
             assertCurrent();
             const cols = Math.min(columns, proxy.width - column);
             const x = Math.max(0, Math.floor(column * columnRatio) - resizeMargin);
@@ -8576,6 +8622,7 @@
                 const fault = await inFlight.shift();
                 if (fault) throw fault;
               }
+              nextChunk = chunkIndex;
             } finally {
               encoded?.paramBuffer.destroy();
             }
@@ -8585,14 +8632,13 @@
         const fault = await completion;
         if (fault) throw fault;
         assertCurrent();
-        const entry = { ...result, sessionId: proxy.sessionId, geometrySignature: proxy.geometrySignature,
-          sourceLanes: new Set([proxy.lane]),
-          sourceFrame: { width: proxy.width, height: proxy.height, workingSpace: proxy.workingSpace, longEdge: proxy.longEdge } };
+        const entry = outputEntry(result);
         const budget = this.denoiseTileBudget();
         if (entry.byteSize <= budget) {
           const fit = this.canvas?.hdrWholeFrame;
           const fitKey = fit?.sessionId === proxy.sessionId && fit.geometrySignature === proxy.geometrySignature
             && fit.edge !== proxy.longEdge ? [...this.fineGrainReduced].find(([key, level]) =>
+              level.nextChunk === undefined &&
               level.sessionId === fit.sessionId && level.geometrySignature === fit.geometrySignature
               && level.sourceFrame?.longEdge === fit.edge && key === this.reducedGrainKey(level.sourceFrame, selector)
               && level.byteSize + entry.byteSize <= budget)?.[0] : null;
@@ -8627,6 +8673,22 @@
           width_px: width, height_px: height, chunk_width_px: maxWidth, chunk_height_px: maxRows,
         });
         return { ...proxy, ...entry, bindGroups: new Map() };
+      } catch (error) {
+        if (error.name === "AbortError" && checkpointKey && nextChunk > 0 && canCheckpoint()
+          && (await Promise.all(inFlight)).every(fault => !fault) && canCheckpoint()
+          && device === this.device && !this.deviceLost && this.sessionId === proxy.sessionId
+          && resourceGeneration === this.resourceGeneration && selector === this.denoiseSourceSelector
+          && controls === selector.controls && selector.selected !== "original"
+          && this.fineGrainReduced.size < FINE_GRAIN_REDUCED_CACHE_SIZE
+          && this.fineGrainReducedBytes() + result.byteSize <= this.denoiseTileBudget()) {
+          const partial = { ...outputEntry(result), nextChunk };
+          partial.allocatorEntry = this.gpuAllocator?.register({ kind: "fine-grain-reduced", key: checkpointKey,
+            bytes: partial.byteSize, evict: () => this.releaseFineGrainReduced(checkpointKey) });
+          this.fineGrainReduced.set(checkpointKey, partial);
+          owned.shift(); // keep finished strips only, no scratch or staging
+          this.recordStage("fine-grain-reduced-checkpoint", { lane: proxy.lane, nextChunk, longEdge: proxy.longEdge });
+        }
+        throw error;
       } finally {
         await Promise.all(inFlight);
         owned.forEach(resource => resource.destroy());

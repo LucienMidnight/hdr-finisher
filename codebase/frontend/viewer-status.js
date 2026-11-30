@@ -283,6 +283,7 @@ function acceptPreviewGeometry(width, height, longEdge) {
     aspect: Number(width) / Number(height),
   };
   state.geometryPresentationPending = false;
+  if (!state.perspectiveMode) state.perspectiveDraftFrame = null;
   applyZoomGeometry();
   if (state.adjustments.shared.geometry.perspective_horizontal
     || state.adjustments.shared.geometry.perspective_vertical) void ensureGeometryCoordinateMap();

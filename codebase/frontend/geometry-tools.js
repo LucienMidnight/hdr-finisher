@@ -307,7 +307,18 @@ function closePerspectiveMode(commit, { saved = false } = {}) {
   window.clearTimeout(state.perspectivePreviewTimer);
   state.perspectivePreviewTimer = 0;
   state.perspectiveMode = false;
+  const mountedDraft = state.perspectiveDraftFrame;
+  const cpuDraftMounted = Boolean(state.perspectivePreviewUrl && els.previewImage.src === state.perspectivePreviewUrl);
   clearPerspectiveGpuDraft();
+  if (commit && mountedDraft?.signature === geometrySignature()) {
+    // The swap still displays this draft, even though its source texture was
+    // freed. Keep its dimensions so zoom/pan can move it until the exact
+    // denoised replacement arrives. It never completes the Apply operation.
+    state.perspectiveDraftFrame = mountedDraft;
+  } else if (commit && cpuDraftMounted) {
+    state.perspectiveDraftFrame = { signature: geometrySignature(),
+      width: els.previewImage.naturalWidth, height: els.previewImage.naturalHeight };
+  }
   state.perspectiveTool = null;
   state.perspectiveGuideDrag = null;
   state.perspectiveGuides = null;
@@ -331,7 +342,7 @@ function closePerspectiveMode(commit, { saved = false } = {}) {
   }
   renderPerspectiveControls();
   renderControlState();
-  if (commit && changed) {
+  if (commit && (changed || state.perspectiveDraftFrame || cpuDraftMounted)) {
     state.geometryTransformHandoffSignature = geometrySignature();
     state.geometryPresentationPending = true;
     state.gpuPreparedLane = { hdr: false, sdr: false };
