@@ -8987,3 +8987,13 @@ tiles drew throughout, with zero Denoise resolves and zero HSL selection
 pixels. Removing Clarity saved about 0.13 s in this grade. Removing Film
 next saved about 0.89–0.90 s. Those are whole-wait differences, not isolated
 GPU kernel timings. No downstream stage was changed.
+
+The HSL integration, selection delivery and hue-mask delivery fixtures passed
+their finished-renderer limits, Proof checks and delivery ceiling. Separately,
+the enforced 100% HDR centre preview-versus-export driver on this saved grade
+failed tone and editing peak both before and after. The 1,758,224 preview
+pixels were byte-identical between `5e5d2742` and `a50b3ca4`. On both, p99
+luminance error against CPU export was 13.457% and p99 OKLab error was 0.05120.
+The preview scope read 257.7 nits against 299.6334 nits of exported luminance.
+The export channel peak stayed at the requested 300 nits. The brush mask
+passed on both. This existing difference is separate from HSL coverage reuse.
