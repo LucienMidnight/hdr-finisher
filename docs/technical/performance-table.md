@@ -22,6 +22,13 @@ After the Neon review fixes (one Peak Fit measurement shared by Fit and every zo
 74% zoom 4.1 → 2.4 s and graphics memory 694 → 495 MB at Fit in the heavy grade; other rows
 within run-to-run noise. Back to 35% after 74% is 5.0 s.
 
+After the Film black noise guard and Fit prewarm priority / native-tile trimming fixes (`7faafcc5`,
+Sol 6.2 High review): 68% zoom after a geometry change (`perspective_horizontal` −30 → 0) with
+HSL Blue Feather 64 on, after visiting 100%, dropped from 6.2 s (8.5 s before trimming unpinned
+100% tiles) to 3.3 s (35% 2.1 s, 45% 0.8 s, `denoiseTileMB` 0 at Fit, app 2.46 GB / 4 GB).
+`grade-heavy-zoom.js` passed with 0 lone/blank/stale frames: 30% 1.3 s, 45% 2.3 s, 100% 2.3 s,
+peak app memory 3.21 GB / 4 GB.
+
 Preview against export, 100% HDR centre, p99 luminance: 13.4% → 1.2% (no Perspective),
 13.5% → 1.2% (Perspective). Single stray pixels (28–36%) are unchanged and also present
 with Highlight Compression off.

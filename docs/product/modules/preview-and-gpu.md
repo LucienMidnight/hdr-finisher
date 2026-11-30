@@ -67,12 +67,15 @@ noise model belongs to one size.
 
 Clean Grain's cost is cleaning the whole native photo; reducing it to a
 display size is nearly free. The Fit pass therefore also fills the middle-zoom
-sizes (25%, 35% and 45% on the minimum Mac), inside the existing Denoise share
-of the graphics budget. A 70%+ view can still drop them, and its next middle
-zoom prepares them again. An interrupted Fit resumes without them. The reduced
-cache holds up to five sizes instead of three; its byte limit is unchanged.
-Strips now stay inside one row of reconstruction tiles. Measured pictures match
-a level built by its own zoom within 1 of 255.
+sizes (25%, 35% and 45% on the minimum Mac), prioritized by the real zoom
+policy at 35%, 45% and 68% first on the same canonical `nativeEdge / 2^(step/2)`
+step table, inside the existing Denoise share of the graphics budget. Unpinned
+native tiles left from an earlier 100% view yield to Fit's middle zooms so
+combined caches stay within the Denoise share, just as a 70%+ view can drop
+middle zooms when it needs native tiles. An interrupted Fit resumes without
+them. The reduced cache holds up to five sizes instead of three; its byte limit
+is unchanged. Strips now stay inside one row of reconstruction tiles. Measured
+pictures match a level built by its own zoom within 1 of 255.
 
 Straightened and Perspective source tiles no longer rescan the photo's range
 each time, and the reduced-level overshoot bound is computed once per tile.
