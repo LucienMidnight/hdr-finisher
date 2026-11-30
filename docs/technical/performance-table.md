@@ -8916,8 +8916,8 @@ proves the false Ready state, not that it would stay stuck until toggled.
 
 42 MP private RAW copy, blue Feather 64 plus active Green, Clarity 42,
 Sharpen 164, Film and Clean Grain, 1408 × 794 points, 4 GB app ceiling.
-Three Luminance changes per view in a real app. Baseline `5e5d2742`; after,
-the retained coverage change below. These timings include request and
+Three Luminance changes per view in a real app. Baseline `5e5d2742`; retained
+coverage `8d9363db`. These timings include request and
 viewer settle, not just GPU dispatch. Fit uses the same direct path.
 Compare Fit medians within 15% for this replay because it includes
 IPC and animation-frame variation.
@@ -8934,3 +8934,20 @@ At 74% the cold build processed 29.35 million selection pixels and retained
 selection pixels. Clarity still fills its reduced brightness map after
 Luminance changes the source that map measures. These results are not a
 claim that a cold view or a magnified drag meets the feedback target.
+
+Follow-up `a50b3ca4` on the same MacBook Neo and saved grade. Preview targets
+with retained coverage and forced per-tile selection matched byte for byte
+in all ten same-view comparisons (368.4 MB of `rgba16float` pixels). At both
+74% and 100% the cases covered two active channels with different Feather,
+Feather 64 and 0, Grow and Shrink, Uniformity, pan, and changes to Exposure,
+Detail and Film. Zeroing Blue while Green remained active reused the warm
+coverage in both views and still matched the per-tile picture exactly.
+
+An earlier stress replay of foreground and forced per-tile transitions
+reached 268.0 MB of HSL allocations when old scratch was still retiring.
+The follow-up counts both live and retiring HSL allocations and waits for
+scratch from the old foreground view. Its two zoom rounds (Fit, 35%, 61%,
+74%, 100%, 74%, 35%, Fit) peaked at 151.6 MB of tracked HSL allocations,
+including queued retirement, with 35.4 MB resident at both round ends.
+Cold native requests that did not qualify for retained coverage drew per
+tile. These are GPU resource-accounting figures, not process footprint.
