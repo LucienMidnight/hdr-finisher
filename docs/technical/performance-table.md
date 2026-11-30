@@ -8815,3 +8815,26 @@ visible, not accepted renders. "Before" is commit `8350b9d3` (review fixes only)
 
 Middle zooms reduce the whole native photo once per level (about 8 s). Trial,
 not shipped: 1024 px tiles at 100% gave 2.0-2.3 pictures/s for 131 MB more.
+
+## November 30: heavy Grade modules at 100% (MacBook Neo, Mac baseline)
+
+`grade-module-impact.js --photo large --zoom 100 --samples 2 --warmup 1` at `97edf14d`,
+50 MP `DSC00636.ARW`, 1408x794, each module in its own app launch. Graphics memory is
+the WebGPU allocator's; the module alone, Denoise off.
+
+| Module | Own drag, first / settle | Exposure drag with it on | Graphics memory |
+| --- | --- | --- | --- |
+| None | - | 36 / 16 ms | 183 MB after Denoise |
+| HSL | 380 / 400-770 ms | 377 / 755 ms | 389 MB (723-838 MB with Denoise) |
+| Detail | 410-430 / 110 ms | 495 / 157 ms | 260-277 MB (470-651 MB with Denoise) |
+| Film | 120-140 / 120-550 ms | 152 / 353 ms | 177 MB (414-573 MB with Denoise) |
+| Clean Grain amount | 291 / 631 ms | 50 / 24 ms | 609 MB during the drag |
+| Micro Grain (CPU: lens correction on) | settles 3.3 s | - | backend 1.0-1.2 GB, app 2.7 GB |
+| Straighten | 1,051 / 769 ms | 49 / 53 ms | graphics process 1.5 GB, app 1.67 to 2.35 GB |
+| Highlight Compression | 43 / 92 ms | 42 / 365 ms | small |
+| Local | 88 / 81 ms | 40 / 64 ms | 150 MB |
+
+First Denoise on at 100%: 2.0-2.2 s plain, 2.9-3.3 s with Detail, HSL or Film, 7.1 s with
+Geometry. 36 Exposure drags at Fit without test tooling: page process 140 to 236 MB,
+flat after the second round, 111 MB after a minute idle. No leak; the page-process
+figures in the audits include the test tool and only their differences are usable.
