@@ -2117,7 +2117,8 @@ def _film_stock_renderer(look, kind, master):
     floor = np.maximum(tone_gain * np.maximum(_film_luma(black, kind)[0], np.float32(0)) * tone, np.float32(0))
 
     def render(rgb, density_delta):
-        luma = np.maximum(_film_luma(rgb, kind), np.float32(0.0))
+        raw_luma = _film_luma(rgb, kind)
+        luma = np.maximum(raw_luma, np.float32(0.0))
         # sc = Yw / Y above reference white, else 1.
         highlight_scale = reference_white / np.maximum(luma, reference_white)
         clamped = rgb * highlight_scale[:, None]
@@ -2134,10 +2135,13 @@ def _film_stock_renderer(look, kind, master):
         target = luma + (tone_gain * grey_luma / highlight_scale - luma) * tone
         # Film black is light, not photo colour. A photo black lifted to it must
         # not have the trace of colour in its noise multiplied thousands of times.
-        # Tones the film at least doubles above its black keep all their colour.
+        # Fade the floor guard out by source luminance so highlights at or above
+        # paper white always keep their exact channel ratios, and subtract signed
+        # luminance so signed shadow noise keeps the intended target luminance.
         divisor = np.maximum(luma, np.float32(1e-7))
-        gain = np.minimum(target / divisor, np.maximum(np.float32(2) * (target - floor) / divisor, np.float32(1)))
-        result = rgb * gain[:, None] + (target - luma * gain)[:, None]
+        shadow_floor = floor * np.maximum(np.float32(1.0) - luma / reference_white, np.float32(0.0))
+        gain = np.minimum(target / divisor, np.maximum(np.float32(2) * (target - shadow_floor) / divisor, np.float32(1)))
+        result = rgb * gain[:, None] + (target - raw_luma * gain)[:, None]
         if density_delta is not None:
             grained_luma = np.maximum(_film_luma(from_srgb(rendered[2]), kind), np.float32(1e-6))
             grain = grained_luma / grey_luma
