@@ -8951,3 +8951,39 @@ scratch from the old foreground view. Its two zoom rounds (Fit, 35%, 61%,
 including queued retirement, with 35.4 MB resident at both round ends.
 Cold native requests that did not qualify for retained coverage drew per
 tile. These are GPU resource-accounting figures, not process footprint.
+
+### Paired held-slider replay
+
+Same MacBook Neo, 1408 × 794-point window and saved 42 MP Grade as above.
+Two drags per control and view on `5e5d2742` and `a50b3ca4`, with the same
+values in both runs. The scripted drag holds for the first exact picture,
+then sends three more inputs 90 ms apart. First picture and interval are
+measured while the slider is held, after the GPU finishes each picture.
+Settle is the time from release to the current exact picture and viewer Ready.
+All ranges below are milliseconds, baseline → follow-up.
+
+| View / drag | First exact picture | Interval to second exact picture | Release to Ready |
+| --- | ---: | ---: | ---: |
+| Fit / Luminance | 132–152 → 113–169 | 126–436 → 171–249 | 7–8 → 10 |
+| Fit / Saturation | 110–147 → 169–179 | 108–194 → 118–170 | 2–5 → 4–21 |
+| Fit / Exposure | 100–109 → 95–127 | 100–103 → 103–107 | 4–5 → 4 |
+| 74% / Luminance | 1,678–3,040 → 309–460 | 2,808–2,905 → 451–537 | 2,780–2,782 → 421–458 |
+| 74% / Saturation | 1,851–2,793 → 465–488 | 2,809–2,816 → 513–531 | 2,796–2,859 → 395–463 |
+| 74% / Exposure | 2,096–2,883 → 487–1,523 | 2,814–2,828 → 1,516–1,530 | 2,819–2,882 → 1,420–1,421 |
+| 100% / Luminance | 1,241–1,874 → 265–318 | 1,703–1,742 → 291–309 | 1,676–1,689 → 240–297 |
+| 100% / Saturation | 1,070–1,780 → 277–287 | 1,719–1,721 → 295–296 | 1,698–1,702 → 236–247 |
+| 100% / Exposure | 1,338–1,778 → 287–1,059 | 1,692–1,756 → 938–1,063 | 1,691–1,696 → 913–919 |
+
+Magnified Luminance and Saturation both reused coverage and ran zero HSL
+selection pixels on the last picture in each drag. Exposure changes the
+input to HSL, so it still rebuilds coverage. Fit stayed on Direct. The two
+Fit Saturation first pictures were slower in the follow-up sample, so the
+replay does not establish a Fit improvement.
+
+A separate two-edit, 74% Luminance settle ablation (normal full settle,
+not a held slider) took 1.851–1.859 s with Clarity and Film, 1.718–1.721 s
+with Clarity off, and 0.822–0.831 s with both off. The same 36 foreground
+tiles drew throughout, with zero Denoise resolves and zero HSL selection
+pixels. Removing Clarity saved about 0.13 s in this grade. Removing Film
+next saved about 0.89–0.90 s. Those are whole-wait differences, not isolated
+GPU kernel timings. No downstream stage was changed.
