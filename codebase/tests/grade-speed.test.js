@@ -669,6 +669,17 @@ test('bounded HSL coverage survives adjustment edits but not upstream changes or
     assert.equal(fallback.rendered, true);
     assert.equal(fallback.metrics.hslCoverageBytes, 0, 'oversize coverage keeps the regular tiled selection');
     assert.ok(fallback.metrics.hslSelectionPixels > 0);
+    preview.device.limits.maxTextureDimension2D = 8192;
+    preview.device.queue.onSubmittedWorkDone = () => new Promise(resolve => { queueDone = resolve; });
+    preview.retireHslResource(200_000_000, () => {});
+    const overlap = await render();
+    assert.equal(overlap.rendered, true);
+    assert.equal(overlap.metrics.hslCoverageBytes, 0, 'scratch still on the queue counts against view admission');
+    assert.ok(overlap.metrics.hslSelectionPixels > 0);
+    queueDone();
+    await Promise.resolve();
+    preview.device.queue.onSubmittedWorkDone = async () => {};
+    assert.ok((await render()).metrics.hslCoverageBytes > 0, 'the view can build when that scratch has retired');
   } finally {
     HslSelectionGpu.prototype.dispatch = dispatch;
   }

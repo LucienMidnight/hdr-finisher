@@ -2396,7 +2396,9 @@ is charged through the GPU's submission fence and then retired. The
 coverage is evictable when idle, released with its foreground view, and
 not retained separately for Show selection. Reordering or disabling one
 channel can reuse the remaining coverage lanes while another channel is
-active. Replacements wait for the old view's retirement charge to clear,
-and check the GPU budget again after loading masks and Clarity scratch.
+active. Replacements wait for the old foreground HSL allocation, including
+Fit or per-tile scratch, to leave the GPU queue. The optional coverage also
+counts HSL allocations still retiring and checks the GPU budget again after
+loading masks and Clarity scratch.
 Fit, delivery and independent single-mask consumers keep their existing
 working sets.
