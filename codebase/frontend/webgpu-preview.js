@@ -1841,7 +1841,17 @@
         if (surround) analysis = {...analysis, claritySurround: surround};
         if (!bound()) {
           analysis = {...analysis, analysisNativeLuma: false};
-          if (!bound()) return {rendered:false, refusals:["editing peak patch budget exceeded"]};
+          bound();
+          // Denoise and Detail together can need a margin wider than the
+          // budget allows for every patch. Patches are ranked brightest
+          // first, so measure as many as fit rather than none: without a
+          // measurement Peak Fit falls back to the source peak, which is too
+          // high and darkens the highlights.
+          while (processedBound > budget && ranked.patches.length > 1) {
+            ranked.patches.pop();
+            bound();
+          }
+          if (processedBound > budget) return {rendered:false, refusals:["editing peak patch budget exceeded"]};
         }
       }
       let peak = 0, rendered = 0;
@@ -4805,7 +4815,8 @@
       // Adaptive Denoise holds no evidence, only a noise model, so it
       // reconstructs from whatever source this pass loaded -- a region of the
       // frame as readily as the whole of it.
-      const adaptiveDenoise = !options.originalSource && this.adaptiveDenoiseFor(proxy);
+      const adaptiveDenoise = !options.originalSource
+        && (this.adaptiveDenoiseFor(proxy) || Boolean(options.analysisPatch && this.nativeGrainFor(proxy)));
       const denoiseActive = adaptiveDenoise || (!options.originalSource && Boolean(
         denoiseSelector?.cache && denoiseSelector.original
         && denoiseSelector.selected === "resolved"
@@ -7901,6 +7912,19 @@
       const selector = this.denoiseSourceSelector;
       return selector.identity
         === `${proxy.sessionId}:${proxy.lane}:${proxy.longEdge}:${proxy.geometrySignature}:${proxy.sourceIdentity}`;
+    }
+
+    /**
+     * Whether this native source is the one GPU Grain was prepared from, at
+     * whatever size the view is drawn. Grain is fitted on the native photo, so
+     * a measurement patch taken from Fit reads the pixels export finishes.
+     */
+    nativeGrainFor(proxy) {
+      if (!proxy || !this.adaptiveDenoiseSelected()) return false;
+      const { cache } = this.denoiseSourceSelector;
+      return Boolean(cache.grain?.gpu && !cache.grain.micro && !cache.grain.stale
+        && proxy.width === cache.grain.width && proxy.height === cache.grain.height
+        && cache.preparedFrame === JSON.stringify([proxy.sessionId, proxy.lane, proxy.geometrySignature, proxy.sourceIdentity]));
     }
 
     /**
