@@ -604,11 +604,8 @@ function refreshPictureForViewerSize() {
   const region = els.previewCanvas.hdrFrameRegion;
   if (state.zoomMode === "custom" && region) {
     if (els.previewCanvas.hdrCpuMicroRegion || sharpPatchCoversViewport(region) || pendingCustomZoom()) return;
-    const { scrollLeft: left, scrollTop: top } = els.dropzone;
-    if (!holdZoomForWholePicture({ mode: "pan", left, top })) {
-      syncSharpPatchVisibility(state.currentView);
-      scheduleZoomRefinement({ continuous: true });
-    }
+    syncSharpPatchVisibility(state.currentView);
+    scheduleZoomRefinement({ continuous: true });
   } else if (state.acceptedPresentation?.exact && state.acceptedPresentation.lane === state.currentView
     && state.acceptedPresentation.processedLongEdge !== requiredProcessingLongEdge()) {
     scheduleZoomRefinement({ continuous: true });

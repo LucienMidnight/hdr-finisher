@@ -191,7 +191,7 @@ test("Fit immediately uses an exact whole picture and clears the sharp overlay",
 test("custom zoom-out coalesces steps and keeps the old layout until there is a matching whole picture", async () => {
   const { c, els, state, canvas, retry } = mountPartialPicture();
   const mountedWidth = canvas.parentElement.style.width;
-  c.setCustomZoom(60, { clientX: 400, clientY: 300 }, { continuous: true });
+  c.setCustomZoom(55, { clientX: 400, clientY: 300 }, { continuous: true });
   const timer = retry();
   c.setCustomZoom(50, { clientX: 400, clientY: 300 }, { continuous: true });
   assert.equal(timer, retry(), "later steps share a single whole-picture request");
@@ -349,16 +349,38 @@ test("a refused tall crop keeps the wide picture's layout until replacement pixe
   assert.deepEqual(dimensions(), ["300px", "600px"]);
 });
 
-test("an uncovered pan with no remembered position still waits for a current base", () => {
+test("Fit rebuild cannot swallow a new 100% click, zoom drag, or uncovered navigator pan", async () => {
   const { c, els, state, region, retry } = mountPartialPicture(true);
-  // A lane switch or RAW redevelop leaves the remembered position stale.
-  c.resetZoomNavigation();
-  els.dropzone.scrollLeft = 900;
+  const requested = [];
+  state.denoise.hdr = { controls: { method: "clean_grain" } };
+  let finishFit;
+  c.scheduleZoomRefinement = () => requested.push([state.zoomMode, state.zoomPercent, els.dropzone.scrollLeft]);
+  c.denoiseUnderlayerEdge = () => 1500;
+  c.renderGpuDraft = () => new Promise(resolve => { finishFit = resolve; });
+  c.renderPreviewForLane = async () => { assert.fail("obsolete Fit must not fall back to CPU"); };
+  c.setZoomMode("fit");
+  const rebuild = retry().fn();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(finishFit);
+  c.setZoomMode("actual");
+  assert.equal(state.zoomPercent, 100);
+  assert.equal(c.pendingCustomZoom(), null);
+  c.requestAnimationFrame = fn => fn();
+  c.queueContinuousZoom(180);
+  assert.equal(state.zoomPercent, 180);
+  vm.runInContext(declarations("noteViewerPan"), c);
+  c.liveGradeGrainSelected = () => true;
+  c.state.renderCoordinator = { notePan: () => false, cancelPan() {}, cancelLane() {} };
+  els.dropzone.scrollLeft = els.dropzone.scrollWidth = 1700;
   assert.equal(c.sharpPatchCoversViewport(region), false);
-  assert.equal(c.holdUncoveredGradePan(region), true);
-  assert.equal(c.pendingCustomZoom()?.intent.mode, "pan");
-  assert.equal(els.dropzone.scrollLeft, 900);
-  assert.ok(retry());
+  c.noteViewerPan();
+  assert.equal(requested.length, 3, "an uncovered pan needs an owner even if the tile scheduler declines");
+  const atPan = els.dropzone.scrollLeft;
+  finishFit(false);
+  await rebuild;
+  assert.equal(els.dropzone.scrollLeft, atPan, "obsolete Fit must not replay");
+  c.setZoomMode("fit");
+  assert.equal(c.pendingCustomZoom()?.intent.mode, "fit", "a new explicit Fit is still accepted");
 });
 
 test("a held zoom stops when Before is requested, and replacing the photo forgets it", async () => {
@@ -377,7 +399,7 @@ test("a held zoom stops when Before is requested, and replacing the photo forget
   assert.equal(c.pendingCustomZoom(), null);
 });
 
-test("a viewer that grows past the sharp picture holds for a current base", () => {
+test("a viewer that grows past the sharp picture requests a new viewport", () => {
   const { c, els, state, region } = mountPartialPicture(true);
   vm.runInContext(declarations("refreshPictureForViewerSize"), c);
   let refinements = 0;
@@ -388,12 +410,13 @@ test("a viewer that grows past the sharp picture holds for a current base", () =
   els.dropzone.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1600, height: 600, right: 1600, bottom: 600 });
   assert.equal(c.sharpPatchCoversViewport(region), false);
   c.refreshPictureForViewerSize();
-  assert.equal(c.pendingCustomZoom()?.intent.mode, "pan");
+  assert.equal(c.pendingCustomZoom(), null);
+  assert.equal(refinements, 1);
   c.resetZoomNavigation();
   state.zoomMode = "fit";
   state.acceptedPresentation.processedLongEdge = 1200;
   c.refreshPictureForViewerSize();
-  assert.equal(refinements, 1, "Fit redraws at the size this display needs");
+  assert.equal(refinements, 2, "Fit redraws at the size this display needs");
 });
 
 test("after device loss nothing mounted counts as the current picture", () => {

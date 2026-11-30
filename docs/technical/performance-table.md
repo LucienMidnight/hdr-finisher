@@ -8852,3 +8852,15 @@ First Denoise on at 100%: 2.0-2.2 s plain, 2.9-3.3 s with Detail, HSL or Film, 7
 Geometry. 36 Exposure drags at Fit without test tooling: page process 140 to 236 MB,
 flat after the second round, 111 MB after a minute idle. No leak; the page-process
 figures in the audits include the test tool and only their differences are usable.
+
+
+## November 30: Grade navigation during whole-picture rebuild (MacBook Neo)
+
+Steve’s session, 42 MP RAW, Clean Grain on, HSL off, 1408 × 794, 4 GB ceiling,
+Nov 29 code (base `bb7c1581f`). At 35–335% the Fit underlayer fallback ran at
+1582 px and occupied 5.0–7.6 s before the next magnified view could draw.
+Uncovered pans sometimes ended after 2.5 s without a tile request. Navigation
+now interrupts a held Fit request and draws the magnified viewport first.
+The regression checks dispatch while Fit is still unresolved, with no
+wall-clock tolerance, and verifies the old Fit cannot replay. Same-Mac
+interactive timing is not yet measured.

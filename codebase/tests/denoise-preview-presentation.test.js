@@ -654,7 +654,7 @@ async function checkGeometryPatchOrder(scenario) {
     acceptPresentation: () => { state.acceptedPresentation = { lane, generation: 2, exact: true, geometrySignature: signature }; },
     refinementProxyLongEdge: () => 5202, displayedLongEdge: () => 5202,
     renderReadouts: noop, hidePreviewMessage: noop, requestAnimationFrame: callback => animationFrames.push(callback), setZoomMode: noop,
-    cpuMicroPreviewSelected: () => false, holdUncoveredGradePan: () => false, rememberZoomScroll: noop,
+    cpuMicroPreviewSelected: () => false, rememberZoomScroll: noop,
     holdZoomForWholePicture: () => false, gradeZoomMoving: () => false, discardQueuedZoom: noop,
   });
   vm.runInContext(frontendSource("preview-pipeline.js"), context);
@@ -723,7 +723,7 @@ async function checkGeometryPatchOrder(scenario) {
     Object.assign(context, { clamp: (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, value)),
       MIN_ZOOM_PERCENT: 1, MAX_ZOOM_PERCENT: 400, activePreviewElement: noop,
       previewIsVisible: () => false, syncOverlayPlacement: noop, scheduleNavigationThumbnail: noop, scheduleZoomRefinement: noop });
-    vm.runInContext("let zoomMotionAnchor = null;\n" + declarations("setCustomZoom"), context);
+    vm.runInContext("let zoomMotionAnchor = null;\n" + declarations("setCustomZoom", "interruptHeldZoom"), context);
     context.setCustomZoom(31, { clientX: 200, clientY: 100 });
   } else if (scenario === "replace session") {
     Object.assign(context, Object.fromEntries(["clearGeometryMapCapacityRefusals", "clearPerspectiveGpuDraft",

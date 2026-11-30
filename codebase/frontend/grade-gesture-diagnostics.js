@@ -76,6 +76,18 @@
     emit("pan_gesture", { lane: entry.lane, outcome, covered: entry.covered, uncovered: entry.uncovered,
       sharp_ms: ms(entry.sharp - entry.at), duration_ms: ms(performance.now() - entry.at) });
   }
+  function measurePan(entry) {
+    if (pan !== entry || !current(entry) || state.zoomMode !== "custom") return;
+    const canvas = els.previewCanvas, region = canvas.hdrFrameRegion;
+    const detail = canvas.hdrSharpDetail;
+    const element = detail?.element || els.previewDenoiseDetail;
+    const frame = detail ? detail.presentation : state.acceptedPresentation;
+    if (region && (element.hidden || !sharpPatchCoversViewport(region))) return;
+    if (frame?.exact && frame.lane === entry.lane && frame.processedLongEdge === requiredProcessingLongEdge()
+      && frame.generation === state.previewGeneration[entry.lane] && frame.geometrySignature === geometrySignature()) {
+      entry.sharp ??= performance.now();
+    }
+  }
   function observeZoom(entry, at) {
     if (zoom !== entry) return;
     if (!current(entry) || !enabled()) { endZoom(entry, "cancelled"); return; }
@@ -134,9 +146,7 @@
           }
           entry.last = now;
         }
-        const region = els.previewCanvas.hdrFrameRegion;
-        if (current(pan) && frame.exact && state.zoomMode === "custom"
-          && (!region || sharpPatchCoversViewport(region))) pan.sharp ??= now;
+        if (pan) measurePan(pan);
       });
     },
     zoomStep(initial, percent, continuous, steps = 1) {
@@ -178,7 +188,11 @@
       }
       const entry = pan;
       entry[covered ? "covered" : "uncovered"]++;
-      if (covered && !entry.uncovered) entry.sharp = performance.now();
+      // A parked patch can become visible with no new accepted frame.
+      // Conversely a prior sharp reading is not the end of a still-moving pan.
+      entry.sharp = null;
+      measurePan(entry);
+      requestAnimationFrame(() => measurePan(entry));
       clearTimeout(entry.timer);
       entry.timer = setTimeout(() => endPan(entry, entry.sharp == null ? "no_sharp_picture" : "settled"), covered ? 250 : 2500);
     },

@@ -57,21 +57,11 @@ function rememberZoomScroll() {
     && (previous.left !== safeZoomScroll.left || previous.top !== safeZoomScroll.top));
 }
 
-function holdUncoveredGradePan(region) {
-  const saved = safeZoomScroll;
-  if (!region || !zoomNeedsWholePicture(state.currentView) || sharpPatchCoversViewport(region)) return false;
-  const { scrollLeft: left, scrollTop: top } = els.dropzone;
-  if (saved?.sessionId !== state.session?.session_id || saved?.lane !== state.currentView) {
-    // No position known to be covered. Stay here until the base is current.
-    rememberZoomScroll();
-    return holdZoomForWholePicture({ mode: "pan", left, top });
-  }
-  if (left === saved.left && top === saved.top) {
-    return Boolean(pendingCustomZoom()) || holdZoomForWholePicture({ mode: "pan", left, top });
-  }
-  els.dropzone.scrollLeft = saved.left;
-  els.dropzone.scrollTop = saved.top;
-  return holdZoomForWholePicture({ mode: "pan", left, top });
+function interruptHeldZoom(lane) {
+  if (!pendingCustomZoom()) return false;
+  heldZoom = null;
+  state.renderCoordinator?.cancelLane(lane, "superseded-by-navigation", { detach: true });
+  return true;
 }
 
 function pendingCustomZoom() {
@@ -140,13 +130,7 @@ function holdZoomForWholePicture(intent) {
       }
       if (!drawn || zoomNeedsWholePicture(lane)) return;
       if (latest.mode === "fit") setZoomMode("fit", { replay: true });
-      else if (latest.mode === "pan") {
-        els.dropzone.scrollLeft = latest.left;
-        els.dropzone.scrollTop = latest.top;
-        // A whole picture was drawn, so the retained viewport may no longer be
-        // a pan candidate. Never leave the soft base as the final picture.
-        if (!noteViewerPan()) scheduleZoomRefinement({ continuous: true });
-      } else setCustomZoom(latest.percent, latest.anchor, { continuous: latest.continuous, replay: true });
+      else setCustomZoom(latest.percent, latest.anchor, { continuous: latest.continuous, replay: true });
     } catch (error) {
       if (inSession()) console.warn("Could not refresh the whole Grade picture for zoom", error);
     } finally {
@@ -167,6 +151,8 @@ function setZoomMode(mode, { replay = false } = {}) {
     return;
   }
   const changed = state.zoomMode !== "fit";
+  // A click on the already mounted Fit view still replaces a held scale.
+  const interrupted = !changed && !replay && interruptHeldZoom(state.currentView);
   const initialPercent = state.zoomPercent;
   if (changed) {
     if (!replay) {
@@ -187,7 +173,7 @@ function setZoomMode(mode, { replay = false } = {}) {
   els.dropzone.scrollTop = 0;
   rememberZoomScroll();
   applyZoomGeometry();
-  if (changed) {
+  if (changed || interrupted) {
     adoptGradeWholePicture(state.currentView);
     scheduleZoomRefinement();
   }
@@ -651,9 +637,15 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   const previousPercent = state.zoomPercent;
   const changed = state.zoomMode !== "custom" || Math.abs(previousPercent - nextPercent) > 0.001;
   const lane = state.currentView;
+  let interrupted = false;
   if ((changed || pendingCustomZoom()) && !replay) {
     window.HDRGradeGesture?.zoomStep(previousPercent, nextPercent, continuous, steps);
-    if (holdZoomForWholePicture({ mode: "custom", percent: nextPercent, anchor, continuous })) return;
+    // Only a view that shows the whole photo needs a current whole picture.
+    // A magnified view can draw its own viewport even while Fit is rebuilding.
+    if (nextPercent <= state.fitZoomPercent + 0.001) {
+      if (holdZoomForWholePicture({ mode: "custom", percent: nextPercent, anchor, continuous })) return;
+    }
+    interrupted = interruptHeldZoom(lane);
   }
   if (changed) cancelGeometryUnderlayer();
   const anchoredRect = anchor?.previewElement?.getBoundingClientRect();
@@ -695,7 +687,7 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   scheduleNavigationThumbnail();
   // A replay can return to the zoom it started from, whose sharp picture the
   // new base just hid.
-  if (changed || replay) scheduleZoomRefinement({ continuous });
+  if (changed || replay || interrupted) scheduleZoomRefinement({ continuous });
 }
 
 function applyZoomGeometry() {

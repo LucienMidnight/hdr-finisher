@@ -1467,9 +1467,10 @@ async function renderGpuDraftForView(lane, request) {
     // Nov 25): the outgoing view stays until the sharp patch replaces it.
     const showingPicture = canvas.hdrWholeFrame
       || (request.preservePicture && canvas.style.display !== "none" && canvas.width > 1);
+    const navigationPatch = canvas.hdrFrameRegion && (request.reason === "zoom-scale" || panPass);
     const retainedUnderlayer = !state.geometryPresentationPending && (micro || request.preservePicture
-      || (canvas.hdrFrameRegion && canvas.hdrWholeFrame))
-      && showingPicture && accepted?.lane === lane
+      || (canvas.hdrFrameRegion && canvas.hdrWholeFrame) || navigationPatch)
+      && (showingPicture || navigationPatch) && accepted?.lane === lane
       && accepted.geometrySignature === requestedGeometrySignature;
     if (!reusable && !retainedUnderlayer) {
       const drawn = await renderGpuDraftInner(lane, {

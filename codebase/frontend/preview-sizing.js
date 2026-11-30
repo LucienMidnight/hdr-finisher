@@ -187,14 +187,16 @@ function noteViewerPan() {
   const lane = state.currentView;
   if (state.gpuScopeRequestInFlight || state.pendingGpuScopeRequest) rescheduleGpuScopeAfterPan(lane);
   const region = els.previewCanvas.hdrFrameRegion;
-  if (gradeZoomMoving() || holdUncoveredGradePan(region) || pendingCustomZoom()) return true;
   const moved = rememberZoomScroll();
+  if (moved && state.zoomMode === "custom") interruptHeldZoom(lane);
+  if (gradeZoomMoving() || pendingCustomZoom()) return true;
   const accepted = state.acceptedPresentation;
-  if (moved) window.HDRGradeGesture?.pan(!region || sharpPatchCoversViewport(region));
   if (cpuMicroPreviewSelected(lane) && cpuMicroViewport(lane)) {
     cancelGeometryUnderlayer();
-    if (els.previewCanvas.hdrCpuMicroRegion !== cpuMicroViewportKey(lane)
-      || !window.HDRViewportRequest.covers(region, visibleOutputRect(region.frameWidth, region.frameHeight, { includeWhole: true }))) {
+    const covered = region && els.previewCanvas.hdrCpuMicroRegion === cpuMicroViewportKey(lane)
+      && window.HDRViewportRequest.covers(region, visibleOutputRect(region.frameWidth, region.frameHeight, { includeWhole: true }));
+    if (moved) window.HDRGradeGesture?.pan(Boolean(covered));
+    if (!covered) {
       scheduleZoomRefinement({ continuous: true });
     }
     return true;
@@ -202,11 +204,14 @@ function noteViewerPan() {
   const liveGpuGrain = liveGradeGrainSelected(lane);
   const adopted = state.zoomMode === "custom" && liveGpuGrain && adoptCachedCleanGrainPatch(lane);
   syncSharpPatchVisibility(lane);
+  const covered = !region || (sharpPatchCoversViewport(region)
+    && !(els.previewCanvas.hdrSharpDetail?.element || els.previewDenoiseDetail)?.hidden);
+  if (moved) window.HDRGradeGesture?.pan(Boolean(adopted || covered));
   if (adopted) {
     state.renderCoordinator?.cancelPan(lane);
     return true;
   }
-  if (region && !els.previewCanvas.hdrSharpDetail?.element.hidden
+  if (region && covered
       && accepted?.exact && accepted.lane === lane && accepted.generation === state.previewGeneration[lane]
       && (liveGpuGrain || region.nativeGeometryViewport) && window.HDRViewportRequest.covers(region,
         visibleOutputRect(region.frameWidth, region.frameHeight, { includeWhole: true }))) {
@@ -215,7 +220,17 @@ function noteViewerPan() {
   }
   cancelGeometryUnderlayer();
   const cleanGrain = state.denoise[lane]?.controls.method === "clean_grain";
-  return state.renderCoordinator?.notePan(lane, liveGpuGrain ? (cleanGrain ? 33 : 70) : undefined);
+  const target = requiredProcessingLongEdge();
+  if ((!region || (accepted?.processedLongEdge === target && accepted?.generation === state.previewGeneration[lane]))
+    && state.renderCoordinator?.notePan(lane, liveGpuGrain ? (cleanGrain ? 33 : 70) : undefined)) return true;
+  // The coordinator's tile follow-up requires an accepted current tiled pass.
+  // A hidden, superseded or direct patch is not such a pass, but its newly
+  // exposed viewport still needs a render at the current scale.
+  if (region && !covered && moved && state.zoomMode === "custom") {
+    scheduleZoomRefinement({ continuous: true });
+    return true;
+  }
+  return false;
 }
 
 async function requestRoiPanRefinement() {
