@@ -101,7 +101,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/hsl-picker.test.js | HSL picks visible image coordinates in CSS points at 1x, including pan | 10 | 0.0257 | unknown |  |
 | tests/hsl-preview-pacing.test.js | Global HSL exact drag frames finish across newer slider inputs, only while enabled | 4 | 0.1416 | unknown |  |
 | tests/hsl-prototype.test.js | picker unions separated colors, subtracts, wraps red and rejects neutral samples | 9 | 0.0091 | unknown |  |
-| tests/hsl-resource-lifetime.test.js | HSL parameter buffers survive encoding and are destroyed with retired submission resources | 5 | 0.0017 | 0.0618 |  |
+| tests/hsl-resource-lifetime.test.js | HSL parameter buffers survive encoding and are destroyed with retired submission resources | 6 | 0.0017 | 0.0618 |  |
 | tests/hsl-selection-delivery.test.js | combined HSL mode delivers neutral once and checks both isolated edits in full | 4 | 0.2202 | unknown |  |
 | tests/hsl-viewport.test.js | 2x selection requests the clipped viewport and places its cropped overlay in full-photo coordinates | 2 | 0.0547 | unknown |  |
 | tests/interpretation-ownership.test.js | late interpretation success cannot reinstall a replaced photo | 4 | 0.0061 | unknown |  |
@@ -722,7 +722,7 @@ Reference-relative HDR Peak slider, typed entry and pasted-state floor at both p
 
 #### `tests/hsl-integration.js`
 
-HSL real-device preview, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+HSL real-device preview and retained lane mapping, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.140.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2242,7 +2242,7 @@ Control Panel title tokens, full-bleed outer rail and unchanged boxed lists, sta
 
 #### `tests/hsl-integration.js`
 
-HSL real-device preview, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+HSL real-device preview and retained lane mapping, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.140.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3349,7 +3349,7 @@ GPU and CPU agree on packed grain integers. Reduced GPU grain retains the RMS of
 
 #### `tests/hsl-integration.js`
 
-HSL real-device preview, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+HSL real-device preview and retained lane mapping, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.140.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4527,7 +4527,7 @@ Reference-relative HDR Peak slider, typed entry and pasted-state floor at both p
 
 #### `tests/hsl-integration.js`
 
-HSL real-device preview, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+HSL real-device preview and retained lane mapping, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.140.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

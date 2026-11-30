@@ -2258,6 +2258,15 @@
         engine.destroy();
         owner.coverage?.texture.destroy();
       }, true);
+      if (owner.coverage) {
+        // A new foreground region cannot allocate on top of the one the GPU
+        // is still reading, even after it is detached from the cache.
+        const fence = this.waitForSubmittedWork();
+        this.hslCoverageReleaseFence = fence;
+        void fence.then(() => {
+          if (this.hslCoverageReleaseFence === fence) this.hslCoverageReleaseFence = null;
+        });
+      }
     }
 
     releaseGlobalHslSelection() {
@@ -2355,7 +2364,7 @@
       return HSL_PREPARE_FIELDS.map(index => params.at(index)).join(",");
     }
 
-    tiledHslKey(proxy, params, channels, options, denoise, controls, corePrefix) {
+    tiledHslKey(proxy, params, options, denoise, controls, corePrefix) {
       // Cache-only native reads and a new upload of the same source epoch are
       // identical. Other routes must retain the actual source texture identity.
       const source = (proxy.coreOnly || proxy.regionTransport) && Number.isSafeInteger(proxy.sourceEpoch)
@@ -2365,7 +2374,7 @@
       const reconstruction = options.fineGrainReduced
         ? this.lensGlowSourceKey(options.fineGrainReduced, false)
         : denoise ? [corePrefix, this.lensGlowDenoiseKey(denoise, controls, options)] : null;
-      return JSON.stringify([source, reconstruction, channels]);
+      return JSON.stringify([source, reconstruction]);
     }
 
     // Cover the foreground halos and the complete Clarity footprint, even
@@ -5005,15 +5014,21 @@
         }
       }
       let hslViewPlan = null, hslViewKey = null, hslViewHit = null, admitHslView = false;
+      let hslViewLanes = null, hslViewChannelKeys = null;
       if (keepHsl && pictureRegion && hslCapacity && foregroundTiles.length && !micro
           && !options.roiCatchUp && (!denoiseActive || corePrefix || options.fineGrainReduced)) {
         const bounds = this.tiledHslBounds(proxy, params, foregroundTiles, { width: workWidth, height: workHeight },
           denoiseAlignment, detailHalo + spatialHalo, !surround?.global && scaleContract.clarityActive(params));
         if (bounds) {
-          hslViewKey = this.tiledHslKey(proxy, params, hslChannels, options, denoiseActive ? denoiseSelector : null, denoiseControls, corePrefix);
+          hslViewKey = this.tiledHslKey(proxy, params, options, denoiseActive ? denoiseSelector : null, denoiseControls, corePrefix);
+          hslViewChannelKeys = hslChannels.map(channel => JSON.stringify(channel));
           const owner = this.hslSelectionEngines.get(canvas);
-          if (owner?.coverage?.key === hslViewKey && !owner.inUse && Contract.covers(owner.coverage.rect, bounds.rect)) {
+          const kept = owner?.coverage;
+          const lanes = kept?.channels && hslViewChannelKeys.map(key => kept.channels.indexOf(key));
+          if (kept?.key === hslViewKey && !owner.inUse && lanes?.every(lane => lane >= 0)
+              && Contract.covers(kept.rect, bounds.rect)) {
             hslViewHit = owner;
+            hslViewLanes = lanes;
           } else {
             if (owner?.coverage) this.detachHslSelection(owner);
             const HSL = globalThis.HDRHslSelectionGpu;
@@ -5581,15 +5596,31 @@
       }
       const canUseHslView = Boolean((hslViewHit || admitHslView)
         && (!denoiseActive || options.fineGrainReduced || useNativeCores));
-      const canBuildHslView = admitHslView && canUseHslView && (!useNativeCores
-        || hslViewPlan.bands.every(({ read }) => nativeDenoiseCores(read, proxy).every(core => nativeCores.has(coreKey(core)))));
       const keptHsl = keepHsl ? this.hslSelectionEngines.get(canvas) : null;
+      const allocator = this.gpuAllocator;
+      const extraHslBytes = admitHslView
+        ? hslViewPlan.bytes + globalThis.HDRHslSelectionGpu.capacityBytes(hslViewPlan.capacity)
+          - (keptHsl && !keptHsl.inUse && !keptHsl.coverage ? keptHsl.byteSize : 0)
+        : 0;
+      // Locals and the Clarity map were loaded after initial admission.
+      // Do not evict other active work to build an optional view cache.
+      const canBuildHslView = admitHslView && canUseHslView
+        && (!allocator || allocator.usedBytes() + Math.max(0, extraHslBytes) <= allocator.budgetBytes)
+        && (!useNativeCores
+          || hslViewPlan.bands.every(({ read }) => nativeDenoiseCores(read, proxy).every(core => nativeCores.has(coreKey(core)))));
       if (hslCapacity && keptHsl?.coverage && (keptHsl !== hslViewHit || !canUseHslView)) this.detachHslSelection(keptHsl);
       if (foregroundTiles.length) {
         const capacity = canUseHslView && keptHsl === hslViewHit && hslViewHit ? hslViewHit.capacity : hslCapacity;
         hslTileOwner = this.acquireHslSelection(canvas, "tiled", capacity, keepHsl);
       }
       hslTileEngine = hslTileOwner?.engine;
+      if (hslTileOwner?.attached && this.hslCoverageReleaseFence) {
+        await this.hslCoverageReleaseFence;
+        if (!isCurrent()) {
+          cancelled = true;
+          return { rendered: false, refusals: ["superseded while retiring HSL coverage"] };
+        }
+      }
       if (!measureOnly) this.scopeSources.delete(pictureRegion ? this.canvas : canvas);
       this.device.pushErrorScope("validation");
       validationScopeOpen = true;
@@ -5601,6 +5632,10 @@
         // shape. Its scratch and the new coverage must not overlap on device.
         if (hslTileEngine.capacity) {
           await this.waitForSubmittedWork();
+          if (!isCurrent()) {
+            cancelled = true;
+            return { rendered: false, refusals: ["superseded while resizing HSL scratch"] };
+          }
           hslTileEngine.release();
         }
         hslView = this.allocateTiledHslCoverage(hslTileOwner, hslViewPlan);
@@ -5616,6 +5651,14 @@
         const writeOffset = (offset, region) => {
           slots[offset + GPU_PARAMS.HSL_COVERAGE_OFFSET_X] = region.x - hslView.rect.x;
           slots[offset + GPU_PARAMS.HSL_COVERAGE_OFFSET_Y] = region.y - hslView.rect.y;
+          // Zero-valued adjustments are not packed. The remaining channels
+          // still read their own lanes, and the removed lane is warm on return.
+          if (hslViewLanes) {
+            const HSL = globalThis.HDRHSL;
+            hslViewLanes.forEach((lane, i) => {
+              slots[offset + HSL.CHANNEL_BASE + i * HSL.CHANNEL_STRIDE + HSL.SELECTION_LANE_OFFSET] = lane + 1;
+            });
+          }
         };
         foregroundTiles.forEach(tile => writeOffset(planIndexOf.get(tile) * stride / 4, tile.haloRect));
         clarityFrame?.chunks.forEach(({ texels, region }, index) => {
@@ -6061,7 +6104,8 @@
         if (tileSelection && !hslView) hslSelectionPixels += width * height;
         if (hslOverlayAtlas && tileSelection) {
           hslOverlayAtlas.written += hslTileEngine.captureOverlay(encoder, hslOverlayAtlas, tile.rect,
-            hslView?.rect || tile.haloRect, hslOverlay.index, hslOverlay.opacity, tileSelection.view);
+            hslView?.rect || tile.haloRect, (hslView && hslViewLanes?.[hslOverlay.index]) ?? hslOverlay.index,
+            hslOverlay.opacity, tileSelection.view);
         }
         pass(baseView, pipelines.base, noiseView && denoiseActive
           ? bind(sourceView, sourceView, graph.denoiseResolvedTexture.createView())
@@ -6392,6 +6436,7 @@
       if (hslViewBuilt) {
         // Only validated/submitted coverage can be read by another generation.
         hslView.key = hslViewKey;
+        hslView.channels = hslViewChannelKeys;
         const scratch = hslTileEngine.takeScratch();
         this.retireGpuResource(scratch.bytes, scratch.destroy, true);
       }
@@ -7327,6 +7372,10 @@
       let encoder = this.device.createCommandEncoder();
       // Global HSL's selection reads the HSL stage input over the whole frame,
       // and is reused while nothing above HSL changes.
+      if (keepHsl && directHslCapacity && this.hslCoverageReleaseFence) {
+        await this.hslCoverageReleaseFence;
+        if (!currentRender()) return refuse("superseded-while-retiring-hsl-coverage");
+      }
       hslDirectOwner = this.acquireHslSelection(canvas, "direct", directHslCapacity, keepHsl);
       const hslEngine = hslDirectOwner?.engine;
       const hslSelection = this.encodeHslSelection(hslEngine, encoder, pipelines, baseBindGroup, {

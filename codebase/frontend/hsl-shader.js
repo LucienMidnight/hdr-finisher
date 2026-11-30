@@ -1,5 +1,6 @@
 /* HSL in the base pass. Global HSL reads the shared selection; Local HSL stays pointwise. */
 (function(){
+  const { SELECTION_LANE_OFFSET } = globalThis.HDRHSL || require("./hsl-engine.js");
   const wgsl = `
 fn hslLab(rgb: vec3f) -> vec3f {
   let x = vec3f(dot(rgb,vec3f(.4122214708,.5363325363,.0514459929)),dot(rgb,vec3f(.2119034982,.6806995451,.1073969566)),dot(rgb,vec3f(.0883024619,.2817188376,.6299787005)));
@@ -40,15 +41,27 @@ fn applyHsl(input:vec3f,hdr:bool)->vec3f {
  var result=original;
  for(var k=0u;k<count;k++){
   let at=200u+k*140u;
-  var inc=0.0;var exc=0.0;var cv=vec2f(0.0);
-  for(var j=0u;j<u32(p[at+4u]);j++){
-   let ri=at+8u+4u*j;let center=p[ri];let width=p[ri+1u];let feather=p[ri+2u];
-   let weight=1.0-smoothstep(width,width+feather,abs(hslDelta(h,center)));
-   if(p[ri+3u]>0.5){exc=max(exc,weight);}else{inc=max(inc,weight);cv+=weight*vec2f(cos(radians(center)),sin(radians(center)));}
+  var weight = 0.0;
+  if (hslSelectionActive) {
+   let mapped = u32(p[at+${SELECTION_LANE_OFFSET}u]);
+   weight = hslSharedCoverage(select(k, max(1u, mapped) - 1u, mapped != 0u)) * p[at+5u];
+   if (weight == 0.0) { continue; }
   }
-  var weight=inc*(1.0-exc)*smoothstep(.02,.06,C/max(abs(v.x),1e-6))*p[at+5u];
-  if(hslSelectionActive){weight=hslSharedCoverage(k)*p[at+5u];}
-  if(weight==0.0){continue;}
+  // Coverage already includes the pointwise hue tests. Only Uniformity still
+  // needs the original range-centre vector (including outside the seed).
+  var cv=vec2f(0.0);
+  if (!hslSelectionActive || p[at+3u] != 0.0) {
+   var inc=0.0;var exc=0.0;
+   for(var j=0u;j<u32(p[at+4u]);j++){
+    let ri=at+8u+4u*j;let center=p[ri];let width=p[ri+1u];let feather=p[ri+2u];
+    let rangeWeight=1.0-smoothstep(width,width+feather,abs(hslDelta(h,center)));
+    if(p[ri+3u]>0.5){exc=max(exc,rangeWeight);}else{inc=max(inc,rangeWeight);cv+=rangeWeight*vec2f(cos(radians(center)),sin(radians(center)));}
+   }
+   if (!hslSelectionActive) {
+    weight=inc*(1.0-exc)*smoothstep(.02,.06,C/max(abs(v.x),1e-6))*p[at+5u];
+    if(weight==0.0){continue;}
+   }
+  }
   var hueTarget=h;if(length(cv)>1e-5){hueTarget=degrees(atan2(cv.y,cv.x));}
   let angle=radians(h+hslDelta(hueTarget,h)*p[at+3u]/100.0+p[at]);
   let gain=exp2(p[at+2u]/3.0);let chroma=C*(1.0+p[at+1u]/100.0)*gain;

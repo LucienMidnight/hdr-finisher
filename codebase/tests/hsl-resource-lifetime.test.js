@@ -41,7 +41,7 @@ test("a partially allocated HSL working set is released when allocation throws",
 function rendererHarness() {
   const vm = require("node:vm");
   const { frontendSource } = require("./frontend-source.js");
-  const context = vm.createContext({ window: {}, HDRHslSelectionGpu: HslSelectionGpu });
+  const context = vm.createContext({ window: {}, HDRHslSelectionGpu: HslSelectionGpu, GPUTextureUsage });
   for (const file of ["gpu-allocator.js", "mask-request-coordinator.js", "graph-scale.js", "mask-loader.js", "webgpu-shaders.js", "webgpu-preview.js"]) {
     vm.runInContext(frontendSource(file), context);
   }
@@ -125,4 +125,29 @@ test("an idle selection is evictable and rebuilding cannot reuse its destroyed t
   const next = lease(canvas, "direct", 100, 80);
   assert.notEqual(next.engine, idle.engine);
   renderer.finishHslSelection(next);
+});
+
+
+test("view coverage keeps only final lanes after its scratch has actually left the queue", async () => {
+  const { renderer, lease, settle } = rendererHarness();
+  const canvas = {};
+  const owner = lease(canvas, "tiled", 128, 128);
+  const heldScratch = owner.engine.bytes();
+  const plan = { rect: { x: 20, y: 40, width: 512, height: 512 }, capacity: { layers: 1 },
+    bytes: 512 * 512 * 8, format: "rg32float" };
+  renderer.device.createTexture = () => ({ createView() {}, destroy() { this.destroyed = true; } });
+  const coverage = renderer.allocateTiledHslCoverage(owner, plan);
+  coverage.key = "qualified source";
+  assert.equal(renderer.gpuAllocator.usedBytes(), heldScratch + coverage.bytes);
+  const scratch = owner.engine.takeScratch();
+  renderer.retireGpuResource(scratch.bytes, scratch.destroy, true);
+  renderer.finishHslSelection(owner);
+  assert.equal(renderer.gpuAllocator.usedBytes(), heldScratch + coverage.bytes);
+  await settle();
+  assert.equal(renderer.gpuAllocator.usedBytes(), coverage.bytes);
+  assert.equal(coverage.texture.destroyed, undefined);
+  renderer.gpuAllocator.setBudget(0);
+  assert.equal(coverage.texture.destroyed, true);
+  await settle();
+  assert.equal(renderer.gpuAllocator.usedBytes(), 0);
 });

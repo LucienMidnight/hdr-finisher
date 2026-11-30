@@ -126,6 +126,7 @@ const active=r=>Boolean(r?.opacity && r.ranges?.length && (r.hue||r.saturation||
 function applyChannels(rgb,channels){const result=[...rgb];for(const c of channels){if(!active(c.recipe))continue;const v=applyPixel(rgb,c.recipe);for(let i=0;i<3;i++)result[i]+=v[i]-rgb[i];}return result;}
 // Appended parameter block; existing parameter indices never move.
 const PARAM_BASE=198, CHANNEL_BASE=200, CHANNEL_STRIDE=140, MAX_CHANNELS=13;
+const SELECTION_LANE_OFFSET=137; // One-based physical lane for a retained GPU selection.
 function pack(params,settings,enabled=true,local=false){
  const recipes=enabled?(local?(settings?[settings]:[]):settings?.channels?.map(c=>c.recipe)||[]):[];
  const selected=recipes.filter(active);
@@ -135,7 +136,7 @@ function pack(params,settings,enabled=true,local=false){
  return selected.length;
 }
 
-const api={MAX_RANGES,clamp,wrap,delta,smooth,decode,encode,toLab,fromLab,describe,newRecipe,validateRecipe,addSample,rangeWeight,selection,applyPixel,processCPU,sampleNeighborhood,BANDS,bandRange,defaultSettings,active,applyChannels,PARAM_BASE,CHANNEL_BASE,CHANNEL_STRIDE,MAX_CHANNELS,pack};
+const api={MAX_RANGES,clamp,wrap,delta,smooth,decode,encode,toLab,fromLab,describe,newRecipe,validateRecipe,addSample,rangeWeight,selection,applyPixel,processCPU,sampleNeighborhood,BANDS,bandRange,defaultSettings,active,applyChannels,PARAM_BASE,CHANNEL_BASE,CHANNEL_STRIDE,MAX_CHANNELS,SELECTION_LANE_OFFSET,pack};
 globalThis.HDRHSL=api;
 if(typeof module!=="undefined" && module.exports)module.exports=api;
 })();

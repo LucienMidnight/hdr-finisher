@@ -617,12 +617,18 @@ test('bounded HSL coverage survives adjustment edits but not upstream changes or
     assert.equal(built.rendered, true);
     assert.ok(built.metrics.hslCoverageBytes > 0 && built.metrics.hslSelectionPixels > 0);
     assert.equal(built.metrics.hslCoverageHit, false);
+    assert.ok(built.metrics.hslCoveragePeakBytes <= 200_000_000);
     settings.channels[5].recipe.luminance = 1.2;
     settings.channels[6].recipe.opacity = 0.5;
     params[indices.CURVES_ENABLED] = 1;
     const same = await render();
     assert.equal(same.metrics.hslCoverageHit, true);
     assert.equal(same.metrics.hslSelectionPixels, 0);
+    settings.channels[5].recipe.luminance = 0;
+    const crossed = await render();
+    assert.equal(crossed.metrics.hslCoverageHit, true, 'a dropped first lane does not evict the second');
+    settings.channels[5].recipe.luminance = -0.05;
+    assert.equal((await render()).metrics.hslCoverageHit, true, 'crossing zero preserves both coverage lanes');
     params[indices.EXPOSURE] = 1;
     cancel = true;
     assert.equal((await render()).rendered, false);
