@@ -798,7 +798,7 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
   assert.deepEqual([...renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 1992, 2817, 3984]);
   // Only what the Denoise share can keep is prepared; Fit itself always is.
   const small = await build(120e6, levels);
-  assert.deepEqual([...small.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 1992]);
+  assert.deepEqual([...small.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);
   const huge = await build(1e12, [...levels, { width: 9000, height: 6009, longEdge: 9000 }]);
   assert.ok(![...huge.renderer.fineGrainReduced.values()].some(entry => entry.width > 8192), "no level exceeds the texture limit");
   const edited = await build(400e6, levels, renderer => {

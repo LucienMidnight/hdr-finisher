@@ -74,7 +74,7 @@
     clearTimeout(entry.timer);
     pan = null;
     emit("pan_gesture", { lane: entry.lane, outcome, covered: entry.covered, uncovered: entry.uncovered,
-      sharp_ms: ms(entry.sharp - entry.at), duration_ms: ms(performance.now() - entry.at) });
+      sharp_ms: entry.sharp == null ? null : ms(entry.sharp - entry.at), duration_ms: ms(performance.now() - entry.at) });
   }
   function measurePan(entry) {
     if (pan !== entry || !current(entry) || state.zoomMode !== "custom") return;

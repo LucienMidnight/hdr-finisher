@@ -8872,16 +8872,20 @@
       const ownBytes = stripUpload.maxWidth * stripUpload.maxRows * 8 + maxWidth * maxRows * 16 + columns * maxRows * 64
         + proxy.width * proxy.height * 24 + 2 * stripUpload.slots * stripUpload.chunkBytes;
       const spare = extraLevels.length ? Math.min(
-        this.denoiseTileBudget() * 0.75 - this.fineGrainReducedBytes() - proxy.width * proxy.height * 16,
+        this.denoiseTileBudget() - this.fineGrainReducedBytes() - proxy.width * proxy.height * 16,
         (HDRGrainRoute.headroom(this.grainMemorySnapshot()) - ownBytes) * 0.5) : 0;
-      for (const level of extraLevels) {
+      // Smallest first would spend the room on sizes next to Fit. The 35% and
+      // 45-69% zooms come first; anything larger or smaller takes what is left.
+      const largest = extraLevels.toSorted((a, b) => b.width - a.width);
+      for (const level of [largest[1], largest[0], ...largest.slice(2)].filter(Boolean)) {
         const ratios = [height / level.height, width / level.width];
         const reach = Math.ceil(Math.max(1, ...ratios));
         // Its rows near a strip's end must find their support inside the strip.
         if (level.width <= proxy.width || Math.max(level.width, level.height) > textureLimit || 3 * reach + 1 + Math.max(...ratios) > resizeMargin
           || this.fineGrainReduced.has(this.reducedGrainKey({ ...proxy, ...level }, selector))) continue;
         const bytes = level.width * level.height * 16;
-        if (extraBytes + bytes > spare || outputs.length + this.fineGrainReduced.size >= FINE_GRAIN_REDUCED_CACHE_SIZE) break;
+        if (extraBytes + bytes > spare) continue;
+        if (outputs.length + this.fineGrainReduced.size >= FINE_GRAIN_REDUCED_CACHE_SIZE) break;
         extraBytes += bytes;
         outputs.push({ frame: { ...proxy, ...level }, rowRatio: ratios[0], columnRatio: ratios[1], box: reach });
       }
