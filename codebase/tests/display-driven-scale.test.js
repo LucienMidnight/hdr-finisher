@@ -13,7 +13,7 @@ function scaleFixture(width, height, geometry = {}, zoomMode = "fit", zoomPercen
     gpuPreviewEligible: () => true, gradeGrainGpuEnabled: lane => Boolean(state.denoise[lane]?.enabled),
     previewTargetLongEdge: () => Math.max(width, height) });
   vm.runInContext(declarations("requiredProcessingLongEdge", "gradeFitProcessingEdge",
-    "steppedProcessingLongEdge", "reducedGrainZoomEdge", "displayedLongEdge", "cleanGrainZoomPolicy"), context);
+    "steppedProcessingLongEdge", "reducedGrainZoomEdge", "grainZoomEdgeFits", "displayedLongEdge", "cleanGrainZoomPolicy"), context);
   return { edge: () => context.requiredProcessingLongEdge(), state, view, window: context.window };
 }
 

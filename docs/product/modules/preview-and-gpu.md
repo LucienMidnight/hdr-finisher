@@ -63,6 +63,22 @@ before, a measurement made at Fit read the photo without Denoise. Simple
 (Standard) Denoise still measures without Denoise from a Fit view, because its
 noise model belongs to one size.
 
+## November 30: middle zooms prepared with Fit
+
+Clean Grain's cost is cleaning the whole native photo; reducing it to a
+display size is nearly free. The Fit pass therefore also fills the middle-zoom
+sizes (25%, 35% and 45% on the minimum Mac), inside the existing Denoise share
+of the graphics budget. A 70%+ view can still drop them, and its next middle
+zoom prepares them again. An interrupted Fit resumes without them. The reduced
+cache holds up to five sizes instead of three; its byte limit is unchanged.
+Strips now stay inside one row of reconstruction tiles. Measured pictures match
+a level built by its own zoom within 1 of 255.
+
+Straightened and Perspective source tiles no longer rescan the photo's range
+each time, and the reduced-level overshoot bound is computed once per tile.
+The whole-frame working textures behind a peak measurement's Clarity map are
+released as soon as the map is copied.
+
 ## November 26: frontend review validation
 
 588 targeted Node checks pass across 56 GPU, scheduling, controls, mask,

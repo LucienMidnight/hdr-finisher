@@ -1,3 +1,27 @@
+## November 30, 2026 — First Clean Grain zoom and preview peak (MacBook Neo)
+
+A18 Pro, 8 GB, 1408 × 794, GPU lock, 4 GB ceiling, single runs. 42 MP DSC05622 copy
+with the saved grade (Clean Grain, Film, Clarity, Sharpen); wait is action to exact Ready.
+
+| Action | Before (`ffc954e4`) | After |
+| --- | --- | --- |
+| First 35% / 45% zoom, no Perspective | 7.0 / 7.0 s | 1.4 / 1.6 s |
+| First 35% zoom, Perspective -30 | 13.9 s | 1.9 s |
+| First 45% zoom, Perspective -30 | 12.3 s (part-fixed) to 18.5 s (long session) | 3.0 s |
+| First 35% zoom when its level was dropped for a 74% view | - | 5.4 s |
+| Fit Grain preparation, no Perspective | 5.2 s without the zoom levels | 5.6 s with them |
+| Overshoot bound, 2817 px Perspective level | 3.76 s | 0.15 s |
+| Perspective source tile, fixed cost each | about 90 ms | under 1 ms |
+| Graphics memory held at Fit after the peak measurement | 694 MB | 584 MB (both with the zoom levels) |
+
+`grade-heavy-zoom.js`, `DSC00264.ARW`, heavy grade, before → after: 30% 9.9 → 1.2 s; 45%
+11.2 → 2.0 s; 80% 4.8 → 4.2 s; drags equal or faster (80% 1.0, 100% 1.7 pictures/s);
+late 30% / 45% steps 8.1 / 8.8 → 6.6 / 6.7 s; pan mismatch 6 pictures → 0.
+
+Preview against export, 100% HDR centre, p99 luminance: 13.4% → 1.2% (no Perspective),
+13.5% → 1.2% (Perspective). Single stray pixels (28–36%) are unchanged and also present
+with Highlight Compression off.
+
 ## November 30, 2026 — Exact HSL Feather and guided-filter speed
 
 MacBook Neo, A18 Pro, 8 GB, 1408 × 794, disposable Electron under the

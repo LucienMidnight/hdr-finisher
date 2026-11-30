@@ -1619,6 +1619,8 @@ async function renderGpuDraftForView(lane, request) {
         && state.currentView === lane && state.session?.session_id === sessionId
         && state.editRevision === revision && currentWholeFrameKey(lane) === wholeFrameKey
         && !geometryDraftActive() : null,
+    grainZoomLevels: state.activeWorkflow === "grade" && !allowInactive && !request.backgroundUnderlayer
+      && denoiseActive && denoiseMethod === "clean_grain" ? grainZoomLevels : null,
     fineGrainGrade: liveGradeGrainSelected(lane),
     action: request.action,
     originalSource: !denoiseActive

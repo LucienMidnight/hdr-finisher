@@ -91,14 +91,37 @@ function steppedProcessingLongEdge(nativeEdge, displayedEdge) {
 function reducedGrainZoomEdge(nativeEdge, edge) {
   const budget = state.gpuPreview?.configuredGpuBudgetBytes?.();
   if (!(budget > 0) || state.zoomMode !== "custom" || cleanGrainZoomPolicy(state.currentView) !== "reduced") return edge;
-  const { width = 1, height = 1 } = state.session?.source || {};
-  const pixels = level => (level / nativeEdge) ** 2 * width * height;
-  // Half the Denoise share of an otherwise empty budget, at 16 bytes a pixel.
-  const limit = budget * 0.9 * 0.25 / 2;
   let level = edge;
   const fit = gradeFitProcessingEdge();
-  while (pixels(level) * 16 > limit && level > fit) level = Math.max(fit, Math.round(level / Math.SQRT2));
+  while (!grainZoomEdgeFits(level, nativeEdge, budget) && level > fit) level = Math.max(fit, Math.round(level / Math.SQRT2));
   return level;
+}
+
+/** Half the Denoise share of an otherwise empty budget, at 16 bytes a pixel. */
+function grainZoomEdgeFits(level, nativeEdge, budget) {
+  const { width = 1, height = 1 } = state.session?.source || {};
+  return (level / nativeEdge) ** 2 * width * height * 16 <= budget * 0.9 * 0.25 / 2;
+}
+
+/**
+ * The middle-zoom sizes Clean Grain can prepare together with Fit, smallest
+ * first. A size the frame cannot state exactly is left for its own zoom.
+ */
+async function grainZoomLevels() {
+  const budget = state.gpuPreview?.configuredGpuBudgetBytes?.();
+  if (!(budget > 0) || !state.session || state.previewResolutionOverride !== false) return [];
+  const nativeEdge = previewTargetLongEdge("full");
+  const fit = gradeFitProcessingEdge();
+  const edges = [];
+  for (let step = 1; step <= 16; step += 1) {
+    const edge = Math.round(nativeEdge / 2 ** (step / 2));
+    if (edge < fit * 1.2 || edge < 1024) break;
+    if (grainZoomEdgeFits(edge, nativeEdge, budget)) edges.unshift(edge);
+  }
+  if (!geometryTransformIsNeutral()) {
+    await Promise.all(edges.map(edge => ensureGeometryCoordinateMap(edge)));
+  }
+  return edges.map(longEdge => ({ ...gpuFrameSizeAt(longEdge), longEdge })).filter(({ width, height }) => width > 0 && height > 0);
 }
 
 function previewResolutionDimensions(value = state.previewResolution) {

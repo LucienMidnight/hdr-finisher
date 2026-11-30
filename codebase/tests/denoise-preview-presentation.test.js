@@ -126,7 +126,7 @@ function heldSharpFixture() {
     document: { createElement: element }, cleanGrainZoomPolicy: () => null,
     els: { previewCanvas: base, previewDenoiseDetail: detail, previewImage: element(), emptyState: element() },
     geometryDraftActive: () => false, geometryTransformIsNeutral: () => true, gpuPreviewEligible: () => true, nativeDenoiseViewport: () => true,
-    liveGradeGrainSelected: () => state.denoise.hdr.enabled, gradeGrainAction: () => null,
+    liveGradeGrainSelected: () => state.denoise.hdr.enabled, grainZoomLevels: async () => [], gradeGrainAction: () => null,
     gradeGrainGpuPreferred: () => false, gradeSourceIdentity: () => "source", geometrySignature: () => "{}", denoiseNoiseViewActive: () => false,
     gpuLumaMaskOverlayOptions: () => null, projectReferenceWhiteNits: () => 203, requiredProcessingLongEdge: () => 5202,
     gpuFrameSizeAt: () => ({ width: 5202, height: 3464 }), localAdjustments: () => [], localsBypassed: () => true,

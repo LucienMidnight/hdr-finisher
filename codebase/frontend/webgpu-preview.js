@@ -18,7 +18,8 @@
     if (controls.cleanSplotches !== false) return controls.splotchSize === "large" ? CLEAN_GRAIN_LARGE_MARGIN : CLEAN_GRAIN_SMALL_MARGIN;
     return controls.cleanFringes !== false ? CLEAN_GRAIN_FRINGE_MARGIN : 0;
   }
-  const FINE_GRAIN_REDUCED_CACHE_SIZE = 3;
+  // Fit and the three middle zooms, with room for the other rendition's Fit.
+  const FINE_GRAIN_REDUCED_CACHE_SIZE = 5;
   const MICRO_GRAIN_MARGIN = 112;
   const FINE_GRAIN_HDR_NITS_ROUNDING_GUARD = 1 - 2 ** -22;
 
@@ -5206,7 +5207,8 @@
         ? denoiseTileIdentity : null;
       const denoiseHeld = proxy.region || { x: 0, y: 0, width: proxy.width, height: proxy.height };
       const denoiseTileKey = (region) => {
-        if (!denoiseTilePrefix) return null;
+        // A measurement reads each patch once; keeping it would push out the view's own tiles.
+        if (!denoiseTilePrefix || options.analysisPatch) return null;
         const margin = ADAPTIVE_DENOISE_MARGIN + colourMargin;
         const reaches = (start, size, heldStart, heldSize, frameSize) => (
           Math.max(0, start - margin) >= heldStart
@@ -7088,7 +7090,7 @@
       } else if (reduceGrain && !proxy.coreOnly) {
         reducedGrain = await this.ensureFineGrainReduced(proxy, editRevision, currentRender,
           sourceOptions?.tier === "interactive" && !reduceCleanZoom, sourceOptions?.signal, sourceOptions?.action,
-          sourceOptions?.checkpointGrainReduction);
+          sourceOptions?.checkpointGrainReduction, sourceOptions?.grainZoomLevels);
       }
       if (!currentRender()) return refuse("superseded-before-grain-blend");
       if (reduceCleanZoom && cleanGrain?.gpu && !reducedGrain
@@ -8305,7 +8307,7 @@
         && this.fineGrainReduced.has(this.reducedGrainKey(proxy, selector)));
     }
 
-    async ensureFineGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint) {
+    async ensureFineGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint, zoomLevels) {
       if (!this.adaptiveDenoiseFor(proxy)) return null;
       const selector = this.denoiseSourceSelector;
       const grain = selector.cache.grain;
@@ -8353,8 +8355,11 @@
       this.recordStage("fine-grain-reduced-miss", { lane: proxy.lane, width: proxy.width, height: proxy.height });
       if (this.gestureCounters) this.gestureCounters.reducedMisses++;
       globalThis.HDRDiagnostics?.event?.("denoise", "grain_reduced_cache", { hit: false, lane: proxy.lane, long_edge_px: proxy.longEdge }, action);
-      const work = this.resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action,
-        { checkpointKey, canCheckpoint, controls, device, resourceGeneration });
+      const work = (async () => {
+        const levels = clean && zoomLevels ? await zoomLevels().catch(() => []) : [];
+        return this.resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action,
+          { checkpointKey, canCheckpoint, controls, device, resourceGeneration, levels });
+      })();
       flights.set(key, work);
       try { return await work; }
       finally { if (flights.get(key) === work) flights.delete(key); }
@@ -8803,7 +8808,7 @@
 
     async resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action,
       { checkpointKey, canCheckpoint, controls = selector.controls, device = this.device,
-        resourceGeneration = this.resourceGeneration } = {}) {
+        resourceGeneration = this.resourceGeneration, levels = [] } = {}) {
       const start = performance.now();
       const clean = Boolean(cleanGrainMargin(controls));
       const micro = selector.cache.grain.micro;
@@ -8828,13 +8833,36 @@
         if (nativeExtent(preferred, ratio, extent) <= limit) return Math.min(output, preferred);
         return Math.min(output, Math.max(1, Math.floor((limit - sourceReach) / ratio)));
       };
-      const stride = workCount(rowRatio, height, proxy.height,
-        Math.max(1, Math.floor(ADAPTIVE_DENOISE_TILE / rowRatio)), workEdge - 2 * margin);
+      // A strip must stay inside one row of reconstruction tiles, resampling
+      // reach included: a few rows more costs a second row of nearly all margin.
+      const stride = workCount(rowRatio, height, proxy.height, Math.max(1,
+        Math.floor((ADAPTIVE_DENOISE_TILE - (micro ? 0 : sourceReach)) / rowRatio)), workEdge - 2 * margin);
       const fullWidth = width <= Math.min(workEdge, sourceTransport().SOURCE_TILE_REQUEST_EDGE);
       const columns = workCount(columnRatio, width, proxy.width, proxy.width,
-        fullWidth ? workEdge : Math.min(4096, workEdge - 2 * margin));
+        fullWidth && micro ? workEdge : Math.min(4096, workEdge - 2 * margin));
       const maxRows = nativeExtent(stride, rowRatio, height);
       const maxWidth = nativeExtent(columns, columnRatio, width);
+      // The native reconstruction is nearly all of the cost, and the middle
+      // zooms reduce the same one. Fill them here too while memory allows, so
+      // the first zoom does not reconstruct the whole photo again.
+      const resumed = Boolean(checkpointKey && this.fineGrainReduced.has(checkpointKey));
+      const outputs = [{ frame: proxy, rowRatio, columnRatio, box }];
+      let extraBytes = 0;
+      const spare = Math.min(this.denoiseTileBudget() * 0.75 - this.fineGrainReducedBytes() - proxy.width * proxy.height * 16,
+        HDRGrainRoute.headroom(this.grainMemorySnapshot()) * 0.5);
+      for (const level of micro || resumed ? [] : levels) {
+        const ratios = [height / level.height, width / level.width];
+        const reach = Math.ceil(Math.max(1, ...ratios));
+        // Its rows near a strip's end must find their support inside the strip.
+        if (level.width <= proxy.width || 3 * reach + 1 + Math.max(...ratios) > resizeMargin
+          || this.fineGrainReduced.has(this.reducedGrainKey({ ...proxy, ...level }, selector))) continue;
+        const bytes = level.width * level.height * 16;
+        if (extraBytes + bytes > spare || outputs.length + this.fineGrainReduced.size >= FINE_GRAIN_REDUCED_CACHE_SIZE) break;
+        extraBytes += bytes;
+        outputs.push({ frame: { ...proxy, ...level }, rowRatio: ratios[0], columnRatio: ratios[1], box: reach });
+      }
+      const scratchColumns = Math.max(...outputs.map(o => Math.min(o.frame.width, Math.ceil(columns * columnRatio / o.columnRatio) + 1)));
+      const scratchRows = Math.max(...outputs.map(o => Math.min(o.frame.height, Math.ceil(stride * rowRatio / o.rowRatio) + 1)));
       const stripUpload = fineGrainStripUpload(device, Math.min(width, maxWidth + 2 * margin), Math.min(height, maxRows + 2 * margin));
       if (Math.max(proxy.width, proxy.height, stripUpload.maxWidth, stripUpload.maxRows) > textureLimit
           || Math.max(columns, maxRows, stride) > dispatchEdge) {
@@ -8850,8 +8878,8 @@
       const reservation = await this.reserveFineGrain("fine-grain-resize", {
         sourceStrip: micro ? 0 : stripUpload.maxWidth * stripUpload.maxRows * 8,
         filteredStrip: maxWidth * maxRows * (clean ? 16 : 8),
-        resizeScratch: columns * (maxRows * 48 + (clean ? stride * 16 : 0)),
-        reducedPicture: proxy.width * proxy.height * (clean ? 24 : 8),
+        resizeScratch: scratchColumns * (maxRows * 48 + (clean ? scratchRows * 16 : 0)),
+        reducedPicture: proxy.width * proxy.height * (clean ? 24 : 8) + extraBytes,
         uploadAndResponses: micro ? (microRequest.width + microGpu.BAYER_PADDING) * (microRequest.height + microGpu.BAYER_PADDING) * 6
           : 2 * stripUpload.slots * stripUpload.chunkBytes,
       }, action);
@@ -8859,7 +8887,7 @@
       const sizes = adaptiveResolveOptions(controls);
       const owned = [];
       const own = resource => { owned.push(resource); return resource; };
-      const scratch = (label, rows = maxRows) => own(device.createTexture({ label, size: [columns, rows], format: "rgba32float",
+      const scratch = (label, rows = maxRows) => own(device.createTexture({ label, size: [scratchColumns, rows], format: "rgba32float",
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING }));
       const packed = (width, height, label) => ({
         width, height, byteSize: width * height * 16, cleanGrainDelta: true,
@@ -8871,9 +8899,9 @@
       };
       const inFlight = [];
 
-      const outputEntry = result => ({ ...result, sessionId: proxy.sessionId, geometrySignature: proxy.geometrySignature,
+      const outputEntry = (result, frame = proxy) => ({ ...result, sessionId: proxy.sessionId, geometrySignature: proxy.geometrySignature,
         sourceLanes: new Set([proxy.lane]),
-        sourceFrame: { width: proxy.width, height: proxy.height, workingSpace: proxy.workingSpace, longEdge: proxy.longEdge } });
+        sourceFrame: { width: frame.width, height: frame.height, workingSpace: proxy.workingSpace, longEdge: frame.longEdge } });
       let result, nextChunk = 0;
       try {
         assertCurrent();
@@ -8891,14 +8919,20 @@
         const makePicture = clean ? packed : this.createDenoiseTexture.bind(this);
         result ||= makePicture(proxy.width, proxy.height, "grain-reduced");
         own(result.texture);
+        for (const output of outputs) {
+          output.result = output.frame === proxy ? result : makePicture(output.frame.width, output.frame.height, "grain-reduced-level");
+          if (output.result !== result) own(output.result.texture);
+        }
         const native = makePicture(maxWidth, maxRows, "grain-resize-strip");
         own(native.texture);
         const [samples, low, high] = ["lanczos", "low", "high"].map(name => scratch(`fine-grain-resize-${name}`));
-        const baseStrip = clean ? scratch("clean-grain-resize-base", stride) : null;
+        const baseStrip = clean ? scratch("clean-grain-resize-base", scratchRows) : null;
         const newParams = () => own(device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
-        const params = newParams();
-        const deltaParams = clean ? newParams() : null;
-        const encode = (encoder, pipeline, bindings, cols, rows, uniforms = params) => {
+        for (const output of outputs) {
+          output.params = newParams();
+          output.deltaParams = clean ? newParams() : null;
+        }
+        const encode = (encoder, pipeline, bindings, cols, rows, uniforms) => {
           const pass = encoder.beginComputePass();
           pass.setPipeline(pipeline);
           pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
@@ -8995,19 +9029,34 @@
               try {
                 const encoder = device.createCommandEncoder();
                 if (source) encoded = this.encodeAdaptiveDenoise(encoder, selector, weights, sizes, target, native, target, source);
-                const dimensions = [width, height, proxy.width, proxy.height, y, target.height, row, count, box];
-                const uniforms = delta => new Float32Array([...dimensions, delta, column, cols, x, 0, 0, 0]);
-                device.queue.writeBuffer(params, 0, uniforms(0));
-                const horizontalBindings = [[clean ? 8 : 1, native.texture], [4, samples], [5, low], [6, high]];
-                const verticalBindings = [[1, samples], [2, low], [3, high]];
-                encode(encoder, horizontal, horizontalBindings, cols, target.height);
-                if (clean) {
-                  // Limit RGB and colour correction independently, then apply the live strength.
-                  encode(encoder, baseVertical, [...verticalBindings, [9, baseStrip]], cols, count);
-                  device.queue.writeBuffer(deltaParams, 0, uniforms(1));
-                  encode(encoder, horizontal, horizontalBindings, cols, target.height, deltaParams);
+                // Every output divides the photo at this chunk's own edges, so
+                // neighbouring chunks meet without a gap or an overlap.
+                const span = (from, amount, ratio, total, outputRatio, outputTotal) => {
+                  const cut = at => at >= total ? outputTotal : Math.min(outputTotal, Math.ceil(at * ratio / outputRatio - 1e-9));
+                  return [cut(from), cut(from + amount) - cut(from)];
+                };
+                for (const output of outputs) {
+                  const { frame } = output;
+                  const [firstRow, rowCount] = frame === proxy ? [row, count]
+                    : span(row, count, rowRatio, proxy.height, output.rowRatio, frame.height);
+                  const [firstColumn, columnCount] = frame === proxy ? [column, cols]
+                    : span(column, cols, columnRatio, proxy.width, output.columnRatio, frame.width);
+                  if (!rowCount || !columnCount) continue;
+                  const uniforms = delta => new Float32Array([width, height, frame.width, frame.height, y, target.height,
+                    firstRow, rowCount, output.box, delta, firstColumn, columnCount, x, 0, 0, 0]);
+                  device.queue.writeBuffer(output.params, 0, uniforms(0));
+                  const horizontalBindings = [[clean ? 8 : 1, native.texture], [4, samples], [5, low], [6, high]];
+                  const verticalBindings = [[1, samples], [2, low], [3, high]];
+                  encode(encoder, horizontal, horizontalBindings, columnCount, target.height, output.params);
+                  if (clean) {
+                    // Limit RGB and colour correction independently, then apply the live strength.
+                    encode(encoder, baseVertical, [...verticalBindings, [9, baseStrip]], columnCount, rowCount, output.params);
+                    device.queue.writeBuffer(output.deltaParams, 0, uniforms(1));
+                    encode(encoder, horizontal, horizontalBindings, columnCount, target.height, output.deltaParams);
+                  }
+                  encode(encoder, vertical, [...verticalBindings, [7, output.result.texture], ...(clean ? [[10, baseStrip]] : [])],
+                    columnCount, rowCount, output.params);
                 }
-                encode(encoder, vertical, [...verticalBindings, [7, result.texture], ...(clean ? [[10, baseStrip]] : [])], cols, count);
                 device.queue.submit([encoder.finish()]);
                 // Start fetching or preparing the next rectangle while
                 // this one reduces. Queue order protects the shared strip,
@@ -9064,6 +9113,17 @@
           };
         }
         owned.shift();
+        for (const { frame, result: extra } of outputs.slice(1)) {
+          const level = outputEntry(extra, frame);
+          const levelKey = this.reducedGrainKey(frame, selector);
+          if (this.fineGrainReduced.has(levelKey) || this.fineGrainReduced.size >= FINE_GRAIN_REDUCED_CACHE_SIZE
+            || this.fineGrainReducedBytes() + level.byteSize > budget) continue;
+          level.allocatorEntry = this.gpuAllocator?.register({ kind: "fine-grain-reduced", key: levelKey, bytes: level.byteSize,
+            evict: () => this.releaseFineGrainReduced(levelKey) });
+          this.fineGrainReduced.set(levelKey, level);
+          owned.splice(owned.indexOf(extra.texture), 1);
+          this.recordStage("fine-grain-reduced-level", { lane: proxy.lane, longEdge: frame.longEdge });
+        }
         this.recordStage(micro ? "micro-grain-fit-exact" : "fine-grain-reduced", { durationMs: performance.now() - start, width, height });
         if (action && !micro) globalThis.HDRDiagnostics?.event?.("denoise", "grain_reduced_work", {
           lane: proxy.lane, long_edge_px: proxy.longEdge, duration_ms: performance.now() - start,
@@ -12982,6 +13042,18 @@
       return texture;
     }
 
+    releaseAnalysisIntermediate() {
+      const canvas = this.editingAnalysisCanvas;
+      const intermediate = canvas && this.intermediates.get(canvas);
+      if (!intermediate) return;
+      this.releaseHslSelectionCanvas(canvas);
+      this.scopeSources.delete(canvas);
+      this.intermediates.delete(canvas);
+      const bytes = Object.values(intermediate).reduce((sum, texture) =>
+        sum + (texture?.format === "rgba16float" ? texture.width * texture.height * 8 : 0), intermediate.compositeParamBuffer?.size || 0);
+      this.retireGpuResource(bytes, () => this.destroyIntermediate(intermediate));
+    }
+
     releaseClaritySurround(surround) {
       if (!surround) return;
       for (const entry of [surround.global, ...surround.locals.values()]) {
@@ -13037,6 +13109,9 @@
         const rendered = await this.renderTo(this.editingAnalysisCanvas, sessionId, lane, reduced, curveSampler, 1600, locals,
           revision, null, white, sourceSize, { isCurrent: anyCurrent, measureOnly: true, captureClarity: surround,
             signal: options.signal, cancelCoarseFetches: Boolean(options.signal) });
+        // The maps are copies. The whole-frame working textures behind them
+        // would crowd the view's own Denoise tiles out of the budget.
+        this.releaseAnalysisIntermediate();
         if (!rendered?.width || !surround.frameWidth || !anyCurrent() || surround.generation !== this.resourceGeneration) {
           this.releaseClaritySurround(surround);
           return null;

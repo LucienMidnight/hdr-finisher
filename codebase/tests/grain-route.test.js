@@ -752,6 +752,56 @@ test("memory retired by an admission estimate is free before the render it admit
   assert.equal(renderer.deferredDestroy.length, 1);
 });
 
+test("Fit's native pass also fills the middle zooms, every pixel once, within the Denoise share", async () => {
+  const regionWidth = 7968, regionHeight = 5320;
+  const resource = label => ({ label, createView() { return this; }, destroy() { this.destroyed = true; } });
+  const pass = { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} };
+  const context = vm.createContext({ window: { HDRSourceTransport: { SOURCE_TILE_REQUEST_EDGE: 8192, clearCapacityRefusals() {} } }, performance,
+    DOMException, AbortSignal, GPUTextureUsage: {}, GPUBufferUsage: {} });
+  for (const name of ["webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const build = async (budget, levels) => {
+    const renderer = new context.window.HDRWebGPUPreview(null);
+    renderer.resetSession("photo");
+    const blocks = new Map(), heights = [];
+    renderer.device = {
+      limits: { maxTextureDimension2D: 8192, maxComputeWorkgroupsPerDimension: 65535, maxBufferSize: 268435456 },
+      createTexture: desc => resource(desc.label), createBuffer: () => resource("buffer"), createBindGroup() {},
+      queue: { submit() {}, onSubmittedWorkDone: async () => {}, writeBuffer(_buffer, _offset, v) {
+        if (v[9]) return;
+        const key = `${v[2]}x${v[3]}`;
+        blocks.set(key, [...(blocks.get(key) || []), { y: v[6], h: v[7], x: v[10], w: v[11] }]);
+      } },
+      createCommandEncoder: () => ({ beginComputePass: () => pass, finish() {} }), pushErrorScope() {}, popErrorScope: async () => null,
+    };
+    Object.assign(renderer, {
+      ensureFineGrainResizePipelines: async () => [1, 2, 3].map(() => ({ getBindGroupLayout() {} })),
+      reserveFineGrain: async () => null, releaseFineGrainStrip: async () => {}, denoiseTileBudget: () => budget,
+      adaptiveDenoiseFor: () => true, recordStage() {}, grainMemorySnapshot: () => ({ reservation_limit_bytes: 1e12, resident_bytes: 0, allocator_bytes: 0 }),
+      loadProxyRegion: async (...args) => ({ width: regionWidth, height: regionHeight, region: args[7] }),
+      encodeAdaptiveDenoise: (_encoder, _selector, _weights, _sizes, region) => { heights.push(region.height); return { paramBuffer: resource("p") }; },
+    });
+    renderer.denoiseSourceSelector = { controls: { method: "clean_grain" },
+      cache: { grain: { gpu: true, width: regionWidth, height: regionHeight, nativeEdge: regionWidth, fitKey: "fit" } } };
+    const proxy = { width: 1285, height: 858, longEdge: 1285, sessionId: "photo", lane: "hdr", geometrySignature: "{}" };
+    await renderer.ensureFineGrainReduced(proxy, 4, () => true, false, undefined, undefined, null, async () => levels);
+    return { renderer, blocks, heights, proxy };
+  };
+  const levels = [[1992, 1330], [2817, 1881], [3984, 2660]].map(([width, height]) => ({ width, height, longEdge: width }));
+  const { renderer, blocks, heights, proxy } = await build(400e6, levels);
+  assert.ok(Math.max(...heights) <= 512, "no strip spills into a second row of reconstruction tiles");
+  for (const { width, height } of [proxy, ...levels]) {
+    const rects = blocks.get(`${width}x${height}`);
+    assert.equal(rects.reduce((sum, r) => sum + r.w * r.h, 0), width * height, `${width}: no gap or overlap`);
+    assert.ok(rects.every(r => r.x >= 0 && r.y >= 0 && r.x + r.w <= width && r.y + r.h <= height));
+  }
+  assert.deepEqual([...renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 1992, 2817, 3984]);
+  // Only what the Denoise share can keep is prepared; Fit itself always is.
+  const small = await build(120e6, levels);
+  assert.deepEqual([...small.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 1992]);
+  const failing = await build(400e6, Promise.reject(new Error("no size")));
+  assert.deepEqual([...failing.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge), [1285]);
+});
+
 test("an interrupted Fit reduction resumes only unfinished strips and publishes after the last completes", async () => {
   const strips = [], destroyed = [], stages = [];
   const regionWidth = 2048, regionHeight = 3072;
