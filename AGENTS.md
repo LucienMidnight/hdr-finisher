@@ -656,6 +656,10 @@ menu wording, size label and Library toolbar; workflow tab font only).
 - `docs/technical/briefs/film-fast-look-2026-11-28.md`: approved fast Film
   Look (consistent Grain and compact Mist, same in preview and export) on
   branch `film-fast-look`; Steve reviews crops before merge.
+- `docs/technical/research/demosaic-lens-resampler-2026-11-30/report.md`:
+  Phase 0 research on lens-correction bilinear grid/worm artifacts, Bayer
+  signed AHD vs RCD/LMMSE, Fuji X-Trans Markesteijn, Denoise coupling and
+  the phased v1 plan.
 - `docs/technical/research/film-speed-2026-11-28/`: Film Look speed research
   (Sol measured pass costs, Neon design survey, Mist PSF scripts) behind the
   approved fast Film plan.
