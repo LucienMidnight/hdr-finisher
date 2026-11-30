@@ -2278,7 +2278,7 @@ Checks neutral, global and local HSL selection delivery in one isolated app sess
 
 #### `tests/hsl-selection-engine.js`
 
-Shared Light colour selection: real GPU against CPU coverage at full and reduced scale, halo tile equals the whole frame, fringe/neutral rejection, Global/Local equality and preparation reuse. Launches the native Electron shell with a disposable profile to check window or renderer behaviour. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Shared Light colour selection: real GPU against CPU coverage and tile seams, Feather reaches adjacent neutrals, Show selection reads applied coverage, and Global/Local preparation stays reusable. Launches the native Electron shell with a disposable profile to check window or renderer behaviour. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.560.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3367,7 +3367,7 @@ Checks neutral, global and local HSL selection delivery in one isolated app sess
 
 #### `tests/hsl-selection-engine.js`
 
-Shared Light colour selection: real GPU against CPU coverage at full and reduced scale, halo tile equals the whole frame, fringe/neutral rejection, Global/Local equality and preparation reuse. Launches the native Electron shell with a disposable profile to check window or renderer behaviour. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Shared Light colour selection: real GPU against CPU coverage and tile seams, Feather reaches adjacent neutrals, Show selection reads applied coverage, and Global/Local preparation stays reusable. Launches the native Electron shell with a disposable profile to check window or renderer behaviour. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.560.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

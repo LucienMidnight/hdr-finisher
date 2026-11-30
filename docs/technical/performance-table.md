@@ -1,3 +1,25 @@
+## November 30, 2026 — Exact HSL Feather and guided-filter speed
+
+MacBook Neo, A18 Pro, 8 GB, 1408 × 794, disposable Electron under the
+GPU lock. Same 42 MP test copy with Clean Grain, Film Look, Clarity 42 and
+Sharpen 164/radius 2.65, blue HSL Feather 64, Show selection off. Before is
+`80831b9b`; after is this workgroup change. Some after samples overlapped
+the fast-check suite, so these are observed ranges, not a hard speed limit.
+
+| Action | Before | After |
+| --- | --- | --- |
+| 74% Luminance edits | 14.42–21.22 s (two edits) | 5.55–8.28 s (two edits) |
+| 74% drag | No picture while dragging in the original session | First exact native picture at 3.82 and 3.99 s in two 6.4 s drags; latest edit settles 6.48–7.02 s after release |
+| 100% drag | No picture while dragging in the original session | First exact native picture at 2.16 and 2.19 s; two frames per drag; release settles in 3.11–3.24 s |
+| Fit drag | About 120 ms per picture | About 110–125 ms per picture over two runs on the same grade |
+| 35% Exposure | 1.29–1.68 s in the memory-fix replay | 0.87–0.99 s (three edits), with no refusal |
+
+A comparable 74% Luminance edit still processes 71.2 million selection
+pixels in 36 foreground tiles and 28 Clarity chunks. Longer samples can
+include another viewport pass. The time saved here is less work per
+pixel, not fewer tiles, sample quality or new retained coverage. Sharing
+selection across tiles and Clarity chunks is the remaining opportunity.
+
 ## November 30, 2026 — HSL scratch lifetime and zoom replay
 
 MacBook Neo, A18 Pro, 8 GB, 1408 × 794, shared GPU lock, disposable

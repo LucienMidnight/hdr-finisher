@@ -73,6 +73,10 @@ skips shaping entirely.
 Reach increases by ceil(abs(edge)*scale)+ceil(2*edge_feather*scale); the tile
 planner and hue-band overlap include it. GPU passes reuse coefficient A/B
 once refinement has consumed them; allocation formulas stay unchanged.
+Guided GPU passes share their source neighbourhood within an 8×8 workgroup
+and keep the original summation order. Feather reuses symmetric Gaussian
+weights and the overlapping samples along each axis. This does not alter
+the CPU reference kernel or tile reach.
 The packed HSL channel stride is 140 floats, retaining all 32 ranges;
 slots 6/7 hold Edge/Feather and slot 136 holds detail. Selection preparation
 and its cache key stay independent of all three controls.

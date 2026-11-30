@@ -33,6 +33,15 @@ grade or a pan onto unrefined tiles cannot borrow Ready from an accepted
 render. Idle recovery asks for missing detail without toggling a control.
 See the performance table for the same-Mac replay and the Fit time still open.
 
+HSL's guided selection and spatial Feather now share neighbouring samples
+inside each GPU workgroup instead of rereading them for every pixel. Feather
+uses the same Gaussian reach and normalized coefficients, computes its
+kernel once per dispatch, and skips Grow/Shrink and inactive lanes when it
+can. There is no new rendering approximation or retained selection texture.
+Exact 74–100% drag frames now arrive on the minimum Mac with the heavy test
+grade. The under-three-second settle target remains open because the same
+selection is still built separately for every Clarity chunk and output tile.
+
 ## November 26: frontend review validation
 
 588 targeted Node checks pass across 56 GPU, scheduling, controls, mask,

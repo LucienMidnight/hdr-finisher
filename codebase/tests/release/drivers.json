@@ -1864,11 +1864,11 @@
         "masks"
       ],
       "tier": "area",
-      "protects": "Shared Light colour selection: real GPU against CPU coverage at full and reduced scale, halo tile equals the whole frame, fringe/neutral rejection, Global/Local equality and preparation reuse.",
+      "protects": "Shared Light colour selection: real GPU against CPU coverage and tile seams, Feather reaches adjacent neutrals, Show selection reads applied coverage, and Global/Local preparation stays reusable.",
       "launch": {
         "method": "native"
       },
-      "brief": "Shared Light colour selection: real GPU against CPU coverage at full and reduced scale, halo tile equals the whole frame, fringe/neutral rejection, Global/Local equality and preparation reuse. Launches the native Electron shell with a disposable profile to check window or renderer behaviour. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Shared Light colour selection: real GPU against CPU coverage and tile seams, Feather reaches adjacent neutrals, Show selection reads applied coverage, and Global/Local preparation stays reusable. Launches the native Electron shell with a disposable profile to check window or renderer behaviour. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null
