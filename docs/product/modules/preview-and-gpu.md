@@ -19,6 +19,20 @@ memory pressure. An encoder keeps an exclusive lease until it submits or
 stops, and detaching the textures stays charged until the GPU is done.
 The Direct and Tiled estimates now include the coarse grids as well.
 
+## November 30: visible Grade detail and Perspective Apply
+
+Keep the mounted photo navigable while Perspective Apply prepares the exact
+Denoise result. The retained draft is pending, never a completed Apply.
+Clean Grain Fit reductions can resume completed strips after a zoom only
+for the same source, geometry, controls and edit. Their partial textures
+count against the existing cache allowance and cannot be displayed.
+
+The viewer reports Ready only when the mounted Grade picture has the
+requested detail across the visible area. A hidden sharp patch, a stale
+grade or a pan onto unrefined tiles cannot borrow Ready from an accepted
+render. Idle recovery asks for missing detail without toggling a control.
+See the performance table for the same-Mac replay and the Fit time still open.
+
 ## November 26: frontend review validation
 
 588 targeted Node checks pass across 56 GPU, scheduling, controls, mask,

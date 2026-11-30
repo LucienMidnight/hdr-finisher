@@ -548,7 +548,8 @@ for (const method of ["standard", "clean_grain"]) {
     assert.equal(await context.renderGpuDraftInner("hdr", { longEdge: 5202, viewport: previous }), true);
     assert.equal(underlayerDraws, 1);
     assert.deepEqual(detailBeforeReplacement, { target: detail, region: previous, width: previous.width, hidden: false });
-    const { gradeKey, lane: drawnLane, ...bounds } = canvas.hdrFrameRegion;
+    const { gradeKey, lane: drawnLane, processingEdge, ...bounds } = canvas.hdrFrameRegion;
+    assert.equal(processingEdge, 5202);
     assert.equal(drawnLane, "hdr");
     assert.equal(gradeKey, context.currentWholeFrameKey("hdr"));
     assert.deepEqual({ ...bounds }, next);

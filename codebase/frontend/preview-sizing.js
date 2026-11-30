@@ -206,7 +206,10 @@ function noteViewerPan() {
   syncSharpPatchVisibility(lane);
   const covered = !region || (sharpPatchCoversViewport(region)
     && !(els.previewCanvas.hdrSharpDetail?.element || els.previewDenoiseDetail)?.hidden);
-  if (moved) window.HDRGradeGesture?.pan(Boolean(adopted || covered));
+  if (moved) {
+    if (region || els.previewCanvas.hdrMissingPreviewTiles) renderViewerStatus();
+    window.HDRGradeGesture?.pan(Boolean(adopted || covered));
+  }
   if (adopted) {
     state.renderCoordinator?.cancelPan(lane);
     return true;

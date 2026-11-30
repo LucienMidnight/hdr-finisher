@@ -310,7 +310,7 @@ function closePerspectiveMode(commit, { saved = false } = {}) {
   const mountedDraft = state.perspectiveDraftFrame;
   const cpuDraftMounted = Boolean(state.perspectivePreviewUrl && els.previewImage.src === state.perspectivePreviewUrl);
   clearPerspectiveGpuDraft();
-  if (commit && mountedDraft?.signature === geometrySignature()) {
+  if (commit && mountedDraft && els.previewCanvas.style.display !== "none") {
     // The swap still displays this draft, even though its source texture was
     // freed. Keep its dimensions so zoom/pan can move it until the exact
     // denoised replacement arrives. It never completes the Apply operation.
@@ -649,7 +649,8 @@ function finishPerspectivePresentation() {
   if (!operation || operation.saving || !operation.signature || state.perspectiveMode
     || operation.sessionId !== state.session?.session_id || operation.signature !== geometrySignature()) return;
   if (accepted?.lane === state.currentView && accepted.geometrySignature === operation.signature
-    && accepted.generation === state.previewGeneration[state.currentView] && accepted.exact) {
+    && accepted.generation === state.previewGeneration[state.currentView] && accepted.exact
+    && presentationCoversView(state.currentView, accepted)) {
     state.perspectiveApplyOperation = null;
     setPerspectiveStatus("Perspective applied.", "applied");
   }
@@ -697,6 +698,7 @@ async function renderPerspectiveGpuDraft() {
     els.previewCanvas.style.display = "block";
     clearDenoiseDetail();
     els.previewCanvas.hdrWholeFrame = null;
+    els.previewCanvas.hdrMissingPreviewTiles = null;
     els.emptyState.style.display = "none";
     setGpuSurfaceHdr(lane, result.hdr);
     setZoomMode(state.zoomMode);

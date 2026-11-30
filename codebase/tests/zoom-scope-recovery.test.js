@@ -41,6 +41,7 @@ function fixture() {
     PREVIEW_WATCHDOG_MAX_REARMS: 20,
     PREVIEW_WATCHDOG_INTERVAL_MS: 1000,
     viewerState: () => ({ status: "updating" }),
+    presentationCoversView: () => true,
     window: {
       clearTimeout: (id) => timers.delete(id),
       setInterval(fn) { c.watchdogTick = fn; return 1; },

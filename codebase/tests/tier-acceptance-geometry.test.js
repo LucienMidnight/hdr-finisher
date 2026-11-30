@@ -50,7 +50,7 @@ function shell({ previewResolution = "4096" } = {}) {
     renderReadouts() {},
     refreshScopesAfterPresentation() {},
     scheduleNavigationThumbnail() {},
-    renderViewerStatus() {},
+    renderViewerStatus() {}, presentationCoversView: () => true,
     gpuPreviewEligible: () => true,
   });
   vm.runInContext(

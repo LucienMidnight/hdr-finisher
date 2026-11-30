@@ -342,7 +342,8 @@ async function settlePreviewFrame(lane, task, action) {
     && state.acceptedPresentation.exact
     && state.acceptedPresentation.generation === state.previewGeneration[lane]
     && state.acceptedPresentation.geometrySignature === geometrySignature()
-    && state.acceptedPresentation.processedLongEdge === refinementProxyLongEdge()) {
+    && state.acceptedPresentation.processedLongEdge === refinementProxyLongEdge()
+    && presentationCoversView(lane, state.acceptedPresentation)) {
     // Keeping the exact drag frame emits no new presentation event. Now
     // that the edit is synced, wake its pending Peak Fit measurement.
     wakePendingHighlightAnchor(lane);
@@ -962,6 +963,7 @@ function applyRawPreview(frame) {
   canvas.width = frame.width;
   canvas.height = frame.height;
   canvas.hdrWholeFrame = null;
+  canvas.hdrMissingPreviewTiles = null;
   context.putImageData(new ImageData(frame.raw, frame.width, frame.height), 0, 0);
   els.previewImage.style.display = "none";
   canvas.style.display = "block";
@@ -1638,7 +1640,7 @@ async function renderGpuDraftForView(lane, request) {
         return;
       }
       if (canvas.hdrCpuMicroRegion && !retainedDetail) clearDenoiseDetail();
-      if (region) region = { ...region, gradeKey: wholeFrameKey, lane };
+      if (region) region = { ...region, gradeKey: wholeFrameKey, processingEdge: longEdge, lane };
       if (sharpLayer && region) {
         sharpLayer.longEdge = longEdge;
         sharpLayer.presentation = null;
@@ -1704,6 +1706,7 @@ async function renderGpuDraftForView(lane, request) {
       && (generation === state.previewGeneration[lane]
         || (request.interactiveSnapshot && state.previewScheduler?.interacting))
       && requestedGeometrySignature === geometrySignature()
+      && (!denoiseActive || request.interactiveSnapshot || wholeFrameKey === currentWholeFrameKey(lane, generation))
       && (allowInactive || lane === state.currentView)
       // A softer drag frame is never shown after release. One still on
       // the GPU when the pointer lifts is dropped before it reaches the
@@ -2016,6 +2019,7 @@ async function resolveGpuViewport(longEdge, measuredViewport, { remeasure, inclu
 function clearPreviewImage() {
   clearDenoiseDetail();
   els.previewCanvas.hdrWholeFrame = null;
+  els.previewCanvas.hdrMissingPreviewTiles = null;
   els.previewImage.onload = null;
   els.previewImage.onerror = null;
   els.previewImage.removeAttribute("src");

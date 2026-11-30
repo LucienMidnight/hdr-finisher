@@ -93,6 +93,7 @@ function holdZoomForWholePicture(intent) {
   state.previewScheduler?.cancel({ keepInteraction: true });
   state.renderCoordinator?.cancelLane(lane, "zoom-needs-whole-picture", { detach: true });
   const task = heldZoom = { lane, sessionId, intent };
+  renderViewerStatus();
   window.HDRGradeGesture?.zoomHold();
   // The old layout is still mounted. Only the latest intent is replayed.
   window.setTimeout(async () => {
@@ -135,6 +136,7 @@ function holdZoomForWholePicture(intent) {
       if (inSession()) console.warn("Could not refresh the whole Grade picture for zoom", error);
     } finally {
       if (heldZoom === task) heldZoom = null;
+      if (state.session?.session_id === sessionId && state.currentView === lane) renderViewerStatus();
     }
   }, 0);
   return true;
@@ -457,7 +459,8 @@ function scheduleZoomScopeRefresh({ sessionId, lane, generation, signature, targ
     }
     const accepted = state.acceptedPresentation;
     const currentPicture = scopePresentationMatches(accepted, lane);
-    const exact = currentPicture && accepted.exact && accepted.processedLongEdge === target;
+    const exact = currentPicture && accepted.exact && accepted.processedLongEdge === target
+      && presentationCoversView(lane, accepted);
     const lowerPicture = currentPicture && accepted.processedLongEdge > 0
       && accepted.processedLongEdge < target;
     const recoveringScope = currentPicture && scopeWaitingForWholePicture(lane);
@@ -539,9 +542,13 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
     try {
       const rendered = await done;
       const refusal = state.lastGpuDraftRefusal !== previousRefusal ? state.lastGpuDraftRefusal?.reason : null;
+      const accepted = state.acceptedPresentation;
+      const missingCoverage = current() && state.activeWorkflow === "grade" && !state.previewUnavailableReason
+        && accepted?.lane === lane && accepted.exact && accepted.processedLongEdge === target
+        && accepted.generation === generation && !presentationCoversView(lane, accepted);
       if (!current() || (rendered === false && refusal && transientGpuRefusal(refusal))) {
         action?.finish("cancelled", { route: "refused", reason: "superseded", render_reason: refusal });
-      } else if (rendered === false) {
+      } else if (rendered === false || missingCoverage) {
         action?.finish("refused", { route: "refused", reason: "zoom_render_refused", render_reason: refusal });
       } else {
         window.HDRGradeGesture?.zoomSharp();
@@ -587,7 +594,7 @@ async function refineZoomView(action, target, lane, sessionId, isCurrent = () =>
     return frame?.lane === lane && frame.exact && frame.processedLongEdge === target
       && frame.generation === state.previewGeneration[lane] && frame.geometrySignature === geometrySignature()
       && !holdingNativeDenoisePictureForFit() && !pendingCustomZoom()
-      && (!els.previewCanvas.hdrFrameRegion || sharpPatchCoversViewport(els.previewCanvas.hdrFrameRegion));
+      && presentationCoversView(lane, frame);
   };
   // Fit may have replaced the accepted record while the previous native
   // picture was parked. If it still covers this viewport, adopt it instead
@@ -700,7 +707,8 @@ function applyZoomGeometry() {
     updateZoomReadout();
     return;
   }
-  if (state.geometryPresentationPending && !state.perspectiveDraftFrame && !state.perspectiveApplyOperation?.signature) {
+  const applyingPerspective = state.perspectivePhase === "applying" && state.perspectiveApplyOperation?.signature;
+  if (state.geometryPresentationPending && !state.perspectiveDraftFrame && !applyingPerspective) {
     updateZoomReadout();
     syncOverlayPlacement();
     return;
@@ -765,7 +773,7 @@ function applyZoomGeometry() {
   // transaction's original geometry because that is the bitmap currently
   // receiving the CSS transform. A committed handoff returns above while its
   // old bitmap is still mounted.
-  const draftFrame = state.perspectiveDraftFrame?.signature === geometrySignature
+  const draftFrame = applyingPerspective || state.perspectiveDraftFrame?.signature === geometrySignature
     ? state.perspectiveDraftFrame : null;
   const draftScale = Math.min(1, perspectiveDraftLongEdge() / Math.max(state.session.source.width, state.session.source.height));
   const sourceFrame = draftFrame

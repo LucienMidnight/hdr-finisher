@@ -46,6 +46,7 @@ function fixture() {
     "activePreviewElement", "visibleOutputRect", "clearPreviewCapacityRecovery", "schedulePreviewCapacityRecovery",
     "refineZoomView", "holdingNativeDenoisePictureForFit", "regionCoversWholeFrame", "hasValidWholeBase", "currentWholeFrameKey", "applyZoomGeometry", "acceptPreviewGeometry",
     "markPreviewUnavailable", "previewStatusText", "finishFailedGeometryHandoff", "viewerState", "deriveViewerState",
+    "presentationCoversView", "installPreviewWatchdog", "stopPreviewWatchdog",
   ), context);
   return { context, els, state, accepted, box, retry: () => retry };
 }
@@ -429,4 +430,63 @@ test("after device loss nothing mounted counts as the current picture", () => {
   assert.equal(c.hasValidWholeBase(canvas, "hdr"), false);
   assert.equal(canvas.hdrFrameRegion, null);
   assert.equal(state.acceptedPresentation, null);
+});
+
+test("a visible Fit base cannot inherit Ready from a hidden or uncovered Detail patch", () => {
+  const { c, els, state, canvas, region } = mountPartialPicture(true);
+  Object.assign(region, { lane: "hdr", gradeKey: "current", processingEdge: 4096 });
+  Object.assign(canvas.hdrWholeFrame, { key: "current", edge: 1600, presentation: {} });
+  let viewport = { ...region };
+  c.visibleOutputRect = () => viewport;
+  assert.equal(c.viewerState().status, "ready", "a mounted covering patch is exact");
+
+  const repairs = [];
+  let tick;
+  Object.assign(c.window, { setInterval: callback => { tick = callback; return 1; }, clearInterval() {} });
+  Object.assign(c, { PREVIEW_WATCHDOG_MAX_REARMS: 20, PREVIEW_WATCHDOG_INTERVAL_MS: 1000 });
+  state.previewWatchdogRearms = 0;
+  state.previewScheduler = { schedule: (...request) => repairs.push(request) };
+  c.installPreviewWatchdog();
+  tick();
+  assert.deepEqual(repairs, []);
+
+  viewport = { ...region, x: region.x - 1 };
+  assert.equal(c.viewerState().status, "updating", "a pan exposes the Fit-size base");
+  tick();
+  assert.deepEqual(repairs, [["hdr", 4]], "the idle viewer requests the missing pixels itself");
+
+  viewport = { ...region };
+  els.previewDenoiseDetail.hidden = true;
+  assert.equal(c.viewerState().status, "updating", "a covering but hidden patch does not count");
+  els.previewDenoiseDetail.hidden = false;
+  region.gradeKey = "previous-grade";
+  assert.equal(c.viewerState().status, "updating", "a covering but old patch does not count");
+  region.gradeKey = "current";
+  assert.equal(c.viewerState().status, "ready");
+});
+
+test("tiles still showing the previous edit do not inherit Ready from the rest of the canvas", () => {
+  const { context: c, els } = fixture();
+  els.previewCanvas.hdrMissingPreviewTiles = {
+    width: 1400, height: 900, generation: 4, longEdge: 4096,
+    missing: [{ x: 900, y: 0, width: 500, height: 900 }],
+  };
+  c.visibleOutputRect = () => ({ x: 100, y: 0, height: 800, width: 800 });
+  assert.equal(c.viewerState().status, "ready");
+  c.visibleOutputRect = () => ({ x: 101, y: 0, height: 800, width: 800 });
+  assert.equal(c.viewerState().status, "updating", "one visible stale column still needs a render");
+  els.previewCanvas.hdrMissingPreviewTiles = null;
+  assert.equal(c.viewerState().status, "ready");
+});
+
+test("zoom moves the mounted image while Perspective Apply is still waiting for exact pixels", () => {
+  const { c, state, canvas } = mountPartialPicture(false);
+  const previousWidth = canvas.parentElement.style.width;
+  state.geometryPresentationPending = true;
+  state.perspectivePhase = "applying";
+  state.perspectiveApplyOperation = { sessionId: "photo", signature: c.geometrySignature() };
+  state.zoomPercent = 190;
+  c.applyZoomGeometry();
+  assert.ok(Number.parseFloat(canvas.parentElement.style.width) > Number.parseFloat(previousWidth));
+  assert.equal(c.viewerState().status, "updating");
 });

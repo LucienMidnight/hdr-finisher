@@ -6083,6 +6083,15 @@
       this.device.queue.submit([encoder.finish()]);
       unsubmittedDetailBands.clear();
       if (presentationTarget && options.gradeMemory) this.noteGradeCanvasSwap(canvas, surface.format);
+      if (presentationTarget && options.gradePreview && !measureOnly) {
+        // Unbounded ROI retains the older canvas outside newly drawn tiles.
+        // Snapshot the holes at the swap; the scheduler can start accepting
+        // tiles for another target before those pixels ever reach this canvas.
+        const missing = !pictureRegion && panCache ? plan.tiles
+          .filter(tile => scheduler.acceptedGeneration(tile.key) !== plan.generation).map(tile => tile.rect) : [];
+        canvas.hdrMissingPreviewTiles = missing.length
+          ? { width: proxy.width, height: proxy.height, generation: plan.generation, longEdge: proxy.longEdge, missing } : null;
+      }
       if (presentationTarget) options.onFrameSubmitted?.(canvas.hdrFrameRegion, surface.hdr);
       denoiseTilesUnsubmitted.length = 0;
       this.recordSubmission(lane, options, 0);
@@ -7372,7 +7381,10 @@
       if (lensGlowKey) intermediate.lensGlowKey = lensGlowKey;
       sourceOptions?.onPresented?.(context.getCurrentTexture());
       if (gradeMemory && !draftPresentation) this.noteGradeCanvasSwap(canvas, surface.format);
-      if (!sourceOptions?.measureOnly) sourceOptions?.onFrameSubmitted?.(null, presentationSurface.hdr);
+      if (!sourceOptions?.measureOnly) {
+        if (sourceOptions?.gradePreview) canvas.hdrMissingPreviewTiles = null;
+        sourceOptions?.onFrameSubmitted?.(null, presentationSurface.hdr);
+      }
       if (hslSelection) {
         hslEngine.commit(hslSelection.token);
       }

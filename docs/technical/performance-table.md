@@ -8862,5 +8862,30 @@ Nov 29 code (base `bb7c1581f`). At 35–335% the Fit underlayer fallback ran at
 Uncovered pans sometimes ended after 2.5 s without a tile request. Navigation
 now interrupts a held Fit request and draws the magnified viewport first.
 The regression checks dispatch while Fit is still unresolved, with no
-wall-clock tolerance, and verifies the old Fit cannot replay. Same-Mac
-interactive timing is not yet measured.
+wall-clock tolerance, and verifies the old Fit cannot replay.
+
+Same Mac, separate locked Electron launches, copied 42 MP RAW, Clean Grain
+and Detail on, HSL off, 1408 × 794 points, 4 GB app ceiling, 1282 px Fit.
+Paired scripted replay, `bb7c1581` versus `6dee040a` plus the coverage fix
+below. These are one run each, not a stable throughput baseline. The script
+made the same zoom changes while the corrected Fit was preparing. It sampled
+the mounted layout after each action, including an 85 ms observation delay.
+
+| Check | Before | After |
+| --- | --- | --- |
+| 100% while Perspective Apply waited for calibration | Layout stayed at Fit (664 px wide) | 3805 px by the 165 ms sample; Fit returned to 664 px by the 127 ms sample |
+| Zoom-in, 100%, wheel and slider during the interrupted rebuild sequence | Layout stayed at 664 px until the sharp draw | Layout changed by the 137–185 ms samples; navigator and direct scrolling moved the picture too |
+| Perspective Apply to first exact magnified picture | 10.35 s | 9.60 s |
+| Pan outside the mounted patch | No exact patch at the next reported Ready after a 14.36 s hold | Rendering started within the 88 ms sample, exact coverage in 0.41 s |
+| Perspective Apply to exact Fit after the scripted navigation | 24.98 s | 18.58 s, including user-script time between actions |
+| Detail drags followed by 154%, 164%, 212% and pan, three rounds | Two Ready frames over the 1282 px base at 186–212% | Zero false Ready frames, all three rounds ended with visible 7968 px coverage |
+
+Calibration for the transformed source was 7.17 / 6.35 s versus 1.97 /
+1.21 s before Perspective. Calibration and reduction asked for different
+warped rectangles (no matching payload requests in the trace). The backend
+already warps only each requested output window, so neither an exact-request
+cache nor moving Denoise to the unwarped source was appropriate. After a 1.21 s
+interrupted Fit reduction the replay resumed at the second strip; the
+remaining reduction took 8.40 s. This run reached the ~10 s goal for the
+first sharp magnified view, not for the full Fit rebuild. The Detail replay
+proves the false Ready state, not that it would stay stuck until toggled.

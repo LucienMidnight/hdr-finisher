@@ -11,7 +11,7 @@ function gpuPreviewEligible(lane = state.currentView) {
 function previewNeedsRefinement() {
   const accepted = state.acceptedPresentation;
   return !selectedTierReady()
-    || (state.zoomMode === "fit" && holdingNativeDenoisePictureForFit())
+    || !presentationCoversView(state.currentView, accepted)
     || accepted?.generation !== state.previewGeneration[state.currentView]
     || accepted?.geometrySignature !== geometrySignature()
     || accepted?.processedLongEdge !== requiredProcessingLongEdge();
@@ -69,20 +69,53 @@ function deriveViewerState({
     detail: !geometryCurrent ? "geometry" : !scaleCurrent ? "scale" : "" };
 }
 
+// An accepted patch is a render result, not a promise that it is still
+// mounted or covers the view after panning. The Fit base may still be visible.
+function presentationCoversView(lane, accepted) {
+  if (state.activeWorkflow !== "grade" || lane !== state.currentView || state.comparePeekActive) return true;
+  if (state.perspectiveMode || state.geometryPresentationPending || state.perspectiveDraftFrame
+    || pendingCustomZoom() || (state.zoomMode === "fit" && holdingNativeDenoisePictureForFit())) return false;
+  const canvas = els.previewCanvas;
+  if (canvas.style.display === "none") return Boolean(els.previewImage?.style.display !== "none"
+    && els.previewImage?.naturalWidth !== 0);
+  const region = canvas.hdrFrameRegion;
+  const base = canvas.hdrWholeFrame;
+  const matchingBase = () => hasValidWholeBase(canvas, lane) && base.edge === accepted?.processedLongEdge
+    && Boolean(base.presentation);
+  if (!region) {
+    if (canvas.width === 1 && canvas.height === 1) return false;
+    const partial = canvas.hdrMissingPreviewTiles;
+    if (partial) {
+      if (partial.generation !== accepted?.generation || partial.longEdge !== accepted?.processedLongEdge) return false;
+      const visible = visibleOutputRect(partial.width, partial.height,
+        { includeWhole: true, element: activePreviewElement() });
+      return Boolean(visible && !window.HDRViewportRequest.foregroundTiles(partial.missing, visible).length);
+    }
+    return !base || matchingBase();
+  }
+  const layer = canvas.hdrCpuMicroRegion
+    ? (canvas.hdrCpuMicroUrls ? els.previewMicroHdrDetail : els.previewMicroDetail)
+    : (canvas.hdrSharpDetail?.element || els.previewDenoiseDetail);
+  if (!layer || layer.hidden || (layer.naturalWidth ?? layer.width) <= 1) return matchingBase();
+  const match = canvas.hdrCpuMicroRegion ? canvas.hdrCpuMicroRegion === cpuMicroViewportKey(lane)
+    : region.lane === lane && region.gradeKey === currentWholeFrameKey(lane)
+      && region.processingEdge === accepted?.processedLongEdge;
+  if (!match) return false;
+  const visible = visibleOutputRect(region.frameWidth, region.frameHeight, { includeWhole: true, element: activePreviewElement() });
+  return Boolean(visible && (window.HDRViewportRequest.covers(region, visible) || matchingBase()));
+}
+
 function viewerState(lane = state.currentView) {
   const edge = requiredProcessingLongEdge();
   const requestedTier = state.previewResolutionOverride === false ? "display" : normalizedPreviewResolution();
   const accepted = state.acceptedPresentation;
   const currentGeneration = state.previewGeneration[lane];
   const signature = geometrySignature();
-  const coversFit = state.zoomMode !== "fit" || !holdingNativeDenoisePictureForFit();
-  if (state.previewUnavailableReason && coversFit && lane === state.currentView) {
-    const region = els.previewCanvas.style.display !== "none" && els.previewCanvas.hdrFrameRegion;
+  const coversView = presentationCoversView(lane, accepted);
+  if (state.previewUnavailableReason && coversView && lane === state.currentView) {
     if (accepted?.exact && accepted.lane === lane && accepted.requestedTier === requestedTier
       && accepted.generation === currentGeneration && accepted.geometrySignature === signature
-      && accepted.processedLongEdge === edge
-      && (!region || window.HDRViewportRequest.covers(region,
-        visibleOutputRect(region.frameWidth, region.frameHeight, { includeWhole: true, element: activePreviewElement() })))) {
+      && accepted.processedLongEdge === edge) {
       state.previewUnavailableReason = "";
     }
   }
@@ -93,7 +126,7 @@ function viewerState(lane = state.currentView) {
     lane,
     geometrySignature: signature,
     requiredProcessingEdge: edge,
-    presentationCoversView: coversFit,
+    presentationCoversView: coversView,
     unavailableReason: state.previewUnavailableReason || "",
   });
 }
