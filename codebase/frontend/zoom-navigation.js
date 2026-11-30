@@ -83,17 +83,18 @@ function holdUncoveredGradePan(region) {
   if (!holdZoomForWholePicture({ mode: "pan", left, top })) return false;
   const held = pendingCustomZoom();
   if (!pending) window.setTimeout(() => {
-    if (pendingCustomZoom() !== held) return;
+    // A Fit or zoom chosen meanwhile takes over the same hold.
+    if (pendingCustomZoom() !== held || held.intent.mode !== "pan") return;
     interruptHeldZoom(lane);
-    applyHeldPan(held.intent);
+    applyHeldPan(held.intent, wholeKey);
     renderViewerStatus();
   }, PAN_HOLD_MS);
   return true;
 }
 
 /** Let a held pan go ahead, whether or not the picture behind it caught up. */
-function applyHeldPan({ left, top }) {
-  expiredPanHold = currentWholeFrameKey(state.currentView);
+function applyHeldPan({ left, top }, wholeKey) {
+  expiredPanHold = wholeKey;
   els.dropzone.scrollLeft = left;
   els.dropzone.scrollTop = top;
   if (!noteViewerPan()) scheduleZoomRefinement({ continuous: true });
@@ -167,7 +168,7 @@ function holdZoomForWholePicture(intent) {
       const latest = task.intent;
       heldZoom = null;
       if (latest.mode === "pan") {
-        applyHeldPan(latest);
+        applyHeldPan(latest, wholeKey);
         return;
       }
       // Live Denoise edits change the picture without a new edit generation.

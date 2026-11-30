@@ -547,6 +547,12 @@ after a two-minute wait and has a six-minute attempt cap of its own.
    arrives; a viewport tile alone cannot supply it. The CPU Micro Grain
    viewport now grades Scan Sharpening's three-pixel reach around the
    visible region and trims it, so its edges match the whole frame.
+8. Peak Fit from a Fit view still measures without Denoise for Simple (Standard)
+   and Micro Grain. The native noise model is already warmed at Fit and could
+   be kept for Simple (Neon review, November 30).
+9. A 70%+ view drops all three middle zooms on the minimum Mac; returning
+   takes 5-7 s. 80-100% drags are 1.0-1.7 pictures/s with the heavy grade.
+10. Trackpad distance scrolled during the 200 ms pan hold is not added up.
 
 ## 6. Detail and history
 

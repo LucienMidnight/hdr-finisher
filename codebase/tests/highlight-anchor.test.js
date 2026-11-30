@@ -233,6 +233,26 @@ test("a wide Denoise and Detail margin measures the brightest patches that fit i
   assert.deepEqual([...(await measure()).refusals], ["editing peak patch budget exceeded"]);
 });
 
+test("one Peak Fit measurement of GPU Grain serves Fit and every zoom", () => {
+  const preview = new Preview(null);
+  const key = longEdge => {
+    const identity = `s:hdr:${longEdge}:{}:source`;
+    preview.denoiseSourceSelector = { identity, selected: "resolved", controls: { amount: 1 },
+      cache: { grain: { gpu: true, fitKey: "photo" } } };
+    return preview.highlightAnchorRequest("hdr", ADJUSTMENTS, { ...original, identity, longEdge }, peakFitParams()).key;
+  };
+  assert.equal(key(1285), key(7968));
+});
+
+test("drawing a Denoise tile does not cancel a Denoise preparation beside it", async () => {
+  const preview = new Preview(null);
+  preview.denoiseSourceSelector = { cache: {}, identity: "x" };
+  preview.resolveAdaptiveDenoise = async () => true;
+  const before = preview.denoiseSelectorGeneration;
+  await preview.resolveDenoiseProxy({}, { region: {}, destination: {}, encoder: {}, source: {} });
+  assert.equal(preview.denoiseSelectorGeneration, before);
+});
+
 test("a measurement patch reads the Grain the view is showing, at whatever size the view is drawn", () => {
   const preview = new Preview(null);
   const proxy = { sessionId: "s", lane: "hdr", geometrySignature: "{}", sourceIdentity: "source", width: 7968, height: 5320 };

@@ -107,7 +107,7 @@ function grainZoomEdgeFits(level, nativeEdge, budget) {
  * The middle-zoom sizes Clean Grain can prepare together with Fit, smallest
  * first. A size the frame cannot state exactly is left for its own zoom.
  */
-async function grainZoomLevels() {
+async function grainZoomLevels(above = 0) {
   const budget = state.gpuPreview?.configuredGpuBudgetBytes?.();
   if (!(budget > 0) || !state.session || state.previewResolutionOverride !== false) return [];
   const nativeEdge = previewTargetLongEdge("full");
@@ -116,7 +116,7 @@ async function grainZoomLevels() {
   for (let step = 1; step <= 16; step += 1) {
     const edge = Math.round(nativeEdge / 2 ** (step / 2));
     if (edge < fit * 1.2 || edge < 1024) break;
-    if (grainZoomEdgeFits(edge, nativeEdge, budget)) edges.unshift(edge);
+    if (edge > above && grainZoomEdgeFits(edge, nativeEdge, budget)) edges.unshift(edge);
   }
   if (!geometryTransformIsNeutral()) {
     await Promise.all(edges.map(edge => ensureGeometryCoordinateMap(edge)));

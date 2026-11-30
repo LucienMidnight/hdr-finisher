@@ -18,6 +18,10 @@ with the saved grade (Clean Grain, Film, Clarity, Sharpen); wait is action to ex
 11.2 → 2.0 s; 80% 4.8 → 4.2 s; drags equal or faster (80% 1.0, 100% 1.7 pictures/s);
 late 30% / 45% steps 8.1 / 8.8 → 6.6 / 6.7 s; pan mismatch 6 pictures → 0.
 
+After the Neon review fixes (one Peak Fit measurement shared by Fit and every zoom): first
+74% zoom 4.1 → 2.4 s and graphics memory 694 → 495 MB at Fit in the heavy grade; other rows
+within run-to-run noise. Back to 35% after 74% is 5.0 s.
+
 Preview against export, 100% HDR centre, p99 luminance: 13.4% → 1.2% (no Perspective),
 13.5% → 1.2% (Perspective). Single stray pixels (28–36%) are unchanged and also present
 with Highlight Compression off.

@@ -389,6 +389,18 @@ test("Fit rebuild cannot swallow a new 100% click, zoom drag, or uncovered navig
   c.noteViewerPan();
   assert.equal(els.dropzone.scrollLeft, 1100, "the same edit does not hold a second pan");
   const atPan = els.dropzone.scrollLeft;
+  c.currentWholeFrameKey = () => "next edit";
+  c.rememberZoomScroll();
+  els.dropzone.scrollLeft = 1300;
+  c.noteViewerPan();
+  assert.equal(c.pendingCustomZoom()?.intent.mode, "pan", "a new edit can hold a pan of its own");
+  const expire = retry().fn;
+  c.setZoomMode("fit");
+  expire();
+  assert.equal(c.pendingCustomZoom()?.intent.mode, "fit", "Fit chosen during the hold is not swallowed");
+  assert.equal(els.dropzone.scrollLeft, atPan);
+  c.resetZoomNavigation();
+  c.currentWholeFrameKey = () => "current";
   finishFit(false);
   await rebuild;
   assert.equal(els.dropzone.scrollLeft, atPan, "obsolete Fit must not replay");

@@ -1970,7 +1970,8 @@
         const controls = JSON.stringify(selector.controls || {});
         // Both zoom layers reconstruct from the same native Grain preparation.
         // Retargeting or uploading a fresh texture does not change those pixels.
-        const grain = selector.cache?.grain?.token;
+        const { token, gpu, micro, stale, fitKey } = selector.cache?.grain || {};
+        const grain = token || (gpu && !micro && !stale && fitKey);
         if (grain) return `grain:${grain}:${controls}`;
         return `denoise:${selector.identity}:${selector.resolvedVersion ?? 0}:${controls}`;
       }
@@ -3662,7 +3663,8 @@
       let reduced = this.fineGrainReducedBytes();
       if (bytes + reduced > budget && this.fineGrainReduced?.size) {
         const fit = this.fitGrainReducedKey(this.fineGrainReduced);
-        for (const [key, entry] of [...this.fineGrainReduced]) {
+        // Largest first: dropping one big level can leave the small ones warm.
+        for (const [key, entry] of [...this.fineGrainReduced].sort(([, a], [, b]) => b.byteSize - a.byteSize)) {
           if (bytes + reduced <= budget) break;
           if (key === fit || entry.allocatorEntry?.pins) continue;
           this.releaseFineGrainReduced(key);
@@ -8356,7 +8358,7 @@
       if (this.gestureCounters) this.gestureCounters.reducedMisses++;
       globalThis.HDRDiagnostics?.event?.("denoise", "grain_reduced_cache", { hit: false, lane: proxy.lane, long_edge_px: proxy.longEdge }, action);
       const work = (async () => {
-        const levels = clean && zoomLevels ? await zoomLevels().catch(() => []) : [];
+        const levels = clean && zoomLevels ? await zoomLevels(proxy.longEdge).catch(() => []) : [];
         return this.resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action,
           { checkpointKey, canCheckpoint, controls, device, resourceGeneration, levels });
       })();
@@ -8651,7 +8653,12 @@
           if (this.presentedDetailPrefixes.has(detailBands.get(key)?.prefix)) tier = 2;
         } else if (kind === "fine-grain-reduced") {
           if (key === reducedKey || key === parkedKey || key === alternateKey || key === fitReducedKey) tier = 2;
-          else tier = this.fineGrainReduced?.has(key) ? 0 : 1;
+          else {
+            const level = this.fineGrainReduced?.get(key);
+            const live = level?.sourceFrame && activeClean && level.nextChunk === undefined
+              && key === this.reducedGrainKey(level.sourceFrame, selector);
+            tier = level && !live ? 0 : 1;
+          }
         } else if ((kind === "denoise-tile" && this.presentedDenoiseTileKeys?.has(key))
           || (kind === "mask-tile" && this.presentedMaskKeys?.has(key))
           || (kind === "lens-glow-tile" && activeGlow)) tier = 2;
@@ -8845,16 +8852,33 @@
       // The native reconstruction is nearly all of the cost, and the middle
       // zooms reduce the same one. Fill them here too while memory allows, so
       // the first zoom does not reconstruct the whole photo again.
+      const stripUpload = fineGrainStripUpload(device, Math.min(width, maxWidth + 2 * margin), Math.min(height, maxRows + 2 * margin));
       const resumed = Boolean(checkpointKey && this.fineGrainReduced.has(checkpointKey));
       const outputs = [{ frame: proxy, rowRatio, columnRatio, box }];
+      const extraLevels = micro || resumed ? [] : levels;
+      if (extraLevels.length) {
+        // Sizes made with other slider values cannot be drawn again soon. Keep
+        // the last such Fit for an undo; the rest would leave no room here.
+        const stale = [...this.fineGrainReduced].filter(([id, entry]) => entry.nextChunk === undefined && entry.sourceFrame
+          && entry.sourceLanes?.size === 1 && entry.sourceLanes.has(proxy.lane) && entry.sessionId === proxy.sessionId
+          && !entry.allocatorEntry?.pins && id !== this.reducedGrainKey(entry.sourceFrame, selector));
+        const undo = stale.findLast(([, entry]) => entry.sourceFrame.longEdge === proxy.longEdge)?.[0];
+        for (const [id] of stale) if (id !== undo) this.releaseFineGrainReduced(id);
+        if (this.observeGradeMemory && this.grainMemorySample?.unifiedMemory
+          && performance.now() - this.grainMemorySample.receivedAt >= 5000) await this.refreshGrainMemorySample();
+      }
       let extraBytes = 0;
-      const spare = Math.min(this.denoiseTileBudget() * 0.75 - this.fineGrainReducedBytes() - proxy.width * proxy.height * 16,
-        HDRGrainRoute.headroom(this.grainMemorySnapshot()) * 0.5);
-      for (const level of micro || resumed ? [] : levels) {
+      // This reduction's own working set comes first; then leave half of what remains.
+      const ownBytes = stripUpload.maxWidth * stripUpload.maxRows * 8 + maxWidth * maxRows * 16 + columns * maxRows * 64
+        + proxy.width * proxy.height * 24 + 2 * stripUpload.slots * stripUpload.chunkBytes;
+      const spare = extraLevels.length ? Math.min(
+        this.denoiseTileBudget() * 0.75 - this.fineGrainReducedBytes() - proxy.width * proxy.height * 16,
+        (HDRGrainRoute.headroom(this.grainMemorySnapshot()) - ownBytes) * 0.5) : 0;
+      for (const level of extraLevels) {
         const ratios = [height / level.height, width / level.width];
         const reach = Math.ceil(Math.max(1, ...ratios));
         // Its rows near a strip's end must find their support inside the strip.
-        if (level.width <= proxy.width || 3 * reach + 1 + Math.max(...ratios) > resizeMargin
+        if (level.width <= proxy.width || Math.max(level.width, level.height) > textureLimit || 3 * reach + 1 + Math.max(...ratios) > resizeMargin
           || this.fineGrainReduced.has(this.reducedGrainKey({ ...proxy, ...level }, selector))) continue;
         const bytes = level.width * level.height * 16;
         if (extraBytes + bytes > spare || outputs.length + this.fineGrainReduced.size >= FINE_GRAIN_REDUCED_CACHE_SIZE) break;
@@ -8863,7 +8887,6 @@
       }
       const scratchColumns = Math.max(...outputs.map(o => Math.min(o.frame.width, Math.ceil(columns * columnRatio / o.columnRatio) + 1)));
       const scratchRows = Math.max(...outputs.map(o => Math.min(o.frame.height, Math.ceil(stride * rowRatio / o.rowRatio) + 1)));
-      const stripUpload = fineGrainStripUpload(device, Math.min(width, maxWidth + 2 * margin), Math.min(height, maxRows + 2 * margin));
       if (Math.max(proxy.width, proxy.height, stripUpload.maxWidth, stripUpload.maxRows) > textureLimit
           || Math.max(columns, maxRows, stride) > dispatchEdge) {
         throw grainWorkRefused("source_too_large", "Grain reduction exceeds the device's working dimensions.", {
@@ -10125,7 +10148,9 @@
         // frame-sized texture at Full that no tiled render ever reads.
         return selector.selected === "resolved" && this.setDenoiseControls(controls);
       }
-      const generation = ++this.denoiseSelectorGeneration;
+      // A tile drawn into a caller's texture changes no selector. Counting it
+      // would cancel a Denoise preparation that is running beside it.
+      const generation = destination ? this.denoiseSelectorGeneration : ++this.denoiseSelectorGeneration;
       const startedAt = performance.now();
       this.denoiseCounters.resolveCalls += 1;
       const weights = ["amount", "luminance", "colorNoise", "detailRecovery"].map((name) => {
@@ -13106,12 +13131,19 @@
         const reduced = structuredClone(adjustments);
         if (lane === "hdr") reduced.hdr.highlight_section_enabled = false;
         const surround = { key, generation: this.resourceGeneration, frameWidth: 0, frameHeight: 0, global: null, locals: new Map() };
-        const rendered = await this.renderTo(this.editingAnalysisCanvas, sessionId, lane, reduced, curveSampler, 1600, locals,
-          revision, null, white, sourceSize, { isCurrent: anyCurrent, measureOnly: true, captureClarity: surround,
-            signal: options.signal, cancelCoarseFetches: Boolean(options.signal) });
-        // The maps are copies. The whole-frame working textures behind them
-        // would crowd the view's own Denoise tiles out of the budget.
-        this.releaseAnalysisIntermediate();
+        let rendered;
+        try {
+          rendered = await this.renderTo(this.editingAnalysisCanvas, sessionId, lane, reduced, curveSampler, 1600, locals,
+            revision, null, white, sourceSize, { isCurrent: anyCurrent, measureOnly: true, captureClarity: surround,
+              signal: options.signal, cancelCoarseFetches: Boolean(options.signal) });
+        } catch (error) {
+          this.releaseClaritySurround(surround);
+          throw error;
+        } finally {
+          // The maps are copies. The whole-frame working textures behind them
+          // would crowd the view's own Denoise tiles out of the budget.
+          this.releaseAnalysisIntermediate();
+        }
         if (!rendered?.width || !surround.frameWidth || !anyCurrent() || surround.generation !== this.resourceGeneration) {
           this.releaseClaritySurround(surround);
           return null;

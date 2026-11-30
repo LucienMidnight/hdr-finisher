@@ -759,7 +759,7 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
   const context = vm.createContext({ window: { HDRSourceTransport: { SOURCE_TILE_REQUEST_EDGE: 8192, clearCapacityRefusals() {} } }, performance,
     DOMException, AbortSignal, GPUTextureUsage: {}, GPUBufferUsage: {} });
   for (const name of ["webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
-  const build = async (budget, levels) => {
+  const build = async (budget, levels, prepare) => {
     const renderer = new context.window.HDRWebGPUPreview(null);
     renderer.resetSession("photo");
     const blocks = new Map(), heights = [];
@@ -783,6 +783,7 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
     renderer.denoiseSourceSelector = { controls: { method: "clean_grain" },
       cache: { grain: { gpu: true, width: regionWidth, height: regionHeight, nativeEdge: regionWidth, fitKey: "fit" } } };
     const proxy = { width: 1285, height: 858, longEdge: 1285, sessionId: "photo", lane: "hdr", geometrySignature: "{}" };
+    prepare?.(renderer);
     await renderer.ensureFineGrainReduced(proxy, 4, () => true, false, undefined, undefined, null, async () => levels);
     return { renderer, blocks, heights, proxy };
   };
@@ -798,6 +799,16 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
   // Only what the Denoise share can keep is prepared; Fit itself always is.
   const small = await build(120e6, levels);
   assert.deepEqual([...small.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 1992]);
+  const huge = await build(1e12, [...levels, { width: 9000, height: 6009, longEdge: 9000 }]);
+  assert.ok(![...huge.renderer.fineGrainReduced.values()].some(entry => entry.width > 8192), "no level exceeds the texture limit");
+  const edited = await build(400e6, levels, renderer => {
+    for (const longEdge of [1285, 1285, 1992, 2817, 3984]) renderer.fineGrainReduced.set(`old-${renderer.fineGrainReduced.size}`, {
+      texture: resource("old"), byteSize: longEdge ** 2 * 10, sessionId: "photo", sourceLanes: new Set(["hdr"]),
+      sourceFrame: { width: longEdge, height: Math.round(longEdge / 1.5), longEdge },
+    });
+  });
+  assert.deepEqual([...edited.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(),
+    [1285, 1285, 1992, 2817, 3984], "an earlier slider value leaves only its Fit, for an undo");
   const failing = await build(400e6, Promise.reject(new Error("no size")));
   assert.deepEqual([...failing.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge), [1285]);
 });

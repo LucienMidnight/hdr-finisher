@@ -179,7 +179,7 @@ def apply_geometry_region(
     tile scans the whole source again. ``range_cache_key`` names the source.
 
     ``parallel`` shares the cores, for the interactive preview: channels at
-    once, and a wide window in narrow pieces (equal to the last float bits).
+    once, and a wide window in narrow pieces (equal within float32 rounding).
     Export strips already run beside each other.
     """
     oriented = _oriented_view(image, geometry)
@@ -337,8 +337,10 @@ def _resample_window(
     k = coefficients
     if parallel and width > _PARALLEL_WINDOW_WIDTH:
         # Narrow pieces read a smaller source block each and share the cores.
+        step = math.ceil(width / math.ceil(width / _PARALLEL_WINDOW_WIDTH))
+
         def piece(left: int) -> None:
-            right = min(width, left + _PARALLEL_WINDOW_WIDTH)
+            right = min(width, left + step)
             divisor = k[6] * left + 1.0
             moved = (k[0], k[1], k[0] * left + k[2], k[3], k[4], k[3] * left + k[5], k[6], k[7])
             result[:, left:right] = _resample_window(
@@ -347,7 +349,7 @@ def _resample_window(
 
         result = np.empty((height, width, oriented.shape[2]), dtype=np.float32)
         with ThreadPoolExecutor(max_workers=4) as pool:
-            list(pool.map(piece, range(0, width, _PARALLEL_WINDOW_WIDTH)))
+            list(pool.map(piece, range(0, width, step)))
         return result
     xs: list[float] = []
     ys: list[float] = []
