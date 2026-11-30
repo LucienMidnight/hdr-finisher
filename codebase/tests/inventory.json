@@ -4340,7 +4340,7 @@
       "suite": "python",
       "area": "hsl",
       "purpose": "Behaviour of the shared colour selection CPU reference and its use by HSL.",
-      "test_count": 0,
+      "test_count": 12,
       "seconds": {
         "windows": 0.0395,
         "mac": null
