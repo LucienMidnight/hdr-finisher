@@ -8871,9 +8871,11 @@
       // This reduction's own working set comes first; then leave half of what remains.
       const ownBytes = stripUpload.maxWidth * stripUpload.maxRows * 8 + maxWidth * maxRows * 16 + columns * maxRows * 64
         + proxy.width * proxy.height * 24 + 2 * stripUpload.slots * stripUpload.chunkBytes;
-      const nativeTileBytes = [...(this.denoiseTiles?.values() || [])].reduce((sum, entry) => sum + (entry.byteSize || 0), 0);
+      const pinnedTileBytes = [...(this.denoiseTiles?.values() || [])]
+        .filter(entry => entry.allocatorEntry?.pins)
+        .reduce((sum, entry) => sum + (entry.byteSize || 0), 0);
       const spare = extraLevels.length ? Math.min(
-        this.denoiseTileBudget() - this.fineGrainReducedBytes() - nativeTileBytes - proxy.width * proxy.height * 16,
+        this.denoiseTileBudget() - this.fineGrainReducedBytes() - pinnedTileBytes - proxy.width * proxy.height * 16,
         (HDRGrainRoute.headroom(this.grainMemorySnapshot()) - ownBytes) * 0.5) : 0;
       // Caller provides levels in zoom-policy priority order (35%, 45%, 68% first).
       for (const level of extraLevels) {
@@ -8887,6 +8889,18 @@
         if (outputs.length + this.fineGrainReduced.size >= FINE_GRAIN_REDUCED_CACHE_SIZE) break;
         extraBytes += bytes;
         outputs.push({ frame: { ...proxy, ...level }, rowRatio: ratios[0], columnRatio: ratios[1], box: reach });
+      }
+      if (extraBytes > 0 && this.denoiseTiles?.size) {
+        // Trim unpinned native tiles from earlier 100% visits so combined
+        // native tiles and middle zooms stay within the Denoise share.
+        const keep = Math.max(0, this.denoiseTileBudget() - this.fineGrainReducedBytes() - proxy.width * proxy.height * 16 - extraBytes);
+        let tileBytes = [...this.denoiseTiles.values()].reduce((sum, entry) => sum + (entry.byteSize || 0), 0);
+        for (const [tileKey, entry] of [...this.denoiseTiles]) {
+          if (tileBytes <= keep) break;
+          if (entry.allocatorEntry?.pins) continue;
+          this.evictGpuCacheEntry("denoise-tile", tileKey);
+          tileBytes -= entry.byteSize || 0;
+        }
       }
       const scratchColumns = Math.max(...outputs.map(o => Math.min(o.frame.width, Math.ceil(columns * columnRatio / o.columnRatio) + 1)));
       const scratchRows = Math.max(...outputs.map(o => Math.min(o.frame.height, Math.ceil(stride * rowRatio / o.rowRatio) + 1)));

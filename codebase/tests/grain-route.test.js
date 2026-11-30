@@ -800,11 +800,20 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
   // Only what the Denoise share can keep is prepared; Fit itself always is.
   const small = await build(120e6, levels);
   assert.deepEqual([...small.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);
-  // Resident native tiles count against the same Denoise share so Fit does not overfill it.
-  const withTiles = await build(120e6, levels, renderer => {
-    renderer.denoiseTiles.set("native-0", { byteSize: 40e6 });
+  // Unpinned native tiles from an earlier 100% visit yield to Fit's middle zooms
+  // while keeping combined caches within the Denoise share; pinned tiles stay.
+  const withUnpinned = await build(120e6, levels, renderer => {
+    renderer.denoiseTiles.set("native-0", { byteSize: 40e6, texture: resource("t0") });
   });
-  assert.deepEqual([...withTiles.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 1992]);
+  assert.deepEqual([...withUnpinned.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);
+  assert.equal(withUnpinned.renderer.denoiseTiles.size, 0, "unpinned native tile trimmed to stay within share");
+  const withPinned = await build(120e6, levels, renderer => {
+    const entry = { byteSize: 40e6, texture: resource("t1") };
+    renderer.denoiseTiles.set("native-1", entry);
+    entry.allocatorEntry = { pins: 1 };
+  });
+  assert.deepEqual([...withPinned.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 1992]);
+  assert.equal(withPinned.renderer.denoiseTiles.size, 1, "pinned native tile preserved");
   const huge = await build(1e12, [...levels, { width: 9000, height: 6009, longEdge: 9000 }]);
   assert.ok(![...huge.renderer.fineGrainReduced.values()].some(entry => entry.width > 8192), "no level exceeds the texture limit");
   const edited = await build(400e6, levels, renderer => {
