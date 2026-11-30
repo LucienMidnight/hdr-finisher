@@ -48,16 +48,16 @@ function rendererHarness() {
   const renderer = new context.window.HDRWebGPUPreview(null);
   const fences = [];
   renderer.device = {
-    queue: { onSubmittedWorkDone: () => new Promise(resolve => fences.push(resolve)) },
+    queue: { onSubmittedWorkDone: () => new Promise((resolve, reject) => fences.push({ resolve, reject })) },
     createTexture() {
       return { destroyed: false, destroy() { this.destroyed = true; } };
     },
   };
   renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 1e9 });
   renderer.hslSelectionTemplate = new HslSelectionGpu(renderer.device);
-  const settle = async () => {
+  const settle = async (deviceLost = false) => {
     await Promise.resolve();
-    fences.splice(0).forEach(resolve => resolve());
+    fences.splice(0).forEach(({ resolve, reject }) => deviceLost ? reject(new Error("device lost")) : resolve());
     await Promise.resolve();
   };
   const lease = (canvas, route, width, height, keep = true) => {
@@ -148,6 +148,11 @@ test("view coverage keeps only final lanes after its scratch has actually left t
   assert.equal(coverage.texture.destroyed, undefined);
   renderer.gpuAllocator.setBudget(0);
   assert.equal(coverage.texture.destroyed, true);
-  await settle();
+  const retired = renderer.hslCoverageReleaseFence;
+  assert.ok(retired, "retirement of coverage still blocks allocation until its charge is gone");
+  assert.equal(renderer.gpuAllocator.usedBytes(), coverage.bytes);
+  await settle(true);
+  await retired;
   assert.equal(renderer.gpuAllocator.usedBytes(), 0);
+  assert.equal(renderer.hslCoverageReleaseFence, null, "device loss must unblock future view allocations");
 });

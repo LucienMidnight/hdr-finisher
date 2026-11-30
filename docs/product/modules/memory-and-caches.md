@@ -2394,5 +2394,9 @@ also subject to the existing GPU allocator and the unified-memory Grade
 admission. A view that cannot fit keeps the old per-tile route. Band scratch
 is charged through the GPU's submission fence and then retired. The
 coverage is evictable when idle, released with its foreground view, and
-not retained separately for Show selection. Fit, delivery and independent
-single-mask consumers keep their existing working sets.
+not retained separately for Show selection. Reordering or disabling one
+channel can reuse the remaining coverage lanes while another channel is
+active. Replacements wait for the old view's retirement charge to clear,
+and check the GPU budget again after loading masks and Clarity scratch.
+Fit, delivery and independent single-mask consumers keep their existing
+working sets.

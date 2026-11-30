@@ -980,6 +980,7 @@
       this.frameMaskRecord = null;
       this.hslSelectionTemplate = null;
       this.hslSelectionEngines = new Map();
+      this.hslCoverageReleaseFence = null;
       this.hslSelectionPlaceholder = null;
       this.hslSelectionPlaceholderView = null;
       this.deviceLost = false;
@@ -1144,13 +1145,14 @@
       else callback();
     }
 
-    retireGpuResource(bytes, destroy, unreferenced = false) {
+    retireGpuResource(bytes, destroy, unreferenced = false, onRetired = null) {
       const queue = this.device?.queue;
       const releaseCharge = this.gpuAllocator?.deferRetirement(bytes);
       this.pendingGpuRetireBytes += bytes;
       const removeCharge = () => {
         this.pendingGpuRetireBytes -= bytes;
         releaseCharge?.();
+        onRetired?.();
       };
       const retire = () => {
         try {
@@ -2254,19 +2256,21 @@
       this.gpuCacheRelease(owner);
       // This lease has no unsubmitted encoder. The allocator keeps the
       // detached bytes charged until the GPU queue has finished with them.
-      this.retireGpuResource(byteSize, () => {
-        engine.destroy();
-        owner.coverage?.texture.destroy();
-      }, true);
+      let onRetired = null;
       if (owner.coverage) {
         // A new foreground region cannot allocate on top of the one the GPU
-        // is still reading, even after it is detached from the cache.
-        const fence = this.waitForSubmittedWork();
+        // is still reading. Wait on the same fence that releases its charge,
+        // including when the queue drains by rejecting on device loss.
+        const fence = new Promise(resolve => { onRetired = resolve; });
         this.hslCoverageReleaseFence = fence;
         void fence.then(() => {
           if (this.hslCoverageReleaseFence === fence) this.hslCoverageReleaseFence = null;
         });
       }
+      this.retireGpuResource(byteSize, () => {
+        engine.destroy();
+        owner.coverage?.texture.destroy();
+      }, true, onRetired);
     }
 
     releaseGlobalHslSelection() {
@@ -5596,30 +5600,49 @@
       }
       const canUseHslView = Boolean((hslViewHit || admitHslView)
         && (!denoiseActive || options.fineGrainReduced || useNativeCores));
-      const keptHsl = keepHsl ? this.hslSelectionEngines.get(canvas) : null;
+      let keptHsl = keepHsl ? this.hslSelectionEngines.get(canvas) : null;
+      if (hslCapacity && keptHsl?.coverage && (keptHsl !== hslViewHit || !canUseHslView)) this.detachHslSelection(keptHsl);
+      const encodeDevice = this.device;
+      const currentHslRender = () => this.device === encodeDevice && !this.deviceLost && isCurrent()
+        && (!presentation || presentation.current());
+      const abandonBeforeEncode = () => {
+        cancelled = true;
+        floatPeakRead?.destroy();
+        if (clarityFrame) this.clarityFrameMap = null;
+        return { rendered: false, refusals: ["superseded before encoding HSL coverage"] };
+      };
+      while (keepHsl && hslCapacity && this.hslCoverageReleaseFence) {
+        await this.hslCoverageReleaseFence;
+        if (!currentHslRender()) return abandonBeforeEncode();
+      }
+      keptHsl = keepHsl ? this.hslSelectionEngines.get(canvas) : null;
       const allocator = this.gpuAllocator;
-      const extraHslBytes = admitHslView
-        ? hslViewPlan.bytes + globalThis.HDRHslSelectionGpu.capacityBytes(hslViewPlan.capacity)
-          - (keptHsl && !keptHsl.inUse && !keptHsl.coverage ? keptHsl.byteSize : 0)
-        : 0;
+      const viewBytes = admitHslView
+        ? hslViewPlan.bytes + globalThis.HDRHslSelectionGpu.capacityBytes(hslViewPlan.capacity) : 0;
+      const fitsHslView = (scratchBytes = 0) => !allocator
+        || allocator.usedBytes() + Math.max(0, viewBytes - scratchBytes) <= allocator.budgetBytes;
+      const coverageInUse = () => Boolean(this.hslCoverageReleaseFence)
+        || [...this.hslSelectionResources.values()].some(owner => owner.coverage);
       // Locals and the Clarity map were loaded after initial admission.
       // Do not evict other active work to build an optional view cache.
-      const canBuildHslView = admitHslView && canUseHslView
-        && (!allocator || allocator.usedBytes() + Math.max(0, extraHslBytes) <= allocator.budgetBytes)
+      let canBuildHslView = admitHslView && canUseHslView
+        && fitsHslView(keptHsl && !keptHsl.inUse && !keptHsl.coverage && this.hslSelectionFits(keptHsl, hslCapacity)
+          ? keptHsl.engine.bytes() : 0)
+        && !coverageInUse()
         && (!useNativeCores
           || hslViewPlan.bands.every(({ read }) => nativeDenoiseCores(read, proxy).every(core => nativeCores.has(coreKey(core)))));
-      if (hslCapacity && keptHsl?.coverage && (keptHsl !== hslViewHit || !canUseHslView)) this.detachHslSelection(keptHsl);
       if (foregroundTiles.length) {
         const capacity = canUseHslView && keptHsl === hslViewHit && hslViewHit ? hslViewHit.capacity : hslCapacity;
         hslTileOwner = this.acquireHslSelection(canvas, "tiled", capacity, keepHsl);
       }
       hslTileEngine = hslTileOwner?.engine;
-      if (hslTileOwner?.attached && this.hslCoverageReleaseFence) {
-        await this.hslCoverageReleaseFence;
-        if (!isCurrent()) {
-          cancelled = true;
-          return { rendered: false, refusals: ["superseded while retiring HSL coverage"] };
-        }
+      // The old tile scratch must not overlap the larger working set. Take its
+      // lease before waiting, and don't hold an error scope across this await.
+      if (hslTileOwner?.attached && canBuildHslView && hslTileEngine.capacity) {
+        await this.waitForSubmittedWork();
+        if (!currentHslRender()) return abandonBeforeEncode();
+        canBuildHslView = hslTileOwner.attached && !coverageInUse() && fitsHslView(hslTileEngine.bytes());
+        if (canBuildHslView) hslTileEngine.release();
       }
       if (!measureOnly) this.scopeSources.delete(pictureRegion ? this.canvas : canvas);
       this.device.pushErrorScope("validation");
@@ -5628,16 +5651,6 @@
       if (hslTileOwner && hslViewHit === hslTileOwner && canUseHslView) {
         hslView = hslTileOwner.coverage;
       } else if (hslTileOwner?.attached && canBuildHslView) {
-        // Complete the previous tile submission before changing working-set
-        // shape. Its scratch and the new coverage must not overlap on device.
-        if (hslTileEngine.capacity) {
-          await this.waitForSubmittedWork();
-          if (!isCurrent()) {
-            cancelled = true;
-            return { rendered: false, refusals: ["superseded while resizing HSL scratch"] };
-          }
-          hslTileEngine.release();
-        }
         hslView = this.allocateTiledHslCoverage(hslTileOwner, hslViewPlan);
         hslViewBuilt = true;
         const cap = hslViewPlan.capacity;
@@ -7193,6 +7206,12 @@
       params[GPU_PARAMS.FRAME_WIDTH] = proxy.width;
       params[GPU_PARAMS.FRAME_HEIGHT] = proxy.height;
       writeGrainVarianceGains(params, proxy.width, proxy.height);
+      if (keepHsl && directHslCapacity && plan.decision.mode === "direct") {
+        while (this.hslCoverageReleaseFence) {
+          await this.hslCoverageReleaseFence;
+          if (!currentRender() || this.deviceLost) return refuse("superseded-while-retiring-hsl-coverage");
+        }
+      }
       this.uploadParamsAndCurves(lane, adjustments, curveSampler, params, activeLocals);
       if (stocks?.required(filmBranch) && params[GPU_PARAMS.FILM_STOCK_SLOT] === 0) return refuse("film-stock-unavailable");
       if (plan.decision.mode === "tiled") {
@@ -7372,10 +7391,6 @@
       let encoder = this.device.createCommandEncoder();
       // Global HSL's selection reads the HSL stage input over the whole frame,
       // and is reused while nothing above HSL changes.
-      if (keepHsl && directHslCapacity && this.hslCoverageReleaseFence) {
-        await this.hslCoverageReleaseFence;
-        if (!currentRender()) return refuse("superseded-while-retiring-hsl-coverage");
-      }
       hslDirectOwner = this.acquireHslSelection(canvas, "direct", directHslCapacity, keepHsl);
       const hslEngine = hslDirectOwner?.engine;
       const hslSelection = this.encodeHslSelection(hslEngine, encoder, pipelines, baseBindGroup, {

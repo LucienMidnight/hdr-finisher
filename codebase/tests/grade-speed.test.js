@@ -596,6 +596,8 @@ test('bounded HSL coverage survives adjustment edits but not upstream changes or
   const settings = HSL.defaultSettings();
   settings.channels[5].recipe.luminance = 0.6;
   settings.channels[6].recipe.saturation = 12;
+  let uploadedSlots;
+  preview.device.queue.writeBuffer = (_buffer, _offset, value) => { if (value.length > params.length) uploadedSlots = value; };
   let current = true, cancel = false;
   const dispatch = HslSelectionGpu.prototype.dispatch;
   HslSelectionGpu.prototype.dispatch = () => {};
@@ -629,6 +631,16 @@ test('bounded HSL coverage survives adjustment edits but not upstream changes or
     assert.equal(crossed.metrics.hslCoverageHit, true, 'a dropped first lane does not evict the second');
     settings.channels[5].recipe.luminance = -0.05;
     assert.equal((await render()).metrics.hslCoverageHit, true, 'crossing zero preserves both coverage lanes');
+    const [first, second] = [settings.channels[5], settings.channels[6]];
+    const otherChannels = settings.channels.filter(c => c !== first && c !== second).slice(0, 4);
+    otherChannels.forEach(c => { c.recipe.luminance = 0.3; });
+    assert.equal((await render()).metrics.hslCoverageHit, false, 'a new selection recipe requires new coverage');
+    const originalOrder = settings.channels;
+    settings.channels = [second, first, ...otherChannels.reverse()];
+    assert.equal((await render()).metrics.hslCoverageHit, true, 'reordering reads through to the original layers');
+    assert.deepEqual(Array.from({ length: 6 }, (_, i) =>
+      uploadedSlots[HSL.CHANNEL_BASE + i * HSL.CHANNEL_STRIDE + HSL.SELECTION_LANE_OFFSET]), [6, 5, 4, 3, 2, 1]);
+    settings.channels = originalOrder;
     params[indices.EXPOSURE] = 1;
     cancel = true;
     assert.equal((await render()).rendered, false);
@@ -638,7 +650,20 @@ test('bounded HSL coverage survives adjustment edits but not upstream changes or
     assert.equal((await render()).metrics.hslCoverageHit, false, 'a cancelled atlas never counts as complete');
     settings.channels[5].recipe.edge_feather = 2;
     assert.equal((await render()).metrics.hslCoverageHit, false, 'a feather change invalidates selection');
+    let queueDone;
+    preview.device.queue.onSubmittedWorkDone = () => new Promise(resolve => { queueDone = resolve; });
     preview.releaseHslSelectionCanvas(detail);
+    let scopes = 0;
+    preview.device.pushErrorScope = () => { scopes++; };
+    const superseded = render();
+    await new Promise(resolve => setImmediate(resolve));
+    current = false;
+    queueDone();
+    assert.equal((await superseded).rendered, false);
+    assert.equal(scopes, 0, 'a request superseded at the fence never opens a GPU validation scope');
+    assert.equal(preview.hslSelectionEngines.has(detail), false, 'the superseded render never takes a selection lease');
+    current = true;
+    preview.device.queue.onSubmittedWorkDone = async () => {};
     preview.device.limits.maxTextureDimension2D = 64;
     const fallback = await render();
     assert.equal(fallback.rendered, true);

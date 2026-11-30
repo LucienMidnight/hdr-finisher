@@ -132,7 +132,7 @@ function pack(params,settings,enabled=true,local=false){
  const selected=recipes.filter(active);
  if(selected.length>MAX_CHANNELS)throw Error('HSL supports at most 13 channels');
  params[PARAM_BASE]=selected.length;
- selected.forEach((r,i)=>{validateRecipe(r);const at=CHANNEL_BASE+i*CHANNEL_STRIDE;params.set([r.hue,r.saturation,r.luminance,r.uniformity,r.ranges.length,r.opacity,r.edge ?? 0,r.edge_feather ?? 0],at);r.ranges.forEach((v,j)=>params.set([v.center,v.width,v.feather,Number(v.subtract)],at+8+4*j));params[at+136]=r.edge_detail ?? 50;});
+ selected.forEach((r,i)=>{validateRecipe(r);const at=CHANNEL_BASE+i*CHANNEL_STRIDE;params.set([r.hue,r.saturation,r.luminance,r.uniformity,r.ranges.length,r.opacity,r.edge ?? 0,r.edge_feather ?? 0],at);r.ranges.forEach((v,j)=>params.set([v.center,v.width,v.feather,Number(v.subtract)],at+8+4*j));params[at+136]=r.edge_detail ?? 50;params[at+SELECTION_LANE_OFFSET]=0;});
  return selected.length;
 }
 
