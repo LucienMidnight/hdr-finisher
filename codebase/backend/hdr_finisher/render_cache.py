@@ -1576,6 +1576,7 @@ class SessionRenderCache:
                 (x0, y0, x1, y1),
                 range_cache=self._source_ranges,
                 range_cache_key=(source_epoch, edge, working_space),
+                parallel=True,
             )
             if reduced:
                 window = limit_geometry_overshoot(base, geometry, window, (x0, y0))
@@ -1631,6 +1632,7 @@ class SessionRenderCache:
             haloed,
             range_cache=self._source_ranges,
             range_cache_key=(source_epoch, edge, working_space),
+            parallel=True,
         )
         if edge < max(native.shape[:2]):
             tile = limit_geometry_overshoot(base, geometry, tile, haloed[:2])

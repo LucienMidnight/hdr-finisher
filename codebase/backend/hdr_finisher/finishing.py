@@ -157,6 +157,8 @@ def apply_geometry_region(
     rect: tuple[int, int, int, int] | None = None,
     range_cache: dict | None = None,
     range_cache_key: object | None = None,
+    *,
+    parallel: bool = False,
 ) -> np.ndarray:
     """Extract one post-geometry output rectangle.
 
@@ -174,6 +176,9 @@ def apply_geometry_region(
     source channel, so a window needs those two numbers per channel.
     ``range_cache`` holds them for one source across requests; without it every
     tile scans the whole source again. ``range_cache_key`` names the source.
+
+    ``parallel`` resamples the colour channels at once: the same values, sooner,
+    for the interactive preview. Export strips already run beside each other.
     """
     oriented = _oriented_view(image, geometry)
     stage = geometry_resample_stage(geometry)
@@ -212,10 +217,11 @@ def apply_geometry_region(
             (window[2] - window[0], window[3] - window[1]),
             _channel_ranges(image, range_cache, range_cache_key),
             projective=False,
+            parallel=parallel,
         )
 
     return _warp_perspective_region(
-        oriented, geometry, total_roll, rect, _channel_ranges(image, range_cache, range_cache_key)
+        oriented, geometry, total_roll, rect, _channel_ranges(image, range_cache, range_cache_key), parallel
     )
 
 
@@ -304,6 +310,7 @@ def _resample_window(
     ranges: tuple[tuple[float, float], ...],
     *,
     projective: bool,
+    parallel: bool = False,
 ) -> np.ndarray:
     """Pillow's bicubic for one output window, from the source it samples.
 
@@ -346,8 +353,7 @@ def _resample_window(
     method = Image.Transform.PERSPECTIVE if projective else Image.Transform.AFFINE
     data = tuple(k) if projective else tuple(k[:6])
 
-    channels: list[np.ndarray] = []
-    for index in range(oriented.shape[2]):
+    def resample(index: int) -> np.ndarray:
         source = np.ascontiguousarray(oriented[top:bottom, left:right, index], dtype=np.float32)
         transformed = Image.fromarray(source).transform(
             (width, height),
@@ -359,7 +365,10 @@ def _resample_window(
         # The full-frame path clips against the whole channel's range, so the
         # window must use the same bounds rather than its own local extremes.
         low, high = ranges[index]
-        channels.append(np.clip(np.asarray(transformed, dtype=np.float32), low, high))
+        return np.clip(np.asarray(transformed, dtype=np.float32), low, high)
+
+    count = oriented.shape[2]
+    channels = _each_channel(oriented[top:bottom, left:right], resample) if parallel else [resample(i) for i in range(count)]
     return np.ascontiguousarray(np.stack(channels, axis=-1), dtype=np.float32)
 
 
@@ -383,6 +392,7 @@ def _warp_perspective_region(
     total_roll: float,
     rect: tuple[int, int, int, int] | None,
     ranges: tuple[tuple[float, float], ...],
+    parallel: bool = False,
 ) -> np.ndarray:
     """Evaluate the projective map for one output window only."""
     height, width = oriented.shape[:2]
@@ -420,7 +430,8 @@ def _warp_perspective_region(
         shifted = shifted / shifted[2, 2]
     coefficients = tuple(float(value) for value in shifted.ravel()[:8])
     return _resample_window(
-        oriented, coefficients, (window[2] - window[0], window[3] - window[1]), ranges, projective=True
+        oriented, coefficients, (window[2] - window[0], window[3] - window[1]), ranges, projective=True,
+        parallel=parallel,
     )
 
 
