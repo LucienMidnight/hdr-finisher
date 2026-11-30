@@ -221,13 +221,15 @@ fn feathered(xy: vec2i, axis: vec2i) -> vec4f {
     /** Another scratch/cache owner sharing these compiled pipelines. */
     fork() { const engine = new HslSelectionGpu(this.device, { onAllocate: this.onAllocate }); engine.pipelines = this.pipelines; return engine; }
     static bytesPerPixel(channels) { return 64 + 16 * Math.max(1, Math.ceil(channels / 4)); }
-    /** Grow-only scratch: fields, guide, coefficients and the output layers. */
+    static capacity(width, height, layers, cellSize) {
+      return { width, height, layers, cw: Math.ceil(width / cellSize) + 2, ch: Math.ceil(height / cellSize) + 2 };
+    }
+    static capacityBytes(c) { return c.width * c.height * (64 + 16 * c.layers) + c.cw * c.ch * 48; }
+    /** One working shape. A lease pre-sizes it for any smaller regions it encodes. */
     ensure(width, height, layers, cellSize) {
       const cap = this.capacity;
-      const cw = Math.ceil(width / cellSize) + 2, ch = Math.ceil(height / cellSize) + 2;
-      if (cap && cap.width >= width && cap.height >= height && cap.layers >= layers && cap.cw >= cw && cap.ch >= ch) return;
-      const next = { width: Math.max(width, cap?.width || 0), height: Math.max(height, cap?.height || 0),
-        layers: Math.max(layers, cap?.layers || 0), cw: Math.max(cw, cap?.cw || 0), ch: Math.max(ch, cap?.ch || 0) };
+      const next = HslSelectionGpu.capacity(width, height, layers, cellSize);
+      if (cap && Object.keys(next).every(key => cap[key] >= next[key])) return;
       // Commands already encoded but not yet submitted may still use the old
       // textures, so they are retired, not destroyed, until dropRetired().
       this.retiredTextureBytes += this.bytes();
@@ -256,13 +258,13 @@ fn feathered(xy: vec2i, axis: vec2i) -> vec4f {
         throw error;
       }
       this.capacity = next; this.preparedKey = null; this.selectedKey = null;
-      this.onAllocate?.(next.width * next.height * (64 + 16 * next.layers) + next.cw * next.ch * 48, next);
+      this.onAllocate?.(HslSelectionGpu.capacityBytes(next), next);
       this.onMemoryChange?.(this.bytes() + this.retiredTextureBytes);
     }
     fieldsView() { return this.textures.fields.createView(); }
     outputView() { return this.textures.output.createView({ dimension: "2d-array" }); }
     bytes() {
-      const c = this.capacity; return c ? c.width * c.height * (64 + 16 * c.layers) + c.cw * c.ch * 48 : 0;
+      const c = this.capacity; return c ? HslSelectionGpu.capacityBytes(c) : 0;
     }
     /** True when the fields for this key are already reduced into guide/coarse data. */
     isPrepared(key) { return key != null && key === this.preparedKey; }

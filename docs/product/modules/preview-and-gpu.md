@@ -8,6 +8,17 @@
   scopes UI; backend `render_cache.py`, `cpu_strips.py`, `preview.py`,
   `scopes.py`, `overlay.py`, `peak_*.py`.
 
+## November 30: HSL scratch follows the active view
+
+The renderer only keeps the current Grade picture's Global HSL working set.
+Returning to Fit replaces zoom scratch, rather than adding another residency.
+Parked and released canvases no longer retain selection data. Same-size edits
+can reuse the active allocation, including Direct selection results when its
+inputs are unchanged. Idle scratch can be rebuilt after graphics or app
+memory pressure. An encoder keeps an exclusive lease until it submits or
+stops, and detaching the textures stays charged until the GPU is done.
+The Direct and Tiled estimates now include the coarse grids as well.
+
 ## November 26: frontend review validation
 
 588 targeted Node checks pass across 56 GPU, scheduling, controls, mask,

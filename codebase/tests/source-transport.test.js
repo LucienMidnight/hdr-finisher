@@ -747,7 +747,7 @@ test("a tall Hue mask reads the Black & White guide neighbourhood on both sides 
   const { renderer, params, local } = hueMaskRenderer();
   const pass = Object.fromEntries(["setViewport", "setScissorRect", "setPipeline", "setBindGroup", "draw", "end"]
     .map(name => [name, () => {}]));
-  const engine = Object.fromEntries(["ensure", "commit", "dropRetired", "release"].map(name => [name, () => {}]));
+  const engine = Object.fromEntries(["ensure", "commit", "dropRetired", "destroy"].map(name => [name, () => {}]));
   const copies = [];
   const texture = { format: "rgba16float", createView() {}, destroy() {} };
   Object.assign(renderer, {

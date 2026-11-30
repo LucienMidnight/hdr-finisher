@@ -1026,10 +1026,10 @@
       "suite": "node",
       "area": "hsl",
       "purpose": "HSL parameter buffers survive encoding and are destroyed with retired submission resources",
-      "test_count": 2,
+      "test_count": 5,
       "seconds": {
         "windows": 0.0017,
-        "mac": null
+        "mac": 0.0618
       },
       "markers": [],
       "requirements": [],

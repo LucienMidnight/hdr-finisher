@@ -1,3 +1,17 @@
+## November 30, 2026 — HSL scratch lifetime and zoom replay
+
+MacBook Neo, A18 Pro, 8 GB, 1408 × 794, shared GPU lock, disposable
+Electron session. Private 42 MP Sony copy with HSL blue Feather 64, Detail,
+Film Look and Clean Grain. Base `bb7c1581` session handoff versus this
+HSL lifetime change. Two Fit/35/45/61/74/100/74/35/Fit traversals. These
+are app-reported texture bytes, not the whole process or driver overhead.
+
+| Action | Before | After |
+| --- | --- | --- |
+| HSL scratch across zoom replay | 714 MB after one earlier traversal | 59–97 MB at newly rendered zoom levels, 124 MB at Fit in both rounds. One working set at each sample. |
+| Exposure edit at 35%, HSL already on | Refused in Steve's longer session | All four accepted (1.29–1.68 s to an accepted presentation). |
+| Cold 74% zoom with the saved stack | Not remeasured for this change | 21.98 / 25.93 s to acceptance. Some other steps reused an accepted level; not a claim of speed improvement. |
+
 ## November 29, 2026 — Simple Denoise warm native bypass
 
 MacBook Neo, A18 Pro, 8 GB, 1408 × 794, shared GPU lock, lens correction off.

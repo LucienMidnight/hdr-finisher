@@ -481,9 +481,15 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
    */
   // Shared HSL selection scratch: fields, guide and two coefficient textures
   // (rgba32float), plus one rgba32float coverage layer per four channels.
-  function hslSelectionBytesPerPixel(channels) {
-    const count = Math.max(0, Math.floor(Number(channels) || 0));
-    return count > 0 ? 64 + 16 * Math.ceil(count / 4) : 0;
+  function hslSelectionBytes(width, height, options) {
+    const count = Math.max(0, Math.floor(Number(options.hslSelectionChannels) || 0));
+    if (!count) return 0;
+    const cell = Math.max(1, Math.floor(Number(options.hslSelectionCell) || 1));
+    const HSL = globalThis.HDRHslSelectionGpu;
+    if (HSL) return HSL.capacityBytes(HSL.capacity(width, height, Math.ceil(count / 4), cell));
+    // Standalone planning also includes the three RGBA32F coarse textures.
+    return width * height * (64 + 16 * Math.ceil(count / 4))
+      + (Math.ceil(width / cell) + 2) * (Math.ceil(height / cell) + 2) * 48;
   }
 
   function buildTiledPlan(options = {}) {
@@ -532,7 +538,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
         Math.ceil(workWidth / spatialGridScale(width, height)) * Math.ceil(workHeight / spatialGridScale(width, height)) * 8 * 2,
         { textures: 2, tile: true });
     }
-    add("tile-hsl-selection", "hsl-selection", "resident", workPixels * hslSelectionBytesPerPixel(options.hslSelectionChannels),
+    add("tile-hsl-selection", "hsl-selection", "resident", hslSelectionBytes(workWidth, workHeight, options),
       { tile: true, channels: options.hslSelectionChannels || 0 });
     if (denoiseLevels > 0) {
       const denoise = denoiseLogicalBytes(workWidth, workHeight, denoiseLevels);
@@ -631,7 +637,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
     if (detailActive) add("grading-detail", "detail", "resident", pixels * 8 * 2, { textures: 2 });
     if (spatialActive) add("spatial-film", "spatial", "resident", spatialPixels * 8 * 2, { textures: 2 });
     if (options.lensGlowCache) add("lens-glow", "spatial", "resident", spatialPixels * 8, { textures: 1 });
-    add("hsl-selection", "hsl-selection", "resident", pixels * hslSelectionBytesPerPixel(options.hslSelectionChannels),
+    add("hsl-selection", "hsl-selection", "resident", hslSelectionBytes(width, height, options),
       { channels: options.hslSelectionChannels || 0 });
 
     if (denoiseLevels > 0) {
