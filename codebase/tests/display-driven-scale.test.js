@@ -104,3 +104,46 @@ test("Fit keeps one size whether or not the photo was opened side by side", () =
   assert.equal(f.edge(), opened);
   assert.equal(opened, 1198);
 });
+
+test("Clean Grain prewarm uses canonical zoom edges and prioritizes 35%, 45% and 68%", async () => {
+  const clean = { enabled: true, controls: { method: "clean_grain" } };
+  const budget = 2 ** 31;
+  const runLevels = async (width, height) => {
+    const view = { width: 1200, height: 800 };
+    const state = {
+      session: { source: { width, height } }, adjustments: { shared: { geometry: {} } },
+      previewResolutionOverride: false, zoomMode: "fit", zoomPercent: 100, compareLayout: "single",
+      fitZoomPercent: Math.min(1200 / width, 800 / height) * 100,
+      activeWorkflow: "grade", currentView: "hdr", denoise: { hdr: clean },
+      gpuPreview: { configuredGpuBudgetBytes: () => budget },
+    };
+    const context = vm.createContext({
+      state, window: { devicePixelRatio: 1 },
+      els: { dropzone: { getBoundingClientRect: () => view } },
+      gpuPreviewEligible: () => true, gradeGrainGpuEnabled: () => true,
+      previewTargetLongEdge: () => Math.max(width, height),
+      geometryTransformIsNeutral: () => true,
+      gpuFrameSizeAt: edge => ({ width: edge, height: Math.round(edge * height / width) }),
+    });
+    vm.runInContext(declarations(
+      "requiredProcessingLongEdge", "gradeFitProcessingEdge", "steppedProcessingLongEdge",
+      "reducedGrainZoomEdge", "grainZoomEdgeFits", "grainZoomLevels", "displayedLongEdge", "cleanGrainZoomPolicy",
+    ), context);
+    const levels = await context.grainZoomLevels();
+    state.zoomMode = "custom";
+    const requested = percent => { state.zoomPercent = percent; return context.requiredProcessingLongEdge(); };
+    return { edges: levels.map(l => l.longEdge), requested };
+  };
+
+  // 6000x4000: 35% (2121), 45% (3000), 68% (4243) come before 1500.
+  const mid = await runLevels(6000, 4000);
+  assert.deepEqual([...mid.edges], [2121, 3000, 4243, 1500]);
+  assert.equal(mid.requested(35), 2121);
+  assert.equal(mid.requested(45), 3000);
+  assert.equal(mid.requested(68), 4243);
+
+  // 7951x5320: 68% zoom and Fit prewarm land on the exact same canonical edge (3976, not 3975).
+  const odd = await runLevels(7951, 5320);
+  assert.equal(odd.requested(68), 3976);
+  assert.ok(odd.edges.includes(3976), `expected 3976 in ${JSON.stringify(odd.edges)}`);
+});

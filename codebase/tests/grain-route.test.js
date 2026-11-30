@@ -776,7 +776,7 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
     Object.assign(renderer, {
       ensureFineGrainResizePipelines: async () => [1, 2, 3].map(() => ({ getBindGroupLayout() {} })),
       reserveFineGrain: async () => null, releaseFineGrainStrip: async () => {}, denoiseTileBudget: () => budget,
-      adaptiveDenoiseFor: () => true, recordStage() {}, grainMemorySnapshot: () => ({ reservation_limit_bytes: 1e12, resident_bytes: 0, allocator_bytes: 0 }),
+      adaptiveDenoiseFor: () => true, recordStage() {}, grainMemorySnapshot: () => ({ budget_bytes: 1e12, reservation_limit_bytes: 1e12, resident_bytes: 0, allocator_bytes: 0 }),
       loadProxyRegion: async (...args) => ({ width: regionWidth, height: regionHeight, region: args[7] }),
       encodeAdaptiveDenoise: (_encoder, _selector, _weights, _sizes, region) => { heights.push(region.height); return { paramBuffer: resource("p") }; },
     });
@@ -787,7 +787,8 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
     await renderer.ensureFineGrainReduced(proxy, 4, () => true, false, undefined, undefined, null, async () => levels);
     return { renderer, blocks, heights, proxy };
   };
-  const levels = [[1992, 1330], [2817, 1881], [3984, 2660]].map(([width, height]) => ({ width, height, longEdge: width }));
+  // Caller orders by real zoom policy (35%, 45-68%, then remaining).
+  const levels = [[2817, 1881], [3984, 2660], [1992, 1330]].map(([width, height]) => ({ width, height, longEdge: width }));
   const { renderer, blocks, heights, proxy } = await build(400e6, levels);
   assert.ok(Math.max(...heights) <= 512, "no strip spills into a second row of reconstruction tiles");
   for (const { width, height } of [proxy, ...levels]) {
@@ -799,6 +800,11 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
   // Only what the Denoise share can keep is prepared; Fit itself always is.
   const small = await build(120e6, levels);
   assert.deepEqual([...small.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);
+  // Resident native tiles count against the same Denoise share so Fit does not overfill it.
+  const withTiles = await build(120e6, levels, renderer => {
+    renderer.denoiseTiles.set("native-0", { byteSize: 40e6 });
+  });
+  assert.deepEqual([...withTiles.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 1992]);
   const huge = await build(1e12, [...levels, { width: 9000, height: 6009, longEdge: 9000 }]);
   assert.ok(![...huge.renderer.fineGrainReduced.values()].some(entry => entry.width > 8192), "no level exceeds the texture limit");
   const edited = await build(400e6, levels, renderer => {

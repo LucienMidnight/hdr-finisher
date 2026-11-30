@@ -88,13 +88,22 @@ function steppedProcessingLongEdge(nativeEdge, displayedEdge) {
  * every picture, or refused, leaving Fit's pixels enlarged. The limit is fixed
  * for the machine's budget so the size never changes while working.
  */
-function reducedGrainZoomEdge(nativeEdge, edge) {
-  const budget = state.gpuPreview?.configuredGpuBudgetBytes?.();
-  if (!(budget > 0) || state.zoomMode !== "custom" || cleanGrainZoomPolicy(state.currentView) !== "reduced") return edge;
-  let level = edge;
-  const fit = gradeFitProcessingEdge();
-  while (!grainZoomEdgeFits(level, nativeEdge, budget) && level > fit) level = Math.max(fit, Math.round(level / Math.SQRT2));
-  return level;
+function reducedGrainZoomEdge(nativeEdge, edge, {
+  forceReduced = false,
+  budget = state.gpuPreview?.configuredGpuBudgetBytes?.(),
+  fit = gradeFitProcessingEdge(),
+} = {}) {
+  if (!(budget > 0) || (!forceReduced && (state.zoomMode !== "custom" || cleanGrainZoomPolicy(state.currentView) !== "reduced"))) return edge;
+  if (grainZoomEdgeFits(edge, nativeEdge, budget) || edge <= fit) return edge;
+  // Walk the same nativeEdge / 2^(step/2) table as steppedProcessingLongEdge and
+  // grainZoomLevels so prewarmed cache keys never miss by a rounding pixel.
+  for (let step = 1; step <= 16; step += 1) {
+    const candidate = Math.round(nativeEdge / 2 ** (step / 2));
+    if (candidate >= edge) continue;
+    if (candidate < fit) return fit;
+    if (grainZoomEdgeFits(candidate, nativeEdge, budget)) return candidate;
+  }
+  return fit;
 }
 
 /** Half the Denoise share of an otherwise empty budget, at 16 bytes a pixel. */
@@ -104,20 +113,31 @@ function grainZoomEdgeFits(level, nativeEdge, budget) {
 }
 
 /**
- * The middle-zoom sizes Clean Grain can prepare together with Fit, smallest
- * first. A size the frame cannot state exactly is left for its own zoom.
+ * The middle-zoom sizes Clean Grain can prepare together with Fit, ordered by
+ * the real zoom policy at 35%, 45% and 68% first, then any remaining sizes.
+ * A size the frame cannot state exactly is left for its own zoom.
  */
 async function grainZoomLevels(above = 0) {
   const budget = state.gpuPreview?.configuredGpuBudgetBytes?.();
   if (!(budget > 0) || !state.session || state.previewResolutionOverride !== false) return [];
   const nativeEdge = previewTargetLongEdge("full");
   const fit = gradeFitProcessingEdge();
-  const edges = [];
+  const eligible = [];
   for (let step = 1; step <= 16; step += 1) {
     const edge = Math.round(nativeEdge / 2 ** (step / 2));
     if (edge < fit * 1.2 || edge < 1024) break;
-    if (edge > above && grainZoomEdgeFits(edge, nativeEdge, budget)) edges.unshift(edge);
+    if (edge > above && grainZoomEdgeFits(edge, nativeEdge, budget)) eligible.unshift(edge);
   }
+  const preferred = [];
+  for (const percent of [35, 45, 68]) {
+    const edge = reducedGrainZoomEdge(
+      nativeEdge,
+      steppedProcessingLongEdge(nativeEdge, nativeEdge * (percent / 100)),
+      { forceReduced: true, budget, fit },
+    );
+    if (eligible.includes(edge) && !preferred.includes(edge)) preferred.push(edge);
+  }
+  const edges = [...preferred, ...eligible.filter(edge => !preferred.includes(edge))];
   if (!geometryTransformIsNeutral()) {
     await Promise.all(edges.map(edge => ensureGeometryCoordinateMap(edge)));
   }

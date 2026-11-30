@@ -8871,20 +8871,19 @@
       // This reduction's own working set comes first; then leave half of what remains.
       const ownBytes = stripUpload.maxWidth * stripUpload.maxRows * 8 + maxWidth * maxRows * 16 + columns * maxRows * 64
         + proxy.width * proxy.height * 24 + 2 * stripUpload.slots * stripUpload.chunkBytes;
+      const nativeTileBytes = [...(this.denoiseTiles?.values() || [])].reduce((sum, entry) => sum + (entry.byteSize || 0), 0);
       const spare = extraLevels.length ? Math.min(
-        this.denoiseTileBudget() - this.fineGrainReducedBytes() - proxy.width * proxy.height * 16,
+        this.denoiseTileBudget() - this.fineGrainReducedBytes() - nativeTileBytes - proxy.width * proxy.height * 16,
         (HDRGrainRoute.headroom(this.grainMemorySnapshot()) - ownBytes) * 0.5) : 0;
-      // Smallest first would spend the room on sizes next to Fit. The 35% and
-      // 45-69% zooms come first; anything larger or smaller takes what is left.
-      const largest = extraLevels.toSorted((a, b) => b.width - a.width);
-      for (const level of [largest[1], largest[0], ...largest.slice(2)].filter(Boolean)) {
+      // Caller provides levels in zoom-policy priority order (35%, 45%, 68% first).
+      for (const level of extraLevels) {
         const ratios = [height / level.height, width / level.width];
         const reach = Math.ceil(Math.max(1, ...ratios));
         // Its rows near a strip's end must find their support inside the strip.
         if (level.width <= proxy.width || Math.max(level.width, level.height) > textureLimit || 3 * reach + 1 + Math.max(...ratios) > resizeMargin
           || this.fineGrainReduced.has(this.reducedGrainKey({ ...proxy, ...level }, selector))) continue;
         const bytes = level.width * level.height * 16;
-        if (extraBytes + bytes > spare) continue;
+        if (!(extraBytes + bytes <= spare)) continue;
         if (outputs.length + this.fineGrainReduced.size >= FINE_GRAIN_REDUCED_CACHE_SIZE) break;
         extraBytes += bytes;
         outputs.push({ frame: { ...proxy, ...level }, rowRatio: ratios[0], columnRatio: ratios[1], box: reach });
