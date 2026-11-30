@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from .export_timing import timed as _timed_stage
 import math
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from collections import deque
 
@@ -177,8 +178,9 @@ def apply_geometry_region(
     ``range_cache`` holds them for one source across requests; without it every
     tile scans the whole source again. ``range_cache_key`` names the source.
 
-    ``parallel`` resamples the colour channels at once: the same values, sooner,
-    for the interactive preview. Export strips already run beside each other.
+    ``parallel`` shares the cores, for the interactive preview: channels at
+    once, and a wide window in narrow pieces (equal to the last float bits).
+    Export strips already run beside each other.
     """
     oriented = _oriented_view(image, geometry)
     stage = geometry_resample_stage(geometry)
@@ -232,17 +234,21 @@ def _channel_ranges(
 ) -> tuple[tuple[float, float], ...]:
     """Each channel's minimum and maximum over the whole source.
 
-    The entry holds the array it was measured on and is accepted only on
-    identity. A key describes the request, but two different bases can share
+    The entry holds the array it was measured on and is accepted only for the
+    same memory: a source level can be a new view of the same pixels on every
+    request, and scanning a 42 MP photo for each tile cost 90 ms. A key describes the request, but two different bases can share
     one -- an SDR-matched base and an authored SDR reference are both
     "linear-srgb" at the same epoch -- and clipping one to the other's range
-    would be silent corruption. Holding the base also keeps it alive, so `is`
-    can never meet a recycled object. Single entry: it is replaced, not
+    would be silent corruption. Holding the base also keeps it alive, so
+    neither test can meet recycled memory. Single entry: it is replaced, not
     accumulated.
     """
+    def pixels(array: np.ndarray) -> tuple:
+        return array.__array_interface__["data"][0], array.shape, array.strides, array.dtype
+
     cacheable = cache is not None and key is not None
     cached = cache.get(key) if cacheable else None
-    if cached is not None and cached[0] is image:
+    if cached is not None and (cached[0] is image or pixels(cached[0]) == pixels(image)):
         return cached[1]
     lows = np.full(image.shape[2], np.inf)
     highs = np.full(image.shape[2], -np.inf)
@@ -303,6 +309,9 @@ def _roll_stage(
     )
 
 
+_PARALLEL_WINDOW_WIDTH = 1024
+
+
 def _resample_window(
     oriented: np.ndarray,
     coefficients: tuple[float, ...],
@@ -326,6 +335,20 @@ def _resample_window(
 
     width, height = size
     k = coefficients
+    if parallel and width > _PARALLEL_WINDOW_WIDTH:
+        # Narrow pieces read a smaller source block each and share the cores.
+        def piece(left: int) -> None:
+            right = min(width, left + _PARALLEL_WINDOW_WIDTH)
+            divisor = k[6] * left + 1.0
+            moved = (k[0], k[1], k[0] * left + k[2], k[3], k[4], k[3] * left + k[5], k[6], k[7])
+            result[:, left:right] = _resample_window(
+                oriented, tuple(value / divisor for value in moved), (right - left, height), ranges, projective=projective
+            )
+
+        result = np.empty((height, width, oriented.shape[2]), dtype=np.float32)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(piece, range(0, width, _PARALLEL_WINDOW_WIDTH)))
+        return result
     xs: list[float] = []
     ys: list[float] = []
     for x, y in ((0.5, 0.5), (width - 0.5, 0.5), (0.5, height - 0.5), (width - 0.5, height - 0.5)):
@@ -854,7 +877,6 @@ def _each_channel(image: np.ndarray, resample) -> list[np.ndarray]:
     count = image.shape[2]
     if count == 1 or image.shape[0] * image.shape[1] > 6_000_000:
         return [resample(index) for index in range(count)]
-    from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=count) as pool:
         return list(pool.map(resample, range(count)))
 
