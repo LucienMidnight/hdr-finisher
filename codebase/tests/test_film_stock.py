@@ -551,3 +551,30 @@ def test_neutral_scanner_extreme_white_and_normal_signal_identity():
     mixed = density[[0]].copy()
     mixed[0, 1:] = density[-1, 1:]
     np.testing.assert_array_equal(film_stock_module.scan_density(stock, mixed), [[16, 16, 16]])
+
+
+@pytest.mark.parametrize("kind", [PreviewKind.HDR, PreviewKind.SDR])
+@pytest.mark.parametrize("stock_color", [0.0, 40.0])
+def test_film_black_does_not_amplify_colour_noise(kind, stock_color):
+    """Film black lifts photo black; its noise must not become saturated specks."""
+    from hdr_finisher import adjustments as film_adjustments
+    from hdr_finisher.models import AdjustmentState
+
+    look = AdjustmentState().hdr.film_look
+    look.film_stock, look.stock_color, look.stock_tone, look.grain_amount = "kodak_portra_400", stock_color, 78.0, 0.0
+    render = film_adjustments._film_stock_renderer(look, kind, 1.0)
+    noise = np.array([[2e-5, -1e-5, 1e-5], [-1e-6, 1e-6, 3e-6], [-1e-5, -1e-5, 2e-5]], dtype=np.float32)
+    dark = noise.copy()
+    render(dark, None)
+    # Film black has a slight tint of its own; the pixels must agree on it.
+    assert np.max(np.ptp(dark, axis=0)) < 1e-4
+    grey = np.full((7, 3), 0.18, dtype=np.float32) * np.float32(2.0) ** np.arange(0, -14, -2, dtype=np.float32)[:, None]
+    lifted = grey.copy()
+    render(lifted, None)
+    assert np.all(np.diff(lifted[:, 1]) < 0), "shadows keep their order"
+    # Ordinary tones keep every bit of their own colour.
+    colour = np.array([[0.2, 0.1, 0.05], [0.02, 0.012, 0.008]], dtype=np.float32)
+    look.stock_color = 0.0
+    kept = colour.copy()
+    film_adjustments._film_stock_renderer(look, kind, 1.0)(kept, None)
+    np.testing.assert_allclose(kept / kept[:, :1], colour / colour[:, :1], rtol=2e-4)

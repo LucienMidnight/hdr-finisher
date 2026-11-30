@@ -2112,6 +2112,10 @@ def _film_stock_renderer(look, kind, master):
         parameters, exposure_gain=np.float32(1), print_exposure_gain=np.float32(1))))
     tone_gain = np.float32(1) if stock.type.startswith("neutral") else lane_middle_grey / np.maximum(_film_luma(middle, kind)[0], np.float32(1e-6))
 
+    # What the film and paper show for no exposure at all.
+    black = from_srgb(render_film_stock(stock, to_srgb(np.zeros((1, 3), dtype=np.float32)), parameters))
+    floor = np.maximum(tone_gain * np.maximum(_film_luma(black, kind)[0], np.float32(0)) * tone, np.float32(0))
+
     def render(rgb, density_delta):
         luma = np.maximum(_film_luma(rgb, kind), np.float32(0.0))
         # sc = Yw / Y above reference white, else 1.
@@ -2128,11 +2132,18 @@ def _film_stock_renderer(look, kind, master):
         film, grey = rendered[:2]
         grey_luma = np.maximum(_film_luma(from_srgb(grey), kind), np.float32(1e-6))
         target = luma + (tone_gain * grey_luma / highlight_scale - luma) * tone
+        # Film black is light, not photo colour. A photo black lifted to it must
+        # not have the trace of colour in its noise multiplied thousands of times.
+        # Tones the film at least doubles above its black keep all their colour.
+        divisor = np.maximum(luma, np.float32(1e-7))
+        gain = np.minimum(target / divisor, np.maximum(np.float32(2) * (target - floor) / divisor, np.float32(1)))
+        result = rgb * gain[:, None] + (target - luma * gain)[:, None]
         if density_delta is not None:
             grained_luma = np.maximum(_film_luma(from_srgb(rendered[2]), kind), np.float32(1e-6))
-            target *= grained_luma / grey_luma
+            grain = grained_luma / grey_luma
+            target *= grain
+            result *= grain[:, None]
             grey_luma = grained_luma
-        result = rgb * (target / np.maximum(luma, np.float32(1e-7)))[:, None]
         if film is not None:
             stocked = from_srgb(film) * (target / grey_luma)[:, None]
             result += (stocked - result) * color
