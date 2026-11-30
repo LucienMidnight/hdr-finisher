@@ -185,7 +185,8 @@ Masks belong to the photo, not to the frame. If you crop, rotate, straighten or 
 ## Hue selection and Retouch
 
 Hue selection masks are implemented: select by colour, then refine Edge,
-Feather and Edge detail. The note at the top of Local explains that masks
+Feather and Edge detail. Feather lets the selection fade into nearby
+unselected colours and neutrals. The note at the top of Local explains that masks
 are shared by HDR and SDR; their grading controls remain separate.
 
 HSL **Pick**, **Add** and **Subtract** also show the pipette over the photo.

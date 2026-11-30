@@ -16,7 +16,7 @@ from .library_live import finished_micro_grain_suffix, quality
 from .library_pictures import picture_key, PICTURE_VERSION
 from .sdr_gamut import SDR_GAMUT_CACHE_SUFFIX
 
-VERSION = 'stored-screen-preview-jxl-v7:' + PICTURE_VERSION
+VERSION = 'stored-screen-preview-jxl-v8:' + PICTURE_VERSION
 LIMIT_BYTES = 10 * 1024**3
 _lock = RLock()
 

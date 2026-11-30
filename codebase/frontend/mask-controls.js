@@ -612,7 +612,7 @@ function appendLocalMaskSlider(panel, leaf, definition, options = {}) {
   output.textContent = display(value);
   const input = document.createElement("input");
   Object.assign(input, { type: "range", min: String(min), max: String(max), step: String(step), value: String(value), disabled: Boolean(options.disabled) });
-  input.title = ({edge: "Grow or shrink the selected area.", edge_feather: "Soften the selection boundary.", edge_detail: "Smooth across texture or follow light and dark edges."})[name] || labelText;
+  input.title = ({edge: "Grow or shrink the selected area.", edge_feather: "Spread the fade into nearby unselected colours and neutrals.", edge_detail: "Smooth across texture or follow light and dark edges."})[name] || labelText;
   input.dataset.localMaskParam = name;
   input.dataset.defaultValue = String(defaultValue);
   if (options.previewBrush) {

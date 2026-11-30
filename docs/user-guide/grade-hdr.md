@@ -170,8 +170,9 @@ drag, then sharpens the overlay when you let go.
 - **Range** widens the band that gets the full adjustment. **Hue softness**
   fades the adjustment into neighbouring hues beyond that band.
 - **Edge feather**, next to Hue softness in Global HSL, spreads the fade across the
-  photo at the selection edge. It goes from 0 to 64 source pixels. It
-  smooths the mask, not the photo.
+  photo at the selection edge, including nearby colours you didn't select
+  and neutral areas. It goes from 0 to 64 source pixels. Set it to zero when
+  the selection should stay tied to colour.
 - **Edge grow/shrink** expands or contracts selected areas. Raise
   **Edge detail** to follow light and dark edges more closely. Lower it to
   smooth across texture.

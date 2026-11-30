@@ -186,7 +186,13 @@ fn feathered(xy: vec2i, axis: vec2i) -> vec4f {
 }
 @compute @workgroup_size(8,8) fn featherVertical(@builtin(global_invocation_id) id: vec3u) {
   let xy=vec2i(id.xy); if(!inside(xy,region())) { return; }
-  var v=feathered(xy,vec2i(0,1)); let ab=interpolate(xy).xy;
+  textureStore(storeLayers,xy,i32(p[11]),feathered(xy,vec2i(0,1)));
+}
+// Grow can move a boundary but cannot make excluded hues or neutrals seed
+// the fade. Once seeded, the spatial fade can cross either kind of boundary.
+@compute @workgroup_size(8,8) fn edgeGate(@builtin(global_invocation_id) id: vec3u) {
+  let xy=vec2i(id.xy); if(!inside(xy,region())) { return; }
+  var v=textureLoad(fields,xy,0); let ab=interpolate(xy).xy;
   let h=degrees(atan2(ab.y,ab.x));
   for(var lane=0u;lane<4u;lane++) {
     if(p[20u+lane]==0. && p[24u+lane]==0.) { continue; }
@@ -199,7 +205,7 @@ fn feathered(xy: vec2i, axis: vec2i) -> vec4f {
     let floor_=p[12u+lane];
     v[lane]=min(v[lane],(1.-exc)*smoothstep(floor_,floor_+.04,length(ab)));
   }
-  textureStore(storeLayers,xy,i32(p[11]),v);
+  textureStore(storeA,xy,v);
 }
 `;
   class HslSelectionGpu {
@@ -212,7 +218,7 @@ fn feathered(xy: vec2i, axis: vec2i) -> vec4f {
       const module = this.device.createShaderModule({ label: "HSL selection", code: shader });
       const errors = (await module.getCompilationInfo()).messages.filter(m => m.type === "error");
       if (errors.length) throw Error(errors.map(e => `${e.lineNum}:${e.linePos} ${e.message}`).join("\n"));
-      const names = ["reduce", "horizontal", "vertical", "guide", "qualification", "coefficients", "refinement", "edgeHorizontal", "edgeVertical", "featherHorizontal", "featherVertical"];
+      const names = ["reduce", "horizontal", "vertical", "guide", "qualification", "coefficients", "refinement", "edgeHorizontal", "edgeVertical", "edgeGate", "featherHorizontal", "featherVertical"];
       this.pipelines = Object.fromEntries(await Promise.all(names.map(async entry => [entry,
         await this.device.createComputePipelineAsync({ label: `HSL selection ${entry}`, layout: "auto", compute: { module, entryPoint: entry } })])));
       return this;
@@ -336,9 +342,9 @@ fn feathered(xy: vec2i, axis: vec2i) -> vec4f {
         if (lanes.some(c => c.edge || c.edge_feather)) {
           this.dispatch(encoder, "edgeHorizontal", { 0: view(t.b), 10: this.outputView(), ...params, 7: view(t.a) }, width, height);
           this.dispatch(encoder, "edgeVertical", { 0: view(t.a), 10: this.outputView(), ...params, 7: view(t.b) }, width, height);
-          this.dispatch(encoder, "featherHorizontal", { 0: view(t.b), ...params, 7: view(t.a) }, width, height);
-          this.dispatch(encoder, "featherVertical", { 0: view(t.a), 1: view(t.coarse), ...params, 6: rangeBuffer,
-            9: this.outputView() }, width, height);
+          this.dispatch(encoder, "edgeGate", { 0: view(t.b), 1: view(t.coarse), ...params, 6: rangeBuffer, 7: view(t.a) }, width, height);
+          this.dispatch(encoder, "featherHorizontal", { 0: view(t.a), ...params, 7: view(t.b) }, width, height);
+          this.dispatch(encoder, "featherVertical", { 0: view(t.b), ...params, 9: this.outputView() }, width, height);
         }
       }
       return { layers, prepareKey: prepared ? undefined : prepareKey, selectKey };

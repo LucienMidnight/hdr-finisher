@@ -37,6 +37,7 @@ const {_electron}=require('playwright');
    const result={cases:{},errors,tileSeamMax:0}; let whole=null,wholeCase=null;
    for(const c of f.cases){
     const at=await run(c,c.channels||f.channels),diff=[];
+    if (c.name === 'edge-0-64-50-scale-1') result.featheredNeutral = at(0, 180, 64);
     const [ix,iy,iw,ih]=c.interior||[0,0,c.width,c.height];
     for(let lane=0;lane<2;lane++)for(let y=iy;y<iy+ih;y++)for(let x=ix;x<ix+iw;x++){
      const g=at(lane,x,y);if(!Number.isFinite(g))throw Error('Non-finite coverage');diff.push(Math.abs(g-c.weights[lane][y][x]));
@@ -72,6 +73,7 @@ const {_electron}=require('playwright');
   assert.equal(fixture.tile_seam_max,0);assert.ok(report.tileSeamMax<.000001,'GPU tile joins: '+report.tileSeamMax);
   assert.ok(report.edgeEditMs<=report.rangeEditMs*1.2+10,'Edge edit exceeds proposed timing allowance');
   assert.ok(fixture.selected_mean>.8);assert.ok(fixture.noisy_std_after<fixture.noisy_std_before*.3);assert.ok(fixture.fringe_mean>.8);assert.ok(fixture.neutral_mean<.001);
+  assert.ok(report.featheredNeutral > .15, 'Feather must extend into the neutral patch');
   fs.writeFileSync(path.join(out,'result.json'),JSON.stringify(report,null,2));console.log('PASS shared selection GPU/CPU',JSON.stringify(report));
  }finally{try{await app?.close();}finally{fs.rmSync(profile,{recursive:true,force:true});}}
 })().catch(e=>{console.error(e);process.exitCode=1});

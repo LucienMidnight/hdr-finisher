@@ -16,7 +16,7 @@ from .library_live import finished_micro_grain_suffix, quality, uses_raw_pixel_c
 from .library_pictures import PICTURE_VERSION
 from .sdr_gamut import SDR_GAMUT_CACHE_SUFFIX
 
-VERSION = "finished-thumbnail-v7:" + PICTURE_VERSION
+VERSION = "finished-thumbnail-v8:" + PICTURE_VERSION
 
 
 class FinishedThumbnails:

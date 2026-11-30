@@ -7,6 +7,16 @@ the implementation. Proposal decision 9 still needs Steve's list of remaining
 Retouch changes and an example photo/grade that reproduces the Match fault.
 Those are separate from the Retouch and Match fixes already documented below.
 
+## November 30: HSL Feather follows a region across colours
+
+Global HSL and Local hue masks use colour and neutrality to decide where
+the selection starts, then let Feather spread it into neighbouring pixels.
+This removes holes around neutrals and excluded hues, especially in noisy
+shadows. Grow and Shrink by themselves still respect those exclusions.
+Existing grades with Feather enabled may look different. Zero Feather
+keeps the previous behaviour. Finished Library pictures rebuild with the new
+rendering version without invalidating source developments.
+
 ## November 29: Grade reliability follow-ups
 
 Both Grade split views have a draggable divider. The arrow keys move the

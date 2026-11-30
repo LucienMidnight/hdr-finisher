@@ -24,7 +24,7 @@ function syncPhotoPickCursor() {
 const hslSliderTips = {
   width: 'Widen the band of colours that get the full adjustment.',
   feather: 'Higher values blend the adjustment into more neighbouring hues.',
-  edge_feather: 'Higher values spread the fade farther across the photo at selection edges.',
+  edge_feather: 'Spread the fade across the photo, including nearby unselected colours and neutrals.',
   edge: 'Negative values shrink selected areas. Positive values grow them.',
   edge_detail: 'Higher values follow light and dark edges more closely. Lower values smooth over texture.',
   hue: 'Shift selected colours around the wheel. Positive and negative values turn in opposite directions.',
