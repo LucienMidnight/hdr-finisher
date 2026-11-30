@@ -858,7 +858,7 @@
       "suite": "node",
       "area": "grade",
       "purpose": "scheduled coarse requests reach the renderer without downgrading settled requests",
-      "test_count": 22,
+      "test_count": 23,
       "seconds": {
         "windows": 0.1095,
         "mac": null

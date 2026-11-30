@@ -18,6 +18,50 @@
     return { cell, sigma, taps, guide, surround, reach: cell * (taps + 2) + 2 * guide + surround + 2
       + Math.ceil(Math.abs(controls.edge || 0) * s) + Math.ceil(2 * (controls.edge_feather || 0) * s) };
   }
+  // Store only the final lanes, without changing their precision. The
+  // narrower formats pay for active channels rather than four padded lanes.
+  function planCoverage(rect, source, { reach, alignment, cell, width, height, channels, limit, maxDimension }) {
+    const layers = Math.ceil(channels / 4);
+    const format = channels === 1 ? "r32float" : channels === 2 ? "rg32float" : "rgba32float";
+    const bytes = rect.width * rect.height * layers * (channels <= 2 ? channels * 4 : 16);
+    if (!rect.width || !rect.height || bytes >= limit || Math.max(rect.width, rect.height) > maxDimension) return null;
+    // Find the band shape with the fewest padded input pixels that still
+    // shares the original one-tile allocation ceiling. Band reads snap out
+    // to the upstream reconstruction grid, not to the coarse HSL grid.
+    const pad = 2 * (reach + alignment - 1);
+    let best = null;
+    const start = (x, lo) => Math.max(lo, Math.floor((x - reach) / alignment) * alignment);
+    const end = (x, hi) => Math.min(hi, Math.ceil((x + reach) / alignment) * alignment);
+    const right = rect.x + rect.width, bottom = rect.y + rect.height;
+    const budget = limit - bytes;
+    for (let w = Math.min(width, source.width); w > pad || w === source.width; w -= 32) {
+      const cw = Math.ceil(w / cell) + 2;
+      const h = Math.min(height, rect.height + pad, Math.floor((budget - cw * 48 * 3) /
+        (w * (64 + 16 * layers) + cw * 48 / cell)));
+      if (h < source.height && h <= pad) continue;
+      const cols = w >= source.width ? 1 : Math.ceil(rect.width / (w - pad));
+      const rows = h >= source.height ? 1 : Math.ceil(rect.height / (h - pad));
+      if (cols * rows > 128) continue; // A tiny core is worse than a bounded tile rebuild.
+      const stepX = Math.ceil(rect.width / cols), stepY = Math.ceil(rect.height / rows);
+      const bands = [];
+      let inputPixels = 0, maxW = 0, maxH = 0;
+      for (let y = rect.y; y < bottom; y += stepY) for (let x = rect.x; x < right; x += stepX) {
+        const core = { x, y, width: Math.min(stepX, right - x), height: Math.min(stepY, bottom - y) };
+        const x0 = start(x, source.x), y0 = start(y, source.y);
+        const read = { x: x0, y: y0, width: end(x + core.width, source.x + source.width) - x0,
+          height: end(y + core.height, source.y + source.height) - y0 };
+        maxW = Math.max(maxW, read.width); maxH = Math.max(maxH, read.height);
+        inputPixels += read.width * read.height;
+        bands.push({ core, read });
+      }
+      const capacity = HslSelectionGpu.capacity(maxW, maxH, layers, cell);
+      const scratch = HslSelectionGpu.capacityBytes(capacity);
+      if (scratch + bytes > limit || maxW > width || maxH > height) continue;
+      if (!best || inputPixels < best.inputPixels) best = { rect, bands, capacity, inputPixels, format, bytes };
+    }
+    return best;
+  }
+
   const shader = `
 @group(0) @binding(0) var fields: texture_2d<f32>;
 @group(0) @binding(1) var coarse: texture_2d<f32>;
@@ -32,6 +76,22 @@
 @group(0) @binding(12) var<storage,read_write> overlayAlpha: array<u32>;
 @group(0) @binding(10) var coverage: texture_2d_array<f32>;
 @group(0) @binding(9) var storeLayers: texture_storage_2d_array<rgba32float,write>;
+@group(0) @binding(13) var storeOne: texture_storage_2d_array<r32float,write>;
+@group(0) @binding(14) var storeTwo: texture_storage_2d_array<rg32float,write>;
+
+@compute @workgroup_size(8,8) fn copyOne(@builtin(global_invocation_id) id: vec3u) {
+  let xy = vec2i(id.xy);
+  if (!inside(xy, vec2i(i32(p[0]), i32(p[1])))) { return; }
+  textureStore(storeOne, xy + vec2i(i32(p[4]), i32(p[5])), 0,
+    textureLoad(coverage, xy + vec2i(i32(p[2]), i32(p[3])), 0, 0));
+}
+@compute @workgroup_size(8,8) fn copyTwo(@builtin(global_invocation_id) id: vec3u) {
+  let xy = vec2i(id.xy);
+  if (!inside(xy, vec2i(i32(p[0]), i32(p[1])))) { return; }
+  textureStore(storeTwo, xy + vec2i(i32(p[4]), i32(p[5])), 0,
+    textureLoad(coverage, xy + vec2i(i32(p[2]), i32(p[3])), 0, 0));
+}
+
 // p: 0 width, 1 height, 2 coarse width, 3 coarse height, 4 origin x, 5 origin y,
 // 6 cell, 7 sigma, 8 taps, 9 guide radius, 10 surround radius, 11 layer,
 // 12..15 floors, 16..19 counts, 20..23 signed edge radii,
@@ -310,7 +370,7 @@ fn edgeGate(xy: vec2i, input: vec4f) -> vec4f {
       const errors = (await module.getCompilationInfo()).messages.filter(m => m.type === "error");
       if (errors.length) throw Error(errors.map(e => `${e.lineNum}:${e.linePos} ${e.message}`).join("\n"));
       const names = ["reduce", "horizontal", "vertical", "guide", "qualification", "coefficients", "refinement",
-        "edgeHorizontal", "edgeVertical", "gateRefinement", "gateMorph", "finishMorph", "featherHorizontal", "featherVertical", "captureOverlay"];
+        "edgeHorizontal", "edgeVertical", "gateRefinement", "gateMorph", "finishMorph", "featherHorizontal", "featherVertical", "captureOverlay", "copyOne", "copyTwo"];
       this.pipelines = Object.fromEntries(await Promise.all(names.map(async entry => [entry,
         await this.device.createComputePipelineAsync({ label: `HSL selection ${entry}`, layout: "auto", compute: { module, entryPoint: entry } })])));
       return this;
@@ -384,7 +444,21 @@ fn edgeGate(xy: vec2i, input: vec4f) -> vec4f {
         : entry === "featherVertical" ? [FEATHER_LINES, FEATHER_SPAN] : [8, 8];
       pass.dispatchWorkgroups(Math.ceil(width / block[0]), Math.ceil(height / block[1])); pass.end();
     }
-    captureOverlay(encoder, atlas, core, halo, channel, opacity) {
+    static planCoverage(rect, source, options) { return planCoverage(rect, source, options); }
+    copyCoverage(encoder, coverage, { core, read }) {
+      const src = [core.x - read.x, core.y - read.y];
+      const dst = [core.x - coverage.rect.x, core.y - coverage.rect.y];
+      if (coverage.texture.format === "rgba32float") {
+        encoder.copyTextureToTexture({ texture: this.textures.output, origin: src },
+          { texture: coverage.texture, origin: dst }, [core.width, core.height, coverage.texture.depthOrArrayLayers]);
+      } else {
+        const two = coverage.texture.format === "rg32float";
+        const params = this.paramBuffer(new Float32Array([core.width, core.height, ...src, ...dst]));
+        this.dispatch(encoder, two ? "copyTwo" : "copyOne",
+          { 5: { buffer: params }, 10: this.outputView(), [two ? 14 : 13]: coverage.view }, core.width, core.height);
+      }
+    }
+    captureOverlay(encoder, atlas, core, halo, channel, opacity, selection = this.outputView()) {
       const { rect, step, width, height, buffer } = atlas;
       // Assign each sample to exactly one kept tile core, never the halo.
       const ix = Math.max(0, Math.ceil((core.x - rect.x) / step));
@@ -394,7 +468,7 @@ fn edgeGate(xy: vec2i, input: vec4f) -> vec4f {
       if (w <= 0 || h <= 0) return 0;
       const params = this.paramBuffer(new Float32Array([width, w, h,
         rect.x + ix * step - halo.x, rect.y + iy * step - halo.y, ix, iy, step, channel, opacity]));
-      this.dispatch(encoder, "captureOverlay", { 5: { buffer: params }, 10: this.outputView(), 12: { buffer } }, w, h);
+      this.dispatch(encoder, "captureOverlay", { 5: { buffer: params }, 10: selection, 12: { buffer } }, w, h);
       return w * h;
     }
     /**
@@ -490,7 +564,14 @@ fn edgeGate(xy: vec2i, input: vec4f) -> vec4f {
       this.retiredTextureBytes = 0;
       this.onMemoryChange?.(this.bytes());
     }
-    release() { for (const texture of Object.values(this.textures)) texture.destroy(); this.textures = {}; this.capacity = null; this.dropRetired(); this.invalidate(); }
+    takeScratch() {
+      const resources = [...Object.values(this.textures), ...this.retired];
+      const bytes = this.bytes() + this.retiredTextureBytes;
+      this.textures = {}; this.capacity = null; this.retired = []; this.retiredTextureBytes = 0;
+      this.invalidate(); this.onMemoryChange?.(0);
+      return { bytes, destroy: () => resources.forEach(resource => resource.destroy()) };
+    }
+    release() { this.takeScratch().destroy(); }
     destroy() { this.release(); }
   }
   globalThis.HDRHslSelectionGpu = HslSelectionGpu;

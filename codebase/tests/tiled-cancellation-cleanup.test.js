@@ -15,13 +15,15 @@ function encoding({ cancelled = false, throws = false, patchCoversViewport = nul
     device: {
       pushErrorScope: () => scopes++, popErrorScope: async () => { scopes--; return null; },
       createCommandEncoder: () => { if (throws) throw Error('encode failure'); return { finish: () => ({}) }; },
-      queue: { submit: () => submissions++ },
+      queue: { submit: () => submissions++, writeBuffer() {} },
     },
     recordStage: () => {}, recordSubmission: () => {},
   };
   const peakTarget = { busy: true };
   const context = vm.createContext({ renderer, cancelled, peakTarget,
     floatPeak:false, floatPeakRead:null, hslTileOwner:null, hslTileEngine:null, hslOverlay:null, hslOverlayAtlas:null,
+    hslViewHit:null, admitHslView:false, hslCapacity:null, keepHsl:false, hslViewBuilt:false, hslView:null,
+    tileParams:{}, slots:new Float32Array(0),
     lane: 'hdr', longEdge: 1600, options: { coversViewport: () => patchCoversViewport },
     measureOnly: true, regionOnly: false, pictureRegion: patchCoversViewport === null ? null : {},
     canvas: {}, proxy: { width: 1600, height: 1200 }, isCurrent: () => true,

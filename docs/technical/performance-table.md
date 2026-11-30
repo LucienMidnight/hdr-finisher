@@ -8911,3 +8911,26 @@ interrupted Fit reduction the replay resumed at the second strip; the
 remaining reduction took 8.40 s. This run reached the ~10 s goal for the
 first sharp magnified view, not for the full Fit rebuild. The Detail replay
 proves the false Ready state, not that it would stay stuck until toggled.
+
+## November 30: Magnified Global HSL coverage reuse on MacBook Neo
+
+42 MP private RAW copy, blue Feather 64 plus active Green, Clarity 42,
+Sharpen 164, Film and Clean Grain, 1408 × 794 points, 4 GB app ceiling.
+Three Luminance changes per view in a real app. Baseline `5e5d2742`; after,
+the retained coverage change below. These timings include request and
+viewer settle, not just GPU dispatch. Fit uses the same direct path.
+Compare Fit medians within 15% for this replay because it includes
+IPC and animation-frame variation.
+
+| View / action | Before | After | Conditions |
+| --- | ---: | ---: | --- |
+| Fit Luminance settles | 152–239 ms | 83–274 ms | Medians 195 and 191 ms; Fit allocation unchanged |
+| 74% Luminance settles | 4.47–6.54 s | 1.90–2.54 s | 36 foreground tiles, 28 Clarity chunks and zero Denoise resolves on all six edits |
+| 100% Luminance settles | 2.81–2.84 s | 1.17–2.30 s | 21 foreground tiles, 18 Clarity chunks; one coverage eviction and rebuild |
+| First zoom from Fit to 74% | 9.10 s | 8.19 s | One observation each; includes rebuilding 66 native Denoise cores |
+
+At 74% the cold build processed 29.35 million selection pixels and retained
+108.3 MB of exact two-channel coverage. Warm Luminance edits processed zero
+selection pixels. Clarity still fills its reduced brightness map after
+Luminance changes the source that map measures. These results are not a
+claim that a cold view or a magnified drag meets the feedback target.

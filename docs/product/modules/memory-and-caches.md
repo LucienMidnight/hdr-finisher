@@ -2382,3 +2382,17 @@ until reaped. An unreadable live child or app root still fails the census.
 This repairs the independent quick-Library observer without changing a
 reserve, budget, cache or live-process charge. Behavior tests cover both the
 exited child and an unreadable live helper.
+
+### November 30: Bounded magnified HSL selection
+
+One foreground viewport can keep the final coverage shared by its Grade
+tiles and Clarity's base-map chunks. One padded band of selection scratch
+builds it at a time. Coverage retains full float precision and allocates
+only one or two components when there are one or two active channels.
+The retained coverage and band scratch together are capped at 200 MB,
+also subject to the existing GPU allocator and the unified-memory Grade
+admission. A view that cannot fit keeps the old per-tile route. Band scratch
+is charged through the GPU's submission fence and then retired. The
+coverage is evictable when idle, released with its foreground view, and
+not retained separately for Show selection. Fit, delivery and independent
+single-mask consumers keep their existing working sets.

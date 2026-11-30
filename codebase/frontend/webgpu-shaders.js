@@ -3309,7 +3309,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
         blackAndWhiteGuideSource = blackAndWhiteLatticeMean(sourceTexture, coordinate, validTileDimensions());
       }
       hslSelectionActive = p[${GPU_PARAMS.HSL_SHARED_SELECTION}] > 0.5 && textureDimensions(hslSelection).x > 1u;
-      hslSelectionPixel = coordinate;
+      hslSelectionPixel = coordinate + vec2i(i32(p[${GPU_PARAMS.HSL_COVERAGE_OFFSET_X}]), i32(p[${GPU_PARAMS.HSL_COVERAGE_OFFSET_Y}]));
       if (p[${GPU_PARAMS.HDR_LANE}] > 0.5) { return vec4f(renderHdrBase(source), 1.0); }
       return vec4f(renderSdrBase(source), 1.0);
     }

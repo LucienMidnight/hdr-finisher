@@ -210,10 +210,12 @@
     Object.freeze({ name: "GRAIN_GAMMA_R", index: 2022 }),
     Object.freeze({ name: "GRAIN_GAMMA_G", index: 2023 }),
     Object.freeze({ name: "GRAIN_GAMMA_B", index: 2024 }),
+    Object.freeze({ name: "HSL_COVERAGE_OFFSET_X", index: 2025 }),
+    Object.freeze({ name: "HSL_COVERAGE_OFFSET_Y", index: 2026 }),
   ]);
 
   const indices = Object.freeze(Object.fromEntries(fields.map(({ name, index }) => [name, index])));
-  const HDRGpuParamLayout = Object.freeze({ fields, indices, count: 205 + 13 * 140 });
+  const HDRGpuParamLayout = Object.freeze({ fields, indices, count: 207 + 13 * 140 });
 
   if (typeof window !== "undefined") window.HDRGpuParamLayout = HDRGpuParamLayout;
   if (typeof module !== "undefined" && module.exports) module.exports = { HDRGpuParamLayout };
