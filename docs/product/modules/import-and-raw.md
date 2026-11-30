@@ -1,3 +1,11 @@
+### November 30, 2026: Keys bicubic Lensfun resampler with signed central 2×2 clamp (Steve approved)
+
+Lensfun distortion and chromatic-aberration remapping across Grade CPU (`lens_correction.c`), Micro Grain CPU viewports (`remap_region`), Library CPU planar bands (`library_cpu_bands.py`), and Library WebGPU RAW development (`library-gpu-raw.js`) now uses **Keys bicubic (`a = -0.75`)** clamped per channel to its **signed central 2×2 source min/max** instead of 2×2 bilinear interpolation. The smooth 16-pixel coordinate and vignetting grids in Library remain bilinear.
+
+- **Why:** Bilinear phase modulation caused up to a 4:1 noise-variance waffle grid (measured `2.84–3.07×` on real Sony Bayer and Fujifilm X-Trans RAWs before Denoise, and up to `6.43×` on `_DSC7970.ARW` with Distortion + TCA + Simple Denoise). Keys `a = -0.75` matches DNG `WarpRectilinear`, reduces post-Denoise distortion grid modulation to nearly flat (`0.99–1.09×` on Bayer and X-Trans), preserves negative below-black ACEScg shadows and `> 1.0` HDR highlights with no `[0, 1]` floor, and eliminates bright dark-neighbor halo spill around HDR point lights (`0` spill pixels vs `32–84` with a 4×4 clamp).
+- **Speed & caches:** When TCA is off, `lens_remap` computes the 4×4 indices and weights once per pixel and reuses them across RGB (`M1-10`). On the Windows PC (Ryzen 5 7600), shipping isolated `correct_frame` runs in `203–215 ms` (42 MP, TCA off), `346–361 ms` (42 MP, TCA on), and `83 / 140 ms` (16 MP Fuji X-Trans). Library live-scene cache keys include `_LENS_RESAMPLER_VERSION = "keys-a075-signed-2x2"` for distortion/TCA recipes so previously cached bilinear scenes are not reused.
+- **Still open for Mac handover:** Rebuild `lens_correction.dylib` via `./codebase/tools/setup.sh`, record MacBook Neo timings, and run longer Library/release checks on the MacBook Neo. Research details: [report.md](../../technical/research/demosaic-lens-resampler-2026-11-30/report.md).
+
 ### November 29, 2026: shorter waits for Grade RAW changes
 
 Grade develops independent signed Bayer bands on the existing CPU workers.

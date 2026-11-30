@@ -1,3 +1,20 @@
+## November 30, 2026 — Keys bicubic Lensfun resampler (Windows PC)
+
+Windows PC (AMD Ryzen 5 7600, dedicated GPU, 2560 × 1440), branch `research/demosaic-lens-resampler-2026-11-30`. Replaces 2×2 bilinear in Grade CPU (`lens_correction.c`), Micro Grain CPU viewports, Library CPU planar bands, and Library WebGPU RAW (`library-gpu-raw.js`) with Keys bicubic (`a = -0.75`), signed central 2×2 local min/max clamp, and no-TCA RGB weight reuse (`M1-10`). Medians of three warmed runs after one warmup (shipping `lens_correction.dll` compiled with `/O2 /fp:strict`).
+
+| Photo & correction | Shipping bilinear `correct_frame` | Shipping Keys 2×2 `correct_frame` | Shipping Keys 2×2 backend Lens Apply (checkpoint hit) | Notes |
+| --- | ---: | ---: | ---: | --- |
+| `_DSC7970.ARW` (42.4 MP, D only) | 192 ms | 215 ms (204–231) | 1,328 ms (1,312–1,391) | Sigma 65 mm f/2; no-TCA RGB reuse |
+| `_DSC7970.ARW` (42.4 MP, D+T) | 220 ms | 361 ms (354–369) | 1,470 ms (1,468–1,470) | Per-channel RGB coordinates |
+| `DSC05293.ARW` (42.4 MP, D+V) | 157 ms | 203 ms (202–204) | 2,001 ms (1,985–2,031) | Tamron 17 mm; Lens Apply includes 718 ms vignette |
+| `DSC05293.ARW` (42.4 MP, D+T+V) | 184 ms | 346 ms (336–346) | 2,157 ms (2,141–2,203) | Includes vignette + HDR analysis + cache rebuild |
+| `DSCF6495.RAF` (16.3 MP Fuji X-Trans, D+V) | 87 ms | 83 ms (82–85) | 610 ms (610–626) | Manual Fujifilm X-E2S + XF 18–55 mm at 18 mm |
+| `DSCF6495.RAF` (16.3 MP Fuji X-Trans, D+T+V) | 85 ms | 140 ms (139–145) | 688 ms (688–688) | |
+
+Library GPU vs Grade CPU parity (`tests/library-gpu-raw.js` under `gpu-run-lock.py`, 2560 × 1440) passed all 5 RAWs:
+- `2025_0730_1331_3.arw` (42 MP, Lensfun D+T): GPU `389 ms`, SDR ΔE 2000 mean `0.0077` / p99.9 `0.0464`, HDR ΔE ITP mean `0.0357` / p99.9 `0.4293`.
+- `A7R00619.ARW` (42 MP, Lensfun D+T+V): GPU `472 ms`, SDR ΔE 2000 mean `0.0248` / p99.9 `0.3242`, HDR ΔE ITP mean `0.0540` / p99.9 `0.5876`.
+
 ## November 29, 2026 — Simple Denoise warm native bypass
 
 MacBook Neo, A18 Pro, 8 GB, 1408 × 794, shared GPU lock, lens correction off.

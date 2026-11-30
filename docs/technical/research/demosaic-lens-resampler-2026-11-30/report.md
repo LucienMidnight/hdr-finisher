@@ -1,6 +1,6 @@
 # Demosaicing, Lens Correction Resampling, and Grid-Worm Artifacts — Research Report (November 30, 2026)
 
-**Status:** Phase 0 research complete (read-only audit on MacBook Neo at `bb7c1581` / base `origin/fix/pc-round-2026-11-29` `6cb87e3a`, app `0.9.4`). Ready for Phase 1 implementation and visual crop validation on the PC.
+**Status:** Phase 0 complete; **Phase 1 implemented on PC** (November 30, 2026 — Steve approved shipping **Keys `a = -0.75` + signed central 2×2 local min/max clamp + no-TCA RGB weight reuse (`M1-10`)** across Grade CPU, Micro Grain CPU, Library CPU bands, and Library WebGPU). Ready for MacBook Neo rebuild/timings and Steve's in-app inspection before deciding on Phase 2 (signed Bayer RCD trial).
 **Audit team:** Four parallel Codex `gpt-6.2-sol` (high) research audits synthesized by Gemini 4 Neon:
 1. Demosaic codebase & prior internal research audit
 2. Lens correction & grid-artifact root-cause audit
