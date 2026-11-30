@@ -400,6 +400,22 @@ def test_changed_photo_during_memory_encoding_never_publishes(tmp_path, monkeypa
     assert not list((tmp_path / "profile").rglob("*.npz"))
 
 
+def test_lens_resampler_version_changes_only_geometrically_corrected_scene_identity(monkeypatch):
+    from hdr_finisher import library_live
+
+    default = library_live.recipe(None)
+    off = deepcopy(default)
+    off["raw_import_settings"]["lens"]["mode"] = "off"
+    gain_only = deepcopy(default)
+    gain_only["raw_import_settings"]["lens"].update(distortion=False, chromatic_aberration=False)
+    cases = [default, off, gain_only]
+    current = [quality(None, inputs=inputs) for inputs in cases]
+    monkeypatch.setattr(library_live, "_LENS_RESAMPLER_VERSION", "different-kernel")
+    changed = [quality(None, inputs=inputs) for inputs in cases]
+    assert changed[0] != current[0]
+    assert changed[1:] == current[1:]
+
+
 def test_materialised_neutral_highlight_default_reuses_authored_scene_identity():
     from hdr_finisher.models import EditDocument
     from hdr_finisher.projects import validate_saved

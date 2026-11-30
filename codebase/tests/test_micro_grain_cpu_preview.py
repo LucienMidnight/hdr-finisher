@@ -16,7 +16,7 @@ from hdr_finisher.models import AdjustmentState, DenoiseLiveControls, PreviewKin
 from hdr_finisher.preview import downsample_image
 from hdr_finisher.render_cache import SessionRenderCache, StaleRender
 from hdr_finisher.scopes import build_scope_from_processed
-from test_lens_correction import canon_settings, numpy_bilinear, reference_frame
+from test_lens_correction import canon_settings, numpy_keys_bicubic, reference_frame
 
 
 _APPLY_LENS_CORRECTION = raw_import.apply_lens_correction
@@ -517,7 +517,7 @@ def test_lens_corrected_micro_viewport_matches_full_grade(micro_frame, monkeypat
         grade.hdr.film_look.scan_sharpening = scan
     vignetted = pixels.copy()
     raw_import._apply_signed_vignetting(modifier, vignetted)
-    corrected = numpy_bilinear(vignetted, modifier.apply_subpixel_geometry_distortion())
+    corrected = numpy_keys_bicubic(vignetted, modifier.apply_subpixel_geometry_distortion())
     full = apply_adjustments(corrected * Sensor.gain, grade, PreviewKind.HDR)
     for viewport in (ScopeRegion(x=.07, y=.13, width=.39, height=.36),
                      ScopeRegion(x=.61, y=.53, width=.38, height=.46)):

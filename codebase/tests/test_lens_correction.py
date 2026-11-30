@@ -10,25 +10,37 @@ CANON_PROFILE = "Canon|Canon EOS 60D|Canon EF-S|Canon|Canon EF-S 18-135mm f/3.5-
 SONY_IDENTITY = dict(camera_maker="Sony", camera_model="ILCE-7RM3", lens_maker="Sigma", lens_name="65mm F2")
 
 
-def numpy_bilinear(image, coordinates, *, frame_shape=None, origin=(0, 0)):
-    """Reference for the original float32 coordinates and float64 weights."""
-    height, width = frame_shape or image.shape[:2]
-    output = np.empty((*coordinates.shape[:2], 3), dtype=np.float32)
-    for channel in range(3):
-        xy = coordinates[:, :, channel] if coordinates.ndim == 4 else coordinates
-        x = np.clip(xy[..., 0], 0.0, width - 1.0)
-        y = np.clip(xy[..., 1], 0.0, height - 1.0)
-        x0 = np.floor(x).astype(np.int32)
-        y0 = np.floor(y).astype(np.int32)
-        wx, wy = x - x0, y - y0
-        x1 = np.minimum(x0 + 1, width - 1) - origin[0]
-        y1 = np.minimum(y0 + 1, height - 1) - origin[1]
-        x0 -= origin[0]
-        y0 -= origin[1]
-        top = image[y0, x0, channel] * (1.0 - wx) + image[y0, x1, channel] * wx
-        bottom = image[y1, x0, channel] * (1.0 - wx) + image[y1, x1, channel] * wx
-        output[..., channel] = top * (1.0 - wy) + bottom * wy
-    return output
+def numpy_keys_bicubic(image, coordinates):
+    """Keys a=-0.75, with float64 weights and signed central 2x2 extrema."""
+    height, width = image.shape[:2]
+
+    def axis(v, length):
+        v = np.clip(v.astype(np.float64), 0, length - 1)
+        center = v.astype(np.intp)
+        t = v - center
+        s = 1.0 - t
+        t2, s2 = t * t, s * s
+        weights = ((-0.75 * t) * s2, 1.0 + t2 * (1.25 * t - 2.25),
+                   1.0 + s2 * (1.25 * s - 2.25), (-0.75 * s) * t2)
+        return [np.clip(center + offset, 0, length - 1) for offset in (-1, 0, 1, 2)], weights
+
+    def sample(plane, xy):
+        cols, wx = axis(xy[..., 0], width)
+        rows, wy = axis(xy[..., 1], height)
+        # Seed the reduction with its first term to preserve signed zero.
+        horizontal = [sum((plane[y, x] * w for x, w in zip(cols[1:], wx[1:])),
+                          plane[y, cols[0]] * wx[0]) for y in rows]
+        terms = [w * row for w, row in zip(wy, horizontal)]
+        value = sum(terms[1:], terms[0])
+        a, b, c, d = (plane[y, x] for y in rows[1:3] for x in cols[1:3])
+        lo = np.minimum(np.minimum(a, b), np.minimum(c, d))
+        hi = np.maximum(np.maximum(a, b), np.maximum(c, d))
+        return np.where(value < lo, lo, np.where(value > hi, hi, value)).astype(np.float32)
+
+    if image.ndim == 2:
+        return sample(image, coordinates)
+    return np.stack([sample(image[..., c], coordinates[..., c, :] if coordinates.ndim == 4 else coordinates)
+                     for c in range(3)], axis=-1)
 
 
 def reference_frame(image, settings, identity):
@@ -53,7 +65,7 @@ def reference_frame(image, settings, identity):
     coordinates = (modifier.apply_subpixel_geometry_distortion() if settings.chromatic_aberration
                    else modifier.apply_geometry_distortion())
     assert coordinates is not None
-    return numpy_bilinear(magnitudes, coordinates), magnitudes
+    return numpy_keys_bicubic(magnitudes, coordinates), magnitudes
 
 
 def canon_settings(**overrides):
@@ -162,15 +174,80 @@ def test_native_lens_cancellation_between_strips_leaves_later_rows_unwritten(mon
 def test_native_lens_tile_clamps_edges_and_keeps_weights_in_frame_coordinates(chromatic):
     rng = np.random.default_rng(31)
     image = rng.standard_normal((19, 23, 3), dtype=np.float32)
-    origin = (0, 5)
-    tile = image[origin[1]:, :12]
+    origin = (0, 4)
+    tile = image[origin[1]:, :13]
     xy = rng.uniform([-3, 5.25], [10, 21], (7, 13, 2)).astype(np.float32)
+    xy[0, :2] = [[-3, 5.25], [10, 21]]
     coords = np.stack([xy, xy - 0.1, xy + 0.1], axis=2) if chromatic else xy
-    expected = numpy_bilinear(image, coords)
+    expected = numpy_keys_bicubic(image, coords)
     actual = lens_correction.remap_region(
         tile, coords, frame_shape=image.shape[:2], origin=origin, check=lambda: None,
     )
     assert actual.tobytes() == expected.tobytes()
+
+
+def test_native_lens_tile_refuses_missing_bicubic_halo():
+    image = np.ones((9, 11, 3), dtype=np.float32)
+    xy = np.array([[[4.5, 3.5]]], dtype=np.float32)
+    # The central 2x2 would suffice for bilinear, but is not the full stencil.
+    with pytest.raises(ValueError, match="source tile halo"):
+        lens_correction.remap_region(
+            image[3:5, 4:6], xy, frame_shape=image.shape[:2], origin=(4, 3), check=lambda: None,
+        )
+
+
+def _remap(image, xy):
+    return lens_correction.remap_region(
+        image, xy, frame_shape=image.shape[:2], origin=(0, 0), check=lambda: None,
+    )
+
+
+def test_native_lens_preserves_signed_shadows_and_hdr_highlights():
+    color = np.array([-0.04, 12.5, -0.01], dtype=np.float32)
+    image = np.broadcast_to(color, (6, 7, 3))
+    xy = np.array([[[2.37, 3.63], [4.36, 0.29], [-np.inf, np.inf]]], dtype=np.float32)
+    assert _remap(image, xy).tobytes() == np.broadcast_to(color, (1, 3, 3)).tobytes()
+
+
+@pytest.mark.parametrize("phase", [0.25, 0.5])
+def test_native_lens_hdr_point_has_no_undershoot_or_spill_outside_its_central_neighbours(phase):
+    dark = np.float32(0.01)
+    image = np.full((9, 9, 3), dark, dtype=np.float32)
+    image[4, 4] = 10.0
+    axis = np.arange(9, dtype=np.float32) + phase
+    xy = np.stack(np.meshgrid(axis, axis), axis=-1)
+    actual = _remap(image, xy)
+    touches_point = ((3 <= xy[..., 0]) & (xy[..., 0] < 5)
+                     & (3 <= xy[..., 1]) & (xy[..., 1] < 5))
+    assert actual.min() == dark
+    assert actual.max() > 1.0
+    assert np.all(actual[~touches_point] == dark)
+    assert actual.tobytes() == numpy_keys_bicubic(image, xy).tobytes()
+
+
+def test_native_lens_shared_coordinates_match_separate_rgb_coordinates_bit_for_bit():
+    rng = np.random.default_rng(625)
+    image = rng.normal(size=(13, 17, 3)).astype(np.float32) * 4
+    xy = rng.uniform([-2, -2], [18, 14], (8, 19, 2)).astype(np.float32)
+    same_rgb_xy = np.repeat(xy[..., None, :], 3, axis=2)
+    assert _remap(image, xy).tobytes() == _remap(image, same_rgb_xy).tobytes()
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+def test_native_lens_rejects_nonfinite_samples_even_at_zero_weight(bad):
+    image = np.ones((5, 5, 3), dtype=np.float32)
+    image[1, 1, 0] = bad  # Outer tap of the stencil at (2, 2).
+    with pytest.raises(ValueError, match="invalid samples"):
+        _remap(image, np.array([[[2, 2]]], dtype=np.float32))
+
+
+@pytest.mark.parametrize("axis", [0, 1])
+def test_native_lens_rejects_nan_coordinates_in_each_axis(axis):
+    image = np.ones((5, 5, 3), dtype=np.float32)
+    xy = np.full((1, 1, 3, 2), 2, dtype=np.float32)
+    xy[0, 0, 2, axis] = np.nan
+    with pytest.raises(ValueError, match="invalid samples"):
+        _remap(image, xy)
 
 
 def test_native_lens_database_keeps_search_signatures_and_refuses_mounts():

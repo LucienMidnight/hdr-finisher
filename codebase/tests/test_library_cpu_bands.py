@@ -1,8 +1,9 @@
 import pytest
 import numpy as np
-from hdr_finisher.library_cpu_bands import _Reduction, _bilinear
+from hdr_finisher.library_cpu_bands import _Reduction, _bicubic_plane, _bilinear
 from hdr_finisher.library_pictures import reduce_picture
 from hdr_finisher.raw_import import _nonzero_chunks
+from test_lens_correction import numpy_keys_bicubic
 
 
 @pytest.mark.parametrize("edge",[117,256,800])
@@ -13,7 +14,7 @@ def test_banded_reduction_matches_whole_image_pillow_at_boundaries(edge):
     np.testing.assert_allclose(result.pixels,reduce_picture(pixels,edge),atol=3e-7)
 
 
-def test_bilinear_remap_samples_and_clamps_like_the_live_picture():
+def test_bilinear_grid_interpolation_clamps_at_edges():
     plane=np.array([[0,2],[4,6]],dtype=np.float32)
     np.testing.assert_allclose(_bilinear(plane,np.array([.5,1,-1]),np.array([.5,2,-1])),[3,6,0])
 
@@ -41,7 +42,7 @@ def test_shared_banded_source_reuses_its_reduced_companion_without_reading_raw(t
     assert path.read_bytes()==b'original remains untouched'
 
 
-def test_native_plane_sampling_matches_ordered_numpy_with_lens_coordinates():
+def test_native_bilinear_grid_sampling_matches_ordered_numpy():
     rng=np.random.default_rng(938)
     plane=rng.normal(size=(53,79)).astype(np.float32)
     x=rng.uniform(-4,85,size=(17,92)).astype(np.float32)
@@ -53,3 +54,30 @@ def test_native_plane_sampling_matches_ordered_numpy_with_lens_coordinates():
     expected=(plane[y0,x0]*(1-fx)*(1-fy)+plane[y0,x1]*fx*(1-fy)
               +plane[y1,x0]*(1-fx)*fy+plane[y1,x1]*fx*fy).astype(np.float32)
     np.testing.assert_array_equal(_bilinear(plane,y,x),expected)
+
+
+@pytest.mark.parametrize("shape", [(13, 19), (1, 9), (9, 1), (1, 1)])
+def test_native_bicubic_plane_sampling_matches_numpy_exactly(shape):
+    rng = np.random.default_rng(175)
+    plane = rng.normal(size=shape).astype(np.float32) * 4
+    plane[0, 0] = -0.04
+    if plane.size > 1:
+        plane[-1, -1] = 12.5
+    y = np.r_[-2, rng.uniform(-1, shape[0], 12), shape[0]].astype(np.float32)[:, None]
+    x = np.r_[-2, rng.uniform(-1, shape[1], 12), shape[1]].astype(np.float32)[None, :]
+    xy = np.stack(np.broadcast_arrays(x, y), axis=-1)
+    expected = numpy_keys_bicubic(plane, xy)
+    actual = _bicubic_plane(plane, y, x)
+    assert actual.tobytes() == expected.tobytes()
+    assert actual[0, 0] == np.float32(-0.04)
+    if plane.size > 1:
+        assert actual[-1, -1] == 12.5
+
+
+def test_native_bicubic_plane_rejects_invalid_coordinates_and_taps():
+    plane = np.ones((5, 5), dtype=np.float32)
+    with pytest.raises(ValueError, match="invalid coordinates"):
+        _bicubic_plane(plane, np.array([np.nan]), np.array([2]))
+    plane[1, 1] = np.inf
+    with pytest.raises(ValueError, match="invalid coordinates"):
+        _bicubic_plane(plane, np.array([2]), np.array([2]))

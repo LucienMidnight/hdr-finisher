@@ -4481,7 +4481,7 @@
       "suite": "python",
       "area": "lens",
       "purpose": "Checks lens correction behavior and regression contracts.",
-      "test_count": 23,
+      "test_count": 33,
       "seconds": {
         "windows": 16.0888,
         "mac": null
@@ -4576,7 +4576,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library cpu bands behavior and regression contracts.",
-      "test_count": 7,
+      "test_count": 12,
       "seconds": {
         "windows": 0.0901,
         "mac": null
@@ -5018,7 +5018,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Stored source identity, read-only grades and the existing cache controls.",
-      "test_count": 42,
+      "test_count": 43,
       "seconds": {
         "windows": 20.3831,
         "mac": null

@@ -635,7 +635,7 @@ def _lens_region(frame, shape, rect):
         raise MicroRegionRefused("micro_unbounded_lens_mapping")
 
     # Inspect every mapped sample, including all edges and all TCA channels.
-    # Include the bilinear neighbour and two spare pixels on each side.
+    # Include the full Keys bicubic halo (-1 through +2) plus a spare border.
     ranges = [(float(coordinates[..., axis].min()), float(coordinates[..., axis].max()))
               for axis in range(2)]
     x0, x1 = np.clip(ranges[0], 0, width - 1).astype(int)

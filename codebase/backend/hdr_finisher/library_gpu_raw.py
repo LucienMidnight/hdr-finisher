@@ -368,8 +368,9 @@ def _lens_grid(info: dict, width: int, height: int, flip: int, settings=None) ->
 
     Grade corrects the full source, after colour conversion and before its
     measurements: vignetting gain first, then distortion and colour fringing
-    by a bilinear remap. Lensfun evaluates both here on a grid (point k at
-    k * (size - 1) / (grid - 1)); the GPU interpolates them per pixel. Grid
+    by a locally clamped Keys bicubic image remap. Lensfun evaluates the
+    source coordinates and gains on grids (point k at k * (size - 1) /
+    (grid - 1)); Library interpolates the grids bilinearly per pixel. Grid
     rows are evaluated where Grade's single whole-picture call evaluates them
     (see _lensfun_row_drift), so the remap lands within about a thousandth of
     a pixel of Grade's at full size.

@@ -6,19 +6,29 @@ Signed AHD receives overlapping sensor bands; only their interior is retained.
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import numpy as np
-def _bilinear(plane, y, x):
-    import ctypes as C
-    from .lens_correction import _library
-    plane=np.ascontiguousarray(plane,dtype=np.float32)
-    x,y=np.broadcast_arrays(x,y)
-    x=np.ascontiguousarray(x,dtype=np.float32); y=np.ascontiguousarray(y,dtype=np.float32)
-    output=np.empty(x.shape,dtype=np.float32)
-    sample=_library().lens_sample_plane
-    floats=np.ctypeslib.ndpointer(dtype=np.float32,flags='C_CONTIGUOUS')
-    sample.argtypes=[floats,C.c_int,C.c_int,floats,floats,C.c_size_t,floats]
-    sample.restype=None
-    sample(plane,plane.shape[1],plane.shape[0],x,y,x.size,output)
+
+
+def _sample_plane(sample, plane, y, x):
+    plane = np.ascontiguousarray(plane, dtype=np.float32)
+    if plane.ndim != 2 or not plane.size:
+        raise ValueError("Lensfun plane remap needs a non-empty 2D source")
+    x, y = (np.ascontiguousarray(axis, dtype=np.float32) for axis in np.broadcast_arrays(x, y))
+    output = np.empty(x.shape, dtype=np.float32)
+    status = sample(plane.ctypes.data, plane.shape[1], plane.shape[0],
+                    x.ctypes.data, y.ctypes.data, x.size, output.ctypes.data)
+    if status == 0:  # The bicubic sampler reports failure; the bilinear grid sampler is void.
+        raise ValueError("Lensfun plane remap encountered invalid coordinates or source samples")
     return output
+
+
+def _bilinear(plane, y, x):
+    from .lens_correction import _library
+    return _sample_plane(_library().lens_sample_plane, plane, y, x)
+
+
+def _bicubic_plane(plane, y, x):
+    from .lens_correction import _library
+    return _sample_plane(_library().lens_sample_plane_bicubic, plane, y, x)
 
 
 
@@ -146,8 +156,12 @@ def develop(root, path, document, edge, cancelled, cache, progress, draw_first, 
                 # Reopening each plane releases mapped resident pages at each
                 # band boundary, including portrait images with long columns.
                 plane=np.memmap(p,dtype=np.float32,mode='r',shape=(height,width))
-                pixels[:,:,c]=_bilinear(plane,ry,rx)
-                plane._mmap.close(); del plane
+                try:
+                    pixels[:, :, c] = (_bicubic_plane(plane, ry, rx) if coordinates is not None
+                                       else _bilinear(plane, ry, rx))
+                finally:
+                    plane._mmap.close()
+                del plane
                 if gain is not None:
                     field=_bilinear(gain,sy*(gain.shape[0]-1)/max(1,out_h-1),sx*(gain.shape[1]-1)/max(1,out_w-1))
                     pixels[:,:,c]*=field

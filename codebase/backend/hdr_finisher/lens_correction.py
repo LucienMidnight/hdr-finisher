@@ -1,4 +1,4 @@
-"""Byte-exact Lensfun 0.3.4 correction with bounded native coordinate strips."""
+"""Exact Lensfun 0.3.4 coordinate strips and signed Keys bicubic RGB remapping."""
 
 from contextlib import contextmanager
 import ctypes as C
@@ -201,6 +201,9 @@ def _library():
     _bind(library, "lens_coordinates", integer, pointer, pointer, rows, integer, integer, integer, pointer)
     _bind(library, "lens_remap", integer, pointer, integer, integer, integer, integer,
           integer, integer, pointer, integer, C.c_size_t, pointer)
+    plane = pointer, integer, integer, pointer, pointer, C.c_size_t, pointer
+    _bind(library, "lens_sample_plane", None, *plane)
+    _bind(library, "lens_sample_plane_bicubic", integer, *plane)
     return library
 
 
@@ -317,7 +320,7 @@ def _correct_strips(image, output, modifier, prefix, flags, target_geometry, che
                         base, width, height, 0, 0, width, height, coordinates.ctypes.data,
                         layout, count * width, destination + top * row_bytes,
                     ):
-                        raise ValueError("Lensfun generated invalid source coordinates")
+                        raise ValueError("Lensfun remap encountered invalid coordinates or source samples")
         except Exception:
             failed.set()
             raise
@@ -353,6 +356,6 @@ def remap_region(image, coordinates, *, frame_shape, origin, check):
             source.ctypes.data, width, height, *origin, frame_width, frame_height,
             xy.ctypes.data, layout, xy.size // layout, output[top:].ctypes.data,
         ):
-            raise ValueError("Lensfun mapped pixels outside their source tile")
+            raise ValueError("Lensfun remap encountered invalid samples or an incomplete source tile halo")
     check()
     return output

@@ -23,6 +23,7 @@ from .models import AdjustmentState, DenoiseDocumentSettings, LocalAdjustment, R
 from .projects import validate_saved
 from .render_cache import SessionRenderCache, encode_rgba_proxy_rows
 
+_LENS_RESAMPLER_VERSION = "keys-a075-signed-2x2"
 _UNSET = object()
 _registry = OrderedDict()
 _registry_lock = RLock()
@@ -96,6 +97,11 @@ def _quality(inputs, *, bayer_cleanup=False):
     specks_enabled = inputs["raw_import_settings"].get("pixel_cleanup", {}).get("even_out_specks", False)
     identity = {"recipe": inputs, "decoder": source_decoder_version(specks_enabled, bayer_cleanup=bayer_cleanup),
                 "colour": SOURCE_COLOR_TRANSFORM_VERSION, "rgb_adapter": rgb_adapter_version}
+    # A stored bilinear scene cannot satisfy the same recipe after a kernel
+    # change. Leave lens-off and vignetting-only recipes on their existing keys.
+    lens = inputs["raw_import_settings"]["lens"]
+    if lens["mode"] != "off" and (lens["distortion"] or lens["chromatic_aberration"]):
+        identity["lens_resampler"] = _LENS_RESAMPLER_VERSION
     return "live-scene-v2:" + sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
 

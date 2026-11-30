@@ -546,8 +546,8 @@
     workgroupBarrier();if(li<3u){atomicMax(&peaks[li],atomicLoad(&wgPeak[li]));}
   }`;
 
-  // the CPU Lensfun remapper on the turned picture: per-channel
-  // source coordinates, clamped to the frame, bilinear.
+  // Match the CPU Lensfun remapper on the turned picture. Use Keys bicubic
+  // per channel with frame-clamped taps and a signed central 2x2 range.
   const REMAP = COMMON + TURN + LENS + FINISHING + /* wgsl */ `
   @group(0) @binding(1) var<storage, read> inR: array<f32>;
   @group(0) @binding(2) var<storage, read> inG: array<f32>;
@@ -556,6 +556,17 @@
     let s = sensorOf(fr, fc); let i = u32(s.x * W() + s.y);
     if (k == 0) { return inR[i]; } else if (k == 1) { return inG[i]; }
     return inB[i];
+  }
+  fn keysWeights(t: f32) -> vec4<f32> {
+    let s = 1.0 - t; let t2 = t * t; let s2 = s * s;
+    return vec4<f32>((-0.75 * t) * s2, 1.0 + t2 * (1.25 * t - 2.25),
+                     1.0 + s2 * (1.25 * s - 2.25), (-0.75 * s) * t2);
+  }
+  fn remapRow(k: i32, y: i32, cols: vec4<i32>) -> vec4<f32> {
+    return vec4<f32>(at(k, y, cols.x), at(k, y, cols.y), at(k, y, cols.z), at(k, y, cols.w));
+  }
+  fn keysSum(w: vec4<f32>, v: vec4<f32>) -> f32 {
+    return ((v.x * w.x + v.y * w.y) + v.z * w.z) + v.w * w.w;
   }
   @compute @workgroup_size(16, 16)
   fn main(@builtin(global_invocation_id) g0: vec3<u32>, @builtin(local_invocation_index) li: u32) {
@@ -571,10 +582,16 @@
         let y = clamp(coordinate(k * 2 + 1, f32(t.x), f32(t.y)), 0.0, f32(OH() - 1));
         let x0 = i32(floor(x)); let y0 = i32(floor(y));
         let x1 = min(x0 + 1, OW() - 1); let y1 = min(y0 + 1, OH() - 1);
-        let wx = x - f32(x0); let wy = y - f32(y0);
-        let top = at(k, y0, x0) * (1.0 - wx) + at(k, y0, x1) * wx;
-        let bottom = at(k, y1, x0) * (1.0 - wx) + at(k, y1, x1) * wx;
-        value[k] = top * (1.0 - wy) + bottom * wy;
+        let cols = vec4<i32>(max(x0 - 1, 0), x0, x1, min(x0 + 2, OW() - 1));
+        let wx = keysWeights(x - f32(x0)); let wy = keysWeights(y - f32(y0));
+        let above = remapRow(k, max(y0 - 1, 0), cols);
+        let top = remapRow(k, y0, cols);
+        let bottom = remapRow(k, y1, cols);
+        let below = remapRow(k, min(y0 + 2, OH() - 1), cols);
+        let v = keysSum(wy, vec4<f32>(keysSum(wx, above), keysSum(wx, top),
+                                     keysSum(wx, bottom), keysSum(wx, below)));
+        value[k] = clamp(v, min(min(top.y, top.z), min(bottom.y, bottom.z)),
+                            max(max(top.y, top.z), max(bottom.y, bottom.z)));
       }
       finish(value, r, c);
     }

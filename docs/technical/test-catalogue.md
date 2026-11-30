@@ -323,13 +323,13 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_jpegxl_marker_validation.py | Bad typed marker values must be reported as a JPEG XL input error. | 5 | 0.0429 | unknown |  |
 | tests/test_large_avif_import_performance.py | Checks large avif import performance behavior and regression contracts. | 1 | 0.0004 | unknown | needs_test_photos; pytest.mark.skipif(not LARGE_AVIF, reason="Set HDR_FINISHER_LARGE_AVIF to run the local 40+ MP AVIF gate.") |
 | tests/test_launcher.py | Checks launcher behavior and regression contracts. | 7 | 1.8823 | unknown |  |
-| tests/test_lens_correction.py | Checks lens correction behavior and regression contracts. | 23 | 16.0888 | unknown |  |
+| tests/test_lens_correction.py | Checks lens correction behavior and regression contracts. | 33 | 16.0888 | unknown |  |
 | tests/test_lens_filter.py | Physical lens-filter results; no source-text contracts. | 24 | 0.5519 | unknown |  |
 | tests/test_library_album_commands.py | Album creation commands on disposable sources, each one undo step. | 4 | 3.8994 | unknown |  |
 | tests/test_library_cache.py | Behaviour checks for the shared Library cache and its JPEG transport. | 19 | 37.1472 | unknown |  |
 | tests/test_library_collections.py | Tag management, albums and the Library index, on temporary copies only. | 11 | 3.9018 | unknown |  |
 | tests/test_library_copies.py | Checks library copies behavior and regression contracts. | 19 | 20.3429 | unknown |  |
-| tests/test_library_cpu_bands.py | Checks library cpu bands behavior and regression contracts. | 7 | 0.0901 | unknown |  |
+| tests/test_library_cpu_bands.py | Checks library cpu bands behavior and regression contracts. | 12 | 0.0901 | unknown |  |
 | tests/test_library_direct_draw.py | Which reduced Library scenes the page may draw from its own planes. | 2 | 0.0012 | unknown |  |
 | tests/test_library_dng.py | Checks library dng behavior and regression contracts. | 33 | 0.2165 | unknown |  |
 | tests/test_library_edge_fallback.py | Scoped reconstruction timing, cancellation and isolation after GPU rejection. | 9 | 0.0154 | unknown |  |
@@ -353,7 +353,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 24.733 | unknown |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 10 | 6.2582 | unknown |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0094 | unknown |  |
-| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 42 | 20.3831 | unknown | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
+| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 43 | 20.3831 | unknown | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
 | tests/test_library_marks.py | Checks library marks behavior and regression contracts. | 16 | 0.9415 | unknown |  |
 | tests/test_library_measurement_identity.py | Checks library measurement identity behavior and regression contracts. | 2 | 0.9061 | unknown |  |
 | tests/test_library_membership.py | Pins/album scope on disposable photos and app data only. | 12 | 2.8214 | unknown |  |
