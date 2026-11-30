@@ -1407,7 +1407,8 @@
         denoiseReconstructionScratchBytes,
       };
       const cachedBytes = Object.values(cachedCategories).reduce((sum, value) => sum + value, 0);
-      const transientBytes = this.pendingGpuRetireBytes;
+      const hslOverlayReadbackBytes = (this.hslOverlayReadback?.size || 0) * 2;
+      const transientBytes = this.pendingGpuRetireBytes + hslOverlayReadbackBytes;
       const largestPresentationBytes = intermediateEntries.reduce(
         (largest, entry) => Math.max(largest, entry.width * entry.height * 8),
         0,
@@ -1440,8 +1441,8 @@
         resident: { totalBytes: residentBytes, categories: residentCategories },
         transient: {
           totalBytes: transientBytes,
-          categories: { submittedWorkPendingDestructionBytes: transientBytes },
-          complete: this.deferredDestroy.length === 0,
+          categories: { submittedWorkPendingDestructionBytes: this.pendingGpuRetireBytes, hslOverlayReadbackBytes },
+          complete: this.deferredDestroy.length === 0 && !hslOverlayReadbackBytes,
         },
         cached: { totalBytes: cachedBytes, categories: cachedCategories },
         retainedPresentationOverlapBytes,
@@ -2259,6 +2260,58 @@
     releaseHslSelection() {
       this.releaseGlobalHslSelection();
       if (this.hslMaskEngine) this.detachHslSelection(this.hslMaskEngine);
+    }
+
+    startHslOverlay(request, width, height) {
+      if (!request || this.hslOverlayReadback) return null;
+      const r = request.region || { x: 0, y: 0, width: 1, height: 1 };
+      const x = Math.max(0, Math.floor(r.x * width) - 1);
+      const y = Math.max(0, Math.floor(r.y * height) - 1);
+      const w = Math.min(width, Math.ceil((r.x + r.width) * width) + 1) - x;
+      const h = Math.min(height, Math.ceil((r.y + r.height) * height) + 1) - y;
+      if (w <= 0 || h <= 0) return null;
+      // Sample after selection, not before it. The readback never needs a
+      // second set of HSL textures or a native-size mask for the whole photo.
+      const maxPixels = 1310720; // Up to 10 MiB across the two transient buffers.
+      let step = Math.max(1, Math.ceil(Math.sqrt(w * h / maxPixels)));
+      while (Math.ceil(w / step) * Math.ceil(h / step) > maxPixels) step += 1;
+      const columns = Math.ceil(w / step), rows = Math.ceil(h / step), size = 4 * columns * rows;
+      const allocator = this.gpuAllocator;
+      if (!size || (allocator && allocator.usedBytes() + size * 2 > allocator.budgetBytes)) return null;
+      let buffer, read;
+      try {
+        buffer = this.device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+        read = this.device.createBuffer({ size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+      } catch {
+        buffer?.destroy();
+        return null;
+      }
+      const entry = allocator?.register({ kind: "hsl-overlay-readback", bytes: size * 2, pinned: true });
+      const atlas = { rect: { x, y, width: w, height: h }, step, width: columns, height: rows,
+        size, buffer, read, request, written: 0, region: { x: x / width, y: y / height, width: w / width, height: h / height } };
+      atlas.release = (possiblySubmitted = false) => {
+        allocator?.unregister(entry);
+        if (this.hslOverlayReadback === atlas) this.hslOverlayReadback = null;
+        const destroy = () => { buffer.destroy(); read.destroy(); };
+        if (possiblySubmitted) this.retireGpuResource(size * 2, destroy, true);
+        else destroy();
+      };
+      this.hslOverlayReadback = atlas;
+      return atlas;
+    }
+
+    encodeHslOverlayCopy(encoder, atlas) {
+      if (!atlas || atlas.written !== atlas.width * atlas.height) return;
+      encoder.copyBufferToBuffer(atlas.buffer, 0, atlas.read, 0, atlas.size);
+      atlas.encoded = true;
+    }
+
+    publishHslOverlay(atlas, current) {
+      if (!atlas?.encoded) return;
+      atlas.submitted = true;
+      void atlas.read.mapAsync(GPUMapMode.READ).then(() => {
+        if (current()) atlas.request.publish(atlas, new Uint32Array(atlas.read.getMappedRange()));
+      }).catch(() => null).finally(atlas.release);
     }
 
     /** Global HSL channels as the selection reads them, from the packed slots. */
@@ -4613,6 +4666,7 @@
       if (!Scheduler) return { rendered: false, refusals: ["tile scheduler is unavailable"] };
       let analysisTileParams = null;
       let hslTileOwner = null;
+      let hslOverlayAtlas = null;
       const newLensGlowTiles = new Map();
       const lensWeightEncoders = new WeakSet();
       const maskPins = new Set();
@@ -4853,8 +4907,11 @@
           plan.generation,
         )
         : null;
-      const foregroundTiles = panCache ? panCache.pending : plan.tiles;
-      const reusedTiles = panCache ? panCache.cached : [];
+      // Previously rendered tiles do not retain HSL coverage. Revisit them
+      // when Show selection needs a fresh readout, without adding a mask cache.
+      const hslOverlay = hslTileChannels && keepHsl && !options.roiCatchUp ? options.hslOverlay : null;
+      const foregroundTiles = hslOverlay && candidateTiles ? candidateTiles : panCache ? panCache.pending : plan.tiles;
+      const reusedTiles = panCache && !hslOverlay ? panCache.cached : [];
       // A region source only carries the viewport's corner of
       // the frame, so every tile this pass will copy must lie inside it. The
       // fetch region is sized for exactly that; a miss means the region math
@@ -5413,6 +5470,7 @@
       this.device.pushErrorScope("validation");
       validationScopeOpen = true;
       let encoder = this.device.createCommandEncoder();
+      if (hslOverlay) hslOverlayAtlas = this.startHslOverlay(hslOverlay, proxy.width, proxy.height);
       const flushTiles = () => {
         if (batchTiles === 0) return;
         this.device.queue.submit([encoder.finish()]);
@@ -5813,6 +5871,10 @@
         const tileSelection = noiseView ? null : this.encodeHslSelection(hslTileEngine, encoder, pipelines, bind(sourceView), {
           width, height, originX: tile.haloRect.x, originY: tile.haloRect.y, params,
         });
+        if (hslOverlayAtlas && tileSelection) {
+          hslOverlayAtlas.written += hslTileEngine.captureOverlay(encoder, hslOverlayAtlas, tile.rect, tile.haloRect,
+            hslOverlay.index, hslOverlay.opacity);
+        }
         pass(baseView, pipelines.base, noiseView && denoiseActive
           ? bind(sourceView, sourceView, graph.denoiseResolvedTexture.createView())
           : (tileSelection
@@ -6079,6 +6141,7 @@
       }
       if (floatPeak) encoder.copyBufferToBuffer(floatPeakResult, 0,
         sharedPeakReadback?.buffer || floatPeakRead, sharedPeakReadback?.offset ?? 0, 4);
+      if (hslOverlayAtlas) this.encodeHslOverlayCopy(encoder, hslOverlayAtlas);
       submissions += 1;
       this.device.queue.submit([encoder.finish()]);
       unsubmittedDetailBands.clear();
@@ -6138,6 +6201,7 @@
         this.recordStage("tiled-validation-error", { message: validationError.message });
         return { rendered: false, refusals: [`validation: ${validationError.message}`] };
       }
+      if (hslOverlayAtlas && presentationTarget) this.publishHslOverlay(hslOverlayAtlas, isCurrent);
       if (useNativeCores) {
         for (const key of denoiseTilesCreated) {
           const entry = this.denoiseTiles.get(key);
@@ -6318,6 +6382,7 @@
       };
       } finally {
         this.finishHslSelection(hslTileOwner);
+        if (hslOverlayAtlas && !hslOverlayAtlas.submitted) hslOverlayAtlas.release(true);
         analysisTileParams?.destroy();
         for (const pin of maskPins) this.gpuAllocator.unpin(pin);
         for (const [key, entry] of newLensGlowTiles) {
@@ -6434,6 +6499,7 @@
       let draftReturned = false;
       let lensGlowKey = null;
       let hslDirectOwner = null;
+      let hslOverlayAtlas = null;
       try {
       if (this.deliveryActivityTimer && !backgroundUnderlayer && !liveScopeProxy) await this.acquireForegroundDeliveryBudget();
       if (this.sessionId !== sessionId) this.resetSession(sessionId);
@@ -6626,6 +6692,8 @@
       const microQuick = useMicro && !microNative && (sourceOptions?.microQuick || sourceOptions?.fineGrainUnderlayer
         || sourceOptions?.tier === "interactive" || sourceOptions?.measureOnly || sourceOptions?.scopeAnalysis);
       const hslChannels = this.hslSelectionTemplate && !sourceOptions?.noiseView ? this.hslSelectionChannels(params).length : 0;
+      const hslOverlay = hslChannels && keepHsl && sourceOptions?.gradePreview
+        ? this.hslOverlayRequest?.(lane, adjustments, proxy.longEdge) : null;
       const plan = this.planRender(proxy.width, proxy.height, {
         executionOverride: liveScopeProxy ? null : microNative ? "tiled" : this.executionOverrideFor(sourceOptions),
         liveScopeProxy,
@@ -6923,6 +6991,7 @@
           originalSource: sourceOptions?.originalSource,
           gradePreview: sourceOptions?.gradePreview,
           tier: sourceOptions?.tier,
+          hslOverlay,
           backgroundUnderlayer,
           auxiliaryFrame: sourceOptions?.measureOnly,
           detailCurveSignatures: detailActive || localDetailActive ? this.detailCurveSignatures(lane, activeLocals) : null,
@@ -7064,6 +7133,14 @@
         width: proxy.width, height: proxy.height, params,
         prepareKey: this.hslPrepareKey(sourceProxy.texture, params, proxy.width, proxy.height, sourceProxy.sourceEpoch),
       });
+      if (hslOverlay && hslSelection) {
+        hslOverlayAtlas = this.startHslOverlay(hslOverlay, proxy.width, proxy.height);
+        if (hslOverlayAtlas) {
+          hslOverlayAtlas.written = hslEngine.captureOverlay(encoder, hslOverlayAtlas,
+            { x: 0, y: 0, width: proxy.width, height: proxy.height }, { x: 0, y: 0 }, hslOverlay.index, hslOverlay.opacity);
+          this.encodeHslOverlayCopy(encoder, hslOverlayAtlas);
+        }
+      }
       if (hslSelection) {
         baseBindGroup = this.bindGraphResources(sourceProxy.texture.createView(), spatialAView,
           { buffer: this.paramBuffer }, spatialAView, hslSelection.view);
@@ -7385,6 +7462,7 @@
         if (sourceOptions?.gradePreview) canvas.hdrMissingPreviewTiles = null;
         sourceOptions?.onFrameSubmitted?.(null, presentationSurface.hdr);
       }
+      if (hslOverlayAtlas && !draftPresentation) this.publishHslOverlay(hslOverlayAtlas, currentRender);
       if (hslSelection) {
         hslEngine.commit(hslSelection.token);
       }
@@ -7491,6 +7569,7 @@
       };
       } finally {
         this.finishHslSelection(hslDirectOwner);
+        if (hslOverlayAtlas && !hslOverlayAtlas.submitted) hslOverlayAtlas.release(true);
         if (!draftReturned) draftPresentation?.destroy();
         if (cleanGrainBlend) this.destroyAfterActiveRenders(() => cleanGrainBlend.texture.destroy());
         if (fitDenoiseScratch) {

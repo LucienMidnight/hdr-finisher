@@ -489,6 +489,11 @@ same retained-byte accounting, LRU and pressure trimming as the other Grade
 arrays, inside the unchanged 600 MB cap, not beside it. Source replacement
 clears both entries. No new allowance or whole-app ceiling is introduced.
 
+Grade's GPU Show selection uses one transient viewport readback, with a total
+limit of 10 MiB across the two GPU buffers, and stays within the existing
+allocation budget. The overlay samples the current selection instead of
+retaining a separate GPU mask or any parked view's HSL scratch.
+
 ### November 24: Exact Mist glow in Direct and Tiled Grade
 
 An active direct-preview lens may retain one summed-glow `rgba16float` texture

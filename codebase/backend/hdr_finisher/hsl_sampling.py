@@ -186,6 +186,8 @@ def sample_stage(cache, request):
                     if mask.shape != weight.shape:
                         mask = np.asarray(Image.fromarray(mask).resize(weight.shape[::-1], Image.Resampling.BILINEAR))
                     weight *= mask.astype(float) / 255
+                else:
+                    weight *= request.selection_recipe.opacity
                 overlay = np.zeros((*weight.shape, 4), dtype=np.uint8)
                 overlay[..., :3] = [31, 184, 219]
                 overlay[..., 3] = np.rint(weight * 115).astype(np.uint8)

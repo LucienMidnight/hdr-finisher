@@ -17,6 +17,15 @@ Existing grades with Feather enabled may look different. Zero Feather
 keeps the previous behaviour. Finished Library pictures rebuild with the new
 rendering version without invalidating source developments.
 
+For an active Global HSL adjustment, **Show selection** takes its coverage
+from the Grade picture's renderer, including Amount. This uses the same
+selection at Fit and in zoomed tile interiors. The CPU overlay remains
+available while the renderer has no matching coverage and for inactive
+channels and Local HSL. It no longer replaces a matching renderer overlay.
+On the noisy 42 MP Mac test, the 1600 px CPU overlay differed from rendered
+coverage by 10–12 percentage points at the 95th percentile at 35–100% zoom.
+The GPU overlay reads that coverage directly, then samples it for display.
+
 ## November 29: Grade reliability follow-ups
 
 Both Grade split views have a draggable divider. The arrow keys move the

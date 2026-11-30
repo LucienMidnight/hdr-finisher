@@ -165,7 +165,8 @@ These are matrix-style global primary-shaping controls inspired by darktable-lik
 HSL changes selected colours without changing the rest of the photo. Pick a
 colour band or use **Pick** on the picture. **Add** includes more colours
 and **Subtract** excludes them. **Show selection** follows the wheel as you
-drag, then sharpens the overlay when you let go.
+drag. When the graphics card draws the adjustment, the overlay uses the same
+selection as the picture, even when zoomed in.
 
 - **Range** widens the band that gets the full adjustment. **Hue softness**
   fades the adjustment into neighbouring hues beyond that band.

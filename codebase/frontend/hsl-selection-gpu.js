@@ -27,6 +27,7 @@
 @group(0) @binding(6) var<storage,read> ranges: array<vec4f>;
 @group(0) @binding(7) var storeA: texture_storage_2d<rgba32float,write>;
 @group(0) @binding(8) var storeB: texture_storage_2d<rgba32float,write>;
+@group(0) @binding(12) var<storage,read_write> overlayAlpha: array<u32>;
 @group(0) @binding(10) var coverage: texture_2d_array<f32>;
 @group(0) @binding(9) var storeLayers: texture_storage_2d_array<rgba32float,write>;
 // p: 0 width, 1 height, 2 coarse width, 3 coarse height, 4 origin x, 5 origin y,
@@ -55,6 +56,18 @@ fn interpolate(xy: vec2i) -> vec4f {
              mix(coarseAt(base + vec2i(0, 1)), coarseAt(base + 1), f.x), f.y);
 }
 fn inside(xy: vec2i, size: vec2i) -> bool { return all(xy >= vec2i(0)) && all(xy < size); }
+
+// Show selection samples the output that the base pass actually reads.
+// p carries atlas pitch, piece dimensions, offsets, step, channel and opacity.
+@compute @workgroup_size(8,8) fn captureOverlay(@builtin(global_invocation_id) id: vec3u) {
+  let xy = vec2i(id.xy);
+  if (!inside(xy,vec2i(i32(p[1]),i32(p[2])))) { return; }
+  let src = vec2i(i32(p[3]),i32(p[4])) + xy*i32(p[7]);
+  let dst = vec2u(vec2i(i32(p[5])+xy.x,i32(p[6])+xy.y));
+  let channel = u32(p[8]);
+  let value = textureLoad(coverage,src,i32(channel/4u),0)[channel%4u];
+  overlayAlpha[dst.y*u32(p[0])+dst.x] = u32(round(clamp(value*p[9],0.,1.)*115.));
+}
 
 @compute @workgroup_size(8,8) fn reduce(@builtin(global_invocation_id) id: vec3u) {
   let xy = vec2i(id.xy); if (!inside(xy, coarseSize())) { return; }
@@ -218,7 +231,7 @@ fn feathered(xy: vec2i, axis: vec2i) -> vec4f {
       const module = this.device.createShaderModule({ label: "HSL selection", code: shader });
       const errors = (await module.getCompilationInfo()).messages.filter(m => m.type === "error");
       if (errors.length) throw Error(errors.map(e => `${e.lineNum}:${e.linePos} ${e.message}`).join("\n"));
-      const names = ["reduce", "horizontal", "vertical", "guide", "qualification", "coefficients", "refinement", "edgeHorizontal", "edgeVertical", "edgeGate", "featherHorizontal", "featherVertical"];
+      const names = ["reduce", "horizontal", "vertical", "guide", "qualification", "coefficients", "refinement", "edgeHorizontal", "edgeVertical", "edgeGate", "featherHorizontal", "featherVertical", "captureOverlay"];
       this.pipelines = Object.fromEntries(await Promise.all(names.map(async entry => [entry,
         await this.device.createComputePipelineAsync({ label: `HSL selection ${entry}`, layout: "auto", compute: { module, entryPoint: entry } })])));
       return this;
@@ -289,6 +302,19 @@ fn feathered(xy: vec2i, axis: vec2i) -> vec4f {
       pass.setBindGroup(0, this.device.createBindGroup({ layout, entries: Object.entries(resources)
         .map(([binding, resource]) => ({ binding: Number(binding), resource })) }));
       pass.dispatchWorkgroups(Math.ceil(width / 8), Math.ceil(height / 8)); pass.end();
+    }
+    captureOverlay(encoder, atlas, core, halo, channel, opacity) {
+      const { rect, step, width, height, buffer } = atlas;
+      // Assign each sample to exactly one kept tile core, never the halo.
+      const ix = Math.max(0, Math.ceil((core.x - rect.x) / step));
+      const iy = Math.max(0, Math.ceil((core.y - rect.y) / step));
+      const w = Math.min(width, Math.ceil((core.x + core.width - rect.x) / step)) - ix;
+      const h = Math.min(height, Math.ceil((core.y + core.height - rect.y) / step)) - iy;
+      if (w <= 0 || h <= 0) return 0;
+      const params = this.paramBuffer(new Float32Array([width, w, h,
+        rect.x + ix * step - halo.x, rect.y + iy * step - halo.y, ix, iy, step, channel, opacity]));
+      this.dispatch(encoder, "captureOverlay", { 5: { buffer: params }, 10: this.outputView(), 12: { buffer } }, w, h);
+      return w * h;
     }
     /**
      * Encode preparation (when needed) and selection. The caller must already have
