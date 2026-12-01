@@ -2567,7 +2567,7 @@
       "suite": "python",
       "area": "batch",
       "purpose": "Result-based batch orchestration checks; tiny disposable sources only.",
-      "test_count": 31,
+      "test_count": 32,
       "seconds": {
         "windows": 140.0879,
         "mac": null
@@ -2575,6 +2575,7 @@
       "markers": [
         "needs_native_helper",
         "parametrize",
+        "skipif",
         "slow"
       ],
       "requirements": [
@@ -2583,6 +2584,7 @@
       "platform_notes": [
         "Conditional skip: encoder.status.value != 'available'",
         "Conditional skip: format in required and caps[required[format]].status.value != 'available'",
+        "pytest.mark.skipif(os.name != \"posix\", reason=\"POSIX exclusive publication\")",
         "pytest.skip(caps[required[format]].detail)",
         "pytest.skip(encoder.detail)"
       ]
@@ -3441,7 +3443,7 @@
       "suite": "python",
       "area": "export",
       "purpose": "Checks export lifecycle behavior and regression contracts.",
-      "test_count": 7,
+      "test_count": 9,
       "seconds": {
         "windows": 0.042,
         "mac": null
@@ -3455,7 +3457,9 @@
         "windows_only"
       ],
       "platform_notes": [
-        "pytest.mark.skipif(exporters.os.name != \"nt\", reason=\"Windows exclusive rename\")"
+        "pytest.mark.skipif(exporters.os.name != \"nt\", reason=\"Windows exclusive rename\")",
+        "pytest.mark.skipif(exporters.os.name != \"posix\", reason=\"POSIX exclusive copy fallback\")",
+        "pytest.mark.skipif(exporters.os.name != \"posix\", reason=\"POSIX exclusive rename\")"
       ]
     },
     {

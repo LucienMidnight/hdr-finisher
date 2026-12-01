@@ -1,3 +1,13 @@
+## December 1 — Protecting output filenames
+
+A single export without overwrite permission cannot replace a file that
+appears while the image is encoding. Batch exports claim the next numbered
+name on a collision, without re-encoding. macOS and Linux prefer native
+no-replace rename, then hard links. On volumes that support neither, such as
+macOS exFAT, the exporter reserves a new name and copies the checked file into
+it. The name can be visible during that final copy. Explicit overwrite is
+unchanged.
+
 ## November 26 - Repeated delivery cleanup
 
 The hidden delivery renderer now acknowledges collection of dead JavaScript

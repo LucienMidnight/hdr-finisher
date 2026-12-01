@@ -502,7 +502,7 @@ def _spill_worker_source(session, scratch, maps, skip=()):
 def export_photo(photo, preset, directory, sequence, progress=None, cancelled=lambda: False, live=None, *, shared_source=None):
     from .sessions import SessionStore
     from .projects import open_document, validate_saved_document
-    from .exporters import build_export_backends
+    from .exporters import build_export_backends, publish_export_exclusive
     from .capabilities import probe_capabilities
     from .delivery_frames import batch_source_buffers
     from .export_timing import export_clock
@@ -568,12 +568,11 @@ def export_photo(photo, preset, directory, sequence, progress=None, cancelled=la
                     develop_s = 0.0
                     if not response.accepted: raise RuntimeError(response.message)
                     if cancelled(): break
-                    # Hard links publish a completed file atomically and fail if it exists.
+                    # Only an atomic claim can reserve a suffix across workers.
                     candidate, number = target, 1
                     while True:
                         try:
-                            if os.name == "nt": os.rename(staged, candidate)
-                            else: os.link(staged, candidate)
+                            publish_export_exclusive(staged, candidate)
                             break
                         except FileExistsError:
                             number += 1

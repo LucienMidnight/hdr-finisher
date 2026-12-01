@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import inspect
 from pathlib import Path
 from types import SimpleNamespace
@@ -112,6 +113,60 @@ def test_windows_publication_preserves_file_created_after_final_check(tmp_path, 
         )
     assert output.read_bytes() == b"concurrent writer"
     assert [p.name for p in tmp_path.iterdir()] == ["race.png"]
+
+
+@pytest.mark.skipif(exporters.os.name != "posix", reason="POSIX exclusive rename")
+def test_posix_publication_preserves_file_created_after_final_check(tmp_path, monkeypatch):
+    output = tmp_path / "race.png"
+    check_permission = exporters._require_overwrite_permission
+    validated = False
+
+    def add_rival_after_final_check(path, settings):
+        check_permission(path, settings)
+        if validated:
+            output.write_bytes(b"concurrent writer")
+
+    def validate(_path):
+        nonlocal validated
+        validated = True
+
+    monkeypatch.setattr(exporters, "_require_overwrite_permission", add_rival_after_final_check)
+    with pytest.raises(exporters.ExportOverwriteRequired):
+        exporters._execute_export(
+            SimpleNamespace(name="fixture"), SimpleNamespace(session_id="session"),
+            _settings(output), suffix=".png",
+            prepare=lambda: exporters._PreparedExport(".png", lambda p: p.write_bytes(b"export"), validate),
+            success_message=lambda *_: "saved", failure_prefix=None,
+        )
+    assert output.read_bytes() == b"concurrent writer"
+    assert [p for p in tmp_path.iterdir() if not p.name.startswith("._")] == [output]
+
+
+@pytest.mark.skipif(exporters.os.name != "posix", reason="POSIX exclusive copy fallback")
+def test_exclusive_copy_fallback_preserves_existing_file_and_discards_a_failed_copy(tmp_path, monkeypatch):
+    staged = tmp_path / ".staged.png"
+    staged.write_bytes(b"validated file")
+    output = tmp_path / "result.png"
+    output.write_bytes(b"original file")
+    with pytest.raises(FileExistsError):
+        exporters._copy_export_exclusive(staged, output)
+    assert output.read_bytes() == b"original file"
+    assert staged.read_bytes() == b"validated file"
+    output.unlink()
+
+    def fail_copy(_staged, destination, *, length):
+        destination.write(b"partial")
+        raise OSError(errno.ENOSPC, "disk full")
+
+    with monkeypatch.context() as failure:
+        failure.setattr(exporters, "copyfileobj", fail_copy)
+        with pytest.raises(OSError, match="disk full"):
+            exporters._copy_export_exclusive(staged, output)
+    assert not output.exists()
+    assert staged.read_bytes() == b"validated file"
+    exporters._copy_export_exclusive(staged, output)
+    assert output.read_bytes() == b"validated file"
+    assert not staged.exists()
 
 
 @pytest.mark.parametrize("overwrite", [False, True])

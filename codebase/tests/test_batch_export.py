@@ -1,9 +1,11 @@
 """Result-based batch orchestration checks; tiny disposable sources only."""
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
-from threading import Event
+from threading import Barrier, Event
 from time import monotonic, sleep
 import numpy as np
 from PIL import Image
@@ -440,6 +442,38 @@ def test_three_photos_two_versions_match_single_export_exactly(tmp_path,formats)
     assert all(r["outcome"]=="renamed" and " (2)" in r["output_path"] for r in repeated)
     assert Path(all_results[0]["output_path"]).read_bytes()==before
     assert not list(output.rglob("*.tmp*"))
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX exclusive publication")
+def test_concurrent_batch_exports_keep_both_files_when_names_collide(tmp_path, monkeypatch):
+    from hdr_finisher import exporters
+
+    photos = [fixture_photo(tmp_path, number) for number in (1, 4)]
+    versions = preset(("sdr_png",))
+    versions.versions[0].pattern = "shared"
+    output = tmp_path / "out"
+    target = version_destination(output, versions.versions[0], photos[0], 1, versions.name)
+    expected = [
+        exported_hashes(export_photo(photo, versions, tmp_path / f"baseline-{i}", 1))[0]
+        for i, photo in enumerate(photos)
+    ]
+    assert len(set(expected)) == 2
+    at_publish = Barrier(2)
+    publish = exporters.publish_export_exclusive
+
+    def publish_together(source, candidate):
+        if candidate == target:
+            at_publish.wait(timeout=10)
+        return publish(source, candidate)
+
+    monkeypatch.setattr(exporters, "publish_export_exclusive", publish_together)
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        futures = [workers.submit(export_photo, photo, versions, output, 1) for photo in photos]
+        results = [future.result(timeout=20) for future in futures]
+    assert [exported_hashes(rows)[0] for rows in results] == expected
+    assert {rows[0]["outcome"] for rows in results} == {"exported", "renamed"}
+    assert {p for p in target.parent.iterdir() if not p.name.startswith("._")} == {target, target.with_stem("shared (2)")}
+
 
 def test_cancel_pause_records_and_virtual_copy_states(tmp_path):
     entered,release=Event(),Event();calls=[]

@@ -6,12 +6,16 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, closing, contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+import ctypes
+import errno
 import gc
 from io import BytesIO
 import os
 from pathlib import Path
+from shutil import copyfileobj
 from tempfile import NamedTemporaryFile, TemporaryDirectory, TemporaryFile
 import subprocess
+import sys
 from time import perf_counter
 from typing import BinaryIO, Callable
 import zlib
@@ -892,6 +896,71 @@ def _release_high_fidelity_jxl(lease):
         app_memory.admit(key, 0, release=True)
 
 
+def _copy_export_exclusive(source: Path, target: Path) -> None:
+    """Publish on volumes with neither exclusive rename nor hard links."""
+    with source.open("rb") as staged:
+        # Do not replace a placeholder by name. Write only through the owned
+        # descriptor, even if another process subsequently swaps the path.
+        with open(target, "xb", opener=lambda path, flags: os.open(path, flags, 0o600)) as output:
+            def owns_name():
+                # exFAT can change the reported inode after writing data.
+                return os.path.samestat(os.fstat(output.fileno()), target.lstat())
+
+            try:
+                copyfileobj(staged, output, length=1024 * 1024)
+                output.flush()
+                os.fsync(output.fileno())
+                if not owns_name():
+                    raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(target))
+            except OSError:
+                try:
+                    if owns_name():
+                        target.unlink()
+                except OSError:
+                    pass
+                raise
+    source.unlink()
+
+
+def publish_export_exclusive(source: Path, target: Path) -> None:
+    """Claim a destination without taking the name of an existing file."""
+    if os.name == "nt":
+        os.rename(source, target)
+        return
+    unsupported = {errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP}
+    if sys.platform == "darwin":
+        move = ctypes.CDLL(None, use_errno=True).renamex_np
+        move.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
+        move.restype = ctypes.c_int
+        if move(os.fsencode(source), os.fsencode(target), 0x4) == 0:  # RENAME_EXCL
+            return
+        error = ctypes.get_errno()
+        if error not in unsupported:
+            raise OSError(error, os.strerror(error), str(target))
+    if sys.platform == "linux":
+        # Use native rename on filesystems such as exFAT that cannot hard-link.
+        move = getattr(ctypes.CDLL(None, use_errno=True), "renameat2", None)
+        if move is not None:
+            move.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+            move.restype = ctypes.c_int
+            at_fdcwd, rename_noreplace = -100, 1
+            if move(at_fdcwd, os.fsencode(source), at_fdcwd, os.fsencode(target), rename_noreplace) == 0:
+                return
+            error = ctypes.get_errno()
+            if error not in unsupported | {errno.EINVAL}:
+                raise OSError(error, os.strerror(error), str(target))
+    # Prefer atomic visibility whenever possible. macOS exFAT supports neither
+    # primitive. There, reserve only a new name and copy the validated bytes.
+    try:
+        os.link(source, target)
+    except OSError as exc:
+        if exc.errno not in unsupported | {errno.EPERM}:
+            raise
+        _copy_export_exclusive(source, target)
+        return
+    source.unlink()
+
+
 def _execute_export(
     backend: ExportBackend,
     session: object,
@@ -940,11 +1009,9 @@ def _execute_export(
             _fsync_path(staged_output)
             validation = prepared.validate(staged_output)
         _require_overwrite_permission(output_path, settings)
-        if os.name == "nt" and not settings.overwrite:
-            # Windows rename refuses an existing destination atomically. Unlike
-            # hard links, this also works on removable FAT/exFAT export volumes.
+        if not settings.overwrite:
             try:
-                os.rename(staged_output, output_path)
+                publish_export_exclusive(staged_output, output_path)
             except FileExistsError as exc:
                 raise ExportOverwriteRequired(output_path) from exc
         else:
