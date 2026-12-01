@@ -566,7 +566,8 @@ def _apply_raw_corrections(
     if lens_settings.mode != "off":
         if progress:
             progress("lens_correction", "Applying selected Lensfun corrections")
-        lens_input = aces2065 if not plan.opcode_plan and decoded.bridge_metadata is None else image
+        legacy_aces = not plan.opcode_plan and decoded.bridge_metadata is None
+        lens_input = aces2065 if legacy_aces else image
         from .diagnostics import log as diagnostic
         from time import perf_counter
 
@@ -582,6 +583,7 @@ def _apply_raw_corrections(
             consume_input=True,
             progress=progress,
             allocate_output=empty_source_array,
+            to_acescg=aces2065_to_acescg if legacy_aces else None,
         )
         diagnostic("raw", "development_lens", photo={"id": str(path), "name": path.name},
                    route="cpu", applied=lens_metadata.get("applied", False),
@@ -600,7 +602,9 @@ def _apply_raw_corrections(
     if inspection.dng_inspection is not None and not plan.opcode_plan:
         # Opcode route already applies this in its DNG colour transform.
         baseline = float(inspection.dng_inspection.metadata.get("baseline_exposure", 0.0))
-        image *= np.float32(2.0 ** baseline)
+        gain = np.float32(2.0 ** baseline)
+        image *= gain
+        scale_lens_noise_floor(lens_metadata, gain)
     return _RawCorrectionResult(image, lens_settings, lens_metadata, opcode_audit)
 
 
@@ -1481,8 +1485,12 @@ def apply_lens_correction(
     consume_input: bool = False,
     progress: Callable[[str, str], None] | None = None,
     allocate_output: Callable[[tuple[int, ...]], np.ndarray] | None = None,
+    to_acescg: Callable[[np.ndarray], np.ndarray] | None = None,
+    measure_noise_floor: bool = True,
 ) -> tuple[np.ndarray, dict[str, Any]]:
     _raise_if_cancelled(cancelled)
+    if settings.mode == "off":
+        return image, {"mode": "off", "applied": False}
     if progress: progress("lens_profile", "Selecting Lensfun profile")
     try:
         modifier, metadata = _lens_modifier(
@@ -1509,6 +1517,17 @@ def apply_lens_correction(
             def start_remap():
                 if progress:
                     progress("lens_remap", "Remapping Lensfun pixels")
+                # The resampler calls this only after Lensfun supplies live
+                # coordinates, and before it reads any source pixels.
+                if (measure_noise_floor and chromatic and min(corrected.shape[:2]) >= 16
+                        and metadata["profile"]["chromatic_aberration"] and active_tca(modifier)):
+                    def read(y0, x0, y1, x1):
+                        _raise_if_cancelled(cancelled)
+                        window = corrected[y0:y1, x0:x1]
+                        return to_acescg(window) if to_acescg is not None else window
+
+                    metadata["pre_tca_noise_model"] = measure_pre_tca_noise(*corrected.shape[:2], read).as_dict()
+                    _raise_if_cancelled(cancelled)
 
             corrected = correct_frame(
                 corrected, modifier, chromatic=chromatic, flags=_lens_flags(settings, lensfunpy),
@@ -1522,6 +1541,26 @@ def apply_lens_correction(
         raise RawImportError(f"Lensfun could not apply the selected profile: {exc}") from exc
     if progress: progress("lens_complete", "Lensfun corrections complete")
     return corrected, metadata
+
+
+def active_tca(modifier) -> bool:
+    # Unlike combined subpixel geometry, this probe returns None for a
+    # distortion/scale-only modifier, even if TCA was requested.
+    return modifier.apply_subpixel_distortion(width=1, height=1) is not None
+
+
+def measure_pre_tca_noise(height, width, read):
+    from .denoise_adaptive import estimate_adaptive_model_from_windows, measurement_usage
+
+    with measurement_usage("RAW before Lensfun TCA"):
+        return estimate_adaptive_model_from_windows(height, width, read, grid=4)
+
+
+def scale_lens_noise_floor(lens_metadata, gain):
+    if gain != 1 and (value := lens_metadata.get("pre_tca_noise_model")) is not None:
+        from .denoise_adaptive import AdaptiveNoiseModel
+
+        lens_metadata["pre_tca_noise_model"] = AdaptiveNoiseModel.from_dict(value).with_gain(float(gain)).as_dict()
 
 
 def _lens_modifier(shape, settings, *, camera_maker, camera_model, lens_maker, lens_name, progress=None):

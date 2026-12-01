@@ -114,6 +114,66 @@ def test_owned_lens_input_is_vignetted_in_place_and_remaps_into_memmap(tmp_path)
         output._mmap.close()
 
 
+def test_noise_floor_samples_the_vignetted_unwarped_pixels():
+    from hdr_finisher.denoise_adaptive import estimate_adaptive_model
+
+    settings = canon_settings()
+    image = np.random.default_rng(76).uniform(0., .15, (147, 417, 3)).astype(np.float32)
+    expected, vignetted = reference_frame(image, settings, {})
+    assert not np.array_equal(vignetted, image)
+    corrected, lens = raw_import.apply_lens_correction(image, settings)
+    np.testing.assert_array_equal(corrected, expected)
+    assert lens["pre_tca_noise_model"] == estimate_adaptive_model(vignetted).as_dict()
+
+
+@pytest.mark.parametrize("changes", [
+    dict(mode="off"), dict(chromatic_aberration=False, distortion=False),
+    dict(chromatic_aberration=False, vignetting=False),
+])
+def test_disabled_tca_does_not_measure_a_noise_floor(changes, monkeypatch):
+    def unexpected(*args):
+        pytest.fail("An inactive TCA measured the source")
+
+    monkeypatch.setattr(raw_import, "measure_pre_tca_noise", unexpected)
+    _, metadata = raw_import.apply_lens_correction(np.ones((28, 39, 3), dtype=np.float32),
+                                                   canon_settings(**changes))
+    assert "pre_tca_noise_model" not in metadata
+
+
+def test_distortion_coordinates_are_not_evidence_of_active_tca(monkeypatch):
+    # A named profile can advertise TCA but the initialized modifier may not
+    # activate it for these correction inputs. Geometry still runs.
+    settings = canon_settings(vignetting=False)
+    image = np.arange(28*39*3, dtype=np.float32).reshape(28, 39, 3)
+    def modifier(shape, *_args, **_kwargs):
+        return actual(shape, settings.model_copy(update={"chromatic_aberration": False}),
+                      camera_maker=None, camera_model=None, lens_maker=None, lens_name=None)
+    actual = raw_import._lens_modifier
+    monkeypatch.setattr(raw_import, "_lens_modifier", modifier)
+    monkeypatch.setattr(raw_import, "correct_frame", lambda pixels, mod, **opts:
+                        numpy_keys_bicubic(pixels, mod.apply_subpixel_geometry_distortion()))
+    corrected, metadata = raw_import.apply_lens_correction(image, settings)
+    assert metadata["profile"]["chromatic_aberration"]
+    assert "pre_tca_noise_model" not in metadata
+    assert not np.array_equal(image, corrected)
+
+
+def test_pre_tca_measurement_requires_a_real_remap(monkeypatch):
+    from types import SimpleNamespace
+
+    settings = canon_settings(vignetting=False)
+    image = np.ones((28, 39, 3), dtype=np.float32)
+    modifier = SimpleNamespace(height=28, apply_subpixel_geometry_distortion=lambda **kw: None,
+                               apply_subpixel_distortion=lambda **kw: np.zeros((1, 1, 3, 2)))
+    metadata = {"applied": True, "vignetting": False,
+                "profile": {"chromatic_aberration": True}}
+    monkeypatch.setattr(raw_import, "_lens_modifier", lambda *args, **kw: (modifier, metadata))
+    monkeypatch.setattr(raw_import, "measure_pre_tca_noise", lambda *args: pytest.fail("No Lensfun remap"))
+    corrected, metadata = raw_import.apply_lens_correction(image, settings)
+    np.testing.assert_array_equal(corrected, image)
+    assert "pre_tca_noise_model" not in metadata
+
+
 @pytest.mark.parametrize("workers", [1, 4])
 @pytest.mark.parametrize("failure", ["setup", "mid_image"])
 def test_lens_strip_failure_restarts_with_native_strips(failure, workers, monkeypatch):

@@ -754,11 +754,14 @@ def _decode_picture(path, edge, quality):
             from .sessions import SessionStore
             session = SessionStore().prepare_session(Path(path), owns_source_path=False)
             pixels, reference = session.image, session.sdr_reference_image
+            floor = (session.metadata.get("lens_correction") or {}).get("pre_tca_noise_model")
             return reduce_picture(pixels, edge), reduce_picture(reference, edge) if reference is not None else None, {
                 "route": "grade-raw-thumbnail", "raw_input": True,
                 "starting_look": session.starting_adjustments().model_dump(mode="json"),
                 "default_document": session.edit_document().model_dump(mode="json"),
                 "raw_start_brightness": session.metadata.get("raw_start_brightness"),
+                **({"lens_correction": {"pre_tca_noise_model": floor},
+                    "pre_tca_native_edge": max(pixels.shape[:2])} if floor is not None else {}),
                 "source_width": pixels.shape[1], "source_height": pixels.shape[0]}
         import_started = perf_counter()
         import rawpy

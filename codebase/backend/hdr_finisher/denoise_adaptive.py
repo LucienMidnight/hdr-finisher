@@ -33,6 +33,7 @@ from .export_timing import timed as _timed_stage
 import os
 from .cpu_budget import CpuExecutor, native_threads
 from dataclasses import dataclass
+from math import copysign, isfinite, sqrt
 from statistics import NormalDist
 from threading import Lock
 from contextvars import ContextVar
@@ -111,6 +112,105 @@ class AdaptiveNoiseModel:
             "c": self.c,
             "band_sigmas": [list(row) for row in self.band_sigmas],
         }
+
+    @classmethod
+    def from_dict(cls, value: dict) -> AdaptiveNoiseModel:
+        if value["algorithm_version"] != ALGORITHM_VERSION:
+            raise ValueError("Unknown adaptive noise algorithm.")
+        model = cls(*(float(value[name]) for name in ("a", "b", "c")),
+                    tuple(tuple(float(sigma) for sigma in row) for row in value["band_sigmas"]))
+        model._check()
+        return model
+
+    def _check(self):
+        if (len(self.band_sigmas) != 3 or any(len(row) != LEVELS for row in self.band_sigmas)
+                or not all(isfinite(value) and value >= 0 for value in
+                           (self.a, self.b, self.c, *(s for row in self.band_sigmas for s in row)))):
+            raise ValueError("Invalid adaptive noise model.")
+
+    def with_gain(self, gain: float) -> AdaptiveNoiseModel:
+        # Y' = gain * Y and variance' = gain² * variance.
+        return AdaptiveNoiseModel(self.a * gain, self.b * gain * gain, self.c, self.band_sigmas)
+
+
+def _max_variance_ratio(curve, basis):
+    """Conservative bound for the ratio of two variance curves on Y >= 0."""
+    if curve == basis:
+        return 1.0
+    low = next(i for i, value in enumerate(basis) if value)
+    high = max(i for i, value in enumerate(basis) if value)
+    if any(curve[:low]) or any(curve[high+1:]):
+        return float("inf")
+    size = max(*curve, *basis)
+    n, d = [tuple(value / size for value in row) for row in (curve, basis)]
+
+    def ratio_at(y):
+        return ((n[2]*y + n[1])*y + n[0]) / ((d[2]*y + d[1])*y + d[0])
+
+    # Use Y in [0, 1] and 1/Y in [0, 1] so evaluation never squares a
+    # huge luminance. Endpoints use the first nonzero term of the basis.
+    # The filter clamps variance just above zero. When only the numerator
+    # is clamped, its ratio cannot exceed its value at zero; clamping only
+    # the denominator can only reduce the ratio.
+    best = max(curve[0], 1e-20) / max(basis[0], 1e-20)
+    for _ in range(2):
+        endpoint = next(i for i, value in enumerate(d) if value)
+        best = max(best, n[endpoint] / d[endpoint], ratio_at(1.0))
+        # The cubic terms cancel in the derivative of n(Y) / d(Y).
+        a = n[2]*d[1] - n[1]*d[2]
+        b = 2*(n[2]*d[0] - n[0]*d[2])
+        c = n[1]*d[0] - n[0]*d[1]
+        scale = max(abs(a), abs(b), abs(c))
+        if scale:
+            a, b, c = a/scale, b/scale, c/scale
+            if a == 0:
+                roots = (-c/b,) if b else ()
+            elif (discriminant := b*b - 4*a*c) >= 0:
+                q = -.5 * (b + copysign(sqrt(discriminant), b))
+                roots = (q/a, c/q) if q else ()
+            else:
+                roots = ()
+            best = max((best, *(ratio_at(y) for y in roots if 0 < y < 1)))
+        n, d = n[::-1], d[::-1]
+    return best
+
+
+def apply_pre_tca_noise_floor(model: AdaptiveNoiseModel, floor: AdaptiveNoiseModel) -> AdaptiveNoiseModel:
+    """Keep the pre-warp curve and bound both effective variances in every band."""
+    model._check()
+    floor._check()
+    pre, post = (floor.b, floor.a, floor.c), (model.b, model.a, model.c)
+    if not any(pre) or not any(map(any, floor.band_sigmas)):
+        return model
+    if not any(post) or not any(map(any, model.band_sigmas)):
+        return floor
+
+    # A reduced proxy can already be noisier than every band of its scaled
+    # floor. Leave its own fit intact in that case, rather than change the
+    # curve and inadvertently increase its denoising.
+    floor_scale = sqrt(_max_variance_ratio(pre, post))
+    if all(not before or before * floor_scale <= after
+           for p, q in zip(floor.band_sigmas, model.band_sigmas) for before, after in zip(p, q)):
+        return model
+
+    # If the pre-warp fit has no term at a required asymptote, no finite band
+    # factor can cover the post-warp curve there. Add just the missing terms
+    # that dominate at zero or infinity. Otherwise keep the pre-warp basis.
+    basis = list(pre)
+    terms = [index for index, value in enumerate(post) if value]
+    low, high = terms[0], terms[-1]
+    if not any(basis[:low+1]):
+        basis[low] = post[low]
+    if not any(basis[high:]):
+        basis[high] = post[high]
+    basis = tuple(basis)
+    pre_scale = sqrt(_max_variance_ratio(pre, basis))
+    post_scale = sqrt(_max_variance_ratio(post, basis))
+    rows = tuple(tuple(max(before * pre_scale, after * post_scale) for before, after in zip(p, q))
+                 for p, q in zip(floor.band_sigmas, model.band_sigmas))
+    result = AdaptiveNoiseModel(basis[1], basis[0], basis[2], rows)
+    result._check()
+    return result
 
 
 @dataclass(frozen=True)
@@ -372,14 +472,16 @@ def _conv3(values: np.ndarray, kernel: np.ndarray) -> np.ndarray:
     return sum(kernel[i, j] * padded[i:i + height, j:j + width] for i in range(3) for j in range(3))
 
 
-def _sample_tiles(height: int, width: int) -> list[tuple[int, int, int, int]]:
+def _sample_tiles(height: int, width: int, *, grid=None) -> list[tuple[int, int, int, int]]:
     """Evenly spaced estimation windows; the whole frame when it is small."""
-    if height * width <= ESTIMATION_TILE * ESTIMATION_TILE * ESTIMATION_MAX_TILES:
+    limit = ESTIMATION_MAX_TILES if grid is None else grid ** 2
+    if height * width <= ESTIMATION_TILE ** 2 * limit:
         return [(0, 0, height, width)]
-    per_side = int(np.floor(np.sqrt(ESTIMATION_MAX_TILES)))
-    ys = np.linspace(0, height - ESTIMATION_TILE, per_side).astype(int)
-    xs = np.linspace(0, width - ESTIMATION_TILE, per_side).astype(int)
-    return [(int(y), int(x), int(y) + ESTIMATION_TILE, int(x) + ESTIMATION_TILE) for y in ys for x in xs]
+    grid = int(sqrt(limit))
+    th, tw = min(height, ESTIMATION_TILE), min(width, ESTIMATION_TILE)
+    ys = np.linspace(0, height - th, grid).astype(int)
+    xs = np.linspace(0, width - tw, grid).astype(int)
+    return [(int(y), int(x), int(y) + th, int(x) + tw) for y in ys for x in xs]
 
 
 def _map_estimation_windows(function, windows):
@@ -677,7 +779,7 @@ def estimate_adaptive_model(image: np.ndarray, *, workers=None) -> AdaptiveNoise
             duration_ms=(perf_counter()-started)*1000)
 
 
-def estimate_adaptive_model_from_windows(height: int, width: int, read, *, workers=None) -> AdaptiveNoiseModel:
+def estimate_adaptive_model_from_windows(height: int, width: int, read, *, workers=None, grid=None) -> AdaptiveNoiseModel:
     """``estimate_adaptive_model`` of a ``height`` x ``width`` frame that is not
     built: ``read(y0, x0, y1, x1)`` returns that rectangle of it."""
     from time import perf_counter
@@ -685,15 +787,15 @@ def estimate_adaptive_model_from_windows(height: int, width: int, read, *, worke
     started = perf_counter()
     token = _ESTIMATION_WORKERS.set(workers)
     try:
-        return _estimate(_WindowSource(height, width, read))
+        return _estimate(_WindowSource(height, width, read), grid=grid)
     finally:
         _ESTIMATION_WORKERS.reset(token)
         log("denoise_measurement", route="CPU fallback", usage=_MEASUREMENT_USAGE.get(), width=width, height=height,
             duration_ms=(perf_counter()-started)*1000)
 
 
-def _estimate(source) -> AdaptiveNoiseModel:
-    model, windows = _measure_model(source)
+def _estimate(source, *, grid=None) -> AdaptiveNoiseModel:
+    model, windows = _measure_model(source, grid=grid)
     limits, reference = _tail_reference()
     tails, fraction = _energy_tails(source, windows, model, limits)
     confidence = _tail_confidence(fraction)
@@ -708,10 +810,10 @@ def _estimate(source) -> AdaptiveNoiseModel:
     return AdaptiveNoiseModel(a=model.a, b=model.b, c=model.c, band_sigmas=tuple(rows))
 
 
-def _measure_model(source: np.ndarray, *, informative=True) -> tuple[AdaptiveNoiseModel, list[tuple[int, int, int, int]]]:
+def _measure_model(source: np.ndarray, *, informative=True, grid=None) -> tuple[AdaptiveNoiseModel, list[tuple[int, int, int, int]]]:
     """The noise level and band factors, before the clumping correction."""
     height, width = source.shape[:2]
-    windows = _sample_tiles(height, width)
+    windows = _sample_tiles(height, width, grid=grid)
     eligible = None
     shape = None
     if informative:

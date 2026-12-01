@@ -24,6 +24,7 @@ from .projects import validate_saved
 from .render_cache import SessionRenderCache, encode_rgba_proxy_rows
 
 _LENS_RESAMPLER_VERSION = "keys-a075-signed-2x2"
+_LENS_NOISE_MEASUREMENT_VERSION = "pre-tca-v1"
 _UNSET = object()
 _registry = OrderedDict()
 _registry_lock = RLock()
@@ -91,7 +92,7 @@ def finished_micro_grain_suffix(path, document, lane):
     return BAYER_NOISE_FIT_CACHE_SUFFIX
 
 
-def _quality(inputs, *, bayer_cleanup=False):
+def _quality(inputs, *, bayer_cleanup=False, raw_document=False):
     from .loader import SOURCE_COLOR_TRANSFORM_VERSION, source_decoder_version
     from .library_rgb import VERSION as rgb_adapter_version
     specks_enabled = inputs["raw_import_settings"].get("pixel_cleanup", {}).get("even_out_specks", False)
@@ -102,6 +103,10 @@ def _quality(inputs, *, bayer_cleanup=False):
     lens = inputs["raw_import_settings"]["lens"]
     if lens["mode"] != "off" and (lens["distortion"] or lens["chromatic_aberration"]):
         identity["lens_resampler"] = _LENS_RESAMPLER_VERSION
+    if raw_document and lens["mode"] != "off" and lens["chromatic_aberration"]:
+        # Stored scenes made before the floor was captured cannot add it
+        # after remap. Invalidate saved RAW TCA recipes, not other formats.
+        identity["lens_noise_measurement"] = _LENS_NOISE_MEASUREMENT_VERSION
     return "live-scene-v2:" + sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
 
@@ -116,6 +121,9 @@ def equivalent_qualities(value):
 def quality(document, *, inputs=None):
     inputs = recipe(document) if inputs is None else inputs
     bayer_cleanup = uses_raw_pixel_cleanup(document)
+    from .raw_import import RAW_EXTENSIONS
+    filename = _saved_setting(document, "source", "filename")
+    raw_document = isinstance(filename, str) and Path(filename).suffix.lower() in RAW_EXTENSIONS
     canonical = deepcopy(inputs)
     highlights = canonical["raw_import_settings"]["highlight_reconstruction"]
     # Opposed colour never reads this Edge colour-only control. Use the
@@ -129,15 +137,15 @@ def quality(document, *, inputs=None):
         canonical["raw_import_settings"]["lens"] = {"mode": "off"}
     # Record labels and disabled strokes never alter the reconstructed source.
     canonical["repairs"] = [{"recipe": r["recipe"]} for r in inputs["repairs"] if r["enabled"]]
-    value = _quality(canonical, bayer_cleanup=bayer_cleanup)
-    variants = [value, _quality(inputs, bayer_cleanup=bayer_cleanup)]
+    value = _quality(canonical, bayer_cleanup=bayer_cleanup, raw_document=raw_document)
+    variants = [value, _quality(inputs, bayer_cleanup=bayer_cleanup, raw_document=raw_document)]
     # Exact historical encodings of the SAME developed pixels, never a broad
     # cache search or fallback to a different recipe/decoder/file version.
     old = deepcopy(inputs)
     h = old["raw_import_settings"]["highlight_reconstruction"]
     if h["method"] != "edge_colour_v1" or h["edge_colour_expand_percent"] == 0.5:
         h.pop("edge_colour_expand_percent", None)
-        variants.append(_quality(old, bayer_cleanup=bayer_cleanup))
+        variants.append(_quality(old, bayer_cleanup=bayer_cleanup, raw_document=raw_document))
     with _registry_lock:
         previous = _quality_aliases.pop(value, ())
         _quality_aliases[value] = tuple(dict.fromkeys((*variants, *previous)))[:16]
@@ -235,6 +243,9 @@ def _develop_cpu(root, path, document, edge, cancelled=None, cache=None, progres
             "source_width": source.source.width, "source_height": source.source.height,
             "source_fingerprint_sha256": source.source_fingerprint_sha256,
             "source_timings_ms": source.metadata.get("import_timings_ms")}
+        if (value := (source.metadata.get("lens_correction") or {}).get("pre_tca_noise_model")) is not None:
+            metadata["lens_correction"] = {"pre_tca_noise_model": value}
+            metadata["pre_tca_native_edge"] = max(source.source.width, source.source.height)
         from .retouch_routes import records, notice
         metadata["repair_rendering"] = records(source)
         metadata["repair_fallback_reason"] = notice(source)
@@ -511,7 +522,9 @@ class LivePictures:
             pixels = stored["pixels"].astype(np.float32)
             reference = stored["reference"].astype(np.float32) if "reference" in stored else None
         context = RenderColorContext(metadata["white"])
-        render_cache = SessionRenderCache(pixels, reference, color_context=context)
+        from .denoise_measurement import scene_noise_floor
+        render_cache = SessionRenderCache(pixels, reference, color_context=context,
+            pre_tca_noise_floor=scene_noise_floor(metadata=metadata, edge=max(pixels.shape[:2])))
         render_cache.library_screen = metadata["edge"] != 100000
         return _NativeFrame(session_id=metadata["key"], image=pixels, sdr_reference_image=reference,
             source=SimpleNamespace(width=pixels.shape[1], height=pixels.shape[0], path=metadata["path"]),
@@ -519,7 +532,7 @@ class LivePictures:
             local_adjustments=[validate_saved(LocalAdjustment, item) for item in metadata["locals"]],
             denoise=validate_saved(DenoiseDocumentSettings, metadata["denoise"]),
             hdr_reference_white_nits=metadata["white"], color_context=context, edit_revision=0,
-            render_cache=render_cache)
+            render_cache=render_cache, metadata=metadata)
 
 
 def metadata(identity):

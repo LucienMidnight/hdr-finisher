@@ -282,6 +282,15 @@ def load_image(
         )
     if metadata.get("raw_input"):
         metadata["raw_start_brightness"] = calibrate_camera_raw(normalized, path)
+        lens_metadata = metadata.get("lens_correction") or {}
+        if "pre_tca_noise_model" in lens_metadata:
+            from .raw_import import scale_lens_noise_floor
+
+            brightness = metadata["raw_start_brightness"]
+            gain = np.float32(2.0 ** (brightness["calibration_ev"] + brightness["recorded_brightness_ev"]))
+            if linear_reference == "diffuse_white_1_0":
+                gain *= np.float32(0.18)
+            scale_lens_noise_floor(lens_metadata, gain)
     normalize_ms = (perf_counter() - normalize_started) * 1000.0
     descriptor = SourceImageDescriptor(
         filename=path.name,

@@ -171,6 +171,8 @@ class LoadedSession:
         self._apply_import_defaults(self.adjustments)
         self.metadata.setdefault("import_timings_ms", {})["sdr_defaults"] = (perf_counter()-session_at)*1000
         session_at = perf_counter()
+        from .denoise_measurement import lens_noise_floor
+
         self.render_cache = SessionRenderCache(
             self.image,
             self.sdr_reference_image,
@@ -178,6 +180,7 @@ class LoadedSession:
             source_identity=_source_mip_identity(self),
             sdr_identity=_source_mip_identity(self, lane="sdr") if self.sdr_reference_image is not None else None,
             mip_store=default_source_mip_store(),
+            pre_tca_noise_floor=lens_noise_floor(self.metadata),
             eager_peak_candidates=eager_peak_candidates,
         )
         self.metadata.setdefault("import_timings_ms", {})["render_cache"] = (perf_counter()-session_at)*1000
@@ -772,8 +775,10 @@ class SessionStore:
                     session.sdr_reference_image,
                 ) = original
                 if session.render_cache.image is not session.image:
+                    from .denoise_measurement import lens_noise_floor
                     session.render_cache.replace_source(session.image, session.sdr_reference_image,
-                        identity=_source_mip_identity(session), sdr_identity=session.render_cache.sdr_identity)
+                        identity=_source_mip_identity(session), sdr_identity=session.render_cache.sdr_identity,
+                        pre_tca_noise_floor=lens_noise_floor(session.metadata))
                 session.render_cache.set_color_context(session.color_context)
                 session.render_cache.clear_adjusted()
                 self._publish_retained_session_bytes()
@@ -800,7 +805,8 @@ class SessionStore:
         sdr_source = source
         if document.denoise.hdr.enabled or document.denoise.sdr.enabled:
             from .denoise_adaptive import AdaptiveControls, estimate_adaptive_model, resolve_adaptive
-            noise = estimate_adaptive_model(source)
+            from .denoise_measurement import scene_noise_floor, with_noise_floor
+            noise = with_noise_floor(estimate_adaptive_model(source), scene_noise_floor(session, edge=LOCAL_MATCH_EDGE))
             if document.denoise.hdr.enabled:
                 source = resolve_adaptive(source, noise, AdaptiveControls(**document.denoise.hdr.controls.model_dump()))
             if document.denoise.sdr.enabled:
@@ -1048,8 +1054,10 @@ class SessionStore:
             session.sdr_reference_image = reference
             session.raw_import_settings = settings
             session.source_luminance = describe_source_luminance(source, metadata, has_authored_sdr=reference is not None)
+            from .denoise_measurement import lens_noise_floor
             session.render_cache.replace_source(repaired, reference, identity=_source_mip_identity(session),
-                sdr_identity=_source_mip_identity(session, lane="sdr") if reference is not None else None)
+                sdr_identity=_source_mip_identity(session, lane="sdr") if reference is not None else None,
+                pre_tca_noise_floor=lens_noise_floor(metadata))
             if session.adjustments.hdr.highlight_compression_peak_measurement != "manual":
                 session._sync_highlight_source_peaks()
             return EditCommand(expected_revision=current_revision, command_type=command_type,
@@ -1331,11 +1339,13 @@ class SessionStore:
             if session.adjustments.hdr.highlight_compression_peak_measurement != "manual":
                 session._sync_highlight_source_peaks()
             session.preview_tokens = {PreviewKind.HDR: 0, PreviewKind.SDR: 0}
+            from .denoise_measurement import lens_noise_floor
             session.render_cache.replace_source(
                 repaired,
                 sdr_reference_image,
                 identity=_source_mip_identity(session),
                 sdr_identity=_source_mip_identity(session, lane="sdr") if sdr_reference_image is not None else None,
+                pre_tca_noise_floor=lens_noise_floor(metadata),
             )
             session.edit_revision += 1
             session.dirty = True

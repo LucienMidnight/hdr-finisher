@@ -298,7 +298,7 @@
       "suite": "node",
       "area": "denoise",
       "purpose": "Denoise off starts saving its own photo alongside a delayed redraw",
-      "test_count": 21,
+      "test_count": 25,
       "seconds": {
         "windows": 1.2629,
         "mac": null
@@ -2850,7 +2850,7 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Adaptive denoise: the contracts the preview and export both rely on.",
-      "test_count": 13,
+      "test_count": 21,
       "seconds": {
         "windows": 2.7968,
         "mac": null
@@ -3058,7 +3058,7 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Measurements belong to source pixels, survive restart, and reject stale work.",
-      "test_count": 16,
+      "test_count": 18,
       "seconds": {
         "windows": 7.1235,
         "mac": null
@@ -4481,7 +4481,7 @@
       "suite": "python",
       "area": "lens",
       "purpose": "Checks lens correction behavior and regression contracts.",
-      "test_count": 33,
+      "test_count": 39,
       "seconds": {
         "windows": 16.0888,
         "mac": null
@@ -5018,7 +5018,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Stored source identity, read-only grades and the existing cache controls.",
-      "test_count": 43,
+      "test_count": 44,
       "seconds": {
         "windows": 20.3831,
         "mac": null

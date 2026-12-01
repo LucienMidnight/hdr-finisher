@@ -133,6 +133,26 @@ def develop(root, path, document, edge, cancelled, cache, progress, draw_first, 
             info,data=lens; n=info['gain_width']*info['gain_height']
             if n: gain=data[:n].reshape(info['gain_height'],info['gain_width'])
             if info['coordinate_width']: coordinates=data[n:].reshape(info['coordinate_height'],info['coordinate_width'],3,2)
+        floor = None
+        if lens and info.get('active_tca') and min(out_h, out_w) >= 16:
+            from .library_gpu_raw import _orient
+
+            def read(y0, x0, y1, x1):
+                check()
+                window = np.empty((y1-y0, x1-x0, 3), dtype=np.float32)
+                for channel, path_to_plane in enumerate(planes):
+                    plane = np.memmap(path_to_plane, dtype=np.float32, mode='r', shape=(height, width))
+                    try:
+                        window[..., channel] = _orient(plane, flip)[y0:y1, x0:x1]
+                    finally:
+                        plane._mmap.close()
+                if gain is not None:
+                    y, x = np.ogrid[y0:y1, x0:x1]
+                    window *= _bilinear(gain, y.astype(np.float32)*(gain.shape[0]-1)/max(1,out_h-1),
+                                        x.astype(np.float32)*(gain.shape[1]-1)/max(1,out_w-1))[..., None]
+                return window
+
+            floor = raw.measure_pre_tca_noise(out_h, out_w, read)
         reductions={size:_Reduction(out_w,out_h,size) for size in ([640, 2560] if prepared is not None and edge != 100000 else [edge])}
         stride=max(1,int(np.ceil(np.sqrt(out_w*out_h/2_000_000))))
         samples=[]; peaks=dict(peak=0.,peak_luma=0.,peak_bt2020=0.)
@@ -188,10 +208,15 @@ def develop(root, path, document, edge, cancelled, cache, progress, draw_first, 
                 if size != edge: return None
                 return cache.build(source,size,quality(document),cancelled,(pixels,reference,meta),defer_store=draw_first, cache_epoch=cache_epoch)
         result=None
+        if floor is not None:
+            exposure = brightness['calibration_ev'] + brightness['recorded_brightness_ev']
+            floor = floor.with_gain(float(np.float32(2.0 ** exposure))).as_dict()
         for size,reduction in reductions.items():
             header=dict(identity=_identity(Path(path)),width=reduction.width,height=reduction.height,edge=size,flip=0,
                 source_width=out_w,source_height=out_h,peaks=peaks,robust=robust,
                 raw_import_settings=settings.model_dump(mode='json'),lens_corrected=bool(lens))
+            if floor is not None:
+                header['pre_tca_noise_model'] = floor
             item=developed(Destination(),path,header,np.ascontiguousarray(reduction.pixels.transpose(2,0,1)).tobytes())
             if size==edge: result=item
         return result

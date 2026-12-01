@@ -21,7 +21,10 @@ from fastapi import APIRouter, HTTPException, Query, Body, Request
 from fastapi.responses import Response
 from .models import DenoiseLiveControls, PreviewKind
 from .library_diagnostics import log
-from .denoise_adaptive import CALIBRATION_RULES, MEASUREMENT_VERSION
+from .denoise_adaptive import (
+    AdaptiveNoiseModel, CALIBRATION_RULES, MEASUREMENT_VERSION, _sample_tiles,
+    apply_pre_tca_noise_floor,
+)
 
 VERSION = MEASUREMENT_VERSION
 _models = OrderedDict()
@@ -50,6 +53,59 @@ def _uses_authored_sdr(frame, kind):
         and frame.sdr_reference_image is not None
         and frame.adjustments.sdr.use_authored_base
     )
+
+
+def lens_noise_floor(metadata):
+    """Optional source evidence, absent on older or non-TCA scenes."""
+    if not metadata:
+        return None
+    try:
+        return AdaptiveNoiseModel.from_dict(metadata["lens_correction"]["pre_tca_noise_model"])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+
+
+def scene_noise_floor(frame=None, *, metadata=None, authored=False, edge=None):
+    if authored:
+        return None
+    if frame is not None:
+        owner = getattr(frame, "delivery_owner", frame)
+        metadata = getattr(owner, "metadata", {})
+    floor = lens_noise_floor(metadata)
+    if floor is None:
+        return None
+    if frame is not None:
+        native_edge = max(owner.image.shape[:2])
+        edge = min(edge or native_edge, max(frame.image.shape[:2]))
+    else:
+        native_edge = max(metadata.get("scene_width", 0), metadata.get("scene_height", 0))
+        if native_edge:
+            edge = min(edge or native_edge, native_edge)
+    native_edge = metadata.get("pre_tca_native_edge", native_edge)
+    return preview_noise_floor(floor, edge, native_edge)
+
+
+def preview_noise_floor(floor, edge, native_edge):
+    # A reduced scene averages native pixels. A native-pixel sigma on a small
+    # Fit proxy would treat real texture as noise. Scale sigma by the linear
+    # sample ratio (variance by the area ratio); keep the luminance curve.
+    if floor is None or edge is None or not native_edge or edge >= native_edge:
+        return floor
+    from dataclasses import replace
+
+    ratio = edge / native_edge
+    return replace(floor, band_sigmas=tuple(tuple(sigma * ratio for sigma in row) for row in floor.band_sigmas))
+
+
+def with_noise_floor(model, floor):
+    return apply_pre_tca_noise_floor(model, floor) if floor is not None else model
+
+
+def _measurement_key(identity, floor):
+    if floor is not None:
+        # Only sources carrying a TCA floor leave their former cache identity.
+        identity["pre_tca_noise_model"] = floor.as_dict()
+    return sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
 
 def source_identity(frame):
@@ -118,8 +174,9 @@ def _context(store, session_id, kind, long_edge, edit_revision, geometry_signatu
     identity = {"version": VERSION, "source": source,
         "pixels": "authored-sdr" if authored else "scene", "size": "native" if native else long_edge,
         "geometry": None if native else geometry}
-    key = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
-    return key, frame, meta, dict(path=path, usage=usage, rendition=kind.value, edge=long_edge)
+    floor = scene_noise_floor(frame, metadata=meta, authored=authored, edge=long_edge)
+    return _measurement_key(identity, floor), frame, meta, dict(path=path, usage=usage, rendition=kind.value,
+                                                               edge=long_edge), floor
 
 
 def _cache():
@@ -226,42 +283,35 @@ def _put(key, model):
 
 
 def _validate(model):
-    from .denoise_adaptive import ALGORITHM_VERSION
     try:
-        values = [float(model[name]) for name in ("a", "b", "c")]
-        bands = np.asarray(model["band_sigmas"], dtype=float)
-        if model["algorithm_version"] != ALGORITHM_VERSION or bands.shape != (3, 5):
-            raise ValueError("Invalid noise model.")
-        if not np.isfinite(values).all() or not np.isfinite(bands).all() or min(values) < 0 or np.any(bands < 0):
-            raise ValueError("Invalid noise model.")
-    except (ValueError, TypeError, KeyError) as exc:
+        return AdaptiveNoiseModel.from_dict(model)
+    except (ValueError, TypeError, KeyError, OverflowError) as exc:
         raise HTTPException(400, "Invalid GPU noise model.") from exc
-    return model
 
 
 @_timed_stage("denoise")
 def cpu_delivery_model(frame, *, authored_image=None, geometry=None):
     """No usable GPU: retain the native source measurement for later delivery."""
-    from .denoise_adaptive import AdaptiveNoiseModel, estimate_adaptive_model, measurement_usage
+    from .denoise_adaptive import estimate_adaptive_model, measurement_usage
     started = perf_counter()
     image = frame.image if authored_image is None else authored_image
     if authored_image is None:
         identity = {"version": VERSION, "source": source_identity(frame),
             "pixels": "scene", "size": "native", "geometry": None}
-        key = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     else:
         native_edge = max(frame.image.shape[:2])
         geometry = (geometry if geometry is not None else frame.adjustments.shared.geometry).model_dump(mode="json")
         identity = {"version": VERSION, "source": source_identity(frame),
             "pixels": "authored-sdr", "size": max(256, native_edge), "geometry": geometry}
-        key = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+    floor = scene_noise_floor(frame, authored=authored_image is not None)
+    key = _measurement_key(identity, floor)
     reused = True
 
     def measure():
         nonlocal reused
         reused = False
         with measurement_usage("export/Proof"):
-            model = estimate_adaptive_model(image)
+            model = with_noise_floor(estimate_adaptive_model(image), floor)
         height, width = image.shape[:2]
         return {"model": model.as_dict(), "measurement": {
             "width": width, "height": height, "measured_pixels": min(width*height,4*1024*1024)}}
@@ -270,20 +320,13 @@ def cpu_delivery_model(frame, *, authored_image=None, geometry=None):
     if reused:
         log("denoise_measurement", usage="export/Proof", route="reused", measurement_key=key,
             duration_ms=(perf_counter()-started)*1000, **cached["measurement"])
-    value = cached["model"]
-    return AdaptiveNoiseModel(a=value["a"], b=value["b"], c=value["c"],
-        band_sigmas=tuple(tuple(row) for row in value["band_sigmas"]))
+    return AdaptiveNoiseModel.from_dict(cached["model"])
 
 
 def _pack_measurement_source(key, height, width, read):
     # At most 1 MP of original samples, without resizing/noise smoothing.
     # Small pictures use every pixel; larger ones use an even 4x4 grid.
-    if height*width <= 1024*1024:
-        rectangles = [(0,0,height,width)]
-    else:
-        th, tw = min(height,256), min(width,256)
-        ys=np.linspace(0,height-th,4).astype(int);xs=np.linspace(0,width-tw,4).astype(int)
-        rectangles=[(int(y),int(x),int(y)+th,int(x)+tw) for y in ys for x in xs]
+    rectangles = _sample_tiles(height, width, grid=4)
     packed=[]; descriptions=[]
     for y0,x0,y1,x1 in rectangles:
         rgb=np.asarray(read(y0,x0,y1,x1),dtype=np.float32)
@@ -408,19 +451,19 @@ def create_router(store):
 
     def _prepare_grain(session_id, kind, controls, long_edge, edit_revision, geometry_signature, refresh,
                        current, action):
-        from .denoise_adaptive import AdaptiveControls, AdaptiveNoiseModel
+        from .denoise_adaptive import AdaptiveControls
         from .denoise_grain import GrainPreparation, fit_grain
         from .library_live import native_exr_denoise_windows, session as library_session
 
         started = perf_counter()
-        _, frame, meta, _ = _context(store, session_id, kind, long_edge, edit_revision, geometry_signature)
+        _, frame, meta, _, _ = _context(store, session_id, kind, long_edge, edit_revision, geometry_signature)
         frame = frame if frame is not None else library_session(session_id)
         if frame is None:
             raise HTTPException(404, "The Denoise source is unavailable.")
         authored_sdr = _uses_authored_sdr(frame, kind)
         image = frame.sdr_reference_image if authored_sdr else frame.image
         native_edge = max(256, *image.shape[:2])
-        key, _, _, fields = _context(store, session_id, kind, native_edge, edit_revision, geometry_signature)
+        key, _, _, fields, floor = _context(store, session_id, kind, native_edge, edit_revision, geometry_signature)
         fields.update(action=action, photo={"identity": key, "path": fields["path"]})
         cached_model = _get(key)
         cache = frame.render_cache
@@ -475,12 +518,10 @@ def create_router(store):
                     epoch=epoch, authored=authored_sdr, geometry=geometry, size=(height, width),
                     processing_size=("native", native_edge),
                     measure=lambda: estimate_adaptive_model_from_windows(*(model_windows or (height, width, read))),
-                    usage=fields["usage"], log_fields=fields,
+                    usage=fields["usage"], log_fields=fields, floor=floor,
                 )
             else:
-                value = cached_model["model"]
-                model = AdaptiveNoiseModel(value["a"], value["b"], value["c"],
-                                           tuple(tuple(row) for row in value["band_sigmas"]))
+                model = AdaptiveNoiseModel.from_dict(cached_model["model"])
             settings = AdaptiveControls(**controls.model_dump())
             tile_log_fields = {**fields, "method": settings.method}
             fit = None
@@ -544,7 +585,7 @@ def create_router(store):
                 if preparation is not None:
                     hold_draw(draw_key, preparation)
         else:
-            _, frame, _, _ = _context(store, session_id, kind, 1600, None, None)
+            _, frame, _, _, _ = _context(store, session_id, kind, 1600, None, None)
             preparation = frame.render_cache.grain_preparation_for(kind)
             if preparation is not None and preparation.authored_sdr != _uses_authored_sdr(frame, kind):
                 preparation = None
@@ -572,7 +613,7 @@ def create_router(store):
                     edit_revision: int | None = None, geometry_signature: str | None = None,
                     source: bool = False):
         started = perf_counter()
-        key, frame, meta, fields = _context(store, session_id, kind, long_edge, edit_revision, geometry_signature)
+        key, frame, meta, fields, _ = _context(store, session_id, kind, long_edge, edit_revision, geometry_signature)
         cached = _get(key)
         if cached is not None:
             log("denoise_measurement", **fields, route="reused", measurement_key=key,
@@ -626,10 +667,14 @@ def create_router(store):
     def accept(session_id: str, kind: PreviewKind, value: dict = Body(...),
                long_edge: int = Query(default=1600,ge=256,le=16384),
                edit_revision: int | None = None, geometry_signature: str | None = None):
-        key, frame, meta, fields = _context(store, session_id, kind, long_edge, edit_revision, geometry_signature)
+        key, _, _, fields, floor = _context(store, session_id, kind, long_edge, edit_revision, geometry_signature)
         if value.get("key") != key or value.get("version") != VERSION:
             raise HTTPException(409,"Stale GPU Denoise measurement dropped.")
-        model=_validate(value.get("model",{}))
+        model = _validate(value.get("model", {}))
+        try:
+            model = with_noise_floor(model, floor).as_dict()
+        except (ValueError, ArithmeticError) as exc:
+            raise HTTPException(400, "Invalid GPU noise model.") from exc
         measurement={name:int(value[name]) for name in ("width","height","measured_pixels")}
         if min(measurement.values())<1 or measurement["measured_pixels"]>4*1024*1024:
             raise HTTPException(400,"Invalid measurement size.")

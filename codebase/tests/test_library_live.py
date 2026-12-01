@@ -416,6 +416,27 @@ def test_lens_resampler_version_changes_only_geometrically_corrected_scene_ident
     assert changed[1:] == current[1:]
 
 
+def test_lens_noise_version_only_invalidates_tca_raw_scene_identities(monkeypatch):
+    from hdr_finisher import library_live
+
+    default = library_live.recipe(None)
+    document = {"source": {"filename": "photo.ARW"}}
+    off = deepcopy(default)
+    off["raw_import_settings"]["lens"]["mode"] = "off"
+    distortion_only = deepcopy(default)
+    distortion_only["raw_import_settings"]["lens"].update(chromatic_aberration=False, vignetting=False)
+    vignette_only = deepcopy(default)
+    vignette_only["raw_import_settings"]["lens"].update(chromatic_aberration=False, distortion=False)
+    cases = [(document, default), (document, off), (document, distortion_only), (document, vignette_only),
+             ({"source": {"filename": "photo.tif"}}, default)]
+    original = [quality(doc, inputs=recipe) for doc, recipe in cases]
+    monkeypatch.setattr(library_live, "_LENS_NOISE_MEASUREMENT_VERSION", "other-noise-floor")
+    updated = [quality(doc, inputs=recipe) for doc, recipe in cases]
+    assert updated[0] != original[0]
+    assert original[0] not in library_live.equivalent_qualities(updated[0])
+    assert updated[1:] == original[1:]
+
+
 def test_materialised_neutral_highlight_default_reuses_authored_scene_identity():
     from hdr_finisher.models import EditDocument
     from hdr_finisher.projects import validate_saved

@@ -585,6 +585,7 @@ def render_prepared_source(frame, source, controls, *, cancelled=None, render=No
         lens, profile = _lens_inputs(owner)
         result, _ = raw_import.apply_lens_correction(
             result, lens, **profile, cancelled=cancelled, consume_input=True, allocate_output=allocate_lens_output,
+            measure_noise_floor=False,
         )
     if timings is not None and owner.metadata.get("lens_correction", {}).get("applied"):
         timings["micro_lens_ms"] = round((perf_counter() - started) * 1000, 2)

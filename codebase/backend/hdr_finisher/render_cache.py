@@ -805,6 +805,9 @@ def _open_default_source_mip_store() -> SourceMipStore | None:
     )
 
 
+_KEEP_NOISE_FLOOR = object()
+
+
 @dataclass
 class SessionRenderCache:
     image: np.ndarray
@@ -815,6 +818,7 @@ class SessionRenderCache:
     source_identity: SourceMipIdentity | None = None
     sdr_identity: SourceMipIdentity | None = None
     mip_store: SourceMipStore | None = field(default=None, repr=False)
+    pre_tca_noise_floor: Any = field(default=None, repr=False)
     _lock: RLock = field(default_factory=RLock, init=False, repr=False)
     _source_proxies: OrderedDict[int, np.ndarray] = field(default_factory=OrderedDict, init=False, repr=False)
     # Each channel's range over the source a resampled tile was cut from, so
@@ -897,8 +901,9 @@ class SessionRenderCache:
         with self._lock:
             return self._grain_preparations.get(kind)
 
-    def cpu_denoise_model(self, *, epoch, authored, geometry, size, processing_size, measure, usage, log_fields=None):
-        from .denoise_measurement import VERSION, measured_model
+    def cpu_denoise_model(self, *, epoch, authored, geometry, size, processing_size, measure, usage, log_fields=None,
+                          floor=None):
+        from .denoise_measurement import VERSION, measured_model, with_noise_floor
         from .library_diagnostics import log
 
         with self._lock:
@@ -906,7 +911,7 @@ class SessionRenderCache:
                 raise StaleRender("The Denoise measurement source changed.")
             identity = self.sdr_identity if authored else self.source_identity
             key = ("cpu-preview", VERSION, self._denoise_source_key, identity, epoch,
-                   authored, geometry.model_dump_json(), size, processing_size)
+                   authored, geometry.model_dump_json(), size, processing_size, floor)
 
         def observe(reason):
             fields = {"usage": usage, **(log_fields or {})}
@@ -914,7 +919,7 @@ class SessionRenderCache:
                 width=size[1], height=size[0])
 
         # The fit belongs to the source and can outlive the initiating edit.
-        model = measured_model(key, lambda: Context().run(measure), observe=observe)
+        model = measured_model(key, lambda: with_noise_floor(Context().run(measure), floor), observe=observe)
         if self.source_epoch != epoch:
             raise StaleRender("The Denoise measurement source changed.")
         return model
@@ -922,6 +927,7 @@ class SessionRenderCache:
     def proxy_denoise_filter(self, adjustments, edge, controls, *, epoch, usage, is_current=None):
         """Resolve Denoise after geometry on an already bounded CPU proxy."""
         from .denoise_adaptive import _BLOCK, AdaptiveControls, estimate_adaptive_model, resolve_adaptive
+        from .denoise_measurement import preview_noise_floor
 
         recipe = AdaptiveControls(**controls.model_dump())
         if recipe.method == "micro_grain":
@@ -941,6 +947,7 @@ class SessionRenderCache:
                 epoch=epoch, authored=authored, geometry=adjustments.shared.geometry,
                 size=pixels.shape[:2], processing_size=edge,
                 measure=lambda: estimate_adaptive_model(pixels), usage=usage,
+                floor=None if authored else preview_noise_floor(self.pre_tca_noise_floor, edge, max(self.image.shape[:2])),
             )
             if is_current is not None and not is_current():
                 raise StaleRender("A newer adjustment replaced this render.")
@@ -1401,6 +1408,7 @@ class SessionRenderCache:
         identity: SourceMipIdentity | None = None,
         sdr_identity: SourceMipIdentity | None = None,
         repair_dirty_rects: tuple[tuple[int, int, int, int], ...] | None = None,
+        pre_tca_noise_floor=_KEEP_NOISE_FLOOR,
     ) -> None:
         with self._lock:
             bounded = repair_dirty_rects is not None and image.shape == self.image.shape
@@ -1416,6 +1424,8 @@ class SessionRenderCache:
                 if self.sdr_identity is not None and not same_sdr:
                     self.mip_store.discard_memory(self.sdr_identity)
             self.image = image
+            if pre_tca_noise_floor is not _KEEP_NOISE_FLOOR:
+                self.pre_tca_noise_floor = pre_tca_noise_floor
             self._hue_stages.clear()
             self._hsl_inputs.clear()
             self.sdr_reference_image = sdr_reference_image

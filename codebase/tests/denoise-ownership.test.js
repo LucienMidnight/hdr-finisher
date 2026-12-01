@@ -167,14 +167,54 @@ test('replacing a document in the same session invalidates its old Denoise analy
   assert.deepEqual(h.calls.renders, []);
 });
 
-function renderer(fetch) {
+function renderer(fetch, globals = {}) {
   const context = vm.createContext({ window: {}, performance, console, fetch, AbortController, AbortSignal, DOMException, URLSearchParams,
-    GPUTextureUsage: { TEXTURE_BINDING: 1, COPY_DST: 2 } });
+    GPUTextureUsage: { TEXTURE_BINDING: 1, COPY_DST: 2 }, ...globals });
   for (const file of ['webgpu-shaders.js', 'webgpu-preview.js']) {
     vm.runInContext(frontendSource(file), context);
   }
   return new context.window.HDRWebGPUPreview(null);
 }
+
+test('Denoise reconstruction takes the server model after GPU or CPU publication', async () => {
+  const raw = {a: .1}, floored = {a: .4}, version = "test";
+  const description = {key: "source", source_width: 32, source_height: 16, version};
+  const json = new TextEncoder().encode(JSON.stringify(description));
+  const length = Math.ceil(json.length / 4) * 4;
+  const body = new ArrayBuffer(4 + length + 16);
+  new DataView(body).setUint32(0, length, true);
+  const header = new Uint8Array(body, 4, length);
+  header.fill(32); header.set(json);
+  const jsonResponse = model => ({ok: true, status: 200, json: async () => model});
+  for (const fallback of [false, true]) {
+    const sent = [];
+    const gpu = renderer(async (url, options) => {
+      if (options.method === "POST") {
+        sent.push(JSON.parse(options.body));
+        return jsonResponse(floored);
+      }
+      if (url.includes("source=true")) return {ok: true, status: 200, headers: new Headers(),
+        arrayBuffer: async () => body};
+      if (url.includes("fallback_reason")) return jsonResponse(raw);
+      return {ok: true, status: 204};
+    }, {TextDecoder, HDRDenoiseMeasurement: {
+      acquire: (_device, _key, signal, task) => task(signal),
+      measure: async () => {
+        if (fallback) throw new Error("Simulated memory refusal");
+        return {model: raw, version, duration_ms: 1, measured_pixels: 512};
+      },
+    }});
+    gpu.available = true;
+    gpu.device = {};
+    gpu.resourceMemorySnapshot = () => ({totals: {peakLogicalBytes: 0}});
+    gpu.memoryBudgetBytes = () => 1000;
+    const model = await gpu.fetchDenoiseModel("/api/session/test/denoise-model/hdr");
+    assert.equal(model, floored);
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0].model, raw);
+    assert.equal(sent[0].route, fallback ? "CPU fallback" : undefined);
+  }
+});
 
 test('cold Grade Fit prepares Grain with the native noise measurement', async () => {
   const h = harness();

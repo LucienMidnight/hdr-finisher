@@ -179,6 +179,63 @@ def test_cpu_delivery_reuses_persisted_measurement(context, monkeypatch):
     assert client.get("/api/session/test-photo/denoise-measurement/hdr?long_edge=640").json() == expected
 
 
+def test_tca_floor_changes_the_native_cache_key_and_is_shared_by_grade_and_delivery(context, monkeypatch):
+    from hdr_finisher import denoise_adaptive as da
+
+    client, frame = context
+    url, old, _ = source(client)
+    assert save(client, url, old).json() == MODEL
+    frame.metadata = {"lens_correction": {"pre_tca_noise_model": {**MODEL, "a": .003, "b": .00005}}}
+    dm._models.clear()
+    assert client.get(url).status_code == 204
+    assert save(client, url, old).status_code == 409
+    _, current, _ = source(client)
+    assert current["key"] != old["key"]
+    measured = da.AdaptiveNoiseModel.from_dict(MODEL)
+    floor = dm.lens_noise_floor(frame.metadata)
+    expected = da.apply_pre_tca_noise_floor(measured, floor).as_dict()
+    assert expected != MODEL
+    assert save(client, url, current).json() == expected
+    dm._models.clear()
+    assert client.get(url).json() == expected
+    assert dm.cpu_delivery_model(frame).as_dict() == expected
+
+    # Evict the WebGPU publication too, so CPU delivery must measure and
+    # publish the same floored model itself.
+    dm._file(dm._cache(), current["key"]).unlink()
+    dm._models.clear()
+    monkeypatch.setattr(da, "estimate_adaptive_model", lambda pixels: measured)
+    assert dm.cpu_delivery_model(frame).as_dict() == expected
+    assert client.get(url).json() == expected
+
+    frame.sdr_reference_image = frame.image*.5
+    frame.render_cache.sdr_reference_image = frame.sdr_reference_image
+    sdr_url, display, _ = source(client, lane="sdr")
+    assert save(client, sdr_url, display).json() == MODEL
+    assert dm.cpu_delivery_model(frame, authored_image=frame.sdr_reference_image).as_dict() == MODEL
+
+
+def test_clean_grain_cpu_preparation_floors_its_measurement(context, monkeypatch):
+    from hdr_finisher import denoise_adaptive as da, denoise_grain
+
+    client, frame = context
+    frame.metadata = {"lens_correction": {"pre_tca_noise_model": {**MODEL, "a": .003, "b": .00005}}}
+    measured = da.AdaptiveNoiseModel.from_dict(MODEL)
+    expected = da.apply_pre_tca_noise_floor(measured, dm.lens_noise_floor(frame.metadata))
+    monkeypatch.setattr(da, "estimate_adaptive_model_from_windows", lambda *args: measured)
+    received = []
+
+    def fit(height, width, read, model, controls, current):
+        received.append(model)
+        return ((1., 0.), (1., 0.))
+
+    monkeypatch.setattr(denoise_grain, "fit_grain", fit)
+    result = client.post("/api/session/test-photo/denoise-grain/hdr?long_edge=640",
+                         json={"method":"clean_grain", "clean_splotches":False, "clean_fringes":False})
+    assert result.status_code == 200
+    assert received == [expected]
+
+
 def test_library_native_reads_same_pixels_without_grade_frame_setup(context, monkeypatch):
     client, frame = context
     from hdr_finisher import library_live

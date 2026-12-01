@@ -484,7 +484,7 @@ from .delivery import create_delivery_router
 app.include_router(create_delivery_router())
 from .gpu_delivery import create_gpu_delivery_router
 app.include_router(create_gpu_delivery_router())
-from .denoise_measurement import create_router as create_denoise_measurement_router, proxy_model
+from .denoise_measurement import create_router as create_denoise_measurement_router, proxy_model, scene_noise_floor, with_noise_floor
 app.include_router(create_denoise_measurement_router(store))
 import_jobs = ImportJobManager(store, media_browser_store, workers=1)
 add_opening_routes(app, import_jobs)
@@ -1725,15 +1725,16 @@ def adaptive_denoise_model(
                 raise HTTPException(400, "Invalid geometry signature.") from exc
         # Finishing grades share noise measurements; source scene, lane, size,
         # authored SDR choice and geometry distinguish the measured pixels.
+        authored = (kind == PreviewKind.SDR and metadata.get("has_reference", False)
+                    and metadata["adjustments"].get("sdr", {}).get("use_authored_base", True))
+        floor = scene_noise_floor(metadata=metadata, authored=authored, edge=long_edge)
         key = ("library", metadata["source_key"], kind.value, long_edge,
-            metadata["adjustments"].get("sdr", {}).get("use_authored_base", True), json.dumps(geometry, sort_keys=True))
+            metadata["adjustments"].get("sdr", {}).get("use_authored_base", True), json.dumps(geometry, sort_keys=True), floor)
         def measure_library():
             from .cpu_budget import logical_cpus
             from .library_diagnostics import log
             from .library_live import native_exr_denoise_windows, reduced_tiff_denoise_pixels, session as library_session
             started = time.perf_counter()
-            authored = (kind == PreviewKind.SDR and metadata.get("has_reference", False)
-                        and metadata["adjustments"].get("sdr", {}).get("use_authored_base", True))
             if ("native_exr_interpretation" in metadata and not authored
                     and long_edge >= max(metadata["scene_width"], metadata["scene_height"])):
                 windows = native_exr_denoise_windows(metadata)
@@ -1765,7 +1766,7 @@ def adaptive_denoise_model(
                     model = denoise_adaptive.estimate_adaptive_model(proxy, workers=logical_cpus())
             log("picture_denoise_model", path=metadata.get("path"), route="library-exact-all-cores",
                 edge=long_edge, workers=logical_cpus(), duration_ms=(time.perf_counter()-started)*1000)
-            return model.as_dict()
+            return with_noise_floor(model, floor).as_dict()
         return proxy_model(key, measure_library)
     return _adaptive_denoise_model(session_id, kind, long_edge, edit_revision, geometry_signature)
 
@@ -1791,21 +1792,24 @@ def _adaptive_denoise_model(session_id, kind, long_edge, edit_revision, geometry
         if requested_geometry != authoritative_geometry:
             raise HTTPException(status_code=409, detail="Stale geometry denoise request dropped.")
     request = (kind, long_edge, session.adjustments)
+    authored = (kind == PreviewKind.SDR and session.render_cache.sdr_reference_image is not None
+                and session.adjustments.sdr.use_authored_base)
+    floor = scene_noise_floor(session, authored=authored, edge=long_edge)
     # At full size the picture's noise is the source's own, whatever the
     # geometry: one model per source, the one export measures, so a rotation or
     # a crop costs no new measurement and cannot move the result.
     native = session.render_cache.native_denoise_source(*request)
     if native is not None:
         image, source_epoch = native
-        key = (session_id, "native", source_epoch)
-        measure = lambda: denoise_adaptive.estimate_adaptive_model(image).as_dict()
+        key = (session_id, "native", source_epoch, floor)
+        measure = lambda: with_noise_floor(denoise_adaptive.estimate_adaptive_model(image), floor).as_dict()
         return proxy_model(key, measure) if cached else measure()
     # A smaller level is measured on the proxy the preview denoises, at this
     # size and geometry, so the picture never depends on which geometry was
     # seen first.
     source_epoch = session.render_cache.source_epoch
     key = (session_id, kind.value, long_edge, source_epoch, session.adjustments.sdr.use_authored_base,
-           json.dumps(authoritative_geometry, sort_keys=True))
+           json.dumps(authoritative_geometry, sort_keys=True), floor)
 
     def measure() -> dict:
         revision = session.edit_revision
@@ -1818,7 +1822,7 @@ def _adaptive_denoise_model(session_id, kind, long_edge, edit_revision, geometry
                 *request, is_current=is_current
             )
             model = denoise_adaptive.estimate_adaptive_model(np.asarray(proxy))
-        return model.as_dict()
+        return with_noise_floor(model, floor).as_dict()
 
     try:
         return proxy_model(key, measure) if cached else measure()

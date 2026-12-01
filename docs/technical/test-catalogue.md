@@ -49,7 +49,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/denoise-analysis-singleflight.test.js | Denoise method controls recover after a rejected save, missing GPU, or expired preparation | 8 | 0.9084 | unknown |  |
 | tests/denoise-compare-presentation.test.js | hdr standard split-vertical waits for and presents its denoised comparison | 42 | 0.8207 | unknown |  |
 | tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 11 | 0.0069 | unknown |  |
-| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 21 | 1.2629 | unknown |  |
+| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 25 | 1.2629 | unknown |  |
 | tests/denoise-preview-presentation.test.js | panning back reveals a covering Clean Grain picture immediately and skips a stale grade | 49 | 2.4151 | unknown |  |
 | tests/denoise-source-load-ownership.test.js | adaptive source loading survives a grading supersession while its source stays current | 3 | 0.0016 | unknown |  |
 | tests/desktop-memory-pressure.test.js | trims once per level rise, never at none | 15 | 0.0711 | unknown |  |
@@ -225,7 +225,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_delivery_colour.py | Checks delivery colour behavior and regression contracts. | 7 | 0.03 | unknown |  |
 | tests/test_delivery_comparison.py | Checks delivery comparison behavior and regression contracts. | 6 | 0.3222 | unknown |  |
 | tests/test_delivery_policy.py | Checks delivery policy behavior and regression contracts. | 8 | 18.3102 | unknown |  |
-| tests/test_denoise_adaptive.py | Adaptive denoise: the contracts the preview and export both rely on. | 13 | 2.7968 | unknown | needs_native_helper; Conditional skip: native is None; pytest.skip("Native Denoise filters have not been built") |
+| tests/test_denoise_adaptive.py | Adaptive denoise: the contracts the preview and export both rely on. | 21 | 2.7968 | unknown | needs_native_helper; Conditional skip: native is None; pytest.skip("Native Denoise filters have not been built") |
 | tests/test_denoise_chroma_cleanup.py | Behaviour checks for non-shipping colour-cleanup research. | 12 | 0.5265 | unknown |  |
 | tests/test_denoise_classical.py | Behavioural checks for non-shipping, CPU-only classical prototypes. | 10 | 0.9187 | unknown | needs_native_helper; pytest.mark.skipif(not BINARY.exists(), reason='Offline GALOSH binary not built') |
 | tests/test_denoise_dark_noise.py | Behavioural regression cases for the isolated dark-noise research adapters. | 11 | 1.009 | unknown |  |
@@ -237,7 +237,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_hot_pixel.py | Checks denoise hot pixel behavior and regression contracts. | 12 | 0.0208 | unknown |  |
 | tests/test_denoise_informative.py | Shipping measurement rejects censored evidence without changing reconstruction. | 10 | 0.145 | unknown |  |
 | tests/test_denoise_lmmse.py | Checks denoise lmmse behavior and regression contracts. | 45 | 0.6985 | unknown |  |
-| tests/test_denoise_measurement.py | Measurements belong to source pixels, survive restart, and reject stale work. | 16 | 7.1235 | unknown |  |
+| tests/test_denoise_measurement.py | Measurements belong to source pixels, survive restart, and reject stale work. | 18 | 7.1235 | unknown |  |
 | tests/test_denoise_model_windows.py | The Denoise noise model reads a few sample windows, so the preview corrects | 7 | 3.5428 | unknown |  |
 | tests/test_denoise_native_model.py | At full size the Denoise noise model is the source's own: one measurement per | 16 | 3.5409 | unknown |  |
 | tests/test_denoise_noise_model_specks.py | Behavioural coverage for the isolated noise-model/RAW-speck research. | 12 | 0.0586 | unknown |  |
@@ -323,7 +323,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_jpegxl_marker_validation.py | Bad typed marker values must be reported as a JPEG XL input error. | 5 | 0.0429 | unknown |  |
 | tests/test_large_avif_import_performance.py | Checks large avif import performance behavior and regression contracts. | 1 | 0.0004 | unknown | needs_test_photos; pytest.mark.skipif(not LARGE_AVIF, reason="Set HDR_FINISHER_LARGE_AVIF to run the local 40+ MP AVIF gate.") |
 | tests/test_launcher.py | Checks launcher behavior and regression contracts. | 7 | 1.8823 | unknown |  |
-| tests/test_lens_correction.py | Checks lens correction behavior and regression contracts. | 33 | 16.0888 | unknown |  |
+| tests/test_lens_correction.py | Checks lens correction behavior and regression contracts. | 39 | 16.0888 | unknown |  |
 | tests/test_lens_filter.py | Physical lens-filter results; no source-text contracts. | 24 | 0.5519 | unknown |  |
 | tests/test_library_album_commands.py | Album creation commands on disposable sources, each one undo step. | 4 | 3.8994 | unknown |  |
 | tests/test_library_cache.py | Behaviour checks for the shared Library cache and its JPEG transport. | 19 | 37.1472 | unknown |  |
@@ -353,7 +353,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 24.733 | unknown |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 10 | 6.2582 | unknown |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0094 | unknown |  |
-| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 43 | 20.3831 | unknown | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
+| tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 44 | 20.3831 | unknown | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
 | tests/test_library_marks.py | Checks library marks behavior and regression contracts. | 16 | 0.9415 | unknown |  |
 | tests/test_library_measurement_identity.py | Checks library measurement identity behavior and regression contracts. | 2 | 0.9061 | unknown |  |
 | tests/test_library_membership.py | Pins/album scope on disposable photos and app data only. | 12 | 2.8214 | unknown |  |

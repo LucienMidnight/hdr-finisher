@@ -840,6 +840,60 @@
     }
   }
 
+  function preTcaWindows(w, h, flip) {
+    const turned = flip === 5 || flip === 6;
+    const [width, height] = turned ? [h,w] : [w,h];
+    const full = width*height <= 1024**2;
+    const tw = full ? width : Math.min(width,256), th = full ? height : Math.min(height,256);
+    const count = full ? 1 : 4;
+    const windows = [];
+    for (let i=0;i<count;i++) for (let j=0;j<count;j++) {
+      const x=Math.floor(j*(width-tw)/3), y=Math.floor(i*(height-th)/3);
+      const rect = flip === 3 ? [w-x-tw,h-y-th,tw,th] :
+        flip === 5 ? [w-y-th,x,th,tw] : flip === 6 ? [y,h-x-tw,th,tw] : [x,y,tw,th];
+      windows.push({rect,edges:[y===0,y+th===height,x===0,x+tw===width]});
+    }
+    return {width:tw,height:th,windows};
+  }
+
+  async function measurePreTca(device, planes, meta, budget, own, release, signal, observe) {
+    const {width:w,height:h,flip}=meta;
+    const description=preTcaWindows(w,h,flip);
+    const {width:tw,height:th,windows}=description, area=tw*th, bytes=area*windows.length*4;
+    const measurement=root.HDRDenoiseMeasurement;
+    const pixels=new Float32Array(bytes); // RGBA, in Grade's oriented window order.
+    const gain=Math.fround(meta.calibration_gain);
+    // Use ordinary GPU copies from the vignetted planes. Only the sample
+    // windows cross to the host, without a new shader or full-frame readback.
+    const staging=own(device.createBuffer({size:bytes,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST}));
+    try {
+      for(let ch=0;ch<3;ch++) {
+        signal?.throwIfAborted();
+        const encoder=device.createCommandEncoder();
+        for(const [index,{rect:[x,y,rw,rh]}] of windows.entries()) {
+          for(let row=0;row<rh;row++) encoder.copyBufferToBuffer(planes[ch],((y+row)*w+x)*4,
+            staging,(index*area+row*rw)*4,rw*4);
+        }
+        device.queue.submit([encoder.finish()]);
+        await staging.mapAsync(GPUMapMode.READ);
+        const input=new Float32Array(staging.getMappedRange());
+        for(let i=0;i<windows.length;i++) for(let y=0;y<th;y++) for(let x=0;x<tw;x++) {
+          const at=flip===3 ? (th-1-y)*tw+tw-1-x : flip===5 ? x*th+th-1-y :
+            flip===6 ? (tw-1-x)*th+y : y*tw+x;
+          const dest=(i*area+y*tw+x)*4;
+          pixels[dest+ch]=input[i*area+at]*gain;
+          if(ch===0)pixels[dest+3]=1;
+        }
+        staging.unmap();
+      }
+    } finally {release(staging);}
+    const result=await measurement.measure(device,
+      {...description,version:measurement.version,calibration:meta.pre_tca_calibration},
+      pixels,budget,signal,observe);
+    signal?.throwIfAborted();
+    return result.model;
+  }
+
   async function developRaw({ mosaic, meta, lensData = null, edges = Object.keys(meta.reduced_sizes_sensor || {}).map(Number), syncStages = false, beforeSubmit = null, memoryBudget = Infinity, signal = null, context = null, keepNative = false }) {
     const sharedContext = context || await gpu();
     await preparePipelines(sharedContext);
@@ -992,6 +1046,13 @@
         for(const b of planes)release(b);planes.splice(0,3,...finished);
         await stage("edge_colour");
       }
+      let preTcaNoiseModel;
+      if ((lensFlags & 2) && lens.active_tca && meta.pre_tca_calibration && Math.min(w,h)>=16) {
+        if (beforeSubmit) await beforeSubmit();
+        if (liveBytes + Math.min(n,1024**2)*4 > memoryBudget) throw Error("GPU RAW TCA samples exceed the reserved memory budget.");
+        preTcaNoiseModel=await measurePreTca(device,planes,meta,memoryBudget-liveBytes,own,release,signal,
+          bytes=>{peakBytes=Math.max(peakBytes,liveBytes+bytes);});
+      }
       if (lensFlags & 2) {
         // Lens geometry reads neighbours, so it runs as its own pass.
         const corrected = [make(n * 4), make(n * 4), make(n * 4)];
@@ -1054,7 +1115,7 @@
       await stage("readback");
       if (errors.length > errorStart) throw new Error(errors.slice(errorStart).join("\n"));
       done = true;
-      return { timings, memory_peak_bytes: peakBytes, edge_diagnostics:edgeDiagnostics, errors: errors.slice(errorStart), clipped: [...clipped], chroma,
+      return { timings, memory_peak_bytes: peakBytes, edge_diagnostics:edgeDiagnostics, preTcaNoiseModel, errors: errors.slice(errorStart), clipped: [...clipped], chroma,
         peaks: { peak: peakValues[0], peak_luma: peakValues[1], peak_bt2020: peakValues[2] },
         samples: sampleData, sampleShape: [sh, sw], reduced };
     } finally {
@@ -1396,6 +1457,7 @@
       edge:storedEdge, sample_bytes:picture.sample_bytes || 4, source_quality:meta.source_quality, item_path:meta.item_path, native_mode:nativeMode && !liveScene, flip: meta.flip, height: picture.height, width: picture.width,
       source_width: meta.flip === 5 || meta.flip === 6 ? meta.height : meta.width, source_height: meta.flip === 5 || meta.flip === 6 ? meta.width : meta.height,
       peaks: developed.peaks, robust, lens_corrected: !!meta.lens_grid, raw_start_brightness: meta.raw_start_brightness, gpu_ms: Math.round(gpuMs),
+      pre_tca_noise_model: developed.preTcaNoiseModel,
       memory_peak_bytes: developed.memory_peak_bytes,
       edge_diagnostics: developed.edge_diagnostics,
       dng_diagnostics: developed.dng_tiles ? {tiles:developed.dng_tiles,max_source_bytes:developed.dng_max_source_bytes,reserved_bytes:rawBudget(meta,nativeMode?[100000]:[640,2560,edge])} : undefined,
@@ -1721,6 +1783,11 @@
       (meta.rgb && (highlight?.method === "edge_colour_v1" || edges.includes(100000)));
     const perPixel=complex ? 48 : edgeColour ? 44 : 32;
     let estimate=meta.width*meta.height*perPixel+64*1024*1024;
+    if(meta.lens_grid?.active_tca && meta.pre_tca_calibration && Math.min(meta.width,meta.height)>=16){
+      const area=meta.width*meta.height;
+      const samplePixels=Math.min(area,1024**2);
+      estimate=Math.max(estimate,area*12+meta.lens_grid.floats*4+24*1024**2+samplePixels*16*9+8*1024**2);
+    }
     if(meta.rgb){
       const lanes=meta.colour?.authored_sdr || meta.sdr_reference ? 6 : 3;
       const source=meta.width*meta.height*lanes*4;

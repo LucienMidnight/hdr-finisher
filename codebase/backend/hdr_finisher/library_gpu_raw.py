@@ -319,6 +319,9 @@ def sensor(path: Path, settings: RawImportSettings | None = None) -> tuple[dict,
     header["lens_grid"], header["lens_offset"] = (lens[0], mosaic.nbytes + padding) if lens else (None, None)
     if lens:
         parts.append(memoryview(lens[1]).cast("B"))
+        if lens[0].get("active_tca"):
+            from .denoise_adaptive import CALIBRATION_RULES
+            header["pre_tca_calibration"] = CALIBRATION_RULES
     timings["sensor_total"] = (time.perf_counter()-began)*1000
     header["source_timings_ms"] = timings
     return header, parts
@@ -388,7 +391,7 @@ def _lens_grid(info: dict, width: int, height: int, flip: int, settings=None) ->
         lens_maker=info.get("lens_maker"), lens_name=info.get("lens_model") or info.get("lens_name"))
     if profile is None:
         return None
-    camera, lensfun_lens, _record = profile
+    camera, lensfun_lens, record = profile
     focal = lens.focal_length_mm or raw_import._first_calibration_focal(lensfun_lens)
     if focal is None:
         raise NotEligible("lens correction needs a focal length")
@@ -441,6 +444,8 @@ def _lens_grid(info: dict, width: int, height: int, flip: int, settings=None) ->
             if grid is not None:
                 parts.append(grid.reshape(-1))
                 info_out.update(coordinate_width=nodes_w, coordinate_height=nodes_h)
+                if lens.chromatic_aberration and record.chromatic_aberration and raw_import.active_tca(modifier):
+                    info_out["active_tca"] = True
     except Exception as error:
         raise NotEligible(f"Lensfun could not prepare the correction: {error}") from None
     if not parts:
@@ -516,6 +521,10 @@ def developed(cache, path: str, header: dict, payload) -> dict:
         "gpu_memory_peak_bytes": header.get("memory_peak_bytes"),
         "edge_colour": header.get("edge_diagnostics"),
     }
+    if (value := header.get("pre_tca_noise_model")) is not None:
+        from .denoise_adaptive import AdaptiveNoiseModel
+        metadata["lens_correction"] = {"pre_tca_noise_model": AdaptiveNoiseModel.from_dict(value).as_dict()}
+        metadata["pre_tca_native_edge"] = max(source_info.width, source_info.height)
     if header.get("native_mode"):
         if (pixels.shape[1], pixels.shape[0]) != (int(header["source_width"]), int(header["source_height"])):
             raise ValueError("The native GPU development is not full size.")

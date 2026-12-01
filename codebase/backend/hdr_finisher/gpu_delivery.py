@@ -318,7 +318,8 @@ def _render_pair(frame, owner, settings, adjustments):
                 getattr(frame, "hdr_reference_white_nits", 203), delivery_ceiling_nits(adjustments))]
             for lane in ("hdr", "sdr")})
         denoise = getattr(frame, "denoise", None) or DenoiseDocumentSettings()
-        from .denoise_measurement import source_identity
+        from .denoise_measurement import scene_noise_floor, source_identity
+        floor = scene_noise_floor(frame)
         _atomic(directory / "request.json", {
             "memory": {"source": source_memory, "reference": reference_memory, "raw": raw_memory, **lane_memory},
             "file_sources": file_sources, "streamed": streamed, "lanes": lanes,
@@ -330,6 +331,7 @@ def _render_pair(frame, owner, settings, adjustments):
             "white": getattr(frame, "hdr_reference_white_nits", 203), "adjustments": adjustments.model_dump(mode="json"),
             "locals": [v.model_dump(mode="json") for v in adjustments.enabled_locals(getattr(frame, "local_adjustments", []))],
             "denoise": denoise.model_dump(mode="json"), "denoise_source_identity": source_identity(frame),
+            **({"pre_tca_noise_model": floor.as_dict()} if floor is not None else {}),
             "grain_reconstruction": grain_trial,
             # Do not allocate another full final-size RGBA array for browser
             # readback and upload while a resized job holds finishing buffers.
@@ -681,6 +683,8 @@ def create_gpu_delivery_router():
             denoise=validate_saved(DenoiseDocumentSettings, value["denoise"]),
             hdr_reference_white_nits=value["white"], color_context=context, edit_revision=0,
             denoise_source_identity=value.get("denoise_source_identity"),
+            metadata={"lens_correction": {"pre_tca_noise_model": value["pre_tca_noise_model"]}}
+            if "pre_tca_noise_model" in value else {},
             render_cache=SessionRenderCache(image, reference, color_context=context))
         with _lock: _sessions[value["id"]] = frame
         active[value["id"]] = (directory, value)

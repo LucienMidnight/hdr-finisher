@@ -10,6 +10,70 @@ import pytest
 from hdr_finisher import denoise_adaptive as da
 
 
+def test_pre_tca_floor_restores_luma_and_coarse_chroma_without_double_counting():
+    # At every signal level the post fit is a quarter of the pre fit before
+    # the per-band factors. Some post bands still have more effective noise.
+    before = da.AdaptiveNoiseModel(.004, .002, .0008, ((1., .5, .25, .125, .0625),) * 3)
+    after = da.AdaptiveNoiseModel(.001, .0005, .0002,
+        ((1.6, 1.5, .3, .6, .1), (2.5, .8, .3, .1, .09), (2.1, .85, .35, .15, .08)))
+    actual = da.apply_pre_tca_noise_floor(after, before)
+    assert (actual.a, actual.b, actual.c) == (before.a, before.b, before.c)
+    np.testing.assert_array_equal(actual.band_sigmas,
+        np.maximum(before.band_sigmas, np.asarray(after.band_sigmas) / 2))
+    assert actual.as_dict()["algorithm_version"] == da.ALGORITHM_VERSION
+    assert da.apply_pre_tca_noise_floor(actual, before) == actual
+
+
+@pytest.mark.parametrize("pre,post", [
+    ((0., 1., 1.), (4., .1, .1)),    # Largest ratio is in the interior (Y=1 here).
+    ((2., 1., 2.), (6., 1., 11.)),
+    ((1., 0., 0.), (0., 1., 1.)),    # Neither original curve can bound the other.
+    ((1., 1., 0.), (0., 0., 1.)),
+])
+def test_pre_tca_floor_bounds_both_curves_across_the_scene(pre, post):
+    def variance(model, y):
+        value = model.b + model.a*y + model.c*y*y
+        return np.asarray(model.band_sigmas)[...,None]**2 * value
+
+    floor = da.AdaptiveNoiseModel(*pre, ((.3, .15, .09, .05, 0.),) * 3)
+    measured = da.AdaptiveNoiseModel(*post, ((.5, .2, .06, .04, .01),) * 3)
+    actual = da.apply_pre_tca_noise_floor(measured, floor)
+    y = np.r_[0., np.geomspace(1e-12, 1e12, 1000), 1.]
+    bound = np.maximum(variance(floor, y), variance(measured, y))
+    assert (variance(actual, y) >= bound * (1 - 1e-14)).all()
+    if pre == (0., 1., 1.):
+        assert actual.band_sigmas[0][0] == pytest.approx(.5 * np.sqrt(2.1))
+
+
+def test_pre_tca_floor_accepts_noiseless_models_and_rejects_nonfinite_models():
+    noisy = da.AdaptiveNoiseModel(1., 2., 3., ((1., 2., 3., 4., 5.),) * 3)
+    for quiet in [
+        da.AdaptiveNoiseModel(0, 0, 0, noisy.band_sigmas),
+        da.AdaptiveNoiseModel(1, 2, 3, ((0.,) * 5,) * 3),
+    ]:
+        assert da.apply_pre_tca_noise_floor(noisy, quiet) == noisy
+        assert da.apply_pre_tca_noise_floor(quiet, noisy) == noisy
+    invalid = da.AdaptiveNoiseModel(float("nan"), 0, 0, noisy.band_sigmas)
+    for model, floor in [(invalid, noisy), (noisy, invalid)]:
+        with pytest.raises(ValueError):
+            da.apply_pre_tca_noise_floor(model, floor)
+
+
+def test_dominated_noise_floor_preserves_the_measured_curve():
+    measured = da.AdaptiveNoiseModel(1., 2., 4., ((1.,) * 5,) * 3)
+    proxy_floor = da.AdaptiveNoiseModel(5., 2., 80., ((.1,) * 5,) * 3)
+    assert da.apply_pre_tca_noise_floor(measured, proxy_floor) is measured
+
+
+def test_noise_floor_preserves_the_filter_variance_clamp_at_black():
+    bands = ((1.,) * 5,) * 3
+    measured = da.AdaptiveNoiseModel(1., 0., 0., bands)
+    floor = da.AdaptiveNoiseModel(2., 0., 0., ((.8,) * 5,) * 3)
+    actual = da.apply_pre_tca_noise_floor(measured, floor)
+    assert actual.band_sigmas == bands
+    assert actual.a == 2.
+
+
 @pytest.mark.needs_native_helper
 def test_native_separable_filters_match_numpy_bytes(monkeypatch) -> None:
     native = da.denoise_filters.library()

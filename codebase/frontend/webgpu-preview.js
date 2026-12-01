@@ -8773,6 +8773,7 @@
                 duration_ms: performance.now() - started, reason: error.message }) });
             if (stored.status === 409) throw new DOMException("Denoise preparation was replaced.", "AbortError");
             if (!stored.ok) throw Error(`Denoise fallback publication failed (${stored.status}).`);
+            return stored.json();
           }
           return model;
         }
