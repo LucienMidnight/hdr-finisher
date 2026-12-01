@@ -1,3 +1,26 @@
+## November 30, 2026 — Keys bicubic Lensfun resampler (MacBook Neo)
+
+MacBook Neo (Apple A18 Pro, 8 GB unified memory, 6 cores, 1408 × 794), branch `research/demosaic-lens-resampler-2026-11-30` at `32bd34f6`, shipping `lens_correction.dylib` rebuilt via `./codebase/tools/setup.sh` (`-O3 -std=c11 -ffp-contract=off -fno-fast-math`), shared GPU run lock, user app closed. Separate MacBook Neo baseline (never compared with the Windows PC table below). Medians and `(min–max)` ranges of three warmed runs after one warmup per case; Grade Lens Apply timings hit `RawLensCheckpoint` on every measured run and run through backend source-ready (before frontend presentation). Same-Mac bilinear `correct_frame` baselines from November 22 are shown where measured (`127 ms` on `IMG_0790.CR2`, `262 ms` on `_DSC7970.ARW`).
+
+| Photo & correction | Same-Mac bilinear `correct_frame` (Nov 22) | Shipping Keys 2×2 `correct_frame` | Shipping Keys 2×2 backend Lens Apply (checkpoint hit) | Notes |
+| --- | ---: | ---: | ---: | --- |
+| `IMG_0790.CR2` (18.0 MP, D only) | 127 ms (125–130) | 169 ms (134–286) | 455 ms (448–464) | Manual Canon EF-S 18–135 mm IS at 55 mm (Auto found ambiguous IS/STM/USM variants; no vignette table); no-TCA RGB reuse |
+| `IMG_0790.CR2` (18.0 MP, D+T) | — | 236 ms (229–250) | 535 ms (532–539) | Same manual Canon profile; per-channel RGB coordinates |
+| `_DSC7970.ARW` (42.4 MP, D only) | 262 ms (256–263) | 375 ms (375–384) | 1,538 ms (1,452–1,557) | Auto Sigma 65 mm f/2; no-TCA RGB reuse |
+| `_DSC7970.ARW` (42.4 MP, D+T) | — | 622 ms (600–706) | 1,660 ms (1,655–1,709) | Auto Sigma 65 mm f/2; per-channel RGB coordinates |
+| `DSC05293.ARW` (42.4 MP, D+V) | — | 373 ms (367–373) | 1,943 ms (1,933–1,956) | Auto Tamron 17–28 mm at 17 mm; Lens Apply includes 533 ms (530–535) vignette |
+| `DSC05293.ARW` (42.4 MP, D+T+V) | — | 594 ms (586–598) | 2,187 ms (2,162–2,212) | Includes 531 ms (528–540) vignette + HDR analysis + cache rebuild |
+| `DSCF6495.RAF` (16.3 MP Fuji X-Trans, D+V) | — | 134 ms (134–135) | 598 ms (588–652) | Manual Fujifilm X-E2S + XF 18–55 mm at 18 mm; includes 93 ms (91–102) vignette |
+| `DSCF6495.RAF` (16.3 MP Fuji X-Trans, D+T+V) | — | 223 ms (222–226) | 706 ms (687–713) | Includes 90 ms (86–101) vignette |
+
+Peak backend memory during the 8-case timing run stayed well inside the 4 GB Mac ceiling (`2.24 GiB` physical footprint on `DSC05293.ARW`, `2.52 GiB` RSS on `_DSC7970.ARW`), with zero OOMs. On `IMG_0790.CR2` with Auto (no profile matched, 0 `correct_frame` calls), checkpoint-hit Apply took `315 ms` (`302–328 ms`, TCA off) and `314 ms` (`312–322 ms`, TCA on).
+
+Targeted real-app checks on the MacBook Neo under `gpu-run-lock.py` (1408 × 794):
+- **Library GPU vs Grade CPU parity** (`tests/library-gpu-raw.js`, 43.2 s) passed all 5 RAWs:
+  - `2025_0730_1331_3.arw` (42 MP, Lensfun D+T): GPU `602 ms`, CPU `6.75 s`, SDR ΔE 2000 mean `0.0057` / p99.9 `0.0313`, HDR ΔE ITP mean `0.0193` / p99.9 `0.0661`.
+  - `A7R00619.ARW` (42 MP, Lensfun D+T+V): GPU `546 ms`, CPU `7.78 s`, SDR ΔE 2000 mean `0.0121` / p99.9 `0.0482`, HDR ΔE ITP mean `0.0256` / p99.9 `0.0664`.
+- **Quick Library with Single steps** (`tools/quick-library-check.cjs --label=lens-keys-mac --single`, 94.2 s): passed with 0 errors; all 10 Single steps completed (median sharp `1,542 ms`, slowest `DJI_0071.DNG` `13,503 ms`); longest frame gap `200 ms`, longest main-thread block `227 ms` (both under 250 ms); independent process-tree peak `2.80 GB` (under 4 GB ceiling), minimum available RAM `3.69 GB` (above 2 GB system reserve). Evidence: `codebase/output/quick-library-check/lens-keys-mac/report.json`.
+
 ## November 30, 2026 — Keys bicubic Lensfun resampler (Windows PC)
 
 Windows PC (AMD Ryzen 5 7600, dedicated GPU, 2560 × 1440), branch `research/demosaic-lens-resampler-2026-11-30`. Replaces 2×2 bilinear in Grade CPU (`lens_correction.c`), Micro Grain CPU viewports, Library CPU planar bands, and Library WebGPU RAW (`library-gpu-raw.js`) with Keys bicubic (`a = -0.75`), signed central 2×2 local min/max clamp, and no-TCA RGB weight reuse (`M1-10`). Medians of three warmed runs after one warmup (shipping `lens_correction.dll` compiled with `/O2 /fp:strict`).
