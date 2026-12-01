@@ -21,7 +21,7 @@ Click the switch again to compare. Turning Denoise off shows the original pictur
 
 If you open another photo while Denoise is preparing or updating, the old work is discarded; it cannot change the new photo’s settings or status.
 
-**Reset** in the group header and the **Default** preset select Clean Grain, restore Amount and Color Noise to 75%, and set Detail Recovery, Luminance and all four noise-size sliders to 50%. They restore Grain Evenness and Color Splotches to 100%, switch on **Clean edge fringes**, switch off **Protect color edges**, and set Splotch Size to Small. Saved grades and presets carry the method and its settings. Denoise starts off for new photos.
+**Reset** in the group header and the **Default** preset select Clean Grain, restore Amount to 60% and Color Noise to 75%, and set Detail Recovery, Luminance and all four noise-size sliders to 50%. They restore Grain Evenness and Color Splotches to 100%, switch on **Clean edge fringes**, switch off **Protect color edges**, and set Splotch Size to Small. Saved grades and presets keep the method and values they stored. Denoise starts off for new photos.
 
 ## Choose a method
 
@@ -56,7 +56,7 @@ was removed, raise Color Noise, lower Color Splotches, or toggle the edge switch
 
 ## Basic controls
 
-- **Amount** sets how much cleaning is applied overall. It starts at 75%. At 50% you get the amount the app measured. Raise it for stubborn noise. At 0% nothing changes.
+- **Amount** sets how much cleaning is applied overall. It starts at 60%. At 50% you get the amount the app measured. Raise it for stubborn noise. At 0% nothing changes.
 - **Luminance** and **Color Noise**, just below Amount, split that cleaning between brightness noise and colour noise. Amount scales both by the same factor. Luminance starts at 50% and Color Noise at 75%. Colour noise is usually easy to remove without losing detail, so Color Noise often tolerates a high setting; raise it first when colour blotches remain.
 - **Detail Recovery** gives back fine detail that Denoise took out along with the noise. Raise it if textures such as hair, fabric or foliage look smooth. It starts at 50%.
 

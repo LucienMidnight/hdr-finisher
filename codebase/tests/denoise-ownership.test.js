@@ -385,16 +385,17 @@ test('new, method-less and retired Simple Denoise lanes use Clean Grain', () => 
   vm.runInContext(declarations('defaultDenoiseLane', 'defaultDenoiseDocument'), h.context);
   const settings = h.state.denoise;
   h.context.loadDenoiseDocument({ denoise: {
-    hdr: { enabled: true, controls: { amount: 0.6 } },
+    hdr: { enabled: true, controls: { amount: 0.75 } },
     sdr: { enabled: true, controls: { method: 'standard', detail_recovery: 0.27 } },
   } });
   assert.equal(h.state.denoise.hdr.controls.method, 'clean_grain');
-  assert.equal(h.state.denoise.hdr.controls.amount, 0.6);
+  assert.equal(h.state.denoise.hdr.controls.amount, 0.75);
   assert.equal(h.state.denoise.sdr.controls.method, 'clean_grain');
   assert.equal(h.state.denoise.sdr.controls.detail_recovery, 0.27);
   assert.equal(h.state.denoise.sdr.enabled, true);
   h.context.loadDenoiseDocument({});
   assert.equal(h.state.denoise.hdr.controls.method, 'clean_grain');
+  assert.equal(h.state.denoise.hdr.controls.amount, 0.60);
   assert.equal(h.state.denoise.hdr.enabled, false);
   assert.notEqual(h.state.denoise, settings);
 });
@@ -442,6 +443,7 @@ test('Reset from Fine Grain prepares and draws the Clean Grain defaults', async 
   h.context.resetControlGroup('denoise');
   await pending;
   assert.equal(h.state.denoise.hdr.controls.method, 'clean_grain');
+  assert.equal(h.state.denoise.hdr.controls.amount, 0.60);
   assert.equal(method, 'clean_grain');
   assert.deepEqual(h.calls.renders, ['hdr']);
 });

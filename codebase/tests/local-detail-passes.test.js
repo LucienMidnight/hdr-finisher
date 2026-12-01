@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const vm = require("node:vm");
-const { frontendSource } = require("./frontend-source.js");
+const { declarations, frontendSource } = require("./frontend-source.js");
 const { HDRGraphScale } = require("../frontend/graph-scale.js");
 const { HDRGpuParamLayout } = require("../frontend/gpu-param-layout.js");
 
@@ -17,6 +17,23 @@ function local(id, detail, { type = "brush", opacity = 1, maskOpacity = 1, enabl
   return { id, enabled, opacity, hdr_grade: { detail }, sdr_grade: { detail: {} },
     mask: { operator: "leaf", leaf: { type, mask_opacity: maskOpacity } } };
 }
+
+test("local Clarity starts at 1.20% but rendering honors a stored 0.75% radius", () => {
+  const defaults = vm.createContext({
+    HDRHSL: require("../frontend/hsl-engine.js"),
+    defaultCurvePoints: () => [],
+    defaultColorGrading: () => ({}),
+  });
+  vm.runInContext(declarations("defaultLocalGrade"), defaults);
+  assert.equal(defaults.defaultLocalGrade().detail.clarity_radius_percent, 1.2);
+  const radiusIndex = require("../frontend/gpu-param-layout.js").HDRGpuPassLayouts.indices.LOCAL.CLARITY_RADIUS;
+  for (const [radius, detail] of [
+    [1.2, { clarity_amount: 40 }],
+    [0.75, { clarity_amount: 40, clarity_radius_percent: 0.75 }],
+  ]) {
+    assert.equal(buildLocalParams(local("clarity", detail), "hdr")[radiusIndex], Math.fround(radius));
+  }
+});
 
 test("only shader-active Texture and Sharpen need the packed band pair", () => {
   const runs = HDRGraphScale.localDetailReadsPackedBands;

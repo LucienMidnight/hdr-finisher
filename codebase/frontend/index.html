@@ -623,45 +623,45 @@
           <button id="grade-mode-retouch" data-control-mode="retouch" type="button" role="tab" aria-selected="false" aria-controls="control-mode-retouch" tabindex="-1">Retouch</button>
         </div>
       </div>
-
       <section id="raw-settings-section" class="disclosure-panel raw-development-group module-unavailable" aria-disabled="true">
         <button id="raw-settings-toggle" class="disclosure-trigger" type="button" aria-expanded="false" aria-controls="raw-settings-panel" disabled data-tooltip="Convenience development uses as-shot white balance, AHD demosaic, linear ACES output, and no destructive LibRaw auto brightening or sharpening. The metered starting exposure remains an editable Tone adjustment and is not baked into decoded pixels.">
           <span>Raw development</span>
         </button>
         <div id="raw-settings-panel" class="disclosure-content hidden">
-          <div id="raw-pixel-cleanup-group" class="checkbox-stack raw-pixel-cleanup">
-            <label class="checkbox-row" data-tooltip="Fixes single stuck bright pixels from the sensor. It can occasionally remove a real tiny light, such as a star or a glint, so turn it off for night skies."><input id="raw-remove-hot-pixels" type="checkbox" checked disabled> Remove hot pixels</label>
-            <label class="checkbox-row" data-tooltip="Pulls unusual sensor readings toward the local noise range before development. Small stars and thin lettering may soften; colourful blobs can remain."><input id="raw-even-out-specks" type="checkbox" checked disabled> Even out harsh specks</label>
-            <div id="raw-speck-threshold-row" class="control-row">
-              <div class="control-heading"><label for="raw-speck-threshold" data-tooltip="Smooth readings beyond this multiple of the local noise range. Lower values are stronger. Applies when you release the slider.">Speck threshold</label><output id="raw-speck-threshold-value">×2.5</output></div>
-              <input id="raw-speck-threshold" type="range" min="2" max="4" step="0.1" value="2.5" disabled>
+          <div class="slider-group-tile raw-redevelop-group" role="group" aria-label="Source re-development">
+            <div id="raw-pixel-cleanup-group" class="checkbox-stack raw-pixel-cleanup">
+              <label class="checkbox-row" data-tooltip="Fixes single stuck bright pixels from the sensor. It can occasionally remove a real tiny light, such as a star or a glint, so turn it off for night skies."><input id="raw-remove-hot-pixels" type="checkbox" checked disabled> Remove hot pixels</label>
+              <label class="checkbox-row" data-tooltip="Pulls unusual sensor readings toward the local noise range before development. Small stars and thin lettering may soften; colourful blobs can remain."><input id="raw-even-out-specks" type="checkbox" checked disabled> Even out harsh specks</label>
+              <div id="raw-speck-threshold-row" class="control-row">
+                <div class="control-heading"><label for="raw-speck-threshold" data-tooltip="Smooth readings beyond this multiple of the local noise range. Lower values are stronger. Select Re-develop source to apply the change.">Speck threshold</label><output id="raw-speck-threshold-value">×2.5</output></div>
+                <input id="raw-speck-threshold" type="range" min="2" max="4" step="0.1" value="2.5" disabled>
+              </div>
             </div>
+            <label><span id="lens-settings-note" class="tooltip-trigger" data-tooltip="Auto applies only one exact profile match. Off and Manual are always available.">Lens correction</span>
+              <select id="lens-mode">
+                <option value="off">Off</option>
+                <option value="auto">Auto · editable</option>
+                <option value="manual">Manual profile</option>
+              </select>
+            </label>
+            <div id="manual-lens-controls" class="hidden">
+              <label>Find profile <input id="lens-profile-search" type="search" placeholder="Camera or lens model"></label>
+              <label>Lensfun profile <select id="lens-profile"><option value="">Search profiles…</option></select></label>
+            </div>
+            <div class="checkbox-stack">
+              <label class="checkbox-row"><input id="lens-distortion" type="checkbox" checked> Distortion</label>
+              <label class="checkbox-row"><input id="lens-ca" type="checkbox" checked> Lateral chromatic aberration</label>
+              <label class="checkbox-row"><input id="lens-vignetting" type="checkbox" checked> Vignetting</label>
+            </div>
+            <div class="control-pair">
+              <label>Focal length <span class="component-unit"><input id="lens-focal" type="number" min="0.1" max="2000" step="0.1" placeholder="from metadata"><span>mm</span></span></label>
+              <label>Aperture <input id="lens-aperture" type="number" min="0.1" max="128" step="0.1" placeholder="from metadata"></label>
+            </div>
+            <label>Focus distance <span class="component-unit"><input id="lens-distance" type="number" min="0.01" max="1000000" step="0.1" placeholder="from metadata"><span>m</span></span></label>
+            <button id="apply-raw-settings" class="button-primary" type="button" aria-pressed="false" disabled>Re-develop source</button>
           </div>
-          <label><span id="lens-settings-note" class="tooltip-trigger" data-tooltip="Auto applies only one exact profile match. Off and Manual are always available.">Lens correction</span>
-            <select id="lens-mode">
-              <option value="off">Off</option>
-              <option value="auto">Auto · editable</option>
-              <option value="manual">Manual profile</option>
-            </select>
-          </label>
-          <div id="manual-lens-controls" class="hidden">
-            <label>Find profile <input id="lens-profile-search" type="search" placeholder="Camera or lens model"></label>
-            <label>Lensfun profile <select id="lens-profile"><option value="">Search profiles…</option></select></label>
-          </div>
-          <div class="checkbox-stack">
-            <label class="checkbox-row"><input id="lens-distortion" type="checkbox" checked> Distortion</label>
-            <label class="checkbox-row"><input id="lens-ca" type="checkbox" checked> Lateral chromatic aberration</label>
-            <label class="checkbox-row"><input id="lens-vignetting" type="checkbox" checked> Vignetting</label>
-          </div>
-          <div class="control-pair">
-            <label>Focal length <span class="component-unit"><input id="lens-focal" type="number" min="0.1" max="2000" step="0.1" placeholder="from metadata"><span>mm</span></span></label>
-            <label>Aperture <input id="lens-aperture" type="number" min="0.1" max="128" step="0.1" placeholder="from metadata"></label>
-          </div>
-          <label>Focus distance <span class="component-unit"><input id="lens-distance" type="number" min="0.01" max="1000000" step="0.1" placeholder="from metadata"><span>m</span></span></label>
-          <button id="apply-raw-settings" class="button-primary" type="button">Re-develop source</button>
         </div>
       </section>
-
       <section class="control-group raw-highlight-group collapsed module-unavailable" id="raw-highlight-group" data-group="raw-highlights" aria-disabled="true">
         <div class="control-group-header">
           <button class="group-toggle" type="button" aria-expanded="false" data-tooltip="Repairs clipped RAW color channels before AHD demosaic. Changing this module re-develops the source." disabled>Highlight Reconstruction <span class="module-modified-marker" aria-hidden="true"></span></button>
@@ -729,7 +729,7 @@
                schema before the presets are measured against the corpus, and
                that measurement is deferred with DENOISE-01 -- so renaming it
                now would be the one thing 6.3 rules out. -->
-          <div class="control-row"><div class="control-heading"><label for="denoise-amount">Amount</label><output id="denoise-amount-value">75%</output></div><input id="denoise-amount" type="range" min="0" max="1" step="0.01" value="0.75"></div>
+          <div class="control-row"><div class="control-heading"><label for="denoise-amount">Amount</label><output id="denoise-amount-value">60%</output></div><input id="denoise-amount" type="range" min="0" max="1" step="0.01" value="0.60"></div>
           <div class="control-row"><div class="control-heading"><label for="denoise-luminance" data-tooltip="How much brightness noise is removed. Amount scales this and Color Noise together.">Luminance</label><output id="denoise-luminance-value">50%</output></div><input id="denoise-luminance" type="range" min="0" max="1" step="0.01" value="0.5"></div>
           <div class="control-row"><div class="control-heading"><label for="denoise-color" data-tooltip="How much colour noise of every size is removed, before splotch cleanup. Amount scales this and Luminance together. Raise it first when colour blotches remain.">Color Noise</label><output id="denoise-color-value">75%</output></div><input id="denoise-color" type="range" min="0" max="1" step="0.01" value="0.75"></div>
           <div class="control-row"><div class="control-heading"><label for="denoise-detail">Detail Recovery</label><output id="denoise-detail-value">50%</output></div><input id="denoise-detail" type="range" min="0" max="1" step="0.01" value="0.5"></div>
@@ -892,7 +892,7 @@
                 <div class="local-mask-subpanel-heading"><strong id="local-detail-heading">Detail · Local</strong><span>Runs last in this grade</span></div>
                 <div class="control-row instrument-slider-control"><div class="control-heading"><label>Texture</label><output data-local-grade-output="detail.texture_amount">0</output></div><input data-local-grade="detail.texture_amount" type="range" min="-100" max="100" step="1" value="0"></div>
                 <div class="control-row instrument-slider-control"><div class="control-heading"><label>Clarity</label><output data-local-grade-output="detail.clarity_amount">0</output></div><input data-local-grade="detail.clarity_amount" type="range" min="-100" max="100" step="1" value="0"></div>
-                <div class="control-row instrument-slider-control"><div class="control-heading"><label class="tooltip-trigger" data-tooltip="Clarity Radius sets the size of the areas whose contrast Clarity changes, as a percent of the photo diagonal, with smaller values for fine detail and larger values for broad shapes.">Clarity Radius</label><output data-local-grade-output="detail.clarity_radius_percent">0.75%</output></div><input data-local-grade="detail.clarity_radius_percent" type="range" min="0.2" max="3" step="0.05" value="0.75"></div>
+                <div class="control-row instrument-slider-control"><div class="control-heading"><label class="tooltip-trigger" data-tooltip="Clarity Radius sets the size of the areas whose contrast Clarity changes, as a percent of the photo diagonal, with smaller values for fine detail and larger values for broad shapes.">Clarity Radius</label><output data-local-grade-output="detail.clarity_radius_percent">1.20%</output></div><input data-local-grade="detail.clarity_radius_percent" type="range" min="0.2" max="3" step="0.05" value="1.2"></div>
                 <div class="control-row instrument-slider-control"><div class="control-heading"><label class="tooltip-trigger" data-tooltip="Judge sharpening at 100% zoom.">Sharpen</label><output data-local-grade-output="detail.sharpen_amount">0</output></div><input data-local-grade="detail.sharpen_amount" type="range" min="0" max="200" step="1" value="0"></div>
                 <div class="control-pair"><div class="control-row instrument-slider-control"><div class="control-heading"><label>Radius</label><output data-local-grade-output="detail.sharpen_radius_px">0.80 px</output></div><input data-local-grade="detail.sharpen_radius_px" type="range" min="0.3" max="3" step="0.05" value="0.8"></div><div class="control-row instrument-slider-control"><div class="control-heading"><label>Threshold</label><output data-local-grade-output="detail.sharpen_threshold">1</output></div><input data-local-grade="detail.sharpen_threshold" type="range" min="0" max="100" step="1" value="1"></div></div>
               </section>
@@ -1490,7 +1490,7 @@
           <div id="detail-sdr-actions" class="film-look-actions hidden"><button id="detail-match-hdr" class="button-secondary" type="button">Match HDR detail</button><span>Copies once; SDR remains independent.</span></div>
           <div class="control-row" data-control-path="current.detail.texture_amount"><div class="control-heading"><label for="detail-texture">Texture</label><output data-value-path="current.detail.texture_amount">0</output></div><input id="detail-texture" type="range" min="-100" max="100" step="1" value="0" data-path="current.detail.texture_amount"></div>
           <div class="control-row" data-control-path="current.detail.clarity_amount"><div class="control-heading"><label for="detail-clarity">Clarity</label><output data-value-path="current.detail.clarity_amount">0</output></div><input id="detail-clarity" type="range" min="-100" max="100" step="1" value="0" data-path="current.detail.clarity_amount"></div>
-          <div class="control-row" data-control-path="current.detail.clarity_radius_percent"><div class="control-heading"><label class="tooltip-trigger" for="detail-clarity-radius" data-tooltip="Clarity Radius sets the size of the areas whose contrast Clarity changes, as a percent of the photo diagonal, with smaller values for fine detail and larger values for broad shapes.">Clarity Radius</label><output data-value-path="current.detail.clarity_radius_percent">0.75%</output></div><input id="detail-clarity-radius" type="range" min="0.2" max="3" step="0.05" value="0.75" data-path="current.detail.clarity_radius_percent"></div>
+          <div class="control-row" data-control-path="current.detail.clarity_radius_percent"><div class="control-heading"><label class="tooltip-trigger" for="detail-clarity-radius" data-tooltip="Clarity Radius sets the size of the areas whose contrast Clarity changes, as a percent of the photo diagonal, with smaller values for fine detail and larger values for broad shapes.">Clarity Radius</label><output data-value-path="current.detail.clarity_radius_percent">1.20%</output></div><input id="detail-clarity-radius" type="range" min="0.2" max="3" step="0.05" value="1.2" data-path="current.detail.clarity_radius_percent"></div>
           <div class="control-pair">
             <div class="control-row" data-control-path="current.detail.softness"><div class="control-heading"><label for="detail-softness" class="tooltip-trigger" data-tooltip="Softens hard digital edges across the whole picture, in colour. Runs after local adjustments, before grain.">Softness</label><output data-value-path="current.detail.softness">0</output></div><input id="detail-softness" type="range" min="0" max="100" step="1" value="0" data-path="current.detail.softness"></div>
             <div class="control-row" data-control-path="current.detail.microcontrast"><div class="control-heading"><label for="detail-microcontrast" class="tooltip-trigger" data-tooltip="Lowers or raises fine local contrast across the whole picture, in colour. It works differently from Texture. Runs after local adjustments, before grain.">Microcontrast</label><output data-value-path="current.detail.microcontrast">0</output></div><input id="detail-microcontrast" type="range" min="-100" max="100" step="1" value="0" data-path="current.detail.microcontrast"></div>

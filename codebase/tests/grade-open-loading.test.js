@@ -113,7 +113,7 @@ test('RAW redevelopment keeps the current picture and releases GPU work before s
   await verifyGradeRecovery();
 });
 
-test('unchanged RAW Apply keeps the finished picture but publishes the usual save state and status', async () => {
+test('an accepted RAW reuse response keeps the finished picture and publishes its save state', async () => {
   const { c, events } = harness();
   const editDocument = { local_adjustments: [], source: { durable_path: '/photos/a.ARW' }, hdr_reference_white_nits: 203 };
   const oldSession = { session_id: 'old', source: { suffix: '.arw', filename: 'a.ARW' }, edit_document: editDocument };
@@ -148,12 +148,12 @@ test('unchanged RAW Apply keeps the finished picture but publishes the usual sav
     assert.equal(revision, 8);
     return { ...oldSession, dirty: true, edit_revision: 9 };
   };
-  await c.applyRawImportSettings();
+  await c.openStagedDesktopSource({ path: '/photos/a.ARW', grant: 'file-token', replaceSessionId: 'old',
+    checkRawReuse: true, rawImportSettings: { lens: { mode: 'auto' } } });
   assert.equal(c.state.acceptedPresentation, picture);
   assert.equal(c.state.denoiseRuntime, runtime);
   assert.deepEqual(events.find(e => e[0] === 'save'), ['save', true, 9]);
   assert.ok(events.some(e => e.id === 'import' && e.severity === 'success' && e.message === 'Source imported.'));
-  assert.equal(c.els.applyRawSettings.disabled, false);
 });
 
 test('RAW reuse refusal or connection failure still releases the GPU and submits a redevelopment', async () => {

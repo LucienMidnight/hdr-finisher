@@ -45,6 +45,30 @@ def test_live_edits_remain_strict():
     with pytest.raises(ValueError):
         AdjustmentState.model_validate({"hdr":{"exposure":999}})
 
+
+def test_new_and_saved_denoise_and_clarity_defaults():
+    from hdr_finisher.models import DenoiseDocumentSettings, LocalAdjustment
+
+    base = payload({"grade": {}})
+    new_grade = EditDocument.model_validate(base)
+    assert new_grade.denoise.hdr.controls.amount == 0.60
+    assert new_grade.global_adjustments.hdr.detail.clarity_radius_percent == 1.20
+    assert new_grade.global_adjustments.sdr.detail.clarity_radius_percent == 1.20
+    assert LocalAdjustment().hdr_grade.detail.clarity_radius_percent == 1.20
+
+    saved = new_grade.model_dump(mode="json")
+    saved["denoise"]["hdr"]["controls"]["amount"] = 0.75
+    saved["global_adjustments"]["hdr"]["detail"]["clarity_radius_percent"] = 0.75
+    saved["local_adjustments"] = [LocalAdjustment(hdr_grade={"detail": {"clarity_radius_percent": 0.9}}).model_dump(mode="json")]
+    reopened = validate_saved(EditDocument, saved)
+    assert not notice(reopened)
+    assert reopened.denoise.hdr.controls.amount == 0.75
+    assert reopened.global_adjustments.hdr.detail.clarity_radius_percent == 0.75
+    assert reopened.local_adjustments[0].hdr_grade.detail.clarity_radius_percent == 0.9
+    assert validate_saved(DenoiseDocumentSettings, saved["denoise"]).hdr.controls.amount == 0.75
+    assert validate_saved(AdjustmentState, saved["global_adjustments"]).hdr.detail.clarity_radius_percent == 0.75
+
+
 @pytest.mark.parametrize("lane", ["hdr","sdr"])
 def test_each_panel_defaults_independently(lane):
     for field, broken in (("exposure",999),("hsl",{"channels":"broken"}),("film_look",{"amount":999}),
@@ -214,7 +238,7 @@ def test_look_notice_dismissal_survives_library_reopen(library):
 def test_damaged_denoise_keeps_other_lane():
     raw=payload({"grade":{"denoise":{"hdr":{"controls":{"amount":99}},"sdr":{"enabled":True,"controls":{"amount":.7}}}}})
     saved=validate_saved(EditDocument,raw)
-    assert saved.denoise.hdr.controls.amount == .75
+    assert saved.denoise.hdr.controls.amount == .60
     assert saved.denoise.sdr.enabled and saved.denoise.sdr.controls.amount == .7
     assert notice(saved)["sections"] == ["HDR Denoise"]
 

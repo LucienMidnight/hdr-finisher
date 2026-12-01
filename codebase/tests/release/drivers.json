@@ -452,11 +452,11 @@
         "ui"
       ],
       "tier": "area",
-      "protects": "Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, threshold release/reset, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards.",
+      "protects": "Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, threshold release/reset, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -15083,6 +15083,46 @@
         "Electron/Playwright and backend virtual environment with native tools from setup.",
         "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
         "Shared GPU-run lock; real-app checks must not overlap."
+      ],
+      "platforms": {
+        "os": [
+          "win",
+          "mac",
+          "linux"
+        ],
+        "notes": [
+          "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
+          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock."
+        ]
+      }
+    },
+    {
+      "path": "tests/raw-development-settings.js",
+      "areas": [
+        "detail",
+        "lens",
+        "ui"
+      ],
+      "tier": "area",
+      "protects": "Fresh Clean Grain and Clarity defaults, grouped deferred RAW settings, one source replacement with Undo/Redo, and non-RAW availability.",
+      "launch": {
+        "method": "electron"
+      },
+      "brief": "Fresh Clean Grain and Clarity defaults, grouped deferred RAW settings, one source replacement with Undo/Redo, and non-RAW availability. Runs the real app at the machine window size in a disposable Electron profile. The existing GPU lock is required.",
+      "expectedMinutes": {
+        "win": null,
+        "mac": null
+      },
+      "deadlineMinutes": 5,
+      "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 5-minute default. Retry keeps the same cutoff; selection cap may stop earlier.",
+      "requirements": [
+        "Repository setup completed; Node/npm dependencies installed.",
+        "Electron/Playwright and backend virtual environment with native tools from setup.",
+        "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
+        "Shared GPU-run lock; real-app checks must not overlap.",
+        "Python virtual environment and pinned backend dependencies.",
+        "Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings.",
+        "Curated test input: HDR Test Images/IMG_7723.CR3 (original read-only)."
       ],
       "platforms": {
         "os": [

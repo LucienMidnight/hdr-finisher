@@ -433,47 +433,43 @@ function renderRawImportControls(session) {
   setSourceModuleAvailability(els.rawPixelCleanupGroup,
     visible && session?.metadata?.extra?.raw_pixel_cleanup?.supported === true,
     "Pixel cleanup is available only for supported Bayer RAW sensors, not X-Trans, linear DNG or finished images.");
-  if (els.rawRemoveHotPixels) {
-    els.rawRemoveHotPixels.checked = state.editDocument?.source?.raw_import_settings?.pixel_cleanup?.remove_hot_pixels !== false;
-    const cleanup = state.editDocument?.source?.raw_import_settings?.pixel_cleanup;
-    if (els.rawEvenOutSpecks) els.rawEvenOutSpecks.checked = cleanup?.even_out_specks !== false;
-    if (els.rawSpeckThreshold) els.rawSpeckThreshold.value = String(cleanup?.speck_threshold ?? 2.5);
-    renderRawSpeckControls();
-  }
+  const panel = els.rawSettingsPanel?.dataset;
   if (!visible) {
+    if (panel) delete panel.appliedRecipe;
     state.rawSettingsOpen = false;
     els.rawSettingsPanel?.classList.add("hidden");
     els.rawSettingsToggle?.setAttribute("aria-expanded", "false");
+    renderRawDevelopmentDraft();
     return;
   }
   const settings = state.editDocument?.source?.raw_import_settings;
-  const lens = settings?.lens || {};
-  const panel = els.rawSettingsPanel.dataset;
-  const recipe = JSON.stringify(lens);
-  const resetLens = !panel.initialized || panel.lensSessionId !== String(session.session_id) || panel.lensRecipe !== recipe;
-  if (resetLens) {
+  const { pixel_cleanup: cleanup, lens } = editableRawDevelopment(settings, session);
+  const recipe = JSON.stringify({ pixel_cleanup: cleanup, lens });
+  const resetDraft = panel.sessionId !== String(session.session_id) || panel.appliedRecipe !== recipe;
+  if (resetDraft) {
     state.lensProfileGeneration += 1;
-    els.lensMode.value = lens.mode || (session.source.suffix === ".dng" && session.metadata.extra?.raw_mosaiced === false ? "off" : "auto");
-    els.lensDistortion.checked = lens.distortion !== false;
-    els.lensChromaticAberration.checked = lens.chromatic_aberration !== false;
-    els.lensVignetting.checked = lens.vignetting !== false;
-    els.lensFocal.value = lens.focal_length_mm || "";
-    els.lensAperture.value = lens.aperture || "";
-    els.lensDistance.value = lens.focus_distance_m || "";
-    selectManualLensProfile(lens.mode === "manual" ? lens.profile_id : null);
-    panel.initialized = "true";
-    panel.lensSessionId = String(session.session_id);
-    panel.lensRecipe = recipe;
+    els.rawRemoveHotPixels.checked = cleanup.remove_hot_pixels;
+    els.rawEvenOutSpecks.checked = cleanup.even_out_specks;
+    els.rawSpeckThreshold.value = String(cleanup.speck_threshold);
+    els.lensMode.value = lens.mode;
+    els.lensDistortion.checked = lens.distortion;
+    els.lensChromaticAberration.checked = lens.chromatic_aberration;
+    els.lensVignetting.checked = lens.vignetting;
+    els.lensFocal.value = lens.focal_length_mm ?? "";
+    els.lensAperture.value = lens.aperture ?? "";
+    els.lensDistance.value = lens.focus_distance_m ?? "";
+    selectManualLensProfile(lens.profile_id);
+    panel.sessionId = String(session.session_id);
+    panel.appliedRecipe = recipe;
   }
+  renderRawDevelopmentDraft();
   els.rawSettingsPanel.classList.toggle("hidden", !state.rawSettingsOpen);
   els.rawSettingsToggle.setAttribute("aria-expanded", String(state.rawSettingsOpen));
-  const manual = els.lensMode.value === "manual";
-  els.manualLensControls.classList.toggle("hidden", !manual);
   const applied = session.metadata.extra?.lens_correction;
   els.lensSettingsNote.dataset.tooltip = applied?.applied
     ? `Applied ${applied.profile?.lens_maker || ""} ${applied.profile?.lens_model || "selected profile"}. Re-development is required after changing these controls.`
     : applied?.warning || applied?.reason || "Auto applies only one exact profile match. Off and Manual are always available.";
-  if (manual && (resetLens || els.lensProfile.options.length <= 1)) loadLensProfiles();
+  if (resetDraft && els.lensMode.value === "manual") loadLensProfiles();
   if (bridgeQualified) {
     const highlight = settings?.highlight_reconstruction || {};
     const recipe = JSON.stringify([highlight.enabled, highlight.method, highlight.clipping_threshold,
@@ -588,65 +584,155 @@ function renderRawSpeckControls() {
   if (els.rawSpeckThresholdValue) els.rawSpeckThresholdValue.textContent = `×${Number(els.rawSpeckThreshold?.value || 2.5).toFixed(1)}`;
 }
 
-function rawImportSettingsPayload({ includeLensDraft = true } = {}) {
+// Resolved Lensfun provenance is not an editable setting.
+function editableRawDevelopment(settings, session) {
+  const cleanup = settings?.pixel_cleanup;
+  const lens = settings?.lens;
+  const mode = lens?.mode ?? (session?.source.suffix === ".dng"
+    && session.metadata.extra?.raw_mosaiced === false ? "off" : "auto");
+  return {
+    pixel_cleanup: {
+      remove_hot_pixels: cleanup?.remove_hot_pixels !== false,
+      even_out_specks: cleanup?.even_out_specks !== false,
+      speck_threshold: cleanup?.speck_threshold ?? 2.5,
+    },
+    lens: {
+      mode,
+      profile_id: mode === "manual" ? lens?.profile_id ?? null : null,
+      distortion: lens?.distortion !== false,
+      chromatic_aberration: lens?.chromatic_aberration !== false,
+      vignetting: lens?.vignetting !== false,
+      focal_length_mm: lens?.focal_length_mm ?? null,
+      aperture: lens?.aperture ?? null,
+      focus_distance_m: lens?.focus_distance_m ?? null,
+    },
+  };
+}
+
+function rawDevelopmentDraft() {
+  const mode = els.lensMode.value;
+  return {
+    pixel_cleanup: {
+      remove_hot_pixels: els.rawRemoveHotPixels.checked,
+      even_out_specks: els.rawEvenOutSpecks.checked,
+      speck_threshold: Number(els.rawSpeckThreshold.value),
+    },
+    lens: {
+      mode,
+      profile_id: mode === "manual" ? els.lensProfile.value || null : null,
+      distortion: els.lensDistortion.checked,
+      chromatic_aberration: els.lensChromaticAberration.checked,
+      vignetting: els.lensVignetting.checked,
+      focal_length_mm: optionalPositiveNumber(els.lensFocal),
+      aperture: optionalPositiveNumber(els.lensAperture),
+      focus_distance_m: optionalPositiveNumber(els.lensDistance),
+    },
+  };
+}
+
+function rawLensInvalidNumber() {
+  return [els.lensFocal, els.lensAperture, els.lensDistance].find(({ validity }) =>
+    validity?.badInput || validity?.rangeUnderflow || validity?.rangeOverflow);
+}
+
+function rawDevelopmentIsApplied() {
+  return !rawLensInvalidNumber()
+    && JSON.stringify(rawDevelopmentDraft()) === els.rawSettingsPanel.dataset.appliedRecipe;
+}
+
+function renderRawDevelopmentDraft() {
+  renderRawSpeckControls();
+  els.manualLensControls?.classList.toggle("hidden", els.lensMode?.value !== "manual");
+  const panel = els.rawSettingsPanel?.dataset;
+  const available = Boolean(panel?.appliedRecipe);
+  if (!els.applyRawSettings) return;
+  els.applyRawSettings.disabled = !available || state.rawDevelopmentApply?.sessionId === panel.sessionId;
+  els.applyRawSettings.setAttribute("aria-pressed", String(available && rawDevelopmentIsApplied()));
+}
+
+function bindRawDevelopmentControls() {
+  els.rawSettingsToggle?.addEventListener("click", () => {
+    state.rawSettingsOpen = !state.rawSettingsOpen;
+    renderRawImportControls(state.session);
+  });
+  const updateDraft = (event) => {
+    if (event.target !== els.lensProfileSearch && event.target.matches("input, select")) {
+      renderRawDevelopmentDraft();
+    }
+  };
+  els.rawSettingsPanel?.addEventListener("input", updateDraft);
+  els.rawSettingsPanel?.addEventListener("change", updateDraft);
+  els.lensMode?.addEventListener("change", () => {
+    if (els.lensMode.value === "manual" && els.lensProfile.options.length <= 1) loadLensProfiles();
+  });
+  let lensSearchTimer = 0;
+  els.lensProfileSearch?.addEventListener("input", () => {
+    window.clearTimeout(lensSearchTimer);
+    lensSearchTimer = window.setTimeout(loadLensProfiles, 250);
+  });
+  els.applyRawSettings?.addEventListener("click", () => applyRawImportSettings());
+}
+
+function rawImportSettingsPayload({ includeDevelopmentDraft = true } = {}) {
+  const settings = state.editDocument?.source?.raw_import_settings;
+  const applied = editableRawDevelopment(settings, state.session);
+  const development = includeDevelopmentDraft ? rawDevelopmentDraft() : applied;
   return {
     white_balance: "as_shot",
     demosaic: "ahd",
-    pixel_cleanup: {
-      remove_hot_pixels: els.rawRemoveHotPixels?.checked === true,
-      even_out_specks: els.rawEvenOutSpecks?.checked === true,
-      speck_threshold: Number(els.rawSpeckThreshold?.value || 2.5),
-    },
-    highlight_reconstruction: {
+    ...development,
+    lens: settings?.lens && JSON.stringify(development.lens) === JSON.stringify(applied.lens)
+      ? settings.lens : { ...development.lens, database_version: null },
+    highlight_reconstruction: (includeDevelopmentDraft && settings?.highlight_reconstruction) || {
       enabled: els.rawHighlightBypass?.getAttribute("aria-pressed") === "true",
       method: els.rawHighlightMethod?.value || "opposed_color_v1",
       clipping_threshold: Number(els.rawHighlightThreshold?.value || 1.0),
       edge_colour_expand_percent: rawEdgeColourExpand(),
     },
-    lens: !includeLensDraft && state.editDocument?.source?.raw_import_settings?.lens
-      ? { ...state.editDocument.source.raw_import_settings.lens }
-      : {
-          mode: els.lensMode.value,
-          profile_id: els.lensMode.value === "manual" ? els.lensProfile.value || null : null,
-          database_version: null,
-          distortion: els.lensDistortion.checked,
-          chromatic_aberration: els.lensChromaticAberration.checked,
-          vignetting: els.lensVignetting.checked,
-          focal_length_mm: optionalPositiveNumber(els.lensFocal),
-          aperture: optionalPositiveNumber(els.lensAperture),
-          focus_distance_m: optionalPositiveNumber(els.lensDistance),
-        },
   };
 }
 
-async function applyRawImportSettings({ includeLensDraft = true } = {}) {
+async function applyRawImportSettings({ includeDevelopmentDraft = true } = {}) {
   if (!desktop || !isRawSession(state.session)) return;
+  const sessionId = state.session.session_id;
+  if (state.rawDevelopmentApply?.sessionId === sessionId) return;
+  if (includeDevelopmentDraft) {
+    if (rawDevelopmentIsApplied()) return;
+    const invalid = rawLensInvalidNumber();
+    if (invalid) {
+      invalid.reportValidity();
+      return;
+    }
+  }
   const sourcePath = sourcePathForClipboard();
   if (!sourcePath) {
     els.lensSettingsNote.dataset.tooltip = "Save or relink the durable source before re-development.";
     return;
   }
-  const rawImportSettings = rawImportSettingsPayload({ includeLensDraft });
+  const rawImportSettings = rawImportSettingsPayload({ includeDevelopmentDraft });
   if (rawImportSettings.lens.mode === "manual" && !rawImportSettings.lens.profile_id) {
     els.lensSettingsNote.dataset.tooltip = "Choose a manual Lensfun profile or switch to Auto/Off.";
     return;
   }
-  // Read the settings and owner before the grant wait, so a photo switch
-  // during it cannot apply this photo's settings to the next one.
-  const sessionId = state.session.session_id;
-  const selection = await desktop.grantSourcePath(sourcePath);
-  if (!selection || state.session?.session_id !== sessionId) return;
-  els.applyRawSettings.disabled = true;
+  // Capture the draft and owner before waiting for the grant.
+  const flight = state.rawDevelopmentApply = { sessionId };
+  const generation = state.importGeneration;
+  renderRawDevelopmentDraft();
   try {
+    const selection = await desktop.grantSourcePath(sourcePath);
+    if (!selection || state.session?.session_id !== sessionId || state.importGeneration !== generation) return;
     await openStagedDesktopSource({
       ...selection,
       rawImportSettings,
       replaceSessionId: sessionId,
-      checkRawReuse: true,
-      preserveRawLensDraft: !includeLensDraft,
+      checkRawReuse: !includeDevelopmentDraft,
+      preserveRawDevelopmentDraft: !includeDevelopmentDraft,
     });
   } finally {
-    els.applyRawSettings.disabled = false;
+    if (state.rawDevelopmentApply === flight) {
+      state.rawDevelopmentApply = null;
+      renderRawDevelopmentDraft();
+    }
   }
 }
 

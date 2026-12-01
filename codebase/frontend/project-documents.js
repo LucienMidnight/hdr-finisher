@@ -216,7 +216,7 @@ async function openStagedDesktopSource(selection) {
       if (session) {
         await activateDesktopSession(session, state.projectPath, generation, {
           replaceSessionId: selection.replaceSessionId, reuseRawSource: true,
-          preserveRawLensDraft: selection.preserveRawLensDraft,
+          preserveRawDevelopmentDraft: selection.preserveRawDevelopmentDraft,
         });
         if (generation !== state.importGeneration) return;
         completed = true;
@@ -285,7 +285,7 @@ async function openStagedDesktopSource(selection) {
         state.rawRedevelopGeneration = null;
         await activateDesktopSession(gradeSession, retainedProjectPath, generation, {
           openingJobId, importedSessionId: job.session_id, replaceSessionId: selection.replaceSessionId,
-          preserveRawLensDraft: selection.preserveRawLensDraft,
+          preserveRawDevelopmentDraft: selection.preserveRawDevelopmentDraft,
         });
         if (generation !== state.importGeneration) return;
         gradeOpenStage("grade_open_controls");
@@ -373,7 +373,7 @@ function retainedRedevelopmentZoom(session) {
 
 // stayOnTab: a background reload of the open photo (paste, outside change) keeps the current page.
 async function activateDesktopSession(session, projectPath, openGeneration = null,
-  { stayOnTab = false, openingJobId = null, importedSessionId = null, replaceSessionId = null, reuseRawSource = false, preserveRawLensDraft = false } = {}) {
+  { stayOnTab = false, openingJobId = null, importedSessionId = null, replaceSessionId = null, reuseRawSource = false, preserveRawDevelopmentDraft = false } = {}) {
   const redevelopment = Boolean(replaceSessionId && state.session?.session_id === replaceSessionId
     && session.session_id === replaceSessionId);
   const lane = redevelopment && state.currentView === "sdr" ? "sdr" : "hdr";
@@ -396,7 +396,7 @@ async function activateDesktopSession(session, projectPath, openGeneration = nul
   state.session = session;
   if (!retainPreview) state.renderCoordinator?.noteSource(session.session_id);
   state.importInProgress = false;
-  if (els.rawSettingsPanel && !(redevelopment && preserveRawLensDraft)) delete els.rawSettingsPanel.dataset.initialized;
+  if (els.rawSettingsPanel && !(redevelopment && preserveRawDevelopmentDraft)) delete els.rawSettingsPanel.dataset.appliedRecipe;
   state.adjustments = session.adjustments;
   state.editDocument = session.edit_document;
   loadDenoiseDocument(state.editDocument);

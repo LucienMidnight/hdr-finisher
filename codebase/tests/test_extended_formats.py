@@ -768,8 +768,15 @@ def test_raw_redevelopment_preserves_edit_document_and_session_identity(tmp_path
     assert reloaded.denoise.hdr.enabled is True
     assert reloaded.edit_revision == 2
     assert reloaded.dirty is True
-    assert reloaded.undo_history == original_history
+    assert reloaded.undo_history[:-1] == original_history
+    assert len(reloaded.undo_history) == len(original_history) + 1
     assert reloaded.raw_import_settings.lens.mode == "off"
+    undone = sessions.apply_edit_commands(initial.session_id, [
+        EditCommand(expected_revision=payload.edit_revision, command_type="undo"),
+    ])
+    assert undone.document.source.raw_import_settings.lens.mode == "auto"
+    assert undone.document.global_adjustments.hdr.exposure == 2.0
+    assert undone.document.denoise.hdr.enabled
 
 
 def test_raw_redevelopment_refreshes_derived_peaks_not_compression_controls(tmp_path: Path) -> None:

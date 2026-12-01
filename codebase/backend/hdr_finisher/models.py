@@ -370,7 +370,7 @@ class DetailAdjustments(BaseModel):
 
     texture_amount: float = Field(default=0.0, ge=-100.0, le=100.0)
     clarity_amount: float = Field(default=0.0, ge=-100.0, le=100.0)
-    clarity_radius_percent: float = Field(default=0.75, ge=0.2, le=3.0)
+    clarity_radius_percent: float = Field(default=1.20, ge=0.2, le=3.0)
     sharpen_amount: float = Field(default=0.0, ge=0.0, le=200.0)
     sharpen_radius_px: float = Field(default=0.8, ge=0.3, le=3.0)
     sharpen_threshold: float = Field(default=1.0, ge=0.0, le=100.0)
@@ -948,7 +948,7 @@ class LocalAdjustment(BaseModel):
 class DenoiseLiveControls(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    amount: float = Field(default=0.75, ge=0.0, le=1.0)
+    amount: float = Field(default=0.60, ge=0.0, le=1.0)
     luminance: float = Field(default=0.5, ge=0.0, le=1.0)
     color_noise: float = Field(default=0.75, ge=0.0, le=1.0)
     detail_recovery: float = Field(default=0.5, ge=0.0, le=1.0)
@@ -1169,7 +1169,7 @@ class EditCommand(BaseModel):
     expected_revision: int = Field(ge=0)
     command_type: Literal[
         "replace_document",
-        "set_raw_pixel_cleanup",
+        "set_raw_development",
         "set_hdr_reference_white",
         "set_global_adjustments",
         "set_denoise_settings",

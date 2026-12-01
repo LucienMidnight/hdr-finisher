@@ -7402,8 +7402,18 @@ input[type="range"]:focus-visible::-webkit-slider-thumb,
   gap: var(--space-4);
 }
 
+.raw-redevelop-group {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
 .raw-pixel-cleanup {
-  margin-bottom: var(--space-12);
+  padding-bottom: var(--space-8);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.raw-redevelop-group > button {
+  margin-top: var(--space-4);
 }
 
 .checkbox-row > input[type="checkbox"],

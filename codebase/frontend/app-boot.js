@@ -738,27 +738,8 @@ function bindEvents() {
     state.sourceSettingsOpen = !state.sourceSettingsOpen;
     renderSourceSettingsVisibility();
   });
-  els.rawSettingsToggle?.addEventListener("click", () => {
-    state.rawSettingsOpen = !state.rawSettingsOpen;
-    renderRawImportControls(state.session);
-  });
-  els.lensMode?.addEventListener("change", () => renderRawImportControls(state.session));
-  let lensSearchTimer = 0;
-  els.lensProfileSearch?.addEventListener("input", () => {
-    window.clearTimeout(lensSearchTimer);
-    lensSearchTimer = window.setTimeout(loadLensProfiles, 250);
-  });
-  els.applyRawSettings?.addEventListener("click", () => applyRawImportSettings());
-  const applyAutomaticRawSettings = () => applyRawImportSettings({ includeLensDraft: false });
-  els.rawRemoveHotPixels?.addEventListener("change", applyAutomaticRawSettings);
-  els.rawEvenOutSpecks?.addEventListener("change", async () => {
-    renderRawSpeckControls();
-    await applyAutomaticRawSettings();
-  });
-  els.rawSpeckThreshold?.addEventListener("input", renderRawSpeckControls);
-  els.rawSpeckThreshold?.addEventListener("change", () => {
-    if (els.rawEvenOutSpecks?.checked) return applyAutomaticRawSettings();
-  });
+  bindRawDevelopmentControls();
+  const applyAutomaticRawSettings = () => applyRawImportSettings({ includeDevelopmentDraft: false });
   els.rawHighlightBypass?.addEventListener("click", async () => {
     const enabled = els.rawHighlightBypass.getAttribute("aria-pressed") !== "true";
     renderRawHighlightState({ enabled });

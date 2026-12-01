@@ -169,7 +169,7 @@ def test_failed_raw_undo_keeps_pixels_recipe_and_history(tmp_path, monkeypatch, 
     assert session.edit_revision == revision and session.undo_history == history and not session.redo_history
 
 
-def test_cleanup_history_preserves_later_lens_and_highlight_edits(tmp_path, monkeypatch):
+def test_separate_cleanup_and_lens_steps_preserve_later_highlight_edits(tmp_path, monkeypatch):
     from hdr_finisher import sessions
 
     source = tmp_path / 'sensor.png'
@@ -196,10 +196,47 @@ def test_cleanup_history_preserves_later_lens_and_highlight_edits(tmp_path, monk
     later.highlight_reconstruction.clipping_threshold = .75
     store.redevelop_session(sid, store.prepare_session(source, raw_import_settings=later))
 
-    for step, enabled in [('undo', False), ('redo', True)]:
-        current = store.get(sid)
+    current = store.get(sid)
+    for step, enabled, lens_off in [('undo', True, False), ('undo', False, False),
+                                    ('redo', True, False), ('redo', True, True)]:
         store.apply_edit_commands(sid, [EditCommand(expected_revision=current.edit_revision, command_type=step)])
-        assert current.raw_import_settings.lens == later.lens
+        assert current.raw_import_settings.lens.mode == ('off' if lens_off else 'auto')
         assert current.raw_import_settings.highlight_reconstruction == later.highlight_reconstruction
         assert current.raw_import_settings.pixel_cleanup.even_out_specks is enabled
-        np.testing.assert_array_equal(current.image[0, 0], [enabled, 1, .75])
+        np.testing.assert_array_equal(current.image[0, 0], [enabled, lens_off, .75])
+
+
+def test_combined_development_is_one_undoable_source_replacement(tmp_path, monkeypatch):
+    from hdr_finisher import sessions
+
+    source = tmp_path / 'sensor.png'
+    Image.new('RGB', (16, 16), (80, 120, 160)).save(source)
+    load = sessions.load_image
+    recipes = []
+
+    def decode(*args, **kwargs):
+        pixels, *rest = load(*args, **kwargs)
+        recipe = kwargs['raw_import_settings']
+        recipes.append(recipe)
+        cleanup = recipe.pixel_cleanup
+        pixels[0, 0] = (cleanup.remove_hot_pixels, cleanup.speck_threshold, recipe.lens.mode == 'off')
+        return pixels, *rest
+
+    monkeypatch.setattr(sessions, 'load_image', decode)
+    store = sessions.SessionStore()
+    initial = RawImportSettings()
+    sid = store.create_session(source, raw_import_settings=initial).session_id
+    applied = RawImportSettings(lens={'mode': 'off'}, pixel_cleanup={
+        'remove_hot_pixels': False, 'even_out_specks': False, 'speck_threshold': 3.5,
+    })
+    store.redevelop_session(sid, store.prepare_session(source, raw_import_settings=applied))
+    current = store.get(sid)
+    assert current.dirty and len(current.undo_history) == 1
+    last_epoch = current.render_cache.source_epoch
+    for command, recipe, expected in [('undo', initial, [1, 2.5, 0]), ('redo', applied, [0, 3.5, 1])]:
+        updated = store.apply_edit_commands(sid, [EditCommand(expected_revision=current.edit_revision, command_type=command)])
+        assert updated.document.source.raw_import_settings == recipe
+        assert current.render_cache.source_epoch > last_epoch
+        last_epoch = current.render_cache.source_epoch
+        np.testing.assert_array_equal(current.image[0, 0], expected)
+    assert recipes == [initial, applied, initial, applied]

@@ -101,8 +101,7 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
   }
   console.log(execFileSync(python,[path.join(__dirname,'helpers/edge_colour_raw_compare.py'),path.join(folder,'results.json')],{encoding:'utf8',maxBuffer:1<<24}));
   if(pixelCleanup){
-   // Real UI event path: inputs update the readout only; release starts one
-   // redevelopment. Restore the starting value and check Reset afterwards.
+   // Real UI event path: drag and release update a draft until Apply.
    await page.evaluate(()=>activateWorkflowTab('grade'));
    if(await page.locator('#raw-settings-toggle').getAttribute('aria-expanded')!=='true')
     await page.locator('#raw-settings-toggle').click();
@@ -115,14 +114,17 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
    });
    assert.deepEqual(inputOnly,{requests:0,readout:'×3.0'});
    await page.locator('#raw-speck-threshold').dispatchEvent('change');
-   await page.waitForFunction(()=>state.editDocument?.source.raw_import_settings.pixel_cleanup.speck_threshold===3 && !els.applyRawSettings.disabled,null,{timeout:180000});
-   assert.equal(await page.evaluate(()=>__speckRequests),1);
-   // Pixel cleanup lives in Raw development without its own Reset (Steve, November 25).
+   assert.equal(await page.locator('#apply-raw-settings').getAttribute('aria-pressed'),'false');
    await page.locator('#raw-even-out-specks').uncheck();
-   await page.waitForFunction(()=>!state.editDocument?.source.raw_import_settings.pixel_cleanup.even_out_specks && !els.applyRawSettings.disabled,null,{timeout:180000});
    assert.equal(await page.locator('#raw-speck-threshold').isVisible(),false);
+   assert.equal(await page.evaluate(()=>__speckRequests),0);
+   await page.locator('#apply-raw-settings').click();
+   await page.waitForFunction(()=>state.editDocument?.source.raw_import_settings.pixel_cleanup.speck_threshold===3
+     && !state.editDocument.source.raw_import_settings.pixel_cleanup.even_out_specks && !els.applyRawSettings.disabled,null,{timeout:180000});
+   assert.equal(await page.locator('#apply-raw-settings').getAttribute('aria-pressed'),'true');
+   assert.equal(await page.evaluate(()=>__speckRequests),1);
    await page.evaluate(()=>{window.fetch=__speckFetch;delete window.__speckFetch;delete window.__speckRequests;});
-   console.log('Pixel cleanup UI: input-only changes, one redevelopment on release and switching specks off passed.');
+   console.log('Pixel cleanup UI: draft changes and one combined source re-development passed.');
   }
   console.log('Results: '+folder);
  }finally{reusePhoto.cleanup();await page.request.post(new URL('/api/delivery/preferences',process.env.HDR_FINISHER_URL).href,{data:{force_cpu:false}}).catch(()=>{});await browser.close();}

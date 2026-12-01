@@ -539,6 +539,8 @@ four noise-size controls stay at 0.5; Denoise starts off. Backend, frontend,
 GPU fallback, new-photo/project values, the Default preset, group reset and
 double-click reset use these values. Saved grades and user presets keep their
 explicit values; there is no migration or change to the algorithm or tolerances.
+The December 1 decision supersedes the Amount default for Clean Grain only.
+New grades and resets now start at 60%. See the [Denoise module](denoise.md).
 The CPU research shipping-default adapter follows the document model; earlier
 research measurements remain historical results with their recorded controls.
 D2 and the remaining quality-trial work stay open in
@@ -1172,6 +1174,15 @@ New grades, locals and resets start Sharpen Threshold at 1 instead of 10
 stays after Denoise and starts at Amount 0. Grades that store a Threshold keep
 it. On noisy photos with Denoise off, raise Threshold to keep grain from being
 sharpened. A noise-aware Threshold was researched and not adopted.
+
+**December 1 Clarity default.** New global and local grades and resets start
+at **1.20% of the image diagonal**, up from 0.75%. This puts Clarity's
+midtone contrast on broader shapes, so the effect is less concentrated around
+fine edges. It stays near the low end of the 0.2–3.0% range because a wider
+radius needs more neighbouring pixels, particularly for Local Clarity,
+which reads beyond each GPU tile. Global Clarity uses its own reduced
+brightness map. Clarity Amount still starts at zero, so a neutral grade does
+no Clarity work. Stored global and local radii are unchanged.
 
 
 

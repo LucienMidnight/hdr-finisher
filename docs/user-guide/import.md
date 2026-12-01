@@ -83,7 +83,7 @@ a real star.
 
 **Even out harsh specks** gently pulls unusual bright or dark sensor readings toward the local noise
 range before development. With it checked, **Speck threshold** runs from ×2 to ×4,
-starting at ×2.5; lower values are stronger. The slider applies when released.
+starting at ×2.5. Lower values are stronger.
 Small stars and thin lettering may soften, and colourful blobs can remain.
 Check important details at 100%. It is an aid, not a Denoise replacement.
 
@@ -95,11 +95,14 @@ remove a real tiny light, such as a star or a glint. Check those details at
 or use a camera defect map. X-Trans, linear DNG and finished images show the
 checkboxes disabled with a short explanation.
 
-Changing either option or releasing Speck threshold re-develops the RAW, so allow
-the photo to refresh. The settings are saved with this photo and apply to Library, Grade, Proof and exported files,
-including batch export. **Undo** and **Redo** restore the previous/next setting
-and re-develop the source. Selective grade copy/paste includes it under **RAW
-development**; saved recipes that contain RAW settings keep it too.
+The cleanup and Lens correction controls share one group. The **Re-develop
+source** button is pressed when the picture already uses the settings shown.
+It lights up when something changes. Select it once to apply all pending
+changes together, or put the controls back to their original values to leave
+the picture alone. The applied settings are saved with the photo and used
+in Library, Grade, Proof and exports. **Undo** and **Redo** restore the
+previous or next applied settings together and re-develop the source.
+Selective grade copy/paste includes these settings under **RAW development**.
 
 ## Classifications
 

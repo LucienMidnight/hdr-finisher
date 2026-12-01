@@ -36,7 +36,7 @@ def test_micro_grain_requires_supported_sensor_source(tmp_path, signed, dng, sha
         assert reason in actual
 
 
-@pytest.mark.parametrize("amount,color,detail", [(0.73, 0.61, 0.63), (0.5, 0.5, 0.0)])
+@pytest.mark.parametrize("amount,color,detail", [(0.75, 0.61, 0.63), (0.5, 0.5, 0.0)])
 def test_denoise_settings_are_versioned_undoable_and_project_persistent(
     tmp_path: Path, amount: float, color: float, detail: float,
 ) -> None:
@@ -93,18 +93,20 @@ def test_denoise_settings_are_versioned_undoable_and_project_persistent(
     assert reopened.denoise.hdr.controls == settings.hdr.controls
 
 
-def test_new_denoise_settings_use_approved_d1_defaults() -> None:
+def test_new_denoise_settings_use_current_product_defaults() -> None:
     from dataclasses import asdict
     from hdr_finisher.denoise_adaptive import AdaptiveControls
     from tools.denoise_eval.candidates.denoise_v2_appdefault import AppDefault
 
-    expected = dict(amount=0.75, luminance=0.5, color_noise=0.75,
+    expected = dict(amount=0.60, luminance=0.5, color_noise=0.75,
                     detail_recovery=0.5, finest_noise=0.5, fine_noise=0.5,
                     medium_noise=0.5, coarse_noise=0.5, method="clean_grain",
                     grain_evenness=1, clean_splotches=True, clean_fringes=True, protect_color_edges=False, color_splotches=1, splotch_size="small")
     expected |= dict(micro_luminance=0.5, micro_color=0.5, micro_detail=0.5)
     assert DenoiseLiveControls().model_dump() == expected
-    assert asdict(AdaptiveControls()) == {**expected, "method": "standard"}
+    # The low-level Standard controls are also used by Fine Grain and the
+    # historical research baseline, not as the authored Clean Grain default.
+    assert asdict(AdaptiveControls()) == {**expected, "method": "standard", "amount": 0.75}
     assert asdict(AppDefault().controls) == asdict(AdaptiveControls())
     settings = DenoiseDocumentSettings()
     for lane in (settings.hdr, settings.sdr):

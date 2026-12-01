@@ -19,11 +19,19 @@ maps. It can sometimes remove a tiny star or glint.
 
 **Even out harsh specks** softly reduces unusual bright and dark
 sensor readings. Its **Speck threshold** slider runs ×2–×4 (default ×2.5); lower values
-are stronger, and changes apply on release. Small stars and thin lettering may
-soften; colourful blobs can remain. Changing or undoing these settings
-re-develops the RAW; saved settings apply to both renditions and delivery.
+are stronger. Small stars and thin lettering may soften, and colourful blobs
+can remain. Select **Re-develop source** to apply cleanup and Lens correction
+changes together. The button stays pressed while the settings match the
+current picture. Applied settings affect both renditions and delivery.
 Only supported Bayer RAWs enable these checkboxes.
 See [Import](import.md#pixel-cleanup-bayer-raw-only).
+
+## Clarity Radius
+
+**Clarity Radius** starts at **1.20% of the photo diagonal** for new global
+and local grades. Smaller values emphasize finer details. Larger values
+shape broader midtone contrast. The range is 0.20–3.00%, and reopening a
+saved grade keeps its stored radius.
 
 ## Checking Blacks and Whites clipping
 

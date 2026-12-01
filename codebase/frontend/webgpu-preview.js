@@ -6170,7 +6170,7 @@
               localRects[j] = { composite };
             }
             if (!surround?.locals.has(local.id) && scaleContract.localClarityActive(grade)) {
-              const radius = Number(grade.detail?.clarity_radius_percent) || 0.75;
+              const radius = Number(grade.detail?.clarity_radius_percent) || 1.2;
               const clarity = writeClarityPlan(new Float32Array(PARAM_COUNT), proxy.width, proxy.height, radius);
               const extents = clarityMapExtents(clarity, tile.haloRect.x, tile.haloRect.y, width, height);
               const map = scaleContract.localClarityTilePassRects(composite, tile.haloRect, { ...clarity, ...extents });
@@ -6268,7 +6268,7 @@
               // The halo carries the map's whole reach, so every texel the
               // tile's own pixels read is the one the whole-frame map holds.
               let localClarityView = packedBandsView;
-              const radiusPercent = Number(local[`${lane}_grade`].detail?.clarity_radius_percent) || 0.75;
+              const radiusPercent = Number(local[`${lane}_grade`].detail?.clarity_radius_percent) || 1.2;
               if (surround?.locals.has(local.id)) {
                 localClarityView = this.encodeSurroundClarityMap(
                   encoder, pipelines, surround, surround.locals.get(local.id), radiusPercent, proxy, tile.haloRect,
@@ -7132,7 +7132,7 @@
           const spatialGrid = spatialGridScale(width, height);
           const spatialBytes = Math.ceil(width / spatialGrid) * Math.ceil(height / spatialGrid) * 8;
           const clarityRadii = activeLocals.filter(local => graphScaleContract().localClarityActive(local[`${lane}_grade`]))
-            .map(local => Number(local[`${lane}_grade`].detail.clarity_radius_percent) || 0.75);
+            .map(local => Number(local[`${lane}_grade`].detail.clarity_radius_percent) || 1.2);
           if (graphScaleContract().clarityActive(params)) clarityRadii.push(params[GPU_PARAMS.CLARITY_RADIUS]);
           const clarityGrowth = sourceOptions?.noiseView ? 0 : this.gradeClarityMapGrowth("work", width, height, clarityRadii);
           const hslGrowth = this.hslSelectionGrowth(keepHsl ? this.hslSelectionEngines.get(canvas) : null, directHslCapacity);
@@ -8064,7 +8064,7 @@
         while (this.denoiseRetirement) await this.denoiseRetirement;
         if (controller.signal.aborted || options.signal?.aborted || options.isCurrent?.() === false) return false;
         const settings = {
-          amount: controls.amount ?? 0.75,
+          amount: controls.amount ?? ((controls.method ?? "clean_grain") === "clean_grain" ? 0.60 : 0.75),
           luminance: controls.luminance ?? 0.5,
           colorNoise: controls.colorNoise ?? controls.color_noise ?? 0.75,
           detailRecovery: controls.detailRecovery ?? controls.detail_recovery ?? 0.5,
@@ -10222,8 +10222,9 @@
     setDenoiseControls(controls = {}) {
       const selector = this.denoiseSourceSelector;
       if (!selector?.cache || selector.selected !== "resolved") return false;
+      const defaultAmount = controls.method === "clean_grain" ? 0.60 : 0.75;
       const weights = ["amount", "luminance", "colorNoise", "detailRecovery"].map((name) => {
-        const value = Number(controls[name] ?? (name === "amount" || name === "colorNoise" ? 0.75 : 0.5));
+        const value = Number(controls[name] ?? (name === "amount" ? defaultAmount : name === "colorNoise" ? 0.75 : 0.5));
         if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error(`${name} must be between 0 and 1`);
         return value;
       });
@@ -10254,8 +10255,9 @@
       const generation = destination ? this.denoiseSelectorGeneration : ++this.denoiseSelectorGeneration;
       const startedAt = performance.now();
       this.denoiseCounters.resolveCalls += 1;
+      const defaultAmount = controls.method === "clean_grain" ? 0.60 : 0.75;
       const weights = ["amount", "luminance", "colorNoise", "detailRecovery"].map((name) => {
-        const value = Number(controls[name] ?? (name === "amount" || name === "colorNoise" ? 0.75 : 0.5));
+        const value = Number(controls[name] ?? (name === "amount" ? defaultAmount : name === "colorNoise" ? 0.75 : 0.5));
         if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error(`${name} must be between 0 and 1`);
         return value;
       });

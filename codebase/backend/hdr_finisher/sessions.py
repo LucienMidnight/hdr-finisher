@@ -31,6 +31,7 @@ from .models import (
     EditDocument,
     EditStateResponse,
     HDRAnalysis,
+    LensCorrectionSettings,
     LocalAdjustment,
     LocalGrade,
     PreviewKind,
@@ -512,11 +513,17 @@ class SessionStore:
             developed.undo_history = current.undo_history
             developed.redo_history = current.redo_history
             developed.history_bytes = current.history_bytes
-            if developed.raw_import_settings.pixel_cleanup != current.raw_import_settings.pixel_cleanup:
-                forward = EditCommand(expected_revision=current.edit_revision, command_type="set_raw_pixel_cleanup",
-                    payload={"pixel_cleanup": developed.raw_import_settings.pixel_cleanup.model_dump(mode="json")})
-                inverse = EditCommand(expected_revision=current.edit_revision, command_type="set_raw_pixel_cleanup",
-                    payload={"pixel_cleanup": current.raw_import_settings.pixel_cleanup.model_dump(mode="json")})
+            # One history entry for the whole submitted group. Omit unchanged
+            # sections so Undo doesn't restore unrelated settings.
+            changed_sections = [name for name in ("pixel_cleanup", "lens")
+                                if getattr(developed.raw_import_settings, name) != getattr(current.raw_import_settings, name)]
+            if changed_sections:
+                def history_command(settings):
+                    return EditCommand(expected_revision=current.edit_revision, command_type="set_raw_development",
+                        payload={name: getattr(settings, name).model_dump(mode="json") for name in changed_sections})
+
+                forward = history_command(developed.raw_import_settings)
+                inverse = history_command(current.raw_import_settings)
                 entry = HistoryEntry(forward=forward, inverse=inverse,
                     byte_size=len(json.dumps([forward.model_dump(mode="json"), inverse.model_dump(mode="json")]).encode()))
                 developed.undo_history = [*current.undo_history, entry]
@@ -660,7 +667,7 @@ class SessionStore:
             session = self.get(session_id)
             history = session.undo_history if commands and commands[0].command_type == "undo" else session.redo_history
             raw_history = bool(commands and commands[0].command_type in {"undo", "redo"} and history
-                and history[-1].forward.command_type == "set_raw_pixel_cleanup")
+                and history[-1].forward.command_type == "set_raw_development")
         # RAW recipe changes preserve the attached document. Their new draft
         # supersedes the previous ticket just like any other edit.
         if raw_history and len(commands) != 1:
@@ -1027,10 +1034,12 @@ class SessionStore:
         command_type = command.command_type
         payload = command.payload
 
-        if command_type == "set_raw_pixel_cleanup":
+        if command_type == "set_raw_development":
             previous = session.raw_import_settings
-            cleanup = RawPixelCleanupSettings.model_validate(payload.get("pixel_cleanup"))
-            settings = previous.model_copy(update={"pixel_cleanup": cleanup})
+            sections = {"pixel_cleanup": RawPixelCleanupSettings, "lens": LensCorrectionSettings}
+            if not payload or not payload.keys() <= sections.keys():
+                raise EditCommandError("RAW development needs pixel cleanup or lens settings.")
+            settings = previous.model_copy(update={name: sections[name].model_validate(value) for name, value in payload.items()})
             image, source, metadata, analysis, reference = load_image(session.source_path,
                 overrides=session.interpretation_override.model_dump(mode="json"), raw_import_settings=settings,
                 retained_session_bytes=self._retained_session_bytes(), hdr_reference_white_nits=session.hdr_reference_white_nits)
@@ -1061,7 +1070,7 @@ class SessionStore:
             if session.adjustments.hdr.highlight_compression_peak_measurement != "manual":
                 session._sync_highlight_source_peaks()
             return EditCommand(expected_revision=current_revision, command_type=command_type,
-                payload={"pixel_cleanup": previous.pixel_cleanup.model_dump(mode="json")})
+                payload={name: getattr(previous, name).model_dump(mode="json") for name in payload})
 
         if command_type == "replace_document":
             previous = session.edit_document()

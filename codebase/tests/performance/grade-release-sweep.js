@@ -268,8 +268,11 @@ async function gestureChecks(page,lane,zoom) {
       const apply=async value=>{
         const generation=await page.evaluate(()=>state.importGeneration);
         await page.locator(`#${id}`).evaluate((c,v)=>{if(c.type==='checkbox')c.checked=v;else c.value=String(v);c.dispatchEvent(new Event('change',{bubbles:true}));},value);
-        await page.locator('#apply-raw-settings').click();
-        await page.waitForFunction(g=>state.importGeneration>g&&!state.importInProgress&&!els.applyRawSettings.disabled,generation,{timeout:120000});
+        const develop=page.locator('#apply-raw-settings');
+        if(await develop.getAttribute('aria-pressed')==='false'){
+          await develop.click();
+          await page.waitForFunction(g=>state.importGeneration>g&&!state.importInProgress&&!els.applyRawSettings.disabled,generation,{timeout:120000});
+        }
         await stable(page);
         const saved=await page.evaluate(()=>state.editDocument.source.raw_import_settings.lens);
         const keys={'lens-mode':'mode','lens-distortion':'distortion','lens-ca':'chromatic_aberration','lens-vignetting':'vignetting','lens-focal':'focal_length_mm','lens-aperture':'aperture','lens-distance':'focus_distance_m'};

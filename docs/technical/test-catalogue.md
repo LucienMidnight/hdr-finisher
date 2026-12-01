@@ -11,16 +11,16 @@ The selection depends on changed areas since the last tag. Core is the smallest 
 | Selection | Drivers | Windows minutes + retry | Windows unknown | Mac minutes + retry | Mac unknown |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Core | 34 | 0.00 + 0.00 | 34 | 21.19 + 0.00 | 2 |
-| All areas | 124 | 17.30 + 0.00 | 122 | 65.85 + 0.07 | 2 |
+| All areas | 125 | 17.30 + 0.00 | 123 | 65.85 + 0.07 | 3 |
 | export-proof | 54 | 13.74 + 0.00 | 53 | 36.52 + 0.00 | 2 |
 | film | 43 | 3.56 + 0.00 | 42 | 28.01 + 0.00 | 2 |
-| lens | 37 | 0.00 + 0.00 | 37 | 22.98 + 0.00 | 2 |
+| lens | 38 | 0.00 + 0.00 | 38 | 22.98 + 0.00 | 3 |
 | library | 68 | 0.00 + 0.00 | 68 | 36.66 + 0.07 | 2 |
 | masks | 52 | 13.74 + 0.00 | 51 | 32.17 + 0.00 | 2 |
-| detail | 41 | 0.00 + 0.00 | 41 | 26.57 + 0.00 | 2 |
+| detail | 42 | 0.00 + 0.00 | 42 | 26.57 + 0.00 | 3 |
 | geometry | 37 | 0.00 + 0.00 | 37 | 21.71 + 0.00 | 2 |
 | preview | 62 | 13.74 + 0.00 | 61 | 40.39 + 0.07 | 2 |
-| ui | 68 | 0.00 + 0.00 | 68 | 30.00 + 0.00 | 2 |
+| ui | 69 | 0.00 + 0.00 | 69 | 30.00 + 0.00 | 3 |
 
 ## Everyday tests
 
@@ -89,7 +89,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 3 | 0.0093 | unknown |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 18 | 0.036 | unknown |  |
 | tests/grade-preview-settle.test.js | a zoomed tiled edit settles exactly once after edit sync and requests one scope | 14 | 2.0596 | unknown |  |
-| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 31 | 0.1095 | unknown |  |
+| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 32 | 0.1095 | unknown |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.0636 | unknown |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0106 | unknown |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 32 | 0.7219 | unknown |  |
@@ -152,7 +152,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-upload.test.js | streamed detail bands transfer once, upload bounded pieces and release ownership | 3 | 0.0349 | unknown |  |
 | tests/library-zoom.test.js | 100% needs detail unless the Fit picture on screen is full size | 5 | 0.002 | unknown |  |
 | tests/local-adjustment-drafts.test.js | tool clicks create selected unused drafts; another type converts and the lit tool creates anew | 5 | 0.0098 | unknown |  |
-| tests/local-detail-passes.test.js | only shader-active Texture and Sharpen need the packed band pair | 3 | 0.0086 | unknown |  |
+| tests/local-detail-passes.test.js | Local Clarity defaults, stored radius and demand for packed Detail bands. | 4 | 0.0086 | unknown |  |
 | tests/local-sdr-match.test.js | local acknowledgements refresh stale markers without replacing newer strokes | 6 | 0.0086 | unknown |  |
 | tests/luma-region-routing.test.js | locals with shared range stops retain independent immutable feather results | 9 | 0.2176 | unknown |  |
 | tests/mask-expression.test.js | mask leaf defaults remain complete for every authoring tool | 6 | 0.0026 | unknown |  |
@@ -182,7 +182,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/process-tree.test.js | a stale parent ID does not pull an older unrelated process into the tree | 18 | 0.6107 | unknown | test('a killed child that is not yet collected counts as stopped', { skip: process.platform === 'win32' && 'Windows has no zombie processes' }, () => { |
 | tests/project-io.test.js | desktop project open owns grant shape and optional relink grant | 7 | 0.0224 | unknown |  |
 | tests/quick-library-check.test.js | unset quick switch touches no app, page, filesystem or backend capability | 20 | 0.0429 | unknown |  |
-| tests/raw-pixel-cleanup.test.js | Pixel cleanup is enabled only for supported Bayer RAW and restores saved state | 5 | 0.0063 | unknown |  |
+| tests/raw-pixel-cleanup.test.js | RAW cleanup availability, grouped drafts, single apply and separate highlight reconstruction. | 7 | 0.0063 | unknown |  |
 | tests/recent-projects.test.js | recent projects survive restart, put the latest first and reject non-project entries | 1 | 0.0132 | unknown |  |
 | tests/release-runner.test.js | every standalone JS driver is listed once and all listed files exist | 31 | 19.7425 | unknown | test('failed-start status stops the run without a retry or later drivers', {skip:process.platform!=='win32'}, t => { |
 | tests/render-coordinator.test.js | queued preview keeps the action that requested it | 25 | 0.012 | unknown |  |
@@ -299,7 +299,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_geometry_roll_cache.py | Resampled source tiles are cut from the source, not from a rebuilt frame. | 9 | 0.5065 | unknown |  |
 | tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 40 | 11.1933 | unknown |  |
 | tests/test_gpu_mask_bitmap_verdict.py | Checks gpu mask bitmap verdict behavior and regression contracts. | 2 | 0.066 | unknown |  |
-| tests/test_graceful_grades.py | Result checks for damaged and future saved grades. All files are disposable. | 45 | 3.3949 | unknown |  |
+| tests/test_graceful_grades.py | Result checks for damaged and future saved grades. All files are disposable. | 46 | 3.3949 | unknown |  |
 | tests/test_grade_open_reuse.py | Fast source identity and single-decode checks using disposable pixels. | 7 | 1.1631 | unknown |  |
 | tests/test_grade_sweep_summary.py | Release reporting distinguishes frame noise and cancelled work from failures. | 2 | 0.0016 | unknown |  |
 | tests/test_grain_work.py | Film Grain cancellation, priority and deterministic output. | 14 | 6.0241 | unknown | Conditional skip: cpu_budget.logical_cpus() < 2; pytest.skip("Multiple CPU workers are needed") |
@@ -422,7 +422,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_pytest_profile_cleanup.py | Exercise pytest shutdown itself, including Windows' open-file restriction. | 1 | 21.8701 | unknown |  |
 | tests/test_raw_exposure.py | Checks raw exposure behavior and regression contracts. | 19 | 0.2048 | unknown |  |
 | tests/test_raw_highlight_project_compatibility.py | Checks raw highlight project compatibility behavior and regression contracts. | 1 | 0.0009 | unknown |  |
-| tests/test_raw_pixel_cleanup_state.py | Checks raw pixel cleanup state behavior and regression contracts. | 13 | 2.1042 | unknown |  |
+| tests/test_raw_pixel_cleanup_state.py | RAW cleanup state and one-step grouped source development, undo and redo. | 14 | 2.1042 | unknown |  |
 | tests/test_raw_pixel_cleanup.py | Checks raw pixel cleanup behavior and regression contracts. | 24 | 0.1582 | unknown |  |
 | tests/test_raw_speck_cleanup.py | Checks raw speck cleanup behavior and regression contracts. | 25 | 0.0854 | unknown |  |
 | tests/test_render_cache.py | Checks render cache behavior and regression contracts. | 62 | 7.6057 | unknown |  |
@@ -776,7 +776,7 @@ Attached per-photo framing controls and actual GPU/CPU delivery geometry in all 
 
 #### `tests/raw-pixel-cleanup-delivery.js`
 
-Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, threshold release/reset, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 2.368.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -1153,6 +1153,15 @@ Compare the visible contribution of spatial film effects at 4K and Full. The pag
 - Expected minutes: Windows unknown; Mac 0.597.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/A7R00619.exr.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/raw-development-settings.js`
+
+Fresh Clean Grain and Clarity defaults, grouped deferred RAW settings, one source replacement with Undo/Redo, and non-RAW availability. Runs the real app at the machine window size in a disposable Electron profile. The existing GPU lock is required.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 5 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 5-minute default. Retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Curated test input: HDR Test Images/IMG_7723.CR3 (original read-only).
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 ### lens / full
@@ -1597,7 +1606,7 @@ Disposable sources only. Stage C sort/filter/HDR and loading regression. Runs as
 
 #### `tests/raw-pixel-cleanup-delivery.js`
 
-Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, threshold release/reset, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 2.368.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2777,6 +2786,15 @@ SDR local Detail headroom through Film Look agrees with CPU export. Runs asserti
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
+#### `tests/raw-development-settings.js`
+
+Fresh Clean Grain and Clarity defaults, grouped deferred RAW settings, one source replacement with Undo/Redo, and non-RAW availability. Runs the real app at the machine window size in a disposable Electron profile. The existing GPU lock is required.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 5 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 5-minute default. Retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Curated test input: HDR Test Images/IMG_7723.CR3 (original read-only).
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
 #### `tests/sharpen-blur-reference.js`
 
 GPU Sharpen blur versus the CPU export kernel, including image edges. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
@@ -3421,7 +3439,7 @@ Warm 24 MP saved Inpaint spot deletion at 100% and Fit, action to exact preview,
 
 #### `tests/raw-pixel-cleanup-delivery.js`
 
-Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, threshold release/reset, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 2.368.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4642,9 +4660,18 @@ Attached per-photo framing controls and actual GPU/CPU delivery geometry in all 
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
+#### `tests/raw-development-settings.js`
+
+Fresh Clean Grain and Clarity defaults, grouped deferred RAW settings, one source replacement with Undo/Redo, and non-RAW availability. Runs the real app at the machine window size in a disposable Electron profile. The existing GPU lock is required.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 5 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 5-minute default. Retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Curated test input: HDR Test Images/IMG_7723.CR3 (original read-only).
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
 #### `tests/raw-pixel-cleanup-delivery.js`
 
-Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, threshold release/reset, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored checkboxes, deferred threshold and speck edits applied together, CPU/GPU Edge colour, saved Library GPU development and identical encoded Proof/export; inherits the existing edge-colour delivery comparison guards. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 2.368.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

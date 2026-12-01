@@ -858,7 +858,7 @@
       "suite": "node",
       "area": "grade",
       "purpose": "scheduled coarse requests reach the renderer without downgrading settled requests",
-      "test_count": 31,
+      "test_count": 32,
       "seconds": {
         "windows": 0.1095,
         "mac": null
@@ -1739,8 +1739,8 @@
       "file": "tests/local-detail-passes.test.js",
       "suite": "node",
       "area": "local",
-      "purpose": "only shader-active Texture and Sharpen need the packed band pair",
-      "test_count": 3,
+      "purpose": "Local Clarity defaults, stored radius and demand for packed Detail bands.",
+      "test_count": 4,
       "seconds": {
         "windows": 0.0086,
         "mac": null
@@ -2161,8 +2161,8 @@
       "file": "tests/raw-pixel-cleanup.test.js",
       "suite": "node",
       "area": "raw",
-      "purpose": "Pixel cleanup is enabled only for supported Bayer RAW and restores saved state",
-      "test_count": 5,
+      "purpose": "RAW cleanup availability, grouped drafts, single apply and separate highlight reconstruction.",
+      "test_count": 7,
       "seconds": {
         "windows": 0.0063,
         "mac": null
@@ -4086,7 +4086,7 @@
       "suite": "python",
       "area": "graceful",
       "purpose": "Result checks for damaged and future saved grades. All files are disposable.",
-      "test_count": 45,
+      "test_count": 46,
       "seconds": {
         "windows": 3.3949,
         "mac": null
@@ -6196,8 +6196,8 @@
       "file": "tests/test_raw_pixel_cleanup_state.py",
       "suite": "python",
       "area": "raw",
-      "purpose": "Checks raw pixel cleanup state behavior and regression contracts.",
-      "test_count": 13,
+      "purpose": "RAW cleanup state and one-step grouped source development, undo and redo.",
+      "test_count": 14,
       "seconds": {
         "windows": 2.1042,
         "mac": null

@@ -177,7 +177,7 @@
       return [
         Math.max(0.35, diagonal * 0.0003),
         Math.max(0.70, diagonal * 0.0012),
-        Math.max(0.50, diagonal * Math.min(3, Math.max(0.2, finiteNumber(detail.clarity_radius_percent, 0.75))) / 100),
+        Math.max(0.50, diagonal * Math.min(3, Math.max(0.2, finiteNumber(detail.clarity_radius_percent, 1.2))) / 100),
         Math.max(
           0.30,
           Math.min(3, Math.max(0.3, finiteNumber(detail.sharpen_radius_px, 0.8))) * localScale,

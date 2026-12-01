@@ -1,3 +1,16 @@
+### December 1, 2026: apply RAW development settings together
+
+The **Raw development** group puts both Pixel cleanup toggles, **Speck
+threshold** and Lens correction inside one bordered tile with **Re-develop
+source**. Edits are drafts until that button is selected. It is pressed
+when the controls match the current source, and raised and highlighted as
+soon as they differ. Clicking the pressed button does nothing. Reverting
+all drafts makes it pressed again without any re-development.
+
+One Apply develops and saves the complete group recipe as one Undo/Redo
+step. Highlight Reconstruction still applies separately and uses the last
+applied cleanup and lens settings without consuming pending drafts.
+
 ### December 1, 2026: Bayer demosaic review — keep Signed AHD; pre-TCA Denoise floor shipped (Steve approved)
 
 - **Keep Signed AHD as the shipping Bayer default:** A 3-way read-only trial on the MacBook Neo compared shipping **Signed AHD**, a 6-worker signed C prototype of **RCD** (`2.7–3.9×` faster at the isolated demosaic step, `0.300 s` vs `0.942 s` at 42 MP, zero black-level bias), and **Signed LMMSE** (`10.8–15.3×` slower, `11.303 s` at 42 MP) through the shipping Keys 2×2 Lensfun + pre-TCA noise-floor + Clean Grain (50% and 60%) pipeline across 18 crops from 6 RAWs.
@@ -22,10 +35,9 @@ serial and parallel results match exactly. Lens-only changes can reuse an
 exact pre-lens image after the first change. The cache has no cost on a
 normal open and does not change DNG or active Edge colour work.
 
-Re-developing keeps the current HDR or SDR view. Cleanup Undo/Redo changes
-only cleanup, leaving any later Lensfun and Highlight Reconstruction
-choices alone. Automatic cleanup and highlight changes keep the applied
-Lensfun choice until the user selects Apply.
+Re-developing keeps the current HDR or SDR view. The cleanup-only history
+and automatic apply from this pass were superseded by the December 1 group
+above.
 
 ### November 26: faster CPU correction for camera DNGs
 

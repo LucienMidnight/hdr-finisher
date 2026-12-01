@@ -94,6 +94,19 @@ test('lens glow identity follows its source and kernel and ignores downstream ed
   assert.notEqual(preview.lensGlowCacheKey(proxy, 'hdr', recipe, [], params), key());
 });
 
+test('Clean Grain live controls use 60% only when no Amount is supplied', () => {
+  const preview = new Preview(null);
+  const selector = preview.denoiseSourceSelector = { selected: 'resolved', cache: {} };
+  for (const [controls, expected] of [
+    [{ method: 'clean_grain' }, 0.60],
+    [{ method: 'clean_grain', amount: 0.75 }, 0.75],
+    [{ method: 'standard' }, 0.75],
+  ]) {
+    assert.equal(preview.setDenoiseControls(controls), true);
+    assert.equal(selector.controls.amount, expected);
+  }
+});
+
 test('tiled Mist follows Denoise refresh, fit and the live reconstruction recipe', () => {
   const preview = new Preview(null);
   const controls = { amount: 0.75 };

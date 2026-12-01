@@ -117,9 +117,9 @@ function queueEditCommand(commandType, payload = {}, targetId = null, { refreshP
     state.editDocument = result.document;
     state.session.repair_rendering = result.repair_rendering || [];
     if (rawChanged) {
-      const response = await fetch(`/api/session/${sessionId}`);
-      if (!response.ok) throw new Error("Could not refresh the re-developed RAW source.");
-      const session = await safeJson(response);
+      const { response, payload } = await projectIo.fetchSession(fetch, sessionId);
+      const session = payload?.session;
+      if (!response.ok || !session) throw new Error("Could not refresh the re-developed RAW source.");
       if (state.session?.session_id !== sessionId || state.editRevision !== result.revision) return false;
       state.session = session;
       state.renderCoordinator?.noteSource(sessionId);

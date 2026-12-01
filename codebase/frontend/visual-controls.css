@@ -22,6 +22,10 @@ button, input, select, textarea, output { font-family: var(--font-body); font-va
  border-color: color-mix(in srgb, var(--accent) 45%, black); color: var(--on-accent); box-shadow: var(--plate-lift); font-weight: var(--font-weight-semibold);
 }
 :root .button-primary:active { box-shadow: var(--plate-press); }
+:root #apply-raw-settings[aria-pressed="true"]:not(:disabled) {
+ background: var(--plate-down); border-color: var(--plate-edge); color: var(--accent-strong);
+ box-shadow: var(--plate-press); filter: none; cursor: default;
+}
 :root .export-sheet .sheet-actions .button-primary { min-height: 34px; width: 100%; }
 :root :is(.text-button, .group-reset) { background: transparent; border: 0; box-shadow: none; color: var(--muted); font: var(--font-weight-regular) var(--font-size-sm) var(--font-body); }
 :root :is(.text-button, .group-reset):hover { color: var(--text); }

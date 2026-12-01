@@ -771,17 +771,19 @@ cleanup is enabled, marking `pixel_cleanup_applied` to suppress a second hot
 filter; the hot-only path still passes its profile to GPU normalization in
 `frontend/library-gpu-raw.js`. No new shader, cache or budget.
 
-`session-import.js` / `app-boot.js` own the existing-token checkboxes, release-only
-threshold and re-development. `sessions.py` / `edit-commands.js` restore RAW
-source pixels on Undo/Redo. `RawImportSettings.pixel_cleanup` participates in
+`session-import.js` owns the cleanup and lens drafts, including the threshold
+and the Re-develop source button's applied state. `sessions.py` and
+`edit-commands.js` restore the changed recipe sections and source pixels in
+one Undo/Redo step. `RawImportSettings.pixel_cleanup` participates in
 saved recipes, development identities and selective paste. `test_raw_pixel_cleanup.py`,
 `test_raw_speck_cleanup.py`, `test_raw_pixel_cleanup_state.py` and
 `raw-pixel-cleanup.test.js` check sensor behavior, exact Off development,
 shared GPU sensor transport, state and saving. `raw-pixel-cleanup.js` /
 `helpers/raw_pixel_cleanup_fixture.py` cover GPU parity and byte-identical
 old/explicit-Off recipes. `raw-pixel-cleanup-delivery.js` reuses the real-RAW
-Edge colour/Library/Proof/export check, restored controls, no development on
-slider input, one on release and Reset. `tools/measure_raw_specks.py` measures
+Edge colour/Library/Proof/export check. `raw-development-settings.js` checks
+the grouped controls, no development on edit, one development on Apply and
+the resulting Undo/Redo in Electron. `tools/measure_raw_specks.py` measures
 native added development cost and absolute-floor comparisons read-only under
 the shared machine lock. Outcomes are in Import/RAW and the performance table.
 

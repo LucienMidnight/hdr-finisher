@@ -288,7 +288,7 @@ async function assertCleanGrainGpu(page) {
     // The reset routes must agree with the fresh-photo values, including
     // Advanced controls. Dispatch the actual double-click handler.
     const resetDefaults = await page.evaluate(() => {
-      const expected = { method: "clean_grain", amount: 0.75, luminance: 0.5, color_noise: 0.75,
+      const expected = { method: "clean_grain", amount: 0.60, luminance: 0.5, color_noise: 0.75,
         detail_recovery: 0.5, finest_noise: 0.5, fine_noise: 0.5,
         medium_noise: 0.5, coarse_noise: 0.5 };
       const lane = state.currentView;

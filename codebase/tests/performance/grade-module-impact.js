@@ -349,11 +349,11 @@ function installObserve() {
   audit.finished = drain => {
     const r = audit.step, accepted = state.acceptedPresentation;
     if (!r || r.firstAt === null || r.releaseAt === null) return false;
-    if (r.raw && state.importGeneration === r.importGeneration) return false;
-    // An exact retained picture has no new frame to fence. Time the Apply
-    // completion, when its revision is accepted and its button is available.
+    if (r.raw && !r.unchangedRaw && state.importGeneration === r.importGeneration) return false;
+    // An already-applied click leaves both picture and revision untouched.
     if (r.unchangedRaw && accepted === r.beforePicture && !els.applyRawSettings.disabled
-      && !state.importInProgress && state.editRevision > r.beforeRevision) r.retainedAt ??= performance.now();
+      && els.applyRawSettings.getAttribute('aria-pressed') === 'true' && !state.importInProgress
+      && state.importGeneration === r.importGeneration && state.editRevision === r.beforeRevision) r.retainedAt ??= performance.now();
     if (!audit.stable(drain)) return false;
     const last = r.frames.findLast(f => f.accepted === accepted && f.currentAtCompletion);
     if (!last && r.retainedAt == null) return false;
@@ -974,17 +974,13 @@ async function ownControls(page, id, rendition, zoom) {
     { ...button('#retouch-list button[aria-label^="Hide "]', 'eye'), tab: 'retouch' },
   ];
   if (id === 'raw.cleanup') return [
-    { ...slider('#raw-speck-threshold'), raw: true, disclosure: true },
-    { ...button('#raw-even-out-specks', 'specks.click'), raw: true, disclosure: true },
-    { ...button('#raw-remove-hot-pixels', 'hot-pixels.click'), raw: true, disclosure: true },
+    { ...slider('#raw-speck-threshold'), raw: true, disclosure: true, applyRaw: true },
+    { ...button('#raw-even-out-specks', 'specks.click'), raw: true, disclosure: true, applyRaw: true },
+    { ...button('#raw-remove-hot-pixels', 'hot-pixels.click'), raw: true, disclosure: true, applyRaw: true },
   ];
   if (id === 'raw.lens') return [
     ...(rendition === 'hdr' && zoom === 'fit' ? [
       { ...button('#apply-raw-settings', 'unchanged.apply'), raw: true, disclosure: true, unchangedRaw: true },
-      ...(process.env.HDR_FINISHER_AUDIT_RAW_APPLY_BASELINE === '1' ? [
-        { ...button('#apply-raw-settings', 'unchanged-full.apply'), raw: true, disclosure: true,
-          unchangedRaw: true, forceRawFull: true },
-      ] : []),
     ] : []),
     { ...button('#lens-distortion', 'distortion.click'), raw: true, disclosure: true, applyRaw: true },
     { ...button('#apply-raw-settings', 'mode-off.apply'), raw: true, disclosure: true, prepLensOff: true },
@@ -1278,17 +1274,9 @@ async function auditModule(page, measure, row, cfg, defaults) {
       for (let i = -warmups; i < count; i++) {
         if (id === 'sdr_match') await restoreGrade(page, bypassed, rendition, zoom);
         const before = d.unchangedRaw ? await signature(page, true) : null;
-        const preflight = '**/api/session/*/raw-apply-reuse';
-        const refuse = route => route.fulfill({ json: { session: null } });
-        if (d.forceRawFull) await page.route(preflight, refuse);
-        try {
-          const measured = await sample(target, d, i < 0);
-          if (d.unchangedRaw && (await signature(page, true) !== before
-            || measured.rawImports !== Number(Boolean(d.forceRawFull)) || measured.retainedPicture === Boolean(d.forceRawFull))) {
-            throw Error(`${target.step} did not keep identical pixels on the expected import route`);
-          }
-        } finally {
-          if (d.forceRawFull) await page.unroute(preflight, refuse);
+        const measured = await sample(target, d, i < 0);
+        if (d.unchangedRaw && (await signature(page, true) !== before || measured.rawImports !== 0 || !measured.retainedPicture)) {
+          throw Error(`${target.step} did not keep the applied picture without importing`);
         }
         await restoreGrade(page, seeded, rendition, zoom);
       }
