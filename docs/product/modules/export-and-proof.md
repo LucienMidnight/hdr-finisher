@@ -39,6 +39,11 @@ a stale Grade render and interrupting GPU delivery. Returning to Grade restores
 normal preview recovery and its foreground GPU priority. The Global HSL and
 local hue-mask delivery checks use the actual Export tab and both pass twice.
 
+December 1 follow-up. Switching to Export immediately drops Grade's priority
+claim, even while an earlier Grade edit is unwinding. Export still counts the
+GPU memory Grade holds. Returning to Grade restores its priority. The rendered
+picture, delivery tolerances and memory ceiling are unchanged.
+
 ## November 23 — Faster CPU Clean Grain AVIF export, real progress, quiet trims
 
 Steve's November 22 Windows batch export (one Canon CR3 cropped to

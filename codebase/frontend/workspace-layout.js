@@ -335,6 +335,10 @@ function activateWorkflowTab(workflow, { focus = false, batch = false } = {}) {
     }
   }
   state.activeWorkflow = next;
+  if (next === "export" && previous !== "export") {
+    // Drop Grade's priority immediately, even if an edit is still unwinding.
+    state.gpuPreview?.reportDeliveryActivity?.(false).catch(() => {});
+  }
   if (next === "grade" && previous !== "grade" && state.session && state.denoise[state.currentView].enabled) {
     debouncePreview(state.currentView);
   }

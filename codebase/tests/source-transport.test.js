@@ -1409,6 +1409,38 @@ test("a live underlayer reports resident scratch without requesting export preem
   assert.equal(preview.ensureIntermediate(canvas, 1600, 900, true, true, true), scratch);
 });
 
+test("switching to Export drops Grade priority while its GPU work is still retiring", async () => {
+  const heartbeats = [];
+  let finishClaim;
+  const Preview = loadPreview(async (url, options) => {
+    assert.equal(url, "/api/delivery/gpu/activity");
+    heartbeats.push(JSON.parse(options.body));
+    if (heartbeats.length === 1) await new Promise(resolve => { finishClaim = resolve; });
+    return { ok: true, json: async () => ({ reserved: 0 }) };
+  });
+  const preview = new Preview({});
+  preview.deliveryClientId = "grade";
+  preview.deliveryActivityTimer = 1;
+  preview.device = createDevice().device;
+  preview.ensureIntermediate({}, 100, 100);
+  preview.activeRenderCount = 1;
+  let exporting = false;
+  preview.deliveryPriorityActive = () => !exporting;
+
+  const claim = preview.acquireForegroundDeliveryBudget();
+  exporting = true;
+  await preview.reportDeliveryActivity();
+  finishClaim();
+
+  assert.equal(await claim, false);
+  assert.equal(await preview.acquireForegroundDeliveryBudget(), false);
+  assert.deepEqual(heartbeats.map(beat => beat.active), [true, false]);
+  assert.ok(heartbeats[1].bytes > 0, "Export still sees the memory occupied by Grade");
+  exporting = false;
+  assert.equal(await preview.acquireForegroundDeliveryBudget(), true);
+  assert.equal(heartbeats.at(-1).active, true);
+});
+
 test("Direct scratch allocation failure releases partial textures and records backoff", () => {
   const Preview = loadPreview(async () => assert.fail("Unexpected source request"));
   const preview = new Preview({});

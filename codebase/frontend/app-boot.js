@@ -69,6 +69,7 @@ async function initializeGpuPreview() {
   state.gpuFailurePolicy = window.HDRRenderFailurePolicy ? new window.HDRRenderFailurePolicy() : null;
   const renderer = state.gpuPreview = new window.HDRWebGPUPreview(els.previewCanvas);
   renderer.observeGradeMemory = true;
+  renderer.deliveryPriorityActive = () => state.activeWorkflow !== "export";
   renderer.unifiedGrainMemory = state.desktopEnvironment?.unifiedMemory;
   window.addEventListener("message", event => {
     if (event.origin === location.origin && event.data?.type === "hdr-memory-pressure") {

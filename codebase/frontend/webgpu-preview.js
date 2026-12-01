@@ -408,26 +408,30 @@
       const budget = this.memoryBudgetBytes(); this.deliveryBudgetBytes = previous;
       const response = await fetch("/api/delivery/gpu/activity", {method:"POST",
         headers:{"Content-Type":"application/json"},body:JSON.stringify({id:this.deliveryClientId,
-          active,bytes:this.resourceMemorySnapshot().resident.totalBytes,budget})});
+          active:active && this.deliveryPriorityActive?.() !== false,
+          bytes:this.resourceMemorySnapshot().resident.totalBytes,budget})});
       if (!response.ok) throw Error("Delivery accounting unavailable");
       const value = await response.json(); this.deliveryBudgetBytes = value.budget;
       this.gpuAllocator?.setBudget(this.memoryBudgetBytes());
       return value;
     }
 
-    async acquireForegroundDeliveryBudget() {
-      if (!this.deliveryActivityTimer) return;
+    async acquireForegroundDeliveryBudget(isCurrent = () => true) {
+      const canClaim = () => isCurrent() && this.deliveryPriorityActive?.() !== false;
+      if (!canClaim()) return false;
+      if (!this.deliveryActivityTimer) return true;
       // Grade wins at the next bounded submission. Wait for the hidden
       // renderer to release its reservation before admitting a new graph.
       this.deliveryWaitingCount = (this.deliveryWaitingCount || 0) + 1;
       try {
-        for (;;) {
+        while (canClaim()) {
           const value = await this.reportDeliveryActivity(true);
-          if (!value.reserved) return;
+          if (!value.reserved) return canClaim();
           await new Promise(resolve => setTimeout(resolve, 20));
         }
       } catch { /* Delivery service unavailable: ordinary Grade admission. */ }
       finally { this.deliveryWaitingCount -= 1; }
+      return canClaim();
     }
 
     /**
@@ -3185,7 +3189,10 @@
       this.activeRenderCount += 1;
       let proxyPin = null;
       try {
-      if (this.deliveryActivityTimer) await this.acquireForegroundDeliveryBudget();
+      if (this.deliveryActivityTimer
+        && !await this.acquireForegroundDeliveryBudget(() => sourceOptions?.isCurrent?.() !== false && !sourceOptions?.signal?.aborted)) {
+        return { rendered: false, refusals: ["superseded-before-admission"] };
+      }
       if (sourceSize) this.maskSourceSize = {sessionId,...sourceSize};
       const serial = (this.renderSerials.get(canvas) || 0) + 1;
       // Read-only reductions do not supersede the visible canvas generation.
@@ -6873,7 +6880,10 @@
       let hslDirectOwner = null;
       let hslOverlayAtlas = null;
       try {
-      if (this.deliveryActivityTimer && !backgroundUnderlayer && !liveScopeProxy) await this.acquireForegroundDeliveryBudget();
+      if (this.deliveryActivityTimer && !backgroundUnderlayer && !liveScopeProxy
+        && !await this.acquireForegroundDeliveryBudget(() => sourceOptions?.isCurrent?.() !== false)) {
+        return refuse("superseded-before-admission");
+      }
       if (this.sessionId !== sessionId) this.resetSession(sessionId);
       if (sourceSize) this.maskSourceSize = {sessionId,...sourceSize};
       const resourceGeneration = this.resourceGeneration;

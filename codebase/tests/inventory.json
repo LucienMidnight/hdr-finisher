@@ -2430,7 +2430,7 @@
       "suite": "node",
       "area": "source",
       "purpose": "in-place repair refresh retains native textures with their new source epoch",
-      "test_count": 58,
+      "test_count": 59,
       "seconds": {
         "windows": 1.238,
         "mac": null
