@@ -12132,10 +12132,10 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Phase 5 exit gate 4: global and local Detail match the CPU reference across tile boundaries. Optional --clarity-bands-only compares Clarity-only GPU-fenced renders and exact preview RGB bytes with and without packed Detail bands. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Phase 5 exit gate 4: global and local Detail match the CPU reference across tile boundaries. Captures retire automatic Grade work first and must exercise both local masks. Optional --clarity-bands-only compares Clarity-only GPU-fenced renders and exact preview RGB bytes with and without packed Detail bands. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
-        "mac": null
+        "mac": 0.112
       },
       "deadlineMinutes": 15,
       "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",

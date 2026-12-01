@@ -177,22 +177,22 @@ async function checkClarityBands(page, edge) {
 
     // Unlike the Direct/Tiled harness, every value here has to be one the
     // document model accepts, because the CPU reference renders the committed
-    // document rather than client-side state. `globalEditDirty` is what makes
-    // syncGlobalEditState actually persist it.
+    // document rather than client-side state. Apply a document edit so the
+    // ordinary preview has the same revision before we take over the viewer.
     await page.evaluate(async (filmStructure) => {
-      state.adjustments.hdr.exposure = 0.6;
-      state.adjustments.hdr.contrast = 0.6;
-      state.adjustments.hdr.saturation = 0.4;
-      Object.assign(state.adjustments.hdr.detail, {
+      const adjustments = structuredClone(state.adjustments);
+      adjustments.hdr.exposure = 0.6;
+      adjustments.hdr.contrast = 0.6;
+      adjustments.hdr.saturation = 0.4;
+      Object.assign(adjustments.hdr.detail, {
         texture_amount: 45, clarity_amount: -20, clarity_radius_percent: 1.3,
         sharpen_amount: 60, sharpen_radius_px: 1.2, sharpen_threshold: 15,
       });
       if (filmStructure) {
-        Object.assign(state.adjustments.hdr.film_look, { film_resolution: 0, grain_film_format: "super8" });
-        Object.assign(state.adjustments.hdr.detail, { softness: 80, microcontrast: -50 });
+        Object.assign(adjustments.hdr.film_look, { film_resolution: 0, grain_film_format: "super8" });
+        Object.assign(adjustments.hdr.detail, { softness: 80, microcontrast: -50 });
       }
-      state.globalEditDirty = true;
-      await syncGlobalEditState();
+      if (!await queueEditCommand("set_global_adjustments", { adjustments })) throw new Error("Could not commit global Detail");
     }, filmStructure);
     await settle();
 
@@ -232,20 +232,24 @@ async function checkClarityBands(page, edge) {
 
     const captureAgainstReference = async (mode, tileSize) => {
       const info = await page.evaluate(async ({ mode, tileSize }) => {
-        // Stop the app's own preview work first: a queued settled pass would
-        // present at the display tier and replace this frame.
+        // This disposable viewer is now driven by explicit captures. Retire
+        // automatic work before waiting for the device, including timers that
+        // can look idle at first and supersede a capture during mask loading.
+        stopPreviewWatchdog();
+        suspendGradeInstruments();
+        clearPreviewCapacityRecovery();
+        window.clearTimeout(state.zoomRefinementTimer);
+        state.zoomRefinementTimer = 0;
+        for (const lane of ["hdr", "sdr"]) state.renderCoordinator.cancelLane(lane, "detail-parity-capture");
         const deadline = performance.now() + 30000;
         while (state.gpuDraftInFlight || state.previewScheduler?.frameInFlight
-          || state.gpuScopeRequestInFlight || state.scopeRequestInFlight
-          || state.pendingGpuScopeRequest || state.pendingScopeRequest
-          || pendingHighlightAnchors.size || exactHighlightAnchorInflight.size) {
+          || state.previewScheduler?.settleInFlight || state.previewScheduler?.scopeInFlight
+          || state.gpuPreview.resourceRenderCount || state.gpuPreview.activeScopeCount
+          || state.gpuPreview.maskRequestCoordinator?.active
+          || state.gpuPreview.backgroundMaskRequestCoordinator?.active) {
           if (performance.now() > deadline) throw new Error("Automatic setup work did not settle before seam capture");
           await new Promise((resolve) => setTimeout(resolve, 20));
         }
-        state.previewScheduler?.cancel();
-        window.clearTimeout(state.refreshTimer);
-        state.renderCoordinator.cancelCatchUp(state.currentView);
-        state.renderCoordinator.cancelPan(state.currentView);
         const longEdge = previewTargetLongEdge();
         const result = mode === "tiled"
           ? await window.HDRFinisherPerformance.renderTiledTier(longEdge, { tileSize })
@@ -255,6 +259,7 @@ async function checkClarityBands(page, edge) {
             error: `${mode} render failed`,
             refusals: result?.refusals || null,
             lastRenderRefusal: state.gpuPreview?.lastRenderRefusal || null,
+            maskRequests: state.gpuPreview.maskRequestCoordinator?.snapshot(),
           };
         }
         await state.gpuPreview.device.queue.onSubmittedWorkDone();
@@ -270,8 +275,14 @@ async function checkClarityBands(page, edge) {
           dataUrl: canvas.toDataURL("image/png"),
           metrics: result.metrics || null,
         };
-      }, { mode, tileSize });
+      }, { mode, tileSize }).finally(() => page.evaluate(() => installPreviewWatchdog()));
       if (info.error) throw new Error(JSON.stringify(info));
+      if (mode === "tiled") {
+        const { foregroundTiles, maskTilesRequested } = info.metrics || {};
+        if (!(foregroundTiles > 0) || maskTilesRequested !== committed.locals * foregroundTiles) {
+          throw new Error(`Tiled Detail capture did not exercise both local masks: ${JSON.stringify({ tileSize, foregroundTiles, maskTilesRequested })}`);
+        }
+      }
 
       const analysis = await page.evaluate(async ({ dataUrl, tileSize }) => {
         const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
@@ -412,11 +423,11 @@ async function checkClarityBands(page, edge) {
     // reads as though Detail disagrees badly with the CPU, when almost all of
     // it is a baseline difference that is already present on a neutral grade.
     await page.evaluate(async () => {
-      Object.assign(state.adjustments.hdr.detail, {
+      const adjustments = structuredClone(state.adjustments);
+      Object.assign(adjustments.hdr.detail, {
         texture_amount: 0, clarity_amount: 0, sharpen_amount: 0,
       });
-      state.globalEditDirty = true;
-      await syncGlobalEditState();
+      if (!await queueEditCommand("set_global_adjustments", { adjustments })) throw new Error("Could not neutralize global Detail");
     });
     await settle();
     const neutralReference = await page.evaluate(async () => {
