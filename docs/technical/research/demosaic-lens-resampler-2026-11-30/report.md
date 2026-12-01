@@ -1,6 +1,10 @@
 # Demosaicing, Lens Correction Resampling, and Grid-Worm Artifacts — Research Report (November 30, 2026)
 
-**Status:** Phase 0 complete; **Phase 1 implemented and verified on PC and MacBook Neo** (November 30, 2026 — Steve approved shipping **Keys `a = -0.75` + signed central 2×2 local min/max clamp + no-TCA RGB weight reuse (`M1-10`)** across Grade CPU, Micro Grain CPU, Library CPU bands, and Library WebGPU). MacBook Neo `lens_correction.dylib` rebuilt via `./codebase/tools/setup.sh`, fast suites + Library GPU parity + quick Library Single passed, and separate MacBook Neo timings recorded in `docs/technical/performance-table.md`. Ready for Steve's in-app inspection and any optional longer/release checks before deciding on Phase 2 (signed Bayer RCD trial).
+**Status:** **Complete (December 1, 2026).**
+- **Phase 1 (shipped):** Keys `a = -0.75` + signed central 2×2 local min/max clamp + no-TCA RGB weight reuse (`M1-10`) across Grade CPU, Micro Grain CPU, Library CPU bands, and Library WebGPU (`f533115e`, MacBook Neo rebuild/baselines `44f23a49`).
+- **Phase 1b (shipped):** Post-vignette, pre-TCA brightness + colour noise-floor fix across Grade WebGPU, CPU fallback, Library, Export, and Proof (`f7f94667`), visually verified by Steve at ISO 10,000.
+- **Phase 2 (decided — keep Signed AHD):** Read-only 3-way Bayer demosaic trial (**Signed AHD vs. Signed RCD vs. Signed LMMSE**) completed on MacBook Neo; Steve approved **keeping Signed AHD as the default** (LMMSE ruled out; Signed RCD kept documented as a future speed/optional-mode note only).
+- **Merged with MacBook Neo performance sprint** (`3f9cbce7`, including Steve's December 1 Grade pan-hold removal `9dcd5035`). Ready for Steve's combined in-app test before final MacBook Neo GPU/timing verification.
 **Audit team:** Four parallel Codex `gpt-6.2-sol` (high) research audits synthesized by Gemini 4 Neon:
 1. Demosaic codebase & prior internal research audit
 2. Lens correction & grid-artifact root-cause audit
@@ -144,3 +148,61 @@ Diagonal detail tested at `0.35 cycles/pixel` on each axis (whole/whole → half
 ### Phase 3 — Fuji X-Trans Signed Shadows & Pipeline Order *(Decision After Phases 1–2)*
 - **Fuji X-Trans:** Phase 1 immediately fixes lens-grid artifacts on Fuji RAWs. If Steve wants Bayer-equivalent below-black shadow accuracy on Fuji for v1 (or v1.1), prototype a **signed C port of Markesteijn** (comparing signed 1-pass vs 3-pass against current unsigned LibRaw 3-pass, before and after Denoise).
 - **Denoise-before-Lensfun ordering:** Only pursue if Phase 1 still leaves objectionable corner-noise inconsistency from vignetting or warp-before-denoise coupling, since it requires reworking Grade's developed-scene cache boundaries.
+
+---
+
+## 6. Phase 1b (TCA Noise Floor) & Phase 2 (Bayer Demosaic Trial) — December 1, 2026
+
+### 6.1 Phase 1b — Why TCA Triggered Clean Grain Worms, Blue Rings & Blue Smudges (`f7f94667`)
+In-app testing by Steve on an ISO 10,000 Sony portrait (`DSC05622.ARW`, Clean Grain 50%, 500% crop at optical centre) showed that **Phase 1 Keys 2×2 fixed Distortion alone** (Distortion-only matched Lens-Off, and Vignetting-only matched Lens-Off), while turning **Lateral Chromatic Aberration (TCA)** on alone still produced a carpet of centre luminance worms, a near-corner blue ring, and a centre blue smudge.
+
+- **Measured root cause (not extra raw noise):**
+  - Before Denoise, TCA actually *reduced* finest-band luminance RMS slightly on `DSC05622.ARW` (`5.63 / 4.57 / 2.77` → `5.34 / 3.75 / 1.82` ×10⁻³ at centre / mid / corner). Running TCA in Camera RGB instead of ACEScg did **not** fix the worms (`1.03 / 3.58` vs `0.93 / 3.39` ×10⁻³) and increased Olympus corner noise (`3.19 → 5.21`).
+  - Instead, Lensfun's TCA pass (and automatic framing scale) softens high frequencies more strongly away from the optical centre, so **35.5% of outer blocks** passed Clean Grain's flat-block cut vs. **10.5% of inner blocks**. Clean Grain's noise fit (`a`, `b`) fell **3.1× / 4.7×** on `DSC05622` (**3.1× / 3.6×** on `_DSC7970`), dropping effective **Band 0 brightness variance to 51–54%** of Lens-Off while the optical centre remained near full noise strength (leaving **4.7× more** fine residual noise after Clean Grain 50%).
+  - Simultaneously, the skewed fine-to-medium chroma ratio caused `denoise_adaptive.py` to under-predict **coarse Chroma Bands 2–4** (down to **40–57%** of true power), letting 8–32 px blue rings and blue smudges slip past Clean Grain 50% even when Band 0 brightness alone was floored.
+- **Shipping fix (`f7f94667`):**
+  - Only when Lensfun actually remaps a RAW for **TCA**, HDR Finisher captures a lightweight post-vignetting, pre-warp brightness and colour noise reference right before `correct_frame` and applies a monotonic per-band floor (`max` in the uncollapsed pre-warp basis, without double-counting or lowering any band below the post-warp estimate) across **Grade WebGPU, Grade CPU fallback, Library, Export, and Proof**. Authored SDR bases keep their own measurement, non-TCA / non-RAW paths are untouched, and unfloored TCA caches are invalidated.
+- **Verification (6 RAWs, 22 locations, 340 tiles, CPU 8×8 and simulated Grade 4×4; review in `codebase/output/review/tca-denoise/index.html`):**
+  - `DSC05622.ARW` (ISO 10,000): marked corner coarse colour noise dropped **44–48%** (blue ring gone), optical-centre fine brightness noise dropped **89–95%** (worms and blue smudge gone), deep-shadow mean changed **< 1%**, no edge halos.
+  - `DSC00786.ARW` (ISO 12,800) & `_DSC7970.ARW` (ISO 6,400): centre/mid worms and corner flecks reduced with no corner texture loss.
+  - `PC131157.ORF` (strongly vignetted Olympus wide-angle): corner stayed natural (`≤ 0.16%` brightness shift, no over-smoothing).
+  - `DSCF6495.RAF` (Fuji X-Trans 18 mm manual): reduced colour speckling, no new pattern or halo.
+  - `DSC04375.ARW` (ISO 100 fine detail): petal veins, insect, pollen, and edges preserved (`max mean ΔE00 0.39`).
+  - Visually confirmed in-app by Steve on ISO 10,000 (`DSC05622`) with Auto D+T+V + Clean Grain 50%.
+
+### 6.2 Phase 2 — 3-Way Signed Bayer Demosaic Trial (`Signed AHD` vs. `Signed RCD` vs. `Signed LMMSE`)
+**Decision (Steve, December 1, 2026): Keep Signed AHD as the shipping Bayer default.** Rule out Signed LMMSE for shipping; keep Signed RCD documented here only as a future speed or optional-mode reference.
+
+All three demosaicers were fed the **exact same pre-demosaic signed Bayer mosaic** (hot-pixel removal + Even Out Harsh Specks `×2.0` + Opposed Color highlight reconstruction) and sent through the shipping **Keys 2×2 Lensfun + post-vignette pre-TCA brightness & colour noise floor** pipeline across **18 native crops from 6 curated Bayer RAWs** at Denoise Off, Clean Grain 50% (plus Luminance 63% on `DSC05622`), and Clean Grain 60%. Review outputs: `codebase/output/review/demosaic-phase2/index.html` and `summary-check.png`.
+
+#### MacBook Neo Full-Frame CPU Demosaic Speed & Peak Process Memory
+Medians of 3 full-frame runs after 1 warm-up (demosaic stage only; excludes RAW decode, Lensfun, Denoise, and display; peak MiB includes prepared mosaic + RGB output). AHD and RCD used 6 workers; LMMSE used the existing scalar RawTherapee adapter (`codebase/tools/denoise_eval/candidates/lmmse_demosaic.py`).
+
+| Bayer frame | Signed AHD (shipping) | Signed RCD (6-worker C prototype) | Signed LMMSE (scalar adapter) |
+|---|---:|---:|---:|
+| 18.02 MP · `IMG_0790.CR2` | 0.310 s / 613 MiB | **0.116 s / 606 MiB** (`2.7×` faster) | 4.723 s / 700 MiB (`15.2×` slower) |
+| 24.22 MP · `IMG_7723.CR3` | 0.577 s / 676 MiB | **0.149 s / 638 MiB** (`3.9×` faster) | 6.236 s / 851 MiB (`10.8×` slower) |
+| 42.39 MP · `DSC05622.ARW` | 0.942 s / 1,056 MiB | **0.300 s / 1,023 MiB** (`3.1×` faster) | 11.303 s / 1,418 MiB (`12.0×` slower) |
+
+#### Synthetic Signed Correctness (Signed RCD Prototype)
+- Passed all four Bayer CFA layouts with zero black-level bias (max `|mean| = 9.41 × 10⁻⁶` on zero-mean Gaussian noise at `σ = 0.001`), exact `> 1.0` HDR reproduction (`1.25 / 1.60 / 1.90`), bit-identical strip seams (24- vs 40-row strips), and finite bounded impulse response (zero effect beyond 10 px).
+- The widened LMMSE guard handled Opposed Color samples up to `2.255×` white without clipping input, though constant-HDR tests still showed overshoot in interpolated channels at the physical sensor border.
+
+#### Quantitative & Visual Comparison Across Crops (With Keys 2×2 + TCA Floor + Clean Grain)
+
+| Check | Signed AHD | Signed RCD | Signed LMMSE |
+|---|---:|---:|---:|
+| ISO 10,000 wall grain directionality (`DSC05622`), Off → 50% → 60% | `0.031 → 0.002 → 0.002` | `0.012 → 0.002 → 0.004` | `0.003 → 0.007 → 0.008` |
+| ISO 12,800 body compact 2×2 sites (`DSC00786`), Off → 50% → 60% | `752 → 0 → 0` | `634 → 0 → 0` | `458 → 0 → 0` |
+| ISO 6,400 shirt compact 2×2 sites (`_DSC7970`), Off → 50% → 60% | `782 → 0 → 0` | `736 → 0 → 0` | `459 → 0 → 0` |
+| Canon flame-shadow dark tails (`IMG_0790`), 50% / 60% | `3.68% / 2.92%` | **`1.01% / 0.29%`** | `1.86% /` **`0.25%`** |
+| Sony lit-sign dark tails (`2025_0730_1331_3`), 50% / 60% | **`1.87% / 1.28%`** | `3.24% / 1.80%` | `3.68% / 1.58%` |
+| ISO 100 finest detail at 60% (`DSC04375`), vein / pollen RMS ×1,000 | `0.843 / 0.949` | `0.891 / 0.897` | `0.844 / 0.909` |
+| Neutral chart false-colour RMS ×1,000, Off → 60% | `1.702 → 0.390` | `1.425 → 1.164` | **`0.070 → 0.064`** |
+| Neutral chart fine-detail amplitude at 60% (% of truth) | `20.5%` | **`22.3%`** | `7.4%` |
+
+#### Visual Conclusions & Why Signed AHD Remains the Default
+1. **Signed AHD pairs best with Clean Grain overall:** Once Phase 1 (Keys 2×2) and Phase 1b (pre-TCA brightness & colour floor) are active, Clean Grain 50% and 60% eliminate almost all visual difference on ISO 10,000 walls/corners/eyes (`DSC05622`), ISO 6,400 shirt/eye (`_DSC7970`), and ISO 100 detail (`DSC04375`). AHD stays neutral in colour, avoids blue/cyan edge ringing, and produces a predictable noise floor that lets fewer isolated specks survive Denoise.
+2. **Why Signed LMMSE is ruled out:** While LMMSE produces smaller, finer raw grain before Denoise (visibly cleaner on `2025_0730_1331_3` raw lettering), that quieter background causes Clean Grain to measure a lower noise floor so **more isolated sharp specks poke through Denoise** (visible in `IMG_0790` shadow 50% and `DSC00786` body 50%). LMMSE also introduces **blue/cyan/magenta ringing along high-contrast dark edges** (`DSC00786` menu 50%) and greenish-cyan blotchiness on flat grey (`DSC00786` flat 50%), loses the most fine chart detail at 60% (`7.4%` vs `20.5%` AHD / `22.3%` RCD), and runs **10.8–15.3× slower** (`11.30 s` at 42 MP) with higher peak RAM (`1,418 MiB`).
+3. **Why Signed RCD is kept only as a future note (not shipped now):** Visually after Clean Grain 50–60%, RCD is essentially a **draw** with AHD: RCD looks noticeably cleaner in `IMG_0790`'s deep shadow and flame edge, whereas AHD looks cleaner on `DSC00786`'s ISO 12,800 camera body (RCD left **+38%** more fine residual luma grain at 50%), `DSC00786` flat grey (two tiny specks on RCD), and `2025_0730_1331_3`'s lit sign edge. Although RCD ran **2.7–3.9× faster** at the isolated CPU demosaic step (~0.64 s saved at 42 MP), shipping it would require building and qualifying matching CPU, Library WebGPU, and Micro Grain WGSL implementations to avoid route divergence, for only ~10–15% off a cold 42 MP RAW open and no clear visual gain after Clean Grain.
+4. **Criteria to revisit in the future:** Revisit Signed RCD only if a future performance pass specifically targets cold RAW open latency and ~0.64 s at 42 MP justifies full CPU + WebGPU + Micro Grain parity work (or if an optional demosaic selector is ever added). Do not revisit LMMSE unless a fast, multi-threaded, low-ringing variant resolves both the 11–15× slowdown and the Clean Grain speck-survival trade-off. Remaining tiny 2×2 specks and Clean Grain default strength (e.g. 60%) are better addressed directly in Denoise / RAW speck cleanup rather than by changing demosaicers.
