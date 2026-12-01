@@ -6,6 +6,10 @@ separate baselines and are never compared with each other.
 
 First run: [sprint brief, November 28, 2026](../briefs/sprint-cleanup-audit-2026-11-28.md).
 
+The [December 2 MacBook Neo audit](2026-12-02-mac-interactivity-audit.md)
+ranks live Grade drags with spatial HSL and Local Detail active, then breaks
+down 42 MP RAW open. It is a separate stress baseline, not a module ON/OFF sweep.
+
 ## Running an audit again
 
 1. Code review: hand each reviewer the same area split (R1–R5, M1–M6 in the

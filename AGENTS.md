@@ -540,6 +540,8 @@ module PRD for the area you touch, then `docs/technical/code-map.md`.
 
 ### Technical (how it works)
 
+- `docs/technical/audits/2026-12-02-mac-interactivity-audit.md`: ranked Grade
+  and RAW-open timings, native tile findings and next steps for the MacBook Neo.
 - `docs/technical/audits/2026-11-28-mac/repo-organisation.md`: what is
   already well organised, what was tidied and what was left for later.
 

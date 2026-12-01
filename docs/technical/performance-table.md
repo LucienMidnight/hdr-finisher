@@ -1,3 +1,39 @@
+## December 2, 2026 — RAW open and live Grade (MacBook Neo)
+
+MacBook Neo, Apple A18 Pro, 8 GB unified memory, 4 GB app ceiling. Locked
+disposable Electron at 1408 × 794 points, 2× DPR. Two timed fresh backend
+opens per photo and variant, paired in alternating order with warm filesystem
+caches. Both RAW cleanups, Opposed Colour, Signed AHD and automatic Lensfun.
+Before uses the serial speck cleanup from `ad319bee`. After is this revision.
+Numbers in each timing range are the observed minimum and maximum.
+
+| Action | Before | After |
+| --- | ---: | ---: |
+| `DSC00264.ARW` open → first Grade picture | 7.877–8.322 s | 7.646–7.773 s |
+| `DSC00264.ARW` speck cleanup | 1.757–1.985 s | 1.377–1.413 s |
+| `DSC05622.ARW` open → first Grade picture | 7.518–7.581 s | 6.913–7.045 s |
+| `DSC05622.ARW` speck cleanup | 2.160–2.171 s | 1.530–1.540 s |
+| Peak sampled whole-app physical footprint, timed RAW opens | 1.411–1.703 GB | 1.191–1.379 GB |
+
+First picture was 0.23–0.67 s sooner in all four pairs (median paired
+reduction 6.5%). Complete developed float32 image bytes and source analysis
+matched exactly on both RAWs in separate hash runs. The extra phase scratch
+is bounded to two phases of one strip. The lower measured peaks are not a
+claim that scheduling two phases inherently uses less memory.
+
+The exact Scopes candidate was **not kept**. Fit Histogram payloads took
+8.60 → 5.35 ms but a live Exposure drag stayed at 16.06 → 16.13 pictures/s
+and 82.7 → 82.5 ms to first picture. At 100% settle was 3.152 → 3.123 s.
+The [ranked Grade and RAW audit](audits/2026-12-02-mac-interactivity-audit.md)
+separates these from the 74% stress-stack stall and documents the remaining
+work. No preview or scope code changed.
+
+The locked ordinary heavy-zoom check passed through Fit and 30–100%
+(including 74%) with zero blank, lone-patch or stale zoom samples and a
+3.427 GB sampled app peak. The separate augmented HSL/Local stress recipe
+briefly reached 4.154 GB at 74% after RAW had already opened. That recipe
+is not qualified at 4 GB and remains open in the audit.
+
 ## December 1, 2026 — Clean Grain Fit and Grade frame pacing (MacBook Neo)
 
 Apple A18 Pro, 8 GB unified memory, 4 GB app ceiling, 2 GiB preview budget.

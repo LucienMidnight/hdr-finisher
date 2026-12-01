@@ -1,3 +1,12 @@
+### December 2, 2026: faster Grade RAW speck cleanup
+
+Independent Bayer phases now run two at a time where full-session RAW
+preparation already uses the shared import workers. The original row strips,
+cross-colour light protection and rounding are unchanged. On the MacBook Neo
+four paired opens of two 42 MP Sony RAWs put the first Grade picture on screen
+0.23–0.67 s sooner. Both full developed sources and their analysis matched
+exactly. [MacBook Neo audit and paired timing](../../technical/audits/2026-12-02-mac-interactivity-audit.md).
+
 ### December 1, 2026: apply RAW development settings together
 
 The **Raw development** group puts both Pixel cleanup toggles, **Speck

@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from hdr_finisher import raw_pixel_cleanup as hot, raw_speck_cleanup as specks
+from hdr_finisher.import_bands import grade_import_bands
 from hdr_finisher.models import RawImportSettings
 from test_raw_pixel_cleanup import config, metadata
 
@@ -70,9 +71,13 @@ def test_strip_seams_equal_whole_sensor_with_component_and_mad_context(shape):
     changed = expected != normalized
     encoded = original.copy()
     encoded[changed] = np.clip(np.rint(expected[changed].astype(float) * 12000 + 1000), 0, 65535).astype(np.uint16)
-    count = specks.apply(sensor, settings)
-    np.testing.assert_array_equal(sensor, encoded)
-    assert count == np.count_nonzero(original != encoded)
+
+    for parallel in (False, True):
+        actual = original.copy()
+        with grade_import_bands(enabled=parallel):
+            count = specks.apply(actual, settings)
+        np.testing.assert_array_equal(actual, encoded)
+        assert count == np.count_nonzero(original != encoded)
 
 
 @pytest.mark.parametrize('hot_enabled', [False, True])

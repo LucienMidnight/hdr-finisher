@@ -1,0 +1,308 @@
+# December 2, 2026 — MacBook Neo Grade responsiveness and RAW open
+
+**Start with native Clean Grain reuse.** At 74% the stress grade drew no new
+picture during any measured drag and took 17–23 seconds after release to
+settle. A traced Exposure edit spent 8.0 seconds preparing the visible
+denoised region on the CPU, then 8.5 seconds in the foreground tile-render
+window. At Fit, most controls kept drawing 14–18 pictures a second. The
+one large Fit wait was a Clean Grain Amount change, which took 7.1 seconds
+to settle even though it drew during the drag.
+
+The shipped change is separate. Opening two 42 MP Sony RAWs got to the
+first Grade picture 0.23–0.67 seconds sooner in four paired trials, with
+byte-identical developed source pixels.
+
+## Live Grade, ranked by time to settle
+
+MacBook Neo, Apple A18 Pro, 6 cores, 8 GB unified memory, 4,000,000,000-byte
+app ceiling. Locked disposable Electron at 1408 × 794 points and 2× DPR.
+The GPU preview budget remained 2 GiB. The source was the curated
+`DSC00264.ARW` (5320 × 7968 after orientation). Baseline is `ad319bee`.
+The supplemental single-gesture rows used the same Grade and Scopes
+code and the pixel-identical faster RAW preparation.
+
+The [heavy HDR grade](2026-11-29-pc/heavy-grade.json) was augmented with
+Global Red HSL Saturation +35, a hue range centred at 80° (95° width, 22°
+softness) and 16 px Edge Feather. A linear gradient Local ran from (0.25,
+0.35) to (0.75, 0.65) with fan 0.25, exposure +0.2, HSL saturation +30 in a
+120° range centred at 80°, Clarity 35 at 0.25% radius, and Sharpen 30. Film
+included Portra 400, Black Pro-Mist, Grain and Halation. Clean Grain started at 70%.
+Highlight Compression was bypassed except for the Peak Fit probes.
+Histogram was open except for the collapsed-dock row, which also enlarged
+the viewport. Fit processed an 858 px long edge with the dock open.
+
+Rows measure the whole stack while dragging a control, **not** that
+module's isolated shader cost. First is first changed GPU presentation
+after input, observed after GPU completion and an animation callback.
+Settle is release to the final exact presentation. Gap is the median
+interval between changed pictures during each drag. The table uses
+per-gesture medians across the indicated number of trusted pointer drags,
+nominally 2.1 s each. At native zoom some pointer calls stalled longer.
+Zero pictures/s means no changed picture arrived before release, not a
+blank screen. Use 5% as ordinary timing noise and treat single runs as
+diagnostic. A slower time on one control can reflect cache state rather
+than the control itself.
+
+### Fit
+
+| Rank | Control or condition | n | First (ms) | Pictures/s | Gap (ms) | Settle (ms) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | Clean Grain Amount | 2 | 150.2 | 11.86 | 78.8 | 7137.2 |
+| 2 | Exposure, Peak Fit on | 2 | 186.5 | 15.06 | 59.4 | 479.0 |
+| 3 | Local mask fan | 2 | 237.1 | 15.67 | 57.7 | 116.5 |
+| 4 | Exposure, Peak Fit off matched | 1 | 283.8 | 13.62 | 59.8 | 82.8 |
+| 5 | HSL saturation, feather off | 2 | 271.3 | 14.78 | 59.6 | 80.5 |
+| 6 | Local Clarity | 2 | 287.9 | 14.87 | 57.8 | 77.2 |
+| 7 | HSL edge feather | 2 | 298.0 | 14.24 | 59.3 | 75.6 |
+| 8 | Film Print Contrast | 1 | 246.7 | 15.71 | 55.2 | 71.3 |
+| 9 | Film Black Pro-Mist | 1 | 287.1 | 16.57 | 53.7 | 59.7 |
+| 10 | Clarity | 2 | 285.3 | 14.94 | 59.1 | 58.4 |
+| 11 | Exposure, scopes collapsed | 2 | 307.8 | 14.00 | 61.8 | 58.2 |
+| 12 | Local HSL | 2 | 301.3 | 14.10 | 60.8 | 56.2 |
+| 13 | Exposure | 2 | 269.2 | 16.39 | 52.1 | 51.8 |
+| 14 | Sharpen | 2 | 192.6 | 11.65 | 59.7 | 50.0 |
+| 15 | HSL saturation, feather 16 px | 2 | 282.5 | 14.90 | 57.4 | 48.9 |
+| 16 | Film Grain | 2 | 161.0 | 18.43 | 50.8 | 39.7 |
+| 17 | Film Halation | 2 | 261.0 | 17.35 | 54.1 | 39.4 |
+| 18 | Peak Fit Detail | 2 | 171.2 | 17.22 | 51.3 | 27.3 |
+
+### 74%
+
+| Rank | Control or condition | n | First (ms) | Pictures/s | Gap (ms) | Settle (ms) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | Film Halation | 2 | 23831.7 | 0.00 | — | 21703.0 |
+| 2 | Clean Grain Amount | 2 | 23672.4 | 0.00 | — | 21557.3 |
+| 3 | HSL edge feather | 2 | 23296.7 | 0.00 | — | 21098.3 |
+| 4 | Exposure, Peak Fit off matched | 1 | 23171.3 | 0.00 | — | 21053.3 |
+| 5 | HSL saturation, feather 16 px | 2 | 22658.8 | 0.00 | — | 20525.3 |
+| 6 | Exposure | 2 | 22589.2 | 0.00 | — | 20440.6 |
+| 7 | Film Black Pro-Mist | 1 | 20787.4 | 0.00 | — | 18646.5 |
+| 8 | HSL saturation, feather off | 2 | 20573.3 | 0.00 | — | 18452.7 |
+| 9 | Local Clarity | 2 | 20350.3 | 0.00 | — | 18237.0 |
+| 10 | Film Print Contrast | 1 | 20263.9 | 0.00 | — | 18146.8 |
+| 11 | Clarity | 2 | 19822.6 | 0.00 | — | 17698.4 |
+| 12 | Film Grain | 2 | 19777.5 | 0.00 | — | 17693.5 |
+| 13 | Local mask fan | 2 | 19721.3 | 0.00 | — | 17617.9 |
+| 14 | Sharpen | 2 | 19097.1 | 0.00 | — | 17425.9 |
+| 15 | Local HSL | 1 | 19171.6 | 0.00 | — | 17037.9 |
+
+### 100%
+
+| Rank | Control or condition | n | First (ms) | Pictures/s | Gap (ms) | Settle (ms) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | HSL saturation, feather 16 px | 2 | 10873.7 | 0.00 | — | 7556.5 |
+| 2 | Clean Grain Amount | 1 | 1168.4 | 0.23 | — | 6748.6 |
+| 3 | HSL edge feather | 1 | 5603.1 | 0.00 | — | 3398.3 |
+| 4 | Film Black Pro-Mist | 1 | 887.9 | 0.82 | 680.1 | 3218.2 |
+| 5 | Exposure | 2 | 1344.5 | 0.39 | — | 3180.0 |
+| 6 | Clarity | 2 | 1073.5 | 0.62 | 808.7 | 3128.0 |
+| 7 | Exposure, Peak Fit off matched | 1 | 1312.3 | 0.40 | — | 3120.7 |
+| 8 | HSL saturation, feather off | 1 | 6171.8 | 0.00 | — | 3068.9 |
+| 9 | Local mask fan | 1 | 819.1 | 0.91 | 700.1 | 2899.0 |
+| 10 | Local Clarity | 1 | 833.2 | 0.90 | 708.8 | 2852.7 |
+| 11 | Sharpen | 2 | 905.5 | 0.81 | 928.8 | 1744.5 |
+| 12 | Film Halation | 1 | 835.9 | 0.94 | 1282.4 | 890.7 |
+| 13 | Film Grain | 1 | 765.2 | 0.91 | 701.3 | 659.3 |
+| 14 | Film Print Contrast | 1 | 716.0 | 1.43 | 685.5 | 658.4 |
+
+Peak Fit on and the collapsed dock did not settle at 74% within the
+observation window. Those conditions were not qualified at 100% either.
+The 100% Local HSL input did not register, so there is no timing for it.
+Several 100% rows are single samples. The Feather-on saturation repeats
+settled in 3.37 and 11.74 s, so the ranking there is diagnostic.
+
+### Where native redraw spends its time
+
+At 74%, the baseline Exposure redraw worked on **32 foreground tiles**.
+Each 512 × 512 output tile could require a 560 px border on each side
+(1632 × 1632 input). The renderer reported 84.9 million processing pixel
+visits and 105.3 million HSL selection pixel visits, not distinct pixels.
+One redraw had 43 Denoise resolves, one hit, zero native Denoise cores
+and zero hits on either the global or Local Detail cache. Its 64 misses
+produced 128 Detail analysis passes. Turning off HSL Feather shortened
+the 74% saturation settle from 20.53 to 18.45 s, but still drew nothing
+during the drag. The slower native route is not a GPU memory allowance
+to raise. Its full graph was estimated at 7.2–7.9 GB of logical resources
+against the 2 GiB preview budget in the separate trace, hence the tiled route.
+
+At 100%, the visible rectangle was smaller. The first warm Exposure example
+needed 18 foreground tiles with 70 cached native Denoise cores and no
+resolves. It still had 36 combined Detail cache misses and 72 analysis
+passes. Scope work did not explain this stall. The ordinary heavy fixture
+has neutral HSL and no Local. Its separate baseline Exposure drags drew
+2.0 pictures/s at 74% and 2.7 at 100%, so passing that driver does not
+clear the larger stress stack.
+
+The following process costs come from separate probes. They are ranked
+within comparable clocks only and should not be added across clocks.
+
+| Rank in 74% wall trace | Process | Observed time | What the clock includes |
+| ---: | --- | ---: | --- |
+| 1 | Foreground tile rendering window | 8546 ms | 18-tile presentation in the profiled 74% Exposure edit, including waits and overlapping work. The same trace also logged 32 requested/analysis tiles and 128 Detail analysis passes. |
+| 2 | Visible Clean Grain region preparation | 7997 ms | CPU route for a 4192 × 2656 region in that edit. Starts after input has finished. Tile uploads and repeated spatial work follow. |
+| 3 | Settled scope readback and unpack | 79.2 ms | Separate readback after presentation. Includes 73.6 ms waiting on the GPU and 5.6 ms unpacking. |
+| 4 | Denoise model handoff after release | 11.2 ms | Warm model in that edit. Not representative of a cold calibration. |
+
+The separate cold Clean Grain enable at Fit took 7275 ms. Whole-photo
+calibration was 1227 ms and reduced-picture generation took 5847 ms.
+For warm Fit Exposure in the baseline matrix, median direct GPU render
+was 35.1 ms, Histogram payload construction 7.0 ms and direct CPU
+encode/submit 0.4 ms. HSL panel updates during HSL drags were about 2 ms
+at Fit and 3–4 ms at 74%. CPU encoding and Scopes are not the large waits.
+
+The shader timestamp probe below ranks **non-overlapping GPU timestamp
+advances** for the submitted passes over one Exposure gesture per zoom.
+Per-pass end timestamps overlap on Metal, so an interval is only counted
+from the later of the last seen end or this pass's start. This is trace
+attribution, not exclusive shader time or the whole gesture. It omits the
+CPU region preparation window and idle gaps. Do not add it to the wall table.
+
+| Fit rank | Pass group | Fit (ms) | 74% rank | 74% (ms) |
+| ---: | --- | ---: | ---: | ---: |
+| 1 | Finish and presentation | 646.3 | 4 | 690.6 |
+| 2 | Black Pro-Mist | 187.0 | 5 | 130.7 |
+| 3 | HSL selection and Feather | 156.6 | 1 | 1133.5 |
+| 4 | Global Detail and Clarity map | 99.6 | 3 | 778.8 |
+| 5 | Local candidate, mask and Detail | 51.3 | 2 | 812.8 |
+| 6 | Film spatial effects and Halation | 32.4 | 9 | 18.0 |
+| 7 | Base grading | 14.4 | 6 | 53.8 |
+| 8 | Film response and scan | 11.9 | 7 | 50.3 |
+| 9 | Denoise tile apply | 11.3 | 10 | 12.4 |
+| 10 | Scope and peak passes | 4.1 | 8 | 48.8 |
+
+## RAW open, ranked by the baseline stage median
+
+New RAW open used both cleanup toggles at the default speck threshold of
+2.5, Opposed Colour highlight reconstruction, Signed AHD and automatic
+Lensfun. LibRaw unpack was
+timed directly, not inferred from a progress label. Two timed fresh
+Electron/backend sessions per variant and photo in alternating order,
+using the same file bytes and warm filesystem caches. The ranked stages
+below are for the rotated `DSC00264.ARW`, including distortion and TCA
+but no Lensfun vignetting table. Clean Grain is off on a new RAW.
+
+Backend stage ranges are milliseconds. Source indexing includes render
+cache preparation (342–382 ms before) and the remaining source fingerprint
+and file-backed session work. Lens coordinates are the scheduling phase
+marker. The full correction overlaps coordinate batches and remapping,
+and background fingerprint work overlaps other stages. The rows are not
+parts of an additive stopwatch. First picture arrived 731–834 ms after
+the backend preparation duration was accounted for in the baseline. That
+remainder includes grant/job setup, polling, activation and first render.
+
+| Rank | RAW stage | Before (ms) | After (ms) |
+| ---: | --- | ---: | ---: |
+| 1 | Speck cleanup | 1757–1985 | 1377–1413 |
+| 2 | Signed AHD demosaic | 935–981 | 984–985 |
+| 3 | Opposed Colour highlight reconstruction | 794–874 | 862–887 |
+| 4 | Lensfun distortion/TCA remap | 787–861 | 841–844 |
+| 5 | Final source fingerprint and indexing | 768–784 | 754–762 |
+| 6 | Hot-pixel cleanup | 537–621 | 601–615 |
+| 7 | Source HDR analysis | 454–475 | 477–487 |
+| 8 | Orientation | 339–369 | 364 |
+| 9 | Camera RGB to ACEScg | 183–186 | 184–188 |
+| 10 | Pre-TCA noise measurement | 181–185 | 192–203 |
+| 11 | Bayer noise configuration | 121–132 | 129–151 |
+| 12 | Lensfun profile lookup | 72–82 | 66–69 |
+| 13 | Camera RGB normalization | 50 | 48–50 |
+| 14 | LibRaw unpack | 37–43 | 41–45 |
+| 15 | RAW calibration | 38–41 | 43–44 |
+| 16 | Sensor fingerprint | 35–39 | 38–41 |
+| 17 | Transport diagnostics | 27–29 | 30 |
+| 18 | Source metadata inspect | 9–42 | 7–10 |
+| 19 | Lensfun coordinates phase marker | 4–5 | 4–5 |
+
+## What changed
+
+**Keep the RAW speedup.** Two Bayer phases of the same strip now run together
+on the existing import pool when that pool is active. Their outputs and
+light-evidence samples occupy disjoint positions. Light protection still
+runs after all four phases. The pixel math and row-strip boundaries are
+unchanged. A serial caller still uses the same calculation serially.
+
+| Pair | RAW | Speck cleanup (ms) | Backend prepare (ms) | Action to first picture (ms) | Less wait | Sampled whole-app peak (GB) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | DSC00264.ARW | 1757 → 1377 | 7042 → 6908 | 7877 → 7646 | 2.9% | 1.440 → 1.334 |
+| 2 | DSC00264.ARW | 1985 → 1413 | 7592 → 7026 | 8322 → 7773 | 6.6% | 1.703 → 1.379 |
+| 3 | DSC05622.ARW | 2171 → 1540 | 6786 → 6160 | 7581 → 6913 | 8.8% | 1.470 → 1.204 |
+| 4 | DSC05622.ARW | 2160 → 1530 | 6755 → 6288 | 7518 → 7045 | 6.3% | 1.411 → 1.191 |
+
+Speck cleanup fell 22–29% and all four screen waits improved (median paired
+improvement 6.5%). The 2.9% pair is within ordinary timing noise by itself.
+Memory figures are peaks of one-second physical-footprint samples of the
+Electron process tree. Scratch for a second phase is temporary, so the
+lower observed process-tree peaks do not imply that parallelism uses less
+scratch. Separate untimed parity runs hashed the full developed ACEScg
+float32 bytes after Lensfun. Source analysis and the repair counts matched
+exactly as well.
+
+| RAW | Tamed sensor samples, both versions | Matching developed source SHA-256 |
+| --- | ---: | --- |
+| `DSC00264.ARW` | 82,284 | `eaf41bc425c822e01bab1e346254acaf71c2243e98cd9b39c399d0d86d4798a4` |
+| `DSC05622.ARW` | 434,022 | `b23238dc87d952881c9653f43a27e52e23469a5678dd19434d728eace07fa6aa` |
+
+**Do not keep the Scopes candidate.** Selecting the two exact brightness
+ranks without sorting all pixels reduced Fit Histogram calculation time.
+But the Exposure drag pace and first-picture wait did not improve
+repeatably, and settle samples overlapped. At 100% there was one changed
+picture per drag with either version. Both implementations returned
+identical payloads on a captured GPU sample across HDR/SDR, Histogram,
+Waveform and Vectorscope, in RGB and luma modes (12 comparisons). The
+fixed-grade 192 × 128 point screen crop matched within each zoom across
+all trials. The paired run peaked at 3.916 GB sampled whole-app physical
+footprint.
+No Scopes or Grade code ships from the trial.
+
+| Control | Zoom | Drags per variant | First (ms) | Pictures/s | Median gap (ms) | Settle (ms) | Scope payload (ms) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Exposure, Histogram open | Fit | 3 | 82.7 → 82.5 | 16.06 → 16.13 | 61.3 → 63.2 | 76.3 → 40.0 | 8.60 → 5.35 |
+| Exposure, Histogram open | 100% | 2 | 1285.2 → 1229.3 | 0.40 → 0.41 | — | 3152.0 → 3122.5 | 6.60 → 5.60 (1 before, 2 after payloads) |
+
+At Fit the settle ranges were 38.7–81.5 ms before and 38.8–75.1 ms with
+the candidate. One paired run got slower and the live frame gap did not
+improve. The result does not warrant changing the exact readout path.
+
+## What to try next
+
+These are estimates for the whole wait, not benchmark results. They are
+not additive. Keep finished pixels identical and the whole app below 4 GB.
+
+| Priority | Next experiment | Estimated user-visible benefit | Trade-off and memory | Effort |
+| ---: | --- | --- | --- | --- |
+| 1 | Reuse native Clean Grain cores for the visible region plus the HSL/Detail borders. If the region does not fit, qualify streaming smaller exact chunks before going to the CPU region. | Seek 4–8 s off the 74% stress settle and a first updated live picture. The profiled CPU region alone took 8.0 s. | Engineering only. High risk of competing with reduced levels for RAM. No increase to the cache or app ceiling. | 3–5 days |
+| 2 | Pass each stage only the pixels its next consumer needs. Measure Local and global Detail halos separately and hold exact HSL coverage through colour-only edits where inputs still match. | Seek another 2–5 s at 74% and 0.3–1 s in the warm 100% example. The 74% trace attributed 2.7 s of GPU advances to HSL and both Detail groups. | Engineering only with exact crop/edge agreement. Should reduce scratch traffic. Medium memory risk from holding coverage, high seam risk if cropped too far. | 3–6 days |
+| 3 | Reuse Clean Grain work that is upstream of Amount, and rebuild only the part that depends on the final value. | Seek 1–3 s off the ~7 s Fit Amount settle. | Engineering only if upstream reuse is exact. Retained intermediates can raise memory. Blending two finished strengths would change the look and is not part of this proposal. | 3–5 days |
+| 4 | Test a bounded live picture of the current grade, then replace it with the same exact native picture. Only consider if the exact route still cannot draw during a drag. | Aim for an updated picture within 250–500 ms instead of no changed picture during the 74% gesture. Exact settle may be unchanged. | UX trade-off. Temporary softness only, never an older grade labelled current. Low-to-medium memory if it shares an existing reduced level. | 2–4 days |
+| 5 | Investigate an exact strip-local hot-pixel cleanup with the same boundaries and a fixed scratch bound. | Seek 0.15–0.30 s off RAW open in cases like the 0.54–0.62 s hot-pixel stage here. | Engineering only. Use the existing worker pool and avoid simultaneous large scratch. | 1–3 days |
+| 6 | Orient as Signed AHD stores its result on rotated RAWs and avoid a second post-correction copy when publishing the mapped source. | Seek 0.2–0.6 s off rotated RAW opens. The measured orientation was 0.34–0.37 s. | Engineering only. Likely lowers RAM. Check odd and transposed edges and owned lifetime for delivery. | 2–4 days |
+
+Keep Signed AHD as decided. A new demosaic is a visual decision and would
+not fix native grading. Reducing scope updates is also a UX trade-off and
+does not address the measured 74% critical path.
+
+## Verification and limits
+
+The full fast suites passed on the final files. Node reported 1,777 passed
+and one skipped. Python reported 5,364 passed, 126 skipped and one
+non-strict unexpected pass across the parallel and serial phases. The
+existing strip-seam parity check now exercises both serial and parallel
+cleanup without adding cases to the inventory.
+
+The locked `tests/performance/grade-heavy-zoom.js` check passed at Fit,
+30%, 45%, 60%, 74%, 80% and 100%. It reported zero blank or lone-patch
+frames, zero stale zoom samples and a 3.427 GB peak whole-app physical
+footprint across 321 samples. The separate HSL and Local stress matrix
+also had no blank or lone patches, but its baseline Fit Clean Grain
+Amount probe observed four frames briefly tagged exact against a
+different grade key. The standard fixture result does not clear that
+stress finding.
+
+The augmented 74% stress run also had two samples above the 4 GB
+ceiling, peaking at 4.154 GB around 57 seconds into the run and well after
+RAW open.
+A short replay of the same setup with the serial RAW path reached 3.914 GB.
+At the 4.154 GB peak, the GPU helper held 2.781 GB and the backend held
+0.599 GB. These are different snapshots of the Grade workload, not a proven
+memory delta from RAW cleanup. The augmented recipe is not qualified
+against the 4 GB limit. Keep memory capture on when investigating native
+Denoise reuse and overlapping tiles.

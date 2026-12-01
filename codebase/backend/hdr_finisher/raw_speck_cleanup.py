@@ -4,8 +4,9 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
-from .raw_pixel_cleanup import CANDIDATE_BATCH, STRIP_ROWS, _normalise, _store_repairs
 from .denoise_quality import BAYER_NOISE_REFERENCE, enabled
+from .import_bands import run_bands
+from .raw_pixel_cleanup import CANDIDATE_BATCH, STRIP_ROWS, _normalise, _store_repairs
 
 ABSOLUTE_FLOOR = .005
 ENVELOPE = 1.5
@@ -93,13 +94,23 @@ def filter_sensor(mosaic, config, threshold=2.5, *, absolute_floor=ABSOLUTE_FLOO
         raise ValueError('Four Bayer noise phases required')
     evidence = np.zeros((3, *image.shape), dtype=np.uint8)
     relative = enabled("RAW_LEVELS")
-    for phase, (noise, colour) in enumerate(zip(config['noise'], config['colours'])):
+
+    def filter_phase(phase):
+        noise, colour = config['noise'][phase], config['colours'][phase]
         rows, columns = slice(phase // 2, None, 2), slice(phase % 2, None, 2)
         scale = (np.sqrt(noise['b'] + (1 / config['spans'][phase]) ** 2 / 12) / BAYER_NOISE_REFERENCE
                  if relative else 1)
         result[rows, columns] = tame_plane(image[rows, columns], noise['a'], noise['b'], threshold,
                                           absolute_floor=absolute_floor * scale, light_floor=LIGHT_FLOOR * scale,
                                           light_evidence=evidence[colour, rows, columns])
+
+    # Each phase writes a disjoint lattice, even when both greens share a
+    # colour plane. Keep just two phases' median/label scratch live at once,
+    # in the existing Grade import pool. Wait for both before combining light
+    # evidence or writing any sensor samples.
+    for start in (0, 2):
+        for _ in run_bands(filter_phase, range(start, start + 2)):
+            pass
     # Bayer samples are staggered. Look for positive detail in all three
     # colours within one sensor pixel, then protect the edge of that light.
     light = cv2.dilate(evidence[0], LIGHT_NEIGHBOURHOOD)
