@@ -22,7 +22,7 @@ const { frontendSource } = require("./frontend-source.js");
 const { HDRGraphScale: Scale } = require("../frontend/graph-scale.js");
 const { HDRViewportRequest: Request } = require("../frontend/viewport-request.js");
 
-function loadPreview() {
+function loadRendererContext() {
   const context = vm.createContext({
     window: {},
     performance: { now: () => 1 },
@@ -31,8 +31,10 @@ function loadPreview() {
   vm.runInContext(frontendSource("graph-scale.js"), context);
   vm.runInContext(frontendSource("webgpu-shaders.js"), context);
   vm.runInContext(frontendSource("webgpu-preview.js"), context);
-  return context.window.HDRWebGPUPreview;
+  return context;
 }
+
+const loadPreview = () => loadRendererContext().window.HDRWebGPUPreview;
 
 const Preview = loadPreview();
 
@@ -395,6 +397,129 @@ test("the viewport request carries the declared processing scale", () => {
   assert.equal(request.scale, 0.25);
   assert.ok(Object.isFrozen(request), "the request is immutable");
   assert.equal(Request.build({ output: DISPLAY, source: NATIVE }).scale, 1, "an omitted scale stays native");
+});
+
+test("global Clarity and packed Detail only key on their pixel inputs", () => {
+  const context = loadRendererContext();
+  const Preview = context.window.HDRWebGPUPreview;
+  const packedKey = vm.runInContext("globalPackedDetailIdentity", context);
+  const { HDRGpuParamLayout: { indices: P, count } } = require("../frontend/gpu-param-layout.js");
+  const renderer = Object.create(Preview.prototype);
+  const proxy = { sessionId: "photo", geometrySignature: "crop", sourceIdentity: "RAW",
+    sourceEpoch: 12, width: 5320, height: 7968, pixelFormat: "rgba16float", workingSpace: "acescg" };
+  const params = new Float32Array(count);
+  params[P.CURVES_ENABLED] = 15;
+  params[P.HSL_CHANNEL_COUNT] = 1;
+  params[P.HSL_SHARED_SELECTION] = 1;
+  const { CHANNEL_BASE: hsl, SELECTION_LANE_OFFSET: mapping } = require("../frontend/hsl-engine.js");
+  params[hsl + 4] = 1;
+  renderer.curveSampleCache = new Map([["hdr:packed", { signature: "authored", samples: Float32Array.of(0, 1) }]]);
+  const options = { lane: "hdr", detailCurveSignatures: renderer.detailCurveSignatures("hdr", []) };
+  const denoise = ["native", "prepared", { amount: .8 }];
+  const key = (values = params, source = proxy, render = options, reconstruction = denoise) => {
+    const clarity = renderer.tiledBaseGradeIdentity(source, values, render, reconstruction, values[P.HSL_SHARED_SELECTION] > .5);
+    return [clarity, packedKey(values, clarity)];
+  };
+  const baseline = key();
+  const changing = slots => {
+    const edited = params.slice();
+    slots.forEach(slot => { edited[slot] += 1; });
+    return key(edited);
+  };
+  for (const slot of [
+    P.EXPOSURE, P.CONTRAST, P.CONTRAST_PIVOT, P.WHITE_BALANCE_KELVIN, P.TINT, P.COLOR_ENABLED,
+    P.SOURCE_LINEAR_SRGB, P.SOURCE_PIXEL_SCALE, P.HDR_LANE, P.BLACKS, P.WHITES, P.SHADOWS, P.MIDTONES, P.HIGHLIGHTS,
+    P.SHADOWS_CENTER, P.SHADOWS_WIDTH, P.MIDTONES_CENTER, P.MIDTONES_WIDTH, P.HIGHLIGHTS_CENTER, P.HIGHLIGHTS_WIDTH,
+    P.TONE_LIMITER, P.TONE_KNEE, P.TONE_GREY, P.TONE_PEAK, P.SATURATION, P.VIBRANCE,
+    P.HIGHLIGHT_DESATURATION, P.HIGHLIGHT_DESATURATION_START, P.SHADOW_DESATURATION, P.SHADOW_DESATURATION_START,
+    P.CURVES_ENABLED, P.HSL_CHANNEL_COUNT, ...[0,1,2,3,4,5,6,7,8,9,10,11,136].map(offset => hsl + offset),
+    ...Object.entries(P).filter(([name]) => /^(TONE_EQUALIZER_|PRIMARIES_MATRIX_|BLACK_AND_WHITE_|COLOR_GRADING_)/.test(name)).map(([, index]) => index),
+  ]) {
+    const [clarity, bands] = changing([slot]);
+    assert.notEqual(clarity, baseline[0], `Clarity input slot ${slot}`);
+    assert.notEqual(bands, baseline[1], `packed Detail input slot ${slot}`);
+  }
+  for (const slot of [
+    ...Object.entries(P).filter(([name]) => /^(FILM_|GRAIN_|HALATION_|LENS_|VIGNETTE_)/.test(name)).map(([, index]) => index),
+    P.STRUCTURE_SOFTNESS, P.SCAN_SHARPENING, P.OUTPUT_EXPOSURE_GAIN, P.HIGHLIGHT_ANCHOR,
+    P.TEXTURE_AMOUNT, P.CLARITY_AMOUNT, P.CLARITY_RADIUS, P.SHARPEN_AMOUNT, P.SHARPEN_THRESHOLD,
+    P.HSL_COVERAGE_OFFSET_X, P.HSL_COVERAGE_OFFSET_Y, hsl + mapping,
+  ]) assert.deepEqual(changing([slot]), baseline, `not a base/band input: slot ${slot}`);
+  const radius = changing([P.SHARPEN_RADIUS]);
+  assert.equal(radius[0], baseline[0]);
+  assert.notEqual(radius[1], baseline[1]);
+  const pointwise = params.slice();
+  pointwise[P.HSL_SHARED_SELECTION] = 0;
+  assert.notEqual(key(pointwise)[0], baseline[0]);
+  assert.deepEqual(key(params, { ...proxy, coreOnly: true, region: { x: 512, y: 512 } }), baseline);
+  const variants = [
+    key(params, { ...proxy, geometrySignature: "straightened" }),
+    key(params, { ...proxy, sourceEpoch: 13 }),
+    key(params, { ...proxy, sourceIdentity: "repaired" }),
+    key(params, { ...proxy, width: 4000 }),
+    key(params, proxy, { ...options, lane: "sdr" }),
+    key(params, proxy, options, null),
+    key(params, proxy, options, ["region", "prepared", { amount: .8 }]),
+    key(params, proxy, options, ["native", "prepared", { amount: .9 }]),
+  ];
+  renderer.curveSampleCache.set("hdr:packed", { signature: "authored", samples: Float32Array.of(.1, 1) });
+  variants.push(key(params, proxy, { ...options, detailCurveSignatures: renderer.detailCurveSignatures("hdr", []) }));
+  for (const [clarity, bands] of variants) {
+    assert.notEqual(clarity, baseline[0]);
+    assert.notEqual(bands, baseline[1]);
+  }
+});
+
+test("a retained padded HSL coverage contains the complete smaller drag footprint", () => {
+  const context = loadRendererContext();
+  context.HDRViewportRequest = Request;
+  const renderer = Object.create(context.window.HDRWebGPUPreview.prototype);
+  const proxy = { sessionId: "photo", lane: "hdr", geometrySignature: "crop", sourceIdentity: "RAW",
+    sourceEpoch: 12, regionTransport: true, width: 5320, height: 7968, pixelFormat: "rgba16float", workingSpace: "acescg" };
+  const params = activeParams();
+  const { HDRGpuParamLayout: { indices: P } } = require("../frontend/gpu-param-layout.js");
+  params[P.HSL_SHARED_SELECTION] = 1;
+  params[P.HSL_CHANNEL_COUNT] = 1;
+  params[207] = 1; // Feather requests spatial samples.
+  const visible = { x: 1200, y: 2400, width: 2776, height: 1160 };
+  const work = { width: 960, height: 960 };
+  const tiles = Request.build({ output: proxy }).tiles.map(rect => ({ rect, haloRect: rect }));
+  const bounds = visibleOnly => renderer.tiledHslBounds(proxy, params,
+    Request.foregroundTiles(tiles, Request.build({ output: proxy, visible, visibleOnly, minimumRoiFraction: .18 }).workRoi),
+    work, 16, 128, true);
+  const padded = bounds(false);
+  const drag = bounds(true);
+  assert.notDeepEqual(drag.rect, padded.rect);
+  assert.ok(Request.covers(padded.rect, drag.rect), "the padded atlas already contains the drag's halos and Clarity reads");
+  const edit = params.slice();
+  edit[P.FILM_LOOK_STRENGTH] = .9;
+  const key = renderer.tiledHslKey(proxy, params, {}, null);
+  const warm = { coverage: { key, rect: padded.rect, channels: ["blue", "green"] } };
+  assert.deepEqual(Array.from(renderer.retainedTiledHslLanes(warm, renderer.tiledHslKey(proxy, edit, {}, null),
+    ["green", "blue"], drag.rect)), [1, 0]);
+  assert.equal(renderer.retainedTiledHslLanes(warm, key, ["blue"], { ...padded.rect, width: padded.rect.width + 1 }), null);
+  assert.equal(renderer.retainedTiledHslLanes(warm, key, ["new feather"], drag.rect), null);
+  edit[P.EXPOSURE] = .3;
+  assert.equal(renderer.retainedTiledHslLanes(warm, renderer.tiledHslKey(proxy, edit, {}, null), ["blue"], drag.rect), null);
+});
+
+test("a stationary drag reserves already warm Denoise padding without reconstructing new cores", () => {
+  const context = loadRendererContext();
+  context.HDRViewportRequest = Request;
+  const renderer = Object.create(context.window.HDRWebGPUPreview.prototype);
+  const bpp = 8, bytes = 512 ** 2 * bpp;
+  const current = "source|0,0", padding = "source|512,0", other = "prior-source|0,0";
+  renderer.nativeDenoiseBudget = () => bytes * 2;
+  renderer.denoiseTiles = new Map([current, padding, other].map(key => [key, { ready: true, byteSize: bytes }]));
+  renderer.presentedDenoiseTileKeys = new Set([current, padding, other]);
+  const proxy = { coreOnly: true, width: 1536, height: 512 };
+  const tiles = [{ haloRect: { x: 0, y: 0, width: 512, height: 512 } }];
+  const plan = renderer.planTiledNativeInputs(proxy, tiles, [], null, "source", bpp, 0, 0, true);
+  assert.deepEqual(Array.from(plan.cores.keys()), [current]);
+  assert.deepEqual(Array.from(plan.padding), [padding]);
+  assert.deepEqual(Array.from(plan.evict), [other]);
+  assert.equal(plan.reserved, bytes * 2);
+  assert.equal(renderer.denoiseTiles.size, 3, "planning neither allocates nor evicts");
 });
 
 test("the renderer's declared contract is the module's", () => {

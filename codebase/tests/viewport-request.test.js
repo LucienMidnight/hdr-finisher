@@ -51,6 +51,28 @@ test("a completed patch is presentable only while it covers the latest view", ()
   assert.equal(HDRViewportRequest.covers(patch, null), false);
 });
 
+test("stationary drags draw guarded visible tiles without changing the padded target", () => {
+  const options = { output: { width: 5320, height: 7968 }, minimumRoiFraction: .18,
+    visible: { x: 1200, y: 2400, width: 2776, height: 1160 }, tileSize: 512, halo: 96 };
+  const settled = HDRViewportRequest.build(options);
+  const drag = HDRViewportRequest.build({ ...options, visibleOnly: true });
+  assert.deepEqual(drag.roi, settled.roi, "same texture size and origin");
+  assert.deepEqual(drag.workRoi, { x: 1198, y: 2398, width: 2780, height: 1164 });
+  const fullTiles = HDRViewportRequest.build({ output: options.output }).tiles;
+  const workTiles = HDRViewportRequest.foregroundTiles(fullTiles, drag.workRoi);
+  const paddedTiles = HDRViewportRequest.foregroundTiles(fullTiles, settled.workRoi);
+  assert.ok(workTiles.length < paddedTiles.length);
+  assert.ok(workTiles.every(tile => paddedTiles.includes(tile) && tile.x % 512 === 0 && tile.y % 512 === 0));
+  assert.equal(drag.halo, settled.halo, "sampling support is not compositor padding");
+  const moved = { ...options.visible, x: 1250 };
+  assert.ok(!HDRViewportRequest.covers(drag.workRoi, moved));
+  assert.ok(HDRViewportRequest.covers(settled.workRoi, moved));
+  assert.deepEqual(HDRViewportRequest.build({ ...options, visible: moved }).workRoi,
+    HDRViewportRequest.build({ ...options, visible: moved }).roi);
+  assert.deepEqual(HDRViewportRequest.build({ ...options, visible: { ...options.visible, x: 0, y: 0 }, visibleOnly: true }).workRoi,
+    { x: 0, y: 0, width: 2778, height: 1162 });
+});
+
 test("padding clamps to the output instead of leaving it", () => {
   const request = HDRViewportRequest.build({
     output: { width: 1000, height: 1000 },

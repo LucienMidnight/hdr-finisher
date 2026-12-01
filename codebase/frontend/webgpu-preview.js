@@ -125,26 +125,8 @@
 
   // Inputs read by hslFieldsFragmentMain before HSL captures the picture.
   // The contiguous fields below are arrays in the shader, not stage ranges.
-  const HSL_PREPARE_FIELDS = [
-    "HDR_LANE", "SOURCE_LINEAR_SRGB", "SOURCE_PIXEL_SCALE", "TILE_VALID_WIDTH", "TILE_VALID_HEIGHT",
-    "EXPOSURE", "CONTRAST", "CONTRAST_PIVOT", "WHITE_BALANCE_KELVIN", "TINT",
-    "COLOR_ENABLED", "SATURATION", "VIBRANCE", "HIGHLIGHT_DESATURATION", "HIGHLIGHT_DESATURATION_START",
-    "SHADOW_DESATURATION", "SHADOW_DESATURATION_START",
-    "BLACKS", "WHITES", "SHADOWS", "MIDTONES", "HIGHLIGHTS",
-    "SHADOWS_CENTER", "SHADOWS_WIDTH", "MIDTONES_CENTER", "MIDTONES_WIDTH", "HIGHLIGHTS_CENTER", "HIGHLIGHTS_WIDTH",
-    "TONE_LIMITER", "TONE_KNEE", "TONE_GREY", "TONE_PEAK",
-  ].map(name => GPU_PARAMS[name]);
-  for (const [first, last] of [
-    [GPU_PARAMS.TONE_EQUALIZER_ENABLED, GPU_PARAMS.TONE_EQUALIZER_ADJUSTMENT_EV_15],
-    [GPU_PARAMS.PRIMARIES_MATRIX_00, GPU_PARAMS.PRIMARIES_MATRIX_22],
-    [GPU_PARAMS.BLACK_AND_WHITE_ENABLED, GPU_PARAMS.BLACK_AND_WHITE_MAGENTAS],
-  ]) {
-    for (let slot = first; slot <= last; slot += 1) HSL_PREPARE_FIELDS.push(slot);
-  }
-
-  const CLARITY_IGNORED_FILM_PARAMS = Object.entries(GPU_PARAMS)
-    .filter(([name]) => name === "LENS_SCATTER" || name.startsWith("GRAIN_"))
-    .map(([, index]) => index);
+  const HSL_PREPARE_FIELDS = [...BASE_GRADE_BEFORE_HSL_FIELDS,
+    GPU_PARAMS.TILE_VALID_WIDTH, GPU_PARAMS.TILE_VALID_HEIGHT];
 
   class HDRWebGPUPreview {
     static directPreviewMemoryModel(width, height, options = {}) {
@@ -2134,8 +2116,14 @@
     }
 
     detailCurveSignatures(lane, locals) {
+      const packed = this.curveSampleCache.get(lane + ":packed");
+      if (packed && packed.detailId === undefined) {
+        this.detailCurveSampleSerial = (this.detailCurveSampleSerial || 0) + 1;
+        packed.detailId = this.detailCurveSampleSerial;
+      }
       return {
-        global: this.curveSampleCache.get(lane + ":packed")?.signature,
+        global: packed?.signature,
+        globalSamples: packed?.detailId,
         locals: new Map(locals.map(({ id }) => [id,
           this.localCurveOffsets.has(id) ? this.curveSampleCache.get(lane + ":local:" + id + ":packed")?.signature : null,
         ])),
@@ -2149,6 +2137,18 @@
         selector ? [this.lensGlowDenoiseKey(selector, controls, options), this.highlightSourceToken(proxy)] : null,
         proxy === this.denoiseSourceSelector?.resolved ? this.highlightSourceToken(proxy) : null,
       ]);
+    }
+
+    tiledBaseGradeIdentity(proxy, params, options, reconstruction, sharedHsl) {
+      // The same native source can arrive through a region upload or through
+      // resident Denoise cores. Region placement isn't source identity.
+      const resolved = proxy === this.denoiseSourceSelector?.resolved;
+      const stableSource = !resolved && Number.isSafeInteger(proxy.sourceEpoch)
+        && proxy.sessionId != null && proxy.sourceIdentity != null;
+      const source = [proxy.sessionId, options.lane, proxy.geometrySignature, proxy.sourceIdentity,
+        proxy.sourceEpoch, proxy.width, proxy.height, proxy.pixelFormat, proxy.workingSpace,
+        stableSource ? null : this.lensTextureToken(proxy.texture), reconstruction];
+      return baseGradeIdentity(params, source, options.detailCurveSignatures?.globalSamples, sharedHsl);
     }
 
     /** The one bind-group shape every pass on either route uses. */
@@ -2438,6 +2438,14 @@
       });
       if (!globalThis.HDRViewportRequest.covers(source, rect)) return null;
       return { rect, source, reach, alignment, width: work.width, height: work.height };
+    }
+
+    retainedTiledHslLanes(owner, key, channelKeys, required) {
+      const kept = owner?.coverage;
+      if (!kept || kept.key !== key || owner.inUse || !kept.channels
+          || !globalThis.HDRViewportRequest.covers(kept.rect, required)) return null;
+      const lanes = channelKeys.map(channel => kept.channels.indexOf(channel));
+      return lanes.every(lane => lane >= 0) ? lanes : null;
     }
 
     allocateTiledHslCoverage(owner, plan) {
@@ -2992,6 +3000,7 @@
         scale: this.sourcePixelScaleFor(frame, source),
         visible,
         minimumRoiFraction: sourceOptions?.minimumRoiFraction,
+        visibleOnly: sourceOptions?.visibleOnly,
         tileSize, halo,
         dpr: sourceOptions?.dpr,
         zoom: sourceOptions?.zoom,
@@ -3431,6 +3440,49 @@
         proxy.sourceEpoch, proxy.width, proxy.height, proxy.pixelFormat, proxy.workingSpace, cache.algorithmVersion,
         cache.grain?.fitKey ?? cache.model, endpoints ? fineGrainPixelControls(controls, true) : controls,
         endpoints, packed])}`;
+    }
+
+    planTiledNativeInputs(proxy, foreground, reused, clarity, prefix, bpp, allowance, colourMargin, retainPadding) {
+      const regions = [...foreground, ...reused].map(tile => tile.haloRect)
+        .concat((clarity?.chunks || []).map(chunk => chunk.region));
+      const cores = nativeDenoiseCoreUnion(proxy, regions, prefix);
+      const coreBytes = ({ width, height }) => width * height * bpp;
+      const total = [...cores.values()].reduce((sum, core) => sum + coreBytes(core), 0);
+      const budget = this.nativeDenoiseBudget(total, allowance);
+      const missing = [...cores].filter(([key]) => !this.denoiseTiles.has(key));
+      if (proxy.coreOnly ? missing.length : total > budget) return null;
+      if ([...cores.keys()].some(key => this.denoiseTiles.get(key)?.ready === false)) return null;
+      const held = proxy.region || { x: 0, y: 0, width: proxy.width, height: proxy.height };
+      const margin = ADAPTIVE_DENOISE_MARGIN + colourMargin;
+      if (!missing.every(([, core]) => globalThis.HDRViewportRequest.covers(held,
+        nativeDenoiseSourceRect(core, proxy, margin)))) return null;
+      // Decide before evicting anything. Cached input may still be useful if
+      // this submission cannot afford the native route.
+      let bytes = [...this.denoiseTiles.values()].reduce((sum, entry) => sum + entry.byteSize, 0)
+        + missing.reduce((sum, [, core]) => sum + coreBytes(core), 0);
+      // A stationary drag must not make release reconstruct its warm padded
+      // inputs. Keep only existing cores of this same view and source, under
+      // its existing reservation (or the ordinary native allowance).
+      const limit = proxy.coreOnly && retainPadding ? Math.max(budget, this.nativeCoreViewBytes || 0) : budget;
+      let reserved = total;
+      const padding = new Set();
+      if (retainPadding) {
+        for (const key of this.presentedDenoiseTileKeys || []) {
+          const entry = this.denoiseTiles.get(key);
+          if (cores.has(key) || !entry?.ready || !key.startsWith(prefix + "|")
+              || reserved + entry.byteSize > limit) continue;
+          padding.add(key);
+          reserved += entry.byteSize;
+        }
+      }
+      const evict = [];
+      for (const [key, entry] of this.denoiseTiles) {
+        if (bytes <= limit) break;
+        if (cores.has(key) || padding.has(key) || entry.allocatorEntry?.pins) continue;
+        evict.push(key);
+        bytes -= entry.byteSize;
+      }
+      return proxy.coreOnly || bytes <= limit ? { cores, evict, reserved, padding } : null;
     }
 
     residentNativeDenoiseSource(region, options, sessionId, lane, longEdge, geometrySignature, sourceIdentity) {
@@ -4965,8 +5017,12 @@
       // tile is processed exactly as before.
       const Contract = typeof window !== "undefined" ? window.HDRViewportRequest : null;
       const viewport = viewportRequest.fit ? null : viewportRequest.visible;
-      const foregroundRegion = viewport ? viewportRequest.roi : null;
-      const pictureRegion = options.boundedPresentation ? viewportRequest.roi : null;
+      const foregroundRegion = viewport ? viewportRequest.workRoi : null;
+      const pictureRegion = options.boundedPresentation ? viewportRequest.workRoi : null;
+      // The presentation texture and canvas keep their padded size and
+      // frame origin. Only the pixels written and shown change during a drag.
+      const targetRegion = pictureRegion ? viewportRequest.roi : null;
+      const croppedPicture = pictureRegion && !Contract.sameRect(pictureRegion, targetRegion);
       const skipTilePeak = skipInteractiveTilePeak(pictureRegion, params, options);
       const scaleContract = graphScaleContract();
       // A peak consumer keeps the existing reduction domain, including the
@@ -4975,8 +5031,8 @@
       // has been byte-qualified against the same source on the old route.
       const cropPasses = skipTilePeak && !noiseView && !micro;
       const filmSupport = cropPasses ? scaleContract.filmPassSupport(proxy.width, proxy.height, params) : null;
-      const pictureWidth = pictureRegion?.width || proxy.width;
-      const pictureHeight = pictureRegion?.height || proxy.height;
+      const pictureWidth = targetRegion?.width || proxy.width;
+      const pictureHeight = targetRegion?.height || proxy.height;
       const spatialGrid = spatialGridScale(proxy.width, proxy.height);
       // Pad the request by a fraction of itself before selecting foreground
       // tiles. Without the padding a small pan exposes the previous pass's
@@ -4990,7 +5046,7 @@
       // answer from the pan cache. The signature string must be the one this
       // pass stored, never the global helper of the same name.
       const retainedFrame = (measureOnly
-        || this.presentationTargetMatches(this.presentationTarget, pictureWidth, pictureHeight, surface.format, pictureRegion))
+        || this.presentationTargetMatches(this.presentationTarget, pictureWidth, pictureHeight, surface.format, targetRegion))
         && this.retainedTiledFrame(options.sessionId, lane, options.geometrySignature || "{}", surface.format);
       // Display-scale pan cache. A viewport pass over a
       // retained frame is split into the tiles that still owe the current
@@ -5054,10 +5110,8 @@
           hslViewKey = this.tiledHslKey(proxy, params, options, denoiseActive ? denoiseSelector : null, denoiseControls, corePrefix);
           hslViewChannelKeys = hslChannels.map(channel => JSON.stringify(channel));
           const owner = this.hslSelectionEngines.get(canvas);
-          const kept = owner?.coverage;
-          const lanes = kept?.channels && hslViewChannelKeys.map(key => kept.channels.indexOf(key));
-          if (kept?.key === hslViewKey && !owner.inUse && lanes?.every(lane => lane >= 0)
-              && Contract.covers(kept.rect, bounds.rect)) {
+          const lanes = this.retainedTiledHslLanes(owner, hslViewKey, hslViewChannelKeys, bounds.rect);
+          if (lanes) {
             hslViewHit = owner;
             hslViewLanes = lanes;
           } else {
@@ -5110,7 +5164,7 @@
       if (options.gradeMemory && !measureOnly) {
         const fits = await this.admitGradeMemory("tiled-preview", () => {
           const existing = this.presentationTarget;
-          const targetGrowth = this.presentationTargetMatches(existing, pictureWidth, pictureHeight, surface.format, pictureRegion)
+          const targetGrowth = this.presentationTargetMatches(existing, pictureWidth, pictureHeight, surface.format, targetRegion)
             ? 0 : pictureWidth * pictureHeight * (surface.format === "rgba16float" ? 8 : 4);
           const graph = this.tileGraph;
           const graphMatches = this.tileGraphMatches(graph, workWidth, workHeight, surface.format, proxy.pixelFormat,
@@ -5166,7 +5220,7 @@
       // viewport pass can load it and process only its foreground tiles.
       const presentationTarget = measureOnly
         ? null
-        : this.ensurePresentationTarget(pictureWidth, pictureHeight, surface.format, pictureRegion);
+        : this.ensurePresentationTarget(pictureWidth, pictureHeight, surface.format, targetRegion);
       let cancelled = false;
       let lensTileFrameKey = null;
       const graph = this.ensureTileGraph(
@@ -5330,12 +5384,24 @@
       // pre-pass that runs only the base grade, so it adds nothing to the
       // tile halo. The map is keyed by the picture entering Detail, and by
       // Denoise's live controls when Denoise reconstructs that picture.
-      const clarityFrame = !noiseView && foregroundTiles.length && graphScaleContract().clarityActive(params)
-        && !surround?.global
+      const wantClarityFrame = !noiseView && foregroundTiles.length && scaleContract.clarityActive(params)
+        && !surround?.global;
+      const legacyReconstruction = !denoiseActive ? null
+        : options.fineGrainReduced ? ["reduced", this.lensGlowSourceKey(options.fineGrainReduced, false)]
+        : !adaptiveDenoise ? ["resolved", this.highlightSourceToken(proxy)]
+        : ["region", workWidth, workHeight, proxy.region, denoiseSelector.cache.model, denoiseSelector.cache.settings,
+          denoiseSelector.cache.grain?.token, this.lensGlowDenoiseKey(denoiseSelector, denoiseControls, options)];
+      const gradeIdentity = reconstruction => this.tiledBaseGradeIdentity(proxy, params, options, reconstruction, Boolean(hslCapacity));
+      const coreIdentity = corePrefix && !options.fineGrainReduced
+        ? ["native", corePrefix, this.lensGlowDenoiseKey(denoiseSelector, denoiseControls, options)] : null;
+      let baseIdentity = gradeIdentity(coreIdentity || legacyReconstruction);
+      const mapSlot = options.analysisMasks ? "analysisClarityFrameMap" : "clarityFrameMap";
+      const previousClarity = this[mapSlot];
+      const planClarity = () => wantClarityFrame
         ? this.planClarityFrameMap({
           proxy,
           params,
-          identity: this.clarityFrameInputIdentity(params, detailInputIdentity),
+          identity: baseIdentity,
           tiles: foregroundTiles,
           workWidth,
           workHeight,
@@ -5344,6 +5410,22 @@
           analysis: Boolean(options.analysisMasks),
         })
         : null;
+      let clarityFrame = planClarity();
+      // Native cores and regional reconstruction are different pixel inputs.
+      // Choose the route before publishing or reading either cached analysis.
+      const nativePlan = corePrefix ? this.planTiledNativeInputs(proxy, foregroundTiles, reusedTiles,
+        clarityFrame, corePrefix, coreBpp, coreAllowance, colourMargin, croppedPicture && retainedFrame) : null;
+      const useNativeCores = Boolean(nativePlan);
+      if (proxy.coreOnly && !useNativeCores) return { rendered: false, needsDenoiseSource: true };
+      if (coreIdentity && !useNativeCores) {
+        this[mapSlot] = previousClarity;
+        baseIdentity = gradeIdentity(legacyReconstruction);
+        clarityFrame = planClarity();
+      }
+      const discardClarityFrame = () => {
+        // Reusing a finished map encodes no writes, even if a frame is dropped.
+        if (clarityFrame?.reblur && this[mapSlot] === clarityFrame.state) this[mapSlot] = null;
+      };
       if (clarityFrame && proxy.region) {
         const region = proxy.region;
         const uncovered = clarityFrame.chunks.some(({ region: chunk }) => (
@@ -5430,8 +5512,8 @@
         }
         const destination = (compositeStart + index) * stride / 4;
         slots.copyWithin(destination, source, source + stride / 4);
-        slots[destination + GPU_PARAMS.TILE_ORIGIN_X] -= pictureRegion.x;
-        slots[destination + GPU_PARAMS.TILE_ORIGIN_Y] -= pictureRegion.y;
+        slots[destination + GPU_PARAMS.TILE_ORIGIN_X] -= targetRegion.x;
+        slots[destination + GPU_PARAMS.TILE_ORIGIN_Y] -= targetRegion.y;
       });
       // The reconstruction route below decides which coverage offsets to write.
 
@@ -5499,7 +5581,7 @@
       const peakTarget = noiseView || floatPeak || skipTilePeak ? null : this.ensureScopePeakTarget();
       const peakView = peakTarget?.texture.createView() || null;
       const globalPrefix = !noiseView && (globalBandReads || warmGlobal)
-        ? `global|${detailBandIdentity(params, detailInputIdentity, "global")}` : null;
+        ? `global|${globalPackedDetailIdentity(params, baseIdentity)}` : null;
       const localPrefixes = tiledLocalState.map(({ detailPrefix }, index) =>
         !noiseView && (localBandReads[index] || (mayCrossZero && this.presentedDetailPrefixes.has(detailPrefix)))
           ? detailPrefix : null);
@@ -5545,11 +5627,10 @@
       const keepBand = (prefix) => viewerTiles
         && (options.tier !== "interactive" || reusableDetailPrefixes.has(prefix));
       const corePins = [];
-      let nativeCores = null;
+      const nativeCores = nativePlan?.cores;
       const coreKey = (core) => nativeDenoiseCoreKey(corePrefix, core);
       const readNativeCores = new Set();
       let packedHalo = null;
-      let useNativeCores = false;
       let coreReconstructedPixels = 0;
       let coreReuses = 0;
       let validationError = null;
@@ -5582,54 +5663,20 @@
         }
       };
       try {
-      if (corePrefix) {
-        // Plan the union once, including reused picture tiles for retention and
-        // the ungraded base reads that fill Clarity. Do not multiply allocations
-        // when a core backs several overlapping consumers.
-        nativeCores = nativeDenoiseCoreUnion(proxy, [...foregroundTiles, ...reusedTiles].map(tile => tile.haloRect)
-          .concat((clarityFrame?.chunks || []).map(chunk => chunk.region)), corePrefix);
-        const margin = ADAPTIVE_DENOISE_MARGIN + colourMargin;
-        const full = globalThis.HDRViewportRequest.covers;
-        const needed = [...nativeCores].filter(([key]) => !this.denoiseTiles.has(key));
-        const coreBytes = ({ width, height }) => width * height * coreBpp;
-        const total = [...nativeCores.values()].reduce((sum, core) => sum + coreBytes(core), 0);
-        const budget = this.nativeDenoiseBudget(total, coreAllowance);
-        const fits = total <= budget;
-        useNativeCores = (proxy.coreOnly || fits) && (!proxy.coreOnly || !needed.length)
-          && [...nativeCores.keys()].every(key => this.denoiseTiles.get(key)?.ready !== false)
-          && needed.every(([, core]) => {
-            const x = Math.max(0, core.x - margin), y = Math.max(0, core.y - margin);
-            return full(denoiseHeld, { x, y, width: Math.min(proxy.width, core.x + core.width + margin) - x,
-              height: Math.min(proxy.height, core.y + core.height + margin) - y });
-          });
-        if (useNativeCores) {
-          for (const key of nativeCores.keys()) {
-            const held = this.denoiseTiles.get(key);
-            if (held?.allocatorEntry) corePins.push(this.gpuAllocator.pin(held.allocatorEntry));
-            if (held) denoiseTilesUsed.push(key);
-          }
-          let bytes = [...this.denoiseTiles.values()].reduce((sum, entry) => sum + entry.byteSize, 0)
-            + needed.reduce((sum, [, core]) => sum + coreBytes(core), 0);
-          for (const [key, entry] of this.denoiseTiles) {
-            if (bytes <= budget) break;
-            if (nativeCores.has(key) || entry.allocatorEntry?.pins) continue;
-            this.evictGpuCacheEntry("denoise-tile", key);
-            bytes -= entry.byteSize;
-          }
-          useNativeCores = proxy.coreOnly || bytes <= budget;
+      if (nativePlan) {
+        for (const key of nativeCores.keys()) {
+          const held = this.denoiseTiles.get(key);
+          if (held?.allocatorEntry) corePins.push(this.gpuAllocator.pin(held.allocatorEntry));
+          if (held) denoiseTilesUsed.push(key);
         }
-        // Keep this view's own cores through the trim that follows it, even as
-        // the rest of the picture's textures shrink the ordinary share.
-        if (!measureOnly) this.nativeCoreViewBytes = useNativeCores ? total : 0;
+        for (const key of nativePlan.evict) this.evictGpuCacheEntry("denoise-tile", key);
       }
-      if (proxy.coreOnly && !useNativeCores) {
-        cancelled = true;
-        return { rendered: false, needsDenoiseSource: true };
-      }
+      if (!measureOnly) this.nativeCoreViewBytes = nativePlan?.reserved || 0;
       const canUseHslView = Boolean((hslViewHit || admitHslView)
         && (!denoiseActive || options.fineGrainReduced || useNativeCores));
       let keptHsl = keepHsl ? this.hslSelectionEngines.get(canvas) : null;
-      if (hslCapacity && keptHsl?.coverage && (keptHsl !== hslViewHit || !canUseHslView)) this.detachHslSelection(keptHsl);
+      if (foregroundTiles.length && hslCapacity && keptHsl?.coverage
+          && (keptHsl !== hslViewHit || !canUseHslView)) this.detachHslSelection(keptHsl);
       if (hslCapacity && keptHsl?.attached && !keptHsl.coverage && !this.hslSelectionFits(keptHsl, hslCapacity)) {
         this.detachHslSelection(keptHsl);
       }
@@ -5639,7 +5686,7 @@
       const abandonBeforeEncode = () => {
         cancelled = true;
         floatPeakRead?.destroy();
-        if (clarityFrame) this.clarityFrameMap = null;
+        discardClarityFrame();
         return { rendered: false, refusals: ["superseded before encoding HSL coverage"] };
       };
       while (keepHsl && hslCapacity && this.hslSelectionReleaseFence) {
@@ -5927,10 +5974,12 @@
         fill.end();
       }
       const intersect = scaleContract.intersectPassRect;
-      const assemblePackedHalo = (prefix, targetTile) => {
+      const assemblePackedHalo = (prefix, targetTile, read = null) => {
+        const halo = targetTile.haloRect;
+        const required = read ? { ...read, x: read.x + halo.x, y: read.y + halo.y } : halo;
         const pieces = [];
         for (const candidate of plan.tiles) {
-          const overlap = intersect(candidate.rect, targetTile.haloRect);
+          const overlap = intersect(candidate.rect, required);
           if (!overlap) continue;
           const entry = this.detailBandTiles.get(bandTileKey(prefix, candidate));
           if (!entry) return false;
@@ -6054,6 +6103,7 @@
       // loop has to be able to wait for it. Command order is call order, and
       // every tile is reconstructed before the copy that reads it.
       const foregroundEntries = foregroundTiles.map((tile) => ({ tile, index: planIndexOf.get(tile) }));
+      const compositedTiles = [];
       for (const [position, { tile, index }] of foregroundEntries.entries()) {
         // A superseded generation stops at a tile boundary. Nothing has been
         // submitted yet, so it never presents a partial frame; the newer
@@ -6167,7 +6217,7 @@
             if (globalBandReads) {
               const prefix = globalPrefix;
               const packed = writes ? globalBands : bandFor(tile, prefix, "global");
-              const assembled = packed?.hit && assemblePackedHalo(prefix, tile);
+              const assembled = packed?.hit && assemblePackedHalo(prefix, tile, detailRects?.composite);
               if (!assembled) {
                 this.detailCacheCounters.analysisPasses += 2;
                 pass(scratchView, pipelines.detailHorizontal, bind(baseView, baseView), width, height, 0, detailRects?.horizontal);
@@ -6337,7 +6387,7 @@
             }],
           });
           const rect = pictureRegion ? intersect(tile.rect, pictureRegion) : tile.rect;
-          compositePass.setScissorRect(rect.x - (pictureRegion?.x || 0), rect.y - (pictureRegion?.y || 0),
+          compositePass.setScissorRect(rect.x - (targetRegion?.x || 0), rect.y - (targetRegion?.y || 0),
             rect.width, rect.height);
           compositePass.setPipeline(pipelines.composite);
           compositePass.setBindGroup(0, compositeBind);
@@ -6347,7 +6397,9 @@
         // Only a tile that was actually composited may be recorded as current
         // for this generation. A measurement pass never presents, so it must
         // not make the pan cache believe its tiles are in the retained frame.
-        if (!measureOnly) scheduler.acceptTile(tile.key, plan.generation);
+        if (!measureOnly && (!croppedPicture || Contract.covers(pictureRegion, intersect(tile.rect, targetRegion)))) {
+          compositedTiles.push(tile.key);
+        }
         batchTiles += 1;
         if (batchTiles >= tileBatchSize) {
           const grainSubmitted = flushTiles();
@@ -6378,6 +6430,7 @@
         cancelled = !presentation.current() || !isCurrent()
           || options.coversViewport?.(pictureRegion, proxy.width, proxy.height) === false;
         if (validationError) {
+          discardClarityFrame();
           discardDetailBands(createdDetailBands);
           floatPeakRead?.destroy();
           this.dropDenoiseTiles(denoiseTilesCreated);
@@ -6389,7 +6442,7 @@
         floatPeakRead?.destroy();
         // Some of the map's pre-pass may never be submitted, so its record of
         // what it holds cannot be trusted.
-        if (clarityFrame) this.clarityFrameMap = null;
+        discardClarityFrame();
         this.recordStage("tiled-cancelled", {
           lane, processedTiles, foregroundTiles: foregroundTiles.length, submissions,
         });
@@ -6397,7 +6450,8 @@
       }
       if (presentationTarget) {
         const { width, height } = presentationTarget;
-        canvas.hdrFrameRegion = pictureRegion ? { ...pictureRegion, frameWidth: proxy.width, frameHeight: proxy.height } : null;
+        canvas.hdrFrameRegion = pictureRegion ? { ...pictureRegion, frameWidth: proxy.width, frameHeight: proxy.height,
+          ...(croppedPicture ? { surfaceRegion: targetRegion } : {}) } : null;
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
         this.configureSurface(canvas, context, lane === "hdr");
@@ -6423,6 +6477,7 @@
       if (hslOverlayAtlas) this.encodeHslOverlayCopy(encoder, hslOverlayAtlas);
       submissions += 1;
       this.device.queue.submit([encoder.finish()]);
+      for (const key of compositedTiles) scheduler.acceptTile(key, plan.generation);
       unsubmittedDetailBands.clear();
       if (presentationTarget && options.gradeMemory) this.noteGradeCanvasSwap(canvas, surface.format);
       if (presentationTarget && options.gradePreview && !measureOnly) {
@@ -6468,13 +6523,13 @@
       if (encodeError) {
         discardDetailBands(createdDetailBands);
         floatPeakRead?.destroy();
-        if (clarityFrame) this.clarityFrameMap = null;
+        discardClarityFrame();
         throw encodeError;
       }
       if (validationError) {
         discardDetailBands(createdDetailBands);
         floatPeakRead?.destroy();
-        if (clarityFrame) this.clarityFrameMap = null;
+        discardClarityFrame();
         this.dropDenoiseTiles(denoiseTilesCreated);
         if (peakTarget) peakTarget.busy = false;
         this.recordStage("tiled-validation-error", { message: validationError.message });
@@ -6506,7 +6561,7 @@
         this.retainPresentedDetailBands(detailPrefixes);
         const keptDenoise = !useNativeCores && denoiseActive && !options.fineGrainReduced
           ? reusedTiles.map(tile => denoiseTileKey(tile.haloRect)).filter(Boolean) : [];
-        this.retainPresentedTiles(pinnedMasks, [...denoiseTilesUsed, ...keptDenoise], lensTileFrameKey);
+        this.retainPresentedTiles(pinnedMasks, [...denoiseTilesUsed, ...keptDenoise, ...(nativePlan?.padding || [])], lensTileFrameKey);
       }
       if (viewerTiles) {
         // What the canvas now shows. A later ROI pass of this exact size and
@@ -7302,6 +7357,7 @@
           tileBatchSize: sourceOptions?.delivery ? 4 : undefined,
           tileSize: sourceOptions?.tileSize,
           minimumRoiFraction: sourceOptions?.minimumRoiFraction,
+          visibleOnly: sourceOptions?.visibleOnly,
           serial,
           viewport: sourceOptions?.viewport || null,
           // The app's own passes reach the encoder here, not through
@@ -12875,12 +12931,6 @@
       this.clarityFrameMap = null;
       this.analysisClarityFrameMap = null;
       maps?.forEach(entry => this.retireClarityTextures(entry));
-    }
-
-    clarityFrameInputIdentity(params, inputIdentity) {
-      const baseParams = params.slice();
-      CLARITY_IGNORED_FILM_PARAMS.forEach((index) => { baseParams[index] = 0; });
-      return detailBandIdentity(baseParams, inputIdentity, "global");
     }
 
     /** The same bound is used for chunk reads and the earlier ROI fetch. */

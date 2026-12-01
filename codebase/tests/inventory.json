@@ -928,7 +928,7 @@
       "suite": "node",
       "area": "graph",
       "purpose": "the declared contract names every module the sprint asks about",
-      "test_count": 20,
+      "test_count": 23,
       "seconds": {
         "windows": 0.0075,
         "mac": null
@@ -6940,7 +6940,7 @@
       "suite": "node",
       "area": "viewport",
       "purpose": "Fit produces a whole-output request with no padding to amplify",
-      "test_count": 14,
+      "test_count": 15,
       "seconds": {
         "windows": 0.0062,
         "mac": null

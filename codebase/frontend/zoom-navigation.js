@@ -855,7 +855,12 @@ function applyZoomGeometry() {
       element.style.width = `${100 * bounds.width / bounds.frameWidth}%`;
       element.style.height = `${100 * bounds.height / bounds.frameHeight}%`;
     };
-    place(detail, region);
+    const surface = region.surfaceRegion;
+    place(detail, surface ? { ...surface, frameWidth: region.frameWidth, frameHeight: region.frameHeight } : region);
+    detail.style.clipPath = surface ? `inset(${100 * (region.y - surface.y) / surface.height}% `
+      + `${100 * (surface.x + surface.width - region.x - region.width) / surface.width}% `
+      + `${100 * (surface.y + surface.height - region.y - region.height) / surface.height}% `
+      + `${100 * (region.x - surface.x) / surface.width}%)` : "";
     pictureCanvas.style.width = "100%";
     pictureCanvas.style.height = "100%";
   } else {

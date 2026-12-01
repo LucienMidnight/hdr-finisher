@@ -1267,8 +1267,14 @@ function syncSharpPatchVisibility(lane) {
   }
   // Do not mix a prior grade's sharp patch with a newly refreshed base.
   // During an edit the still-mounted picture stays until its replacement.
-  const show = !validBase || ((region.gradeKey ?? canvas.hdrWholeFrame.key) === canvas.hdrWholeFrame.key
-    && sharpPatchCoversViewport(region));
+  const covered = sharpPatchCoversViewport(region);
+  // Once a pan or resize leaves the patch, show a single covering picture
+  // while the padded request catches up. Never mix the patch with an older
+  // base, or uncover a base that has already been retired.
+  const hasCoveringBase = canvas.hdrWholeFrame && canvas.width > 1 && canvas.height > 1
+    && canvas.style.display !== "none";
+  const show = (covered || !hasCoveringBase) && (!validBase
+    || ((region.gradeKey ?? canvas.hdrWholeFrame.key) === canvas.hdrWholeFrame.key && covered));
   for (const layer of canvas.hdrSharpLayers || []) {
     layer.element.hidden = layer !== canvas.hdrSharpDetail || !show;
   }
@@ -1552,6 +1558,12 @@ async function renderGpuDraftForView(lane, request) {
   const { frameSize, viewport } = viewportFrame;
   if (sideBySideGeometryViewport && frameSize && !viewport) return deferOffscreen(frameSize);
   if (boundedPresentation && !viewport) return refuse("superseded-before-viewport");
+  const stationaryDrag = boundedPresentation && tier === "interactive" && request.reason === "interactive"
+    && state.previewScheduler?.interacting && !request.coarse && !panPass && !gradeZoomMoving()
+    && !pendingCustomZoom() && !state.renderCoordinator?.panPending(lane)
+    && !retireGeometryUnderlayer && canvas.hdrWholeFrame?.lane === lane
+    && canvas.width > 1 && canvas.style.display !== "none"
+    && window.HDRViewportRequest.sameRect(canvas.hdrFrameRegion?.requestedViewport, viewport);
   const sharpKey = !allowInactive && denoiseViewport && !nativeGeometryViewport && denoiseMethod === "clean_grain"
     && liveGpuGrain && !denoiseNoiseViewActive(lane) ? cleanGrainLayerIdentity(lane, longEdge, generation) : null;
   const activeSharp = sharpKey && canvas.hdrSharpDetail;
@@ -1607,6 +1619,7 @@ async function renderGpuDraftForView(lane, request) {
       ? 0 : boundedPresentation && liveGradeGrainSelected(lane) ? 0.18 : undefined,
     noiseView: denoiseNoiseViewActive(lane),
     boundedPresentation,
+    visibleOnly: stationaryDrag,
     reducedCleanGrainZoom,
     underlayerOnly: request.underlayerOnly,
     fineGrainUnderlayer: request.underlayerOnly && !request.backgroundUnderlayer,
@@ -1642,7 +1655,7 @@ async function renderGpuDraftForView(lane, request) {
         return;
       }
       if (canvas.hdrCpuMicroRegion && !retainedDetail) clearDenoiseDetail();
-      if (region) region = { ...region, gradeKey: wholeFrameKey, processingEdge: longEdge, lane };
+      if (region) region = { ...region, requestedViewport: viewport, gradeKey: wholeFrameKey, processingEdge: longEdge, lane };
       if (sharpLayer && region) {
         sharpLayer.longEdge = longEdge;
         sharpLayer.presentation = null;

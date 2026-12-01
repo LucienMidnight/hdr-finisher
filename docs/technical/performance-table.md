@@ -1,3 +1,62 @@
+## December 1, 2026 — Grade drag Batch 1 (MacBook Neo)
+
+Apple A18 Pro, 8 GB unified memory, 4 GB app ceiling, 1408 × 794 points at
+2× DPR, user app closed. Locked Electron runs on `DSC00264.ARW` (42.4 MP,
+5320 × 7968) with the November 29 PC audit's saved heavy grade in HDR
+(Clean Grain, Clarity, Sharpen, Portra, print, Pro-Mist, halation and grain).
+Before is `3482942d`. After is the uncommitted Batch 1 diff. Medians below
+are visible-picture intervals in five-second drags. The after range is
+two runs, with 5% treated as normal timing noise.
+
+| Zoom | Padded → stationary tiles | Exposure picture interval, ms | Print Contrast picture interval, ms | Exposure release → Ready, ms | Print Contrast release → Ready, ms | Release + immediate pan → Ready, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 74% | 32 → 18 | 1,051 → 617–665 | 1,116 → 316–349 | 2,079 → 2,339–2,662 | 2,127 → 1,796–1,918 | 3,405 → 3,510–3,706 |
+| 80% | 32 → 18 | 1,017 → 600–634 | 1,034 → 216–250 | 2,159 → 2,217–2,384 | 2,221 → 1,779–2,000 | 3,087 → 3,137–3,332 |
+| 100% | 18 → 15 | 633 → 483–498 | 634 → 285–301 | 1,243 → 440–1,764 | 1,271 → 1,195–2,333 | 2,128 → 2,271–2,316 |
+
+The ordinary heavy-zoom driver showed 1.0 → 1.7, 1.0 → 1.7 and
+1.7 → 2.3 Exposure pictures/s at 74%, 80% and 100%. Fit held at 23.7.
+The two large pans no longer showed a partial sharp patch over the prior
+grade (23 such frames before, zero after). There were zero blank
+frames or generation rollbacks. A covering prior picture remains visible
+while a newer edit is pending. The separate cold 80% zoom took 11.71 → 13.03 s
+on the regional Denoise route. The strict key no longer shares Clarity
+between native-core and regional reconstruction, adding 12 Clarity reads
+in that run.
+
+At fixed Exposure +0.32 EV and Print Contrast 14 or 23, all 54 sampled
+32 × 32 output patches matched byte for byte, including edges. The timed
+fixture has HSL enabled but neutral. Print Contrast held the Clarity and
+Mist versions across each drag. The 80% warm frames ran zero packed Detail
+analysis passes, and Sharpen Radius 0.80 → 0.90 kept the same Clarity map
+with no new chunks while recomputing packed bands.
+
+The separate spatial HSL Feather pair enabled Yellow and Green (saturation
+25, hue −8/+12, Edge 1.5, Feather 10) on the same stack. Another 54 of 54
+patches matched at the same zooms and coordinates. At 74% Print Contrast
+reused the already prepared 57.6 MB coverage, with zero new Clarity chunks.
+The HSL atlas stayed optional under the existing 200 MB working-set cap.
+
+The independent 400 ms OS census measured app peak / minimum system
+availability of 3.55 / 1.26 GB before and 3.10 / 3.18 GB, then 3.62 / 1.41 GB after.
+The Feather after run was 3.52 / 1.21 GB. The 4 GB limit passed, but
+the 2 GB system reserve did not pass consistently.
+The same padded presentation surfaces, 143 MB tile graph and memory limits
+were used for the timed stack.
+Drag-speed gains were repeatable, but 74% Exposure release and immediate
+100% pan did not pass the no-regression gate. Keep this candidate for
+review, not as a fully qualified performance baseline.
+
+The evidence is under `codebase/output/performance/` in
+`grade-batch1-before.json`, `grade-batch1-heavy-after.json`,
+`grade-batch1-matched-before.json`, `grade-batch1-matched-final.json`,
+`grade-batch1-matched-verify.json`, `grade-batch1-parity-before.json`,
+`grade-batch1-feather-before.json` and `grade-batch1-feather-after.json`.
+The repeat's optional Feather probe stopped when it found the neutral
+fixture (`grade-batch1-matched-verify.log`). It had already completed the
+timed rows, fixed-input captures and Sharpen Radius probe. The separate
+Feather pair completed with the explicit recipes above.
+
 ## November 30, 2026 — Keys bicubic Lensfun resampler (MacBook Neo)
 
 MacBook Neo (Apple A18 Pro, 8 GB unified memory, 6 cores, 1408 × 794), branch `research/demosaic-lens-resampler-2026-11-30` at `32bd34f6`, shipping `lens_correction.dylib` rebuilt via `./codebase/tools/setup.sh` (`-O3 -std=c11 -ffp-contract=off -fno-fast-math`), shared GPU run lock, user app closed. Separate MacBook Neo baseline (never compared with the Windows PC table below). Medians and `(min–max)` ranges of three warmed runs after one warmup per case; Grade Lens Apply timings hit `RawLensCheckpoint` on every measured run and run through backend source-ready (before frontend presentation). Same-Mac bilinear `correct_frame` baselines from November 22 are shown where measured (`127 ms` on `IMG_0790.CR2`, `262 ms` on `_DSC7970.ARW`).

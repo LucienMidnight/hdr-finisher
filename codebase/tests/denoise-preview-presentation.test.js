@@ -77,6 +77,8 @@ test("a cached Clean Grain patch covers a return to zoom, but not a different vi
   context.syncSharpPatchVisibility("hdr");
   assert.equal(first.element.hidden, false, "a newer edit keeps its covering predecessor");
   visible = other;
+  context.syncSharpPatchVisibility("hdr");
+  assert.equal(first.element.hidden, true, "an uncovered patch must not show its edge over the prior whole grade");
   base.width = base.height = 1;
   assert.equal(context.adoptCachedCleanGrainPatch("hdr"), false);
   context.syncSharpPatchVisibility("hdr");
@@ -548,11 +550,12 @@ for (const method of ["standard", "clean_grain"]) {
     assert.equal(await context.renderGpuDraftInner("hdr", { longEdge: 5202, viewport: previous }), true);
     assert.equal(underlayerDraws, 1);
     assert.deepEqual(detailBeforeReplacement, { target: detail, region: previous, width: previous.width, hidden: false });
-    const { gradeKey, lane: drawnLane, processingEdge, ...bounds } = canvas.hdrFrameRegion;
+    const { gradeKey, lane: drawnLane, processingEdge, requestedViewport, ...bounds } = canvas.hdrFrameRegion;
     assert.equal(processingEdge, 5202);
     assert.equal(drawnLane, "hdr");
     assert.equal(gradeKey, context.currentWholeFrameKey("hdr"));
     assert.deepEqual({ ...bounds }, next);
+    assert.deepEqual(requestedViewport, previous, "remember what was requested, separately from the rendered bounds");
   });
 }
 

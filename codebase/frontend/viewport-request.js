@@ -18,6 +18,9 @@
 
   const DEFAULT_MINIMUM_ROI_FRACTION = 0.15;
   const DEFAULT_TILE_SIZE = 512;
+  // Keep the samples used by the compositor when the image is placed at a
+  // fractional device pixel. This is separate from every graph sampling halo.
+  const COMPOSITOR_EDGE_GUARD = 2;
 
   function toInt(value, fallback = 0) {
     const number = Number(value);
@@ -60,6 +63,16 @@
       width: visible.width + padX * 2,
       height: visible.height + padY * 2,
     }, outputWidth, outputHeight);
+  }
+
+  function guardedWorkRect(visible, roi) {
+    const x = Math.max(roi.x, visible.x - COMPOSITOR_EDGE_GUARD);
+    const y = Math.max(roi.y, visible.y - COMPOSITOR_EDGE_GUARD);
+    return {
+      x, y,
+      width: Math.min(roi.x + roi.width, visible.x + visible.width + COMPOSITOR_EDGE_GUARD) - x,
+      height: Math.min(roi.y + roi.height, visible.y + visible.height + COMPOSITOR_EDGE_GUARD) - y,
+    };
   }
 
   /**
@@ -167,16 +180,18 @@
         throw new Error("A viewport request needs a visible region with area");
       }
       const roi = fit ? visible : paddedRoi(visible, output.width, output.height, fraction);
+      const workRoi = !fit && options.visibleOnly
+        ? guardedWorkRect(visible, roi) : roi;
       const haloRect = normalizedRect({
-        x: roi.x - halo,
-        y: roi.y - halo,
-        width: roi.width + halo * 2,
-        height: roi.height + halo * 2,
+        x: workRoi.x - halo,
+        y: workRoi.y - halo,
+        width: workRoi.width + halo * 2,
+        height: workRoi.height + halo * 2,
       }, output.width, output.height);
       const tiles = fit
         ? tilesCovering({ x: 0, y: 0, width: output.width, height: output.height }, options.tileSize)
         : tilesCovering(haloRect, options.tileSize);
-      const roiPixels = roi.width * roi.height;
+      const roiPixels = workRoi.width * workRoi.height;
       const processedPixels = haloRect.width * haloRect.height;
       return Object.freeze({
         version: 1,
@@ -195,8 +210,9 @@
         fit,
         visible: freezeRect(visible),
         roi: freezeRect(roi),
+        workRoi: freezeRect(workRoi),
         haloRect: freezeRect(haloRect),
-        sourceRect: freezeRect(sourceRectFor(roi, output, source)),
+        sourceRect: freezeRect(sourceRectFor(workRoi, output, source)),
         tiles: Object.freeze(tiles),
         telemetry: Object.freeze({
           outputPixels: output.width * output.height,

@@ -3,8 +3,9 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 const { frontendSource, declarations } = require('./frontend-source.js');
 const { HDRGpuParamLayout } = require('../frontend/gpu-param-layout.js');
+const { HDRViewportRequest } = require('../frontend/viewport-request.js');
 
-const context = vm.createContext({ window: {}, performance: { now: () => 0 }, console,
+const context = vm.createContext({ window: { HDRViewportRequest }, HDRViewportRequest, performance: { now: () => 0 }, console,
   HDRTone: require('../frontend/tone-engine.js'),
   GPUTextureUsage: { TEXTURE_BINDING: 4, COPY_DST: 2, RENDER_ATTACHMENT: 16 },
   GPUBufferUsage: { STORAGE: 1, COPY_DST: 2 } });
@@ -396,7 +397,9 @@ function tiledFixture(width = 64) {
       createTexture: texture, pushErrorScope: noop, popErrorScope: async () => null,
       queue: { submit: noop, writeBuffer: noop },
     },
-    tileViewportRequest: () => ({ fit: true, roi: region }),
+    tileViewportRequest: (_session, _lane, frame, _source, options, _geometry, tileSize, halo) =>
+      HDRViewportRequest.build({ output: frame, visible: options.viewport, visibleOnly: options.visibleOnly,
+        minimumRoiFraction: options.minimumRoiFraction ?? 0, tileSize, halo }),
     composedTileHalo: () => ({ halo: 0 }),
     memoryBudgetBytes: () => 2 ** 20, resourceMemorySnapshot: () => ({ resident: { totalBytes: 0 } }),
     ensurePresentationTarget: (width, height) => ({ width, height, texture: texture() }),
@@ -483,18 +486,22 @@ test('tiled global Detail bands follow the curve LUT and source epoch', async ()
   const { preview, detail, context, Scheduler, proxy, params } = tiledFixture();
   params[indices.DETAIL_ENABLED] = 1;
   params[indices.SHARPEN_AMOUNT] = 1;
-  const signatures = { global: 'original curve', locals: new Map() };
+  params[indices.CURVES_ENABLED] = 1;
+  const samples = (signature, start) => ({ signature, samples: Float32Array.of(start, 1) });
+  preview.curveSampleCache.set('hdr:packed', samples('original curve', 0));
+  preview.localCurveOffsets = new Map([['other', 4096]]);
   const render = async () => {
     const result = await preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
-      Scheduler, gradePreview: true, tileSize: 64, boundedPresentation: true, detailCurveSignatures: signatures,
+      Scheduler, gradePreview: true, tileSize: 64, boundedPresentation: true,
+      detailCurveSignatures: preview.detailCurveSignatures('hdr', [{ id: 'other' }]),
     });
     assert.equal(result.rendered, true);
     return [preview.detailCacheCounters.globalHits, preview.detailCacheCounters.globalMisses];
   };
   assert.deepEqual(await render(), [0, 1]);
-  signatures.locals.set('other', 'changed');
+  preview.curveSampleCache.set('hdr:local:other:packed', samples('changed local curve', .25));
   assert.deepEqual(await render(), [1, 1], 'a local curve must not affect Global Detail');
-  signatures.global = 'moved a point with the same channel enabled';
+  preview.curveSampleCache.set('hdr:packed', samples('moved a point with the same channel enabled', .25));
   assert.deepEqual(await render(), [1, 2]);
   proxy.sourceEpoch = 2;
   assert.deepEqual(await render(), [1, 3]);
@@ -551,6 +558,8 @@ test('a warm Detail core with a missing neighbour computes scratch without recop
   const { preview, detail, context, Scheduler, proxy, params } = tiledFixture(128);
   params[indices.DETAIL_ENABLED] = 1;
   params[indices.SHARPEN_AMOUNT] = 0.5;
+  params[indices.STRUCTURE_ENABLED] = 1;
+  params[indices.STRUCTURE_SOFTNESS] = 0.4;
   // Real composed reach supplies neighbours to the assembler. Keep the
   // fixture's presentation rectangle the same between warm and live passes.
   preview.composedTileHalo = () => ({ halo: 8, detailHalo: 8, spatialHalo: 0 });
@@ -577,9 +586,7 @@ test('bounded HSL coverage survives adjustment edits but not upstream changes or
   const HSL = require('../frontend/hsl-engine.js');
   vm.runInContext(frontendSource('hsl-selection-gpu.js'), context);
   const HslSelectionGpu = context.HDRHslSelectionGpu;
-  const { HDRViewportRequest } = require('../frontend/viewport-request.js');
-  Object.assign(context, { HDRHSL: HSL, HDRHslSelectionGpu: HslSelectionGpu, HDRViewportRequest });
-  context.window.HDRViewportRequest = HDRViewportRequest;
+  Object.assign(context, { HDRHSL: HSL, HDRHslSelectionGpu: HslSelectionGpu });
   const { preview, detail, context: surfaceContext, Scheduler, proxy, params } = tiledFixture(256);
   preview.device.limits = { maxTextureDimension2D: 8192 };
   preview.device.queue.onSubmittedWorkDone = async () => {};
@@ -590,7 +597,6 @@ test('bounded HSL coverage survives adjustment edits but not upstream changes or
   preview.device.createBuffer = ({ size }) => ({ size, getMappedRange: () => new ArrayBuffer(size), unmap() {}, destroy() {} });
   preview.hslSelectionTemplate = new HslSelectionGpu(preview.device);
   const viewport = { x: 64, y: 0, width: 73, height: 64 };
-  preview.tileViewportRequest = () => ({ fit: false, roi: viewport, visible: viewport });
   preview.composedTileHalo = () => ({ halo: 40, detailHalo: 0, spatialHalo: 0 });
   preview.planClarityFrameMap = () => null;
   const settings = HSL.defaultSettings();
@@ -610,7 +616,7 @@ test('bounded HSL coverage survives adjustment edits but not upstream changes or
     HSL.pack(params, settings);
     params[indices.HSL_SHARED_SELECTION] = 1;
     return preview.encodeTiledGeneration(detail, surfaceContext, proxy, { format: 'rgba16float' }, {}, params, {
-      Scheduler, gradePreview: true, tileSize: 64, boundedPresentation: true, tier: 'interactive',
+      Scheduler, gradePreview: true, tileSize: 64, boundedPresentation: true, tier: 'interactive', viewport,
       applicationGeneration: ++gen, isCurrent: () => current,
     });
   };

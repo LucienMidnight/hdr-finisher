@@ -379,7 +379,51 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
     return states;
   }
 
+  // renderHdrBase / renderSdrBase feed both clarityReduceFragmentMain and
+  // detailHorizontalFragmentMain. This prefix is also what HSL selects on.
+  const BASE_GRADE_BEFORE_HSL_FIELDS = [
+    "HDR_LANE", "SOURCE_LINEAR_SRGB", "SOURCE_PIXEL_SCALE",
+    "EXPOSURE", "CONTRAST", "CONTRAST_PIVOT", "WHITE_BALANCE_KELVIN", "TINT",
+    "COLOR_ENABLED", "SATURATION", "VIBRANCE", "HIGHLIGHT_DESATURATION", "HIGHLIGHT_DESATURATION_START",
+    "SHADOW_DESATURATION", "SHADOW_DESATURATION_START",
+    "BLACKS", "WHITES", "SHADOWS", "MIDTONES", "HIGHLIGHTS",
+    "SHADOWS_CENTER", "SHADOWS_WIDTH", "MIDTONES_CENTER", "MIDTONES_WIDTH", "HIGHLIGHTS_CENTER", "HIGHLIGHTS_WIDTH",
+    "TONE_LIMITER", "TONE_KNEE", "TONE_GREY", "TONE_PEAK",
+  ].map(name => GPU_PARAMS[name]);
+  function gradeParamRange(first, last) {
+    return Array.from({ length: last - first + 1 }, (_, offset) => first + offset);
+  }
+  BASE_GRADE_BEFORE_HSL_FIELDS.push(
+    ...gradeParamRange(GPU_PARAMS.TONE_EQUALIZER_ENABLED, GPU_PARAMS.TONE_EQUALIZER_ADJUSTMENT_EV_15),
+    ...gradeParamRange(GPU_PARAMS.PRIMARIES_MATRIX_00, GPU_PARAMS.PRIMARIES_MATRIX_22),
+    ...gradeParamRange(GPU_PARAMS.BLACK_AND_WHITE_ENABLED, GPU_PARAMS.BLACK_AND_WHITE_MAGENTAS),
+  );
+  const BASE_GRADE_FIELDS = [...BASE_GRADE_BEFORE_HSL_FIELDS, GPU_PARAMS.CURVES_ENABLED,
+    ...gradeParamRange(GPU_PARAMS.COLOR_GRADING_ENABLED, GPU_PARAMS.COLOR_GRADING_HIGHLIGHT_LUMINANCE_EV)];
+
+  function baseGradeIdentity(params, source, curveSamples, sharedHsl = params[GPU_PARAMS.HSL_SHARED_SELECTION] > 0.5) {
+    const hsl = [];
+    const { CHANNEL_BASE, CHANNEL_STRIDE } = globalThis.HDRHSL;
+    for (let k = 0; k < params[GPU_PARAMS.HSL_CHANNEL_COUNT]; k += 1) {
+      const at = CHANNEL_BASE + k * CHANNEL_STRIDE;
+      const header = params.slice(at, at + (sharedHsl ? 8 : 6));
+      const ranges = params.slice(at + 8, at + 8 + 4 * params[at + 4]);
+      // Ignore the physical atlas lane and its origin: they address the same
+      // coverage. Include the controls that actually generate and apply it.
+      hsl.push([...header, ...ranges, ...(sharedHsl ? [params[at + 136]] : [])]);
+    }
+    return JSON.stringify([source, params[GPU_PARAMS.CURVES_ENABLED] ? curveSamples : null,
+      BASE_GRADE_FIELDS.map(index => params.at(index)), sharedHsl, hsl]);
+  }
+
+  function globalPackedDetailIdentity(params, baseIdentity) {
+    // Only the x/y/w radii of detailRadii() are read. Texture's radii come
+    // from the keyed frame dimensions, and Sharpen's from this scaled radius.
+    return `${baseIdentity}|sharpen:${params[GPU_PARAMS.SHARPEN_RADIUS]}`;
+  }
+
   function detailBandIdentity(params, inputIdentity, scope = "global") {
+    if (scope === "global") return globalPackedDetailIdentity(params, baseGradeIdentity(params, inputIdentity));
     const values = Array.from(params || []);
     // Amounts and sharpen threshold consume packed bands but do not create
     // them. Excluding them is what makes live drags true cache hits. Clarity
@@ -391,7 +435,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
       CLARITY_MAP_ORIGIN_X_INDEX, CLARITY_MAP_ORIGIN_Y_INDEX,
       CLARITY_BASE_SCALE_INDEX, CLARITY_BASE_ORIGIN_X_INDEX, CLARITY_BASE_ORIGIN_Y_INDEX,
     ];
-    const ignored = scope === "global" ? [149, 150, 151, 152, 154] : [14, 15, 16, 17, 19];
+    const ignored = [14, 15, 16, 17, 19];
     [...ignored, ...clarityMap].forEach((index) => { if (index < values.length) values[index] = 0; });
     return `${inputIdentity}|${JSON.stringify(values)}`;
   }

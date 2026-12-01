@@ -16,6 +16,20 @@ Newly exposed areas may briefly show the prior edit while the visible tiles
 refine. Fit and zooms that show the whole photo still wait for a matching
 picture when needed. Panning supersedes a waiting zoom.
 
+## December 1, 2026 — Grade drag work and reuse (Batch 1, pending review)
+
+Stationary bounded drags draw the visible pixels and a two-pixel compositor
+guard on the existing 512-pixel grid. The padded target is unchanged, as are
+the sampling neighbourhoods. Pan and settled renders still use the normal
+padding. If navigation leaves the sharp patch, the viewer uses the covering
+base while it refines, without mixing the patch with an older grade.
+
+Global Clarity and packed Detail reuse the same base-grade identity. Film
+edits after Detail leave both caches warm when their input and coverage
+match. Sharpen Radius changes the packed bands, not the Clarity base map.
+Local cache identities are unchanged. MacBook Neo timings and remaining
+release checks are in the [performance table](../../technical/performance-table.md).
+
 ## November 30: HSL scratch follows the active view
 
 The renderer only keeps the current Grade picture's Global HSL working set.
@@ -26,6 +40,10 @@ inputs are unchanged. Idle scratch can be rebuilt after graphics or app
 memory pressure. An encoder keeps an exclusive lease until it submits or
 stops, and detaching the textures stays charged until the GPU is done.
 The Direct and Tiled estimates now include the coarse grids as well.
+Tiled Grade already shares prepared HSL coverage across its tiles and
+Clarity reads when the existing working-set limit allows it. A warm atlas
+can answer a smaller drag without shrinking, reselecting, or widening that
+limit.
 
 ## November 30: visible Grade detail and Perspective Apply
 

@@ -94,7 +94,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0106 | unknown |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 31 | 0.7219 | unknown |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0249 | unknown |  |
-| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 20 | 0.0075 | unknown |  |
+| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 23 | 0.0075 | unknown |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0078 | unknown |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.004 | unknown |  |
 | tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 5 | 0.007 | unknown |  |
@@ -470,7 +470,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/tooltip-catalogue.test.js | tooltip catalogue matches source (preserve pending edits before regenerating) | 3 | 1.1398 | unknown |  |
 | tests/tooltips.test.js | Escape cancels pending help but still reaches the dialog | 5 | 0.0077 | unknown |  |
 | tests/viewer-state-transitions.test.js | an exact result at the current generation is Ready | 16 | 0.0028 | unknown |  |
-| tests/viewport-request.test.js | Fit produces a whole-output request with no padding to amplify | 14 | 0.0062 | unknown |  |
+| tests/viewport-request.test.js | Fit produces a whole-output request with no padding to amplify | 15 | 0.0062 | unknown |  |
 | tests/vignette-midpoint.test.js | typed midpoint rule accepts 200 and preserves migrated half steps | 2 | 0.0058 | unknown |  |
 | tests/webgpu-allocation-agreement.test.js | grading residency reports the four core textures the device actually created | 23 | 0.2667 | unknown |  |
 | tests/webgpu-memory-diagnostics.test.js | direct model reproduces the approved two-level 24MP logical baseline | 11 | 0.0222 | unknown |  |
