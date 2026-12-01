@@ -443,6 +443,27 @@ fn adaptiveFinalMain(@builtin(global_invocation_id) id: vec3u) {
   const GRAIN_DENOISE_RADIUS = 18;
   const GRAIN_FIT_BLOCK = 32;
   const GRAIN_DENOISE_SHADER_SOURCE = ADAPTIVE_DENOISE_SHADER_SOURCE + `
+// Eight adjacent outputs share the 14 band samples for their seven taps.
+var<workgroup> grainBandSamples: array<vec3f, 112>;
+@compute @workgroup_size(8, 8)
+fn adaptiveGrainEnergyHorizontalMain(@builtin(global_invocation_id) id: vec3u,
+                                     @builtin(local_invocation_id) local: vec3u) {
+  let origin = vec2i(id.xy - local.xy) - vec2i(3, 0);
+  for (var col = local.x; col < 14u; col += 8u) {
+    let q = clampLocal(origin + vec2i(vec2u(col, local.y)));
+    grainBandSamples[local.y * 14u + col] = textureLoad(srcTex, q, 0).xyz - textureLoad(auxTex, q, 0).xyz;
+  }
+  workgroupBarrier();
+  if (!inScratch(id)) { return; }
+  var total = vec3f(0.0);
+  let first = local.y * 14u + local.x;
+  for (var tap = 0u; tap < 7u; tap++) {
+    let band = grainBandSamples[first + tap];
+    total += band * band;
+  }
+  textureStore(dstTex, vec2i(id.xy), vec4f(total / 7.0, 0.0));
+}
+
 @compute @workgroup_size(8, 8)
 fn adaptiveGrainGainMain(@builtin(global_invocation_id) id: vec3u) {
   if (!inScratch(id)) { return; }
@@ -458,16 +479,32 @@ fn adaptiveGrainGainMain(@builtin(global_invocation_id) id: vec3u) {
   textureStore(dstTex, p, vec4f(gain, 0.0));
 }
 
+const grainBoxSpan = ${8 + 2 * GRAIN_DENOISE_RADIUS}u;
+var<workgroup> grainBoxSamples: array<f32, ${8 * (8 + 2 * GRAIN_DENOISE_RADIUS)}>;
+
 @compute @workgroup_size(8, 8)
-fn adaptiveGrainBoxMain(@builtin(global_invocation_id) id: vec3u) {
-  if (!inScratch(id)) { return; }
-  let p = vec2i(id.xy);
-  let axis = select(vec2i(0, 1), vec2i(1, 0), ap.frame.w < 0.5);
-  var total = 0.0;
-  for (var tap = -${GRAIN_DENOISE_RADIUS}; tap <= ${GRAIN_DENOISE_RADIUS}; tap++) {
-    total += textureLoad(srcTex, clampLocal(p + axis * tap), 0).x;
+fn adaptiveGrainBoxMain(@builtin(global_invocation_id) id: vec3u,
+                        @builtin(local_invocation_id) local: vec3u,
+                        @builtin(local_invocation_index) index: u32) {
+  let horizontal = ap.frame.w < 0.5;
+  let axis = select(vec2i(0, 1), vec2i(1, 0), horizontal);
+  let pitch = select(8u, grainBoxSpan, horizontal);
+  let origin = vec2i(id.xy - local.xy) - axis * ${GRAIN_DENOISE_RADIUS};
+  // Neighbours share the same tap values, but still add their own taps
+  // left-to-right (top-to-bottom vertically) for identical float rounding.
+  for (var i = index; i < grainBoxSpan * 8u; i += 64u) {
+    let sampleAt = origin + vec2i(vec2u(i % pitch, i / pitch));
+    grainBoxSamples[i] = textureLoad(srcTex, clampLocal(sampleAt), 0).x;
   }
-  textureStore(dstTex, p, vec4f(total / ${GRAIN_DENOISE_RADIUS * 2 + 1}.0, 0.0, 0.0, 0.0));
+  workgroupBarrier();
+  if (!inScratch(id)) { return; }
+  let first = local.y * pitch + local.x;
+  let step = select(pitch, 1u, horizontal);
+  var total = 0.0;
+  for (var tap = 0u; tap < ${GRAIN_DENOISE_RADIUS * 2 + 1}u; tap++) {
+    total += grainBoxSamples[first + tap * step];
+  }
+  textureStore(dstTex, vec2i(id.xy), vec4f(total / ${GRAIN_DENOISE_RADIUS * 2 + 1}.0, 0.0, 0.0, 0.0));
 }
 
 @group(0) @binding(9) var<storage, read_write> grainPartials: array<vec4f>;

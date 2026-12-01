@@ -6931,10 +6931,11 @@
       // The reduced Clean Grain picture is made from native strips, never
       // this level's unfiltered RGB. Local mask paths may bind the original
       // texture. Show Noise, Scopes, Before and fallback still own their sources.
-      const reductionFrame = reduceCleanZoom && sourceLane === lane
-        && this.executionOverrideFor(sourceOptions) === "tiled" && !sourceOptions.originalSource
-        && !sourceOptions.noiseView && !sourceOptions.frameAnchor && !sourceOptions.scopeAnalysis
-        && !activeLocals.length
+      const exactFit = sourceOptions?.gradeFitBase && sourceOptions.tier !== "interactive"
+        && !sourceOptions.underlayerOnly && !backgroundUnderlayer;
+      const reductionFrame = (exactFit || (reduceCleanZoom && this.executionOverrideFor(sourceOptions) === "tiled"))
+        && sourceLane === lane && !sourceOptions.originalSource && !sourceOptions.noiseView
+        && !sourceOptions.frameAnchor && !sourceOptions.scopeAnalysis && !activeLocals.length
         ? this.reducedCleanGrainFrame(sessionId, lane, longEdge, geometrySignature, sourceIdentity, sourceOptions.frameSize)
         : null;
       const requireRegion = region?.requireRegion || (sourceOptions?.nativeGeometryViewport && (Boolean(region)
@@ -8175,7 +8176,7 @@
           { binding: 6, visibility: compute, buffer: { type: "uniform" } },
           { binding: 8, visibility: compute, texture: { sampleType: "uint" } },
         ] });
-        const names = ["grainGain", "grainBox", "grainAccumulate", "grainEndpoints"];
+        const names = ["grainGain", "grainBox", "grainAccumulate", "grainEndpoints", "grainEnergyHorizontal"];
         pipelines.grainPipelines = Promise.all([
           ...names.map(async (name) => {
             pipelines[name] = await device.createComputePipelineAsync({
@@ -9934,32 +9935,38 @@
         // The noise map reads luminance smoothed by bands 0 and 1, carried in
         // alpha through the same blur the bands use.
         blur(0, scratch.current, scratch.next);
-        const noiseLowpass = micro ? scratch.sumA : scratch.energyRow;
+        const noiseLowpass = reduction ? scratch.energyRow : scratch.sumA;
         blur(1, scratch.next, noiseLowpass);
         dispatch(measurementNoise || pipelines.noise, { src: noiseLowpass.createView(), dst: scratch.noise }, common(0, 0), region);
-        let current = scratch.current;
-        let next = scratch.next;
+        // The first two wavelet levels are already in scratch from the noise
+        // map. Calibration starts at its first measured band. In a resolve,
+        // level 1 uses the original level 0 input (now dead) as its sum target.
+        const firstLevel = reduction ? GRAIN_DENOISE_BANDS[0] : 0;
+        const energyRow = reduction ? scratch.current : scratch.energyRow;
+        const horizontalEnergy = reduction || evenness ? pipelines.grainEnergyHorizontal : pipelines.energyHorizontal;
+        let current = reduction ? scratch.next : scratch.current;
+        let next = reduction ? noiseLowpass : scratch.next;
         let sum = scratch.sumA;
         let nextSum = scratch.sumB;
         const levels = reduction ? GRAIN_DENOISE_BANDS.at(-1) + 1 : ADAPTIVE_DENOISE_LEVELS;
-        for (let level = 0; level < levels; level += 1) {
+        for (let level = firstLevel; level < levels; level += 1) {
           // A size multiplier scales this band's noise the way strength does.
           const sigmas = [0, 1, 2].map((component) => (
             (Number(model.band_sigmas[component][level]) || 0) * strengths.sizeMultiplier(level)
           ));
-          if (!micro || level >= 2) blur(level, current, next);
+          if (level >= 2) blur(level, current, next);
           const grainBand = GRAIN_DENOISE_BANDS.indexOf(level);
           if (reduction && grainBand < 0) {
             [current, next] = [next, current];
             continue;
           }
-          dispatch(pipelines.energyHorizontal, { src: current.createView(), aux: next, dst: scratch.energyRow }, common(level, 0), region);
-          dispatch(pipelines.energyVertical, { src: scratch.energyRow.createView(), dst: scratch.energy }, common(level, 1), region);
+          dispatch(horizontalEnergy, { src: current.createView(), aux: next, dst: energyRow }, common(level, 0), region);
+          dispatch(pipelines.energyVertical, { src: energyRow.createView(), dst: scratch.energy }, common(level, 1), region);
           if ((reduction || evenness) && grainBand >= 0) {
-            dispatch(pipelines.grainGain, { aux2: scratch.energy, aux3: scratch.noise, dst: scratch.energyRow }, common(level, 0, sigmas), region);
-            dispatch(pipelines.grainBox, { src: scratch.energyRow.createView(), dst: scratch.blur }, common(level, 0), region);
+            dispatch(pipelines.grainGain, { aux2: scratch.energy, aux3: scratch.noise, dst: energyRow }, common(level, 0, sigmas), region);
+            dispatch(pipelines.grainBox, { src: energyRow.createView(), dst: scratch.blur }, common(level, 0), region);
             dispatch(pipelines.grainBox, { src: scratch.blur.createView(), dst: scratch.energy }, common(level, 1), region);
-            const inputs = { src: current.createView(), aux: next, aux2: scratch.energyRow, aux3: scratch.energy };
+            const inputs = { src: current.createView(), aux: next, aux2: energyRow, aux3: scratch.energy };
             if (reduction) {
               dispatch(reduction.grainFit, inputs, common(level, 0, sigmas, {
                 origin: [grainBand * reduction.stride + partialOffset, 0, 0, 0],
@@ -9975,7 +9982,7 @@
             }, common(level, 0, sigmas), region);
           }
           [sum, nextSum] = [nextSum, sum];
-          if (micro && level === 0) {
+          if (level === 0) {
             [current, next] = [next, noiseLowpass];
             nextSum = scratch.current;
           } else {
@@ -13010,13 +13017,16 @@
       };
       const missing = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
       for (let y = needed.y0; y < needed.y1; y += 1) {
-        for (let x = needed.x0; x < needed.x1; x += 1) {
-          if (state.covered[y * columns + x]) continue;
-          missing.x0 = Math.min(missing.x0, x);
-          missing.y0 = Math.min(missing.y0, y);
-          missing.x1 = Math.max(missing.x1, x + 1);
-          missing.y1 = Math.max(missing.y1, y + 1);
-        }
+        // Only the missing bounds matter. Skip covered runs with native
+        // typed-array searches, without copying or inspecting each texel in JS.
+        const offset = y * columns;
+        const row = state.covered.subarray(offset + needed.x0, offset + needed.x1);
+        const first = row.indexOf(0);
+        if (first === -1) continue;
+        missing.x0 = Math.min(missing.x0, needed.x0 + first);
+        missing.y0 = Math.min(missing.y0, y);
+        missing.x1 = Math.max(missing.x1, needed.x0 + row.lastIndexOf(0) + 1);
+        missing.y1 = y + 1;
       }
       const chunks = [];
       if (missing.x1 > missing.x0) {

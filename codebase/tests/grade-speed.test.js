@@ -480,6 +480,17 @@ test('a Clarity ROI covers downstream readers and pads the base chunks for B&W',
   }
   map.commit();
   assert.equal(preview.planClarityFrameMap(args).chunks.length, 0, 'a covered ROI needs no additional base work');
+
+  // Holes outside this ROI, even on the same rows, must not widen the plan.
+  // Separated holes inside it still produce precisely their bounding rectangle.
+  const x = leftmost / scale + 3;
+  const y = map.chunks[0].texels.y + 2;
+  map.state.covered[y * map.columns + x] = 0;
+  map.state.covered[(y + 2) * map.columns + x + 4] = 0;
+  const repair = preview.planClarityFrameMap(args);
+  assert.deepEqual(Array.from(repair.chunks, ({ texels }) => ({ ...texels })), [{ x, y, width: 5, height: 3 }]);
+  repair.commit();
+  assert.equal(preview.planClarityFrameMap(args).chunks.length, 0);
 });
 
 test('tiled global Detail bands follow the curve LUT and source epoch', async () => {

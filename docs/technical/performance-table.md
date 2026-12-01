@@ -1,3 +1,76 @@
+## December 1, 2026 — Clean Grain Fit and Grade frame pacing (MacBook Neo)
+
+Apple A18 Pro, 8 GB unified memory, 4 GB app ceiling, 2 GiB preview budget.
+Locked native Electron, 1408 × 794 at 2× DPR. Curated `DSC05622.ARW`
+(7968 × 5320) with Clean Grain Small, Clarity 42, Sharpen 164, Portra 400,
+Film Grain and halation. The disposable grade uses full native geometry
+and disables Local Adjustments so no local mask needs an original mip.
+Before is `0d6f70cd`. After is this table's revision. Allow 5% for timing
+noise and compare cache hits separately from system-pressure rebuilds.
+
+| Action | Before | After |
+| --- | ---: | ---: |
+| Whole-photo Grain calibration | 1,207–1,252 ms | 1,078–1,114 ms |
+| Whole-photo reduction to 1546, 1992, 2817 and 3984 px | 5,440–5,686 ms | 5,218–5,220 ms |
+| Cold saved-grade open → first exact Fit Ready | 14,438–15,318 ms | 13,728–14,239 ms |
+| Original Fit mip fetch and upload on this route | 664–756 ms | skipped |
+| Warm 100% → 65% / 65% → 30% | 314–391 / 342–360 ms | 332–373 / 344 ms |
+| Peak sampled whole-app physical footprint | 3.43–3.62 GB | 3.40–3.48 GB |
+
+Both warm returns hit the reduced levels with zero source mip fetches.
+One after replay received an OS moderate-pressure signal at 3.48 GB and
+reclaimed 296.7 MB of middle levels and 201.3 MB of native tiles. The first
+65% → 30% then took 5.72 s and the later return to 65% took 5.12 s. The
+unchanged policy reclaims on real pressure even below the app ceiling.
+The repeat had no reclaim and both returns were warm. Footprint is the
+highest successful 200 ms process-tree sample, not an instantaneous peak.
+
+The separate profiled baseline measured 22 calibration strips in 1,127 ms,
+including 1,070 ms in fetch/upload and 52 ms in explicit wait and readback.
+They sent 390 MB over 63 tile responses. Summed server stages were 132 ms
+for lookup and geometry extraction and 426 ms for range checks and
+half-float packing. HTTP body receipt summed to 517 ms. There is no image
+decoding in JavaScript. The sampled renderer CPU profile attributed about
+56 ms to copies through the mapped staging ring. The endpoint returns a
+memory view with no extra Python serialization copy after packing. The GPU
+path advanced 913 ms, much of it during the transfer.
+
+The reduction took 5,253 ms in that trace. It streamed native pixels again
+(534 MB over 71 responses, including the larger reconstruction and resize
+halos). Lookup and extraction summed to 186 ms and packing to 569 ms, with
+690 ms summed body receipt and about 80 ms of sampled renderer staging.
+The GPU path advanced about 4,298 ms through reconstruction and 483 ms
+through resizing. These are ordered timestamp end-time increments, not
+exclusive GPU engine times. Requests overlap each other and the GPU, so
+these numbers cannot be added to the wall time. Steady reduction was
+mainly reconstruction, not a sequential HTTP or JavaScript upload stall.
+
+Sharing exact tap reads and reusing the two precomputed wavelet blurs
+leaves tap order and scratch size unchanged. In the separate profiled
+candidate, the calibration GPU path dropped from 913 to 746 ms. The
+reduction's gain smoothing and horizontal energy passes together went
+from about 1,145 to 669 ms, though the total reduction saved less. Fit also
+avoids its unfiltered mip without keeping a full native copy between the
+two passes.
+
+| Trusted wheel descent | Before worst gesture frame gap | After worst gesture frame gap |
+| --- | ---: | ---: |
+| 307% → 161% | 18.7 ms | 18.6–18.8 ms |
+| 161% → 105% | 18.6–18.7 ms | 18.7 ms |
+| 105% → 94% | 18.6–18.7 ms | 18.5–18.7 ms |
+| 94% → 65% | 18.6 ms | 18.6–18.7 ms |
+| 65% → 30% | 18.7 ms | 18.7 ms |
+
+Steve's live 466–550 ms gaps (and 1,067–1,400 ms outliers) did not reproduce.
+A separate baseline replay used up to 67 trusted wheel inputs per gesture.
+Its largest observed animation callback gap during the descent was 58 ms.
+A CPU profile on a regular return to 65% isolated a 55 ms main-thread task,
+mostly Clarity map planning and the per-texel coverage scan, with 9 ms of
+garbage collection. Row searches request the same missing bounds. In the
+paired warm return the animation callback gap dropped from 64.4 ms to
+18.1–18.3 ms. No blank animation samples appeared during the zooms. The
+live half-second hitch remains open and is not attributed to Clarity.
+
 ## December 1, 2026 — Grade zoom and Clean Grain (MacBook Neo)
 
 Apple A18 Pro, 8 GB unified memory, 4 GB app ceiling, 2 GiB preview

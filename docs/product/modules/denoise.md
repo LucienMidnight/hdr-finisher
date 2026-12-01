@@ -1,3 +1,12 @@
+### December 1 - Less repeated work in Clean Grain
+
+GPU calibration and reconstruction reuse the first two wavelet blurs
+already needed for the noise map. Neighbouring Grain samples share tap
+reads without changing the additions or edge rules. Grade Fit can use
+prepared source metadata instead of downloading an unused original mip.
+The native strip transfers, output levels, cache and memory limits are
+unchanged. [MacBook Neo measurements](../../technical/performance-table.md#december-1-2026--clean-grain-fit-and-grade-frame-pacing-macbook-neo)
+
 ### December 1 - Simple is retired
 
 Clean Grain is the default in both HDR and SDR. Denoise still starts off.

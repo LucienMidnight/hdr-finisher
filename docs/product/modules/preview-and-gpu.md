@@ -8,6 +8,21 @@
   scopes UI; backend `render_cache.py`, `cpu_strips.py`, `preview.py`,
   `scopes.py`, `overlay.py`, `peak_*.py`.
 
+## December 1, 2026 — Clean Grain Fit and Clarity planning
+
+Exact Grade Fit can use the same prepared Clean Grain source metadata as
+reduced zooms. It skips downloading the unused original Fit mip when the
+dimensions and source are known and no active local adjustments need it.
+Interactive approximations, original and noise views, scopes and local
+adjustments keep their own source routes.
+
+Clarity searches the visible map's coverage by row rather than checking
+every texel in JavaScript. It schedules the same repair rectangles,
+including sparse holes. There are no new persistent resources or budget
+changes. This removed a measured short planning stall. The larger live
+zoom-out hitch did not reproduce and remains open.
+[MacBook Neo measurements](../../technical/performance-table.md#december-1-2026--clean-grain-fit-and-grade-frame-pacing-macbook-neo)
+
 ## December 1, 2026 — Grade zoom handoff and warm Clean Grain
 
 The viewer keeps the last picture in place while the next tiled picture
