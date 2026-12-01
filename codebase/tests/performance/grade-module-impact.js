@@ -17,12 +17,11 @@ const { photosRoot } = require('../helpers/photos-root.cjs');
 
 const PHOTOS = { typical: 'IMG_7723.CR3', large: 'DSC00636.ARW', noisy: 'IMG_0790.CR2' };
 const RAW_PHOTOS = { 'raw.lens': '_DSC7970.ARW', 'raw.highlights': 'IMG_3129.CR2' };
-const SIMPLE = { amount: .90, luminance: .85, color_noise: .90, detail_recovery: .35,
+const CLEAN_GRAIN_CONTROLS = { amount: .90, luminance: .85, color_noise: .90, detail_recovery: .35,
   finest_noise: .75, fine_noise: .70, medium_noise: .65, coarse_noise: .60 };
 const DENOISE = {
-  clean_grain: { method: 'clean_grain', ...SIMPLE, grain_evenness: 1, color_splotches: 1,
+  clean_grain: { method: 'clean_grain', ...CLEAN_GRAIN_CONTROLS, grain_evenness: 1, color_splotches: 1,
     clean_splotches: true, clean_fringes: true, protect_color_edges: false, splotch_size: 'small' },
-  standard: { method: 'standard', ...SIMPLE },
   micro_grain: { method: 'micro_grain', micro_luminance: .85, micro_color: .85, micro_detail: .35 },
 };
 const DRIVE = 'tests/performance/grade-module-impact.js';

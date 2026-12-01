@@ -111,7 +111,6 @@ class _Document:
 def _document(lane: str = "hdr", **overrides) -> _Document:
     document = _Document(DenoiseDocumentSettings())
     settings = getattr(document.denoise, lane)
-    settings.controls.method = "standard"
     settings.enabled = overrides.pop("enabled", True)
     settings.controls.amount = overrides.pop("amount", 0.8)
     settings.controls.luminance = overrides.pop("luminance", 0.7)
@@ -169,7 +168,7 @@ def test_a_session_without_a_document_exports_undenoised() -> None:
     assert _denoised_export_source(session, PreviewKind.HDR) is image
 
 
-def test_standard_denoise_jpeg_strips_preserve_finished_pixels(monkeypatch):
+def test_clean_grain_jpeg_strips_preserve_finished_pixels(monkeypatch):
     from hdr_finisher import exporters, gpu_delivery
     from hdr_finisher.models import ExportSettings
 
@@ -186,16 +185,18 @@ def test_standard_denoise_jpeg_strips_preserve_finished_pixels(monkeypatch):
 
 
 @pytest.mark.parametrize("method", ["standard", "clean_grain"])
-def test_authored_sdr_standard_and_equivalent_grain_render_the_reference(monkeypatch, method):
+def test_authored_sdr_clean_grain_and_retired_simple_render_the_reference(monkeypatch, method):
     from hdr_finisher import exporters, gpu_delivery
     from hdr_finisher.models import ExportSettings
 
     monkeypatch.setattr(gpu_delivery, "render_pair", lambda *args: None)
     session = _session(_document("sdr"), _noisy())
     session.sdr_reference_image = _noisy(seed=3) * .55
+    settings_payload = session.denoise.model_dump(mode="json")
+    settings_payload["sdr"]["controls"]["method"] = method
+    session.denoise = DenoiseDocumentSettings.model_validate(settings_payload)
     lane = session.denoise.sdr
-    lane.controls.method = method
-    lane.controls.grain_evenness = lane.controls.color_splotches = 0
+    assert lane.controls.method == "clean_grain"
     kind = PreviewKind.SDR
     settings = ExportSettings(format="jpeg_ultrahdr")
     adjustments = session.adjustments
@@ -258,11 +259,13 @@ def test_the_export_branch_actually_renders_the_denoised_source() -> None:
     )
 
 
-def test_adaptive_export_is_exactly_the_adaptive_reconstruction() -> None:
+def test_wavelet_only_clean_grain_export_is_exactly_the_adaptive_reconstruction() -> None:
     """The adaptive route measures its model on the export frame itself."""
     image = _noisy(96, 128)
     document = _document()
     lane = document.denoise.hdr
+    lane.controls.grain_evenness = 0
+    lane.controls.clean_splotches = lane.controls.clean_fringes = False
     expected = denoise_adaptive.resolve_adaptive(
         image,
         denoise_adaptive.estimate_adaptive_model(image),
@@ -331,7 +334,6 @@ def test_cpu_delivery_preserves_measurements_before_file_delivery(
     monkeypatch.setattr(gpu_delivery, "render_pair", lambda *args: None)
     session = _session(_document(enabled=denoise != "off"), _noisy(130, 64) * .4)
     session.denoise.sdr.enabled = denoise == "both"
-    session.denoise.sdr.controls.method = "standard"
     session.sdr_reference_image = _noisy(130, 64, seed=5) * .4
     session.adjustments.sdr.use_authored_base = True
     session.adjustments.sdr.linked_to_hdr = linked

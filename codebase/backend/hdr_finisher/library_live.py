@@ -72,6 +72,16 @@ def uses_raw_pixel_cleanup(document):
     return isinstance(cleanup, dict) and bool(cleanup.get("remove_hot_pixels") or cleanup.get("even_out_specks"))
 
 
+def retired_denoise_thumbnail_suffix(document):
+    # Indexed thumbnails are keyed from the raw sidecar rather than the
+    # validated recipe. Don't serve pixels made with the retired filter.
+    for lane in ("hdr", "sdr"):
+        if (_saved_setting(document, "denoise", lane, "enabled")
+                and _saved_setting(document, "denoise", lane, "controls", "method") in (None, "standard")):
+            return ":simple-retired"
+    return ""
+
+
 def finished_micro_grain_suffix(path, document, lane):
     """A finished Library picture can contain the exact Micro Grain frame from Grade."""
     from .loader import BAYER_NOISE_FIT_CACHE_SUFFIX
@@ -691,7 +701,9 @@ def fallback_picture(root, path, document, edge, cancelled=None, progress=None):
         controls = settings.controls
         if settings.enabled and controls.method == "micro_grain":
             settings.controls = controls.model_copy(update={
-                "method": "standard", "amount": .75, "luminance": .4 * controls.micro_luminance,
+                # Without Bayer samples, retain Fine Grain's wavelet-only approximation.
+                "method": "clean_grain", "grain_evenness": 0., "clean_splotches": False, "clean_fringes": False,
+                "amount": .75, "luminance": .4 * controls.micro_luminance,
                 "color_noise": .8 * controls.micro_color, "detail_recovery": controls.micro_detail,
             })
     def render(kind):

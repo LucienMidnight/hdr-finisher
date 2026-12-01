@@ -12,7 +12,7 @@ import sqlite3
 from .library_cache import LibraryCache
 from .library_copies import source
 from .library_documents import identity as grade_identity
-from .library_live import finished_micro_grain_suffix, quality, uses_raw_pixel_cleanup
+from .library_live import finished_micro_grain_suffix, quality, retired_denoise_thumbnail_suffix, uses_raw_pixel_cleanup
 from .library_pictures import PICTURE_VERSION
 from .sdr_gamut import SDR_GAMUT_CACHE_SUFFIX
 
@@ -49,7 +49,8 @@ class FinishedThumbnails:
                 continue
             state = json.loads(states[path]) if path in states else {}
             grade = state.get("desired") if state.get("pending") else state.get("indexed_grade", state.get("baseline"))
-            value = dict(version=version + finished_micro_grain_suffix(physical_path, grade, lane), path=path, lane=lane, format=format,
+            grade_version = version + retired_denoise_thumbnail_suffix(grade) + finished_micro_grain_suffix(physical_path, grade, lane)
+            value = dict(version=grade_version, path=path, lane=lane, format=format,
                          bytes=row[0], mtime_ns=row[1], grade=grade_identity(grade),
                          cache_epoch=self.cache.publication_epoch(physical_path))
             if lane == "hdr" or uses_raw_pixel_cleanup(grade):

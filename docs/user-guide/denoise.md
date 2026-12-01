@@ -26,21 +26,22 @@ If you open another photo while Denoise is preparing or updating, the old work i
 ## Choose a method
 
 - **Clean Grain** is selected for new photos. **Color Noise** sits in the main panel: raise it first when colour blotches remain. **Color Splotches** pulls coloured blotches toward the nearby colour, blends live after preparation and switches off at 0%. **Splotch Size** starts at Small. Choose Large for a wider reach. **Protect color edges** starts off. Turn it on to stop splotch cleanup from blending the two colours of a long, sharp colour edge. **Clean edge fringes** separately reduces narrow colour fringes along bright edges. Both switches are saved separately for HDR and SDR.
-- **Simple** uses the original Denoise. Saved grades with no recorded method keep using Simple.
-- **Micro Grain · Experimental** cleans noise in Bayer RAW sensor data before the app builds the colour image. It aims to leave finer brightness grain. It has three controls, all starting at 50%:
+- **Fine Grain · Experimental** cleans noise in Bayer RAW sensor data before the app builds the colour image. It aims to leave finer brightness grain. It has three controls, all starting at 50%:
   - **Luminance** reduces speckling in brightness.
   - **Color** reduces coloured specks and blotches.
   - **Detail** protects fine texture. Raise it if hair or fabric starts to look too smooth.
 
-The Simple controls also work in Clean Grain. **Grain Evenness** blends between Simple at 0% and the grain-matched 18-pixel setting at 100%. Grain Evenness and Splotch Size can trigger preparation on release. **Even out harsh specks** at **×2.5** in Pixel cleanup is an independent RAW setting used in the comparison tests.
+**Simple** is retired. Saved grades and presets that used Simple or had no recorded method now use Clean Grain. They keep your existing slider values and other edits, though the noise and colour can look different.
 
-Micro Grain updates the visible area first when zoomed in, leaving the previous picture up while it works. At Fit it shows a quick preview before the more accurate picture. Micro Grain is for supported Bayer RAWs only. It isn't available with an authored SDR base, retouch repairs or Edge Colour highlight reconstruction.
+In Clean Grain, **Grain Evenness** leaves the grain pattern alone at 0% and evens it out most at 100%. Grain Evenness and Splotch Size can trigger preparation on release. **Even out harsh specks** at **×2.5** in Pixel cleanup is a separate RAW setting.
+
+Fine Grain updates the visible area first when zoomed in, leaving the previous picture up while it works. At Fit it shows a quick preview before the more accurate picture. Fine Grain is for supported Bayer RAWs only. It isn't available with an authored SDR base, retouch repairs or Edge Colour highlight reconstruction.
 
 Denoise normally runs on the graphics card and shows no message. When it
 has to use the slower CPU, one line under the method menu says why,
-including when lens correction sends Micro Grain to the CPU or a CPU preview
+including when lens correction sends Fine Grain to the CPU or a CPU preview
 takes more than a couple of seconds. **Retry on GPU** is available for some
-temporary failures. If Micro Grain is on the CPU and a retry is unavailable,
+temporary failures. If Fine Grain is on the CPU and a retry is unavailable,
 **Switch to Clean Grain** changes the method for the current grade. A reduced
 preview leaves full-size export available.
 
@@ -82,7 +83,7 @@ Click **Show noise**. The picture turns grey and shows only what Denoise is taki
 - Even, grain-like speckle is what you want to see.
 - Visible edges, lettering or outlines mean real detail is being removed. Lower **Amount** or raise **Detail Recovery**.
 
-Grade preview and **Show noise** use WebGPU. Micro Grain uses the CPU for full-size Proof and export, and Show noise is unavailable in its CPU preview. Scopes keep showing your normal picture and update when you click **Hide noise**.
+Grade preview and **Show noise** use WebGPU. Fine Grain uses the CPU for full-size Proof and export, and Show noise is unavailable in its CPU preview. Scopes keep showing your normal picture and update when you click **Hide noise**.
 
 ## Recalculate Denoise
 
@@ -97,7 +98,7 @@ The status line also shows **Recalculating**, or **Error** if the measurement fa
 
 ## HDR and SDR
 
-HDR and generated SDR offer the same four Denoise methods. In Grade, the two renditions reuse Grain preparation when they use the same source pixels and preparation settings. An authored SDR base has its own preparation and cannot use Micro Grain because it has no sensor data.
+HDR and generated SDR offer both Denoise methods. In Grade, the two renditions reuse Grain preparation when they use the same source pixels and preparation settings. An authored SDR base has its own preparation and cannot use Fine Grain because it has no sensor data.
 
 Set Denoise separately for each rendition you want cleaned. **Match entire HDR grade** copies the HDR settings to SDR. While SDR is linked to HDR, it follows the HDR settings. An independent SDR grade keeps the copied settings as its starting point and can be adjusted separately.
 

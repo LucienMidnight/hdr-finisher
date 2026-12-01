@@ -1,4 +1,4 @@
-// Simple Denoise zoomed in: only what is on screen is loaded and reconstructed.
+// Wavelet-only Clean Grain zoomed in: only what's on screen is loaded and reconstructed.
 //
 //   node tests/run-in-electron.js tests/denoise-zoomed-region.js
 //
@@ -233,10 +233,11 @@ function previewSettled(diagnostics) {
       await settle();
     };
 
-    phase = "Simple Denoise on at Fit";
+    phase = "Wavelet-only Clean Grain on at Fit";
     await page.evaluate(async () => {
-      // Keep testing Simple's wavelet tiles now that Clean Grain is the default.
-      await commitDenoiseControl("method", "standard");
+      await commitDenoiseControl("grain_evenness", 0);
+      await commitDenoiseControl("clean_splotches", false);
+      await commitDenoiseControl("clean_fringes", false);
       const group = document.querySelector(".denoise-group .group-toggle");
       if (group.getAttribute("aria-expanded") !== "true") group.click();
       const amount = document.querySelector("#denoise-amount");

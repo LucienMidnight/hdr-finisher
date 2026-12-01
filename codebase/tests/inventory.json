@@ -269,8 +269,8 @@
       "file": "tests/denoise-compare-presentation.test.js",
       "suite": "node",
       "area": "denoise",
-      "purpose": "hdr standard split-vertical waits for and presents its denoised comparison",
-      "test_count": 42,
+      "purpose": "hdr clean_grain split-vertical waits for and presents its denoised comparison",
+      "test_count": 26,
       "seconds": {
         "windows": 0.8207,
         "mac": null
@@ -4828,7 +4828,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library finished thumbnails behavior and regression contracts.",
-      "test_count": 12,
+      "test_count": 14,
       "seconds": {
         "windows": 1.6239,
         "mac": null

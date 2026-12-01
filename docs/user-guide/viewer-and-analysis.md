@@ -193,7 +193,7 @@ On supported WebGPU paths, histogram, waveform, and vectorscope are generated fr
 The freshness badge can show **Updating**, **Preview**, **Settled**, or
 **Refined**. Preview scopes use fewer samples during live edits. During zoom
 and tiled live edits, the scope can hold the previous result until the
-picture settles. With CPU Micro Grain, a missing matching whole-photo preview
+picture settles. With CPU Fine Grain, a missing matching whole-photo preview
 can leave the Histogram **Unavailable**. Return to Fit to let Grade build the
 whole-photo preview. The peak readout and clipping flag are calculated
 separately from drawing normalization so a tiny highlight cannot be hidden

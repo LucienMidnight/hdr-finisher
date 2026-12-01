@@ -100,21 +100,25 @@ def test_new_denoise_settings_use_approved_d1_defaults() -> None:
 
     expected = dict(amount=0.75, luminance=0.5, color_noise=0.75,
                     detail_recovery=0.5, finest_noise=0.5, fine_noise=0.5,
-                    medium_noise=0.5, coarse_noise=0.5, method="standard",
+                    medium_noise=0.5, coarse_noise=0.5, method="clean_grain",
                     grain_evenness=1, clean_splotches=True, clean_fringes=True, protect_color_edges=False, color_splotches=1, splotch_size="small")
     expected |= dict(micro_luminance=0.5, micro_color=0.5, micro_detail=0.5)
     assert DenoiseLiveControls().model_dump() == expected
-    assert asdict(AdaptiveControls()) == expected
-    assert asdict(AppDefault().controls) == expected
+    assert asdict(AdaptiveControls()) == {**expected, "method": "standard"}
+    assert asdict(AppDefault().controls) == asdict(AdaptiveControls())
     settings = DenoiseDocumentSettings()
     for lane in (settings.hdr, settings.sdr):
         assert not lane.enabled
-        assert lane.controls.model_dump() == {**expected, "method": "clean_grain"}
+        assert lane.controls.model_dump() == expected
 
 
-def test_methodless_saved_grade_uses_simple_instead_of_the_new_lane_default(tmp_path: Path) -> None:
+def test_saved_project_and_preset_convert_simple_to_clean_grain(tmp_path: Path) -> None:
+    import json
+    from zipfile import ZipFile
     from hdr_finisher.exporters import denoise_settings_for_export
+    from hdr_finisher.main import read_saved_grade
     from hdr_finisher.models import PreviewKind
+    from hdr_finisher.projects import PROJECT_STATE_NAME
 
     source = tmp_path / "methodless.png"
     Image.fromarray(np.full((16, 24, 3), 96, dtype=np.uint8)).save(source)
@@ -122,12 +126,33 @@ def test_methodless_saved_grade_uses_simple_instead_of_the_new_lane_default(tmp_
     payload = store.create_session(source, owns_source_path=False)
     session = store.get(payload.session_id)
     assert session.denoise.hdr.controls.method == session.denoise.sdr.controls.method == "clean_grain"
-    data = session.edit_document().model_dump(mode="json")
-    data["denoise"] = {"hdr": {"enabled": True, "controls": {"amount": 0.65}}, "sdr": {"enabled": True}}
+    path = tmp_path / "simple.hdrfinisher"
+    save_project(session, path)
+    with ZipFile(path) as archive:
+        entries = {name: archive.read(name) for name in archive.namelist()}
+    data = json.loads(entries[PROJECT_STATE_NAME])
+    data["global_adjustments"]["hdr"]["exposure"] = 1.25
+    data["denoise"] = {"hdr": {"enabled": True, "controls": {
+        "method": "standard", "amount": 0.65, "luminance": 0.41, "color_noise": 0.21, "detail_recovery": 0.82,
+    }}, "sdr": {"enabled": True}}
+    entries[PROJECT_STATE_NAME] = json.dumps(data)
+    with ZipFile(path, "w") as archive:
+        for name, body in entries.items():
+            archive.writestr(name, body)
+    original = path.read_bytes()
+    reopened = open_project(store, path)
     saved = EditDocument.model_validate(data)
+    assert reopened.denoise == saved.denoise
+    assert reopened.adjustments.hdr.exposure == 1.25
+    assert not reopened.grade_notice
+    assert path.read_bytes() == original
+    preset = read_saved_grade({"model": "denoise", "value": data["denoise"]})
+    assert not preset["notice"]
+    assert preset["value"] == saved.denoise.model_dump(mode="json")
     for lane in (PreviewKind.HDR, PreviewKind.SDR):
-        assert denoise_settings_for_export(saved, lane).controls.method == "standard"
-    assert saved.denoise.hdr.controls.amount == 0.65
+        assert denoise_settings_for_export(reopened, lane).controls.method == "clean_grain"
+    controls = saved.denoise.hdr.controls
+    assert (controls.amount, controls.luminance, controls.color_noise, controls.detail_recovery) == (0.65, 0.41, 0.21, 0.82)
     assert EditDocument.model_validate_json(saved.model_dump_json()).denoise == saved.denoise
 
 

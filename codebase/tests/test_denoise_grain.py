@@ -54,9 +54,9 @@ def test_clean_grain_limits_colour_spread_from_a_bright_point():
     assert compare_finished_pixels(before, after, "sdr").passed
 
 
-def test_grain_settings_round_trip_with_standard_default():
+def test_grain_settings_round_trip_with_clean_grain_default():
     existing_grade = DenoiseDocumentSettings.model_validate({"hdr": {"enabled": True, "controls": {"amount": .35}}})
-    assert existing_grade.hdr.controls.method == "standard"
+    assert existing_grade.hdr.controls.method == "clean_grain"
     assert existing_grade.hdr.controls.amount == .35
     grade = DenoiseDocumentSettings.model_validate({"hdr": {"enabled": True, "controls": {
         "method": "clean_grain", "grain_evenness": .57, "color_splotches": .33,

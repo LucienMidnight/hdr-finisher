@@ -421,7 +421,8 @@ const MAX_DIFFERING_FRACTION = 0.0005;
         requiredProcessingLongEdge(),
         state.editRevision,
         "source",
-        { amount: 0.8, luminance: 0.7, colorNoise: 0.6, detailRecovery: 0.3 },
+        { amount: 0.8, luminance: 0.7, colorNoise: 0.6, detailRecovery: 0.3,
+          method: "clean_grain", grainEvenness: 0, cleanSplotches: false, cleanFringes: false },
       );
       if (!analyzed) return { error: "denoise analysis did not run" };
       // Direct must actually be reading the reconstructed picture, or this

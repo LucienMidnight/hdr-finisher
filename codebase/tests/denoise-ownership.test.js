@@ -380,14 +380,19 @@ test('retained Micro Grain CPU fallback becomes ready again immediately on enabl
   assert.equal(runtime.dirty, false);
 });
 
-test('new Denoise lanes default to Clean Grain while a saved method-less lane keeps Simple', () => {
+test('new, method-less and retired Simple Denoise lanes use Clean Grain', () => {
   const h = harness();
   vm.runInContext(declarations('defaultDenoiseLane', 'defaultDenoiseDocument'), h.context);
   const settings = h.state.denoise;
-  h.context.loadDenoiseDocument({ denoise: { hdr: { enabled: true, controls: { amount: 0.6 } } } });
-  assert.equal(h.state.denoise.hdr.controls.method, 'standard');
+  h.context.loadDenoiseDocument({ denoise: {
+    hdr: { enabled: true, controls: { amount: 0.6 } },
+    sdr: { enabled: true, controls: { method: 'standard', detail_recovery: 0.27 } },
+  } });
+  assert.equal(h.state.denoise.hdr.controls.method, 'clean_grain');
   assert.equal(h.state.denoise.hdr.controls.amount, 0.6);
   assert.equal(h.state.denoise.sdr.controls.method, 'clean_grain');
+  assert.equal(h.state.denoise.sdr.controls.detail_recovery, 0.27);
+  assert.equal(h.state.denoise.sdr.enabled, true);
   h.context.loadDenoiseDocument({});
   assert.equal(h.state.denoise.hdr.controls.method, 'clean_grain');
   assert.equal(h.state.denoise.hdr.enabled, false);
@@ -425,10 +430,10 @@ test('Denoise sliders and Splotch Size stay editable through preparation and err
   assert.equal(h.context.els.denoiseSplotches.disabled, false);
 });
 
-test('Reset from Simple prepares and draws the Clean Grain defaults', async () => {
+test('Reset from Fine Grain prepares and draws the Clean Grain defaults', async () => {
   const h = harness();
   vm.runInContext(declarations('defaultDenoiseLane', 'defaultDenoiseDocument', 'resetControlGroup'), h.context);
-  h.state.denoise.hdr.controls.method = 'standard';
+  h.state.denoise.hdr.controls.method = 'micro_grain';
   let method;
   h.state.gpuPreview.analyzeDenoiseProxy = async (...args) => { method = args[6].method; return true; };
   const originalCommit = h.context.commitDenoiseControl;

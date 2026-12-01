@@ -117,7 +117,9 @@ const assert = require("node:assert/strict");
     };
 
     await page.evaluate(async () => {
-      await commitDenoiseControl("method", "standard");
+      await commitDenoiseControl("grain_evenness", 0);
+      await commitDenoiseControl("clean_splotches", false);
+      await commitDenoiseControl("clean_fringes", false);
       const group = document.querySelector(".denoise-group .group-toggle");
       if (group.getAttribute("aria-expanded") !== "true") group.click();
       const amount = document.querySelector("#denoise-amount");

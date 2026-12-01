@@ -47,10 +47,10 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/delivery-memory-ack.test.js | delivery idle reports await the main process collection acknowledgement | 1 | 0.0025 | unknown |  |
 | tests/delivery-settings.test.js | delivery setting saves a CPU override and can turn it off | 2 | 0.0025 | unknown |  |
 | tests/denoise-analysis-singleflight.test.js | Denoise method controls recover after a rejected save, missing GPU, or expired preparation | 8 | 0.9084 | unknown |  |
-| tests/denoise-compare-presentation.test.js | hdr standard split-vertical waits for and presents its denoised comparison | 42 | 0.8207 | unknown |  |
+| tests/denoise-compare-presentation.test.js | hdr clean_grain split-vertical waits for and presents its denoised comparison | 26 | 0.8207 | unknown |  |
 | tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 12 | 0.0069 | unknown |  |
 | tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 25 | 1.2629 | unknown |  |
-| tests/denoise-preview-presentation.test.js | panning back reveals a covering Clean Grain picture immediately and skips a stale grade | 54 | 2.4151 | unknown |  |
+| tests/denoise-preview-presentation.test.js | panning back reveals a covering Clean Grain picture immediately and skips a stale grade | 55 | 2.4151 | unknown |  |
 | tests/denoise-source-load-ownership.test.js | adaptive source loading survives a grading supersession while its source stays current | 3 | 0.0016 | unknown |  |
 | tests/desktop-memory-pressure.test.js | trims once per level rise, never at none | 15 | 0.0711 | unknown |  |
 | tests/desktop-window-state.test.js | native window-state events update maximize/restore image and accessible name together | 1 | 0.0013 | unknown |  |
@@ -92,7 +92,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 31 | 0.1095 | unknown |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.0636 | unknown |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0106 | unknown |  |
-| tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 31 | 0.7219 | unknown |  |
+| tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 32 | 0.7219 | unknown |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0249 | unknown |  |
 | tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 23 | 0.0075 | unknown |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0078 | unknown |  |
@@ -342,7 +342,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_file_folders.py | Checks library file folders behavior and regression contracts. | 22 | 3.859 | unknown | pytest.mark.skipif(os.name != 'nt' and sys.platform != 'darwin', reason='Library file commands require Windows or macOS.') |
 | tests/test_library_file_macos.py | Disposable-file macOS coverage; real Trash checks require the shared lock. | 38 | 0.0114 | unknown | mac_only; pytest.mark.skipif(not os.environ.get('HDR_FINISHER_TEST_CROSS_VOLUME'), reason='No disposable second volume selected'); pytest.mark.skipif(os.environ.get('HDR_FINISHER_TEST_MAC_TRASH') != '1',     reason='Run with HDR_FINISHER_TEST_MAC_TRASH=1 through gpu-run-lock.py'); pytest.mark.skipif(sys.platform != 'darwin', reason='macOS native primitives') |
 | tests/test_library_file_platform.py | Checks library file platform behavior and regression contracts. | 1 | 0.0381 | unknown |  |
-| tests/test_library_finished_thumbnails.py | Checks library finished thumbnails behavior and regression contracts. | 12 | 1.6239 | unknown |  |
+| tests/test_library_finished_thumbnails.py | Checks library finished thumbnails behavior and regression contracts. | 14 | 1.6239 | unknown |  |
 | tests/test_library_folder_checks.py | Folder checks on disposable photos, with a fake clock and no real timer waits. | 14 | 6.4765 | unknown | windows_only; Conditional skip: os.name != 'nt'; pytest.skip("Windows change notification") |
 | tests/test_library_folder_commands.py | Checks library folder commands behavior and regression contracts. | 20 | 0.0592 | unknown |  |
 | tests/test_library_folder_stream.py | Folder streaming reads the index first and bounds discovery/reconciliation. | 12 | 2.3324 | unknown |  |
@@ -462,14 +462,14 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test-catalogue.test.js | all release drivers have usable agent briefs, requirements and platform estimates | 5 | 0.0528 | unknown |  |
 | tests/tier-acceptance-geometry.test.js | the tier target still comes from the source, not from the trimmed frame | 11 | 1.1637 | unknown |  |
 | tests/tile-scheduler.test.js | tiles are anchored to global output coordinates, not to an index | 17 | 0.1731 | unknown |  |
-| tests/tiled-cancellation-cleanup.test.js | Cancellation closes validation scope, releases peak target and temporary buffers | 9 | 0.0096 | unknown |  |
+| tests/tiled-cancellation-cleanup.test.js | Cancellation closes validation scope, releases peak target and temporary buffers | 12 | 0.0096 | unknown |  |
 | tests/tiled-local-state.test.js | Local Detail prefixes preserve the original cache identity exactly | 4 | 0.0948 | unknown |  |
 | tests/tiled-render-lifetime.test.js | direct renderTiledTo calls retain resources until their async lifetime ends | 3 | 0.0517 | unknown |  |
 | tests/tone-preview.test.js | darwin endpoint tooltips name the platform's drag modifier | 10 | 0.0796 | unknown |  |
 | tests/tone-zones.test.js | CPU and GPU parameter-only interval bounds agree across lanes, references, endpoints and extreme ranges | 2 | 2.4653 | unknown |  |
 | tests/tooltip-catalogue.test.js | tooltip catalogue matches source (preserve pending edits before regenerating) | 3 | 1.1398 | unknown |  |
 | tests/tooltips.test.js | Escape cancels pending help but still reaches the dialog | 5 | 0.0077 | unknown |  |
-| tests/viewer-state-transitions.test.js | an exact result at the current generation is Ready | 16 | 0.0028 | unknown |  |
+| tests/viewer-state-transitions.test.js | an exact result at the current generation is Ready | 17 | 0.0028 | unknown |  |
 | tests/viewport-request.test.js | Fit produces a whole-output request with no padding to amplify | 15 | 0.0062 | unknown |  |
 | tests/vignette-midpoint.test.js | typed midpoint rule accepts 200 and preserves migrated half steps | 2 | 0.0058 | unknown |  |
 | tests/webgpu-allocation-agreement.test.js | grading residency reports the four core textures the device actually created | 23 | 0.2667 | unknown |  |
@@ -2808,7 +2808,7 @@ Isolated 42 MP regression for pan -> enable -> Exposure drag, and warmed zoom. R
 
 #### `tests/denoise-progressive-disclosure.js`
 
-PRD 6.3 -- progressive disclosure for the Denoise controls. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Denoise menu and Clean Grain defaults, progressive disclosure, and reopening saved Simple projects. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2817,7 +2817,7 @@ PRD 6.3 -- progressive disclosure for the Denoise controls. Runs assertions and 
 
 #### `tests/denoise-tile-cache.js`
 
-Simple Denoise at native zoom: grade edits and warm eye toggles reuse exact tiles, while changed settings and geometry reconstruct fresh ones. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Wavelet-only Clean Grain at native zoom: grade edits and warm eye toggles reuse exact tiles, while changed settings and geometry reconstruct fresh ones. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

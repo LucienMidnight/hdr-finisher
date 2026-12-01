@@ -518,6 +518,7 @@ def test_full_size_denoise_does_not_measure_on_cpu_before_the_gpu_turn(tmp_path,
     def forbidden(*args, **kwargs):
         raise AssertionError("GPU delivery measured noise on the CPU")
     monkeypatch.setattr(denoise_adaptive, "estimate_adaptive_model", forbidden)
+    monkeypatch.setenv(gpu_delivery.GRAIN_TRIAL_ENV, "1")
     from hdr_finisher.render_cache import SessionRenderCache
     app = _broker(tmp_path, monkeypatch)
     image = np.random.default_rng(7).uniform(.05, .6, (96, 128, 3)).astype(np.float32)
@@ -527,8 +528,12 @@ def test_full_size_denoise_does_not_measure_on_cpu_before_the_gpu_turn(tmp_path,
     with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
         client.get("/api/delivery/gpu/permit")
         pending = worker.submit(gpu_delivery.render_pair, frame, ExportSettings(), frame.adjustments)
-        while (job := client.get("/api/delivery/gpu/next").json()) is None:
+        for _ in range(500):
+            job = client.get("/api/delivery/gpu/next").json()
+            if job is not None or pending.done():
+                break
             time.sleep(.01)
+        assert job, getattr(frame, "_delivery_record", None)
         assert gpu_delivery.session(job["id"]).denoise_source_identity == job["denoise_source_identity"]
         assert "denoise_models" not in job
         assert job["authored_sdr"] is False

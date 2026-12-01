@@ -4,10 +4,11 @@ function loadDenoiseDocument(document) {
     const saved = document?.denoise?.[lane];
     const defaults = fallback[lane];
     if (!saved) return defaults;
+    const controls = { ...defaults.controls, ...saved.controls };
+    if (controls.method === "standard") controls.method = defaults.controls.method;
     return {
       ...defaults, ...saved,
-      // Method-less grades used the adaptive wavelet method when saved.
-      controls: { ...defaults.controls, method: "standard", ...saved.controls },
+      controls,
       analysis: { ...defaults.analysis, ...saved.analysis },
     };
   };
@@ -38,13 +39,13 @@ function loadDenoiseDocument(document) {
 
 function microGrainUnavailable(lane) {
   const metadata = state.session?.metadata?.extra;
-  if (!metadata?.micro_grain_bayer) return "Micro Grain needs an ordinary Bayer RAW.";
+  if (!metadata?.micro_grain_bayer) return "Fine Grain needs an ordinary Bayer RAW.";
   const source = state.session.source;
-  if (source?.width % 2 || source?.height % 2) return "Micro Grain needs complete Bayer cells at the sensor edges.";
+  if (source?.width % 2 || source?.height % 2) return "Fine Grain needs complete Bayer cells at the sensor edges.";
   const highlights = state.editDocument?.source?.raw_import_settings?.highlight_reconstruction;
-  if (highlights?.enabled && highlights.method === "edge_colour_v1") return "Micro Grain is not available with Edge Colour highlight reconstruction.";
-  if (gradeSourceIdentity(lane) === "authored-sdr") return "Micro Grain needs sensor data, not an authored SDR image.";
-  if (state.editDocument?.repairs?.length) return "Micro Grain is not available with retouch repairs.";
+  if (highlights?.enabled && highlights.method === "edge_colour_v1") return "Fine Grain is not available with Edge Colour highlight reconstruction.";
+  if (gradeSourceIdentity(lane) === "authored-sdr") return "Fine Grain needs sensor data, not an authored SDR image.";
+  if (state.editDocument?.repairs?.length) return "Fine Grain is not available with retouch repairs.";
   return "";
 }
 
@@ -153,19 +154,18 @@ function renderDenoiseControls() {
   const group = els.denoiseBypass.closest(".control-group");
   const defaults = defaultDenoiseDocument()[lane];
   const modified = !valuesEqual(settings.controls, defaults.controls);
-  const experimental = settings.controls.method !== "standard";
   const micro = settings.controls.method === "micro_grain";
   const unavailable = microGrainUnavailable(lane);
   const editable = enabled && (!micro || !unavailable);
   const option = els.denoiseMethod.querySelector('option[value="micro_grain"]');
   if (option) {
-    const label = unavailable ? "Micro Grain · Unavailable" : "Micro Grain · Experimental";
+    const label = unavailable ? "Fine Grain · Unavailable" : "Fine Grain · Experimental";
     if (option.disabled !== Boolean(unavailable)) option.disabled = Boolean(unavailable);
     if (option.title !== unavailable) option.title = unavailable;
     if (option.textContent !== label) option.textContent = label;
   }
   if (els.denoiseMethod.value !== settings.controls.method) els.denoiseMethod.value = settings.controls.method;
-  els.denoiseGrainControls.classList.toggle("hidden", !experimental || micro);
+  els.denoiseGrainControls.classList.toggle("hidden", micro);
   els.denoiseMicroControls?.classList.toggle("hidden", !micro);
   els.denoiseAmount.closest(".control-row").classList.toggle("hidden", micro);
   els.denoiseDetail.closest(".control-row").classList.toggle("hidden", micro);
@@ -386,7 +386,7 @@ async function setDenoiseEnabled(enabled, { action } = {}) {
   const geometry = geometrySignature();
   const source = gradeSourceIdentity(lane);
   const expectedIdentity = `${sessionId}:${lane}:${longEdge}:${geometry}:${source}`;
-  const cachedMethod = state.gpuPreview?.denoiseSourceSelector?.controls?.method || "standard";
+  const cachedMethod = state.gpuPreview?.denoiseSourceSelector?.controls?.method;
   if (!runtime.dirty && denoise?.cacheReady && cachedMethod === state.denoise[lane].controls.method
     && (denoise.identity === expectedIdentity || state.gpuPreview.retargetPreparedDenoise?.(sessionId, lane, longEdge, geometry, source))) {
     state.gpuPreview.selectDenoiseSelectorSource(true);

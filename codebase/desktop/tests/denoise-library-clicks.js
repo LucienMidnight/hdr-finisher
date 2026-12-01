@@ -10,7 +10,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { chromium } = require('playwright');
 const { photosRoot } = require('../../tests/helpers/photos-root.cjs');
 
-const methods = ['standard', 'clean_grain', 'micro_grain'];
+const methods = ['clean_grain', 'micro_grain'];
 
 async function waitFor(action, description) {
   const end = Date.now() + 60000;
@@ -70,7 +70,7 @@ async function main() {
       requestAnimationFrame(sampleMenu);
       window.addEventListener('hdrfinisher:preview-presented', ({ detail }) => {
         const selector = state.gpuPreview?.denoiseSourceSelector;
-        window.denoiseClickProbe.frames.push({ ...detail, method: selector?.controls?.method || 'standard', selected: selector?.selected || 'original', microGpu: Boolean(selector?.cache?.grain?.micro) });
+        window.denoiseClickProbe.frames.push({ ...detail, method: selector?.controls?.method, selected: selector?.selected || 'original', microGpu: Boolean(selector?.cache?.grain?.micro) });
       });
       document.addEventListener('click', event => {
         if (event.isTrusted && event.target.closest('#denoise-bypass')) window.denoiseClickProbe.intents.push({ control: 'toggle', at: performance.now() });
@@ -164,8 +164,8 @@ async function main() {
     await open();
     console.log('Opened', JSON.stringify(await snapshot()));
     assert.equal(await fs.access(sidecar).then(() => true, () => false), false);
-    await click('fresh Standard on', () => toggle.click(), 'standard', true);
-    await reopen('standard');
+    await click('fresh Clean Grain on', () => toggle.click(), 'clean_grain', true);
+    await reopen('clean_grain');
     async function rapid(zoom) {
       await pick('micro_grain');
       assert.equal(await menu.inputValue(), 'micro_grain');
@@ -196,7 +196,8 @@ async function main() {
           if (toPixels === fromPixels) pixelFailures.push(`${zoom} ${from} ↔ ${to}`);
         }
       }
-      await click(`${zoom} Standard before rapid picks`, () => pick('standard'), 'standard', true);
+      if (await menu.inputValue() !== 'clean_grain')
+        await click(`${zoom} Clean Grain before rapid picks`, () => pick('clean_grain'), 'clean_grain', true);
       await rapid(zoom);
       await click(`${zoom} select Micro for reopen`, () => pick('micro_grain'), 'micro_grain', true);
     }

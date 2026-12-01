@@ -8,7 +8,6 @@ import pytest
 
 from hdr_finisher.analysis import classify_hdr
 from hdr_finisher.models import (
-    DenoiseLaneSettings,
     EditCommand,
     LocalAdjustment,
     LocalGrade,
@@ -74,6 +73,7 @@ def test_revert_restores_one_rendition_and_leaves_the_rest(tmp_path: Path, lane:
     store, session_id = _store_with_source(tmp_path)
     session = store.get(session_id)
     starting = session.adjustments.model_copy(deep=True)
+    starting_denoise = session.denoise.model_copy(deep=True)
     _edit_everything(store, session_id)
     edited = session.edit_document().model_copy(deep=True)
     other = "sdr" if lane == "hdr" else "hdr"
@@ -81,7 +81,8 @@ def test_revert_restores_one_rendition_and_leaves_the_rest(tmp_path: Path, lane:
     reverted = _revert(store, session_id, lane).document
 
     assert getattr(reverted.global_adjustments, lane) == getattr(starting, lane)
-    assert getattr(reverted.denoise, lane) == DenoiseLaneSettings.new_lane()
+    assert getattr(reverted.denoise, lane) == getattr(starting_denoise, lane)
+    assert getattr(reverted.denoise, lane).controls.method == "clean_grain"
     assert getattr(reverted.local_adjustments[0], f"{lane}_grade") == LocalGrade()
 
     assert getattr(reverted.global_adjustments, other) == getattr(edited.global_adjustments, other)

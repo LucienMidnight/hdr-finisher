@@ -55,6 +55,39 @@ def test_hdr_surface_cannot_survive_a_source_decoder_change(tmp_path, monkeypatc
     assert cache.read(str(source), "hdr", "rgba16float") is None
 
 
+@pytest.mark.parametrize("method", ["standard", None])
+def test_finished_thumbnail_rejects_pixels_from_retired_simple(tmp_path, monkeypatch, method):
+    from hdr_finisher import library_finished_thumbnails
+    from hdr_finisher.models import EditDocument
+
+    photo, marks, cache, _ = setup_cache(tmp_path)
+    document = EditDocument(hdr_reference_white_nits=203, source=dict(filename=photo.name,
+        luminance=dict(luminance_semantics="scene_relative", transfer_function="linear")))
+    document.denoise.hdr.enabled = True
+    clean = document.model_dump(mode="json")
+    legacy = document.model_dump(mode="json")
+    controls = legacy["denoise"]["hdr"]["controls"]
+    if method is None:
+        del controls["method"]
+    else:
+        controls["method"] = method
+    db = marks._connect()
+    db.execute("INSERT INTO photo_grades VALUES (?,?)", (str(photo), json.dumps(dict(indexed_grade=legacy))))
+    db.commit()
+    db.close()
+    edge = 640
+    meta = cache.live.describe(str(photo), dict(path=str(photo), edge=edge, quality=quality(clean),
+        key=picture_key(photo, edge, quality(clean)), width=2, height=2, source_width=2, source_height=2,
+        adjustments=clean["global_adjustments"]), document=clean)
+    old_pixels, new_pixels = bytes(512), bytes(range(256)) * 2
+    with monkeypatch.context() as previous:
+        previous.setattr(library_finished_thumbnails, "retired_denoise_thumbnail_suffix", lambda _: "")
+        assert cache.write(str(photo), "hdr", "rgba16float", meta, old_pixels, 2, 2, 256)
+    assert cache.read(str(photo), "hdr", "rgba16float") is None
+    assert cache.write(str(photo), "hdr", "rgba16float", meta, new_pixels, 2, 2, 256)
+    assert cache.read(str(photo), "hdr", "rgba16float")[1] == new_pixels
+
+
 @pytest.mark.parametrize(("effect", "changed_lanes"), [
     ("remove_hot_pixels", {"hdr", "sdr"}),
     ("even_out_specks", {"hdr", "sdr"}),

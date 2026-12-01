@@ -8,7 +8,17 @@ const { defaultAppMemoryBytes } = require("../../desktop/lib/application-prefere
 const reusePhoto = require("../helpers/reuse-test-photo.cjs");
 
 const output = fs.mkdtempSync(path.join(os.tmpdir(), "hdr-finish-denoise-grain-"));
-const baselineMethods = ["standard", "clean_grain_off", "clean_grain"];
+const baselineMethods = ["wavelet_only", "clean_grain_off", "clean_grain"];
+// Keep the reference wavelet recipe as a Clean Grain configuration, not a method.
+const baselineControls = method => ({
+  method: "clean_grain", grain_evenness: method === "wavelet_only" ? 0 : 1,
+  clean_splotches: method === "clean_grain", clean_fringes: method === "clean_grain",
+});
+const selectBaseline = (page, method) => page.evaluate(async controls => {
+  Object.assign(state.denoise[state.currentView].controls, controls);
+  await commitDenoiseControl("method");
+}, baselineControls(method));
+
 const fullProofMethod = process.argv.find(arg => arg.startsWith("--full-proof-method="))?.split("=")[1];
 const fullDeliveryFormat = process.argv.includes("--full-delivery-avif") ? "avif_gain_map" : "jpeg_ultrahdr";
 const fullDeliveryRoute = process.argv.find(arg => arg.startsWith("--full-delivery-route="))?.split("=")[1];
@@ -191,7 +201,7 @@ function backendLog(harness, start, end, method) {
       peakAppBytes = Math.max(peakAppBytes ?? 0, event.totalBytes);
     } else if (match[1] === "gpu_delivery_turn") {
       deliveryTurns.push(event);
-    } else if (event.method === (method === "clean_grain_off" ? "clean_grain" : method)) {
+    } else if (event.method === baselineControls(method).method) {
       preparation.push({ usage: event.usage, edge: event.edge, width: event.width, height: event.height, ms: event.duration_ms,
         fitMs: event.fit_ms, filterMs: event.filter_ms, tileWorkerMs: event.tile_worker_ms,
         diskBytes: event.disk_bytes });
@@ -202,7 +212,7 @@ function backendLog(harness, start, end, method) {
 
 async function measurePicture(page, button, method, { pan = false, switchMethod = false,
   drag = false, release = false, trace = false, reportOnly = false, splotchSize } = {}) {
-  return page.evaluate(async ({ button, method, pan, switchMethod, drag, release, trace, reportOnly, splotchSize }) => {
+  return page.evaluate(async ({ button, method, pan, switchMethod, drag, release, trace, reportOnly, splotchSize, recipe }) => {
     const gpu = state.gpuPreview;
     const startingGrain = gpu.denoiseSourceSelector?.cache?.grain;
     const samePreparation = () => {
@@ -246,7 +256,10 @@ async function measurePicture(page, button, method, { pan = false, switchMethod 
         const selector = gpu.denoiseSourceSelector;
         if (!dragFinished || (!liveDrag && (detail.coarse || detail.longEdge !== requiredProcessingLongEdge() || !accepted?.exact))
             || (method && (state.denoiseRuntime[state.currentView].status !== "ready"
-              || selector?.selected !== "resolved" || (selector.controls?.method || "standard") !== method))) {
+              || selector?.selected !== "resolved" || selector.controls?.method !== recipe.method
+              || switchMethod && (selector.controls.grainEvenness !== recipe.grain_evenness
+                || selector.controls.cleanSplotches !== recipe.clean_splotches
+                || selector.controls.cleanFringes !== recipe.clean_fringes)))) {
           final = undefined;
           return;
         }
@@ -281,17 +294,8 @@ async function measurePicture(page, button, method, { pan = false, switchMethod 
           }
         }
       } else if (switchMethod) {
-        const cleanColor = method !== "clean_grain_off";
-        if (state.denoise[state.currentView].controls.method === "clean_grain") {
-          state.denoise[state.currentView].controls.clean_splotches = cleanColor;
-          els.denoiseCleanFringes.checked = cleanColor;
-          els.denoiseCleanFringes.dispatchEvent(new Event("change", { bubbles: true }));
-        } else {
-          state.denoise[state.currentView].controls.clean_splotches = cleanColor;
-          state.denoise[state.currentView].controls.clean_fringes = cleanColor;
-          els.denoiseMethod.value = "clean_grain";
-          els.denoiseMethod.dispatchEvent(new Event("change", { bubbles: true }));
-        }
+        Object.assign(state.denoise[state.currentView].controls, recipe);
+        void commitDenoiseControl("method");
       } else if (splotchSize) {
         els.denoiseSplotchSize.value = splotchSize;
         els.denoiseSplotchSize.dispatchEvent(new Event("change", { bubbles: true }));
@@ -382,7 +386,7 @@ async function measurePicture(page, button, method, { pan = false, switchMethod 
         renders: gpu.performanceMetrics.renders.filter(event => event.serial === done.serial),
       } : {}),
     };
-  }, { button, method, pan, switchMethod, drag, release, trace, reportOnly, splotchSize });
+  }, { button, method, pan, switchMethod, drag, release, trace, reportOnly, splotchSize, recipe: baselineControls(method) });
 }
 
 async function captureFinishedGrade(page, destination) {
@@ -751,7 +755,7 @@ async function measureDelivery(page, harness, name, method, record, proofOnly = 
     fs.rmSync(target);
   }
 
-  const fullProof = Boolean(fullProofMethod) || method === "standard" && process.argv.includes("--speed-memory-full-proof");
+  const fullProof = Boolean(fullProofMethod) || method === "wavelet_only" && process.argv.includes("--speed-memory-full-proof");
   await page.evaluate(({ fullSize, format }) => {
     activateWorkflowTab("proof");
     state.proofFormat = format;
@@ -822,10 +826,11 @@ async function measureBaseline(page, harness, name, record, setZoom) {
   });
   if (!process.argv.includes("--baseline-fit-native-only")) {
     await setZoom("110%");
+    await selectBaseline(page, "wavelet_only");
     for (const method of baselineMethods) {
-      const standard = method === "standard";
-      await record(method, standard ? "enable at 110%" : "switch at 110%",
-        standard ? "#denoise-bypass" : null, { switchMethod: !standard, trace: true });
+      const first = method === "wavelet_only";
+      await record(method, first ? "enable at 110%" : "switch at 110%",
+        first ? "#denoise-bypass" : null, { switchMethod: !first, trace: true });
       if (warmOnly) {
         await record(method, "110% to Fit", "#zoom-fit", { trace: true });
         await record(method, "Fit to 100%", "#zoom-actual", { trace: true });
@@ -836,7 +841,7 @@ async function measureBaseline(page, harness, name, record, setZoom) {
     await page.evaluate(() => setDenoiseEnabled(false));
   }
   if (name === "DSC01212.ARW" || process.argv.includes("--baseline-110-only")) return;
-  const resumeAfterStandard = process.argv.includes("--baseline-after-standard-export");
+  const resumeAfterWavelets = process.argv.includes("--baseline-after-wavelet-export");
   const resumeFineDelivery = process.argv.includes("--baseline-fine-delivery-only");
   const runDelivery = async (method, proofOnly) => {
     try {
@@ -851,51 +856,46 @@ async function measureBaseline(page, harness, name, record, setZoom) {
       });
     }
   };
-  const methods = resumeFineDelivery ? ["standard", "clean_grain", "clean_grain_off"] : baselineMethods;
+  const methods = resumeFineDelivery ? ["wavelet_only", "clean_grain", "clean_grain_off"] : baselineMethods;
   for (const method of methods) {
     if (warmOnly) {
       if (process.argv.includes("--baseline-delivery")) {
         await setZoom("#zoom-fit");
-        await page.evaluate(async method => {
+        await page.evaluate(async recipe => {
           if (state.denoise.hdr.enabled) await setDenoiseEnabled(false);
-          await commitDenoiseControl("method", method === "clean_grain_off" ? "clean_grain" : method);
-          await commitDenoiseControl("clean_splotches", method !== "clean_grain_off");
-          await commitDenoiseControl("clean_fringes", method !== "clean_grain_off");
+          Object.assign(state.denoise[state.currentView].controls, recipe);
+          await commitDenoiseControl("method");
           // Delivery reads the authored settings from both lanes. Grade is
           // already covered by the zoom sequence above.
           state.denoise.hdr.enabled = true;
           await persistDenoiseSettings();
-        }, method);
+        }, baselineControls(method));
         await runDelivery(method, false);
       }
       continue;
     }
-    if (resumeAfterStandard && method === "standard") {
+    if (resumeAfterWavelets && method === "wavelet_only") {
+      await selectBaseline(page, method);
       await page.evaluate(() => setDenoiseEnabled(true));
       await runDelivery(method, true);
       continue;
     }
     if (method === "clean_grain_off" && resumeFineDelivery) {
-      await page.evaluate(async () => {
-        if (state.denoise.hdr.enabled) await setDenoiseEnabled(false);
-        await commitDenoiseControl("method", "clean_grain");
-        await commitDenoiseControl("clean_splotches", false);
-        await commitDenoiseControl("clean_fringes", false);
-        await setDenoiseEnabled(true);
-      });
+      await page.evaluate(() => setDenoiseEnabled(false));
+      await selectBaseline(page, method);
+      await page.evaluate(() => setDenoiseEnabled(true));
       await runDelivery(method, false);
       continue;
     }
     for (const zoom of resumeFineDelivery ? ["100%", "Fit"] : ["Fit", "100%"]) {
-      await page.evaluate(async method => {
+      await page.evaluate(async recipe => {
         if (state.denoise.hdr.enabled) await setDenoiseEnabled(false);
-        await commitDenoiseControl("method", method === "clean_grain_off" ? "clean_grain" : method);
-        await commitDenoiseControl("clean_splotches", method !== "clean_grain_off");
-        await commitDenoiseControl("clean_fringes", method !== "clean_grain_off");
+        Object.assign(state.denoise[state.currentView].controls, recipe);
+        await commitDenoiseControl("method");
         const runtime = state.denoiseRuntime.hdr;
         runtime.refresh = (runtime.refresh || 0) + 1;
         runtime.dirty = true;
-      }, method);
+      }, baselineControls(method));
       await setZoom(zoom === "Fit" ? "#zoom-fit" : "#zoom-actual");
       await record(method, `first preparation at ${zoom}`, "#denoise-bypass", { trace: true });
       if (zoom === "Fit") {
@@ -903,18 +903,18 @@ async function measureBaseline(page, harness, name, record, setZoom) {
         if (memoryRun) {
           const value = await page.locator("#denoise-detail").evaluate(el => Number(el.value));
           await record(method, "detail_recovery drag", "#denoise-detail",
-            { drag: true, release: method === "standard", trace: true });
-          await page.evaluate(async value => {
+            { drag: true, release: method === "wavelet_only", trace: true });
+          await page.evaluate(async ({ value, waveletOnly }) => {
             state.previewScheduler?.endInteraction();
             state.denoiseWholeFrameStale = null;
             await updateLiveDenoiseControl("detail_recovery", value);
-            if (state.denoise.hdr.controls.method === "standard") await persistDenoiseSettings();
-          }, value);
+            if (waveletOnly) await persistDenoiseSettings();
+          }, { value, waveletOnly: method === "wavelet_only" });
         }
         if (process.argv.includes("--baseline-drags")) {
           for (const [id, key] of Object.entries(sliders)) {
-            if (id === "evenness" && method === "standard" || id === "splotches" && method !== "clean_grain") continue;
-            const release = method === "standard" || id === "evenness" || id === "splotches";
+            if (id === "evenness" && method === "wavelet_only" || id === "splotches" && method !== "clean_grain") continue;
+            const release = method === "wavelet_only" || id === "evenness" || id === "splotches";
             const button = `#denoise-${id}`;
             const value = await page.locator(button).evaluate(el => Number(el.value));
             await record(method, `${key} drag`, button, { drag: true, release, trace: true });
@@ -926,14 +926,14 @@ async function measureBaseline(page, harness, name, record, setZoom) {
                 await commitDenoiseControl("grain_evenness", value);
               }, value);
             } else {
-              await page.evaluate(async ({ key, value }) => {
+              await page.evaluate(async ({ key, value, waveletOnly }) => {
                 state.previewScheduler?.endInteraction();
                 state.denoiseWholeFrameStale = null;
                 await updateLiveDenoiseControl(key, value);
-                if (key === "color_splotches" || state.denoise.hdr.controls.method === "standard") {
+                if (key === "color_splotches" || waveletOnly) {
                   await persistDenoiseSettings();
                 }
-              }, { key, value });
+              }, { key, value, waveletOnly: method === "wavelet_only" });
             }
           }
         }
@@ -1264,8 +1264,9 @@ while True:
             && !state.gpuScopeRequestInFlight && !state.scopeRequestInFlight
             && !navigationThumbnail.inflightKey, null, { timeout: 20000 });
         };
+        await selectBaseline(page, "wavelet_only");
         for (const method of baselineMethods) {
-          if (method === "standard") {
+          if (method === "wavelet_only") {
             await record(method, "enable at Fit", "#denoise-bypass", { reportOnly });
           } else {
             await record(method, "switch at 100%", null, { switchMethod: true, reportOnly });
@@ -1332,11 +1333,7 @@ while True:
             ?.setAttribute("aria-expanded", "true");
         });
         for (const [index, method] of methods.entries()) {
-          if (!index) await page.evaluate(async method => {
-            await commitDenoiseControl("method", method === "clean_grain_off" ? "clean_grain" : method);
-            await commitDenoiseControl("clean_splotches", method !== "clean_grain_off");
-            await commitDenoiseControl("clean_fringes", method !== "clean_grain_off");
-          }, method);
+          if (!index) await selectBaseline(page, method);
           await record(method, "prepare at Fit", index ? null : "#denoise-bypass",
             { switchMethod: index > 0, trace: panCoverage });
           await record(method, "Fit to 100%", "#zoom-actual", { trace: panCoverage });
@@ -1360,10 +1357,11 @@ while True:
           await page.waitForFunction(() => previewIdleNow() && !state.geometryPresentationPending);
           await page.locator("#view-sdr").click();
           await page.waitForFunction(() => state.currentView === "sdr" && previewIdleNow());
-          await record("standard", "prepare cropped and rotated SDR at Fit", "#denoise-bypass", { trace: true });
-          await record("standard", "cropped and rotated SDR at 100%", "#zoom-actual", { trace: true });
-          await checkPanCoverage(page, name, "standard cropped and rotated SDR");
-          await record("standard", "cropped and rotated SDR to Fit", "#zoom-fit", { trace: true });
+          await selectBaseline(page, "wavelet_only");
+          await record("wavelet_only", "prepare cropped and rotated SDR at Fit", "#denoise-bypass", { trace: true });
+          await record("wavelet_only", "cropped and rotated SDR at 100%", "#zoom-actual", { trace: true });
+          await checkPanCoverage(page, name, "wavelet-only cropped and rotated SDR");
+          await record("wavelet_only", "cropped and rotated SDR to Fit", "#zoom-fit", { trace: true });
           await page.evaluate(() => setDenoiseEnabled(false));
           await page.locator("#view-hdr").click();
           await page.waitForFunction(() => state.currentView === "hdr" && previewIdleNow());
@@ -1377,10 +1375,7 @@ while True:
           assert.ok(reservation, "The backend did not log the eviction.");
           console.log(reservation);
         }
-        await page.evaluate(async () => {
-          await setDenoiseEnabled(false);
-          await commitDenoiseControl("method", "standard");
-        });
+        await page.evaluate(() => setDenoiseEnabled(false));
         continue;
       }
       if (fullProofMethod) {
@@ -1389,15 +1384,13 @@ while True:
           await page.evaluate(() => commitAdjustmentValue("hdr.highlight_section_enabled", true));
         }
         await page.waitForFunction(() => state.acceptedPresentation?.exact && previewIdleNow());
-        await page.evaluate(method => {
+        await page.evaluate(recipe => {
           activateWorkflowTab("export");
           state.denoiseRuntime.hdr.showOriginal = true;
           state.denoiseRuntime.sdr.showOriginal = true;
-          state.denoise.hdr.controls.method = method === "clean_grain_off" ? "clean_grain" : method;
-          state.denoise.hdr.controls.clean_splotches = method !== "clean_grain_off";
-          state.denoise.hdr.controls.clean_fringes = method !== "clean_grain_off";
+          Object.assign(state.denoise.hdr.controls, recipe);
           state.denoise.hdr.enabled = true;
-        }, fullProofMethod);
+        }, baselineControls(fullProofMethod));
         await measureDelivery(page, harness, name, fullProofMethod,
           deliveryRecorder(page, harness, name, fullProofMethod), coldProofOnly);
         continue;
@@ -1412,17 +1405,16 @@ while True:
       for (const method of methods) {
         const zooms = onlyExport ? [] : (nativeOnly ? ["100%"] : ["Fit", "100%"]);
         for (const zoom of zooms) {
-          await page.evaluate(async method => {
+          await page.evaluate(async recipe => {
             if (state.denoise[state.currentView].enabled) await setDenoiseEnabled(false);
-            await commitDenoiseControl("method", method === "clean_grain_off" ? "clean_grain" : method);
-            await commitDenoiseControl("clean_splotches", method !== "clean_grain_off");
-            await commitDenoiseControl("clean_fringes", method !== "clean_grain_off");
+            Object.assign(state.denoise[state.currentView].controls, recipe);
+            await commitDenoiseControl("method");
             // Force a fresh preparation for this sample. Keep the loaded
             // photo and any already measured noise model, as in the editor.
             const runtime = state.denoiseRuntime[state.currentView];
             runtime.refresh = (runtime.refresh || 0) + 1;
             runtime.dirty = true;
-          }, method);
+          }, baselineControls(method));
           await setZoom(zoom === "Fit" ? "#zoom-fit" : "#zoom-actual");
           await record(method, `first preparation at ${zoom}`, "#denoise-bypass");
           if (zoom === "Fit") await record(method, "Recalculate at Fit", "recalculate");
@@ -1433,12 +1425,11 @@ while True:
           }
         }
         if (!(onlyExport || process.argv.includes("--export"))) continue;
-        await page.evaluate(async method => {
+        await page.evaluate(async recipe => {
           if (state.denoise[state.currentView].enabled) await setDenoiseEnabled(false);
-          await commitDenoiseControl("method", method === "clean_grain_off" ? "clean_grain" : method);
-          await commitDenoiseControl("clean_splotches", method !== "clean_grain_off");
-          await commitDenoiseControl("clean_fringes", method !== "clean_grain_off");
-        }, method);
+          Object.assign(state.denoise[state.currentView].controls, recipe);
+          await commitDenoiseControl("method");
+        }, baselineControls(method));
         await setZoom("#zoom-fit");
         await measurePicture(page, "#denoise-bypass", method);
         const target = path.join(output, `${name}-${method}.jpg`);
@@ -1452,10 +1443,7 @@ while True:
         assert.ok(exported.accepted, JSON.stringify(exported));
         fs.rmSync(target, { force: true });
       }
-      await page.evaluate(async () => {
-        await setDenoiseEnabled(false);
-        await commitDenoiseControl("method", "standard");
-      });
+      await page.evaluate(() => setDenoiseEnabled(false));
     }
     assert.deepEqual(phaseOneMemoryFailures, [], "Fine Grain exceeded the default whole-app ceiling.");
   } finally {

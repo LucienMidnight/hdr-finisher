@@ -847,18 +847,20 @@ test("direct Straighten keeps its temporary transform until the matching sharp f
 
 for (const operation of ["disable", "enable with preparation cached", "recalculate"]) {
   test(`a source capacity refusal during Denoise ${operation} does not draw a CPU frame`, async () => {
-    const controls = { method: "standard" };
+    const controls = { method: "clean_grain" };
     const runtime = { generation: 0, dirty: false, status: "ready" };
     const refusal = { reason: "preview-source-capacity" };
     const state = { session: { session_id: "photo" }, currentView: "hdr", activeWorkflow: "grade",
       denoise: { hdr: { enabled: operation !== "enable with preparation cached", controls } },
       denoiseRuntime: { hdr: runtime }, gpuPreview: { available: true,
+        denoiseSourceSelector: { controls },
         diagnosticsSnapshot: () => ({ denoise: { cacheReady: true, identity: "photo:hdr:7968:{}:source" } }),
         selectDenoiseSelectorSource() {} },
     };
     let gpuDraws = 0, cpuDraws = 0;
     const context = vm.createContext({ state, window: { setTimeout },
       refinementProxyLongEdge: () => 7968, geometrySignature: () => "{}", gradeSourceIdentity: () => "source",
+      gradeGrainGpuEnabled: () => true,
       renderDenoiseControls() {}, invalidatePreview() {}, debounceOverlayAndScopes() {}, markScopeUpdating() {},
       persistDenoiseSettings: async () => true, recalculateDenoiseAnalysis: async () => true,
       restoreScopeFreshnessIfIdle() {},

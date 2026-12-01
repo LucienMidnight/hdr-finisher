@@ -1,3 +1,17 @@
+### December 1 - Simple is retired
+
+Clean Grain is the default in both HDR and SDR. Denoise still starts off.
+Fine Grain · Experimental remains available for supported Bayer RAWs under
+the existing `micro_grain` identifier.
+
+Projects, Library sidecars, pasted grades and presets that used Simple
+(`standard`) or omitted the method now use Clean Grain. The two methods use the
+same sliders, so the switch keeps those settings and leaves other
+edits alone. The rendered noise and colour can look different. Opening an
+older project does not rewrite its file. Library rebuilds finished pictures
+when the recipe changes, without invalidating the underlying RAW development.
+Export and Proof use the same converted recipe as Grade.
+
 ### November 29 - Warm Clean Grain Fit comparisons
 
 A bypassed Clean Grain Fit view keeps one matching prepared picture during
@@ -90,7 +104,7 @@ sidecars found with it were `_DSC7970.ARW.hdrf`, `DSC00786.ARW.hdrf`,
 `DSC02059.ARW.hdrf`, `DSC09738.ARW.hdrf` and `Santorini2026_0068.CR3.hdrf`.
 Only the saved HDR grade of `DSC09738.ARW` had the old switch off.
 
-**November 21, 2026 working changes.** New lanes start with Clean Grain selected and Denoise off. Saved enabled grades with no method still use Simple. Micro Grain is experimental. Grade defaults to the GPU for the Grain methods. Micro Grain uses signed Bayer samples. Its export and full-size Proof use the CPU source stage.
+**November 21, 2026 working changes.** New lanes start with Clean Grain selected and Denoise off. Grade defaults to the GPU for the Grain methods. The experimental Bayer method uses signed Bayer samples. Its export and full-size Proof use the CPU source stage.
 
 **November 23, 2026 export speed.** CPU AVIF Gain Map export with Clean Grain is faster and shows real progress; Clean Grain itself was under 10% of that wait, so GPU Grain delivery stays deferred. [Export and Proof](export-and-proof.md#november-23--faster-cpu-clean-grain-avif-export-real-progress-quiet-trims)
 
@@ -109,7 +123,7 @@ Denoise works on developed camera RAWs, HDR files and renders. It measures noise
 | Control | Default | What it does |
 | --- | --- | --- |
 | Denoise switch | Off in HDR and SDR | Off shows the original source through the current grade without rebuilding Denoise. On reuses compatible preparation. The previous picture stays visible until the selected result is ready. |
-| Method | Clean Grain | Evens out brightness grain and reduces colour splotches. Simple uses the original adaptive wavelet method (`adaptive-atrous-v1`). Micro Grain · Experimental is also available for supported Bayer RAWs. |
+| Method | Clean Grain | Evens out brightness grain and reduces colour splotches. Fine Grain · Experimental is also available for supported Bayer RAWs. |
 | Amount | 75% | Overall cleaning. At 50% it uses the measured amount. At 0% it leaves the input alone. |
 | Detail Recovery | 50% | Returns fine detail that would otherwise be removed with noise. |
 | Luminance | 50% | Brightness noise removal. Sits directly under Amount, which scales it and Color Noise by the same factor (Steve, November 25). |
@@ -118,35 +132,35 @@ Denoise works on developed camera RAWs, HDR files and renders. It measures noise
 | Fine · 2–4 px | 50% | Small grain. |
 | Medium · ~8 px | 50% | Soft blotches. |
 | Coarse · 16–32 px | 50% | Broad cloudy patches. Each size slider uses the measured amount at 50% and leaves that band alone at 0%. |
-| Grain Evenness | 100% | Evens out retained brightness grain using the fitted 18-pixel setting. With colour cleaning off, 0% follows Simple. |
+| Grain Evenness | 100% | Evens out retained brightness grain using the fitted 18-pixel setting. At 0% it does not even out the grain. |
 | Clean edge fringes | On | Toggles the narrow bright-edge fringe correction for this rendition. |
 | Protect color edges | Off (Steve, November 25) | Keeps splotch cleanup from blending the two colours of a sharp colour boundary that continues at least 15 pixels each way. Other hues on the edge and splotches in flat areas are still cleaned (November 25 retune; the first version protected splotch rims across flat backgrounds). Off restores the November 24 pre-tuning splotch cleanup. Unavailable while Color Splotches is 0%. Temporary tuning switch (November 25). |
 | Color Splotches | 100% | Pulls outlying colour toward nearby colour while protecting coherent colour edges and preserving scene luminance. Blends live once prepared. At 0% splotch cleanup has no effect; this replaced the Clean color splotches checkbox on November 25. Older grades saved with that checkbox off show 0%, and raising the slider prepares the splotch pass again. |
 | Splotch Size | Small | Clean Grain. Small has a 12-pixel reach. Large adds a 28-pixel pass. Changing reach can require new preparation. |
-| Micro Grain: Luminance, Color, Detail | 50% each | Sets brightness cleaning, colour cleaning and texture protection in the round 3 recipe. These replace the common controls for this method. |
+| Fine Grain: Luminance, Color, Detail | 50% each | Sets brightness cleaning, colour cleaning and texture protection in the round 3 recipe. These replace the common controls for this method. |
 | Advanced | Collapsed initially | Reveals the four noise sizes. |
 | Show noise | Off | Displays what Denoise removed. Scopes keep the normal picture and update when the noise view closes. |
 | Recalculate Denoise | On request | Refreshes the measurement and preparation. The last good picture stays visible while work runs. A failed attempt offers a retry. |
 | Reset and Default preset | Clean Grain and the values above | Restore the starting settings. Saved grades and presets carry the method and controls. |
 
-Simple and Clean Grain share the eight common sliders. Simple resolves them live. Clean Grain adds the brightness-grain fit and optional colour protection for bright edges and colour boundaries, plus a narrow fringe pass. Micro Grain has three live sliders and works on eligible Bayer RAWs. The status line shows Off, Preparing, Ready, Dirty, Recalculating or Error. A view change can mark the measurement Dirty while the last good result stays visible. The sliders and Splotch Size stay editable while Denoise prepares and after a failure. Rapid committed edits prepare the latest settings together. Leaving Grade or changing the source discards obsolete work and clears its busy status. [Denoise guide](../../user-guide/denoise.md) · [Technical contract](../../technical/denoising.md#november-19-2026-experimental-grain-methods) · [Grade controls](../../../codebase/frontend/denoise-ui.js)
+Clean Grain combines the adaptive wavelet filter with a brightness-grain fit, optional protection for colour boundaries and a separate bright-edge fringe pass. Fine Grain has three live sliders and works on eligible Bayer RAWs. The status line shows Off, Preparing, Ready, Dirty, Recalculating or Error. A view change can mark the measurement Dirty while the last good result stays visible. The sliders and Splotch Size stay editable while Denoise prepares and after a failure. Rapid committed edits prepare the latest settings together. Leaving Grade or changing the source discards obsolete work and clears its busy status. [Denoise guide](../../user-guide/denoise.md) · [Technical contract](../../technical/denoising.md#november-19-2026-experimental-grain-methods) · [Grade controls](../../../codebase/frontend/denoise-ui.js)
 
 ### HDR, SDR and rendering routes
 
-HDR and generated SDR share four methods and preparation code. Each rendition saves its own settings. Match entire HDR grade copies the HDR settings into SDR. Linked SDR follows HDR. An independent SDR grade can change its copy. Grade shares Grain preparation when the source pixels and preparation settings match. Authored SDR uses its own source and preparation, and cannot use Micro Grain. [Grade decisions](grade.md#3-decisions) · [November 20 Mac checks](../../technical/briefs/denoise-mac-open-items-2026-11-20.md#3-shared-hdr-and-sdr-denoise-methods--done)
+HDR and generated SDR offer both methods and share preparation code. Each rendition saves its own settings. Match entire HDR grade copies the HDR settings into SDR. Linked SDR follows HDR. An independent SDR grade can change its copy. Grade shares Grain preparation when the source pixels and preparation settings match. Authored SDR uses its own source and preparation, and cannot use Fine Grain. [Grade decisions](grade.md#3-decisions) · [November 20 Mac checks](../../technical/briefs/denoise-mac-open-items-2026-11-20.md#3-shared-hdr-and-sdr-denoise-methods--done)
 
 | Where | Work done |
 | --- | --- |
-| Grade, Standard | WebGPU measures bounded windows when available. Large frames use up to sixteen 256 × 256 windows, with a small fit on the host. CPU measurement is the fallback. The model is reused while sliders move. At Fit it draws the reduced picture. At native zoom it filters the padded visible region, then fills sharp tiles as you pan. The whole-photo underlayer stays visible. |
+| Grade, shared wavelet filter | WebGPU measures bounded windows when available. Large frames use up to sixteen 256 × 256 windows, with a small fit on the host. CPU measurement is the fallback. The model is reused while sliders move. When Clean Grain's extra passes are off, Fit draws the reduced picture and native zoom filters the padded visible region. The whole-photo underlayer stays visible. |
 | Grade, GPU Clean Grain | On by default when Clean Grain is selected and Denoise is active. Measures a whole-photo brightness fit in strips and applies Small or Large colour correction with the checkbox on. Fit downsamples the base picture and signed colour correction independently. The viewer blends the retained correction live as Color Splotches changes. At native zoom, Splotch Size computes the visible tiles with the selected reach and keeps the previous picture until they are ready. A horizontal pan can reuse overlapping source pixels. At Fit a quick view can appear while the exact native-strip result finishes. Denoise off, bypass and Show original skip GPU Grain. |
-| Grade, GPU Micro Grain | Reconstructs visible native tiles from corrected Bayer samples using signed WebGPU AHD, then applies the round 3 late filter. Slider moves reuse bounded Bayer measurements from a weighted noise fit that includes deep shadows. At Fit a reduced scene-wavelet preview precedes the exact result. Neighbouring native tiles share Bayer preparation and demosaic, and preparing the next band overlaps the GPU work. GPU failure selects the CPU route. |
-| Delivery, CPU Micro Grain | Export and full-size Proof use the same bounded round 3 source before grade and finishing. |
+| Grade, GPU Fine Grain | Reconstructs visible native tiles from corrected Bayer samples using signed WebGPU AHD, then applies the round 3 late filter. Slider moves reuse bounded Bayer measurements from a weighted noise fit that includes deep shadows. At Fit a reduced scene-wavelet preview precedes the exact result. Neighbouring native tiles share Bayer preparation and demosaic, and preparing the next band overlaps the GPU work. GPU failure selects the CPU route. |
+| Delivery, CPU Fine Grain | Export and full-size Proof use the same bounded round 3 source before grade and finishing. |
 | Grade, CPU Grain | The CPU returns a preparation token after the fit and scratch reservation. The first sharp native draw queues the visible tiles together. Once the picture is sharp, pan requests use the usual padding. Overlapping requests share work already in flight, and other tiles fill at lower priority on the same CPU pool. Fit can show a quick wavelet preview while its exact read waits for and reduces native tiles. The cache reserves 16 bytes per pixel up front. The temporary file grows one contiguous tile at a time. A matching Fine-to-Clean switch reuses the fit and neighbouring RGB before adding colour correction. |
 | Grade fallback | A permanent GPU failure gets one attempt, then a CPU denoised picture. A Full request that needs the bounded whole-preview fallback can be reduced to the existing 4096-pixel edge and is labelled reduced. Show noise uses the GPU. |
-| Library | A saved developed grade can supply its Denoise settings and cached noise model. Quick GPU draws can read Grain corrections and hold them through presentation. Small Micro Grain pictures use reduced scene-wavelet Denoise on GPU and CPU rather than reading native Bayer strips. Expiry on a current draw falls back to the CPU once. Cancelled draws stop. HDR draws use the saved highlight target. The small-picture colour mismatch is open. |
-| Export and Proof | Both use the saved rendition settings, including an authored SDR base. Native export and full-size Proof process the full delivery image. Standard keeps its shared GPU route, with CPU fallback. Clean Grain normally uses CPU delivery. Supported SDR JPEG jobs with Large colour cleaning can stream from the GPU, and opt-in trials cover other eligible jobs. GPU Proof and export share the reconstruction and avoid temporary CPU Grain preparation files. It sends finished pixels in bands, but some finishing and encoder inputs still need full-size images. Eligible JPEG Ultra HDR CPU jobs render in strips with file-backed output. Reduced Proof has its own size and source identity. Full-size Proof follows the same delivery settings, including watermark, and is checked for byte identity with export on the same route. |
+| Library | A saved developed grade can supply its Denoise settings and cached noise model. Quick GPU draws can read Grain corrections and hold them through presentation. Small Fine Grain pictures use reduced scene-wavelet Denoise on GPU and CPU rather than reading native Bayer strips. Expiry on a current draw falls back to the CPU once. Cancelled draws stop. HDR draws use the saved highlight target. The small-picture colour mismatch is open. |
+| Export and Proof | Both use the saved rendition settings, including an authored SDR base. Native export and full-size Proof process the full delivery image. Clean Grain normally uses CPU delivery. Supported SDR JPEG jobs with Large colour cleaning can stream from the GPU, and opt-in trials cover other eligible jobs. GPU Proof and export share the reconstruction and avoid temporary CPU Grain preparation files. The GPU sends finished pixels in bands, but some finishing and encoder inputs still need full-size images. Eligible JPEG Ultra HDR CPU jobs render in strips with file-backed output. Reduced Proof has its own size and source identity. Full-size Proof follows the same delivery settings, including watermark, and is checked for byte identity with export on the same route. |
 
-CPU filtering uses the app's worker pool. Standard and the experimental filters share ordered float32 native filters with a NumPy fallback. The GPU queue serializes measurement per device. Downstream Grade edits can reuse prepared Denoise pixels. Keep the picture in place through zoom, pan and preparation changes. [Technical contract](../../technical/denoising.md) · [CPU worker policy](../../../codebase/backend/hdr_finisher/cpu_budget.py) · [Export and Proof](export-and-proof.md) · [November 20 audit](../../technical/briefs/denoise-mac-open-items-2026-11-20.md#5-overnight-bug-fix-report--november-20-2026)
+CPU filtering uses the app's worker pool and ordered float32 native filters with a NumPy fallback. The GPU queue serializes measurement per device. Downstream Grade edits can reuse prepared Denoise pixels. Keep the picture in place through zoom, pan and preparation changes. [Technical contract](../../technical/denoising.md) · [CPU worker policy](../../../codebase/backend/hdr_finisher/cpu_budget.py) · [Export and Proof](export-and-proof.md) · [November 20 audit](../../technical/briefs/denoise-mac-open-items-2026-11-20.md#5-overnight-bug-fix-report--november-20-2026)
 
 ### November 21: Grade Grain fallback and retry
 

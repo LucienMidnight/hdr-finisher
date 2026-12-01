@@ -236,6 +236,8 @@ class AdaptiveControls:
     fine_noise: float = 0.5
     medium_noise: float = 0.5
     coarse_noise: float = 0.5
+    # The low-level wavelet baseline also serves reduced Fine Grain previews
+    # and research. Authored settings default to Clean Grain in models.py.
     method: str = "standard"
     grain_evenness: float = 1.0
     clean_splotches: bool = True

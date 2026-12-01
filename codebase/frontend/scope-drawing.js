@@ -7,7 +7,7 @@ function drawHistogram(scope) {
   if (!scope?.channels?.length) {
     els.scopeTitle.textContent = "Histogram";
     els.scopeNote.textContent = scopePresentationMatches(state.scopeUnavailable, state.currentView)
-      ? "This scope needs a whole-picture Micro Grain preview. Try Fit view to prepare one."
+      ? "This scope needs a whole-picture Fine Grain preview. Try Fit view to prepare one."
       : "Reference scopes will appear here after a preview is rendered.";
     canvas.removeAttribute("title");
     els.scopeStats.innerHTML = "";

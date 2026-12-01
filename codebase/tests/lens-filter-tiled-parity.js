@@ -312,7 +312,9 @@ tifffile.imwrite(sys.argv[1], rgb, photometric="rgb")
       const denoise = moving.lane === 'hdr';
       if (denoise) await page.evaluate(async () => {
         state.denoise.hdr.enabled = true;
-        state.denoise.hdr.controls.method = 'standard';
+        Object.assign(state.denoise.hdr.controls, {
+          method: 'clean_grain', grain_evenness: 0, clean_splotches: false, clean_fringes: false,
+        });
         state.denoiseRuntime.hdr.dirty = true;
         if (!await recalculateDenoise('hdr', { longEdge: window.__lensEdge, renderAfter: false })) throw Error('Denoise preparation failed');
         state.previewScheduler.cancel();

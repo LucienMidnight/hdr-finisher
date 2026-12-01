@@ -58,7 +58,7 @@
     transport_timeout: "the GPU preparation request timed out",
     gpu_validation_error: "the GPU result failed a validity check",
   };
-  const METHODS = { micro_grain: "Micro Grain", clean_grain: "Clean Grain" };
+  const METHODS = { micro_grain: "Fine Grain", clean_grain: "Clean Grain" };
 
   function describe({ method, enabled, original, unavailable, error, frame, cpuBusy, canRetry, retryNote }) {
     // Steve, Nov 21: say nothing while the GPU does its job. One line

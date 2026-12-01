@@ -3667,11 +3667,11 @@
         "detail"
       ],
       "tier": "full",
-      "protects": "PRD 6.3 -- progressive disclosure for the Denoise controls.",
+      "protects": "Denoise menu and Clean Grain defaults, progressive disclosure, and reopening saved Simple projects.",
       "launch": {
         "method": "electron"
       },
-      "brief": "PRD 6.3 -- progressive disclosure for the Denoise controls. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Denoise menu and Clean Grain defaults, progressive disclosure, and reopening saved Simple projects. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -3703,11 +3703,11 @@
         "detail"
       ],
       "tier": "full",
-      "protects": "Simple Denoise at native zoom: grade edits and warm eye toggles reuse exact tiles, while changed settings and geometry reconstruct fresh ones.",
+      "protects": "Wavelet-only Clean Grain at native zoom: grade edits and warm eye toggles reuse exact tiles, while changed settings and geometry reconstruct fresh ones.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Simple Denoise at native zoom: grade edits and warm eye toggles reuse exact tiles, while changed settings and geometry reconstruct fresh ones. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Wavelet-only Clean Grain at native zoom: grade edits and warm eye toggles reuse exact tiles, while changed settings and geometry reconstruct fresh ones. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null

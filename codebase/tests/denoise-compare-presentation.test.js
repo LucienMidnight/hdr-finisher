@@ -36,7 +36,7 @@ function fixture(lane = 'hdr', layout = 'side-horizontal', method = 'clean_grain
 
 for (const lane of ['hdr', 'sdr']) {
   for (const layout of ['split-vertical', 'split-horizontal', 'side-horizontal', 'side-vertical']) {
-    for (const method of ['standard', 'fine_grain', 'clean_grain', 'micro_grain']) {
+    for (const method of ['clean_grain', 'micro_grain']) {
       test(`${lane} ${method} ${layout} waits for and presents its denoised comparison`, async () => {
         const f = fixture(lane, layout, method);
         const pending = f.context.renderComparisonPreview(lane);

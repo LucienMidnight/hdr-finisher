@@ -169,7 +169,9 @@ def test_library_cpu_micro_grain_uses_the_reduced_scene_controls(tmp_path, monke
     fallback_picture(tmp_path / "cache", path, saved, 640)
     assert len(seen) == 1
     controls = seen[0]
-    assert (controls.method, controls.amount, controls.luminance) == ("standard", .75, .2)
+    assert (controls.amount, controls.luminance) == (.75, .2)
+    assert controls.grain_evenness == 0
+    assert not controls.clean_splotches and not controls.clean_fringes
     assert abs(controls.color_noise - .6) < 1e-9
     assert controls.detail_recovery == .7
     assert saved["denoise"]["hdr"]["controls"]["method"] == "micro_grain"

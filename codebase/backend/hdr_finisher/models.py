@@ -958,7 +958,7 @@ class DenoiseLiveControls(BaseModel):
     fine_noise: float = Field(default=0.5, ge=0.0, le=1.0)
     medium_noise: float = Field(default=0.5, ge=0.0, le=1.0)
     coarse_noise: float = Field(default=0.5, ge=0.0, le=1.0)
-    method: Literal["standard", "clean_grain", "micro_grain"] = "standard"
+    method: Literal["clean_grain", "micro_grain"] = "clean_grain"
     micro_luminance: float = Field(default=0.5, ge=0.0, le=1.0)
     micro_color: float = Field(default=0.5, ge=0.0, le=1.0)
     micro_detail: float = Field(default=0.5, ge=0.0, le=1.0)
@@ -968,6 +968,12 @@ class DenoiseLiveControls(BaseModel):
     protect_color_edges: bool = False
     color_splotches: float = Field(default=1.0, ge=0.0, le=1.0)
     splotch_size: Literal["small", "large"] = "small"
+
+    @field_validator("method", mode="before")
+    @classmethod
+    def retire_simple_method(cls, method: object) -> object:
+        # Saved Simple grades use the same sliders as Clean Grain.
+        return "clean_grain" if method == "standard" else method
 
 
 class DenoiseAnalysisSettings(BaseModel):
@@ -984,17 +990,13 @@ class DenoiseLaneSettings(BaseModel):
     controls: DenoiseLiveControls = Field(default_factory=DenoiseLiveControls)
     analysis: DenoiseAnalysisSettings = Field(default_factory=DenoiseAnalysisSettings)
 
-    @classmethod
-    def new_lane(cls) -> DenoiseLaneSettings:
-        return cls(controls=DenoiseLiveControls(method="clean_grain"))
-
 
 class DenoiseDocumentSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     schema_version: Literal[1] = 1
-    hdr: DenoiseLaneSettings = Field(default_factory=DenoiseLaneSettings.new_lane)
-    sdr: DenoiseLaneSettings = Field(default_factory=DenoiseLaneSettings.new_lane)
+    hdr: DenoiseLaneSettings = Field(default_factory=DenoiseLaneSettings)
+    sdr: DenoiseLaneSettings = Field(default_factory=DenoiseLaneSettings)
 
 
 class SDRMatchQualityMetrics(BaseModel):

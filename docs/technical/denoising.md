@@ -2,13 +2,14 @@
 
 Start with the [Denoise module PRD](../product/modules/denoise.md) for current behaviour, decisions, trial history and open work.
 
-**November 26 review:** Simple (`method="standard"`) uses the shipping adaptive
-atrous model in `denoise_adaptive.py`; Clean Grain adds the native brightness
-and colour processing in `denoise_grain.py`. Experimental Micro Grain uses
-signed Bayer preparation in `denoise_micro_grain.py`. Measurement and its
-identity/cache boundary are in `denoise_measurement.py`. These methods apply
-to authored-image rendering and delivery; they are separate from the generated
-Ultra HDR gain-map filter.
+**December 1 update.** Clean Grain is the default. Saved Simple
+(`method="standard"`) and method-less grades open as Clean Grain. The shared
+adaptive wavelet filter in `denoise_adaptive.py` remains in use. Clean Grain
+adds native brightness and colour processing in `denoise_grain.py`.
+Experimental Fine Grain (`micro_grain`) uses signed Bayer preparation in
+`denoise_micro_grain.py`. Both share noise measurement and its cache
+boundary in `denoise_measurement.py`. Neither is the generated Ultra HDR
+gain-map filter.
 
 The dated updates below describe their development. Numbered sections 1-13
 retain the August/September wavelet-cache design and acceptance history;

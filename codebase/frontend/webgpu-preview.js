@@ -3427,8 +3427,9 @@
           || options.fineGrainReduced || options.reducedCleanGrainZoom || options.roiCatchUp
           || !selector?.controls || !this.adaptiveDenoiseSelected()) return false;
       const { controls, cache } = selector;
-      if (controls.method === "standard") return !cache.grain
-        && longEdge === Math.max(this.maskSourceSize?.width || 0, this.maskSourceSize?.height || 0);
+      if (!cache.grain && controls.method !== "micro_grain") {
+        return longEdge === Math.max(this.maskSourceSize?.width || 0, this.maskSourceSize?.height || 0);
+      }
       const grain = cache.grain;
       return controls.method === "clean_grain" && grain?.gpu && !grain.micro && !grain.stale
         && frame.width === grain.width && frame.height === grain.height;
@@ -7064,7 +7065,7 @@
         && underlayerSelector.resolvedFor === JSON.stringify(underlayerSelector.controls || {})
         && !underlayerSelector.resolvedQuickCpuGrain ? underlayerSelector.resolved : null;
       const fitModel = !residentFitDenoise && underlayerSelector?.selected === "resolved"
-        && underlayerSelector.controls?.method === "standard" && this.adaptiveDenoisePipelines
+        && !underlayerSelector.cache?.grain && underlayerSelector.controls?.method !== "micro_grain" && this.adaptiveDenoisePipelines
         && underlayerSelector.cache?.preparedFrame === JSON.stringify([sessionId, lane, geometrySignature, sourceIdentity])
         && proxy.gradeFitDenoiseModel?.sourceEpoch === proxy.sourceEpoch ? proxy.gradeFitDenoiseModel?.model : null;
       const quickCpuGrain = Boolean(cleanGrain?.token && sourceOptions?.fineGrainUnderlayer);
@@ -7207,7 +7208,7 @@
         sourceProxy = sourceOptions?.frameAnchor || sourceOptions?.originalSource ? proxy : this.selectedDenoiseSource(proxy);
       }
       if (sourceOptions?.gradeFitBase && !sourceOptions.originalSource && !cleanGrain && !proxy.region
-        && this.adaptiveDenoiseFor(proxy) && this.denoiseSourceSelector.controls?.method === "standard") {
+        && this.adaptiveDenoiseFor(proxy) && this.denoiseSourceSelector.controls?.method !== "micro_grain") {
         proxy.gradeFitDenoiseModel = { sourceEpoch: proxy.sourceEpoch, model: this.denoiseSourceSelector.cache.model };
       }
       // The anchor is measured before anything is encoded, so this render can
@@ -8070,7 +8071,7 @@
           fineNoise: controls.fineNoise ?? controls.fine_noise ?? 0.5,
           mediumNoise: controls.mediumNoise ?? controls.medium_noise ?? 0.5,
           coarseNoise: controls.coarseNoise ?? controls.coarse_noise ?? 0.5,
-          method: controls.method ?? "standard",
+          method: controls.method ?? "clean_grain",
           grainEvenness: controls.grainEvenness ?? controls.grain_evenness ?? 1,
           cleanSplotches: (controls.cleanSplotches ?? controls.clean_splotches) !== false,
           cleanFringes: (controls.cleanFringes ?? controls.clean_fringes) !== false,

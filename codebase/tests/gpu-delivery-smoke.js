@@ -128,7 +128,7 @@ async function authoredSdr(page, api) {
     console.log("fixture uploaded");
     const session=(await upload.json()).session;
     const cases = [
-      ["standard", "small", true, true],
+      ["standard", "small", true, true, false, 1], // Saved Simple with the default Clean Grain passes.
       ["clean_grain", "small", false, false],
       ["clean_grain", "small", true, false],
       ["clean_grain", "small", false, true],
@@ -136,7 +136,7 @@ async function authoredSdr(page, api) {
       ["clean_grain", "small", true, true, false],
       ["clean_grain", "large", true, true],
     ];
-    for (const [method, size, splotches, fringes, protectEdges = true] of cases) {
+    for (const [method, size, splotches, fringes, protectEdges = true, evenness = splotches || fringes ? 0 : 0.65] of cases) {
       const output = path.join(root, `${method}-${size}-${splotches}-${fringes}${protectEdges ? "" : "-unprotected"}`);
       fs.mkdirSync(output);
       console.log("Denoise delivery", method, size, { splotches, fringes, protectEdges });
@@ -146,7 +146,7 @@ async function authoredSdr(page, api) {
         editState.document.denoise[lane].enabled = true;
         editState.document.denoise[lane].controls.method = method;
         editState.document.denoise[lane].controls.splotch_size = size;
-        editState.document.denoise[lane].controls.grain_evenness = splotches || fringes ? 0 : 0.65;
+        editState.document.denoise[lane].controls.grain_evenness = evenness;
         editState.document.denoise[lane].controls.clean_splotches = splotches;
         editState.document.denoise[lane].controls.clean_fringes = fringes;
         editState.document.denoise[lane].controls.protect_color_edges = protectEdges;
@@ -155,6 +155,8 @@ async function authoredSdr(page, api) {
       editState.document.global_adjustments.hdr.highlight_section_enabled=true;
       const changed=await page.request.put(api(`/api/session/${session.session_id}/edit-state?expected_revision=${editState.revision}`),{data:editState.document});
       if(!changed.ok())throw Error(await changed.text());
+      const applied = await changed.json();
+      for (const lane of ["hdr", "sdr"]) assert.equal(applied.document.denoise[lane].controls.method, "clean_grain");
       for(const forced of [false,true]){
         await page.request.post(api("/api/delivery/preferences"),{data:{force_cpu:forced}});
         const target=path.join(output,forced?"cpu.jpg":"gpu.jpg");
@@ -168,7 +170,7 @@ async function authoredSdr(page, api) {
           output_path:target,path_grant:grant.grant,output_finishing:{resize_mode:"long_edge",long_edge:72,sharpening:"standard"}},timeout:240000});
         const result=await response.json();console.log(JSON.stringify(result));
         if(!result.accepted || result.renderer!==(forced?"cpu":"gpu"))throw Error(`Wrong renderer: ${JSON.stringify(result)}`);
-        if(!forced && method!=="standard"){
+        if(!forced){
           const events=fs.readFileSync(backendLog,"utf8").slice(logStart).split("\n").filter(Boolean);
           assert.ok(events.some(line=>line.includes("gpu_delivery_rendered")&&line.includes('"readback_and_handoff_ms"')),
             "GPU Grain did not use the strip handoff");

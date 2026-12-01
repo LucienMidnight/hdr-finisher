@@ -77,9 +77,12 @@ function halfToFloat(bits) {
     "Clean Grain should start at Small with no Dark Specks control.");
     assert(await page.evaluate(() => !document.getElementById("denoise-legacy-method-row")),
       "The removed wavelet presets are still in the panel.");
-    // New edits start on Clean Grain. The first parity case measures Standard.
-    await page.selectOption("#denoise-method", "standard");
-    await page.waitForFunction(() => state.denoise[state.currentView].controls.method === "standard");
+    // With its extra passes disabled, Clean Grain uses the base wavelet filter.
+    await page.evaluate(async () => {
+      await commitDenoiseControl("grain_evenness", 0);
+      await commitDenoiseControl("clean_splotches", false);
+      await commitDenoiseControl("clean_fringes", false);
+    });
     await page.evaluate(() => document.querySelector("#denoise-bypass").click());
     await page.waitForFunction(
       () => ["ready", "error"].includes(state.denoiseRuntime[state.currentView].status),
@@ -205,7 +208,8 @@ image = np.fromfile(${JSON.stringify(native ? nativePath : inputPath)}, dtype=np
 model = da.AdaptiveNoiseModel(a=spec["a"], b=spec["b"], c=spec["c"], band_sigmas=tuple(tuple(row) for row in spec["band_sigmas"]))
 c = spec["controls"]
 controls = da.AdaptiveControls(amount=c["amount"], luminance=c["luminance"], color_noise=c["colorNoise"], detail_recovery=c["detailRecovery"], finest_noise=c["finestNoise"], fine_noise=c["fineNoise"], medium_noise=c["mediumNoise"], coarse_noise=c["coarseNoise"],
-  method=c.get("method","standard"), grain_evenness=c.get("grainEvenness",1),
+  method=c["method"], grain_evenness=c.get("grainEvenness",1), clean_fringes=c.get("cleanFringes",True),
+  clean_splotches=c.get("cleanSplotches",True),
   color_splotches=c.get("colorSplotches",1), splotch_size=c.get("splotchSize","small"))
 result = da.resolve_adaptive(image, model, controls)
 downsample_image(result, ${Math.max(context.width, context.height)}).astype(np.float32).tofile(${JSON.stringify(outputPath)})
@@ -238,7 +242,8 @@ downsample_image(result, ${Math.max(context.width, context.height)}).astype(np.f
       assert(fraction < 1e-4 && worst < 8,
         `The GPU adaptive denoise disagrees with the Python reference beyond half-float precision.`);
     }
-    compare("Standard", context, gpuPixels);
+    assert(!context.preparation, "The wavelet-only case should skip Grain preparation.");
+    compare("Wavelet-only Clean Grain", context, gpuPixels);
 
     const waitReady = () => page.waitForFunction(() => {
       const runtime = state.denoiseRuntime[state.currentView];
@@ -294,16 +299,6 @@ for lane, pair in (("sdr", [_hdr_to_sdr_display(rgb) for rgb in (fit, actual)]),
         `${method} replaced the native preparation on return to Fit.`);
     }
 
-    // Standard doesn't apply live Evenness input. Save the value before
-    // selecting Clean Grain with colour cleaning off.
-    await page.evaluate(() => commitDenoiseControl("grain_evenness", 0));
-    await page.evaluate(async () => { await commitDenoiseControl("clean_splotches", false); await commitDenoiseControl("clean_fringes", false); });
-    await change("denoise-method", "clean_grain");
-    await waitReady();
-    const zero = nextPixels(await readResult());
-    assert(Buffer.from(zero.buffer, zero.byteOffset, zero.byteLength).equals(gpuBytes),
-      "Clean Grain with colour cleaning off and zero evenness differs from Standard.");
-
     const fineStart = performance.now();
     await change("denoise-evenness", 1, false);
     await change("denoise-evenness", 1);
@@ -314,7 +309,7 @@ for lane, pair in (("sdr", [_hdr_to_sdr_display(rgb) for rgb in (fit, actual)]),
     await compareZoom("Clean Grain without colour cleaning", fine, finePixels);
 
     const cleanStart = performance.now();
-    await page.evaluate(async () => { await commitDenoiseControl("clean_splotches", true); await commitDenoiseControl("clean_fringes", true); });
+    await page.evaluate(() => commitDenoiseControl("clean_splotches", true));
     await waitReady();
     const clean = await readResult();
     console.log("Clean Grain preview preparation and readback ms", Math.round(performance.now() - cleanStart));

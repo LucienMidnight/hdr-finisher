@@ -24,7 +24,7 @@ test("the help line appears only when the slower CPU route is used or the method
   assert.deepEqual(memory, { message: "Clean Grain is using the slower CPU because graphics memory was short. "
     + "Export is unchanged.", action: "Retry on GPU" });
   const lens = route({ route: "cpu", reason: "unsupported_lens_correction" }, { method: "micro_grain" });
-  assert.deepEqual(lens, { message: "Micro Grain is using the slower CPU because lens correction is on. "
+  assert.deepEqual(lens, { message: "Fine Grain is using the slower CPU because lens correction is on. "
     + "Export is unchanged.", action: "Switch to Clean Grain" });
   const reduced = route({ route: "cpu", reason: "gpu_unavailable", reduced: true, reducedEdge: 4096 });
   assert.match(reduced.message, /Preview limited to 4,096 px\. Export is full size/);

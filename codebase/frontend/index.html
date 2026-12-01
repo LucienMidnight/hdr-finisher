@@ -707,10 +707,10 @@
           </div>
           <div class="control-row">
             <label for="denoise-method" class="visually-hidden">Method</label>
-            <select id="denoise-method" data-tooltip="Clean Grain evens out the brightness grain and reduces colour splotches. Simple uses the original noise reduction.">
+            <select id="denoise-method"
+              data-tooltip="Clean Grain evens out brightness grain and reduces colour splotches. Experimental Fine Grain works on supported Bayer RAWs.">
               <option value="clean_grain">Clean Grain</option>
-              <option value="standard">Simple</option>
-              <option value="micro_grain">Micro Grain · Experimental</option>
+              <option value="micro_grain">Fine Grain · Experimental</option>
             </select>
           </div>
           <p id="denoise-status" class="helper" aria-live="polite" hidden></p>
@@ -734,7 +734,7 @@
           <div class="control-row"><div class="control-heading"><label for="denoise-color" data-tooltip="How much colour noise of every size is removed, before splotch cleanup. Amount scales this and Luminance together. Raise it first when colour blotches remain.">Color Noise</label><output id="denoise-color-value">75%</output></div><input id="denoise-color" type="range" min="0" max="1" step="0.01" value="0.75"></div>
           <div class="control-row"><div class="control-heading"><label for="denoise-detail">Detail Recovery</label><output id="denoise-detail-value">50%</output></div><input id="denoise-detail" type="range" min="0" max="1" step="0.01" value="0.5"></div>
           <div id="denoise-grain-controls" class="hidden">
-            <div class="control-row"><div class="control-heading"><label for="denoise-evenness" data-tooltip="Spreads the remaining brightness grain more evenly. 0% gives Standard’s grain and 100% uses the grain-matched 18-pixel setting.">Grain Evenness</label><output id="denoise-evenness-value">100%</output></div><input id="denoise-evenness" type="range" min="0" max="1" step="0.01" value="1"></div>
+            <div class="control-row"><div class="control-heading"><label for="denoise-evenness" data-tooltip="Spreads the remaining brightness grain more evenly. At 0%, the grain pattern is unchanged by this control.">Grain Evenness</label><output id="denoise-evenness-value">100%</output></div><input id="denoise-evenness" type="range" min="0" max="1" step="0.01" value="1"></div>
           </div>
           <div id="denoise-clean-controls" class="hidden">
             <div class="control-row"><div class="control-heading"><label for="denoise-splotches" data-tooltip="Pulls coloured blotches toward their surroundings while preserving scene brightness. 0% switches off this correction.">Color Splotches</label><output id="denoise-splotches-value">100%</output></div><input id="denoise-splotches" type="range" min="0" max="1" step="0.01" value="1"></div>
