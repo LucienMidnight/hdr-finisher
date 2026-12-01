@@ -198,6 +198,7 @@ async function openStagedDesktopSource(selection) {
   const request = (url, options) => fetch(url, { ...options, headers: diagnostics?.headers(action, options?.headers) ?? options?.headers });
   if (state.gradeOpen?.generation === generation) state.gradeOpen.action = action;
   let openingJobId = null, completed = false;
+  const finishForeground = selection.replaceSessionId ? window.HDRGradeForeground?.begin() : null;
   try {
     if (state.activeImportJobId) {
       await projectIo.cancelImportJob(fetch, state.activeImportJobId).catch(() => null);
@@ -283,7 +284,7 @@ async function openStagedDesktopSource(selection) {
         gradeOpenStage("grade_open_attached");
         state.rawRedevelopGeneration = null;
         await activateDesktopSession(gradeSession, retainedProjectPath, generation, {
-          openingJobId, replaceSessionId: selection.replaceSessionId,
+          openingJobId, importedSessionId: job.session_id, replaceSessionId: selection.replaceSessionId,
           preserveRawLensDraft: selection.preserveRawLensDraft,
         });
         if (generation !== state.importGeneration) return;
@@ -331,6 +332,7 @@ async function openStagedDesktopSource(selection) {
     if (selection.fromLibrary) activateWorkflowTab("import");
     showUploadError(error.message || `Could not open ${name}.`);
   } finally {
+    finishForeground?.();
     action?.finish(completed ? "success" : "cancelled", completed ? {} : { route: "refused", reason: "source_open_cancelled" });
     if (!completed && openingJobId) void projectIo.cancelImportJob(fetch, openingJobId).catch(()=>{});
     if (generation === state.importGeneration) {
@@ -371,7 +373,7 @@ function retainedRedevelopmentZoom(session) {
 
 // stayOnTab: a background reload of the open photo (paste, outside change) keeps the current page.
 async function activateDesktopSession(session, projectPath, openGeneration = null,
-  { stayOnTab = false, openingJobId = null, replaceSessionId = null, reuseRawSource = false, preserveRawLensDraft = false } = {}) {
+  { stayOnTab = false, openingJobId = null, importedSessionId = null, replaceSessionId = null, reuseRawSource = false, preserveRawLensDraft = false } = {}) {
   const redevelopment = Boolean(replaceSessionId && state.session?.session_id === replaceSessionId
     && session.session_id === replaceSessionId);
   const lane = redevelopment && state.currentView === "sdr" ? "sdr" : "hdr";
@@ -388,7 +390,7 @@ async function activateDesktopSession(session, projectPath, openGeneration = nul
     && scopePresentationMatches(state.acceptedPresentation, lane) && viewerState().status === "ready"
     && (!applyDefaultWhite || session.edit_document.hdr_reference_white_nits === defaultWhite);
   retireActiveSession(session.session_id, { preservePicture: redevelopment, retainPreview });
-  if (!reuseRawSource) gradeOpening.reset(openingJobId);
+  if (!reuseRawSource) gradeOpening.reset(openingJobId, importedSessionId);
   // Re-developing the open photo keeps its panels open (Steve, November 25).
   if (!stayOnTab && !redevelopment) collapseGradeModules();
   state.session = session;

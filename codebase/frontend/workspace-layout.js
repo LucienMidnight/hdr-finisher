@@ -318,6 +318,7 @@ function renderDockSummary() {
 
 function activateWorkflowTab(workflow, { focus = false, batch = false } = {}) {
   const next = ["import", "grade", "proof", "export"].includes(workflow) ? workflow : "import";
+  if (next !== "grade") window.HDRGradeForeground?.release();
   if (next === "import" && state.gradeOpen) void cancelActiveImport();
   if (next !== "grade") abandonPerspectiveDraft();
   if (next !== "grade" && state.rotateDraftGeometry) closeRotateMode(false);

@@ -3021,10 +3021,12 @@ def media_browser(path: str | None = Query(default=None), mode: str = Query(defa
 
 
 class LibraryPauseRequest(BaseModel):
-    reason: Literal["grading", "export", "manual"]
+    reason: Literal["grading", "export", "manual", "grade-foreground"]
     paused: bool
     action: str = "client hold changed"
     grade_active: bool | None = None
+    owner: str | None = None
+    version: int | None = None
 
 
 @app.get("/api/library-worker/status")
@@ -3034,6 +3036,13 @@ def library_worker_status() -> dict[str, object]:
 
 @app.post("/api/library-worker/pause")
 def pause_library_worker(request: LibraryPauseRequest) -> dict[str, object]:
+    if request.reason == "grade-foreground":
+        from .library_scheduler import scheduler
+        try:
+            scheduler.update_foreground(request.owner, request.version, request.paused)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return scheduler.foreground_snapshot()
     if request.reason == "grading" and request.grade_active is not None:
         library_worker.grade_active(request.grade_active)
     library_worker.pause(f"client:{request.reason}", request.paused, action=request.action)

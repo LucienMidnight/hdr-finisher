@@ -11,6 +11,7 @@ window.HDRLibraryScreenPreviews = (() => {
   function query(path,hdr) { return new URLSearchParams({path,lane:hdr?'hdr':'sdr',...display()}); }
   function capture(gpu,meta,canvas,hdr,isCurrent=()=>true,signal) {
     const current=()=>!signal?.aborted&&isCurrent();
+    if (window.HDRLibraryForeground?.active() && !meta.buildPreview && !meta.handoff)return;
     if (!current() || meta.edge !== 2560 || meta.route !== 'library-live' || (!meta.buildPreview && pending >= 2)) return;
     pending++;
     const status={lane:hdr?'hdr':'sdr',stage:'readback'};captures.push(status);if(captures.length>20)captures.shift();
@@ -21,7 +22,8 @@ window.HDRLibraryScreenPreviews = (() => {
       source_width:meta.source_width,source_height:meta.source_height})) params.set(key,value);
     // Commands are submitted after the current draw; mapping/HTTP/encoding
     // are deliberately not awaited by the draw or its scene lease.
-    const task=gpu.analyzeScope(canvas,{width:meta.width,height:meta.height,tier:'picture',raw:'rgba',snapshot:true})
+    const read=()=>gpu.analyzeScope(canvas,{width:meta.width,height:meta.height,tier:'picture',raw:'rgba',snapshot:true});
+    const task=read()
       .then(async pixels => {
         if (!current()) { status.stage='superseded';return; }
         status.stage='upload';
@@ -35,7 +37,7 @@ window.HDRLibraryScreenPreviews = (() => {
         if (!response.ok || (meta.buildPreview && response.status!==200)) throw Error('Stored screen preview was not saved: '+response.status);
         status.stage='accepted';
       }).catch(error=>{
-        if (!current()) { status.stage='superseded';return; }
+        if (!current() || error.foregroundYield && !meta.buildPreview && !meta.handoff) { status.stage='superseded';return; }
         throw error;
       }).finally(()=>pending--);
     if(meta.buildPreview || meta.handoff)return task;
@@ -82,15 +84,17 @@ window.HDRLibraryScreenPreviews = (() => {
     const uploadStarted=performance.now();
     const texture=gpu.device.createTexture({size:[meta.width,meta.height],format:hdr?'rgba16uint':'rgba8uint',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
     try {
+      window.HDRLibraryForeground?.check("stored-preview-upload",photo.path);
       gpu.device.queue.writeTexture({texture},body,{bytesPerRow:meta.width*(hdr?8:4)},[meta.width,meta.height]);
       stage("upload",uploadStarted);
       if(!current()||signal.aborted)throw new DOMException('Invalidated','AbortError');
       const drawStarted=performance.now();
       const encoder=gpu.device.createCommandEncoder(),pass=encoder.beginRenderPass({colorAttachments:[{view:context.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'}]});
       pass.setPipeline(pipeline);pass.setBindGroup(0,gpu.device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:texture.createView()}]}));pass.draw(3);pass.end();
+      window.HDRLibraryForeground?.check("stored-preview-draw",photo.path);
       gpu.device.queue.submit([encoder.finish()]);await gpu.device.queue.onSubmittedWorkDone();
       stage("gpu_draw",drawStarted);
-    } finally {texture.destroy();}
+    } finally {await gpu.device.queue.onSubmittedWorkDone().catch(()=>{});texture.destroy();}
     canvas.dataset.picturePath=photo.path;canvas.dataset.pictureEdge='2560';canvas.dataset.pictureKey=meta.key;
     canvas.dataset.rendition=hdr?'hdr':'sdr';
     HDRLibraryStopwatch('picture_stored_screen_preview_draw',{path:photo.path,rendition:hdr?'hdr':'sdr',picture_size:'screen preview',step:'sharp draw',duration_ms:performance.now()-started});

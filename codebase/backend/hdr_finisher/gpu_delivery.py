@@ -443,6 +443,7 @@ def create_gpu_delivery_router():
     router = APIRouter(prefix="/api/delivery/gpu")
     active = {}
     raw_jobs = {}
+    raw_grants = {}  # GPU attempts pin the window's atomic grant through their fence.
     from . import app_memory
     from .library_scheduler import scheduler
     budget_lock = scheduler.lock
@@ -475,6 +476,10 @@ def create_gpu_delivery_router():
         now = time.monotonic()
         for key, value in list(raw_jobs.items()):
             if value["expires"] < now: raw_jobs.pop(key, None)
+        for key, (grant, expires) in list(raw_grants.items()):
+            if expires < now:
+                raw_grants.pop(key)
+                scheduler.release_decode(grant)
         for key in list(_clients):
             if _clients[key]["expires"] < now: _clients.pop(key, None)
         values = list(_clients.values())
@@ -521,26 +526,41 @@ def create_gpu_delivery_router():
         with budget_lock:
             accounting()
             now = time.time()
+            if scheduler.foreground_active() and (payload.get("background") or payload.get("grant")) and not payload.get("release"):
+                # Owners keep their existing reservation until their GPU fence.
+                job = raw_jobs.get(identity)
+                if job and job.get("retained"):
+                    job["expires"] = time.monotonic() + 30
+                return {"granted": bool(job and job["granted"]), "preempt": True,
+                        "foreground_yield": True, "budget": scheduler.gpu_budget}
             if payload.get("grant"):
                 amount = max(0, int(payload["bytes"]))
-                job = scheduler.jobs.get(str(payload["grant"]))
-                if job is None or job.granted is None or not job.gpu_bytes:
-                    return {"granted": False, "preempt": True, "retry": True}
+                grant = str(payload["grant"])
+                with scheduler.lock:
+                    job = scheduler.jobs.get(grant)
+                    pinned = raw_grants.get(identity)
+                    if job is None or job.granted is None or job.finish_pending or not job.gpu_bytes or (pinned and pinned[0] != grant):
+                        return {"granted": False, "preempt": True, "retry": True}
+                    if payload.get("retain"):
+                        # Transfer the completed native scene into its own lease.
+                        if amount > job.gpu_bytes:
+                            return {"granted": False, "preempt": True}
+                        raw_jobs[identity] = {"priority": 15, "created": now,
+                            "granted": True, "bytes": amount, "background": True,
+                            "library_priority": 0, "concurrent": True, "draw": True, "retained": True,
+                            "expires": time.monotonic() + 30}
+                        job.gpu_bytes = 0
+                        if raw_grants.pop(identity, None):
+                            scheduler.release_decode(grant)
+                    else:
+                        if not scheduler.gpu_refine(grant, amount):
+                            return {"granted": False, "preempt": True,
+                                    "fallback": "GPU descriptor exceeded or lost its atomic reservation"}
+                        if pinned or scheduler.hold_decode(grant, all_kinds=True):
+                            raw_grants[identity] = (grant, time.monotonic() + 30)
                 if payload.get("retain"):
-                    # Transfer ownership of the one selected scene, without a
-                    # second reservation or any change to the approved estimate.
-                    if amount > job.gpu_bytes:
-                        return {"granted": False, "preempt": True}
-                    raw_jobs[identity] = {"priority": 15, "created": now,
-                        "granted": True, "bytes": amount, "background": True,
-                        "library_priority": 0, "concurrent": True, "draw": True, "retained": True,
-                        "expires": time.monotonic() + 30}
-                    job.gpu_bytes = 0
                     accounting()
                     return {"granted": True, "budget": scheduler.gpu_budget}
-                if job is None or not scheduler.gpu_refine(job.id, amount):
-                    return {"granted": False, "preempt": True,
-                            "fallback": "GPU descriptor exceeded or lost its atomic reservation"}
                 waiting = bool(list(waiting_deliveries()) or active or time.monotonic() < _activity["until"]
                                or scheduler.gpu_reserved()+scheduler.gpu_external > scheduler.gpu_budget)
                 if waiting and not hasattr(job, "gpu_preempted_at"):
@@ -585,6 +605,9 @@ def create_gpu_delivery_router():
     @budget_locked
     def raw_release(identity: str):
         raw_jobs.pop(identity, None)
+        pinned = raw_grants.pop(identity, None)
+        if pinned:
+            scheduler.release_decode(pinned[0])
         return {}
 
     @router.get("/permit")

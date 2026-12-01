@@ -1,5 +1,6 @@
 /* Stored scenes use Grade's shaders; finishing never changes source identity. */
 window.HDRLibraryScenes = (() => {
+  const foreground=window.HDRLibraryForeground;
   const wait = (ms, signal) => new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new DOMException("Cancelled", "AbortError"));
     const stop = () => { clearTimeout(timer); reject(new DOMException("Cancelled", "AbortError")); };
@@ -38,7 +39,7 @@ window.HDRLibraryScenes = (() => {
       if(signal.aborted)stop();
     });
   }
-  const probes = HDRLibrarySceneScheduler.create(cpuLanes, undefined, {onChange:changed});
+  const probes = HDRLibrarySceneScheduler.create(cpuLanes, undefined, {onChange:changed,foreground});
   // Explicit preparations finish their cache even if the immediate waiter
   // detaches. Grid and filmstrip demand use viewport ownership.
   const gpuTooLarge = "gpu-too-large";
@@ -46,7 +47,7 @@ window.HDRLibraryScenes = (() => {
     (user.effectivePriority < 50 && (!user.gpuOnly || user.effectivePriority === 0)));
   const cpuPriority = demand => Math.min(80,...demand.map(user=>user.effectivePriority));
   const sources = HDRLibrarySceneScheduler.create(cpuLanes, undefined, {
-    heavyLimit:cpuLanes,onChange:changed,fifo:true,
+    heavyLimit:cpuLanes,onChange:changed,fifo:true,foreground,
     admit:async job=>{
       // Finish visible camera/original checks before admitting full developments.
       // No grant or decode place is held while discovery is pending.
@@ -223,8 +224,8 @@ window.HDRLibraryScenes = (() => {
   }
   // Selected work follows at most the single sharp draw already in flight.
   // Quick draws use thumbnails and their own renderer and priority queue.
-  const draws = HDRLibrarySceneScheduler.create(1, undefined, {onChange:changed});
-  const quickDraws = HDRLibrarySceneScheduler.create(1, undefined, {onChange:changed});
+  const draws = HDRLibrarySceneScheduler.create(1, undefined, {onChange:changed,foreground});
+  const quickDraws = HDRLibrarySceneScheduler.create(1, undefined, {onChange:changed,foreground});
   function temporary(error) {
     return !!error.libraryError?.timeout || /timeout|timed out|took too long|grant expired|preparation expired|cancelled|canceled|aborted|waiting for memory|upload.*expired|network|failed to fetch|fetch failed|helper stopped|time limit exceeded|stall/i.test(error.message);
   }
@@ -295,6 +296,8 @@ window.HDRLibraryScenes = (() => {
     const cpu=async (token,owned)=>{for (;;) {
       const response = await fetch("/api/library/live-scene", {method:"POST",priority:"low",signal:owned,
         headers:{"Content-Type":"application/json"},body:JSON.stringify({path,edge,gpu:false,gpu_invalid_pixels:rejectedPixels,priority:importance(),grant:token})});
+      if (response.headers?.get("X-Library-Yield"))throw Object.assign(Error("Library CPU yielded to Grade."),{foregroundYield:true,libraryRequeue:true});
+      foreground?.check();
       if (response.status === 202) { sources.stage(path,"Waiting to develop photo",true); await wait(150, signal); continue; }
       const meta = await response.json();
       if (!response.ok) throw failure(meta);
@@ -308,6 +311,7 @@ window.HDRLibraryScenes = (() => {
     return cpu(grant,signal);
   }
   async function lease(meta, signal, nativeBudget = false, extraBytes = 0) {
+    foreground?.check();
     const url = `/api/delivery/gpu/raw-budget/${crypto.randomUUID()}`;
     // Grade's planner still enforces the shared budget. Reserve room for a small
     // picture graph, including its source and transient render targets, plus
@@ -319,14 +323,19 @@ window.HDRLibraryScenes = (() => {
       const response = await fetch(url,{method:"POST",signal,headers:{"Content-Type":"application/json"},
         body:JSON.stringify({bytes:0,background:true})});
       if (!response.ok) throw Error("Library GPU scheduling unavailable.");
-      bytes = (await response.json()).available;
+      const value=await response.json();
+      if(value.foreground_yield)throw Object.assign(Error("Library draw yielded to Grade."),{foregroundYield:true,libraryYield:true});
+      bytes = value.available;
       if (!(bytes > 0)) throw Error("Library GPU budget is unavailable.");
     }
     const check = async (acquiring = false) => {
+      foreground?.check();
       const response = await fetch(url,{method:"POST",signal,headers:{"Content-Type":"application/json"},
         body:JSON.stringify({bytes,background:true,draw:!nativeBudget,concurrent:true,priority:typeof meta.draw_priority==='function'?meta.draw_priority():meta.draw_priority??10})});
       if (!response.ok) throw Error("Library GPU scheduling unavailable.");
       const value = await response.json();
+      if (value.foreground_yield)throw Object.assign(Error("Library draw yielded to Grade."),{foregroundYield:true,libraryYield:true});
+      foreground?.check();
       if (value.fallback) throw Error(value.fallback);
       if (acquiring && value.granted && value.preempt) {
         await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},
@@ -347,6 +356,7 @@ window.HDRLibraryScenes = (() => {
     void new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))).then(async()=>{
       for(let attempt=1;;attempt++){
         try {
+          await foreground?.wait();
           await meta.directScene?.store();
           if(meta.directScene?.native)return;
           const response=await fetch("/api/library/live-store/"+meta.key,{method:"POST"});

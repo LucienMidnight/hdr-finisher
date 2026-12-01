@@ -329,11 +329,14 @@ async function hslFetchStage(ui,points,extra={}, {draft=false, isCurrent=()=>tru
   const lane=state.currentView;
   const stageDenoise=()=>ui.scope==='global'?hslGlobalDenoiseControls(lane):null;
   const controls=stageDenoise(), denoiseKey=JSON.stringify(controls);
+  const done=globalThis.HDRGradeForeground?.begin();
+  try {
   const response=await fetch(`/api/session/${state.session.session_id}/hsl-sample`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lane:state.currentView,local_id:ui.scope==='local'?selectedLocal()?.id:null,points,adjustments:state.adjustments,local_adjustments:localAdjustments(),denoise_controls:controls,edit_revision:state.editRevision,long_edge:1000,...extra})});
   const result=await safeJson(response);
   if(!isCurrent()||lane!==state.currentView||denoiseKey!==JSON.stringify(stageDenoise()))return null;
   if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'HSL stage sampling failed.');
   return result;
+  } finally { done?.(); }
 }
 async function hslPickSamples(stroke){
   const {ui}=stroke,identity=hslUI.identity,channel=ui.channel,mode=ui.mode,generation=ui.pickGeneration;

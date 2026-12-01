@@ -161,3 +161,47 @@ def test_reconcile_batches_and_full_pass_visits_each_family_once(tmp_path, monke
     assert len(families) == len(set(families))
     assert all(len(batch) <= 16 for batch in calls)
     assert marks.album_paths("Keep") == [str(p) for p in photos[:2]]
+
+
+def test_a_paused_folder_page_does_not_hold_the_walk_lock(tmp_path):
+    from threading import Event
+    from hdr_finisher.library_folders import scan_page
+    blocked, resume = Event(), Event()
+    def gate():
+        blocked.set()
+        assert resume.wait(3)
+        return False
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        paused = pool.submit(scan_page, "paused", str(tmp_path), before_page=gate)
+        try:
+            assert blocked.wait(2)
+            other = pool.submit(scan_page, "other", str(tmp_path)).result(timeout=2)
+            assert other["done"]
+        finally:
+            resume.set()
+        assert paused.result(timeout=2)["done"]
+
+
+def test_foreground_pauses_index_before_the_marks_lock(tmp_path, monkeypatch):
+    from threading import Event
+    from hdr_finisher.library_scheduler import Scheduler
+    from hdr_finisher import library_scheduler
+    scheduler = Scheduler(expiry_timer=None)
+    monkeypatch.setattr(library_scheduler, "scheduler", scheduler)
+    folder, photos, browser, marks, index = library(tmp_path)
+    rows = scan_folder(folder)["photos"]
+    parked = Event()
+    wait = index.wait_for_foreground
+    monkeypatch.setattr(index, "wait_for_foreground", lambda: (parked.set(), wait()))
+    scheduler.update_foreground("grade", 1, True)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        indexer = pool.submit(index.remember_scan, str(folder), rows, reconcile=False)
+        try:
+            assert parked.wait(2)
+            write = pool.submit(marks.change, [photos[0]], MarkChange(rating=4))
+            assert write.result(timeout=2)
+            assert not indexer.done()
+        finally:
+            scheduler.update_foreground("grade", 2, False)
+        indexer.result(timeout=2)
+    assert marks.read([photos[0]])["photos"][0]["marks"]["rating"] == 4

@@ -81,11 +81,11 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/gpu-param-layout.test.js | the global parameter list pins Tone endpoint allocations without moving existing positions | 9 | 0.1846 | unknown |  |
 | tests/gpu-pass-layout.test.js | local and mask pass slots have one frozen position list | 7 | 0.1265 | unknown |  |
 | tests/gpu-pass-probe.test.js | GPU pass probe leaves disabled encoders untouched | 3 | 0.0072 | unknown |  |
-| tests/grade-background-pause.test.js | Grade resumes when a canvas tool consumes pointerup | 19 | 0.019 | unknown |  |
+| tests/grade-background-pause.test.js | Grade resumes when a canvas tool consumes pointerup | 18 | 0.019 | unknown |  |
 | tests/grade-library-pictures.test.js | publication starts after saving, defers capture, and preserves release timing | 13 | 0.035 | unknown |  |
 | tests/grade-module-collapse.test.js | opening a photo closes modules and RAW settings without changing adjustments | 1 | 0.0022 | unknown |  |
 | tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 18 | 0.3822 | unknown |  |
-| tests/grade-opening.test.js | a failed http presentation POST retries without another picture and success is idempotent | 5 | 0.0094 | unknown |  |
+| tests/grade-opening.test.js | a failed http presentation POST retries without another picture and success is idempotent | 6 | 0.0094 | unknown |  |
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 3 | 0.0093 | unknown |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 18 | 0.036 | unknown |  |
 | tests/grade-preview-settle.test.js | a zoomed tiled edit settles exactly once after edit sync and requests one scope | 14 | 2.0596 | unknown |  |
@@ -119,9 +119,9 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-finished-thumbnails.test.js | visible stored surfaces share one request and upload the original exact bytes | 9 | 0.0371 | unknown |  |
 | tests/library-folder-lifecycle.test.js | a previous folder stream cannot cancel the current folder paint timer | 2 | 0.0092 | unknown |  |
 | tests/library-fullscreen-selection.test.js | fullscreen keeps a multi-photo selection for when it closes | 6 | 0.0149 | unknown |  |
-| tests/library-gpu-raw.test.js | Library releases finished cache memory before accepting a RAW budget refusal | 31 | 0.5859 | unknown |  |
+| tests/library-gpu-raw.test.js | Library releases finished cache memory before accepting a RAW budget refusal | 32 | 0.5859 | unknown |  |
 | tests/library-gpu-residency.test.js | Library session change keeps owned scenes while releasing ordinary proxies | 7 | 0.0112 | unknown |  |
-| tests/library-grants.test.js | one ask waits without HTTP retries, is promoted and cancels immediately | 24 | 0.493 | unknown |  |
+| tests/library-grants.test.js | one ask waits without HTTP retries, is promoted and cancels immediately | 27 | 0.493 | unknown |  |
 | tests/library-idle-warmup.test.js | Library prepares every render and compute pipeline asynchronously when no names are given | 7 | 0.5761 | unknown |  |
 | tests/library-invalid-gpu-retry.test.js | an invalid result goes to the CPU at once and releases its reservation | 12 | 0.4991 | unknown |  |
 | tests/library-layout.test.js | virtual grid draws only visible rows and stabilizes when the scrollbar appears | 4 | 0.0012 | unknown |  |
@@ -141,7 +141,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-request-queue.test.js | picture decoding leaves two browser connections available for pixels | 4 | 0.0081 | unknown |  |
 | tests/library-rgb-layout.test.js | RGB clamp flag occupies lensc.z without aliasing DNG tile dimensions | 1 | 0.0012 | unknown |  |
 | tests/library-rules.test.js | Offered values come from the photos on screen, with counts and honest gaps | 7 | 0.0161 | unknown |  |
-| tests/library-scene-scheduler.test.js | source demand merges, promotes selected work and stops only after its last user leaves | 24 | 0.139 | unknown |  |
+| tests/library-scene-scheduler.test.js | source demand merges, promotes selected work and stops only after its last user leaves | 25 | 0.139 | unknown |  |
 | tests/library-scenes.test.js | quick stored-scene misses never start a source; a stopped request may prepare it | 64 | 1.6844 | unknown |  |
 | tests/library-selection.test.js | Ctrl toggles independently and Shift keeps its anchor in both directions | 3 | 0.003 | unknown |  |
 | tests/library-single-ready.test.js | Single swaps the correct finished canvas and hides the previous grade while a replacement waits | 11 | 0.0547 | unknown |  |
@@ -185,7 +185,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/raw-pixel-cleanup.test.js | Pixel cleanup is enabled only for supported Bayer RAW and restores saved state | 5 | 0.0063 | unknown |  |
 | tests/recent-projects.test.js | recent projects survive restart, put the latest first and reject non-project entries | 1 | 0.0132 | unknown |  |
 | tests/release-runner.test.js | every standalone JS driver is listed once and all listed files exist | 31 | 19.7425 | unknown | test('failed-start status stops the run without a retry or later drivers', {skip:process.platform!=='win32'}, t => { |
-| tests/render-coordinator.test.js | queued preview keeps the action that requested it | 24 | 0.012 | unknown |  |
+| tests/render-coordinator.test.js | queued preview keeps the action that requested it | 25 | 0.012 | unknown |  |
 | tests/render-failure.test.js | every Section 5.8 class is recognized from the error it produces | 7 | 0.0022 | unknown |  |
 | tests/render-plan-admission.test.js | a recorded graph produces an identical plan every time | 23 | 0.012 | unknown |  |
 | tests/retouch-source-refresh.test.js | repair refresh changes only bounded native pixels and discards reduced evidence | 12 | 0.0373 | unknown |  |
@@ -297,7 +297,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_geometry_audit.py | Checks geometry audit behavior and regression contracts. | 94 | 1.2214 | unknown |  |
 | tests/test_geometry_region.py | Phase 3: post-geometry region extraction must equal the full-frame path. | 51 | 0.3074 | unknown |  |
 | tests/test_geometry_roll_cache.py | Resampled source tiles are cut from the source, not from a rebuilt frame. | 9 | 0.5065 | unknown |  |
-| tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 39 | 11.1933 | unknown |  |
+| tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 40 | 11.1933 | unknown |  |
 | tests/test_gpu_mask_bitmap_verdict.py | Checks gpu mask bitmap verdict behavior and regression contracts. | 2 | 0.066 | unknown |  |
 | tests/test_graceful_grades.py | Result checks for damaged and future saved grades. All files are disposable. | 45 | 3.3949 | unknown |  |
 | tests/test_grade_open_reuse.py | Fast source identity and single-decode checks using disposable pixels. | 7 | 1.1631 | unknown |  |
@@ -369,10 +369,10 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_raw.py | Checks library raw behavior and regression contracts. | 9 | 5.3226 | unknown |  |
 | tests/test_library_reduced.py | Checks library reduced behavior and regression contracts. | 39 | 1.7452 | unknown |  |
 | tests/test_library_refresh.py | Refresh thumbnail removes one photo's stored pictures and nothing else. | 10 | 0.5127 | unknown |  |
-| tests/test_library_responsiveness.py | Foreground results and lock isolation, using disposable data only. | 8 | 1.5673 | unknown |  |
+| tests/test_library_responsiveness.py | Foreground results and lock isolation, using disposable data only. | 10 | 1.5673 | unknown |  |
 | tests/test_library_review.py | Checks library review behavior and regression contracts. | 2 | 0.0017 | unknown |  |
 | tests/test_library_rgb.py | Checks library rgb behavior and regression contracts. | 70 | 54.062 | unknown | needs_test_photos |
-| tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 56 | 0.0613 | unknown |  |
+| tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 59 | 0.0613 | unknown |  |
 | tests/test_library_screen_previews.py | Persistent finished pictures: identity, independent eviction and HDR ceiling. | 6 | 0.9509 | unknown |  |
 | tests/test_library_settings_writer.py | Stage A recovery/Undo boundaries, using only disposable photos and settings. | 36 | 8.0055 | unknown |  |
 | tests/test_library_smart_albums.py | Checks library smart albums behavior and regression contracts. | 16 | 2.9495 | unknown |  |
@@ -382,7 +382,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_stopwatch.py | Checks library stopwatch behavior and regression contracts. | 1 | 0.0767 | unknown |  |
 | tests/test_library_test_patterns.py | Checks library test patterns behavior and regression contracts. | 3 | 1.8925 | unknown |  |
 | tests/test_library_trim_concurrency.py | A blocked disk spill must not own the shared transport lock. | 1 | 0.0493 | unknown |  |
-| tests/test_library_worker.py | Checks library worker behavior and regression contracts. | 21 | 37.8864 | unknown |  |
+| tests/test_library_worker.py | Checks library worker behavior and regression contracts. | 24 | 37.8864 | unknown |  |
 | tests/test_linear_dng_probe.py | Checks linear dng probe behavior and regression contracts. | 11 | 0.0068 | unknown |  |
 | tests/test_linear_dng.py | Checks linear dng behavior and regression contracts. | 26 | 0.4636 | unknown | needs_native_helper; needs_test_photos; Conditional skip: compression in {'jpegxl', 'jpegxl_lossy'}; Conditional skip: not imagecodecs.JPEGXL.available; Conditional skip: not root.exists(); pytest.skip("Shared HDR Test Images corpus is not present."); pytest.skip('JPEG XL decoder unavailable') |
 | tests/test_linked_sdr_tail_probe.py | Checks linked sdr tail probe behavior and regression contracts. | 8 | 0.0128 | unknown |  |
@@ -1671,11 +1671,11 @@ library appearance navigation. Runs assertions and captures in an isolated Elect
 
 #### `tests/library-background-interaction.js`
 
-library background interaction. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Runs a trusted Exposure drag on the heavy HDR grade while uncached Library scenes develop. Checks manual pause, the foreground ticket, actual Library GPU submissions, retries, cache reuse, immediate Library return and the app's peak process memory.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. DSC00264.ARW from the shared HDR Test Images folder for the Grade fixture.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/library-background-writer.js`

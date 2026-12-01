@@ -65,6 +65,7 @@ window.HDRLibraryRawGPU = (() => {
           if (!response.ok) throw Error('The developed preview data is unavailable; revisit this photo.');
           const body = await response.arrayBuffer();
           const width = Number(response.headers.get('X-Image-Width')), height = Number(response.headers.get('X-Image-Height'));
+          gpu.beforeLibrarySubmit?.("camera-scene-upload");
           texture = device.createTexture({size:[width,height],format:'rgba16float',
             usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.COPY_SRC});
           device.queue.writeTexture({texture},body,{bytesPerRow:Number(response.headers.get('X-Bytes-Per-Row')),rowsPerImage:height},[width,height]);
@@ -82,6 +83,7 @@ window.HDRLibraryRawGPU = (() => {
       const body = await response.arrayBuffer();
       const rawSize = Math.ceil(body.byteLength / 4) * 4;
       if (rawSize > device.limits.maxStorageBufferBindingSize) throw Error('This RAW exceeds the graphics card’s Library preview limit.');
+      gpu.beforeLibrarySubmit?.("camera-raw-upload");
       const raw = device.createBuffer({size:rawSize,usage:GPUBufferUsage.STORAGE,mappedAtCreation:true});
       new Uint8Array(raw.getMappedRange()).set(new Uint8Array(body)); raw.unmap();
       HDRLibraryStopwatch('picture_raw_uploaded', {...window.HDRLibraryPictureLog?.(meta),key:meta.key,duration_ms:performance.now()-started});
@@ -112,6 +114,7 @@ window.HDRLibraryRawGPU = (() => {
           pass=encoder.beginComputePass();pass.setPipeline(vp);pass.setBindGroup(1,b2);pass.dispatchWorkgroups(Math.ceil(w/8),Math.ceil(h/8));pass.end();
         }
         encoder.copyBufferToBuffer(invalid,0,validation,0,4);
+        gpu.beforeLibrarySubmit?.("camera-raw-conversion");
         device.queue.submit([encoder.finish()]);
         await validation.mapAsync(GPUMapMode.READ);
         const invalidPixels=new Uint32Array(validation.getMappedRange())[0];validation.unmap();
@@ -124,9 +127,10 @@ window.HDRLibraryRawGPU = (() => {
         HDRLibraryStopwatch('picture_raw_converted', {...window.HDRLibraryPictureLog?.(meta),key:meta.key,duration_ms:performance.now()-started});
         return get(meta.key);
       } catch(error) { for(const entry of made) { cache.delete(entry.meta.key); entry.texture.destroy(); } throw error;
-      } finally { resources.forEach(resource=>resource.destroy()); }
+      } finally { await device.queue.onSubmittedWorkDone().catch(()=>{});resources.forEach(resource=>resource.destroy()); }
     }
     async function saveThumbnail(entry,key) {
+      if(window.HDRLibraryForeground?.active())return;
       const {width,height}=entry.meta, stride=Math.ceil(width*8/256)*256;
       const buffer=device.createBuffer({size:stride*height,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
       try {

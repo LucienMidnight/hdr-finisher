@@ -20,7 +20,7 @@ from fastapi.routing import APIRoute
 from fastapi.exceptions import RequestValidationError
 from .file_gate import is_cloud_placeholder
 from .library_diagnostics import log, recent, timed_lock
-from .library_worker import DecoderTimeout
+from .library_worker import DecoderTimeout, ForegroundYield
 from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.concurrency import run_in_threadpool
 
@@ -349,7 +349,7 @@ class TestPatternsRequest(BaseModel):
 
 def create_library_router(worker, browser, store=None):
     from .library_grants import Runtime, add_routes as add_grant_routes, backend_grant
-    from .library_scheduler import scheduler
+    from .library_scheduler import scheduler, GRADE_FOREGROUND_HOLD
     grant_runtime = Runtime(store)
     def reclaim_waiting(amount):
         from . import app_memory
@@ -361,6 +361,10 @@ def create_library_router(worker, browser, store=None):
     cache = LibraryPictureCache(browser.root)
     from .library_raw import RawBrowsing, camera_raw
     from .library_raw_thumbnails import RawThumbnails
+    def foreground_gate(active):
+        worker.pause(GRADE_FOREGROUND_HOLD, active, action="Grade foreground ticket")
+        if not active:
+            marks.writer.wake()
     raw_browsing = RawBrowsing(browser.root, paused=lambda: worker.status()["paused"], foreground_changed=getattr(worker, "foreground_source", lambda key, active: None))
     raw_thumbnails = RawThumbnails(browser.root)
     marks = LibraryMarks(browser.root)
@@ -378,6 +382,8 @@ def create_library_router(worker, browser, store=None):
             await run_in_threadpool(file_commands.start)
         with startup_phase("settings_writer"):
             await run_in_threadpool(marks.writer.start, lambda: worker.status().get("writer_pause_owners", worker.status()["paused"]))
+        scheduler.foreground_gate = foreground_gate
+        if scheduler.foreground_active(): foreground_gate(True)
         grant_runtime.start()
         heartbeat = asyncio.create_task(loop_lag_heartbeat())
         try:
@@ -387,6 +393,7 @@ def create_library_router(worker, browser, store=None):
             await asyncio.gather(heartbeat, return_exceptions=True)
             await run_in_threadpool(raw_browsing.close)
             grant_runtime.close()
+            if scheduler.foreground_gate is foreground_gate: scheduler.foreground_gate = lambda active: None
             file_commands._stop.set()
             index.close()
             closers = [run_in_threadpool(marks.writer.close)]
@@ -492,12 +499,34 @@ def create_library_router(worker, browser, store=None):
 
     library_raw_types = {".3fr", ".arw", ".cr2", ".cr3", ".dng", ".erf", ".fff", ".iiq", ".kdc", ".mef", ".mos", ".mrw", ".nef", ".nrw", ".orf", ".ori", ".pef", ".raf", ".raw", ".rw2", ".rwl", ".srw", ".x3f"}
 
+    def foreground_pending():
+        return JSONResponse({"detail":"library_pending"}, status_code=202,
+            headers={"X-Library-Yield":GRADE_FOREGROUND_HOLD, "Cache-Control":"no-store"})
+
+    class ReservedSourceStream(StreamingResponse):
+        def __init__(self, grant, header, parts):
+            self.grant = grant
+            super().__init__(library_gpu_raw.frame_chunks(header, *parts), media_type="application/octet-stream")
+            if not scheduler.hold_decode(grant, all_kinds=True):
+                raise HTTPException(409, "Library grant expired; request it again.")
+
+        async def __call__(self, scope, receive, send):
+            try:
+                await super().__call__(scope, receive, send)
+            finally:
+                try:
+                    await self.body_iterator.aclose()
+                finally:
+                    self.body_iterator = None
+                    scheduler.release_decode(self.grant)
+
     async def quick_preview(preview, path, edge, request, grant=None):
         from .library_pictures import camera_preview, cached_camera_preview
         if preview is camera_preview:
             cached = await run_in_threadpool(cached_camera_preview, path, edge)
             if cached is not None: return cached
         async with backend_grant(path,"quick",token=grant,cancelled=request.is_disconnected,edge=edge):
+            if scheduler.foreground_active(): return foreground_pending()
             return await run_in_threadpool(preview,path,edge)
 
     @router.post("/preview")
@@ -709,6 +738,7 @@ def create_library_router(worker, browser, store=None):
             if not memory["available"]:
                 return JSONResponse({"detail": "Not enough memory for full-size detail. Open this photo in Grade.",
                                      "needs_memory": True, "estimate": memory["bytes"]}, status_code=409)
+        if scheduler.foreground_active(): return foreground_pending()
         if worker.status()["paused"]:
             return JSONResponse({"detail": "library_pending"}, status_code=202)
         refused = await run_in_threadpool(source_gate, path, command.priority)
@@ -726,7 +756,8 @@ def create_library_router(worker, browser, store=None):
         try:
             with source_jobs.holding(token, file_commands.epoch):
                 use_gpu = command.gpu and not await run_in_threadpool(xtrans_cpu, path)
-                async with backend_grant(path,"source" if use_gpu else "edge-cpu" if command.gpu_invalid_pixels else "cpu",command.priority,command.grant,request.is_disconnected,edge=command.edge):
+                async with backend_grant(path,"source" if use_gpu else "edge-cpu" if command.gpu_invalid_pixels else "cpu",command.priority,command.grant,request.is_disconnected,edge=command.edge) as grant:
+                    if scheduler.foreground_active(): return foreground_pending()
                     if use_gpu:
                         source_foreground(token, True)
                         from . import library_gpu_raw, library_rgb
@@ -754,7 +785,7 @@ def create_library_router(worker, browser, store=None):
                                 # the source job was released.
                                 window_grant = command.grant
                                 def unwanted():
-                                    return source_jobs.cancelled(token) or bool(window_grant and not scheduler.valid(window_grant, path))
+                                    return scheduler.foreground_active() or source_jobs.cancelled(token) or bool(window_grant and not scheduler.valid(window_grant, path))
                                 header, parts = await run_in_threadpool(prepare, library_rgb.decoded, Path(path), inputs, command.edge, unwanted)
                             elif Path(path).suffix.lower() == ".dng":
                                 from . import library_dng
@@ -763,7 +794,7 @@ def create_library_router(worker, browser, store=None):
                                 def dng_source():
                                     return library_dng.decoded(Path(path), inputs,
                                         progress=lambda stage,text: source_jobs.stage(token,stage,text),
-                                        cancelled=lambda: source_jobs.cancelled(token), edge=command.edge, max_storage_bytes=command.max_storage_bytes)
+                                        cancelled=lambda: scheduler.foreground_active() or source_jobs.cancelled(token), edge=command.edge, max_storage_bytes=command.max_storage_bytes)
                                 header, parts = await run_in_threadpool(prepare, dng_source)
                             else:
                                 if SourceInterpretationOverride.model_validate(inputs["interpretation_override"]) != SourceInterpretationOverride():
@@ -780,6 +811,7 @@ def create_library_router(worker, browser, store=None):
                             log("picture_source_gpu_unsupported", path=path, reason=str(error), discarded_decode_ms=(time.perf_counter()-claimed_at)*1000)
                             return Response(status_code=204, headers={"X-Library-Fallback": str(error)})
                         except library_reduced_cancelled:
+                            if scheduler.foreground_active(): return foreground_pending()
                             return Response(status_code=499)
                         if saved and saved.repairs:
                             from .library_retouch import plan
@@ -808,10 +840,12 @@ def create_library_router(worker, browser, store=None):
                         # Lets the page skip a description round trip for grades
                         # whose sharp draw needs the backend (masks, warps, denoise).
                         header["direct_eligible"] = await run_in_threadpool(direct_eligible, document)
+                        if scheduler.foreground_active(): return foreground_pending()
+                        response = ReservedSourceStream(grant, header, parts)
                         transfer = True
-                        return StreamingResponse(library_gpu_raw.frame_chunks(header, *parts), media_type="application/octet-stream")
+                        return response
                     result = await helper_result(request, "live-scene", path=path, document=document,
-                        edge=command.edge, edges=source_jobs.check(token, file_commands.epoch)["edges"], priority=command.priority, source_token=token, draw_first=command.edge != 100000,
+                        edge=command.edge, edges=source_jobs.check(token, file_commands.epoch)["edges"], priority=command.priority, source_token=token, work_grant=grant, draw_first=command.edge != 100000,
                         **({"gpu_invalid_pixels":True} if command.gpu_invalid_pixels else {}))
                     if isinstance(result, Response): return result
                     source_jobs.check(token, file_commands.epoch)
@@ -832,6 +866,7 @@ def create_library_router(worker, browser, store=None):
 
     @router.post("/retouch-packet")
     async def retouch_packet(request: Request):
+        if scheduler.foreground_active(): return foreground_pending()
         from . import library_gpu_raw
         from .library_retouch import MAX_UPLOAD_BYTES, replay
         try:
@@ -855,14 +890,24 @@ def create_library_router(worker, browser, store=None):
         cancelled = Event()
 
         def checkpoint():
+            if scheduler.foreground_active():
+                raise ForegroundYield()
             if cancelled.is_set() or source_jobs.cancelled(token) or (grant and not scheduler.valid(grant, path)):
                 raise CancelledError("Library repair cancelled")
 
         def build():
-            checkpoint()
-            metadata, parts = replay(batches[index], size, body, path, checkpoint)
-            source_jobs.check(token, file_commands.epoch)
-            return (metadata, parts) if repair_is_current(item, path, snapshot) else None
+            if grant and not scheduler.hold_decode(grant, all_kinds=True):
+                raise CancelledError("Library repair cancelled")
+            try:
+                checkpoint()
+                metadata, parts = replay(batches[index], size, body, path, checkpoint)
+                source_jobs.check(token, file_commands.epoch)
+                return (metadata, parts) if repair_is_current(item, path, snapshot) else None
+            finally:
+                # Aborting the upload or losing the GPU owner does not stop an
+                # already-running CPU repair packet until its checkpoint.
+                if grant:
+                    scheduler.release_decode(grant)
 
         job = asyncio.create_task(run_in_threadpool(build))
         try:
@@ -871,6 +916,8 @@ def create_library_router(worker, browser, store=None):
                     cancelled.set()
                 await asyncio.wait({job}, timeout=.05)
             result = job.result()
+        except ForegroundYield:
+            return foreground_pending()
         except CancelledError:
             return Response(status_code=499)
         except (ValueError, OSError) as error:
@@ -880,6 +927,8 @@ def create_library_router(worker, browser, store=None):
         if result is None:
             return superseded()
         metadata, parts = result
+        if grant:
+            return ReservedSourceStream(grant, metadata, parts)
         return StreamingResponse(library_gpu_raw.frame_chunks(metadata, *parts), media_type="application/octet-stream")
 
     def live_developed_owner(header, path, *, include_developed_source=False):
@@ -1199,7 +1248,8 @@ def create_library_router(worker, browser, store=None):
         except (ValueError, OSError) as error:
             raise HTTPException(status_code=400, detail=user_error(error)) from error
 
-    async def helper_result(request, command, *, retain_picture=False, source_token=None, **arguments):
+    async def helper_result(request, command, *, retain_picture=False, source_token=None, work_grant=None, **arguments):
+        if scheduler.foreground_active() and not work_grant: return foreground_pending()
         if command in {"picture","native","overlay","live-fallback"}:
             if command == "overlay" and arguments.get("kind") == "exposure":
                 grant_kind = "exposure"
@@ -1207,11 +1257,12 @@ def create_library_router(worker, browser, store=None):
                 grant_kind = "camera"
             else:
                 grant_kind = "cpu"
-            async with backend_grant(arguments["path"],grant_kind,arguments.get("priority",10),cancelled=request.is_disconnected):
-                return await helper_result_inner(request,command,retain_picture=retain_picture,source_token=source_token,**arguments)
-        return await helper_result_inner(request,command,retain_picture=retain_picture,source_token=source_token,**arguments)
+            async with backend_grant(arguments["path"],grant_kind,arguments.get("priority",10),cancelled=request.is_disconnected) as grant:
+                if scheduler.foreground_active(): return foreground_pending()
+                return await helper_result_inner(request,command,retain_picture=retain_picture,source_token=source_token,work_grant=grant,**arguments)
+        return await helper_result_inner(request,command,retain_picture=retain_picture,source_token=source_token,work_grant=work_grant,**arguments)
 
-    async def helper_result_inner(request, command, *, retain_picture=False, source_token=None, **arguments):
+    async def helper_result_inner(request, command, *, retain_picture=False, source_token=None, work_grant=None, **arguments):
         # Metadata is retried by the page. A source parks the helper's metadata
         # lane, so return that wait to the page instead of holding an HTTP slot.
         if command == "metadata" and (worker.status().get("source_busy") or worker.status()["paused"]):
@@ -1220,10 +1271,21 @@ def create_library_router(worker, browser, store=None):
         arguments["trace_id"] = request.headers.get("X-Library-Request")
         epoch = file_commands.epoch
         try:
-            if retain_picture:
-                job_id, future = await run_in_threadpool(worker.submit_browse_picture, **arguments)
+            submit, args = (worker.submit_browse_picture, ()) if retain_picture else (worker.submit_library, (command,))
+            if work_grant and hasattr(worker, "completion"):
+                def start_helper():
+                    if not scheduler.hold_decode(work_grant, all_kinds=True):
+                        raise HTTPException(409, "Library grant expired; request it again.")
+                    # Cancelling HTTP isn't an acknowledgement from LibRaw.
+                    ack = worker.completion(lambda: scheduler.release_decode(work_grant))
+                    try:
+                        return submit(*args, completion=ack, **arguments)
+                    except BaseException:
+                        ack.cancel()
+                        raise
+                job_id, future = await run_in_threadpool(start_helper)
             else:
-                job_id, future = await run_in_threadpool(worker.submit_library, command, **arguments)
+                job_id, future = await run_in_threadpool(submit, *args, **arguments)
         except (RuntimeError, ValueError, OSError) as error:
             log("helper_request_failed", operation=command, paths=arguments, reason=str(error), action="request stopped; saved marks retained")
             raise HTTPException(status_code=503, detail=helper_error(error)) from error
@@ -1237,6 +1299,7 @@ def create_library_router(worker, browser, store=None):
                 # gate. Returning 202 here cancels them in finally and restarts
                 # the entire import on every brief Grade pause.
                 if (worker.status()["paused"] or (command == "metadata" and worker.status().get("source_busy"))) and command not in {"live-scene", "live-fallback"}:
+                    if scheduler.foreground_active(): return foreground_pending()
                     return JSONResponse({"detail": "library_pending"}, status_code=202,
                         headers={"Retry-After": "0.1", "Cache-Control": "no-store"})
                 if await request.is_disconnected():
@@ -1253,6 +1316,8 @@ def create_library_router(worker, browser, store=None):
             await run_in_threadpool(accept_result)
             result['_file_epoch'] = epoch
             return result
+        except ForegroundYield:
+            return foreground_pending()
         except DecoderTimeout as exc:
             return JSONResponse({"detail": str(exc), "library_timeout": True,
                                  "path": arguments.get("path")}, status_code=408)
@@ -1671,6 +1736,7 @@ def create_library_router(worker, browser, store=None):
     @router.post("/raw-sensor")
     async def raw_sensor(command: SensorRequest, request: Request):
         command.path = str(marks.source_path(command.path))
+        if scheduler.foreground_active(): return foreground_pending()
         if worker.status()["paused"]:
             return JSONResponse({"detail": "library_pending"}, status_code=202)
         try:
@@ -1685,18 +1751,19 @@ def create_library_router(worker, browser, store=None):
             cached = None if command.native_mode else await run_in_threadpool(cache.cached, command.path, command.edge, "grade-thumbnail")
             if cached: return cached
             started = time.perf_counter()
-            async with backend_grant(command.path,"sensor",token=command.grant,cancelled=request.is_disconnected):
+            async with backend_grant(command.path,"sensor",token=command.grant,cancelled=request.is_disconnected) as grant:
+                if scheduler.foreground_active(): return foreground_pending()
                 header, payload = await run_in_threadpool(library_gpu_raw.sensor, Path(command.path))
-            log("picture_raw_sensor_read", path=command.path, duration_ms=(time.perf_counter() - started) * 1000,
-                bytes=sum(len(part) for part in payload), lens=bool(header.get("lens_grid")))
+                log("picture_raw_sensor_read", path=command.path, duration_ms=(time.perf_counter() - started) * 1000,
+                    bytes=sum(len(part) for part in payload), lens=bool(header.get("lens_grid")))
+                if scheduler.foreground_active(): return foreground_pending()
+                header["edge"] = command.edge
+                return ReservedSourceStream(grant, header, payload)
         except library_gpu_raw.NotEligible as reason:
             log("picture_raw_not_eligible", path=command.path, reason=str(reason))
             return Response(status_code=204)
         except (ValueError, OSError) as error:
             raise HTTPException(status_code=400, detail=user_error(error)) from error
-        header["edge"] = command.edge
-        body = await run_in_threadpool(library_gpu_raw.frame, header, *payload)
-        return Response(body, media_type="application/octet-stream")
 
     @router.post("/native-upload/{token}")
     async def native_upload(token: str, request: Request, offset: int, total: int):

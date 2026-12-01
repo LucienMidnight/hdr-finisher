@@ -10,11 +10,12 @@
   // Bound CPU copies, not GPU passes. Yielding here leaves bytes, permits and
   // queue ordering unchanged while letting input and animation tasks run.
   const yieldToWindow = () => new Promise(resolve=>setTimeout(resolve,0));
-  async function uploadBuffer(device, target, bytes, count=bytes.byteLength, signal) {
+  async function uploadBuffer(device, target, bytes, count=bytes.byteLength, signal, check) {
     let slice=performance.now();
     const band=4*1024*1024;
     for(let offset=0;offset<count;offset+=band){
       if(signal?.aborted)throw new DOMException('Cancelled','AbortError');
+      check?.("raw-input-upload");
       device.queue.writeBuffer(target,offset,bytes.buffer,bytes.byteOffset+offset,Math.min(band,count-offset));
       if(offset+band<count&&performance.now()-slice>=4){await yieldToWindow();slice=performance.now();}
     }
@@ -753,7 +754,7 @@
   const nativeHealthPipelines = new WeakMap();
   // Keep the existing RAW empty-channel guard before first presentation,
   // without downloading a full plane merely to count its zero samples.
-  async function checkNativePlanes(picture) {
+  async function checkNativePlanes(picture, check) {
     const device=picture.planes[0].device;
     let pipeline=nativeHealthPipelines.get(device);
     if(!pipeline){
@@ -770,6 +771,7 @@
       pipeline=await device.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint:'main'}});
       nativeHealthPipelines.set(device,pipeline);
     }
+    check?.("raw-native-validation");
     const params=device.createBuffer({size:768,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
     const zeros=device.createBuffer({size:12,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
     const readback=device.createBuffer({size:12,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
@@ -791,7 +793,7 @@
       }
     }finally{if(readback.mapState==='mapped')readback.unmap();params.destroy();zeros.destroy();readback.destroy();}
   }
-  async function writePlane(plane, write) {
+  async function writePlane(plane, write, check) {
     if (!plane.gpuBuffer) {
       for (let at = 0; at < plane.byteLength; at += READBACK_BAND) await write(plane.slice(at, Math.min(plane.byteLength, at + READBACK_BAND)));
       return;
@@ -800,6 +802,7 @@
     const staging = device.createBuffer({ size: band, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
     try {
       for (let at = 0; at < byteLength; at += band) {
+        check?.("raw-readback");
         const size = Math.min(band, byteLength - at);
         const encoder = device.createCommandEncoder(); encoder.copyBufferToBuffer(gpuBuffer, at, staging, 0, size); device.queue.submit([encoder.finish()]);
         await staging.mapAsync(GPUMapMode.READ, 0, size);
@@ -824,7 +827,7 @@
         await writePlane(part, async bytes => {
           if (checkEmpty && index > 0) { const bits = new Uint32Array(bytes); count += bits.length; for (let k = 0; k < bits.length; k++) if (bits[k] === 0) zero++; }
           await write(bytes);
-        });
+        },stage=>root.HDRLibraryForeground?.check(stage,path));
         // The same empty-channel guard as reduced RAW pictures (see developRaw).
         if (checkEmpty && index > 0 && count && zero >= count * 0.99) {
           const channel = ["red", "green", "blue"][(index - 1) % 3];
@@ -856,7 +859,7 @@
     return {width:tw,height:th,windows};
   }
 
-  async function measurePreTca(device, planes, meta, budget, own, release, signal, observe) {
+  async function measurePreTca(device, planes, meta, budget, own, release, signal, observe, check) {
     const {width:w,height:h,flip}=meta;
     const description=preTcaWindows(w,h,flip);
     const {width:tw,height:th,windows}=description, area=tw*th, bytes=area*windows.length*4;
@@ -874,6 +877,7 @@
           for(let row=0;row<rh;row++) encoder.copyBufferToBuffer(planes[ch],((y+row)*w+x)*4,
             staging,(index*area+row*rw)*4,rw*4);
         }
+        check?.("raw-noise-sample");
         device.queue.submit([encoder.finish()]);
         await staging.mapAsync(GPUMapMode.READ);
         const input=new Float32Array(staging.getMappedRange());
@@ -896,9 +900,9 @@
 
   async function developRaw({ mosaic, meta, lensData = null, edges = Object.keys(meta.reduced_sizes_sensor || {}).map(Number), syncStages = false, beforeSubmit = null, memoryBudget = Infinity, signal = null, context = null, keepNative = false }) {
     const sharedContext = context || await gpu();
-    await preparePipelines(sharedContext);
+    await preparePipelines(sharedContext, beforeSubmit?.local);
     const cleanup = !meta.pixel_cleanup_applied && meta.raw_import_settings?.pixel_cleanup?.remove_hot_pixels && meta.pixel_cleanup;
-    if (cleanup) await preparePipelines(sharedContext, undefined, ["NORMALIZE_CLEAN"]);
+    if (cleanup) await preparePipelines(sharedContext, beforeSubmit?.local, ["NORMALIZE_CLEAN"]);
     const { device, pipelines, errors } = sharedContext;
     const errorStart = errors.length;
     const w = meta.width, h = meta.height, n = w * h;
@@ -919,6 +923,7 @@
     const timings = {}; let mark = performance.now();
     const stage = async name => { if (syncStages) await device.queue.onSubmittedWorkDone(); const now = performance.now(); timings[name] = (timings[name] || 0) + now - mark; mark = now; };
     try {
+      beforeSubmit?.local?.("raw-setup");
       const params = new ArrayBuffer(22 * 16);
       const u32 = new Uint32Array(params), f32 = new Float32Array(params);
       const setU = (slot, values) => values.forEach((v, k) => { u32[slot * 4 + k] = v; });
@@ -953,7 +958,8 @@
 
       const mosaicBuf = make(n * 2);
       const whole = Math.floor(mosaic.byteLength / 4) * 4;
-      await uploadBuffer(device,mosaicBuf,mosaic,whole,signal);
+      await uploadBuffer(device,mosaicBuf,mosaic,whole,signal,beforeSubmit?.local);
+      beforeSubmit?.local?.();
       if (whole < mosaic.byteLength) { const tail = new Uint8Array(4); tail.set(mosaic.subarray(whole)); device.queue.writeBuffer(mosaicBuf, whole, tail); }
       await stage("upload");
 
@@ -970,6 +976,7 @@
         const pipe = pipelines[name];
         const group = device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: entries.flatMap((buffer, binding) => buffer ? [{ binding, resource: { buffer } }] : []) });
         if (beforeSubmit) await beforeSubmit();
+        beforeSubmit?.local?.("raw-"+name.toLowerCase());
         if (name !== "REDUCE") device.queue.writeBuffer(uniform, 21 * 16, new Uint32Array([0, 0, 0, 0]));
         const encoder = device.createCommandEncoder(); const pass = encoder.beginComputePass();
         pass.setPipeline(pipe); pass.setBindGroup(0, group); pass.dispatchWorkgroups(x, y); pass.end();
@@ -980,6 +987,7 @@
         if (beforeSubmit) await device.queue.onSubmittedWorkDone();
       };
       const read = async (buffer, bytes) => {
+        beforeSubmit?.local?.("raw-statistics-readback");
         if (liveBytes + bytes > memoryBudget) throw Error("GPU RAW readback exceeds the reserved memory budget.");
         const staging = own(device.createBuffer({ size: bytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }));
         const encoder = device.createCommandEncoder(); encoder.copyBufferToBuffer(buffer, 0, staging, 0, bytes); device.queue.submit([encoder.finish()]);
@@ -1051,7 +1059,7 @@
         if (beforeSubmit) await beforeSubmit();
         if (liveBytes + Math.min(n,1024**2)*4 > memoryBudget) throw Error("GPU RAW TCA samples exceed the reserved memory budget.");
         preTcaNoiseModel=await measurePreTca(device,planes,meta,memoryBudget-liveBytes,own,release,signal,
-          bytes=>{peakBytes=Math.max(peakBytes,liveBytes+bytes);});
+          bytes=>{peakBytes=Math.max(peakBytes,liveBytes+bytes);},beforeSubmit?.local);
       }
       if (lensFlags & 2) {
         // Lens geometry reads neighbours, so it runs as its own pass.
@@ -1162,6 +1170,8 @@
     // Keep the approved reservation; requesting fewer products must not remove
     // headroom used by full-source RGB preparation. Only development is tiered.
     let retained = false;
+    // This path schedules Library camera work, not Grade/delivery's shared kernels.
+    const local=stage=>root.HDRLibraryForeground?.check(stage,meta.path);
     const id = crypto.randomUUID(), bytes = rawBudget(meta, edges.includes(100000) ? [100000] : [640,2560,...edges]);
     const canonical=value=>Array.isArray(value) ? value.map(canonical) : value && typeof value==='object'
       ? Object.fromEntries(Object.keys(value).sort().map(name=>[name,canonical(value[name])])) : value;
@@ -1171,17 +1181,23 @@
     // GPU this session goes straight to the CPU; other work keeps the GPU.
     if(gpuRejectedWork.has(key))throw Object.assign(Error('GPU result was rejected earlier this session; using the CPU.'),{gpuUnavailable:true,gpuInvalidPixels:true});
     if((gpuFailures.get(key)||0)>=2)throw Object.assign(Error('GPU failed twice; using visible CPU fallback.'),{gpuUnavailable:true});
-    const context = await gpu();
+    local();
+    const context = await gpu(local);
+    local();
     const allocations=allocationScope(context);
     const work={state:context.state,grant,lossCounted:false};
     activeGpuWorks.set(key,work);
     const url = `/api/delivery/gpu/raw-budget/${id}`;
     const lease = async release => {
+      local();
       if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
       const response = await fetch(url, { method: "POST", signal,
         headers: {"Content-Type": "application/json"}, body: JSON.stringify({bytes, release, background, grant, priority:importance(),concurrent:true}) });
       if (!response.ok) throw Error("GPU memory scheduler unavailable.");
-      return response.json();
+      const value=await response.json();
+      if(value.foreground_yield)throw ticketYield();
+      local();
+      return value;
     };
     try {
       // Finished Library surfaces are disposable, not a reason to abandon GPU development.
@@ -1216,8 +1232,10 @@
         let touched = 0;
         let edgePermitAt = 0;
         const beforeSubmit = async () => {
+          local();
           if(signal?.aborted)throw new DOMException("Cancelled", "AbortError");
           await allocations.check();
+          local();
           // Edge colour has many short blur bands. Reuse the same permit
           // window as delivery rather than making each band a network wait.
           const permitWindow=meta.dng_warp ? 20 : 100;
@@ -1232,6 +1250,7 @@
           if (!status.granted || status.preempt || status.fallback) { const error = Error("Yielding GPU RAW to shared work."); error.yieldRaw = true; throw error; }
           edgePermitAt=performance.now();
         };
+        beforeSubmit.local=local;
         root.HDRLibraryScenes?.stage(meta.path,"Developing photo");
         try {
           const result=await (meta.rgb ? root.HDRLibraryRGB.develop : developRaw)({mosaic, meta, lensData, edges, beforeSubmit, syncStages, signal, context:allocations.context, memoryBudget:bytes,direct:background && !!meta.rgb && !meta.dng_warp && !meta.dng_linear && !edges.includes(100000) && !root.HDRLibraryProfileLegacy,keepNative:!!consume});
@@ -1259,6 +1278,7 @@
               const response=await fetch(url,{method:'POST',signal,headers:{'Content-Type':'application/json'},
                 body:JSON.stringify({bytes:amount,grant,retain:true,background:true,concurrent:true,draw:true,priority:0})});
               const value=await response.json();
+              if(value.foreground_yield)throw ticketYield();
               if(!response.ok || !value.granted || value.preempt)throw Object.assign(Error('Selected scene lost its GPU reservation.'),{libraryRequeue:true});
               retained=true;
               return {url,bytes:amount};
@@ -1270,7 +1290,7 @@
         }
         catch (error) {
           // A newer saved recipe made this attempt obsolete, not invalid.
-          if(error.repairSuperseded)throw error;
+          if(error.foregroundYield || error.repairSuperseded)throw error;
           const rejected=!!(error.gpuInvalidPixels || error.emptyChannel);
           if(context.state?.lost && !rejected){
             throw error;
@@ -1315,7 +1335,7 @@
         await lease(true); await wait(50, signal);
       }
     } catch (error) {
-      if(context.state?.lost && !error.repairSuperseded && !error.gpuInvalidPixels && !error.emptyChannel){
+      if(context.state?.lost && !error.foregroundYield && !error.repairSuperseded && !error.gpuInvalidPixels && !error.emptyChannel){
         if(!work.lossCounted){work.lossCounted=true;gpuFailures.set(key,(gpuFailures.get(key)||0)+1);}
         const failures=gpuFailures.get(key),retry=!!grant && failures<2;
         root.HDRLibraryStopwatch?.(retry ? 'picture_development_gpu_retry' : 'picture_development_gpu_fallback',
@@ -1325,7 +1345,7 @@
       root.HDRLibraryStopwatch?.(error.libraryRequeue ? "picture_development_requeued" : "picture_development_outcome", {path:meta.path,reason:error.message,
         work_stage:error.libraryRequeue ? "waiting" : error.gpuInvalidPixels ? "CPU fallback" : error.name === "AbortError" ? "cancelled" : "failed"});
       throw error;
-    } finally { activeGpuWorks.delete(key);if(!retained)await fetch(url, {method:"DELETE"}).catch(() => {}); }
+    } finally { await context.device.queue.onSubmittedWorkDone().catch(()=>{});activeGpuWorks.delete(key);if(!retained)await fetch(url, {method:"DELETE"}).catch(() => {}); }
   }
 
   const directScenes = new Map();
@@ -1349,7 +1369,9 @@
   function cachedDirect(path,edge,version) {
     return directScenes.get(path+"|"+version)?.variants[edge] || null;
   }
+  const ticketYield=()=>Object.assign(Error("Library RAW yielded to Grade."),{foregroundYield:true,libraryRequeue:true});
   async function develop(path, edge, signal, savedGradeOnly, nativeMode = false, liveScene = false, importance = () => 30, sceneIdentity = "", grant = null, gpuDone = () => {}, sharedJob = null) {
+    root.HDRLibraryForeground?.check();
     const begun = performance.now();
     const diagnostics = root.HDRDiagnostics;
     const action = root.HDRLibraryFolderAction?.(path);
@@ -1381,6 +1403,7 @@
     const sourceLimit=await sourceStorageLimit();
     let response, requestWaitMs = 0;
     if(!kept)for (;;) {
+      root.HDRLibraryForeground?.check();
       // A requeued attempt can start before the previous attempt stores its
       // decoded source. Adopt it here so its held claim is reused, not waited on.
       const late=await adoptKept();
@@ -1388,6 +1411,7 @@
       response = await root.HDRLibraryUpload.fetchSource(liveScene ? "/api/library/live-scene" : "/api/library/raw-sensor", { method: "POST", priority:"low", signal,
         headers: diagnosticHeaders,
         body: JSON.stringify(liveScene ? {path, edge:nativeMode?100000:edge, grant, gpu:true,max_storage_bytes:sourceLimit,source_job:sourceJob,priority:importance()} : { path, edge, grant, saved_grade_only: savedGradeOnly, native_mode:nativeMode }) });
+      if(response.headers.get("X-Library-Yield"))throw ticketYield();
       if(grant && response.headers.get("X-Library-Wait")==="memory")await root.HDRLibraryGrants.wait(grant,signal);
       if (response.status !== 202) break;
       root.HDRLibraryScenes?.stage(path,"Waiting to develop photo",true);
@@ -1499,7 +1523,7 @@
     };
     if(nativeDirect){
       const entry=entries[0];
-      if(!meta.rgb)await checkNativePlanes(entry.picture);
+      if(!meta.rgb)await checkNativePlanes(entry.picture,stage=>root.HDRLibraryForeground?.check(stage,path));
       const value=await send(entry,true);
       if(value.direct_supported && value.render_identity===sceneIdentity){
         releaseNative();
@@ -1540,6 +1564,7 @@
               body:JSON.stringify({bytes:reservedBytes,background:true,concurrent:true,draw:true,priority:0})}));
             renewing=null;
             const status=await response.json();
+            if(status.foreground_yield)return;
             if(!response.ok || !status.granted || status.preempt){dispose();if(directScenes.get(poolKey)?.variants[100000]===value)directScenes.delete(poolKey);}
           }catch{renewing=null;dispose();if(directScenes.get(poolKey)?.variants[100000]===value)directScenes.delete(poolKey);}finally{polling=false;}
         },100);
@@ -1615,9 +1640,9 @@
         : error.gpuMemory || error.needsMemory ? "gpu_budget_exceeded"
         : error.yieldRaw || error.libraryRequeue ? "gpu_preempted"
         : error.gpuUnavailable ? "raw_gpu_unavailable" : "raw_development_failed";
-      diagnostics?.event("raw", error.libraryRequeue ? "development_retry" : "development_finished", {
+      diagnostics?.event("raw", error.foregroundYield ? "development_yielded" : error.libraryRequeue ? "development_retry" : "development_finished", {
         route: cancelled ? "refused" : error.libraryRequeue ? "gpu" : error.gpuUnavailable ? "cpu" : "refused",
-        level: cancelled ? "info" : "warn", reason, photo, requested_edge_px: edge,
+        level: cancelled || error.foregroundYield ? "info" : "warn", reason, photo, requested_edge_px: edge,
         duration_ms: Math.round(performance.now() - begun),
       }, action);
       // CPU fallback must never wait on this attempt's own source claim.
@@ -1695,13 +1720,18 @@
     job.edges.add(edge);
     job.users++;
     return new Promise((resolve, reject) => {
-      const leave = () => { job.users--; if (job.users <= 0) job.controller.abort(); reject(cancelled()); };
-      if (signal?.aborted) { leave(); return; }
+      if(signal?.aborted){job.users--;if(job.users<=0)job.controller.abort();reject(cancelled());return;}
+      const leave = () => {
+        job.users--;
+        if (job.users <= 0) job.controller.abort();
+        // A running grant must survive until develop() fences and releases.
+        if(!grant)reject(cancelled());
+      };
       signal?.addEventListener("abort", leave, { once: true });
       job.promise.then(values => {
         signal?.removeEventListener("abort", leave);
         const value=values.get(edge);
-        resolve(cachedDirect(path,edge,sceneIdentity) || value);
+        if(signal?.aborted)reject(cancelled());else resolve(cachedDirect(path,edge,sceneIdentity) || value);
       },
         error => { signal?.removeEventListener("abort", leave); reject(error); });
     });
@@ -1816,7 +1846,7 @@
     if(!response.ok)throw Error('GPU scheduling unavailable.');
     return {bytes:Math.max(0,(await response.json()).budget-(640*640*64+64*1024**2)),unified};
   }
-  const exported = Object.freeze({ reclaimDecoded:async(needed)=>{let released=0;for(const [key,value] of decodedSources){if(released>=needed)break;released+=value.body.byteLength;await dropDecoded(key);}for(const [key,entry] of directScenes){if(released>=needed)break;released+=entry.bytes;entry.dispose();directScenes.delete(key);}return released;}, checkNativePlanes, nativeBytes:()=>[...directScenes.values()].reduce((n,e)=>n+(e.native?e.bytes:0),0), preflight, cachedDirect, forgetDirect, selectDirect, releaseNative, releaseSource, directBytes, rawBudget, handoffBody, shared:Object.freeze({gpu,preparePipelines,COMMON,TURN,FINISHING,reducedSize,dngFootprint,uploadBuffer,yieldToWindow}), developRaw, thumbnail, enabled, quantile, reducedSize, warmup, liveScene:(path, edge, signal, importance, sceneIdentity, grant, edges) => thumbnail(path, edge, signal, {liveScene:true,nativeMode:edge===100000,importance,sceneIdentity,grant,edges}) });
+  const exported = Object.freeze({ reclaimDecoded:async(needed)=>{let released=0;for(const [key,value] of decodedSources){if(released>=needed)break;released+=value.body.byteLength;await dropDecoded(key);}for(const [key,entry] of directScenes){if(released>=needed)break;released+=entry.bytes;entry.dispose();directScenes.delete(key);}return released;}, checkNativePlanes, nativeBytes:()=>[...directScenes.values()].reduce((n,e)=>n+(e.native?e.bytes:0),0), preflight, cachedDirect, forgetDirect, selectDirect, releaseNative, releaseSource, directBytes, rawBudget, handoffBody, shared:Object.freeze({gpu,preparePipelines,COMMON,TURN,FINISHING,reducedSize,dngFootprint,uploadBuffer,yieldToWindow}), developRaw, thumbnail:(path,edge,signal,options)=>root.HDRLibraryForeground?.retry(()=>thumbnail(path,edge,signal,options),signal) ?? thumbnail(path,edge,signal,options), enabled, quantile, reducedSize, warmup, liveScene:(path, edge, signal, importance, sceneIdentity, grant, edges) => thumbnail(path, edge, signal, {liveScene:true,nativeMode:edge===100000,importance,sceneIdentity,grant,edges}) });
   root.HDRLibraryGpuRaw = exported;
   root.HDRMicroGrainAhdSources = microAhdSources;
   root.developRaw = developRaw;

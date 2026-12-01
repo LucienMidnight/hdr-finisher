@@ -8,7 +8,8 @@ function setup(rejections,failure=()=>Object.assign(Error('GPU edge colour produ
  const start=source.indexOf('  async function scheduledDevelopment(');
  const end=source.indexOf('  const directScenes',start);
  let calls=0;const events=[],leases=[];let controller;
- const context={gpu:async()=>({state:{}}),rawBudget:()=>100,gpuFailures:new Map(),activeGpuWorks:new Map(others.map(key=>[key,{}])),gpuRejectedWork:new Set(),
+ const queue={onSubmittedWorkDone:async()=>{}};
+ const context={gpu:async()=>({state:{},device:{queue}}),rawBudget:()=>100,gpuFailures:new Map(),activeGpuWorks:new Map(others.map(key=>[key,{}])),gpuRejectedWork:new Set(),
   allocationScope:context=>({context,check:async()=>{if(lateAllocationFailure)throw Object.assign(Error('Late allocation failure'),{gpuMemory:true});}}),crypto:require('node:crypto').webcrypto,performance,
   root:{HDRLibraryStopwatch:(stage,fields)=>events.push({stage,...fields}),HDRLibraryGrants:{gpuLost:()=>{if(abortOnLoss)controller.abort();}}},
   fetch:async(url,options)=>{leases.push(options.method);
@@ -19,7 +20,7 @@ function setup(rejections,failure=()=>Object.assign(Error('GPU edge colour produ
  if(loseDevice){
   context.shared=null;context.releaseNative=()=>{};
   context.hardwareAdapter=async()=>({features:new Set(),limits:{},requestDevice:async()=>{
-   let lost;const device={lost:new Promise(resolve=>{lost=resolve;}),destroy:()=>lost(),addEventListener(){}};
+   let lost;const device={queue,lost:new Promise(resolve=>{lost=resolve;}),destroy:()=>lost(),addEventListener(){}};
    if(loseDevice==='startup')device.destroy();return device;
   }});
   vm.runInNewContext(source.slice(source.indexOf('  async function gpu('),source.indexOf('  async function preparePipelines(')),context);

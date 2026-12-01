@@ -68,6 +68,9 @@ fn main(@builtin(global_invocation_id) g:vec3<u32>){
 }`;
 class HDRLibraryGPU extends HDRWebGPUPreview {
   reuseDenoiseSetup = true;
+  beforeLibrarySubmit(stage="live-picture") {
+    window.HDRLibraryForeground?.check(stage,this.libraryMeta?.path);
+  }
   async initialize(...args) {
     try { return await super.initialize(...args); }
     finally {
@@ -208,9 +211,12 @@ class HDRLibraryGPU extends HDRWebGPUPreview {
   // Grade's first picture waits for every Library reservation to be released,
   // so a draw that holds one must give it up instead of waiting for Grade.
   async pauseForGrade() {
+    // Running draws (including cache-only work without a lease) unwind;
+    // a wait here could keep a draw lane or GPU memory through Grade.
+    window.HDRLibraryForeground?.check();
     if (this.libraryLease && window.HDRLibraryGrants?.gradeOpening?.())
       throw Object.assign(Error("Library draw yielded to a photo opening in Grade."),{libraryYield:true});
-    await window.HDRLibraryGrants?.waitForGrade(this.librarySignal);
+    await window.HDRLibraryGrants?.waitForGrade(this.librarySignal,{foreground:false});
   }
   async prepareLibraryPipelines(format, names, beforeNext = null) {
     const pipelines=this.pipelineFor(format);
@@ -265,6 +271,7 @@ class HDRLibraryGPU extends HDRWebGPUPreview {
     }
     // Re-check after asynchronous compilation: hand-over can have dropped planes.
     if(!direct.planes?.()?.length)throw Object.assign(Error('Selected GPU scene released before drawing.'),{libraryYield:true});
+    this.beforeLibrarySubmit("native-proxy");
     const texture=this.device.createTexture({size:[r.width,r.height],format:'rgba16float',usage:GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_SRC});
     const params=this.device.createBuffer({size:64,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
     const authored=lane==='sdr' && meta.adjustments.sdr.use_authored_base && meta.has_reference;
@@ -319,6 +326,7 @@ class HDRLibraryGPU extends HDRWebGPUPreview {
     const retained=cropped && direct.texture(lane);
     if(retained && direct.device===this.device){
       const {left,top,width,height}=cropped;
+      this.beforeLibrarySubmit("retained-scene-copy");
       const texture=this.device.createTexture({size:[width,height],format:"rgba16float",
         usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.COPY_SRC});
       const encoder=this.device.createCommandEncoder();encoder.copyTextureToTexture({texture:retained,origin:{x:left,y:top}},{texture},[width,height]);
@@ -343,6 +351,7 @@ class HDRLibraryGPU extends HDRWebGPUPreview {
         for(let c=0;c<3;c++)rgba[j+c]=Math.min(65504,Math.max(0,source[c][i]));
         rgba[j+3]=1;
       }
+      this.beforeLibrarySubmit('retained-scene-upload');
       const texture=this.device.createTexture({size:[width,height],format:'rgba16float',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.COPY_SRC});
       this.device.queue.writeTexture({texture},rgba,{bytesPerRow:width*8},[width,height]);
       const proxy={texture,width,height,sessionId,lane,longEdge,workingSpace:authored?'linear-srgb':'acescg',pixelFormat:'rgba16float',geometrySignature,sourceIdentity,identity:key,byteSize:rgba.byteLength,bindGroups:new Map()};
@@ -363,6 +372,7 @@ class HDRLibraryGPU extends HDRWebGPUPreview {
     this.libraryFetchMs = (this.libraryFetchMs || 0) + performance.now() - started;
     window.HDRLibraryTrace?.mark(this.libraryMeta?.trace,"picture_pixel_fetch",started,{...window.HDRLibraryPictureLog?.(this.libraryMeta),key:sessionId});
     if (options.isCurrent?.() === false) return null;
+    this.beforeLibrarySubmit("live-source-upload");
     const uploaded = performance.now();
     const texture = this.device.createTexture({ size: [width, height], format: "rgba16float",
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC });
@@ -439,7 +449,8 @@ const HDRLibraryPictureFactory = (quick = false) => {
       signal = shared === originalSignal ? originalSignal : AbortSignal.any([originalSignal,shared]);
       isCurrent = () => !signal.aborted && originalCurrent();
       if (signal.aborted || !isCurrent()) return;
-      await window.HDRLibraryGrants?.waitForGrade(signal);
+      window.HDRLibraryForeground?.check();
+      await window.HDRLibraryGrants?.waitForGrade(signal,{foreground:false});
       if (signal.aborted || !isCurrent()) return;
       HDRLibraryStopwatch("picture_draw_dispatched", { ...window.HDRLibraryPictureLog?.(meta), key: meta.key, queue_ms: performance.now() - queued });
       window.HDRLibraryTrace?.mark(meta.trace,"picture_queue_wait",Math.max(queued,meta.trace?.started || queued),{...window.HDRLibraryPictureLog?.(meta),key:meta.key});
@@ -514,6 +525,7 @@ const HDRLibraryPictureFactory = (quick = false) => {
         const encoder = gpu.device.createCommandEncoder();
         encoder.copyTextureToTexture({texture:gpu.presentationTarget.texture,origin:{x:r.x,y:r.y}},
           {texture:context.getCurrentTexture()},[r.width,r.height]);
+        gpu.beforeLibrarySubmit("native-publish");
         gpu.device.queue.submit([encoder.finish()]);
       }
       HDRLibraryStopwatch("picture_gpu_encoding",{...window.HDRLibraryPictureLog?.(meta),path:meta.path,duration_ms:performance.now()-rendering});
@@ -526,6 +538,7 @@ const HDRLibraryPictureFactory = (quick = false) => {
         duration_ms:performance.now()-rendering-gpu.libraryFetchMs-gpu.libraryUploadMs});
       refusal = gpu.lastRenderRefusal?.reason;
       } finally {
+        if(!result)await gpu.waitForSubmittedWork().catch(()=>{});
         if (grain?.token) {
           grain.stale = true;
           gpu.dropDenoiseTiles([...gpu.denoiseTiles].filter(([, tile]) => tile.grainToken === grain.token).map(([key]) => key));
@@ -562,7 +575,7 @@ const HDRLibraryPictureFactory = (quick = false) => {
         catch (error) {
           // A save from Grade draws its thumbnail once and has no caller to
           // retry it. Other draws keep their own retry.
-          if (!meta.handoff || !error.libraryYield || signal.aborted || !isCurrent()) throw error;
+          if (error.foregroundYield || !meta.handoff || !error.libraryYield || signal.aborted || !isCurrent()) throw error;
           await new Promise(resolve => setTimeout(resolve,50));
         }
       }
@@ -570,7 +583,7 @@ const HDRLibraryPictureFactory = (quick = false) => {
     const priority = typeof meta.draw_priority === "function" ? meta.draw_priority() : meta.draw_priority ?? 10;
     const logLabels = {edge:meta.edge,log_view:meta.trace?.view || meta.log_view,log_step:meta.log_step};
     const pending = (quick ? HDRLibraryScenes.quickDraw(render,signal,priority,meta.path,logLabels) : meta.route === "library-live" ? HDRLibraryScenes.draw(render,signal,priority,meta.path,logLabels)
-      : queue.catch(()=>{}).then(()=>render())).finally(() => { foreground--; });
+      : queue.catch(()=>{}).then(()=>window.HDRLibraryForeground?.retry(()=>render(),signal) ?? render())).finally(() => { foreground--; });
     queue = pending;
     return pending.then(value => {
       if (!originalSignal.aborted && signal.aborted) { const error = Error("Library draw yielded to fullscreen."); error.libraryYield = true; throw error; }
@@ -589,7 +602,7 @@ const HDRLibraryPictureFactory = (quick = false) => {
       const gpu = await initialize();
       gpu.rawPictures ||= HDRLibraryRawGPU.create(gpu);
       gpu.rawPictures.configure(gpu.libraryLimits);
-      return gpu.rawPictures.convert(meta, signal);
+      return window.HDRLibraryForeground?.retry(()=>gpu.rawPictures.convert(meta,signal),signal) ?? gpu.rawPictures.convert(meta,signal);
     }); queue = task; return task;
   }
   window.HDRIdleWarmup?.run(quick ? "library-quick" : "library", async beforeNext => {
@@ -616,7 +629,7 @@ const HDRLibraryPictureFactory = (quick = false) => {
     gpu.rawPictures ||= HDRLibraryRawGPU.create(gpu);
     await gpu.rawPictures.initialize();
 
-  }, () => foreground > 0);
+  }, () => foreground > 0 || window.HDRLibraryForeground?.active());
   let readyClient;
   let readyReports = Promise.resolve();
   function readyMemory(bytes) {
@@ -656,7 +669,7 @@ const HDRLibraryPictureFactory = (quick = false) => {
       try {
         gpu.deliveryBudgetBytes=Math.min(gpu.memoryBudgetBytes(),lease.bytes);
         return await HDRWebGPUPreview.prototype.fetchDenoiseModel.call(gpu,url);
-      } finally {gpu.deliveryBudgetBytes=previous;await lease.release();}
+      } finally {await gpu.waitForSubmittedWork().catch(()=>{});gpu.deliveryBudgetBytes=previous;await lease.release();}
     });
     window.HDRLibraryTrace?.mark(typeof trace === "function" ? trace() : trace,"picture_denoise_prepare",started,{...window.HDRLibraryPictureLog?.(meta),key:meta.key,cache_hit:cached});
   }

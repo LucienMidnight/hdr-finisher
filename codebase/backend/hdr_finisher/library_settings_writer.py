@@ -356,6 +356,8 @@ class LibrarySettingsWriter:
                 owner=owners if busy else getattr(self, "_busy_owners", []), owners=owners, action="foreground hold" if busy else "foreground released")
             self._busy_state = busy
         self._busy_owners = owners
+        if busy:
+            return self.status()
         counts, examples, visible = Counter(), {}, set()
         for path in self._pending():
             with self._lane:

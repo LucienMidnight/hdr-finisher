@@ -146,12 +146,22 @@ def test_library_batches_share_validated_saved_recipes(tmp_path, monkeypatch, vi
     from hdr_finisher.library_api import create_library_router
     from hdr_finisher.library_documents import LibraryDocuments, atomic_json
     from hdr_finisher.library_gpu_raw import frame, unframe
-    from hdr_finisher import library_retouch
+    from hdr_finisher import library_grants, library_retouch, library_scheduler
     from hdr_finisher.media_browser import MediaBrowserStore
     from hdr_finisher.sessions import SessionStore
 
     path = tmp_path / 'clone.png'
     Image.new('RGB', (80,64)).save(path)
+    scheduler = library_scheduler.Scheduler(expiry_timer=None)
+    monkeypatch.setattr(library_scheduler, 'scheduler', scheduler)
+    monkeypatch.setattr(library_grants, 'scheduler', scheduler)
+    grant = scheduler.ask('retouch-test', 'renderer', str(path), 'source', 1, 'now')
+    assert grant.granted is not None
+    native_replay = library_retouch.replay
+    def replay_with_reservation(*args, **kwargs):
+        assert grant.decode_holds > 0
+        return native_replay(*args, **kwargs)
+    monkeypatch.setattr(library_retouch, 'replay', replay_with_reservation)
     store = SessionStore()
     session = store.prepare_session(path)
     first, _, worker, _, _ = setup(monkeypatch, 'clone')
@@ -183,8 +193,9 @@ def test_library_batches_share_validated_saved_recipes(tmp_path, monkeypatch, vi
     app.include_router(create_library_router(helper, MediaBrowserStore(tmp_path/'profile'), store))
     client = TestClient(app)
     try:
-        result = client.post('/api/library/live-scene', json={'path':item,'edge':640,'gpu':True})
+        result = client.post('/api/library/live-scene', json={'path':item,'edge':640,'gpu':True,'grant':grant.id})
         assert result.status_code == 200, result.text
+        assert grant.decode_holds == 0
         header, _ = unframe(result.content)
         assert len(header['repairs']) == 1
         assert len(header['repairs'][0]) == 2
@@ -199,6 +210,7 @@ def test_library_batches_share_validated_saved_recipes(tmp_path, monkeypatch, vi
 
         response = submit()
         assert response.status_code == 200, response.text
+        assert grant.decode_holds == 0
         info, pixels = unframe(response.content)
         for record, meta in zip((first,second), info['repairs'], strict=True):
             patch, mask = retouch_routes.transfer_repair(record.recipe, base, replay=True)

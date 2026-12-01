@@ -597,3 +597,23 @@ test("a detached Denoise render cannot block or present over its replacement", a
   assert.equal(presentations.length, 1);
   assert.equal(presentations[0].request.reason, "denoise-off");
 });
+
+
+test('only active-lane foreground dispatch owns a ticket, including a delayed final render and refusal',async()=>{
+ const entered=[],finished=[],hold=Promise.withResolvers(),fail=Promise.withResolvers();
+ const coordinator=new HDRRenderCoordinator({
+   now:()=>0,setTimer:()=>null,clearTimer:()=>{},
+   beginForeground:request=>{entered.push(request.reason);return ()=>finished.push(request.reason);},
+   dispatch:request=>request.reason==='drag'?hold.promise:request.reason==='final'?fail.promise:false
+ });
+ coordinator.noteSource('photo');
+ const first=coordinator.submit({reason:'drag'});
+ const final=coordinator.submit({reason:'final'});
+ await coordinator.submit({lane:'sdr',reason:'inactive',allowInactive:true});
+ assert.deepEqual(entered,['drag']);
+ hold.resolve(false);await first;
+ assert.deepEqual(entered,['drag','final']);
+ fail.reject(Error('device lost'));await assert.rejects(final,/device lost/);
+ await coordinator.submit({reason:'passive',priority:'background'});
+ assert.deepEqual(finished,['drag','final']);
+});

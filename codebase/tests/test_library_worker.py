@@ -454,3 +454,62 @@ def test_admitted_cpu_recoveries_share_available_cpu_partition(tmp_path,monkeypa
         assert all(f.result(timeout=10)['path'].endswith('.started') for f in futures)
         assert helper.status()['restarts']==0
     finally: helper.close()
+
+
+def test_cancel_waits_for_helpers_real_completion_before_grant_release(worker):
+    from concurrent.futures import Future
+    from hdr_finisher.library_scheduler import Scheduler
+    scheduler = Scheduler(expiry_timer=None)
+    job = scheduler.ask("raw", "window", "photo", "cpu", 128_000_000)
+    assert scheduler.hold_decode(job.id, all_kinds=True)
+    completion = worker.completion(lambda: scheduler.release_decode(job.id))
+    worker._completions["native"] = completion
+    worker._submitted.add("native")
+    worker._pending["native"] = Future()
+    assert worker.cancel("native")
+    scheduler.finish(job.id, outcome="yielded")
+    assert job.id in scheduler.jobs
+    worker._acknowledge("native")
+    assert job.id not in scheduler.jobs
+
+
+@pytest.mark.serial
+def test_foreground_yields_before_helper_decode_and_leaves_manual_pause(worker, tmp_path):
+    from hdr_finisher.library_worker import ForegroundYield
+    worker.pause("manual", True)
+    worker.pause("grade-foreground", True)
+    image = source(tmp_path)
+    ack = Event()
+    _, work = worker.submit_library("live-scene", path=str(image), edge=640,
+        document=None, completion=worker.completion(ack.set))
+    with pytest.raises(ForegroundYield):
+        work.result(timeout=10)
+    assert ack.wait(2), "The helper acknowledges separately after releasing its work"
+    worker.pause("grade-foreground", False)
+    assert worker.status()["pause_owners"] == ["manual"]
+    _, pending = worker.submit_thumbnail(str(image))
+    assert not pending.done()
+    worker.pause("manual", False)
+    assert pending.result(timeout=10).is_file()
+
+
+@pytest.mark.serial
+def test_paged_walk_keeps_its_cursor_through_repeated_foreground_holds(worker, tmp_path):
+    folder = tmp_path / "photos"
+    folder.mkdir()
+    for number in range(600):
+        (folder / f"{number}.jpg").write_bytes(b"photo" * 256)
+    def page(**extra):
+        return worker.submit_library("scan-page", token="walk", path=str(folder), **extra)[1]
+    paths = {row["path"] for row in page().result(timeout=10)["photos"]}
+    assert len(paths) == 256
+    for _ in range(2):
+        worker.pause("grade-foreground", True)
+        queued = page()
+        assert not queued.done()
+        worker.pause("grade-foreground", False)
+        result = queued.result(timeout=10)
+        rows = {row["path"] for row in result["photos"]}
+        assert rows and not paths.intersection(rows)
+        paths.update(rows)
+    assert result["done"] and len(paths) == 600

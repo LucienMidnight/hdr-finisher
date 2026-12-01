@@ -928,6 +928,7 @@ function stepZoom(direction) {
 }
 
 function handleViewerWheel(event) {
+  if (event.isTrusted) window.HDRGradeForeground?.input();
   const candidates = [activePreviewElement()];
   if (state.compareLayout !== "single") {
     if (els.comparisonCanvas.style.display !== "none") candidates.push(els.comparisonCanvas);

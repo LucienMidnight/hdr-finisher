@@ -22,7 +22,7 @@ window.HDRLibraryRetouch=async function({device,repairDevice,meta,planes,make,re
    pass.setBindGroup(0,group);
    pass.dispatchWorkgroups(Math.min(65535,Math.ceil(count/64)),Math.ceil(count/(65535*64)));
   }
-  pass.end();device.queue.submit([encoder.finish()]);
+  pass.end();permit.local?.('repair-dispatch');device.queue.submit([encoder.finish()]);
  };
  const geometry=bindings+sensor+`
  struct Rectangle { left:u32, top:u32, width:u32, count:u32, offset:u32 }
@@ -63,7 +63,7 @@ window.HDRLibraryRetouch=async function({device,repairDevice,meta,planes,make,re
  const edited=planes.map(()=>make(n*4));
  let accepted=false;
  try{
-  const copy=device.createCommandEncoder();planes.forEach((p,i)=>copy.copyBufferToBuffer(p,0,edited[i],0,n*4));device.queue.submit([copy.finish()]);
+  const copy=device.createCommandEncoder();planes.forEach((p,i)=>copy.copyBufferToBuffer(p,0,edited[i],0,n*4));permit.local?.('repair-copy');device.queue.submit([copy.finish()]);
   for(const [batch,repairs] of meta.repairs.entries()){
    let started=performance.now();
    const rectangles=repairs.flatMap(repair=>repair.rectangles);
@@ -82,6 +82,7 @@ window.HDRLibraryRetouch=async function({device,repairDevice,meta,planes,make,re
    await permit();
    started=performance.now();
    const response=await fetch('/api/library/retouch-packet',{method:'POST',signal,body:new Blob([prefix,part])});
+   if(response.headers?.get('X-Library-Yield'))throw Object.assign(Error('Library repair yielded to Grade.'),{foregroundYield:true,libraryRequeue:true});
    if(response.status===499)throw new DOMException('Library Retouch replay was cancelled.','AbortError');
    if(!response.ok){
     const body=await response.text();

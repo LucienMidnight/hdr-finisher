@@ -438,37 +438,51 @@
   byId("grade-revert-saved").addEventListener("click", async () => {
     try { revertFlight = revertMenu("saved"); await revertFlight; } catch (error) { status.post({id:"grade-revert",severity:"error",message:error.message}); }
   });
-  // Scheduling only: an active control gesture pauses Library background work.
-  let picturePauseTimer;
+  const foreground=window.HDRGradeForeground=window.HDRCreateGradeForeground({
+    owner:crypto.randomUUID(),send:window.HDRGradeForegroundSender,
+    eligible:()=>state.activeWorkflow==="grade"&&!document.hidden&&document.hasFocus(),
+  });
+  const editTarget=event=>event.target.closest?.(
+    "input,select,textarea,canvas,.instrument,.geometry-controls,.source-rail,.grade-rail,.dropzone"
+  );
+  const pointers=new Set();
+  window.addEventListener("pointerdown",event=>{
+    if(event.isTrusted&&editTarget(event)&&state.activeWorkflow==="grade"){
+      pointers.add(event.pointerId);foreground.input();
+    }
+  },true);
+  window.addEventListener("pointermove",event=>{
+    if(event.isTrusted&&pointers.has(event.pointerId))foreground.input();
+  },true);
+  for(const type of ["pointerup","pointercancel","lostpointercapture"])
+    window.addEventListener(type,event=>{
+      if(pointers.delete(event.pointerId))foreground.input();
+    },true);
+  for(const type of ["wheel","keydown","input"])
+    window.addEventListener(type,event=>{
+      if(event.isTrusted&&(editTarget(event)||type==="keydown"&&!event.target.closest?.("[role=tablist]")))foreground.input();
+    },{capture:true,passive:true});
+  const releaseForeground=()=>{pointers.clear();foreground.release();};
+  window.addEventListener("blur",releaseForeground);
+  window.addEventListener("pagehide",releaseForeground,true);
+  // This separate notification only controls visibility of the existing
+  // request-scoped Grade/Proof leases. It never owns the foreground ticket.
   let pauseFlight = Promise.resolve();
-  const pausePictures = (paused, action, grade_active) => {
+  const syncGradeLeases = () => {
     pauseFlight = pauseFlight.catch(() => {}).then(() => {
       // A queued notification may outlive a rapid tab switch. Only the current
       // view can acquire a hold or re-enable request leases at send time.
       const active = !document.hidden && ["grade", "proof"].includes(state.activeWorkflow);
-      if (paused && (!active || state.activeWorkflow !== "grade")) paused = false;
-      if (grade_active !== undefined) {
-        grade_active = active;
-        action = active ? "Grade view entered" : "Grade view left";
-      }
-      return fetch("/api/library-worker/pause", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: "grading", paused, action, grade_active }) });
+      const action = active ? "Grade view entered" : "Grade view left";
+      return fetch("/api/library-worker/pause", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: "grading", paused:false, action, grade_active:active }) });
     });
     return pauseFlight.catch(() => {});
   };
-  document.addEventListener("pointerdown", event => {
-    if (state.activeWorkflow === "grade" && !window.HDRLibraryHost?.isDetached() && event.target.closest("input,canvas,.instrument,.geometry-controls")) { clearTimeout(picturePauseTimer); void pausePictures(true, `Grade pointerdown ${event.target.id || event.target.tagName}`); }
-  }, true);
-  const releasePictures = event => { clearTimeout(picturePauseTimer); picturePauseTimer = setTimeout(() => pausePictures(false, `Grade release ${event?.type || "view hidden"}`), 300); };
-  // Canvas tools consume release events. Observe them before document/target
-  // handlers so their success, failure or cancellation cannot strand the writer.
-  for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
-    window.addEventListener(event, releasePictures, true);
-  window.addEventListener("blur", releasePictures);
   const syncGradeView = () => {
-    clearTimeout(picturePauseTimer);
+    if (state.activeWorkflow !== "grade" || document.hidden) releaseForeground();
     const active = !document.hidden && ["grade", "proof"].includes(state.activeWorkflow);
     if (!active) suspendGradeInstruments();
-    void pausePictures(false, active ? "Grade view entered" : "Grade view left", active).then(() => {
+    void syncGradeLeases().then(() => {
       if (active && state.session && !document.hidden && ["grade", "proof"].includes(state.activeWorkflow)) void refreshScopes();
     });
   };

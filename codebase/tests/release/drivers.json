@@ -5379,11 +5379,11 @@
         "library"
       ],
       "tier": "full",
-      "protects": "library background interaction",
+      "protects": "Grade editing and Library background yielding, cache reuse and the app memory ceiling",
       "launch": {
         "method": "electron"
       },
-      "brief": "library background interaction. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Runs a trusted Exposure drag on the heavy HDR grade while uncached Library scenes develop. Checks manual pause, the foreground ticket, actual Library GPU submissions, retries, cache reuse, immediate Library return and the app's peak process memory.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -5395,7 +5395,8 @@
         "Electron/Playwright and backend virtual environment with native tools from setup.",
         "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
         "Shared GPU-run lock; real-app checks must not overlap.",
-        "Python virtual environment and pinned backend dependencies."
+        "Python virtual environment and pinned backend dependencies.",
+        "DSC00264.ARW from the shared HDR Test Images folder for the Grade fixture."
       ],
       "platforms": {
         "os": [

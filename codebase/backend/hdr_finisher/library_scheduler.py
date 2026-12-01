@@ -5,7 +5,7 @@ No decoder, process sampler or session-store lock is entered while it is held.
 """
 from dataclasses import dataclass, field
 from pathlib import Path
-from threading import RLock, Event
+from threading import RLock, Event, Timer
 import time
 import os
 from .library_diagnostics import log
@@ -21,6 +21,8 @@ STARTING = 1_300_000_000
 RECLAIM_RETRY_SECONDS = 10
 # Diagnostic only: report once per phase at the regular memory census.
 GRANT_STALL_SECONDS = 60
+GRADE_FOREGROUND_TTL = 1.2
+GRADE_FOREGROUND_HOLD = "grade-foreground"
 CLASSES = {"Grade": 0, "now": 1, "soon": 2, "eventually": 3}
 
 
@@ -82,7 +84,7 @@ class Job:
 
 
 class Scheduler:
-    def __init__(self, ceiling=4_000_000_000, clock=time.monotonic):
+    def __init__(self, ceiling=4_000_000_000, clock=time.monotonic, *, expiry_timer=Timer):
         self.lock = RLock()
         self.clock = clock
         self.ceiling = ceiling
@@ -94,6 +96,13 @@ class Scheduler:
         self.grade_bytes = 0
         self.grade_name = ""
         self.opening = False
+        self._foreground = {}
+        self._foreground_versions = {}
+        self._foreground_timer = None
+        self._make_expiry_timer = expiry_timer
+        self.foreground_gate = lambda active: None
+        self.foreground_idle = Event()
+        self.foreground_idle.set()
         self.total = None
         self.available = None
         self.ram = None
@@ -113,6 +122,66 @@ class Scheduler:
         self.sample_started = float("-inf")
         self.upkeep_log_sample = None
         self.full_grant_log = os.environ.get("HDR_FINISHER_TEST_MODE") == "1"
+
+    def foreground_active(self):
+        return not self.foreground_idle.is_set()
+
+    def foreground_snapshot(self):
+        with self.lock:
+            now = self.clock()
+            return dict(type=GRADE_FOREGROUND_HOLD, tickets=[
+                dict(owner=owner, version=self._foreground_versions[owner],
+                     ttl_ms=max(0, round((until-now)*1000)))
+                for owner, until in self._foreground.items()])
+
+    def update_foreground(self, owner, version, active):
+        if not isinstance(owner, str) or not 1 <= len(owner) <= 96 or type(version) is not int or version < 1 or type(active) is not bool:
+            raise ValueError("Invalid Grade foreground ticket")
+        with self.lock:
+            if version <= self._foreground_versions.get(owner, 0):
+                return
+            self._foreground_versions[owner] = version
+            if active:
+                self._foreground[owner] = self.clock() + GRADE_FOREGROUND_TTL
+            else:
+                self._foreground.pop(owner, None)
+            self._publish_foreground()
+
+    def _publish_foreground(self):
+        active = bool(self._foreground)
+        if active != self.foreground_active():
+            if active:
+                self.foreground_idle.clear()
+            # The gate callback only signals the existing helper and upkeep.
+            # Open the idle event after the helper has received the release.
+            self.foreground_gate(active)
+            if not active:
+                self.foreground_idle.set()
+            log("library_grade_foreground", active=active, owners=len(self._foreground))
+        message = self.foreground_snapshot()
+        for notify in self.listeners:
+            notify(message)
+        if self._foreground and self._foreground_timer is None and self._make_expiry_timer:
+            self._foreground_timer = self._make_expiry_timer(
+                max(.001, min(self._foreground.values())-self.clock()), self._foreground_timeout)
+            self._foreground_timer.daemon = True
+            self._foreground_timer.start()
+        self._pump()
+
+    def _foreground_timeout(self):
+        with self.lock:
+            self._foreground_timer = None
+            if not self._expire_foreground() and self._foreground:
+                self._publish_foreground()
+
+    def _expire_foreground(self):
+        now = self.clock()
+        expired = [owner for owner, until in self._foreground.items() if until <= now]
+        for owner in expired:
+            del self._foreground[owner]
+        if expired:
+            self._publish_foreground()
+        return bool(expired)
 
     def update(self, *, caches=0, grade_bytes=0, grade_name="", total=None,
                available=None, ram=None, pressure="none", sampled_grants=None, sample_started=None):
@@ -259,6 +328,7 @@ class Scheduler:
 
     def expire(self, seconds=15):
         with self.lock:
+            self._expire_foreground()
             for owner, seen in list(self.owners.items()):
                 if self.clock()-seen > seconds:
                     self.disconnect(owner)
@@ -326,10 +396,10 @@ class Scheduler:
             return bool(job and not getattr(job, "opening_preempted", False) and not job.finish_pending and job.path == str(path) and job.granted is not None
                         and (kind is None or job.kind == kind))
 
-    def hold_decode(self, id):
+    def hold_decode(self, id, *, all_kinds=False):
         with self.lock:
             job = self.jobs.get(id)
-            if job and not job.finish_pending and job.heavy_mezzanine:
+            if job and job.granted is not None and not job.finish_pending and (all_kinds or job.heavy_mezzanine):
                 job.decode_holds += 1
                 return True
             return False
@@ -407,6 +477,9 @@ class Scheduler:
     def disconnect(self, owner):
         with self.lock:
             self.owners.pop(owner, None)
+            if self._foreground.pop(owner, None) is not None:
+                self._publish_foreground()
+            self._foreground_versions.pop(owner, None)
             self.hidden.discard(owner)
             if self.reclamation:
                 self.reclamation["pending"] = [o for o in self.reclamation["pending"] if o != owner]
@@ -492,7 +565,7 @@ class Scheduler:
                 if job.cls != "Grade" and job.granted is not None and not getattr(job, "opening_preempted", False):
                     job.opening_preempted = True
                     if job.notify: job.notify(dict(type="gpu-preempt", id=job.id))
-        else:
+        elif not self.foreground_active():
             self._start_saves()
             if self.gpu_budget_known:
                 self._refuse_oversize_gpu_sources()
@@ -523,10 +596,13 @@ class Scheduler:
         # pre-warmer, which is what makes the next screen ready.
         blocked_classes = set()
         for job in sorted((j for j in self.jobs.values() if j.granted is None),
-                          key=lambda j: (CLASSES[j.cls], not (j.kind == "quick" and j.cls == "now"), j.order, j.sequence)):
+                          key=lambda j: (CLASSES[j.cls], j.kind == "upkeep", not (j.kind == "quick" and j.cls == "now"), j.order, j.sequence)):
             normal = [j for j in running if not j.fast]
             used = sum(j.estimate for j in normal)
             reason = ""
+            if self.foreground_active() and job.cls != "Grade":
+                self._wait(job, GRADE_FOREGROUND_HOLD)
+                continue
             if self.reclamation and self.reclamation["id"] == job.id:
                 self._wait(job, "reclaiming memory")
                 blocked_classes.add(CLASSES[job.cls])

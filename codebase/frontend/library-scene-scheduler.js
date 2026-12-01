@@ -1,7 +1,7 @@
 /* Shared bounded work with merged demand and priority promotion. */
 (function(root){
   "use strict";
-  function create(limit=2,now=()=>Date.now(),{heavyLimit=limit,onChange=()=>{},keepRunning=false,preemptLower=false,preemptForCapacity=false,admit=null,fifo=false}={}){
+  function create(limit=2,now=()=>Date.now(),{heavyLimit=limit,onChange=()=>{},keepRunning=false,preemptLower=false,preemptForCapacity=false,admit=null,fifo=false,foreground=null}={}){
     const jobs=new Map(),waiting=[],failures=[],runningJobs=new Set();let active=0,heavyActive=0,sequence=0;
     const cancelled=()=>new DOMException("Cancelled","AbortError");
     const score=job=>job.cost-Math.min(5,(now()-job.created)/1000);
@@ -17,6 +17,7 @@
     };
     let borrowPending=false,retry=null;
     function pump(borrow=false){
+      if(foreground?.active())return;
       if(admit)for(const job of waiting){
         if(job.admitted||job.admitting||job.controller.signal.aborted)continue;
         job.admitting=true;
@@ -50,7 +51,11 @@
           .then(value=>settle(job,null,value),error=>{
             // Lost its admitted turn: give the slot back and wait in line again,
             // rather than hold a slot while another admitted job cannot start.
-            if(error?.laneRequeue&&admit&&!job.controller.signal.aborted){job.requeued=true;job.front=!!error.front;return;}
+            if((error?.foregroundYield||error?.laneRequeue&&admit)&&!job.controller.signal.aborted){
+              job.requeued=true;job.front=!!error.front;
+              if(error.foregroundYield)onChange(job,"foreground-yield",error);
+              return;
+            }
             settle(job,error);
           })
           .finally(()=>{runningJobs.delete(job);active--;if(job.heavy)heavyActive--;
@@ -59,6 +64,7 @@
             pump();});
       }
     }
+    foreground?.subscribe(active=>{if(!active)pump();});
     function settle(job,error,value){
       if(job.settled)return;job.settled=true;
       if(error&&error.name!=="AbortError"&&!error.needsMemory&&!job.controller.signal.aborted){failures.push({path:job.path,reason:error.message});if(failures.length>8)failures.shift();}

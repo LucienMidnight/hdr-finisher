@@ -746,7 +746,7 @@
       "suite": "node",
       "area": "grade",
       "purpose": "Grade resumes when a canvas tool consumes pointerup",
-      "test_count": 19,
+      "test_count": 18,
       "seconds": {
         "windows": 0.019,
         "mac": null
@@ -802,7 +802,7 @@
       "suite": "node",
       "area": "grade",
       "purpose": "a failed http presentation POST retries without another picture and success is idempotent",
-      "test_count": 5,
+      "test_count": 6,
       "seconds": {
         "windows": 0.0094,
         "mac": null
@@ -1278,7 +1278,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "Library releases finished cache memory before accepting a RAW budget refusal",
-      "test_count": 31,
+      "test_count": 32,
       "seconds": {
         "windows": 0.5859,
         "mac": null
@@ -1306,7 +1306,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "one ask waits without HTTP retries, is promoted and cancels immediately",
-      "test_count": 24,
+      "test_count": 27,
       "seconds": {
         "windows": 0.493,
         "mac": null
@@ -1586,7 +1586,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "source demand merges, promotes selected work and stops only after its last user leaves",
-      "test_count": 24,
+      "test_count": 25,
       "seconds": {
         "windows": 0.139,
         "mac": null
@@ -2206,7 +2206,7 @@
       "suite": "node",
       "area": "render",
       "purpose": "queued preview keeps the action that requested it",
-      "test_count": 24,
+      "test_count": 25,
       "seconds": {
         "windows": 0.012,
         "mac": null
@@ -4055,7 +4055,7 @@
       "suite": "python",
       "area": "gpu",
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
-      "test_count": 39,
+      "test_count": 40,
       "seconds": {
         "windows": 11.1933,
         "mac": null
@@ -5269,7 +5269,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Foreground results and lock isolation, using disposable data only.",
-      "test_count": 8,
+      "test_count": 10,
       "seconds": {
         "windows": 1.5673,
         "mac": null
@@ -5317,7 +5317,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Execute the RAM admission rules without sampling the test runner.",
-      "test_count": 56,
+      "test_count": 59,
       "seconds": {
         "windows": 0.0613,
         "mac": null
@@ -5484,7 +5484,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library worker behavior and regression contracts.",
-      "test_count": 21,
+      "test_count": 24,
       "seconds": {
         "windows": 37.8864,
         "mac": null

@@ -300,7 +300,7 @@ window.HDRLibraryRGB = (() => {
       if(beforeSubmit) await beforeSubmit();
       const mosaicBuf = make(meta.mosaic_bytes);
       const whole = Math.floor(mosaic.byteLength / 4) * 4;
-      await uploadBuffer(device,mosaicBuf,mosaic,whole,signal);
+      await uploadBuffer(device,mosaicBuf,mosaic,whole,signal,beforeSubmit?.local);
       if (whole < mosaic.byteLength) { const tail = new Uint8Array(4); tail.set(mosaic.subarray(whole)); device.queue.writeBuffer(mosaicBuf, whole, tail); }
       await stage("upload");
 
@@ -332,14 +332,14 @@ window.HDRLibraryRGB = (() => {
         if (name !== "REDUCE") device.queue.writeBuffer(uniform, 21 * 16, new Uint32Array([0, 0, 0, 0]));
         const encoder = device.createCommandEncoder(); const pass = encoder.beginComputePass();
         pass.setPipeline(pipe); pass.setBindGroup(0, group); pass.dispatchWorkgroups(x, y); pass.end();
-        device.queue.submit([encoder.finish()]);
+        beforeSubmit?.local?.("rgb-submit");device.queue.submit([encoder.finish()]);
         // One fence per pass, as in library-gpu-raw.js: enough to keep passes
         // from piling up, without the per-band waits.
         if (beforeSubmit) await device.queue.onSubmittedWorkDone();
       };
       const read = async (buffer, bytes) => {
         const staging = own(device.createBuffer({ size: bytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }));
-        const encoder = device.createCommandEncoder(); encoder.copyBufferToBuffer(buffer, 0, staging, 0, bytes); device.queue.submit([encoder.finish()]);
+        const encoder = device.createCommandEncoder(); encoder.copyBufferToBuffer(buffer, 0, staging, 0, bytes); beforeSubmit?.local?.("rgb-submit");device.queue.submit([encoder.finish()]);
         await staging.mapAsync(GPUMapMode.READ); const copy = staging.getMappedRange().slice(0); release(staging); return copy;
       };
 
@@ -415,7 +415,7 @@ window.HDRLibraryRGB = (() => {
           const pipe=signedSource?pipelines.PACK_SIGNED:pipelines.PACK,group=device.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:[
             ...retained.slice(c,c+3).map((buffer,binding)=>({binding,resource:{buffer}})),{binding:3,resource:texture.createView()}]});
           const enc=device.createCommandEncoder(),pass=enc.beginComputePass();pass.setPipeline(pipe);pass.setBindGroup(0,group);
-          pass.dispatchWorkgroups(Math.ceil(rw/16),Math.ceil(rh/16));pass.end();device.queue.submit([enc.finish()]);
+          pass.dispatchWorkgroups(Math.ceil(rw/16),Math.ceil(rh/16));pass.end();beforeSubmit?.local?.("rgb-submit");device.queue.submit([enc.finish()]);
           reduced[edge].textures.push(texture);
         }
         if(direct)for(const buffer of retained)if(!planes.includes(buffer))release(buffer);
@@ -456,12 +456,12 @@ window.HDRLibraryRGB = (() => {
     const timed=async(name,fn)=>{const start=performance.now();const value=await fn();await device.queue.onSubmittedWorkDone();timings[name]=(timings[name]||0)+performance.now()-start;return value;};
     const read=async b=>{
       const staging=make(b.size,GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST);
-      const enc=device.createCommandEncoder();enc.copyBufferToBuffer(b,0,staging,0,b.size);device.queue.submit([enc.finish()]);
+      const enc=device.createCommandEncoder();enc.copyBufferToBuffer(b,0,staging,0,b.size);beforeSubmit?.local?.("rgb-submit");device.queue.submit([enc.finish()]);
       await staging.mapAsync(GPUMapMode.READ);const data=new Float32Array(staging.getMappedRange().slice(0));free(staging);return data;
     };
     const dispatch=(name,buffers,width,height)=>{
       const pipe=pipelines[name],group=device.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:buffers.flatMap((b,binding)=>b?[{binding,resource:{buffer:b}}]:[])});
-      const enc=device.createCommandEncoder(),pass=enc.beginComputePass();pass.setPipeline(pipe);pass.setBindGroup(0,group);pass.dispatchWorkgroups(Math.ceil(width/16),Math.ceil(height/16));pass.end();device.queue.submit([enc.finish()]);
+      const enc=device.createCommandEncoder(),pass=enc.beginComputePass();pass.setPipeline(pipe);pass.setBindGroup(0,group);pass.dispatchWorkgroups(Math.ceil(width/16),Math.ceil(height/16));pass.end();beforeSubmit?.local?.("rgb-submit");device.queue.submit([enc.finish()]);
     };
     // Timing the permit must not drain the queue: beforeSubmit is CPU and
     // network only, and awaiting the whole queue here serialised every tile.
@@ -506,7 +506,7 @@ window.HDRLibraryRGB = (() => {
             packed.set(source.subarray(((box.top+r)*warp.width+box.left)*3,((box.top+r)*warp.width+box.left+box.width)*3),r*box.width*3);
             if(performance.now()-slice>=4){if(signal?.aborted)throw new DOMException('Cancelled','AbortError');await yieldToWindow();slice=performance.now();}
           }
-          await uploadBuffer(device,input,new Uint8Array(packed.buffer),packed.byteLength,signal);
+          await uploadBuffer(device,input,new Uint8Array(packed.buffer),packed.byteLength,signal,beforeSubmit?.local);
         });
         await permit();
         if(gains)await timed("gain_map",async()=>dispatch("DNG_TILE_GAIN",[uniform,input,dng,gains],box.width,box.height));
@@ -523,7 +523,7 @@ window.HDRLibraryRGB = (() => {
           for(let c=0;c<3;c++){enc.copyBufferToBuffer(out[c],0,staging,off*4,planeFloats*4);off+=planeFloats;}
           enc.copyBufferToBuffer(pk,0,staging,off*4,peakFloats*4);off+=peakFloats;
           enc.copyBufferToBuffer(sample,0,staging,off*4,sampleFloats*4);
-          device.queue.submit([enc.finish()]);
+          beforeSubmit?.local?.("rgb-submit");device.queue.submit([enc.finish()]);
           await staging.mapAsync(GPUMapMode.READ);
           const all=new Float32Array(staging.getMappedRange().slice(0));staging.unmap();free(staging);
           let at=0;
@@ -550,7 +550,7 @@ window.HDRLibraryRGB = (() => {
           const target=reduced[edge],rh=target.height,rw=target.width;
           if(rh===h&&rw===w){target.planes.push(planes[c].buffer);continue;}
           await permit();
-          if(!input){input=make(w*h*4);await timed("upload",()=>uploadBuffer(device,input,new Uint8Array(planes[c].buffer),planes[c].byteLength,signal));}
+          if(!input){input=make(w*h*4);await timed("upload",()=>uploadBuffer(device,input,new Uint8Array(planes[c].buffer),planes[c].byteLength,signal,beforeSubmit?.local));}
           const mid=make(h*rw*4),out=make(rh*rw*4),settings=make(16,GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST);
           for(const [src,dst,inLen,outLen,across,axis] of [[input,mid,w,rw,h,0],[mid,out,h,rh,rw,1]]){
             await permit();

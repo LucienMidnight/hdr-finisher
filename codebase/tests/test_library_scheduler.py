@@ -854,3 +854,59 @@ def test_grade_opening_pauses_all_library_grants_until_picture_acknowledgement()
     assert not s.opening
     assert any(j.granted is not None for j in queued)
     assert [e['active'] for e in events if e['type']=='grade-opening'] == [True,False]
+
+
+def test_foreground_versions_expiry_and_visible_before_maintenance():
+    from hdr_finisher.library_scheduler import GRADE_FOREGROUND_TTL
+
+    now = [10.]
+    s = Scheduler(clock=lambda: now[0], expiry_timer=None)
+    gates = []
+    s.foreground_gate = gates.append
+    s.update(grade_name="open.raw", grade_bytes=200)
+    s.update_gpu(GB, paused=True)
+    s.update_foreground("grade", 1, True)
+    maintenance = ask(s, "maintenance", 2*GB, kind="upkeep")
+    visible = ask(s, "visible", 2*GB)
+    assert not visible.ready.is_set()
+    now[0] += .6
+    s.update_foreground("grade", 3, True)
+    s.update_foreground("grade", 2, False)
+    s.update_foreground("second", 1, True)
+    s.update_foreground("grade", 4, False)
+    assert s.foreground_active() and gates == [True]
+    now[0] += GRADE_FOREGROUND_TTL + .001
+    s.expire()
+    assert gates == [True, False]
+    assert visible.granted is not None and maintenance.granted is None
+    assert s.grade_bytes == 200 and s.grade_name == "open.raw" and s.gpu_paused
+
+
+def test_foreground_does_not_revoke_running_work_or_clear_grade_open():
+    s = Scheduler(expiry_timer=None)
+    s.update_gpu(GB)
+    gpu = s.ask("running", "library", "source.raw", "source", GB, gpu_bytes=100)
+    assert s.hold_decode(gpu.id, all_kinds=True)
+    s.update_foreground("grade", 1, True)
+    opening = ask(s, "import", GB, "Grade", "grade-import")
+    assert s.opening and opening.granted is None
+    s.finish(gpu.id, outcome="yielded")
+    s.update_foreground("grade", 2, False)
+    assert s.gpu_reserved() == 100 and s.opening
+    waiting = ask(s, "next", FAST_BYTES, kind="quick")
+    assert waiting.granted is None
+    s.release_decode(gpu.id)
+    assert s.gpu_reserved() == 0 and opening.granted is not None
+    assert waiting.granted is None
+    s.finish(opening.id)
+    assert waiting.granted is not None
+
+
+def test_foreground_disconnect_only_releases_its_own_ticket():
+    s = Scheduler(expiry_timer=None)
+    s.update_foreground("first", 1, True)
+    s.update_foreground("second", 1, True)
+    s.disconnect("first")
+    assert s.foreground_active()
+    s.disconnect("second")
+    assert not s.foreground_active()

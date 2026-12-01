@@ -14,6 +14,10 @@ from weakref import WeakSet
 from .library_diagnostics import log, problem
 
 
+class ForegroundYield(CancelledError):
+    """An intentional checkpoint yield, not a failed photo."""
+
+
 class DecoderTimeout(ValueError):
     """A retryable deadline, never a broken-photo receipt."""
 
@@ -34,6 +38,8 @@ class LibraryWorker:
         self._pending: dict[str, Future] = {}
         self._reclaims = {}
         self._requests = {}
+        self._completions = {}
+        self._submitted = set()
         self._work = {}
         self._active = set()
         self._deadline_sample = time.monotonic()
@@ -135,8 +141,16 @@ class LibraryWorker:
                     if process.is_alive():
                         process.terminate()
                     process.join(timeout=3)
+                    if process.is_alive():
+                        process.kill()
+                        process.join()
                 if connection is not None:
                     connection.close()
+                with self._lock:
+                    self._submitted.clear()
+                    stopped = [key for key in self._completions if key not in self._requests]
+                for key in stopped:
+                    self._acknowledge(key)
                 with self._lock:
                     if self._closed:
                         return
@@ -152,6 +166,8 @@ class LibraryWorker:
                         self._restarts += 1
                         log("helper_restart", reason=repr(error), restarts=self._restarts, action="restart automatically; replay read-only waiting requests")
                 if pending is not None:
+                    for key in list(self._completions):
+                        self._acknowledge(key)
                     for future in pending:
                         if not future.done():
                             future.set_exception(RuntimeError(self._failure))
@@ -182,7 +198,20 @@ class LibraryWorker:
                 problem("helper_send_failed", value, exc, "request retained for automatic helper restart")
         return job_id, future
 
-    def submit_library(self, command: str, *, priority: int = 10, **arguments) -> tuple[str, Future]:
+    @staticmethod
+    def completion(release):
+        done = Future()
+        done.add_done_callback(lambda _: release())
+        return done
+
+    def _acknowledge(self, job_id):
+        with self._lock:
+            self._submitted.discard(job_id)
+            completion = self._completions.pop(job_id, None)
+        if completion is not None and not completion.done():
+            completion.set_result(None)
+
+    def submit_library(self, command: str, *, priority: int = 10, completion=None, **arguments) -> tuple[str, Future]:
         if command not in {"picture", "native", "scan", "scan-page", "tree", "metadata", "kept-check", "overlay", "live-scene", "live-fallback", "stored-screen-write", "stored-screen-build"}:
             raise ValueError("Unknown library helper command.")
         self.start()
@@ -195,8 +224,13 @@ class LibraryWorker:
                 raise RuntimeError("Library helper queue is full.")
             self._pending[job_id] = future
             try:
-                self._requests[job_id] = {**arguments, "command": command, "id": job_id, "priority": priority}
+                self._requests[job_id] = {**arguments, "command": command, "id": job_id, "priority": priority,
+                    "foreground_yield": completion is not None}
+                if completion is not None:
+                    self._completions[job_id] = completion
                 if self._connection is not None and not self._recovering:
+                    if completion is not None:
+                        self._submitted.add(job_id)
                     self._connection.send(self._requests[job_id])
             except (EOFError, OSError) as exc:
                 problem("helper_send_failed", arguments.get("path", arguments.get("paths", [])), exc, "request retained for automatic helper restart")
@@ -218,7 +252,7 @@ class LibraryWorker:
                 request["priority"] = priority
                 self._send({"command": "prioritize", "id": job_id, "priority": priority})
 
-    def submit_browse_picture(self, **arguments) -> tuple[str, Future]:
+    def submit_browse_picture(self, *, completion=None, **arguments) -> tuple[str, Future]:
         """Non-RAW browsing owns its job, independently of HTTP waiters."""
         from .library_pictures import picture_key
         key = picture_key(arguments["path"], arguments["edge"], arguments["quality"])
@@ -229,8 +263,14 @@ class LibraryWorker:
                     priority = min(request["priority"], arguments.get("priority", 10))
                     request["priority"] = priority
                     self._send({"command": "prioritize", "id": job_id, "priority": priority})
-                    return job_id, self._pending[job_id]
-            return self.submit_library("picture", browse_key=key, **arguments)
+                    break
+            else:
+                return self.submit_library("picture", browse_key=key, completion=completion, **arguments)
+            pending = self._pending[job_id]
+        # The existing helper job already owns a reservation.
+        if completion is not None:
+            completion.cancel()
+        return job_id, pending
 
     def thumbnail(self, value: str, size: int = 256, *, fast_only: bool = False, embedded_only: bool = False,
                   cancel_event: Event | None = None) -> Path:
@@ -258,13 +298,16 @@ class LibraryWorker:
                 return False
             future.cancel()
             self._send({"command": "cancel", "id": job_id})
-            return True
+            unsent = job_id in self._completions and job_id not in self._submitted
+        if unsent:
+            self._acknowledge(job_id)
+        return True
 
     def watch_native(self, cache):
         """Backend native owners yield at the same gate as helper owners."""
         with self._lock:
             self._native_caches.add(cache)
-            cache.pause_native(bool(self._paused))
+            cache.pause_native(bool(self._paused), trim=bool(self._paused - {"grade-foreground"}))
 
     def pause(self, reason: str, paused: bool, *, action: str = "hold changed") -> None:
         with self._lock:
@@ -278,13 +321,14 @@ class LibraryWorker:
                 self._log_hold(reason, paused, action, was_paused != bool(self._paused))
             if bool(self._paused) != was_paused:
                 log("helper_pause" if self._paused else "helper_resume", reason="Grade/import/export" if reason != "manual" else "manual", owner=reason, owners=sorted(self._paused), action=action)
-            if paused:
+            if paused and reason != "grade-foreground":
                 for key, request in list(self._requests.items()):
                     if request.get("gpu_invalid_pixels"):
                         self.cancel(key)
             for cache in self._native_caches:
-                cache.pause_native(bool(self._paused))
-            self._send({"command": "pause", "paused": bool(self._paused)})
+                cache.pause_native(bool(self._paused), trim=reason != "grade-foreground")
+            self._send({"command": "pause", "paused": bool(self._paused), "grade_foreground": "grade-foreground" in self._paused,
+                        "trim_native": reason != "grade-foreground"})
 
     def _flush_tile_hold_log(self, now, *, force=False):
         sample = self._tile_hold_sample
@@ -487,6 +531,8 @@ class LibraryWorker:
                         self._active.add(message["id"])
                     continue
                 if message.get("event") == "work":
+                    if message.get("done"):
+                        self._acknowledge(message["id"])
                     with self._lock:
                         if message.get("done"):
                             self._work.pop(message["id"], None)
@@ -510,9 +556,14 @@ class LibraryWorker:
                         self.info = message
                         ready = True
                         self._recovering = False
+                        connection.send({"command":"pause", "paused":bool(self._paused),
+                            "grade_foreground":"grade-foreground" in self._paused,
+                            "trim_native":bool(self._paused - {"grade-foreground"})})
                         connection.send({"command": "source-busy", "active": bool(self._source_foreground)})
                         connection.send({"command": "source-reading", "active": bool(self._source_reading)})
                         for job in self._requests.values():
+                            if job["id"] in self._completions:
+                                self._submitted.add(job["id"])
                             connection.send(job)
                         self._ready.set()
                     continue
@@ -523,6 +574,8 @@ class LibraryWorker:
                     continue
                 if "result" in message:
                     future.set_result(message["result"])
+                elif message.get("foreground_yield"):
+                    future.set_exception(ForegroundYield("Library yielded to Grade"))
                 elif "path" in message:
                     future.set_result(Path(message["path"]))
                 else:
@@ -578,8 +631,13 @@ class LibraryWorker:
             if process.is_alive():
                 process.terminate()
                 process.join(timeout=3)
+            if process.is_alive():
+                process.kill()
+                process.join()
         if connection is not None:
             connection.close()
+        for key in list(self._completions):
+            self._acknowledge(key)
 
 
 def _lower_priority() -> str:
@@ -642,7 +700,7 @@ def _worker_main_impl(connection, root: str, parent_pid: int, paused: bool) -> N
     stopping = Event()
     sequence = 0
     scene_edges = {}
-    state = {"paused": paused, "foreground": 0, "checking": 0, "source_busy": False,
+    state = {"paused": paused, "grade_foreground": False, "foreground": 0, "checking": 0, "source_busy": False,
              "source_reading": False, "developing": 0, "scanning": 0}
 
     lane = helper_lane
@@ -676,9 +734,11 @@ def _worker_main_impl(connection, root: str, parent_pid: int, paused: bool) -> N
         while not stopping.is_set():
             with condition:
                 while not stopping.is_set():
-                    candidates = [(item, index) for index, item in enumerate(queue) if lane(item[2]) == kind]
+                    candidates = [(item, index) for index, item in enumerate(queue) if lane(item[2]) == kind
+                                  and (not state["paused"] or item[2].get("close") or
+                                       (state["grade_foreground"] and item[2].get("foreground_yield")))]
                     blocked = state["source_reading"] if kind in {"picture", "edge-cpu"} else state["source_busy"]
-                    if candidates and not state["paused"] and (kind in {"main", "stored"} or not blocked) and (kind not in {"picture", "edge-cpu"} or state["foreground"] < lanes):
+                    if candidates and (kind in {"main", "stored"} or not blocked or any(item[0][2].get("close") for item in candidates)) and (kind not in {"picture", "edge-cpu"} or state["foreground"] < lanes):
                         _, index = min(candidates)
                         _priority, _sequence, job = queue.pop(index)
                         heapq.heapify(queue)
@@ -707,6 +767,8 @@ def _worker_main_impl(connection, root: str, parent_pid: int, paused: bool) -> N
                 # Background indexing waits for visible work, grading and export.
                 while not cancelled.is_set() and not stopping.is_set():
                     with condition:
+                        if job.get("foreground_yield") and state["grade_foreground"]:
+                            raise ForegroundYield()
                         # Maps outrank folder checks. Only checks
                         # wait for that lane, never the reverse (including a
                         # second queued map while the first one is running).
@@ -718,12 +780,18 @@ def _worker_main_impl(connection, root: str, parent_pid: int, paused: bool) -> N
                                 and (kind in {"check", "kept"} or not state["checking"])
                                 and all(lane(item[2]) in allowed for item in queue))):
                             break
-                    time.sleep(0.05)
+                        condition.wait(timeout=0.05)
                 waited[0] += time.perf_counter()-wait_started
                 return cancelled.is_set() or stopping.is_set()
 
+            def checkpoint():
+                if job.get("foreground_yield") and state["grade_foreground"]:
+                    raise ForegroundYield()
+                return cancelled.is_set()
+
             last_stage = [None, time.perf_counter()]
             def progress(stage, text):
+                if checkpoint(): raise CancelledError()
                 if stage == last_stage[0] and time.perf_counter()-last_stage[1] < 1: return
                 now = time.perf_counter()
                 log("picture_preparation_stage", edge=job.get("edge"), job=job["id"], path=job.get("path"), stage=stage,
@@ -735,10 +803,12 @@ def _worker_main_impl(connection, root: str, parent_pid: int, paused: bool) -> N
                         isinstance(record, dict) and record.get("enabled", True) is not False
                         for record in (job.get("document") or {}).get("repairs", []))
                 reply(message)
-            if job["command"] in {"thumbnail", "picture", "native", "live-scene", "live-fallback"}:
-                progress("reading", "Reading photo")
-            check = yielding if kind in {"index", "check", "kept", "stored"} else cancelled.is_set
+            check = yielding if kind in {"index", "check", "kept", "stored"} else checkpoint
             try:
+                if job["command"] in {"thumbnail", "picture", "native", "live-scene", "live-fallback"}:
+                    progress("reading", "Reading photo")
+                if job.get("foreground_yield") and checkpoint():
+                    raise CancelledError()
                 if job["command"] == "stored-screen-build":
                     from .library_build_previews import build_cpu
                     output=build_cpu(root,job['path'],job.get('document'),job['display_width'],job['display_height'],check)
@@ -756,19 +826,19 @@ def _worker_main_impl(connection, root: str, parent_pid: int, paused: bool) -> N
                     result = {"id":job["id"],"result":output}
                 elif job["command"] == "live-fallback":
                     from .library_live import fallback_picture
-                    output = fallback_picture(root, job["path"], job.get("document"), job["edge"], cancelled.is_set, progress=progress)
+                    output = fallback_picture(root, job["path"], job.get("document"), job["edge"], checkpoint, progress=progress)
                     result = {"id": job["id"], "result": output}
                 elif job["command"] == "live-scene":
                     from .library_live import develop_cpu
                     from .library_edge_fallback import rejected_gpu_pixels
                     with rejected_gpu_pixels(job.get("gpu_invalid_pixels", False)):
-                        output = develop_cpu(root, job["path"], job.get("document"), job["edge"], cancelled.is_set, progress=progress, draw_first=job.get("draw_first", False), edges=job.get("edges"))
+                        output = develop_cpu(root, job["path"], job.get("document"), job["edge"], checkpoint, progress=progress, draw_first=job.get("draw_first", False), edges=job.get("edges"))
                     result = {"id": job["id"], "result": output}
                 elif job["command"] == "picture":
-                    output = pictures.build(job["path"], job["edge"], job["quality"], cancelled.is_set)
+                    output = pictures.build(job["path"], job["edge"], job["quality"], checkpoint)
                     result = {"id": job["id"], "result": output}
                 elif job["command"] == "native":
-                    output = pictures.build_native(job["path"], job["center_x"], job["center_y"], job["width"], job["height"], cancelled.is_set)
+                    output = pictures.build_native(job["path"], job["center_x"], job["center_y"], job["width"], job["height"], checkpoint)
                     result = {"id": job["id"], "result": output}
                 elif job["command"] == "kept-check":
                     from .library_folders import check_kept
@@ -778,8 +848,8 @@ def _worker_main_impl(connection, root: str, parent_pid: int, paused: bool) -> N
                     result = {"id": job["id"], "result": read_metadata(job["paths"], check, parallel=bool(job.get("background")), allow_cloud=job.get("priority") == 0)}
                 elif job["command"] == "scan-page":
                     from .library_folders import scan_page
-                    output = scan_page(job["token"], job["path"], check,
-                        close=job.get("close",False), restart=job.get("restart",False))
+                    output = scan_page(job["token"], job["path"], cancelled.is_set,
+                        before_page=check, close=job.get("close",False), restart=job.get("restart",False))
                     result = {"id":job["id"],"result":output}
                 elif job["command"] in {"scan", "tree"}:
                     output = scan_folder(job["path"], check, fingerprints=True) if job["command"] == "scan" else folder_tree(job["path"], check)
@@ -787,6 +857,8 @@ def _worker_main_impl(connection, root: str, parent_pid: int, paused: bool) -> N
                 else:
                     output = browser.thumbnail(job["path"], job["size"], fast_only=job["fast_only"], embedded_only=job.get("embedded_only", False), cancel_event=cancelled)
                     result = {"id": job["id"], "path": str(output)}
+            except ForegroundYield:
+                result = {"id": job["id"], "foreground_yield": True}
             except MediaBrowserInterpretationRequired as exc:
                 log("picture_helper_interpretation_required" if kind == "picture" else "helper_interpretation_required", path=job.get("path"), reason=str(exc), action="interpretation requested; photo untouched")
                 result = {"id": job["id"], "error": str(exc), "reason": exc.reason,
@@ -797,7 +869,7 @@ def _worker_main_impl(connection, root: str, parent_pid: int, paused: bool) -> N
                 result = {"id": job["id"], "error": str(exc)}
                 if isinstance(exc, OSError):
                     result.update(errno=exc.errno, winerror=getattr(exc, "winerror", None))
-            log(("picture_" if kind == "picture" else "") + ("helper_job_cancelled" if cancelled.is_set() or stopping.is_set() else "helper_job_finished"), job=job["id"], request=job.get("trace_id"), operation=job["command"], edge=job.get("edge"), path=job.get("path"), outcome="cancelled" if cancelled.is_set() or stopping.is_set() else "failed" if "error" in result else "completed", last_stage=last_stage[0], stage_ms=round((time.perf_counter()-last_stage[1])*1000,2), work_ms=round((time.perf_counter()-started-waited[0])*1000, 2), yield_ms=round(waited[0]*1000, 2))
+            log(("picture_" if kind == "picture" else "") + ("helper_job_cancelled" if cancelled.is_set() or stopping.is_set() else "helper_job_finished"), job=job["id"], request=job.get("trace_id"), operation=job["command"], edge=job.get("edge"), path=job.get("path"), outcome="cancelled" if cancelled.is_set() or stopping.is_set() else "yielded" if result.get("foreground_yield") else "failed" if "error" in result else "completed", last_stage=last_stage[0], stage_ms=round((time.perf_counter()-last_stage[1])*1000,2), work_ms=round((time.perf_counter()-started-waited[0])*1000, 2), yield_ms=round(waited[0]*1000, 2))
             with condition:
                 jobs.pop(job["id"], None)
                 scene_edges.pop(job["id"], None)
@@ -809,7 +881,7 @@ def _worker_main_impl(connection, root: str, parent_pid: int, paused: bool) -> N
                 if job["command"] == "scan-page": state["scanning"] -= 1
                 pause_readers(state["paused"] or state["source_busy"] or bool(state["developing"]) or bool(state["scanning"]))
                 condition.notify_all()
-            reply({"event":"work", "id":job["id"], "done":True})
+            job_id = job["id"]
             if not cancelled.is_set() and not stopping.is_set():
                 try:
                     reply(result)
@@ -826,6 +898,7 @@ def _worker_main_impl(connection, root: str, parent_pid: int, paused: bool) -> N
             # Its base64 handoffs have already crossed the pipe; cache ownership
             # is separate and is reclaimed through app_memory above.
             output = result = job = candidates = None
+            reply({"event":"work", "id":job_id, "done":True})
 
     for index in range(lanes):
         Thread(target=decode, name=f"hdr-library-decode-{index}", daemon=True).start()
@@ -878,7 +951,8 @@ def _worker_main_impl(connection, root: str, parent_pid: int, paused: bool) -> N
                     Thread(target=reclaim,args=(message,),daemon=True).start()
                 elif message["command"] == "pause":
                     state["paused"] = message["paused"]
-                    pictures.pause_native(message["paused"])
+                    state["grade_foreground"] = message.get("grade_foreground", False)
+                    pictures.pause_native(message["paused"], trim=message.get("trim_native", True))
                 elif message["command"] == "source-busy":
                     state["source_busy"] = message["active"]
                 elif message["command"] == "source-reading":
@@ -894,7 +968,10 @@ def _worker_main_impl(connection, root: str, parent_pid: int, paused: bool) -> N
                     event = jobs.pop(message["id"], None)
                     if event is not None:
                         event.set()
+                    queued = any(item[2]["id"] == message["id"] for item in queue)
                     queue[:] = [item for item in queue if item[2]["id"] != message["id"]]
+                    if queued:
+                        reply({"event":"work", "id":message["id"], "done":True})
                     heapq.heapify(queue)
                 elif message["command"] in {"thumbnail", "picture", "native", "scan", "scan-page", "tree", "metadata", "kept-check", "overlay", "live-scene", "live-fallback", "stored-screen-write", "stored-screen-build"}:
                     if message["command"] == "live-scene":

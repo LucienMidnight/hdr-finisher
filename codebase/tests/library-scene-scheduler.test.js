@@ -270,3 +270,26 @@ test('idle work is reported as background until someone asks for the same pictur
  block.resolve();await Promise.all([idle,asked]);
  assert.equal(queue.snapshot().jobs.length,0);
 });
+
+
+test('foreground checkpoints requeue the same demand with clean resources and no failure',async()=>{
+ const {createForeground,foregroundYield}=require('../frontend/library-grants');
+ const foreground=createForeground(),steps=[],held=gate();
+ const queue=create(1,undefined,{foreground,onChange:(job,state)=>steps.push([job.key,state])});
+ let used=0,attempts=0;
+ const first=queue.submit('draw',async()=>{
+   ++used;++attempts;
+   try { if(attempts===1)await held.promise;foreground.check();return 'rendered'; }
+   finally {--used;}
+ },undefined,10);
+ await new Promise(resolve=>setImmediate(resolve));
+ foreground.receive({owner:'editor',version:1,active:true,until:Date.now()+1200});
+ const maintenance=queue.submit('maintenance',async()=>assert.equal(used,0),undefined,80);
+ held.resolve();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(used,0);assert.equal(attempts,1);assert.deepEqual(queue.snapshot().failures,[]);
+ assert.ok(steps.some(([key,state])=>key==='draw'&&state==='foreground-yield'));
+ foreground.receive({owner:'editor',version:2,active:false,until:Date.now()});
+ assert.equal(await first,'rendered');await maintenance;
+ assert.deepEqual(queue.snapshot().failures,[]);
+ assert.deepEqual(steps.filter(([,state])=>state==='running').map(([key])=>key),['draw','draw','maintenance']);
+});

@@ -336,6 +336,7 @@ function initializePreviewScheduler() {
   state.renderCoordinator = window.HDRRenderCoordinator
     ? new window.HDRRenderCoordinator({
       dispatch: (request) => renderGpuDraftInner(request.lane, request),
+      beginForeground: () => window.HDRGradeForeground?.begin(),
       present: (request) => (state.acceptedPresentation?.lane === request.lane
         ? state.acceptedPresentation
         : null),

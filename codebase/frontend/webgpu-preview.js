@@ -5769,6 +5769,8 @@
       if (hslOverlay) hslOverlayAtlas = this.startHslOverlay(hslOverlay, proxy.width, proxy.height);
       const flushTiles = () => {
         if (batchTiles === 0) return;
+        this.beforeLibrarySubmit?.("tiled-picture");
+        options.beforeLibrarySubmit?.();
         this.device.queue.submit([encoder.finish()]);
         denoiseTilesUnsubmitted.length = 0;
         unsubmittedDetailBands.clear();
@@ -6475,6 +6477,8 @@
       if (floatPeak) encoder.copyBufferToBuffer(floatPeakResult, 0,
         sharedPeakReadback?.buffer || floatPeakRead, sharedPeakReadback?.offset ?? 0, 4);
       if (hslOverlayAtlas) this.encodeHslOverlayCopy(encoder, hslOverlayAtlas);
+      this.beforeLibrarySubmit?.("tiled-publish");
+      options.beforeLibrarySubmit?.();
       submissions += 1;
       this.device.queue.submit([encoder.finish()]);
       for (const key of compositedTiles) scheduler.acceptTile(key, plan.generation);
@@ -7719,6 +7723,8 @@
         if (!glowEncoded) lensGlowKey = null;
       }
       if (finishedSdrAnchor && !sourceOptions?.delivery) {
+        this.beforeLibrarySubmit?.("live-highlight-anchor");
+        sourceOptions?.beforeLibrarySubmit?.();
         this.device.queue.submit([encoder.finish()]);
         const pipeline = await this.waitForUnderlayerPreparation(
           this.ensurePeakReductionPipeline("scaledFilmPeakReductionMain"), backgroundSignal);
@@ -7804,6 +7810,8 @@
         encoder.resolveQuerySet(gpuTiming.querySet, 0, 2, gpuTiming.resolveBuffer, 0);
         encoder.copyBufferToBuffer(gpuTiming.resolveBuffer, 0, gpuTiming.readBuffer, 0, 16);
       }
+      this.beforeLibrarySubmit?.("live-picture");
+      sourceOptions?.beforeLibrarySubmit?.();
       this.device.queue.submit([encoder.finish()]);
       if ((canvas === this.canvas || sourceOptions?.boundedPresentation)
         && !sourceOptions?.measureOnly && !sourceOptions?.delivery && !backgroundUnderlayer && !sourceOptions?.underlayerOnly) {
@@ -10860,7 +10868,7 @@
       return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     }
 
-    async analyzeScope(canvas, { width = 256, height = 128, generation = 0, tier = "interactive", raw = false, snapshot = false, transient = false, isCurrent } = {}) {
+    async analyzeScope(canvas, { width = 256, height = 128, generation = 0, tier = "interactive", raw = false, snapshot = false, transient = false, isCurrent, beforeLibrarySubmit } = {}) {
       if (!this.available || isCurrent?.() === false) return null;
       const source = this.scopeSources.get(canvas);
       if (!source) return null;
@@ -10907,6 +10915,8 @@
           { width, height },
         );
         const encodedAt = performance.now();
+        this.beforeLibrarySubmit?.("picture-readback");
+        beforeLibrarySubmit?.();
         this.device.queue.submit([encoder.finish()]);
         const submittedAt = performance.now();
         return scopeReadback().readAnalysis(this, {

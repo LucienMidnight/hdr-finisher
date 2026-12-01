@@ -243,6 +243,7 @@ async def stream_folder(index, store, request, root, enrich, sort="time", descen
                 total = extent.total
                 pages = None
             while True:
+                await run_in_threadpool(index.wait_for_foreground)
                 if extent:
                     offset, rows = await run_in_threadpool(extent.page,256 if first else 4096)
                 elif pages: offset, rows = pages.pop()
@@ -303,11 +304,13 @@ async def stream_folder(index, store, request, root, enrich, sort="time", descen
                         index.remember_scan(root,changed,epoch=epoch,reconcile=False,removed=[])
                     output=[]
                     for at in range(0,len(read),16):
+                        index.wait_for_foreground()
                         batch=read[at:at+16]
                         output.extend(enrich(dict(path=root,photos=batch,unreadable_folders=[]))["photos"])
                     # A folder's first disk pass must classify TIFFs as the
                     # indexed rows do, or 16-bit/float TIFFs stay hidden.
                     for photo in output:
+                        index.wait_for_foreground()
                         if photo.get("type") in {"TIF", "TIFF"} and not photo.get("cloud") and "mezzanine" not in photo:
                             from .library_metadata import mezzanine_tiff
                             photo["mezzanine"] = mezzanine_tiff(photo["path"], photo["bytes"], photo["mtime_ns"])

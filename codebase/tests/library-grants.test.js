@@ -1,9 +1,9 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {create}=require('../frontend/library-grants');
 const tick=()=>new Promise(r=>setImmediate(r));
-function setup(){
+function setup(foreground){
  const sockets=[],timers=[];
- const grants=create({url:'ws://local/api/library/grants',socket:()=>{const s={readyState:0,sent:[],send(v){this.sent.push(JSON.parse(v));},close(){this.readyState=3;this.onclose();},open(){this.readyState=1;this.onopen();},receive(v){this.onmessage({data:JSON.stringify(v)});}};sockets.push(s);return s;},timer:fn=>timers.push(fn),interval:()=>null});
+ const grants=create({foreground,url:'ws://local/api/library/grants',socket:()=>{const s={readyState:0,sent:[],send(v){this.sent.push(JSON.parse(v));},close(){this.readyState=3;this.onclose();},open(){this.readyState=1;this.onopen();},receive(v){this.onmessage({data:JSON.stringify(v)});}};sockets.push(s);return s;},timer:fn=>timers.push(fn),interval:()=>null});
  return {grants,sockets,timers};
 }
 test('one ask waits without HTTP retries, is promoted and cancels immediately',async()=>{
@@ -265,4 +265,50 @@ test('Library draws wait through Grade backend readiness until picture release, 
  let drew=false;const draw=grants.waitForGrade().then(()=>{drew=true;});await tick();assert.equal(drew,false);
  sockets[0].receive({type:'grade-opening',active:true});timers.shift()();await tick();assert.equal(drew,false);
  sockets[0].receive({type:'grade-opening',active:false});timers.shift()();await draw;assert.equal(drew,true);grants.close();
+});
+
+
+test('foreground release ignores an old server echo and wakes waiters without clearing Grade opening',async()=>{
+ const {createForeground}=require('../frontend/library-grants'),foreground=createForeground();
+ const {grants,sockets}=setup(foreground);
+ grants.start();sockets[0].open();
+ sockets[0].receive({type:'grade-opening',active:true});
+ foreground.receive({owner:'editor',version:2,active:true,until:Date.now()+1200});
+ let resumed=false;const waiting=foreground.wait().then(()=>resumed=true);
+ foreground.receive({owner:'editor',version:3,active:false,until:Date.now()});
+ sockets[0].receive({type:'grade-foreground',tickets:[{owner:'editor',version:2,ttl_ms:1200}]});
+ await waiting;assert.equal(resumed,true);
+ assert.equal(foreground.active(),false);assert.equal(grants.gradeOpening(),true);
+ sockets[0].receive({type:'grade-foreground',tickets:[{owner:'another-editor',version:3,ttl_ms:1200}]});
+ foreground.receive({owner:'another-editor',version:2,active:false,until:Date.now()});
+ assert.equal(foreground.active(),true);
+ sockets[0].receive({type:'grade-foreground',tickets:[]});
+ assert.equal(foreground.active(),false);
+ grants.close();
+});
+
+test('a cancelled running task keeps its grant until its cleanup acknowledges',async()=>{
+ const {grants,sockets}=setup(),abort=new AbortController(),held=Promise.withResolvers();
+ const work=grants.run('raw','source',abort.signal,async()=>{await held.promise;return 42;});
+ sockets[0].open();const {id}=sockets[0].sent[0];sockets[0].receive({type:'granted',id});await tick();
+ abort.abort();
+ assert.equal(sockets[0].sent.filter(value=>value.type==='finish'||value.type==='cancel').length,0);
+ held.resolve();await work;
+ assert.equal(sockets[0].sent.at(-1).id,id);
+ grants.close();
+});
+
+test('delayed completion and failed preparation release after the last live owner plus 400ms',async()=>{
+ const {createGradeForeground}=require('../frontend/library-grants');
+ let now=0, timer, sent=[];
+ const grade=createGradeForeground({eligible:()=>true,owner:'grade',now:()=>now,send:value=>sent.push(value),
+   timer:(fn,ms)=>(timer={fn,at:now+ms}),clear:()=>{timer=null;}});
+ const advance=ms=>{now+=ms;if(timer?.at<=now)timer.fn();};
+ const render=grade.begin();
+ await assert.rejects(grade.run(async()=>{throw Error('preparation failed');}),/failed/);
+ advance(400);advance(400);
+ assert.ok(sent.every(value=>value.active));
+ render();advance(399);assert.equal(sent.at(-1).active,true);
+ advance(1);assert.equal(sent.at(-1).active,false);
+ assert.equal(timer,null);
 });

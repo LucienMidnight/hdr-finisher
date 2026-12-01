@@ -91,7 +91,7 @@
   };
   root.HDRGradeLibraryPictures=create({snapshot,
     defer:work=>setTimeout(()=>void work(),0),
-    capture:async (frame,signal)=>{
+    capture:(frame,signal)=>window.HDRLibraryForeground.retry(async()=>{
       const gpu=state.gpuPreview, timings={}, started=performance.now();
       const current=()=>!signal.aborted&&state.session?.session_id===frame.sessionId&&state.editRevision===frame.revision
         &&state.previewGeneration[frame.lane]===frame.generation;
@@ -103,6 +103,8 @@
       while(current()&&(state.gpuDraftInFlight||gpu.activeRenderCount>0||gpu.scopeProxyFlight))await new Promise(r=>setTimeout(r,16));
       timings.wait_ms=performance.now()-started;
       if(!current())return null;
+      const check=()=>window.HDRLibraryForeground.check("grade-handoff");
+      check();
       let canvas=els.previewCanvas,source=gpu.scopeSources.get(canvas);
       if(frame.execution!=="direct"||!source||Math.max(source.width,source.height)>2560){
         canvas=gpu.scopeAnalysisCanvas;source=canvas&&gpu.scopeSources.get(canvas);
@@ -110,18 +112,18 @@
           const rendered=await gpu.renderScopeProxy(frame.sessionId,frame.lane,state.adjustments,sampleCurvePoints,
             1600,localAdjustments(),frame.revision,projectReferenceWhiteNits(),
             {width:state.session.source.width,height:state.session.source.height},
-            {applicationGeneration:frame.generation,isCurrent:current,gradeLibraryPicture:true});
+            {applicationGeneration:frame.generation,isCurrent:current,gradeLibraryPicture:true,beforeLibrarySubmit:check});
           if(!rendered||!current())return null;
           canvas=rendered.canvas;source=gpu.scopeSources.get(canvas);
         }
       }
       if(!current()||!source||source.sessionId!==frame.sessionId||source.lane!==frame.lane||source.applicationGeneration!==frame.generation)return null;
       timings.scope_ms=performance.now()-started-timings.wait_ms;
-      const pixels=await gpu.analyzeScope(canvas,{width:source.width,height:source.height,tier:"picture",raw:"rgba",snapshot:true,transient:true});
+      const pixels=await gpu.analyzeScope(canvas,{width:source.width,height:source.height,tier:"picture",raw:"rgba",snapshot:true,transient:true,beforeLibrarySubmit:check});
       timings.readback_ms=performance.now()-started-timings.wait_ms-timings.scope_ms;
       if(pixels)pixels.capture_timings=timings;
       return pixels;
-    },
+    },signal),
     store:async(packet,lane,pixels,signal)=>{
       const query=new URLSearchParams({grade:packet.grade_identity,revision:packet.revision,lane,
         width:pixels.width,height:pixels.height,stride:pixels.stride,

@@ -3,6 +3,7 @@ window.HDRLibraryFinishedThumbnails = (() => {
   const query=(path,hdr,format)=>new URLSearchParams({path,lane:hdr?'hdr':'sdr',format});
   let pending=0;
   function capture(gpu,meta,texture,hdr,current) {
+    if(window.HDRLibraryForeground?.active())return;
     if(meta.edge!==640||meta.route!=='library-live'||!current()||!HDRLibraryScreenPreviews.tryCapture())return;
     // Capture is called synchronously at submission, before the swap chain expires.
     pending++;
@@ -14,6 +15,7 @@ window.HDRLibraryFinishedThumbnails = (() => {
     buffer=gpu.device.createBuffer({size:stride*height,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
     const encoder=gpu.device.createCommandEncoder();
     encoder.copyTextureToBuffer({texture},{buffer,bytesPerRow:stride,rowsPerImage:height},[width,height]);
+    gpu.beforeLibrarySubmit?.("thumbnail-readback");
     gpu.device.queue.submit([encoder.finish()]);
     } catch(error){buffer?.destroy();pending--;HDRLibraryScreenPreviews.endCapture();console.debug("Finished thumbnail capture:",error.message);return;}
     return (async()=>{
@@ -84,6 +86,9 @@ window.HDRLibraryFinishedThumbnails = (() => {
     if(body.byteLength!==info.stride*info.height)return null;
     if(signal.aborted||!current())throw new DOMException('Invalidated','AbortError');
     if(info.identity.bytes!==photo.bytes||String(info.identity.mtime_ns)!==String(photo.mtime_ns)||info.identity.grade!==photo.grade_identity){HDRLibraryStopwatch("grade_thumbnail_mismatch",{path:photo.path,reason:JSON.stringify({stored:info.identity,expected:{bytes:photo.bytes,mtime_ns:photo.mtime_ns,grade:photo.grade_identity}})});return null;}
+    const upload=()=>{
+    if(signal.aborted||!current())throw new DOMException("Invalidated","AbortError");
+    window.HDRLibraryForeground?.check("finished-thumbnail-upload",photo.path);
     canvas.width=info.width;canvas.height=info.height;
     const context=canvas.getContext('webgpu');
     if(gpu.configureSurface(canvas,context,hdr).format!==info.identity.format){
@@ -94,7 +99,9 @@ window.HDRLibraryFinishedThumbnails = (() => {
     }
     const texture=context.getCurrentTexture();
     gpu.device.queue.writeTexture({texture},body,{bytesPerRow:info.stride,rowsPerImage:info.height},[info.width,info.height]);
-    await gpu.device.queue.onSubmittedWorkDone();
+    return gpu.device.queue.onSubmittedWorkDone().then(()=>true);
+    };
+    if(!await (window.HDRLibraryForeground?.retry(upload,signal) ?? upload()))return null;
     if(signal.aborted||!current())throw new DOMException('Invalidated','AbortError');
     canvas.dataset.pictureKey=info.key;canvas.dataset.picturePath=photo.path;
     canvas.dataset.rendition=hdr?'hdr':'sdr';canvas.dataset.surface=gpu.surfaceKeys?.get(canvas);canvas.dataset.peakNits=hdr?'1000':'203';

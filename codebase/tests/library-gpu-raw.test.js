@@ -4,7 +4,7 @@ require('../frontend/library-gpu-raw.js');
 const { quantile, reducedSize } = globalThis.HDRLibraryGpuRaw;
 function compileScheduled(context,fn){
  const original=context.gpu;
- context.gpu=async()=>({...await original(),device:{pushErrorScope(){},popErrorScope:async()=>null}});
+ context.gpu=async()=>({...await original(),device:{pushErrorScope(){},popErrorScope:async()=>null,queue:{onSubmittedWorkDone:context.fence || (async()=>{})}}});
  context.gpuFailures=new Map();context.gpuRejectedWork=new Set();context.activeGpuWorks=new Map();context.decodedSources=new Map();
  require('node:vm').runInNewContext(fn+';this.run=scheduledDevelopment;',context);
 }
@@ -511,4 +511,32 @@ for(const invalid of [NaN,Infinity,-Infinity,65505,-65505])test(`invalid reduced
  assert.equal(attempts,1);assert.equal(destroyed,1);
  assert.equal(events.filter(e=>e.stage==='picture_development_gpu_retry'||e.stage==='picture_development_gpu_done').length,0);
  assert.equal(events.filter(e=>e.stage==='picture_development_gpu_rejected').length,1);
+});
+
+
+test('a foreground ticket interrupts a reused GPU permit without a failure retry and fences before release',async()=>{
+ const fs=require('node:fs'),source=fs.readFileSync(require.resolve('../frontend/library-gpu-raw'),'utf8');
+ const fn=source.slice(source.indexOf('  function allocationScope('),source.indexOf('  async function develop(path,'));
+ const {createForeground}=require('../frontend/library-grants'),foreground=createForeground();
+ let clock=1000;
+ const steps=[],fenced=Promise.withResolvers(),events=[];
+ const context={crypto:require('node:crypto').webcrypto,performance:{now:()=>clock},DOMException,
+   gpu:async()=>({state:{lost:false}}),rawBudget:()=>1,
+   fence:()=>{steps.push('fence');return fenced.promise;},
+   root:{HDRLibraryForeground:foreground,HDRLibraryStopwatch:(name)=>events.push(name)},
+   fetch:async(_url,options)=>{steps.push(options.method);return {ok:true,json:async()=>({granted:true})};},
+   developRaw:async({beforeSubmit})=>{
+     await beforeSubmit();steps.push('first command');clock+=10;
+     foreground.receive({owner:'editor',version:1,active:true,until:Date.now()+1200});
+     await beforeSubmit();steps.push('second command');return {timings:{}};
+   }};
+ compileScheduled(context,fn);
+ const work=context.run({meta:{path:'photo.raw'},edges:[640],background:true,grant:'ram'},new AbortController().signal);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(steps,['POST','POST','first command','fence']);
+ fenced.resolve();await assert.rejects(work,error=>error.foregroundYield&&!error.gpuRetry&&!error.gpuUnavailable);
+ assert.equal(steps.at(-1),'DELETE');
+ assert.equal(context.gpuFailures.size,0);
+ assert.ok(!events.some(name=>/retry|failed|fallback/.test(name)));
+ foreground.receive({owner:'editor',version:2,active:false,until:Date.now()});
 });

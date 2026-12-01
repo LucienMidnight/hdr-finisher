@@ -518,9 +518,9 @@ class LibraryPictureCache:
             return dict(retainedBytes=self._native_source[1].nbytes if self._native_source else 0,
                 uploadBytes=len(self._native_upload[1]) if self._native_upload else 0, paused=self._native_paused)
 
-    def pause_native(self, paused):
+    def pause_native(self, paused, *, trim=True):
         self._native_paused = bool(paused)
-        if paused:
+        if paused and trim:
             self.trim_native(0)
 
     @audited("picture_cache_pixels")

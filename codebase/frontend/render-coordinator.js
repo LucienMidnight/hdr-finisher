@@ -58,6 +58,7 @@
       this.clearTimer = typeof options.clearTimer === "function"
         ? options.clearTimer
         : (handle) => window.clearTimeout(handle);
+      this.beginForeground = options.beginForeground;
       this.dispatch = typeof options.dispatch === "function" ? options.dispatch : null;
       this.present = typeof options.present === "function" ? options.present : null;
       this.canPanRefine = typeof options.canPanRefine === "function" ? options.canPanRefine : null;
@@ -473,6 +474,8 @@
       else this.metrics.backgroundDispatches += 1;
       entry.request.dispatchSerial = ++this.dispatchSerial;
 
+      const done = entry.priority === "foreground" && st.lane === this.activeLane && this.sessionId
+        ? this.beginForeground?.(entry.request) : null;
       let result = null;
       let error = null;
       try {
@@ -480,6 +483,7 @@
       } catch (caught) {
         error = caught;
       }
+      finally { done?.(); }
       this.recordMetric("dispatchMs", Math.max(0, this.now() - startedAt));
       if (st.inFlight !== entry) return;
       st.inFlight = null;

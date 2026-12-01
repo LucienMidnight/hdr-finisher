@@ -43,3 +43,23 @@ test('a late acknowledgement for the same session cannot acknowledge its newer i
   assert.equal(new URL(urls[0],'http://test').searchParams.get('job_id'),'first');
   assert.equal(new URL(urls[1],'http://test').searchParams.get('job_id'),'second');assert.equal(urls.length,2);
 });
+
+test('a saved grade replacing the displayed session releases the original import after presentation',async()=>{
+  const urls=[],messages=[];
+  const socket={readyState:1,send:message=>messages.push(JSON.parse(message))};
+  const opening=create({fetch:async url=>{urls.push(new URL(url,'http://test'));return {ok:true};},
+    current:id=>id==='displayed',socket:()=>socket});
+  const connected=opening.connect();socket.onmessage({data:JSON.stringify({owner:'renderer'})});
+  await connected;
+  opening.reset('import-job','imported');
+  opening.retire('old-display');
+  assert.deepEqual(messages,[]);
+  await opening.acknowledge('imported');
+  assert.equal(urls.length,0);
+  await opening.acknowledge('displayed');
+  assert.equal(urls.length,1);
+  assert.equal(urls[0].searchParams.get('session_id'),'imported');
+  assert.equal(urls[0].searchParams.get('job_id'),'import-job');
+  opening.retire('displayed');
+  assert.deepEqual(messages,[{type:'retire',session_id:'imported',job_id:'import-job'}]);
+});

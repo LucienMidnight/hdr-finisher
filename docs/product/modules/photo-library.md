@@ -1,3 +1,21 @@
+### December 1, 2026 — Grade foreground yielding (Batch 2, pending commit)
+
+Active Grade editing and its finishing picture get a short, renewable ticket
+in the existing Library scheduler. Background development, drawing, scans
+and settings upkeep stop starting new work at their next bounded checkpoint.
+Work already started keeps its memory reservation until it actually stops or
+the GPU finishes. Intentional yielding queues the work again without spending
+a retry or switching to the CPU. Completed previews and folder scan positions
+remain reusable.
+
+Returning to Library releases the ticket without waiting for the backend.
+The ticket also expires if the editor stops renewing it. Manual Pause,
+opening a photo in Grade, Proof and Export keep their separate holds. Grade's
+own saves and recovery writes continue. No memory allowance changes.
+
+When a saved grade replaces the import session during opening, the first
+visible picture releases that original import's separate hold.
+
 ### November 28, 2026: source too large for the configured GPU
 
 ## November 29: stored thumbnails follow the current rendition

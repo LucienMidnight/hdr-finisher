@@ -559,6 +559,32 @@ def test_lost_atomic_reservation_requeues_instead_of_entering_cpu_fallback(tmp_p
         assert "fallback" not in value
 
 
+def test_foreground_preempts_gpu_at_checkpoint_but_disconnect_waits_for_fence(tmp_path, monkeypatch):
+    from hdr_finisher.library_scheduler import scheduler, Job
+    app = _broker(tmp_path, monkeypatch)
+    job = Job(id="bounded-gpu", owner="library-window", path="photo", kind="source",
+        estimate=300, cls="now", sequence=1, asked=0, granted=1, gpu_bytes=600)
+    monkeypatch.setitem(scheduler.jobs, job.id, job)
+    activity = '/api/delivery/gpu/activity'
+    url = '/api/delivery/gpu/raw-budget/bounded'
+    data = {"grant":job.id,"bytes":400,"background":True}
+    with TestClient(app) as client:
+        assert client.post(activity, json={"bytes":100,"budget":1000}).json()["reserved"] == 600
+        assert client.post(url, json=data).json()["granted"]
+        scheduler.update_foreground("grade-gpu-test", 1, True)
+        try:
+            assert client.post(url, json=data).json()["foreground_yield"]
+            scheduler.disconnect(job.owner)
+            assert scheduler.jobs[job.id].finish_pending == "cancelled"
+            assert client.post(activity, json={"bytes":100,"budget":1000}).json()["reserved"] == 400
+            # DELETE is sent only after the renderer's queue fence and scratch cleanup.
+            assert client.delete(url).status_code == 200
+            assert job.id not in scheduler.jobs
+            assert client.post(activity, json={"bytes":100,"budget":1000}).json()["reserved"] == 0
+        finally:
+            scheduler.disconnect("grade-gpu-test")
+
+
 def test_selected_scene_transfers_atomic_gpu_ownership_and_yields(tmp_path, monkeypatch):
     import json, os
     from pathlib import Path

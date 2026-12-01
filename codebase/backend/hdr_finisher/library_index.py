@@ -215,6 +215,7 @@ class LibraryIndex:
         for start in range(0, len(photos), 32):
             batch = photos[start:start+32]
             if generation is not None: self._check(generation)
+            else: self.wait_for_foreground()
             with timed_lock(self.marks._lock, "index_scan"):
                 self.accept_read(epoch, generation)
                 db = self.marks._connect()
@@ -334,6 +335,12 @@ class LibraryIndex:
         photos.sort(key=lambda item: (item["name"].casefold(), item["path"].casefold()))
         return photos, missing
 
+    def wait_for_foreground(self):
+        from .library_scheduler import scheduler
+        while not scheduler.foreground_idle.wait(.05):
+            if self._stop.is_set():
+                raise CancelledError()
+
     def wait_for_grade(self):
         while self.worker.status()["paused"]:
             if self._stop.wait(.05):
@@ -389,7 +396,8 @@ class LibraryIndex:
             self._progress.update(progress)
 
     def _check(self, generation):
-        """Wait out a user pause; leave the pass when it is no longer wanted."""
+        """Wait out a pause; leave the pass when it is no longer wanted."""
+        from .library_scheduler import scheduler
         while True:
             if self._stop.is_set():
                 raise CancelledError()
@@ -397,6 +405,8 @@ class LibraryIndex:
                 if generation != self._generation:
                     raise _Restart()
                 paused = self._paused
+            if not scheduler.foreground_idle.wait(.05):
+                continue
             busy = self.worker is not None and self.worker.status().get("source_busy", False)
             if not paused and not busy and self.checks.running is None:
                 return

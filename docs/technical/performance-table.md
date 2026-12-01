@@ -1,3 +1,35 @@
+## December 1, 2026 — Grade foreground with Library work (MacBook Neo)
+
+Apple A18 Pro, 8 GB unified memory, 4,000,000,000-byte app ceiling,
+1408 × 794 points at 2× DPR, user app closed. One locked Electron run on
+`fcd39b59` plus the Batch 2 working diff. Fit view on `DSC00264.ARW`
+(42.4 MP), the November 29 heavy HDR global adjustments, a trusted Exposure drag, and
+eleven uncached 6 MP RGB scenes using the normal Library WebGPU path.
+One completed scene was present before the drag. These are baseline
+observations, not pass/fail timing limits.
+
+| Action | Observed |
+| --- | ---: |
+| First drag input → first changed picture | 37.5 ms |
+| First drag input → settled sharp picture | 1,203.1 ms |
+| Longest gap during the drag | 85.6 ms |
+| Ticket acquire → last Library GPU submission | −5.4 ms (before acquire) |
+| Library click → workflow change | 10.0 ms |
+| Library click → first visible tile | 174.2 ms |
+| Peak whole-app physical footprint (94 samples, 250 ms interval) | 2,174,774,384 bytes |
+
+The driver intercepted real WebGPU submissions. None occurred during the
+ticket. Two Library jobs yielded at a checkpoint, zero failure retries were
+spent, all 12 scenes were reusable, and 12 manually paused thumbnails
+completed on release. The foreground ticket was already clear when Library
+became active.
+
+The separate locked `denoise-zoomed-region.js` run on the same Mac and window
+passed at 100% on its 7968 × 5320 noisy TIFF. Only the visible source region
+was denoised, 61.6% of the view changed, bypass was exact, and the region
+matched the whole-frame reference to zero transport levels. After a
+straighten, Denoise used a region again.
+
 ## December 1, 2026 — Grade drag Batch 1 (MacBook Neo)
 
 Apple A18 Pro, 8 GB unified memory, 4 GB app ceiling, 1408 × 794 points at

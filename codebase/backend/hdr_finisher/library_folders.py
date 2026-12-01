@@ -165,7 +165,11 @@ def _walk_photos(root, warnings, cancellation):
         for handle,_ in stack: handle.close()
 
 
-def scan_page(token, root, cancelled=lambda:False, *, close=False, restart=False):
+def scan_page(token, root, cancelled=lambda:False, *, before_page=lambda:False, close=False, restart=False):
+    # A bounded page may finish, but a paused one does not own the lock.
+    # Cursor cleanup is always allowed, including during a Grade ticket.
+    if not close and before_page():
+        raise CancelledError()
     with _walk_lock:
         return _scan_page(token,root,cancelled,close=close,restart=restart)
 

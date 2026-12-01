@@ -185,13 +185,18 @@ def test_http_source_coalesces_before_decode_and_clear_blocks_publication(tmp_pa
     from hdr_finisher.media_browser import MediaBrowserStore
     from hdr_finisher.library_gpu_raw import unframe, frame
     from contextlib import asynccontextmanager
-    from hdr_finisher import library_source_jobs, library_grants
+    from hdr_finisher import library_source_jobs, library_grants, library_scheduler
     now=[0.0]
     monkeypatch.setattr(library_source_jobs,'monotonic',lambda:now[0])
+    scheduler = library_scheduler.Scheduler(expiry_timer=None)
+    monkeypatch.setattr(library_scheduler, 'scheduler', scheduler)
+    monkeypatch.setattr(library_grants, 'scheduler', scheduler)
+    real_grant = library_grants.backend_grant
     @asynccontextmanager
     async def grant(*args, **kwargs):
-        now[0]+=admission_wait
-        yield 'admitted'
+        async with real_grant(*args, **kwargs) as token:
+            now[0]+=admission_wait
+            yield token
     monkeypatch.setattr(library_grants,'backend_grant',grant)
     foreground=[]
     reading=[]
@@ -211,6 +216,7 @@ def test_http_source_coalesces_before_decode_and_clear_blocks_publication(tmp_pa
     try:
         a=client.post('/api/library/live-scene',json={'path':str(path),'edge':640,'gpu':True,'priority':80})
         assert a.status_code==200,a.text
+        assert not scheduler.jobs, "The response finished streaming and released its reservation"
         header,_=unframe(a.content);token=header['source_job']
         assert foreground[-1] == (token,True)
         assert reading == [(token,True),(token,False)]

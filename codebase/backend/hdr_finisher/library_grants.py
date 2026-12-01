@@ -112,9 +112,10 @@ async def backend_grant(path, kind="source", priority=10, token=None, cancelled=
         except BaseException:
             scheduler.finish(token, outcome="cancelled")
             raise
-    elif not scheduler.valid(token, str(path), kind):
-        raise HTTPException(409, "Library grant expired; request it again.")
-    held = scheduler.hold_decode(token)
+    with scheduler.lock:
+        if not own and not scheduler.valid(token, str(path), kind):
+            raise HTTPException(409, "Library grant expired; request it again.")
+        held = scheduler.hold_decode(token, all_kinds=True)
     outcome = "finished"
     try:
         yield token
@@ -156,6 +157,7 @@ def add_routes(router, marks):
         sender = asyncio.create_task(send())
         notify(dict(type="grade",name=scheduler.grade_name,bytes=scheduler.grade_bytes))
         notify(dict(type="grade-opening",active=scheduler.opening))
+        notify(scheduler.foreground_snapshot())
         try:
             while True:
                 command = await asyncio.wait_for(socket.receive_json(),timeout=15)
@@ -164,6 +166,8 @@ def add_routes(router, marks):
                 if action == "heartbeat":
                     scheduler.heartbeat(owner)
                     notify(dict(type="heartbeat"))
+                elif action == "grade-foreground":
+                    scheduler.update_foreground(owner, command.get("version"), command.get("active"))
                 elif action == "visibility":
                     if type(command.get("visible")) is not bool:
                         raise ValueError("Invalid window visibility")

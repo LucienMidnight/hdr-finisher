@@ -481,7 +481,9 @@ async function recalculateDenoise(lane = state.currentView, options = {}) {
     : gradeGrainAction(lane, options.operation || "prepare_grain"));
   let ready = false, failed = false;
   try {
-    ready = await recalculateDenoiseForView(lane, { ...options, action });
+    const prepare = () => recalculateDenoiseForView(lane, { ...options, action });
+    ready = lane === state.currentView && options.logAction !== false && window.HDRGradeForeground
+      ? await window.HDRGradeForeground.run(prepare) : await prepare();
     return ready;
   } catch (error) {
     failed = true;

@@ -19,11 +19,13 @@ def test_channel_queues_once_promotes_finishes_and_cleans_up_two_windows(tmp_pat
     with TestClient(app) as client,client.websocket_connect("/grants") as first:
         assert first.receive_json()["name"]=="scan.dng"
         assert first.receive_json()=={"type":"grade-opening", "active":False}
+        assert first.receive_json()=={"type":"grade-foreground", "tickets":[]}
         first.send_json(dict(type="ask",id="large",path=str(damaged),priority=10))
         assert first.receive_json()["reason"]=="paused for Grade"
         with client.websocket_connect("/grants") as second:
             second.receive_json()
             assert second.receive_json()=={"type":"grade-opening", "active":False}
+            assert second.receive_json()=={"type":"grade-foreground", "tickets":[]}
             second.send_json(dict(type="ask",id="small",path=str(small),priority=10))
             assert second.receive_json()["type"]=="granted"
             assert scheduler.jobs["small"].floor
@@ -57,6 +59,7 @@ def test_channel_reports_gpu_too_large_only_after_configured_budget_arrives(tmp_
     with TestClient(app) as client, client.websocket_connect('/grants') as window:
         assert window.receive_json()['type'] == 'grade'
         assert window.receive_json()['type'] == 'grade-opening'
+        assert window.receive_json() == {'type':'grade-foreground', 'tickets':[]}
         assert client.get('/api/delivery/gpu/permit').json()['budget'] == 512*1024**2
         window.send_json(dict(type='ask', id='gpu', path=path, gpu_bytes=2_109_988_864, gpu_unified=True))
         assert window.receive_json()['reason'] == 'system reserve'
