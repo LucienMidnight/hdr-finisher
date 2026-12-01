@@ -9279,3 +9279,71 @@ luminance error against CPU export was 13.457% and p99 OKLab error was 0.05120.
 The preview scope read 257.7 nits against 299.6334 nits of exported luminance.
 The export channel peak stayed at the requested 300 nits. The brush mask
 passed on both. This existing difference is separate from HSL coverage reuse.
+
+## December 1, 2026 — Mac Grade-to-Export HSL handoff
+
+MacBook Neo, A18 Pro, 8 GB, 1408×794, `f915151c` plus the Export handoff
+fix in this commit. Locked Electron, curated `IMG_0114.CR2`, original size,
+Ultra HDR JPEG, output finishing off. Neutral, Global HSL and Local hue-mask
+export plus full-size Proof finished in 6 min 54 s total. These are single
+qualification observations, not a speed comparison.
+
+| Settings | First GPU export | Forced CPU export |
+| --- | ---: | ---: |
+| Neutral | 6.28 s | 9.05 s |
+| Global HSL | 10.61 s | 41.27 s |
+| Local hue mask | 11.59 s | 28.33 s |
+
+Every export used the requested renderer. Finished GPU/CPU HDR and SDR
+agreement and same-renderer Proof bytes pass. Highest finished channel peak
+was 1000 nits and highest decoded peak was 979.1 nits. The Ultra HDR encoding
+fidelity checks remain report-only, not a failure of renderer agreement.
+
+## December 1, 2026 — Mac CPU Detail tile seam driver
+
+MacBook Neo, A18 Pro, 8 GB, 1408×794, `f915151c` plus the driver fix.
+The locked driver completed in 6.7 s with both local masks exercised at
+256 and 512 pixels per tile. A timed overlap between a deferred Grade redraw
+and a mask read reproduced the original mask-tile refusal with the old
+driver and passed with the new driver. No app rendering settings changed.
+
+## December 1, 2026 — Mac Highlight Compression starting recipe
+
+MacBook Neo, A18 Pro, 8 GB, app code at `f915151c`. Curated RAWs read-only,
+203 nits reference white, Denoise off, neutral creative settings except the
+listed exposure. Standalone timings are medians of seven warm 1024 px CPU
+grade renders after RAW development. Match used the production backend fit
+at its normal 384 px analysis size. Comparisons within 10% of CPU timings
+are not treated as gains.
+
+| RAW and exposure | Standalone SDR p99 / p99.9 luminance (% white), shipping → trial | Standalone SDR CPU (ms), shipping → trial | Match status, both |
+| --- | ---: | ---: | --- |
+| Sunset on ferry (`IMG_3129.CR2`), +1.5 EV | 46.6 / 73.0 → 62.0 / 76.7 | 92 → 40 | Needs review |
+| Fire dancers (`IMG_0790.CR2`), +1.5 EV | 84.7 / 85.0 → 100 / 100 | 103 → 79 | Matched |
+| Balanced Rock (`IMG_0114.CR2`), 0 EV | 69.1 / 74.1 → 73.3 / 79.0 | 93 → 50 | Matched |
+
+Here shipping means HDR bypassed and generated SDR Peak Fit / Smooth color
+rolloff / 50%, and trial means the same HDR bypass with SDR Peak Fit /
+Preserve color / 40%. Standalone HDR was unchanged. The Match fit picked
+Soft Ceiling and Start 82.5%, 80% and 85%, respectively, for both variants.
+P95 Match luma and OKLab errors were unchanged within each pair. The
+single CPU Match observations were 1.55–2.86 s, not a Match speed comparison.
+
+On the same Mac in locked Electron (1408×794), the real Match button used
+155 GPU candidates and final CPU certification for each of the two bright
+photos and each variant. The fitted SDR recipes were byte-identical within
+each pair. Alternating which variant ran first, button-to-settled-picture
+time was 2.69 → 2.63 s for the ferry and 2.73 → 2.74 s for the fire dancers.
+These single pairs show no meaningful Match speed difference.
+
+As a separate stress test, enabled HDR Peak Fit at 400/1000 nits with the two
+colour modes. The 5299 and 5164 nit uncapped channel peaks both reached,
+without exceeding, 1000 nits with either colour mode. On the sunset,
+p99.9 HDR luminance was 887 nits with Smooth color rolloff and 795 nits with
+Preserve color. Median chromaticity movement among coloured pixels in the
+brightest 2% fell from 17.2 to 5.5 points on the sunset and from 11.8 to 5.9
+on the fire photo. This is distance between normalized RGB ratios times 100,
+not a perceptual threshold. Standalone SDR movement changed from 21.3 to 21.5,
+16.8 to 19.4 and 10.1 to 6.0, respectively. HDR CPU render cost was about
+1 ms bypassed, 49–88 ms enabled with Smooth color rolloff and 23–39 ms
+enabled with Preserve color. These are proxy render costs, not UI latencies.

@@ -19,6 +19,24 @@ Peak Fit is the normal mastering control when the user needs a defined endpoint.
 
 The HDR Highlight Compression section starts bypassed for a new grade, with **Peak Fit** and **Smooth color rolloff** already selected. Generated SDR starts enabled with the same defaults, replacing the former Base Rendition tone-mapper choice and Highlight Recovery slider. An imported authored SDR base starts bypassed so its existing rendition is unchanged. The serialized mode `off` remains readable only for API and v4-project compatibility; saved projects using it migrate to a bypassed Peak Fit section.
 
+The November 29 handover recorded **Peak Fit / Preserve color / 40% Start**
+as a trial, not an approved default or a diagnosed Match fix. Start is a
+percentage in SDR. In HDR the corresponding control is 400 nits at the
+default 1000-nit target, and the section still starts bypassed.
+
+The December 1 trial on three curated RAWs kept whole-picture Match's HDR
+target unchanged when only testing the starting SDR recipe. Each pair
+produced the same fitted SDR settings and quality status. Turning HDR
+compression on separately did reshape its bright regions and could change
+Match's chosen Start, but did not improve any status. The proposed SDR
+default was quicker on the CPU proxy and made the upper tones brighter. In
+the fire-dancer photo, 1.50% of the picture reached at least 99% linear SDR
+white (0% with Smooth color rolloff / 50% Start). Preserve color reduced
+chromaticity movement in compressed HDR on both bright examples, but the
+standalone SDR colour result varied with the photo. Keep the shipping
+defaults and evaluate the trial as an optional SDR look, not a Match repair.
+See the [Mac measurements](performance-table.md#december-1-2026--mac-highlight-compression-starting-recipe).
+
 ## Units and reference white
 
 ### Minimum deliverable Peak (November 16, 2026)
