@@ -10,10 +10,83 @@
 
 ## December 1, 2026 — Grade pans immediately
 
-Steve removed the pan hold. On heavy grades, the picture follows the pan
-without freezing or snapping back. Newly exposed areas may briefly show the
-prior edit while the visible tiles refine. Fit and custom zoom still wait
-for a matching whole picture when needed. Panning supersedes a waiting zoom.
+Steve removed the 200 ms pan hold from November 30 (`6546554f`). On heavy
+grades, the picture follows the pan without freezing or snapping back.
+Newly exposed areas may briefly show the prior edit while the visible tiles
+refine. Fit and zooms that show the whole photo still wait for a matching
+picture when needed. Panning supersedes a waiting zoom.
+
+## November 30: HSL scratch follows the active view
+
+The renderer only keeps the current Grade picture's Global HSL working set.
+Returning to Fit replaces zoom scratch, rather than adding another residency.
+Parked and released canvases no longer retain selection data. Same-size edits
+can reuse the active allocation, including Direct selection results when its
+inputs are unchanged. Idle scratch can be rebuilt after graphics or app
+memory pressure. An encoder keeps an exclusive lease until it submits or
+stops, and detaching the textures stays charged until the GPU is done.
+The Direct and Tiled estimates now include the coarse grids as well.
+
+## November 30: visible Grade detail and Perspective Apply
+
+Keep the mounted photo navigable while Perspective Apply prepares the exact
+Denoise result. The retained draft is pending, never a completed Apply.
+Clean Grain Fit reductions can resume completed strips after a zoom only
+for the same source, geometry, controls and edit. Their partial textures
+count against the existing cache allowance and cannot be displayed.
+
+The viewer reports Ready only when the mounted Grade picture has the
+requested detail across the visible area. A hidden sharp patch, a stale
+grade or a pan onto unrefined tiles cannot borrow Ready from an accepted
+render. Idle recovery asks for missing detail without toggling a control.
+See the performance table for the same-Mac replay and the Fit time still open.
+
+HSL's guided selection and spatial Feather now share neighbouring samples
+inside each GPU workgroup instead of rereading them for every pixel. Feather
+uses the same Gaussian reach and normalized coefficients, computes its
+kernel once per dispatch, and skips Grow/Shrink and inactive lanes when it
+can. There is no new rendering approximation or retained selection texture.
+Exact 74–100% drag frames now arrive on the minimum Mac with the heavy test
+grade. The under-three-second settle target remains open because the same
+selection is still built separately for every Clarity chunk and output tile.
+
+## November 30: panning while the picture behind catches up (superseded December 1)
+
+After an edit at 70% and above, a pan can expose an area that still shows the
+previous edit. Steve initially chose a short freeze rather than show the two
+edits together, and to make the modules faster first, since that is the cause.
+This held a pan for at most 200 ms once per edit. Steve removed the hold on
+December 1. Pans no longer wait for the previous edit to be replaced.
+
+## November 30: Peak Fit measures the denoised picture
+
+Peak Fit's preview anchor comes from native patches of the brightest areas.
+With Denoise and Detail both on, the patches' margins exceeded the fixed
+measurement budget, nothing was measured and the too-high source-peak guess
+darkened the preview's highlights. The brightest patches that fit the same
+budget are now measured. Grain is applied in those patches from any view size;
+before, a measurement made at Fit read the photo without Denoise. Simple
+(Standard) Denoise still measures without Denoise from a Fit view, because its
+noise model belongs to one size.
+
+## November 30: middle zooms prepared with Fit
+
+Clean Grain's cost is cleaning the whole native photo; reducing it to a
+display size is nearly free. The Fit pass therefore also fills the middle-zoom
+sizes (25%, 35% and 45% on the minimum Mac), prioritized by the real zoom
+policy at 35%, 45% and 68% first on the same canonical `nativeEdge / 2^(step/2)`
+step table, inside the existing Denoise share of the graphics budget. Unpinned
+native tiles left from an earlier 100% view yield to Fit's middle zooms so
+combined caches stay within the Denoise share, just as a 70%+ view can drop
+middle zooms when it needs native tiles. An interrupted Fit resumes without
+them. The reduced cache holds up to five sizes instead of three; its byte limit
+is unchanged. Strips now stay inside one row of reconstruction tiles. Measured
+pictures match a level built by its own zoom within 1 of 255.
+
+Straightened and Perspective source tiles no longer rescan the photo's range
+each time, and the reduced-level overshoot bound is computed once per tile.
+The whole-frame working textures behind a peak measurement's Clarity map are
+released as soon as the map is copied.
 
 ## November 26: frontend review validation
 
@@ -483,6 +556,11 @@ after a two-minute wait and has a six-minute attempt cap of its own.
    arrives; a viewport tile alone cannot supply it. The CPU Micro Grain
    viewport now grades Scan Sharpening's three-pixel reach around the
    visible region and trims it, so its edges match the whole frame.
+8. Peak Fit from a Fit view still measures without Denoise for Simple (Standard)
+   and Micro Grain. The native noise model is already warmed at Fit and could
+   be kept for Simple (Neon review, November 30).
+9. A 70%+ view drops all three middle zooms on the minimum Mac; returning
+   takes 5-7 s. 80-100% drags are 1.0-1.7 pictures/s with the heavy grade.
 
 ## 6. Detail and history
 

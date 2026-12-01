@@ -109,6 +109,8 @@ class LibraryWorker:
                         return
                     self._ready.clear()
                     self._recovering = True
+                    self._flush_tile_hold_log(time.monotonic(), force=True)
+                    self._tile_hold_starts.clear()
                     active = list(self._active)
                     process = self._process
                     self._connection = None
@@ -284,22 +286,25 @@ class LibraryWorker:
                 cache.pause_native(bool(self._paused))
             self._send({"command": "pause", "paused": bool(self._paused)})
 
+    def _flush_tile_hold_log(self, now, *, force=False):
+        sample = self._tile_hold_sample
+        if sample and (force or now - sample["since"] >= 10):
+            self._tile_hold_sample = None
+            log("helper_tile_hold_summary", count=sample["count"], max_hold_ms=sample["max_ms"],
+                interval_seconds=round(now - sample["since"], 2))
+
     def _log_hold(self, owner, paused, action, gate_changed):
         # Source chunks often borrow an already-held gate. Preserve actual gate
         # changes and long holds; the individual fast nested chunks add no wait.
         now = time.monotonic()
-        sample = self._tile_hold_sample
-        if sample and now - sample["since"] >= 10:
-            self._tile_hold_sample = None
-            log("helper_tile_hold_summary", count=sample["count"], max_hold_ms=sample["max_ms"],
-                interval_seconds=round(now - sample["since"], 2))
+        self._flush_tile_hold_log(now)
         if not self._full_hold_log and owner.startswith("GET /api/session/") and "/source-tile/" in owner:
             if paused:
                 self._tile_hold_starts[owner] = now
             else:
-                started = self._tile_hold_starts.pop(owner, now)
-                held_ms = round((now - started) * 1000)
-                if not gate_changed:
+                started = self._tile_hold_starts.pop(owner, None)
+                if not gate_changed and started is not None:
+                    held_ms = round((now - started) * 1000)
                     if held_ms >= 100:
                         log("helper_hold", owner=owner, action=action, acquired=False, hold_ms=held_ms, owners=sorted(self._paused))
                     else:
@@ -553,6 +558,8 @@ class LibraryWorker:
         with self._lock:
             if self._closed:
                 return
+            self._flush_tile_hold_log(time.monotonic(), force=True)
+            self._tile_hold_starts.clear()
             self._send({"command": "stop"})
             log("helper_stop", pending=len(self._pending), action="app closing; pending requests cancelled")
             self._closed = True

@@ -38,6 +38,77 @@ Library GPU vs Grade CPU parity (`tests/library-gpu-raw.js` under `gpu-run-lock.
 - `2025_0730_1331_3.arw` (42 MP, Lensfun D+T): GPU `389 ms`, SDR ΔE 2000 mean `0.0077` / p99.9 `0.0464`, HDR ΔE ITP mean `0.0357` / p99.9 `0.4293`.
 - `A7R00619.ARW` (42 MP, Lensfun D+T+V): GPU `472 ms`, SDR ΔE 2000 mean `0.0248` / p99.9 `0.3242`, HDR ΔE ITP mean `0.0540` / p99.9 `0.5876`.
 
+## November 30, 2026 — First Clean Grain zoom and preview peak (MacBook Neo)
+
+A18 Pro, 8 GB, 1408 × 794, GPU lock, 4 GB ceiling, single runs. 42 MP DSC05622 copy
+with the saved grade (Clean Grain, Film, Clarity, Sharpen); wait is action to exact Ready.
+
+| Action | Before (`ffc954e4`) | After |
+| --- | --- | --- |
+| First 35% / 45% zoom, no Perspective | 7.0 / 7.0 s | 1.4 / 1.6 s |
+| First 35% zoom, Perspective -30 | 13.9 s | 1.9 s |
+| First 45% zoom, Perspective -30 | 12.3 s (part-fixed) to 18.5 s (long session) | 3.0 s |
+| First 35% zoom when its level was dropped for a 74% view | - | 5.4 s |
+| Fit Grain preparation, no Perspective | 5.2 s without the zoom levels | 5.6 s with them |
+| Overshoot bound, 2817 px Perspective level | 3.76 s | 0.15 s |
+| Perspective source tile, fixed cost each | about 90 ms | under 1 ms |
+| Graphics memory held at Fit after the peak measurement | 694 MB | 584 MB (both with the zoom levels) |
+
+`grade-heavy-zoom.js`, `DSC00264.ARW`, heavy grade, before → after: 30% 9.9 → 1.2 s; 45%
+11.2 → 2.0 s; 80% 4.8 → 4.2 s; drags equal or faster (80% 1.0, 100% 1.7 pictures/s);
+late 30% / 45% steps 8.1 / 8.8 → 6.6 / 6.7 s; pan mismatch 6 pictures → 0.
+
+After the Neon review fixes (one Peak Fit measurement shared by Fit and every zoom): first
+74% zoom 4.1 → 2.4 s and graphics memory 694 → 495 MB at Fit in the heavy grade; other rows
+within run-to-run noise. Back to 35% after 74% is 5.0 s.
+
+After the Film black noise guard and Fit prewarm priority / native-tile trimming fixes (`7faafcc5`,
+Sol 6.2 High review): 68% zoom after a geometry change (`perspective_horizontal` −30 → 0) with
+HSL Blue Feather 64 on, after visiting 100%, dropped from 6.2 s (8.5 s before trimming unpinned
+100% tiles) to 3.3 s (35% 2.1 s, 45% 0.8 s, `denoiseTileMB` 0 at Fit, app 2.46 GB / 4 GB).
+`grade-heavy-zoom.js` passed with 0 lone/blank/stale frames: 30% 1.3 s, 45% 2.3 s, 100% 2.3 s,
+peak app memory 3.21 GB / 4 GB.
+
+Preview against export, 100% HDR centre, p99 luminance: 13.4% → 1.2% (no Perspective),
+13.5% → 1.2% (Perspective). Single stray pixels (28–36%) are unchanged and also present
+with Highlight Compression off.
+
+## November 30, 2026 — Exact HSL Feather and guided-filter speed
+
+MacBook Neo, A18 Pro, 8 GB, 1408 × 794, disposable Electron under the
+GPU lock. Same 42 MP test copy with Clean Grain, Film Look, Clarity 42 and
+Sharpen 164/radius 2.65, blue HSL Feather 64, Show selection off. Before is
+`80831b9b`; after is this workgroup change. Some after samples overlapped
+the fast-check suite, so these are observed ranges, not a hard speed limit.
+
+| Action | Before | After |
+| --- | --- | --- |
+| 74% Luminance edits | 14.42–21.22 s (two edits) | 5.55–8.28 s (two edits) |
+| 74% drag | No picture while dragging in the original session | First exact native picture at 3.82 and 3.99 s in two 6.4 s drags; latest edit settles 6.48–7.02 s after release |
+| 100% drag | No picture while dragging in the original session | First exact native picture at 2.16 and 2.19 s; two frames per drag; release settles in 3.11–3.24 s |
+| Fit drag | About 120 ms per picture | About 110–125 ms per picture over two runs on the same grade |
+| 35% Exposure | 1.29–1.68 s in the memory-fix replay | 0.87–0.99 s (three edits), with no refusal |
+
+A comparable 74% Luminance edit still processes 71.2 million selection
+pixels in 36 foreground tiles and 28 Clarity chunks. Longer samples can
+include another viewport pass. The time saved here is less work per
+pixel, not fewer tiles, sample quality or new retained coverage. Sharing
+selection across tiles and Clarity chunks is the remaining opportunity.
+
+## November 30, 2026 — HSL scratch lifetime and zoom replay
+
+MacBook Neo, A18 Pro, 8 GB, 1408 × 794, shared GPU lock, disposable
+Electron session. Private 42 MP Sony copy with HSL blue Feather 64, Detail,
+Film Look and Clean Grain. Base `bb7c1581` session handoff versus this
+HSL lifetime change. Two Fit/35/45/61/74/100/74/35/Fit traversals. These
+are app-reported texture bytes, not the whole process or driver overhead.
+
+| Action | Before | After |
+| --- | --- | --- |
+| HSL scratch across zoom replay | 714 MB after one earlier traversal | 59–97 MB at newly rendered zoom levels, 124 MB at Fit in both rounds. One working set at each sample. |
+| Exposure edit at 35%, HSL already on | Refused in Steve's longer session | All four accepted (1.29–1.68 s to an accepted presentation). |
+| Cold 74% zoom with the saved stack | Not remeasured for this change | 21.98 / 25.93 s to acceptance. Some other steps reused an accepted level; not a claim of speed improvement. |
+
 ## November 29, 2026 — Simple Denoise warm native bypass
 
 MacBook Neo, A18 Pro, 8 GB, 1408 × 794, shared GPU lock, lens correction off.
@@ -1068,6 +1139,27 @@ Proof identity passed. A 42.4 MP RAW exported to CPU JPEG Ultra HDR at
 native size and 4000 px with export and Proof byte-identical, peaking at
 3.16 GB across backend and encoder helpers (4 GB limit). No speed
 comparison.
+
+## November 29, 2026 — Clean Grain frame-phase trial (I9, not shipped)
+
+MacBook Neo, Apple Metal 3 hardware, 1408 × 794 Electron window and shared
+GPU lock. Synthetic 1025 × 1019 float32 frame. Nine alternating, warmed
+512 × 512 legacy tile reconstructions at the same unaligned origin compare
+the current shader at `cb44ee20` against a frame-anchored 16-pixel prototype.
+The numbers include command encoding and the GPU completion fence, not the
+full interaction.
+
+| Action | Current | Frame-phase prototype |
+| --- | --- | --- |
+| Reconstruct one 512 × 512 Clean Grain tile | 25.0 ms (21.7–27.0) | 23.8 ms (21.8–25.1) |
+
+The prototype was dropped on exactness, not speed. A native packed core
+followed by the production blend and the Direct unpacked output still
+differed at the top edge (2 of 13,568 32-bit words) and interior (4 of
+33,792), with no difference at the left edge (0 of 13,568). Both shaders
+differed at the same words. Like-for-like packed and unpacked comparisons
+were exact independently. The native colour delta is rounded to half
+precision before blending, while Direct uses the unrounded delta.
 
 ## November 24, 2026 — Clean Grain zoom and Fit on the Windows PC
 
@@ -8813,3 +8905,170 @@ write transaction instead of two in that case. A stalled-commit test confirms
 that the remaining durability wait is still present. A simulated slow
 Library settings read no longer blocks the next Grade edit. No comparable
 app-session timing was run, so there is no after figure for the 47.86 s stall.
+
+## November 29: heavy grade zooms and drags (MacBook Neo, Mac baseline)
+
+`tests/performance/grade-heavy-zoom.js`, `DSC00264.ARW` (42 MP) with the owner's
+`heavy-grade.json` (Clean Grain, Portra, print, halation, Pro-Mist, Grain,
+Detail), 1408x794 window, 4 GB app ceiling, single runs. Pictures are the ones
+visible, not accepted renders. "Before" is commit `8350b9d3` (review fixes only).
+
+| Action | Before | After |
+| --- | --- | --- |
+| Fit drag | 22 pictures/s | 22-25 |
+| 30% first sharp / drag | 8.7-10.3 s / 4.5 | 8.0 s / 5 |
+| 45% first sharp / drag | 10.1 s / 2.5 | 8.9-9.0 s / 2.7 |
+| 60% | mostly never sharp (capacity refused, Fit enlarged) | uses the 45% level: instant after 45% / 3.7 |
+| 80% first sharp | 12.3-15.5 s | 3.9-4.5 s |
+| 80% drag / release to settled | 0 / 11-13 s | 1.0 / under 0.3 s |
+| 100% drag (after 80%) / settled | 0-0.3 / 7-8 s | 1.7 / under 0.1 s |
+| Stale, lone-patch or blank frames | 0 | 0 |
+
+Middle zooms reduce the whole native photo once per level (about 8 s). Trial,
+not shipped: 1024 px tiles at 100% gave 2.0-2.3 pictures/s for 131 MB more.
+
+## November 30: heavy Grade modules at 100% (MacBook Neo, Mac baseline)
+
+`grade-module-impact.js --photo large --zoom 100 --samples 2 --warmup 1` at `97edf14d`,
+50 MP `DSC00636.ARW`, 1408x794, each module in its own app launch. Graphics memory is
+the WebGPU allocator's; the module alone, Denoise off.
+
+| Module | Own drag, first / settle | Exposure drag with it on | Graphics memory |
+| --- | --- | --- | --- |
+| None | - | 36 / 16 ms | 183 MB after Denoise |
+| HSL | 380 / 400-770 ms | 377 / 755 ms | 389 MB (723-838 MB with Denoise) |
+| Detail | 410-430 / 110 ms | 495 / 157 ms | 260-277 MB (470-651 MB with Denoise) |
+| Film | 120-140 / 120-550 ms | 152 / 353 ms | 177 MB (414-573 MB with Denoise) |
+| Clean Grain amount | 291 / 631 ms | 50 / 24 ms | 609 MB during the drag |
+| Micro Grain (CPU: lens correction on) | settles 3.3 s | - | backend 1.0-1.2 GB, app 2.7 GB |
+| Straighten | 1,051 / 769 ms | 49 / 53 ms | graphics process 1.5 GB, app 1.67 to 2.35 GB |
+| Highlight Compression | 43 / 92 ms | 42 / 365 ms | small |
+| Local | 88 / 81 ms | 40 / 64 ms | 150 MB |
+
+First Denoise on at 100%: 2.0-2.2 s plain, 2.9-3.3 s with Detail, HSL or Film, 7.1 s with
+Geometry. 36 Exposure drags at Fit without test tooling: page process 140 to 236 MB,
+flat after the second round, 111 MB after a minute idle. No leak; the page-process
+figures in the audits include the test tool and only their differences are usable.
+
+
+## November 30: Grade navigation during whole-picture rebuild (MacBook Neo)
+
+Steve’s session, 42 MP RAW, Clean Grain on, HSL off, 1408 × 794, 4 GB ceiling,
+Nov 29 code (base `bb7c1581f`). At 35–335% the Fit underlayer fallback ran at
+1582 px and occupied 5.0–7.6 s before the next magnified view could draw.
+Uncovered pans sometimes ended after 2.5 s without a tile request. Navigation
+now interrupts a held Fit request and draws the magnified viewport first.
+The regression checks dispatch while Fit is still unresolved, with no
+wall-clock tolerance, and verifies the old Fit cannot replay.
+
+Same Mac, separate locked Electron launches, copied 42 MP RAW, Clean Grain
+and Detail on, HSL off, 1408 × 794 points, 4 GB app ceiling, 1282 px Fit.
+Paired scripted replay, `bb7c1581` versus `6dee040a` plus the coverage fix
+below. These are one run each, not a stable throughput baseline. The script
+made the same zoom changes while the corrected Fit was preparing. It sampled
+the mounted layout after each action, including an 85 ms observation delay.
+
+| Check | Before | After |
+| --- | --- | --- |
+| 100% while Perspective Apply waited for calibration | Layout stayed at Fit (664 px wide) | 3805 px by the 165 ms sample; Fit returned to 664 px by the 127 ms sample |
+| Zoom-in, 100%, wheel and slider during the interrupted rebuild sequence | Layout stayed at 664 px until the sharp draw | Layout changed by the 137–185 ms samples; navigator and direct scrolling moved the picture too |
+| Perspective Apply to first exact magnified picture | 10.35 s | 9.60 s |
+| Pan outside the mounted patch | No exact patch at the next reported Ready after a 14.36 s hold | Rendering started within the 88 ms sample, exact coverage in 0.41 s |
+| Perspective Apply to exact Fit after the scripted navigation | 24.98 s | 18.58 s, including user-script time between actions |
+| Detail drags followed by 154%, 164%, 212% and pan, three rounds | Two Ready frames over the 1282 px base at 186–212% | Zero false Ready frames, all three rounds ended with visible 7968 px coverage |
+
+Calibration for the transformed source was 7.17 / 6.35 s versus 1.97 /
+1.21 s before Perspective. Calibration and reduction asked for different
+warped rectangles (no matching payload requests in the trace). The backend
+already warps only each requested output window, so neither an exact-request
+cache nor moving Denoise to the unwarped source was appropriate. After a 1.21 s
+interrupted Fit reduction the replay resumed at the second strip; the
+remaining reduction took 8.40 s. This run reached the ~10 s goal for the
+first sharp magnified view, not for the full Fit rebuild. The Detail replay
+proves the false Ready state, not that it would stay stuck until toggled.
+
+## November 30: Magnified Global HSL coverage reuse on MacBook Neo
+
+42 MP private RAW copy, blue Feather 64 plus active Green, Clarity 42,
+Sharpen 164, Film and Clean Grain, 1408 × 794 points, 4 GB app ceiling.
+Three Luminance changes per view in a real app. Baseline `5e5d2742`; retained
+coverage `8d9363db`. These timings include request and
+viewer settle, not just GPU dispatch. Fit uses the same direct path.
+Compare Fit medians within 15% for this replay because it includes
+IPC and animation-frame variation.
+
+| View / action | Before | After | Conditions |
+| --- | ---: | ---: | --- |
+| Fit Luminance settles | 152–239 ms | 83–274 ms | Medians 195 and 191 ms; Fit allocation unchanged |
+| 74% Luminance settles | 4.47–6.54 s | 1.90–2.54 s | 36 foreground tiles, 28 Clarity chunks and zero Denoise resolves on all six edits |
+| 100% Luminance settles | 2.81–2.84 s | 1.17–2.30 s | 21 foreground tiles, 18 Clarity chunks; one coverage eviction and rebuild |
+| First zoom from Fit to 74% | 9.10 s | 8.19 s | One observation each; includes rebuilding 66 native Denoise cores |
+
+At 74% the cold build processed 29.35 million selection pixels and retained
+108.3 MB of exact two-channel coverage. Warm Luminance edits processed zero
+selection pixels. Clarity still fills its reduced brightness map after
+Luminance changes the source that map measures. These results are not a
+claim that a cold view or a magnified drag meets the feedback target.
+
+Follow-up `a50b3ca4` on the same MacBook Neo and saved grade. Preview targets
+with retained coverage and forced per-tile selection matched byte for byte
+in all ten same-view comparisons (368.4 MB of `rgba16float` pixels). At both
+74% and 100% the cases covered two active channels with different Feather,
+Feather 64 and 0, Grow and Shrink, Uniformity, pan, and changes to Exposure,
+Detail and Film. Zeroing Blue while Green remained active reused the warm
+coverage in both views and still matched the per-tile picture exactly.
+
+An earlier stress replay of foreground and forced per-tile transitions
+reached 268.0 MB of HSL allocations when old scratch was still retiring.
+The follow-up counts both live and retiring HSL allocations and waits for
+scratch from the old foreground view. Its two zoom rounds (Fit, 35%, 61%,
+74%, 100%, 74%, 35%, Fit) peaked at 151.6 MB of tracked HSL allocations,
+including queued retirement, with 35.4 MB resident at both round ends.
+Cold native requests that did not qualify for retained coverage drew per
+tile. These are GPU resource-accounting figures, not process footprint.
+
+### Paired held-slider replay
+
+Same MacBook Neo, 1408 × 794-point window and saved 42 MP Grade as above.
+Two drags per control and view on `5e5d2742` and `a50b3ca4`, with the same
+values in both runs. The scripted drag holds for the first exact picture,
+then sends three more inputs 90 ms apart. First picture and interval are
+measured while the slider is held, after the GPU finishes each picture.
+Settle is the time from release to the current exact picture and viewer Ready.
+All ranges below are milliseconds, baseline → follow-up.
+
+| View / drag | First exact picture | Interval to second exact picture | Release to Ready |
+| --- | ---: | ---: | ---: |
+| Fit / Luminance | 132–152 → 113–169 | 126–436 → 171–249 | 7–8 → 10 |
+| Fit / Saturation | 110–147 → 169–179 | 108–194 → 118–170 | 2–5 → 4–21 |
+| Fit / Exposure | 100–109 → 95–127 | 100–103 → 103–107 | 4–5 → 4 |
+| 74% / Luminance | 1,678–3,040 → 309–460 | 2,808–2,905 → 451–537 | 2,780–2,782 → 421–458 |
+| 74% / Saturation | 1,851–2,793 → 465–488 | 2,809–2,816 → 513–531 | 2,796–2,859 → 395–463 |
+| 74% / Exposure | 2,096–2,883 → 487–1,523 | 2,814–2,828 → 1,516–1,530 | 2,819–2,882 → 1,420–1,421 |
+| 100% / Luminance | 1,241–1,874 → 265–318 | 1,703–1,742 → 291–309 | 1,676–1,689 → 240–297 |
+| 100% / Saturation | 1,070–1,780 → 277–287 | 1,719–1,721 → 295–296 | 1,698–1,702 → 236–247 |
+| 100% / Exposure | 1,338–1,778 → 287–1,059 | 1,692–1,756 → 938–1,063 | 1,691–1,696 → 913–919 |
+
+Magnified Luminance and Saturation both reused coverage and ran zero HSL
+selection pixels on the last picture in each drag. Exposure changes the
+input to HSL, so it still rebuilds coverage. Fit stayed on Direct. The two
+Fit Saturation first pictures were slower in the follow-up sample, so the
+replay does not establish a Fit improvement.
+
+A separate two-edit, 74% Luminance settle ablation (normal full settle,
+not a held slider) took 1.851–1.859 s with Clarity and Film, 1.718–1.721 s
+with Clarity off, and 0.822–0.831 s with both off. The same 36 foreground
+tiles drew throughout, with zero Denoise resolves and zero HSL selection
+pixels. Removing Clarity saved about 0.13 s in this grade. Removing Film
+next saved about 0.89–0.90 s. Those are whole-wait differences, not isolated
+GPU kernel timings. No downstream stage was changed.
+
+The HSL integration, selection delivery and hue-mask delivery fixtures passed
+their finished-renderer limits, Proof checks and delivery ceiling. Separately,
+the enforced 100% HDR centre preview-versus-export driver on this saved grade
+failed tone and editing peak both before and after. The 1,758,224 preview
+pixels were byte-identical between `5e5d2742` and `a50b3ca4`. On both, p99
+luminance error against CPU export was 13.457% and p99 OKLab error was 0.05120.
+The preview scope read 257.7 nits against 299.6334 nits of exported luminance.
+The export channel peak stayed at the requested 300 nits. The brush mask
+passed on both. This existing difference is separate from HSL coverage reuse.

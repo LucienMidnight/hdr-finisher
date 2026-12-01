@@ -4,8 +4,12 @@ function normalizedPreviewResolution(value = state.previewResolution) {
 }
 
 function previewResolutionLabel(value = state.previewResolution) {
-  if (value === "display") return state.zoomMode === "custom" && state.zoomPercent >= 100
-    ? "Native region exact" : "Display exact";
+  if (value === "display") {
+    if (state.zoomMode !== "custom") return "Display exact";
+    if (state.zoomPercent >= 100) return "Native region exact";
+    return cleanGrainZoomPolicy(state.currentView) === "reduced" && requiredProcessingLongEdge() < Math.floor(displayedLongEdge())
+      ? "Reduced to fit memory" : "Display exact";
+  }
   if (value === "native-region") return "Native region";
   const normalized = normalizedPreviewResolution(value);
   if (normalized === "full") return "Full";
@@ -31,7 +35,7 @@ function gradeFitProcessingEdge() {
     crop?.width, crop?.height, dpr, Math.round((window.innerWidth || 0) / 128),
     Math.round((window.innerHeight || 0) / 128)].join(":");
   if (state.gradeFitSize?.key === key) return state.gradeFitSize.edge;
-  const measured = displayedLongEdge("fit");
+  const measured = displayedLongEdge("fit", "single");
   const edge = Math.round(Math.max(256, Math.min(previewTargetLongEdge("full"), measured)));
   if (source && measured > 0 && state.activeWorkflow === "grade") state.gradeFitSize = { key, edge };
   return edge;
@@ -47,7 +51,8 @@ function requiredProcessingLongEdge() {
       || state.zoomPercent < 100 && state.zoomPercent <= (state.fitZoomPercent || 0) + 0.001);
     const edge = gradeFit ? gradeFitProcessingEdge()
       : state.zoomMode !== "custom" ? displayedLongEdge()
-      : state.zoomPercent >= 100 ? nativeEdge : steppedProcessingLongEdge(nativeEdge, displayedLongEdge());
+      : state.zoomPercent >= 100 ? nativeEdge
+      : reducedGrainZoomEdge(nativeEdge, steppedProcessingLongEdge(nativeEdge, displayedLongEdge()));
     return Math.round(Math.max(256, Math.min(nativeEdge, edge)));
   }
   return state.zoomMode === "custom" && state.zoomPercent >= 100
@@ -75,6 +80,68 @@ function steppedProcessingLongEdge(nativeEdge, displayedEdge) {
     edge = next;
   }
   return edge;
+}
+
+/**
+ * The largest middle-zoom Clean Grain level a small machine can keep. A level
+ * that cannot stay resident would be reduced from the native photo again for
+ * every picture, or refused, leaving Fit's pixels enlarged. The limit is fixed
+ * for the machine's budget so the size never changes while working.
+ */
+function reducedGrainZoomEdge(nativeEdge, edge, {
+  forceReduced = false,
+  budget = state.gpuPreview?.configuredGpuBudgetBytes?.(),
+  fit = gradeFitProcessingEdge(),
+} = {}) {
+  if (!(budget > 0) || (!forceReduced && (state.zoomMode !== "custom" || cleanGrainZoomPolicy(state.currentView) !== "reduced"))) return edge;
+  if (grainZoomEdgeFits(edge, nativeEdge, budget) || edge <= fit) return edge;
+  // Walk the same nativeEdge / 2^(step/2) table as steppedProcessingLongEdge and
+  // grainZoomLevels so prewarmed cache keys never miss by a rounding pixel.
+  for (let step = 1; step <= 16; step += 1) {
+    const candidate = Math.round(nativeEdge / 2 ** (step / 2));
+    if (candidate >= edge) continue;
+    if (candidate < fit) return fit;
+    if (grainZoomEdgeFits(candidate, nativeEdge, budget)) return candidate;
+  }
+  return fit;
+}
+
+/** Half the Denoise share of an otherwise empty budget, at 16 bytes a pixel. */
+function grainZoomEdgeFits(level, nativeEdge, budget) {
+  const { width = 1, height = 1 } = state.session?.source || {};
+  return (level / nativeEdge) ** 2 * width * height * 16 <= budget * 0.9 * 0.25 / 2;
+}
+
+/**
+ * The middle-zoom sizes Clean Grain can prepare together with Fit, ordered by
+ * the real zoom policy at 35%, 45% and 68% first, then any remaining sizes.
+ * A size the frame cannot state exactly is left for its own zoom.
+ */
+async function grainZoomLevels(above = 0) {
+  const budget = state.gpuPreview?.configuredGpuBudgetBytes?.();
+  if (!(budget > 0) || !state.session || state.previewResolutionOverride !== false) return [];
+  const nativeEdge = previewTargetLongEdge("full");
+  const fit = gradeFitProcessingEdge();
+  const eligible = [];
+  for (let step = 1; step <= 16; step += 1) {
+    const edge = Math.round(nativeEdge / 2 ** (step / 2));
+    if (edge < fit * 1.2 || edge < 1024) break;
+    if (edge > above && grainZoomEdgeFits(edge, nativeEdge, budget)) eligible.unshift(edge);
+  }
+  const preferred = [];
+  for (const percent of [35, 45, 68]) {
+    const edge = reducedGrainZoomEdge(
+      nativeEdge,
+      steppedProcessingLongEdge(nativeEdge, nativeEdge * (percent / 100)),
+      { forceReduced: true, budget, fit },
+    );
+    if (eligible.includes(edge) && !preferred.includes(edge)) preferred.push(edge);
+  }
+  const edges = [...preferred, ...eligible.filter(edge => !preferred.includes(edge))];
+  if (!geometryTransformIsNeutral()) {
+    await Promise.all(edges.map(edge => ensureGeometryCoordinateMap(edge)));
+  }
+  return edges.map(longEdge => ({ ...gpuFrameSizeAt(longEdge), longEdge })).filter(({ width, height }) => width > 0 && height > 0);
 }
 
 function previewResolutionDimensions(value = state.previewResolution) {
@@ -169,40 +236,53 @@ function noteViewerPan() {
   if (userPan) discardQueuedZoom();
   // An applied zoom already has a refinement timer that measures the latest
   // viewport when it runs. An unchanged scroll must not interrupt a hold.
-  if (gradeZoomMoving() || pendingCustomZoom()) return;
+  if (gradeZoomMoving() || pendingCustomZoom()) return true;
   const accepted = state.acceptedPresentation;
-  if (moved) window.HDRGradeGesture?.pan(!region || sharpPatchCoversViewport(region));
   if (cpuMicroPreviewSelected(lane) && cpuMicroViewport(lane)) {
     cancelGeometryUnderlayer();
-    if (els.previewCanvas.hdrCpuMicroRegion !== cpuMicroViewportKey(lane)
-      || !window.HDRViewportRequest.covers(region, visibleOutputRect(region.frameWidth, region.frameHeight, { includeWhole: true }))) {
+    const covered = region && els.previewCanvas.hdrCpuMicroRegion === cpuMicroViewportKey(lane)
+      && window.HDRViewportRequest.covers(region, visibleOutputRect(region.frameWidth, region.frameHeight, { includeWhole: true }));
+    if (moved) window.HDRGradeGesture?.pan(Boolean(covered));
+    if (!covered) {
       scheduleZoomRefinement({ continuous: true });
     }
-    return;
+    return true;
   }
   const liveGpuGrain = liveGradeGrainSelected(lane);
   const adopted = state.zoomMode === "custom" && liveGpuGrain && adoptCachedCleanGrainPatch(lane);
   syncSharpPatchVisibility(lane);
+  const covered = !region || (sharpPatchCoversViewport(region)
+    && !(els.previewCanvas.hdrSharpDetail?.element || els.previewDenoiseDetail)?.hidden);
+  if (moved) {
+    if (cancelledZoom || region || els.previewCanvas.hdrMissingPreviewTiles) renderViewerStatus();
+    window.HDRGradeGesture?.pan(Boolean(adopted || covered));
+  }
   if (adopted) {
     state.renderCoordinator?.cancelPan(lane);
-    return;
+    return true;
   }
-  if (region && !els.previewCanvas.hdrSharpDetail?.element.hidden
+  if (region && covered
       && accepted?.exact && accepted.lane === lane && accepted.generation === state.previewGeneration[lane]
       && (liveGpuGrain || region.nativeGeometryViewport) && window.HDRViewportRequest.covers(region,
         visibleOutputRect(region.frameWidth, region.frameHeight, { includeWhole: true }))) {
     state.renderCoordinator?.cancelPan(lane);
-    return;
+    return true;
   }
   cancelGeometryUnderlayer();
   const cleanGrain = state.denoise[lane]?.controls.method === "clean_grain";
-  const queued = state.renderCoordinator?.notePan(lane, liveGpuGrain ? (cleanGrain ? 33 : 70) : undefined);
-  // A retained tiled frame is normally the starting point for a pan pass.
-  // Without one, refine the visible region at the currently applied zoom.
-  if (!queued && userPan && state.zoomMode === "custom" && !geometryDraftActive() && !state.comparePeekActive
-    && (cancelledZoom || (region && zoomNeedsWholePicture(lane)))) {
+  const target = requiredProcessingLongEdge();
+  if ((!region || (accepted?.processedLongEdge === target && accepted?.generation === state.previewGeneration[lane]))
+    && state.renderCoordinator?.notePan(lane, liveGpuGrain ? (cleanGrain ? 33 : 70) : undefined)) return true;
+  // The coordinator's tile follow-up requires an accepted current tiled pass.
+  // A hidden, superseded or direct patch is not such a pass, but its newly
+  // exposed viewport still needs a render at the current scale.
+  if (userPan && state.zoomMode === "custom" && !geometryDraftActive()
+    && !state.comparePeekActive && !state.beforePeekWanted
+    && (cancelledZoom || (region && (!covered || zoomNeedsWholePicture(lane))))) {
     scheduleZoomRefinement({ continuous: true });
+    return true;
   }
+  return false;
 }
 
 async function requestRoiPanRefinement() {
@@ -285,10 +365,10 @@ async function runRoiParity(options = {}) {
   };
 }
 
-function displayedLongEdge(zoomMode = state.zoomMode) {
+function displayedLongEdge(zoomMode = state.zoomMode, layout = state.compareLayout) {
   const rect = els.dropzone.getBoundingClientRect();
-  const paneWidth = state.compareLayout === "side-horizontal" ? rect.width / 2 : rect.width;
-  const paneHeight = state.compareLayout === "side-vertical" ? rect.height / 2 : rect.height;
+  const paneWidth = layout === "side-horizontal" ? rect.width / 2 : rect.width;
+  const paneHeight = layout === "side-vertical" ? rect.height / 2 : rect.height;
   // Keep this calculation independent of the geometry coordinate-map cache:
   // that cache keys itself by settledProxyLongEdge(), which calls this helper.
   const source = { width: state.session?.source?.width || 1, height: state.session?.source?.height || 1 };

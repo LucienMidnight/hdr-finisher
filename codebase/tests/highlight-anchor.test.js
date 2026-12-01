@@ -209,6 +209,66 @@ test("native Maximum reads each exact neutral-paper patch value in one mapping",
   assert.equal(destroyed, true);
 });
 
+test("a wide Denoise and Detail margin measures the brightest patches that fit instead of none", async () => {
+  const preview = new Preview(null);
+  const size = { width: 7968, height: 5320 };
+  Object.assign(context, { HDRTone: require("../frontend/tone-engine.js"), HDRLensFilters: require("../frontend/lens-filters.js") });
+  const patches = Array.from({ length: 16 }, (_, index) => ({ x: index * 256, y: 256, width: 128, height: 128 }));
+  const anchor = preview.highlightAnchorRequest("hdr", ADJUSTMENTS, original, peakFitParams());
+  preview.rankEditingPeakCandidates = async () => ({ ...size, working_space: "acescg", patches: [...patches], anchor });
+  preview.measurementClaritySurround = async () => null;
+  preview.roiSourceHalo = () => 226;
+  const drawn = [];
+  preview.renderTiledTo = async (...args) => {
+    drawn.push(args[11].analysisPatch.x);
+    return { rendered: true, metrics: { exactPeak: 0.38 } };
+  };
+  const measure = () => preview.measureEditingPeak(null, "s", "hdr", { ...ADJUSTMENTS, shared: {} }, null, [], 0, 203, size,
+    { highlightAnchorOnly: true });
+  const measured = await measure();
+  assert.equal(measured.highlightAnchor.value, 0.38);
+  assert.ok(measured.metrics.processedBound <= 4 * 1024 * 1024);
+  assert.deepEqual(drawn, patches.slice(0, 12).map(patch => patch.x), "brightest first, as many as fit");
+  preview.roiSourceHalo = () => 2000;
+  assert.deepEqual([...(await measure()).refusals], ["editing peak patch budget exceeded"]);
+});
+
+test("one Peak Fit measurement of GPU Grain serves Fit and every zoom", () => {
+  const preview = new Preview(null);
+  const key = longEdge => {
+    const identity = `s:hdr:${longEdge}:{}:source`;
+    preview.denoiseSourceSelector = { identity, selected: "resolved", controls: { amount: 1 },
+      cache: { grain: { gpu: true, fitKey: "photo" } } };
+    return preview.highlightAnchorRequest("hdr", ADJUSTMENTS, { ...original, identity, longEdge }, peakFitParams()).key;
+  };
+  assert.equal(key(1285), key(7968));
+});
+
+test("drawing a Denoise tile does not cancel a Denoise preparation beside it", async () => {
+  const preview = new Preview(null);
+  preview.denoiseSourceSelector = { cache: {}, identity: "x" };
+  preview.resolveAdaptiveDenoise = async () => true;
+  const before = preview.denoiseSelectorGeneration;
+  await preview.resolveDenoiseProxy({}, { region: {}, destination: {}, encoder: {}, source: {} });
+  assert.equal(preview.denoiseSelectorGeneration, before);
+});
+
+test("a measurement patch reads the Grain the view is showing, at whatever size the view is drawn", () => {
+  const preview = new Preview(null);
+  const proxy = { sessionId: "s", lane: "hdr", geometrySignature: "{}", sourceIdentity: "source", width: 7968, height: 5320 };
+  const grain = { gpu: true, width: 7968, height: 5320 };
+  preview.adaptiveDenoiseSelected = () => true;
+  preview.denoiseSourceSelector = { cache: { grain, preparedFrame: JSON.stringify(["s", "hdr", "{}", "source"]) } };
+  assert.equal(preview.nativeGrainFor(proxy), true);
+  assert.equal(preview.nativeGrainFor({ ...proxy, lane: "sdr" }), false);
+  assert.equal(preview.nativeGrainFor({ ...proxy, width: 1282, height: 856 }), false);
+  grain.stale = true;
+  assert.equal(preview.nativeGrainFor(proxy), false);
+  grain.stale = false;
+  preview.adaptiveDenoiseSelected = () => false;
+  assert.equal(preview.nativeGrainFor(proxy), false, "Denoise is bypassed");
+});
+
 test("native anchor reuse ignores only post-measurement shoulder controls", () => {
   const preview = new Preview(null);
   const params = peakFitParams();

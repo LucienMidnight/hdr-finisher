@@ -5,6 +5,7 @@ const { frontendSource, declarations } = require('./frontend-source.js');
 const { HDRGpuParamLayout } = require('../frontend/gpu-param-layout.js');
 
 const context = vm.createContext({ window: {}, performance: { now: () => 0 }, console,
+  HDRTone: require('../frontend/tone-engine.js'),
   GPUTextureUsage: { TEXTURE_BINDING: 4, COPY_DST: 2, RENDER_ATTACHMENT: 16 },
   GPUBufferUsage: { STORAGE: 1, COPY_DST: 2 } });
 vm.runInContext(frontendSource('graph-scale.js'), context);
@@ -391,7 +392,7 @@ function tiledFixture(width = 64) {
   Object.assign(preview, {
     device: {
       createBuffer: ({ size }) => ({ size, destroy: noop }),
-      createCommandEncoder: () => ({ beginRenderPass: () => draw, copyTextureToTexture: noop, finish: noop }),
+      createCommandEncoder: () => ({ beginRenderPass: () => draw, copyTextureToTexture: noop, copyTextureToBuffer: noop, finish: noop }),
       createTexture: texture, pushErrorScope: noop, popErrorScope: async () => null,
       queue: { submit: noop, writeBuffer: noop },
     },
@@ -570,6 +571,118 @@ test('a warm Detail core with a missing neighbour computes scratch without recop
   assert.equal(metrics.detailAnalysisPasses, 4);
   assert.equal(existingWrites, 0);
   assert.equal(preview.detailBandTiles.size, 2);
+});
+
+test('bounded HSL coverage survives adjustment edits but not upstream changes or cancelled writes', async () => {
+  const HSL = require('../frontend/hsl-engine.js');
+  vm.runInContext(frontendSource('hsl-selection-gpu.js'), context);
+  const HslSelectionGpu = context.HDRHslSelectionGpu;
+  const { HDRViewportRequest } = require('../frontend/viewport-request.js');
+  Object.assign(context, { HDRHSL: HSL, HDRHslSelectionGpu: HslSelectionGpu, HDRViewportRequest });
+  context.window.HDRViewportRequest = HDRViewportRequest;
+  const { preview, detail, context: surfaceContext, Scheduler, proxy, params } = tiledFixture(256);
+  preview.device.limits = { maxTextureDimension2D: 8192 };
+  preview.device.queue.onSubmittedWorkDone = async () => {};
+  preview.device.createTexture = descriptor => ({
+    ...descriptor, depthOrArrayLayers: descriptor.size?.[2] || 1,
+    createView: () => ({}), destroy() {},
+  });
+  preview.device.createBuffer = ({ size }) => ({ size, getMappedRange: () => new ArrayBuffer(size), unmap() {}, destroy() {} });
+  preview.hslSelectionTemplate = new HslSelectionGpu(preview.device);
+  const viewport = { x: 64, y: 0, width: 73, height: 64 };
+  preview.tileViewportRequest = () => ({ fit: false, roi: viewport, visible: viewport });
+  preview.composedTileHalo = () => ({ halo: 40, detailHalo: 0, spatialHalo: 0 });
+  preview.planClarityFrameMap = () => null;
+  const settings = HSL.defaultSettings();
+  settings.channels[5].recipe.luminance = 0.6;
+  settings.channels[6].recipe.saturation = 12;
+  let uploadedSlots;
+  preview.device.queue.writeBuffer = (_buffer, _offset, value) => { if (value.length > params.length) uploadedSlots = value; };
+  let current = true, cancel = false;
+  const dispatch = HslSelectionGpu.prototype.dispatch;
+  HslSelectionGpu.prototype.dispatch = () => {};
+  preview.encodeHslSelection = (engine) => {
+    if (cancel) current = false;
+    return engine ? { view: engine.outputView() } : null;
+  };
+  let gen = 0;
+  const render = async () => {
+    HSL.pack(params, settings);
+    params[indices.HSL_SHARED_SELECTION] = 1;
+    return preview.encodeTiledGeneration(detail, surfaceContext, proxy, { format: 'rgba16float' }, {}, params, {
+      Scheduler, gradePreview: true, tileSize: 64, boundedPresentation: true, tier: 'interactive',
+      applicationGeneration: ++gen, isCurrent: () => current,
+    });
+  };
+  try {
+    const built = await render();
+    assert.equal(built.rendered, true);
+    assert.ok(built.metrics.hslCoverageBytes > 0 && built.metrics.hslSelectionPixels > 0);
+    assert.equal(built.metrics.hslCoverageHit, false);
+    assert.ok(built.metrics.hslCoveragePeakBytes <= 200_000_000);
+    settings.channels[5].recipe.luminance = 1.2;
+    settings.channels[6].recipe.opacity = 0.5;
+    params[indices.CURVES_ENABLED] = 1;
+    const same = await render();
+    assert.equal(same.metrics.hslCoverageHit, true);
+    assert.equal(same.metrics.hslSelectionPixels, 0);
+    settings.channels[5].recipe.luminance = 0;
+    const crossed = await render();
+    assert.equal(crossed.metrics.hslCoverageHit, true, 'a dropped first lane does not evict the second');
+    settings.channels[5].recipe.luminance = -0.05;
+    assert.equal((await render()).metrics.hslCoverageHit, true, 'crossing zero preserves both coverage lanes');
+    const [first, second] = [settings.channels[5], settings.channels[6]];
+    const otherChannels = settings.channels.filter(c => c !== first && c !== second).slice(0, 4);
+    otherChannels.forEach(c => { c.recipe.luminance = 0.3; });
+    assert.equal((await render()).metrics.hslCoverageHit, false, 'a new selection recipe requires new coverage');
+    const originalOrder = settings.channels;
+    settings.channels = [second, first, ...otherChannels.reverse()];
+    assert.equal((await render()).metrics.hslCoverageHit, true, 'reordering reads through to the original layers');
+    assert.deepEqual(Array.from({ length: 6 }, (_, i) =>
+      uploadedSlots[HSL.CHANNEL_BASE + i * HSL.CHANNEL_STRIDE + HSL.SELECTION_LANE_OFFSET]), [6, 5, 4, 3, 2, 1]);
+    settings.channels = originalOrder;
+    params[indices.EXPOSURE] = 1;
+    cancel = true;
+    assert.equal((await render()).rendered, false);
+    assert.equal(preview.hslSelectionEngines.has(detail), false);
+    current = true;
+    cancel = false;
+    assert.equal((await render()).metrics.hslCoverageHit, false, 'a cancelled atlas never counts as complete');
+    settings.channels[5].recipe.edge_feather = 2;
+    assert.equal((await render()).metrics.hslCoverageHit, false, 'a feather change invalidates selection');
+    let queueDone;
+    preview.device.queue.onSubmittedWorkDone = () => new Promise(resolve => { queueDone = resolve; });
+    preview.releaseHslSelectionCanvas(detail);
+    let scopes = 0;
+    preview.device.pushErrorScope = () => { scopes++; };
+    const superseded = render();
+    await new Promise(resolve => setImmediate(resolve));
+    current = false;
+    queueDone();
+    assert.equal((await superseded).rendered, false);
+    assert.equal(scopes, 0, 'a request superseded at the fence never opens a GPU validation scope');
+    assert.equal(preview.hslSelectionEngines.has(detail), false, 'the superseded render never takes a selection lease');
+    current = true;
+    preview.device.queue.onSubmittedWorkDone = async () => {};
+    preview.device.limits.maxTextureDimension2D = 64;
+    const fallback = await render();
+    assert.equal(fallback.rendered, true);
+    assert.equal(fallback.metrics.hslCoverageBytes, 0, 'oversize coverage keeps the regular tiled selection');
+    assert.ok(fallback.metrics.hslSelectionPixels > 0);
+    preview.device.limits.maxTextureDimension2D = 8192;
+    preview.device.queue.onSubmittedWorkDone = () => new Promise(resolve => { queueDone = resolve; });
+    preview.retireHslResource(200_000_000, () => {});
+    const overlap = await render();
+    assert.equal(overlap.rendered, true);
+    assert.equal(overlap.metrics.hslCoverageBytes, 0, 'scratch still on the queue counts against view admission');
+    assert.ok(overlap.metrics.hslSelectionPixels > 0);
+    queueDone();
+    await Promise.resolve();
+    preview.device.queue.onSubmittedWorkDone = async () => {};
+    assert.ok((await render()).metrics.hslCoverageBytes > 0, 'the view can build when that scratch has retired');
+  } finally {
+    HslSelectionGpu.prototype.dispatch = dispatch;
+  }
 });
 
 test('Clarity-only tiled Grade skips global bands until Texture or Sharpen is enabled', async () => {
@@ -807,7 +920,7 @@ test('a failed stock never draws a stock-less frame as exact and a later request
   }
 });
 
-test('only an unmeasured interactive picture with highlights off skips the tile grid', () => {
+test('only an unmeasured interactive picture skips the tile peak grid', () => {
   const skip = vm.runInContext('skipInteractiveTilePeak', context);
   const params = new Float32Array(HDRGpuParamLayout.count);
   const picture = { x: 1, y: 2, width: 3, height: 4 };
@@ -818,8 +931,141 @@ test('only an unmeasured interactive picture with highlights off skips the tile 
   for (const consumer of ['measureOnly', 'delivery', 'analysisPatch', 'neutralPaperAnchor', 'peakReadback', 'requireTilePeak']) {
     assert.equal(skip(picture, params, { ...options, [consumer]: true }), false, consumer);
   }
-  for (const mode of [-1, 1, 2, 3, 4]) {
+  for (const mode of [1, 2, 3, 4]) {
     params[indices.HIGHLIGHT_MODE] = mode;
-    assert.equal(skip(picture, params, options), false, mode);
+    assert.equal(skip(picture, params, options), true, mode);
+    assert.equal(skip(picture, params, { ...options, measureOnly: true }), false, mode);
   }
+  params[indices.HIGHLIGHT_MODE] = -1;
+  assert.equal(skip(picture, params, options), false, 'anchor measurement');
+});
+
+test('gesture diagnostics count each resolve once and evaluate each zoom key once', () => {
+  let at = 0, keyReads = 0, layoutReads = 0, key = 'today';
+  const rafs = [], events = [];
+  const canvas = { width: 640, height: 480, style: {},
+    hdrWholeFrame: { key, lane: 'hdr', sessionId: 'photo', geometrySignature: 'geo', edge: 640 } };
+  const renderer = { denoiseCounters: { resolveCalls: 10 }, gestureCounters: { tileResolves: 5 } };
+  const state = { session: { session_id: 'photo' }, activeWorkflow: 'grade', currentView: 'hdr',
+    zoomPercent: 40, fitZoomPercent: 40, gpuPreview: renderer };
+  const ui = vm.createContext({ state, window: { addEventListener() {} }, els: { previewCanvas: canvas, previewDenoiseDetail: {} },
+    HDRDiagnostics: { event: (_group, name, fields) => events.push({ name, fields }) },
+    performance: { now: () => at }, requestAnimationFrame: cb => rafs.push(cb),
+    setTimeout() {}, clearTimeout() {}, pendingCustomZoom: () => null, holdingNativeDenoisePictureForFit: () => false,
+    requiredProcessingLongEdge: () => 640, geometrySignature: () => 'geo',
+    currentWholeFrameKey: () => { keyReads++; return key; },
+    sharpPatchCoversViewport: () => { layoutReads++; return true; } });
+  vm.runInContext(declarations('hasValidWholeBase'), ui);
+  vm.runInContext(frontendSource('grade-gesture-diagnostics.js'), ui);
+  const gesture = ui.window.HDRGradeGesture;
+  gesture.beginSlider('detail.texture');
+  renderer.denoiseCounters.resolveCalls += 3;
+  renderer.gestureCounters.tileResolves += 2; // two of the same resolves finished in tiles
+  gesture.endSlider();
+  assert.equal(events.shift().fields.denoise_resolves, 3);
+
+  gesture.zoomStep(100, 40, false);
+  at = 50; rafs.shift()(at);
+  assert.equal(keyReads, 1);
+  key = 'new-grade';
+  at = 250; rafs.shift()(at);
+  assert.equal(keyReads, 2);
+  let zoom = events.shift().fields;
+  assert.equal(zoom.sharp_ms, 50);
+  assert.equal(zoom.stale_frames, 1);
+  assert.equal(layoutReads, 0);
+
+  canvas.hdrFrameRegion = { gradeKey: key };
+  canvas.hdrSharpDetail = { element: {}, longEdge: 640 };
+  gesture.zoomStep(40, 100, false);
+  at = 500; rafs.shift()(at);
+  assert.equal(keyReads, 3);
+  assert.equal(layoutReads, 1);
+  zoom = events.shift().fields;
+  assert.equal(zoom.sharp_ms, 250);
+  assert.equal(zoom.stale_frames, 0);
+});
+
+
+test('a cancelled Mist generation evicts its incomplete tile and the next draw caches it', async () => {
+  const { preview, detail, context, Scheduler, proxy, params, used } = tiledFixture();
+  for (const field of ['FILM_RESPONSE_ENABLED', 'FILM_LOOK_STRENGTH', 'LENS_FILTER', 'LENS_SCATTER']) params[indices[field]] = 1;
+  let current = true, cancel = true, destroys = 0;
+  const createTexture = preview.device.createTexture;
+  preview.device.createTexture = desc => desc?.label === 'lens-glow-tile'
+    ? { ...createTexture(), destroy() { destroys++; } } : createTexture();
+  const encode = preview.encodeFilmChain;
+  preview.encodeFilmChain = (...args) => {
+    encode(...args);
+    if (cancel && used.at(-1)) current = false;
+  };
+  const render = () => preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+    Scheduler, tileSize: 64, boundedPresentation: true, lensGlowRecipe: { hdr: {} }, isCurrent: () => current,
+  });
+  assert.equal((await render()).rendered, false);
+  assert.equal(used[0]?.ready, false);
+  assert.equal(preview.lensGlowTiles.size, 0);
+  assert.equal(destroys, 1);
+  current = true;
+  cancel = false;
+  assert.equal((await render()).rendered, true);
+  assert.ok(used[1]?.ready);
+  assert.notEqual(used[1], used[0]);
+  assert.equal((await render()).rendered, true);
+  assert.equal(used[2], used[1]);
+});
+
+
+test('Local Texture crossing zero retains warm bands only for the same upstream picture', async () => {
+  const { preview, detail, context, Scheduler, proxy, params } = tiledFixture();
+  const before = { id: 'before', opacity: 1, mask: {}, hdr_grade: { exposure: 0 } };
+  const local = { id: 'texture', opacity: 1, mask: {}, hdr_grade: { detail: { texture_amount: 30 } } };
+  preview.localCurveOffsets = new Map([[local.id, 16]]);
+  preview.curveSampleCache.set('hdr:packed', { signature: 'global LUT' });
+  preview.curveSampleCache.set('hdr:local:texture:packed', { signature: 'local LUT' });
+  preview.maskTileBatch = { plan: ({ locals, tiles }) => locals.map((_, localIndex) => ({ localIndex, tiles })) };
+  preview.maskRequestCoordinator = { run: async (_generation, batches) => ({ current: true,
+    results: batches.map(({ localIndex, tiles }) => ({ localIndex,
+      entries: new Map(tiles.map(({ key }) => [key, { texture: proxy.texture }])) })) }) };
+  const render = async (amount, tier = 'interactive') => {
+    local.hdr_grade.detail.texture_amount = amount;
+    const activeLocals = [before, local];
+    const result = await preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+      Scheduler, tier, tileSize: 64, boundedPresentation: true, gradePreview: true, activeLocals,
+      detailCurveSignatures: amount ? preview.detailCurveSignatures('hdr', activeLocals) : null,
+    });
+    assert.equal(result.rendered, true, result.refusals?.join(', '));
+    return result.metrics;
+  };
+
+  assert.equal((await render(30, 'settled')).detailLocalCacheMisses, 1);
+  const [warmBand] = preview.detailBandTiles.keys();
+  assert.equal((await render(0)).detailAnalysisPasses, 0);
+  assert.ok(preview.detailBandTiles.has(warmBand));
+  const reused = await render(-30);
+  assert.equal(reused.detailLocalCacheHits, 1);
+  assert.equal(reused.detailAnalysisPasses, 0);
+
+  before.hdr_grade.exposure = 1;
+  assert.equal((await render(0)).detailAnalysisPasses, 0);
+  assert.equal(preview.detailBandTiles.size, 0);
+  const changed = await render(-30);
+  assert.equal(changed.detailLocalCacheHits, 0);
+  assert.equal(changed.detailAnalysisPasses, 2);
+});
+
+
+test('a separate scope measurement receives the exact peak without replacing viewer metrics', async () => {
+  const { preview, detail, context, Scheduler, proxy, params } = tiledFixture();
+  const texture = proxy.texture;
+  preview.ensureScopePeakTarget = () => ({ texture });
+  preview.readScopePeak = async () => 7.125;
+  const viewerMetrics = { exactPeak: 1 };
+  preview.tiledExecutionMetrics = viewerMetrics;
+  const result = await preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+    Scheduler, tileSize: 64, measureOnly: true,
+  });
+  assert.equal(result.rendered, true);
+  assert.equal(result.metrics.exactPeak, 7.125);
+  assert.equal(preview.tiledExecutionMetrics, viewerMetrics);
 });

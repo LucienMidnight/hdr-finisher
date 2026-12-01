@@ -267,13 +267,23 @@
    */
   function detailReach(width, height, params, localAdjustments = [], lane = "hdr") {
     const { global, locals } = detailRadii(width, height, params, localAdjustments, lane);
-    const reaches = [sharpenBlurReach(global[0]), sharpenBlurReach(global[1]) + 2 * global[1], sharpenBlurReach(global[3])];
-    const grades = (Array.isArray(localAdjustments) ? localAdjustments : []).map((local) => local?.[`${lane}_grade`]);
+    const packedReach = ([fine, coarse, , sharp]) => Math.max(
+      sharpenBlurReach(fine), sharpenBlurReach(coarse) + 2 * coarse, sharpenBlurReach(sharp),
+    );
+    const globalReach = packedReach(global);
+    let maxReach = globalReach;
+    // Each local reads the preceding stage's output, not the same source as
+    // Global Detail. Within a stage, bands and Clarity read in parallel.
+    const stages = globalDetailReadsPackedBands(params) ? [Math.ceil(globalReach + 2)] : [];
     locals.forEach((radii, index) => {
-      reaches.push(sharpenBlurReach(radii[0]), sharpenBlurReach(radii[1]) + 2 * radii[1], sharpenBlurReach(radii[3]));
-      if (localClarityActive(grades[index])) reaches.push(clarityMapPlan(radii[2]).reach);
+      const grade = localAdjustments[index]?.[`${lane}_grade`];
+      const reach = Math.max(packedReach(radii), localClarityActive(grade) ? clarityMapPlan(radii[2]).reach : 0);
+      maxReach = Math.max(maxReach, reach);
+      if (localDetailActive(grade)) stages.push(Math.ceil(reach + 2));
     });
-    return Math.ceil(Math.max(...reaches) + 2);
+    // Keep the previous halo exactly for a single stage (or just the
+    // frame-level Global Clarity map). Only chained readers widen it.
+    return Math.max(Math.ceil(maxReach + 2), stages.reduce((sum, reach) => sum + reach, 0));
   }
 
   function sharpenBlurReach(sigma) {

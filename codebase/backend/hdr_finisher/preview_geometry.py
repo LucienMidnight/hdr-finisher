@@ -1,6 +1,8 @@
 """Local resampling bounds for reduced GPU sources, separate from export."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 
 from .finishing import (
@@ -52,21 +54,39 @@ def limit_geometry_overshoot(
     offset_x = left + crop_left + origin[0]
     offset_y = top + crop_top + origin[1]
     output = result.copy()
-    x = np.arange(result.shape[1], dtype=np.float64)[None, :] + offset_x + 0.5
-    # Bound temporary arrays by rows, rather than allocating 16 full frames.
-    for start in range(0, result.shape[0], 128):
-        stop = min(start + 128, result.shape[0])
+    columns = np.arange(result.shape[1], dtype=np.float64)[None, :] + offset_x + 0.5
+    # Bound temporary arrays by tile, rather than allocating full frames.
+    def limit(corner: tuple[int, int]) -> None:
+        start, first = corner
+        stop, last = min(start + 128, result.shape[0]), min(first + 512, result.shape[1])
         y = np.arange(start, stop, dtype=np.float64)[:, None] + offset_y + 0.5
+        x = columns[:, first:last]
         divisor = inverse[2, 0] * x + inverse[2, 1] * y + inverse[2, 2]
         sample_x = np.floor((inverse[0, 0] * x + inverse[0, 1] * y + inverse[0, 2]) / divisor - 0.5).astype(np.intp)
         sample_y = np.floor((inverse[1, 0] * x + inverse[1, 1] * y + inverse[1, 2]) / divisor - 0.5).astype(np.intp)
-        low = np.full(output[start:stop].shape, np.inf, dtype=np.float32)
-        high = np.full_like(low, -np.inf)
-        for dy in (-1, 0, 1, 2):
-            rows = np.clip(sample_y + dy, 0, height - 1)
-            for dx in (-1, 0, 1, 2):
-                values = oriented[rows, np.clip(sample_x + dx, 0, width - 1)]
-                np.minimum(low, values, out=low)
-                np.maximum(high, values, out=high)
-        np.clip(output[start:stop], low, high, out=output[start:stop])
+        # Past these the whole kernel sits on the edge sample, so nothing changes.
+        np.clip(sample_x, -2, width, out=sample_x)
+        np.clip(sample_y, -2, height, out=sample_y)
+        # Every output pixel of the tile shares this block of source, so take
+        # each 4x4 minimum and maximum once, rows then columns.
+        left_x, right_x = int(sample_x.min()), int(sample_x.max())
+        top_y, bottom_y = int(sample_y.min()), int(sample_y.max())
+        block = oriented[
+            np.clip(np.arange(top_y - 1, bottom_y + 3), 0, height - 1)[:, None],
+            np.clip(np.arange(left_x - 1, right_x + 3), 0, width - 1),
+        ]
+        index = ((sample_y - top_y) * (right_x - left_x + 1) + (sample_x - left_x)).ravel()
+        bounds = []
+        for pick in (np.minimum, np.maximum):
+            rows = pick(block[:-1], block[1:])
+            rows = pick(rows[:-2], rows[2:])
+            pairs = pick(rows[:, :-1], rows[:, 1:])
+            reach = pick(pairs[:, :-2], pairs[:, 2:])
+            bounds.append(reach.reshape(-1, reach.shape[2])[index].reshape(stop - start, last - first, -1))
+        tile = output[start:stop, first:last]
+        np.clip(tile, bounds[0], bounds[1], out=tile)
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        list(pool.map(limit, [(y, x) for y in range(0, result.shape[0], 128)
+                              for x in range(0, result.shape[1], 512)]))
     return output

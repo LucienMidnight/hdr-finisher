@@ -1,4 +1,15 @@
-# Second review findings (not applied unless a later commit says so)
+# Second review findings
+
+**Status, Mac, November 29.** Applied: C1-C5, I1, I2, I3 (scopes and zoom
+cancel), I5-I8, M1-M5 and the Peak Fit crop (152,441 pixels byte-identical on
+Metal, same anchors, nothing above 1,000 nits). M1's cleanup was already there;
+it now has a test. Not applied: I3's SDR idle peak (it is neither cached nor
+recorded; borrowing another anchor would change the adopted Fit); I4's
+metadata-only source (the level steps down instead, see memory-and-caches);
+I9 (the frame phase matched cores and old tiles byte for byte, but packed cores
+still differ from Direct in 2 to 4 words through half-float rounding, so it was
+stopped; see the performance table). I7's chained Detail halo adds 7.6%
+processed pixels for Global plus Local Detail and nothing for one stage.
 
 Read-only review of `740846f5..9901173b`. Start with C5, then C1 to C4. The Denoise design at the end describes what `6b55e54c` and `0c734dd7` already do, plus the two parts still open: the frame-anchored 16-pixel phase (I9, removes the 14 changed edge samples) and evicting unused middle levels (C5).
 

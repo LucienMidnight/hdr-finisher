@@ -37,3 +37,123 @@ test("a partially allocated HSL working set is released when allocation throws",
   assert.equal(engine.capacity, null);
   assert.equal(Object.keys(engine.textures).length, 0);
 });
+
+function rendererHarness() {
+  const vm = require("node:vm");
+  const { frontendSource } = require("./frontend-source.js");
+  const context = vm.createContext({ window: {}, HDRHslSelectionGpu: HslSelectionGpu, GPUTextureUsage });
+  for (const file of ["gpu-allocator.js", "mask-request-coordinator.js", "graph-scale.js", "mask-loader.js", "webgpu-shaders.js", "webgpu-preview.js"]) {
+    vm.runInContext(frontendSource(file), context);
+  }
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  const fences = [];
+  renderer.device = {
+    queue: { onSubmittedWorkDone: () => new Promise((resolve, reject) => fences.push({ resolve, reject })) },
+    createTexture() {
+      return { destroyed: false, destroy() { this.destroyed = true; } };
+    },
+  };
+  renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 1e9 });
+  renderer.hslSelectionTemplate = new HslSelectionGpu(renderer.device);
+  const settle = async (deviceLost = false) => {
+    await Promise.resolve();
+    fences.splice(0).forEach(({ resolve, reject }) => deviceLost ? reject(new Error("device lost")) : resolve());
+    await Promise.resolve();
+  };
+  const lease = (canvas, route, width, height, keep = true) => {
+    const owner = renderer.acquireHslSelection(canvas, route, HslSelectionGpu.capacity(width, height, 1, 4), keep);
+    owner.engine.ensure(width, height, 1, 4);
+    return owner;
+  };
+  return { renderer, lease, settle };
+}
+
+test("parked views and zoom levels do not accumulate HSL scratch, but equal-shape redraws reuse it", async () => {
+  const { renderer, lease, settle } = rendererHarness();
+  const fit = {}, sharp = {};
+  const start = lease(fit, "direct", 100, 80);
+  const fitBytes = start.engine.bytes();
+  renderer.finishHslSelection(start);
+  assert.equal(lease(fit, "direct", 100, 80), start);
+  renderer.finishHslSelection(start);
+  for (let round = 0; round < 2; round++) {
+    for (const [canvas, route, width, height] of [
+      [sharp, "tiled", 64, 128], [sharp, "tiled", 192, 48], [fit, "direct", 100, 80],
+    ]) {
+      renderer.useHslSelectionCanvas(canvas, route);
+      const owner = lease(canvas, route, width, height);
+      renderer.finishHslSelection(owner);
+      await settle();
+      assert.equal(renderer.hslSelectionResources.size, 1);
+      assert.equal(renderer.gpuAllocator.usedBytes(), HslSelectionGpu.capacityBytes(HslSelectionGpu.capacity(width, height, 1, 4)));
+    }
+    assert.equal(renderer.gpuAllocator.usedBytes(), fitBytes);
+  }
+});
+
+test("releasing a tiled canvas keeps unfinished encoding pinned and retires it through its queue fence", async () => {
+  const { renderer, lease, settle } = rendererHarness();
+  const canvas = {};
+  const owner = lease(canvas, "tiled", 64, 96);
+  const textures = Object.values(owner.engine.textures);
+  const bytes = owner.engine.bytes();
+  renderer.releaseGradeGrainSurface(canvas);
+  renderer.gpuAllocator.setBudget(0);
+  assert.equal(renderer.hslSelectionEngines.has(canvas), false);
+  assert.equal(renderer.gpuAllocator.usedBytes(), bytes);
+  assert.ok(textures.every(texture => !texture.destroyed));
+  renderer.finishHslSelection(owner);
+  assert.ok(textures.every(texture => texture.destroyed));
+  assert.equal(renderer.hslSelectionResources.size, 0);
+  assert.equal(renderer.gpuAllocator.usedBytes(), bytes);
+  await settle();
+  assert.equal(renderer.gpuAllocator.usedBytes(), 0);
+});
+
+test("an idle selection is evictable and rebuilding cannot reuse its destroyed textures", async () => {
+  const { renderer, lease, settle } = rendererHarness();
+  const canvas = {};
+  const idle = lease(canvas, "direct", 100, 80);
+  const textures = Object.values(idle.engine.textures);
+  renderer.finishHslSelection(idle);
+  renderer.gpuAllocator.setBudget(0);
+  assert.equal(renderer.hslSelectionEngines.has(canvas), false);
+  assert.ok(textures.every(texture => texture.destroyed));
+  await settle();
+  assert.equal(renderer.gpuAllocator.usedBytes(), 0);
+  renderer.gpuAllocator.setBudget(1e9);
+  const next = lease(canvas, "direct", 100, 80);
+  assert.notEqual(next.engine, idle.engine);
+  renderer.finishHslSelection(next);
+});
+
+
+test("view coverage keeps only final lanes after its scratch has actually left the queue", async () => {
+  const { renderer, lease, settle } = rendererHarness();
+  const canvas = {};
+  const owner = lease(canvas, "tiled", 128, 128);
+  const heldScratch = owner.engine.bytes();
+  const plan = { rect: { x: 20, y: 40, width: 512, height: 512 }, capacity: { layers: 1 },
+    bytes: 512 * 512 * 8, format: "rg32float" };
+  renderer.device.createTexture = () => ({ createView() {}, destroy() { this.destroyed = true; } });
+  const coverage = renderer.allocateTiledHslCoverage(owner, plan);
+  coverage.key = "qualified source";
+  assert.equal(renderer.gpuAllocator.usedBytes(), heldScratch + coverage.bytes);
+  const scratch = owner.engine.takeScratch();
+  renderer.retireHslResource(scratch.bytes, scratch.destroy);
+  renderer.finishHslSelection(owner);
+  assert.equal(renderer.gpuAllocator.usedBytes(), heldScratch + coverage.bytes);
+  assert.equal(renderer.hslAllocatedBytes(), heldScratch + coverage.bytes);
+  await settle();
+  assert.equal(renderer.gpuAllocator.usedBytes(), coverage.bytes);
+  assert.equal(coverage.texture.destroyed, undefined);
+  renderer.gpuAllocator.setBudget(0);
+  assert.equal(coverage.texture.destroyed, true);
+  const retired = renderer.hslSelectionReleaseFence;
+  assert.ok(retired, "retirement of coverage still blocks allocation until its charge is gone");
+  assert.equal(renderer.gpuAllocator.usedBytes(), coverage.bytes);
+  await settle(true);
+  await retired;
+  assert.equal(renderer.gpuAllocator.usedBytes(), 0);
+  assert.equal(renderer.hslSelectionReleaseFence, null, "device loss must unblock future view allocations");
+});

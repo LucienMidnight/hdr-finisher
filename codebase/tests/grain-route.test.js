@@ -633,3 +633,286 @@ test("moderate reclaim keeps only the most recent matching Clean Grain Fit while
   renderer.reclaimGrainResources({ ...renderer.grainMemorySnapshot(), pressure_level: "critical" });
   assert.deepEqual(new Set(released.slice(-2)), new Set([active, alternate]));
 });
+
+test("native Denoise takes the allowance back from visited middle zooms and keeps Fit", () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview({ hdrWholeFrame: { edge: 1610 } });
+  renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 5000 });
+  renderer.denoiseTileBudget = () => 400;
+  renderer.fineGrainReduced = new Map();
+  const released = [];
+  const put = (longEdge, byteSize) => {
+    const entry = { byteSize, sourceFrame: { width: longEdge, height: longEdge, longEdge }, texture: { destroy() {} } };
+    entry.allocatorEntry = renderer.gpuAllocator.register({ kind: "fine-grain-reduced", key: longEdge, bytes: byteSize, evict() {} });
+    renderer.fineGrainReduced.set(longEdge, entry);
+  };
+  renderer.releaseFineGrainReduced = key => { released.push(key); renderer.fineGrainReduced.delete(key); };
+  put(1610, 28); put(4331, 200); put(6124, 100);
+  assert.equal(renderer.nativeDenoiseBudget(50), 72, "levels stay while the tiles fit beside them");
+  assert.deepEqual(released, []);
+  assert.equal(renderer.nativeDenoiseBudget(227), 272);
+  assert.deepEqual(released, [4331]);
+  assert.equal(renderer.nativeDenoiseBudget(372), 372);
+  assert.deepEqual([...renderer.fineGrainReduced.keys()], [1610]);
+  assert.equal(renderer.nativeDenoiseBudget(5000), 372, "Fit is never traded for tiles");
+  renderer.fineGrainReduced.clear();
+  put(4331, 200);
+  assert.equal(renderer.nativeDenoiseBudget(300), 400, "a lone middle level is not mistaken for Fit");
+  put(4331, 200);
+  renderer.gpuAllocator.pin(renderer.fineGrainReduced.get(4331).allocatorEntry);
+  assert.equal(renderer.nativeDenoiseBudget(300), 200, "a level another render holds stays");
+});
+
+test("pressure takes visited middle-zoom Clean Grain before the Fit level", () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview({ hdrWholeFrame: {
+    edge: 1610, sessionId: "photo", lane: "hdr", geometrySignature: "{}" } });
+  renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 5000 });
+  renderer.memoryBudgetBytes = () => 5000;
+  mockGpuMemorySnapshot(renderer, () => renderer.gpuAllocator.usedBytes() - renderer.pendingGpuRetireBytes);
+  const selector = renderer.denoiseSourceSelector = {
+    selected: "resolved", original: { width: 9000, height: 6000, longEdge: 9000, workingSpace: "acescg" },
+    controls: { method: "clean_grain", cleanSplotches: true }, cache: { grain: { gpu: true, fitKey: "photo" } },
+  };
+  renderer.lastPresentedFrame = { lane: "hdr", sessionId: "photo", geometrySignature: "{}" };
+  renderer.fineGrainReduced = new Map();
+  const released = [];
+  for (const longEdge of [1610, 4331, 6124]) {
+    const sourceFrame = { width: longEdge, height: 1000, longEdge, workingSpace: "acescg" };
+    const key = renderer.reducedGrainKey(sourceFrame, selector);
+    renderer.fineGrainReduced.set(key, { sourceFrame });
+    renderer.gpuAllocator.register({ kind: "fine-grain-reduced", key, bytes: 100, evict: () => released.push(longEdge) });
+  }
+  renderer.reclaimGrainResources({ ...renderer.grainMemorySnapshot(), pressure_level: "moderate" });
+  assert.deepEqual(released, [4331, 6124]);
+});
+
+test("reclaim frees the shortfall that reservations and growth cause below the app ceiling", () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 10000 });
+  renderer.memoryBudgetBytes = () => 10000;
+  mockGpuMemorySnapshot(renderer, () => 0);
+  renderer.grainMemorySample = { unifiedMemory: true, ceilingBytes: 4000, totalBytes: 3900, reservedBytes: 300,
+    gpuBytes: 500, receivedAt: performance.now() };
+  const released = [];
+  for (let key = 0; key < 5; key++) {
+    renderer.gpuAllocator.register({ kind: "denoise-tile", key, bytes: 100, evict: () => released.push(key) });
+  }
+  const snapshot = renderer.grainMemorySnapshot(150);
+  assert.equal(snapshot.app_headroom_bytes, 0);
+  assert.equal(snapshot.app_deficit_bytes, 200);
+  renderer.reclaimGrainResources(snapshot);
+  assert.equal(released.length, 4, "150 requested plus the 200 already overdrawn");
+});
+
+test("one view's native cores may use the scratch they replace, and no more", () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 10000 });
+  renderer.denoiseTileBudget = () => 200;
+  assert.equal(renderer.nativeDenoiseBudget(230), 200);
+  assert.equal(renderer.nativeDenoiseBudget(230, 100), 300);
+  const destroyed = [];
+  for (let key = 0; key < 4; key++) {
+    renderer.denoiseTiles.set(key, { nativeCore: true, byteSize: 100, texture: { destroy: () => destroyed.push(key) } });
+  }
+  renderer.retainPresentedTiles([], [1, 2, 3]);
+  renderer.nativeCoreViewBytes = 300;
+  renderer.trimDenoiseTiles();
+  assert.deepEqual(destroyed, [0], "the view's cores stay; other cores go first");
+  renderer.retainPresentedTiles();
+  assert.equal(renderer.nativeCoreViewBytes, 0, "leaving the view gives its extra back");
+  renderer.trimDenoiseTiles();
+  assert.equal(destroyed.length, 2);
+});
+
+test("memory retired by an admission estimate is free before the render it admits", async () => {
+  const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  renderer.unifiedGrainMemory = true;
+  renderer.grainMemorySample = { unifiedMemory: true, ceilingBytes: 4000, totalBytes: 100, reservedBytes: 0, gpuBytes: 0,
+    receivedAt: performance.now() };
+  mockGpuMemorySnapshot(renderer, () => 0);
+  renderer.memoryBudgetBytes = () => 10000;
+  renderer.waitForSubmittedWork = async () => {};
+  Object.defineProperty(renderer, "resourceRenderCount", { value: 1 });
+  const order = ["old"];
+  renderer.deferredDestroy.push(() => order.push("someone else's"));
+  assert.equal(await renderer.admitGradeMemory("tiled", () => {
+    renderer.deferredDestroy.push(() => order.push("middle level"));
+    return 10;
+  }), true);
+  assert.deepEqual(order, ["old", "middle level"]);
+  assert.equal(renderer.deferredDestroy.length, 1);
+});
+
+test("Fit's native pass also fills the middle zooms, every pixel once, within the Denoise share", async () => {
+  const regionWidth = 7968, regionHeight = 5320;
+  const resource = label => ({ label, createView() { return this; }, destroy() { this.destroyed = true; } });
+  const pass = { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} };
+  const context = vm.createContext({ window: { HDRSourceTransport: { SOURCE_TILE_REQUEST_EDGE: 8192, clearCapacityRefusals() {} } }, performance,
+    DOMException, AbortSignal, GPUTextureUsage: {}, GPUBufferUsage: {} });
+  for (const name of ["webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const build = async (budget, levels, prepare) => {
+    const renderer = new context.window.HDRWebGPUPreview(null);
+    renderer.resetSession("photo");
+    const blocks = new Map(), heights = [];
+    renderer.device = {
+      limits: { maxTextureDimension2D: 8192, maxComputeWorkgroupsPerDimension: 65535, maxBufferSize: 268435456 },
+      createTexture: desc => resource(desc.label), createBuffer: () => resource("buffer"), createBindGroup() {},
+      queue: { submit() {}, onSubmittedWorkDone: async () => {}, writeBuffer(_buffer, _offset, v) {
+        if (v[9]) return;
+        const key = `${v[2]}x${v[3]}`;
+        blocks.set(key, [...(blocks.get(key) || []), { y: v[6], h: v[7], x: v[10], w: v[11] }]);
+      } },
+      createCommandEncoder: () => ({ beginComputePass: () => pass, finish() {} }), pushErrorScope() {}, popErrorScope: async () => null,
+    };
+    Object.assign(renderer, {
+      ensureFineGrainResizePipelines: async () => [1, 2, 3].map(() => ({ getBindGroupLayout() {} })),
+      reserveFineGrain: async () => null, releaseFineGrainStrip: async () => {}, denoiseTileBudget: () => budget,
+      adaptiveDenoiseFor: () => true, recordStage() {}, grainMemorySnapshot: () => ({ budget_bytes: 1e12, reservation_limit_bytes: 1e12, resident_bytes: 0, allocator_bytes: 0 }),
+      loadProxyRegion: async (...args) => ({ width: regionWidth, height: regionHeight, region: args[7] }),
+      encodeAdaptiveDenoise: (_encoder, _selector, _weights, _sizes, region) => { heights.push(region.height); return { paramBuffer: resource("p") }; },
+    });
+    renderer.denoiseSourceSelector = { controls: { method: "clean_grain" },
+      cache: { grain: { gpu: true, width: regionWidth, height: regionHeight, nativeEdge: regionWidth, fitKey: "fit" } } };
+    const proxy = { width: 1285, height: 858, longEdge: 1285, sessionId: "photo", lane: "hdr", geometrySignature: "{}" };
+    prepare?.(renderer);
+    await renderer.ensureFineGrainReduced(proxy, 4, () => true, false, undefined, undefined, null, async () => levels);
+    return { renderer, blocks, heights, proxy };
+  };
+  // Caller orders by real zoom policy (35%, 45-68%, then remaining).
+  const levels = [[2817, 1881], [3984, 2660], [1992, 1330]].map(([width, height]) => ({ width, height, longEdge: width }));
+  const { renderer, blocks, heights, proxy } = await build(400e6, levels);
+  assert.ok(Math.max(...heights) <= 512, "no strip spills into a second row of reconstruction tiles");
+  for (const { width, height } of [proxy, ...levels]) {
+    const rects = blocks.get(`${width}x${height}`);
+    assert.equal(rects.reduce((sum, r) => sum + r.w * r.h, 0), width * height, `${width}: no gap or overlap`);
+    assert.ok(rects.every(r => r.x >= 0 && r.y >= 0 && r.x + r.w <= width && r.y + r.h <= height));
+  }
+  assert.deepEqual([...renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 1992, 2817, 3984]);
+  // Only what the Denoise share can keep is prepared; Fit itself always is.
+  const small = await build(120e6, levels);
+  assert.deepEqual([...small.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);
+  // Unpinned native tiles from an earlier 100% visit yield to Fit's middle zooms
+  // while keeping combined caches within the Denoise share; pinned tiles stay.
+  const withUnpinned = await build(120e6, levels, renderer => {
+    renderer.denoiseTiles.set("native-0", { byteSize: 40e6, texture: resource("t0") });
+  });
+  assert.deepEqual([...withUnpinned.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);
+  assert.equal(withUnpinned.renderer.denoiseTiles.size, 0, "unpinned native tile trimmed to stay within share");
+  const withPinned = await build(120e6, levels, renderer => {
+    const entry = { byteSize: 40e6, texture: resource("t1") };
+    renderer.denoiseTiles.set("native-1", entry);
+    entry.allocatorEntry = { pins: 1 };
+  });
+  assert.deepEqual([...withPinned.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 1992]);
+  assert.equal(withPinned.renderer.denoiseTiles.size, 1, "pinned native tile preserved");
+  const huge = await build(1e12, [...levels, { width: 9000, height: 6009, longEdge: 9000 }]);
+  assert.ok(![...huge.renderer.fineGrainReduced.values()].some(entry => entry.width > 8192), "no level exceeds the texture limit");
+  const edited = await build(400e6, levels, renderer => {
+    for (const longEdge of [1285, 1285, 1992, 2817, 3984]) renderer.fineGrainReduced.set(`old-${renderer.fineGrainReduced.size}`, {
+      texture: resource("old"), byteSize: longEdge ** 2 * 10, sessionId: "photo", sourceLanes: new Set(["hdr"]),
+      sourceFrame: { width: longEdge, height: Math.round(longEdge / 1.5), longEdge },
+    });
+  });
+  assert.deepEqual([...edited.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(),
+    [1285, 1285, 1992, 2817, 3984], "an earlier slider value leaves only its Fit, for an undo");
+  const failing = await build(400e6, Promise.reject(new Error("no size")));
+  assert.deepEqual([...failing.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge), [1285]);
+});
+
+test("an interrupted Fit reduction resumes only unfinished strips and publishes after the last completes", async () => {
+  const strips = [], destroyed = [], stages = [];
+  const regionWidth = 2048, regionHeight = 3072;
+  let preempt = true, current = true, picture;
+  const resource = label => ({ createView() { return this; }, destroy() { destroyed.push(label); } });
+  const pass = { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} };
+  const pipeline = { getBindGroupLayout() {} };
+  const context = vm.createContext({ window: { HDRSourceTransport: { SOURCE_TILE_REQUEST_EDGE: 8192, clearCapacityRefusals() {} } }, performance,
+    DOMException, AbortSignal, GPUTextureUsage: {}, GPUBufferUsage: {} });
+  for (const name of ["webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  renderer.resetSession("photo");
+  renderer.device = {
+    limits: { maxTextureDimension2D: 8192, maxComputeWorkgroupsPerDimension: 65535, maxBufferSize: 268435456 },
+    createTexture: desc => {
+      const texture = resource(desc.label);
+      if (desc.label === "grain-reduced") picture = texture;
+      return texture;
+    },
+    createBuffer: () => resource("buffer"), createBindGroup() {},
+    queue: { writeBuffer() {}, submit() {}, onSubmittedWorkDone: async () => {} },
+    createCommandEncoder: () => ({ beginComputePass: () => pass, finish() {} }),
+    pushErrorScope() {}, popErrorScope: async () => null,
+  };
+  renderer.ensureFineGrainResizePipelines = async () => [pipeline, pipeline, pipeline];
+  renderer.reserveFineGrain = async () => null;
+  renderer.releaseFineGrainStrip = async () => {};
+  renderer.denoiseTileBudget = () => 1e9;
+  renderer.adaptiveDenoiseFor = () => true;
+  renderer.recordStage = (name, fields) => stages.push({ name, ...fields });
+  renderer.loadProxyRegion = async (_session, _lane, _edge, _geometry, _revision, _identity, _epoch, region) => {
+    if (preempt && strips.length === 2) {
+      current = false;
+      throw new DOMException("Zoom changed.", "AbortError");
+    }
+    return { width: regionWidth, height: regionHeight, region };
+  };
+  renderer.encodeAdaptiveDenoise = (_encoder, _selector, _weights, _sizes, region) => {
+    strips.push(region.y);
+    return { paramBuffer: resource("adaptive parameter buffer") };
+  };
+  const proxy = { width: 1024, height: 1536, longEdge: 1536, sessionId: "photo", lane: "hdr", geometrySignature: "perspective" };
+  renderer.denoiseSourceSelector = {
+    controls: { method: "clean_grain" },
+    cache: { grain: { gpu: true, width: regionWidth, height: regionHeight, nativeEdge: regionHeight, fitKey: "perspective" } },
+  };
+  const draw = (interactive = false, revision = 4, signal) => renderer.ensureFineGrainReduced(proxy, revision,
+    () => current, interactive, signal, undefined, () => !current);
+  await assert.rejects(draw(), { name: "AbortError" });
+  const retained = picture;
+  assert.ok(!destroyed.includes("grain-reduced"), "zoom freed scratch but must keep the filtered strips");
+  assert.equal(await draw(true), null, "a live render must not sample a partial reduction");
+  preempt = false;
+  current = true;
+  const completed = await draw();
+  assert.equal(completed.texture, retained);
+  assert.ok(strips.length > 2);
+  assert.equal(new Set(strips).size, strips.length, "the same native strip was filtered twice");
+  assert.equal(stages.find(stage => stage.name === "fine-grain-reduced-resumed")?.nextChunk, 2);
+  assert.equal(renderer.fineGrainReductionFlights.size, 0);
+  assert.equal([...renderer.fineGrainReduced.values()].some(entry => entry.nextChunk !== undefined), false);
+
+  renderer.releaseFineGrainReduced();
+  strips.length = 0;
+  preempt = true;
+  await assert.rejects(draw(), { name: "AbortError" });
+  const obsolete = picture;
+  preempt = false;
+  current = true;
+  const edited = await draw(false, 5);
+  assert.notEqual(edited.texture, obsolete, "an edit must not take over an older partial output");
+  assert.deepEqual(strips.slice(2, 4), strips.slice(0, 2), "the new edit must start at the first native strip");
+
+  renderer.releaseFineGrainReduced();
+  let release;
+  const reserve = renderer.reserveFineGrain;
+  renderer.reserveFineGrain = () => new Promise(resolve => { release = resolve; });
+  const owner = draw();
+  await Promise.resolve();
+  const waiter = new AbortController();
+  const waiting = draw(false, 4, waiter.signal);
+  waiter.abort();
+  assert.equal(await waiting, null, "a superseded waiter doesn't block on its predecessor");
+  release(null);
+  await owner;
+  renderer.reserveFineGrain = reserve;
+  assert.equal(renderer.fineGrainReductionFlights.size, 0);
+});

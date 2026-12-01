@@ -35,8 +35,14 @@ def test_viewport_overlay_decodes_to_the_original_overlay_pixels(lane):
     import base64
     from io import BytesIO
     from PIL import Image
+    from hdr_finisher.color import linear_srgb_to_acescg
+    from hdr_finisher.hsl import from_lab
     from hdr_finisher.hsl_sampling import HSLSelectionRect
-    image = np.random.default_rng(15).uniform(.01, 2, (150, 210, 3)).astype(np.float32)
+    lab = np.empty((150, 210, 3), np.float32)
+    lab[..., 0] = np.random.default_rng(15).uniform(.3, .65, lab.shape[:2])
+    lab[..., 1:] = [.03, .12]
+    lab[:, 101:, 1:] = [-.04, -.12]
+    image = linear_srgb_to_acescg(from_lab(lab)).astype(np.float32)
     cache = SessionRenderCache(image, None)
     grade = AdjustmentState()
     recipe = HSLRecipe(ranges=[HSLRange(center=75, width=60)], edge=3, edge_feather=8)
@@ -52,6 +58,10 @@ def test_viewport_overlay_decodes_to_the_original_overlay_pixels(lane):
     actual = decode(result)
     np.testing.assert_array_equal(actual, whole[top:top+actual.shape[0], left:left+actual.shape[1]])
     assert actual.size < whole.size / 4
+    request.selection_recipe.opacity = .25
+    soft = decode(sample_stage(cache, request))
+    assert np.max(actual[..., 3]) > 10
+    np.testing.assert_allclose(soft[..., 3], actual[..., 3] * .25, atol=.625)
 
 
 @pytest.mark.parametrize("lane", list(PreviewKind))

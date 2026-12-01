@@ -360,8 +360,9 @@ async function runGpuScopeRequest(request) {
           return readScope(rendered.canvas, current);
         },
       );
-    } else if (accepted?.execution === "tiled") {
-      // A tiled canvas retains only the viewport. Grade a bounded GPU proxy
+    } else if (accepted?.execution === "tiled" || renderer.scopeSources?.has(scopeCanvas) === false) {
+      // A tiled canvas retains only the viewport, and an idle Fit refresh
+      // leaves no scope source on the canvas it adopted. Grade a bounded GPU proxy
       // for the whole-picture scope after foreground work has settled.
       if (tier === "interactive") return false;
       const renderProxy = async (revision) => {

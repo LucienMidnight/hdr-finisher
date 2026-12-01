@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from .export_timing import timed as _timed_stage
 import math
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from collections import deque
 
@@ -157,6 +158,8 @@ def apply_geometry_region(
     rect: tuple[int, int, int, int] | None = None,
     range_cache: dict | None = None,
     range_cache_key: object | None = None,
+    *,
+    parallel: bool = False,
 ) -> np.ndarray:
     """Extract one post-geometry output rectangle.
 
@@ -174,6 +177,10 @@ def apply_geometry_region(
     source channel, so a window needs those two numbers per channel.
     ``range_cache`` holds them for one source across requests; without it every
     tile scans the whole source again. ``range_cache_key`` names the source.
+
+    ``parallel`` shares the cores, for the interactive preview: channels at
+    once, and a wide window in narrow pieces (equal within float32 rounding).
+    Export strips already run beside each other.
     """
     oriented = _oriented_view(image, geometry)
     stage = geometry_resample_stage(geometry)
@@ -212,10 +219,11 @@ def apply_geometry_region(
             (window[2] - window[0], window[3] - window[1]),
             _channel_ranges(image, range_cache, range_cache_key),
             projective=False,
+            parallel=parallel,
         )
 
     return _warp_perspective_region(
-        oriented, geometry, total_roll, rect, _channel_ranges(image, range_cache, range_cache_key)
+        oriented, geometry, total_roll, rect, _channel_ranges(image, range_cache, range_cache_key), parallel
     )
 
 
@@ -226,17 +234,21 @@ def _channel_ranges(
 ) -> tuple[tuple[float, float], ...]:
     """Each channel's minimum and maximum over the whole source.
 
-    The entry holds the array it was measured on and is accepted only on
-    identity. A key describes the request, but two different bases can share
+    The entry holds the array it was measured on and is accepted only for the
+    same memory: a source level can be a new view of the same pixels on every
+    request, and scanning a 42 MP photo for each tile cost 90 ms. A key describes the request, but two different bases can share
     one -- an SDR-matched base and an authored SDR reference are both
     "linear-srgb" at the same epoch -- and clipping one to the other's range
-    would be silent corruption. Holding the base also keeps it alive, so `is`
-    can never meet a recycled object. Single entry: it is replaced, not
+    would be silent corruption. Holding the base also keeps it alive, so
+    neither test can meet recycled memory. Single entry: it is replaced, not
     accumulated.
     """
+    def pixels(array: np.ndarray) -> tuple:
+        return array.__array_interface__["data"][0], array.shape, array.strides, array.dtype
+
     cacheable = cache is not None and key is not None
     cached = cache.get(key) if cacheable else None
-    if cached is not None and cached[0] is image:
+    if cached is not None and (cached[0] is image or pixels(cached[0]) == pixels(image)):
         return cached[1]
     lows = np.full(image.shape[2], np.inf)
     highs = np.full(image.shape[2], -np.inf)
@@ -297,6 +309,9 @@ def _roll_stage(
     )
 
 
+_PARALLEL_WINDOW_WIDTH = 1024
+
+
 def _resample_window(
     oriented: np.ndarray,
     coefficients: tuple[float, ...],
@@ -304,6 +319,7 @@ def _resample_window(
     ranges: tuple[tuple[float, float], ...],
     *,
     projective: bool,
+    parallel: bool = False,
 ) -> np.ndarray:
     """Pillow's bicubic for one output window, from the source it samples.
 
@@ -319,6 +335,22 @@ def _resample_window(
 
     width, height = size
     k = coefficients
+    if parallel and width > _PARALLEL_WINDOW_WIDTH:
+        # Narrow pieces read a smaller source block each and share the cores.
+        step = math.ceil(width / math.ceil(width / _PARALLEL_WINDOW_WIDTH))
+
+        def piece(left: int) -> None:
+            right = min(width, left + step)
+            divisor = k[6] * left + 1.0
+            moved = (k[0], k[1], k[0] * left + k[2], k[3], k[4], k[3] * left + k[5], k[6], k[7])
+            result[:, left:right] = _resample_window(
+                oriented, tuple(value / divisor for value in moved), (right - left, height), ranges, projective=projective
+            )
+
+        result = np.empty((height, width, oriented.shape[2]), dtype=np.float32)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(piece, range(0, width, step)))
+        return result
     xs: list[float] = []
     ys: list[float] = []
     for x, y in ((0.5, 0.5), (width - 0.5, 0.5), (0.5, height - 0.5), (width - 0.5, height - 0.5)):
@@ -346,8 +378,7 @@ def _resample_window(
     method = Image.Transform.PERSPECTIVE if projective else Image.Transform.AFFINE
     data = tuple(k) if projective else tuple(k[:6])
 
-    channels: list[np.ndarray] = []
-    for index in range(oriented.shape[2]):
+    def resample(index: int) -> np.ndarray:
         source = np.ascontiguousarray(oriented[top:bottom, left:right, index], dtype=np.float32)
         transformed = Image.fromarray(source).transform(
             (width, height),
@@ -359,7 +390,10 @@ def _resample_window(
         # The full-frame path clips against the whole channel's range, so the
         # window must use the same bounds rather than its own local extremes.
         low, high = ranges[index]
-        channels.append(np.clip(np.asarray(transformed, dtype=np.float32), low, high))
+        return np.clip(np.asarray(transformed, dtype=np.float32), low, high)
+
+    count = oriented.shape[2]
+    channels = _each_channel(oriented[top:bottom, left:right], resample) if parallel else [resample(i) for i in range(count)]
     return np.ascontiguousarray(np.stack(channels, axis=-1), dtype=np.float32)
 
 
@@ -383,6 +417,7 @@ def _warp_perspective_region(
     total_roll: float,
     rect: tuple[int, int, int, int] | None,
     ranges: tuple[tuple[float, float], ...],
+    parallel: bool = False,
 ) -> np.ndarray:
     """Evaluate the projective map for one output window only."""
     height, width = oriented.shape[:2]
@@ -420,7 +455,8 @@ def _warp_perspective_region(
         shifted = shifted / shifted[2, 2]
     coefficients = tuple(float(value) for value in shifted.ravel()[:8])
     return _resample_window(
-        oriented, coefficients, (window[2] - window[0], window[3] - window[1]), ranges, projective=True
+        oriented, coefficients, (window[2] - window[0], window[3] - window[1]), ranges, projective=True,
+        parallel=parallel,
     )
 
 
@@ -843,7 +879,6 @@ def _each_channel(image: np.ndarray, resample) -> list[np.ndarray]:
     count = image.shape[2]
     if count == 1 or image.shape[0] * image.shape[1] > 6_000_000:
         return [resample(index) for index in range(count)]
-    from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=count) as pool:
         return list(pool.map(resample, range(count)))
 

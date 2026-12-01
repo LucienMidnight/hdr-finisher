@@ -181,6 +181,7 @@ def build(source: Path, out: Path) -> None:
     # own interpretation and defaults on other files.
     grade_a = dict(recipe)
     grade_a["source"] = dict(own["source"], durable_path=None)
+    grade_a["section_versions"] = own["section_versions"].copy()
     if is_raw:
         grade_a["source"]["raw_import_settings"] = recipe["source"]["raw_import_settings"]
     else:

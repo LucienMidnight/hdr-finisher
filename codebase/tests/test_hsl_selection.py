@@ -96,7 +96,7 @@ def test_edge_defaults_are_exactly_the_original_guided_filter():
     np.testing.assert_array_equal(select(prepared,ranges,edge=0,edge_feather=0,edge_detail=50),expected)
 
 
-def test_edge_grows_and_shrinks_and_feather_smooths_without_filling_exclusions():
+def test_edge_grows_and_shrinks_and_feather_smooths():
     from hdr_finisher.hsl_selection import prepare_fields
     ab=np.zeros((64,128,2),np.float32)
     ab[:]=[.2,0];ab[:,40:88]=[0,.2]
@@ -109,18 +109,52 @@ def test_edge_grows_and_shrinks_and_feather_smooths_without_filling_exclusions()
     feather=select(prepared,ranges,edge_feather=6)
     assert np.abs(np.diff(feather,axis=1)).max()<np.abs(np.diff(base,axis=1)).max()
     # Global HSL's extended values keep widening the fade, not clipping
-    # to the former 16-pixel maximum. The old values still use the same math.
+    # to the former 16-pixel maximum.
     slopes = []
     for amount in (0, 16, 32, 64):
         recipe=HSLRecipe(ranges=ranges,edge_feather=amount)
         weights=select(prepared,recipe.ranges,edge_feather=recipe.edge_feather)
         slopes.append(np.abs(np.diff(weights,axis=1)).max())
     assert all(next_slope < slope for slope,next_slope in zip(slopes,slopes[1:]))
-    # The excluded red region must stay empty, even with maximal grow/feather.
-    excluded=ranges+[HSLRange(center=0,width=25,feather=10,subtract=True)]
-    shaped=select(prepared,excluded,edge=8,edge_feather=16)
-    assert not shaped[:,:20].any()
-    assert not shaped[:,108:].any()
+
+
+def test_feather_spreads_the_grow_result_past_neutral_and_subtracted_hue_ceilings():
+    import cv2
+
+    # A dark selection interrupted by a neutral stripe and a subtracted hue.
+    lab = np.tile([.12, 0., .035], (65, 321, 1)).astype(np.float32)
+    lab[:, 100:130, 1:] = 0
+    lab[:, 190:220, 1:] = [.035, 0]
+    ranges = [HSLRange(center=90, width=45, feather=10),
+              HSLRange(center=0, width=25, feather=10, subtract=True)]
+    prepared = prepare(from_lab(lab))
+    for edge in (-3, 8):
+        unfeathered = select(prepared, ranges, edge=edge)
+        assert not unfeathered[:, 115].any()
+        assert not unfeathered[:, 205].any()
+        feathered = select(prepared, ranges, edge=edge, edge_feather=64)
+        taps = np.arange(-128, 129) / 32
+        kernel = np.exp(-.5 * taps**2)
+        kernel = (kernel / kernel.sum()).astype(np.float32)
+        expected = cv2.sepFilter2D(unfeathered, -1, kernel, kernel, borderType=cv2.BORDER_REFLECT)
+        np.testing.assert_array_equal(feathered, expected)
+        assert feathered[:, [115, 205]].min() > .3
+
+
+def test_hsl_luminance_reaches_feathered_neutrals_but_hue_and_uniformity_do_not_tint_them():
+    lab = np.tile([.12, 0., .035], (45, 200, 1)).astype(np.float32)
+    lab[:, 90:110, 1:] = 0
+    rgb = from_lab(lab).astype(np.float32)
+    ranges = [HSLRange(center=90, width=20, feather=10)]
+    lift = HSLRecipe(ranges=ranges, edge_feather=64, luminance=1)
+    adjusted = apply_recipes(rgb, [lift], shared_selection=1)
+    coverage = select(prepare(rgb), ranges, edge_feather=64)
+    neutral = (slice(None), slice(98, 102))
+    assert coverage[neutral].min() > .4
+    np.testing.assert_allclose(adjusted[neutral], rgb[neutral] * (1 + coverage[neutral][..., None]), atol=1e-7)
+    chroma_only = HSLRecipe(ranges=ranges, edge_feather=64, hue=90, saturation=100, uniformity=100)
+    adjusted = apply_recipes(rgb, [chroma_only], shared_selection=1)
+    np.testing.assert_allclose(adjusted[neutral], rgb[neutral], atol=1e-7)
 
 
 def test_edge_settings_save_and_local_uses_the_same_selection():

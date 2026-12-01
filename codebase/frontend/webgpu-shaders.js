@@ -2076,7 +2076,8 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       let neutral = filmStock[base + ${STOCK.SCAN_FILM}u] >= 2.0;
       let delta = select(densityDelta, -densityDelta, neutral);
       let toneGain = select(middleGrey / max(filmLuma(middle), 0.000001), 1.0, neutral);
-      let luma = max(filmLuma(rgb), 0.0);
+      let rawLuma = filmLuma(rgb);
+      let luma = max(rawLuma, 0.0);
       let highlightScale = referenceWhite / max(luma, referenceWhite);
       let greyDensity = stockDensity(base, stockToSrgb(vec3f(luma * highlightScale)), p[${GPU_PARAMS.FILM_STOCK_EXPOSURE_GAIN}]);
       let cleanGreyLuma = max(filmLuma(stockFromSrgb(stockPrintScan(base, greyDensity, p[${GPU_PARAMS.FILM_PRINT_EXPOSURE_GAIN}]))), 0.000001);
@@ -2084,8 +2085,24 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       if (any(densityDelta != vec3f(0.0))) {
         greyLuma = max(filmLuma(stockFromSrgb(stockPrintScan(base, greyDensity + delta, p[${GPU_PARAMS.FILM_PRINT_EXPOSURE_GAIN}]))), 0.000001);
       }
-      let toneTarget = (luma + (toneGain * cleanGreyLuma / highlightScale - luma) * tone) * (greyLuma / cleanGreyLuma);
-      var result = rgb * (toneTarget / max(luma, 0.0000001));
+      let cleanTarget = luma + (toneGain * cleanGreyLuma / highlightScale - luma) * tone;
+      let toneTarget = cleanTarget * (greyLuma / cleanGreyLuma);
+      var result = vec3f(0.0);
+      if (color < 1.0) {
+        // Film black is light, not photo colour. A photo black lifted to it must
+        // not have the trace of colour in its noise multiplied thousands of times.
+        // Fade the floor guard out by source luminance so highlights at or above
+        // paper white always keep their exact channel ratios, and subtract signed
+        // luminance so signed shadow noise keeps the intended target luminance.
+        let divisor = max(luma, 0.0000001);
+        var gain = cleanTarget / divisor;
+        if (tone > 0.0 && luma < referenceWhite) {
+          let black = stockFromSrgb(stockPrintScan(base, stockDensity(base, vec3f(0.0), p[${GPU_PARAMS.FILM_STOCK_EXPOSURE_GAIN}]), p[${GPU_PARAMS.FILM_PRINT_EXPOSURE_GAIN}]));
+          let floorTarget = max(toneGain * max(filmLuma(black), 0.0) * tone, 0.0) * (1.0 - luma / referenceWhite);
+          gain = min(gain, max(2.0 * (cleanTarget - floorTarget) / divisor, 1.0));
+        }
+        result = (rgb * gain + vec3f(cleanTarget - rawLuma * gain)) * (greyLuma / cleanGreyLuma);
+      }
       if (color > 0.0) {
         var density = stockDensity(base, stockToSrgb(rgb * highlightScale), p[${GPU_PARAMS.FILM_STOCK_EXPOSURE_GAIN}]);
         if (p[${GPU_PARAMS.FILM_STOCK_SEPARATION_GAIN}] != 1.0) {
@@ -3309,7 +3326,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
         blackAndWhiteGuideSource = blackAndWhiteLatticeMean(sourceTexture, coordinate, validTileDimensions());
       }
       hslSelectionActive = p[${GPU_PARAMS.HSL_SHARED_SELECTION}] > 0.5 && textureDimensions(hslSelection).x > 1u;
-      hslSelectionPixel = coordinate;
+      hslSelectionPixel = coordinate + vec2i(i32(p[${GPU_PARAMS.HSL_COVERAGE_OFFSET_X}]), i32(p[${GPU_PARAMS.HSL_COVERAGE_OFFSET_Y}]));
       if (p[${GPU_PARAMS.HDR_LANE}] > 0.5) { return vec4f(renderHdrBase(source), 1.0); }
       return vec4f(renderSdrBase(source), 1.0);
     }

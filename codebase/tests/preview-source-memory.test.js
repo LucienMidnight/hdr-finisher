@@ -38,7 +38,7 @@ function previewFixture(streaming, {
     localsBypassed: () => true, syncGlobalEditState: async () => true,
     gpuLumaMaskOverlayOptions: () => null, gpuFrameSizeAt: () => null,
     denoiseNoiseViewActive: () => false, sampleCurvePoints: noop, projectReferenceWhiteNits: () => 203,
-    previewExecutionForTier: () => "strips", mediaQueryMatch: () => false,
+    previewExecutionForTier: () => "strips", cpuPreviewExecution: () => "strips", mediaQueryMatch: () => false,
     renderReadouts: noop, renderCurrentPreviewSize: noop,
     shouldKeepHdrGpuSurface: () => true,
     applyZoomGeometry: noop, scheduleNavigationThumbnail: noop, finishPerspectivePresentation: noop,

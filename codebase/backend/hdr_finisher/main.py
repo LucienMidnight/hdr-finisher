@@ -142,7 +142,7 @@ async def library_lifecycle(_app):
     try:
         yield
     finally:
-        await run_in_threadpool(library_worker.close)
+        await run_in_threadpool(close_library)
         await starting
 
 
@@ -473,7 +473,12 @@ def get_export_backends():
     return export_backends
 proof_store = ProofArtifactStore()
 library_worker = LibraryWorker(MediaBrowserStore().root)
-atexit.register(library_worker.close)
+def close_library():
+    from .library_scheduler import scheduler
+    library_worker.close()
+    scheduler.flush_upkeep_log()
+
+atexit.register(close_library)
 media_browser_store = MediaBrowserStore(thumbnail_worker=library_worker)
 from .library_diagnostics import startup_phase
 with startup_phase("library_routes_and_recovery"):

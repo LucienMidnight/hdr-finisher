@@ -25,9 +25,7 @@ function argument(name, fallback = null) {
   return index >= 0 && index + 1 < process.argv.length ? process.argv[index + 1] : fallback;
 }
 
-function assert(condition, message) {
-  if (!condition) throw new Error(message);
-}
+const assert = require("node:assert/strict");
 
 (async () => {
   const url = argument("--url", process.env.HDR_FINISHER_URL || "http://127.0.0.1:8765");

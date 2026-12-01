@@ -17,6 +17,7 @@
 - Clean Grain: Luminance and Color Noise sit under Amount, simpler colour controls, and a Protect color edges switch (off by default) that only protects long colour edges.
 - Denoise keeps the current picture on screen while it switches on or off, stays sharp when zoomed, and shows a status line only when the slower CPU route is in use.
 - Vignette midpoint goes up to 200%. HSL selection updates while dragging; Softness and Feather are renamed Hue softness and Edge feather.
+- HSL Edge feather and Local hue-mask Feather fade into nearby unselected colours and neutrals without leaving holes in the adjustment.
 - SDR exposure compensation sits after Film Look. Global and local Tone sliders behave as peers. Tone ranges show on the histogram only, and clipping uses a solid channel view.
 - Removed: Film Look Print and Scan shortcut rows, and Camera Lens mini presets (saved lens values are kept).
 

@@ -47,6 +47,7 @@ function fixture() {
     "activePreviewElement", "visibleOutputRect", "clearPreviewCapacityRecovery", "schedulePreviewCapacityRecovery",
     "refineZoomView", "holdingNativeDenoisePictureForFit", "regionCoversWholeFrame", "hasValidWholeBase", "currentWholeFrameKey", "applyZoomGeometry", "acceptPreviewGeometry",
     "markPreviewUnavailable", "previewStatusText", "finishFailedGeometryHandoff", "viewerState", "deriveViewerState",
+    "presentationCoversView", "installPreviewWatchdog", "stopPreviewWatchdog",
   ), context);
   return { context, els, state, accepted, box, retry: () => retry };
 }
@@ -192,7 +193,7 @@ test("Fit immediately uses an exact whole picture and clears the sharp overlay",
 test("custom zoom-out coalesces steps and keeps the old layout until there is a matching whole picture", async () => {
   const { c, els, state, canvas, retry } = mountPartialPicture();
   const mountedWidth = canvas.parentElement.style.width;
-  c.setCustomZoom(60, { clientX: 400, clientY: 300 }, { continuous: true });
+  c.setCustomZoom(55, { clientX: 400, clientY: 300 }, { continuous: true });
   const timer = retry();
   c.setCustomZoom(50, { clientX: 400, clientY: 300 }, { continuous: true });
   assert.equal(timer, retry(), "later steps share a single whole-picture request");
@@ -299,7 +300,7 @@ for (const mode of ["fit", "custom"]) {
       return new Promise(resolve => { finishDraw = resolve; });
     };
     if (mode === "fit") c.setZoomMode("fit");
-    else c.setCustomZoom(90);
+    else c.setCustomZoom(50);
     notifyScroll();
     const rendering = retry().fn();
     assert.equal(isCurrent(), true, "unchanged scroll leaves the pending zoom intact");
@@ -454,4 +455,162 @@ test("a refused tall crop keeps the wide picture's layout until replacement pixe
   assert.deepEqual(dimensions(), wide);
   context.acceptPreviewGeometry(500, 1000, 4096);
   assert.deepEqual(dimensions(), ["300px", "600px"]);
+});
+
+test("Fit rebuild cannot swallow a new 100% click, zoom drag, or uncovered navigator pan", async () => {
+  const { c, els, state, region, retry } = mountPartialPicture(true);
+  const requested = [];
+  state.denoise.hdr = { controls: { method: "clean_grain" } };
+  let finishFit;
+  c.scheduleZoomRefinement = () => requested.push([state.zoomMode, state.zoomPercent, els.dropzone.scrollLeft]);
+  c.denoiseUnderlayerEdge = () => 1500;
+  c.renderGpuDraft = () => new Promise(resolve => { finishFit = resolve; });
+  c.renderPreviewForLane = async () => { assert.fail("obsolete Fit must not fall back to CPU"); };
+  c.setZoomMode("fit");
+  const rebuild = retry().fn();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(finishFit);
+  c.setZoomMode("actual");
+  assert.equal(state.zoomPercent, 100);
+  assert.equal(c.pendingCustomZoom(), null);
+  c.requestAnimationFrame = fn => fn();
+  c.queueContinuousZoom(180);
+  assert.equal(state.zoomPercent, 180);
+  vm.runInContext(declarations("noteViewerPan"), c);
+  c.liveGradeGrainSelected = () => true;
+  c.state.renderCoordinator = { notePan: () => false, cancelPan() {}, cancelLane() {} };
+  els.dropzone.scrollLeft = els.dropzone.scrollWidth = 1700;
+  assert.equal(c.sharpPatchCoversViewport(region), false);
+  c.rememberZoomScroll();
+  els.dropzone.scrollLeft = 1300;
+  c.noteViewerPan();
+  assert.equal(els.dropzone.scrollLeft, 1300, "a pan onto the previous edit moves immediately");
+  assert.equal(c.pendingCustomZoom(), null);
+  assert.equal(requested.length, 3, "an uncovered pan needs an owner even if the tile scheduler declines");
+  els.dropzone.scrollLeft = 1100;
+  c.noteViewerPan();
+  assert.equal(els.dropzone.scrollLeft, 1100, "a second pan also moves immediately");
+  c.currentWholeFrameKey = () => "next edit";
+  els.dropzone.scrollLeft = 1300;
+  c.noteViewerPan();
+  const atPan = els.dropzone.scrollLeft;
+  assert.equal(atPan, 1300, "a fresh edit still does not hold the pan");
+  assert.equal(c.pendingCustomZoom(), null);
+  c.setZoomMode("fit");
+  assert.equal(c.pendingCustomZoom()?.intent.mode, "fit", "Fit chosen after a pan is not swallowed");
+  assert.equal(els.dropzone.scrollLeft, atPan);
+  c.resetZoomNavigation();
+  c.currentWholeFrameKey = () => "current";
+  finishFit(false);
+  await rebuild;
+  assert.equal(els.dropzone.scrollLeft, atPan, "obsolete Fit must not replay");
+  c.setZoomMode("fit");
+  assert.equal(c.pendingCustomZoom()?.intent.mode, "fit", "a new explicit Fit is still accepted");
+});
+
+test("a held zoom stops when Before is requested, and replacing the photo forgets it", async () => {
+  const { c, state, retry } = mountPartialPicture(true);
+  let draws = 0;
+  c.drawResidentGradeUnderlayer = c.renderGpuDraft = c.renderPreviewForLane = async () => { draws++; return false; };
+  c.setZoomMode("fit");
+  state.beforePeekWanted = true;
+  await retry().fn();
+  assert.equal(draws, 0);
+  assert.equal(state.zoomMode, "custom");
+  state.beforePeekWanted = false;
+  c.setZoomMode("fit");
+  assert.ok(c.pendingCustomZoom());
+  c.resetZoomNavigation();
+  assert.equal(c.pendingCustomZoom(), null);
+});
+
+test("a viewer that grows past the sharp picture requests a new viewport", () => {
+  const { c, els, state, region } = mountPartialPicture(true);
+  vm.runInContext(declarations("refreshPictureForViewerSize"), c);
+  let refinements = 0;
+  c.scheduleZoomRefinement = () => { refinements++; };
+  c.refreshPictureForViewerSize();
+  assert.equal(c.pendingCustomZoom(), null, "a covered view needs nothing");
+  els.dropzone.clientWidth = 1600;
+  els.dropzone.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1600, height: 600, right: 1600, bottom: 600 });
+  assert.equal(c.sharpPatchCoversViewport(region), false);
+  c.refreshPictureForViewerSize();
+  assert.equal(c.pendingCustomZoom(), null);
+  assert.equal(refinements, 1);
+  c.resetZoomNavigation();
+  state.zoomMode = "fit";
+  state.acceptedPresentation.processedLongEdge = 1200;
+  c.refreshPictureForViewerSize();
+  assert.equal(refinements, 2, "Fit redraws at the size this display needs");
+});
+
+test("after device loss nothing mounted counts as the current picture", () => {
+  const { c, state, canvas } = mountPartialPicture(true);
+  vm.runInContext(declarations("forgetLostGpuPicture"), c);
+  state.acceptedPresentation.transport = "WebGPU";
+  canvas.hdrWholeFrame.key = "current";
+  assert.equal(c.hasValidWholeBase(canvas, "hdr"), true);
+  c.forgetLostGpuPicture();
+  assert.equal(c.hasValidWholeBase(canvas, "hdr"), false);
+  assert.equal(canvas.hdrFrameRegion, null);
+  assert.equal(state.acceptedPresentation, null);
+});
+
+test("a visible Fit base cannot inherit Ready from a hidden or uncovered Detail patch", () => {
+  const { c, els, state, canvas, region } = mountPartialPicture(true);
+  Object.assign(region, { lane: "hdr", gradeKey: "current", processingEdge: 4096 });
+  Object.assign(canvas.hdrWholeFrame, { key: "current", edge: 1600, presentation: {} });
+  let viewport = { ...region };
+  c.visibleOutputRect = () => viewport;
+  assert.equal(c.viewerState().status, "ready", "a mounted covering patch is exact");
+
+  const repairs = [];
+  let tick;
+  Object.assign(c.window, { setInterval: callback => { tick = callback; return 1; }, clearInterval() {} });
+  Object.assign(c, { PREVIEW_WATCHDOG_MAX_REARMS: 20, PREVIEW_WATCHDOG_INTERVAL_MS: 1000 });
+  state.previewWatchdogRearms = 0;
+  state.previewScheduler = { schedule: (...request) => repairs.push(request) };
+  c.installPreviewWatchdog();
+  tick();
+  assert.deepEqual(repairs, []);
+
+  viewport = { ...region, x: region.x - 1 };
+  assert.equal(c.viewerState().status, "updating", "a pan exposes the Fit-size base");
+  tick();
+  assert.deepEqual(repairs, [["hdr", 4]], "the idle viewer requests the missing pixels itself");
+
+  viewport = { ...region };
+  els.previewDenoiseDetail.hidden = true;
+  assert.equal(c.viewerState().status, "updating", "a covering but hidden patch does not count");
+  els.previewDenoiseDetail.hidden = false;
+  region.gradeKey = "previous-grade";
+  assert.equal(c.viewerState().status, "updating", "a covering but old patch does not count");
+  region.gradeKey = "current";
+  assert.equal(c.viewerState().status, "ready");
+});
+
+test("tiles still showing the previous edit do not inherit Ready from the rest of the canvas", () => {
+  const { context: c, els } = fixture();
+  els.previewCanvas.hdrMissingPreviewTiles = {
+    width: 1400, height: 900, generation: 4, longEdge: 4096,
+    missing: [{ x: 900, y: 0, width: 500, height: 900 }],
+  };
+  c.visibleOutputRect = () => ({ x: 100, y: 0, height: 800, width: 800 });
+  assert.equal(c.viewerState().status, "ready");
+  c.visibleOutputRect = () => ({ x: 101, y: 0, height: 800, width: 800 });
+  assert.equal(c.viewerState().status, "updating", "one visible stale column still needs a render");
+  els.previewCanvas.hdrMissingPreviewTiles = null;
+  assert.equal(c.viewerState().status, "ready");
+});
+
+test("zoom moves the mounted image while Perspective Apply is still waiting for exact pixels", () => {
+  const { c, state, canvas } = mountPartialPicture(false);
+  const previousWidth = canvas.parentElement.style.width;
+  state.geometryPresentationPending = true;
+  state.perspectivePhase = "applying";
+  state.perspectiveApplyOperation = { sessionId: "photo", signature: c.geometrySignature() };
+  state.zoomPercent = 190;
+  c.applyZoomGeometry();
+  assert.ok(Number.parseFloat(canvas.parentElement.style.width) > Number.parseFloat(previousWidth));
+  assert.equal(c.viewerState().status, "updating");
 });

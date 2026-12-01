@@ -158,7 +158,7 @@
       "suite": "node",
       "area": "color",
       "purpose": "hdr: stationary puck is exact; pad input and drawing share radius",
-      "test_count": 2,
+      "test_count": 3,
       "seconds": {
         "windows": 0.0056,
         "mac": null
@@ -200,7 +200,7 @@
       "suite": "node",
       "area": "curve",
       "purpose": "index.html samples the same bounded monotone curves",
-      "test_count": 3,
+      "test_count": 5,
       "seconds": {
         "windows": 0.0249,
         "mac": null
@@ -284,7 +284,7 @@
       "suite": "node",
       "area": "denoise",
       "purpose": "CPU and GPU host fit sparse or repeated brightness observations alike",
-      "test_count": 11,
+      "test_count": 12,
       "seconds": {
         "windows": 0.0069,
         "mac": null
@@ -312,7 +312,7 @@
       "suite": "node",
       "area": "denoise",
       "purpose": "panning back reveals a covering Clean Grain picture immediately and skips a stale grade",
-      "test_count": 49,
+      "test_count": 54,
       "seconds": {
         "windows": 2.4151,
         "mac": null
@@ -396,7 +396,7 @@
       "suite": "node",
       "area": "display",
       "purpose": "Fit uses the source scale needed by the displayed aspect and crop",
-      "test_count": 5,
+      "test_count": 9,
       "seconds": {
         "windows": 6.9058,
         "mac": null
@@ -536,7 +536,7 @@
       "suite": "node",
       "area": "film",
       "purpose": "all approved Looks replace previous choices and survive sparse save/reopen and stock changes",
-      "test_count": 6,
+      "test_count": 7,
       "seconds": {
         "windows": 0.0164,
         "mac": null
@@ -606,7 +606,7 @@
       "suite": "node",
       "area": "geometry",
       "purpose": "capacity recovery requests the bounded route at the same reduced edge",
-      "test_count": 16,
+      "test_count": 23,
       "seconds": {
         "windows": 1.0211,
         "mac": null
@@ -746,7 +746,7 @@
       "suite": "node",
       "area": "grade",
       "purpose": "Grade resumes when a canvas tool consumes pointerup",
-      "test_count": 10,
+      "test_count": 19,
       "seconds": {
         "windows": 0.019,
         "mac": null
@@ -788,7 +788,7 @@
       "suite": "node",
       "area": "grade",
       "purpose": "Grade loads immediately with an empty preview and locked controls, then returns to Library on failure",
-      "test_count": 17,
+      "test_count": 18,
       "seconds": {
         "windows": 0.3822,
         "mac": null
@@ -858,7 +858,7 @@
       "suite": "node",
       "area": "grade",
       "purpose": "scheduled coarse requests reach the renderer without downgrading settled requests",
-      "test_count": 22,
+      "test_count": 31,
       "seconds": {
         "windows": 0.1095,
         "mac": null
@@ -900,7 +900,7 @@
       "suite": "node",
       "area": "grain",
       "purpose": "the help line appears only when the slower CPU route is used or the method cannot run",
-      "test_count": 21,
+      "test_count": 31,
       "seconds": {
         "windows": 0.7219,
         "mac": null
@@ -928,7 +928,7 @@
       "suite": "node",
       "area": "graph",
       "purpose": "the declared contract names every module the sprint asks about",
-      "test_count": 17,
+      "test_count": 20,
       "seconds": {
         "windows": 0.0075,
         "mac": null
@@ -942,7 +942,7 @@
       "suite": "node",
       "area": "highlight",
       "purpose": "a measurement on the denoised source is not reused for the original, or for another reconstruction",
-      "test_count": 14,
+      "test_count": 18,
       "seconds": {
         "windows": 0.0078,
         "mac": null
@@ -970,7 +970,7 @@
       "suite": "node",
       "area": "hsl",
       "purpose": "HSL packs every bounded channel and range without touching existing slots",
-      "test_count": 4,
+      "test_count": 5,
       "seconds": {
         "windows": 0.007,
         "mac": null
@@ -984,7 +984,7 @@
       "suite": "node",
       "area": "hsl",
       "purpose": "HSL picks visible image coordinates in CSS points at 1x, including pan",
-      "test_count": 10,
+      "test_count": 11,
       "seconds": {
         "windows": 0.0257,
         "mac": null
@@ -1026,10 +1026,10 @@
       "suite": "node",
       "area": "hsl",
       "purpose": "HSL parameter buffers survive encoding and are destroyed with retired submission resources",
-      "test_count": 2,
+      "test_count": 6,
       "seconds": {
         "windows": 0.0017,
-        "mac": null
+        "mac": 0.0618
       },
       "markers": [],
       "requirements": [],
@@ -1236,7 +1236,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "visible stored surfaces share one request and upload the original exact bytes",
-      "test_count": 8,
+      "test_count": 9,
       "seconds": {
         "windows": 0.0371,
         "mac": null
@@ -1278,7 +1278,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "Library releases finished cache memory before accepting a RAW budget refusal",
-      "test_count": 30,
+      "test_count": 31,
       "seconds": {
         "windows": 0.5859,
         "mac": null
@@ -1292,7 +1292,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "Library session change keeps owned scenes while releasing ordinary proxies",
-      "test_count": 4,
+      "test_count": 7,
       "seconds": {
         "windows": 0.0112,
         "mac": null
@@ -1306,7 +1306,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "one ask waits without HTTP retries, is promoted and cancels immediately",
-      "test_count": 23,
+      "test_count": 24,
       "seconds": {
         "windows": 0.493,
         "mac": null
@@ -1418,7 +1418,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "switching Exposure preserves Focus request and switching Focus preserves Exposure",
-      "test_count": 27,
+      "test_count": 28,
       "seconds": {
         "windows": 0.0672,
         "mac": null
@@ -1502,7 +1502,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "ready surfaces and direct scenes share one byte ceiling",
-      "test_count": 2,
+      "test_count": 4,
       "seconds": {
         "windows": 0.003,
         "mac": null
@@ -1600,7 +1600,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "quick stored-scene misses never start a source; a stopped request may prepare it",
-      "test_count": 54,
+      "test_count": 64,
       "seconds": {
         "windows": 1.6844,
         "mac": null
@@ -1628,7 +1628,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "Single swaps the correct finished canvas and hides the previous grade while a replacement waits",
-      "test_count": 10,
+      "test_count": 11,
       "seconds": {
         "windows": 0.0547,
         "mac": null
@@ -1698,7 +1698,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "streamed detail bands transfer once, upload bounded pieces and release ownership",
-      "test_count": 2,
+      "test_count": 3,
       "seconds": {
         "windows": 0.0349,
         "mac": null
@@ -1852,7 +1852,7 @@
       "suite": "node",
       "area": "mask",
       "purpose": "range sampling waits for saved upstream edits and reacquires the acknowledged mask",
-      "test_count": 7,
+      "test_count": 8,
       "seconds": {
         "windows": 0.0181,
         "mac": null
@@ -2062,7 +2062,7 @@
       "suite": "node",
       "area": "preview",
       "purpose": "drag frames are capped at 60 fps on a 164 Hz display",
-      "test_count": 6,
+      "test_count": 7,
       "seconds": {
         "windows": 0.0211,
         "mac": null
@@ -2162,7 +2162,7 @@
       "suite": "node",
       "area": "raw",
       "purpose": "Pixel cleanup is enabled only for supported Bayer RAW and restores saved state",
-      "test_count": 3,
+      "test_count": 5,
       "seconds": {
         "windows": 0.0063,
         "mac": null
@@ -2346,7 +2346,7 @@
       "suite": "node",
       "area": "scope",
       "purpose": "scope analysis unpacks padded half-float rows and releases its resource",
-      "test_count": 7,
+      "test_count": 8,
       "seconds": {
         "windows": 0.0518,
         "mac": null
@@ -2374,7 +2374,7 @@
       "suite": "node",
       "area": "sdr",
       "purpose": "Match responses and candidate polling stop when their work is no longer current.",
-      "test_count": 6,
+      "test_count": 7,
       "seconds": {
         "windows": 0.008,
         "mac": null
@@ -2430,7 +2430,7 @@
       "suite": "node",
       "area": "source",
       "purpose": "in-place repair refresh retains native textures with their new source epoch",
-      "test_count": 52,
+      "test_count": 58,
       "seconds": {
         "windows": 1.238,
         "mac": null
@@ -2444,7 +2444,7 @@
       "suite": "node",
       "area": "test",
       "purpose": "all release drivers have usable agent briefs, requirements and platform estimates",
-      "test_count": 4,
+      "test_count": 5,
       "seconds": {
         "windows": 0.0528,
         "mac": null
@@ -2506,7 +2506,7 @@
       "suite": "python",
       "area": "api",
       "purpose": "Checks api behavior and regression contracts.",
-      "test_count": 69,
+      "test_count": 70,
       "seconds": {
         "windows": 17.1858,
         "mac": null
@@ -2522,7 +2522,7 @@
       "suite": "python",
       "area": "app",
       "purpose": "Checks app memory behavior and regression contracts.",
-      "test_count": 35,
+      "test_count": 36,
       "seconds": {
         "windows": 5.8398,
         "mac": null
@@ -2622,7 +2622,7 @@
       "suite": "python",
       "area": "camera",
       "purpose": "Checks camera linear raw bridge behavior and regression contracts.",
-      "test_count": 19,
+      "test_count": 41,
       "seconds": {
         "windows": 0.0736,
         "mac": null
@@ -2770,7 +2770,7 @@
       "suite": "python",
       "area": "cpu",
       "purpose": "Phase 4: the bounded CPU strip path must equal the whole-frame path exactly.",
-      "test_count": 185,
+      "test_count": 189,
       "seconds": {
         "windows": 26.6312,
         "mac": null
@@ -3090,7 +3090,7 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "At full size the Denoise noise model is the source's own: one measurement per",
-      "test_count": 16,
+      "test_count": 17,
       "seconds": {
         "windows": 3.5409,
         "mac": null
@@ -3664,7 +3664,7 @@
       "suite": "python",
       "area": "extended",
       "purpose": "Checks extended formats behavior and regression contracts.",
-      "test_count": 95,
+      "test_count": 98,
       "seconds": {
         "windows": 59.5665,
         "mac": null
@@ -3760,7 +3760,7 @@
       "suite": "python",
       "area": "film",
       "purpose": "Checks film stock behavior and regression contracts.",
-      "test_count": 237,
+      "test_count": 242,
       "seconds": {
         "windows": 12.33,
         "mac": null
@@ -4041,7 +4041,7 @@
       "suite": "python",
       "area": "geometry",
       "purpose": "Resampled source tiles are cut from the source, not from a rebuilt frame.",
-      "test_count": 8,
+      "test_count": 9,
       "seconds": {
         "windows": 0.5065,
         "mac": null
@@ -4102,7 +4102,7 @@
       "suite": "python",
       "area": "grade",
       "purpose": "Fast source identity and single-decode checks using disposable pixels.",
-      "test_count": 6,
+      "test_count": 7,
       "seconds": {
         "windows": 1.1631,
         "mac": null
@@ -4266,7 +4266,7 @@
       "suite": "python",
       "area": "highlight",
       "purpose": "Edge-colour uses the shared delivery queue without changing source identity.",
-      "test_count": 16,
+      "test_count": 17,
       "seconds": {
         "windows": 5.2681,
         "mac": null
@@ -4324,7 +4324,7 @@
       "suite": "python",
       "area": "hsl",
       "purpose": "Pipeline, settings carriers, exact neutral and actual-stage sampling.",
-      "test_count": 49,
+      "test_count": 52,
       "seconds": {
         "windows": 1.9528,
         "mac": null
@@ -4340,7 +4340,7 @@
       "suite": "python",
       "area": "hsl",
       "purpose": "Behaviour of the shared colour selection CPU reference and its use by HSL.",
-      "test_count": 10,
+      "test_count": 12,
       "seconds": {
         "windows": 0.0395,
         "mac": null
@@ -4527,7 +4527,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Behaviour checks for the shared Library cache and its JPEG transport.",
-      "test_count": 19,
+      "test_count": 21,
       "seconds": {
         "windows": 37.1472,
         "mac": null
@@ -4897,7 +4897,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Camera RAW Library thumbnails developed on the GPU: the backend half.",
-      "test_count": 29,
+      "test_count": 32,
       "seconds": {
         "windows": 0.7311,
         "mac": null
@@ -4932,7 +4932,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries.",
-      "test_count": 28,
+      "test_count": 50,
       "seconds": {
         "windows": 47.6083,
         "mac": null
@@ -4956,7 +4956,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library grants behavior and regression contracts.",
-      "test_count": 6,
+      "test_count": 7,
       "seconds": {
         "windows": 0.0415,
         "mac": null
@@ -5068,7 +5068,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Pins/album scope on disposable photos and app data only.",
-      "test_count": 12,
+      "test_count": 14,
       "seconds": {
         "windows": 2.8214,
         "mac": null
@@ -5239,7 +5239,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library reduced behavior and regression contracts.",
-      "test_count": 38,
+      "test_count": 39,
       "seconds": {
         "windows": 1.7452,
         "mac": null
@@ -5317,7 +5317,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Execute the RAM admission rules without sampling the test runner.",
-      "test_count": 52,
+      "test_count": 56,
       "seconds": {
         "windows": 0.0613,
         "mac": null
@@ -5638,7 +5638,7 @@
       "suite": "python",
       "area": "log",
       "purpose": "Checks log noise behavior and regression contracts.",
-      "test_count": 2,
+      "test_count": 5,
       "seconds": {
         "windows": 0.0013,
         "mac": null
@@ -5998,7 +5998,7 @@
       "suite": "python",
       "area": "preview",
       "purpose": "Checks preview geometry behavior and regression contracts.",
-      "test_count": 12,
+      "test_count": 14,
       "seconds": {
         "windows": 2.968,
         "mac": null
@@ -6197,7 +6197,7 @@
       "suite": "python",
       "area": "raw",
       "purpose": "Checks raw pixel cleanup state behavior and regression contracts.",
-      "test_count": 12,
+      "test_count": 13,
       "seconds": {
         "windows": 2.1042,
         "mac": null
@@ -6229,7 +6229,7 @@
       "suite": "python",
       "area": "render",
       "purpose": "Checks render cache behavior and regression contracts.",
-      "test_count": 59,
+      "test_count": 62,
       "seconds": {
         "windows": 7.6057,
         "mac": null
@@ -6264,7 +6264,7 @@
       "suite": "python",
       "area": "retouch",
       "purpose": "Interactive repairs publish one native source transaction for every consumer.",
-      "test_count": 36,
+      "test_count": 37,
       "seconds": {
         "windows": 39.6381,
         "mac": null
@@ -6479,7 +6479,7 @@
       "suite": "python",
       "area": "sdr",
       "purpose": "Match reuses fixed source and output-tail inputs without changing pixels.",
-      "test_count": 9,
+      "test_count": 10,
       "seconds": {
         "windows": 0.5631,
         "mac": null
@@ -6527,7 +6527,7 @@
       "suite": "python",
       "area": "sdr",
       "purpose": "Checks sdr match state behavior and regression contracts.",
-      "test_count": 13,
+      "test_count": 15,
       "seconds": {
         "windows": 0.5914,
         "mac": null
@@ -6559,7 +6559,7 @@
       "suite": "python",
       "area": "signed",
       "purpose": "Checks signed raw development behavior and regression contracts.",
-      "test_count": 29,
+      "test_count": 37,
       "seconds": {
         "windows": 0.047,
         "mac": null
@@ -6968,7 +6968,7 @@
       "suite": "node",
       "area": "webgpu",
       "purpose": "grading residency reports the four core textures the device actually created",
-      "test_count": 14,
+      "test_count": 23,
       "seconds": {
         "windows": 0.2667,
         "mac": null
@@ -6982,7 +6982,7 @@
       "suite": "node",
       "area": "webgpu",
       "purpose": "direct model reproduces the approved two-level 24MP logical baseline",
-      "test_count": 9,
+      "test_count": 11,
       "seconds": {
         "windows": 0.0222,
         "mac": null
@@ -7024,7 +7024,7 @@
       "suite": "node",
       "area": "zoom",
       "purpose": "single-action zoom finishes ahead of one settled scope refresh",
-      "test_count": 90,
+      "test_count": 93,
       "seconds": {
         "windows": 16.9201,
         "mac": null

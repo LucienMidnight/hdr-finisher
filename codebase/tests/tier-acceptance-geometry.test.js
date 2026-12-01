@@ -50,7 +50,7 @@ function shell({ previewResolution = "4096" } = {}) {
     renderReadouts() {},
     refreshScopesAfterPresentation() {},
     scheduleNavigationThumbnail() {},
-    renderViewerStatus() {},
+    renderViewerStatus() {}, presentationCoversView: () => true,
     gpuPreviewEligible: () => true,
   });
   vm.runInContext(
@@ -184,7 +184,7 @@ test("native geometry routing follows the zoom processing step and the clipped p
   vm.runInContext('const PREVIEW_RESOLUTION_OPTIONS = new Set(["full"]);\n' + declarations(
     "normalizedPreviewResolution", "previewTargetLongEdge", "requiredProcessingLongEdge",
     "steppedProcessingLongEdge", "displayedLongEdge", "nativeGeometryViewportActive", "geometryViewportLayout",
-    "cleanGrainZoomPolicy", "gradeFitProcessingEdge",
+    "cleanGrainZoomPolicy", "gradeFitProcessingEdge", "reducedGrainZoomEdge", "grainZoomEdgeFits",
   ), context);
   for (const percent of [99, 90, 75]) {
     state.zoomPercent = percent;

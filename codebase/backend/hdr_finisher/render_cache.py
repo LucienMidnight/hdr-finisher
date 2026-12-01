@@ -1586,6 +1586,7 @@ class SessionRenderCache:
                 (x0, y0, x1, y1),
                 range_cache=self._source_ranges,
                 range_cache_key=(source_epoch, edge, working_space),
+                parallel=True,
             )
             if reduced:
                 window = limit_geometry_overshoot(base, geometry, window, (x0, y0))
@@ -1641,6 +1642,7 @@ class SessionRenderCache:
             haloed,
             range_cache=self._source_ranges,
             range_cache_key=(source_epoch, edge, working_space),
+            parallel=True,
         )
         if edge < max(native.shape[:2]):
             tile = limit_geometry_overshoot(base, geometry, tile, haloed[:2])
@@ -2667,7 +2669,7 @@ class SessionRenderCache:
                 if root is not value:
                     return count(root)
                 return int(root.nbytes)
-            if isinstance(value, dict): return sum(count(v) for v in value.values())
+            if isinstance(value, dict): return sum(count(v) for v in list(value.values()))
             if isinstance(value, (tuple, list)): return sum(count(v) for v in value)
             if is_dataclass(value): return sum(count(getattr(value, f.name)) for f in fields(value))
             if hasattr(value, 'model_dump_json'): return len(value.model_dump_json().encode('utf-8'))
@@ -2686,11 +2688,12 @@ class SessionRenderCache:
                 '_micro_prepared', '_micro_previews')
 
     def _rebalance_locked(self, target=None, *, preserve_micro=False):
-        live = {(name, key) for name in self._ram_collections() for key in getattr(self, name)}
+        # Range scans store their entry without this lock, so read snapshots.
+        live = {(name, key) for name in self._ram_collections() for key in list(getattr(self, name))}
         for old in list(self._ram_lru):
             if old not in live: del self._ram_lru[old]
         for name in self._ram_collections():
-            for key in getattr(self, name):
+            for key in list(getattr(self, name)):
                 if (name, key) not in self._ram_lru: self._touch_ram_locked(name, key)
         micro_caches = ('_micro_prepared', '_micro_previews')
         protected = set()

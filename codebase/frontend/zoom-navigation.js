@@ -27,6 +27,7 @@ function queueContinuousZoom(percent, anchor = null) {
     queuedContinuousZoom.steps++;
     return;
   }
+  cancelGeometryUnderlayer();
   const intent = queuedContinuousZoom = { percent, anchor, steps: 1, lane: state.currentView, session: state.session?.session_id };
   requestAnimationFrame(() => {
     if (queuedContinuousZoom !== intent) return;
@@ -38,12 +39,29 @@ function queueContinuousZoom(percent, anchor = null) {
 }
 let lastZoomScroll = null;
 
+/** The photo or its device was replaced; no earlier zoom or pan intent applies. */
+function resetZoomNavigation() {
+  discardQueuedZoom();
+  heldZoom = null;
+  lastZoomScroll = null;
+  window.clearTimeout(state.zoomRefinementTimer);
+  state.zoomRefinementTimer = 0;
+  zoomMotionTimer = 0;
+}
+
 function rememberZoomScroll() {
   const previous = lastZoomScroll;
   lastZoomScroll = { sessionId: state.session?.session_id, lane: state.currentView,
     left: els.dropzone.scrollLeft, top: els.dropzone.scrollTop };
   return Boolean(previous && previous.sessionId === lastZoomScroll.sessionId && previous.lane === lastZoomScroll.lane
     && (previous.left !== lastZoomScroll.left || previous.top !== lastZoomScroll.top));
+}
+
+function interruptHeldZoom(lane) {
+  if (!pendingCustomZoom()) return false;
+  heldZoom = null;
+  state.renderCoordinator?.cancelLane(lane, "superseded-by-navigation", { detach: true });
+  return true;
 }
 
 function pendingCustomZoom() {
@@ -90,17 +108,19 @@ function holdZoomForWholePicture(intent) {
   state.renderCoordinator?.cancelLane(lane, "zoom-needs-whole-picture", { detach: true });
   rememberZoomScroll();
   const task = heldZoom = { lane, sessionId, intent, scroll: lastZoomScroll };
+  renderViewerStatus();
   window.HDRGradeGesture?.zoomHold();
   // The old layout is still mounted. Only the latest intent is replayed.
   window.setTimeout(async () => {
     // The scroll can change before its event is delivered. Never replay a
     // deferred layout over the new position, even in that gap.
     const inSession = () => pendingCustomZoom() === task && state.activeWorkflow === "grade"
-      && !state.comparePeekActive && !geometryDraftActive()
+      && !state.comparePeekActive && !state.beforePeekWanted && !geometryDraftActive()
       && els.dropzone.scrollLeft === task.scroll.left && els.dropzone.scrollTop === task.scroll.top;
     try {
       if (!inSession()) return;
       const generation = state.previewGeneration[lane];
+      const wholeKey = currentWholeFrameKey(lane);
       const current = () => inSession() && generation === state.previewGeneration[lane];
       const edge = denoiseUnderlayerEdge();
       const draw = async (render) => {
@@ -122,7 +142,8 @@ function holdZoomForWholePicture(intent) {
       if (!inSession()) return;
       const latest = task.intent;
       heldZoom = null;
-      if (generation !== state.previewGeneration[lane]) {
+      // Live Denoise edits change the picture without a new edit generation.
+      if (generation !== state.previewGeneration[lane] || wholeKey !== currentWholeFrameKey(lane)) {
         holdZoomForWholePicture(latest);
         return;
       }
@@ -133,6 +154,7 @@ function holdZoomForWholePicture(intent) {
       if (inSession()) console.warn("Could not refresh the whole Grade picture for zoom", error);
     } finally {
       if (heldZoom === task) heldZoom = null;
+      if (state.session?.session_id === sessionId && state.currentView === lane) renderViewerStatus();
     }
   }, 0);
   return true;
@@ -149,6 +171,8 @@ function setZoomMode(mode, { replay = false } = {}) {
     return;
   }
   const changed = state.zoomMode !== "fit";
+  // A click on the already mounted Fit view still replaces a held scale.
+  const interrupted = !changed && !replay && interruptHeldZoom(state.currentView);
   const initialPercent = state.zoomPercent;
   if (changed) {
     if (!replay) {
@@ -169,7 +193,7 @@ function setZoomMode(mode, { replay = false } = {}) {
   els.dropzone.scrollTop = 0;
   rememberZoomScroll();
   applyZoomGeometry();
-  if (changed) {
+  if (changed || interrupted) {
     adoptGradeWholePicture(state.currentView);
     scheduleZoomRefinement();
   }
@@ -453,7 +477,8 @@ function scheduleZoomScopeRefresh({ sessionId, lane, generation, signature, targ
     }
     const accepted = state.acceptedPresentation;
     const currentPicture = scopePresentationMatches(accepted, lane);
-    const exact = currentPicture && accepted.exact && accepted.processedLongEdge === target;
+    const exact = currentPicture && accepted.exact && accepted.processedLongEdge === target
+      && presentationCoversView(lane, accepted);
     const lowerPicture = currentPicture && accepted.processedLongEdge > 0
       && accepted.processedLongEdge < target;
     const recoveringScope = currentPicture && scopeWaitingForWholePicture(lane);
@@ -535,9 +560,13 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
     try {
       const rendered = await done;
       const refusal = state.lastGpuDraftRefusal !== previousRefusal ? state.lastGpuDraftRefusal?.reason : null;
+      const accepted = state.acceptedPresentation;
+      const missingCoverage = current() && state.activeWorkflow === "grade" && !state.previewUnavailableReason
+        && accepted?.lane === lane && accepted.exact && accepted.processedLongEdge === target
+        && accepted.generation === generation && !presentationCoversView(lane, accepted);
       if (!current() || (rendered === false && refusal && transientGpuRefusal(refusal))) {
         action?.finish("cancelled", { route: "refused", reason: "superseded", render_reason: refusal });
-      } else if (rendered === false) {
+      } else if (rendered === false || missingCoverage) {
         action?.finish("refused", { route: "refused", reason: "zoom_render_refused", render_reason: refusal });
       } else {
         window.HDRGradeGesture?.zoomSharp();
@@ -583,7 +612,7 @@ async function refineZoomView(action, target, lane, sessionId, isCurrent = () =>
     return frame?.lane === lane && frame.exact && frame.processedLongEdge === target
       && frame.generation === state.previewGeneration[lane] && frame.geometrySignature === geometrySignature()
       && !holdingNativeDenoisePictureForFit() && !pendingCustomZoom()
-      && (!els.previewCanvas.hdrFrameRegion || sharpPatchCoversViewport(els.previewCanvas.hdrFrameRegion));
+      && presentationCoversView(lane, frame);
   };
   // Fit may have replaced the accepted record while the previous native
   // picture was parked. If it still covers this viewport, adopt it instead
@@ -633,9 +662,15 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   const previousPercent = state.zoomPercent;
   const changed = state.zoomMode !== "custom" || Math.abs(previousPercent - nextPercent) > 0.001;
   const lane = state.currentView;
+  let interrupted = false;
   if ((changed || pendingCustomZoom()) && !replay) {
     window.HDRGradeGesture?.zoomStep(previousPercent, nextPercent, continuous, steps);
-    if (holdZoomForWholePicture({ mode: "custom", percent: nextPercent, anchor, continuous })) return;
+    // Only a view that shows the whole photo needs a current whole picture.
+    // A magnified view can draw its own viewport even while Fit is rebuilding.
+    if (nextPercent <= state.fitZoomPercent + 0.001) {
+      if (holdZoomForWholePicture({ mode: "custom", percent: nextPercent, anchor, continuous })) return;
+    }
+    interrupted = interruptHeldZoom(lane);
   }
   if (changed) cancelGeometryUnderlayer();
   const anchoredRect = anchor?.previewElement?.getBoundingClientRect();
@@ -675,7 +710,9 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   if (hadRegion && !els.previewCanvas.hdrFrameRegion) applyZoomGeometry();
   syncOverlayPlacement();
   scheduleNavigationThumbnail();
-  if (changed) scheduleZoomRefinement({ continuous });
+  // A replay can return to the zoom it started from, whose sharp picture the
+  // new base just hid.
+  if (changed || replay || interrupted) scheduleZoomRefinement({ continuous });
 }
 
 function applyZoomGeometry() {
@@ -688,7 +725,8 @@ function applyZoomGeometry() {
     updateZoomReadout();
     return;
   }
-  if (state.geometryPresentationPending && !state.perspectiveDraftFrame) {
+  const applyingPerspective = state.perspectivePhase === "applying" && state.perspectiveApplyOperation?.signature;
+  if (state.geometryPresentationPending && !state.perspectiveDraftFrame && !applyingPerspective) {
     updateZoomReadout();
     syncOverlayPlacement();
     return;
@@ -753,7 +791,7 @@ function applyZoomGeometry() {
   // transaction's original geometry because that is the bitmap currently
   // receiving the CSS transform. A committed handoff returns above while its
   // old bitmap is still mounted.
-  const draftFrame = state.perspectiveDraftFrame?.signature === geometrySignature
+  const draftFrame = applyingPerspective || state.perspectiveDraftFrame?.signature === geometrySignature
     ? state.perspectiveDraftFrame : null;
   const draftScale = Math.min(1, perspectiveDraftLongEdge() / Math.max(state.session.source.width, state.session.source.height));
   const sourceFrame = draftFrame

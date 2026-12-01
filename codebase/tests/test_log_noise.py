@@ -85,3 +85,39 @@ def test_only_fast_uncontended_upkeep_grants_are_aggregated(monkeypatch):
     scheduler.full_grant_log = True
     scheduler._log(job, "completed", outcome="finished")
     assert events[-1][0] == "library_grant_completed"
+
+
+def test_shutdown_flushes_partial_upkeep_and_helper_hold_windows(monkeypatch):
+    from pathlib import Path
+    from hdr_finisher import library_scheduler as g, library_worker as w
+
+    clock, events = [0.0], []
+    monkeypatch.setattr(w.time, "monotonic", lambda: clock[0])
+    for module in (g, w):
+        monkeypatch.setattr(module, "log", lambda event, **fields: events.append((event, fields)))
+
+    scheduler = g.Scheduler(clock=lambda: clock[0])
+    scheduler.full_grant_log = False
+    job = g.Job("id", "owner", "path", "upkeep", 100, "eventually", 0, 0, granted=0)
+    worker = w.LibraryWorker(Path.cwd())
+    worker._full_hold_log = False
+    worker.pause("Grade", True)
+    events.clear()
+    key = "GET /api/session/1/source-tile/hdr:request"
+    worker.pause(key, True)
+    clock[0] = .025
+    worker.pause(key, False)
+    scheduler._log(job, "completed", outcome="finished")
+    worker.pause(key, True)  # unfinished, not counted
+    assert not events
+
+    clock[0] = .5
+    worker.close()
+    worker.close()
+    scheduler.flush_upkeep_log()
+    scheduler.flush_upkeep_log()
+    assert not worker._tile_hold_starts
+    assert [fields for name, fields in events if name == "helper_tile_hold_summary"] == [
+        dict(count=1, max_hold_ms=25, interval_seconds=.47)]
+    assert [fields for name, fields in events if name == "library_upkeep_summary"] == [
+        dict(count=1, max_wait_ms=0, max_run_ms=25, interval_seconds=.47)]

@@ -198,3 +198,15 @@ def test_oriented_luminance_is_the_source_the_mask_qualifies(image):
     assert delivered == (5, 7, 60, oriented.shape[0])
     expected = np.einsum("...c,c->...", oriented[7:, 5:60, :3], ACESCG_LUMA, optimize=True)
     np.testing.assert_array_equal(luminance, expected)
+
+
+def test_a_new_view_of_the_same_source_is_not_scanned_again(monkeypatch):
+    image = np.random.default_rng(7).random((64, 96, 3), dtype=np.float32)
+    geometry = GeometryAdjustments(perspective_horizontal=12)
+    cache: dict = {}
+    first = apply_geometry_region(image, geometry, (0, 0, 20, 20), range_cache=cache, range_cache_key="k")
+    monkeypatch.setattr(np, "full", lambda *a, **k: pytest.fail("the whole source was scanned again"))
+    view = image[:]
+    assert view is not image
+    np.testing.assert_array_equal(
+        apply_geometry_region(view, geometry, (0, 0, 20, 20), range_cache=cache, range_cache_key="k"), first)

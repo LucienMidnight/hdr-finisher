@@ -17,7 +17,7 @@
       allocator: ledger?.usedBytes?.() ?? null,
       denoise_hits: (renderer?.denoiseTileCounters?.hits || 0) + (renderer?.gestureCounters?.reducedHits || 0),
       denoise_misses: (renderer?.denoiseTileCounters?.misses || 0) + (renderer?.gestureCounters?.reducedMisses || 0),
-      denoise_resolves: (renderer?.denoiseCounters?.resolveCalls || 0) + (renderer?.gestureCounters?.tileResolves || 0),
+      denoise_resolves: renderer?.denoiseCounters?.resolveCalls || 0,
       detail_hits: renderer?.detailCacheCounters?.hits || 0,
       source_hits: renderer?.gestureCounters?.sourceHits || 0,
       evictions: (ledger?.evictions || 0) + (renderer?.gestureCounters?.pressureEvictions || 0),
@@ -74,7 +74,19 @@
     clearTimeout(entry.timer);
     pan = null;
     emit("pan_gesture", { lane: entry.lane, outcome, covered: entry.covered, uncovered: entry.uncovered,
-      sharp_ms: ms(entry.sharp - entry.at), duration_ms: ms(performance.now() - entry.at) });
+      sharp_ms: entry.sharp == null ? null : ms(entry.sharp - entry.at), duration_ms: ms(performance.now() - entry.at) });
+  }
+  function measurePan(entry) {
+    if (pan !== entry || !current(entry) || state.zoomMode !== "custom") return;
+    const canvas = els.previewCanvas, region = canvas.hdrFrameRegion;
+    const detail = canvas.hdrSharpDetail;
+    const element = detail?.element || els.previewDenoiseDetail;
+    const frame = detail ? detail.presentation : state.acceptedPresentation;
+    if (region && (element.hidden || !sharpPatchCoversViewport(region))) return;
+    if (frame?.exact && frame.lane === entry.lane && frame.processedLongEdge === requiredProcessingLongEdge()
+      && frame.generation === state.previewGeneration[entry.lane] && frame.geometrySignature === geometrySignature()) {
+      entry.sharp ??= performance.now();
+    }
   }
   function observeZoom(entry, at) {
     if (zoom !== entry) return;
@@ -91,11 +103,16 @@
       const base = canvas.hdrWholeFrame;
       const detail = canvas.hdrSharpDetail?.element || els.previewDenoiseDetail;
       const covered = canvas.hdrFrameRegion && !detail.hidden && sharpPatchCoversViewport(canvas.hdrFrameRegion);
-      if (base && canvas.style.display !== "none" && !covered && !hasValidWholeBase(canvas, entry.lane)) entry.stale++;
+      const baseVisible = !covered && base && canvas.style.display !== "none";
+      const sharpPatch = covered && canvas.hdrSharpDetail;
+      // The whole picture and sharp patch are mutually exclusive here.
+      // Check the whole picture at most once, for both stale and sharp timing.
+      const validBase = baseVisible && hasValidWholeBase(canvas, entry.lane);
+      if (baseVisible && !validBase) entry.stale++;
       entry.edge = covered ? state.acceptedPresentation?.processedLongEdge : base?.edge ?? state.acceptedPresentation?.processedLongEdge;
-      if ((base && !covered && state.zoomPercent <= state.fitZoomPercent + 0.001
-          && base.edge === requiredProcessingLongEdge() && hasValidWholeBase(canvas, entry.lane))
-        || (covered && canvas.hdrSharpDetail && canvas.hdrSharpDetail.longEdge === requiredProcessingLongEdge()
+      if ((validBase && state.zoomPercent <= state.fitZoomPercent + 0.001
+          && base.edge === requiredProcessingLongEdge())
+        || (sharpPatch && sharpPatch.longEdge === requiredProcessingLongEdge()
           && canvas.hdrFrameRegion.gradeKey === currentWholeFrameKey(entry.lane))) entry.sharp ??= now;
     }
     if (!held && !state.zoomRefinementTimer && !state.zoomRefinementInFlight && now - entry.stepAt >= 230) {
@@ -129,9 +146,7 @@
           }
           entry.last = now;
         }
-        const region = els.previewCanvas.hdrFrameRegion;
-        if (current(pan) && frame.exact && state.zoomMode === "custom"
-          && (!region || sharpPatchCoversViewport(region))) pan.sharp ??= now;
+        if (pan) measurePan(pan);
       });
     },
     zoomStep(initial, percent, continuous, steps = 1) {
@@ -173,7 +188,11 @@
       }
       const entry = pan;
       entry[covered ? "covered" : "uncovered"]++;
-      if (covered && !entry.uncovered) entry.sharp = performance.now();
+      // A parked patch can become visible with no new accepted frame.
+      // Conversely a prior sharp reading is not the end of a still-moving pan.
+      entry.sharp = null;
+      measurePan(entry);
+      requestAnimationFrame(() => measurePan(entry));
       clearTimeout(entry.timer);
       entry.timer = setTimeout(() => endPan(entry, entry.sharp == null ? "no_sharp_picture" : "settled"), covered ? 250 : 2500);
     },

@@ -13,7 +13,7 @@ function scaleFixture(width, height, geometry = {}, zoomMode = "fit", zoomPercen
     gpuPreviewEligible: () => true, gradeGrainGpuEnabled: lane => Boolean(state.denoise[lane]?.enabled),
     previewTargetLongEdge: () => Math.max(width, height) });
   vm.runInContext(declarations("requiredProcessingLongEdge", "gradeFitProcessingEdge",
-    "steppedProcessingLongEdge", "displayedLongEdge", "cleanGrainZoomPolicy"), context);
+    "steppedProcessingLongEdge", "reducedGrainZoomEdge", "grainZoomEdgeFits", "displayedLongEdge", "cleanGrainZoomPolicy"), context);
   return { edge: () => context.requiredProcessingLongEdge(), state, view, window: context.window };
 }
 
@@ -78,4 +78,72 @@ test("arbitrary zoom percentages share a few processing sizes", () => {
   assert.equal(scaleFor(7968, 5320, {}, "custom", 78.878), 7968);
   assert.equal(scaleFor(7968, 5320, {}, "custom", 63.3), 5634);
   assert.equal(scaleFor(7968, 5320, {}, "custom", 5), 1198);
+});
+
+test("a middle-zoom Clean Grain level the machine cannot keep steps down, and only there", () => {
+  const clean = { enabled: true, controls: { method: "clean_grain" } };
+  const edgeAt = (zoom, budget, denoise = clean) => {
+    const f = scaleFixture(7968, 5320, {}, "custom", zoom, denoise);
+    f.state.gpuPreview = { configuredGpuBudgetBytes: () => budget };
+    return f.edge();
+  };
+  const small = 2 ** 31, large = 6 * 2 ** 30;
+  assert.equal(edgeAt(60, large), 5634);
+  assert.equal(edgeAt(60, small), 3984);
+  assert.equal(edgeAt(45, small), 3984);
+  assert.equal(edgeAt(30, small), 2817);
+  assert.equal(edgeAt(80, small), 7968, "native zooms are unaffected");
+  assert.equal(edgeAt(60, small, { ...clean, enabled: false }), 5634);
+});
+
+test("Fit keeps one size whether or not the photo was opened side by side", () => {
+  const f = scaleFixture(7968, 5320);
+  f.state.compareLayout = "side-horizontal";
+  const opened = f.edge();
+  f.state.compareLayout = "single";
+  assert.equal(f.edge(), opened);
+  assert.equal(opened, 1198);
+});
+
+test("Clean Grain prewarm uses canonical zoom edges and prioritizes 35%, 45% and 68%", async () => {
+  const clean = { enabled: true, controls: { method: "clean_grain" } };
+  const budget = 2 ** 31;
+  const runLevels = async (width, height) => {
+    const view = { width: 1200, height: 800 };
+    const state = {
+      session: { source: { width, height } }, adjustments: { shared: { geometry: {} } },
+      previewResolutionOverride: false, zoomMode: "fit", zoomPercent: 100, compareLayout: "single",
+      fitZoomPercent: Math.min(1200 / width, 800 / height) * 100,
+      activeWorkflow: "grade", currentView: "hdr", denoise: { hdr: clean },
+      gpuPreview: { configuredGpuBudgetBytes: () => budget },
+    };
+    const context = vm.createContext({
+      state, window: { devicePixelRatio: 1 },
+      els: { dropzone: { getBoundingClientRect: () => view } },
+      gpuPreviewEligible: () => true, gradeGrainGpuEnabled: () => true,
+      previewTargetLongEdge: () => Math.max(width, height),
+      geometryTransformIsNeutral: () => true,
+      gpuFrameSizeAt: edge => ({ width: edge, height: Math.round(edge * height / width) }),
+    });
+    vm.runInContext(declarations(
+      "requiredProcessingLongEdge", "gradeFitProcessingEdge", "steppedProcessingLongEdge",
+      "reducedGrainZoomEdge", "grainZoomEdgeFits", "grainZoomLevels", "displayedLongEdge", "cleanGrainZoomPolicy",
+    ), context);
+    const levels = await context.grainZoomLevels();
+    state.zoomMode = "custom";
+    const requested = percent => { state.zoomPercent = percent; return context.requiredProcessingLongEdge(); };
+    return { edges: levels.map(l => l.longEdge), requested };
+  };
+
+  // 6000x4000: 35% (2121), 45% (3000), 68% (4243) come before 1500.
+  const mid = await runLevels(6000, 4000);
+  assert.deepEqual([...mid.edges], [2121, 3000, 4243, 1500]);
+  assert.equal(mid.requested(35), 2121);
+  assert.equal(mid.requested(45), 3000);
+  assert.equal(mid.requested(68), 4243);
+
+  // 7951x5320: 68% zoom and Fit prewarm land on the exact same canonical edge (3976, not 3975).
+  const odd = await runLevels(7951, 5320);
+  assert.equal(odd.requested(68), 3976);
+  assert.ok(odd.edges.includes(3976), `expected 3976 in ${JSON.stringify(odd.edges)}`);
 });

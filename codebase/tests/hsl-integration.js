@@ -39,12 +39,42 @@ tifffile.imwrite(sys.argv[1],rgb,photometric='rgb')`,[path.join(root,'hues.tiff'
     // Neutral is the exact identity, independently of colour-space arithmetic.
     e.pack(params,e.defaultSettings());d.queue.writeBuffer(buffer,0,params);
     const neutralEncoder=d.createCommandEncoder(),neutralPass=neutralEncoder.beginRenderPass({colorAttachments:[{view:target.createView(),loadOp:'clear',storeOp:'store',clearValue:{r:0,g:0,b:0,a:0}}]});neutralPass.setPipeline(pipeline);neutralPass.setBindGroup(0,group);neutralPass.draw(3);neutralPass.end();neutralEncoder.copyTextureToBuffer({texture:target},{buffer:read,bytesPerRow:n*16},[n,1]);d.queue.submit([neutralEncoder.finish()]);await read.mapAsync(GPUMapMode.READ);const neutral=new Float32Array(read.getMappedRange()),exact=neutral.every((v,i)=>v===pixels[i]);read.unmap();
-    return {mean:diff.reduce((a,b)=>a+b)/diff.length,p99:diff[Math.floor(n*.99)],neutralExact:exact};
+    // An Amount of zero removes a packed recipe. The other channel still
+    // reads its original retained lane, even with Uniformity enabled.
+    const mappedModule=d.createShaderModule({code:HDRWebGPUShaders.SHADER_SOURCE+
+      '\n@fragment fn hslMapped(input: VertexOut)->@location(0) vec4f { hslSelectionActive=true; hslSelectionPixel=vec2i(input.position.xy); return vec4f(applyHsl(textureLoad(sourceTexture,hslSelectionPixel,0).rgb,false),1); }'});
+    const mappedPipeline=d.createRenderPipeline({layout:renderer.pipelineLayout,vertex:{module:mappedModule,entryPoint:'vertexMain'},
+      fragment:{module:mappedModule,entryPoint:'hslMapped',targets:[{format:'rgba32float'}]},primitive:{topology:'triangle-list'}});
+    const coverage=d.createTexture({size:[n,1],format:'rg32float',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
+    let mappedExact;
+    try{
+      const single=e.defaultSettings();
+      Object.assign(single.channels[4].recipe,{luminance:.55,uniformity:80});
+      e.pack(params,single);
+      const bound=renderer.bindGraphResources(source.createView(),dummy.createView(),{buffer},dummy.createView(),
+        coverage.createView({dimension:'2d-array'}));
+      const draw=async (second) => {
+        const lanes=new Float32Array(n*2);
+        for(let i=0;i<n;i++) lanes[2*i+Number(second)] = i/n;
+        d.queue.writeTexture({texture:coverage},lanes,{bytesPerRow:n*8},[n,1]);
+        params[e.CHANNEL_BASE+e.SELECTION_LANE_OFFSET]=second?2:0;
+        d.queue.writeBuffer(buffer,0,params);
+        const enc=d.createCommandEncoder(),pass=enc.beginRenderPass({colorAttachments:[{view:target.createView(),loadOp:'clear',storeOp:'store',clearValue:{r:0,g:0,b:0,a:0}}]});
+        pass.setPipeline(mappedPipeline);pass.setBindGroup(0,bound);pass.draw(3);pass.end();
+        enc.copyTextureToBuffer({texture:target},{buffer:read,bytesPerRow:n*16},[n,1]);
+        d.queue.submit([enc.finish()]);await read.mapAsync(GPUMapMode.READ);
+        const output=new Float32Array(read.getMappedRange().slice(0));read.unmap();
+        return output;
+      };
+      const first=await draw(false),second=await draw(true);
+      mappedExact=second.every((v,i)=>first[i]===v) && second.some((v,i)=>pixels[i]!==v);
+    }finally{coverage.destroy();}
+    return {mean:diff.reduce((a,b)=>a+b)/diff.length,p99:diff[Math.floor(n*.99)],neutralExact:exact,mappedExact};
    }finally{[source,target,dummy,buffer,read].forEach(r=>r.destroy());}
   });console.log('HSL stage probe',probe);
   // Existing prototype engineering limits; finished delivery below uses the
   // app's unchanged ΔE2000 / ΔITP limits instead.
-  assert.ok(probe.mean<.002&&probe.p99<.01);assert.ok(probe.neutralExact);
+  assert.ok(probe.mean<.002&&probe.p99<.01);assert.ok(probe.neutralExact);assert.ok(probe.mappedExact);
   if(process.argv.includes('--probe-only'))return;
   const uploaded=await page.request.post(new URL('/api/session',base).href,{multipart:{file:{name:'hues.tiff',mimeType:'image/tiff',buffer:fs.readFileSync(path.join(root,'hues.tiff'))}}});
   assert.ok(uploaded.ok(),await uploaded.text());const {session}=await uploaded.json();

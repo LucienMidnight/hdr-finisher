@@ -747,7 +747,7 @@ test("a tall Hue mask reads the Black & White guide neighbourhood on both sides 
   const { renderer, params, local } = hueMaskRenderer();
   const pass = Object.fromEntries(["setViewport", "setScissorRect", "setPipeline", "setBindGroup", "draw", "end"]
     .map(name => [name, () => {}]));
-  const engine = Object.fromEntries(["ensure", "commit", "dropRetired", "release"].map(name => [name, () => {}]));
+  const engine = Object.fromEntries(["ensure", "commit", "dropRetired", "destroy"].map(name => [name, () => {}]));
   const copies = [];
   const texture = { format: "rgba16float", createView() {}, destroy() {} };
   Object.assign(renderer, {
@@ -1366,17 +1366,15 @@ for (const route of ["foreground", "scope", "navigation"]) {
   });
 }
 
-test("underlayer Direct scratch is not retained, and replacing shared scratch defers disposal", () => {
+test("reusing Direct scratch avoids reallocation, and replacing it defers disposal", () => {
   const Preview = loadPreview(async () => assert.fail("Unexpected source request"));
   const canvas = {};
   const preview = new Preview(canvas);
   preview.device = createDevice().device;
   const retained = preview.ensureIntermediate(canvas, 1800, 1200);
   preview.activeRenderCount = 1;
-  const scratch = preview.ensureIntermediate(canvas, 1600, 900, true, true, true, false);
+  assert.equal(preview.ensureIntermediate(canvas, 1800, 1200), retained);
   assert.equal(preview.intermediates.get(canvas), retained);
-  preview.destroyIntermediate(scratch);
-  assert.equal(scratch.finishTexture.__entry.destroyed, true);
   const replacement = preview.ensureIntermediate(canvas, 1900, 1200);
   assert.equal(preview.intermediates.get(canvas), replacement);
   assert.equal(retained.finishTexture.__entry.destroyed, false);
@@ -1399,19 +1397,19 @@ test("a live underlayer reports resident scratch without requesting export preem
   preview.activeRenderCount = 1;
   await preview.reportDeliveryActivity();
   preview.geometryUnderlayerRender = {};
-  const scratch = preview.ensureIntermediate(canvas, 1600, 900, true, true, true, false);
+  const scratch = preview.ensureIntermediate(canvas, 1600, 900, true, true, true);
   await preview.reportDeliveryActivity();
-  preview.destroyIntermediate(scratch);
   preview.geometryUnderlayerRender = null;
   preview.finishActiveRender();
   await preview.reportDeliveryActivity();
   const scratchBytes = textures.reduce((sum, entry) => sum + entry.width * entry.height * 8, 0);
   assert.ok(scratchBytes > 0);
   assert.deepEqual(heartbeats.map(beat => beat.active), [true, false, false]);
-  assert.deepEqual(heartbeats.map(beat => beat.bytes - heartbeats[0].bytes), [0, scratchBytes, 0]);
+  assert.deepEqual(heartbeats.map(beat => beat.bytes - heartbeats[0].bytes), [0, scratchBytes, scratchBytes]);
+  assert.equal(preview.ensureIntermediate(canvas, 1600, 900, true, true, true), scratch);
 });
 
-test("fill scratch allocation failure releases partial textures and preserves foreground backoff", () => {
+test("Direct scratch allocation failure releases partial textures and records backoff", () => {
   const Preview = loadPreview(async () => assert.fail("Unexpected source request"));
   const preview = new Preview({});
   const { device, textures } = createDevice();
@@ -1421,15 +1419,12 @@ test("fill scratch allocation failure releases partial textures and preserves fo
     if (textures.at(-1)?.destroyed !== false) return createTexture(descriptor);
     throw Error("Injected allocation failure");
   };
-  const backoff = preview.recordAllocationFailure("foreground", Error("previous failure"));
+  const canvas = {};
   preview.geometryUnderlayerRender = {};
-  assert.equal(preview.ensureIntermediate({}, 1600, 900, false, false, false, false), null);
-  assert.equal(preview.allocationBackoff, backoff);
-  assert.equal(preview.geometryUnderlayerRender.intermediate, undefined);
+  assert.equal(preview.ensureIntermediate(canvas, 1600, 900), null);
+  assert.equal(preview.intermediates.has(canvas), false);
   assert.equal(textures.length, 1);
   assert.equal(textures[0].destroyed, true);
-  preview.geometryUnderlayerRender = null;
-  assert.equal(preview.ensureIntermediate({}, 1600, 900, false, false), null);
   assert.match(preview.allocationBackoff.reason, /grading-film: Injected allocation failure/);
 });
 
@@ -1643,4 +1638,34 @@ test("Micro Grain's Bayer work limit follows the padded region and device storag
   assert.equal(regionLimit(device, { width: 1536, height: 720 }).reason, "source_too_large");
   assert.equal(regionLimit(device, { width: 2048, height: 2049 }).reason, "source_too_large");
   assert.equal(regionLimit(device, { width: 8193, height: 128 }).reason, "source_too_large");
+});
+
+
+test("native Denoise fetch snaps the actual consumer before adding one source margin", () => {
+  const Preview = loadPreview(() => assert.fail("No fetch needed"), {
+    setup: context => {
+      context.HDRTone = require("../frontend/tone-engine.js");
+      vm.runInContext(frontendSource("viewport-request.js"), context);
+    },
+  });
+  const preview = new Preview(null);
+  const frame = { width: 3072, height: 2048 };
+  preview.adaptiveDenoiseSelected = () => true;
+  preview.denoiseSourceSelector = { controls: { method: "standard" }, cache: { settings: { levels: 4 } } };
+  preview.maskSourceSize = frame;
+  preview.presentationTarget = { valid: true };
+  preview.configureSurface = () => ({ format: "rgba16float", hdr: true });
+  preview.composedTileHalo = () => ({ halo: 0, detailHalo: 0, spatialHalo: 0 });
+  preview.lastPresentedFrame = { ...frame, sessionId: "session", lane: "hdr", sourceIdentity: "source",
+    geometrySignature: "{}", execution: "tiled", format: "rgba16float", workingSpace: "acescg" };
+  const viewport = { x: 512, y: 512, width: 512, height: 512 };
+  preview.tileViewportRequest = (...args) => ({ visible: viewport, halo: args.at(-1), minimumRoiFraction: 0 });
+  const getRegion = boundedPresentation => preview.roiRegionFor({}, {}, "session", "hdr", { hdr: {} },
+    frame, 203, { viewport, boundedPresentation, executionOverride: "tiled" }, [], frame.width);
+  const region = getRegion(true);
+  assert.deepEqual({ ...region, denoiseCoreCoverage: { ...region.denoiseCoreCoverage } },
+    { x: 446, y: 446, width: 644, height: 644, denoiseCoreCoverage: viewport });
+  const legacy = getRegion(false);
+  assert.equal(legacy.x, 432);
+  assert.equal(legacy.width, 672);
 });

@@ -30,6 +30,12 @@ Measure pictures that are **visible** (which canvas is shown, at which generatio
 
 ## Start on the Mac
 
+**Mac progress, November 29:** items 0, 1, 2 and 5 are done (status at the top of
+`review-findings.md`; numbers in the performance table). Open on the Mac: item 3,
+item 4 (Steve's own photo), drag speed at 70-100% (1 to 1.7 pictures/s, GPU
+bound), and the 8 s first picture at 30-45%. Back on the PC: re-run
+`tests/performance/grade-heavy-zoom.js` and check C1 to C4 by hand.
+
 0. **Apply `review-findings.md` first** (beside this file). None of it is applied yet.
    - C5: unused middle-zoom Denoise levels (up to 629 MB) stay protected and can crowd out the 100% Denoise cores, most likely on 8 and 16 GB machines. Smallest fix is small and is the likely reason for 45% not sharpening under 4 GB together with I4.
    - C1: after the graphics device is lost the old canvas counts as current, so nothing redraws.

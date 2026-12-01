@@ -24,7 +24,7 @@ function syncPhotoPickCursor() {
 const hslSliderTips = {
   width: 'Widen the band of colours that get the full adjustment.',
   feather: 'Higher values blend the adjustment into more neighbouring hues.',
-  edge_feather: 'Higher values spread the fade farther across the photo at selection edges.',
+  edge_feather: 'Spread the fade across the photo, including nearby unselected colours and neutrals.',
   edge: 'Negative values shrink selected areas. Positive values grow them.',
   edge_detail: 'Higher values follow light and dark edges more closely. Lower values smooth over texture.',
   hue: 'Shift selected colours around the wheel. Positive and negative values turn in opposite directions.',
@@ -165,7 +165,7 @@ function hslGlobalSelectionKey(ui){
   return stablePreviewJson([state.session?.session_id,lane,state.renderCoordinator?.generation(lane,'source'),
     state.repairSourceGeneration,state.editDocument?.hdr_reference_white_nits,adjustments?.shared?.geometry,
     hslGlobalDenoiseControls(lane),beforeHsl(adjustments?.[lane]),lane==='sdr'&&adjustments?.sdr?.linked_to_hdr?beforeHsl(adjustments.hdr):null,
-    channel?.id,recipe?.ranges,recipe?.edge,recipe?.edge_feather,recipe?.edge_detail]);
+    channel?.id,recipe?.ranges,recipe?.edge,recipe?.edge_feather,recipe?.edge_detail,recipe?.opacity]);
 }
 
 function renderHslPanels(){
@@ -381,6 +381,57 @@ function hslPlaceOverlay(){
     }
   }
 }
+
+function hslNativeOverlayRequest(lane, adjustments, edge){
+  if(state.activeWorkflow!=='grade'||state.currentView!==lane||state.comparePeekActive)return null;
+  const ui=hslUI.panels.find(panel=>panel.scope==='global'
+    &&panel.host.querySelector('[data-hsl-selection]').getAttribute('aria-pressed')==='true');
+  if(!ui||hslBypassed(ui))return null;
+  const channel=hslChannel(ui), branch=lane==='sdr'&&adjustments.sdr.linked_to_hdr?adjustments.hdr:adjustments[lane];
+  const active=branch.hsl?.channels.filter(c=>HDRHSL.active(c.recipe))||[];
+  const index=active.findIndex(c=>c.id===channel?.id&&valuesEqual(c.recipe,channel.recipe));
+  if(index<0||branch.hsl_section_enabled===false)return null;
+  const key=hslGlobalSelectionKey(ui),region=hslVisibleRect(),revision=hslUI.overlayRevision;
+  const image=document.getElementById('hsl-selection-overlay');
+  if(image?.hslNativeKey===key&&image.hslNativeEdge===edge
+    &&(!image.hslRegion||region&&region.x>=image.hslRegion.x&&region.y>=image.hslRegion.y
+      &&region.x+region.width<=image.hslRegion.x+image.hslRegion.width+1e-9
+      &&region.y+region.height<=image.hslRegion.y+image.hslRegion.height+1e-9))return null;
+  return { index, opacity:channel.recipe.opacity, region, publish(atlas,alpha){
+    if(revision!==hslUI.overlayRevision||key!==hslGlobalSelectionKey(ui)||state.currentView!==lane)return;
+    const paint=document.createElement('canvas');paint.width=atlas.width;paint.height=atlas.height;
+    const ctx=paint.getContext('2d'),pixels=ctx.createImageData(atlas.width,atlas.height);
+    for(let i=0;i<alpha.length;i++)pixels.data[i*4+3]=alpha[i];
+    ctx.putImageData(pixels,0,0);
+    ctx.globalCompositeOperation='source-in';
+    ctx.fillStyle=getComputedStyle(els.previewPrimaryPane).getPropertyValue('--accent').trim();
+    ctx.fillRect(0,0,atlas.width,atlas.height);
+    const next=document.createElement('img');next.id='hsl-selection-overlay';next.alt='';next.hslOwner=ui;
+    next.hslRegion=atlas.region.x===0&&atlas.region.y===0&&atlas.region.width===1&&atlas.region.height===1?null:atlas.region;
+    next.hslNativeKey=key;next.hslNativeEdge=edge;
+    next.style.cssText='position:absolute;pointer-events:none;z-index:3;max-width:none;';
+    next.src=paint.toDataURL();
+    void next.decode().then(()=>{
+      if(revision!==hslUI.overlayRevision||key!==hslGlobalSelectionKey(ui)||state.currentView!==lane)return;
+      const previous=document.getElementById(next.id);
+      if(previous)previous.replaceWith(next);else els.previewPrimaryPane.append(next);
+      hslPlaceOverlay();
+    }).catch(()=>null);
+  }};
+}
+
+function hslRequestGpuSelection(ui,draft){
+  const renderer=state.gpuPreview,lane=state.currentView,frame=state.acceptedPresentation;
+  if(!renderer?.available||state.renderingMode==='cpu')return;
+  renderer.hslOverlayRequest=hslNativeOverlayRequest;
+  // Live edits and zooms already draw the picture. Only turning on Show
+  // selection or choosing another colour needs to request an existing view.
+  if(draft||ui.gesture||state.gpuDraftInFlight||!frame?.exact||frame.lane!==lane||!frame.processedLongEdge)return;
+  if(!hslNativeOverlayRequest(lane,state.adjustments,frame.processedLongEdge))return;
+  void renderGpuDraft(lane,{tier:'refinement',longEdge:frame.processedLongEdge,
+    reason:'hsl-selection-overlay',viewport:state.zoomMode==='custom',preservePicture:true}).catch(()=>null);
+}
+
 function hslSelection(ui,{draft=false,force=false}={}){
   const button=ui.host.querySelector('[data-hsl-selection]');
   if(button.getAttribute('aria-pressed')!=='true'||!state.session||state.activeWorkflow!=='grade'||hslBypassed(ui)){hslClearSelection();return;}
@@ -393,6 +444,7 @@ function hslSelection(ui,{draft=false,force=false}={}){
   // Let an in-flight draft paint even if more pointer moves arrive. Keep
   // just the newest pending request, and fence drafts when settling or hiding.
   if(!draft)hslUI.overlayRevision++;
+  if(ui.scope==='global'&&state.gpuPreview?.available)hslRequestGpuSelection(ui,draft);
   hslUI.pendingSelection={ui,draft,key:exactKey,revision:hslUI.overlayRevision};
   hslUI.selectionWork ||= hslDrainSelection();
   return hslUI.selectionWork;
@@ -423,6 +475,7 @@ async function hslRenderSelection({ui,draft,key,revision}){
     await image.decode();
     if(!isCurrent())return;
     const previous=document.getElementById('hsl-selection-overlay');
+    if(ui.scope==='global'&&previous?.hslNativeKey===hslGlobalSelectionKey(ui))return;
     if(previous)previous.replaceWith(image);else els.previewPrimaryPane.append(image);
     ui.selectionRequest=0;hslPlaceOverlay();
   }catch(error){

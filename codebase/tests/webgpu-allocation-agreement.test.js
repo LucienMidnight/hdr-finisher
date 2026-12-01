@@ -429,15 +429,16 @@ test("committed bypass retires Detail, Clarity, Film and global HSL scratch but 
   assert.equal(preview.gpuAllocator.snapshot().byKind["clarity-map"].bytes, maps.byteSize);
   const accepted = preview.lastPresentedFrame = { completion: "accepted" };
   preview.scopeSources.set(canvas, { spatialTexture: direct.finishTexture });
-  preview.hslSelectionEngines = new Map();
   preview.hslSelectionTemplate = new Hsl(preview.device);
-  const global = preview.hslSelectionEngine(canvas, "direct");
-  const hueMask = preview.hslMaskEngine = preview.createHslSelectionEngine();
-  global.ensure(16, 16, 1, 4);
-  hueMask.ensure(32, 32, 2, 4);
+  const global = preview.acquireHslSelection(canvas, "direct", Hsl.capacity(16, 16, 1, 4), true);
+  const hueMask = preview.acquireHslSelection(null, "mask", Hsl.capacity(32, 32, 2, 4), true);
+  global.engine.ensure(16, 16, 1, 4);
+  hueMask.engine.ensure(32, 32, 2, 4);
+  preview.finishHslSelection(global);
+  preview.finishHslSelection(hueMask);
   const bytesBefore = ledger.liveBytes;
   assert.equal(preview.resourceMemorySnapshot().resident.totalBytes, bytesBefore);
-  assert.equal(preview.gpuAllocator.snapshot().byKind["hsl-selection"].bytes, global.bytes() + hueMask.bytes());
+  assert.equal(preview.gpuAllocator.snapshot().byKind["hsl-selection"].bytes, global.engine.bytes() + hueMask.engine.bytes());
 
   preview.activeRenderCount = 1;
   preview.retireInactiveGradeScratch({ detail: false, clarity: false, spatial: false, hsl: true }, () => true);
@@ -455,7 +456,7 @@ test("committed bypass retires Detail, Clarity, Film and global HSL scratch but 
   assert.equal(tiled.detailScratchTexture, null);
   assert.equal(preview.clarityMaps.size, 0);
   assert.equal(preview.lastPresentedFrame, accepted);
-  assert.equal(preview.gpuAllocator.snapshot().byKind["hsl-selection"].bytes, hueMask.bytes());
+  assert.equal(preview.gpuAllocator.snapshot().byKind["hsl-selection"].bytes, hueMask.engine.bytes());
   assert.equal(preview.resourceMemorySnapshot().resident.totalBytes, ledger.liveBytes);
 });
 
@@ -620,15 +621,14 @@ test("idle cleanup starts after live scope readback and reset or rebuild invalid
   const liveKey = originalKey + ":analysis:live-scope";
   preview.proxies.set(originalKey, { texture: { destroy() {} } });
   preview.proxies.set(liveKey, { texture: { destroy() {} } });
-  const engine = {};
-  preview.hslSelectionEngines.set(oldCanvas, { direct: engine });
-  const retired = [];
-  preview.retireHslSelectionEngine = value => retired.push(value);
+  let retired = 0;
+  const engine = { destroy: () => retired++ };
+  preview.hslSelectionEngines.set(oldCanvas, { canvas: oldCanvas, attached: true, engine });
 
   preview.resetSession("photo");
   assert.equal(preview.liveScopeAnalysisCanvas, null);
   assert.equal(isCurrent(), false);
-  assert.deepEqual(retired, [engine]);
+  assert.equal(retired, 1);
   readback.resolve("stale");
   assert.equal(await flight, null);
   assert.equal(timers.size, 0, "an old completion must not rearm");

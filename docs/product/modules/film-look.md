@@ -1,3 +1,16 @@
+## November 30: Film black shadow-noise guard
+
+With Stock Color below 100 and Stock Tone above 0, scaling photo colour up by
+`target / luma` amplified trace colour noise near zero luminance thousands of
+times when film black lifted shadows, creating bright coloured specks in both
+preview and export (and inflating `maximum` Peak Fit in exports). The colour
+gain is now bounded by the lift above film black, adding the film-black lift as
+neutral light while preserving exact target luminance (including signed shadow
+noise). The floor guard fades out linearly to zero at paper white so HDR
+highlights above reference white keep exact channel ratios even under extreme
+print lift. Preview and export share the same formula; Stock Color 100 is
+unchanged.
+
 ## November 29: Developed Film Grain
 
 Approved by Steve from unshrunken 100% crops. The original recipe is kept in

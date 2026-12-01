@@ -39,24 +39,24 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/brush-native-feather.test.js | native Feather plans the export reduction grid and needs no viewport halo | 18 | 0.9929 | unknown |  |
 | tests/brush-native-shift.test.js | native Shift plan uses native sigma and the complete summed finite halo | 8 | 0.2699 | unknown |  |
 | tests/brush-regional-erase.test.js | paint qualification excludes erasers; native attenuation retains repaint and frame placement | 4 | 0.1596 | unknown |  |
-| tests/color-wheels.test.js | hdr: stationary puck is exact; pad input and drawing share radius | 2 | 0.0056 | unknown |  |
+| tests/color-wheels.test.js | hdr: stationary puck is exact; pad input and drawing share radius | 3 | 0.0056 | unknown |  |
 | tests/control-panel-values.test.js | edited status ignores object key order and default roundoff but preserves real changes and array order | 7 | 0.0156 | unknown |  |
 | tests/cpu-preview-singleflight.test.js | Concurrent identical CPU preview requests share one computation | 6 | 0.126 | unknown |  |
-| tests/curve-sampling.test.js | index.html samples the same bounded monotone curves | 3 | 0.0249 | unknown |  |
+| tests/curve-sampling.test.js | index.html samples the same bounded monotone curves | 5 | 0.0249 | unknown |  |
 | tests/delivery-activity.test.js | active exports can exceed 60 seconds indefinitely | 3 | 0.006 | unknown |  |
 | tests/delivery-memory-ack.test.js | delivery idle reports await the main process collection acknowledgement | 1 | 0.0025 | unknown |  |
 | tests/delivery-settings.test.js | delivery setting saves a CPU override and can turn it off | 2 | 0.0025 | unknown |  |
 | tests/denoise-analysis-singleflight.test.js | Denoise method controls recover after a rejected save, missing GPU, or expired preparation | 8 | 0.9084 | unknown |  |
 | tests/denoise-compare-presentation.test.js | hdr standard split-vertical waits for and presents its denoised comparison | 42 | 0.8207 | unknown |  |
-| tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 11 | 0.0069 | unknown |  |
+| tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 12 | 0.0069 | unknown |  |
 | tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 25 | 1.2629 | unknown |  |
-| tests/denoise-preview-presentation.test.js | panning back reveals a covering Clean Grain picture immediately and skips a stale grade | 49 | 2.4151 | unknown |  |
+| tests/denoise-preview-presentation.test.js | panning back reveals a covering Clean Grain picture immediately and skips a stale grade | 54 | 2.4151 | unknown |  |
 | tests/denoise-source-load-ownership.test.js | adaptive source loading survives a grading supersession while its source stays current | 3 | 0.0016 | unknown |  |
 | tests/desktop-memory-pressure.test.js | trims once per level rise, never at none | 15 | 0.0711 | unknown |  |
 | tests/desktop-window-state.test.js | native window-state events update maximize/restore image and accessible name together | 1 | 0.0013 | unknown |  |
 | tests/diagnostics.test.js | concurrent actions carry separate ids and preserve request headers | 4 | 0.0232 | unknown |  |
 | tests/direct-mask-coordination.test.js | Direct masks use the foreground coordinator and preserve local order | 4 | 0.0448 | unknown |  |
-| tests/display-driven-scale.test.js | Fit uses the source scale needed by the displayed aspect and crop | 5 | 6.9058 | unknown |  |
+| tests/display-driven-scale.test.js | Fit uses the source scale needed by the displayed aspect and crop | 9 | 6.9058 | unknown |  |
 | tests/edge-colour-range.test.js | non-finite input goes straight to CPU before reconstruction | 2 | 0.0033 | unknown |  |
 | tests/edit-sync-retry.test.js | refreshScopes() stops retrying with perspective draft | 17 | 0.4122 | unknown |  |
 | tests/editing-mask-cache.test.js | measurement and magnified masks cannot evict unchanged Fit bitmaps | 7 | 0.0034 | unknown |  |
@@ -66,12 +66,12 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/film-character-data.test.js | bootstrap exactly matches source metadata and every default has confidence and source | 1 | 0.0027 | unknown |  |
 | tests/film-character.test.js | stock defaults update only inherited controls, including equal-value deliberate edits | 6 | 0.0036 | unknown |  |
 | tests/film-parity-limits.test.js | strict byte cases fail mean drift and keep the existing p99.9 gate | 6 | 1.0525 | unknown |  |
-| tests/film-presets.test.js | all approved Looks replace previous choices and survive sparse save/reopen and stock changes | 6 | 0.0164 | unknown |  |
+| tests/film-presets.test.js | all approved Looks replace previous choices and survive sparse save/reopen and stock changes | 7 | 0.0164 | unknown |  |
 | tests/film-select-preview.test.js | arrows are temporary; a changed commit makes exactly one undo to the opening value | 8 | 0.0024 | unknown |  |
 | tests/fit-filtering-compare.test.js | Fit-filtering screenshot metrics, crop extraction and Lanczos resampling | 14 | unknown | 0.0032 |  |
 | tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.0938 | unknown |  |
 | tests/geometry-math.test.js | neutral geometry is decided from geometry alone | 9 | 0.0447 | unknown |  |
-| tests/geometry-preview-recovery.test.js | capacity recovery requests the bounded route at the same reduced edge | 16 | 1.0211 | unknown |  |
+| tests/geometry-preview-recovery.test.js | capacity recovery requests the bounded route at the same reduced edge | 23 | 1.0211 | unknown |  |
 | tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 3 | 0.227 | unknown |  |
 | tests/gpu-allocator.test.js | the least recently used registered entry is evicted first | 8 | 0.008 | unknown |  |
 | tests/gpu-brush-mask.test.js | qualified brush bitmap reuses cache without a CPU mask request | 7 | 0.2529 | unknown |  |
@@ -81,27 +81,27 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/gpu-param-layout.test.js | the global parameter list pins Tone endpoint allocations without moving existing positions | 9 | 0.1846 | unknown |  |
 | tests/gpu-pass-layout.test.js | local and mask pass slots have one frozen position list | 7 | 0.1265 | unknown |  |
 | tests/gpu-pass-probe.test.js | GPU pass probe leaves disabled encoders untouched | 3 | 0.0072 | unknown |  |
-| tests/grade-background-pause.test.js | Grade resumes when a canvas tool consumes pointerup | 10 | 0.019 | unknown |  |
+| tests/grade-background-pause.test.js | Grade resumes when a canvas tool consumes pointerup | 19 | 0.019 | unknown |  |
 | tests/grade-library-pictures.test.js | publication starts after saving, defers capture, and preserves release timing | 13 | 0.035 | unknown |  |
 | tests/grade-module-collapse.test.js | opening a photo closes modules and RAW settings without changing adjustments | 1 | 0.0022 | unknown |  |
-| tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 17 | 0.3822 | unknown |  |
+| tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 18 | 0.3822 | unknown |  |
 | tests/grade-opening.test.js | a failed http presentation POST retries without another picture and success is idempotent | 5 | 0.0094 | unknown |  |
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 3 | 0.0093 | unknown |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 18 | 0.036 | unknown |  |
 | tests/grade-preview-settle.test.js | a zoomed tiled edit settles exactly once after edit sync and requests one scope | 14 | 2.0596 | unknown |  |
-| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 22 | 0.1095 | unknown |  |
+| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 31 | 0.1095 | unknown |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.0636 | unknown |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0106 | unknown |  |
-| tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 21 | 0.7219 | unknown |  |
+| tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 31 | 0.7219 | unknown |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0249 | unknown |  |
-| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 17 | 0.0075 | unknown |  |
-| tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 14 | 0.0078 | unknown |  |
+| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 20 | 0.0075 | unknown |  |
+| tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0078 | unknown |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.004 | unknown |  |
-| tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 4 | 0.007 | unknown |  |
-| tests/hsl-picker.test.js | HSL picks visible image coordinates in CSS points at 1x, including pan | 10 | 0.0257 | unknown |  |
+| tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 5 | 0.007 | unknown |  |
+| tests/hsl-picker.test.js | HSL picks visible image coordinates in CSS points at 1x, including pan | 11 | 0.0257 | unknown |  |
 | tests/hsl-preview-pacing.test.js | Global HSL exact drag frames finish across newer slider inputs, only while enabled | 4 | 0.1416 | unknown |  |
 | tests/hsl-prototype.test.js | picker unions separated colors, subtracts, wraps red and rejects neutral samples | 9 | 0.0091 | unknown |  |
-| tests/hsl-resource-lifetime.test.js | HSL parameter buffers survive encoding and are destroyed with retired submission resources | 2 | 0.0017 | unknown |  |
+| tests/hsl-resource-lifetime.test.js | HSL parameter buffers survive encoding and are destroyed with retired submission resources | 6 | 0.0017 | 0.0618 |  |
 | tests/hsl-selection-delivery.test.js | combined HSL mode delivers neutral once and checks both isolated edits in full | 4 | 0.2202 | unknown |  |
 | tests/hsl-viewport.test.js | 2x selection requests the clipped viewport and places its cropped overlay in full-photo coordinates | 2 | 0.0547 | unknown |  |
 | tests/interpretation-ownership.test.js | late interpretation success cannot reinstall a replaced photo | 4 | 0.0061 | unknown |  |
@@ -116,12 +116,12 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-detail-stream.test.js | full-size detail planes leave the GPU in bands of at most 64 MB, every byte in order | 3 | 0.0933 | unknown |  |
 | tests/library-editor.test.js | paste asks the leave gate for the exact open virtual copy and respects Cancel | 4 | 0.0077 | unknown |  |
 | tests/library-file-command-feedback.test.js | Delete uses the backend's Recycle Bin destination without changing its confirmation route | 7 | 0.0138 | unknown |  |
-| tests/library-finished-thumbnails.test.js | visible stored surfaces share one request and upload the original exact bytes | 8 | 0.0371 | unknown |  |
+| tests/library-finished-thumbnails.test.js | visible stored surfaces share one request and upload the original exact bytes | 9 | 0.0371 | unknown |  |
 | tests/library-folder-lifecycle.test.js | a previous folder stream cannot cancel the current folder paint timer | 2 | 0.0092 | unknown |  |
 | tests/library-fullscreen-selection.test.js | fullscreen keeps a multi-photo selection for when it closes | 6 | 0.0149 | unknown |  |
-| tests/library-gpu-raw.test.js | Library releases finished cache memory before accepting a RAW budget refusal | 30 | 0.5859 | unknown |  |
-| tests/library-gpu-residency.test.js | Library session change keeps owned scenes while releasing ordinary proxies | 4 | 0.0112 | unknown |  |
-| tests/library-grants.test.js | one ask waits without HTTP retries, is promoted and cancels immediately | 23 | 0.493 | unknown |  |
+| tests/library-gpu-raw.test.js | Library releases finished cache memory before accepting a RAW budget refusal | 31 | 0.5859 | unknown |  |
+| tests/library-gpu-residency.test.js | Library session change keeps owned scenes while releasing ordinary proxies | 7 | 0.0112 | unknown |  |
+| tests/library-grants.test.js | one ask waits without HTTP retries, is promoted and cancels immediately | 24 | 0.493 | unknown |  |
 | tests/library-idle-warmup.test.js | Library prepares every render and compute pipeline asynchronously when no names are given | 7 | 0.5761 | unknown |  |
 | tests/library-invalid-gpu-retry.test.js | an invalid result goes to the CPU at once and releases its reservation | 12 | 0.4991 | unknown |  |
 | tests/library-layout.test.js | virtual grid draws only visible rows and stabilizes when the scrollbar appears | 4 | 0.0012 | unknown |  |
@@ -129,27 +129,27 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-membership.test.js | whole library includes kept photos, selected and unpinned folder rules do not | 1 | 0.0009 | unknown |  |
 | tests/library-memory-monitor.test.js | brief overrun passes and records peak, active type, duration and settling | 6 | 0.0023 | unknown |  |
 | tests/library-navigation.test.js | pin drag previews before/after insertion, persists that order and ignores photo drops | 1 | 0.0032 | unknown |  |
-| tests/library-overlays.test.js | switching Exposure preserves Focus request and switching Focus preserves Exposure | 27 | 0.0672 | unknown |  |
+| tests/library-overlays.test.js | switching Exposure preserves Focus request and switching Focus preserves Exposure | 28 | 0.0672 | unknown |  |
 | tests/library-picture-errors.test.js | interpretation refusal stays blocked through folder rechecks, until explicitly cleared or source changes | 7 | 0.0098 | unknown |  |
 | tests/library-picture-shape.test.js | Library camera-raw-gpu keeps old shape during loading | 3 | 0.0108 | unknown |  |
 | tests/library-publication.test.js | a saved-thumbnail flight cannot publish after Undo | 9 | 0.0095 | unknown |  |
 | tests/library-query.test.js | Capture dates sort with unknown dates last in both directions | 8 | 0.005 | unknown |  |
 | tests/library-quick-draw.test.js | quick work runs independently and selected sharp follows only the in-flight neighbour | 2 | 0.0146 | unknown |  |
-| tests/library-ram.test.js | ready surfaces and direct scenes share one byte ceiling | 2 | 0.003 | unknown |  |
+| tests/library-ram.test.js | ready surfaces and direct scenes share one byte ceiling | 4 | 0.003 | unknown |  |
 | tests/library-ready-window.test.js | ready pictures reuse only their exact photo, grade, source and display identity | 8 | 0.0072 | unknown |  |
 | tests/library-refresh.test.js | Refresh acknowledges before the backend answers and rejects old front-end work at both boundaries | 9 | 0.0145 | unknown |  |
 | tests/library-request-queue.test.js | picture decoding leaves two browser connections available for pixels | 4 | 0.0081 | unknown |  |
 | tests/library-rgb-layout.test.js | RGB clamp flag occupies lensc.z without aliasing DNG tile dimensions | 1 | 0.0012 | unknown |  |
 | tests/library-rules.test.js | Offered values come from the photos on screen, with counts and honest gaps | 7 | 0.0161 | unknown |  |
 | tests/library-scene-scheduler.test.js | source demand merges, promotes selected work and stops only after its last user leaves | 24 | 0.139 | unknown |  |
-| tests/library-scenes.test.js | quick stored-scene misses never start a source; a stopped request may prepare it | 54 | 1.6844 | unknown |  |
+| tests/library-scenes.test.js | quick stored-scene misses never start a source; a stopped request may prepare it | 64 | 1.6844 | unknown |  |
 | tests/library-selection.test.js | Ctrl toggles independently and Shift keeps its anchor in both directions | 3 | 0.003 | unknown |  |
-| tests/library-single-ready.test.js | Single swaps the correct finished canvas and hides the previous grade while a replacement waits | 10 | 0.0547 | unknown |  |
+| tests/library-single-ready.test.js | Single swaps the correct finished canvas and hides the previous grade while a replacement waits | 11 | 0.0547 | unknown |  |
 | tests/library-smart-rules.test.js | every filter field is available to the smart album and handles is not | 5 | 0.0328 | unknown |  |
 | tests/library-smart-worker.test.js | worker caches counts and choices, checks versions, and invalidates on index change | 1 | 0.0042 | unknown |  |
 | tests/library-tags-selection.test.js | filtering tags after selecting the last row makes Shift-click safe | 2 | 0.024 | unknown |  |
 | tests/library-tile-pool.test.js | completed surfaces are reused without disposal and the recent pool stays bounded | 3 | 0.0016 | unknown |  |
-| tests/library-upload.test.js | streamed detail bands transfer once, upload bounded pieces and release ownership | 2 | 0.0349 | unknown |  |
+| tests/library-upload.test.js | streamed detail bands transfer once, upload bounded pieces and release ownership | 3 | 0.0349 | unknown |  |
 | tests/library-zoom.test.js | 100% needs detail unless the Fit picture on screen is full size | 5 | 0.002 | unknown |  |
 | tests/local-adjustment-drafts.test.js | tool clicks create selected unused drafts; another type converts and the lit tool creates anew | 5 | 0.0098 | unknown |  |
 | tests/local-detail-passes.test.js | only shader-active Texture and Sharpen need the packed band pair | 3 | 0.0086 | unknown |  |
@@ -160,7 +160,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/mask-raster.test.js | only geometry and feather forms with an exact tile contract are admitted | 4 | 0.003 | unknown |  |
 | tests/mask-request-coordinator.test.js | mask requests never exceed the configured concurrency | 10 | 0.0154 | unknown |  |
 | tests/mask-resample.test.js | only straighten and perspective leaves get a resampling plan | 14 | 0.4368 | unknown |  |
-| tests/mask-sampling.test.js | range sampling waits for saved upstream edits and reacquires the acknowledged mask | 7 | 0.0181 | unknown |  |
+| tests/mask-sampling.test.js | range sampling waits for saved upstream edits and reacquires the acknowledged mask | 8 | 0.0181 | unknown |  |
 | tests/match-preview-recovery.test.js | Match retries a peak handoff on GPU without CPU fallback | 15 | 0.2756 | unknown |  |
 | tests/micro-grain-transport.test.js | Micro Grain cancels an unread superseded response | 5 | 0.0069 | unknown |  |
 | tests/native-anchor-scheduling.test.js | Native anchors coalesce latest inputs and wait for foreground presentation | 9 | 0.5857 | unknown |  |
@@ -175,14 +175,14 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/presentation-gate.test.js | presentations to one canvas never overlap | 7 | 0.0071 | unknown |  |
 | tests/preview-coarse-scale.test.js | Faster dragging uses a stable 2K coarse source before exact refinement | 1 | 0.0006 | unknown |  |
 | tests/preview-latency-controller.test.js | Precise always starts exact and interaction ends at exact scale | 5 | 0.0019 | unknown |  |
-| tests/preview-scheduler-pacing.test.js | drag frames are capped at 60 fps on a 164 Hz display | 6 | 0.0211 | unknown |  |
+| tests/preview-scheduler-pacing.test.js | drag frames are capped at 60 fps on a 164 Hz display | 7 | 0.0211 | unknown |  |
 | tests/preview-scheduler-settle.test.js | release after a completed drag frame settles without the 110 ms wait | 10 | 0.0402 | unknown |  |
 | tests/preview-source-memory.test.js | a 507 single-response proxy refusal reports Unavailable instead of preparing | 5 | 0.0492 | unknown |  |
 | tests/preview-watchdog.test.js | watchdog waits for real scheduler work {"frameInFlight":true} | 5 | 0.0592 | unknown |  |
 | tests/process-tree.test.js | a stale parent ID does not pull an older unrelated process into the tree | 18 | 0.6107 | unknown | test('a killed child that is not yet collected counts as stopped', { skip: process.platform === 'win32' && 'Windows has no zombie processes' }, () => { |
 | tests/project-io.test.js | desktop project open owns grant shape and optional relink grant | 7 | 0.0224 | unknown |  |
 | tests/quick-library-check.test.js | unset quick switch touches no app, page, filesystem or backend capability | 20 | 0.0429 | unknown |  |
-| tests/raw-pixel-cleanup.test.js | Pixel cleanup is enabled only for supported Bayer RAW and restores saved state | 3 | 0.0063 | unknown |  |
+| tests/raw-pixel-cleanup.test.js | Pixel cleanup is enabled only for supported Bayer RAW and restores saved state | 5 | 0.0063 | unknown |  |
 | tests/recent-projects.test.js | recent projects survive restart, put the latest first and reject non-project entries | 1 | 0.0132 | unknown |  |
 | tests/release-runner.test.js | every standalone JS driver is listed once and all listed files exist | 31 | 19.7425 | unknown | test('failed-start status stops the run without a retry or later drivers', {skip:process.platform!=='win32'}, t => { |
 | tests/render-coordinator.test.js | queued preview keeps the action that requested it | 24 | 0.012 | unknown |  |
@@ -195,23 +195,23 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/scope-analysis.test.js | scope transport conversion retains the exact pre-cleanup double-precision results | 9 | 0.0312 | unknown |  |
 | tests/scope-gpu-handoff.test.js | first GPU picture defers CPU scopes, while an accepted CPU picture retains fallback | 5 | 0.0952 | unknown |  |
 | tests/scope-peak-disclosure.test.js | a refused editing measurement cannot become an exact peak through CPU fallback | 3 | 0.0038 | unknown |  |
-| tests/scope-readback.test.js | scope analysis unpacks padded half-float rows and releases its resource | 7 | 0.0518 | unknown |  |
+| tests/scope-readback.test.js | scope analysis unpacks padded half-float rows and releases its resource | 8 | 0.0518 | unknown |  |
 | tests/scope-ui.test.js | scope quality and freshness policies are pure inputs | 5 | 0.0022 | unknown |  |
-| tests/sdr-match-session.test.js | Match responses and candidate polling stop when their work is no longer current. | 6 | 0.008 | unknown |  |
+| tests/sdr-match-session.test.js | Match responses and candidate polling stop when their work is no longer current. | 7 | 0.008 | unknown |  |
 | tests/shared-export-status.test.js | shared export progress offers pause/resume and cancel, completion removes controls | 4 | 0.0111 | unknown |  |
 | tests/shortcut-labels.test.js | Mac explicit bindings use Apple modifier order and distinguish Control from Command | 5 | 0.0049 | unknown |  |
 | tests/source-interpretation.test.js | unresolved interpretation stays visible and export stays blocked until real resolution | 1 | 0.0032 | unknown |  |
-| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 52 | 1.238 | unknown |  |
+| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 58 | 1.238 | unknown |  |
 | tests/test_adjustments.py | Checks adjustments behavior and regression contracts. | 246 | 9.8053 | unknown |  |
 | tests/test_advanced_finishing.py | Checks advanced finishing behavior and regression contracts. | 25 | 0.5381 | unknown |  |
 | tests/test_ai_highlights_research.py | Checks ai highlights research behavior and regression contracts. | 15 | 0.6675 | unknown |  |
-| tests/test_api.py | Checks api behavior and regression contracts. | 69 | 17.1858 | unknown |  |
-| tests/test_app_memory.py | Checks app memory behavior and regression contracts. | 35 | 5.8398 | unknown | windows_only; pytest.mark.skipif(os.name != "nt", reason="Windows private commit and EmptyWorkingSet") |
+| tests/test_api.py | Checks api behavior and regression contracts. | 70 | 17.1858 | unknown |  |
+| tests/test_app_memory.py | Checks app memory behavior and regression contracts. | 36 | 5.8398 | unknown | windows_only; pytest.mark.skipif(os.name != "nt", reason="Windows private commit and EmptyWorkingSet") |
 | tests/test_avif_info.py | Checks avif info behavior and regression contracts. | 3 | 2.7838 | unknown | needs_native_helper; pytest.mark.skipif(resolve_binary("avifdec") is None, reason="avifdec is not available"); pytest.mark.skipif(resolve_binary("avifenc") is None or resolve_binary("avifdec") is None, reason="AVIF tools are not available") |
 | tests/test_batch_export.py | Result-based batch orchestration checks; tiny disposable sources only. | 31 | 140.0879 | unknown | needs_native_helper; Conditional skip: encoder.status.value != 'available'; Conditional skip: format in required and caps[required[format]].status.value != 'available'; pytest.skip(caps[required[format]].detail); pytest.skip(encoder.detail) |
 | tests/test_black_and_white.py | BW-01 Black & White: a per-rendition monochrome conversion with an | 19 | 0.095 | unknown |  |
 | tests/test_bordermuse_geometry.py | Measured conformance vectors, plus exact-arithmetic boundary checks. | 5 | 0.0059 | unknown |  |
-| tests/test_camera_linear_raw_bridge.py | Checks camera linear raw bridge behavior and regression contracts. | 19 | 0.0736 | unknown |  |
+| tests/test_camera_linear_raw_bridge.py | Checks camera linear raw bridge behavior and regression contracts. | 41 | 0.0736 | unknown |  |
 | tests/test_camera_linear_raw_corpus.py | Checks camera linear raw corpus behavior and regression contracts. | 1 | 0.0003 | unknown | needs_test_photos; windows_only; pytest.mark.skipif(     sys.platform != 'win32' or not CORPUS_ROOT,     reason="PC-only historical qualification: dropped 1.7 GB line-scan DNG and clipped Canon sample; set HDR_FINISHER_RAW_TEST_SUITE on PC", ) |
 | tests/test_capability_gates.py | Checks capability gates behavior and regression contracts. | 1 | 0.0006 | unknown |  |
 | tests/test_clarity_map.py | Clarity's blurred base: a smooth pyramid, not a staircase. | 9 | 0.0642 | unknown | pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed") |
@@ -221,7 +221,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_core.py | Checks core behavior and regression contracts. | 74 | 1.0859 | unknown |  |
 | tests/test_cpu_budget.py | Checks cpu budget behavior and regression contracts. | 2 | 0.0032 | unknown |  |
 | tests/test_cpu_strips_api.py | Phase 4: the bounded CPU path has to be reachable, and honest when it is not. | 6 | 2.1291 | unknown |  |
-| tests/test_cpu_strips.py | Phase 4: the bounded CPU strip path must equal the whole-frame path exactly. | 185 | 26.6312 | unknown |  |
+| tests/test_cpu_strips.py | Phase 4: the bounded CPU strip path must equal the whole-frame path exactly. | 189 | 26.6312 | unknown |  |
 | tests/test_delivery_colour.py | Checks delivery colour behavior and regression contracts. | 7 | 0.03 | unknown |  |
 | tests/test_delivery_comparison.py | Checks delivery comparison behavior and regression contracts. | 6 | 0.3222 | unknown |  |
 | tests/test_delivery_policy.py | Checks delivery policy behavior and regression contracts. | 8 | 18.3102 | unknown |  |
@@ -239,7 +239,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_lmmse.py | Checks denoise lmmse behavior and regression contracts. | 45 | 0.6985 | unknown |  |
 | tests/test_denoise_measurement.py | Measurements belong to source pixels, survive restart, and reject stale work. | 18 | 7.1235 | unknown |  |
 | tests/test_denoise_model_windows.py | The Denoise noise model reads a few sample windows, so the preview corrects | 7 | 3.5428 | unknown |  |
-| tests/test_denoise_native_model.py | At full size the Denoise noise model is the source's own: one measurement per | 16 | 3.5409 | unknown |  |
+| tests/test_denoise_native_model.py | At full size the Denoise noise model is the source's own: one measurement per | 17 | 3.5409 | unknown |  |
 | tests/test_denoise_noise_model_specks.py | Behavioural coverage for the isolated noise-model/RAW-speck research. | 12 | 0.0586 | unknown |  |
 | tests/test_denoise_pilot_wiener.py | Checks denoise pilot wiener behavior and regression contracts. | 12 | 0.2994 | unknown |  |
 | tests/test_denoise_public_pairs.py | Deterministic pair registration, masking and loading; no network/private photos. | 9 | 0.073 | unknown |  |
@@ -273,12 +273,12 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_export_timing.py | Checks export timing behavior and regression contracts. | 7 | 0.1814 | unknown |  |
 | tests/test_export_y4m.py | Checks export y4m behavior and regression contracts. | 28 | 0.6476 | unknown |  |
 | tests/test_exposure_admission.py | Checks exposure admission behavior and regression contracts. | 12 | 0.0763 | unknown |  |
-| tests/test_extended_formats.py | Checks extended formats behavior and regression contracts. | 95 | 59.5665 | unknown | needs_native_helper; windows_only; pytest.mark.skipif(__import__("hdr_finisher.binaries", fromlist=["resolve_binary"]).resolve_binary("hdrf-jxl-info") is None,                     reason="Structured JPEG XL colour profiles need the native hdrf-jxl-info helper (Windows build only)."); pytest.mark.skipif(os.name != "nt", reason="Windows drive-letter behavior") |
+| tests/test_extended_formats.py | Checks extended formats behavior and regression contracts. | 98 | 59.5665 | unknown | needs_native_helper; windows_only; pytest.mark.skipif(__import__("hdr_finisher.binaries", fromlist=["resolve_binary"]).resolve_binary("hdrf-jxl-info") is None,                     reason="Structured JPEG XL colour profiles need the native hdrf-jxl-info helper (Windows build only)."); pytest.mark.skipif(os.name != "nt", reason="Windows drive-letter behavior") |
 | tests/test_file_gate.py | The Library's file gate: which files are listed and read (design section 6.9, edge cases F1-F18). | 38 | 1.662 | unknown | windows_only; pytest.mark.skipif(not WINDOWS, reason="Windows file attributes"); pytest.mark.skipif(not WINDOWS, reason="Windows junctions") |
 | tests/test_film_character.py | Stock metadata and saved ownership; rendering equations remain unchanged. | 23 | 0.0683 | unknown |  |
 | tests/test_film_controls.py | Physical paper/development controls; measured source data stays immutable. | 31 | 3.7415 | unknown |  |
 | tests/test_film_grain.py | The film grain field: statistics, texture, film types and strip exactness. | 21 | 8.1235 | unknown |  |
-| tests/test_film_stock.py | Checks film stock behavior and regression contracts. | 237 | 12.33 | unknown | Conditional skip: not (REAL_STOCK_DIR / 'kodak_portra_400.json').is_file(); pytest.skip("kodak_portra_400.json has not been baked yet") |
+| tests/test_film_stock.py | Checks film stock behavior and regression contracts. | 242 | 12.33 | unknown | Conditional skip: not (REAL_STOCK_DIR / 'kodak_portra_400.json').is_file(); pytest.skip("kodak_portra_400.json has not been baked yet") |
 | tests/test_focus_cached_map.py | Checks focus cached map behavior and regression contracts. | 3 | 0.7316 | unknown |  |
 | tests/test_focus_camera_api.py | Checks focus camera api behavior and regression contracts. | 4 | 1.1004 | unknown |  |
 | tests/test_focus_camera_quality.py | Synthetic camera-JPEG checks; these do not establish real-eye accuracy. | 18 | 0.7143 | unknown |  |
@@ -296,11 +296,11 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_gainmap_import.py | Checks gainmap import behavior and regression contracts. | 13 | 33.3355 | unknown | needs_native_helper; Conditional skip: capabilities[capability_name].status != CapabilityStatus.AVAILABLE; Conditional skip: resolve('hdrf-avif-decode') is None; pytest.mark.skipif(     probe_capabilities()["avif_decoder"].status != CapabilityStatus.AVAILABLE,     reason="avifdec is unavailable", ); pytest.mark.skipif(     probe_capabilities()["avif_gain_map_decoder"].status != CapabilityStatus.AVAILABLE,     reason="AVIF gain-map decoder tools are unavailable", ); pytest.skip("Native AVIF handoff is not built on this platform"); pytest.skip(capabilities[capability_name].detail) |
 | tests/test_geometry_audit.py | Checks geometry audit behavior and regression contracts. | 94 | 1.2214 | unknown |  |
 | tests/test_geometry_region.py | Phase 3: post-geometry region extraction must equal the full-frame path. | 51 | 0.3074 | unknown |  |
-| tests/test_geometry_roll_cache.py | Resampled source tiles are cut from the source, not from a rebuilt frame. | 8 | 0.5065 | unknown |  |
+| tests/test_geometry_roll_cache.py | Resampled source tiles are cut from the source, not from a rebuilt frame. | 9 | 0.5065 | unknown |  |
 | tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 39 | 11.1933 | unknown |  |
 | tests/test_gpu_mask_bitmap_verdict.py | Checks gpu mask bitmap verdict behavior and regression contracts. | 2 | 0.066 | unknown |  |
 | tests/test_graceful_grades.py | Result checks for damaged and future saved grades. All files are disposable. | 45 | 3.3949 | unknown |  |
-| tests/test_grade_open_reuse.py | Fast source identity and single-decode checks using disposable pixels. | 6 | 1.1631 | unknown |  |
+| tests/test_grade_open_reuse.py | Fast source identity and single-decode checks using disposable pixels. | 7 | 1.1631 | unknown |  |
 | tests/test_grade_sweep_summary.py | Release reporting distinguishes frame noise and cancelled work from failures. | 2 | 0.0016 | unknown |  |
 | tests/test_grain_work.py | Film Grain cancellation, priority and deterministic output. | 14 | 6.0241 | unknown | Conditional skip: cpu_budget.logical_cpus() < 2; pytest.skip("Multiple CPU workers are needed") |
 | tests/test_hdr_ceiling.py | Decoded HDR target enforcement and local correction. | 94 | 502.9115 | unknown | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; Conditional skip: not (resolve_binary('avifgainmaputil') and resolve_binary('avifdec')); pytest.skip("Bundled AVIF gain-map tools are unavailable."); pytest.skip(backend.capability.detail) |
@@ -309,11 +309,11 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_highlight_attenuate.py | AgX-style Attenuate colour handling (prototype, October 2026): results, not wording. | 8 | 0.0156 | unknown |  |
 | tests/test_highlight_delivery_floor.py | Checks highlight delivery floor behavior and regression contracts. | 32 | 151.9222 | unknown | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_highlight_edge_colour.py | Edge-colour highlight reconstruction (prototype, October 2026): results on a synthetic clip. | 4 | 1.6975 | unknown |  |
-| tests/test_highlight_edge_gpu.py | Edge-colour uses the shared delivery queue without changing source identity. | 16 | 5.2681 | unknown |  |
+| tests/test_highlight_edge_gpu.py | Edge-colour uses the shared delivery queue without changing source identity. | 17 | 5.2681 | unknown |  |
 | tests/test_histogram_correctness.py | Checks histogram correctness behavior and regression contracts. | 5 | 1.5715 | unknown |  |
 | tests/test_hosting_probe.py | Checks hosting probe behavior and regression contracts. | 3 | 0.0199 | unknown |  |
-| tests/test_hsl_integration.py | Pipeline, settings carriers, exact neutral and actual-stage sampling. | 49 | 1.9528 | unknown |  |
-| tests/test_hsl_selection.py | Behaviour of the shared colour selection CPU reference and its use by HSL. | 10 | 0.0395 | unknown |  |
+| tests/test_hsl_integration.py | Pipeline, settings carriers, exact neutral and actual-stage sampling. | 52 | 1.9528 | unknown |  |
+| tests/test_hsl_selection.py | Behaviour of the shared colour selection CPU reference and its use by HSL. | 12 | 0.0395 | unknown |  |
 | tests/test_hsl.py | Behavioral contract for the production Python port of the HSL prototype. | 7 | 0.859 | unknown |  |
 | tests/test_hue_mask.py | Local hue-mask leaves on the shared colour selection (selected before HSL). | 9 | 0.1824 | unknown |  |
 | tests/test_import_bands.py | Checks import bands behavior and regression contracts. | 11 | 0.5436 | unknown |  |
@@ -326,7 +326,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_lens_correction.py | Checks lens correction behavior and regression contracts. | 39 | 16.0888 | unknown |  |
 | tests/test_lens_filter.py | Physical lens-filter results; no source-text contracts. | 24 | 0.5519 | unknown |  |
 | tests/test_library_album_commands.py | Album creation commands on disposable sources, each one undo step. | 4 | 3.8994 | unknown |  |
-| tests/test_library_cache.py | Behaviour checks for the shared Library cache and its JPEG transport. | 19 | 37.1472 | unknown |  |
+| tests/test_library_cache.py | Behaviour checks for the shared Library cache and its JPEG transport. | 21 | 37.1472 | unknown |  |
 | tests/test_library_collections.py | Tag management, albums and the Library index, on temporary copies only. | 11 | 3.9018 | unknown |  |
 | tests/test_library_copies.py | Checks library copies behavior and regression contracts. | 19 | 20.3429 | unknown |  |
 | tests/test_library_cpu_bands.py | Checks library cpu bands behavior and regression contracts. | 12 | 0.0901 | unknown |  |
@@ -346,17 +346,17 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_folder_checks.py | Folder checks on disposable photos, with a fake clock and no real timer waits. | 14 | 6.4765 | unknown | windows_only; Conditional skip: os.name != 'nt'; pytest.skip("Windows change notification") |
 | tests/test_library_folder_commands.py | Checks library folder commands behavior and regression contracts. | 20 | 0.0592 | unknown |  |
 | tests/test_library_folder_stream.py | Folder streaming reads the index first and bounds discovery/reconciliation. | 12 | 2.3324 | unknown |  |
-| tests/test_library_gpu_raw.py | Camera RAW Library thumbnails developed on the GPU: the backend half. | 29 | 0.7311 | unknown | Conditional skip: profile is None; pytest.skip("Lensfun profile unavailable") |
+| tests/test_library_gpu_raw.py | Camera RAW Library thumbnails developed on the GPU: the backend half. | 32 | 0.7311 | unknown | Conditional skip: profile is None; pytest.skip("Lensfun profile unavailable") |
 | tests/test_library_grade_pictures.py | Saved-grade hand-offs: identity, persistent pixels, and no development. | 18 | 6.9316 | unknown |  |
-| tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 28 | 47.6083 | unknown | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip(f"{capability} is not available") |
-| tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 6 | 0.0415 | unknown |  |
+| tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 50 | 47.6083 | unknown | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip(f"{capability} is not available") |
+| tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 7 | 0.0415 | unknown |  |
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 24.733 | unknown |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 10 | 6.2582 | unknown |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0094 | unknown |  |
 | tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 44 | 20.3831 | unknown | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
 | tests/test_library_marks.py | Checks library marks behavior and regression contracts. | 16 | 0.9415 | unknown |  |
 | tests/test_library_measurement_identity.py | Checks library measurement identity behavior and regression contracts. | 2 | 0.9061 | unknown |  |
-| tests/test_library_membership.py | Pins/album scope on disposable photos and app data only. | 12 | 2.8214 | unknown |  |
+| tests/test_library_membership.py | Pins/album scope on disposable photos and app data only. | 14 | 2.8214 | unknown |  |
 | tests/test_library_metadata.py | Checks library metadata behavior and regression contracts. | 8 | 0.0745 | unknown |  |
 | tests/test_library_native.py | Checks library native behavior and regression contracts. | 4 | 0.4252 | unknown |  |
 | tests/test_library_os_junk.py | Checks library os junk behavior and regression contracts. | 3 | 0.0682 | unknown |  |
@@ -367,12 +367,12 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_pictures.py | Checks library pictures behavior and regression contracts. | 24 | 3.5113 | unknown |  |
 | tests/test_library_pins.py | Checks library pins behavior and regression contracts. | 2 | 13.8804 | unknown |  |
 | tests/test_library_raw.py | Checks library raw behavior and regression contracts. | 9 | 5.3226 | unknown |  |
-| tests/test_library_reduced.py | Checks library reduced behavior and regression contracts. | 38 | 1.7452 | unknown |  |
+| tests/test_library_reduced.py | Checks library reduced behavior and regression contracts. | 39 | 1.7452 | unknown |  |
 | tests/test_library_refresh.py | Refresh thumbnail removes one photo's stored pictures and nothing else. | 10 | 0.5127 | unknown |  |
 | tests/test_library_responsiveness.py | Foreground results and lock isolation, using disposable data only. | 8 | 1.5673 | unknown |  |
 | tests/test_library_review.py | Checks library review behavior and regression contracts. | 2 | 0.0017 | unknown |  |
 | tests/test_library_rgb.py | Checks library rgb behavior and regression contracts. | 70 | 54.062 | unknown | needs_test_photos |
-| tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 52 | 0.0613 | unknown |  |
+| tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 56 | 0.0613 | unknown |  |
 | tests/test_library_screen_previews.py | Persistent finished pictures: identity, independent eviction and HDR ceiling. | 6 | 0.9509 | unknown |  |
 | tests/test_library_settings_writer.py | Stage A recovery/Undo boundaries, using only disposable photos and settings. | 36 | 8.0055 | unknown |  |
 | tests/test_library_smart_albums.py | Checks library smart albums behavior and regression contracts. | 16 | 2.9495 | unknown |  |
@@ -390,7 +390,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_loader_fixtures.py | Checks loader fixtures behavior and regression contracts. | 61 | 1.5566 | unknown | needs_test_photos |
 | tests/test_loader_interpretation.py | A manual interpretation resolves both fields and starts from encoded pixels. | 10 | 1.5549 | unknown | needs_native_helper; pytest.mark.skipif(__import__("hdr_finisher.binaries", fromlist=["resolve_binary"]).resolve_binary("hdrf-jxl-info") is None,                     reason="Structured JPEG XL colour profiles need the native hdrf-jxl-info helper (Windows build only).") |
 | tests/test_local_adjustments.py | Checks local adjustments behavior and regression contracts. | 117 | 4.3582 | unknown |  |
-| tests/test_log_noise.py | Checks log noise behavior and regression contracts. | 2 | 0.0013 | unknown |  |
+| tests/test_log_noise.py | Checks log noise behavior and regression contracts. | 5 | 0.0013 | unknown |  |
 | tests/test_log_timeline.py | Checks log timeline behavior and regression contracts. | 1 | 3.6075 | unknown |  |
 | tests/test_machine_tooling.py | Tooling checks use disposable locks and small child processes, never the GPU. | 11 | 32.9884 | unknown | mac_only; posix_only; pytest.mark.skipif(os.name == 'nt', reason='POSIX groups; Windows uses existing taskkill /T'); pytest.mark.skipif(sys.platform != 'darwin', reason='macOS physical-footprint diagnostic') |
 | tests/test_mask_blur_strips.py | Checks mask blur strips behavior and regression contracts. | 48 | 0.2613 | unknown |  |
@@ -412,7 +412,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_preview_display.py | Checks preview display behavior and regression contracts. | 7 | 1.6042 | unknown | needs_native_helper; Conditional skip: resolve_binary('avifenc') is None; pytest.skip("AVIF preview encoder unavailable") |
 | tests/test_preview_export_compare.py | The comparison tool's own arithmetic (Viewport-Bounded GPU Preview PRD, 4.6). | 19 | 0.0444 | unknown |  |
 | tests/test_preview_export_parity.py | Preview and export must be the same graph, differing only where they say so. | 16 | 2.3913 | unknown |  |
-| tests/test_preview_geometry.py | Checks preview geometry behavior and regression contracts. | 12 | 2.968 | unknown |  |
+| tests/test_preview_geometry.py | Checks preview geometry behavior and regression contracts. | 14 | 2.968 | unknown |  |
 | tests/test_preview_resolution_contract.py | Checks preview resolution contract behavior and regression contracts. | 4 | 0.366 | unknown |  |
 | tests/test_project_manifest.py | Malformed project manifests fail as project errors, without opening a source. | 5 | 0.0446 | unknown |  |
 | tests/test_project_open_tolerance.py | A saved project outlives the settings it was saved with. | 4 | 0.0098 | unknown |  |
@@ -422,11 +422,11 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_pytest_profile_cleanup.py | Exercise pytest shutdown itself, including Windows' open-file restriction. | 1 | 21.8701 | unknown |  |
 | tests/test_raw_exposure.py | Checks raw exposure behavior and regression contracts. | 19 | 0.2048 | unknown |  |
 | tests/test_raw_highlight_project_compatibility.py | Checks raw highlight project compatibility behavior and regression contracts. | 1 | 0.0009 | unknown |  |
-| tests/test_raw_pixel_cleanup_state.py | Checks raw pixel cleanup state behavior and regression contracts. | 12 | 2.1042 | unknown |  |
+| tests/test_raw_pixel_cleanup_state.py | Checks raw pixel cleanup state behavior and regression contracts. | 13 | 2.1042 | unknown |  |
 | tests/test_raw_pixel_cleanup.py | Checks raw pixel cleanup behavior and regression contracts. | 24 | 0.1582 | unknown |  |
 | tests/test_raw_speck_cleanup.py | Checks raw speck cleanup behavior and regression contracts. | 25 | 0.0854 | unknown |  |
-| tests/test_render_cache.py | Checks render cache behavior and regression contracts. | 59 | 7.6057 | unknown |  |
-| tests/test_retouch_integration.py | Interactive repairs publish one native source transaction for every consumer. | 36 | 39.6381 | unknown | needs_native_helper; Conditional skip: capabilities['jpegxl_export'].status != CapabilityStatus.AVAILABLE; pytest.skip("JPEG XL encoder unavailable") |
+| tests/test_render_cache.py | Checks render cache behavior and regression contracts. | 62 | 7.6057 | unknown |  |
+| tests/test_retouch_integration.py | Interactive repairs publish one native source transaction for every consumer. | 37 | 39.6381 | unknown | needs_native_helper; Conditional skip: capabilities['jpegxl_export'].status != CapabilityStatus.AVAILABLE; pytest.skip("JPEG XL encoder unavailable") |
 | tests/test_retouch_methods.py | Behavioral tests for the explicitly selectable native repair prototypes. | 11 | 0.8049 | unknown |  |
 | tests/test_retouch_parallel.py | Parallel score lanes preserve the serial candidate scores and donor ordering. | 3 | 0.0083 | unknown |  |
 | tests/test_retouch_recipe.py | Checks retouch recipe behavior and regression contracts. | 22 | 2.7964 | unknown |  |
@@ -440,12 +440,12 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_sdr_link.py | Checks sdr link behavior and regression contracts. | 14 | 4.3346 | unknown |  |
 | tests/test_sdr_local_match.py | Checks sdr local match behavior and regression contracts. | 17 | 13.4718 | unknown |  |
 | tests/test_sdr_match_editable.py | Match commits one editable recipe, shared by persistence and rendering. | 3 | 15.193 | unknown |  |
-| tests/test_sdr_match_inputs.py | Match reuses fixed source and output-tail inputs without changing pixels. | 9 | 0.5631 | unknown |  |
+| tests/test_sdr_match_inputs.py | Match reuses fixed source and output-tail inputs without changing pixels. | 10 | 0.5631 | unknown |  |
 | tests/test_sdr_match_materialization.py | Checks sdr match materialization behavior and regression contracts. | 14 | 26.8237 | unknown |  |
 | tests/test_sdr_match_remote.py | GPU candidate bridge, CPU fallback, ordered parallel search and exact repeat reuse. | 9 | 14.0824 | unknown |  |
-| tests/test_sdr_match_state.py | Checks sdr match state behavior and regression contracts. | 13 | 0.5914 | unknown |  |
+| tests/test_sdr_match_state.py | Checks sdr match state behavior and regression contracts. | 15 | 0.5914 | unknown |  |
 | tests/test_signed_ahd.py | Checks signed ahd behavior and regression contracts. | 17 | 0.0237 | unknown |  |
-| tests/test_signed_raw_development.py | Checks signed raw development behavior and regression contracts. | 29 | 0.047 | unknown |  |
+| tests/test_signed_raw_development.py | Checks signed raw development behavior and regression contracts. | 37 | 0.047 | unknown |  |
 | tests/test_signed_shadows.py | Checks signed shadows behavior and regression contracts. | 18 | 0.0543 | unknown |  |
 | tests/test_source_primaries.py | Independent transfer equations and asymmetric colours catch forced BT.2020. | 37 | 0.5288 | unknown |  |
 | tests/test_source_space_luminance_mask.py | A luminance mask under straighten or perspective is finished before the warp. | 7 | 0.8412 | unknown |  |
@@ -459,7 +459,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_vignette_midpoint.py | Checks vignette midpoint behavior and regression contracts. | 20 | 0.0578 | unknown |  |
 | tests/test_watermark.py | Checks watermark behavior and regression contracts. | 11 | 43.6971 | unknown | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_zoom_block_compare.py | Validate PRD block alignment/area integration before trusting its verdicts. | 5 | 0.4375 | unknown |  |
-| tests/test-catalogue.test.js | all release drivers have usable agent briefs, requirements and platform estimates | 4 | 0.0528 | unknown |  |
+| tests/test-catalogue.test.js | all release drivers have usable agent briefs, requirements and platform estimates | 5 | 0.0528 | unknown |  |
 | tests/tier-acceptance-geometry.test.js | the tier target still comes from the source, not from the trimmed frame | 11 | 1.1637 | unknown |  |
 | tests/tile-scheduler.test.js | tiles are anchored to global output coordinates, not to an index | 17 | 0.1731 | unknown |  |
 | tests/tiled-cancellation-cleanup.test.js | Cancellation closes validation scope, releases peak target and temporary buffers | 9 | 0.0096 | unknown |  |
@@ -472,11 +472,11 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/viewer-state-transitions.test.js | an exact result at the current generation is Ready | 16 | 0.0028 | unknown |  |
 | tests/viewport-request.test.js | Fit produces a whole-output request with no padding to amplify | 14 | 0.0062 | unknown |  |
 | tests/vignette-midpoint.test.js | typed midpoint rule accepts 200 and preserves migrated half steps | 2 | 0.0058 | unknown |  |
-| tests/webgpu-allocation-agreement.test.js | grading residency reports the four core textures the device actually created | 14 | 0.2667 | unknown |  |
-| tests/webgpu-memory-diagnostics.test.js | direct model reproduces the approved two-level 24MP logical baseline | 9 | 0.0222 | unknown |  |
+| tests/webgpu-allocation-agreement.test.js | grading residency reports the four core textures the device actually created | 23 | 0.2667 | unknown |  |
+| tests/webgpu-memory-diagnostics.test.js | direct model reproduces the approved two-level 24MP logical baseline | 11 | 0.0222 | unknown |  |
 | tests/webgpu-shaders.test.js | the peak and Denoise WGSL sources retain the audited byte identities | 4 | 0.0118 | unknown |  |
 | tests/whole-image-preview-pipe.test.js | whole-image purposes cannot inherit a native Full edge | 3 | 0.0016 | unknown |  |
-| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 90 | 16.9201 | unknown |  |
+| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 93 | 16.9201 | unknown |  |
 
 ## Driver briefs
 
@@ -722,7 +722,7 @@ Reference-relative HDR Peak slider, typed entry and pasted-state floor at both p
 
 #### `tests/hsl-integration.js`
 
-HSL real-device preview, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+HSL real-device preview and retained lane mapping, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.140.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2242,7 +2242,7 @@ Control Panel title tokens, full-bleed outer rail and unchanged boxed lists, sta
 
 #### `tests/hsl-integration.js`
 
-HSL real-device preview, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+HSL real-device preview and retained lane mapping, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.140.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2278,7 +2278,7 @@ Checks neutral, global and local HSL selection delivery in one isolated app sess
 
 #### `tests/hsl-selection-engine.js`
 
-Shared Light colour selection: real GPU against CPU coverage at full and reduced scale, halo tile equals the whole frame, fringe/neutral rejection, Global/Local equality and preparation reuse. Launches the native Electron shell with a disposable profile to check window or renderer behaviour. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Shared Light colour selection: real GPU against CPU coverage, tile and retained band joins, Feather reaches adjacent neutrals, Show selection reads applied coverage, and Global/Local preparation stays reusable. Launches the native Electron shell with a disposable profile to check window or renderer behaviour. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.560.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3349,7 +3349,7 @@ GPU and CPU agree on packed grain integers. Reduced GPU grain retains the RMS of
 
 #### `tests/hsl-integration.js`
 
-HSL real-device preview, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+HSL real-device preview and retained lane mapping, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.140.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3367,7 +3367,7 @@ Checks neutral, global and local HSL selection delivery in one isolated app sess
 
 #### `tests/hsl-selection-engine.js`
 
-Shared Light colour selection: real GPU against CPU coverage at full and reduced scale, halo tile equals the whole frame, fringe/neutral rejection, Global/Local equality and preparation reuse. Launches the native Electron shell with a disposable profile to check window or renderer behaviour. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Shared Light colour selection: real GPU against CPU coverage, tile and retained band joins, Feather reaches adjacent neutrals, Show selection reads applied coverage, and Global/Local preparation stays reusable. Launches the native Electron shell with a disposable profile to check window or renderer behaviour. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.560.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3681,6 +3681,15 @@ Phase 1.5 -- Section 5.8 failure policy: a recoverable failure must not. Runs as
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/performance/grade-heavy-zoom.js`
+
+Heavy grade (Clean Grain, Film, Mist, Grain, Detail) zooms, drags and pans on a real RAW, judged by the picture visible on each frame: sharp times, pictures per second, stale, lone-patch and blank frames, and the memory behind them. A lone patch, blank frame or view that never settles fails; timings are recorded for the same machine's before and after.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/DSC00264.ARW; DSC00264.ARW.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
 
 #### `tests/performance/highlight-anchor-stability.js`
 
@@ -4518,7 +4527,7 @@ Reference-relative HDR Peak slider, typed entry and pasted-state floor at both p
 
 #### `tests/hsl-integration.js`
 
-HSL real-device preview, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+HSL real-device preview and retained lane mapping, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.140.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

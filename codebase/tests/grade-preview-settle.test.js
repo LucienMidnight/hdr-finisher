@@ -154,7 +154,7 @@ function grade({ tiled = true, cpu = false, faster = false, blockDrag = false, c
     visiblePreviewCanvasRect() {},
     markScopeUpdating() {},
     restoreScopeFreshnessIfIdle() {},
-    renderViewerStatus() {},
+    renderViewerStatus() {}, presentationCoversView: () => true,
     adoptCachedCleanGrainPatch: () => false, pendingCustomZoom: () => null,
     gradeZoomMoving: () => false, zoomRefinementViewport: () => null, scheduleGradeUnderlayer() {},
   });

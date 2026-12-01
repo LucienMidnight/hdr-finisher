@@ -15,11 +15,21 @@ test('HSL packs every bounded channel and range without touching existing slots'
   const at=200+i*140;assert.deepEqual(Array.from(values.slice(at,at+6)),[25,0,0,0,32,1]);
   assert.deepEqual(Array.from(values.slice(at+8+31*4,at+8+32*4)),[310,5,2,1]);
   assert.equal(values[at+136],100);
+  assert.equal(values[at+h.SELECTION_LANE_OFFSET],0,'packing clears a stale mapped lane');
  }
- assert.equal(205+13*140,values.length);
- assert.deepEqual(Array.from(values.slice(2020)),[-7,-7,-7,-7,-7]);
+ assert.equal(207+13*140,values.length);
+ assert.deepEqual(Array.from(values.slice(2020)),[-7,-7,-7,-7,-7,-7,-7]);
  assert.equal(h.pack(values,settings,false),0);assert.equal(values[198],0);
  assert.equal(h.pack(values,h.defaultSettings()),0);
+});
+
+test('repacking a Local HSL recipe cannot read the previous Global HSL lane',()=>{
+ const recipe=h.defaultSettings().channels[2].recipe;recipe.luminance=.4;
+ const values=new Float32Array(layout.count);
+ const lane=h.CHANNEL_BASE+h.SELECTION_LANE_OFFSET;
+ values[lane]=9;
+ assert.equal(h.pack(values,recipe,true,true),1);
+ assert.equal(values[lane],0);
 });
 
 test('global channels combine deltas from one input, independently of order',()=>{

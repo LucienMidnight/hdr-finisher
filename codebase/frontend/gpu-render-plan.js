@@ -76,13 +76,14 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
   }
 
   // Live scopes render their own bounded source. They do not read the
-  // foreground tile grid. Explicit measurements and settled frames still
-  // read it, as do interactive previews with Highlight Compression on.
+  // foreground tile grid. Peak Fit already has its shoulder anchor before
+  // these tiles run. Explicit measurements (including the -1 anchor mode)
+  // and settled frames still read the reduction.
   function skipInteractiveTilePeak(pictureRegion, params, options) {
     return Boolean(pictureRegion && options.tier === "interactive"
       && !options.measureOnly && !options.delivery && !options.analysisPatch
       && !options.neutralPaperAnchor && !options.peakReadback
-      && !options.requireTilePeak && params[GPU_PARAMS.HIGHLIGHT_MODE] === 0);
+      && !options.requireTilePeak && params[GPU_PARAMS.HIGHLIGHT_MODE] >= 0);
   }
 
   function graphScaleContract() {
@@ -355,19 +356,18 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
   // Tile position changes the uniform slots, but neither the local grade nor
   // the picture entering its Detail bands. Build those once per generation,
   // especially for brush masks whose serialized stroke history can be large.
-  function buildTiledLocalState(proxyIdentity, params, locals, lane, sourcePixelScale = 1, curveOffsets = new Map(), curveSignatures) {
+  function buildTiledLocalState(proxyIdentity, params, locals, lane, sourcePixelScale = 1, curveOffsets = new Map(), curveSignatures, warmLocalIds = new Set()) {
     const states = locals.map((local) => ({
       params: buildLocalParams(local, lane, sourcePixelScale,curveOffsets.get(local.id) || 0, params), detailPrefix: null,
     }));
-    let lastDetail = -1;
-    locals.forEach((local, index) => {
-      if (gpuLocalDetailActive(local[`${lane}_grade`])) lastDetail = index;
-    });
+    const detailCandidates = locals.map(local =>
+      gpuLocalDetailActive(local[`${lane}_grade`]) || warmLocalIds.has(local.id));
+    const lastDetail = detailCandidates.lastIndexOf(true);
     if (lastDetail < 0) return states;
     let precedingIdentity = `${proxyIdentity}|${JSON.stringify(Array.from(params))}`;
     locals.forEach((local, index) => {
       if (index > lastDetail) return;
-      if (gpuLocalDetailActive(local[`${lane}_grade`])) {
+      if (detailCandidates[index]) {
         const curveSignature = curveSignatures?.get(local.id);
         const candidateIdentity = curveSignature == null ? precedingIdentity : `${precedingIdentity}|${curveSignature}`;
         states[index].detailPrefix = `local:${local.id}|${detailBandIdentity(states[index].params, candidateIdentity, "local")}`;
@@ -481,9 +481,15 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
    */
   // Shared HSL selection scratch: fields, guide and two coefficient textures
   // (rgba32float), plus one rgba32float coverage layer per four channels.
-  function hslSelectionBytesPerPixel(channels) {
-    const count = Math.max(0, Math.floor(Number(channels) || 0));
-    return count > 0 ? 64 + 16 * Math.ceil(count / 4) : 0;
+  function hslSelectionBytes(width, height, options) {
+    const count = Math.max(0, Math.floor(Number(options.hslSelectionChannels) || 0));
+    if (!count) return 0;
+    const cell = Math.max(1, Math.floor(Number(options.hslSelectionCell) || 1));
+    const HSL = globalThis.HDRHslSelectionGpu;
+    if (HSL) return HSL.capacityBytes(HSL.capacity(width, height, Math.ceil(count / 4), cell));
+    // Standalone planning also includes the three RGBA32F coarse textures.
+    return width * height * (64 + 16 * Math.ceil(count / 4))
+      + (Math.ceil(width / cell) + 2) * (Math.ceil(height / cell) + 2) * 48;
   }
 
   function buildTiledPlan(options = {}) {
@@ -532,7 +538,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
         Math.ceil(workWidth / spatialGridScale(width, height)) * Math.ceil(workHeight / spatialGridScale(width, height)) * 8 * 2,
         { textures: 2, tile: true });
     }
-    add("tile-hsl-selection", "hsl-selection", "resident", workPixels * hslSelectionBytesPerPixel(options.hslSelectionChannels),
+    add("tile-hsl-selection", "hsl-selection", "resident", hslSelectionBytes(workWidth, workHeight, options),
       { tile: true, channels: options.hslSelectionChannels || 0 });
     if (denoiseLevels > 0) {
       const denoise = denoiseLogicalBytes(workWidth, workHeight, denoiseLevels);
@@ -631,7 +637,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
     if (detailActive) add("grading-detail", "detail", "resident", pixels * 8 * 2, { textures: 2 });
     if (spatialActive) add("spatial-film", "spatial", "resident", spatialPixels * 8 * 2, { textures: 2 });
     if (options.lensGlowCache) add("lens-glow", "spatial", "resident", spatialPixels * 8, { textures: 1 });
-    add("hsl-selection", "hsl-selection", "resident", pixels * hslSelectionBytesPerPixel(options.hslSelectionChannels),
+    add("hsl-selection", "hsl-selection", "resident", hslSelectionBytes(width, height, options),
       { channels: options.hslSelectionChannels || 0 });
 
     if (denoiseLevels > 0) {

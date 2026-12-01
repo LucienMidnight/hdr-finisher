@@ -121,6 +121,37 @@ def test_reduced_geometry_preserves_real_negative_source_colours():
     np.testing.assert_array_equal(result[..., 2], np.full(result.shape[:2], -.08, dtype=np.float32))
 
 
+@pytest.mark.parametrize("settings", [
+    {"perspective_horizontal": -30, "perspective_vertical": 1},
+    {"straighten_angle": 44, "rotation": 90, "flip_horizontal": True},
+])
+def test_reduced_bounds_are_the_sixteen_samples_each_pixel_reads(settings):
+    """Checked against one pixel at a time, across internal tile joins."""
+    from hdr_finisher import finishing
+
+    source = np.random.default_rng(3).random((620, 900, 3), dtype=np.float32)
+    geometry = GeometryAdjustments(**settings)
+    plain = apply_geometry(source, geometry)
+    result = limit_geometry_overshoot(source, geometry, plain)
+    ramp = np.stack(np.meshgrid(np.arange(900, dtype=np.float32) + .5, np.arange(620, dtype=np.float32) + .5), axis=-1)
+    seen = apply_geometry(ramp, geometry)
+    assert finishing.geometry_resample_stage(geometry) != "index"
+    for y in (5, 127, 128, plain.shape[0] - 6):
+        for x in (4, 300, 511, 512, plain.shape[1] - 5):
+            if x >= plain.shape[1]:
+                continue
+            left, top = (int(np.floor(value - .5)) for value in seen[y, x])
+            rows = np.clip(np.arange(top - 1, top + 3), 0, 619)
+            cols = np.clip(np.arange(left - 1, left + 3), 0, 899)
+            kernel = source[rows[:, None], cols]
+            if settings.get("rotation"):
+                # The oriented picture is what the kernel reads; only containment is comparable here.
+                wide = source[max(0, top - 3):top + 5, max(0, left - 3):left + 5]
+                assert (result[y, x] >= wide.min((0, 1))).all() and (result[y, x] <= wide.max((0, 1))).all()
+            else:
+                np.testing.assert_array_equal(result[y, x], np.clip(plain[y, x], kernel.min((0, 1)), kernel.max((0, 1))))
+
+
 def test_reduced_window_bounds_match_full_frame_with_orientation_and_crop():
     source = downsample_image(clipped_source(), 480)
     geometry = GeometryAdjustments(rotation=90, flip_vertical=True, straighten_angle=3,

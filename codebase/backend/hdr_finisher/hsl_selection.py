@@ -167,13 +167,8 @@ def select(prepared, ranges, floor=.02, *, edge=0, edge_feather=0, edge_detail=5
             kernel = np.ones((1, 2*r+1) if axis == 0 else (2*r+1, 1), np.uint8)
             return (cv2.dilate if edge >= 0 else cv2.erode)(refined, kernel, borderType=cv2.BORDER_REFLECT)
         refined = morph(lo) * (1 - (radius-lo)) + morph(math.ceil(radius)) * (radius-lo)
-    sigma = edge_feather * prepared.scale / 2
-    if sigma > 0:
-        taps = math.ceil(4*sigma)
-        kernel = np.exp(-.5 * (np.arange(-taps, taps+1)/sigma)**2)
-        kernel = (kernel/kernel.sum()).astype(np.float32)
-        refined = cv2.sepFilter2D(refined, -1, kernel, kernel, borderType=cv2.BORDER_REFLECT)
-    # Excluded colours and neutrals are a ceiling, never a source of growth.
+    # Excluded colours and neutrals cannot seed the fade, including after Grow.
+    # The spatial fade itself is free to extend across the resulting boundary.
     ab = _interpolate(prepared.chroma, guide.shape, prepared.origin, geo.cell)
     hue = np.degrees(np.arctan2(ab[..., 1], ab[..., 0]))
     exc = np.zeros_like(hue)
@@ -181,7 +176,14 @@ def select(prepared, ranges, floor=.02, *, edge=0, edge_feather=0, edge_detail=5
         if r.subtract:
             exc = np.maximum(exc, 1-_smooth(r.width, r.width+r.feather, np.abs(_delta(hue, r.center))))
     permitted = (1-exc)*_smooth(floor, floor+.04, np.linalg.norm(ab, axis=-1))
-    return np.minimum(refined, permitted).astype(np.float32)
+    refined = np.minimum(refined, permitted).astype(np.float32)
+    sigma = edge_feather * prepared.scale / 2
+    if sigma > 0:
+        taps = math.ceil(4*sigma)
+        kernel = np.exp(-.5 * (np.arange(-taps, taps+1)/sigma)**2)
+        kernel = (kernel/kernel.sum()).astype(np.float32)
+        refined = cv2.sepFilter2D(refined, -1, kernel, kernel, borderType=cv2.BORDER_REFLECT)
+    return refined
 
 
 def hue_ranges(leaf):

@@ -489,6 +489,11 @@ same retained-byte accounting, LRU and pressure trimming as the other Grade
 arrays, inside the unchanged 600 MB cap, not beside it. Source replacement
 clears both entries. No new allowance or whole-app ceiling is introduced.
 
+Grade's GPU Show selection uses one transient viewport readback, with a total
+limit of 10 MiB across the two GPU buffers, and stays within the existing
+allocation budget. The overlay samples the current selection instead of
+retaining a separate GPU mask or any parked view's HSL scratch.
+
 ### November 24: Exact Mist glow in Direct and Tiled Grade
 
 An active direct-preview lens may retain one summed-glow `rgba16float` texture
@@ -1939,6 +1944,19 @@ since the census already includes graphics memory. Presented Denoise
 tiles have retention priority only within the existing allowance.
 No app ceiling, GPU budget, cache share or tile dimensions changed.
 
+### November 29: native Denoise cores and middle zooms on 8 GB
+
+Visited middle-zoom Clean Grain levels give way to native Denoise; only the
+level nearest Fit, the visible one and the other lane's stay protected.
+**Waiting on Steve:** one view's native cores may exceed the Denoise share by
+at most three of the four scratch tiles the non-core route holds (never both). This
+stopped every 80-100% picture being rebuilt on the MacBook Neo. They stay
+evictable under pressure and pass the app and GPU admission gates.
+**Waiting on Steve:** below 70%, Clean Grain uses the largest zoom level within
+half the Denoise share of an empty budget (16 bytes a pixel). On the Neo a
+42 MP photo at 60% uses the 45% level, so it is slightly soft instead of being
+refused. Reclaim now includes reservations and growth since the last census.
+
 ## 8. Open work
 
 - **Grade Grain reclaim at the same byte count.** An empty reclaim can stay
@@ -2364,3 +2382,23 @@ until reaped. An unreadable live child or app root still fails the census.
 This repairs the independent quick-Library observer without changing a
 reserve, budget, cache or live-process charge. Behavior tests cover both the
 exited child and an unreadable live helper.
+
+### November 30: Bounded magnified HSL selection
+
+One foreground viewport can keep the final coverage shared by its Grade
+tiles and Clarity's base-map chunks. One padded band of selection scratch
+builds it at a time. Coverage retains full float precision and allocates
+only one or two components when there are one or two active channels.
+The retained coverage and band scratch together are capped at 200 MB,
+also subject to the existing GPU allocator and the unified-memory Grade
+admission. A view that cannot fit keeps the old per-tile route. Band scratch
+is charged through the GPU's submission fence and then retired. The
+coverage is evictable when idle, released with its foreground view, and
+not retained separately for Show selection. Reordering or disabling one
+channel can reuse the remaining coverage lanes while another channel is
+active. Replacements wait for the old foreground HSL allocation, including
+Fit or per-tile scratch, to leave the GPU queue. The optional coverage also
+counts HSL allocations still retiring and checks the GPU budget again after
+loading masks and Clarity scratch.
+Fit, delivery and independent single-mask consumers keep their existing
+working sets.
