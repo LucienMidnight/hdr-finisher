@@ -8,6 +8,13 @@
   scopes UI; backend `render_cache.py`, `cpu_strips.py`, `preview.py`,
   `scopes.py`, `overlay.py`, `peak_*.py`.
 
+## December 1, 2026 — Grade pans immediately
+
+Steve removed the pan hold. On heavy grades, the picture follows the pan
+without freezing or snapping back. Newly exposed areas may briefly show the
+prior edit while the visible tiles refine. Fit and custom zoom still wait
+for a matching whole picture when needed. Panning supersedes a waiting zoom.
+
 ## November 26: frontend review validation
 
 588 targeted Node checks pass across 56 GPU, scheduling, controls, mask,

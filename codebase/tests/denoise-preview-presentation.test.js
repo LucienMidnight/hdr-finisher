@@ -591,8 +591,8 @@ async function checkGeometryPatchOrder(scenario) {
     acceptPresentation: () => { state.acceptedPresentation = { lane, generation: 2, exact: true, geometrySignature: signature }; },
     refinementProxyLongEdge: () => 5202, displayedLongEdge: () => 5202,
     renderReadouts: noop, hidePreviewMessage: noop, requestAnimationFrame: callback => animationFrames.push(callback), setZoomMode: noop,
-    cpuMicroPreviewSelected: () => false, holdUncoveredGradePan: () => false, rememberZoomScroll: noop,
-    holdZoomForWholePicture: () => false, gradeZoomMoving: () => false, discardQueuedZoom: noop,
+    cpuMicroPreviewSelected: () => false, rememberZoomScroll: () => false, gradeZoomMoving: () => false,
+    holdZoomForWholePicture: () => false, discardQueuedZoom: noop,
   });
   vm.runInContext(frontendSource("preview-pipeline.js"), context);
   context.denoiseUnderlayerEdge = () => 1600;

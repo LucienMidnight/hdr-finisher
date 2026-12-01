@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const { test } = require("node:test");
 const { declarations, frontendSource } = require("./frontend-source.js");
+const { HDRRenderCoordinator } = require("../frontend/render-coordinator.js");
 
 function fixture() {
   const element = () => ({ style: { display: "block", getPropertyValue: () => "" }, classList: { toggle() {} } });
@@ -211,6 +212,112 @@ test("custom zoom-out coalesces steps and keeps the old layout until there is a 
   assert.equal(state.zoomPercent, 50);
   assert.equal(els.previewDenoiseDetail.hidden, true);
 });
+
+function mountPanViewer() {
+  const viewer = mountPartialPicture(true);
+  const { c, els, state, region } = viewer;
+  c.liveGradeGrainSelected = () => false;
+  vm.runInContext(declarations("noteViewerPan"), c);
+  const timers = new Set();
+  const requests = [];
+  const coordinator = state.renderCoordinator = new HDRRenderCoordinator({
+    sessionId: "photo", regionRoute: true, canCatchUp: () => false,
+    setTimer: fn => { timers.add(fn); return fn; },
+    clearTimer: fn => timers.delete(fn),
+    dispatch: async request => { requests.push(request); return true; },
+  });
+  Object.assign(state.acceptedPresentation, { transport: "WebGPU", execution: "tiled" });
+  coordinator.noteAccepted(state.acceptedPresentation);
+  const scroll = () => [els.dropzone.scrollLeft, els.dropzone.scrollTop];
+  const notifyScroll = () => {
+    coordinator.noteViewport("hdr", c.visibleOutputRect(region.frameWidth, region.frameHeight));
+    c.noteViewerPan();
+  };
+  const exposeNewTiles = () => { els.dropzone.scrollLeft = 1150; els.dropzone.scrollTop = 620; };
+  notifyScroll();
+  function assertPanRefinesNewView() {
+    assert.deepEqual(scroll(), [1150, 620], "panning does not restore either scroll coordinate");
+    assert.equal(requests.length, 0, "scroll moves before a render starts");
+    assert.equal(timers.size, 1, "one deferred pan refinement is queued");
+    const [run] = timers;
+    timers.delete(run);
+    run();
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].panPass, true);
+    assert.deepEqual(requests[0].viewport, { x: 766, y: 413, width: 534, height: 400 });
+    assert.deepEqual(scroll(), [1150, 620]);
+  }
+  return { ...viewer, scroll, notifyScroll, exposeNewTiles, assertPanRefinesNewView };
+}
+
+test("an uncovered Grade pan shows the new viewport immediately even with a stale whole picture", () => {
+  const { c, region, retry, exposeNewTiles, notifyScroll, assertPanRefinesNewView } = mountPanViewer();
+  const pans = [];
+  c.window.HDRGradeGesture = { pan: covered => pans.push(covered) };
+  const hold = c.holdZoomForWholePicture;
+  let holds = 0;
+  c.holdZoomForWholePicture = intent => { holds++; return hold(intent); };
+  assert.equal(c.zoomNeedsWholePicture("hdr"), true);
+  exposeNewTiles();
+  assert.equal(c.sharpPatchCoversViewport(region), false);
+  notifyScroll();
+  notifyScroll();
+  assert.deepEqual(pans, [false], "records the move once, even if the scroll event repeats");
+  assert.equal(holds, 0);
+  assert.equal(retry(), undefined, "panning does not request a whole picture for zoom");
+  assertPanRefinesNewView();
+});
+
+test("an uncovered Grade pan still refines when no tiled frame is available to reuse", async () => {
+  const { c, state, region, retry, scroll, exposeNewTiles, notifyScroll } = mountPanViewer();
+  state.renderCoordinator.noteAccepted({ ...state.acceptedPresentation, execution: "direct" });
+  c.gpuFrameSizeAt = () => ({ width: region.frameWidth, height: region.frameHeight });
+  const draws = [];
+  c.renderGpuDraft = async (lane, options) => {
+    draws.push({ lane, edge: options.longEdge, viewport: c.zoomRefinementViewport(options.longEdge) });
+    return true;
+  };
+  exposeNewTiles();
+  notifyScroll();
+  assert.deepEqual(scroll(), [1150, 620]);
+  assert.equal(draws.length, 0);
+  await retry().fn();
+  assert.equal(draws.length, 1);
+  assert.equal(draws[0].lane, "hdr");
+  assert.equal(draws[0].edge, state.acceptedPresentation.processedLongEdge);
+  assert.deepEqual({ ...draws[0].viewport }, { x: 766, y: 413, width: 534, height: 401 });
+});
+
+for (const mode of ["fit", "custom"]) {
+  test(`panning supersedes a held ${mode} zoom without replaying its layout`, async () => {
+    const { c, state, canvas, retry, scroll, exposeNewTiles, notifyScroll, assertPanRefinesNewView } = mountPanViewer();
+    let finishDraw;
+    let isCurrent;
+    c.denoiseUnderlayerEdge = () => 1500;
+    c.drawResidentGradeUnderlayer = (_lane, _edge, _generation, current) => {
+      isCurrent = current;
+      return new Promise(resolve => { finishDraw = resolve; });
+    };
+    if (mode === "fit") c.setZoomMode("fit");
+    else c.setCustomZoom(90);
+    notifyScroll();
+    const rendering = retry().fn();
+    assert.equal(isCurrent(), true, "unchanged scroll leaves the pending zoom intact");
+
+    exposeNewTiles();
+    assert.deepEqual(scroll(), [1150, 620]);
+    if (mode === "custom") notifyScroll();
+    // Also cover a render that finishes before the browser delivers the scroll event.
+    assert.equal(isCurrent(), false, "the whole-picture request no longer owns the viewport");
+    canvas.hdrWholeFrame.key = "current";
+    finishDraw(true);
+    await rendering;
+    if (mode === "fit") notifyScroll();
+    assert.equal(state.zoomMode, "custom");
+    assert.equal(state.zoomPercent, 150);
+    assertPanRefinesNewView();
+  });
+}
 
 test("a whole picture drawn while the native view was held becomes exact after Fit is applied", () => {
   const { context: c, els, state } = fixture();

@@ -65,7 +65,7 @@ function fixture() {
     syncSharpPatchVisibility() {}, pendingCustomZoom: () => null,
     interactiveScaleDecision: () => ({ coarse: false }),
     noteViewerPan() {}, zoomRefinementViewport: () => null, gradeZoomMoving: () => false,
-    holdUncoveredGradePan: () => false, rememberZoomScroll: () => false,
+    rememberZoomScroll: () => false,
     scopeLongEdge: () => 960,
     localsBypassed: () => false,
     activeScopeRegion: () => null,

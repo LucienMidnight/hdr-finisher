@@ -163,8 +163,13 @@ function noteViewerPan() {
   const lane = state.currentView;
   if (state.gpuScopeRequestInFlight || state.pendingGpuScopeRequest) rescheduleGpuScopeAfterPan(lane);
   const region = els.previewCanvas.hdrFrameRegion;
-  if (gradeZoomMoving() || holdUncoveredGradePan(region) || pendingCustomZoom()) return;
   const moved = rememberZoomScroll();
+  const userPan = moved && state.activeWorkflow === "grade";
+  const cancelledZoom = userPan && cancelHeldZoomForPan();
+  if (userPan) discardQueuedZoom();
+  // An applied zoom already has a refinement timer that measures the latest
+  // viewport when it runs. An unchanged scroll must not interrupt a hold.
+  if (gradeZoomMoving() || pendingCustomZoom()) return;
   const accepted = state.acceptedPresentation;
   if (moved) window.HDRGradeGesture?.pan(!region || sharpPatchCoversViewport(region));
   if (cpuMicroPreviewSelected(lane) && cpuMicroViewport(lane)) {
@@ -191,7 +196,13 @@ function noteViewerPan() {
   }
   cancelGeometryUnderlayer();
   const cleanGrain = state.denoise[lane]?.controls.method === "clean_grain";
-  state.renderCoordinator?.notePan(lane, liveGpuGrain ? (cleanGrain ? 33 : 70) : undefined);
+  const queued = state.renderCoordinator?.notePan(lane, liveGpuGrain ? (cleanGrain ? 33 : 70) : undefined);
+  // A retained tiled frame is normally the starting point for a pan pass.
+  // Without one, refine the visible region at the currently applied zoom.
+  if (!queued && userPan && state.zoomMode === "custom" && !geometryDraftActive() && !state.comparePeekActive
+    && (cancelledZoom || (region && zoomNeedsWholePicture(lane)))) {
+    scheduleZoomRefinement({ continuous: true });
+  }
 }
 
 async function requestRoiPanRefinement() {

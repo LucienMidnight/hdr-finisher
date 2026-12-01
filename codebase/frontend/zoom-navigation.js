@@ -36,30 +36,33 @@ function queueContinuousZoom(percent, anchor = null) {
     setCustomZoom(intent.percent, intent.anchor, { continuous: true, steps: intent.steps });
   });
 }
-let safeZoomScroll = null;
+let lastZoomScroll = null;
 
 function rememberZoomScroll() {
-  const previous = safeZoomScroll;
-  safeZoomScroll = { sessionId: state.session?.session_id, lane: state.currentView,
+  const previous = lastZoomScroll;
+  lastZoomScroll = { sessionId: state.session?.session_id, lane: state.currentView,
     left: els.dropzone.scrollLeft, top: els.dropzone.scrollTop };
-  return Boolean(previous && previous.sessionId === safeZoomScroll.sessionId && previous.lane === safeZoomScroll.lane
-    && (previous.left !== safeZoomScroll.left || previous.top !== safeZoomScroll.top));
-}
-
-function holdUncoveredGradePan(region) {
-  const saved = safeZoomScroll;
-  if (!region || !zoomNeedsWholePicture(state.currentView) || sharpPatchCoversViewport(region)
-    || saved?.sessionId !== state.session?.session_id || saved?.lane !== state.currentView) return false;
-  const { scrollLeft: left, scrollTop: top } = els.dropzone;
-  if (left === saved.left && top === saved.top) return true;
-  els.dropzone.scrollLeft = saved.left;
-  els.dropzone.scrollTop = saved.top;
-  return holdZoomForWholePicture({ mode: "pan", left, top });
+  return Boolean(previous && previous.sessionId === lastZoomScroll.sessionId && previous.lane === lastZoomScroll.lane
+    && (previous.left !== lastZoomScroll.left || previous.top !== lastZoomScroll.top));
 }
 
 function pendingCustomZoom() {
   return heldZoom && heldZoom.lane === state.currentView
     && heldZoom.sessionId === state.session?.session_id ? heldZoom : null;
+}
+
+function cancelHeldZoomForPan() {
+  const task = pendingCustomZoom();
+  if (!task) return false;
+  heldZoom = null;
+  const coordinator = state.renderCoordinator;
+  const reason = "superseded-by-pan";
+  coordinator?.cancelUnderlayer(task.lane, reason);
+  coordinator?.dropPending(task.lane, reason, "zoom-whole-picture");
+  if (coordinator?.inFlight(task.lane)?.request.reason === "zoom-whole-picture") {
+    coordinator.cancelInFlight(task.lane, reason);
+  }
+  return true;
 }
 
 function zoomNeedsWholePicture(lane) {
@@ -85,12 +88,16 @@ function holdZoomForWholePicture(intent) {
   cancelGeometryUnderlayer();
   state.previewScheduler?.cancel({ keepInteraction: true });
   state.renderCoordinator?.cancelLane(lane, "zoom-needs-whole-picture", { detach: true });
-  const task = heldZoom = { lane, sessionId, intent };
+  rememberZoomScroll();
+  const task = heldZoom = { lane, sessionId, intent, scroll: lastZoomScroll };
   window.HDRGradeGesture?.zoomHold();
   // The old layout is still mounted. Only the latest intent is replayed.
   window.setTimeout(async () => {
+    // The scroll can change before its event is delivered. Never replay a
+    // deferred layout over the new position, even in that gap.
     const inSession = () => pendingCustomZoom() === task && state.activeWorkflow === "grade"
-      && !state.comparePeekActive && !geometryDraftActive();
+      && !state.comparePeekActive && !geometryDraftActive()
+      && els.dropzone.scrollLeft === task.scroll.left && els.dropzone.scrollTop === task.scroll.top;
     try {
       if (!inSession()) return;
       const generation = state.previewGeneration[lane];
@@ -121,11 +128,7 @@ function holdZoomForWholePicture(intent) {
       }
       if (!drawn || zoomNeedsWholePicture(lane)) return;
       if (latest.mode === "fit") setZoomMode("fit", { replay: true });
-      else if (latest.mode === "pan") {
-        els.dropzone.scrollLeft = latest.left;
-        els.dropzone.scrollTop = latest.top;
-        noteViewerPan();
-      } else setCustomZoom(latest.percent, latest.anchor, { continuous: latest.continuous, replay: true });
+      else setCustomZoom(latest.percent, latest.anchor, { continuous: latest.continuous, replay: true });
     } catch (error) {
       if (inSession()) console.warn("Could not refresh the whole Grade picture for zoom", error);
     } finally {

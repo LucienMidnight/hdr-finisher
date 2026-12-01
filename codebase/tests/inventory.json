@@ -606,7 +606,7 @@
       "suite": "node",
       "area": "geometry",
       "purpose": "capacity recovery requests the bounded route at the same reduced edge",
-      "test_count": 8,
+      "test_count": 16,
       "seconds": {
         "windows": 1.0211,
         "mac": null
