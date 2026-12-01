@@ -88,35 +88,43 @@
       entry.sharp ??= performance.now();
     }
   }
-  function observeZoom(entry, at) {
-    if (zoom !== entry) return;
-    if (!current(entry) || !enabled()) { endZoom(entry, "cancelled"); return; }
-    const now = performance.now();
-    if (entry.last != null) entry.worst = Math.max(entry.worst || 0, at - entry.last);
-    entry.last = at;
+  function observeZoomPicture(entry, now, countFrame = false) {
     const canvas = els.previewCanvas;
     const held = holdingNativeDenoisePictureForFit() || Boolean(pendingCustomZoom());
     if (held && entry.holdAt == null) entry.holdAt = now;
-    if (!held) {
-      if (entry.holdAt != null) { entry.hold += now - entry.holdAt; entry.holdAt = null; }
-      entry.first ??= now;
-      const base = canvas.hdrWholeFrame;
-      const detail = canvas.hdrSharpDetail?.element || els.previewDenoiseDetail;
-      const covered = canvas.hdrFrameRegion && !detail.hidden && sharpPatchCoversViewport(canvas.hdrFrameRegion);
-      const baseVisible = !covered && base && canvas.style.display !== "none";
-      const sharpPatch = covered && canvas.hdrSharpDetail;
-      // The whole picture and sharp patch are mutually exclusive here.
-      // Check the whole picture at most once, for both stale and sharp timing.
-      const validBase = baseVisible && hasValidWholeBase(canvas, entry.lane);
-      if (baseVisible && !validBase) entry.stale++;
-      entry.edge = covered ? state.acceptedPresentation?.processedLongEdge : base?.edge ?? state.acceptedPresentation?.processedLongEdge;
-      if ((validBase && state.zoomPercent <= state.fitZoomPercent + 0.001
-          && base.edge === requiredProcessingLongEdge())
-        || (sharpPatch && sharpPatch.longEdge === requiredProcessingLongEdge()
-          && canvas.hdrFrameRegion.gradeKey === currentWholeFrameKey(entry.lane))) entry.sharp ??= now;
-    }
-    if (!held && !state.zoomRefinementTimer && !state.zoomRefinementInFlight && now - entry.stepAt >= 230) {
-      endZoom(entry, entry.sharp == null ? "no_sharp_picture" : "settled");
+    entry.pictureIsSharp = false;
+    if (held) return false;
+    if (entry.holdAt != null) { entry.hold += now - entry.holdAt; entry.holdAt = null; }
+    const base = canvas.hdrWholeFrame;
+    const frame = state.acceptedPresentation;
+    const region = canvas.hdrFrameRegion;
+    const detail = canvas.hdrSharpDetail?.element || els.previewDenoiseDetail;
+    const covered = region && !detail.hidden && sharpPatchCoversViewport(region);
+    const baseVisible = !covered && base && canvas.style.display !== "none" && canvas.width > 1 && canvas.height > 1;
+    const validBase = baseVisible && hasValidWholeBase(canvas, entry.lane);
+    if (countFrame && baseVisible && !validBase) entry.stale++;
+    if (previewIsVisible()) entry.first ??= now;
+    entry.edge = covered ? region.processingEdge ?? frame?.processedLongEdge
+      : baseVisible ? base.edge : frame?.processedLongEdge;
+    const target = requiredProcessingLongEdge();
+    const exact = frame?.exact && frame.lane === entry.lane && frame.processedLongEdge === target
+      && frame.generation === state.previewGeneration[entry.lane] && frame.geometrySignature === geometrySignature();
+    const patchCurrent = covered && !canvas.hdrCpuMicroRegion
+      ? region.lane === entry.lane && region.gradeKey === currentWholeFrameKey(entry.lane)
+      : !baseVisible && exact && presentationCoversView(entry.lane, frame);
+    entry.pictureIsSharp = entry.edge === target && Boolean(validBase || (exact && patchCurrent));
+    if (entry.pictureIsSharp) entry.sharp ??= now;
+    return true;
+  }
+  function observeZoom(entry, at) {
+    if (zoom !== entry) return;
+    if (!current(entry) || !enabled()) { endZoom(entry, "cancelled"); return; }
+    if (entry.last != null) entry.worst = Math.max(entry.worst || 0, at - entry.last);
+    entry.last = at;
+    const now = performance.now();
+    if (observeZoomPicture(entry, now, true) && !state.zoomRefinementTimer && !state.zoomRefinementInFlight
+      && now - entry.stepAt >= 230) {
+      endZoom(entry, entry.pictureIsSharp ? "settled" : "no_sharp_picture");
     } else requestAnimationFrame(next => observeZoom(entry, next));
   }
   window.HDRGradeGesture = {
@@ -154,13 +162,21 @@
       if (!continuous || !current(zoom) || performance.now() - zoom.stepAt > 230) endZoom(zoom, "superseded");
       if (!zoom) {
         const entry = zoom = { ...start(), initial: ms(initial), steps: 0, started: 0, completed: 0, cancelled: 0, stale: 0, hold: 0 };
-        entry.timer = setTimeout(() => endZoom(entry, "timeout"), 15000);
         requestAnimationFrame(now => observeZoom(entry, now));
       }
       zoom.steps += steps;
       zoom.sharp = null;
       zoom.percent = ms(percent);
       zoom.stepAt = performance.now();
+      const entry = zoom;
+      clearTimeout(entry.timer);
+      entry.timer = setTimeout(() => {
+        if (!current(entry) || !enabled()) { endZoom(entry, "cancelled"); return; }
+        // rAF can be throttled. Before calling a gesture timed out, sample
+        // the actual mounted picture once more, not the last sampled edge.
+        observeZoomPicture(entry, performance.now());
+        endZoom(entry, entry.pictureIsSharp ? "settled" : "timeout");
+      }, 15000);
     },
     zoomHold() {
       if (current(zoom)) zoom.holdAt ??= performance.now();
@@ -177,7 +193,7 @@
     zoomSharp() {
       const entry = zoom;
       if (current(entry)) requestAnimationFrame(() => {
-        if (zoom === entry && !state.zoomRefinementTimer) entry.sharp ??= performance.now();
+        if (zoom === entry && !state.zoomRefinementTimer && current(entry)) observeZoomPicture(entry, performance.now());
       });
     },
     pan(covered) {

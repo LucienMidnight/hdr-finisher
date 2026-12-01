@@ -312,7 +312,7 @@
       "suite": "node",
       "area": "denoise",
       "purpose": "panning back reveals a covering Clean Grain picture immediately and skips a stale grade",
-      "test_count": 54,
+      "test_count": 55,
       "seconds": {
         "windows": 2.4151,
         "mac": null
@@ -900,7 +900,7 @@
       "suite": "node",
       "area": "grain",
       "purpose": "the help line appears only when the slower CPU route is used or the method cannot run",
-      "test_count": 31,
+      "test_count": 32,
       "seconds": {
         "windows": 0.7219,
         "mac": null
@@ -6828,7 +6828,7 @@
       "suite": "node",
       "area": "tiled",
       "purpose": "Cancellation closes validation scope, releases peak target and temporary buffers",
-      "test_count": 9,
+      "test_count": 12,
       "seconds": {
         "windows": 0.0096,
         "mac": null
@@ -6926,7 +6926,7 @@
       "suite": "node",
       "area": "viewer",
       "purpose": "an exact result at the current generation is Ready",
-      "test_count": 16,
+      "test_count": 17,
       "seconds": {
         "windows": 0.0028,
         "mac": null

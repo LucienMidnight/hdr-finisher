@@ -6,28 +6,44 @@ const source = frontendSource('webgpu-preview.js');
 const begin = source.indexOf('      let encodeError = null;', source.indexOf('async encodeTiledGeneration'));
 const end = source.indexOf('      if (validationError) {', source.indexOf('      if (encodeError) {', begin));
 
-function encoding({ cancelled = false, throws = false, patchCoversViewport = null, microBand = false } = {}) {
-  let scopes = 0, released = 0, freed = 0, submissions = 0;
-  const dropped = [];
+function encoding({ cancelled = false, throws = false, patchCoversViewport = null, microBand = false,
+  swap = false, keepMountedRegion = false } = {}) {
+  let scopes = 0, released = 0, freed = 0, submissions = 0, current = true, releaseCopy;
+  const dropped = [], display = [];
+  const previousRegion = { processingEdge: 7968 };
+  const canvas = { isConnected: swap, width: 7968, height: 5320, hdrFrameRegion: previousRegion };
+  const target = swap ? { width: 3984, height: 2660, texture: { createView() {} } } : null;
+  let fenceStarted;
+  const waitingOnFence = new Promise(resolve => { fenceStarted = resolve; });
   const renderer = {
     // Denoised tiles whose fill never reached the queue are forgotten.
     dropDenoiseTiles: (keys) => dropped.push(...keys),
     device: {
       pushErrorScope: () => scopes++, popErrorScope: async () => { scopes--; return null; },
-      createCommandEncoder: () => { if (throws) throw Error('encode failure'); return { finish: () => ({}) }; },
+      createCommandEncoder: () => {
+        if (throws) throw Error('encode failure');
+        return { finish: () => ({}), copyTextureToTexture: () => display.push('copy') };
+      },
       queue: { submit: () => submissions++, writeBuffer() {} },
     },
-    recordStage: () => {}, recordSubmission: () => {},
+    recordStage: () => {}, recordSubmission: () => {}, presentationTarget: target,
+    scopeSources: new Map(), gradeCanvasSwaps: new Map(), configureSurface: () => display.push('configure'),
+    noteGradeCanvasSwap() {}, waitForSubmittedWork: () => new Promise(resolve => {
+      releaseCopy = resolve;
+      fenceStarted();
+    }),
   };
-  const peakTarget = { busy: true };
+  const peakTarget = swap ? null : { busy: true };
   const context = vm.createContext({ renderer, cancelled, peakTarget,
     floatPeak:false, floatPeakRead:null, hslTileOwner:null, hslTileEngine:null, hslOverlay:null, hslOverlayAtlas:null,
     hslViewHit:null, admitHslView:false, hslCapacity:null, keepHsl:false, hslViewBuilt:false, hslView:null,
     tileParams:{}, slots:new Float32Array(0),
-    lane: 'hdr', longEdge: 1600, options: { coversViewport: () => patchCoversViewport },
-    measureOnly: true, regionOnly: false, pictureRegion: patchCoversViewport === null ? null : {},
-    canvas: {}, proxy: { width: 1600, height: 1200 }, isCurrent: () => true,
-    presentation: { current: () => true, release: () => released++ }, presentationTarget: null,
+    lane: 'hdr', longEdge: 1600, options: { coversViewport: () => patchCoversViewport,
+      gradeMemory: swap, keepMountedRegion, onFrameSubmitted: region => display.push(region?.frameWidth ?? 'whole') },
+    measureOnly: !swap, regionOnly: false, pictureRegion: patchCoversViewport === null ? null : {},
+    croppedPicture: false, retainedFrame: true, surface: { format: 'rgba16float' }, context: { getCurrentTexture: () => ({}) },
+    canvas, proxy: { width: 3984, height: 2660 }, isCurrent: () => current,
+    presentation: { current: () => current, release: () => released++ }, presentationTarget: target,
     localBuffers: [{ buffer: { destroy: () => freed++ } }],
     denoiseParamBuffers: [{ destroy: () => freed++ }],
     cleanGrainTransientTextures: cancelled || throws ? [{ destroy: () => freed++ }] : [],
@@ -39,7 +55,11 @@ function encoding({ cancelled = false, throws = false, patchCoversViewport = nul
     scaleContract: require('../frontend/graph-scale.js').HDRGraphScale,
   });
   const run = vm.runInContext(`(async function() { ${source.slice(begin, end)} return { rendered: true }; }).call(renderer)`, context);
-  return { run, peakTarget, dropped, counts: () => ({ scopes, released, freed, submissions }) };
+  return { run, peakTarget, dropped, canvas, previousRegion, display,
+    // If the encoder fails before reaching the fence, report that failure.
+    readyToCopy: () => Promise.race([waitingOnFence, run.then(() => assert.fail('No swap fence'))]),
+    finishCopy: () => releaseCopy(true), supersede: () => { current = false; },
+    counts: () => ({ scopes, released, freed, submissions }) };
 }
 
 test('Cancellation closes validation scope, releases peak target and temporary buffers', async () => {
@@ -73,6 +93,40 @@ test('A native patch left behind by a pan does not submit a replacement picture'
   assert.equal(f.counts().scopes, 0);
   assert.equal(f.counts().freed, 3);
   assert.equal(f.peakTarget.busy, false);
+});
+
+test('A resized Grade swap keeps the old picture until offscreen work is ready', async () => {
+  const f = encoding({ swap: true, patchCoversViewport: true });
+  await f.readyToCopy();
+  assert.equal(f.canvas.width, 7968);
+  assert.equal(f.canvas.hdrFrameRegion, f.previousRegion);
+  assert.deepEqual(f.display, []);
+  f.finishCopy();
+  assert.equal((await f.run).rendered, true);
+  assert.equal(f.canvas.width, 3984);
+  assert.deepEqual(f.display, ['configure', 'copy', 3984]);
+});
+
+test('A superseded resized swap leaves the visible canvas and region intact', async () => {
+  const f = encoding({ swap: true, patchCoversViewport: true });
+  await f.readyToCopy();
+  f.supersede();
+  f.finishCopy();
+  assert.equal((await f.run).rendered, false);
+  assert.equal(f.canvas.width, 7968);
+  assert.equal(f.canvas.hdrFrameRegion, f.previousRegion);
+  assert.deepEqual(f.display, []);
+});
+
+test('A replacement whole base behind a held sharp patch does not clear the mounted region', async () => {
+  const f = encoding({ swap: true, keepMountedRegion: true });
+  await f.readyToCopy();
+  assert.equal(f.canvas.hdrFrameRegion, f.previousRegion);
+  f.finishCopy();
+  assert.equal((await f.run).rendered, true);
+  assert.equal(f.canvas.width, 3984);
+  assert.equal(f.canvas.hdrFrameRegion, f.previousRegion);
+  assert.deepEqual(f.display, ['configure', 'copy', 'whole']);
 });
 
 const trimStart = source.indexOf('    scheduleTileCacheTrim()');

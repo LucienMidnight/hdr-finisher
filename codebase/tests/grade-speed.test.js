@@ -953,14 +953,14 @@ test('gesture diagnostics count each resolve once and evaluate each zoom key onc
     hdrWholeFrame: { key, lane: 'hdr', sessionId: 'photo', geometrySignature: 'geo', edge: 640 } };
   const renderer = { denoiseCounters: { resolveCalls: 10 }, gestureCounters: { tileResolves: 5 } };
   const state = { session: { session_id: 'photo' }, activeWorkflow: 'grade', currentView: 'hdr',
-    zoomPercent: 40, fitZoomPercent: 40, gpuPreview: renderer };
+    zoomPercent: 40, fitZoomPercent: 40, gpuPreview: renderer, previewGeneration: { hdr: 2 } };
   const ui = vm.createContext({ state, window: { addEventListener() {} }, els: { previewCanvas: canvas, previewDenoiseDetail: {} },
     HDRDiagnostics: { event: (_group, name, fields) => events.push({ name, fields }) },
     performance: { now: () => at }, requestAnimationFrame: cb => rafs.push(cb),
     setTimeout() {}, clearTimeout() {}, pendingCustomZoom: () => null, holdingNativeDenoisePictureForFit: () => false,
     requiredProcessingLongEdge: () => 640, geometrySignature: () => 'geo',
     currentWholeFrameKey: () => { keyReads++; return key; },
-    sharpPatchCoversViewport: () => { layoutReads++; return true; } });
+    previewIsVisible: () => true, sharpPatchCoversViewport: () => { layoutReads++; return true; } });
   vm.runInContext(declarations('hasValidWholeBase'), ui);
   vm.runInContext(frontendSource('grade-gesture-diagnostics.js'), ui);
   const gesture = ui.window.HDRGradeGesture;
@@ -981,8 +981,9 @@ test('gesture diagnostics count each resolve once and evaluate each zoom key onc
   assert.equal(zoom.stale_frames, 1);
   assert.equal(layoutReads, 0);
 
-  canvas.hdrFrameRegion = { gradeKey: key };
+  canvas.hdrFrameRegion = { gradeKey: key, lane: 'hdr', processingEdge: 640 };
   canvas.hdrSharpDetail = { element: {}, longEdge: 640 };
+  state.acceptedPresentation = { exact: true, lane: 'hdr', processedLongEdge: 640, generation: 2, geometrySignature: 'geo' };
   gesture.zoomStep(40, 100, false);
   at = 500; rafs.shift()(at);
   assert.equal(keyReads, 3);

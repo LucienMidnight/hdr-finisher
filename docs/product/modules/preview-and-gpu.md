@@ -8,6 +8,30 @@
   scopes UI; backend `render_cache.py`, `cpu_strips.py`, `preview.py`,
   `scopes.py`, `overlay.py`, `peak_*.py`.
 
+## December 1, 2026 — Grade zoom handoff and warm Clean Grain
+
+The viewer keeps the last picture in place while the next tiled picture
+finishes in the existing GPU target. It resizes or reconfigures a canvas
+only when the final copy is ready to submit. A whole-picture refresh behind
+a held sharp patch keeps the patch mounted until navigation can replay.
+No preview canvas or persistent presentation texture was added.
+
+Clean Grain keeps its reduced zooms and native tiles independently under
+the shared graphics and app ceilings. On the reduced view, exact size and
+colour-space metadata from the prepared source lets Grade read the reduced
+Clean Grain picture without requesting an unused original mip. Active local
+masks, Show Noise, original comparisons and fallback still get their own
+source when needed.
+
+The Grade status bar says **Loading fit resolution...**, **Loading native
+resolution...**, or **Ready** for normal preview work. The information panel
+still shows the processing size and route. The gesture log uses the mounted
+picture's edge and checks it again before reporting a timeout.
+
+The MacBook Neo replay did not reproduce Steve's black frames on the old
+build. It did reproduce the cache loss and late source fetch, and the new
+handoff is covered by a stalled-GPU regression. [Measurements](../../technical/performance-table.md#december-1-2026--grade-zoom-and-clean-grain-macbook-neo)
+
 ## December 1, 2026 — Grade pans immediately
 
 Steve removed the 200 ms pan hold from November 30 (`6546554f`). On heavy
@@ -93,11 +117,10 @@ Clean Grain's cost is cleaning the whole native photo; reducing it to a
 display size is nearly free. The Fit pass therefore also fills the middle-zoom
 sizes (25%, 35% and 45% on the minimum Mac), prioritized by the real zoom
 policy at 35%, 45% and 68% first on the same canonical `nativeEdge / 2^(step/2)`
-step table, inside the existing Denoise share of the graphics budget. Unpinned
-native tiles left from an earlier 100% view yield to Fit's middle zooms so
-combined caches stay within the Denoise share, just as a 70%+ view can drop
-middle zooms when it needs native tiles. An interrupted Fit resumes without
-them. The reduced cache holds up to five sizes instead of three; its byte limit
+step table. At the time, native tiles and reduced pictures shared one Denoise
+cache allowance and displaced each other. The December 1 change separates
+their local limits while retaining the shared memory ceilings. An interrupted
+Fit resumes without prebuilding the middle levels. The reduced cache holds up to five sizes instead of three; its byte limit
 is unchanged. Strips now stay inside one row of reconstruction tiles. Measured
 pictures match a level built by its own zoom within 1 of 255.
 
@@ -577,8 +600,10 @@ after a two-minute wait and has a six-minute attempt cap of its own.
 8. Peak Fit from a Fit view still measures without Denoise for Simple (Standard)
    and Micro Grain. The native noise model is already warmed at Fit and could
    be kept for Simple (Neon review, November 30).
-9. A 70%+ view drops all three middle zooms on the minimum Mac; returning
-   takes 5-7 s. 80-100% drags are 1.0-1.7 pictures/s with the heavy grade.
+9. **Completed December 1:** a normal 70%+ visit no longer evicts the middle
+   zooms. Genuine memory pressure can still reclaim them. The heavy-grade
+   check reached 2.0 and 2.3 Exposure pictures/s at 80% and 100% on the MacBook
+   Neo. Further native drag speed work remains open.
 
 ## 6. Detail and history
 

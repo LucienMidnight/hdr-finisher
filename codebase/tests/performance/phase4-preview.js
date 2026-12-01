@@ -81,7 +81,8 @@ const url = index >= 0 ? process.argv[index + 1] : "http://127.0.0.1:8799";
     });
     assert.equal(gestureSetup.fasterDragging, true);
     assert.equal(gestureSetup.decision.coarse, true, JSON.stringify(gestureSetup));
-    await page.waitForFunction(() => viewerStatusLabel().startsWith("Coarse —"), null, { timeout: 30000 });
+    await page.waitForFunction(() => state.acceptedPresentation?.coarse && viewerState().coarse
+      && viewerStatusLabel() === "Loading fit resolution...", null, { timeout: 30000 });
     const coarse = await page.evaluate(() => ({ edge: state.acceptedPresentation.processedLongEdge,
       exact: state.acceptedPresentation.exact, label: viewerStatusLabel(),
       generation: state.acceptedPresentation.generation }));

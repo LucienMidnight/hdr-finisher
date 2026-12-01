@@ -131,7 +131,12 @@ function viewerState(lane = state.currentView) {
   });
 }
 
-function viewerStatusLabel(viewer = viewerState()) {
+function viewerStatusLabel(viewer = viewerState(), gradeLoading = gradePreviewLoadingLabel()) {
+  if (gradeLoading) {
+    if (viewer.status === "unavailable") return viewer.detail || "Preview unavailable";
+    if (viewer.status === "reduced") return viewer.detail;
+    return viewer.status === "ready" ? "Ready" : gradeLoading;
+  }
   const tierLabel = previewResolutionLabel(viewer.tier);
   if (viewer.status === "unavailable") {
     return `${tierLabel} unavailable${viewer.detail ? ` — ${viewer.detail}` : ""}`;
@@ -159,8 +164,8 @@ function renderViewerStatus() {
     ? `Applying perspective — ${previewResolutionLabel(viewer.tier)}`
     : state.perspectiveMode ? "Perspective draft — Apply or Cancel" : viewerStatusLabel(viewer);
   if (els.previewQualityStatus) els.previewQualityStatus.textContent = label;
-  // Ready is the quiet state. Active viewer work occupies the same fixed status
-  // slot as import/render progress instead of opening a second row beneath it.
+  // Let the status bar's default Ready show after the viewer settles, so
+  // messages about other work keep the whole slot when needed.
   state.viewerTierStatusEntry = viewer.status === "ready" && !state.perspectiveMode
     && !(state.perspectiveApplyOperation && state.perspectivePhase === "applying") ? null : {
     nodeId: "viewer-tier-status",

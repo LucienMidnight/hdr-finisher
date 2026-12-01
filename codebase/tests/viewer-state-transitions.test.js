@@ -13,13 +13,16 @@ const { test } = require("node:test");
 
 const { declarations } = require("./frontend-source.js");
 
-const context = vm.createContext({});
+const context = vm.createContext({ state: { activeWorkflow: "proof" } });
 vm.runInContext(
   [
     'const PREVIEW_RESOLUTION_OPTIONS = new Set(["1024", "2048", "4096", "full"]);',
     'const DEFAULT_PREVIEW_RESOLUTION = "1024";',
-    declarations("normalizedPreviewResolution", "deriveViewerState", "viewerStatusLabel"),
-    'function previewResolutionLabel(value) { return value === "display" ? "Display exact" : value === "full" ? "Full" : `${Math.round(Number(value) / 1024)}K`; }',
+    declarations("normalizedPreviewResolution", "deriveViewerState", "viewerStatusLabel", "gradePreviewLoadingLabel"),
+    'function previewResolutionLabel(value) { return value === "display" ? "Fit / reduced resolution" : value === "full" ? "Full" : `${Math.round(Number(value) / 1024)}K`; }',
+    'function pendingCustomZoom() { return globalThis.heldZoom; }',
+    'function requiredProcessingLongEdge() { return globalThis.requestedEdge; }',
+    'function previewTargetLongEdge() { return 7968; }',
     "globalThis.normalizedPreviewResolution = normalizedPreviewResolution;",
     "globalThis.deriveViewerState = deriveViewerState;",
     "globalThis.viewerStatusLabel = viewerStatusLabel;",
@@ -67,7 +70,7 @@ test("zoomed scale change cannot report Ready over the previous exact pixels", (
     requestedTier: "display" });
   assert.equal(viewer.status, "updating");
   assert.equal(viewer.detail, "scale");
-  assert.equal(viewerStatusLabel(viewer), "Preparing view — Display exact");
+  assert.equal(viewerStatusLabel(viewer), "Preparing view — Fit / reduced resolution");
   const ready = derive({ requiredProcessingEdge: 4200,
     accepted: presentation({ processedLongEdge: 4200, requestedTier: "display", tier: "display" }),
     requestedTier: "display" });
@@ -186,6 +189,28 @@ test("Ready and Preparing labels are unchanged", () => {
     viewerStatusLabel(derive({ accepted: presentation({ exact: false, tier: null, requestedTier: "1024" }) })),
     "Preparing 4K",
   );
+});
+
+test("Grade uses the requested loading resolution and quiet Ready, keeping real failure details", () => {
+  context.state.activeWorkflow = "grade";
+  const preparing = derive({ accepted: null });
+  try {
+    context.state.zoomMode = "fit";
+    context.requestedEdge = 1546;
+    assert.equal(viewerStatusLabel(preparing), "Loading fit resolution...");
+    context.state.zoomMode = "custom";
+    context.requestedEdge = 3984;
+    assert.equal(viewerStatusLabel(preparing), "Loading fit resolution...");
+    context.requestedEdge = 7968;
+    assert.equal(viewerStatusLabel(preparing), "Loading native resolution...");
+    context.heldZoom = { intent: { mode: "fit" } };
+    assert.equal(viewerStatusLabel(preparing), "Loading fit resolution...");
+    assert.equal(viewerStatusLabel(derive()), "Ready");
+    assert.equal(viewerStatusLabel(derive({ unavailableReason: "Device lost" })), "Device lost");
+  } finally {
+    context.state.activeWorkflow = "proof";
+    context.heldZoom = null;
+  }
 });
 
 // Phase 0 item 8: migration behavior for existing preview preferences. A

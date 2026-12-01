@@ -634,34 +634,51 @@ test("moderate reclaim keeps only the most recent matching Clean Grain Fit while
   assert.deepEqual(new Set(released.slice(-2)), new Set([active, alternate]));
 });
 
-test("native Denoise takes the allowance back from visited middle zooms and keeps Fit", () => {
+test("native tiles do not evict warm middle zooms under budget or grow past the GPU admission limit", () => {
   const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
   for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
   const renderer = new context.window.HDRWebGPUPreview({ hdrWholeFrame: { edge: 1610 } });
-  renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 5000 });
+  renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 1000 });
+  renderer.memoryBudgetBytes = () => 1000;
   renderer.denoiseTileBudget = () => 400;
+  let resident = 500;
   renderer.fineGrainReduced = new Map();
-  const released = [];
-  const put = (longEdge, byteSize) => {
-    const entry = { byteSize, sourceFrame: { width: longEdge, height: longEdge, longEdge }, texture: { destroy() {} } };
-    entry.allocatorEntry = renderer.gpuAllocator.register({ kind: "fine-grain-reduced", key: longEdge, bytes: byteSize, evict() {} });
-    renderer.fineGrainReduced.set(longEdge, entry);
-  };
-  renderer.releaseFineGrainReduced = key => { released.push(key); renderer.fineGrainReduced.delete(key); };
-  put(1610, 28); put(4331, 200); put(6124, 100);
-  assert.equal(renderer.nativeDenoiseBudget(50), 72, "levels stay while the tiles fit beside them");
-  assert.deepEqual(released, []);
-  assert.equal(renderer.nativeDenoiseBudget(227), 272);
-  assert.deepEqual(released, [4331]);
-  assert.equal(renderer.nativeDenoiseBudget(372), 372);
-  assert.deepEqual([...renderer.fineGrainReduced.keys()], [1610]);
-  assert.equal(renderer.nativeDenoiseBudget(5000), 372, "Fit is never traded for tiles");
-  renderer.fineGrainReduced.clear();
-  put(4331, 200);
-  assert.equal(renderer.nativeDenoiseBudget(300), 400, "a lone middle level is not mistaken for Fit");
-  put(4331, 200);
-  renderer.gpuAllocator.pin(renderer.fineGrainReduced.get(4331).allocatorEntry);
-  assert.equal(renderer.nativeDenoiseBudget(300), 200, "a level another render holds stays");
+  renderer.resourceMemorySnapshot = () => ({
+    resident: { totalBytes: resident, categories: { denoiseTileBytes: 200 } },
+    transient: { totalBytes: 0 },
+  });
+  for (const [edge, byteSize] of [[1610, 28], [3984, 200], [2817, 100]]) {
+    renderer.fineGrainReduced.set(edge, { byteSize, sourceFrame: { longEdge: edge } });
+  }
+  assert.equal(renderer.nativeDenoiseBudget(), 400);
+  assert.equal(renderer.nativeDenoiseBudget(100), 500, "active cores may use the scratch they replace");
+  resident = 880;
+  assert.equal(renderer.nativeDenoiseBudget(), 220, "only 20 bytes of shared graphics headroom remain");
+  assert.deepEqual([...renderer.fineGrainReduced.keys()], [1610, 3984, 2817]);
+});
+
+test("a reduced Clean Grain frame needs exact native preparation metadata, not a second source texture", () => {
+  const context = vm.createContext({ window: {}, performance });
+  for (const name of ["webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  const grain = { gpu: true, width: 7968, height: 5320, workingSpace: "acescg", sourceEpoch: 3, pixelFormat: "rgba16float" };
+  renderer.denoiseSourceSelector = { identity: "photo:hdr:3984:{}:source", selected: "resolved",
+    controls: { method: "clean_grain" },
+    cache: { grain, preparedFrame: '["photo","hdr","{}","source"]' } };
+  // Let the real selector check its exact lane and level independently of the
+  // shader's current algorithm version, which is unrelated to this test.
+  renderer.adaptiveDenoiseSelected = () => renderer.denoiseSourceSelector.selected === "resolved";
+  const size = { width: 3984, height: 2660 };
+  const frame = renderer.reducedCleanGrainFrame("photo", "hdr", 3984, "{}", "source", size);
+  assert.equal(frame.width, 3984);
+  assert.equal(frame.sourceEpoch, 3);
+  assert.equal(frame.texture, undefined);
+  assert.equal(frame.byteSize, 0);
+  assert.equal(renderer.reducedCleanGrainFrame("photo", "hdr", 2817, "{}", "source", size), null);
+  assert.equal(renderer.reducedCleanGrainFrame("photo", "sdr", 3984, "{}", "authored-sdr", size), null);
+  assert.equal(renderer.reducedCleanGrainFrame("photo", "hdr", 3984, "{}", "source", null), null);
+  grain.stale = true;
+  assert.equal(renderer.reducedCleanGrainFrame("photo", "hdr", 3984, "{}", "source", size), null);
 });
 
 test("pressure takes visited middle-zoom Clean Grain before the Fit level", () => {
@@ -715,8 +732,8 @@ test("one view's native cores may use the scratch they replace, and no more", ()
   const renderer = new context.window.HDRWebGPUPreview(null);
   renderer.gpuAllocator = new context.window.HDRGpuAllocator({ budgetBytes: 10000 });
   renderer.denoiseTileBudget = () => 200;
-  assert.equal(renderer.nativeDenoiseBudget(230), 200);
-  assert.equal(renderer.nativeDenoiseBudget(230, 100), 300);
+  assert.equal(renderer.nativeDenoiseBudget(), 200);
+  assert.equal(renderer.nativeDenoiseBudget(100), 300);
   const destroyed = [];
   for (let key = 0; key < 4; key++) {
     renderer.denoiseTiles.set(key, { nativeCore: true, byteSize: 100, texture: { destroy: () => destroyed.push(key) } });
@@ -800,19 +817,19 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
   // Only what the Denoise share can keep is prepared; Fit itself always is.
   const small = await build(120e6, levels);
   assert.deepEqual([...small.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);
-  // Unpinned native tiles from an earlier 100% visit yield to Fit's middle zooms
-  // while keeping combined caches within the Denoise share; pinned tiles stay.
+  // The reduced-level cap is independent of native tile retention. The
+  // reservation still checks the real shared memory before building either.
   const withUnpinned = await build(120e6, levels, renderer => {
     renderer.denoiseTiles.set("native-0", { byteSize: 40e6, texture: resource("t0") });
   });
   assert.deepEqual([...withUnpinned.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);
-  assert.equal(withUnpinned.renderer.denoiseTiles.size, 0, "unpinned native tile trimmed to stay within share");
+  assert.equal(withUnpinned.renderer.denoiseTiles.size, 1, "native tile stays when the reduced cache fills");
   const withPinned = await build(120e6, levels, renderer => {
     const entry = { byteSize: 40e6, texture: resource("t1") };
     renderer.denoiseTiles.set("native-1", entry);
     entry.allocatorEntry = { pins: 1 };
   });
-  assert.deepEqual([...withPinned.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 1992]);
+  assert.deepEqual([...withPinned.renderer.fineGrainReduced.values()].map(entry => entry.sourceFrame.longEdge).sort(), [1285, 2817]);
   assert.equal(withPinned.renderer.denoiseTiles.size, 1, "pinned native tile preserved");
   const huge = await build(1e12, [...levels, { width: 9000, height: 6009, longEdge: 9000 }]);
   assert.ok(![...huge.renderer.fineGrainReduced.values()].some(entry => entry.width > 8192), "no level exceeds the texture limit");

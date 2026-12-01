@@ -5,15 +5,21 @@ function normalizedPreviewResolution(value = state.previewResolution) {
 
 function previewResolutionLabel(value = state.previewResolution) {
   if (value === "display") {
-    if (state.zoomMode !== "custom") return "Display exact";
-    if (state.zoomPercent >= 100) return "Native region exact";
+    if (state.zoomMode === "custom" && requiredProcessingLongEdge() === previewTargetLongEdge("full")) return "Native resolution";
     return cleanGrainZoomPolicy(state.currentView) === "reduced" && requiredProcessingLongEdge() < Math.floor(displayedLongEdge())
-      ? "Reduced to fit memory" : "Display exact";
+      ? "Reduced to fit memory" : "Fit / reduced resolution";
   }
   if (value === "native-region") return "Native region";
   const normalized = normalizedPreviewResolution(value);
   if (normalized === "full") return "Full";
   return `${Math.round(Number(normalized) / 1024)}K`;
+}
+
+function gradePreviewLoadingLabel() {
+  if (state.activeWorkflow !== "grade") return null;
+  const held = pendingCustomZoom()?.intent;
+  const native = !held && state.zoomMode === "custom" && requiredProcessingLongEdge() === previewTargetLongEdge("full");
+  return native ? "Loading native resolution..." : "Loading fit resolution...";
 }
 
 function previewTargetLongEdge(value = state.previewResolution) {

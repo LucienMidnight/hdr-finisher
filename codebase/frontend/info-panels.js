@@ -203,7 +203,7 @@ function previewOutputEntries() {
     ["Viewport", viewport ? `${viewport.x},${viewport.y} · ${viewport.width} × ${viewport.height}` : "Fit"],
     ["Processing scale", live?.processingScale ?? (state.session
       ? (requiredProcessingLongEdge() / Math.max(state.session.source.width, state.session.source.height)).toFixed(3) : "Waiting")],
-    ["Source mip", `${state.acceptedPresentation?.processedLongEdge || target.longEdge}px`],
+    ["Processing edge", `${state.acceptedPresentation?.processedLongEdge || target.longEdge}px`],
     ["Generation", `${state.acceptedPresentation?.generation ?? "—"} / ${state.previewGeneration[state.currentView]}`],
     ["Detail cache", live ? `${live.detailCacheHits} hits · ${live.detailCacheMisses} misses` : "Direct / waiting"],
     ["GPU working", live ? `${(live.workingSetBytes / 1048576).toFixed(1)} MiB` : "Direct / waiting"],

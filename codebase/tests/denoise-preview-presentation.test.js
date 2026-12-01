@@ -6,6 +6,40 @@ const { frontendSource, declarations } = require("./frontend-source.js");
 const { HDRPresentationGate } = require("../frontend/presentation-gate");
 const { HDRRenderCoordinator } = require("../frontend/render-coordinator");
 
+test("zoom diagnostics find the actual new picture even if animation callbacks did not run", () => {
+  const canvas = { width: 1546, height: 1032, style: { display: "block" }, hdrWholeFrame: { edge: 1546 } };
+  const state = { activeWorkflow: "grade", currentView: "hdr", session: { session_id: "photo" }, previewGeneration: { hdr: 7 } };
+  const events = [];
+  let deadline;
+  let now = 0;
+  const context = vm.createContext({ state, performance: { now: () => now },
+    window: { addEventListener() {} }, els: { previewCanvas: canvas, previewDenoiseDetail: { hidden: true } },
+    requestAnimationFrame() {}, setTimeout(fn) { deadline = fn; }, clearTimeout() {},
+    holdingNativeDenoisePictureForFit: () => false, pendingCustomZoom: () => null, previewIsVisible: () => true,
+    hasValidWholeBase: () => true, sharpPatchCoversViewport: () => true,
+    requiredProcessingLongEdge: () => 3984, presentationCoversView: (_lane, frame) => frame.exact,
+    geometrySignature: () => "{}", currentWholeFrameKey: () => "grade",
+    HDRDiagnostics: { event: (_area, name, fields) => events.push({ name, ...fields }) },
+  });
+  vm.runInContext(frontendSource("grade-gesture-diagnostics.js"), context);
+  context.window.HDRGradeGesture.zoomStep(14, 39.7, true);
+  canvas.hdrFrameRegion = { lane: "hdr", gradeKey: "grade", processingEdge: 3984 };
+  canvas.hdrSharpDetail = { element: { hidden: false } };
+  state.acceptedPresentation = { exact: true, lane: "hdr", processedLongEdge: 3984, generation: 7, geometrySignature: "{}" };
+  now = 15000;
+  deadline();
+  assert.equal(events[0].outcome, "settled");
+  assert.equal(events[0].shown_level_px, 3984);
+  assert.ok(events[0].sharp_ms !== null);
+
+  context.window.HDRGradeGesture.zoomStep(14, 39.7, true);
+  canvas.hdrSharpDetail.element.hidden = true;
+  now += 15000;
+  deadline();
+  assert.equal(events[1].outcome, "timeout", "an accepted but hidden patch is not a settled zoom");
+  assert.equal(events[1].shown_level_px, 1546);
+});
+
 test("a cached Clean Grain patch covers a return to zoom, but not a different viewport, scale or grade", async () => {
   const frame = { frameWidth: 5202, frameHeight: 3464, y: 0, width: 100, height: 100 };
   const accepted = { ...frame, x: 0 };
@@ -427,7 +461,7 @@ test("the reduced CPU Denoise image is presented at its actual size without anot
       assert.equal(presentation[0][13], notice);
       vm.runInContext(declarations("deriveViewerState", "viewerStatusLabel"), context);
       context.PREVIEW_RESOLUTION_OPTIONS = new Set(["full"]);
-      context.previewResolutionLabel = () => "Display exact";
+      context.gradePreviewLoadingLabel = () => "Loading native resolution...";
       const viewer = context.deriveViewerState({ requestedTier: "full", lane: "hdr", currentGeneration: 1,
         geometrySignature: "{}", accepted: { requestedTier: "full", lane: "hdr", generation: 1,
           geometrySignature: "{}", reducedNotice: notice } });

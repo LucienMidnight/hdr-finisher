@@ -564,7 +564,7 @@ async function renderPreviewForLaneInner(
   state.previewControllers[lane]?.abort();
   const controller = new AbortController();
   state.previewControllers[lane] = controller;
-  if (displayWhenReady && showProgress) setPreviewMessage(`Rendering ${lane.toUpperCase()} preview...`, progressSteps[0]);
+  if (displayWhenReady && showProgress) setPreviewMessage(gradePreviewLoadingLabel() || `Rendering ${lane.toUpperCase()} preview...`, progressSteps[0]);
 
   const response = await fetch(`/api/session/${state.session.session_id}/preview/${lane}`, {
     method: "POST",
@@ -605,7 +605,7 @@ async function renderPreviewForLaneInner(
         : "";
       markStripPreviewUnavailable(lane, payload, reasons);
     } else if (displayWhenReady && showProgress && requestIsCurrent()) {
-      setPreviewMessage("A newer adjustment replaced this render.", progressSteps[0]);
+      setPreviewMessage(gradePreviewLoadingLabel() || "A newer adjustment replaced this render.", progressSteps[0]);
     }
     return false;
   }
@@ -626,7 +626,7 @@ async function renderPreviewForLaneInner(
     return false;
   }
 
-  if (displayWhenReady && showProgress) setPreviewMessage("Processing complete. Decoding preview...", progressSteps[1]);
+  if (displayWhenReady && showProgress) setPreviewMessage(gradePreviewLoadingLabel() || "Processing complete. Decoding preview...", progressSteps[1]);
   const previewInfo = previewInfoFromResponse(response, lane);
   const reducedEdge = Number(response.headers.get("X-Preview-Reduced-Edge")) || null;
   const grainRoute = backendGrainFrame(lane, reducedEdge);
@@ -656,7 +656,7 @@ async function renderPreviewForLaneInner(
   if (previous?.url) URL.revokeObjectURL(previous.url);
   state.previewCache[lane] = { url, generation, longEdge: Math.max(width, height) || longEdge, requestedLongEdge: longEdge, reducedEdge, memoryNotice, grainRoute, width, height, microKey, geometrySignature: signature, scopePeak: Number.isFinite(responseScopePeak) ? responseScopePeak : null };
   if (displayWhenReady && state.currentView === lane && !state.comparePeekActive) {
-    if (showProgress) setPreviewMessage("Presenting preview...", progressSteps[2]);
+    if (showProgress) setPreviewMessage(gradePreviewLoadingLabel() || "Presenting preview...", progressSteps[2]);
     const keptGpuSurface = !denoiseFallback && !reducedEdge && shouldKeepHdrGpuSurface(lane)
       && await renderGpuDraft(lane)
       && state.gpuSurfaceHdr;
@@ -863,7 +863,7 @@ async function renderRawPreviewForLane(lane, displayWhenReady, longEdge, { showP
   state.previewControllers[lane]?.abort();
   const controller = new AbortController();
   state.previewControllers[lane] = controller;
-  if (displayWhenReady && showProgress) setPreviewMessage(`Rendering ${lane.toUpperCase()} canvas preview...`, 24);
+  if (displayWhenReady && showProgress) setPreviewMessage(gradePreviewLoadingLabel() || `Rendering ${lane.toUpperCase()} canvas preview...`, 24);
   const response = await fetch(`/api/session/${state.session.session_id}/preview-raw/${lane}`, {
     method: "POST",
     headers: grainCpuPreviewHeaders(lane, action),
@@ -1512,7 +1512,7 @@ async function renderGpuDraftForView(lane, request) {
       if (staleGrainRoute || !retarget()) {
         let waiting = null;
         if (hideStatus && lane === state.currentView) {
-          setIndeterminatePreviewMessage("Preparing Denoise for this view…");
+          setIndeterminatePreviewMessage(gradePreviewLoadingLabel() || "Preparing Denoise for this view…");
           waiting = state.previewStatusEntry;
         }
         const ready = await recalculateDenoise(lane, { longEdge, renderAfter: false, action: request.action, logAction: request.tier !== "interactive" });
@@ -1639,6 +1639,7 @@ async function renderGpuDraftForView(lane, request) {
     originalSource: !denoiseActive
       || (microSelected && (!micro || !(microControls.microLuminance || microControls.microColor))),
     deferSurface: request.underlayerOnly || (replacingDetail && !boundedPresentation && !viewport),
+    keepMountedRegion: request.backgroundUnderlayer || Boolean(heldSharpDetail || retainedDetail),
     coversViewport: boundedPresentation ? (region, width, height) => {
       if (nativeGeometryViewport ? !nativeGeometryViewportActive(lane, longEdge, capacityRecovery) : !nativeDenoiseViewport(lane)) return false;
       const visible = nativeGeometryOutputRect({ width, height });
@@ -1703,7 +1704,7 @@ async function renderGpuDraftForView(lane, request) {
       if (progress.state !== "building" || !sourceOptions.isCurrent() || !hideStatus) return;
       const completed = Math.max(0, Number(progress.completed) || 0);
       const total = Math.max(1, Number(progress.total) || 1);
-      setPreviewMessage(`Preparing source level · ${completed}/${total} channels`,
+      setPreviewMessage(gradePreviewLoadingLabel() || "Loading preview...",
         15 + Math.round(30 * completed / total));
     },
     // WebGPU renders directly into the mounted canvas. Guard inside the

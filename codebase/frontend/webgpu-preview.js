@@ -3448,7 +3448,7 @@
       const cores = nativeDenoiseCoreUnion(proxy, regions, prefix);
       const coreBytes = ({ width, height }) => width * height * bpp;
       const total = [...cores.values()].reduce((sum, core) => sum + coreBytes(core), 0);
-      const budget = this.nativeDenoiseBudget(total, allowance);
+      const budget = this.nativeDenoiseBudget(allowance);
       const missing = [...cores].filter(([key]) => !this.denoiseTiles.has(key));
       if (proxy.coreOnly ? missing.length : total > budget) return null;
       if ([...cores.keys()].some(key => this.denoiseTiles.get(key)?.ready === false)) return null;
@@ -3677,12 +3677,11 @@
     }
 
     /**
-     * Keep the denoised tiles inside a quarter of what the budget has free
-     * once everything that is not a tile cache is counted. The detail and mask
-     * caches see these bytes as resident, so the three cannot overcommit.
+     * Cap each Denoise cache at a quarter of the room after non-cache
+     * resources. The other caches and the shared admission checks still
+     * see all of these bytes as resident.
      */
-    denoiseTileBudget() {
-      const snapshot = this.resourceMemorySnapshot();
+    denoiseTileBudget(snapshot = this.resourceMemorySnapshot()) {
       const categories = snapshot.resident?.categories || {};
       const canvasBytes = this.cachedGrainCanvasBytes();
       const cacheBytes = (categories.detailBandCacheBytes || 0) + (categories.maskTileBytes || 0)
@@ -3707,37 +3706,30 @@
     }
 
     /**
-     * The tile allowance left for native Denoise. Reductions of other zooms
-     * give way first, so a visited middle zoom cannot crowd out the 100% one.
+     * Native tiles and reduced pictures each have a local cache limit, but
+     * share the real graphics and app limits. A full tile cache alone must
+     * never evict an exact reduction that took a whole native pass to build.
      */
-    nativeDenoiseBudget(bytes, allowance = 0) {
-      const budget = this.denoiseTileBudget() + allowance;
-      let reduced = this.fineGrainReducedBytes();
-      if (bytes + reduced > budget && this.fineGrainReduced?.size) {
-        const fit = this.fitGrainReducedKey(this.fineGrainReduced);
-        // Largest first: dropping one big level can leave the small ones warm.
-        for (const [key, entry] of [...this.fineGrainReduced].sort(([, a], [, b]) => b.byteSize - a.byteSize)) {
-          if (bytes + reduced <= budget) break;
-          if (key === fit || entry.allocatorEntry?.pins) continue;
-          this.releaseFineGrainReduced(key);
-          reduced -= entry.byteSize;
-        }
-      }
-      return Math.max(0, budget - reduced);
+    nativeDenoiseBudget(allowance = 0) {
+      const resources = this.resourceMemorySnapshot();
+      const snapshot = this.grainMemorySnapshot(null, resources);
+      const resident = Math.max(snapshot.resident_bytes, snapshot.allocator_bytes);
+      const tiles = snapshot.resident_by_kind.denoiseTileBytes || 0;
+      const graphicsRoom = Math.max(0, snapshot.reservation_limit_bytes - resident);
+      return Math.min(this.denoiseTileBudget(resources) + allowance, tiles + graphicsRoom);
     }
 
     canRetainDenoiseTile(byteSize) {
-      this.nativeDenoiseBudget(byteSize + [...this.denoiseTiles.values()].reduce((sum, entry) => sum + entry.byteSize, 0));
-      return this.trimDenoiseTiles([], byteSize) + byteSize
-        <= Math.max(0, this.denoiseTileBudget() - this.fineGrainReducedBytes());
+      const budget = this.nativeDenoiseBudget();
+      return this.trimDenoiseTiles([], byteSize, budget) + byteSize <= budget;
     }
 
-    trimDenoiseTiles(preferred = [], pendingBytes = 0) {
+    trimDenoiseTiles(preferred = [], pendingBytes = 0, available = null) {
       let bytes = [...this.denoiseTiles.values()].reduce((sum, entry) => sum + entry.byteSize, 0);
       // Do not remove inputs from an encoder that may still be building its
       // batch. A new tile can use scratch instead of entering the cache.
       if (!bytes || (pendingBytes && this.resourceRenderCount)) return bytes;
-      const budget = Math.max(this.nativeCoreViewBytes || 0, this.denoiseTileBudget() - this.fineGrainReducedBytes());
+      const budget = Math.max(this.nativeCoreViewBytes || 0, available ?? this.nativeDenoiseBudget());
       const recent = new Set([...preferred, ...(this.presentedDenoiseTileKeys || [])]);
       const victims = [...this.denoiseTiles].sort(([a], [b]) => Number(recent.has(a)) - Number(recent.has(b)));
       for (const [key, entry] of victims) {
@@ -5196,7 +5188,7 @@
               total += bytes;
               if (!this.denoiseTiles.get(key)?.ready) missing += bytes;
             }
-            const budget = this.nativeDenoiseBudget(total, coreAllowance);
+            const budget = this.nativeDenoiseBudget(coreAllowance);
             const alreadyAssembled = graphMatches && graph.denoiseCoreAssembly?.format === (cacheColourDelta ? "rgba32uint" : "rgba16float");
             const assembly = cacheGrainEndpoints && regions.length && !alreadyAssembled ? workWidth * workHeight * coreBpp : 0;
             if (proxy.coreOnly) grainScratch = assembly;
@@ -6440,7 +6432,18 @@
           return { rendered: false, refusals: [`validation: ${validationError.message}`] };
         }
       }
+      // Resizing or configuring a swap discards its previous image. Finish
+      // the tiles in the existing off-screen target before touching a swap
+      // the viewer is about to see. Only the final copy belongs on that swap.
+      if (!cancelled && presentationTarget && options.gradeMemory && (canvas.isConnected || canvas.hdrGrainLayer)
+          && (canvas.width !== presentationTarget.width || canvas.height !== presentationTarget.height
+            || this.gradeCanvasSwaps.get(canvas)?.format !== surface.format)) {
+        const ready = await this.waitForSubmittedWork();
+        cancelled = !ready || this.presentationTarget !== presentationTarget || !presentation.current() || !isCurrent()
+          || (pictureRegion && options.coversViewport?.(pictureRegion, proxy.width, proxy.height) === false);
+      }
       if (cancelled) {
+        if (presentationTarget && processedTiles) presentationTarget.valid = false;
         floatPeakRead?.destroy();
         // Some of the map's pre-pass may never be submitted, so its record of
         // what it holds cannot be trusted.
@@ -6450,10 +6453,11 @@
         });
         return { rendered: false, refusals: ["superseded-during-encode"] };
       }
+      const submittedRegion = pictureRegion ? { ...pictureRegion, frameWidth: proxy.width, frameHeight: proxy.height,
+        ...(croppedPicture ? { surfaceRegion: targetRegion } : {}) } : null;
       if (presentationTarget) {
         const { width, height } = presentationTarget;
-        canvas.hdrFrameRegion = pictureRegion ? { ...pictureRegion, frameWidth: proxy.width, frameHeight: proxy.height,
-          ...(croppedPicture ? { surfaceRegion: targetRegion } : {}) } : null;
+        if (!options.keepMountedRegion) canvas.hdrFrameRegion = submittedRegion;
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
         this.configureSurface(canvas, context, lane === "hdr");
@@ -6493,7 +6497,7 @@
         canvas.hdrMissingPreviewTiles = missing.length
           ? { width: proxy.width, height: proxy.height, generation: plan.generation, longEdge: proxy.longEdge, missing } : null;
       }
-      if (presentationTarget) options.onFrameSubmitted?.(canvas.hdrFrameRegion, surface.hdr);
+      if (presentationTarget) options.onFrameSubmitted?.(submittedRegion, surface.hdr);
       denoiseTilesUnsubmitted.length = 0;
       this.recordSubmission(lane, options, 0);
       } catch (error) {
@@ -6678,7 +6682,8 @@
         // What the source transport actually carried. A region
         // pass uploads its region, not the frame, and the driver reads these
         // to prove the warm-Fit and ROI transport gates.
-        sourceRoute: proxy.coreOnly ? "denoise-cache" : proxy.region ? "region" : (proxy.streamed ? "streamed" : "whole-frame"),
+        sourceRoute: options.fineGrainReduced && !proxy.texture ? "reduced-grain"
+          : proxy.coreOnly ? "denoise-cache" : proxy.region ? "region" : (proxy.streamed ? "streamed" : "whole-frame"),
         sourceRegion: proxy.region ? { ...proxy.region } : null,
         sourceTextureBytes: proxy.byteSize,
         sourceFrameBytes: proxy.width * proxy.height * (proxy.pixelFormat === "rgba16float" ? 8 : 16),
@@ -6819,6 +6824,21 @@
       }
     }
 
+    reducedCleanGrainFrame(sessionId, lane, longEdge, geometrySignature, sourceIdentity, size) {
+      const selector = this.denoiseSourceSelector;
+      const grain = selector?.cache?.grain;
+      if (!grain?.gpu || grain.micro || grain.stale || selector.controls?.method !== "clean_grain"
+          || !size?.width || !size.height || (size.width === grain.width && size.height === grain.height)
+          || !grain.workingSpace || !Number.isSafeInteger(grain.sourceEpoch)
+          || grain.pixelFormat !== "rgba16float"
+          || selector.cache.preparedFrame !== JSON.stringify([sessionId, lane, geometrySignature, sourceIdentity])) return null;
+      const identity = `${sessionId}:${lane}:${longEdge}:${geometrySignature}:${sourceIdentity}`;
+      const frame = { width: size.width, height: size.height, sessionId, lane, longEdge, geometrySignature,
+        sourceIdentity, identity, workingSpace: grain.workingSpace, sourceEpoch: grain.sourceEpoch,
+        pixelFormat: grain.pixelFormat, byteSize: 0 };
+      return this.adaptiveDenoiseFor(frame) ? frame : null;
+    }
+
     async renderToFrame(canvas, sessionId, lane, adjustments, curveSampler, longEdge, localAdjustments, editRevision, maskOverlay, referenceWhiteNits, sourceSize, sourceOptions) {
       const backgroundUnderlayer = Boolean(sourceOptions?.backgroundUnderlayer);
       const backgroundSignal = backgroundUnderlayer ? sourceOptions.signal : null;
@@ -6907,6 +6927,15 @@
       // A Match candidate grades the scene picture as SDR whatever the SDR
       // lane's own source is, so it names the lane its source comes from.
       const sourceLane = sourceOptions?.sourceLane || lane;
+      // The reduced Clean Grain picture is made from native strips, never
+      // this level's unfiltered RGB. Local mask paths may bind the original
+      // texture. Show Noise, Scopes, Before and fallback still own their sources.
+      const reductionFrame = reduceCleanZoom && sourceLane === lane
+        && this.executionOverrideFor(sourceOptions) === "tiled" && !sourceOptions.originalSource
+        && !sourceOptions.noiseView && !sourceOptions.frameAnchor && !sourceOptions.scopeAnalysis
+        && !activeLocals.length
+        ? this.reducedCleanGrainFrame(sessionId, lane, longEdge, geometrySignature, sourceIdentity, sourceOptions.frameSize)
+        : null;
       const requireRegion = region?.requireRegion || (sourceOptions?.nativeGeometryViewport && (Boolean(region)
         || !this.wholeSourceResident(sessionId, sourceLane, longEdge, geometrySignature, sourceIdentity)));
       if (requireRegion && !region) return refuse("required-source-region-unavailable");
@@ -6921,7 +6950,7 @@
       const gateSource = (requestedRegion) => this.admitGradeMemory("source-proxy",
         () => this.gradeSourceGrowth(sessionId, sourceLane, longEdge, geometrySignature, sourceIdentity,
           requestedRegion, sourceOptions?.frameSize, sourceSize), currentRender, sourceOptions?.action);
-      if (gradeMemory && !coreSource) {
+      if (gradeMemory && !coreSource && !reductionFrame) {
         const fits = await gateSource(region);
         if (!currentRender()) return refuse("superseded-before-proxy");
         if (!fits) return refuse("app-memory-ceiling");
@@ -6953,7 +6982,7 @@
       );
       // The transport can fall through from a regional miss to a whole
       // upload. Do not fund that bigger allocation with the region estimate.
-      let proxy = coreSource?.proxy ?? (liveScopeProxy ? sourceOptions.residentSource
+      let proxy = reductionFrame ?? coreSource?.proxy ?? (liveScopeProxy ? sourceOptions.residentSource
         : await loadSource(region, requireRegion || Boolean(gradeMemory && region)));
       if (!proxy && gradeMemory && region && !requireRegion && currentRender()) {
         const fits = await gateSource(null);
@@ -6965,13 +6994,14 @@
       if (sourceOptions?.action && sourceOptions.fineGrainGrade) {
         globalThis.HDRDiagnostics?.event?.("denoise", "grain_source_ready", {
           lane, long_edge_px: longEdge, duration_ms: proxyReadyAt - sourceStartedAt, bounded: Boolean(proxy?.region),
+          ...(reductionFrame ? { route: "reduced-grain", source_mip_skipped: true } : {}),
         }, sourceOptions.action);
       }
       if (resourceGeneration !== this.resourceGeneration
         || serial !== this.renderSerials.get(canvas)
         || sourceOptions?.isCurrent?.() === false) return refuse("superseded-before-proxy");
       if (!proxy) return refuse(requireRegion ? "required-source-region-unavailable" : "superseded-before-proxy");
-      let sourceProxy = backgroundUnderlayer || proxy.coreOnly ? proxy : this.selectedDenoiseSource(proxy);
+      let sourceProxy = backgroundUnderlayer || proxy.coreOnly || reductionFrame ? proxy : this.selectedDenoiseSource(proxy);
       // Export's Match analysis reads the source as decoded, not a reconstruction.
       // So does the Before view, which shows the picture without Denoise.
       if (sourceOptions?.frameAnchor || sourceOptions?.originalSource) sourceProxy = proxy;
@@ -7154,8 +7184,8 @@
           sourceOptions?.checkpointGrainReduction, sourceOptions?.grainZoomLevels);
       }
       if (!currentRender()) return refuse("superseded-before-grain-blend");
-      if (reduceCleanZoom && cleanGrain?.gpu && !reducedGrain
-        && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height)) {
+      if (!reducedGrain && (reductionFrame || (reduceCleanZoom && cleanGrain?.gpu
+        && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height)))) {
         return refuse("reduced-clean-grain-unavailable");
       }
       if (reducedGrain?.cleanGrainDelta) {
@@ -7168,7 +7198,7 @@
       const approximateDenoise = Boolean(reduceGrain && sourceOptions?.tier === "interactive"
         && cleanGrain?.gpu && !fineGrainReduced
         && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height));
-      if (fineGrainReduced && plan.decision.mode !== "tiled") sourceProxy = fineGrainReduced;
+      if (fineGrainReduced && (reductionFrame || plan.decision.mode !== "tiled")) sourceProxy = fineGrainReduced;
       else if (!backgroundUnderlayer && !sourceOptions?.originalSource && plan.decision.mode !== "tiled"
         && await this.ensureDenoiseResolved(proxy, currentRender, sourceOptions?.signal, quickCpuGrain)) {
         if (resourceGeneration !== this.resourceGeneration
@@ -7339,9 +7369,10 @@
         });
         // Show noise needs the original and a reconstruction per tile, so it
         // hands Tiled the original even when a whole-frame resolve is resident.
-        const tiledSource = noiseView || cleanGrain?.token ? proxy : sourceProxy;
+        const tiledSource = noiseView || cleanGrain?.token || reductionFrame ? proxy : sourceProxy;
         const tiledOptions = {
           fineGrainReduced,
+          reducedCleanGrainZoom: reduceCleanZoom,
           microQuick,
           quickCpuGrain,
           gradeMemory,
@@ -7377,6 +7408,7 @@
           primeDenoiseTiles: !reduceCleanZoom && sourceOptions?.gradePreview && sourceOptions.boundedPresentation && sourceOptions.viewport
             && sourceOptions.tier !== "interactive" && !sourceOptions.coarse && !sourceOptions.roiCatchUp,
           underlayerOnly: sourceOptions?.underlayerOnly,
+          keepMountedRegion: sourceOptions?.keepMountedRegion,
           backendLumaMasks: region?.backendLumaMasks,
           nativeGeometryViewport: sourceOptions?.nativeGeometryViewport,
           coversViewport: sourceOptions?.coversViewport,
@@ -7765,22 +7797,15 @@
           () => serial === this.renderSerials.get(canvas)
             && resourceGeneration === this.resourceGeneration
             && sourceOptions?.isCurrent?.() !== false,
-          () => {
-            if (backgroundUnderlayer) return;
-            canvas.hdrFrameRegion = null;
-            if (canvas.width !== proxy.width) canvas.width = proxy.width;
-            if (canvas.height !== proxy.height) canvas.height = proxy.height;
-          },
         )
         : { current: () => true, release: () => {} };
       if (!presentation?.current()) {
         presentation?.release();
         return refuse("superseded-before-presentation");
       }
-      if (backgroundUnderlayer) {
-        if (canvas.width !== proxy.width) canvas.width = proxy.width;
-        if (canvas.height !== proxy.height) canvas.height = proxy.height;
-      }
+      if (!sourceOptions?.keepMountedRegion && !backgroundUnderlayer) canvas.hdrFrameRegion = null;
+      if (canvas.width !== proxy.width) canvas.width = proxy.width;
+      if (canvas.height !== proxy.height) canvas.height = proxy.height;
       this.configureSurface(canvas, context, lane === "hdr" && !sourceOptions?.forceSdrSurface);
       try {
       this.device.queue.writeBuffer(intermediate.compositeParamBuffer, 0, params);
@@ -8540,8 +8565,7 @@
       return fits;
     }
 
-    grainMemorySnapshot(requestedBytes = null) {
-      const { resident, transient } = this.resourceMemorySnapshot();
+    grainMemorySnapshot(requestedBytes = null, { resident, transient } = this.resourceMemorySnapshot()) {
       const { categories } = resident;
       const totalBytes = resident.totalBytes + transient.totalBytes;
       // Parked Grain layers already have a cache entry. Active canvases do
@@ -8935,11 +8959,8 @@
       // This reduction's own working set comes first; then leave half of what remains.
       const ownBytes = stripUpload.maxWidth * stripUpload.maxRows * 8 + maxWidth * maxRows * 16 + columns * maxRows * 64
         + proxy.width * proxy.height * 24 + 2 * stripUpload.slots * stripUpload.chunkBytes;
-      const pinnedTileBytes = [...(this.denoiseTiles?.values() || [])]
-        .filter(entry => entry.allocatorEntry?.pins)
-        .reduce((sum, entry) => sum + (entry.byteSize || 0), 0);
       const spare = extraLevels.length ? Math.min(
-        this.denoiseTileBudget() - this.fineGrainReducedBytes() - pinnedTileBytes - proxy.width * proxy.height * 16,
+        this.denoiseTileBudget() - this.fineGrainReducedBytes() - proxy.width * proxy.height * 16,
         (HDRGrainRoute.headroom(this.grainMemorySnapshot()) - ownBytes) * 0.5) : 0;
       // Caller provides levels in zoom-policy priority order (35%, 45%, 68% first).
       for (const level of extraLevels) {
@@ -8953,18 +8974,6 @@
         if (outputs.length + this.fineGrainReduced.size >= FINE_GRAIN_REDUCED_CACHE_SIZE) break;
         extraBytes += bytes;
         outputs.push({ frame: { ...proxy, ...level }, rowRatio: ratios[0], columnRatio: ratios[1], box: reach });
-      }
-      if (extraBytes > 0 && this.denoiseTiles?.size) {
-        // Trim unpinned native tiles from earlier 100% visits so combined
-        // native tiles and middle zooms stay within the Denoise share.
-        const keep = Math.max(0, this.denoiseTileBudget() - this.fineGrainReducedBytes() - proxy.width * proxy.height * 16 - extraBytes);
-        let tileBytes = [...this.denoiseTiles.values()].reduce((sum, entry) => sum + (entry.byteSize || 0), 0);
-        for (const [tileKey, entry] of [...this.denoiseTiles]) {
-          if (tileBytes <= keep) break;
-          if (entry.allocatorEntry?.pins) continue;
-          this.evictGpuCacheEntry("denoise-tile", tileKey);
-          tileBytes -= entry.byteSize || 0;
-        }
       }
       const scratchColumns = Math.max(...outputs.map(o => Math.min(o.frame.width, Math.ceil(columns * columnRatio / o.columnRatio) + 1)));
       const scratchRows = Math.max(...outputs.map(o => Math.min(o.frame.height, Math.ceil(stride * rowRatio / o.rowRatio) + 1)));
@@ -9429,7 +9438,8 @@
           duration_ms: performance.now() - started,
           width_px: width, height_px: height, chunk_width_px: chunkWidth, chunk_height_px: rows,
         });
-        return { fit, width, height, nativeEdge: native };
+        const { workingSpace, sourceEpoch, pixelFormat } = first;
+        return { fit, width, height, nativeEdge: native, workingSpace, sourceEpoch, pixelFormat };
       } finally {
         transfer.abort();
         await pending?.catch(() => {});
@@ -9625,7 +9635,8 @@
               editRevision, frame.sourceIdentity, null, { x: 0, y: 0, width: 1, height: 1 },
               { probeOnly: true, signal, isCurrent: current, headers: headers() });
             if (!size) throw grainWorkRefused("gpu_validation_error", "The native Grain source dimensions are unavailable.");
-            return { fit: null, width: size.width, height: size.height, nativeEdge: native };
+            const { width, height, workingSpace, sourceEpoch, pixelFormat } = size;
+            return { fit: null, width, height, nativeEdge: native, workingSpace, sourceEpoch, pixelFormat };
           }
           if (!deliveryGrainSource && longEdge === native && this.canvas.hdrFrameRegion == null) {
             await this.retireDenoiseZoomResources(sessionId, lane, longEdge, true);

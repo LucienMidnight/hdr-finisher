@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const vm = require("node:vm");
-const { frontendSource } = require("./frontend-source.js");
+const { declarations, frontendSource } = require("./frontend-source.js");
 
 const memoryDetail = "Full preview needs more host working memory than is safely available.";
 const edge = 5000;
@@ -56,6 +56,7 @@ function previewFixture(streaming, {
   for (const script of ["source-transport.js", "render-failure.js", "preview-pipeline.js", "viewer-status.js"]) {
     vm.runInContext(frontendSource(script), context);
   }
+  vm.runInContext(declarations("gradePreviewLoadingLabel"), context);
   context.prepareInactivePreview = noop;
   context.clearPreviewImage = () => { cleared = true; };
   context.clearPreviewOverlay = noop;

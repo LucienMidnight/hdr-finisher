@@ -569,7 +569,7 @@
     if (acceptedGeometry !== geometrySignature) {
       throw supersededError("Stale WebGPU geometry region rejected");
     }
-    if (options.probeOnly) return { width: outputWidth, height: outputHeight };
+    if (options.probeOnly) return { width: outputWidth, height: outputHeight, workingSpace, sourceEpoch, pixelFormat };
     const delivered = {
       x: Math.max(0, Math.min(region.x, outputWidth)),
       y: Math.max(0, Math.min(region.y, outputHeight)),

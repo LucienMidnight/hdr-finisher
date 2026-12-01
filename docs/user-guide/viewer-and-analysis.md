@@ -43,7 +43,7 @@ The old 1K/2K/4K/Full selector is available only as a **Legacy tier override** u
 
 When the graphics card has room (see **Maximum GPU memory for previews** in **Settings > General**), the preview processes the whole image in one pass at every zoom. With a lower memory limit or a very large image it works in tiles instead, and when you're zoomed in it finishes the part you can see first. Both look the same. The Technical readout's **Processing** row says which one is in use.
 
-At **100%** and above, Ready means the visible region was processed at native source scale. Above 100%, magnification does not add source information. For final delivery judgments, inspect the exported file as well.
+The Grade status bar says **Loading fit resolution...** at Fit and other reduced zooms, and **Loading native resolution...** when it is working at source resolution. **Ready** means the visible picture is up to date at the current zoom. At **100%** and above that normally means native source scale. Above 100%, magnification does not add source information. For final delivery judgments, inspect the exported file as well.
 
 Proxy resampling preserves float values and uses a high-quality filter, but downsampling can still hide single-pixel clipping or artifacts.
 

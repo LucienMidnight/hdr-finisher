@@ -270,7 +270,7 @@ test('Grain skips uploads and further reads when a region becomes obsolete durin
   });
   const renderer = Object.create(Renderer.prototype);
   Object.assign(renderer, { denoiseTiles: new Map(), trimDenoiseTiles: () => 0,
-    denoiseTileBudget: () => 0, device: { createTexture: () => ({ destroy: () => destroyed++ }),
+    nativeDenoiseBudget: () => 0, device: { createTexture: () => ({ destroy: () => destroyed++ }),
       queue: { writeTexture: () => uploads++ } } });
   const region = { x: 0, y: 0, width: 2048, height: 1024 };
   await assert.rejects(renderer.preparedGrainTile({ token: 'draw', url: '/grain' }, region, region,

@@ -1,3 +1,14 @@
+### December 1: Clean Grain zoom cache retention
+
+Native Denoise tiles no longer consume the reduced Clean Grain cache's
+quarter-share allowance. Each cache has its own local limit, but the same
+allocator charges both against the existing shared graphics budget.
+The native tile allowance also checks remaining shared graphics headroom.
+Reduction scratch and extra outputs still need a reservation, and the
+whole-app admission check still uses the 4 GB ceiling on the MacBook Neo.
+Real pressure may reclaim middle zooms. No presentation surfaces or limits
+were added. [MacBook Neo measurements](../../technical/performance-table.md#december-1-2026--grade-zoom-and-clean-grain-macbook-neo)
+
 ### November 26: Library signed Bayer GPU admission
 
 The Library reserves the largest stage, not the sum of scratch from stages

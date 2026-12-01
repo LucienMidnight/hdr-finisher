@@ -1,3 +1,46 @@
+## December 1, 2026 — Grade zoom and Clean Grain (MacBook Neo)
+
+Apple A18 Pro, 8 GB unified memory, 4 GB app ceiling, 2 GiB preview
+budget, 1408 × 794 at 2× DPR. Locked Electron on the curated 42.4 MP
+`DSC05622.ARW`, with the November 29 heavy grade. One paired before/after
+replay at the default dock height (1285 px Fit), then a trusted wheel
+replay with the dock adjusted to 1546 px Fit. Before is `48d5ffad`. After
+is the Grade zoom handoff and Clean Grain changes in this table's revision.
+Times are from input to the first animation sample with the requested,
+covering picture and its matching accepted frame.
+
+| Action | Before, s | After, s | After, 1546 px Fit, s |
+| --- | ---: | ---: | ---: |
+| 150% → 65%, 3984 px | 2.32 | 0.74 | 0.85 |
+| 65% → 30%, 2817 px | 1.82 | 0.56 | 0.63 |
+| 100% → 65%, 3984 px | 8.19 | 0.77 | 0.80 |
+
+The first two baseline requests loaded unused source mips (1.64 s and
+1.25 s). The baseline return to 65% instead rebuilt Clean Grain for 7.45 s.
+Both after runs hit all three reductions, with no source mip fetch. All four
+reductions were still resident at the end of the cache sequence. The later
+141.4% sample reported moderate pressure and reclaimed 296.7 MB of middle
+levels, making the first HSL-off descent cold again. This is real pressure
+reclaim, not a native zoom clearing the cache on entry.
+
+Peak sampled whole-app footprint was 3.07 GB before and 3.54–3.55 GB after.
+The 1546 px run's renderer ledger peaked at 1.47 GB resident. The matched
+runs kept the same maximum one sharp canvas plus the base, with no extra
+persistent presentation allocation. The settled center crops matched
+byte-for-byte across the paired HSL replays.
+
+The old build captured 0 black frames in 174 compositor samples; the
+matching after replay captured 0 in 146, and the trusted wheel replay
+captured 0 in 249. None reproduced the owner's intermittent black frames.
+All ten gestures in each run settled. The trusted 13.5% → 39.7% reversal
+reported the displayed 3984 px level, not the 1546 px base. The app status
+bar showed the three specified labels.
+
+The separate locked `grade-heavy-zoom.js` run on `DSC00264.ARW` passed with
+zero stale, lone-patch or blank frames. Exposure produced 2.0 and 2.3
+pictures/s at 80% and 100%, with both pans settling. The row samples peaked
+at 3.03 GB app footprint. Both runs used the same ceilings.
+
 ## December 1, 2026 — Grade foreground with Library work (MacBook Neo)
 
 Apple A18 Pro, 8 GB unified memory, 4,000,000,000-byte app ceiling,
