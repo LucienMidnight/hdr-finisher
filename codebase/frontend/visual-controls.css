@@ -455,6 +455,7 @@ html.desktop-shell .unified-menu-button:is(:hover, :focus-visible, [aria-expande
 :root .batch-header .tool-button, :root .batch-heading { white-space: nowrap; }
 :root .batch-heading { flex-wrap: nowrap; }
 :root #compare-button { --view-control-icon: url('assets/icons/tabler/layout-columns.svg'); }
+:root #focus-button { --view-control-icon: url('assets/icons/tabler/focus-2.svg'); }
 :root #exposure-button { --view-control-icon: url('assets/icons/tabler/exposure.svg'); }
 :root #overlay-toggle { --view-control-icon: url('assets/icons/tabler/stack-2.svg'); }
 :root #photo-frame-toggle { --view-control-icon: url('assets/icons/tabler/frame.svg'); }
