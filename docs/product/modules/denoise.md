@@ -1,3 +1,13 @@
+### December 3 - Less GPU work for the same Clean Grain picture
+
+Fit reduces the same full native Clean Grain result using 1024 × 768
+reconstruction tiles when their temporary work space fits. If admission
+refuses the larger work space, Fit uses the original 512 px tiles before
+allocating it. Native zoom still uses its 512 px cache cores. WebGPU folds
+adjacent reconstruction and full-frame calibration stages together without
+changing the sample grid, reduction order, controls or limits.
+[MacBook Neo verification](../../technical/audits/2026-12-02-mac-interactivity-audit.md#track-2--exact-webgpu-clean-grain-fusion-and-wide-fit-tiles)
+
 ### December 2 - Exact Clean Grain slider work in Grade
 ### December 2 - Split-resolution Clean Grain
 

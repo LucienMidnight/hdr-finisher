@@ -7,6 +7,7 @@
   const FINE_GRAIN_FIT_CACHE_SIZE = 4;
   const SPLIT_GRAIN_ALIGNMENT = 4;
   const SPLIT_GRAIN_WAVELET_MARGIN = 76;
+  const SPLIT_GRAIN_FIT_TILE = { width: 1024, height: 768 };
 
   function gpuLumaMaskCacheKey(sessionId, longEdge, geometrySignature, mask, regionIdentity = "") {
     return `${sessionId}:${longEdge}:${geometrySignature}:gpu-luma:${gpuLumaBaseIdentity(mask)}${regionIdentity}`
@@ -9072,7 +9073,7 @@
           { binding: 6, visibility: compute, buffer: { type: "uniform" } },
           { binding: 8, visibility: compute, texture: { sampleType: "uint" } },
         ] });
-        const names = ["grainGain", "grainBox", "grainAccumulate", "grainEndpoints", "grainEnergyHorizontal"];
+        const names = ["grainGain", "grainFitGain", "grainBox", "grainAccumulate", "grainEndpoints", "grainEnergyHorizontal"];
         pipelines.grainPipelines = Promise.all([
           ...names.map(async (name) => {
             pipelines[name] = await device.createComputePipelineAsync({
@@ -9106,24 +9107,27 @@
           const diagnostics = await module.getCompilationInfo();
           const errors = diagnostics.messages.filter(message => message.type === "error");
           if (errors.length) throw new Error(errors.map(error => error.message).join("\n"));
-          const shared = device.createPipelineLayout({ bindGroupLayouts: [adaptive.layout] });
           const visibility = GPUShaderStage.COMPUTE;
-          const pack = device.createPipelineLayout({
-            bindGroupLayouts: [device.createBindGroupLayout({ entries: [
-              ...[0, 1, 2, 3].map(binding => ({ binding, visibility, texture: { sampleType: "unfilterable-float" } })),
-              { binding: 6, visibility, buffer: { type: "uniform" } },
-              { binding: 8, visibility, storageTexture: { format: "rgba32uint" } },
-            ] })],
-          });
-          const entries = ["B3", "Box", "RollingBox", "Energy", "Pool", "QuarterColour", "Gain", "Delta", "WaveGuide", "Sqrt", "Residual",
+          const group = (sampled, storage) => device.createBindGroupLayout({ entries: [
+            ...sampled.map(binding => ({ binding, visibility, texture: { sampleType: "unfilterable-float" } })),
+            ...storage.map(([binding, format]) => ({ binding, visibility, storageTexture: { format } })),
+            { binding: 6, visibility, buffer: { type: "uniform", hasDynamicOffset: true, minBindingSize: 112 } },
+          ] });
+          const shared = group([0, 1, 2, 3, 7], [[4, "rgba32float"], [5, "rgba16float"]]);
+          const wave = group([0, 1, 2, 3, 7, 10, 11], [[4, "rgba32float"]]);
+          const pack = group([0, 1, 2, 3], [[8, "rgba32uint"]]);
+          const layout = Object.fromEntries(Object.entries({ shared, wave, pack }).map(([key, bindGroup]) =>
+            [key, device.createPipelineLayout({ bindGroupLayouts: [bindGroup] })]));
+          const entries = ["B3", "Box", "RollingBox", "Energy", "Pool", "QuarterColour", "Band", "Delta", "WaveGuide", "Residual",
             "LiftWave", "GuideNoise", "Luma", "Normalise", "RawTexture", "RawPeak", "SpotGuides", "Sample",
             "Pairs", "Relative", "Repair", "AfterSmall", "Fringe", "SpotLift", "Output", "Pack"]
             .map(name => [name[0].toLowerCase() + name.slice(1), `split${name}Main`]);
           entries.push(["load", "adaptiveLoadMain"], ["noise", "adaptiveNoiseMain"]);
           adaptive.split = Object.fromEntries(await Promise.all(entries.map(async ([name, entryPoint]) => [
-            name, await device.createComputePipelineAsync({ layout: name === "pack" ? pack : shared,
+            name, await device.createComputePipelineAsync({ layout: name === "pack" ? layout.pack : name === "liftWave" ? layout.wave : layout.shared,
               compute: { module, entryPoint } }),
           ])));
+          adaptive.splitLayouts = { shared, wave, pack };
         })().catch(error => {
           adaptive.splitCompilation = null;
           throw error;
@@ -9133,24 +9137,27 @@
       if (device !== this.device) throw new DOMException("The Denoise device was replaced.", "AbortError");
     }
 
-    splitCleanGrainScratchPlan(margin) {
-      const edge = ADAPTIVE_DENOISE_TILE + 2 * (margin + SPLIT_GRAIN_ALIGNMENT - 1);
-      return { n: [7, edge], h: [8, Math.ceil(edge / 2)], q: [11, Math.ceil(edge / 4)] };
+    splitCleanGrainScratchPlan(margin, tile) {
+      const border = 2 * (margin + SPLIT_GRAIN_ALIGNMENT - 1);
+      const width = (tile?.width ?? ADAPTIVE_DENOISE_TILE) + border;
+      const height = (tile?.height ?? ADAPTIVE_DENOISE_TILE) + border;
+      const shape = (count, scale) => [count, Math.ceil(width / scale), Math.ceil(height / scale)];
+      return { n: shape(7, 1), h: shape(8, 2), q: shape(11, 4) };
     }
 
-    splitCleanGrainScratchBytes(margin) {
-      return Object.values(this.splitCleanGrainScratchPlan(margin))
-        .reduce((total, [count, edge]) => total + count * edge * edge * 16, 0);
+    splitCleanGrainScratchBytes(margin, tile) {
+      return Object.values(this.splitCleanGrainScratchPlan(margin, tile))
+        .reduce((total, [count, width, height]) => total + count * width * height * 16, 0);
     }
 
-    createSplitCleanGrainScratch(margin) {
+    createSplitCleanGrainScratch(margin, tile) {
       const textures = {};
       const planes = {};
       try {
-        for (const [scale, [count, edge]] of Object.entries(this.splitCleanGrainScratchPlan(margin))) {
+        for (const [scale, [count, width, height]] of Object.entries(this.splitCleanGrainScratchPlan(margin, tile))) {
           planes[scale] = Array.from({ length: count }, (_, i) => {
             const label = `split-clean-grain-${scale}${i}`;
-            return textures[label] = this.device.createTexture({ label, size: [edge, edge], format: "rgba32float",
+            return textures[label] = this.device.createTexture({ label, size: [width, height], format: "rgba32float",
               usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING });
           });
         }
@@ -9158,8 +9165,8 @@
         for (const texture of Object.values(textures)) texture.destroy();
         throw error;
       }
-      return { textures, planes, margin, split: true,
-        byteSize: this.splitCleanGrainScratchBytes(margin), textureCount: Object.keys(textures).length };
+      return { textures, planes, margin, tile, split: true,
+        byteSize: this.splitCleanGrainScratchBytes(margin, tile), textureCount: Object.keys(textures).length };
     }
 
     async ensureSplitCleanGrainCapacity(controls, isCurrent) {
@@ -9913,7 +9920,7 @@
 
     async resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action,
       { checkpointKey, canCheckpoint, controls = selector.controls, device = this.device,
-        resourceGeneration = this.resourceGeneration, levels = [] } = {}) {
+        resourceGeneration = this.resourceGeneration, levels = [], allowWideTile = true } = {}) {
       const start = performance.now();
       const clean = Boolean(cleanGrainMargin(controls));
       const micro = selector.cache.grain.micro;
@@ -9930,6 +9937,11 @@
       const resizeMargin = 3 * box + 1;
       const margin = micro ? MICRO_GRAIN_MARGIN : grainSourceMargin(grain, controls);
       const alignmentPad = grain.split ? 2 * (SPLIT_GRAIN_ALIGNMENT - 1) : 0;
+      const checkpoint = checkpointKey && this.fineGrainReduced.get(checkpointKey);
+      const fitTile = allowWideTile && grain.split && width > ADAPTIVE_DENOISE_TILE
+        && height > ADAPTIVE_DENOISE_TILE && checkpoint?.wideTile !== false
+        && SPLIT_GRAIN_FIT_TILE.width + 2 * margin + alignmentPad <= workEdge ? SPLIT_GRAIN_FIT_TILE : null;
+      const fitScratchBytes = fitTile ? this.splitCleanGrainScratchBytes(margin, fitTile) : 0;
       const sourceReach = 2 * resizeMargin + 2;
       const nativeExtent = (count, ratio, extent) => Math.min(extent, Math.ceil(count * ratio) + sourceReach);
       // Keep the original strip when it fits; otherwise use output-column
@@ -9942,7 +9954,7 @@
       // A strip must stay inside one row of reconstruction tiles, resampling
       // reach included: a few rows more costs a second row of nearly all margin.
       const stride = workCount(rowRatio, height, proxy.height, Math.max(1,
-        Math.floor((ADAPTIVE_DENOISE_TILE - (micro ? 0 : sourceReach)) / rowRatio)), workEdge - 2 * margin - alignmentPad);
+        Math.floor(((fitTile?.height ?? ADAPTIVE_DENOISE_TILE) - (micro ? 0 : sourceReach)) / rowRatio)), workEdge - 2 * margin - alignmentPad);
       const fullWidth = width <= Math.min(workEdge, sourceTransport().SOURCE_TILE_REQUEST_EDGE);
       const columns = workCount(columnRatio, width, proxy.width, proxy.width,
         fullWidth && micro ? workEdge : Math.min(4096, workEdge - 2 * margin - alignmentPad));
@@ -9969,7 +9981,7 @@
       let extraBytes = 0;
       // This reduction's own working set comes first; then leave half of what remains.
       const ownBytes = stripUpload.maxWidth * stripUpload.maxRows * 8 + maxWidth * maxRows * 16 + columns * maxRows * 64
-        + proxy.width * proxy.height * 24 + 2 * stripUpload.slots * stripUpload.chunkBytes;
+        + proxy.width * proxy.height * 24 + 2 * stripUpload.slots * stripUpload.chunkBytes + fitScratchBytes;
       const spare = extraLevels.length ? Math.min(
         this.denoiseTileBudget() - this.fineGrainReducedBytes() - proxy.width * proxy.height * 16,
         (HDRGrainRoute.headroom(this.grainMemorySnapshot()) - ownBytes) * 0.5) : 0;
@@ -9999,14 +10011,27 @@
       const microRequest = { width: Math.min(width, microBandWidth + 2 * margin), height: stripUpload.maxRows };
       const microGpu = micro ? window.HDRMicroGrainGpu : null;
       const microBandFits = micro && !microGpu.regionLimit(device, microRequest);
-      const reservation = await this.reserveFineGrain("fine-grain-resize", {
+      const allocations = {
         sourceStrip: micro ? 0 : stripUpload.maxWidth * stripUpload.maxRows * 8,
         filteredStrip: maxWidth * maxRows * (clean ? 16 : 8),
         resizeScratch: scratchColumns * (maxRows * 48 + (clean ? scratchRows * 16 : 0)),
         reducedPicture: proxy.width * proxy.height * (clean ? 24 : 8) + extraBytes,
         uploadAndResponses: micro ? (microRequest.width + microGpu.BAYER_PADDING) * (microRequest.height + microGpu.BAYER_PADDING) * 6
           : 2 * stripUpload.slots * stripUpload.chunkBytes,
-      }, action);
+        ...(fitTile ? { fitTileScratch: fitScratchBytes } : {}),
+      };
+      let reservation;
+      try {
+        // An optional faster plan must not evict a working picture to grow
+        // scratch. Refusal happens before any upload, allocation or dispatch.
+        reservation = await this.reserveFineGrain("fine-grain-resize", allocations, action, { reclaim: !fitTile });
+      } catch (error) {
+        if (!fitTile || !error.grainReason) throw error;
+        if (!current()) throw new DOMException("Grain reduction was replaced.", "AbortError");
+        if (checkpoint?.wideTile) this.releaseFineGrainReduced(checkpointKey);
+        return this.resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action,
+          { checkpointKey, canCheckpoint, controls, device, resourceGeneration, levels, allowWideTile: false });
+      }
       const weights = [controls.amount, controls.luminance, controls.colorNoise, controls.detailRecovery];
       const sizes = adaptiveResolveOptions(controls);
       const owned = [];
@@ -10029,6 +10054,15 @@
       let result, nextChunk = 0;
       try {
         assertCurrent();
+        let fitSelector = selector;
+        if (fitTile) {
+          const adaptiveScratch = this.createSplitCleanGrainScratch(margin, fitTile);
+          Object.values(adaptiveScratch.textures).forEach(own);
+          fitSelector = { ...selector, cache: { ...selector.cache, adaptiveScratch } };
+        }
+        // A checkpoint indexes chunks of one particular tile plan. If the
+        // larger scratch cannot be used any more, start a new reduction.
+        if (checkpoint && Boolean(checkpoint.wideTile) !== Boolean(fitTile)) this.releaseFineGrainReduced(checkpointKey);
         // The partial texture is held inside the ordinary reduced cache. It
         // cannot be displayed and loses its slot on memory pressure.
         const saved = checkpointKey && this.fineGrainReduced.get(checkpointKey);
@@ -10153,7 +10187,7 @@
               let validation;
               try {
                 const encoder = device.createCommandEncoder();
-                if (source) encoded = this.encodeAdaptiveDenoise(encoder, selector, weights, sizes, target, native, target, source);
+                if (source) encoded = this.encodeAdaptiveDenoise(encoder, fitSelector, weights, sizes, target, native, target, source);
                 // Every output divides the photo at this chunk's own edges, so
                 // neighbouring chunks meet without a gap or an overlap.
                 const span = (from, amount, ratio, total, outputRatio, outputTotal) => {
@@ -10237,7 +10271,7 @@
             this.releaseGpuCacheValue("fine-grain-reduced", entry);
           };
         }
-        owned.shift();
+        owned.splice(owned.indexOf(result.texture), 1);
         for (const { frame, result: extra } of outputs.slice(1)) {
           const level = outputEntry(extra, frame);
           const levelKey = this.reducedGrainKey(frame, selector);
@@ -10249,7 +10283,9 @@
           owned.splice(owned.indexOf(extra.texture), 1);
           this.recordStage("fine-grain-reduced-level", { lane: proxy.lane, longEdge: frame.longEdge });
         }
-        this.recordStage(micro ? "micro-grain-fit-exact" : "fine-grain-reduced", { durationMs: performance.now() - start, width, height });
+        this.recordStage(micro ? "micro-grain-fit-exact" : "fine-grain-reduced", {
+          durationMs: performance.now() - start, width, height, ...(fitTile ? { tile: fitTile } : {}),
+        });
         if (action && !micro) globalThis.HDRDiagnostics?.event?.("denoise", "grain_reduced_work", {
           lane: proxy.lane, long_edge_px: proxy.longEdge, duration_ms: performance.now() - start,
         }, action);
@@ -10266,11 +10302,13 @@
           && controls === selector.controls && selector.selected !== "original"
           && this.fineGrainReduced.size < FINE_GRAIN_REDUCED_CACHE_SIZE
           && this.fineGrainReducedBytes() + result.byteSize <= this.denoiseTileBudget()) {
-          const partial = { ...outputEntry(result), nextChunk };
+          const partial = { ...outputEntry(result), nextChunk, ...(grain.split ? { wideTile: Boolean(fitTile) } : {}) };
           partial.allocatorEntry = this.gpuAllocator?.register({ kind: "fine-grain-reduced", key: checkpointKey,
             bytes: partial.byteSize, evict: () => this.releaseFineGrainReduced(checkpointKey) });
           this.fineGrainReduced.set(checkpointKey, partial);
-          owned.shift(); // keep finished strips only, no scratch or staging
+          // The result can follow the wide-tile scratch in owned. Transfer
+          // only the picture with finished strips to the checkpoint.
+          owned.splice(owned.indexOf(result.texture), 1);
           this.recordStage("fine-grain-reduced-checkpoint", { lane: proxy.lane, nextChunk, longEdge: proxy.longEdge });
         }
         throw error;
@@ -10472,7 +10510,9 @@
           }
           return [Math.fround(scale), Math.fround(offset)];
         });
-        this.recordStage("fine-grain-fit", { durationMs: performance.now() - started, width, height, stripCount, fit });
+        this.recordStage("fine-grain-fit", {
+          durationMs: performance.now() - started, width, height, stripCount, fetchMs, gpuWaitMs, fit,
+        });
         globalThis.HDRDiagnostics?.event?.("denoise", "grain_fit_work", {
           lane, duration_ms: performance.now() - started, fetch_upload_ms: fetchMs, gpu_wait_ms: gpuWaitMs, strip_count: stripCount,
         }, action);
@@ -10996,11 +11036,12 @@
       if (split && selector.cache.adaptiveScratch.margin < margin) {
         throw grainWorkRefused("gpu_validation_error", "Clean Grain controls need a larger prepared work plane.");
       }
-      const tileSize = ADAPTIVE_DENOISE_TILE;
-      for (let y = target.y; y < target.y + target.height; y += tileSize) {
-        for (let x = target.x; x < target.x + target.width; x += tileSize) {
-          const width = Math.min(tileSize, target.x + target.width - x);
-          const height = Math.min(tileSize, target.y + target.height - y);
+      const { width: tileWidth = ADAPTIVE_DENOISE_TILE, height: tileHeight = ADAPTIVE_DENOISE_TILE } =
+        (split && selector.cache.adaptiveScratch.tile) || {};
+      for (let y = target.y; y < target.y + target.height; y += tileHeight) {
+        for (let x = target.x; x < target.x + target.width; x += tileWidth) {
+          const width = Math.min(tileWidth, target.x + target.width - x);
+          const height = Math.min(tileHeight, target.y + target.height - y);
           const tile = { x, y, width, height };
           if (split) {
             tiles.push({ tile, scratch: splitGrainPad(tile, held, margin) });
@@ -11015,7 +11056,8 @@
       }
       const endpoints = Boolean(candidate?.grainEndpoints);
       const evenness = grain?.fit ? (endpoints ? -1 : sizes.grainEvenness) : 0;
-      const dispatchesPerTile = split ? 104 : 1 + 5 + ADAPTIVE_DENOISE_LEVELS * 5 + 1
+      // Large Splotches, fringes and Evenness all on.
+      const dispatchesPerTile = split ? 94 : 1 + 5 + ADAPTIVE_DENOISE_LEVELS * 5 + 1
         + (evenness ? 6 : 0) + (micro ? 30 : 0);
       const paramBytes = Math.max(ADAPTIVE_DENOISE_SLOT, tiles.length * dispatchesPerTile * ADAPTIVE_DENOISE_SLOT);
       const maxBufferBytes = this.device.limits?.maxBufferSize ?? Infinity;
@@ -11029,10 +11071,43 @@
       });
       const slots = new Float32Array(paramBuffer.size / 4);
       let slot = 0;
-      const originalView = source.texture.createView();
+      const originalView = split ? null : source.texture.createView();
+      const splitTextureIds = new Map();
+      const splitGroups = new Map();
+      let splitPass;
+      const dispatchSplit = (pipeline, binding, values, { width, height }) => {
+        const { dummySampled, dummyStorage32, dummyStorage16, splitLayouts } = pipelines;
+        const { input = dummySampled, aux = dummySampled, aux2 = dummySampled, aux3 = dummySampled,
+          out = dummyStorage16, sum = dummySampled, packed, waveQuarter, waveQuarterGuide } = binding;
+        const first = [input, aux || dummySampled, aux2 || dummySampled, aux3 || dummySampled];
+        const kind = packed ? "pack" : waveQuarter ? "wave" : "shared";
+        const textures = kind === "pack" ? [...first, packed] : kind === "wave"
+          ? [...first, binding.dst, sum, waveQuarter, waveQuarterGuide]
+          : [...first, binding.dst || dummyStorage32, out, sum || dummySampled];
+        const key = kind + ":" + textures.map(texture => {
+          if (!splitTextureIds.has(texture)) splitTextureIds.set(texture,
+            { id: splitTextureIds.size, view: texture.createView() });
+          return splitTextureIds.get(texture).id;
+        }).join(",");
+        let group = splitGroups.get(key);
+        if (!group) {
+          const indices = kind === "pack" ? [0, 1, 2, 3, 8]
+            : kind === "wave" ? [0, 1, 2, 3, 4, 7, 10, 11] : [0, 1, 2, 3, 4, 5, 7];
+          group = this.device.createBindGroup({ layout: splitLayouts[kind], entries: [
+            ...textures.map((texture, i) => ({ binding: indices[i], resource: splitTextureIds.get(texture).view })),
+            { binding: 6, resource: { buffer: paramBuffer, size: 112 } },
+          ] });
+          splitGroups.set(key, group);
+        }
+        slots.set(values, slot * (ADAPTIVE_DENOISE_SLOT / 4));
+        splitPass.setPipeline(pipeline);
+        splitPass.setBindGroup(0, group, [slot * ADAPTIVE_DENOISE_SLOT]);
+        splitPass.dispatchWorkgroups(Math.ceil(width / 8), Math.ceil(height / 8));
+        slot++;
+      };
       const dispatch = (pipeline, binding, values, { width, height }, partials = null) => {
         slots.set(values, slot * (ADAPTIVE_DENOISE_SLOT / 4));
-        const view = (texture) => texture.createView();
+        const view = texture => texture.createView();
         const entries = [
             { binding: 0, resource: binding.src || view(pipelines.dummySampled) },
             { binding: 1, resource: binding.aux ? view(binding.aux) : view(pipelines.dummySampled) },
@@ -11063,8 +11138,12 @@
       let partialOffset = 0;
       for (const { tile, scratch: region } of tiles) {
         if (split) {
-          this.encodeSplitCleanGrain(dispatch, pipelines.split, selector.cache.adaptiveScratch.planes,
+          // WebGPU checks compute resource usage per dispatch. Keep the
+          // dependent stages in queue order inside one pass per tile.
+          splitPass = encoder.beginComputePass();
+          this.encodeSplitCleanGrain(dispatchSplit, pipelines.split, selector.cache.adaptiveScratch.planes,
             region, tile, destinationOrigin, held, strengths, sizes, model, grain.fit, candidate, source);
+          splitPass.end();
           continue;
         }
         const common = (level, axis, sigmas = [0, 0, 0], {
@@ -11112,22 +11191,23 @@
             continue;
           }
           dispatch(horizontalEnergy, { src: current.createView(), aux: next, dst: energyRow }, common(level, 0), region);
-          dispatch(pipelines.energyVertical, { src: energyRow.createView(), dst: scratch.energy }, common(level, 1), region);
-          if ((reduction || evenness) && grainBand >= 0) {
+          if (reduction) {
+            dispatch(pipelines.grainFitGain, { src: energyRow.createView(), aux3: scratch.noise, dst: scratch.energy },
+              common(level, 0, sigmas), region);
+            dispatch(pipelines.grainBox, { src: scratch.energy.createView(), dst: scratch.blur }, common(level, 0), region);
+            dispatch(reduction.grainFit, { src: current.createView(), aux: next, aux2: scratch.energy, aux3: scratch.blur },
+              common(level, 0, sigmas, { origin: [grainBand * reduction.stride + partialOffset, 0, 0, 0] }),
+              tile, reduction.partials);
+          } else if (evenness && grainBand >= 0) {
+            dispatch(pipelines.energyVertical, { src: energyRow.createView(), dst: scratch.energy }, common(level, 1), region);
             dispatch(pipelines.grainGain, { aux2: scratch.energy, aux3: scratch.noise, dst: energyRow }, common(level, 0, sigmas), region);
             dispatch(pipelines.grainBox, { src: energyRow.createView(), dst: scratch.blur }, common(level, 0), region);
             dispatch(pipelines.grainBox, { src: scratch.blur.createView(), dst: scratch.energy }, common(level, 1), region);
-            const inputs = { src: current.createView(), aux: next, aux2: energyRow, aux3: scratch.energy };
-            if (reduction) {
-              dispatch(reduction.grainFit, inputs, common(level, 0, sigmas, {
-                origin: [grainBand * reduction.stride + partialOffset, 0, 0, 0],
-              }), tile, reduction.partials);
-            } else {
-              const [scale, offset] = grain.fit[grainBand];
-              dispatch(pipelines.grainAccumulate, { ...inputs, sum, dst: nextSum },
-                common(level, 0, sigmas, { origin: [evenness, 0, 0, 0], scale, offset }), region);
-            }
+            const [scale, offset] = grain.fit[grainBand];
+            dispatch(pipelines.grainAccumulate, { src: current.createView(), aux: next, aux2: energyRow, aux3: scratch.energy, sum, dst: nextSum },
+              common(level, 0, sigmas, { origin: [evenness, 0, 0, 0], scale, offset }), region);
           } else {
+            dispatch(pipelines.energyVertical, { src: energyRow.createView(), dst: scratch.energy }, common(level, 1), region);
             dispatch(micro ? pipelines.micro.accumulate : pipelines.accumulate, {
               src: current.createView(), aux: next, aux2: scratch.energy, aux3: scratch.noise, sum: level > 0 ? sum : null, dst: nextSum,
             }, common(level, 0, sigmas), region);
@@ -11166,10 +11246,18 @@
       const areaHalf = scaled(area, 2), areaQuarter = scaled(area, 4);
       const inset = [area.x - region.x, area.y - region.y];
       const coarseInset = inset.map(v => v / 4);
+      const fine = { x: inset[0], y: inset[1], ...scaled(area, 1) };
+      // These rectangles are offsets within the original scratch grid.
+      // Limit dispatches without moving a clamp boundary or coarse sample.
+      const grow = (rect, bounds, dx, dy) => {
+        const x = Math.max(0, rect.x - dx), y = Math.max(0, rect.y - dy);
+        return { x, y, width: Math.min(bounds.width, rect.x + rect.width + dx) - x,
+          height: Math.min(bounds.height, rect.y + rect.height + dy) - y };
+      };
       const run = (stage, domain, input, dst, { bindings = {}, step = 0, axis = 0, size = domain, from = domain,
         offset = [0, 0], noise = [0, 0, 0, 0], strength = [0, 0, 0, 0], sigma = [0, 0, 0, 0] } = {}) => {
         dispatch(stages[stage], {
-          ...(input ? { src: input.createView() } : {}), dst, ...bindings,
+          input, dst, ...bindings,
         }, [
           ...origin(domain), ...extent(domain), ...extent(from), step, axis,
           tile.x, tile.y, tile.width, tile.height,
@@ -11186,22 +11274,24 @@
       };
       const pool = (from, domain, input, out, step, max = false) =>
         run("pool", domain, input, out, { from, step, axis: max ? 1 : 0 });
-      const gain = (domain, input, low, variance, horizontal, energy, level) => {
+      const band = (domain, from, input, low, variance, horizontal, out, level, gainOnly = false, sum = null) => {
         const step = level < 2 ? 3 : level === 2 ? 2 : 1;
-        run("energy", domain, input, horizontal, { bindings: { aux: low }, step });
-        run("box", domain, horizontal, energy, { step, axis: 1 });
+        const rows = grow({ x: 0, y: 0, ...domain }, from, 0, step);
+        run("energy", rows, input, horizontal, { bindings: { aux: low }, step, from, offset: origin(rows) });
         const bandScale = [1, 1, .963727, .956410, .988937][level] * strengths.sizeMultiplier(level);
         const fineMultiplier = level < 2 ? strengths.fineMultiplier : 1;
-        run("gain", domain, energy, horizontal, {
-          bindings: { aux: variance },
+        run("band", domain, input, out, {
+          bindings: { aux: low, aux2: horizontal, aux3: variance, sum },
+          step, from, offset: origin(domain), axis: gainOnly ? 0 : sum ? 2 : 1,
           strength: [strengths.luma * fineMultiplier, strengths.chroma * fineMultiplier, 0, level < 2 ? strengths.fineFloor : 0],
           sigma: model.band_sigmas.map(band => band[level] * bandScale).concat(0),
         });
       };
-      const delta = (domain, input, low, g, dst, sum = null, avg = null, from = domain, step = 0, band = 0) => {
-        const [scale, offset] = avg ? fit[band] : [0, 0];
+      const delta = (domain, input, low, g, dst, sum, avg, from, step, band) => {
+        const [scale, offset] = fit[band];
         run("delta", domain, input, dst, { bindings: { aux: low, aux2: g, aux3: avg, sum },
-          step, from, axis: sum ? 1 : 0, strength: [evenness, 0, 0, 0], noise: [0, 0, 0, scale], sigma: [0, 0, 0, offset] });
+          offset: origin(domain), step, from, axis: sum ? 1 : 0, strength: [evenness, 0, 0, 0],
+          noise: [0, 0, 0, scale], sigma: [0, 0, 0, offset] });
       };
       const guides = (domain, from, input, noise, out, step, min, alreadyFloored = false) =>
         run("guideNoise", domain, input, out, { from, step, axis: alreadyFloored ? 1 : 0, bindings: { aux: noise }, noise: [0, 0, 0, min] });
@@ -11212,16 +11302,34 @@
       run("noise", region, n[2], n[3], { noise: [model.a, model.b, model.c, 0] });
       pool(region, half, n[2], h[0], 2);
       pool(region, half, n[3], h[1], 2);
-      pool(region, quarter, n[3], q[1], 4);
-      run("sqrt", quarter, q[1], q[2]);
-      gain(region, n[0], n[1], n[3], n[4], n[5], 0);
-      delta(region, n[0], n[1], n[4], n[6]);
-      gain(region, n[1], n[2], n[3], n[4], n[5], 1);
+      run("pool", quarter, n[3], q[2], { from: region, step: 4, axis: 2 });
+      band(fine, region, n[0], n[1], n[3], n[4], n[6], 0);
+      let fineDelta = n[5];
       if (evenness) {
-        pool(region, quarter, n[4], q[3], 4);
-        box(quarter, q[3], q[5], q[4], 4);
+        // Quarter-grid bilinear taps for the native area, plus the four
+        // quarter pixels on each side needed by the separable Evenness box.
+        const samples = (start, count, limit) => {
+          const first = Math.max(0, Math.floor((start + .5) / 4 - .5));
+          const last = Math.min(limit - 1, Math.floor((start + count - .5) / 4 - .5) + 1);
+          return [first, last - first + 1];
+        };
+        const [x, width] = samples(fine.x, fine.width, quarter.width);
+        const [y, height] = samples(fine.y, fine.height, quarter.height);
+        const averages = { x, y, width, height };
+        const rows = grow(averages, quarter, 0, 4);
+        const cells = grow(rows, quarter, 4, 0);
+        const gx = cells.x * 4, gy = cells.y * 4;
+        const gainRect = { x: gx, y: gy, width: Math.min(region.width - gx, cells.width * 4),
+          height: Math.min(region.height - gy, cells.height * 4) };
+        band(gainRect, region, n[1], n[2], n[3], n[4], n[5], 1, true);
+        run("pool", cells, n[5], q[3], { from: region, step: 4, offset: origin(cells) });
+        run("box", rows, q[3], q[5], { from: quarter, step: 4, offset: origin(rows) });
+        run("box", averages, q[5], q[4], { from: quarter, step: 4, axis: 1, offset: origin(averages) });
+        delta(fine, n[1], n[2], n[5], n[3], n[6], q[4], quarter, 4, 0);
+        fineDelta = n[3];
+      } else {
+        band(fine, region, n[1], n[2], n[3], n[4], n[5], 1, false, n[6]);
       }
-      delta(region, n[1], n[2], n[4], n[3], n[6], evenness && q[4], quarter, evenness ? 4 : 0, 0);
 
       box(region, n[0], n[1], n[2], 1);
       run("waveGuide", region, n[0], n[6], { from: quarter, bindings: { aux: n[2], aux2: q[2] } });
@@ -11234,25 +11342,24 @@
       guides(half, quarter, h[2], q[4], h[3], 2, .004, true);
 
       blur(half, h[0], h[5], h[4], 2);
-      gain(half, h[0], h[4], h[1], h[5], h[6], 2);
-      if (evenness) box(half, h[5], h[7], h[6], 9);
-      delta(half, h[0], h[4], h[5], h[7], null, evenness && h[6], half, evenness ? 1 : 0, 1);
+      if (evenness) {
+        band(half, half, h[0], h[4], h[1], h[6], h[5], 2, true);
+        box(half, h[5], h[7], h[6], 9);
+        delta(half, h[0], h[4], h[5], h[7], null, h[6], half, 1, 1);
+      } else {
+        band(half, half, h[0], h[4], h[1], h[6], h[7], 2);
+      }
 
       pool(half, quarter, h[4], q[5], 2);
       blur(quarter, q[5], q[7], q[6], 2);
-      gain(quarter, q[5], q[6], q[1], q[7], q[8], 3);
-      delta(quarter, q[5], q[6], q[7], q[9]);
+      band(quarter, quarter, q[5], q[6], q[2], q[7], q[9], 3);
       blur(quarter, q[6], q[7], q[5], 4);
-      gain(quarter, q[6], q[5], q[1], q[7], q[8], 4);
-      delta(quarter, q[6], q[5], q[7], q[10], q[9]);
+      band(quarter, quarter, q[6], q[5], q[2], q[7], q[10], 4, false, q[9]);
 
-      // Neither the second lift nor colour cleanup reads outside this crop.
-      // Keep sampling the full, frame-aligned guide, but skip the discarded
-      // native border in both expensive edge-aware lifts.
-      run("liftWave", area, n[3], n[4], { from: half, step: 2, offset: inset,
-        bindings: { aux: n[6], aux2: h[7], aux3: h[3] } });
-      run("liftWave", area, n[4], n[0], { from: quarter, step: 4, axis: 1, offset: inset,
-        noise: [...origin(held), 0, 0], bindings: { aux: n[6], aux2: q[10], aux3: q[4], sum: source.texture } });
+      run("liftWave", area, fineDelta, n[0], { from: half, offset: inset,
+        noise: [...origin(held), ...extent(quarter)], bindings: {
+          aux: n[6], aux2: h[7], aux3: h[3], sum: source.texture, waveQuarter: q[10], waveQuarterGuide: q[4],
+        } });
 
       let fringe, spots;
       if (plan.colour) {

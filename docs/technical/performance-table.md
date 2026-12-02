@@ -1,3 +1,67 @@
+## December 3, 2026 — Track 2 Clean Grain GPU fusion and wide Fit (MacBook Neo)
+
+Paired `cfcc4163` → the commit containing this note on the A18 Pro
+MacBook Neo, 8 GiB, 1408 × 794 points at 2× DPR, with fresh profiles and
+the shared GPU lock. Source `DSC05622.ARW`, 7968 × 5320, lens correction
+off, Small splotches and fringes on, Evenness 0.65. No fast suites were
+running during this pair. Each drag was one 3.15 s trusted pointer replay.
+Whole action and release are measured to the exact picture. Physical
+footprint samples cover the whole app at 500 ms. Both builds kept the
+2 GiB GPU budget and 4.0 GB app ceiling.
+
+| Action | Whole action (s) | Release to exact (s) | Peak RAM (GB) |
+| --- | ---: | ---: | ---: |
+| Fit enable | 5.641 → 4.540 | — | 1.890 → 2.659 |
+| Fit Amount | 10.248 → 8.198 | 7.034 → 4.992 | 2.718 → 2.402 |
+| First 124.1% native picture, 15 cores | 0.472 → 0.495 | — | 2.328 → 2.359 |
+| Native Amount | 5.012 → 4.820 | 1.830 → 1.647 | 2.523 → 2.846 |
+| Native Color Splotches | 3.406 → 3.333 | 0.163 → 0.028 | 3.160 → 2.720 |
+| Native Small → Large | 0.582 → 0.508 | — | 2.386 → 2.284 |
+| Native Large → Small | 0.266 → 0.248 | — | 2.386 → 2.284 |
+
+Fit enable reconstructed 64 tiles and 5,504 dispatches instead of 192
+tiles and 18,432 dispatches. Reconstruction, source transport and reduction
+together took 4.119 → 3.162 s. Full-frame calibration took 1.088 → 0.915 s
+with identical coefficients. For Fit Amount the completed reduction took
+4.003 → 3.640 s and calibration took 1.272 → 1.201 s. The whole release
+also includes how much work finished during the drag and any cancellation
+or scheduling wait. The largest remaining part of Fit enable is still the
+3.16 s reconstruction and reduction of the full 42 MP photo.
+
+Fit Amount replay delivered 44 → 47 live draws with a median 70.5 →
+56.8 ms between draws. Native Amount gave 18 → 16, median 164.0 → 143.2 ms,
+with a later first live draw (713 → 1,090 ms) but a shorter exact release.
+Native Color Splotches gave 40 → 51 live draws with a median 49.7 →
+35.4 ms. These are single replays, not repeatability bounds.
+
+Native first used 1,440 → 1,290 reconstruction dispatches for the same
+15 cores. Native Amount encoded 14,016 → 12,556 dispatches for 146 tile
+resolves across the gesture and release. Its full-frame calibration took
+1.402 → 1.260 s. Hardware timestamp probes either disturbed admission or
+returned invalid timestamps on this Mac, so these are dispatch counts and
+wall times for the GPU route, not isolated GPU execution times.
+
+Warm Exposure was measured separately per grade, after one warm-up drag
+in that grade. The wide case uses 48 px Feather, 4 px Shift and Local
+Clarity. The Film case uses the expanded Portra 400 Natural preset.
+
+| 124.1% warmed Exposure drag | Live draws | Median / worst draw interval (ms) | Release to exact (ms) | Peak RAM (GB) |
+| --- | ---: | ---: | ---: | ---: |
+| Clean Grain + HSL + Detail | 49 → 46 | 49.3 / 377.7 → 50.3 / 399.8 | ≤793 → 60 | 2.465 → 2.515 |
+| Clean Grain + Wide HSL + Detail + Local Clarity | 43 → 42 | 47.3 / 457.9 → 49.7 / 504.9 | 95 → 95 | 2.359 → 2.649 |
+| Clean Grain + HSL + Detail + Portra 400 Natural | 44 → 47 | 50.1 / 401.0 → 49.1 / 114.9 | 76 → 111 | 2.342 → 2.648 |
+
+The baseline standard Exposure replay did not capture an exact presentation
+event after release. Its readiness observation is an upper bound in the
+table, not evidence of a comparable release gain. Median warm Exposure
+draw intervals stayed near 50 ms in all three cases.
+
+On the same Mac, active Large Clean Grain `IMG_0114.CR2` trial exports
+took 16.006 s on GPU and 28.873 s on CPU for Ultra HDR JPEG, with peaks
+of 2.625 and 2.129 GB across Export and Proof. Standalone SDR JPEG took
+6.790 and 25.113 s with peaks of 2.145 and 2.040 GB. The default delivery
+routing did not change.
+
 ## December 2, 2026 — Grade zoom and colour picking regression (MacBook Neo)
 
 MacBook Neo A18 Pro, 8 GiB, 1408 × 794 points at 2× DPR. Each Electron

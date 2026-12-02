@@ -848,3 +848,61 @@ frames at 3.644 GB. The isolated Library check drew all nine eligible
 pictures at 2.962 GB. The exact Film parity check passed twice at up to
 3.331 GB after a first-run mismatch that the original frontend and two
 fresh reruns did not reproduce. [Verification](../performance-table.md#december-2-2026--grade-zoom-and-colour-picking-regression-macbook-neo).
+
+## Track 2 — Exact WebGPU Clean Grain fusion and wide Fit tiles
+
+This change keeps Variant A. The larger Fit tiles cut duplicated border
+work but leave the four-pixel sampling grid and full native reduction
+intact. Their temporary planes are reserved under the existing GPU and
+whole-app limits. A refusal before work starts takes the original 512 px
+plan. Magnified Grade still uses 512 px cache cores. The fused passes keep
+the original float32 operation order, and full-frame calibration keeps
+every 32 × 32 partial and its summation order.
+
+The six comparisons with the original GPU implementation had zero
+differing output bytes, including Large, packed output, Evenness off and
+colour cleanup off. Full-frame calibration coefficients were also exact.
+The permanent seam check compares all 921,041 packed pixels across
+original tiles, wide tiles and an unaligned stream split at an odd source
+size. Both comparisons passed with zero differing fields. The 50 MP
+verification caught a lifetime bug in the initial wide plan: cleanup
+released the reduced picture instead of a temporary texture. Cleanup now
+keeps the picture by identity, both on completion and when pausing. The
+seam driver also stops a wide Fit reduction after one strip and checks
+that resuming uses the same picture and returns the exact finished pixels.
+The unchanged CPU recipe kept the Canon and Sony flat brightness grain at
+0.998× and 1.045×, cleared all 16 fixed spots and added no negative
+channels or scene-luminance errors beyond float32 roundoff.
+
+The [paired MacBook Neo replay](../performance-table.md#december-3-2026--track-2-clean-grain-gpu-fusion-and-wide-fit-macbook-neo)
+improved Fit enable from 5.64 to 4.54 s and Fit Amount release from 7.03
+to 4.99 s. The Fit solve moved from 192 to 64 tiles and 18,432 to 5,504
+dispatches. Reconstruction and reduction, including transfers, still
+account for 3.16 s of the 4.54 s enable wait. Keep the exact full native
+route. No separate low-risk transfer or pass change was identified that
+would remove a substantial part of the remaining wait.
+
+After the cleanup fix, the 50 MP `DSC00636.ARW` driver passed all eight
+GPU/CPU HDR and SDR comparisons at Fit and 110%, with or without colour
+cleanup. The peak was 3.087 GB. Denoise bypass passed at Direct 4K Fit and
+Tiled native Full. Heavy zoom on `DSC00264.ARW` showed zero
+blank, stale or lone-patch frames at 3.102 GB. Film spatial parity had
+zero differing bytes across 9,721,564 half-float pixels in each of the
+live, settled and refinement tiers, at 3.249 GB.
+
+Active Large Clean Grain on `IMG_0114.CR2` passed the trial Ultra HDR JPEG
+delivery gates. GPU Proof matched GPU Export byte for byte, and CPU Proof
+matched CPU Export byte for byte, including the SDR rendition. Finished
+GPU/CPU mean and p99.9 were 0.0348 / 0.0841 ΔE ITP for HDR and
+0.0176 / 0.0590 ΔE 2000 for SDR. Finished peaks were 948.233 nits on GPU
+and 948.335 nits on CPU. The highest decoded peak was 931.577 nits. The
+decoded HDR GPU/CPU difference remained 0.8003 / 6.2398, outside its
+report-only target. Standalone SDR JPEG passed finished colour agreement
+and its decoded diagnostic was 0.1148 / 1.7993 ΔE 2000. Standalone SDR
+JPEG has no Proof endpoint. The finished-colour and 1,000-nit gates were
+not changed. The peak across both delivery trials was 2.625 GB.
+
+The full Node suite passed 1,807 tests with one skip. The Python suite
+passed 5,373 with 126 skips and one non-strict unexpected pass. The
+generated test catalogue matches. Scratch output ended at 26.1 GB, below
+the 100 GB limit, and no Electron or backend test processes remained.

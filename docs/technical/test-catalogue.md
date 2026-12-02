@@ -2761,7 +2761,7 @@ Clarity's brightness map: the WebGPU preview matches the CPU export. Runs assert
 
 #### `tests/denoise-adaptive-parity.js`
 
-Clean Grain preview against the split CPU reference with optional passes off and on, exact tile reuse, live blends and recalculation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Clean Grain preview against the split CPU reference with optional passes off and on, exact wide-tile and strip joins and Fit resume, native tile reuse, live blends and recalculation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.457.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

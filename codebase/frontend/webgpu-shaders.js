@@ -464,19 +464,36 @@ fn adaptiveGrainEnergyHorizontalMain(@builtin(global_invocation_id) id: vec3u,
   textureStore(dstTex, vec2i(id.xy), vec4f(total / 7.0, 0.0));
 }
 
-@compute @workgroup_size(8, 8)
-fn adaptiveGrainGainMain(@builtin(global_invocation_id) id: vec3u) {
-  if (!inScratch(id)) { return; }
-  let p = vec2i(id.xy);
-  let energy = textureLoad(aux2Tex, p, 0).xyz;
-  let variance = textureLoad(aux3Tex, p, 0).x;
+fn adaptiveGrainGain(energy: vec3f, variance: f32) -> vec3f {
   let fine = ap.frame.z < 2.0;
   var strength = vec3f(ap.strength.x, ap.strength.y, ap.strength.y);
   if (fine) { strength *= ap.strength.z; }
   let noise = (strength * ap.sigma.xyz) * (strength * ap.sigma.xyz) * variance;
   var gain = max(energy - noise, vec3f(0.0)) / max(energy, vec3f(1e-20));
   if (fine && ap.strength.w > 0.0) { gain = max(gain, vec3f(ap.strength.w)); }
-  textureStore(dstTex, p, vec4f(gain, 0.0));
+  return gain;
+}
+
+@compute @workgroup_size(8, 8)
+fn adaptiveGrainGainMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let energy = textureLoad(aux2Tex,p,0).xyz;
+  let variance = textureLoad(aux3Tex,p,0).x;
+  textureStore(dstTex,p,vec4f(adaptiveGrainGain(energy,variance),0.));
+}
+
+// The fit votes from every pixel but only uses the brightness component.
+@compute @workgroup_size(8, 8)
+fn adaptiveGrainFitGainMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  var sum = 0.;
+  for (var tap = -3; tap <= 3; tap++) {
+    sum += textureLoad(srcTex,clampLocal(p + vec2i(0,tap)),0).x;
+  }
+  let variance = textureLoad(aux3Tex,p,0).x;
+  textureStore(dstTex,p,vec4f(adaptiveGrainGain(vec3f(sum / 7.,0.,0.),variance).x,0.,0.,0.));
 }
 
 const grainBoxSpan = ${8 + 2 * GRAIN_DENOISE_RADIUS}u;
@@ -509,6 +526,8 @@ fn adaptiveGrainBoxMain(@builtin(global_invocation_id) id: vec3u,
 
 @group(0) @binding(9) var<storage, read_write> grainPartials: array<vec4f>;
 var<workgroup> grainBlock: array<vec4f, 64>;
+const fitRows = ${GRAIN_FIT_BLOCK + GRAIN_DENOISE_RADIUS * 2}u;
+var<workgroup> fitHorizontalMean: array<f32, ${GRAIN_FIT_BLOCK * (GRAIN_FIT_BLOCK + GRAIN_DENOISE_RADIUS * 2)}>;
 
 @compute @workgroup_size(8, 8)
 fn adaptiveGrainFitMain(@builtin(local_invocation_id) local: vec3u,
@@ -517,6 +536,12 @@ fn adaptiveGrainFitMain(@builtin(local_invocation_id) local: vec3u,
   let block = group.xy * ${GRAIN_FIT_BLOCK}u;
   let tileSize = vec2u(ap.tile.zw);
   let tileOrigin = vec2i(ap.tile.xy) - scratchOrigin();
+  let firstRow = tileOrigin + vec2i(block) - vec2i(0,${GRAIN_DENOISE_RADIUS});
+  for (var i = index; i < fitRows * ${GRAIN_FIT_BLOCK}u; i += 64u) {
+    let p = firstRow + vec2i(i32(i % ${GRAIN_FIT_BLOCK}u),i32(i / ${GRAIN_FIT_BLOCK}u));
+    fitHorizontalMean[i] = textureLoad(aux3Tex,clampLocal(p),0).x;
+  }
+  workgroupBarrier();
   var terms = vec4f(0.0);
   for (var row = local.y; row < ${GRAIN_FIT_BLOCK}u; row += 8u) {
     for (var col = local.x; col < ${GRAIN_FIT_BLOCK}u; col += 8u) {
@@ -525,7 +550,13 @@ fn adaptiveGrainFitMain(@builtin(local_invocation_id) local: vec3u,
         let p = tileOrigin + vec2i(relative);
         let band = textureLoad(srcTex, p, 0).x - textureLoad(auxTex, p, 0).x;
         let original = textureLoad(aux2Tex, p, 0).x;
-        let mean = textureLoad(aux3Tex, p, 0).x;
+        // Same edge replication, top-to-bottom adds and divide as the
+        // standalone vertical box. The 32×32 partial and tree are unchanged.
+        var total = 0.;
+        for (var tap = 0u; tap <= ${GRAIN_DENOISE_RADIUS * 2}u; tap++) {
+          total += fitHorizontalMean[(row + tap) * ${GRAIN_FIT_BLOCK}u + col];
+        }
+        let mean = total / ${GRAIN_DENOISE_RADIUS * 2 + 1}.0;
         let power = band * band;
         let complement = 1.0 - mean;
         terms += power * vec4f(original * original, mean * mean, mean * complement, complement * complement);
@@ -928,6 +959,8 @@ fn cleanPackMain(@builtin(global_invocation_id) id: vec3u) {
   // Variant A uses float32 work planes and one scene-anchored 2x/4x lattice.
   // ap.frame.xy is the input extent for passes that change resolution.
   const SPLIT_CLEAN_GRAIN_SHADER_SOURCE = CLEAN_GRAIN_SHADER_SOURCE + `
+@group(0) @binding(10) var waveQuarter: texture_2d<f32>;
+@group(0) @binding(11) var waveQuarterGuide: texture_2d<f32>;
 fn splitRead(tex: texture_2d<f32>, p: vec2i, dims: vec2i) -> vec4f {
   return textureLoad(tex, clamp(p, vec2i(0), dims - 1), 0);
 }
@@ -946,6 +979,7 @@ fn splitSample(tex: texture_2d<f32>, p: vec2i, dims: vec2i, scale: f32) -> vec4f
 
 fn splitAxis() -> vec2i { return select(vec2i(1,0), vec2i(0,1), ap.frame.w > .5); }
 fn splitCoarseSize() -> vec2i { return vec2i(ap.frame.xy); }
+fn splitShifted(id: vec3u) -> vec2i { return vec2i(id.xy) + vec2i(ap.dest.zw); }
 
 @compute @workgroup_size(8, 8)
 fn splitB3Main(@builtin(global_invocation_id) id: vec3u) {
@@ -964,11 +998,11 @@ fn splitB3Main(@builtin(global_invocation_id) id: vec3u) {
 @compute @workgroup_size(8, 8)
 fn splitBoxMain(@builtin(global_invocation_id) id: vec3u) {
   if (!inScratch(id)) { return; }
-  let p = vec2i(id.xy);
+  let p = splitShifted(id);
   let r = i32(ap.frame.z);
   var sum = vec4f(0);
   for (var tap = -r; tap <= r; tap++) {
-    sum += splitHere(srcTex, p + splitAxis() * tap);
+    sum += splitRead(srcTex, p + splitAxis() * tap, splitCoarseSize());
   }
   textureStore(dstTex, p, sum / f32(2*r+1));
 }
@@ -993,18 +1027,26 @@ fn splitRollingBoxMain(@builtin(global_invocation_id) id: vec3u) {
   }
 }
 
+var<workgroup> splitBandSamples: array<vec3f, 112>;
 @compute @workgroup_size(8, 8)
-fn splitEnergyMain(@builtin(global_invocation_id) id: vec3u) {
-  if (!inScratch(id)) { return; }
-  let p = vec2i(id.xy);
+fn splitEnergyMain(@builtin(global_invocation_id) id: vec3u,
+                   @builtin(local_invocation_id) local: vec3u) {
+  let p = splitShifted(id);
   let r = i32(ap.frame.z);
+  let start = p - vec2i(i32(local.x) + r, 0);
+  for (var col = local.x; col < 8u + 2u*u32(r); col += 8u) {
+    let q = start + vec2i(i32(col),0);
+    splitBandSamples[local.y * 14u + col] =
+      splitRead(srcTex,q,splitCoarseSize()).xyz - splitRead(auxTex,q,splitCoarseSize()).xyz;
+  }
+  workgroupBarrier();
+  if (!inScratch(id)) { return; }
   var sum = vec3f(0);
-  for (var tap = -r; tap <= r; tap++) {
-    let q = p + vec2i(tap,0);
-    let v = splitHere(srcTex, q).xyz - splitHere(auxTex, q).xyz;
+  for (var tap = 0u; tap <= 2u*u32(r); tap++) {
+    let v = splitBandSamples[local.y * 14u + local.x + tap];
     sum += v * v;
   }
-  textureStore(dstTex, p, vec4f(sum / f32(2*r+1),0));
+  textureStore(dstTex,p,vec4f(sum / f32(2*r+1),0));
 }
 
 // Pool replication is applied to each input tap, not to a partial output
@@ -1012,7 +1054,7 @@ fn splitEnergyMain(@builtin(global_invocation_id) id: vec3u) {
 @compute @workgroup_size(8, 8)
 fn splitPoolMain(@builtin(global_invocation_id) id: vec3u) {
   if (!inScratch(id)) { return; }
-  let p = vec2i(id.xy);
+  let p = splitShifted(id);
   let step = i32(ap.frame.z);
   var sum = vec4f(0);
   var peak = -3.402823e38;
@@ -1024,7 +1066,13 @@ fn splitPoolMain(@builtin(global_invocation_id) id: vec3u) {
     }
   }
   let mean = sum / f32(step*step);
-  textureStore(dstTex, p, vec4f(mean.xyz, select(mean.w, peak, ap.frame.w > .5)));
+  if (ap.frame.w > 1.5) {
+    // The variance plane retains x. WaveGuide and SpotGuides also read
+    // the same pooled variance's standard deviation in z.
+    textureStore(dstTex, p, vec4f(mean.x,0.,sqrt(mean.x),0.));
+  } else {
+    textureStore(dstTex, p, vec4f(mean.xyz, select(mean.w, peak, ap.frame.w > .5)));
+  }
 }
 
 // Variant A pools corrected chroma in two stages, but pools brightness
@@ -1046,21 +1094,33 @@ fn splitQuarterColourMain(@builtin(global_invocation_id) id: vec3u) {
 }
 
 @compute @workgroup_size(8, 8)
-fn splitGainMain(@builtin(global_invocation_id) id: vec3u) {
+fn splitBandMain(@builtin(global_invocation_id) id: vec3u) {
   if (!inScratch(id)) { return; }
-  let p = vec2i(id.xy);
-  let power = textureLoad(srcTex, p, 0).xyz;
-  let variance = textureLoad(auxTex, p, 0).x;
+  let p = splitShifted(id);
+  let r = i32(ap.frame.z);
+  var total = vec3f(0);
+  for (var tap = -r; tap <= r; tap++) {
+    total += splitRead(aux2Tex,p + vec2i(0,tap),splitCoarseSize()).xyz;
+  }
+  let power = total / f32(2*r+1);
+  let variance = textureLoad(aux3Tex, p, 0).x;
   let s = vec3f(ap.strength.x, ap.strength.y, ap.strength.y) * ap.sigma.xyz;
   let noise = s * s * variance;
   let gain = max(max(power - noise, vec3f(0)) / max(power, vec3f(1e-20)), vec3f(ap.strength.w));
-  textureStore(dstTex, p, vec4f(gain, 0));
+  if (ap.frame.w == 0.) {
+    textureStore(dstTex, p, vec4f(gain, 0));
+  } else {
+    let band = textureLoad(srcTex,p,0).xyz - textureLoad(auxTex,p,0).xyz;
+    var previous = vec4f(0);
+    if (ap.frame.w > 1.5) { previous = textureLoad(sumTex,p,0); }
+    textureStore(dstTex,p,previous + vec4f(band * (gain - 1.), 0.));
+  }
 }
 
 @compute @workgroup_size(8, 8)
 fn splitDeltaMain(@builtin(global_invocation_id) id: vec3u) {
   if (!inScratch(id)) { return; }
-  let p = vec2i(id.xy);
+  let p = splitShifted(id);
   let band = textureLoad(srcTex,p,0).xyz - textureLoad(auxTex,p,0).xyz;
   var gain = textureLoad(aux2Tex,p,0).xyz;
   var endpoint = 0.;
@@ -1085,14 +1145,6 @@ fn splitWaveGuideMain(@builtin(global_invocation_id) id: vec3u) {
   let sigma = splitSample(aux2Tex,p,splitCoarseSize(),4.).z;
   let light = max(localY,0.) + 2. * sigma + 1e-7;
   textureStore(dstTex,p,vec4f(v.yz / light, v.w, v.w));
-}
-
-@compute @workgroup_size(8, 8)
-fn splitSqrtMain(@builtin(global_invocation_id) id: vec3u) {
-  if (!inScratch(id)) { return; }
-  let p = vec2i(id.xy);
-  let v = textureLoad(srcTex,p,0).x;
-  textureStore(dstTex,p,vec4f(v,0.,sqrt(v),0.));
 }
 
 @compute @workgroup_size(8, 8)
@@ -1135,16 +1187,15 @@ fn splitLift(tex: texture_2d<f32>, guide: texture_2d<f32>, p: vec2i,
 @compute @workgroup_size(8, 8)
 fn splitLiftWaveMain(@builtin(global_invocation_id) id: vec3u) {
   if (!inScratch(id)) { return; }
-  let p = vec2i(id.xy) + vec2i(ap.dest.zw);
-  let v = textureLoad(srcTex,select(p,vec2i(id.xy),ap.frame.w > .5),0);
+  let p = splitShifted(id);
   let fine = textureLoad(auxTex,p,0).xyz;
-  let lifted = splitLift(aux2Tex,aux3Tex,p,fine,splitCoarseSize(),ap.frame.z,false);
-  var result = v + lifted;
-  if (ap.frame.w > .5) {
-    let rgb = textureLoad(sumTex, scratchOrigin() + vec2i(id.xy) - vec2i(ap.model.xy), 0).rgb;
-    result = vec4f(rgb + fromOpponent(result.xyz),result.w*INV_SQRT3);
-  }
-  textureStore(dstTex,vec2i(id.xy),result);
+  let v = textureLoad(srcTex,p,0);
+  let half = splitLift(aux2Tex,aux3Tex,p,fine,splitCoarseSize(),2.,false);
+  let quarter = splitLift(waveQuarter,waveQuarterGuide,p,fine,vec2i(ap.model.zw),4.,false);
+  // Retain the original two float32 additions and their order.
+  let result = (v + half) + quarter;
+  let rgb = textureLoad(sumTex,scratchOrigin() + vec2i(id.xy) - vec2i(ap.model.xy),0).rgb;
+  textureStore(dstTex,vec2i(id.xy),vec4f(rgb + fromOpponent(result.xyz),result.w*INV_SQRT3));
 }
 
 // Attach a quarter noise estimate to each guide. The half guide reads the

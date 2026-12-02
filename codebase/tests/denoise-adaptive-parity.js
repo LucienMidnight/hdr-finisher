@@ -44,6 +44,172 @@ function halfToFloat(bits) {
   return sign * 2 ** (exponent - 15) * (1 + fraction / 1024);
 }
 
+async function checkSplitGrainSeams(page) {
+  const result = await page.evaluate(async () => {
+    const renderer = state.gpuPreview;
+    await renderer.ensureSplitCleanGrainPipelines();
+    const { device } = renderer;
+    // Both physical edges end in partial quarter cells. There are exact
+    // native, wide and non-aligned strip boundaries in the interior.
+    const width = 1147, height = 803;
+    const pitch = Math.ceil(width / 16) * 16;
+    const image = new Float32Array(pitch * height * 4);
+    let seed = 157;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const at = (y * pitch + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        image[at + c] = (x < 519 ? .003 : .033) + .03 * (seed / 2 ** 32 - .5)
+          + ((x + y) % 157 === 0 ? .08 * c : 0);
+      }
+      image[at + 3] = 1;
+    }
+    const texture = device.createTexture({ size: [width, height], format: "rgba32float",
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC });
+    const source = { texture, width, height };
+    const model = { a: .00029, b: .000016, c: .001, band_sigmas: Array.from({ length: 3 }, () => [1, .6, .36, .21, .12]) };
+    const controls = { method: "clean_grain", grainEvenness: .65, cleanFringes: true,
+      cleanSplotches: true, protectColorEdges: true, splotchSize: "large", colorSplotches: .83,
+      finestNoise: .55, fineNoise: .67, mediumNoise: .35, coarseNoise: .5 };
+    const weights = [.7, .8, .5, .62];
+    const grain = { split: true, fit: [[.87, .13], [.93, .07]] };
+    const wideTile = { width: 1024, height: 768 };
+    const full = { x: 0, y: 0, width, height };
+    const cut = 613;
+    const strips = [{ ...full, height: cut }, { ...full, y: cut, height: height - cut }];
+    device.queue.writeTexture({ texture }, image, { bytesPerRow: pitch * 16, rowsPerImage: height }, [width, height]);
+    async function capture(tile, regions) {
+      const scratch = renderer.createSplitCleanGrainScratch(228, tile);
+      const selector = { cache: { model, grain, adaptiveScratch: scratch } };
+      const filtered = device.createTexture({ size: [width, height], format: "rgba32uint",
+        usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC });
+      const buffer = device.createBuffer({ size: pitch * height * 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+      const uniforms = [];
+      try {
+        device.pushErrorScope("validation");
+        let validation;
+        let tiles = 0;
+        try {
+          const encoder = device.createCommandEncoder();
+          for (const region of regions) {
+            const encoded = renderer.encodeAdaptiveDenoise(encoder, selector, weights, controls, region,
+              { texture: filtered, cleanGrainDelta: true }, { x: 0, y: 0 }, source);
+            uniforms.push(encoded.paramBuffer);
+            tiles += encoded.tiles;
+          }
+          encoder.copyTextureToBuffer({ texture: filtered }, { buffer, bytesPerRow: pitch * 16 }, [width, height]);
+          device.queue.submit([encoder.finish()]);
+        } finally {
+          validation = device.popErrorScope();
+        }
+        const fault = await validation;
+        if (fault) throw Error(fault.message);
+        await buffer.mapAsync(GPUMapMode.READ);
+        return { tiles, fields: new Uint32Array(buffer.getMappedRange()).slice() };
+      } finally {
+        buffer.destroy();
+        filtered.destroy();
+        uniforms.forEach(buffer => buffer.destroy());
+        Object.values(scratch.textures).forEach(texture => texture.destroy());
+      }
+    }
+    async function checkResumedFit() {
+      const proxy = { sessionId: renderer.sessionId, lane: "hdr", width: 287, height: 201, longEdge: 287 };
+      Object.assign(controls, { amount: weights[0], luminance: weights[1], colorNoise: weights[2], detailRecovery: weights[3] });
+      const selector = { selected: "resolved", controls, cache: { model, grain: { ...grain, width, height, nativeEdge: width } } };
+      const oldSelector = renderer.denoiseSourceSelector;
+      const loadProxyRegion = renderer.loadProxyRegion;
+      const strips = [];
+      let interrupt = false, requests = 0;
+      const checkpointKey = "test-wide-fit-checkpoint";
+      const exactKey = "test-wide-fit-exact";
+      const reduce = () => renderer.resizeNativeFineGrain(proxy, 0, selector, () => true, exactKey, undefined, undefined,
+        { checkpointKey, canCheckpoint: () => true });
+      renderer.denoiseSourceSelector = selector;
+      renderer.loadProxyRegion = async (_session, _lane, _edge, _geometry, _revision, _identity, _key, region) => {
+        if (interrupt && ++requests === 2) throw new DOMException("Pause between Fit strips", "AbortError");
+        const strip = device.createTexture({ size: [region.width, region.height], format: "rgba32float",
+          usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING });
+        strips.push(strip);
+        const encoder = device.createCommandEncoder();
+        encoder.copyTextureToTexture({ texture, origin: region }, { texture: strip }, [region.width, region.height]);
+        device.queue.submit([encoder.finish()]);
+        return { texture: strip, width, height, region };
+      };
+      async function readFit(entry) {
+        const rowBytes = Math.ceil(proxy.width * 8 / 256) * 256;
+        const readback = device.createBuffer({ size: rowBytes * proxy.height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+        let blended;
+        try {
+          device.pushErrorScope("validation");
+          let error;
+          try {
+            blended = renderer.blendReducedCleanGrain(entry, controls.colorSplotches);
+            const encoder = device.createCommandEncoder();
+            encoder.copyTextureToBuffer({ texture: blended.texture }, { buffer: readback, bytesPerRow: rowBytes }, [proxy.width, proxy.height]);
+            device.queue.submit([encoder.finish()]);
+          } finally {
+            error = await device.popErrorScope();
+          }
+          if (error) throw Error(error.message);
+          await readback.mapAsync(GPUMapMode.READ);
+          const pixels = new Uint16Array(readback.getMappedRange()).slice();
+          for (let y = 0; y < proxy.height; y++) for (let x = 0; x < proxy.width; x++) {
+            if (pixels[y * rowBytes / 2 + x * 4 + 3] !== 0x3c00) throw Error("Missing pixel in the finished Fit picture");
+          }
+          return pixels;
+        } finally {
+          readback.destroy();
+          blended?.texture.destroy();
+        }
+      }
+      try {
+        const baseline = await readFit(await reduce());
+        renderer.releaseFineGrainReduced(exactKey);
+        interrupt = true;
+        try {
+          await reduce();
+          throw Error("Fit reduction did not pause");
+        } catch (error) {
+          if (error.name !== "AbortError") throw error;
+        }
+        interrupt = false;
+        const checkpoint = renderer.fineGrainReduced.get(checkpointKey);
+        if (!checkpoint?.wideTile || checkpoint.nextChunk !== 1) throw Error("Missing wide Fit checkpoint");
+        const resumed = await reduce();
+        if (resumed.texture !== checkpoint.texture) throw Error("Fit did not reuse the checkpoint picture");
+        const resumedPixels = await readFit(resumed);
+        return baseline.every((sample, index) => sample === resumedPixels[index]);
+      } finally {
+        renderer.loadProxyRegion = loadProxyRegion;
+        renderer.denoiseSourceSelector = oldSelector;
+        renderer.releaseFineGrainReduced(exactKey);
+        renderer.releaseFineGrainReduced(checkpointKey);
+        strips.forEach(strip => strip.destroy());
+      }
+    }
+    try {
+      const baseline = await capture(undefined, [full]);
+      const wide = await capture(wideTile, [full]);
+      const streamed = await capture(wideTile, strips);
+      const different = [0, 0];
+      for (let y = 0; y < height; y++) for (let x = 0; x < width * 4; x++) {
+        const at = y * pitch * 4 + x;
+        if (baseline.fields[at] !== wide.fields[at]) different[0]++;
+        if (baseline.fields[at] !== streamed.fields[at]) different[1]++;
+      }
+      const resumedFitExact = await checkResumedFit();
+      return { different, pixels: width * height, tiles: [baseline.tiles, wide.tiles, streamed.tiles], resumedFitExact };
+    } finally {
+      texture.destroy();
+    }
+  });
+  assert(result.tiles[1] < result.tiles[0] && result.tiles[2] >= result.tiles[1], JSON.stringify(result));
+  assert(result.different.every(count => count === 0), "Wide Clean Grain tile or strip is not byte-identical: " + JSON.stringify(result));
+  assert(result.resumedFitExact === true, "Resuming wide Fit changed the picture");
+  console.log("Clean Grain packed tile/strip parity", JSON.stringify(result));
+}
+
 (async () => {
   const url = argument("--url", process.env.HDR_FINISHER_URL || "http://127.0.0.1:8765");
   const source = ensureLargeNoisySource(WIDTH, HEIGHT);
@@ -64,6 +230,7 @@ function halfToFloat(bits) {
     await page.waitForFunction(() => state.gpuPreview?.available === true, null, { timeout: 120000 });
     await page.waitForFunction(() => viewerState().status === "ready", null, { timeout: 300000 });
     await page.waitForTimeout(900);
+    await checkSplitGrainSeams(page);
 
     await page.evaluate(() => {
       // Fine and Clean originally used CPU preparation in this check. Keep
