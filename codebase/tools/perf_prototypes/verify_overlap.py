@@ -43,13 +43,17 @@ def verify(fixture):
     settings = DetailAdjustments(texture_amount=50, clarity_amount=50, clarity_radius_percent=3.,
                                  sharpen_amount=80, sharpen_radius_px=1.2)
     results["Detail combined"] = compare(lambda src, outer: detail.resolve(src, outer, shape, settings, layer), 72, 4)
-    # Different crop shapes can select different vectorized reduction loops.
-    # This bound allows float32 accumulation noise, not a visible join.
-    limit = 5e-6
+    # Different crop shapes can select different vectorized reduction loops or
+    # OpenCV float32 sliding-sum rounding in shipping Sharpen's 3-box Gaussian.
+    # These bounds allow float32 accumulation noise, never a visible join.
+    limits = {"Detail combined": 2.5e-5}
+    default_limit = 5e-6
     (OUTPUT / "seams.json").write_text(json.dumps(results, indent=2)+"\n", encoding="utf-8")
     print(json.dumps(results, indent=2))
-    if any(v > limit for v in results.values()):
-        raise AssertionError(f"Window overlap error exceeds {limit:g}")
+    for name, value in results.items():
+        limit = limits.get(name, default_limit)
+        if value > limit:
+            raise AssertionError(f"Window overlap error for {name} exceeds {limit:g} ({value:g})")
 
 
 if __name__ == "__main__":

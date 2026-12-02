@@ -7,6 +7,9 @@ from hdr_finisher import denoise_adaptive as ad, denoise_grain as ship
 from .pyramid import box, neighbours, pool, ramp, sample
 
 LUMA, CHROMA = ship.LUMA, ship.CHROMA
+# Standard-deviation ratios of the decimated and undecimated band impulse
+# responses (interior white noise). Native bands 0–1 have the same response.
+BAND_SIGMA_RATIO = (1., 1., .963727, .956410, .988937)
 
 
 def _b3(values, step):
@@ -22,7 +25,7 @@ def _gain(band, variance, controls, model, level, scale):
     for c, strength in enumerate((luma, chroma, chroma)):
         gains.append(ad._band_gain(
             power[..., c], variance, strength * controls.size_multiplier(level),
-            model.band_sigmas[c][level], level, controls.fine_band_multiplier(),
+            model.band_sigmas[c][level] * BAND_SIGMA_RATIO[level], level, controls.fine_band_multiplier(),
             controls.fine_band_floor(),
         ))
     return np.stack(gains, axis=-1)
@@ -33,14 +36,13 @@ def _variance(y, model):
     return np.maximum(model.c * y * y + model.a * y + model.b, 1e-20)
 
 
-def _equalise(gain, band, structure):
-    """Match local retained power on flats, crossfading back on real structure."""
-    energy = band * band
-    power = box(energy, 3)
-    retained = box(energy * gain * gain, 3)
-    # cv2's running sum can leave a tiny negative residue on zero-power flats.
-    floor = np.sqrt(np.clip(retained / np.maximum(power, 1e-20), 0, 1))
-    return gain - (.85 * (1 - structure))[..., None] * np.maximum(gain - floor, 0)
+def _equalise(gain, band, limit, chroma, noise, scale, protect_edges):
+    """Remove excess chroma gain relative to the unweighted local floor."""
+    floor = box(gain, round(14 / scale))
+    correction = -.85 * band * np.maximum(gain - floor, 0) * limit[..., None]
+    if protect_edges:
+        correction = ship._protect_splotch_edges(correction, chroma, noise)
+    return correction
 
 
 def _lift(coarse, fine_y, fine_c, y, c, sigma, scale):
@@ -62,15 +64,6 @@ def _bounded(rgb, total, protect):
     return rgb + scale[..., None] * total
 
 
-def _safe_add(rgb, fixed_y_delta, colour_delta):
-    """Independently bound brightness and zero-Y colour, preserving their order."""
-    protect = rgb >= 0
-    base = _bounded(rgb, np.broadcast_to(fixed_y_delta[..., None], rgb.shape), protect)
-    colour = colour_delta @ CHROMA
-    colour -= (colour @ LUMA)[..., None]
-    return base, _bounded(base, colour, protect)
-
-
 def resolve(rgb, model, controls, fit, *, even_colour=False):
     """Resolve a frame or a four-aligned native crop with coarse-plane padding.
 
@@ -78,7 +71,7 @@ def resolve(rgb, model, controls, fit, *, even_colour=False):
     from a quarter-resolution box with the shipping frame energy fit.
     """
     if not controls.amount or not (controls.luminance or controls.color_noise):
-        return rgb.copy(), {"y_error": 0., "new_negative": 0}
+        return rgb.copy(), {"y_error": 0., "y_nonidentical": 0, "y_beyond_roundoff": 0, "new_negative": 0}
     if controls.method != "clean_grain":
         raise ValueError("This experiment only implements Clean Grain")
     rgb = np.ascontiguousarray(rgb, dtype=np.float32)
@@ -112,6 +105,16 @@ def resolve(rgb, model, controls, fit, *, even_colour=False):
     local_l = np.maximum(box(qy, 3), 0)
     texture = box(np.abs(qy - box(qy, 1)), 1)
     structure = ramp(texture / np.maximum(local_l + 3 * np.sqrt(qvar), 1e-6), .045, .15)
+    shape = y.shape
+    qstd = sample(np.sqrt(qvar), shape, 4)
+    light = np.maximum(box(y, 1), 0) + 2 * qstd + 1e-7
+    native_c = (rgb @ CHROMA.T) / light[..., None]
+    qc, hc = pool(native_c, 4), pool(native_c, 2)
+    noise = np.maximum(1.25 * box(ship._magnitude(qc - box(qc, 1)), 4), .004)
+    hnoise = sample(noise, hc.shape[:2], 2)
+    hy = pool(y, 2)
+    hi = ramp(peak, .065, .125)
+    even_limit = (1 - structure) * (1 - hi)
     coarse = np.zeros_like(quarter)
     even_delta = np.zeros_like(quarter[..., 1:])
     for level, step in ((3, 2), (4, 4)):
@@ -119,35 +122,31 @@ def resolve(rgb, model, controls, fit, *, even_colour=False):
         band_q = quarter - low
         gain = _gain(band_q, qvar, controls, model, level, 4)
         if even_colour:
-            even_gain = _equalise(gain[..., 1:], band_q[..., 1:], structure)
-            even_delta += band_q[..., 1:] * (even_gain - gain[..., 1:])
+            even_delta += _equalise(gain[..., 1:], band_q[..., 1:], even_limit, qc, noise, 4,
+                                    controls.protect_color_edges)
         coarse += band_q * (gain - 1)
         quarter = low
 
-    shape = y.shape
-    qstd = sample(np.sqrt(qvar), shape, 4)
-    light = np.maximum(box(y, 1), 0) + 2 * qstd + 1e-7
-    native_c = (rgb @ CHROMA.T) / light[..., None]
-    qc, hc = pool(native_c, 4), pool(native_c, 2)
-    noise = np.maximum(1.25 * box(ship._magnitude(qc - box(qc, 1)), 4), .004)
-    hi = ramp(peak, .065, .125)
     limit = (1 - .97 * hi) * (1 - structure * ramp(local_l, .004, .015))
-    dark = 1 - ramp(qy, .006, .014)
     l = g2 - 1
     half_fix = band * l
     native_luma_delta = (
         fine[..., 0] + sample(half_fix[..., 0], shape, 2) + sample(coarse[..., 0], shape, 4)
     ) * np.float32(1 / np.sqrt(3))
     native_chroma_delta = (fine[..., 1:] + _lift(
-        half_fix[..., 1:], y, native_c, pool(y, 2), hc, sample(noise, hc.shape[:2], 2), 2
+        half_fix[..., 1:], y, native_c, hy, hc, hnoise, 2
     ) + _lift(coarse[..., 1:], y, native_c, qy, qc, noise, 4))
     # Start spot cleanup on the wavelet result, not on the raw noisy signal.
-    # Retain the adaptive opponent transform's contribution to scene Y, but
-    # don't let Variant B or the following colour-only passes alter that Y.
-    target_delta = native_luma_delta + native_chroma_delta @ (CHROMA @ LUMA)
-    bright_base, adaptive = _safe_add(rgb, target_delta, native_chroma_delta)
-    extra = (np.zeros_like(native_chroma_delta) if not even_colour else
-             _lift(even_delta, y, native_c, qy, qc, noise, 4))
+    # Shipping adaptive reconstruction is signed. Presence of a near-zero
+    # channel must not veto the brightness correction. Bound only the subsequent
+    # zero-Y correction, relative to its actual (possibly signed) input.
+    adaptive = rgb + native_luma_delta[..., None] + native_chroma_delta @ CHROMA
+    extra = np.zeros_like(native_chroma_delta)
+    if even_colour:
+        half_even = _equalise(g2[..., 1:], band[..., 1:], sample(even_limit, hc.shape[:2], 2),
+                              hc, hnoise, 2, controls.protect_color_edges)
+        extra = (_lift(even_delta, y, native_c, qy, qc, noise, 4) +
+                 _lift(half_even, y, native_c, hy, hc, hnoise, 2))
     y = adaptive @ LUMA
     local = box(y, 1)
     luma_noise = np.maximum(1.25 * box(np.abs(y - box(y, 2)), 16), 1e-7)
@@ -187,17 +186,16 @@ def resolve(rgb, model, controls, fit, *, even_colour=False):
 
     colour = extra @ CHROMA
     colour -= (colour @ LUMA)[..., None]
-    result = _bounded(adaptive, colour, rgb >= 0)
-    target, actual = bright_base @ LUMA, result @ LUMA
-    error = actual - target
+    result = _bounded(adaptive, colour, adaptive >= 0)
+    error = result @ LUMA - y
     # Signed RGB can cancel almost to zero. Roundoff is relative to the
     # component magnitudes, not the potentially cancelled scene Y itself.
-    bound = 8 * np.finfo(np.float32).eps * ((np.abs(bright_base) + np.abs(adaptive) + np.abs(result)) @ LUMA)
+    bound = 8 * np.finfo(np.float32).eps * ((np.abs(adaptive) + np.abs(result)) @ LUMA)
     return result, {
         "y_error": float(np.abs(error).max()),
         "y_nonidentical": int(np.count_nonzero(error)),
         "y_beyond_roundoff": int(np.count_nonzero(np.abs(error) > bound)),
-        "new_negative": int(np.count_nonzero((rgb >= 0) & (result < 0))),
+        "new_negative": int(np.count_nonzero((adaptive >= 0) & (result < 0))),
     }
 
 

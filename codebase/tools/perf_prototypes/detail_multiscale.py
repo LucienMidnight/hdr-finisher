@@ -48,44 +48,28 @@ def _clarity_win(layer, rect):
 
 
 def reference(image, rect, original_shape, settings, layer):
+    log = _log(image)
     return ship._finish_detail(
-        image, _log(image), settings, math.hypot(*original_shape), 1.0,
+        image, log, settings, math.hypot(*original_shape), 1.0,
         read_base=lambda name, sigma: _clarity_win(layer, rect) if name == "clarity"
-        else ship._gaussian_blur(_log(image), sigma),
+        else ship._gaussian_blur(log, sigma),
     )
 
 
 def resolve(image, rect, original_shape, settings, layer):
     log = _log(image)
-    h, w = log.shape
     diagonal = math.hypot(*original_shape)
-    adjusted = log.copy()
-    if settings.texture_amount:
-        fine_sigma = max(.35, diagonal * .0003)
-        coarse_sigma = max(.7, diagonal * .0012)
-        half = pool(log, 2)
-        quarter = pool(half, 2)
-        def effective(sigma, scale):
-            r = ship._gaussian_box_radius(sigma)
-            # Three native box passes have this total variance. Deduct the
-            # coarse cell mean and the average linear reconstruction spread.
-            return math.sqrt(max(.01, r*(r+1) - (scale*scale-1)/12 - scale*scale/6)) / scale
-        fine = gaussian(half, effective(fine_sigma, 2))
-        coarse = gaussian(quarter, effective(coarse_sigma, 4))
-        coarse_native = sample(coarse, (h, w), 4)
-        weight = ship._texture_edge_weight(log, coarse_native, coarse_sigma)
-        adjusted += (sample(fine, (h, w), 2) - coarse_native) * weight * np.float32(settings.texture_amount / 100)
-    if settings.clarity_amount:
-        band = log - _clarity_win(layer, rect)
-        adjusted += band * np.exp(-np.square(band / np.float32(.75))) * np.float32(settings.clarity_amount / 125)
-    if settings.sharpen_amount:
-        sigma = max(.3, settings.sharpen_radius_px)
-        base = gaussian(log, sigma, taps=1 if sigma <= .65 else 2)
-        edge = log - base
-        threshold = settings.sharpen_threshold * .005
-        q = np.clip((np.abs(edge) - threshold) / .04, 0, 1) if threshold else np.ones_like(edge)
-        sharpened = adjusted + edge * (q * q * (3 - 2 * q)) * np.float32(settings.sharpen_amount / 100)
-        low, high = ship._local_extrema(log)
-        allowance = np.minimum(.12 * (high - low), .25)
-        adjusted = np.clip(sharpened, np.minimum(low - allowance, adjusted), np.maximum(high + allowance, adjusted))
-    return image * np.exp2(np.clip(adjusted - log, -16, 16))[..., None]
+    half = pool(log, 2) if settings.texture_amount else None
+
+    def read_base(name, sigma):
+        if name == "clarity":
+            return _clarity_win(layer, rect)
+        if name == "sharpen":
+            return ship._gaussian_blur(log, sigma)
+        scale, source = (2, half) if name == "fine" else (4, pool(half, 2))
+        r = ship._gaussian_box_radius(sigma)
+        # Deduct the cell mean and linear reconstruction from native variance.
+        effective = math.sqrt(max(.01, r*(r+1) - (scale*scale-1)/12 - scale*scale/6)) / scale
+        return sample(gaussian(source, effective), log.shape, scale)
+
+    return ship._finish_detail(image, log, settings, diagonal, 1.0, read_base)

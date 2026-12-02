@@ -25,14 +25,14 @@ async function measure({ shaders, repeats }) {
   delete window.phase1Fixture;
   if (fixture.byteLength !== byteSize + div(F,8).reduce((a,b)=>a*b)*4) throw Error("Wrong fixture size");
   const X = "vec2i(1,0)", Y = "vec2i(0,1)";
-  const packed = "vec2u", wide = "vec4f";
+  const packed = "vec2u", wide = "vec4f", scalar = "f32", pair = "vec2f";
   let held = [], bytes = 0, peak = 0;
   const track = (handle, size) => { held.push(handle); bytes+=size; peak=Math.max(peak,bytes); return handle; };
   function buffer(name, size, usage) {
     return track(device.createBuffer({label:name, size, usage}), size);
   }
   function plane(name, dims, type=wide, usage=0) {
-    const size = dims[0]*dims[1]*(type===packed ? 8 : 16);
+    const size = dims[0]*dims[1]*({[packed]:8,[wide]:16,[scalar]:4,[pair]:8}[type]);
     if(size>device.limits.maxStorageBufferBindingSize) throw Error(`${name} exceeds storage binding size`);
     return { handle: buffer(name,size,S|usage), dims, type };
   }
@@ -85,9 +85,9 @@ async function measure({ shaders, repeats }) {
     return run;
   }
   const filter = (label, src, dst, body) => stage(label,[["src",src]],[["dst",dst]],[src.dims],body);
-  async function gauss(label, src, tmp, dst, sig, r) {
-    return [await filter(label+" horizontal",src,tmp,evalFactory(shaders.blur,X,sig,r)),
-      await filter(label+" vertical",tmp,dst,evalFactory(shaders.blur,Y,sig,r))];
+  async function gauss(label, src, tmp, dst, sig, r, scalar=false) {
+    return [await filter(label+" horizontal",src,tmp,evalFactory(shaders.blur,X,sig,r,scalar)),
+      await filter(label+" vertical",tmp,dst,evalFactory(shaders.blur,Y,sig,r,scalar))];
   }
   // The helpers are serialized as shader sources by Node. No browser-side
   // eval or CSP relaxation is necessary.
@@ -168,45 +168,75 @@ async function measure({ shaders, repeats }) {
   }
   async function hsl(input, feather) {
     const quarter=div(W,4), half=div(W,2);
-    const scale=feather>24?8:4, level=div(W,scale);
-    const p=plane("HSL pooled 4x4 chroma and guide",quarter);
-    const m=plane("HSL guide moments",quarter), c=plane("HSL A/B fit",quarter);
-    const a=plane("HSL refined mask/guide",quarter);
-    const shifted=plane("HSL half Shift",half);
-    const low=plane("HSL feather input",level), temp=plane("HSL blur X",level), b=plane("HSL feather output",level);
+    const light=plane("HSL native log lightness",W,scalar);
+    const raw=plane("HSL pooled 4x4 chroma",quarter), tmp=plane("HSL chroma scratch",quarter);
+    const chroma=plane("HSL smoothed chroma",quarter), weights=plane("HSL qualified chroma",quarter);
+    const moments=plane("HSL half guide moments",half), scratch=plane("HSL half moments X",half);
+    const fit=plane("HSL half f32 linear fit",half,pair), fitX=plane("HSL half A/B mean X",half,pair);
+    const coeff=plane("HSL half A/B means",half,pair);
     const out=plane("HSL packed output",W,packed,CS);
-    const steps = [await filter("HSL 4x4 qualify inputs",input,p,shaders.hslPool),
-      await filter("HSL quarter qualify + guide moments",p,m,shaders.hslQualify),
-      await filter("HSL quarter f32 guide fit",m,c,shaders.hslFit),
-      await stage("HSL quarter refine",[["fit",c],["guide",p]],[["dst",a]],[quarter],shaders.hslRefine),
-      await stage("HSL half +4 Shift",[["src",a],["guide",p]],[["dst",shifted]],[quarter,quarter],shaders.hslShift),
-      await filter("HSL downsample for Feather",shifted,low,shaders.pool4[String(scale/2)]),
-      ...await gauss("HSL Feather "+feather,low,temp,b,feather/(2*scale),Math.ceil(2*feather/scale)),
-      await stage("HSL one-pass native guided lift + edit",[["src",input],["mask",b],["coeff",a]],
-        [["dst",out]],[W,level,quarter],shaders.hslApply[String(feather)])];
+    const steps = [
+      await stage("HSL native guide + 4×4 chroma",[["src",input]],[["dst",raw],["light",light]],[W],shaders.hslPool),
+      ...await gauss("HSL shipping chroma blur",raw,tmp,chroma,1,4),
+      await filter("HSL chroma qualification",chroma,weights,shaders.hslQualify),
+      await stage("HSL half native-moment pooling",[["src",weights],["light",light]],[["dst",moments]],
+        [quarter,W],shaders.hslMoments),
+      await filter("HSL moments X",moments,scratch,evalFactory(shaders.hslBox,X,"moments")),
+      await filter("HSL moments Y and linear fit",scratch,fit,evalFactory(shaders.hslBox,Y,"fit")),
+      await filter("HSL A/B mean X",fit,fitX,evalFactory(shaders.hslBox,X,"coeff")),
+      await filter("HSL A/B mean Y",fitX,coeff,evalFactory(shaders.hslBox,Y,"coeff")),
+    ];
+    if (!feather) {
+      steps.push(await stage("HSL native guide evaluation + edit",[["src",input],["coeff",coeff]],
+        [["dst",out]],[W,half],shaders.hslApply["0"]));
+    } else {
+      const scale=feather>24?8:feather>12?4:1, level=div(W,scale);
+      const refined=plane("HSL native guided mask",W,scalar), shiftedX=plane("HSL Shift X",W,scalar);
+      const shifted=plane("HSL Shift Y",W,scalar);
+      const low=plane("HSL gated feather input",level,scalar), temp=plane("HSL blur X",level,scalar);
+      const mask=plane("HSL feather output",level,scalar);
+      const sigma=scale===1 ? feather/2 : Math.sqrt((feather/2)**2-(scale**2-1)/12-scale**2/6)/scale;
+      steps.push(
+        await stage("HSL native guide evaluation",[["light",light],["coeff",coeff]],[["dst",refined]],
+          [W,half],shaders.hslRefine),
+        await filter("HSL native Grow X",refined,shiftedX,evalFactory(shaders.hslShift,X)),
+        await filter("HSL native Grow Y",shiftedX,shifted,evalFactory(shaders.hslShift,Y)),
+        await stage("HSL native neutral gate + Feather pool",[["src",shifted],["chrom",chroma]],
+          [["dst",low]],[W,quarter],shaders.hslGate[String(scale)]),
+        ...await gauss("HSL Feather "+feather,low,temp,mask,sigma,Math.ceil(4*sigma),true),
+        await stage("HSL native coverage + edit",[["src",input],["mask",mask]],
+          [["dst",out]],[W,level],shaders.hslApply[String(scale)]),
+      );
+    }
     return {steps,out};
   }
-  async function detail(input,radius,clarityPercent=1.2) {
-    const half=div(W,2), quarter=div(W,4), td=div(F,8);
-    const h0=plane("Detail half input",half), hX=plane("Detail half scratch",half), h=plane("Detail half fine",half);
-    const q0=plane("Detail quarter input",quarter), qX=plane("Detail quarter scratch",quarter), q=plane("Detail quarter coarse",quarter);
-    const tier=plane("Detail frame Tier-F",td,wide,CD);
-    const raw = new Float32Array(fixture.buffer,byteSize);
-    const aligned = new Float32Array(raw.length*4);
-    for(let i=0;i<raw.length;i++) aligned[i*4]=raw[i];
-    device.queue.writeBuffer(tier.handle,0,aligned);
-    const tX=plane("Clarity Tier-F scratch",td), t=plane("Clarity Tier-F blurred",td);
+  async function detail(input,clarityPercent=1.2) {
+    const half=div(W,2), quarter=div(W,4), td=div(F,8), clarity=div(F,32);
+    const log=plane("Detail native log-luma",W,scalar);
+    const sx=plane("Shipping Sharpen horizontal",W,scalar), sharp=plane("Shipping Sharpen vertical",W,scalar);
+    const h0=plane("Detail half input",half,scalar), hX=plane("Detail half scratch",half,scalar);
+    const h=plane("Detail half fine",half,scalar);
+    const q0=plane("Detail quarter input",quarter,scalar), qX=plane("Detail quarter scratch",quarter,scalar);
+    const q=plane("Detail quarter coarse",quarter,scalar);
+    const tier=plane("Detail frame Tier-F",td,scalar,CD);
+    device.queue.writeBuffer(tier.handle,0,new Float32Array(fixture.buffer,byteSize));
+    const t0=plane("Clarity pooled Tier-F",clarity,scalar), tX=plane("Clarity scratch",clarity,scalar);
+    const t=plane("Clarity blurred",clarity,scalar);
     const out=plane("Detail packed output",W,packed,CS);
     const settings=uniform(offset,W,F,W);
-    const steps = [await filter("Detail half log-luma",input,h0,shaders.detailPool),
-      await filter("Detail quarter log-luma",h0,q0,shaders.pool4["2"]),
-      ...await gauss("Detail fine",h0,hX,h,1.43,6),
-      ...await gauss("Detail coarse",q0,qX,q,2.87,12),
-      ...await gauss("Clarity "+clarityPercent+"% whole-frame Tier-F",tier,tX,t,
-        ...(clarityPercent===3 ? [35.94,108] : [14.35,44])),
-      await stage("Detail native "+(2*radius+1)+"×"+(2*radius+1)+" Sharpen + Texture + Clarity",
-        [["src",input],["fine",h],["coarse",q],["clarity",t]],[["dst",out]],[W,half,quarter,td],
-        shaders.detailApply[String(radius)],{params:settings})];
+    const steps = [await filter("Detail native log-luma",input,log,shaders.detailLog),
+      await filter("Detail half log-luma",log,h0,shaders.poolScalar["2"]),
+      await filter("Detail quarter log-luma",h0,q0,shaders.poolScalar["2"]),
+      ...await gauss("Detail fine",h0,hX,h,1.6645820296198484,7,true),
+      ...await gauss("Detail coarse",q0,qX,q,2.82934768689416,12,true),
+      await filter("Clarity pooled whole-frame Tier-F",tier,t0,shaders.poolScalar["4"]),
+      ...await gauss("Clarity "+clarityPercent+"% whole-frame Tier-F",t0,tX,t,
+        ...(clarityPercent===3 ? [8.95876503562526,27] : [3.5343434628713815,11]),true),
+      await filter("Shipping Sharpen 7 taps X",log,sx,evalFactory(shaders.sharpenBox,X)),
+      await filter("Shipping Sharpen 7 taps Y",sx,sharp,evalFactory(shaders.sharpenBox,Y)),
+      await stage("Detail shipping Sharpen + multiscale Texture and Clarity",
+        [["src",input],["logy",log],["fine",h],["coarse",q],["clarity",t],["sharp",sharp]],
+        [["dst",out]],[W,half,quarter,clarity],shaders.detailApply,{params:settings})];
     return {steps,out};
   }
   async function render(out) {
@@ -321,26 +351,26 @@ async function measure({ shaders, repeats }) {
     },
       conditions:{frame:W,presentation:"one offscreen SDR draw"}};
   });
-  for(const feather of [4,16,48]) await publish("HSL 124% viewport · Feather "+feather,async()=>{
+  for(const feather of [0,4,16,48]) await publish("HSL 124% viewport · Feather "+feather,async()=>{
     const input=srcViewport(),{steps,out}=await hsl(input,feather);
     const show=await render(out);
     return {encode:enc=>[...steps,show].forEach(f=>f(enc)),check:()=>diffSanity(input,out),
-      conditions:{frame:W,featherPx:feather,edgeShiftPx:4,presentation:"one offscreen SDR draw"}};
+      conditions:{frame:W,featherPx:feather,guidedScale:2,edgeShiftPx:feather?4:0,presentation:"one offscreen SDR draw"}};
   });
-  for(const [radius,clarityPercent] of [[1,1.2],[2,1.2],[2,3]]) await publish(
-    "Detail 124% viewport · "+(radius*2+1)+"×"+(radius*2+1)+" Sharpen · "+clarityPercent+"% Clarity",async()=>{
-    const input=srcViewport(),{steps,out}=await detail(input,radius,clarityPercent);
+  for(const clarityPercent of [1.2,3]) await publish(
+    "Detail 124% viewport · shipping Sharpen · "+clarityPercent+"% Clarity",async()=>{
+    const input=srcViewport(),{steps,out}=await detail(input,clarityPercent);
     const show=await render(out);
     return {encode:enc=>[...steps,show].forEach(f=>f(enc)),check:()=>diffSanity(input,out),
-      conditions:{frame:W,clarityField:div(F,8),clarityPercent,sharpenTaps:radius*2+1,presentation:"one offscreen SDR draw"}};
+      conditions:{frame:W,clarityField:div(F,8),clarityPercent,sharpenTaps:7,sharpenSigma:.8,presentation:"one offscreen SDR draw"}};
   });
   await publish("Base + HSL + Detail 124% viewport",async()=>{
     const input=srcViewport(),base=plane("Base output",W,packed);
     const baseStep=await filter("Base white balance, tone and exposure",input,base,shaders.base);
-    const h=await hsl(base,48),d=await detail(h.out,2);
+    const h=await hsl(base,48),d=await detail(h.out);
     const show=await render(d.out);
     return {encode:enc=>[baseStep,...h.steps,...d.steps,show].forEach(f=>f(enc)),
-      check:()=>diffSanity(input,d.out),conditions:{frame:W,featherPx:48,edgeShiftPx:4,sharpenTaps:5,
+      check:()=>diffSanity(input,d.out),conditions:{frame:W,featherPx:48,edgeShiftPx:4,guidedScale:2,sharpenTaps:7,sharpenSigma:.8,
         clarityField:div(F,8),presentation:"one offscreen SDR draw"}};
   });
   device.destroy();
@@ -357,11 +387,21 @@ function shaderPayload() {
       ...[2,4].map(step=>[axes[0],step,null]),[axes[1],2,"write"],[axes[1],4,"add"]
     ]),
     grainLift:kernels.grainLift(),grainColour:[kernels.grainColour(6),kernels.grainColour(7)],
-    blur:variants(kernels.blur,axes.flatMap(x=>[[x,.5,2],[x,2,8],[x,3,12],[x,1.43,6],[x,2.87,12],
-      [x,14.35,44],[x,35.94,108]])),
-    pool4:{"2":kernels.pool4(2),"4":kernels.pool4(4)},
-    hslApply:{"4":kernels.hslApply(4,4),"16":kernels.hslApply(4,16),"48":kernels.hslApply(8,48)},
-    detailApply:{"1":kernels.detailApply(1),"2":kernels.detailApply(2)}
+    blur:variants(kernels.blur,axes.flatMap(x=>[
+      [x,1,4,false], [x,2,8,true],
+      ...[[16,4],[48,8]].map(([f,s])=>{
+        const sig=Math.sqrt((f/2)**2-(s**2-1)/12-s**2/6)/s;
+        return [x,sig,Math.ceil(4*sig),true];
+      }),
+      [x,1.6645820296198484,7,true],[x,2.82934768689416,12,true],[x,3.5343434628713815,11,true],
+      [x,8.95876503562526,27,true]
+    ])),
+    hslBox:variants(kernels.hslBox,[[axes[0],"moments"],[axes[1],"fit"],...axes.map(x=>[x,"coeff"])]),
+    hslShift:variants(kernels.hslShift,axes.map(x=>[x])),
+    sharpenBox:variants(kernels.sharpenBox,axes.map(x=>[x])),
+    poolScalar:Object.fromEntries([2,4].map(s=>[s,kernels.poolScalar(s)])),
+    hslGate:Object.fromEntries([1,4,8].map(s=>[s,kernels.hslGate(s)])),
+    hslApply:Object.fromEntries([0,1,4,8].map(s=>[s,kernels.hslApply(s)])), 
   };
 }
 

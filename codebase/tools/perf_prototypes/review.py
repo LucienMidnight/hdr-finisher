@@ -217,7 +217,7 @@ def _hsl(name, scene, flip, ev, folder):
             views = [marking.sensor_view(linear_srgb_to_acescg(extract(im, core)), flip) for im in (ref, got)]
             values, heat = metric.delta(*views, ev)
             old_cov = extract(hsl_selection.select(
-                data, recipe.ranges, edge=recipe.edge, edge_feather=recipe.edge_feather
+                data, recipe.ranges, edge=recipe.edge, edge_feather=recipe.edge_feather, edge_detail=recipe.edge_detail
             ), core)
             coverage = extract(weight, core)
             values["mask_abs"] = metric.stats(np.abs(old_cov - coverage))
@@ -248,7 +248,7 @@ def _detail(name, scene, flip, folder):
     cases += [("Texture + Clarity + Sharpen", dict(texture_amount=50, clarity_amount=50, sharpen_amount=80,
                                                 sharpen_radius_px=1.2))]
     cases += [(label, dict(sharpen_amount=80, sharpen_radius_px=radius)) for label, radius in
-              (("Sharpen 3×3", .55), ("Sharpen 5×5", 1.2))]
+              (("Shipping Sharpen · 0.55 px", .55), ("Shipping Sharpen · 1.2 px", 1.2))]
     rows = []
     for idx, (x, y, title) in enumerate(chosen):
         target = focus(sensor.shape, x, y)
