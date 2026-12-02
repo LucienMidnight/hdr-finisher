@@ -3,13 +3,15 @@
 // The finished pre-encode GPU/CPU gap is measured with HSL neutral first; the active edit may add at
 // most 0.15 mean / 0.5 p99 to it. Also the 1000-nit HDR ceiling on every file and that
 // full-size Proof is the delivered file.
-// node tests/run-in-electron.js tests/hsl-selection-delivery.js [--local | --all | --detail | --neutral-only]
+// node tests/run-in-electron.js tests/hsl-selection-delivery.js [--local | --all | --detail | --neutral-only | --clean-grain]
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {chromium}=require('playwright');const {execFileSync}=require('node:child_process');
 const {photosPath}=require('./helpers/photos-root.cjs');
 const local=process.argv.includes('--local'),all=process.argv.includes('--all'),keep=process.argv.includes('--keep');
 const detail=process.argv.includes('--detail'),neutralOnly=process.argv.includes('--neutral-only');
-assert.ok([local,all,detail,neutralOnly].filter(Boolean).length<2,'Choose one delivery case selector');
+const cleanSdrOnly=process.argv.includes('--clean-grain-sdr-only');
+const cleanGrain=process.argv.includes('--clean-grain')||cleanSdrOnly;
+assert.ok([local,all,detail,neutralOnly,cleanGrain].filter(Boolean).length<2,'Choose one delivery case selector');
 const python=require('../tools/lib/platform.cjs').pythonExecutable(),env={...process.env,PYTHONPATH:path.resolve(__dirname,'../backend')};
 const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.lane===state.currentView
  &&state.acceptedPresentation.generation===state.previewGeneration[state.currentView]&&viewerState().status==='ready';
@@ -20,6 +22,13 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
  const photo=path.join(photos,'IMG_0114.CR2');if(!fs.existsSync(photo))fs.copyFileSync(original,photo);
  const browser=await chromium.launch(),page=await browser.newPage(),base=process.env.HDR_FINISHER_URL||'http://127.0.0.1:8765';
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(()=>{
+  window.deliveryFootprint=[];
+  window.addEventListener('message',event=>{
+   const bytes=event.data?.value?.totalBytes;
+   if(event.origin===location.origin&&event.data?.type==='hdr-memory-pressure'&&Number.isFinite(bytes))deliveryFootprint.push(bytes);
+  });
+ });
  const api=async(route,data)=>{const r=await page.request.post(new URL(route,base).href,{data,timeout:900000});assert.ok(r.ok(),await r.text());return r.json();};
  try{
   await page.goto(base);await page.waitForFunction(()=>state.gpuPreview?.available,null,{timeout:30000});
@@ -29,7 +38,7 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
   await page.waitForFunction(settled,null,{timeout:300000});
   // The RAW route's GPU/CPU gap exists with HSL neutral on this photo, so HSL is
   // judged by what it adds: active agreement within neutral + (0.15 mean, 0.5 p99).
-  const deliver=async(tag)=>{
+  const deliver=async(tag,format='jpeg_ultrahdr')=>{
    // Use the Export workflow's normal hand-off. Grade may still be preparing
    // Denoise after a settled first picture and correctly preempts delivery.
    await page.locator('[data-workflow-tab="export"]').click();
@@ -38,21 +47,31 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     await api('/api/delivery/preferences',{force_cpu:forced});const file=path.join(dir,forced?'cpu.jpg':'gpu.jpg');
     await global.HDRFinisherElectronTestHarness.selectExportPath(file);
     const grant=await page.evaluate(()=>window.hdrFinisherDesktop.chooseExportPath({extension:'jpg',suggestedName:'hsl.jpg'}));
-    const settings={format:'jpeg_ultrahdr',quality:95,jpeg_chroma_subsampling:'444',jpeg_gain_map_quality:95,jpeg_gain_map_scale:'full',dithering:'off',guarantee_hdr_peak:true,output_finishing:{resize_mode:'original',sharpening:'off'}};
+    const settings={format,quality:95,jpeg_chroma_subsampling:'444',jpeg_gain_map_quality:95,jpeg_gain_map_scale:'full',dithering:'off',guarantee_hdr_peak:true,output_finishing:{resize_mode:'original',sharpening:'off'}};
+    const memoryStart=await page.evaluate(()=>deliveryFootprint.length);
     console.log("scenario start " + tag + (forced ? " CPU export" : " GPU export"));
     const t=Date.now();const exported=await api(`/api/session/${session.session_id}/export`,{...settings,output_path:file,path_grant:grant.grant});
     timings[forced?'cpu_export_s':'gpu_export_s']=(Date.now()-t)/1000;
     assert.ok(exported.accepted);assert.equal(exported.renderer,forced?'cpu':'gpu',JSON.stringify(exported));
-    console.log("scenario start " + tag + (forced ? " CPU Proof" : " GPU Proof"));
-    const proof=await api(`/api/session/${session.session_id}/proof/artifact`,{...settings,full_size:true});assert.equal(proof.renderer,exported.renderer);
-    const bytes=await page.request.get(new URL(`/api/proof/artifact/${proof.artifact_id}.jpg`,base).href);assert.ok(bytes.ok());
-    const proofBytes=await bytes.body();
-    if(!fs.readFileSync(file).equals(proofBytes)){fs.writeFileSync(file.replace(/\.jpg$/,'-proof.jpg'),proofBytes);
-     assert.fail('Proof equals delivered bytes');}
+    const proofSupported=format==='jpeg_ultrahdr';
+    if(proofSupported){
+     console.log("scenario start " + tag + (forced ? " CPU Proof" : " GPU Proof"));
+     const proof=await api(`/api/session/${session.session_id}/proof/artifact`,{...settings,full_size:true});assert.equal(proof.renderer,exported.renderer);
+     const bytes=await page.request.get(new URL(`/api/proof/artifact/${proof.artifact_id}.jpg`,base).href);assert.ok(bytes.ok());
+     const proofBytes=await bytes.body();
+     if(!fs.readFileSync(file).equals(proofBytes)){fs.writeFileSync(file.replace(/\.jpg$/,'-proof.jpg'),proofBytes);
+      assert.fail('Proof equals delivered bytes');}
+    }
+    const memory=await page.evaluate(from=>{const samples=deliveryFootprint.slice(from);return {peakBytes:Math.max(0,...samples),samples:samples.length};},memoryStart);
+    console.log(JSON.stringify({tag,renderer:exported.renderer,proofByteIdentical:proofSupported?true:null,...memory}));
+    timings[forced?'cpu_memory':'gpu_memory']=memory;
    }
-   const result=JSON.parse(execFileSync(python,[path.join(__dirname,'helpers/gpu_delivery_fixture.py'),'compare',dir],{env,encoding:'utf8'}));
-   result.cpu_peak_nits=JSON.parse(execFileSync(python,['-c','import sys,json;from hdr_finisher.hdr_delivery import check_decoded_hdr_ceiling;print(json.dumps(check_decoded_hdr_ceiling(sys.argv[1],"jpeg_ultrahdr",1000)))',path.join(dir,'cpu.jpg')],{env,encoding:'utf8'}));
+   const result=JSON.parse(execFileSync(python,[path.join(__dirname,'helpers/gpu_delivery_fixture.py'),format==='sdr_jpeg'?'compare-sdr':'compare',dir],{env,encoding:'utf8'}));
    console.log(tag,JSON.stringify({...result,...timings}));
+   if(cleanGrain&&process.platform==='darwin'&&process.arch==='arm64'){
+    for(const memory of [timings.gpu_memory,timings.cpu_memory])
+     assert.ok(memory.samples>0&&memory.peakBytes<=4e9,`${tag}: Mac app footprint ${JSON.stringify(memory)}`);
+   }
    /* Both read-only helper calls enforce the shared encoding allowance. */return result;};
   const configure=(active,localMode=local)=>page.evaluate(async ({local,active})=>{
    activateWorkflowTab('grade');
@@ -66,6 +85,29 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     if(!await commitSelectedLocal({maskContent:true}))throw Error('Local mask commit failed');setGradeMode('global');}
    state.previewScheduler?.cancel();while(state.gpuDraftInFlight)await state.gpuDraftInFlight.catch(()=>null);
   },{local:localMode,active});
+  if(cleanGrain){
+   await configure(false);
+   await page.evaluate(async()=>{
+    const document=structuredClone(state.editDocument);
+    for(const lane of ['hdr','sdr']){
+     document.denoise[lane].enabled=true;
+     Object.assign(document.denoise[lane].controls,{method:'clean_grain',amount:.7,luminance:.8,color_noise:.8,
+      grain_evenness:.65,clean_splotches:true,clean_fringes:true,splotch_size:'large',color_splotches:.8});
+    }
+    if(!await queueEditCommand('replace_document',{document}))throw Error('Clean Grain grade rejected');
+   });
+   if(!cleanSdrOnly){
+    const hdr=await deliver('clean-grain-ultra-hdr');
+    assert.ok(hdr.hdr.denoise_passed&&hdr.sdr.denoise_passed,JSON.stringify(hdr));
+    assert.ok(hdr.peak_nits<=1000&&Object.values(hdr.finished_peak_nits).every(nits=>nits<=1000),
+     JSON.stringify({finished:hdr.finished_peak_nits,decoded:hdr.peak_nits}));
+   }
+   // Proof supports HDR/gain-map formats, so the SDR Proof picture is
+   // verified inside that same JPEG. Standalone SDR JPEG exports only.
+   const sdr=await deliver('clean-grain-sdr','sdr_jpeg');
+   assert.ok(sdr.sdr.denoise_passed,JSON.stringify(sdr));
+   assert.deepEqual(errors,[]);console.log('PASS');return;
+  }
   // --all shares the identical neutral renderer/ceiling/Proof checks. Keep
   // standalone modes self-contained; never reuse results from another run.
   await configure(false);const off=await deliver('neutral');

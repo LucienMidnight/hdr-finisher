@@ -1906,7 +1906,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks both interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route actually rendered. Settled and refinement draws must hit the global Detail cache.",
+      "brief": "Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks both interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route actually rendered. Settled and refinement draws must hit the global Detail cache. The Mac app footprint must stay within 4.0 GB with Clean Grain active.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -1949,7 +1949,7 @@
           "--all"
         ]
       },
-      "brief": "Checks neutral, global and local HSL selection delivery in one isolated app session using --all, retaining preview/export and selection assertions. A failure usually means HSL delivery or selection containment diverged; inspect the first assertion and captured output. The earlier Mac report timed the pre-trim recipe and does not estimate this invocation.",
+      "brief": "Checks neutral, global and local HSL selection delivery in one isolated app session using --all, retaining preview/export and selection assertions. A failure usually means HSL delivery or selection containment diverged; inspect the first assertion and captured output. The earlier Mac report timed the pre-trim recipe and does not estimate this invocation. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 to check full-size GPU/CPU Ultra HDR and SDR JPEG, Ultra HDR Proof identity, ceilings and the Mac footprint. Standalone SDR JPEG has no Proof endpoint. The trials do not alter default delivery routing.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -3064,7 +3064,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Heavy grade (Clean Grain, Film, Mist, Grain, Detail) zooms, drags and pans on a real RAW, judged by the picture visible on each frame: sharp times, pictures per second, stale, lone-patch and blank frames, and the memory behind them. A lone patch, blank frame or view that never settles fails; timings are recorded for the same machine's before and after.",
+      "brief": "Heavy grade (Clean Grain, Film, Mist, Grain, Detail) zooms, drags and pans on a real RAW, judged by the picture visible on each frame: sharp times, pictures per second, stale, lone-patch and blank frames, and the memory behind them. A stale zoom, lone patch, blank frame or view that never settles fails. The Mac app footprint must stay within 4.0 GB; timings are recorded for the same machine's before and after.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -3517,11 +3517,11 @@
         "detail"
       ],
       "tier": "area",
-      "protects": "Standard and experimental Denoise preview against the CPU reference, exact zero-evenness, live blends and recalculation.",
+      "protects": "Clean Grain preview against the split CPU reference with optional passes off and on, exact tile reuse, live blends and recalculation.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Standard and experimental Denoise preview against the CPU reference, exact zero-evenness, live blends and recalculation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Clean Grain preview against the split CPU reference with optional passes off and on, exact tile reuse, live blends and recalculation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -4488,7 +4488,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Denoise must be switchable off at every tier, including Full. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Denoise must be switchable off in Direct Fit and Tiled Full. At native zoom the split recipe chooses bounded Tiled work even with 4K selected. The check verifies real pixel changes and a native Full tier. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null

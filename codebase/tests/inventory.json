@@ -297,8 +297,8 @@
       "file": "tests/denoise-ownership.test.js",
       "suite": "node",
       "area": "denoise",
-      "purpose": "Denoise off starts saving its own photo alongside a delayed redraw",
-      "test_count": 30,
+      "purpose": "Denoise ownership, bounded CPU Fit transfers and release of native upload staging",
+      "test_count": 31,
       "seconds": {
         "windows": 1.2629,
         "mac": null
@@ -2429,8 +2429,8 @@
       "file": "tests/source-transport.test.js",
       "suite": "node",
       "area": "source",
-      "purpose": "in-place repair refresh retains native textures with their new source epoch",
-      "test_count": 61,
+      "purpose": "Frame-aligned Grain calibration, reservation and scratch retirement, plus native transport and reuse",
+      "test_count": 62,
       "seconds": {
         "windows": 1.238,
         "mac": null
@@ -2988,14 +2988,15 @@
       "file": "tests/test_denoise_grain.py",
       "suite": "python",
       "area": "denoise",
-      "purpose": "Checks denoise grain behavior and regression contracts.",
-      "test_count": 13,
+      "purpose": "Variant A Clean Grain, exact tile and strip joins, colour invariants and prepared tile reuse.",
+      "test_count": 17,
       "seconds": {
         "windows": 1.207,
         "mac": null
       },
       "markers": [
-        "needs_native_helper"
+        "needs_native_helper",
+        "parametrize"
       ],
       "requirements": [
         "needs_native_helper"
@@ -3418,7 +3419,7 @@
       "file": "tests/test_export_denoise_parity.py",
       "suite": "python",
       "area": "export",
-      "purpose": "Authored denoise has to reach the export, and reach it the same way.",
+      "purpose": "Checks that CPU export uses the exact split Clean Grain reconstruction and retains delivery measurements and bytes.",
       "test_count": 38,
       "seconds": {
         "windows": 125.9985,
@@ -4831,8 +4832,8 @@
       "file": "tests/test_library_finished_thumbnails.py",
       "suite": "python",
       "area": "library",
-      "purpose": "Checks library finished thumbnails behavior and regression contracts.",
-      "test_count": 14,
+      "purpose": "Finished thumbnails reject stale Clean Grain pixels without invalidating the RAW or the other lane.",
+      "test_count": 15,
       "seconds": {
         "windows": 1.6239,
         "mac": null

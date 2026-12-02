@@ -132,6 +132,36 @@ def test_bayer_fit_invalidates_affected_finished_pictures(tmp_path, monkeypatch,
     assert keys() == current
 
 
+def test_split_clean_grain_only_invalidates_the_finished_active_lane(tmp_path, monkeypatch):
+    from hdr_finisher import library_finished_thumbnails, library_screen_previews
+    from hdr_finisher.models import EditDocument
+
+    photo, marks, thumbnails, _ = setup_cache(tmp_path, "photo.ARW")
+    document = EditDocument(hdr_reference_white_nits=203, source=dict(filename=photo.name,
+        luminance=dict(luminance_semantics="scene_relative", transfer_function="linear")))
+    document.denoise.hdr.enabled = True
+    grade = document.model_dump(mode="json")
+    db = marks._connect()
+    db.execute("INSERT INTO photo_grades VALUES (?,?)", (str(photo), json.dumps(dict(indexed_grade=grade))))
+    db.commit()
+    db.close()
+    screens = library_screen_previews.StoredScreenPreviews(thumbnails.live.root, lambda _: grade)
+
+    def identities(lane):
+        surface = thumbnails.current(photo, lane, "bgra8unorm")[0]
+        screen = screens.identity(photo, 2560, 2560, lane)
+        return surface["key"], screen["key"], screen["source_key"]
+
+    with monkeypatch.context() as previous:
+        for module in (library_finished_thumbnails, library_screen_previews):
+            previous.setattr(module, "finished_clean_grain_suffix", lambda *_: "")
+        old_hdr, old_sdr = identities("hdr"), identities("sdr")
+    hdr = identities("hdr")
+    assert hdr[0] != old_hdr[0] and hdr[1] != old_hdr[1]
+    assert hdr[2] == old_hdr[2]
+    assert identities("sdr") == old_sdr
+
+
 def test_known_source_and_pending_grade_changes_reject_old_surfaces(tmp_path):
     source, marks, cache, meta = setup_cache(tmp_path)
     body=bytes(512)

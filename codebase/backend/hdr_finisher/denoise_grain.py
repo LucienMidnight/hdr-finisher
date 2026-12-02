@@ -42,7 +42,8 @@ def _origins(height, width, size):
 
 def _region(read, height, width, origin, size, margin):
     y, x = origin
-    bottom, right = min(y + size, height), min(x + size, width)
+    rows, columns = (size, size) if isinstance(size, int) else size
+    bottom, right = min(y + rows, height), min(x + columns, width)
     top, left = max(0, y - margin), max(0, x - margin)
     end_y, end_x = min(height, bottom + margin), min(width, right + margin)
     pixels = read(top, left, end_y, end_x)[..., :3]
@@ -331,6 +332,23 @@ def _resolved_tile(read, height, width, origin, size, downstream, model, control
     return base[top:end_y, left:end_x], inner
 
 
+def _split_tile(read, height, width, origin, size, downstream, model, controls, fit):
+    from . import denoise_clean_split as split
+
+    pixels, core, _ = _region(read, height, width, origin, size, split.WAVELET_MARGIN + downstream)
+    base, source_y, qvar = split.wavelet(pixels, model, controls, fit)
+    y, x = (max(0, axis.start - downstream) for axis in core)
+    bottom = min(len(base), core[0].stop + downstream)
+    right = min(base.shape[1], core[1].stop + downstream)
+    # The end reaches a physical partial cell only at the edge; every
+    # interior crop starts on the original quarter-grid, even in a strip.
+    area = np.s_[y:bottom, x:right]
+    step = split.ALIGNMENT
+    quarter = np.s_[y//step:-(-bottom//step), x//step:-(-right//step)]
+    inner = np.s_[core[0].start-y:core[0].stop-y, core[1].start-x:core[1].stop-x]
+    return base[area], source_y[area], qvar[quarter], inner
+
+
 def _pack(rgb, delta=None):
     """Three float32 channels and two signed float16 corrections in 16 bytes."""
     fields = np.empty((*rgb.shape[:2], 4), dtype="<u4")
@@ -399,23 +417,27 @@ class GrainPreparation:
         self._close = finalize(self, close)
         self._tile_offsets = {}
         self._written_bytes = 0
+        from . import denoise_clean_split as split
+
         splotches, fringes = _colour_controls(controls)
         broad = splotches and controls.splotch_size == "large"
-        margin = _colour_margin(splotches, fringes, broad)
-        size = adaptive.TILE_SIZE - 2 * margin
+        margin = split.colour_margin(splotches, fringes, broad, controls.protect_color_edges)
+        size = adaptive.TILE_SIZE
 
         def resolve(origin):
             start = perf_counter()
-            rgb, inner = _resolved_tile(read, height, width, origin, size, margin, model, controls, fit)
+            rgb, source_y, qvar, inner = _split_tile(read, height, width, origin, size, margin, model, controls, fit)
             resolved = perf_counter()
             delta = None
             if splotches or fringes:
-                fringe_delta, splotch_delta = colour_delta(rgb, broad, splotches=splotches, fringes=fringes, separate=True,
-                                                          protect_edges=controls.protect_color_edges)
-                if fringes:
-                    rgb = apply_colour(rgb, fringe_delta, 1)
-                if splotch_delta is not None:
-                    delta = splotch_delta[inner]
+                fringe, spots = split.colour_deltas(rgb, source_y, qvar, controls,
+                                                    splotches=splotches, fringes=fringes)
+                base = split.apply(rgb[inner], None if fringe is None else fringe[inner], None, 0)
+                if spots is not None:
+                    clean = split.apply(rgb[inner], None if fringe is None else fringe[inner], spots[inner], 1)
+                    delta = (clean - base) @ CHROMA.T
+                rgb = base
+                inner = np.s_[:, :]
             coloured = perf_counter()
             rows = _pack(rgb[inner], delta)
             if not np.isfinite(rgb[inner]).all():
@@ -652,34 +674,31 @@ class GrainPreparation:
 
 
 def resolve_grain(source, model, controls, *, allocate_output=None):
-    evenness = controls.grain_evenness
-    splotches = controls.color_splotches
-    clean_splotches, clean_fringes = _colour_controls(controls)
-    clean_splotches = clean_splotches and splotches > 0
-    broad = clean_splotches and controls.splotch_size == "large"
-    clean = clean_splotches or clean_fringes
-    if (not clean and not evenness) or controls.amount <= 0 or not (controls.luminance or controls.color_noise):
+    from . import denoise_clean_split as split
+
+    if controls.amount <= 0 or not (controls.luminance or controls.color_noise):
         return adaptive._resolve_standard(source, model, controls, allocate_output=allocate_output)
+    splotches, fringes = _colour_controls(controls)
+    splotches = splotches and controls.color_splotches > 0
+    broad = splotches and controls.splotch_size == "large"
     height, width = source.shape[:2]
     result = adaptive._denoise_output(source, allocate_output)
     read = lambda y, x, b, r: source[y:b, x:r]
-    fit = fit_grain(height, width, read, model, controls) if evenness else None
-    # Stage only the core and the pixels the next stage will read.
-    downstream = _colour_margin(clean_splotches, clean_fringes, broad)
-    size = adaptive.TILE_SIZE - 2 * downstream
+    fit = (fit_grain(height, width, read, model, controls)
+           if controls.grain_evenness and controls.luminance else None)
+    downstream = split.colour_margin(splotches, fringes, broad, controls.protect_color_edges)
+    size = adaptive.TILE_SIZE
 
     def run(origin):
-        base, core = _resolved_tile(read, height, width, origin, size, downstream, model, controls, fit)
+        base, source_y, qvar, core = _split_tile(read, height, width, origin, size, downstream, model, controls, fit)
+        rgb = base[core]
+        if splotches or fringes:
+            fringe, spots = split.colour_deltas(base, source_y, qvar, controls,
+                                                splotches=splotches, fringes=fringes)
+            rgb = split.apply(rgb, None if fringe is None else fringe[core],
+                              None if spots is None else spots[core], controls.color_splotches)
         y, x = origin
-        rgb = base
-        if clean:
-            fringe, delta = colour_delta(base, broad, splotches=clean_splotches, fringes=clean_fringes, separate=True,
-                                         protect_edges=controls.protect_color_edges)
-            if clean_fringes:
-                rgb = apply_colour(rgb, fringe, 1)
-            if delta is not None:
-                rgb = apply_colour(rgb, delta, splotches)
-        result[y:y+size, x:x+size, :3] = rgb[core]
+        result[y:y+size, x:x+size, :3] = rgb
 
     from itertools import count
     from .export_timing import tick

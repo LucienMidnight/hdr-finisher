@@ -8,6 +8,17 @@
   scopes UI; backend `render_cache.py`, `cpu_strips.py`, `preview.py`,
   `scopes.py`, `overlay.py`, `peak_*.py`.
 
+## December 2, 2026 — Phase 4 split-resolution Clean Grain
+
+Grade and trial GPU delivery share one native reconstruction, with two fine
+bands at native size, one at half size and two at quarter size. The 512 px
+native Grade cores share the frame's four-pixel lattice with Fit strips.
+Small and Large colour work use only the border their next stage reads.
+Scratch on the three scales is admitted before allocation and remains charged
+through retirement. The 2 GiB GPU budget and 4.0 GB whole-app ceiling are
+unchanged. The established GPU delivery defaults and CPU fallback also stay
+in place.
+
 ## December 2, 2026 — Phase 3 multiscale Detail
 
 Texture uses frame-aligned half and quarter log-luminance grids, filtered and

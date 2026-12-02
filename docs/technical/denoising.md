@@ -44,6 +44,24 @@ this route. The JPEG writer prepares its codec input in rows. The decoded
 ceiling check reads the native HDR samples in bands and applies the same
 colour conversion and peak test.
 
+## December 2, 2026: split-resolution Clean Grain
+
+The CPU and WebGPU Clean Grain recipe follows Variant A in the Phase 1b
+research. It keeps the first two wavelet bands native, builds the third on
+the half grid and the last two on the quarter grid. Small and Large splotch
+repairs run at half and quarter resolution respectively. The bounded colour
+lift preserves scene Y to float32 roundoff without introducing a negative
+channel. The wavelet result itself remains signed.
+
+Tiles start on the same four-pixel lattice, with replicated partial cells
+only at physical edges. Native wavelet support is 76 px. Colour work adds
+48 px for fringes alone, 52 or 68 px for Small, and 100 or 152 px for Large
+(with the larger figures for protected edges). The reconstruction keeps a
+512 px core. The two evenness coefficients still use the full-frame native
+energy model. Sampling a fixed grid did not preserve the flat-grain target
+on real RAWs. Fit and reduced zooms reconstruct before reducing. The older
+Clean Grain description below records the previous recipe.
+
 ## November 19, 2026: experimental grain methods
 
 When Even out harsh specks is enabled, Bayer development now protects small

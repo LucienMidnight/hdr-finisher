@@ -9,8 +9,8 @@
 // render came out denoised.
 //
 // This compares the presented pixels with denoise on against the same frame
-// with it bypassed, at each tier, on a generated source big enough that Full
-// and 4K are genuinely different resolutions. It asserts that the toggle moves
+// with it bypassed, at Direct Fit and Tiled Full, on a generated source big
+// enough that native Clean Grain must use bounded zoom work. The toggle moves
 // pixels, and reports the magnitude so a weak effect is distinguishable from
 // none.
 //
@@ -65,17 +65,6 @@ const MIN_DIFFERING_FRACTION = 0.005;
       "The fixture did not import at its own size: " + JSON.stringify(sourceSize));
     assert(sourceSize[0] > 4096,
       "Full and 4K are the same tier for this source, so the test proves nothing: " + JSON.stringify(sourceSize));
-
-    // 1:1 pixels. A fitted view downsamples the canvas into the viewport, which
-    // averages away exactly the fine noise being measured.
-    await page.click("#zoom-actual");
-    await page.waitForTimeout(500);
-    // The fixture is a gradient that is darkest at the top-left and clips to
-    // white towards the centre, where 100% opens. Noise (and so denoise) is
-    // only visible where the picture is not clipped, so view the top-left.
-    await page.evaluate(() => { els.dropzone.scrollLeft = 0; els.dropzone.scrollTop = 0; });
-    await page.waitForFunction(() => viewerState().status === "ready", null, { timeout: 900000 });
-    await page.waitForTimeout(500);
 
     const setTier = async (tier) => {
       await page.evaluate((value) => {
@@ -171,10 +160,17 @@ const MIN_DIFFERING_FRACTION = 0.005;
     };
 
     const results = [];
-    // Both rows pin their route: since Auto uses half the detected video
-    // memory (tuning sprint P2), Full can fit Direct and would skip the path.
-    for (const [tier, execution] of [["4096", "direct"], ["full", "tiled"]]) {
-      await setTier(tier);
+    // At 100% the split recipe deliberately uses native tiled work even if
+    // the display-resolution preference is 4K. Fit still exercises Direct.
+    for (const [tier, execution] of [["fit", "direct"], ["full", "tiled"]]) {
+      if (tier === "full") {
+        await page.click("#zoom-actual");
+        // This gradient clips toward the centre. View the dark corner to
+        // distinguish real denoise from a no-op on the white area.
+        await page.waitForFunction(() => state.zoomPercent === 100 && !pendingCustomZoom());
+        await page.evaluate(() => { els.dropzone.scrollLeft = 0; els.dropzone.scrollTop = 0; });
+      }
+      await setTier(tier === "fit" ? "4096" : tier);
       if (execution) await setExecution(execution);
       await setDenoise(true);
       const on = await capture();
@@ -220,6 +216,7 @@ const MIN_DIFFERING_FRACTION = 0.005;
     assert(full.diagnostics.execution === "tiled",
       "Full did not take the tiled route, so the path under test was not exercised: "
       + JSON.stringify(full.diagnostics));
+    assert(full.diagnostics.processed === WIDTH, "Full did not render native pixels: " + JSON.stringify(full.diagnostics));
 
     const dead = results.filter((entry) => entry.fraction < MIN_DIFFERING_FRACTION);
     assert(dead.length === 0,

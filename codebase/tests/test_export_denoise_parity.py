@@ -259,26 +259,20 @@ def test_the_export_branch_actually_renders_the_denoised_source() -> None:
     )
 
 
-def test_wavelet_only_clean_grain_export_is_exactly_the_adaptive_reconstruction() -> None:
-    """The adaptive route measures its model on the export frame itself."""
+def test_wavelet_only_clean_grain_export_is_exactly_the_split_reconstruction() -> None:
+    """Disabling cleanup and evenness still uses the native split wavelet."""
+    from hdr_finisher.denoise_clean_split import wavelet
+
     image = _noisy(96, 128)
     document = _document()
     lane = document.denoise.hdr
     lane.controls.grain_evenness = 0
     lane.controls.clean_splotches = lane.controls.clean_fringes = False
-    expected = denoise_adaptive.resolve_adaptive(
+    expected, _, _ = wavelet(
         image,
         denoise_adaptive.estimate_adaptive_model(image),
-        denoise_adaptive.AdaptiveControls(
-            amount=lane.controls.amount,
-            luminance=lane.controls.luminance,
-            color_noise=lane.controls.color_noise,
-            detail_recovery=lane.controls.detail_recovery,
-            finest_noise=lane.controls.finest_noise,
-            fine_noise=lane.controls.fine_noise,
-            medium_noise=lane.controls.medium_noise,
-            coarse_noise=lane.controls.coarse_noise,
-        ),
+        denoise_adaptive.AdaptiveControls(**lane.controls.model_dump()),
+        None,
     )
 
     produced = _denoised_export_source(_session(document, image), PreviewKind.HDR)

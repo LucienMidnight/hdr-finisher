@@ -25,6 +25,13 @@ const ready = page => page.waitForFunction(() => {
       // Ask for the HDR canvas format even when the display itself is SDR.
       const match = window.matchMedia.bind(window);
       window.matchMedia = query => query === "(dynamic-range: high)" ? { matches: true } : match(query);
+      window.filmParityMemory = { peak: 0, count: 0 };
+      window.addEventListener("message", event => {
+        const bytes = event.data?.value?.totalBytes;
+        if (event.origin !== location.origin || event.data?.type !== "hdr-memory-pressure" || !Number.isFinite(bytes)) return;
+        filmParityMemory.peak = Math.max(filmParityMemory.peak, bytes);
+        filmParityMemory.count++;
+      });
     });
     await page.goto(process.env.HDR_FINISHER_URL);
     await page.waitForFunction(() => state.gpuPreview?.available, null, { timeout: 30000 });
@@ -201,6 +208,12 @@ const ready = page => page.waitForFunction(() => {
         for (const tier of ["live", "settled", "refinement"]) assert.equal(result[tier].differing, 0, JSON.stringify(result));
         console.log(JSON.stringify(result));
       }
+    }
+    const memory = await page.evaluate(() => filmParityMemory);
+    console.log(JSON.stringify({ appMemory: memory }));
+    if (process.platform === "darwin" && process.arch === "arm64") {
+      assert.ok(memory.count > 0, "No app footprint samples");
+      assert.ok(memory.peak <= 4e9, `Mac app footprint exceeds 4 GB: ${memory.peak} bytes`);
     }
     assert.deepEqual(errors, []);
   } finally {

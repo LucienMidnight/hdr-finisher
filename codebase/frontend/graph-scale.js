@@ -695,9 +695,9 @@
   /**
    * Round a composed halo up to a denoise tile's wavelet grid.
    *
-   * A Haar decomposition indexes from the frame's origin, so a tile that
-   * started off the grid would reconstruct against the wrong parity. The
-   * alignment is 2^levels, and rounding *up* keeps the halo conservative.
+   * Decimated planes index from the frame origin. Clean Grain needs the
+   * quarter-resolution lattice (four native pixels). The caller gives the
+   * reconstruction grid, and rounding up keeps the composed halo conservative.
    */
   function alignReach(halo, alignment) {
     const step = Math.max(1, Math.floor(finiteNumber(alignment, 1)));
@@ -802,8 +802,8 @@
       id: "denoise",
       label: "Denoise reconstruction",
       unit: "analysis-grid",
-      radius: "no authored radius; the reconstruction is a Haar pyramid whose tile origins "
-        + "must land on a 2^levels grid, so the composed halo is rounded up to it",
+      radius: "the reconstruction's tile origins must land on its sampling grid "
+        + "(four native pixels for split Clean Grain), so the composed halo is rounded up to it",
       halo: "wavelet-alignment",
       coarse: "scale-bound: the analysis runs at one long edge and its evidence is indexed "
         + "against that frame, so a pass at another scale renders undenoised rather than "

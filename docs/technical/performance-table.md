@@ -1,3 +1,53 @@
+## December 2, 2026 — Phase 4 split-resolution Clean Grain (MacBook Neo)
+
+The sampled calibration was rejected because it left only 31% of the
+reference brightness grain in the flat Canon patch. Keep the full-frame
+fit. The native CPU and WebGPU split reconstruction and bounded Fit source
+transport do not need a recipe shortcut or a change to either memory cap.
+
+Paired against `334c4753` on the A18 Pro MacBook Neo, 8 GiB, 1408 × 794
+points at 2× DPR and a 2 GiB GPU budget. The disposable Grade sessions used
+`DSC05622.ARW` (7968 × 5320), lens correction off, Small splotches and
+fringes on, and Evenness 0.65. The app samples the whole process tree at
+500 ms. GPU work time includes reconstruction and its transfers. Release
+time is the wait to the exact picture after a 3.15 s pointer drag.
+
+| Action | Whole action or release (s), Phase 3 → 4 | GPU reconstruction (s), Phase 3 → 4 | Peak RAM (GB), Phase 3 → 4 |
+| --- | ---: | ---: | ---: |
+| Fit enable | 7.307 → 6.687 | 4.722 → 4.114 | 2.224 → 1.827 |
+| Fit Amount drag, full / release | 9.900 / 6.653 → 9.220 / 5.973 | 4.911 → 4.510 | 2.717 → 2.752 |
+| First 124.1% native picture, 15 cores | 1.329 → 1.253 | 0.348 → 0.288 | 2.154 → 1.760 |
+| Native Amount drag, full / release | 5.965 / 2.692 → 5.765 / 2.533 | 0.333 → 0.272 | 2.844 → 2.747 |
+| Native Color Splotches drag, full / release | 4.040 / 0.652 → 3.886 / 0.635 | cached blend | 3.126 → 2.760 |
+| Native Small → Large | 1.281 → 1.212 | 0.423 → 0.339 | 2.111 → 2.328 |
+| Native Large → Small | 1.000 → 0.966 | 0.154 → 0.121 | 2.042 → 2.176 |
+
+Full-frame Fit enable calibration took 1.277 → 1.152 s. Fit Amount
+calibration took 1.592 → 1.281 s. Fit is still well above the 1–1.5 s
+target because it reconstructs all 42 MP before reducing. Native Amount
+produced 8 → 29 completed draws. Color Splotches was already a cached blend
+with a near-identical 34.2 → 34.4 ms median. These are individual replays,
+not timing ranges.
+
+The warmed combined grade used the same 1656 × 692 visible rectangle on
+both builds. The editor's padded warm plan settled with 24 native Denoise
+cores on both, rather than the 15 counted on the initial ungraded zoom.
+The wide case used 48 px Feather, 4 px Shift and Local Clarity. The Film
+case used the expanded Portra 400 Natural preset.
+
+| 124.1% warm Exposure drag | Draw interval median / worst (ms) | Release to exact (ms) | Peak RAM (GB) |
+| --- | ---: | ---: | ---: |
+| Clean Grain + HSL + Detail | 76.6 / 390.0 → 62.8 / 383.6 | 722.5 → 728.1 | 3.155 → 3.482 |
+| Clean Grain + Wide HSL + Detail + Local Clarity | 89.7 / 329.7 → 82.8 / 356.0 | 743.7 → 724.1 | 2.464 → 2.393 |
+| Clean Grain + HSL + Detail + Portra 400 Natural | 103.3 / 327.4 → 92.9 / 315.8 | 807.5 → 809.6 | 2.512 → 2.578 |
+
+Full-size `IMG_0114.CR2` delivery used Large Clean Grain on both lanes.
+Trial streamed Ultra HDR GPU Export took 19.371 s with a 2.687 GB peak
+across Export and Proof. Forced CPU took 33.413 s at 2.093 GB. Standalone
+SDR JPEG Export took 6.687 s at 1.939 GB on GPU and 27.584 s at 2.014 GB
+on CPU. The separate neutral GPU Export/Proof check peaked at 4.224 GB,
+outside the unchanged 4.0 GB limit.
+
 ## December 2, 2026 — Phase 3 multiscale Detail (MacBook Neo)
 
 Paired `20d6df67` → Phase 3 on the same Apple A18 Pro MacBook Neo (8 GiB),

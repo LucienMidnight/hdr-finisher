@@ -19,6 +19,13 @@ async function openPhoto(page) {
   await page.addInitScript(() => {
     const match = window.matchMedia.bind(window);
     window.matchMedia = query => query === "(dynamic-range: high)" ? { matches: true } : match(query);
+    window.largeGrainMemory = { peak: 0, count: 0 };
+    addEventListener("message", event => {
+      const bytes = event.data?.value?.totalBytes;
+      if (event.origin !== location.origin || event.data?.type !== "hdr-memory-pressure" || !Number.isFinite(bytes)) return;
+      largeGrainMemory.peak = Math.max(largeGrainMemory.peak, bytes);
+      largeGrainMemory.count++;
+    });
   });
   await page.goto(process.env.HDR_FINISHER_URL);
   await page.waitForFunction(() => state.gpuPreview?.available, null, { timeout: 25000 });
@@ -78,10 +85,19 @@ async function installCapture(page) {
 }
 
 async function selectGrain(page, lane, method, useGpu) {
-  await page.evaluate(async ({ lane, method, useGpu }) => {
+  await page.evaluate(async lane => {
     if (state.currentView !== lane) await switchLane(lane);
     if (state.denoise[lane].enabled) await setDenoiseEnabled(false);
     if (state.zoomMode !== "fit") document.querySelector("#zoom-fit").click();
+  }, lane);
+  // A rendition switch can carry the previous native canvas through Fit.
+  // Let the neutral Fit transition finish before enabling the new route so
+  // the first captured draw cannot belong to the old patched viewport.
+  await page.waitForFunction(lane => state.currentView === lane && state.zoomMode === "fit"
+    && !pendingCustomZoom() && previewIdleNow() && viewerState().status === "ready"
+    && state.acceptedPresentation?.lane === lane && state.acceptedPresentation.exact,
+  lane, { timeout: 40000 });
+  return page.evaluate(async ({ lane, method, useGpu }) => {
     state.gpuPreview.enableGradeCleanGrainGpu = useGpu;
     const cleanColor = method !== "clean_grain_off";
     await commitDenoiseControl("method", cleanColor ? method : "clean_grain");
@@ -91,12 +107,15 @@ async function selectGrain(page, lane, method, useGpu) {
       await commitDenoiseControl("clean_fringes", cleanColor);
       await commitDenoiseControl("splotch_size", "small");
     }
+    const generation = window.largeGrainCapture.generation;
     await setDenoiseEnabled(true);
+    return generation;
   }, { lane, method, useGpu });
 }
 
 async function waitForFrame(page, lane, method, view, previous) {
-  await page.waitForFunction(({ lane, method, view, previous }) => {
+  try {
+    await page.waitForFunction(({ lane, method, view, previous }) => {
     const runtime = state.denoiseRuntime[lane];
     if (runtime.status === "error") throw Error(runtime.error);
     const capture = window.largeGrainCapture;
@@ -111,7 +130,19 @@ async function waitForFrame(page, lane, method, view, previous) {
       && frame.applicationGeneration === state.acceptedPresentation.generation
       && Boolean(frame.region) === (view === "110%")
       && runtime.status === "ready" && matchingMethod;
-  }, { lane, method, view, previous }, { timeout: 40000 });
+    }, { lane, method, view, previous }, { timeout: 40000 });
+  } catch (error) {
+    const stateAtTimeout = await page.evaluate(() => ({
+      lane: state.currentView, zoom: state.zoomMode, percent: state.zoomPercent, idle: previewIdleNow(),
+      heldZoom: !!pendingCustomZoom(), status: viewerState().status,
+      accepted: state.acceptedPresentation, neededEdge: requiredProcessingLongEdge(),
+      denoiseStatus: state.denoiseRuntime[state.currentView].status,
+      captured: window.largeGrainCapture.generation, captureLane: window.largeGrainCapture.frame?.lane,
+      captureRegion: window.largeGrainCapture.frame?.region,
+      captureAppGeneration: window.largeGrainCapture.frame?.applicationGeneration,
+    })).catch(() => null);
+    throw new Error(`${lane} ${method} ${view} after frame ${previous}: ${JSON.stringify(stateAtTimeout)}`, { cause: error });
+  }
 }
 
 async function saveSamples(page, scratch, stem, lane, useGpu) {
@@ -221,7 +252,7 @@ assert not failures, "Finished Grain disagreement: " + ", ".join(failures)
 }
 
 async function checkMicroFit(page) {
-  const marker = await page.evaluate(() => {
+  await page.evaluate(() => {
     const api = globalThis.HDRDiagnostics;
     const emit = api.event;
     window.largeGrainRefusals = [];
@@ -231,9 +262,8 @@ async function checkMicroFit(page) {
       }
       return emit.apply(this, arguments);
     };
-    return window.largeGrainCapture.generation;
   });
-  await selectGrain(page, "hdr", "micro_grain", true);
+  const marker = await selectGrain(page, "hdr", "micro_grain", true);
   await page.waitForFunction(marker => {
     const grain = state.gpuPreview.denoiseSourceSelector?.cache?.grain;
     return (previewIdleNow() && state.acceptedPresentation?.exact && state.zoomMode === "fit"
@@ -265,8 +295,7 @@ async function checkMicroFit(page) {
     for (const method of methods) {
       for (const useGpu of [true, false]) {
         for (const lane of lanes) {
-          let marker = await page.evaluate(() => window.largeGrainCapture.generation);
-          await selectGrain(page, lane, method, useGpu);
+          let marker = await selectGrain(page, lane, method, useGpu);
           for (const view of views) {
             if (view === "110%") {
               marker = await page.evaluate(() => {
@@ -284,6 +313,12 @@ async function checkMicroFit(page) {
     }
     await checkMicroFit(page);
     compare(scratch);
+    const memory = await page.evaluate(() => largeGrainMemory);
+    console.log(JSON.stringify({ appMemory: memory }));
+    if (process.platform === "darwin" && process.arch === "arm64") {
+      assert.ok(memory.count > 0, "No app footprint samples");
+      assert.ok(memory.peak <= 4e9, `Mac app footprint exceeds 4 GB: ${memory.peak} bytes`);
+    }
   } finally {
     try {
       await browser?.close();

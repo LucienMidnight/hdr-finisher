@@ -1680,6 +1680,56 @@ test("Fine Grain calibration matches the whole-width fit when GPU readback force
 });
 
 
+test("Clean Grain scratch growth reserves, reuses and retires all three scales", async () => {
+  const Renderer = loadPreview(async () => { throw Error("Unexpected network request"); });
+  const r = new Renderer(null);
+  const planes = [], reserves = [], released = [], retiring = [];
+  let failAt;
+  r.device = { createTexture({ size, format }) {
+    if (planes.length === failAt) throw Error("allocation failed");
+    assert.equal(format, "rgba32float");
+    const [w, h] = size;
+    const plane = { bytes: w * h * 16, destroys: 0, destroy() { this.destroys++; } };
+    planes.push(plane);
+    return plane;
+  } };
+  r.gpuAllocator = { releaseReservation: id => released.push(id) };
+  r.reserveFineGrain = (kind, { planes: bytes }) => new Promise(resolve => {
+    const id = reserves.length + 1;
+    reserves.push({ kind, bytes, grant: () => resolve(id) });
+  });
+  r.retireGpuResource = (bytes, destroy) => retiring.push({ bytes, destroy });
+  const initial = r.createSplitCleanGrainScratch(128);
+  const cache = { grain: { split: true }, adaptiveScratch: initial, byteSize: initial.byteSize };
+  r.denoiseSourceSelector = { cache };
+  const large = { splotchSize: "large" };
+  const first = r.ensureSplitCleanGrainCapacity(large, () => true);
+  const second = r.ensureSplitCleanGrainCapacity(large, () => true);
+  reserves[0].grant();
+  reserves[1].grant();
+  assert.equal(await first, true);
+  assert.equal(await second, true);
+  assert.deepEqual(released, [1, 2]);
+  assert.equal(retiring.length, 1);
+  assert.equal(reserves[0].kind, "split-clean-grain-scratch");
+  assert.equal(retiring[0].bytes, initial.byteSize);
+  assert.equal(cache.byteSize, reserves[0].bytes);
+  assert.equal(cache.byteSize, planes.slice(initial.textureCount).reduce((sum, plane) => sum + plane.bytes, 0));
+  assert.ok(planes.every(plane => plane.destroys === 0));
+  retiring[0].destroy();
+  assert.ok(planes.slice(0, initial.textureCount).every(plane => plane.destroys === 1));
+
+  const before = planes.length, scratch = cache.adaptiveScratch;
+  failAt = before + 2;
+  const failed = r.ensureSplitCleanGrainCapacity({ ...large, protectColorEdges: true }, () => true);
+  reserves[2].grant();
+  await assert.rejects(failed, /allocation failed/);
+  assert.deepEqual(released, [1, 2, 3]);
+  assert.equal(cache.adaptiveScratch, scratch);
+  assert.equal(retiring.length, 1);
+  assert.ok(planes.slice(before).every(plane => plane.destroys === 1));
+});
+
 test("Micro Grain's Bayer work limit follows the padded region and device storage limit", () => {
   const context = vm.createContext({ window: {} });
   vm.runInContext(frontendSource("micro-grain-gpu.js"), context);
@@ -1735,8 +1785,9 @@ test("Grade release reuses a pending warm calibration without replacing its live
     controls: { method: "clean_grain", amount: .6 } };
   const request = { sessionId: "photo", lane: "hdr", sourceIdentity: "source", native: 8000,
     geometrySignature: "{}", repairGeneration: 0, refresh: 0,
-    controls: { method: "clean_grain", amount: .7, grainEvenness: 1, cleanSplotches: false, cleanFringes: false } };
+    controls: { method: "clean_grain", amount: .7, luminance: .7, grainEvenness: 1, cleanSplotches: false, cleanFringes: false } };
   Object.assign(r, { sessionId: "photo", denoiseSourceSelector: selector, denoiseSelectorGeneration: 9,
+    ensureSplitCleanGrainPipelines: async () => {},
     fineGrainFits: new Map(), deliveryActivityTimer: true, reportDeliveryActivity: async () => ({ reserved: 0 }),
     recordStage() {} });
   let release, entered;
@@ -1771,8 +1822,9 @@ test("Grade warm calibration yields to delivery and will not start during a shri
   const r = new Renderer(null);
   const request = { sessionId: "photo", lane: "hdr", sourceIdentity: "source", native: 8000,
     geometrySignature: "{}", repairGeneration: 0, refresh: 0,
-    controls: { method: "clean_grain", amount: .73, grainEvenness: 1, cleanSplotches: false, cleanFringes: false } };
+    controls: { method: "clean_grain", amount: .73, luminance: .7, grainEvenness: 1, cleanSplotches: false, cleanFringes: false } };
   Object.assign(r, { sessionId: "photo", deliveryActivityTimer: true, fineGrainFits: new Map(),
+    ensureSplitCleanGrainPipelines: async () => {},
     fineGrainReductionFlights: new Map([["shrink", {}]]), reportDeliveryActivity: async () => ({ reserved: 0 }),
     denoiseSourceSelector: { selected: "resolved", cache: { grain: { gpu: true }, model: {} } } });
   assert.equal(r.warmGradeFineGrainFit(request, () => true), undefined);

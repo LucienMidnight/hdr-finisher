@@ -777,3 +777,67 @@ generated catalogue matches the updated fast-test inventory.
 An additional native Clean Grain replay matched all 1,145,952 visible
 half-float pixels with the 15 cores drawn one at a time and in six
 batches. The comparison peaked at **3.256 GB**.
+
+## Phase 4 — Split-resolution Clean Grain
+
+Variant A replaces the Clean Grain reconstruction on CPU and WebGPU. The
+four-pixel source grid is shared by native preview cores, Fit and delivery.
+CPU tile and strip joins pass byte for byte including partial edge cells.
+Magnified Grade retains the same 512 px cache cores. Larger splotch settings
+reserve their new scratch before replacing the old one. On CPU fallback,
+large Fit requests use bounded native windows and one upload fence per region
+instead of asking a 15-second request to reconstruct almost a whole RAW.
+Micro Grain and GPU budgets are unchanged.
+
+The candidate sampled calibration missed the real-image flat-grain gate,
+leaving only 31.4% of the reference brightness grain in the Canon dark
+patch. It was discarded. With the original full-frame calibration, the
+Canon and Sony brightness RMS ratios are **0.998** and **1.045**.
+Wavelength ratios are **0.996** and **1.034**. That passes the existing
+±15% RMS and ±10% wavelength limits. The fixed spots cleared **11/11**
+and **5/5**. The peak-anchored spots cleared **7/8** and **7/7**. No
+colour-repair patch introduced a negative channel or a scene-Y error
+beyond float32 roundoff.
+
+The [paired MacBook Neo measurements](../performance-table.md#december-2-2026--phase-4-split-resolution-clean-grain-macbook-neo)
+show 6.687 s for Fit enable and 5.973 s for Fit Amount release-to-exact,
+down from 7.307 and 6.653 s. The native reconstruction and reduction still
+take over four seconds. Native Amount settled in 2.533 rather than 2.692 s
+and produced 29 completed draws instead of eight over the action. The
+combined warm replay used a 24-core padded plan rather than the requested
+15-core warm plan. All three warm cases remained below 3.482 GB.
+
+On `IMG_0114.CR2`, full-size trial GPU and forced-CPU Ultra HDR JPEG Proof
+matched their respective Export bytes, including the SDR rendition. HDR
+ΔE ITP mean / p99.9 was **0.0348 / 0.0841** and SDR ΔE 2000 was
+**0.0176 / 0.0590** before encoding. Finished peaks were 948.233 and
+948.335 nits on GPU and CPU. The highest decoded peak was 931.577 nits.
+Peak whole-app footprint was 2.687 GB on GPU and 2.093 GB on CPU. Standalone
+SDR JPEG also passed the finished colour check, with a decoded GPU/CPU
+ΔE 2000 of 0.1148 / 1.7993. Standalone SDR has no Proof endpoint. The
+decoded Ultra HDR GPU/CPU HDR diagnostic was 0.8003 / 6.2398. It is outside
+its report-only target. The existing acceptance gates are unchanged.
+The separate neutral GPU delivery/Proof overage reproduced at **4.224 GB**.
+It is not a pass at 4.0 GB, and the active GPU delivery trial does not change
+the default delivery policy.
+
+Before restoring full-frame calibration, heavy zoom passed with zero blank,
+stale or lone-patch frames, at **3.066 GB**.
+Film, HSL and Detail with Clean Grain matched all **9,721,564** visible
+RGBA16F pixels in each of the three Grade tiers at 74% and 100%, at
+**3.328 GB**. An Exposure edit reused 12 Denoise tiles without recomputing
+any, and matched a fresh draw exactly. The zoom seam check found zero levels
+of difference. Direct at 4K Fit and Tiled at native Full both passed bypass.
+Show noise restored the exact Grade picture and stayed out of saved edits.
+The 50 MP `DSC00636.ARW` matrix passed all eight HDR/SDR GPU-versus-CPU
+comparisons at Fit and 110%, with colour cleanup on and off. With cleanup
+on, the worst mean was 0.01512 ΔE ITP and the worst SDR p99 was 0.56620
+ΔE 2000. The whole check peaked at **2.183 GB**. Micro Grain's unchanged
+GPU Fit path also ran successfully on that RAW.
+
+Node passed 1,804 with one skip. The complete Python run passed 5,373 with
+126 skips and one non-strict unexpected pass. After restoring full-frame
+calibration, the 88 focused Denoise, Export and Library cache tests also
+passed. The catalogue is current. The separate quick Library trial ran
+during the offline crop audit and failed its system-reserve guard, not the
+4.0 GB whole-app limit. It is not counted as a pass.

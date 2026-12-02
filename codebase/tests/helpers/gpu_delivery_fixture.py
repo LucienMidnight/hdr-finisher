@@ -54,6 +54,9 @@ else:
     result = compare_delivery(root / "gpu.jpg", root / "cpu.jpg")
     for lane, agreement in result["renderer_agreement"].items():
         result[lane] = dict(agreement, denoise_passed=agreement["passed"] and agreement["p99"] < 3)
+    if sys.argv[1] == "compare-sdr":
+        print(json.dumps(result))
+        sys.exit(0)
     result["finished_peak_nits"] = {}
     for renderer in ("gpu", "cpu"):
         folder, metadata = finished_capture(root / f"{renderer}.jpg")

@@ -583,7 +583,9 @@ fn adaptivePreparedMain(@builtin(global_invocation_id) id: vec3u) {
   let base = bitcast<vec3f>(fields.xyz);
   let delta = fromOpponent(vec3f(0.0, unpack2x16float(fields.w) * ap.strength.x));
   let storeAt = vec2i(ap.tile.xy) + p - vec2i(ap.dest.xy);
-  textureStore(outTex, storeAt, vec4f(base + delta - vec3f(dot(delta, ACES_LUMA)), 1.0));
+  let c = delta - vec3f(dot(delta,ACES_LUMA));
+  let limits = select(vec3f(1e30),base/max(-c,vec3f(1e-30)),(base >= vec3f(0.)) & (c < vec3f(0.)));
+  textureStore(outTex, storeAt, vec4f(base + c * min(1.,.999999*min(limits.x,min(limits.y,limits.z))),1.));
 }`;
 
   const CLEAN_GRAIN_SHADER_SOURCE = ADAPTIVE_DENOISE_SHADER_SOURCE + `
@@ -922,6 +924,435 @@ fn cleanPackMain(@builtin(global_invocation_id) id: vec3u) {
   textureStore(cleanPacked, at - vec2i(ap.dest.xy),
     vec4u(bitcast<vec3u>(cleanAddColour(base, fringe)), pack2x16float(splotch)));
 }`;
+
+  // Variant A uses float32 work planes and one scene-anchored 2x/4x lattice.
+  // ap.frame.xy is the input extent for passes that change resolution.
+  const SPLIT_CLEAN_GRAIN_SHADER_SOURCE = CLEAN_GRAIN_SHADER_SOURCE + `
+fn splitRead(tex: texture_2d<f32>, p: vec2i, dims: vec2i) -> vec4f {
+  return textureLoad(tex, clamp(p, vec2i(0), dims - 1), 0);
+}
+
+fn splitHere(tex: texture_2d<f32>, p: vec2i) -> vec4f {
+  return splitRead(tex, p, scratchSize());
+}
+
+fn splitSample(tex: texture_2d<f32>, p: vec2i, dims: vec2i, scale: f32) -> vec4f {
+  let f = (vec2f(p) + .5) / scale - .5;
+  let q = vec2i(floor(f));
+  let t = fract(f);
+  return mix(mix(splitRead(tex, q, dims), splitRead(tex, q + vec2i(1,0), dims), t.x),
+             mix(splitRead(tex, q + vec2i(0,1), dims), splitRead(tex, q + 1, dims), t.x), t.y);
+}
+
+fn splitAxis() -> vec2i { return select(vec2i(1,0), vec2i(0,1), ap.frame.w > .5); }
+fn splitCoarseSize() -> vec2i { return vec2i(ap.frame.xy); }
+
+@compute @workgroup_size(8, 8)
+fn splitB3Main(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let dims = scratchSize();
+  var sum = vec4f(0);
+  for (var tap = -2; tap <= 2; tap++) {
+    let q = p + splitAxis() * tap * i32(ap.frame.z);
+    let at = vec2i(cleanReflect(q.x, dims.x), cleanReflect(q.y, dims.y));
+    sum += B3[tap+2] * textureLoad(srcTex, at, 0);
+  }
+  textureStore(dstTex, p, sum);
+}
+
+@compute @workgroup_size(8, 8)
+fn splitBoxMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let r = i32(ap.frame.z);
+  var sum = vec4f(0);
+  for (var tap = -r; tap <= r; tap++) {
+    sum += splitHere(srcTex, p + splitAxis() * tap);
+  }
+  textureStore(dstTex, p, sum / f32(2*r+1));
+}
+
+// Rebase the rolling sum on global 16-pixel boundaries. Two differently
+// padded windows now execute the same adds and subtracts at an overlap.
+@compute @workgroup_size(8, 8)
+fn splitRollingBoxMain(@builtin(global_invocation_id) id: vec3u) {
+  let axis = splitAxis();
+  let phase = (scratchOrigin() % 16) * axis;
+  let start = vec2i(id.xy) * (vec2i(1) + axis * 15) - phase;
+  if (any(start >= scratchSize())) { return; }
+  let radius = i32(ap.frame.z);
+  let inv = 1. / f32(radius * 2 + 1);
+  var sum = vec4f(0);
+  for (var k = -radius; k <= radius; k++) { sum += splitHere(srcTex, start + k * axis); }
+  for (var k = 0; k < 16; k++) {
+    let p = start + k * axis;
+    if (any(p >= scratchSize())) { break; }
+    if (all(p >= vec2i(0))) { textureStore(dstTex,p,sum * inv); }
+    sum += splitHere(srcTex,p + axis * (radius + 1)) - splitHere(srcTex,p - axis * radius);
+  }
+}
+
+@compute @workgroup_size(8, 8)
+fn splitEnergyMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let r = i32(ap.frame.z);
+  var sum = vec3f(0);
+  for (var tap = -r; tap <= r; tap++) {
+    let q = p + vec2i(tap,0);
+    let v = splitHere(srcTex, q).xyz - splitHere(auxTex, q).xyz;
+    sum += v * v;
+  }
+  textureStore(dstTex, p, vec4f(sum / f32(2*r+1),0));
+}
+
+// Pool replication is applied to each input tap, not to a partial output
+// cell. That keeps physical odd edges and a clipped final strip identical.
+@compute @workgroup_size(8, 8)
+fn splitPoolMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let step = i32(ap.frame.z);
+  var sum = vec4f(0);
+  var peak = -3.402823e38;
+  for (var y = 0; y < step; y++) {
+    for (var x = 0; x < step; x++) {
+      let v = splitRead(srcTex, p * step + vec2i(x,y), splitCoarseSize());
+      sum += v;
+      peak = max(peak, v.w);
+    }
+  }
+  let mean = sum / f32(step*step);
+  textureStore(dstTex, p, vec4f(mean.xyz, select(mean.w, peak, ap.frame.w > .5)));
+}
+
+// Variant A pools corrected chroma in two stages, but pools brightness
+// directly. At a partial final cell these have different replication weights.
+@compute @workgroup_size(8, 8)
+fn splitQuarterColourMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let halfSize = (splitCoarseSize() + 1) / 2;
+  var c = vec2f(0);
+  var y = 0.;
+  for (var j = 0; j < 4; j++) {
+    for (var i = 0; i < 4; i++) {
+      y += splitRead(srcTex,p * 4 + vec2i(i,j),splitCoarseSize()).z;
+      if (i < 2 && j < 2) { c += splitRead(auxTex,p * 2 + vec2i(i,j),halfSize).xy; }
+    }
+  }
+  textureStore(dstTex,p,vec4f(c*.25,y*.0625,0.));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitGainMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let power = textureLoad(srcTex, p, 0).xyz;
+  let variance = textureLoad(auxTex, p, 0).x;
+  let s = vec3f(ap.strength.x, ap.strength.y, ap.strength.y) * ap.sigma.xyz;
+  let noise = s * s * variance;
+  let gain = max(max(power - noise, vec3f(0)) / max(power, vec3f(1e-20)), vec3f(ap.strength.w));
+  textureStore(dstTex, p, vec4f(gain, 0));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitDeltaMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let band = textureLoad(srcTex,p,0).xyz - textureLoad(auxTex,p,0).xyz;
+  var gain = textureLoad(aux2Tex,p,0).xyz;
+  var endpoint = 0.;
+  if (ap.frame.z > 0.) {
+    let mean = splitSample(aux3Tex, p, splitCoarseSize(), ap.frame.z).x;
+    let shift = clamp(mean * ap.model.w + ap.sigma.w, 0., 1.) - gain.x;
+    gain.x += max(ap.strength.x, 0.) * shift;
+    if (ap.strength.x < 0.) { endpoint = band.x * shift; }
+  }
+  var previous = vec4f(0);
+  if (ap.frame.w > .5) { previous = textureLoad(sumTex,p,0); }
+  textureStore(dstTex,p,previous + vec4f(band * (gain - 1.), endpoint));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitWaveGuideMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let v = textureLoad(srcTex,p,0);
+  let localY = textureLoad(auxTex,p,0).w;
+  // Interpolate standard deviation, not variance.
+  let sigma = splitSample(aux2Tex,p,splitCoarseSize(),4.).z;
+  let light = max(localY,0.) + 2. * sigma + 1e-7;
+  textureStore(dstTex,p,vec4f(v.yz / light, v.w, v.w));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitSqrtMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let v = textureLoad(srcTex,p,0).x;
+  textureStore(dstTex,p,vec4f(v,0.,sqrt(v),0.));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitResidualMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let d = textureLoad(srcTex,p,0) - textureLoad(auxTex,p,0);
+  let value = select(length(d.xy), abs(d.x), ap.frame.z > .5);
+  textureStore(dstTex,p,vec4f(value,0.,0.,0.));
+}
+
+// A guide carries relative chroma, scene Y, and local chroma noise.
+// Wavelet deltas have opponent luma in x and chroma in yz. The colour
+// repair has relative chroma in xy instead and never modifies scene Y.
+fn splitLift(tex: texture_2d<f32>, guide: texture_2d<f32>, p: vec2i,
+             fine: vec3f, dims: vec2i, scale: f32, colour: bool) -> vec4f {
+  let f = (vec2f(p) + .5) / scale - .5;
+  let q = vec2i(floor(f));
+  let t = fract(f);
+  var c = vec2f(0);
+  var l = vec2f(0);
+  var normal = 0.;
+  for (var y = 0; y < 2; y++) {
+    for (var x = 0; x < 2; x++) {
+      let s = q + vec2i(x,y);
+      let d = splitRead(tex,s,dims);
+      let g = splitRead(guide,s,dims);
+      let w = mix(1.-t.x,t.x,f32(x)) * mix(1.-t.y,t.y,f32(y));
+      let dy = (fine.z - g.z) / max(.005 + .16 * max(g.z,0.),1e-6);
+      let dc = (fine.xy - g.xy) / (.13 + 2.*g.w);
+      let edge = w / ((1.+dy*dy) * (1.+dot(dc,dc)));
+      l += d.xw * w;
+      c += select(d.yz,d.xy,colour) * edge;
+      normal += edge;
+    }
+  }
+  return vec4f(l.x, c / max(normal,1e-12), l.y);
+}
+
+@compute @workgroup_size(8, 8)
+fn splitLiftWaveMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy) + vec2i(ap.dest.zw);
+  let v = textureLoad(srcTex,select(p,vec2i(id.xy),ap.frame.w > .5),0);
+  let fine = textureLoad(auxTex,p,0).xyz;
+  let lifted = splitLift(aux2Tex,aux3Tex,p,fine,splitCoarseSize(),ap.frame.z,false);
+  var result = v + lifted;
+  if (ap.frame.w > .5) {
+    let rgb = textureLoad(sumTex, scratchOrigin() + vec2i(id.xy) - vec2i(ap.model.xy), 0).rgb;
+    result = vec4f(rgb + fromOpponent(result.xyz),result.w*INV_SQRT3);
+  }
+  textureStore(dstTex,vec2i(id.xy),result);
+}
+
+// Attach a quarter noise estimate to each guide. The half guide reads the
+// same quarter estimate at its half-grid centre.
+@compute @workgroup_size(8, 8)
+fn splitGuideNoiseMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let tap = splitSample(auxTex,p,splitCoarseSize(),ap.frame.z);
+  let noise = select(1.25 * tap.x, tap.w, ap.frame.w > .5);
+  let g = textureLoad(srcTex,p,0).xyz;
+  textureStore(dstTex,p,vec4f(g,max(noise,ap.model.w)));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitLumaMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  textureStore(dstTex,p,vec4f(dot(textureLoad(srcTex,p,0).rgb,ACES_LUMA),0.,0.,0.));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitNormaliseMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let rgb = textureLoad(srcTex,p,0).rgb;
+  let localY = textureLoad(auxTex,p,0).x;
+  let light = max(localY,0.) + 2.*max(1.25 * textureLoad(aux2Tex,p,0).x,1e-7);
+  textureStore(dstTex,p,vec4f(toOpponent(rgb).yz/light,dot(rgb,ACES_LUMA),light));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitRawTextureMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let v = textureLoad(srcTex,p,0).z;
+  let local = textureLoad(auxTex,p,0).z;
+  textureStore(dstTex,p,vec4f(abs(v-local),0.,0.,0.));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitRawPeakMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  var peak = -3.402823e38;
+  for (var tap = -5; tap <= 5; tap++) {
+    peak = max(peak,splitHere(srcTex,p+splitAxis()*tap).w);
+  }
+  textureStore(dstTex,p,vec4f(0.,0.,0.,peak));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitSpotGuidesMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let raw = p + vec2i(ap.dest.zw);
+  let sigma = textureLoad(sumTex,raw,0).z;
+  let localY = max(textureLoad(srcTex,raw,0).z,0.);
+  let texture = textureLoad(auxTex,raw,0).x;
+  let structure = cleanRamp(texture / max(localY + 3.*sigma,1e-6),.045,.15);
+  let hi = cleanRamp(textureLoad(aux2Tex,raw,0).w,.065,.125);
+  let dark = 1. - cleanRamp(textureLoad(aux3Tex,p,0).z,.006,.014);
+  let limit = (1. - .97*hi) * (1. - structure*cleanRamp(localY,.004,.015));
+  textureStore(dstTex,p,vec4f(limit,dark,hi,sigma));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitSampleMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  textureStore(dstTex,p,splitSample(srcTex,p,splitCoarseSize(),ap.frame.z));
+}
+
+// The same opposed-pair and dark-peak rule as Clean Grain's CPU colour
+// function, on the appropriate half- or quarter-resolution guide.
+@compute @workgroup_size(8, 8)
+fn splitPairsMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let reach = i32(ap.frame.z);
+  let d = select(4,5,reach == 7);
+  let offsets = array<vec2i,4>(vec2i(reach,0),vec2i(0,reach),vec2i(d),vec2i(-d,d));
+  let core = textureLoad(auxTex,p,0).xy;
+  var closest = 1e30;
+  var total = vec2f(0);
+  var low = vec2f(1e30);
+  var high = vec2f(-1e30);
+  for (var k = 0; k < 4; k++) {
+    let first = cleanTap(p + offsets[k]);
+    let second = cleanTap(p - offsets[k]);
+    let pair = .5*(first+second);
+    closest = min(closest,min(length(core-first),length(core-second)));
+    total += pair;
+    low = min(low,pair);
+    high = max(high,pair);
+  }
+  let surrounding = .5*(total-low-high);
+  let delta = core - surrounding;
+  let grain = textureLoad(aux2Tex,p,0).w;
+  let signal = length(delta);
+  let relative = signal/grain;
+  let pixel = textureLoad(srcTex,p,0).xy;
+  let pixelRelative = length(pixel-surrounding)/grain;
+  let isolated = cleanRamp(closest/max(signal,1e-7),.1,.65);
+  let protection = 1. - (1.-isolated)*cleanRamp(relative,5.,12.);
+  let strength = max(cleanRamp(relative,1.5,5.),cleanRamp(pixelRelative,2.5,5.)*cleanRamp(relative,.65,2.5));
+  let fine = .8*cleanRamp(pixelRelative,1.,4.);
+  let limit = textureLoad(aux3Tex,p,0).x;
+  textureStore(dstTex,p,vec4f((delta + fine*(pixel-core))*(strength*protection*limit),surrounding));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitRelativeMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let residual = textureLoad(srcTex,p,0).xy - textureLoad(auxTex,p,0).zw;
+  textureStore(dstTex,p,vec4f(length(residual)/textureLoad(aux2Tex,p,0).w,0.,0.,0.));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitRepairMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let relative = textureLoad(aux2Tex,p,0).x;
+  let guides = textureLoad(aux3Tex,p,0).xy;
+  let pair = textureLoad(auxTex,p,0);
+  let input = textureLoad(srcTex,p,0).xy;
+  var correction = pair.xy;
+  if (guides.y > 0. && relative > 1.8) {
+    var peak = 0.;
+    for (var y = -3; y <= 3; y++) {
+      for (var x = -3; x <= 3; x++) { peak = max(peak,splitHere(aux2Tex,p+vec2i(x,y)).x); }
+    }
+    let darkPeak = guides.y * cleanRamp(relative/max(peak,1e-6),.55,.95)*cleanRamp(relative,1.8,4.);
+    correction = mix(correction,(input-pair.zw)*guides.x,darkPeak);
+  }
+  if (ap.frame.w > .5 && any(correction != vec2f(0))) {
+    correction = cleanProtectEdge(p,textureLoad(sumTex,p,0).w,correction);
+  }
+  textureStore(dstTex,p,vec4f(correction,0.,0.));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitAfterSmallMain(@builtin(global_invocation_id) id: vec3u) {
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  let v = textureLoad(srcTex,p,0);
+  textureStore(dstTex,p,vec4f(v.xy-textureLoad(auxTex,p,0).xy,v.zw));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitFringeMain(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
+  let p = vec2i(ap.tile.xy) - scratchOrigin() + vec2i(id.xy);
+  let q = splitSample(auxTex,p,splitCoarseSize(),4.);
+  var correction = vec2f(0);
+  if (q.z > 0.) {
+    let light = textureLoad(srcTex,p,0).w;
+    let sharp = abs(textureLoad(aux2Tex,p,0).x - textureLoad(aux3Tex,p,0).x);
+    let w = .45*q.z*cleanRamp(sharp/max(light+2.*q.w,1e-6),.06,.24);
+    let noise = splitSample(sumTex,p,splitCoarseSize(),4.).w;
+    correction = -cleanFringe(p,w,max(noise,1e-7))*light;
+  }
+  textureStore(dstTex,vec2i(id.xy),vec4f(correction,0.,0.));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitSpotLiftMain(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
+  let p = vec2i(ap.tile.xy) - scratchOrigin() + vec2i(id.xy);
+  let v = textureLoad(srcTex,p,0);
+  let correction = -splitLift(auxTex,aux2Tex,p,v.xyz,splitCoarseSize(),ap.frame.z,true).yz*v.w;
+  var previous = vec2f(0);
+  if (ap.frame.w > .5) { previous = textureLoad(aux3Tex,vec2i(id.xy),0).xy; }
+  textureStore(dstTex,vec2i(id.xy),vec4f(previous+correction,0.,0.));
+}
+
+fn splitBound(base: vec3f, chroma: vec2f) -> vec3f {
+  let d = fromOpponent(vec3f(0.,chroma));
+  let correction = d - vec3f(dot(d,ACES_LUMA));
+  let limits = select(vec3f(1e30),base/max(-correction,vec3f(1e-30)),
+      (base >= vec3f(0.)) & (correction < vec3f(0.)));
+  return base + correction * min(1.,.999999*min(limits.x,min(limits.y,limits.z)));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitOutputMain(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
+  let at = vec2i(ap.tile.xy) + vec2i(id.xy);
+  let v = textureLoad(srcTex,at-scratchOrigin(),0);
+  var rgb = v.rgb;
+  if (ap.frame.z > .5) { rgb = splitBound(rgb,textureLoad(auxTex,vec2i(id.xy),0).xy
+      + ap.strength.x*textureLoad(aux2Tex,vec2i(id.xy),0).xy); }
+  textureStore(outTex,at-vec2i(ap.dest.xy),vec4f(rgb,select(1.,v.w,ap.frame.w > .5)));
+}
+
+@compute @workgroup_size(8, 8)
+fn splitPackMain(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
+  let at = vec2i(ap.tile.xy) + vec2i(id.xy);
+  let raw = textureLoad(srcTex,at-scratchOrigin(),0).rgb;
+  let fringe = textureLoad(auxTex,vec2i(id.xy),0).xy;
+  let base = splitBound(raw,fringe);
+  let end = splitBound(raw,fringe+textureLoad(aux2Tex,vec2i(id.xy),0).xy);
+  textureStore(cleanPacked,at-vec2i(ap.dest.xy),
+    vec4u(bitcast<vec3u>(base),pack2x16float(toOpponent(end-base).yz)));
+}
+`;
 
   const MICRO_GRAIN_SHADER_SOURCE = CLEAN_GRAIN_SHADER_SOURCE + `
 @compute @workgroup_size(8, 8)
@@ -4225,7 +4656,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
     PEAK_REDUCTION_SHADER_SOURCE,
     SCALED_FILM_PEAK_REDUCTION_SHADER_SOURCE,
     ADAPTIVE_DENOISE_SHADER_SOURCE,
-    GRAIN_DENOISE_SHADER_SOURCE, GRAIN_DENOISE_BANDS, GRAIN_DENOISE_RADIUS, GRAIN_FIT_BLOCK, GRAIN_RESIZE_SHADER_SOURCE,
+    GRAIN_DENOISE_SHADER_SOURCE, SPLIT_CLEAN_GRAIN_SHADER_SOURCE, GRAIN_DENOISE_BANDS, GRAIN_DENOISE_RADIUS, GRAIN_FIT_BLOCK, GRAIN_RESIZE_SHADER_SOURCE,
     CLEAN_GRAIN_SHADER_SOURCE, CLEAN_GRAIN_RESIZE_SHADER_SOURCE,
     MICRO_GRAIN_SHADER_SOURCE,
     SHADER_SOURCE, LENS_KERNEL_SIZE,

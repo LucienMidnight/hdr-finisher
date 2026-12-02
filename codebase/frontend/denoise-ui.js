@@ -576,9 +576,7 @@ async function recalculateDenoiseForView(lane, options) {
   const { color_splotches, ...preparationControls } = settings.controls;
   const nativePreparation = preparationControls.amount
     && (preparationControls.luminance || preparationControls.color_noise)
-    && preparationControls.method === "clean_grain"
-    && (preparationControls.clean_splotches !== false || preparationControls.clean_fringes !== false
-      || preparationControls.grain_evenness !== 0);
+    && preparationControls.method === "clean_grain";
   const key = JSON.stringify([
     sessionId, lane, nativePreparation ? "native" : longEdge, geometrySignature(),
     pixels, state.repairSourceGeneration || 0, settings.analysis, refresh,
@@ -876,12 +874,9 @@ async function commitDenoiseControl(key, value) {
     }
     return;
   }
-  const usesStandard = settings.controls.method === "clean_grain"
-    && settings.controls.clean_splotches === false && settings.controls.clean_fringes === false
-    && settings.controls.grain_evenness === 0;
   const needsGrainFit = key === "grain_evenness" && settings.controls.grain_evenness > 0
     && state.gpuPreview?.denoiseSourceSelector?.cache?.grain?.fit === null;
-  if (!usesStandard && !needsGrainFit && runtime.status === "ready" && liveGrainControl(key, lane) && liveGradeGrainSelected(lane)) {
+  if (!needsGrainFit && runtime.status === "ready" && liveGrainControl(key, lane) && liveGradeGrainSelected(lane)) {
     const generation = runtime.generation;
     const saved = await persistDenoiseSettings().catch(() => false);
     if (state.session?.session_id !== sessionId || state.denoiseRuntime[lane] !== runtime
@@ -1046,6 +1041,17 @@ async function runLiveDenoise({ lane, sessionId, generation, controls, wholeFram
     && state.gpuPreview?.denoiseSourceSelector?.cache?.grain?.fit === null) return;
   if (liveGrainControl && lane === state.currentView && liveGradeGrainSelected(lane)
     && (viewport || wholeFrame || controls.method === "clean_grain" || controls.method === "micro_grain")) {
+    if (liveGrainControl === "splotch_size" && controls.method === "clean_grain") {
+      try {
+        if (!await state.gpuPreview.ensureSplitCleanGrainCapacity(controls, isCurrent)) return;
+      } catch (error) {
+        if (!isCurrent()) return;
+        // A failed admission belongs to the normal Grain retry/fallback
+        // route, not to the slider's provisional render.
+        if (!provisional) await recalculateDenoise(lane, { force: true, operation: "release_grain_control" });
+        return;
+      }
+    }
     state.gpuPreview.setDenoiseControls(controls);
     invalidatePreview(lane, { markDirty: false });
     const exactBlend = liveGrainControl === "color_splotches" && state.gpuPreview.hasReducedCleanGrain();

@@ -77,7 +77,8 @@ function halfToFloat(bits) {
     "Clean Grain should start at Small with no Dark Specks control.");
     assert(await page.evaluate(() => !document.getElementById("denoise-legacy-method-row")),
       "The removed wavelet presets are still in the panel.");
-    // With its extra passes disabled, Clean Grain uses the base wavelet filter.
+    // With optional corrections disabled, Clean Grain still uses the same
+    // native split wavelet as the full recipe.
     await page.evaluate(async () => {
       await commitDenoiseControl("grain_evenness", 0);
       await commitDenoiseControl("clean_splotches", false);
@@ -126,7 +127,11 @@ function halfToFloat(bits) {
       // the first Clean Grain region is still uploading. Let that draw
       // finish and read the same prepared controls after it settles.
       for (let attempt = 0; attempt < 5; attempt++) {
-        if (await renderer.resolveDenoiseProxy(selector.controls, { source: original })) break;
+        try {
+          if (await renderer.resolveDenoiseProxy(selector.controls, { source: original })) break;
+        } catch (error) {
+          if (error.name !== "AbortError" || attempt === 4 || renderer.denoiseSourceSelector !== selector) throw error;
+        }
         await new Promise(resolve => requestAnimationFrame(resolve));
       }
       const region = await renderer.readDenoiseResolvedRegion(original.width, original.height, 0, 0);
@@ -242,8 +247,7 @@ downsample_image(result, ${Math.max(context.width, context.height)}).astype(np.f
       assert(fraction < 1e-4 && worst < 8,
         `The GPU adaptive denoise disagrees with the Python reference beyond half-float precision.`);
     }
-    assert(!context.preparation, "The wavelet-only case should skip Grain preparation.");
-    compare("Wavelet-only Clean Grain", context, gpuPixels);
+    assert(context.preparation, "Wavelet-only Clean Grain should prepare the native split bands.");
 
     const waitReady = () => page.waitForFunction(() => {
       const runtime = state.denoiseRuntime[state.currentView];
@@ -299,6 +303,8 @@ for lane, pair in (("sdr", [_hdr_to_sdr_display(rgb) for rgb in (fit, actual)]),
         `${method} replaced the native preparation on return to Fit.`);
     }
 
+    await compareZoom("Wavelet-only Clean Grain", context, gpuPixels);
+
     const fineStart = performance.now();
     await change("denoise-evenness", 1, false);
     await change("denoise-evenness", 1);
@@ -320,7 +326,7 @@ for lane, pair in (("sdr", [_hdr_to_sdr_display(rgb) for rgb in (fit, actual)]),
     await change("denoise-splotches", 0, false);
     await page.waitForFunction(() => {
       const controls = state.gpuPreview.denoiseSourceSelector?.controls;
-      return controls?.colorSplotches === 0;
+      return controls?.colorSplotches === 0 && previewIdleNow();
     }, null, { timeout: 30000 });
     const off = nextPixels(await readResult());
     console.log("Clean Grain blend preview and readback ms", Math.round(performance.now() - dragStart));

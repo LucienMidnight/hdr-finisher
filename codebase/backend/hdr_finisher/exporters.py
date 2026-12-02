@@ -190,10 +190,7 @@ def _delivery_source_filter(session, kind, adjustments, *, authored, render_grai
     if lane.controls.method == "micro_grain":
         return (lambda image, authored: image) if authored else None
     controls = denoise_adaptive.AdaptiveControls(**lane.controls.model_dump())
-    experimental = controls.method == "clean_grain" and (
-        controls.grain_evenness or controls.clean_fringes or (controls.clean_splotches and controls.color_splotches)
-    )
-    if not authored and not experimental:
+    if not authored and controls.method != "clean_grain":
         return None
 
     def resolve(image, authored):
@@ -329,7 +326,8 @@ def _render_branch_pixels(
     # AVIF's prepared source is only for CPU rendering. Its GPU admission
     # still uses the same graph and checks as before.
     avif = settings.format == "avif_gain_map"
-    avif_denoise = avif and denoise_settings_for_export(session, kind) is not None
+    avif_lane = denoise_settings_for_export(session, kind) if avif else None
+    avif_denoise = avif_lane is not None
     gpu_prepared_denoise = not avif and denoise_source is not None
     gpu_bounded = bounded and not avif_denoise and not (
         gpu_prepared_denoise and settings.format in {"jpegxl_hdr", "sdr_jpegxl"})
@@ -416,7 +414,11 @@ def _render_branch_pixels(
         if kind.value in settings.editing_measurements:
             peak = report.scope_peak_value
             if kind == PreviewKind.HDR:
-                peak *= .18 / color_context.hdr_reference_white_nits
+                if measure_delivery and avif_lane.controls.method == "clean_grain":
+                    # Match the full-frame AVIF Clean Grain metadata order.
+                    peak = peak * .18 / color_context.hdr_reference_white_nits
+                else:
+                    peak *= .18 / color_context.hdr_reference_white_nits
             measurement = {"peak": report.linear_sdr_peak if measure_delivery and kind == PreviewKind.SDR else peak}
             if measure_delivery:
                 if report.delivery_anchor is not None:

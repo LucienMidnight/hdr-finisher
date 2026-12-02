@@ -82,6 +82,16 @@ def retired_denoise_thumbnail_suffix(document):
     return ""
 
 
+def finished_clean_grain_suffix(document, lane):
+    """Invalidate finished Clean Grain pixels without redeveloping the RAW."""
+    controls = _saved_setting(document, "denoise", lane, "controls") or {}
+    if (not _saved_setting(document, "denoise", lane, "enabled") or not isinstance(controls, dict)
+            or controls.get("method") not in (None, "standard", "clean_grain") or not controls.get("amount", 1)
+            or not (controls.get("luminance", 1) or controls.get("color_noise", 1))):
+        return ""
+    return ":clean-grain-split-v1"
+
+
 def finished_micro_grain_suffix(path, document, lane):
     """A finished Library picture can contain the exact Micro Grain frame from Grade."""
     from .loader import BAYER_NOISE_FIT_CACHE_SUFFIX
@@ -702,7 +712,7 @@ def fallback_picture(root, path, document, edge, cancelled=None, progress=None):
         if settings.enabled and controls.method == "micro_grain":
             settings.controls = controls.model_copy(update={
                 # Without Bayer samples, retain Fine Grain's wavelet-only approximation.
-                "method": "clean_grain", "grain_evenness": 0., "clean_splotches": False, "clean_fringes": False,
+                "method": "standard", "grain_evenness": 0., "clean_splotches": False, "clean_fringes": False,
                 "amount": .75, "luminance": .4 * controls.micro_luminance,
                 "color_noise": .8 * controls.micro_color, "detail_recovery": controls.micro_detail,
             })

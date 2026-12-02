@@ -327,6 +327,60 @@ test('prepared native Grain uploads at most two cores per fence and can reuse pa
   assert.equal(gpu.preparedGrainUploadBytes, 0);
 });
 
+test('CPU Clean Grain Fit bounds the native work per request and drains each upload', async () => {
+  const source = { width: 1300, height: 870 };
+  const grain = { token: 'cpu-fit', url: '/grain', width: 8660, height: 5784 };
+  const region = { x: 119, y: 17, width: 1000, height: 191 };
+  const covered = new Uint8Array(region.width * region.height);
+  let staging = 0, fences = 0;
+  const gpu = renderer(async url => {
+    const q = new URL(url, 'https://test.invalid').searchParams;
+    const [x, y, w, h] = ['x', 'y', 'width', 'height'].map(key => Number(q.get(key)));
+    assert.equal(Number(q.get('frame_width')), source.width);
+    assert.equal(Number(q.get('frame_height')), source.height);
+    assert.ok(w * grain.width / source.width <= 4096);
+    assert.ok(h * grain.height / source.height <= 384);
+    assert.equal(gpu.preparedGrainUploadBytes, w * h * 32);
+    assert.equal(staging, w * h * 32);
+    const bytes = new Uint8Array(w * h * 16);
+    bytes[0] = x - region.x > 0 ? 1 : 0;
+    bytes[1] = y - region.y;
+    return new Response(bytes);
+  });
+  gpu.gpuAllocator = { deferRetirement(bytes) {
+    assert.equal(staging, 0);
+    staging = bytes;
+    return () => { staging -= bytes; };
+  } };
+  const writes = [];
+  gpu.device = {
+    createTexture: () => ({}),
+    queue: {
+      writeTexture: ({ origin: { x, y } }, body, layout, { width, height }) => {
+        const tag = new Uint8Array(body, 0, 2);
+        assert.equal(tag[0], Number(x > 0));
+        assert.equal(tag[1], y);
+        assert.equal(layout.bytesPerRow, width * 16);
+        for (let row = y; row < y + height; row++) {
+          for (let col = x; col < x + width; col++) covered[row * region.width + col]++;
+        }
+        writes.push({ x, y, width, height });
+      },
+      onSubmittedWorkDone: async () => {
+        fences++;
+        assert.equal(fences, writes.length);
+        assert.ok(staging > 0);
+      },
+    },
+  };
+  gpu.canRetainDenoiseTile = () => false;
+  await gpu.preparedGrainTile(grain, region, source);
+  assert.ok(writes.some(v => v.x > 0) && writes.some(v => v.y > 0));
+  assert.ok(covered.every(count => count === 1));
+  assert.equal(gpu.preparedGrainUploadBytes, 0);
+  assert.equal(staging, 0);
+});
+
 test('a settled calibration retry refreshes stale shared-memory headroom without retrying permanent failures', async () => {
   const gpu = renderer(null, { HDRGrainRoute });
   gpu.available = true;

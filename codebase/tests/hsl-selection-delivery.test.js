@@ -7,12 +7,12 @@ async function exercise(args,{badLocal=false}={}){
  let forced=false,lastTag;
  const bytes=Buffer.from('same Proof and export');
  const page={
-  on(){},goto:async()=>{},waitForFunction:async()=>{},
+  on(){},addInitScript:async()=>{},goto:async()=>{},waitForFunction:async()=>{},
   locator:()=>({click:async()=>{}}),
   evaluate:async(fn,arg)=>{
    if(typeof arg==='string')return {session_id:'session'};
-   if(arg){configurations.push(arg);return;}
-   return {grant:'grant'};
+   if(arg && typeof arg==='object'){configurations.push(arg);return;}
+   return fn(arg);
   },
   request:{
    post:async(url,{data})=>{
@@ -33,6 +33,7 @@ async function exercise(args,{badLocal=false}={}){
  };
  const fakeProcess={argv:['node','driver',...args],env:{},exitCode:0};
  const context={Buffer,URL,console:{log(){},error(){}},process:fakeProcess,__dirname:__dirname,
+  deliveryFootprint:[],window:{hdrFinisherDesktop:{chooseExportPath:async()=>({grant:'grant'})}},
   global:{HDRFinisherElectronTestHarness:{selectExportPath:async()=>{}}},
   require:name=>{
    if(name==='playwright')return {chromium:{launch:async()=>({newPage:async()=>page,close:async()=>{}})}};

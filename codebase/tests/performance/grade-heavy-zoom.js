@@ -126,6 +126,15 @@ async function drag(page, seconds = 3) {
     const photo = path.join(folder, path.basename(input));
     try { fs.linkSync(input, photo); } catch { fs.copyFileSync(input, photo); }  // exFAT has no links
     page.on('pageerror', error => report.errors.push(error.message));
+    await page.addInitScript(() => {
+      window.heavyMemory = { peak: 0, count: 0 };
+      window.addEventListener('message', event => {
+        const bytes = event.data?.value?.totalBytes;
+        if (event.origin !== location.origin || event.data?.type !== 'hdr-memory-pressure' || !Number.isFinite(bytes)) return;
+        heavyMemory.peak = Math.max(heavyMemory.peak, bytes);
+        heavyMemory.count++;
+      });
+    });
     await page.goto(process.env.HDR_FINISHER_URL, { waitUntil: 'networkidle' });
     await page.evaluate(() => { state.appPreferences.gradeAutosave = false; });
     await page.evaluate(async photo => {
@@ -172,9 +181,15 @@ async function drag(page, seconds = 3) {
     }
     for (const zoom of zooms) await row(`step ${zoom}`, await zoomTo(page, zoom));
     await row('last drag', await drag(page));
-    const problems = report.rows.filter(entry => entry.lone || entry.blank || entry.failure || entry.memory.unavailable || entry.picturesPerSecond === 0);
+    report.memory = await page.evaluate(() => heavyMemory);
+    console.log(JSON.stringify({ appMemory: report.memory }));
+    if (process.platform === 'darwin' && process.arch === 'arm64') {
+      assert.ok(report.memory.count > 0, 'No app footprint samples');
+      assert.ok(report.memory.peak <= 4e9, `Mac app footprint exceeds 4 GB: ${report.memory.peak} bytes`);
+    }
+    const problems = report.rows.filter(entry => entry.lone || entry.blank || entry.stale || entry.failure || entry.memory.unavailable || entry.picturesPerSecond === 0);
     assert.deepEqual(report.errors, []);
-    assert.deepEqual(problems.map(entry => [entry.action, entry.lone, entry.blank, entry.failure, entry.memory.unavailable, entry.picturesPerSecond]), []);
+    assert.deepEqual(problems.map(entry => [entry.action, entry.lone, entry.blank, entry.stale, entry.failure, entry.memory.unavailable, entry.picturesPerSecond]), []);
   } finally {
     fs.writeFileSync(output, JSON.stringify(report, null, 1));
     await browser.close();

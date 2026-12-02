@@ -1,4 +1,20 @@
 ### December 2 - Exact Clean Grain slider work in Grade
+### December 2 - Split-resolution Clean Grain
+
+Clean Grain keeps the two finest brightness bands and edge-fringe cleanup at
+native resolution. It uses half-resolution work for the next band and Small
+spots, and quarter-resolution work for the coarsest bands and Large spots.
+It lifts the colour correction back with the surrounding brightness and
+colour as guides. Spot and fringe correction preserve scene brightness and
+never turn a non-negative channel negative. Fine Grain · Experimental
+keeps its Bayer recipe.
+
+The controls and saved grades are unchanged. Existing Clean Grain pictures
+can look different. Library rebuilds the affected finished pictures without
+rebuilding the RAW. Fit still reduces a full native Clean Grain result, so it
+does not trade away the grade at the smaller view. CPU tiles and delivery
+strips use the same four-pixel grid as WebGPU.
+[MacBook Neo verification](../../technical/audits/2026-12-02-mac-interactivity-audit.md#phase-4--split-resolution-clean-grain)
 
 When the visible native view fits the existing budget, Color Splotches
 uses the same packed reconstruction through a drag and returns to
