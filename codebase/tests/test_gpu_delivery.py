@@ -10,6 +10,12 @@ from hdr_finisher import app_memory, gpu_delivery, delivery
 from hdr_finisher.models import AdjustmentState, DenoiseDocumentSettings, ExportSettings, OutputFinishingSettings
 
 
+@pytest.fixture(autouse=True)
+def legacy_host_by_default(monkeypatch):
+    # The full-frame broker protocol tests should not depend on host hardware.
+    monkeypatch.setattr(app_memory, "unified_memory", lambda: False)
+
+
 @pytest.mark.parametrize("worker_ready_at_first_request", [True, False])
 @pytest.mark.parametrize("mode", ["native", "grain", "resized"])
 def test_paired_handoff_reuses_compatible_versions_and_proof_owner(tmp_path, monkeypatch, worker_ready_at_first_request, mode):
@@ -224,22 +230,50 @@ def test_streamed_delivery_default_selection(monkeypatch, format, method, size, 
     assert gpu_delivery.streamed_delivery_enabled(frame, settings, frame.adjustments) is expected
 
 
+@pytest.mark.parametrize("ram,dimensions,active_lane,expected", [
+    (8, (5202, 3464), None, True),
+    (8, (3464, 5202), None, True),
+    (8, (3465, 5202), None, False),
+    (8, (3464, 5202), "hdr", False),
+    (8, (3464, 5202), "sdr", False),
+    (16, (3464, 5202), None, False),
+])
+def test_denoise_off_ultrahdr_streams_on_the_minimum_unified_host(
+    monkeypatch, ram, dimensions, active_lane, expected,
+):
+    monkeypatch.delenv(gpu_delivery.STREAMED_TRIAL_ENV, raising=False)
+    monkeypatch.setattr(app_memory, "unified_memory", lambda: True)
+    monkeypatch.setattr(app_memory, "machine_memory", lambda: ram * 1024**3)
+    frame = _frame()
+    frame.image = np.broadcast_to(np.float32(.18), (*dimensions, 3))
+    if active_lane:
+        getattr(frame.denoise, active_lane).enabled = True
+    assert gpu_delivery.streamed_delivery_enabled(
+        frame, ExportSettings(format="jpeg_ultrahdr"), frame.adjustments,
+    ) is expected
+
+
 @pytest.mark.parametrize("same_process", [True, False])
 @pytest.mark.parametrize("format,lanes", [("jpeg_ultrahdr", ("hdr", "sdr")), ("sdr_jpeg", ("sdr",))])
 def test_streamed_delivery_returns_encoder_rgb_without_shared_arrays(tmp_path, monkeypatch, same_process, format, lanes):
-    from hdr_finisher import config
+    from hdr_finisher import config, exporters
     from hdr_finisher.hdr_ceiling import channel_nits, delivery_ceiling_nits
 
     app = _broker(tmp_path, monkeypatch)
     monkeypatch.setattr(config, "APP_DATA_DIR", tmp_path)
-    if format == "jpeg_ultrahdr":
-        monkeypatch.setenv(gpu_delivery.STREAMED_TRIAL_ENV, "1")
-    else:
-        monkeypatch.delenv(gpu_delivery.STREAMED_TRIAL_ENV, raising=False)
+    monkeypatch.delenv(gpu_delivery.STREAMED_TRIAL_ENV, raising=False)
+    monkeypatch.setattr(app_memory, "unified_memory", lambda: True)
+    monkeypatch.setattr(app_memory, "machine_memory", lambda: app_memory.NEO_RAM)
     monkeypatch.setenv("HDR_FINISHER_DESKTOP_SECRET", "delivery-test-secret")
     if not same_process:
         monkeypatch.setattr(gpu_delivery, "_router_pid", None)
     monkeypatch.setattr(app_memory, "snapshot", lambda: {"totalBytes": 0, "reservedBytes": 0})
+    reservations = []
+    def admit(identity, size, *, release=False):
+        if not release:
+            reservations.append((identity, size))
+        return {"granted": True}
+    monkeypatch.setattr(app_memory, "admit", admit)
     monkeypatch.setattr(gpu_delivery.DeliveryMemory, "allocate", lambda *args: pytest.fail("Allocated shared pixels"))
     frame = _frame()
     if format == "sdr_jpeg":
@@ -259,7 +293,26 @@ def test_streamed_delivery_returns_encoder_rgb_without_shared_arrays(tmp_path, m
         assert {"file_sources", "memory"}.isdisjoint(job)
         assert (gpu_delivery.session(job["id"]).image is frame.image) == same_process
         np.testing.assert_array_equal(gpu_delivery.session(job["id"]).image, frame.image)
+        file_upload = format == "jpeg_ultrahdr"
+        assert job["row_file_upload"] == file_upload
+        assert client.post(f"/api/delivery/gpu/{job['id']}/reserve",
+                           json={"bytes": job["budget"]}).status_code == 200
+        assert reservations == [(job["id"], job["budget"] + gpu_delivery.STREAMED_HOST_BYTES
+                                 + (4 * 6 * 16 * len(lanes) if file_upload else 0))]
         for lane in lanes:
+            pixels = hdr_pixels if lane == "hdr" else input_pixels
+            bad_strip = pixels[:2].copy()
+            bad_strip[0, 0, 1] = np.nan
+            if file_upload:
+                path = f"/api/delivery/gpu/{job['id']}/pixels/{lane}"
+                def upload(row, strip):
+                    return client.post(path, params={"row": row, "rows": len(strip)}, content=strip.tobytes())
+                assert upload(2, pixels[2:]).status_code == 400
+                assert upload(0, bad_strip).status_code == 400
+                assert client.post(path, params={"row": 0, "rows": 2}, content=b"short").status_code == 400
+                for row in (0, 2):
+                    assert upload(row, pixels[row:row + 2]).status_code == 204
+                continue
             path = f"/api/delivery/gpu/{job['id']}/rows/{lane}"
             headers = {"x-hdr-finisher-token": "delivery-test-secret"}
             with pytest.raises(WebSocketDisconnect), client.websocket_connect(path):
@@ -267,9 +320,6 @@ def test_streamed_delivery_returns_encoder_rgb_without_shared_arrays(tmp_path, m
             with pytest.raises(WebSocketDisconnect), client.websocket_connect(path,
                     headers={**headers, "origin": "http://outside.invalid"}):
                 pytest.fail("Accepted a cross-origin stream")
-            pixels = hdr_pixels if lane == "hdr" else input_pixels
-            bad_strip = pixels[:2].copy()
-            bad_strip[0, 0, 1] = np.nan
             for row, strip in ((2, pixels[2:]), (0, bad_strip)):
                 with client.websocket_connect(path, headers=headers) as socket:
                     socket.send_bytes(row.to_bytes(4, "little") + strip.tobytes())
@@ -291,6 +341,17 @@ def test_streamed_delivery_returns_encoder_rgb_without_shared_arrays(tmp_path, m
                 np.testing.assert_array_equal(pair[lane].reshape(-1, 3)[1:], input_pixels[..., :3].reshape(-1, 3)[1:])
             else:
                 np.testing.assert_array_equal(pair[lane], input_pixels[..., :3])
+        if file_upload:
+            duplicate = tmp_path / "second-sdr-copy.rgb"
+            encoder_frame = exporters._render_branch_to_file(duplicate, lambda _: pair["sdr"])
+            assert not duplicate.exists()
+            frame._delivery_cache = None
+            del pair, pending
+            output = encoder_frame.path
+            with encoder_frame.map("r") as mapped:
+                np.testing.assert_array_equal(mapped, input_pixels[..., :3])
+            del encoder_frame
+            assert not output.exists()
 
 
 def test_raw_reservation_yields_without_releasing_live_memory(tmp_path, monkeypatch):

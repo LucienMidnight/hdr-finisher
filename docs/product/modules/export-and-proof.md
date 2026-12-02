@@ -1,3 +1,19 @@
+## December 3 — Bounded Ultra HDR JPEG on minimum unified memory
+
+With Denoise off, native-size Ultra HDR JPEG Export and Proof on the
+8 GiB unified-memory profile now hand finished GPU pixels to the encoder
+in bounded row bands, up to the verified 18.02 MP source size. The GPU
+keeps the half-float capture and reuses a shared source between lanes.
+Python validates each band, writes finished RGB to a job-owned file and
+lends that file to the encoder without a second spill. Admission counts
+the full HTTP payload because Electron can retain it beyond a band's
+acknowledgement. This applies with no geometry transform, resize, output
+sharpening, frame or watermark.
+The Clean Grain routes, Grade caches, output settings, CPU fallback and
+memory budgets are unchanged.
+
+[MacBook Neo measurements](../../technical/performance-table.md#december-3-2026--bounded-neutral-gpu-export-and-proof-macbook-neo)
+
 ## December 1 — Protecting output filenames
 
 A single export without overwrite permission cannot replace a file that

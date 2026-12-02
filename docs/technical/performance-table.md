@@ -1,3 +1,53 @@
+## December 3, 2026 — Bounded neutral GPU Export and Proof (MacBook Neo)
+
+Compared `b2500539` with the bounded handoff, then replayed with the final
+admission estimate. A18 Pro MacBook Neo, 8 GiB, 1408 × 794 points, fresh
+Electron profiles and the shared GPU lock. Original-size 3464 × 5202
+`IMG_0114.CR2`, Ultra HDR JPEG
+Q95, 4:4:4, full Q95 gain map, no Denoise or output sharpening, 1,000-nit
+target. The separate process-tree census sampled physical footprint about
+every 150–200 ms. Neither the 4.0 GB app ceiling nor the 2 GiB GPU budget
+changed.
+
+| Action | Before → bounded handoff | Peak physical footprint |
+| --- | ---: | ---: |
+| Neutral GPU Export, request to saved file | 6.986 → 7.872 s | 3.589 → 2.823 GB |
+| Neutral GPU full-size Proof, Export immediately before it | 7.916 → 9.086 s, including the artifact fetch | 4.214 → 3.350 GB |
+| Neutral forced-CPU Export / full-size Proof | 9.547 / 9.975 → 10.331 / 10.681 s | 3.318 → 2.602 GB across both |
+
+At the old Proof peak, Electron main held 1.105 GB, the hidden delivery
+renderer 0.983 GB, the GPU process 0.961 GB, and Python's main backend
+0.768 GB. Grade's renderer held 0.187 GB. The peak was during the second
+whole-frame GPU handoff. With bounded readback and direct RGB scratch writes,
+the new peak occurs during native encoding, after the big GPU allocations
+have retired. The ordinary in-app meter read 4.109 → 3.350 GB. Earlier
+neutral replays reached 4.224–4.337 GB. These are individual timings, not a
+new speed baseline.
+
+The final admission check also reserves a full job's HTTP transfer bytes
+because Electron can retain acknowledged bands. The follow-up Proof
+reached 3.399 GB in the independent census and 3.390 GB in the app meter.
+The GPU exported in 7.449 s versus 10.166 s forced CPU in that replay.
+
+Full delivery verification on the same Mac measured the request-to-file
+Export time, with peak memory sampled across Export and Proof. Each HDR
+Proof was byte-identical to its own Export.
+
+| Grade | GPU / CPU Export (s) | Peak GPU / CPU app footprint (GB) |
+| --- | ---: | ---: |
+| Neutral, three final replays | 7.421–7.740 / 9.859–10.182 | 3.390 / 3.296 |
+| Global HSL | 10.930 / 50.624 | 2.760 / 2.736 |
+| Local hue mask | 11.269 / 31.737 | 3.355 / 3.337 |
+| Global and Local Detail | 12.311 / 24.875 | 3.287 / 2.293 |
+| Large Clean Grain, Ultra HDR JPEG trial | 17.027 / 31.221 | 2.685 / 2.087 |
+| Large Clean Grain, standalone SDR JPEG trial (no Proof) | 5.990 / 23.618 | 1.886 / 2.025 |
+
+On the same Neo, the heavy Grade zoom and drag driver on `DSC00264.ARW`
+peaked at 3.536 GB. First sharp frames at 30/45/60/80/100% took
+163/314/176/1,775/187 ms. There were no blank, stale or lone-patch
+frames. Film spatial parity on that RAW peaked at 3.745 GB with zero
+differing bytes across 9,721,564 visible pixels in each Grade tier.
+
 ## December 3, 2026 — Track 2 Clean Grain GPU fusion and wide Fit (MacBook Neo)
 
 Paired `cfcc4163` → the commit containing this note on the A18 Pro

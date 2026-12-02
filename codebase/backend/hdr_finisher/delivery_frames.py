@@ -119,6 +119,12 @@ class DeliveryFrame:
         frame = cls.grade_source_frame(pixels)
         return None if frame is None else replace(frame, _owner=pixels)
 
+    @classmethod
+    def borrow_finished(cls, pixels):
+        """Let an encoder read the GPU's finished file without spilling it again."""
+        frame = getattr(pixels, "_delivery_frame", None)
+        return None if frame is None else replace(frame, _owner=pixels)
+
     def _open_map(self, mode):
         return np.memmap(self.path, mode=mode, shape=self.shape, dtype=self.dtype)
 

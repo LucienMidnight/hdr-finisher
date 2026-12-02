@@ -102,7 +102,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/hsl-preview-pacing.test.js | Global HSL exact drag frames finish across newer slider inputs, only while enabled | 4 | 0.1416 | unknown |  |
 | tests/hsl-prototype.test.js | picker unions separated colors, subtracts, wraps red and rejects neutral samples | 9 | 0.0091 | unknown |  |
 | tests/hsl-resource-lifetime.test.js | HSL parameter buffers survive encoding and are destroyed with retired submission resources | 7 | 0.0017 | 0.0618 |  |
-| tests/hsl-selection-delivery.test.js | combined HSL mode delivers neutral once and checks both isolated edits in full | 4 | 0.2202 | unknown |  |
+| tests/hsl-selection-delivery.test.js | combined HSL mode delivers neutral once and checks both isolated edits in full | 5 | 0.2202 | unknown |  |
 | tests/hsl-viewport.test.js | 2x selection requests the clipped viewport and places its cropped overlay in full-photo coordinates | 2 | 0.0547 | unknown |  |
 | tests/interpretation-ownership.test.js | late interpretation success cannot reinstall a replaced photo | 4 | 0.0061 | unknown |  |
 | tests/latest-work-queue.test.js | rapid submits collapse to one in-flight run plus the latest pending | 5 | 0.0022 | unknown |  |
@@ -297,7 +297,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_geometry_audit.py | Checks geometry audit behavior and regression contracts. | 94 | 1.2214 | unknown |  |
 | tests/test_geometry_region.py | Phase 3: post-geometry region extraction must equal the full-frame path. | 51 | 0.3074 | unknown |  |
 | tests/test_geometry_roll_cache.py | Resampled source tiles are cut from the source, not from a rebuilt frame. | 9 | 0.5065 | unknown |  |
-| tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 40 | 11.1933 | unknown |  |
+| tests/test_gpu_delivery.py | Fast broker checks; the Electron driver checks real decoded GPU pixels. | 46 | 11.1933 | unknown |  |
 | tests/test_gpu_mask_bitmap_verdict.py | Checks gpu mask bitmap verdict behavior and regression contracts. | 2 | 0.066 | unknown |  |
 | tests/test_graceful_grades.py | Result checks for damaged and future saved grades. All files are disposable. | 46 | 3.3949 | unknown |  |
 | tests/test_grade_open_reuse.py | Fast source identity and single-decode checks using disposable pixels. | 7 | 1.1631 | unknown |  |
@@ -731,7 +731,7 @@ HSL real-device preview and retained lane mapping, stage picker, wheel, channel/
 
 #### `tests/hsl-selection-delivery.js`
 
-Checks neutral, global and local HSL selection delivery in one isolated app session using --all, retaining preview/export and selection assertions. A failure usually means HSL delivery or selection containment diverged; inspect the first assertion and captured output. The earlier Mac report timed the pre-trim recipe and does not estimate this invocation. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 to check full-size GPU/CPU Ultra HDR and SDR JPEG, Ultra HDR Proof identity, ceilings and the Mac footprint. Standalone SDR JPEG has no Proof endpoint. The trials do not alter default delivery routing.
+Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, or --detail for Global and Local Detail. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
 
 - Expected minutes: Windows 13.739; Mac 7.494.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2296,7 +2296,7 @@ Actual HSL photo picking and wheel gestures, Local hue sampling/gizmo pixels, pe
 
 #### `tests/hsl-selection-delivery.js`
 
-Checks neutral, global and local HSL selection delivery in one isolated app session using --all, retaining preview/export and selection assertions. A failure usually means HSL delivery or selection containment diverged; inspect the first assertion and captured output. The earlier Mac report timed the pre-trim recipe and does not estimate this invocation. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 to check full-size GPU/CPU Ultra HDR and SDR JPEG, Ultra HDR Proof identity, ceilings and the Mac footprint. Standalone SDR JPEG has no Proof endpoint. The trials do not alter default delivery routing.
+Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, or --detail for Global and Local Detail. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
 
 - Expected minutes: Windows 13.739; Mac 7.494.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3412,7 +3412,7 @@ HSL real-device preview and retained lane mapping, stage picker, wheel, channel/
 
 #### `tests/hsl-selection-delivery.js`
 
-Checks neutral, global and local HSL selection delivery in one isolated app session using --all, retaining preview/export and selection assertions. A failure usually means HSL delivery or selection containment diverged; inspect the first assertion and captured output. The earlier Mac report timed the pre-trim recipe and does not estimate this invocation. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 to check full-size GPU/CPU Ultra HDR and SDR JPEG, Ultra HDR Proof identity, ceilings and the Mac footprint. Standalone SDR JPEG has no Proof endpoint. The trials do not alter default delivery routing.
+Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, or --detail for Global and Local Detail. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
 
 - Expected minutes: Windows 13.739; Mac 7.494.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

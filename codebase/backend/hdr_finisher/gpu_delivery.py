@@ -32,7 +32,9 @@ GRAIN_TRIAL_ENV = "HDR_FINISHER_GPU_GRAIN_DELIVERY"
 STREAMED_TRIAL_ENV = "HDR_FINISHER_GPU_STREAMED_DELIVERY"
 STREAMED_HOST_BYTES = 160 * 1024**2
 STREAMED_WRITE_ROWS = 32
-CLEAN_LARGE_SDR_DEFAULT_MAX_PIXELS = 5202 * 3464
+ROW_FILE_MAX_BYTES = 16 * 1024**2
+ROW_FILE_MAX_ROWS = 256
+STREAMED_DEFAULT_MAX_PIXELS = 5202 * 3464
 _sessions = {}
 _borrowed_sources = {}
 _router_pid = None
@@ -120,6 +122,7 @@ def grain_delivery_enabled(frame):
 
 
 def streamed_delivery_enabled(frame, settings, adjustments):
+    from . import app_memory
     from .exporters import denoise_settings_for_export
     from .finishing import resolve_output_dimensions
     from .models import GeometryAdjustments, PreviewKind
@@ -134,12 +137,22 @@ def streamed_delivery_enabled(frame, settings, adjustments):
         return False
     height, width = frame.image.shape[:2]
     if os.environ.get(STREAMED_TRIAL_ENV) != "1":
-        if settings.format != "sdr_jpeg" or width * height > CLEAN_LARGE_SDR_DEFAULT_MAX_PIXELS:
+        if width * height > STREAMED_DEFAULT_MAX_PIXELS:
             return False
-        lane = denoise_settings_for_export(frame, PreviewKind.SDR)
-        if (lane is None or lane.controls.method != "clean_grain" or not lane.controls.clean_splotches
-                or lane.controls.splotch_size != "large"):
-            return False
+        if settings.format == "jpeg_ultrahdr":
+            # On the 8 GiB unified-memory machine, two full-frame RGBA
+            # readbacks and Blob uploads can overlap across Export and Proof.
+            # Use the bounded handoff for native JPEGs within the verified
+            # image size. Denoise variants keep their existing opt-in route.
+            if (not app_memory.unified_memory() or app_memory.machine_memory() > app_memory.NEO_RAM
+                    or any(denoise_settings_for_export(frame, kind) is not None
+                           for kind in (PreviewKind.HDR, PreviewKind.SDR))):
+                return False
+        else:
+            lane = denoise_settings_for_export(frame, PreviewKind.SDR)
+            if (lane is None or lane.controls.method != "clean_grain" or not lane.controls.clean_splotches
+                    or lane.controls.splotch_size != "large"):
+                return False
     reference = getattr(frame, "sdr_reference_image", None)
     return (frame.image.dtype == np.float32
             and (reference is None or reference.dtype == np.float32)
@@ -169,8 +182,12 @@ def _stage_delivery_source(image, resources):
     return description
 
 
-def _map_delivery_output(description, release):
+def _map_delivery_output(description, release, *, lend_file=False):
     pixels = np.memmap(description["file"], mode="r", dtype="<f4", shape=tuple(description["shape"]))
+    if lend_file:
+        from .delivery_frames import DeliveryFrame
+
+        pixels._delivery_frame = DeliveryFrame(Path(description["file"]), pixels.shape, pixels.dtype)
     mapping = pixels._mmap
 
     def cleanup():
@@ -179,6 +196,27 @@ def _map_delivery_output(description, release):
 
     finalize(pixels, cleanup)
     return pixels
+
+
+def _write_delivery_rows(stream, body, rows, width, ceiling, white, *, offset=0):
+    from .adjustments import _enforce_exact_hdr_output_target
+
+    rgba = np.frombuffer(body, dtype="<f4", offset=offset).reshape(rows, width, 4)
+    rgb = np.ascontiguousarray(rgba[..., :3])
+    if not np.isfinite(rgb).all():
+        raise ValueError("GPU delivery returned invalid pixels.")
+    if ceiling is not None:
+        rgb = _enforce_exact_hdr_output_target(rgb, ceiling, white)
+    if stream.write(memoryview(rgb).cast("B")) != rgb.nbytes:
+        raise OSError("Incomplete GPU encoder input write.")
+
+
+def _streamed_host_bytes(job):
+    # Electron can retain the HTTP request-body storage after acknowledging
+    # each band. Reserve one job's complete RGBA transfer in addition to the
+    # existing strip workspace. Previously retained bytes are in the census.
+    return STREAMED_HOST_BYTES + (job["width"] * job["height"] * 16 * len(job["lanes"])
+                                  if job.get("row_file_upload") else 0)
 
 
 def _uses_grain_reconstruction(frame):
@@ -333,6 +371,7 @@ def _render_pair(frame, owner, settings, adjustments):
             "denoise": denoise.model_dump(mode="json"), "denoise_source_identity": source_identity(frame),
             **({"pre_tca_noise_model": floor.as_dict()} if floor is not None else {}),
             "grain_reconstruction": grain_trial,
+            "row_file_upload": streamed and not grain_trial,
             # Do not allocate another full final-size RGBA array for browser
             # readback and upload while a resized job holds finishing buffers.
             "row_upload": grain_trial or resized,
@@ -355,7 +394,7 @@ def _render_pair(frame, owner, settings, adjustments):
         for lane in lanes:
             if streamed:
                 release = output_releases[lane]
-                image = _map_delivery_output(lane_memory[lane], release)
+                image = _map_delivery_output(lane_memory[lane], release, lend_file=not grain_trial)
                 resources.remove(release)
             else:
                 image = memory.attach(lane_memory[lane])[..., :3].copy()
@@ -715,9 +754,10 @@ def create_gpu_delivery_router():
         if value.get("streamed"):
             census = app_memory.snapshot()
             starting = max(app_memory.STARTING, census["totalBytes"] + census["reservedBytes"])
-            value["budget"] = min(value["budget"], max(0, app_memory.CEILING - starting - STREAMED_HOST_BYTES))
+            host_bytes = _streamed_host_bytes(value)
+            value["budget"] = min(value["budget"], max(0, app_memory.CEILING - starting - host_bytes))
             from .library_diagnostics import log
-            log("gpu_delivery_streamed_admission", starting_bytes=starting, host_transfer_bytes=STREAMED_HOST_BYTES,
+            log("gpu_delivery_streamed_admission", starting_bytes=starting, host_transfer_bytes=host_bytes,
                 gpu_budget_bytes=value["budget"], ceiling_bytes=app_memory.CEILING)
         return {key: item for key, item in value.items() if key not in {"memory", "file_sources"}}
 
@@ -788,14 +828,13 @@ def create_gpu_delivery_router():
                 raise HTTPException(409, "Grade needs the shared GPU budget.")
             value = active[identity][1]
             if value.get("streamed") and (requested > value["budget"] or
-                    not app_memory.admit(identity, requested + STREAMED_HOST_BYTES)["granted"]):
+                    not app_memory.admit(identity, requested + _streamed_host_bytes(value))["granted"]):
                 raise HTTPException(507, "GPU delivery working set does not fit the app memory ceiling.")
             value["reservation"] = requested
             return {}
 
     @router.websocket("/{identity}/rows/{lane}")
     async def stream_pixels(identity: str, lane: str, socket: WebSocket):
-        from .adjustments import _enforce_exact_hdr_output_target
         from .hdr_ceiling import delivery_ceiling_nits
 
         secret = os.environ.get("HDR_FINISHER_DESKTOP_SECRET")
@@ -804,7 +843,8 @@ def create_gpu_delivery_router():
         frame = session(identity)
         if ((secret and not secret_matches(socket.headers.get("x-hdr-finisher-token"), secret))
                 or (origin and origin.split("://", 1)[-1] != socket.headers.get("host"))
-                or not item or frame is None or not item[1].get("streamed") or lane not in item[1]["lanes"]):
+                or not item or frame is None or not item[1].get("streamed")
+                or item[1].get("row_file_upload") or lane not in item[1]["lanes"]):
             await socket.close(code=1008)
             return
         _, value = item
@@ -826,13 +866,7 @@ def create_gpu_delivery_router():
                     if (identity not in active or remainder or row != next_row
                             or not 1 <= rows <= STREAMED_WRITE_ROWS or row + rows > height):
                         raise ValueError("Incorrect delivery pixel rows.")
-                    rgb = np.ascontiguousarray(np.frombuffer(body, dtype="<f4", offset=4).reshape(rows, width, 4)[..., :3])
-                    if not np.isfinite(rgb).all():
-                        raise ValueError("GPU delivery returned invalid pixels.")
-                    if ceiling is not None:
-                        rgb = _enforce_exact_hdr_output_target(rgb, ceiling, value["white"])
-                    if stream.write(memoryview(rgb).cast("B")) != rgb.nbytes:
-                        raise OSError("Incomplete GPU encoder input write.")
+                    _write_delivery_rows(stream, body, rows, width, ceiling, value["white"], offset=4)
                     next_row += rows
                     if next_row == height:
                         received.append(lane)
@@ -852,6 +886,43 @@ def create_gpu_delivery_router():
         if identity not in active or lane not in {"hdr", "sdr", "edge", "dng", "retouch"}:
             raise HTTPException(404, "GPU delivery job expired.")
         _, value = active[identity]
+        if value.get("row_file_upload"):
+            from .hdr_ceiling import delivery_ceiling_nits
+
+            frame = session(identity)
+            width, height = value["output"]
+            received = value.setdefault("received", [])
+            if (frame is None or value.get("uploading") or
+                    value["lanes"][len(received):len(received) + 1] != [lane] or
+                    row != value.get("next_file_row", 0) or rows is None or
+                    not 1 <= rows <= ROW_FILE_MAX_ROWS or row + rows > height or
+                    (length := rows * width * 16) > ROW_FILE_MAX_BYTES):
+                raise HTTPException(400, "Incorrect delivery pixel rows.")
+            value["uploading"] = lane
+            try:
+                pixels = bytearray(length)
+                offset = 0
+                async for chunk in request.stream():
+                    if offset + len(chunk) > length:
+                        raise ValueError("Incorrect delivery pixel size.")
+                    pixels[offset:offset + len(chunk)] = chunk
+                    offset += len(chunk)
+                if offset != length or identity not in active:
+                    raise ValueError("Incorrect delivery pixel size.")
+                ceiling = delivery_ceiling_nits(frame.adjustments) if lane == "hdr" else None
+                with open(value["memory"][lane]["file"], "r+b", buffering=0) as stream:
+                    stream.seek(row * width * 12)
+                    _write_delivery_rows(stream, pixels, rows, width, ceiling, value["white"])
+                if row + rows == height:
+                    received.append(lane)
+                    value["next_file_row"] = 0
+                else:
+                    value["next_file_row"] = row + rows
+            except (OSError, ValueError) as error:
+                raise HTTPException(400, str(error)) from error
+            finally:
+                value["uploading"] = None
+            return Response(status_code=204)
         if value.get("streamed") or lane not in value["memory"]:
             raise HTTPException(400, "Unexpected delivery lane.")
         if (row is not None or rows is not None) != bool(value.get("row_upload")):

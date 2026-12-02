@@ -589,7 +589,7 @@ def _render_branch_to_file(path, render):
     pixels = _render_mapped(path, render)
     if isinstance(pixels, DeliveryFrame):
         return pixels
-    return DeliveryFrame.spill(path, pixels)
+    return DeliveryFrame.borrow_finished(pixels) or DeliveryFrame.spill(path, pixels)
 
 
 def _prepared_delivery_source(session, adjustments, kind):

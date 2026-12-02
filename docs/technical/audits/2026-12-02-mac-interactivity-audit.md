@@ -906,3 +906,47 @@ The full Node suite passed 1,807 tests with one skip. The Python suite
 passed 5,373 with 126 skips and one non-strict unexpected pass. The
 generated test catalogue matches. Scratch output ended at 26.1 GB, below
 the 100 GB limit, and no Electron or backend test processes remained.
+
+## December 3 follow-up — Neutral GPU delivery below 4.0 GB
+
+The MacBook Neo paired process-tree replay on `IMG_0114.CR2` measured
+**4.214 GB before and at most 3.399 GB after** across GPU Export and full-size
+Proof. At the old peak, the second GPU render overlapped the preceding
+upload still charged to Electron main, full-frame output in the hidden
+renderer and GPU process, and Python's shared handoff arrays. The new
+Denoise-off native Ultra HDR route processes and hands off bounded row
+bands. Python lends the validated RGB scratch to the encoder without
+another spill. The new peak is during encoding, not GPU readback.
+Grade caches and the existing Clean Grain delivery policy are unchanged.
+
+The original WebSocket experiment reached 2.751 GB but raised neutral
+GPU export to 13.393 s. The bounded HTTP route took 7.871 s in the
+paired replay, versus 6.986 s before and 10.331 s for forced CPU after.
+With the final transfer reservation, the replay took 7.449 s on GPU
+and 10.166 s on forced CPU.
+Neither the 4.0 GB app ceiling nor the 2 GiB GPU budget changed.
+[Process breakdown and timing conditions](../performance-table.md#december-3-2026--bounded-neutral-gpu-export-and-proof-macbook-neo)
+
+Neutral Proof matched its Export byte for byte on both GPU and CPU.
+Both neutral exports also kept their baseline SHA-256 digests.
+The finished HDR GPU/CPU mean and p99.9 were 0.0237 / 0.0642 ΔE ITP,
+and SDR was 0.0139 / 0.0526 ΔE 2000. Finished HDR peaks were 981.516
+and 981.450 nits, and the highest decoded result was 940.362 nits.
+The existing report-only decoded/encoding fidelity diagnostics did not
+change and are not acceptance passes.
+
+The full HSL replay, Global and Local Detail, and active Large Clean
+Grain trial all passed the existing finished colour checks. GPU and CPU
+matched their respective full-size Proof bytes in each HDR case. No
+finished HDR pixel exceeded 1,000 nits, and the highest decoded peak
+was 996.534 nits in the Detail case. All tested delivery routes stayed
+below 4.0 GB. Standalone SDR JPEG has no Proof endpoint.
+
+Heavy Grade zoom passed at 3.536 GB with no blank, stale or lone-patch
+frames. Film matched every visible byte in all three Grade tiers,
+including the global Detail cache checks, at 3.745 GB. The GPU delivery
+smoke check passed.
+
+Fast checks passed. Node passed 1,808 with one skip. Python passed
+5,379 with 126 skips and one non-strict unexpected pass. The generated
+test catalogue matches.

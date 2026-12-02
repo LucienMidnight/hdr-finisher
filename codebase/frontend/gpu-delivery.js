@@ -52,6 +52,15 @@
       if(value.ready){permitted=performance.now();return;}await pause(30);}
   }
   async function finishStreamedLane(job,lane,capture,finishing){
+    if(job.row_file_upload){
+      const endpoint=`/api/delivery/gpu/${job.id}/pixels/${lane}`;
+      return await finishing.finishRows(capture,job,lane,async(row,rows,pixels)=>{
+        const response=await fetch(`${endpoint}?row=${row}&rows=${rows}`,{
+          method:"POST",body:new Blob([pixels]),
+        });
+        if(!response.ok)throw Error("GPU encoder strip handoff failed.");
+      });
+    }
     let socket,packet,reply;
     try{
       await finishing.finishRows(capture,job,lane,async(row,rows,pixels)=>{
@@ -288,7 +297,10 @@
           if(!delivery.params)throw Error("GPU delivery produced no finished image.");job.params=delivery.params;
           stamp("creative_ms",lane);
           if(job.streamed){
-            gpu.resetSession(job.id);hdrSource=null;
+            // Grain needs the creative allocations released before readback.
+            // A plain streamed pair can reuse its source within the same
+            // reservation, as the full-frame handoff already does.
+            if(!job.row_file_upload){gpu.resetSession(job.id);hdrSource=null;}
             await finishStreamedLane(job,lane,capture,finishing);
             stamp("finish_readback_and_handoff_ms",lane);
             continue;

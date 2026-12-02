@@ -2,12 +2,22 @@
  * completed film -> separable Lanczos3 -> edge-aware multiscale -> limiter.
  * rgba32float scratch avoids introducing half-float rounding in repeated blur.
  */
-window.HDRGpuDeliveryFinishing = class {
+window.HDRGpuDeliveryFinishing = class HDRGpuDeliveryFinishing {
+  static streamRows(job) {
+    // File-backed HTTP uploads wait for each band to finish. Keep the original
+    // 32-row WebSocket protocol for Grain.
+    if(!job.row_file_upload)return 32;
+    const stride=Math.ceil(job.output[0]*16/256)*256;
+    return Math.max(32,Math.min(256,Math.floor((16*1024**2)/stride/32)*32));
+  }
   static reservation(job) {
     const {width,height}=job, native=width*height;
     const [pw,ph]=job.photo_output||job.output, photo=pw*ph;
     const canvas=job.output[0]*job.output[1];
-    if(job.streamed)return native*8+width*32*16*2+32*1024*1024;
+    if(job.streamed){
+      const stride=Math.ceil(width*16/256)*256;
+      return native*8+Math.min(height,this.streamRows(job))*(width*16+stride)+32*1024*1024;
+    }
     const resize=(width!==pw||height!==ph)?16*(native+pw*height+photo):0;
     // Photo scratch retires before framing. Canvas storage is still charged
     // for composition, readback and handoff (including row alignment).
@@ -203,7 +213,7 @@ fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
   async finishRows(capture,job,lane,sendRows){
     const {gpu,device}=this,P=window.HDRGpuParamLayout.indices;
     const {SHADER_SOURCE,PEAK_REDUCTION_SHADER_SOURCE}=window.HDRWebGPUShaders;
-    const width=capture.width,height=capture.height,rows=Math.min(32,height);
+    const width=capture.width,height=capture.height,rows=Math.min(HDRGpuDeliveryFinishing.streamRows(job),height);
     const stride=Math.ceil(width*16/256)*256;
     const params=new Float32Array(job.params);
     params[P.TILE_VALID_WIDTH]=params[P.FRAME_WIDTH]=width;

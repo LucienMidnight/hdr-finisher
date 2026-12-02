@@ -11,6 +11,7 @@ const local=process.argv.includes('--local'),all=process.argv.includes('--all'),
 const detail=process.argv.includes('--detail'),neutralOnly=process.argv.includes('--neutral-only');
 const cleanSdrOnly=process.argv.includes('--clean-grain-sdr-only');
 const cleanGrain=process.argv.includes('--clean-grain')||cleanSdrOnly;
+const strictFootprint=process.platform==='darwin'&&process.arch==='arm64'&&(cleanGrain||os.totalmem()<=8*1024**3);
 assert.ok([local,all,detail,neutralOnly,cleanGrain].filter(Boolean).length<2,'Choose one delivery case selector');
 const python=require('../tools/lib/platform.cjs').pythonExecutable(),env={...process.env,PYTHONPATH:path.resolve(__dirname,'../backend')};
 const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.lane===state.currentView
@@ -43,6 +44,7 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
    // Denoise after a settled first picture and correctly preempts delivery.
    await page.locator('[data-workflow-tab="export"]').click();
    const dir=path.join(root,tag);fs.mkdirSync(dir);const timings={};
+   const proofSupported=format==='jpeg_ultrahdr';
    for(const forced of [false,true]){
     await api('/api/delivery/preferences',{force_cpu:forced});const file=path.join(dir,forced?'cpu.jpg':'gpu.jpg');
     await global.HDRFinisherElectronTestHarness.selectExportPath(file);
@@ -53,7 +55,6 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     const t=Date.now();const exported=await api(`/api/session/${session.session_id}/export`,{...settings,output_path:file,path_grant:grant.grant});
     timings[forced?'cpu_export_s':'gpu_export_s']=(Date.now()-t)/1000;
     assert.ok(exported.accepted);assert.equal(exported.renderer,forced?'cpu':'gpu',JSON.stringify(exported));
-    const proofSupported=format==='jpeg_ultrahdr';
     if(proofSupported){
      console.log("scenario start " + tag + (forced ? " CPU Proof" : " GPU Proof"));
      const proof=await api(`/api/session/${session.session_id}/proof/artifact`,{...settings,full_size:true});assert.equal(proof.renderer,exported.renderer);
@@ -68,10 +69,15 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
    }
    const result=JSON.parse(execFileSync(python,[path.join(__dirname,'helpers/gpu_delivery_fixture.py'),format==='sdr_jpeg'?'compare-sdr':'compare',dir],{env,encoding:'utf8'}));
    console.log(tag,JSON.stringify({...result,...timings}));
-   if(cleanGrain&&process.platform==='darwin'&&process.arch==='arm64'){
+   if(strictFootprint){
     for(const memory of [timings.gpu_memory,timings.cpu_memory])
      assert.ok(memory.samples>0&&memory.peakBytes<=4e9,`${tag}: Mac app footprint ${JSON.stringify(memory)}`);
    }
+   for(const lane of proofSupported?['hdr','sdr']:['sdr'])
+    assert.ok(result[lane].passed,`${tag}/${lane}: finished renderer agreement ${JSON.stringify(result[lane])}`);
+   if(proofSupported)
+    assert.ok(result.peak_nits<=1000&&Object.values(result.finished_peak_nits).every(nits=>nits<=1000),
+     JSON.stringify({finished:result.finished_peak_nits,decoded:result.peak_nits}));
    /* Both read-only helper calls enforce the shared encoding allowance. */return result;};
   const configure=(active,localMode=local)=>page.evaluate(async ({local,active})=>{
    activateWorkflowTab('grade');
@@ -99,8 +105,6 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
    if(!cleanSdrOnly){
     const hdr=await deliver('clean-grain-ultra-hdr');
     assert.ok(hdr.hdr.denoise_passed&&hdr.sdr.denoise_passed,JSON.stringify(hdr));
-    assert.ok(hdr.peak_nits<=1000&&Object.values(hdr.finished_peak_nits).every(nits=>nits<=1000),
-     JSON.stringify({finished:hdr.finished_peak_nits,decoded:hdr.peak_nits}));
    }
    // Proof supports HDR/gain-map formats, so the SDR Proof picture is
    // verified inside that same JPEG. Standalone SDR JPEG exports only.
@@ -113,7 +117,6 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
   await configure(false);const off=await deliver('neutral');
   const compare=(on, label)=>{
    for(const lane of ['hdr','sdr']){
-    assert.ok(off[lane].passed&&on[lane].passed,`${lane}: finished renderer agreement ${JSON.stringify({off:off[lane],on:on[lane]})}`);
     assert.ok(on[lane].mean<=off[lane].mean+.15&&on[lane].p99<=off[lane].p99+.5,
      `${lane}: ${label} adds a GPU/CPU difference ${JSON.stringify({off:off[lane],on:on[lane]})}`);
    }

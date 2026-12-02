@@ -2,8 +2,9 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 
-async function exercise(args,{badLocal=false}={}){
+async function exercise(args,{badLocal=false,mac=false,peakBytes}={}){
  const configurations=[],exports=[],proofs=[],compares=[];
+ const deliveryFootprint=[];
  let forced=false,lastTag;
  const bytes=Buffer.from('same Proof and export');
  const page={
@@ -21,6 +22,7 @@ async function exercise(args,{badLocal=false}={}){
     else if(url.endsWith('/export')){
      lastTag=path.basename(path.dirname(data.output_path));
      exports.push({tag:lastTag,forced,settings:data});
+     if(peakBytes!==undefined)deliveryFootprint.push(peakBytes);
      payload={accepted:true,renderer:forced?'cpu':'gpu'};
     }else if(url.endsWith('/proof/artifact')){
      proofs.push({tag:lastTag,forced,settings:data});
@@ -31,18 +33,21 @@ async function exercise(args,{badLocal=false}={}){
    get:async()=>({ok:()=>true,body:async()=>bytes})
   }
  };
- const fakeProcess={argv:['node','driver',...args],env:{},exitCode:0};
+ const fakeProcess={argv:['node','driver',...args],env:{},exitCode:0,
+  platform:mac?'darwin':'linux',arch:'arm64'};
  const context={Buffer,URL,console:{log(){},error(){}},process:fakeProcess,__dirname:__dirname,
-  deliveryFootprint:[],window:{hdrFinisherDesktop:{chooseExportPath:async()=>({grant:'grant'})}},
+  deliveryFootprint,window:{hdrFinisherDesktop:{chooseExportPath:async()=>({grant:'grant'})}},
   global:{HDRFinisherElectronTestHarness:{selectExportPath:async()=>{}}},
   require:name=>{
    if(name==='playwright')return {chromium:{launch:async()=>({newPage:async()=>page,close:async()=>{}})}};
+   if(name==='node:os')return {...require(name),totalmem:()=>8*1024**3};
    if(name==='node:fs')return {...fs,existsSync:()=>true,readFileSync:file=>String(file).endsWith('.jpg')?bytes:fs.readFileSync(file)};
    if(name==='node:child_process')return {execFileSync:(_file,argv)=>{
     if(argv[1]==='compare'){
      const tag=path.basename(argv[2]);compares.push(tag);
      const difference=badLocal&&tag==='local'?2:0;
-     return JSON.stringify({hdr:{passed:true,mean:difference,p99:0},sdr:{passed:true,mean:difference,p99:0}});
+     return JSON.stringify({hdr:{passed:true,mean:difference,p99:0},sdr:{passed:true,mean:difference,p99:0},
+      peak_nits:1000,finished_peak_nits:{gpu:1000,cpu:1000}});
     }
     return '1000';
    }};
@@ -65,6 +70,10 @@ test('combined HSL mode delivers neutral once and checks both isolated edits in 
 });
 test('combined mode still fails the local added-difference gate',async()=>{
  assert.equal((await exercise(['--all'],{badLocal:true})).exitCode,1);
+});
+test('neutral delivery on the minimum Mac requires a sample at or below four decimal GB',async()=>{
+ for(const [peakBytes,exitCode] of [[4e9,0],[4e9+1,1],[undefined,1]])
+  assert.equal((await exercise(['--neutral-only'],{mac:true,peakBytes})).exitCode,exitCode);
 });
 for(const args of [[],['--local']])test(`standalone ${args.length?'local':'global'} mode keeps its own neutral case`,async()=>{
  const r=await exercise(args);
