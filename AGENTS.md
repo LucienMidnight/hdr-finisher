@@ -658,6 +658,9 @@ menu wording, size label and Library toolbar; workflow tab font only).
 - `docs/technical/briefs/film-fast-look-2026-11-28.md`: approved fast Film
   Look (consistent Grain and compact Mist, same in preview and export) on
   branch `film-fast-look`; Steve reviews crops before merge.
+- `docs/technical/research/unified-multiscale-phase1-2026-12-02.md`:
+  offline Grade crop screens and standalone MacBook Neo WebGPU timings.
+  No shipping changes or quality approval.
 - `docs/technical/research/demosaic-lens-resampler-2026-11-30/report.md`:
   Phase 0 research on lens-correction bilinear grid/worm artifacts, Bayer
   signed AHD vs RCD/LMMSE, Fuji X-Trans Markesteijn, Denoise coupling and
