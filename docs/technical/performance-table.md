@@ -85,6 +85,75 @@ lone-patch frames. Its 74% and 100% Exposure drags drew 1.7 and 2.3
 pictures/s. The augmented 100% Exposure drag still drew no updated
 picture until release in this replay.
 
+## December 2, 2026 — Stage 2c exact Grade release (MacBook Neo)
+
+Paired replay of `63112c37` and Stage 2c on the Apple A18 Pro MacBook
+Neo, 8 GB unified memory, 1408 × 794 points at 2× DPR, 2 GiB preview
+budget and 4.0 GB whole-app ceiling. Same augmented `DSC00264.ARW`
+grade as Stage 2, with separate CPU and GPU Clean Grain preparation.
+Both preparation routes use GPU Grade. Three trusted drags per row
+and revision, nominally 2.1 s each. First and pace use changed visible
+keys sampled on animation frames. Release uses the first observed
+accepted Ready generation, not the end of any later redundant render.
+The peaks are sampled whole-app physical bytes in decimal GB. Use
+5% as ordinary timing noise and do not compare these medians with the
+earlier replay as if the last pointer tick and cache state were identical.
+
+| Clean Grain preparation | View and drag | First changed key (s) | Live keys/s | Release to exact (s) | Sampled peak (GB) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| GPU | 74% Exposure | 0.08 → 0.07 | 0.99 → 1.40 | 0.99 → 1.85 | 3.486 → 3.115 |
+| GPU | 74% HSL Saturation | 0.05 → 0.05 | 1.86 → 1.88 | 5.52 → 1.29 | 3.561 → 3.546 |
+| GPU | 74% Clarity | 0.06 → 0.04 | 1.77 → 1.81 | 4.67 → 0.52 | 3.591 → 3.546 |
+| GPU | 74% Local Clarity | 0.06 → 0.06 | 1.83 → 2.37 | 0.49 → 0.38 | 3.728 → 3.432 |
+| GPU | 74% Edge Feather | 0.07 → 0.06 | 0.93 → 0.92 | 1.01 → 0.69 | 3.641 → 3.242 |
+| GPU | 74% Halation | 0.05 → 0.05 | 1.89 → 1.86 | 5.11 → 0.48 | 3.664 → 3.412 |
+| GPU | 100% Exposure | 0.06 → 0.07 | 1.09 → 1.08 | 0.83 → 0.86 | 3.330 → 2.982 |
+| GPU | 100% HSL Saturation | 0.06 → 0.07 | 1.68 → 1.67 | 0.55 → 0.54 | 3.329 → 2.733 |
+| GPU | 100% Clarity | 0.07 → 0.05 | 2.09 → 2.18 | 0.42 → 0.42 | 3.420 → 2.873 |
+| GPU | 100% Local Clarity | 0.11 → 0.05 | 2.54 → 3.05 | 0.33 → 0.30 | 3.209 → 3.431 |
+| GPU | 100% Edge Feather | 0.30 → 0.07 | 0.94 → 1.10 | 0.86 → 0.88 | 3.097 → 2.964 |
+| GPU | 100% Halation | 0.05 → 0.04 | 2.17 → 2.25 | 2.62 → 0.42 | 3.195 → 3.028 |
+| CPU | 74% Exposure | 0.08 → 0.08 | 0.90 → 0.90 | 1.06 → 1.03 | 3.722 → 3.466 |
+| CPU | 74% HSL Saturation | 0.08 → 0.05 | 1.36 → 1.38 | 0.70 → 0.69 | 4.141 → 2.879 |
+| CPU | 74% Clarity | 0.05 → 0.06 | 1.76 → 1.67 | 5.30 → 0.53 | 3.553 → 3.391 |
+| CPU | 74% Local Clarity | 0.06 → 0.05 | 2.05 → 2.81 | 4.80 → 0.70 | 3.772 → 3.400 |
+| CPU | 74% Edge Feather | 0.39 → 0.07 | 0.80 → 0.92 | 0.63 → 0.65 | 3.568 → 3.590 |
+| CPU | 74% Halation | 0.05 → 0.05 | 1.88 → 1.88 | 0.50 → 0.50 | 2.935 → 3.136 |
+| CPU | 100% Exposure | 0.08 → 0.08 | 1.05 → 1.07 | 0.88 → 0.90 | 2.981 → 2.857 |
+| CPU | 100% HSL Saturation | 0.08 → 0.06 | 1.61 → 1.61 | 0.56 → 0.60 | 2.629 → 3.187 |
+| CPU | 100% Clarity | 0.05 → 0.06 | 2.13 → 2.12 | 2.69 → 0.42 | 3.398 → 2.898 |
+| CPU | 100% Local Clarity | 0.05 → 0.05 | 2.82 → 2.91 | 3.03 → 0.35 | 3.433 → 3.272 |
+| CPU | 100% Edge Feather | 0.09 → 0.06 | 1.05 → 1.08 | 0.92 → 0.90 | 3.380 → 2.994 |
+| CPU | 100% Halation | 0.06 → 0.04 | 2.18 → 2.21 | 0.40 → 0.42 | 2.734 → 3.310 |
+
+The sum of the twelve release medians was **23.40 → 8.62 s** for GPU
+preparation and **21.48 → 7.69 s** for CPU preparation. Most live
+rates held or improved. GPU 74% Exposure was an exception on release
+(0.99 → 1.85 s), despite faster live cadence. Two Stage 2c trials
+finished a live draw and then rendered the changed final input on the
+same graph. The longest release in that row fell from 6.11 s to 1.94 s.
+CPU 74% Saturation's median was already below one second on this
+baseline, but its longest release fell from 5.25 s to below one second.
+The paired CPU Halation samples did not reproduce the earlier 5.01 s
+median. A separate baseline trace did reproduce the padded Halation
+draw, and no paired Stage 2c release used it.
+
+The 28 post-release graph and Denoise assembly replacements became
+zero. The 30 Stage 2c post-release refinements all reused the 1208²
+graph. HSL, Mist and Detail can still miss when the final edit changes
+their actual inputs. No refinement reconstructed new Denoise cores.
+Across the full replays at 0.2 s polling, stage 2 peaked at **3.728 GB
+(GPU)** and **4.141 GB (CPU)**. The 4.141 GB saturation sample was a
+baseline ceiling failure, not a pass. Stage 2c peaked at **3.546 GB
+(GPU)** and **3.590 GB (CPU)**, with no sample over the ceiling.
+
+The standard heavy Grade replay also kept the previously prepared
+3984 px level on a warm 100% → 65% return. It showed the exact reduced
+view in 206 ms with zero new Denoise resolves, and sampled a 2.969 GB
+whole-app peak. This is a separate check, not a matrix row.
+
+See the [release trace and exact pixel check](audits/2026-12-02-mac-interactivity-audit.md#stage-2c--one-exact-path-for-bounded-grade).
+
 ## December 2, 2026 — Stage 2 HSL and live Film (MacBook Neo)
 
 Apple A18 Pro, 8 GB unified memory, 1408 × 794 points at 2× DPR,

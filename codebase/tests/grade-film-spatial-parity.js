@@ -1,0 +1,204 @@
+/**
+ * Exact GPU parity at the physical frame edges, using the real Grade ROI
+ * renderer and no canvas conversion. Run through tests/run-in-electron.js.
+ */
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+const { source } = require("./helpers/reuse-test-photo.cjs");
+
+const ready = page => page.waitForFunction(() => {
+  const accepted = state.acceptedPresentation;
+  return viewerState().status === "ready" && accepted?.exact
+    && accepted.generation === state.previewGeneration.hdr
+    && !state.gpuDraftInFlight && !state.zoomRefinementTimer && !state.zoomRefinementInFlight
+    && !state.renderCoordinator?.inFlight("hdr") && !state.renderCoordinator?.panPending("hdr")
+    && !pendingCustomZoom();
+}, null, { timeout: 90000 });
+
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  try {
+    await page.addInitScript(() => {
+      // Ask for the HDR canvas format even when the display itself is SDR.
+      const match = window.matchMedia.bind(window);
+      window.matchMedia = query => query === "(dynamic-range: high)" ? { matches: true } : match(query);
+    });
+    await page.goto(process.env.HDR_FINISHER_URL);
+    await page.waitForFunction(() => state.gpuPreview?.available, null, { timeout: 30000 });
+    await page.evaluate(async file => {
+      state.appPreferences.gradeAutosave = false;
+      state.gpuMemoryBudget = 2;
+      state.gpuPreview.setMemoryBudget(2);
+      // Read the curated source, never its saved grade or sidecar.
+      const saving = window.HDRGradeSaving;
+      const { prepare, open } = saving;
+      saving.prepare = async () => null;
+      saving.open = async session => session;
+      try {
+        await openStagedDesktopSource({ ...await desktop.grantSourcePath(file), rawImportSettings: {
+          lens: { mode: "off" },
+        } });
+      } finally {
+        Object.assign(saving, { prepare, open });
+      }
+    }, source("DSC00264.ARW"));
+    await ready(page);
+    await page.evaluate(async () => {
+      const document = structuredClone(state.editDocument);
+      const grade = document.global_adjustments.hdr;
+      grade.highlight_section_enabled = false;
+      grade.detail_section_enabled = true;
+      grade.detail = { ...grade.detail, clarity_amount: 22, texture_amount: 18, softness: 32, microcontrast: 24 };
+      grade.film_look_section_enabled = true;
+      Object.assign(grade.film_look, {
+        film_stock: "kodak_portra_400", lens_filter: "black_pro_mist", lens_strength: 0.38,
+        halation_enabled: true, halation_amount: 15, halation_radius: 0.45,
+        film_resolution: 65, scan_sharpening: 29, grain_enabled: true, grain_amount: 22,
+      });
+      grade.hsl_section_enabled = true;
+      grade.hsl = HDRHSL.defaultSettings();
+      Object.assign(grade.hsl.channels.find(channel => channel.id === "red").recipe, {
+        saturation: 35, edge_feather: 16, ranges: [{ center: 80, width: 95, feather: 22, subtract: false }],
+      });
+      const local = newLocalAdjustment("linear_gradient");
+      Object.assign(local.mask.leaf, { start: { x: 0.15, y: 0.23 }, end: { x: 0.84, y: 0.71 }, gradient_fan: 0.25 });
+      Object.assign(local.hdr_grade.detail, { clarity_amount: 35, clarity_radius_percent: 0.25, sharpen_amount: 30 });
+      document.local_adjustments = [local];
+      if (!await queueEditCommand("replace_document", { document })) throw Error("Film parity grade was rejected");
+      // Use native bounded Grade on both zooms, not the whole-frame 74% proxy.
+      Object.assign(state.denoise.hdr.controls, {
+        method: "clean_grain", amount: 0.7, splotch_size: "small",
+        clean_splotches: true, clean_fringes: true, grain_evenness: 0.65,
+      });
+      await setDenoiseEnabled(true);
+    });
+    await ready(page);
+
+    for (const zoom of [74, 100]) {
+      await page.evaluate(zoom => setCustomZoom(zoom), zoom);
+      await ready(page);
+      for (const edge of ["top-left", "bottom-right"]) {
+        await page.evaluate(edge => {
+          const far = edge === "bottom-right";
+          const view = els.dropzone;
+          view.scrollLeft = far ? view.scrollWidth : 0;
+          view.scrollTop = far ? view.scrollHeight : 0;
+        }, edge);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await ready(page);
+
+        const result = await page.evaluate(async ({ zoom, edge }) => {
+          const renderer = state.gpuPreview;
+          const encode = renderer.encodeTiledGeneration;
+          const p = HDRGpuParamLayout.indices;
+          const phaseMetrics = [];
+          let capture, route, splitGraph, splitAssembly;
+          const take = async (target, viewport) => {
+            if (!target?.valid || target.format !== "rgba16float"
+                || !HDRViewportRequest.covers(target.region, viewport)) {
+              throw Error("Missing retained half-float presentation over the requested viewport");
+            }
+            const rowBytes = viewport.width * 8;
+            const pitch = Math.ceil(rowBytes / 256) * 256;
+            const { device } = renderer;
+            const buffer = device.createBuffer({
+              size: pitch * viewport.height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+            });
+            try {
+              const encoder = device.createCommandEncoder();
+              encoder.copyTextureToBuffer({ texture: target.texture,
+                origin: [viewport.x - target.region.x, viewport.y - target.region.y] },
+              { buffer, bytesPerRow: pitch }, [viewport.width, viewport.height]);
+              device.queue.submit([encoder.finish()]);
+              await buffer.mapAsync(GPUMapMode.READ);
+              const padded = new Uint8Array(buffer.getMappedRange());
+              const raw = new Uint8Array(rowBytes * viewport.height);
+              for (let y = 0; y < viewport.height; y++) raw.set(padded.subarray(y * pitch, y * pitch + rowBytes), y * rowBytes);
+              return raw;
+            } finally { buffer.destroy(); }
+          };
+          renderer.encodeTiledGeneration = async function (...args) {
+            const [, , frame, , , params, options] = args;
+            const viewport = options.viewport;
+            if (!options.gradePreview || !options.boundedPresentation || !viewport || options.tier !== route?.tier
+                || options.measureOnly || options.backgroundUnderlayer || options.panPass || options.roiCatchUp
+                || options.singlePhaseFilm) return encode.apply(this, args);
+            if (state.zoomPercent !== zoom || frame.longEdge !== requiredProcessingLongEdge()
+                || (edge === "top-left" ? (viewport.x > 0 || viewport.y > 0)
+                  : (viewport.x + viewport.width < frame.width || viewport.y + viewport.height < frame.height))) {
+              throw Error(`Viewport does not touch ${edge} at ${zoom}%: ${JSON.stringify({ viewport, width: frame.width, height: frame.height })}`);
+            }
+            if (!(params[p.LENS_FILTER] > 0 && params[p.LENS_SCATTER] > 0 && params[p.HALATION_ENABLED] > 0
+                && params[p.HALATION_AMOUNT] > 0 && params[p.FILM_RESOLUTION] < 1
+                && params[p.STRUCTURE_ENABLED] > 0 && params[p.STRUCTURE_SOFTNESS] > 0 && params[p.SCAN_SHARPENING] > 0
+                && HDRGraphScale.hslSelectionReach(params) > 0
+                && options.activeLocals.some(local => HDRGraphScale.localClarityActive(local.hdr_grade)))) {
+              throw Error("The requested spatial, HSL and Local passes were not all enabled");
+            }
+
+            // Force fresh pixels even at the same app generation. Compare
+            // the same visible rectangle in the padded reference and the
+            // guarded viewer draws, without relying on retained tiles.
+            this.tileScheduler?.accepted.clear();
+            args[6] = { ...options, visibleOnly: true, singlePhaseFilm: route.reference,
+              requireTilePeak: route.reference, onFrameSubmitted: (region, hdr) => {
+                options.onFrameSubmitted?.(region, hdr);
+                capture = take(this.presentationTarget, viewport);
+              } };
+            const outcome = await encode.apply(this, args);
+            const metrics = outcome?.metrics;
+            if (!outcome?.rendered || !(metrics?.foregroundTiles > 1)
+                || (route.reference ? metrics.filmSpatialTiles !== 0 || !Number.isFinite(metrics.exactPeak)
+                  : metrics.filmSpatialTiles <= 0 || metrics.exactPeak !== null)) {
+              throw Error(`Wrong route for ${route.name}: ${JSON.stringify(outcome)}`);
+            }
+            if (!route.reference) {
+              const graph = this.tileGraph;
+              if (splitGraph && (graph !== splitGraph || graph.denoiseCoreAssembly !== splitAssembly)) {
+                throw Error(`Bounded Film replaced its graph or Denoise assembly for ${route.name}`);
+              }
+              splitGraph = graph;
+              splitAssembly = graph.denoiseCoreAssembly;
+            }
+            phaseMetrics.push({ route: route.name, tiles: metrics.foregroundTiles, graph: metrics.tileWidth,
+              split: metrics.filmSpatialTiles, peak: metrics.exactPeak, hslHit: metrics.hslViewHit });
+            return outcome;
+          };
+          const draw = async next => {
+            route = next;
+            capture = null;
+            const ok = await renderGpuDraft("hdr", { longEdge: requiredProcessingLongEdge(), tier: route.tier });
+            if (!ok || !capture) throw Error(`No ${route.name} capture: ${JSON.stringify(state.lastGpuDraftRefusal)}`);
+            return capture;
+          };
+          const compare = (ref, got) => {
+            if (ref.length !== got.length) throw Error("Presentation rectangles disagree");
+            let differing = 0, first = -1;
+            for (let i = 0; i < ref.length; i++) {
+              if (ref[i] !== got[i]) { if (first < 0) first = i; differing++; }
+            }
+            return { differing, first, expected: ref[first], actual: got[first] };
+          };
+          try {
+            const ref = await draw({ name: "uncropped reference", tier: "settled", reference: true });
+            if (ref.length < 512 * 512 * 8 || !ref.some((value, i) => i % 8 < 6 && value !== 0)) {
+              throw Error("Half-float reference was blank or did not cross tile boundaries");
+            }
+            const live = compare(ref, await draw({ name: "live", tier: "interactive", reference: false }));
+            const settled = compare(ref, await draw({ name: "settled", tier: "settled", reference: false }));
+            const refinement = compare(ref, await draw({ name: "refinement", tier: "refinement", reference: false }));
+            return { zoom, edge, pixels: ref.length / 8, live, settled, refinement, phaseMetrics };
+          } finally { renderer.encodeTiledGeneration = encode; }
+        }, { zoom, edge });
+        for (const tier of ["live", "settled", "refinement"]) assert.equal(result[tier].differing, 0, JSON.stringify(result));
+        console.log(JSON.stringify(result));
+      }
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

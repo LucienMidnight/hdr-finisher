@@ -967,24 +967,35 @@ test('a failed stock never draws a stock-less frame as exact and a later request
   }
 });
 
-test('only an unmeasured interactive picture skips the tile peak grid', () => {
-  const skip = vm.runInContext('skipInteractiveTilePeak', context);
+test('ordinary bounded Grade shares the cropped path across tiers without narrowing peak consumers', () => {
+  const usesBoundedPath = vm.runInContext('usesBoundedGradeTilePath', context);
   const params = new Float32Array(HDRGpuParamLayout.count);
-  const picture = { x: 1, y: 2, width: 3, height: 4 };
-  const options = { tier: 'interactive' };
-  assert.equal(skip(picture, params, options), true);
-  assert.equal(skip(null, params, options), false);
-  assert.equal(skip(picture, params, { tier: 'settled' }), false);
-  for (const consumer of ['measureOnly', 'delivery', 'analysisPatch', 'neutralPaperAnchor', 'peakReadback', 'requireTilePeak']) {
-    assert.equal(skip(picture, params, { ...options, [consumer]: true }), false, consumer);
+  const options = { gradePreview: true, boundedPresentation: true, viewport: { x: 1, y: 2, width: 3, height: 4 } };
+  for (const tier of ['interactive', 'settled', 'refinement']) {
+    const draw = { ...options, tier };
+    for (const mode of [0, 2, 3, 4]) {
+      params[indices.HIGHLIGHT_MODE] = mode;
+      assert.equal(usesBoundedPath(params, draw), true, mode);
+    }
+    params[indices.HIGHLIGHT_MODE] = 0;
+    for (const consumer of ['measureOnly', 'delivery', 'analysisPatch', 'neutralPaperAnchor', 'peakReadback',
+      'requireTilePeak', 'roiCatchUp', 'noiseView', 'microQuick', 'hslOverlay', 'highlightAnchorOnly', 'scopeAnalysis',
+      'auxiliaryFrame', 'underlayerOnly', 'backgroundUnderlayer']) {
+      assert.equal(usesBoundedPath(params, { ...draw, [consumer]: true }), false, consumer);
+    }
+    assert.equal(usesBoundedPath(params, { ...draw, overlayIndex: 0 }), false, 'Local Show mask');
+    assert.equal(usesBoundedPath(params, draw, true), false, 'Micro Grain');
+    assert.equal(usesBoundedPath(params, { ...draw, viewport: null }), false, 'no viewport');
+    assert.equal(usesBoundedPath(params, { ...draw, boundedPresentation: false }), false, 'unbounded');
+    assert.equal(usesBoundedPath(params, { ...draw, gradePreview: false }), false, 'other workflows');
+    params[indices.NOISE_VIEW] = 1;
+    assert.equal(usesBoundedPath(params, draw), false, 'Show noise GPU parameter');
+    params[indices.NOISE_VIEW] = 0;
+    for (const mode of [1, -1]) {
+      params[indices.HIGHLIGHT_MODE] = mode;
+      assert.equal(usesBoundedPath(params, draw), false, mode === 1 ? 'Peak Fit' : 'anchor measurement');
+    }
   }
-  for (const mode of [1, 2, 3, 4]) {
-    params[indices.HIGHLIGHT_MODE] = mode;
-    assert.equal(skip(picture, params, options), true, mode);
-    assert.equal(skip(picture, params, { ...options, measureOnly: true }), false, mode);
-  }
-  params[indices.HIGHLIGHT_MODE] = -1;
-  assert.equal(skip(picture, params, options), false, 'anchor measurement');
 });
 
 test('gesture diagnostics count each resolve once and evaluate each zoom key once', () => {

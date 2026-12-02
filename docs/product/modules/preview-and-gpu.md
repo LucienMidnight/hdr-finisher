@@ -8,20 +8,23 @@
   scopes UI; backend `render_cache.py`, `cpu_strips.py`, `preview.py`,
   `scopes.py`, `overlay.py`, `peak_*.py`.
 
-## December 2, 2026 — Smaller Film tiles during magnified Grade drags
+## December 2, 2026 — Smaller Film tiles in magnified Grade
 
-Eligible live Grade draws store the half-float picture after Local
-Adjustments for just the pending tiles' Film neighbourhood. The same tile
+Eligible live and exact bounded Grade draws store the half-float picture
+after Local Adjustments for just the pending tiles' Film neighbourhood. The same tile
 graph then reads that picture to finish Film. Denoise and source fetching
 still use the full composed reach. Phase A never counts as a presented tile.
 Live HSL Feather changes within a 64 px halo bucket keep the same tile
 graph and per-tile selection capacity. The retained HSL view can replace larger tile scratch after its GPU
 fence under the unchanged 200 MB cap.
 
-Settled draws still measure the original halo. Peak Fit, Show noise, Show
-selection, measurements, Export and Proof keep the single-phase path.
-The intermediate picture is transient and admitted against the existing
-GPU and app limits. [Measurements and parity](../../technical/audits/2026-12-02-mac-interactivity-audit.md#stage-2--bounded-hsl-and-stage-local-film)
+A stationary release keeps the drag's guarded viewport and allocation.
+Navigation still pads its viewport. The ordinary exact draw skips its
+unused tile peak readback and still fences GPU completion. Peak Fit,
+Show noise, Show selection, Local Show mask, Micro Grain, catch-up,
+measurements, Export and Proof keep the single-phase path and their
+existing measurement rules. The intermediate picture is transient and
+admitted against the existing GPU and app limits. [Measurements and parity](../../technical/audits/2026-12-02-mac-interactivity-audit.md#stage-2c--one-exact-path-for-bounded-grade)
 
 ## December 1, 2026 — Clean Grain Fit and Clarity planning
 

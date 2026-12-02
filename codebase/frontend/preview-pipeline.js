@@ -361,7 +361,8 @@ async function settlePreviewFrame(lane, task, action) {
   const tier = longEdge >= refinementProxyLongEdge() ? "refinement" : "settled";
   if (display) {
     if (gpuPreviewEligible(lane)) {
-      const options = { longEdge, tier, action, preservePicture: task.preservePicture };
+      const options = { longEdge, tier, action, preservePicture: task.preservePicture,
+        reason: task.imageGeneration !== undefined || task.localCommit ? "grade-edit-settle" : tier };
       let rendered = await renderGpuDraft(lane, options);
       if (task.isCurrent?.() === false) return false;
       if (!rendered && state.offscreenGeometryPreview?.isCurrent()) return false;
@@ -1563,11 +1564,17 @@ async function renderGpuDraftForView(lane, request) {
   const { frameSize, viewport } = viewportFrame;
   if (sideBySideGeometryViewport && frameSize && !viewport) return deferOffscreen(frameSize);
   if (boundedPresentation && !viewport) return refuse("superseded-before-viewport");
-  const stationaryDrag = boundedPresentation && tier === "interactive" && request.reason === "interactive"
-    && state.previewScheduler?.interacting && !request.coarse && !panPass && !gradeZoomMoving()
+  const liveEdit = tier === "interactive" && request.reason === "interactive" && state.previewScheduler?.interacting;
+  const settledEdit = request.reason === "grade-edit-settle" && (tier === "settled" || tier === "refinement");
+  // A stationary edit's exact release only owes the same guarded viewport
+  // as the drag. Keep padded coverage for a new view, pan or zoom, and let
+  // the pan cache refill any partially composited tile when it becomes visible.
+  const stationaryEdit = boundedPresentation && (liveEdit || settledEdit)
+    && !request.coarse && !panPass && !gradeZoomMoving()
     && !pendingCustomZoom() && !state.renderCoordinator?.panPending(lane)
     && !retireGeometryUnderlayer && canvas.hdrWholeFrame?.lane === lane
     && canvas.width > 1 && canvas.style.display !== "none"
+    && canvas.hdrFrameRegion?.processingEdge === longEdge
     && window.HDRViewportRequest.sameRect(canvas.hdrFrameRegion?.requestedViewport, viewport);
   const sharpKey = !allowInactive && denoiseViewport && !nativeGeometryViewport && denoiseMethod === "clean_grain"
     && liveGpuGrain && !denoiseNoiseViewActive(lane) ? cleanGrainLayerIdentity(lane, longEdge, generation) : null;
@@ -1624,7 +1631,7 @@ async function renderGpuDraftForView(lane, request) {
       ? 0 : boundedPresentation && liveGradeGrainSelected(lane) ? 0.18 : undefined,
     noiseView: denoiseNoiseViewActive(lane),
     boundedPresentation,
-    visibleOnly: stationaryDrag,
+    visibleOnly: stationaryEdit,
     reducedCleanGrainZoom,
     underlayerOnly: request.underlayerOnly,
     fineGrainUnderlayer: request.underlayerOnly && !request.backgroundUnderlayer,

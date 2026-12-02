@@ -1980,14 +1980,16 @@ redraw, still subject to shared memory reclaim. The Fit and reduced levels
 remain separate. Cache shares, the HSL cap and the whole-app ceiling are
 unchanged.
 
-### December 2: Stage-local Film input during a Grade drag
+### December 2: Stage-local Film input in bounded Grade
 
-The live split owns one temporary RGBA16F rectangle after Local Adjustments.
-It is admitted with the shared tile graph, the smaller upstream HSL and
+Live and exact split draws each own a temporary RGBA16F rectangle after
+Local Adjustments. It is admitted with the shared tile graph, upstream HSL and
 Denoise assembly work, and any additional source cores. It cannot exceed
 96 MiB or a device texture dimension. A planning refusal uses the original
 one-phase draw. The temporary texture stays charged through its GPU fence
-even if the draw is cancelled. No cache share or app ceiling changed.
+even if the draw is cancelled. A stationary release keeps the same graph,
+HSL capacity and Denoise assembly as its live draw when the inputs and
+admission route agree. No cache share or app ceiling changed.
 
 ## 8. Open work
 

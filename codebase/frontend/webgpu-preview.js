@@ -3062,7 +3062,9 @@
         this.sourcePixelScaleFor(frame, sourceSize),
       );
       const surround = sourceOptions?.claritySurround || null;
-      let { halo, detailHalo, spatialHalo } = this.composedTileHalo(frame.width, frame.height, surroundHaloParams(params, surround),
+      const contract = graphScaleContract();
+      const haloParams = surroundHaloParams(params, surround);
+      let { halo, detailHalo, spatialHalo } = this.composedTileHalo(frame.width, frame.height, haloParams,
         surroundHaloLocals(activeLocals, lane, surround), lane);
       const selector = this.denoiseSourceSelector;
       const adaptive = !sourceOptions?.originalSource && this.adaptiveDenoiseSelected();
@@ -3074,9 +3076,9 @@
       );
       const alignment = denoiseActive ? denoiseTileAlignment(selector.cache.settings.levels) : 1;
       if (halo % alignment) halo = Math.ceil(halo / alignment) * alignment;
-      if (sourceOptions?.gradePreview && sourceOptions.tier === "interactive" && !sourceOptions.delivery
-          && graphScaleContract().hslSelectionReach(params)) {
-        halo = graphScaleContract().bucketTileHalo(halo, alignment);
+      if (usesBoundedGradeTilePath(params, sourceOptions, adaptive && selector.cache.grain?.micro)
+          && contract.hslSelectionReach(haloParams) > 0) {
+        halo = contract.bucketTileHalo(halo, alignment);
       }
       // Adaptive Denoise reconstructs a tile from the source around it, so the
       // region has to reach that far past every tile's halo.
@@ -3087,7 +3089,6 @@
       // Global Clarity's map pre-pass reads the picture around the tiles, not
       // just their halos: its reach, rounded out to whole blocks and to the
       // denoise grid. The source region has to cover that too.
-      const contract = graphScaleContract();
       if (!sourceOptions?.analysisMasks && activeLocals.some(local => maskHasHueLeaf(local.mask))) {
         const grid = window.HDRHslSelectionGpu?.geometry(params[GPU_PARAMS.SOURCE_PIXEL_SCALE] || 1,
           { edge: 8, edge_feather: 16 });
@@ -5003,25 +5004,16 @@
       if (denoiseActive && halo % denoiseAlignment) {
         halo = Math.ceil(halo / denoiseAlignment) * denoiseAlignment;
       }
-      const boundedLiveGrade = options.gradePreview && options.boundedPresentation && options.tier === "interactive"
-        && !measureOnly && !options.delivery && !options.analysisPatch && !options.roiCatchUp
-        && !options.peakReadback && !options.requireTilePeak && !options.neutralPaperAnchor
-        && !noiseView && !(adaptiveDenoise && preparedGrain?.micro)
-        && !options.hslOverlay && !(options.overlayIndex >= 0) && params[GPU_PARAMS.HIGHLIGHT_MODE] !== 1;
-      const bucketHalo = boundedLiveGrade && scaleContract.hslSelectionReach(params) > 0;
-      // Capacity is bucketed, but the existing foreground tile identity and
-      // its exact source reach must match the refinement/pan plan on release.
+      const boundedGrade = usesBoundedGradeTilePath(params, options, adaptiveDenoise && preparedGrain?.micro);
+      const bucketHalo = boundedGrade && scaleContract.hslSelectionReach(haloParams) > 0;
+      // Bucket the request and capacity, not the scheduler's exact tile reach.
+      // This keeps a live edit and its final draw on the same source lattice.
       const allocationHalo = bucketHalo ? scaleContract.bucketTileHalo(halo, denoiseAlignment) : halo;
       const viewportRequest = this.tileViewportRequest(
         options.sessionId, lane, proxy, options.sourceSize,
-        { ...options, viewport: options.viewport, editRevision },
-        options.geometrySignature || "{}", tileSize, halo,
+        { ...options, editRevision, visibleOnly: options.visibleOnly && (options.tier === "interactive" || boundedGrade) },
+        options.geometrySignature || "{}", tileSize, allocationHalo,
       );
-      // Without cores a batch holds four packed Grain tiles of scratch on top
-      // of its kept tiles. Cores need one to assemble, so a view may use the rest
-      // of rebuilding its Denoise every picture for a few missing megabytes.
-      const coreAllowance = corePrefix && (cacheGrainEndpoints || preparedCores) ? (Math.min(proxy.width, tileSize + halo * 2)
-        * Math.min(proxy.height, tileSize + halo * 2) * 16 * 3) : 0;
       if (!corePrefix && !options.measureOnly) this.nativeCoreViewBytes = 0;
       const scheduler = this.tileScheduler instanceof Scheduler
         ? this.tileScheduler
@@ -5122,12 +5114,10 @@
       // frame origin. Only the pixels written and shown change during a drag.
       const targetRegion = pictureRegion ? viewportRequest.roi : null;
       const croppedPicture = pictureRegion && !Contract.sameRect(pictureRegion, targetRegion);
-      const skipTilePeak = skipInteractiveTilePeak(pictureRegion, params, options);
-      // A peak consumer keeps the existing reduction domain, including the
-      // halo. Never infer permission to crop from a failed peak allocation.
-      // Native Micro keeps its full pass footprints until its tile output
-      // has been byte-qualified against the same source on the old route.
-      const cropPasses = skipTilePeak && !noiseView && !micro;
+      // A peak consumer keeps the original reduction domain, including its
+      // halo. The ordinary Grade picture is exact over the presented region.
+      const skipTilePeak = Boolean(pictureRegion && boundedGrade);
+      const cropPasses = skipTilePeak;
       const filmSupport = cropPasses ? scaleContract.filmPassSupport(proxy.width, proxy.height, params) : null;
       const pictureWidth = targetRegion?.width || proxy.width;
       const pictureHeight = targetRegion?.height || proxy.height;
@@ -5203,9 +5193,7 @@
       }
       let filmSpatialPlan = null;
       let filmSpatialBytes = 0;
-      if (boundedLiveGrade && cropPasses && !options.singlePhaseFilm && spatialHalo > 0) {
-        // A settled peak scans the entire old halo, including its outer
-        // pixels. Do not narrow that domain as a side effect of splitting Film.
+      if (cropPasses && !options.singlePhaseFilm && spatialHalo > 0) {
         const upstreamHalo = scaleContract.upstreamTileHalo(detailHalo,
           scaleContract.blackAndWhiteGuideReach(haloParams) + scaleContract.hslSelectionReach(haloParams), denoiseAlignment);
         const candidate = scaleContract.filmSpatialTilePlan(proxy, foregroundTiles, tileSize, spatialHalo,
@@ -5214,9 +5202,15 @@
           const { width, height } = candidate.region;
           const bytes = width * height * 8;
           const maxDimension = this.device.limits.maxTextureDimension2D;
+          // Phase A's outer tiles need their own Denoise apron unless the
+          // pixels come from prepared cores. Clamp only to physical edges,
+          // not to the fetched region, which would change the reconstruction.
+          const margin = adaptiveDenoise && !preparedCores ? ADAPTIVE_DENOISE_MARGIN + colourMargin : 0;
+          const frame = { x: 0, y: 0, width: proxy.width, height: proxy.height };
           const refusal = bytes > FILM_SPATIAL_INPUT_MAX_BYTES ? "byte-cap"
             : width > maxDimension || height > maxDimension ? "texture-size"
-            : proxy.region && candidate.upstreamTiles.some(tile => !Contract.covers(proxy.region, tile.haloRect))
+            : proxy.region && candidate.upstreamTiles.some(({ haloRect }) =>
+              !Contract.covers(proxy.region, scaleContract.expandPassRect(haloRect, margin, margin, frame)))
               ? "source-coverage" : null;
           if (refusal) {
             this.recordStage("film-spatial-refused", { reason: refusal, bytes, lane });
@@ -5230,10 +5224,20 @@
       const filmTiles = filmSpatialPlan?.filmTiles || foregroundTiles;
       const singlePhaseWork = { width: Math.min(proxy.width, tileSize + allocationHalo * 2),
         height: Math.min(proxy.height, tileSize + allocationHalo * 2) };
-      const workWidth = filmSpatialPlan?.graphWork.width ?? singlePhaseWork.width;
-      const workHeight = filmSpatialPlan?.graphWork.height ?? singlePhaseWork.height;
-      const upstreamWidth = filmSpatialPlan?.upstreamWork.width ?? workWidth;
-      const upstreamHeight = filmSpatialPlan?.upstreamWork.height ?? workHeight;
+      // A retained view answered entirely from the pan cache has no Film
+      // input to allocate. Keep its graph warm for the next real draw.
+      const retainedSplitGraph = cropPasses && !options.singlePhaseFilm && !foregroundTiles.length
+        && this.tileGraph?.filmSpatialUpstream ? this.tileGraph : null;
+      const workWidth = filmSpatialPlan?.graphWork.width ?? retainedSplitGraph?.width ?? singlePhaseWork.width;
+      const workHeight = filmSpatialPlan?.graphWork.height ?? retainedSplitGraph?.height ?? singlePhaseWork.height;
+      const upstreamWork = filmSpatialPlan?.upstreamWork ?? retainedSplitGraph?.filmSpatialUpstream;
+      const upstreamWidth = upstreamWork?.width ?? workWidth;
+      const upstreamHeight = upstreamWork?.height ?? workHeight;
+      // Without cores a batch reserves four packed Grain tiles. With cores
+      // it needs one assembly surface, so the view can hold the other three
+      // upstream-sized tiles within that same scratch allowance.
+      const coreAllowance = corePrefix && (cacheGrainEndpoints || preparedCores)
+        ? upstreamWidth * upstreamHeight * 16 * 3 : 0;
       const hslCapacity = this.hslSelectionCapacity(upstreamWidth, upstreamHeight, params, hslTileChannels);
       if (keepHsl && !hslCapacity && (noiseView || options.tier !== "interactive")) this.releaseHslSelectionCanvas(canvas);
       let hslViewPlan = null, hslViewKey = null, hslViewHit = null, admitHslView = false;
@@ -5296,7 +5300,7 @@
         // Crossing zero on HSL can change the halo. The old graph is not
         // the presented picture, so fence and retire it before funding the
         // replacement, without evicting the source cores or reduced views.
-        if ((corePrefix || filmSpatialPlan || graph?.filmSpatial) && graph && this.resourceRenderCount === 1 && !this.activeScopeCount
+        if ((corePrefix || filmSpatialPlan || graph?.filmSpatialUpstream) && graph && this.resourceRenderCount === 1 && !this.activeScopeCount
             && !this.tileGraphMatches(graph, workWidth, workHeight, surface.format, proxy.pixelFormat,
               spatialActive, denoiseActive, spatialGrid, detailScratch)) {
           const ready = await this.waitForSubmittedWork();
@@ -5359,7 +5363,7 @@
           admittedGrainScratch = grainScratch;
           const clarityGrowth = !noiseView && foregroundTiles.length && !surround?.global && graphScaleContract().clarityActive(params)
             ? this.gradeClarityMapGrowth("frame", proxy.width, proxy.height, [params[GPU_PARAMS.CLARITY_RADIUS]]) : 0;
-          const hslGrowth = hslViewHit
+          const hslGrowth = !foregroundTiles.length ? 0 : hslViewHit
             // If pressure evicts the idle atlas before encoding, budget for
             // the regular work shape too. The two are never actively leased.
             ? globalThis.HDRHslSelectionGpu.capacityBytes(hslCapacity)
@@ -5390,7 +5394,8 @@
         spatialGrid, Boolean(options.analysisPatch), detailScratch,
       );
       if (!graph) return { rendered: false, refusals: ["tile graph allocation failed"] };
-      graph.filmSpatial = Boolean(filmSpatialPlan);
+      graph.filmSpatialUpstream = filmSpatialPlan?.upstreamWork
+        ?? (graph === retainedSplitGraph ? graph.filmSpatialUpstream : null);
       if (filmSpatialPlan) {
         try {
           const { width, height } = filmSpatialPlan.region;
@@ -5878,7 +5883,7 @@
       let keptHsl = keepHsl ? this.hslSelectionEngines.get(canvas) : null;
       if (foregroundTiles.length && hslCapacity && keptHsl?.coverage
           && (keptHsl !== hslViewHit || !canUseHslView)) this.detachHslSelection(keptHsl);
-      if (hslCapacity && keptHsl?.attached && !keptHsl.coverage && !this.hslSelectionFits(keptHsl, hslCapacity)) {
+      if (foregroundTiles.length && hslCapacity && keptHsl?.attached && !keptHsl.coverage && !this.hslSelectionFits(keptHsl, hslCapacity)) {
         this.detachHslSelection(keptHsl);
       }
       const encodeDevice = this.device;
@@ -6334,7 +6339,7 @@
             : null;
           const lensSource = useNativeCores ? { ...proxy, lensGlowInput: corePrefix } : preparedSource || proxy;
           lensTileFrameKey = this.lensGlowCacheKey(lensSource, lane, lensGlowRecipe, activeLocals, params,
-            [reconstruction, tileSize, allocationHalo, clarityFrame?.state.version], !denoiseActive);
+            [reconstruction, tileSize, allocationHalo, Boolean(filmSpatialPlan), clarityFrame?.state.version], !denoiseActive);
         }
         this.setLensGlowTileFrameKey(lensTileFrameKey);
       }
@@ -6449,7 +6454,9 @@
             if (globalBandReads) {
               const prefix = globalPrefix;
               const packed = writes ? globalBands : bandFor(tile, prefix, "global");
-              const assembled = packed?.hit && assemblePackedHalo(prefix, tile, detailRects?.composite);
+              // Texture's edge guide samples neighbouring packed bands. A
+              // hit must fill the same read rectangle as the vertical pass.
+              const assembled = packed?.hit && assemblePackedHalo(prefix, tile, detailRects?.vertical);
               if (!assembled) {
                 this.detailCacheCounters.analysisPasses += 2;
                 pass(scratchView, pipelines.detailHorizontal, bind(baseView, baseView), width, height, 0, detailRects?.horizontal);
@@ -6487,7 +6494,7 @@
                 packedBandsView = detailResultView;
                 const prefix = localPrefixes[localIndex];
                 const packed = writes ? localBands[localIndex] : bandFor(tile, prefix, "local");
-                const assembled = packed?.hit && assemblePackedHalo(prefix, tile);
+                const assembled = packed?.hit && assemblePackedHalo(prefix, tile, rects?.vertical);
                 if (!assembled) {
                   this.detailCacheCounters.analysisPasses += 2;
                   pass(scratchView, pipelines.localDetailHorizontal,
@@ -6924,8 +6931,8 @@
         if (processedTiles > 0) measuredPeak = await this.readScopePeak(peakTarget);
         else peakTarget.busy = false;
       } else if (skipTilePeak && !noiseView && processedTiles > 0) {
-        // Preserve the readback's queue backpressure without copying or
-        // mapping a result with no consumer.
+        // Keep one Grade generation in flight through GPU completion, even
+        // on release. Do not copy or map a peak with no consumer.
         await this.waitForSubmittedWork();
       }
       const detailCacheBytes = viewerTiles ? this.trimDetailBandTiles(pinnedDetail)
@@ -7727,6 +7734,7 @@
           allowPlaceholder: true,
           panPass: sourceOptions?.panPass,
           boundedPresentation: sourceOptions?.boundedPresentation,
+          scopeAnalysis: sourceOptions?.scopeAnalysis,
           requireTilePeak: sourceOptions?.requireTilePeak,
           primeDenoiseTiles: !reduceCleanZoom && sourceOptions?.gradePreview && sourceOptions.boundedPresentation && sourceOptions.viewport
             && sourceOptions.tier !== "interactive" && !sourceOptions.coarse && !sourceOptions.roiCatchUp,

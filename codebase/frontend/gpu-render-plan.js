@@ -75,15 +75,18 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
     return longEdge >= 2048 ? 2 : 1;
   }
 
-  // Live scopes render their own bounded source. They do not read the
-  // foreground tile grid. Peak Fit already has its shoulder anchor before
-  // these tiles run. Explicit measurements (including the -1 anchor mode)
-  // and settled frames still read the reduction.
-  function skipInteractiveTilePeak(pictureRegion, params, options) {
-    return Boolean(pictureRegion && options.tier === "interactive"
-      && !options.measureOnly && !options.delivery && !options.analysisPatch
-      && !options.neutralPaperAnchor && !options.peakReadback
-      && !options.requireTilePeak && params[GPU_PARAMS.HIGHLIGHT_MODE] >= 0);
+  // Ordinary bounded Grade draws do not consume the halo-wide diagnostic
+  // peak. Live scopes and editing peak estimates measure independently.
+  // Keep the original footprint for all explicit reductions and view modes.
+  function usesBoundedGradeTilePath(params, options, micro = false) {
+    const mode = params[GPU_PARAMS.HIGHLIGHT_MODE];
+    return Boolean(options?.gradePreview && options.boundedPresentation && options.viewport
+      && (options.tier === "interactive" || options.tier === "settled" || options.tier === "refinement")
+      && !options.measureOnly && !options.delivery && !options.analysisPatch && !options.roiCatchUp
+      && !options.scopeAnalysis && !options.auxiliaryFrame && !options.underlayerOnly && !options.backgroundUnderlayer
+      && !options.peakReadback && !options.requireTilePeak && !options.neutralPaperAnchor && !options.highlightAnchorOnly
+      && !options.noiseView && !params[NOISE_VIEW_INDEX] && !micro && !options.microQuick
+      && !options.hslOverlay && !(options.overlayIndex >= 0) && mode >= 0 && mode !== 1);
   }
 
   function graphScaleContract() {

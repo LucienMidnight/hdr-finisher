@@ -446,9 +446,9 @@ per-pass attribution for the original 4.62 s sample.
 The [paired control replay](../performance-table.md#december-2-2026--stage-2-hsl-and-live-film-macbook-neo)
 includes the faster live cadence and the slower exact releases on some
 controls. The 74% CPU Saturation, Clarity and Halation replays often took
-the unchanged, padded 32-tile route on release. Giving the live
-allocation its own bucket leaves the original foreground tile keys
-available at refinement and during pans.
+the unchanged, padded 32-tile route on release. A later trace of
+`63112c37` distinguished the viewport expansion and route change from
+misses in each individual cache. See Stage 2c below.
 
 ### Settled peak readback
 
@@ -469,3 +469,85 @@ tests also read the metric directly. None of those are the ordinary
 settled Grade draw's returned peak. Stage 2 leaves the settled draw and
 all explicit peak requests on the original path so changing the
 reduction domain and its backpressure can be considered separately.
+
+## Stage 2c — One exact path for bounded Grade
+
+A release that needed a redraw could restart on a different graph even
+though the zoom and visible rectangle had not moved. In the 74% trace
+on `63112c37`, the guarded 18-tile live picture (40 upstream tiles)
+was followed by a 32-tile, uncropped refinement. The old 1208² graph
+was fenced and retired before creating the 1632² graph. CPU-prepared
+Clean Grain's packed assembly grew from 968² to 1632². The GPU colour
+reconstruction kept a 512² assembly shape, but rebuilt that texture
+with the graph. Specific slow releases from that trace:
+
+| Clean Grain preparation and drag | Refinement draw | HSL view reused | Detail misses | Mist tile hits / requests | Denoise resolves |
+| --- | ---: | --- | ---: | ---: | ---: |
+| CPU 74% Saturation | 5.04 s | No | 64 | 0 / 32 | 0 |
+| CPU 74% Clarity | 4.68 s | Yes | 64 | 0 / 32 | 0 |
+| CPU 74% Halation | 5.15 s | No | 64 | 0 / 32 | 0 |
+| GPU 74% Local Clarity | 5.11 s | No | 32 | 0 / 32 | 0 |
+
+All four refinements invalidated the Mist frame key. Three did not
+reuse the HSL view, but the slow Clarity release did, so HSL
+reallocation alone does not explain the wait. None of these four
+reconstructed Denoise cores. They rebuilt the assembly surface and
+read more of the existing cores. In a separate CPU 74% Exposure
+release, the wider route did upload 18 missing prepared cores.
+These are observed timings and misses for selected redraws, not
+medians or an attribution of all Stage 2 waits.
+
+Ordinary bounded Grade now uses the same bucket and split Film path
+at live, settled and refinement tiers. A stationary release can use
+the same guarded visible area as its drag. Navigation still pads the
+view, and the pan cache never marks a partly drawn tile as complete.
+Whole-frame catch-up remains single-phase. The explicit peak,
+Peak Fit, Proof, Export and diagnostic viewing paths retain their
+original reduction rules. The ordinary draw no longer copies the
+unused peak grid, but still waits for submitted GPU work before ending
+the generation. The temporary Film input remains charged through its
+retirement fence. Upstream coverage includes the adaptive Denoise
+read margin unless the pixels come from prepared cores.
+
+The permanent GPU test reads the actual retained RGBA16F bytes at 74%
+and 100%, top-left and bottom-right, with Mist, Halation, Scatter,
+Structure, Scan sharpening, global Texture, HSL Feather and
+Local Clarity. It found a Stage 2 warm-cache bug: Texture's edge
+guide samples outside the composite rectangle, but a packed-band hit
+only copied the composite rectangle. Cold draws filled the wider
+rectangle and matched. With the hit copying the correct read
+footprint, all 9,721,564 visible pixels matched the uncropped,
+forced-single-phase reference at each of the three Grade tiers in
+the padded-reference to guarded-view comparison. It also asserts that
+live, settled and refinement draws use the same graph and Denoise
+assembly objects. This pass sampled a 3.585 GB app footprint peak.
+
+The [paired replay](../performance-table.md#december-2-2026--stage-2c-exact-grade-release-macbook-neo)
+recorded 28 graph and assembly replacements after baseline releases and
+none after Stage 2c releases. All 30 candidate release refinements used
+the 1208² graph. Some still needed new HSL or post-HSL data for a
+different final slider value. For example, 74% Local Clarity refinements
+reused the HSL view and had zero Detail misses in both Grain routes,
+while changes to Saturation still invalidated downstream Detail and
+Mist. That is input invalidation, not a tier switch. Peak whole-app
+physical memory across the two candidate matrix runs was 3.590 GB.
+The baseline CPU run sampled 4.141 GB once during Saturation.
+
+The standard heavy Grade driver reported zero blank, stale or lone-patch
+samples in 33 actions through Fit and 30–100%. A warm 100% → 65% return
+used the retained 3984 px reduced Clean Grain level and showed the exact
+view in 206 ms with no Denoise resolves. Whole-app physical footprint
+peaked at 2.969 GB across 321 samples.
+
+The exact scope check still matched Direct at both tile sizes, preserved
+the viewer and scope source, and displayed “Peak (estimate)” or “Peak
+(preview)” according to measurement availability. The bounded Peak Fit
+driver also passed HDR and SDR maximum and robust anchor checks after
+relinking a disposable copy of the protected fixture to the matching
+Mac RAW. Global HSL delivery
+passed renderer agreement, the encoded HDR ceiling and byte-identical
+Proof/Export on both delivery routes. The separate full-size delivery
+run sampled **4.062 GB**, failing the whole-app memory gate even though
+the delivery assertions passed. That run uses Fit and the delivery path,
+not the bounded Grade path changed here. Delivery memory is not cleared
+by this audit.
