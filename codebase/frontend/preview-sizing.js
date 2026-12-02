@@ -239,7 +239,10 @@ function noteViewerPan() {
   const moved = rememberZoomScroll();
   const userPan = moved && state.activeWorkflow === "grade";
   const cancelledZoom = userPan && cancelHeldZoomForPan();
-  if (userPan) discardQueuedZoom();
+  if (userPan) {
+    globalThis.cancelGradeDenoiseSliderWork?.();
+    discardQueuedZoom();
+  }
   // An applied zoom already has a refinement timer that measures the latest
   // viewport when it runs. An unchanged scroll must not interrupt a hold.
   if (gradeZoomMoving() || pendingCustomZoom()) return true;

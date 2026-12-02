@@ -551,3 +551,85 @@ run sampled **4.062 GB**, failing the whole-app memory gate even though
 the delivery assertions passed. That run uses Fit and the delivery path,
 not the bounded Grade path changed here. Delivery memory is not cleared
 by this audit.
+
+## Stage 3 — Exact Clean Grain slider responsiveness
+
+Native Grade stores up to one temporary packed Color Splotches set while
+the slider is down and the correction is already enabled. Its key
+includes the source, calibration and reconstruction controls, but not
+the strength of the final colour blend. HSL, Clarity and finished pixels
+still key on that strength. If the view fits the original allowance, the
+renderer retires the stale blended set before allocating the packed
+cores. The final colour is blended back into the original half-float
+format in budgeted batches on release. A cancelled, moved or evicted
+view drops the temporary set. Fit and CPU-backed preparation keep their
+existing routes.
+
+The [paired drag timings](../performance-table.md#december-2-2026--stage-3-clean-grain-controls-macbook-neo)
+cover Fit, 74% and 100% in both grades. Native counts below are the union
+of foreground read halos and Clarity chunks, with no extra cache padding.
+MB are decimal. The budget comes from the draw's existing native allowance
+and can change with other resident resources. Fit does not use native cores.
+
+| Grade and zoom | Amount baseline live / settled | Splotches baseline live / settled | Stage 3 Splotches view and decision |
+| --- | --- | --- | --- |
+| Standard 74% | 40 / 60 cores, 83.9 / 125.8 MB vs 194–206 / 275–286 MB | 60 cores, 125.8 MB vs 271–278 / 271 MB | 40 cores, 167.8 MB packed vs 180–185 MB. Admitted. |
+| Standard 100% | 35 / 40, 73.4 / 83.9 MB vs 210–280 / 278 MB | 40 cores, 83.9 MB vs 277–302 MB. No separate settle plan. | 35 cores, 146.8 MB packed vs 265–267 MB. Admitted. |
+| Stress 74% | 70 / 88, 146.8 / 174.3 MB vs 202–219 / 293–309 MB | 88 cores, 174.3 MB vs 285–286 / 286–295 MB | 70 cores, 293.6 MB packed vs 179–186 MB. Blended fallback. |
+| Stress 100% | 63–70 / 70, 132.1–146.8 / 146.8 MB vs 222–293 / 231–291 MB | 70 cores, 146.8 MB vs 290 / 293 MB | 63 cores, 264.2 MB packed. The roughly 264 MB allowance did not cover both the set and a release output slot. Blended fallback. |
+
+A 225 ms hold on a fit-dependent slider can start calibration without
+touching the live selector. Any newer Denoise slider input aborts that
+speculative work. A matching in-flight fit is shared on release.
+A Grade-only second strip texture can be admitted without increasing
+the two upload slots or changing the order of partial reductions. A
+shrink or delivery cancels the warm-up before its own work begins. The
+resident Export/Proof calibration still follows its original route.
+A Fit-sized provisional Denoise picture cannot be accepted as exact for
+the next Grade key. The paired replay found 63 frames tagged exact
+against a different Grade key, including two at Fit, and none after.
+
+A separate fresh-Fit timestamp replay loaded the `3d3ca0b5` renderer.
+Among the 36 reduction submissions, non-overlapping Metal timestamp
+advances were 3.40 s for adaptive reconstruction and Grain Evenness,
+1.84 s for colour cleanup and packing, and 0.45 s for resizing. This
+breakdown omits transport, calibration, Grade and gaps between work.
+The instrumented gesture took 8.16 s from release to exact. It is a
+diagnostic, not a timing-table trial.
+
+### Stage 3 parity and memory
+
+The standard-grade GPU byte check compared cold blended draws with the
+packed gesture and its converted output for strengths 0, 0.37 and 1.
+At both 74% and 100%, on both physical corners, every retained
+half-float core and visible half-float picture matched. After release,
+pointer cancellation, zoom or session replacement there were zero
+temporary packed core bytes. The same probe matched Fit's packed
+reduced texture and every calibration coefficient after an Amount edit
+against a cold run without prefetch. Release joined the warm work and
+logged a cache hit. The byte run peaked at 3.951 GB across 362 samples.
+
+The Film spatial driver now exercises Local Texture and requires
+global Detail hits on both settled and refinement draws. It matched
+all 9,721,564 visible pixels at each of the three tiers. Its forced
+reference and readback run sampled **4.093 GB once** despite passing
+the pixel assertions, with 1.105 GB in the backend and 2.401 GB in
+the GPU helper at that sample. That run does not clear the memory
+ceiling. The paired normal control replays peaked at 3.763 GB.
+
+The ordinary heavy-zoom driver passed 33 actions with no stale, blank
+or lone-patch samples. The warm 100% → 65% step showed the held
+3984 px reduction in 203 ms with no new resolves. In an extra warm
+74% check no Denoise cores rebuilt on Exposure, HSL Saturation or
+Clarity. HSL Saturation and Clarity reused the HSL view on all four
+foreground draws each. Exposure reused it on the first draw, then
+recomputed coverage for changed HSL inputs. The combined run peaked
+at 3.456 GB across 359 samples.
+
+The calibration and reduced-picture bytes are qualified, but the
+time saved by prefetch alone was not isolated from parallel Grade
+work. The full-size Global HSL Export/Proof driver has not been rerun
+for Stage 3. The Stage 2c delivery memory result is not cleared.
+
+The fast suites passed with 1,788 Node tests and one skip, and
+5,364 Python tests, 126 skips and one non-strict unexpected pass.

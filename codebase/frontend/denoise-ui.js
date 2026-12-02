@@ -326,6 +326,7 @@ async function persistDenoiseSettings() {
 
 async function setDenoiseEnabled(enabled, { action } = {}) {
   if (!state.session) return;
+  globalThis.cancelGradeDenoiseSliderWork?.();
   const sessionId = state.session.session_id;
   const lane = state.currentView;
   const micro = state.denoise[lane].controls.method === "micro_grain";
@@ -706,13 +707,84 @@ async function recalculateDenoiseAnalysis(lane = state.currentView, options = {}
   }
 }
 
+const CLEAN_GRAIN_FIT_SLIDERS = new Set(["amount", "luminance", "detail_recovery", "fine_noise", "medium_noise"]);
+
+function gradeFineGrainFitRequest(lane) {
+  const sessionId = state.session.session_id;
+  const sourceIdentity = gradeSourceIdentity(lane);
+  const refresh = state.denoiseGrainRefresh?.sessionId === sessionId
+    ? state.denoiseGrainRefresh[sourceIdentity === "authored-sdr" ? "authoredSdr" : "scene"] : 0;
+  const { width, height } = state.session.source;
+  return { sessionId, lane, sourceIdentity, refresh, geometrySignature: geometrySignature(),
+    native: Math.max(256, width, height), repairGeneration: state.repairSourceGeneration || 0,
+    editRevision: state.editRevision, controls: denoiseRendererControls(state.denoise[lane].controls) };
+}
+
+function clearGradeFineGrainWarmupTimer() {
+  if (state.cleanGrainFitWarmupTimer != null) window.clearTimeout(state.cleanGrainFitWarmupTimer);
+  state.cleanGrainFitWarmupTimer = null;
+}
+
+function scheduleGradeFineGrainWarmup(key, lane) {
+  const renderer = state.gpuPreview;
+  if (!CLEAN_GRAIN_FIT_SLIDERS.has(key) || !state.previewScheduler?.interacting
+      || !renderer?.warmGradeFineGrainFit || !state.session?.source
+      || state.denoise[lane].controls.method !== "clean_grain" || !liveGradeGrainSelected(lane)
+      || !state.denoise[lane].controls.grain_evenness) return;
+  const request = gradeFineGrainFitRequest(lane);
+  const { controls } = request;
+  if (!(controls.amount > 0 && (controls.luminance > 0 || controls.colorNoise > 0))) return;
+  state.cleanGrainFitDragLane = lane;
+  const runtime = state.denoiseRuntime[lane];
+  const current = () => state.session?.session_id === request.sessionId
+    && state.gpuPreview === renderer && state.currentView === lane && state.activeWorkflow === "grade"
+    && runtime === state.denoiseRuntime[lane] && liveGradeGrainSelected(lane)
+    && state.editRevision === request.editRevision && !geometryDraftActive()
+    && geometrySignature() === request.geometrySignature
+    && gradeSourceIdentity(lane) === request.sourceIdentity
+    && (state.repairSourceGeneration || 0) === request.repairGeneration;
+  state.cleanGrainFitWarmupTimer = window.setTimeout(() => {
+    state.cleanGrainFitWarmupTimer = null;
+    if (current() && state.previewScheduler?.interacting) renderer.warmGradeFineGrainFit(request, current);
+  }, 225);
+}
+
+function beginDenoiseSliderGesture(key) {
+  cancelGradeDenoiseSliderWork();
+  const lane = state.currentView;
+  if (key === "color_splotches" && state.denoise[lane].controls.clean_splotches !== false
+      && liveGradeGrainSelected(lane) && cleanGrainZoomPolicy(lane) === "native" && !denoiseNoiseViewActive(lane)) {
+    state.gpuPreview.startNativeSplotchesGesture(state.session.session_id, lane);
+  }
+}
+
+function endDenoiseSliderGesture(key, cancelled) {
+  state.cleanGrainFitDragLane = null;
+  clearGradeFineGrainWarmupTimer();
+  if (cancelled) state.gpuPreview?.cancelGradeFineGrainWarmup?.();
+  if (key === "color_splotches") {
+    const strength = cancelled ? undefined : state.denoise[state.currentView].controls.color_splotches;
+    state.gpuPreview?.endNativeSplotchesGesture?.(strength);
+  }
+}
+
+function cancelGradeDenoiseSliderWork() {
+  state.cleanGrainFitDragLane = null;
+  clearGradeFineGrainWarmupTimer();
+  state.gpuPreview?.cancelGradeFineGrainWarmup?.();
+  state.gpuPreview?.endNativeSplotchesGesture?.();
+}
+
 async function updateLiveDenoiseControl(key, value) {
   const lane = state.currentView;
   const settings = state.denoise[lane];
   const runtime = state.denoiseRuntime[lane];
+  clearGradeFineGrainWarmupTimer();
+  state.gpuPreview?.cancelGradeFineGrainWarmup?.();
   const next = clamp(value, 0, 1);
   if (settings.controls.method === "micro_grain" && key.startsWith("micro_") && settings.controls[key] === next) return;
   settings.controls[key] = next;
+  if (state.acceptedPresentation?.gradeKey) retireStaleGradeExactLabel(lane);
   if (key === "color_splotches" && next > 0 && settings.controls.clean_splotches === false) {
     // The prepared picture has no splotch pass yet; release prepares it.
     settings.controls.clean_splotches = true;
@@ -723,6 +795,7 @@ async function updateLiveDenoiseControl(key, value) {
   if (runtime.splotchesTurnedOn && key === "color_splotches") return;
   if (key === "grain_evenness" && !liveGradeGrainSelected(lane)) return;
   if (!settings.enabled || runtime.status !== "ready" || runtime.showOriginal) return;
+  scheduleGradeFineGrainWarmup(key, lane);
   // Section 5.6: reconstruction is coalesced to one in-flight run plus one
   // latest pending state, so dragging a control costs runs rather than input
   // events and the last value is the one that lands.
@@ -755,6 +828,7 @@ async function commitDenoiseControl(key, value) {
   const sessionId = state.session?.session_id;
   if (!sessionId) return;
   if (key === "method" && value === settings.controls.method) return;
+  if (key === "method" || key === "clean_splotches") globalThis.cancelGradeDenoiseSliderWork?.();
   if (key === "color_splotches" && (runtime.splotchesTurnedOn
     || (value > 0 && settings.controls.clean_splotches === false))) {
     runtime.splotchesTurnedOn = false;
@@ -846,18 +920,26 @@ async function commitDenoiseControl(key, value) {
     }
     return saved;
   }
+  const releaseValue = settings.controls[key];
+  const warmed = state.gpuPreview?.pendingGradeFineGrainFit && state.session.source && CLEAN_GRAIN_FIT_SLIDERS.has(key)
+    ? state.gpuPreview.pendingGradeFineGrainFit(gradeFineGrainFitRequest(lane)) : null;
   invalidateDenoisePreparation(lane, { dirty: true });
   const generation = runtime.generation;
   invalidatePreview(lane, { markDirty: false });
-  const saving = persistDenoiseSettings().catch(() => false);
+  const stillCurrent = () => state.session?.session_id === sessionId && state.denoiseRuntime[lane] === runtime
+    && runtime.generation === generation && (!warmed || settings.controls[key] === releaseValue);
+  // Keep the acknowledged source revision stable until the matching warm
+  // strips finish. Otherwise saving the slider can invalidate their HTTP
+  // requests and turn the release into a second cold calibration.
+  const saving = (warmed ? warmed.then(() => stillCurrent() && persistDenoiseSettings())
+    : persistDenoiseSettings()).catch(() => false);
   if (settings.enabled) {
     runtime.status = "recalculating";
     renderDenoiseControls();
     await deferDenoisePreparation(runtime, saving);
   }
   const saved = await saving;
-  if (state.session?.session_id !== sessionId || state.denoiseRuntime[lane] !== runtime
-    || runtime.generation !== generation) return;
+  if (!stillCurrent()) return;
   runtime.saveFailed = !saved;
   if (!settings.enabled) return;
   if (!saved) return denoiseRetryError(lane, "Denoise settings could not be saved.");
@@ -941,7 +1023,7 @@ async function runLiveDenoise({ lane, sessionId, generation, controls, wholeFram
     const exactBlend = liveGrainControl === "color_splotches" && state.gpuPreview.hasReducedCleanGrain();
     const rendered = await renderGpuDraft(lane, { longEdge: refinementProxyLongEdge(), viewport,
       tier: (provisional || interacting) && !viewport && !exactBlend ? "interactive" : "settled",
-      reason: "grade-grain-control" });
+      reason: viewport && liveGrainControl === "color_splotches" ? "grade-grain-splotches" : "grade-grain-control" });
     if (!rendered && isCurrent() && controls.method === "micro_grain" && state.denoiseRuntime[lane].microBackup) {
       await renderPreviewForLane(lane, true, refinementProxyLongEdge(), { denoiseFallback: true, showProgress: false });
     }

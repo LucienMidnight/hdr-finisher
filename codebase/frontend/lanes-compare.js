@@ -144,6 +144,7 @@ function endBeforePeek() {
 
 async function switchLane(lane) {
   if (!["hdr", "sdr"].includes(lane)) return;
+  if (state.currentView !== lane) globalThis.cancelGradeDenoiseSliderWork?.();
   cancelGeometryUnderlayer();
   const switchGeneration = ++state.laneSwitchGeneration;
   state.comparePendingPeek = false;

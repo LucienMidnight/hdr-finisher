@@ -945,10 +945,14 @@ function bindEvents() {
     // Capture phase: the instrument slider's own pointerdown moves the value
     // to the click and fires `input` at once, and that first reconstruction
     // must already count as part of the drag (else it is a whole-frame one).
-    control?.addEventListener("pointerdown", () => state.previewScheduler?.beginInteraction(control.id), { capture: true });
+    control?.addEventListener("pointerdown", () => {
+      beginDenoiseSliderGesture(key);
+      state.previewScheduler?.beginInteraction(control.id);
+    }, { capture: true });
     control?.addEventListener("input", () => updateLiveDenoiseControl(key, Number(control.value)));
     for (const eventName of ["pointerup", "pointercancel", "change"]) {
       control?.addEventListener(eventName, () => {
+        endDenoiseSliderGesture(key, eventName === "pointercancel");
         state.previewScheduler?.endInteraction();
         const stale = state.denoiseWholeFrameStale;
         if (stale) {

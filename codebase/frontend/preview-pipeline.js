@@ -1226,7 +1226,7 @@ function adoptGradeWholePicture(lane) {
     && state.acceptedPresentation?.processedLongEdge === base.edge
     && state.acceptedPresentation?.generation === frame.generation) return true;
   acceptPresentation(lane, "refinement", frame.width, frame.height, "WebGPU", "", frame.sourceSerial,
-    frame.generation, frame.execution, base.edge, null, false, false, "", frame.grainRoute);
+    frame.generation, frame.execution, base.edge, null, false, false, "", frame.grainRoute, base.key);
   return true;
 }
 
@@ -1302,7 +1302,8 @@ async function renderGpuDraftInner(lane = state.currentView, request = {}) {
   if (request.action || request.allowInactive || request.tier === "interactive" || request.panPass || request.backgroundUnderlayer) {
     return renderGpuDraftForView(lane, request);
   }
-  const action = gradeGrainAction(lane, request.reason === "grade-grain-control" ? "release_grain_control" : "grade_grain_view");
+  const action = gradeGrainAction(lane, ["grade-grain-control", "grade-grain-splotches"].includes(request.reason)
+    ? "release_grain_control" : "grade_grain_view");
   if (!action) return renderGpuDraftForView(lane, request);
   let drawn = false, failed = false;
   try {
@@ -1569,7 +1570,7 @@ async function renderGpuDraftForView(lane, request) {
   // A stationary edit's exact release only owes the same guarded viewport
   // as the drag. Keep padded coverage for a new view, pan or zoom, and let
   // the pan cache refill any partially composited tile when it becomes visible.
-  const stationaryEdit = boundedPresentation && (liveEdit || settledEdit)
+  const stationaryEdit = boundedPresentation && (liveEdit || settledEdit || request.reason === "grade-grain-splotches")
     && !request.coarse && !panPass && !gradeZoomMoving()
     && !pendingCustomZoom() && !state.renderCoordinator?.panPending(lane)
     && !retireGeometryUnderlayer && canvas.hdrWholeFrame?.lane === lane
@@ -1603,9 +1604,14 @@ async function renderGpuDraftForView(lane, request) {
   const retainedDetail = request.underlayerOnly ? canvas.hdrFrameRegion : null;
   const heldSharpDetail = request.reason === "zoom-whole-picture" && state.zoomMode === "custom"
     && replacingDetail && !canvas.hdrCpuMicroRegion && !state.geometryPresentationPending;
+  // The ordinary pause settle can run before the calibration timer. At Fit
+  // it must not shrink a provisional reconstruction using the old fit.
+  // This still draws the live picture. Release installs the exact fit.
+  const provisionalFit = !viewport && state.zoomMode === "fit" && state.cleanGrainFitDragLane === lane
+    && state.previewScheduler?.interacting && denoiseActive && denoiseMethod === "clean_grain";
   const sourceOptions = {
     identity: sourceIdentity,
-    tier,
+    tier: provisionalFit ? "interactive" : tier,
     coarse: Boolean(request.coarse),
     applicationGeneration: generation,
     viewport: viewport || null,
@@ -1791,10 +1797,20 @@ async function renderGpuDraftForView(lane, request) {
     // its key. Cancelled work cannot unlock navigation.
     if (request.backgroundUnderlayer) await renderer.waitForSubmittedWork?.();
     if (!sourceOptions.isCurrent()) return refuse("superseded-during-render");
+    // Live input can advance the Grade key before the coalesced Denoise
+    // queue installs its controls. A Fit-sized proxy is not proof that the
+    // pixels were prepared for that newer key.
+    const fitDenoiseControls = sourceOptions.gradeFitBase && denoiseActive && denoiseMethod === "clean_grain"
+      && renderer.denoiseSourceSelector?.controls;
+    const fitDenoiseMismatch = fitDenoiseControls && Object.entries(denoiseRendererControls(state.denoise[lane].controls))
+      .some(([key, value]) => fitDenoiseControls[key] !== value);
+    const approximate = Boolean(result.approximate || fitDenoiseMismatch
+      || request.microQuick || (micro && tier === "interactive" && !boundedPresentation));
     if (!allowInactive && !boundedPresentation) {
       canvas.hdrWholeFrame = !viewport || result.execution === "direct" ? {
         key: wholeFrameKey, edge: longEdge, sessionId, lane, geometrySignature: requestedGeometrySignature,
-        presentation: result.approximate ? null : { ...result, generation, grainRoute: denoiseActive && denoiseMethod !== "standard"
+        presentation: approximate || wholeFrameKey !== currentWholeFrameKey(lane) ? null
+          : { ...result, generation, grainRoute: denoiseActive && denoiseMethod !== "standard"
           ? { method: denoiseMethod, sessionId, route: cpuGrainToken ? "cpu" : "gpu" } : null },
       } : null;
     }
@@ -1853,14 +1869,15 @@ async function renderGpuDraftForView(lane, request) {
       result.processedLongEdge || longEdge,
       null,
       request.coarse,
-      result.approximate || Boolean(request.microQuick || (micro && tier === "interactive" && !boundedPresentation)),
+      approximate,
       "",
       denoiseActive && denoiseMethod !== "standard" && (!microSelected || micro) ? {
         method: denoiseMethod, sessionId, route: cpuGrainToken ? "cpu" : "gpu",
         key: cpuGrainToken ? renderer.denoiseSourceSelector?.cache?.grainFallbackKey : null,
         reason: cpuGrainToken ? renderer.denoiseSourceSelector?.cache?.grainFallbackReason : null,
-        reduced: Boolean(result.approximate || request.microQuick),
+        reduced: approximate,
       } : null,
+      wholeFrameKey,
     );
     if (sharpLayer && !sharpLayer.element.hidden && state.acceptedPresentation?.exact
         && state.acceptedPresentation.generation === generation) {
@@ -1889,6 +1906,7 @@ async function renderGpuDraftForView(lane, request) {
       const submittedAt = performance.now();
       requestAnimationFrame((animationFrameAt) => {
         if (serial !== state.gpuRenderSerial || (!allowInactive && lane !== state.currentView)) return;
+        if (state.acceptedPresentation?.gradeKey) retireStaleGradeExactLabel(lane);
         // rAF supplies the start of the frame, which can precede this render's
         // submission. Use the callback observation for latency, retaining the
         // frame timestamp independently for trace interpretation.

@@ -1,3 +1,14 @@
+### December 2 - Exact Clean Grain slider work in Grade
+
+When the visible native view fits the existing budget, Color Splotches
+uses the same packed reconstruction through a drag and returns to
+half-float cores on release. It still rebuilds those cores when the
+packed set does not fit. Fit can warm the next calibration during a
+held slider pause, and release reuses a matching result. A provisional
+Fit picture is not exact for a newer grade. No pixel recipe or memory
+allowance changed.
+[MacBook Neo measurements](../../technical/audits/2026-12-02-mac-interactivity-audit.md#stage-3--exact-clean-grain-slider-responsiveness)
+
 ### December 2 - Native Clean Grain reuses 512 × 512 cores
 
 Magnified Grade uses the same frame-aligned Denoise inputs for picture,

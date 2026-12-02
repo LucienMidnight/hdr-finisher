@@ -201,7 +201,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/shared-export-status.test.js | shared export progress offers pause/resume and cancel, completion removes controls | 4 | 0.0111 | unknown |  |
 | tests/shortcut-labels.test.js | Mac explicit bindings use Apple modifier order and distinguish Control from Command | 5 | 0.0049 | unknown |  |
 | tests/source-interpretation.test.js | unresolved interpretation stays visible and export stays blocked until real resolution | 1 | 0.0032 | unknown |  |
-| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 59 | 1.238 | unknown |  |
+| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 61 | 1.238 | unknown |  |
 | tests/test_adjustments.py | Checks adjustments behavior and regression contracts. | 246 | 9.8053 | unknown |  |
 | tests/test_advanced_finishing.py | Checks advanced finishing behavior and regression contracts. | 25 | 0.5381 | unknown |  |
 | tests/test_ai_highlights_research.py | Checks ai highlights research behavior and regression contracts. | 15 | 0.6675 | unknown |  |
@@ -460,7 +460,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_watermark.py | Checks watermark behavior and regression contracts. | 11 | 43.6971 | unknown | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_zoom_block_compare.py | Validate PRD block alignment/area integration before trusting its verdicts. | 5 | 0.4375 | unknown |  |
 | tests/test-catalogue.test.js | all release drivers have usable agent briefs, requirements and platform estimates | 5 | 0.0528 | unknown |  |
-| tests/tier-acceptance-geometry.test.js | the tier target still comes from the source, not from the trimmed frame | 11 | 1.1637 | unknown |  |
+| tests/tier-acceptance-geometry.test.js | the tier target still comes from the source, not from the trimmed frame | 12 | 1.1637 | unknown |  |
 | tests/tile-scheduler.test.js | tiles are anchored to global output coordinates, not to an index | 17 | 0.1731 | unknown |  |
 | tests/tiled-cancellation-cleanup.test.js | Cancellation closes validation scope, releases peak target and temporary buffers | 12 | 0.0096 | unknown |  |
 | tests/tiled-local-state.test.js | Local Detail prefixes preserve the original cache identity exactly | 4 | 0.0948 | unknown |  |
@@ -917,7 +917,7 @@ Film stock: the WebGPU preview matches the CPU export. Runs assertions and captu
 
 #### `tests/grade-film-spatial-parity.js`
 
-Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks both interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route actually rendered.
+Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks both interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route actually rendered. Settled and refinement draws must hit the global Detail cache.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2779,7 +2779,7 @@ GPU measurement versus current CPU on the existing Denoise corpus, finished HDR/
 
 #### `tests/grade-film-spatial-parity.js`
 
-Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks both interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route actually rendered.
+Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks both interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route actually rendered. Settled and refinement draws must hit the global Detail cache.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3367,7 +3367,7 @@ Real Leica/DJI Grade DNG import preserves finished SDR/HDR and borders through b
 
 #### `tests/grade-film-spatial-parity.js`
 
-Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks both interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route actually rendered.
+Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks both interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route actually rendered. Settled and refinement draws must hit the global Detail cache.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

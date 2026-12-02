@@ -29,6 +29,7 @@ function shell({ previewResolution = "4096" } = {}) {
   const state = {
     previewResolution,
     currentView: "hdr",
+    gradeKey: "current",
     previewGeneration: { hdr: 7, sdr: 0 },
     acceptedPresentation: null,
     previewUnavailableReason: "",
@@ -42,6 +43,7 @@ function shell({ previewResolution = "4096" } = {}) {
     state,
     els: { previewCanvas: { style: { display: "block" } } },
     geometrySignature: () => "straighten:-1.8",
+    currentWholeFrameKey: () => state.gradeKey,
     applyZoomGeometry() {},
     clearRotateDraftTransformProperties() {},
     clearInteractiveStraightenPreview() {},
@@ -61,9 +63,9 @@ function shell({ previewResolution = "4096" } = {}) {
         "normalizedPreviewResolution", "previewTargetLongEdge", "requiredProcessingLongEdge",
         "steppedProcessingLongEdge", "deriveViewerState", "finishPerspectivePresentation",
         "acceptPreviewGeometry", "acceptPresentation", "residentAuthoringLongEdge", "renderDenoiseRoute", "currentGrainFrame",
-        "scopePresentationIdentity", "gradeSourceIdentity", "microGrainPreviewKey",
+        "scopePresentationIdentity", "gradeSourceIdentity", "microGrainPreviewKey", "retireStaleGradeExactLabel",
       ),
-      "globalThis.api = { acceptPresentation, deriveViewerState, residentAuthoringLongEdge, previewTargetLongEdge };",
+      "globalThis.api = { acceptPresentation, deriveViewerState, residentAuthoringLongEdge, previewTargetLongEdge, retireStaleGradeExactLabel };",
     ].join("\n"),
     context,
   );
@@ -201,4 +203,25 @@ test("native geometry routing follows the zoom processing step and the clipped p
   assert.equal(context.nativeGeometryViewportActive("hdr"), true, "Actual size keeps the existing sharp-first crop path");
   state.zoomPercent = 99;
   assert.equal(context.nativeGeometryViewportActive("hdr"), false, "The photo fits at the native processing step");
+});
+
+
+test("a Fit-sized approximate Grain frame or a previous Grade key cannot claim exactness", () => {
+  const app = shell({ previewResolution: "1024" });
+  app.state.zoomMode = "fit";
+  const accept = (key, approximate = false) => app.acceptPresentation(
+    "hdr", "interactive", 1024, 682, "WebGPU", "", 1, 7, "direct", 1024, null, false, approximate, "", null, key,
+  );
+  accept("current", true);
+  assert.equal(app.state.acceptedPresentation.exact, false);
+  assert.equal(app.state.acceptedPresentation.tier, null);
+  accept("previous");
+  assert.equal(app.state.acceptedPresentation.exact, false);
+  accept("current");
+  assert.equal(app.state.acceptedPresentation.exact, true);
+  app.state.gradeKey = "next";
+  app.retireStaleGradeExactLabel("hdr");
+  assert.equal(app.state.acceptedPresentation.gradeKey, "current");
+  assert.equal(app.state.acceptedPresentation.exact, false);
+  assert.equal(app.state.acceptedPresentation.tier, null);
 });

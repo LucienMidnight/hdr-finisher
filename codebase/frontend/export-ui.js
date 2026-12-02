@@ -187,12 +187,15 @@ async function exportCurrentSession() {
   if (!state.session) return;
   const diagnostics = globalThis.HDRDiagnostics;
   const action = diagnostics?.start("export", "export_photo", gradeDiagnosticPhoto(), { format: els.exportFormat.value });
+  const grainDelivery = state.gpuPreview?.beginFineGrainDelivery?.();
   try {
+    if (grainDelivery?.ready) await grainDelivery.ready;
     await exportWithDiagnostics(action);
   } catch (error) {
     action?.finish("error", { level: "error", route: "refused", reason: "export_failed" });
     throw error;
   } finally {
+    grainDelivery?.release();
     action?.finish("cancelled", { route: "refused", reason: "export_cancelled" });
   }
 }

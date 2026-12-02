@@ -171,6 +171,7 @@ function setZoomMode(mode, { replay = false } = {}) {
     return;
   }
   const changed = state.zoomMode !== "fit";
+  if (changed) globalThis.cancelGradeDenoiseSliderWork?.();
   // A click on the already mounted Fit view still replaces a held scale.
   const interrupted = !changed && !replay && interruptHeldZoom(state.currentView);
   const initialPercent = state.zoomPercent;
@@ -661,6 +662,7 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   const nextPercent = clamp(Number(percent) || 100, MIN_ZOOM_PERCENT, MAX_ZOOM_PERCENT);
   const previousPercent = state.zoomPercent;
   const changed = state.zoomMode !== "custom" || Math.abs(previousPercent - nextPercent) > 0.001;
+  if (changed) globalThis.cancelGradeDenoiseSliderWork?.();
   const lane = state.currentView;
   let interrupted = false;
   if ((changed || pendingCustomZoom()) && !replay) {

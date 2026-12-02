@@ -194,7 +194,10 @@
       || state.proofArtifact.format !== state.proofFormat;
     buildStage = PROOF_BUILD_STAGES[mustEncode ? "encoding" : "reusing"];
     renderProofUi();
+    const grainDelivery = state.gpuPreview?.beginFineGrainDelivery?.();
     try {
+      if (grainDelivery?.ready) await grainDelivery.ready;
+      if (generation !== requestGeneration) return;
       let artifact = state.proofArtifact;
       if (!mustEncode) diagnostics?.event("proof", "artifact_reused", {}, action);
       if (mustEncode) {
@@ -275,6 +278,7 @@
       action?.finish("error", { level: "error", route: "refused", reason: "proof_failed" });
       showProofFailure(error?.message || "Chromium proof failed.");
     } finally {
+      grainDelivery?.release();
       if (generation !== requestGeneration) action?.finish("cancelled", { route: "refused", reason: "superseded" });
       else action?.finish("success", { delivery_available: state.proofDeliveryAvailable });
     }

@@ -85,6 +85,65 @@ lone-patch frames. Its 74% and 100% Exposure drags drew 1.7 and 2.3
 pictures/s. The augmented 100% Exposure drag still drew no updated
 picture until release in this replay.
 
+## December 2, 2026 — Stage 3 Clean Grain controls (MacBook Neo)
+
+Paired locked Electron runs on Apple A18 Pro, 8 GB unified memory,
+1408 × 794 points at 2× DPR, 2 GiB GPU preview budget and 4.0 GB
+whole-app ceiling. Before is `3d3ca0b5` and after is Stage 3. Both
+use the 42 MP `DSC00264.ARW` and the same GPU Clean Grain recipe.
+Standard is the heavy Grade fixture. Stress adds Global HSL Feather
+and the Local gradient from the audit, with the Histogram open.
+
+Two real pointer drags for each condition and version, moving in
+opposite directions. Each requested approximately 2 seconds of input.
+Native pointer calls sometimes took longer, so live cadence divides by
+the measured drag duration. The pause rows add a 1.1-second hold
+before lifting the pointer. First means the first observed changed
+picture, even when it comes after release. Exact is the final accepted
+grade after the GPU fence and an animation callback. Zero live pictures
+does not mean the previous picture went blank. Timings are medians,
+and each memory number is the larger of the two peaks sampled at 200 ms.
+
+| Grade | Zoom | Drag | First picture (s) | Live pictures/s | Release to exact (s) | Peak app (GB) |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Standard | Fit | Amount | 0.09 → 0.23 | 5.22 → 4.79 | 7.71 → 8.59 | 2.619 → 2.648 |
+| Standard | Fit | Amount, pause | 0.12 → 0.13 | 3.59 → 4.44 | 8.10 → 7.70 | 2.540 → 2.697 |
+| Standard | Fit | Color Splotches | 0.05 → 0.06 | 5.31 → 5.40 | 0.00 → 0.00 | 1.868 → 1.909 |
+| Standard | 74% | Amount | 2.22 → 2.21 | 0.56 → 0.57 | 5.52 → 5.57 | 3.688 → 3.755 |
+| Standard | 74% | Amount, pause | 1.86 → 1.84 | 0.55 → 0.54 | 4.38 → 4.43 | 3.247 → 3.274 |
+| Standard | 74% | Color Splotches | 19.44 → 4.55 | 0.00 → 0.00 | 3.90 → 0.21 | 3.465 → 3.500 |
+| Standard | 100% | Amount | 2.14 → 2.04 | 0.53 → 0.54 | 3.80 → 3.89 | 2.763 → 2.803 |
+| Standard | 100% | Amount, pause | 1.61 → 1.55 | 0.68 → 0.69 | 3.39 → 3.50 | 2.742 → 2.783 |
+| Standard | 100% | Color Splotches | 10.06 → 3.68 | 0.00 → 0.00 | 1.33 → 0.19 | 2.784 → 2.709 |
+| Stress | Fit | Amount | 0.12 → 0.25 | 4.30 → 5.13 | 8.11 → 7.93 | 2.700 → 2.800 |
+| Stress | Fit | Amount, pause | 0.20 → 0.21 | 3.59 → 5.07 | 8.27 → 7.51 | 2.392 → 2.822 |
+| Stress | Fit | Color Splotches | 0.11 → 0.08 | 4.88 → 4.89 | 0.02 → 0.03 | 2.514 → 2.619 |
+| Stress | 74% | Amount | 3.81 → 3.77 | 0.29 → 0.30 | 9.43 → 9.32 | 3.497 → 3.519 |
+| Stress | 74% | Amount, pause | 3.50 → 3.42 | 0.29 → 0.29 | 7.96 → 8.11 | 3.450 → 3.476 |
+| Stress | 74% | Color Splotches | 20.09 → 20.47 | 0.00 → 0.00 | 8.83 → 5.78 | 3.704 → 3.763 |
+| Stress | 100% | Amount | 5.42 → 5.34 | 0.17 → 0.18 | 6.16 → 6.28 | 3.293 → 3.298 |
+| Stress | 100% | Amount, pause | 3.10 → 3.34 | 0.32 → 0.30 | 5.64 → 6.73 | 3.341 → 3.267 |
+| Stress | 100% | Color Splotches | 6.37 → 10.86 | 0.00 → 0.00 | 4.19 → 3.15 | 3.248 → 3.312 |
+
+The standard 74% and 100% drags admitted the packed set. They showed
+the first changed Color Splotches picture much sooner but still did not
+show a changed picture before release in these timings. The augmented
+grade did not consistently fit packed and kept using the exact blended
+path. At Fit the stress pause settled 8.27 → 7.51 s, and at native zoom
+most Amount timings remained mixed. Use 5% as ordinary variation and
+treat the two-trial stress 100% Color Splotches first-picture regression
+as an observed limit, not a universal slowdown. All 12 paused releases
+hit calibration in Stage 3, versus none before.
+
+The full replays peaked at 3.688 → 3.755 GB standard and
+3.704 → 3.763 GB stress. No Stage 3 sample exceeded the ceiling. The
+replays observed 63 stale exact labels before and none after. The ordinary
+heavy-zoom check returned from 100% to the warm 3984 px level at 65% in
+203 ms and peaked at 3.456 GB including its warm 74% cache checks.
+A separate forced Film reference readback passed byte parity but
+sampled 4.093 GB once. See the [Stage 3 audit](audits/2026-12-02-mac-interactivity-audit.md#stage-3--exact-clean-grain-slider-responsiveness)
+for the core allowance and Fit GPU timing breakdown.
+
 ## December 2, 2026 — Stage 2c exact Grade release (MacBook Neo)
 
 Paired replay of `63112c37` and Stage 2c on the Apple A18 Pro MacBook

@@ -326,6 +326,7 @@ function activateWorkflowTab(workflow, { focus = false, batch = false } = {}) {
   if (next !== "grade") hideLocalMaskOverlayForGradePreview();
   const previous = state.activeWorkflow;
   if (previous === "grade" && next !== "grade") {
+    globalThis.cancelGradeDenoiseSliderWork?.();
     for (const lane of ["hdr", "sdr"]) {
       const runtime = state.denoiseRuntime[lane];
       if (state.denoise[lane].enabled || runtime.analysisInFlight) {

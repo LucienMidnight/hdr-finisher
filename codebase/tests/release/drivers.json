@@ -1902,11 +1902,11 @@
         "detail"
       ],
       "tier": "area",
-      "protects": "Exact half-float GPU pixels for split and uncropped Film at 74% and 100% on opposite physical frame edges, with Mist, Halation, Scatter, Structure, Scan sharpening, HSL Feather and Local Clarity.",
+      "protects": "Exact half-float GPU pixels for split and uncropped Film at 74% and 100% on opposite physical frame edges, with Mist, Halation, Scatter, Structure, Scan sharpening, HSL Feather, Local Clarity and Local Texture.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks both interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route actually rendered.",
+      "brief": "Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks both interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route actually rendered. Settled and refinement draws must hit the global Detail cache.",
       "expectedMinutes": {
         "win": null,
         "mac": null

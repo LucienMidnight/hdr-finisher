@@ -65,7 +65,7 @@ const ready = page => page.waitForFunction(() => {
       });
       const local = newLocalAdjustment("linear_gradient");
       Object.assign(local.mask.leaf, { start: { x: 0.15, y: 0.23 }, end: { x: 0.84, y: 0.71 }, gradient_fan: 0.25 });
-      Object.assign(local.hdr_grade.detail, { clarity_amount: 35, clarity_radius_percent: 0.25, sharpen_amount: 30 });
+      Object.assign(local.hdr_grade.detail, { clarity_amount: 35, clarity_radius_percent: 0.25, sharpen_amount: 30, texture_amount: 18 });
       document.local_adjustments = [local];
       if (!await queueEditCommand("replace_document", { document })) throw Error("Film parity grade was rejected");
       // Use native bounded Grade on both zooms, not the whole-frame 74% proxy.
@@ -148,7 +148,11 @@ const ready = page => page.waitForFunction(() => {
                 options.onFrameSubmitted?.(region, hdr);
                 capture = take(this.presentationTarget, viewport);
               } };
+            const globalHits = this.detailCacheCounters.globalHits;
             const outcome = await encode.apply(this, args);
+            if (["settled", "refinement"].includes(route.name) && this.detailCacheCounters.globalHits <= globalHits) {
+              throw Error(`No global Detail cache hits for ${route.name}`);
+            }
             const metrics = outcome?.metrics;
             if (!outcome?.rendered || !(metrics?.foregroundTiles > 1)
                 || (route.reference ? metrics.filmSpatialTiles !== 0 || !Number.isFinite(metrics.exactPeak)

@@ -403,15 +403,15 @@
     }
 
     async reportDeliveryActivity(active = (this.resourceRenderCount > 0 && !this.geometryUnderlayerRender)
-      || this.activeScopeCount > 0 || this.deliveryWaitingCount > 0) {
+      || this.activeScopeCount > 0 || this.deliveryWaitingCount > 0, signal) {
       if (globalThis.location?.pathname?.endsWith("gpu-delivery.html")) return {reserved:0};
       this.deliveryClientId ||= crypto.randomUUID();
       // Report the configured/calibrated budget, before the shared deduction.
       const previous = this.deliveryBudgetBytes; this.deliveryBudgetBytes = null;
       const budget = this.memoryBudgetBytes(); this.deliveryBudgetBytes = previous;
-      const response = await fetch("/api/delivery/gpu/activity", {method:"POST",
+      const response = await fetch("/api/delivery/gpu/activity", { method: "POST", signal,
         headers:{"Content-Type":"application/json"},body:JSON.stringify({id:this.deliveryClientId,
-          active:active && this.deliveryPriorityActive?.() !== false,
+          active: Boolean(this.fineGrainFitWarmup?.deliveryHeld) || (active && this.deliveryPriorityActive?.() !== false),
           bytes:this.resourceMemorySnapshot().resident.totalBytes,budget})});
       if (!response.ok) throw Error("Delivery accounting unavailable");
       const value = await response.json(); this.deliveryBudgetBytes = value.budget;
@@ -614,7 +614,12 @@
       cache.delete(key);
       if (kind === "fine-grain-reduced") this.gpuCacheRelease(entry);
       if (kind === "detail-band-tile") this.detailCacheCounters.evictions += 1;
-      if (kind === "denoise-tile") this.denoiseTileCounters.evictions += 1;
+      if (kind === "denoise-tile") {
+        this.denoiseTileCounters.evictions += 1;
+        if (entry.packedGesture && entry.packedGesture === this.nativeSplotchesGesture) {
+          this.endNativeSplotchesGesture();
+        }
+      }
       this.releaseGpuCacheValue(kind, entry, unreferenced);
     }
 
@@ -881,6 +886,8 @@
           // one's availability.
           if (this.device !== lostDevice) return;
           this.deviceLost = true;
+          this.cancelGradeFineGrainWarmup();
+          this.endNativeSplotchesGesture();
           this.available = false;
           this.detail = `WebGPU device lost: ${info.message || info.reason}`;
           window.dispatchEvent(new CustomEvent("hdrfinisher:webgpulost", {
@@ -983,7 +990,10 @@
       this.resourceGeneration += 1;
       this.clearLiveScope();
       this.denoisePreparationController?.abort();
+      this.cancelGradeFineGrainWarmup();
+      this.endNativeSplotchesGesture();
       this.fineGrainFits = new Map();
+      this.fineGrainFitFlights = new Map();
       this.releaseFineGrainReduced();
       this.fineGrainReduced = new Map();
       this.fineGrainReductionFlights = new Map();
@@ -3468,16 +3478,185 @@
         && Object.entries(preparedGrainControls(grain.controls)).every(([key, value]) => controls[key] === value);
     }
 
+    nativeDenoiseCoreFrame(proxy) {
+      return [proxy.sessionId, proxy.lane, proxy.geometrySignature, proxy.sourceIdentity, proxy.sourceEpoch,
+        proxy.width, proxy.height, proxy.pixelFormat, proxy.workingSpace];
+    }
+
     nativeDenoiseCorePrefix(proxy, selector, endpoints, packed) {
       const { controls, cache } = selector;
+      if (packed === "gpu") {
+        return `gpu-packed|${JSON.stringify([...this.nativeDenoiseCoreFrame(proxy), cache.algorithmVersion,
+          cache.grain.fitKey, fineGrainPixelControls(controls, true)])}`;
+      }
       if (packed) return `grain-core|${cache.grain.token}|${proxy.width}x${proxy.height}`;
-      return `core|${JSON.stringify([proxy.sessionId, proxy.lane, proxy.geometrySignature, proxy.sourceIdentity,
-        proxy.sourceEpoch, proxy.width, proxy.height, proxy.pixelFormat, proxy.workingSpace, cache.algorithmVersion,
+      return `core|${JSON.stringify([...this.nativeDenoiseCoreFrame(proxy), cache.algorithmVersion,
         cache.grain?.fitKey ?? cache.model, endpoints ? fineGrainPixelControls(controls, true) : controls,
         endpoints])}`;
     }
 
-    planTiledNativeInputs(proxy, foreground, reused, clarity, prefix, bpp, allowance, colourMargin, retainPadding, prepared = false, outcome = null) {
+    startNativeSplotchesGesture(sessionId, lane) {
+      this.endNativeSplotchesGesture();
+      const selector = this.denoiseSourceSelector;
+      if (selector?.selected !== "resolved" || !selector.cache?.grain?.gpu || selector.cache.grain.micro
+          || selector.controls?.method !== "clean_grain" || selector.controls.cleanSplotches === false) return;
+      this.nativeSplotchesGesture = { sessionId, lane, selector, device: this.device, resourceGeneration: this.resourceGeneration };
+    }
+
+    nativeSplotchesFor(options, proxy, selector) {
+      const gesture = this.nativeSplotchesGesture;
+      return gesture && options.gradePreview && !options.panPass && !options.analysisPatch
+        && gesture.selector === selector && selector.controls.cleanSplotches !== false
+        && gesture.device === this.device && gesture.resourceGeneration === this.resourceGeneration
+        && proxy.sessionId === gesture.sessionId && proxy.lane === gesture.lane ? gesture : null;
+    }
+
+    async admitNativeSplotchesCores(gesture, proxy, plan, prefix, allowance, growth, current) {
+      if (!plan || gesture !== this.nativeSplotchesGesture) return false;
+      const frameKey = JSON.stringify(this.nativeDenoiseCoreFrame(proxy));
+      const victims = new Set(plan.evict);
+      // A packed view replaces its own blended tiles, not a second cache
+      // living beside them. Never detach a texture leased by another reader.
+      for (const [key, entry] of this.denoiseTiles) {
+        if (entry.coreFrameKey === frameKey && !entry.packedGesture) {
+          if (entry.allocatorEntry?.pins) return false;
+          victims.add(key);
+        }
+      }
+      for (const key of victims) {
+        if (this.denoiseTiles.get(key)?.packedGesture === gesture) return false;
+      }
+      const missing = [...plan.cores].reduce((total, [key, { width, height }]) =>
+        total + (this.denoiseTiles.has(key) ? 0 : width * height * 16), 0);
+      if (victims.size) {
+        if (!await this.waitForSubmittedWork() || !current() || gesture !== this.nativeSplotchesGesture) return false;
+        if ([...victims].some(key => this.denoiseTiles.get(key)?.allocatorEntry?.pins)) return false;
+        for (const key of victims) this.evictGpuCacheEntry("denoise-tile", key, true);
+        if (!await this.waitForSubmittedWork() || !current() || gesture !== this.nativeSplotchesGesture) return false;
+      }
+      // Include a single half-float output slot for the bounded conversion on
+      // release. It does not extend the view's standing allowance.
+      const outputSlot = ADAPTIVE_DENOISE_TILE ** 2 * 8;
+      const requested = missing + growth + outputSlot;
+      if (plan.reserved + outputSlot > this.nativeDenoiseBudget(allowance)
+          || HDRGrainRoute.headroom(this.grainMemorySnapshot(requested)) < requested) return false;
+      const { sessionId, lane, geometrySignature, sourceIdentity, sourceEpoch, width, height, pixelFormat, workingSpace } = proxy;
+      const frame = { sessionId, lane, geometrySignature, sourceIdentity, sourceEpoch, width, height, pixelFormat, workingSpace };
+      Object.assign(gesture, { prefix, frame, frameKey, allowance });
+      return true;
+    }
+
+    endNativeSplotchesGesture(strength) {
+      const gesture = this.nativeSplotchesGesture;
+      if (!gesture) {
+        if (!Number.isFinite(strength) && this.nativeSplotchesClosing) this.nativeSplotchesClosing.cancelled = true;
+        return this.nativeSplotchesRetirement;
+      }
+      this.nativeSplotchesGesture = null;
+      if (!gesture.prefix) return this.nativeSplotchesRetirement;
+      this.nativeSplotchesClosing = gesture;
+      const previous = this.nativeSplotchesRetirement;
+      const retirement = new Promise(resolve => this.destroyAfterActiveRenders(resolve))
+        .then(() => previous).then(() => this.retireNativeSplotchesCores(gesture, strength))
+        .finally(() => {
+          if (this.nativeSplotchesRetirement === retirement) this.nativeSplotchesRetirement = null;
+          if (this.nativeSplotchesClosing === gesture) this.nativeSplotchesClosing = null;
+        });
+      this.nativeSplotchesRetirement = retirement;
+      return retirement;
+    }
+
+    async retireNativeSplotchesCores(gesture, strength) {
+      const { selector, device, resourceGeneration, frame, frameKey, allowance } = gesture;
+      const packed = () => [...this.denoiseTiles].filter(([, entry]) => entry.packedGesture === gesture);
+      const current = () => !gesture.cancelled && this.device === device && !this.deviceLost
+        && this.resourceGeneration === resourceGeneration && this.denoiseSourceSelector === selector
+        && selector.selected === "resolved" && selector.controls.cleanSplotches !== false;
+      let convertedBytes = 0;
+      try {
+        if (!await this.waitForSubmittedWork()) return;
+        const graph = gesture.graph;
+        if (graph && this.tileGraph === graph && graph.denoiseCoreAssembly === gesture.assembly) {
+          const texture = graph.denoiseCoreAssembly;
+          graph.denoiseCoreAssembly = null;
+          graph.denoiseCoreAssemblyUsage = null;
+          graph.byteSize -= texture.width * texture.height * 16;
+          texture.destroy();
+          this.gpuAllocator?.resize(graph.allocatorEntry, graph.byteSize);
+        }
+        if (!Number.isFinite(strength) || !current()) return;
+        const controls = { ...selector.controls, colorSplotches: strength };
+        if (this.nativeDenoiseCorePrefix(frame, { ...selector, controls }, false, "gpu") !== gesture.prefix) return;
+        const prefix = this.nativeDenoiseCorePrefix(frame, { ...selector, controls }, false, false);
+        const entries = packed().filter(([, entry]) => entry.ready);
+        for (let first = 0; first < entries.length && current();) {
+          const snapshot = this.grainMemorySnapshot();
+          let room = Math.min(HDRGrainRoute.headroom(snapshot),
+            this.nativeDenoiseBudget(allowance) - snapshot.resident_by_kind.denoiseTileBytes);
+          const batch = [];
+          for (; first < entries.length && batch.length < 8; first++) {
+            const [key, entry] = entries[first];
+            if (this.denoiseTiles.get(key) !== entry) continue;
+            if (entry.byteSize / 2 > room) break;
+            batch.push([key, entry]);
+            room -= entry.byteSize / 2;
+          }
+          if (!batch.length) break;
+          const encoder = device.createCommandEncoder();
+          const outputs = [], params = [];
+          let published = false;
+          device.pushErrorScope("out-of-memory");
+          device.pushErrorScope("validation");
+          try {
+            try {
+              for (const [key, entry] of batch) {
+                const { core, width, height } = entry;
+                const target = { width, height, byteSize: entry.byteSize / 2, nativeCore: true, coreFrameKey: frameKey,
+                  texture: device.createTexture({ label: "native-denoise-core", size: { width, height }, format: "rgba16float",
+                    usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.STORAGE_BINDING }),
+                  ready: false };
+                const next = nativeDenoiseCoreKey(prefix, core);
+                this.denoiseTiles.set(next, target);
+                outputs.push([key, next, target]);
+                params.push(this.encodePreparedDenoise(encoder, entry, core, target, core, strength).paramBuffer);
+              }
+              device.queue.submit([encoder.finish()]);
+            } finally {
+              const validation = device.popErrorScope(), oom = device.popErrorScope();
+              const errors = await Promise.all([validation, oom]);
+              published = !errors.some(Boolean) && await this.waitForSubmittedWork() && current();
+            }
+          } finally {
+            for (const buffer of params) buffer.destroy();
+            for (const [key, next, target] of outputs) {
+              if (published && this.denoiseTiles.get(next) === target) {
+                target.ready = true;
+                convertedBytes += target.byteSize;
+                if (this.presentedDenoiseTileKeys.delete(key)) this.presentedDenoiseTileKeys.add(next);
+              } else if (this.denoiseTiles.get(next) === target) this.dropDenoiseTiles([next]);
+            }
+          }
+          if (!published) break;
+          // The submission fence has passed. Retire this batch before
+          // allocating another set of blended outputs.
+          for (const [key] of batch) this.evictGpuCacheEntry("denoise-tile", key, true);
+          await this.waitForSubmittedWork();
+        }
+      } catch (error) {
+        this.recordStage("denoise-native-packed-retirement-failed", { reason: error?.message });
+      } finally {
+        for (const [key] of packed()) {
+          this.presentedDenoiseTileKeys.delete(key);
+          this.evictGpuCacheEntry("denoise-tile", key, true);
+        }
+        if (this.resourceGeneration === resourceGeneration) this.nativeCoreViewBytes = convertedBytes;
+        await this.waitForSubmittedWork();
+        this.recordStage("denoise-native-packed-end", { convertedBytes });
+      }
+    }
+
+    planTiledNativeInputs(proxy, foreground, reused, clarity, prefix, bpp, allowance, colourMargin, retainPadding, prepared = false,
+      outcome = null, strictBudget = false) {
       // Accepted tiles don't read their source again. Keep their already
       // cached cores opportunistically as padding, never as new work.
       const regions = foreground.map(tile => tile.haloRect)
@@ -3499,8 +3678,10 @@
           clarity: clarity?.chunks?.length ?? 0, region: proxy.region, route: prepared ? "cpu" : "gpu" });
         return null;
       };
-      const warmLimit = Math.max(budget, this.nativeCoreViewBytes || 0);
-      if (proxy.coreOnly ? missing.length : total > (missing.length ? budget : warmLimit)) return refuse("budget-or-cache-only");
+      const warmLimit = strictBudget ? budget : Math.max(budget, this.nativeCoreViewBytes || 0);
+      if ((strictBudget && total > budget) || (proxy.coreOnly ? missing.length : total > (missing.length ? budget : warmLimit))) {
+        return refuse("budget-or-cache-only");
+      }
       if (pending) return refuse("pending");
       if (!covered) return refuse("source-coverage");
       // Decide before evicting anything. Cached input may still be useful if
@@ -3546,7 +3727,9 @@
           && proxy.longEdge === longEdge && proxy.geometrySignature === geometrySignature && proxy.sourceIdentity === sourceIdentity
           && proxy.sourceEpoch !== undefined && proxy.sourceEpoch !== saved.sourceEpoch)) return null;
       const endpoints = Boolean(selector.cache.grain?.gpu && !cleanGrainMargin(selector.controls));
-      const prefix = this.nativeDenoiseCorePrefix(saved, selector, endpoints, false);
+      const gesture = this.nativeSplotchesFor(options, saved, selector);
+      const packedPrefix = gesture && this.nativeDenoiseCorePrefix(saved, selector, false, "gpu");
+      const prefix = packedPrefix === gesture?.prefix ? packedPrefix : this.nativeDenoiseCorePrefix(saved, selector, endpoints, false);
       const entries = nativeDenoiseCores(coverage, saved).map(core => this.denoiseTiles.get(nativeDenoiseCoreKey(prefix, core)));
       if (!entries.length || !entries.every(entry => entry?.ready)) return null;
       const { x, y, width, height } = region;
@@ -4987,6 +5170,8 @@
       const coreEndpoints = cacheGrainEndpoints && !cacheColourDelta;
       const coreAssemblyFormat = preparedCores || cacheColourDelta ? "rgba32uint" : coreEndpoints ? "rgba16float" : null;
       const coreBpp = preparedCores ? 16 : 8;
+      const packedGesture = nativeDenoiseCoreMode && cacheColourDelta
+        ? this.nativeSplotchesFor(options, proxy, denoiseSelector) : null;
       const corePrefix = nativeDenoiseCoreMode
         ? this.nativeDenoiseCorePrefix(proxy, denoiseSelector, coreEndpoints, Boolean(preparedCores)) : null;
       const denoiseAlignment = denoiseActive
@@ -5600,8 +5785,34 @@
       // Native cores and regional reconstruction are different pixel inputs.
       // Choose the route before publishing or reading either cached analysis.
       const nativeOutcome = { reason: null };
-      const nativePlan = corePrefix ? this.planTiledNativeInputs(proxy, upstreamTiles, reusedTiles,
-        clarityFrame, corePrefix, coreBpp, coreAllowance, colourMargin, Boolean(croppedPicture || reusedTiles.length), preparedCores, nativeOutcome) : null;
+      let nativePlan, packedGpuCores = false, storagePrefix = corePrefix;
+      if (packedGesture && packedGesture === this.nativeSplotchesGesture && foregroundTiles.length) {
+        const prefix = this.nativeDenoiseCorePrefix(proxy, denoiseSelector, false, "gpu");
+        const packedPlan = this.planTiledNativeInputs(proxy, upstreamTiles, reusedTiles,
+          clarityFrame, prefix, 16, coreAllowance, colourMargin, false, false, null, true);
+        let growth = pendingPostGraphGrowth;
+        if (hslViewPlan) growth += hslViewPlan.bytes;
+        const assembly = graph.denoiseCoreAssembly;
+        if (assembly !== packedGesture.assembly || !assembly
+            || assembly.width !== upstreamWidth || assembly.height !== upstreamHeight) {
+          growth += upstreamWidth * upstreamHeight * 16;
+        }
+        if (await this.admitNativeSplotchesCores(packedGesture, proxy, packedPlan, prefix, coreAllowance, growth, isCurrent)) {
+          // Keep the strength-bearing prefix for HSL, Clarity, Detail and
+          // finished tiles. Only the packed reconstruction storage omits it.
+          nativePlan = packedPlan;
+          packedGpuCores = true;
+          storagePrefix = prefix;
+        } else if (packedGesture === this.nativeSplotchesGesture && isCurrent()) {
+          this.endNativeSplotchesGesture();
+        }
+        if (!isCurrent()) {
+          this[mapSlot] = previousClarity;
+          return { rendered: false, refusals: ["superseded-before-packed-cores"] };
+        }
+      }
+      if (!nativePlan && corePrefix) nativePlan = this.planTiledNativeInputs(proxy, upstreamTiles, reusedTiles,
+        clarityFrame, corePrefix, coreBpp, coreAllowance, colourMargin, Boolean(croppedPicture || reusedTiles.length), preparedCores, nativeOutcome);
       const useNativeCores = Boolean(nativePlan);
       if (coreIdentity && !useNativeCores) {
         this[mapSlot] = previousClarity;
@@ -5833,7 +6044,8 @@
         && (options.tier !== "interactive" || reusableDetailPrefixes.has(prefix));
       const corePins = [];
       const nativeCores = nativePlan?.cores;
-      const coreKey = (core) => nativeDenoiseCoreKey(corePrefix, core);
+      const coreKey = (core) => nativeDenoiseCoreKey(storagePrefix, core);
+      const coreFrameKey = corePrefix && JSON.stringify(this.nativeDenoiseCoreFrame(proxy));
       const readNativeCores = new Set();
       let coreAssembly = null;
       let coreReconstructedPixels = 0;
@@ -6008,10 +6220,11 @@
         // GPU colour cores are blended to the exact graph input format
         // once, with the existing pack and unpack passes. Only one 512²
         // packed scratch is needed. CPU cores arrive already packed.
-        const width = cacheColourDelta ? ADAPTIVE_DENOISE_TILE : upstreamWidth;
-        const height = cacheColourDelta ? ADAPTIVE_DENOISE_TILE : upstreamHeight;
+        const coreScratch = cacheColourDelta && !packedGpuCores;
+        const width = coreScratch ? ADAPTIVE_DENOISE_TILE : upstreamWidth;
+        const height = coreScratch ? ADAPTIVE_DENOISE_TILE : upstreamHeight;
         const usage = GPUTextureUsage.TEXTURE_BINDING
-          | (cacheColourDelta ? GPUTextureUsage.STORAGE_BINDING : GPUTextureUsage.COPY_DST);
+          | (coreScratch ? GPUTextureUsage.STORAGE_BINDING : GPUTextureUsage.COPY_DST);
         const previous = graph.denoiseCoreAssembly;
         if (previous?.format !== coreAssemblyFormat || previous.width !== width || previous.height !== height
             || graph.denoiseCoreAssemblyUsage !== usage) {
@@ -6023,11 +6236,12 @@
           if (previous) this.retireGpuResource(bytes(previous), () => previous.destroy());
           this.gpuAllocator?.resize(graph.allocatorEntry, graph.byteSize);
         }
+        if (packedGpuCores) Object.assign(packedGesture, { graph, assembly: graph.denoiseCoreAssembly });
         return coreAssembly = graph.denoiseCoreAssembly;
       };
       const denoiseCoreInto = async (region) => {
         const assembly = ensureCoreAssembly();
-        const packedHalo = cacheColourDelta ? null : assembly;
+        const packedHalo = cacheColourDelta && !packedGpuCores ? null : assembly;
         const cores = nativeDenoiseCores(region, proxy);
         const uploaded = preparedCores ? new Set() : null;
         if (uploaded) {
@@ -6046,14 +6260,17 @@
           let entry = this.denoiseTiles.get(key);
           if (!entry) {
             if (preparedCores) throw new DOMException("Prepared grain core missing.", "AbortError");
-            const byteSize = core.width * core.height * coreBpp;
+            const byteSize = core.width * core.height * (packedGpuCores ? 16 : coreBpp);
             const texture = this.device.createTexture({
-              label: "native-denoise-core",
+              label: packedGpuCores ? "native-packed-denoise-core" : "native-denoise-core",
               size: { width: core.width, height: core.height },
-              format: "rgba16float",
-              usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.STORAGE_BINDING,
+              format: packedGpuCores ? "rgba32uint" : "rgba16float",
+              usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.STORAGE_BINDING
+                | (packedGpuCores ? GPUTextureUsage.TEXTURE_BINDING : 0),
             });
-            entry = { texture, width: core.width, height: core.height, byteSize, nativeCore: true, ready: false };
+            entry = { texture, width: core.width, height: core.height, byteSize, nativeCore: true, ready: false,
+              coreFrameKey,
+              ...(packedGpuCores ? { packedGesture, core } : {}) };
             this.denoiseTiles.set(key, entry);
             if (entry.allocatorEntry) corePins.push(this.gpuAllocator.pin(entry.allocatorEntry));
             denoiseTilesCreated.push(key);
@@ -6061,12 +6278,12 @@
             denoiseTilesUsed.push(key);
             const resolved = await this.resolveDenoiseProxy(denoiseControls, {
               isCurrent, signal: options.signal, region: core, encoder, source: denoiseSource,
-              destination: { ...entry, texture: cacheColourDelta ? assembly : texture,
+              destination: { ...entry, texture: cacheColourDelta && !packedGpuCores ? assembly : texture,
                 grainEndpoints: coreEndpoints, cleanGrainDelta: cacheColourDelta },
             });
             if (!resolved?.encoded) throw new DOMException("Denoise core draw cancelled.", "AbortError");
             denoiseParamBuffers.push(resolved.paramBuffer);
-            if (cacheColourDelta) {
+            if (cacheColourDelta && !packedGpuCores) {
               denoiseParamBuffers.push(this.encodePreparedDenoise(encoder, { texture: assembly }, core, entry,
                 core, denoiseControls.colorSplotches).paramBuffer);
             }
@@ -6085,7 +6302,7 @@
             { texture: packedHalo || graph.sourceTexture, origin: [x - region.x, y - region.y] }, { width, height });
         }
         if (packedHalo) {
-          denoiseParamBuffers.push(preparedCores
+          denoiseParamBuffers.push(preparedCores || packedGpuCores
             ? this.encodePreparedDenoise(encoder, { texture: packedHalo }, region, { texture: graph.denoiseResolvedTexture },
               region, denoiseControls.colorSplotches).paramBuffer
             : this.encodeFineGrainMix(encoder, packedHalo, graph.denoiseResolvedTexture, region, denoiseControls.grainEvenness));
@@ -7030,6 +7247,7 @@
         denoiseTileHits,
         denoiseTileCacheBytes,
         nativeDenoiseCores: useNativeCores ? nativeCores.size : 0,
+        nativePackedDenoiseCores: packedGpuCores ? nativeCores.size : 0,
         coreReconstructedPixels,
         coreReuses,
         clarityMapReblurred: Boolean(clarityFrame?.reblur),
@@ -7123,7 +7341,9 @@
     }
 
     async renderTo(canvas, sessionId, lane, adjustments, curveSampler, longEdge = 1600, localAdjustments = [], editRevision = 0, maskOverlay = null, referenceWhiteNits = 203, sourceSize = null, sourceOptions = null) {
-      while (this.denoiseRetirement) await this.denoiseRetirement;
+      while (this.denoiseRetirement || this.nativeSplotchesRetirement) {
+        await (this.denoiseRetirement || this.nativeSplotchesRetirement);
+      }
       const renderFrame = () => this.renderToFrame(canvas, sessionId, lane, adjustments, curveSampler, longEdge,
         localAdjustments, editRevision, maskOverlay, referenceWhiteNits, sourceSize, sourceOptions);
       if (!sourceOptions?.backgroundUnderlayer) {
@@ -8787,6 +9007,12 @@
         return { ...proxy, ...cached, bindGroups: new Map() };
       }
       if (interactive) return null;
+      const warming = this.cancelGradeFineGrainWarmup();
+      if (warming) {
+        await warming;
+        if (!current()) return null;
+        return this.ensureFineGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint, zoomLevels);
+      }
       this.recordStage("fine-grain-reduced-miss", { lane: proxy.lane, width: proxy.width, height: proxy.height });
       if (this.gestureCounters) this.gestureCounters.reducedMisses++;
       globalThis.HDRDiagnostics?.event?.("denoise", "grain_reduced_cache", { hit: false, lane: proxy.lane, long_edge_px: proxy.longEdge }, action);
@@ -9151,14 +9377,14 @@
       return count > 0;
     }
 
-    async reserveFineGrain(kind, allocations, context = null) {
+    async reserveFineGrain(kind, allocations, context = null, { reclaim = true } = {}) {
       const bytes = Object.values(allocations).reduce((total, value) => total + value, 0);
       if (this.observeGradeMemory && (!this.grainMemorySample
           || (this.grainMemorySample.unifiedMemory && performance.now() - this.grainMemorySample.receivedAt >= 5000))) {
         await this.refreshGrainMemorySample();
       }
       let snapshot = this.grainMemorySnapshot(bytes);
-      if (HDRGrainRoute.headroom(snapshot) < bytes && (context || this.observeGradeMemory)) {
+      if (reclaim && HDRGrainRoute.headroom(snapshot) < bytes && (context || this.observeGradeMemory)) {
         const generation = this.resourceGeneration;
         if (this.reclaimGrainResources(snapshot, context, true)) {
           await this.waitForSubmittedWork();
@@ -9628,7 +9854,7 @@
     }
 
     async measureFineGrain(sessionId, lane, native, geometry, revision, sourceIdentity, model, controls, signal, current,
-      { residentSource, beforeSubmit, action } = {}) {
+      { residentSource, beforeSubmit, action, prefetch = false, warm = false } = {}) {
       const started = performance.now();
       const grainFit = await this.ensureGrainFitPipeline();
       if (!current()) throw new DOMException("Grain fit was replaced.", "AbortError");
@@ -9670,8 +9896,8 @@
         sourceStrip: residentSource ? 0 : stripUpload.maxWidth * stripUpload.maxRows * 8,
         uploadAndResponses: residentSource ? 0 : 2 * stripUpload.slots * stripUpload.chunkBytes,
         partialsAndReadback: partialBytes * (1 + maxChunks),
-      }, action);
-      let adaptiveScratch;
+      }, action, { reclaim: !warm });
+      let adaptiveScratch, prefetchStrip, prefetchReservation;
       const weights = [controls.amount, controls.luminance, controls.colorNoise, controls.detailRecovery];
       const sizes = adaptiveResolveOptions(controls);
       const totals = GRAIN_DENOISE_BANDS.map(() => [0, 0, 0, 0]);
@@ -9682,11 +9908,11 @@
       let stripCount = 0;
       let fetchMs = 0;
       let gpuWaitMs = 0;
-      let partials, readback, pending;
+      let partials, readback, pending, ahead;
       const strides = [];
       const transfer = new AbortController();
       const transferSignal = signal ? AbortSignal.any([signal, transfer.signal]) : transfer.signal;
-      const load = async (x, y) => {
+      const load = async (x, y, upload = stripUpload) => {
         const left = Math.max(0, x - margin);
         const top = Math.max(0, y - margin);
         const right = Math.min(width ?? native, x + chunkWidth + margin);
@@ -9694,7 +9920,7 @@
         const requestStarted = performance.now();
         const source = residentSource || await this.loadProxyRegion(sessionId, lane, native, geometry, revision, sourceIdentity, null,
           { x: left, y: top, width: right - left, height: bottom - top },
-          { signal: denoiseDeadline(transferSignal, 15000), isCurrent: current, transient: true, stripUpload,
+          { signal: denoiseDeadline(transferSignal, 15000), isCurrent: current, transient: true, stripUpload: upload,
             headers: globalThis.HDRDiagnostics?.headers?.(action) });
         if (!residentSource) fetchMs += performance.now() - requestStarted;
         if (!source || Math.max(source.width, source.height) > native
@@ -9713,9 +9939,34 @@
         return source;
       };
       try {
+        if (prefetch && !residentSource && maxChunks > 1) {
+          try {
+            prefetchReservation = await this.reserveFineGrain("fine-grain-fit-prefetch", {
+              sourceStrip: stripUpload.maxWidth * stripUpload.maxRows * 8,
+            }, action, { reclaim: false });
+            prefetchStrip = fineGrainStripUpload(device, stripUpload.maxWidth, stripUpload.maxRows);
+            // One upload lane per texture. The original two staging/response
+            // slots are still the total, even when both strips are reading.
+            stripUpload.slots = prefetchStrip.slots = 1;
+          } catch (error) {
+            if (!error.grainReason) throw error;
+          }
+        }
+        assertCurrent();
         const first = await load(0, 0);
         ({ width, height } = first);
-        const chunkCount = Math.ceil(height / rows) * Math.ceil(width / chunkWidth);
+        const columns = Math.ceil(width / chunkWidth);
+        const chunkCount = Math.ceil(height / rows) * columns;
+        const request = (index, upload) => {
+          if (index >= chunkCount) return null;
+          const work = load((index % columns) * chunkWidth, Math.floor(index / columns) * rows, upload);
+          work.catch(() => {}); // the ordered consumer owns the error
+          return work;
+        };
+        if (prefetchStrip) {
+          prefetchStrip.metadata = stripUpload.metadata;
+          ahead = request(1, prefetchStrip);
+        }
         partials = device.createBuffer({ size: partialBytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
         readback = device.createBuffer({ size: chunkCount * partialBytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
         pending = Promise.resolve(first);
@@ -9743,12 +9994,17 @@
               } finally {
                 validation = device.popErrorScope();
               }
-              // The next upload is queued after this dispatch's reads of the
-              // shared source strip. Its network requests overlap GPU work.
-              const nextX = x + chunkWidth < width ? x + chunkWidth : 0;
-              const nextY = nextX ? y : y + rows;
-              pending = nextY < height ? load(nextX, nextY) : null;
-              pending?.catch(() => {});
+              // Refill a slot only after submitting its readers. Queue order
+              // protects its pixels, while the other strip can already be fetching.
+              if (prefetchStrip) {
+                pending = ahead;
+                ahead = request(stripCount + 2, stripCount % 2 ? prefetchStrip : stripUpload);
+              } else {
+                const nextX = x + chunkWidth < width ? x + chunkWidth : 0;
+                const nextY = nextX ? y : y + rows;
+                pending = nextY < height ? load(nextX, nextY) : null;
+                pending?.catch(() => {});
+              }
               const validationStarted = performance.now();
               const error = await validation;
               gpuWaitMs += performance.now() - validationStarted;
@@ -9799,11 +10055,13 @@
         return { fit, width, height, nativeEdge: native, workingSpace, sourceEpoch, pixelFormat };
       } finally {
         transfer.abort();
-        await pending?.catch(() => {});
+        await Promise.allSettled([pending, ahead]);
         readback?.destroy();
         partials?.destroy();
         Object.values(adaptiveScratch?.textures || {}).forEach(texture => texture.destroy());
         await this.releaseFineGrainStrip(stripUpload);
+        if (prefetchStrip) await this.releaseFineGrainStrip(prefetchStrip);
+        if (prefetchReservation) this.gpuAllocator.releaseReservation(prefetchReservation);
         if (reservation) this.gpuAllocator.releaseReservation(reservation);
       }
     }
@@ -9917,6 +10175,118 @@
       return JSON.stringify([sessionId, geometry, sourceIdentity === "authored-sdr", generation, method]);
     }
 
+    fineGrainFitKey({ sessionId, geometrySignature, sourceIdentity, native, repairGeneration, refresh, model, controls }) {
+      return JSON.stringify([sessionId, geometrySignature, sourceIdentity === "authored-sdr", native,
+        repairGeneration, refresh, model, controls.amount, controls.luminance, controls.detailRecovery,
+        controls.fineNoise, controls.mediumNoise, controls.grainEvenness !== 0]);
+    }
+
+    rememberFineGrainFit(key, calibration) {
+      this.fineGrainFits.delete(key);
+      this.fineGrainFits.set(key, calibration);
+      if (this.fineGrainFits.size > FINE_GRAIN_FIT_CACHE_SIZE) this.fineGrainFits.delete(this.fineGrainFits.keys().next().value);
+    }
+
+    async calibrateFineGrain(request, { deliveryGrainSource, beforeDeliverySubmit, warm = false } = {}) {
+      const { sessionId, lane, sourceIdentity, native, longEdge, geometrySignature,
+        editRevision, model, controls, signal, current, action } = request;
+      if (cleanGrainMargin(controls)) await this.ensureCleanGrainPipelines();
+      if (!current()) return null;
+      const needsFit = controls.grainEvenness !== 0;
+      const cached = this.fineGrainFits.get(request.fitKey);
+      globalThis.HDRDiagnostics?.event?.("denoise", "grain_fit_cache", { lane, hit: Boolean(cached), needed: needsFit }, action);
+      if (cached) {
+        this.recordStage("fine-grain-fit-hit", { lane });
+        return cached;
+      }
+      if (!needsFit) {
+        const size = deliveryGrainSource || await this.loadProxyRegion(sessionId, lane, native, geometrySignature,
+          editRevision, sourceIdentity, null, { x: 0, y: 0, width: 1, height: 1 },
+          { probeOnly: true, signal, isCurrent: current, headers: globalThis.HDRDiagnostics?.headers(action) });
+        if (!size) throw grainWorkRefused("gpu_validation_error", "The native Grain source dimensions are unavailable.");
+        const { width, height, workingSpace, sourceEpoch, pixelFormat } = size;
+        return { fit: null, width, height, nativeEdge: native, workingSpace, sourceEpoch, pixelFormat };
+      }
+      if (!warm && !deliveryGrainSource && longEdge === native && this.canvas.hdrFrameRegion == null) {
+        await this.retireDenoiseZoomResources(sessionId, lane, longEdge, true);
+      }
+      if (!current()) return null;
+      const options = { residentSource: deliveryGrainSource, beforeSubmit: beforeDeliverySubmit, action };
+      if (!deliveryGrainSource) Object.assign(options, { prefetch: true, warm });
+      return this.measureFineGrain(sessionId, lane, native, geometrySignature, editRevision,
+        sourceIdentity, model, controls, signal, current, options);
+    }
+
+    async gradeFineGrainFit(request, { warm = false } = {}) {
+      const flights = this.fineGrainFitFlights ||= new Map();
+      const { fitKey, current } = request;
+      const warmup = this.fineGrainFitWarmup;
+      if (!warm && warmup) {
+        await (warmup.fitKey === fitKey ? warmup.promise : this.cancelGradeFineGrainWarmup());
+      }
+      // A speculative failure must not enter the foreground failure latch.
+      // Only a complete, still-current calibration is reusable on release.
+      while (current() && flights.has(fitKey)) await flights.get(fitKey).catch(() => {});
+      if (!current()) return null;
+      const work = (async () => {
+        const value = await this.calibrateFineGrain(request, { warm });
+        if (value && current()) this.rememberFineGrainFit(fitKey, value);
+        return value;
+      })();
+      flights.set(fitKey, work);
+      try { return await work; }
+      finally { if (flights.get(fitKey) === work) flights.delete(fitKey); }
+    }
+
+    warmGradeFineGrainFit(request, isCurrent) {
+      if (this.fineGrainFitWarmup || this.fineGrainDeliveryHolds || !this.deliveryActivityTimer
+          || this.fineGrainReductionFlights?.size || this.fineGrainFitFlights?.size) return;
+      const selector = this.denoiseSourceSelector;
+      if (selector?.selected !== "resolved" || !selector.cache?.grain?.gpu || !selector.cache.model) return;
+      const model = selector.cache.model;
+      const fitKey = this.fineGrainFitKey({ ...request, model });
+      if (this.fineGrainFits.has(fitKey)) return;
+      const controller = new AbortController();
+      const device = this.device, owner = this.resourceGeneration;
+      const current = () => !controller.signal.aborted && isCurrent() && !this.fineGrainDeliveryHolds
+        && this.device === device && !this.deviceLost && owner === this.resourceGeneration
+        && this.sessionId === request.sessionId && selector === this.denoiseSourceSelector;
+      const warmup = { controller, request, fitKey, deliveryHeld: true };
+      this.fineGrainFitWarmup = warmup;
+      warmup.promise = (async () => {
+        // Use the existing Grade priority lease until GPU cleanup. If
+        // there is other delivery work, do not wait for a speculative slot.
+        if (!current()) return null;
+        const signal = denoiseDeadline(controller.signal, 1500);
+        const claim = await this.reportDeliveryActivity(true, signal);
+        if (!current() || claim.reserved) return null;
+        const response = await fetch("/api/delivery/gpu/permit", { signal });
+        if (!response.ok || !(await response.json()).idle || !current() || this.fineGrainFitFlights?.size) return null;
+        return this.gradeFineGrainFit({ ...request, model, fitKey, signal: controller.signal, current }, { warm: true });
+      })().catch(() => null).finally(() => {
+        if (this.fineGrainFitWarmup === warmup) this.fineGrainFitWarmup = null;
+      });
+      return warmup.promise;
+    }
+
+    pendingGradeFineGrainFit(request) {
+      const warmup = this.fineGrainFitWarmup;
+      if (!warmup || warmup.controller.signal.aborted) return null;
+      return warmup.fitKey === this.fineGrainFitKey({ ...request, model: this.denoiseSourceSelector?.cache?.model })
+        ? warmup.promise : null;
+    }
+
+    cancelGradeFineGrainWarmup() {
+      const warmup = this.fineGrainFitWarmup;
+      warmup?.controller.abort();
+      return warmup?.promise;
+    }
+
+    beginFineGrainDelivery() {
+      this.fineGrainDeliveryHolds = (this.fineGrainDeliveryHolds || 0) + 1;
+      return { ready: this.cancelGradeFineGrainWarmup(), release: () => { this.fineGrainDeliveryHolds--; } };
+    }
+
     async analyzeAdaptiveDenoise(sessionId, lane, frame, longEdge, editRevision, geometrySignature, generation, controls, refresh, nativeEdge,
       { signal, isCurrent, onGrain, gradeGpuGrain, repairGeneration, deliveryGrainSource, beforeDeliverySubmit,
         libraryApproximation, action, onCpuWork } = {}) {
@@ -9974,41 +10344,15 @@
       }
       if (!current()) return false;
       if (gpuFine) {
-        const needsFit = controls.grainEvenness !== 0;
-        const fitKey = JSON.stringify([sessionId, geometrySignature, frame.sourceIdentity === "authored-sdr", native,
-          repairGeneration, refresh, model, controls.amount, controls.luminance, controls.detailRecovery,
-          controls.fineNoise, controls.mediumNoise, needsFit]);
-        const fit = async () => {
-          if (cleanGrainMargin(controls)) await this.ensureCleanGrainPipelines();
-          if (!current()) return null;
-          const cached = this.fineGrainFits.get(fitKey);
-          globalThis.HDRDiagnostics?.event?.("denoise", "grain_fit_cache", { lane, hit: Boolean(cached), needed: needsFit }, action);
-          if (cached) {
-            this.recordStage("fine-grain-fit-hit", { lane });
-            return cached;
-          }
-          if (!needsFit) {
-            const size = deliveryGrainSource || await this.loadProxyRegion(sessionId, lane, native, geometrySignature,
-              editRevision, frame.sourceIdentity, null, { x: 0, y: 0, width: 1, height: 1 },
-              { probeOnly: true, signal, isCurrent: current, headers: headers() });
-            if (!size) throw grainWorkRefused("gpu_validation_error", "The native Grain source dimensions are unavailable.");
-            const { width, height, workingSpace, sourceEpoch, pixelFormat } = size;
-            return { fit: null, width, height, nativeEdge: native, workingSpace, sourceEpoch, pixelFormat };
-          }
-          if (!deliveryGrainSource && longEdge === native && this.canvas.hdrFrameRegion == null) {
-            await this.retireDenoiseZoomResources(sessionId, lane, longEdge, true);
-          }
-          if (!current()) return null;
-          return this.measureFineGrain(sessionId, lane, native, geometrySignature, editRevision,
-            frame.sourceIdentity, model, controls, signal, current,
-            { residentSource: deliveryGrainSource, beforeSubmit: beforeDeliverySubmit, action });
-        };
-        const calibration = deliveryGrainSource ? await fit() : await this.runGrainAttempt(sourceKey, action, current, fit);
+        const request = { sessionId, lane, sourceIdentity: frame.sourceIdentity, native, longEdge,
+          geometrySignature, editRevision, repairGeneration, refresh, model, controls, signal, current, action };
+        const fitKey = request.fitKey = this.fineGrainFitKey(request);
+        const fit = () => this.calibrateFineGrain(request, { deliveryGrainSource, beforeDeliverySubmit });
+        const calibration = deliveryGrainSource ? await fit()
+          : await this.runGrainAttempt(sourceKey, action, current, () => this.gradeFineGrainFit(request));
         if (!current()) return false;
         if (calibration) {
-          this.fineGrainFits.delete(fitKey);
-          this.fineGrainFits.set(fitKey, calibration);
-          if (this.fineGrainFits.size > FINE_GRAIN_FIT_CACHE_SIZE) this.fineGrainFits.delete(this.fineGrainFits.keys().next().value);
+          if (deliveryGrainSource) this.rememberFineGrainFit(fitKey, calibration);
           grain = { gpu: true, fitKey, sourceKey, ...calibration };
         }
       }
@@ -10699,6 +11043,8 @@
     cancelDenoiseProcessing({ selectOriginal = true, replaceMethod = false } = {}) {
       const generation = ++this.denoiseSelectorGeneration;
       this.denoisePreparationController?.abort();
+      this.cancelGradeFineGrainWarmup();
+      this.endNativeSplotchesGesture();
       this.nativeCoreViewBytes = 0;
       const selector = this.denoiseSourceSelector;
       if (selectOriginal && !replaceMethod && selector) {

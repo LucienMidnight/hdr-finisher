@@ -2430,7 +2430,7 @@
       "suite": "node",
       "area": "source",
       "purpose": "in-place repair refresh retains native textures with their new source epoch",
-      "test_count": 59,
+      "test_count": 61,
       "seconds": {
         "windows": 1.238,
         "mac": null
@@ -6804,7 +6804,7 @@
       "suite": "node",
       "area": "tier",
       "purpose": "the tier target still comes from the source, not from the trimmed frame",
-      "test_count": 11,
+      "test_count": 12,
       "seconds": {
         "windows": 1.1637,
         "mac": null
