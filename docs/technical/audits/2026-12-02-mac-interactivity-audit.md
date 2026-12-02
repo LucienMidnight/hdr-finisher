@@ -628,8 +628,20 @@ at 3.456 GB across 359 samples.
 
 The calibration and reduced-picture bytes are qualified, but the
 time saved by prefetch alone was not isolated from parallel Grade
-work. The full-size Global HSL Export/Proof driver has not been rerun
-for Stage 3. The Stage 2c delivery memory result is not cleared.
+work.
 
-The fast suites passed with 1,788 Node tests and one skip, and
-5,364 Python tests, 126 skips and one non-strict unexpected pass.
+After the Stage 3 review fixes (`e73ee215`: flushing deferred Denoise
+saves on session switch or `pagehide`, checking the packed Color
+Splotches budget before evicting warm blended cores, and cleaning up on
+`lostpointercapture`), the locked full-size Global HSL Export/Proof
+driver (`tests/hsl-selection-delivery.js`) passed on MacBook Neo
+(neutral HDR ΔE ITP 0.0237 / 0.0642, SDR ΔE 2000 0.0139 / 0.0526, GPU
+peak 981.52 nits; Global HSL HDR ΔE ITP 0.0268 / 0.1025, SDR ΔE 2000
+0.0135 / 0.0518, GPU peak 1000.00 nits; GPU export 8.16 s / 11.67 s).
+That standalone driver run did not sample whole-app RAM, so the Stage 2c
+4.062 GB delivery memory sample and the 4.093 GB forced Film reference
+sample remain open items outside normal Grade dragging.
+
+The fast suites passed with 1,790 Node tests and one skip (after
+`e73ee215`), and 5,364 Python tests, 126 skips and one non-strict
+unexpected pass.
