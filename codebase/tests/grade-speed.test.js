@@ -411,7 +411,7 @@ function tiledFixture(width = 64) {
   const preview = new Preview({});
   const detail = {};
   const texture = () => ({ createView: () => ({}), destroy() {} });
-  const graph = Object.fromEntries(['source', 'base', 'local', 'detailScratch', 'detailResult', 'film', 'finish']
+  const graph = Object.fromEntries(['source', 'base', 'local', 'detailScratch', 'detailResult', 'detailLogLuma', 'film', 'finish']
     .map(name => [name + 'Texture', texture()]));
   graph.spatialGrid = 4;
   const noop = () => {};
@@ -737,7 +737,7 @@ test('Clarity-only tiled Grade skips global bands until Texture or Sharpen is en
   const allocate = preview.ensureTileGraph;
   const scratchRequests = [];
   preview.ensureTileGraph = (...args) => {
-    scratchRequests.push(args.at(-1));
+    scratchRequests.push(args.at(-2));
     return allocate(...args);
   };
   // The GPU parity driver checks the finished map and pixels separately.
@@ -759,6 +759,38 @@ test('Clarity-only tiled Grade skips global bands until Texture or Sharpen is en
   params[indices.SHARPEN_AMOUNT] = 0.4;
   assert.equal(await render(), 1);
   assert.deepEqual(scratchRequests, [false, true, false, true]);
+});
+
+test('one bounded Grade batch publishes only its completely drawn pan cores and keeps 512-wide Detail bands', async () => {
+  const { preview, detail, context, Scheduler, proxy, params } = tiledFixture(1536);
+  preview.device.limits = { maxTextureDimension2D: 8192 };
+  preview.device.queue.onSubmittedWorkDone = async () => {};
+  preview.planClarityFrameMap = () => null;
+  params[indices.DETAIL_ENABLED] = 1;
+  params[indices.SHARPEN_AMOUNT] = .35;
+  params[indices.SHARPEN_RADIUS] = 1.6;
+  const accept = [];
+  preview.tileScheduler = new Scheduler({ tileSize: 512 });
+  const original = preview.tileScheduler.acceptTile.bind(preview.tileScheduler);
+  preview.tileScheduler.acceptTile = (key, generation) => { accept.push(key); original(key, generation); };
+  const render = viewport => preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
+    Scheduler, gradeMemory: true, gradePreview: true, boundedPresentation: true, tier: 'settled',
+    viewport, tileSize: 512, visibleOnly: true, minimumRoiFraction: .75, applicationGeneration: 1,
+  });
+  const cropped = await render({ x: 502, y: 0, width: 540, height: 64 });
+  assert.equal(cropped.rendered, true);
+  assert.equal(cropped.metrics.gradeBatches, 1);
+  assert.equal(cropped.metrics.foregroundTiles, 3);
+  assert.equal(accept.length, 1, 'the clipped border cores are not accepted for panning');
+  assert.deepEqual([...preview.detailBandTiles.values()].map(entry => entry.width), [512, 512, 512]);
+  const full = await render({ x: 0, y: 0, width: 1536, height: 64 });
+  assert.equal(full.rendered, true);
+  assert.equal(full.metrics.gradeBatches, 1);
+  assert.equal(full.metrics.detailGlobalCacheHits, 3);
+  assert.equal(new Set(accept).size, 3, 'the fully drawn frame accepts all original pan keys');
+  params[indices.DETAIL_ENABLED] = 0;
+  const pointwise = await render({ x: 0, y: 0, width: 1536, height: 64 });
+  assert.equal(pointwise.metrics.gradeBatches, 3, 'a pointwise grade needs no larger scratch rectangle');
 });
 
 test('abandoned and validation-rejected Detail writes do not become cache hits', async () => {

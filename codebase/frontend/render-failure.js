@@ -38,6 +38,10 @@
     return String(error?.message || error || "").trim() || "Unknown render failure";
   }
 
+  function isRuntimeError(error) {
+    return /^(?:Type|Reference|Range|Syntax|Eval|URI|Internal|Aggregate)Error$/.test(error?.name);
+  }
+
   function classify(error, context = {}) {
     const name = String(error?.name || "");
     const message = detailOf(error);
@@ -55,7 +59,8 @@
       kind = "source-memory";
     } else if (context.deviceLost || /device lost|device_lost/.test(lower)) {
       kind = "device-lost";
-    } else if (context.validation || /validation|not contained in the render area|invalid value|invalid usage/i.test(message)) {
+    } else if (context.validation || name === "GPUValidationError"
+      || (!isRuntimeError(error) && /validation|not contained in the render area|invalid value|invalid usage/i.test(message))) {
       kind = "validation";
     } else if (/maxbuffersize|max texture dimension|maxtexturedimension|too large|exceeds? (the )?(adapter |device )?limit|limit exceeded/i.test(lower)) {
       kind = "limits";
@@ -140,10 +145,10 @@
   HDRRenderFailurePolicy.classify = classify;
 
   if (typeof window !== "undefined") {
-    window.HDRRenderFailure = { classify, KINDS };
+    window.HDRRenderFailure = { classify, KINDS, isRuntimeError };
     window.HDRRenderFailurePolicy = HDRRenderFailurePolicy;
   }
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { HDRRenderFailure: { classify, KINDS }, HDRRenderFailurePolicy };
+    module.exports = { HDRRenderFailure: { classify, KINDS, isRuntimeError }, HDRRenderFailurePolicy };
   }
 })();

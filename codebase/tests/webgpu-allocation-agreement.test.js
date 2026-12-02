@@ -21,6 +21,7 @@ const PARAM_COUNT = require("../frontend/gpu-param-layout.js").HDRGpuParamLayout
 const BYTES_PER_PIXEL = {
   rgba32float: 16,
   rgba16float: 8,
+  r32float: 4,
   rg16float: 4,
   r16float: 2,
   r8unorm: 1,
@@ -518,6 +519,17 @@ test("the tiled working graph and the retained presentation are pinned reservati
   const graphEntryId = graph.allocatorEntry.id;
   preview.destroyTileGraph();
   assert.equal(preview.gpuAllocator.entries.has(graphEntryId), false);
+});
+
+test("the full-precision Detail plane is charged to the tile graph until it retires", () => {
+  const { preview, ledger } = createPreview();
+  const graph = preview.ensureTileGraph(128, 64, "rgba16float", "rgba16float", false, false, 4, false, true, true);
+  assert.equal(graph.detailLogLumaTexture.format, "r32float");
+  assert.equal(preview.gpuAllocator.usedBytes(), 128 * 64 * (7 * 8 + 4));
+  assert.equal(graph.byteSize, ledger.liveTextureBytes);
+  preview.destroyTileGraph("tileGraph", true);
+  assert.equal(ledger.liveTextureBytes, 0);
+  assert.equal(preview.gpuAllocator.usedBytes(), 0);
 });
 
 test("a detected card raises Auto to half its video memory, and a manual limit still wins", () => {

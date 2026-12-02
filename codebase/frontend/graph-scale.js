@@ -267,23 +267,25 @@
    */
   function detailReach(width, height, params, localAdjustments = [], lane = "hdr") {
     const { global, locals } = detailRadii(width, height, params, localAdjustments, lane);
-    const packedReach = ([fine, coarse, , sharp]) => Math.max(
-      sharpenBlurReach(fine), sharpenBlurReach(coarse) + 2 * coarse, sharpenBlurReach(sharp),
+    const packedReach = ([fine, coarse, , sharp], texture, sharpen) => Math.max(
+      texture ? Math.max(sharpenBlurReach(fine), sharpenBlurReach(coarse) + 2 * coarse) : 0,
+      // Match the per-pass float32 box-radius guard, especially near a
+      // radius jump when Texture no longer supplies a wider border.
+      sharpen ? sharpenBlurReach(sharp + 0.0001) : 0,
     );
-    const globalReach = packedReach(global);
-    let maxReach = globalReach;
     // Each local reads the preceding stage's output, not the same source as
     // Global Detail. Within a stage, bands and Clarity read in parallel.
-    const stages = globalDetailReadsPackedBands(params) ? [Math.ceil(globalReach + 2)] : [];
+    const stages = globalDetailReadsPackedBands(params)
+      ? [Math.ceil(packedReach(global, Math.abs(params[GPU_PARAMS.TEXTURE_AMOUNT]) > Math.fround(0.000001), true) + 2)] : [];
     locals.forEach((radii, index) => {
       const grade = localAdjustments[index]?.[`${lane}_grade`];
-      const reach = Math.max(packedReach(radii), localClarityActive(grade) ? clarityMapPlan(radii[2]).reach : 0);
-      maxReach = Math.max(maxReach, reach);
+      const texture = Math.abs(finiteNumber(grade?.detail?.texture_amount, 0)) > 0.000001;
+      const sharpen = finiteNumber(grade?.detail?.sharpen_amount, 0) > 0.000001;
+      const reach = Math.max(packedReach(radii, texture, texture || sharpen),
+        localClarityActive(grade) ? clarityMapPlan(radii[2]).reach : 0);
       if (localDetailActive(grade)) stages.push(Math.ceil(reach + 2));
     });
-    // Keep the previous halo exactly for a single stage (or just the
-    // frame-level Global Clarity map). Only chained readers widen it.
-    return Math.max(Math.ceil(maxReach + 2), stages.reduce((sum, reach) => sum + reach, 0));
+    return stages.reduce((sum, reach) => sum + reach, 0);
   }
 
   function sharpenBlurReach(sigma) {
@@ -411,6 +413,46 @@
     return { ...rect, x: rect.x - tileRegion.x, y: rect.y - tileRegion.y };
   }
 
+  // Only merge face-adjacent rectangles whose union has no holes. Keep the
+  // original tile objects for the pan scheduler and packed-band publication.
+  // The cap applies to the shared texture's width * height, not each batch in
+  // isolation (a wide and a tall batch still share one allocation).
+  function batchGradeTiles(tiles, work, maxPixels, maxDimension) {
+    const batches = [...tiles];
+    let { width, height } = work;
+    for (;;) {
+      let best = null;
+      for (let i = 0; i < batches.length; i++) {
+        const a = batches[i];
+        for (let j = i + 1; j < batches.length; j++) {
+          const b = batches[j];
+          const rect = unionPassRect(a.rect, b.rect);
+          if (rect.width * rect.height !== a.rect.width * a.rect.height + b.rect.width * b.rect.height) continue;
+          const haloRect = unionPassRect(a.haloRect, b.haloRect);
+          const w = Math.max(width, haloRect.width), h = Math.max(height, haloRect.height);
+          if (w > maxDimension || h > maxDimension || w * h > maxPixels) continue;
+          const saved = a.haloRect.width * a.haloRect.height + b.haloRect.width * b.haloRect.height
+            - haloRect.width * haloRect.height;
+          // Zero halo still benefits from fewer command passes.
+          if (saved < 0 || (best && (saved < best.saved || (saved === best.saved && w * h >= best.w * best.h)))) continue;
+          best = { i, j, a, b, rect, haloRect, w, h, saved };
+        }
+      }
+      if (!best) break;
+      const { i, j, a, b, rect, haloRect, w, h } = best;
+      const members = [...(a.members || [a]), ...(b.members || [b])];
+      batches[i] = { rect, haloRect, halo: a.halo, members, key: `batch:${a.key}:${b.key}` };
+      batches.splice(j, 1);
+      width = w;
+      height = h;
+    }
+    return { tiles: batches, work: { width, height } };
+  }
+
+  function gradeTileMembers(tile) {
+    return tile.members || [tile];
+  }
+
   function bilinearSpatialRect(rect, grid, bounds) {
     const first = (p) => Math.floor((p + 0.5) / grid - 0.5);
     // At grid 1, hardware normalized sampling may round just to either
@@ -499,9 +541,7 @@
     const sharpen = params[keys.SHARPEN_AMOUNT] > Math.fround(0.000001);
     const coarse = Math.max(0.70, diagonal * 0.0012);
     const sharp = Math.max(0.30, params[keys.SHARPEN_RADIUS] * params[keys.SOURCE_PIXEL_SCALE]);
-    // The packed pass computes all bands, including bands a later amount
-    // drag can use. Its support follows the widest of those bands.
-    const blur = Math.max(sharpenBlurReach(coarse + 0.0001), sharpenBlurReach(sharp + 0.0001));
+    const blur = Math.max(texture ? sharpenBlurReach(coarse + 0.0001) : 0, sharpenBlurReach(sharp + 0.0001));
     return { bandReach: texture ? Math.ceil(2 * coarse + 0.0001) + 1 : 0, blur, sharpen };
   }
 
@@ -509,9 +549,10 @@
     const vertical = expandPassRect(composite, support.bandReach, support.bandReach, bounds);
     const packed = publishCore ? unionPassRect(vertical, publishCore) : vertical;
     const horizontal = expandPassRect(packed, 0, support.blur, bounds);
-    const input = unionPassRect(expandPassRect(horizontal, support.blur, 0, bounds),
+    const logLuma = expandPassRect(horizontal, support.blur, 0, bounds);
+    const input = unionPassRect(logLuma,
       expandPassRect(composite, Number(support.sharpen), Number(support.sharpen), bounds));
-    return { composite, vertical: packed, horizontal, input };
+    return { composite, vertical: packed, horizontal, logLuma, input };
   }
 
   // A local Clarity map is scratch, not the shared frame cache. Walk its
@@ -845,6 +886,8 @@
     unionPassRect,
     expandPassRect,
     tilePassRect,
+    batchGradeTiles,
+    gradeTileMembers,
     filmPassSupport,
     filmTilePassRects,
     detailPassSupport,

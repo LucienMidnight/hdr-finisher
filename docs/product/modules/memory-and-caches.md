@@ -1991,6 +1991,17 @@ even if the draw is cancelled. A stationary release keeps the same graph,
 HSL capacity and Denoise assembly as its live draw when the inputs and
 admission route agree. No cache share or app ceiling changed.
 
+### December 2: Bounded Grade core batches on the research branch
+
+One shared work texture shape serves the upstream and Film batches.
+Batching adds at most 64 MiB of tile graph scratch, bounded by 2 million
+pixels or the original one-tile shape if that is already larger. It also
+respects the device texture dimension. The added Detail log-luminance
+plane is charged at 4 bytes per pixel until retired. App and GPU admission
+account for assembly, HSL and presentation together and can keep the
+original tile route. This does not raise the native Denoise cache allowance,
+HSL cap, GPU budget or 4 GB whole-app ceiling.
+
 ## 8. Open work
 
 - **Grade Grain reclaim at the same byte count.** An empty reclaim can stay

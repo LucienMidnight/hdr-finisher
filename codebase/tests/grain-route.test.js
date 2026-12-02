@@ -123,6 +123,20 @@ test("cancellations do not latch and validation and source limits are distinct",
   assert.equal(failureReason(new Error("The GPU device was lost.")), "device_lost");
 });
 
+test("an exception in Grade does not mark the photo's GPU Grain preparation invalid", () => {
+  const failures = new Failures();
+  for (const error of [new TypeError("Invalid value used as weak map key"),
+    new ReferenceError("Invalid shader variable"), new RangeError("Invalid typed array length")]) {
+    const reason = failureReason(error);
+    assert.equal(reason, "javascript_runtime_error");
+    const failure = failures.record("photo", reason, snapshot, device);
+    assert.equal(failures.canRetry(failure, snapshot, device, true), false);
+    assert.equal(failures.get("photo"), null, "the next Grade request can use GPU Grain");
+  }
+  assert.equal(failureReason(new TypeError("Failed to fetch")), "transport_timeout");
+  assert.equal(failureReason({ name: "GPUValidationError", message: "texture format mismatch" }), "gpu_validation_error");
+});
+
 test("an unclassified refusal can retry once after a device replacement", () => {
   const failures = new Failures();
   const replacement = {};
@@ -316,8 +330,9 @@ test("Grain cannot reclaim a mask collected while another render batch is loadin
   const collect = vm.runInContext(`(async function () {
     const plan = { tiles: foregroundTiles };
     const filmSpatialPlan = null;
+    const batchedTiles = false;
     const upstreamTiles = foregroundTiles;
-    const upstreamSlots = foregroundTiles;
+    const upstreamMembers = foregroundTiles;
     const maskBatches = activeLocals.map((local, localIndex) => ({ local, localIndex }));
     try { ${source.slice(start, end)} return maskMatrix; }
     finally { ${cleanup} }

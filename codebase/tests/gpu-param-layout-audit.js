@@ -51,7 +51,7 @@ function auditGlobalParameterUses(jsSources,shaderSource,fields) {
    }
   }
  }
- const local=new Set(['localSaturation','applyLocalGrade','localDetailRadii','localDetailCompositeFragmentMain','localAdjustmentFragmentMain','peakCandidateLocalFragmentMain','localDetailMixFragmentMain']);
+ const local=new Set(['localSaturation','applyLocalGrade','localDetailRadii','localDetailHorizontalFragmentMain','localDetailVerticalFragmentMain','localDetailCompositeFragmentMain','localAdjustmentFragmentMain','peakCandidateLocalFragmentMain','localDetailMixFragmentMain']);
  const source=withoutComments(shaderSource),aliases=aliasesOf(source,indices),functions=[...source.matchAll(/\bfn (\w+)\(/g)];
  for(let i=0;i<functions.length;i++) {
   const fn=functions[i],body=source.slice(fn.index,functions[i+1]?.index??source.length);

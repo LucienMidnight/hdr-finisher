@@ -202,8 +202,8 @@ test("a small frame reserves all three Sharpen box passes at radius jumps", () =
     assert.equal(Scale.sharpenBlurReach(sigma), reach);
     const params = activeParams({ 153: sigma, 155: 1 });
     assert.ok(Scale.detailReach(64, 40, params, [], "hdr") >= reach + 2);
-    const local = { hdr_grade: { detail: { sharpen_radius_px: sigma } } };
-    assert.ok(Scale.detailReach(64, 40, activeParams({ 153: 0.3 }), [local], "hdr") >= reach + 2);
+    const local = { hdr_grade: { detail: { sharpen_radius_px: sigma, sharpen_amount: 30 } } };
+    assert.equal(Scale.detailReach(64, 40, activeParams({ 148: 0 }), [local], "hdr"), reach + 2);
   }
 });
 
@@ -521,9 +521,15 @@ test("global Clarity and packed Detail only key on their pixel inputs", () => {
   for (const slot of [
     ...Object.entries(P).filter(([name]) => /^(FILM_|GRAIN_|HALATION_|LENS_|VIGNETTE_)/.test(name)).map(([, index]) => index),
     P.STRUCTURE_SOFTNESS, P.SCAN_SHARPENING, P.OUTPUT_EXPOSURE_GAIN, P.HIGHLIGHT_ANCHOR,
-    P.TEXTURE_AMOUNT, P.CLARITY_AMOUNT, P.CLARITY_RADIUS, P.SHARPEN_AMOUNT, P.SHARPEN_THRESHOLD,
+    P.CLARITY_AMOUNT, P.CLARITY_RADIUS, P.SHARPEN_AMOUNT, P.SHARPEN_THRESHOLD,
     P.HSL_COVERAGE_OFFSET_X, P.HSL_COVERAGE_OFFSET_Y, hsl + mapping,
   ]) assert.deepEqual(changing([slot]), baseline, `not a base/band input: slot ${slot}`);
+  const texture = changing([P.TEXTURE_AMOUNT]);
+  assert.equal(texture[0], baseline[0]);
+  assert.notEqual(texture[1], baseline[1], "Sharpen-only bands must not supply Texture");
+  const stronger = params.slice();
+  stronger[P.TEXTURE_AMOUNT] = -.2;
+  assert.deepEqual(key(stronger), texture, "nonzero Texture adjustments reuse the same bands");
   const radius = changing([P.SHARPEN_RADIUS]);
   assert.equal(radius[0], baseline[0]);
   assert.notEqual(radius[1], baseline[1]);
@@ -636,6 +642,88 @@ test("the renderer's declared contract is the module's", () => {
   assert.equal(idsOf(Preview.graphScaleContract()), idsOf(Scale.MODULE_SCALE_CONTRACT));
 });
 
+test("textureless Clean Grain frames key Global HSL on the reconstructed pixels", () => {
+  const renderer = new Preview(null);
+  const grain = { gpu: true, width: 7968, height: 5320, workingSpace: "acescg",
+    sourceEpoch: 12, pixelFormat: "rgba16float" };
+  renderer.denoiseSourceSelector = {
+    controls: { method: "clean_grain" },
+    cache: { grain, preparedFrame: JSON.stringify(["photo", "hdr", "{}", "RAW"]) },
+  };
+  renderer.adaptiveDenoiseFor = () => true;
+  const frame = renderer.reducedCleanGrainFrame("photo", "hdr", 3984, "{}", "RAW", { width: 3984, height: 2660 });
+  assert.equal(frame.texture, undefined, "the raw source mip was skipped");
+  const reduced = { ...frame, texture: {} };
+  const params = activeParams();
+  const key = (source = frame, reconstruction = reduced, grade = params) =>
+    renderer.tiledHslKey(source, grade, { fineGrainReduced: reconstruction }, null);
+  assert.notEqual(key(), null);
+  assert.equal(key({ ...frame }), key(), "new source descriptors do not invalidate the same reduction");
+  assert.notEqual(key(frame, { ...reduced, texture: {} }), key(), "fresh reconstruction cannot hit old coverage");
+  const edited = params.slice();
+  edited[1] += 1;
+  assert.notEqual(key(frame, reduced, edited), key(), "an upstream grade change invalidates coverage");
+  for (const texture of [undefined, null, 42, "not a texture"]) {
+    assert.equal(renderer.hslPrepareKey(texture, params, frame.width, frame.height), null);
+    assert.equal(renderer.lensTextureToken(texture), null);
+  }
+});
+
+test("Grade batches publish each 512 core at its original position, including short edges", () => {
+  const bounds = { x: 0, y: 0, width: 1216, height: 1135 };
+  const core = (x, y) => {
+    const rect = Scale.intersectPassRect({ x, y, width: 512, height: 512 }, bounds);
+    return { rect, haloRect: Scale.expandPassRect(rect, 60, 60, bounds), key: `${x}/${y}` };
+  };
+  const tiles = [core(512, 512), core(1024, 512), core(512, 1024), core(1024, 1024)];
+  const planned = Scale.batchGradeTiles(tiles, { width: 632, height: 632 }, 700000, 1024);
+  assert.equal(planned.tiles.length, 1);
+  const [batch] = planned.tiles;
+  assert.deepEqual(Scale.gradeTileMembers(batch).map(tile => tile.key).sort(), tiles.map(tile => tile.key).sort());
+  // Simulate copying packed pixels using the renderer's frame-to-work offset.
+  const sample = (x, y) => (x * 1021 + y * 509) >>> 0;
+  const { haloRect: halo } = batch;
+  const packed = Uint32Array.from({ length: halo.width * halo.height }, (_, i) =>
+    sample(halo.x + i % halo.width, halo.y + Math.floor(i / halo.width)));
+  for (const { rect } of Scale.gradeTileMembers(batch)) {
+    const local = Scale.tilePassRect(rect, halo);
+    for (let y = 0; y < rect.height; y++) {
+      for (const x of [0, rect.width - 1]) {
+        assert.equal(packed[(local.y + y) * halo.width + local.x + x], sample(rect.x + x, rect.y + y));
+      }
+    }
+  }
+});
+
+test("Grade batches split across the shared allocation cap and never fill holes", () => {
+  const tiles = Array.from({ length: 15 }, (_, i) => {
+    const x = i % 5 * 512 + 512, y = Math.floor(i / 5) * 512 + 512;
+    return { key: i, rect: { x, y, width: 512, height: 512 },
+      haloRect: { x: x - 156, y: y - 156, width: 824, height: 824 } };
+  });
+  const work = { width: 824, height: 824 };
+  const plan = Scale.batchGradeTiles(tiles, work, 1_600_000, 2000);
+  assert.ok(plan.tiles.length > 1 && plan.tiles.length < tiles.length);
+  assert.ok(plan.work.width * plan.work.height <= 1_600_000);
+  assert.ok(plan.work.width <= 2000 && plan.work.height <= 2000);
+  assert.equal(plan.tiles.flatMap(Scale.gradeTileMembers).length, 15);
+  assert.ok(plan.tiles.reduce((sum, tile) => sum + tile.haloRect.width * tile.haloRect.height, 0)
+    < tiles.length * 824 ** 2);
+  assert.equal(Scale.batchGradeTiles(tiles, work, 3_000_000, 1024).tiles.length, 15);
+  assert.equal(Scale.batchGradeTiles([tiles[0], tiles[1], tiles[5]], work, 4_000_000, 4096).tiles.length, 2);
+});
+
+test("Sharpen and Clarity without Texture do not reserve Texture's halo", () => {
+  const { HDRGpuParamLayout: { indices: P } } = require("../frontend/gpu-param-layout.js");
+  const width = 7968, height = 5320;
+  const params = activeParams({ [P.TEXTURE_AMOUNT]: 0, [P.SHARPEN_RADIUS]: 3 });
+  assert.equal(Scale.detailReach(width, height, params), 11);
+  assert.deepEqual(Scale.detailPassSupport(width, height, params), { bandReach: 0, blur: 9, sharpen: true });
+  assert.ok(Scale.detailReach(width, height, activeParams({ [P.SHARPEN_RADIUS]: 3 })) > 50);
+  params[P.SHARPEN_AMOUNT] = 0;
+  assert.equal(Scale.detailReach(width, height, params), 0);
+});
+
 test("tiled film only writes the support actually read by the next pass", () => {
   const bounds = { x: 0, y: 0, width: 100, height: 100 };
   const area = (x, y, width, height) => ({ x, y, width, height });
@@ -665,10 +753,10 @@ test("Detail grows vertical bands for Texture, then the horizontal pass only dow
   const composite = area(0, 16, 8, 10);
   const support = { bandReach: 4, blur: 9, sharpen: true };
   assert.deepEqual(Scale.detailTilePassRects(composite, bounds, support), {
-    composite, vertical: area(0, 12, 12, 18), horizontal: area(0, 3, 12, 36), input: area(0, 3, 21, 36),
+    composite, vertical: area(0, 12, 12, 18), horizontal: area(0, 3, 12, 36), logLuma: area(0, 3, 21, 36), input: area(0, 3, 21, 36),
   });
   assert.deepEqual(Scale.detailTilePassRects(composite, bounds, support, area(0, 0, 32, 32)), {
-    composite, vertical: area(0, 0, 32, 32), horizontal: area(0, 0, 32, 41), input: area(0, 0, 41, 41),
+    composite, vertical: area(0, 0, 32, 32), horizontal: area(0, 0, 32, 41), logLuma: area(0, 0, 41, 41), input: area(0, 0, 41, 41),
   });
 });
 

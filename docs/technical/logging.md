@@ -123,6 +123,7 @@ Log rotation and retention are unchanged.
 | `device_lost` | Retry can follow a successful device rebuild. |
 | `unsupported_lens_correction`, `unsupported_grain_source` | The input or its geometry is incompatible with the selected Grain GPU route. Sticky. |
 | `grain_gpu_error` | An uncategorised GPU failure. Latched on the original device, with one retry on a later request after device replacement. |
+| `javascript_runtime_error` | Grade hit a JavaScript exception, not a GPU validation fault. This request can fall back without latching CPU Grain for the photo. |
 | `prior_failure_latched` | A previous failure is still active. See `prior_reason`, `temporary` and `retry_used`. |
 | `superseded` | The action was replaced and did not latch a failure. |
 | `rebuildable_cache_released`, `no_reclaimable_resources` | The eviction pass released cache entries or found none that it could safely release. |

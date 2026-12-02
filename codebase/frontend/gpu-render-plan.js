@@ -373,7 +373,9 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
       if (detailCandidates[index]) {
         const curveSignature = curveSignatures?.get(local.id);
         const candidateIdentity = curveSignature == null ? precedingIdentity : `${precedingIdentity}|${curveSignature}`;
-        states[index].detailPrefix = `local:${local.id}|${detailBandIdentity(states[index].params, candidateIdentity, "local")}`;
+        const key = texture => `local:${local.id}|${detailBandIdentity(states[index].params, candidateIdentity, "local", texture)}`;
+        states[index].detailPrefix = key();
+        if (warmLocalIds.has(local.id)) states[index].warmDetailPrefix = key(true);
       }
       if (index < lastDetail) {
         precedingIdentity += `|${JSON.stringify(gpuMaskRenderPayload(local.mask))}|${JSON.stringify(local[`${lane}_grade`])}|${local.opacity}`;
@@ -419,17 +421,17 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
       BASE_GRADE_FIELDS.map(index => params.at(index)), sharedHsl, hsl]);
   }
 
-  function globalPackedDetailIdentity(params, baseIdentity) {
+  function globalPackedDetailIdentity(params, baseIdentity, texture = Math.abs(params[GPU_PARAMS.TEXTURE_AMOUNT]) > Math.fround(0.000001)) {
     // Only the x/y/w radii of detailRadii() are read. Texture's radii come
     // from the keyed frame dimensions, and Sharpen's from this scaled radius.
-    return `${baseIdentity}|sharpen:${params[GPU_PARAMS.SHARPEN_RADIUS]}`;
+    return `${baseIdentity}|sharpen:${params[GPU_PARAMS.SHARPEN_RADIUS]}|texture:${texture}`;
   }
 
-  function detailBandIdentity(params, inputIdentity, scope = "global") {
+  function detailBandIdentity(params, inputIdentity, scope = "global", texture) {
     if (scope === "global") return globalPackedDetailIdentity(params, baseGradeIdentity(params, inputIdentity));
     const values = Array.from(params || []);
-    // Amounts and sharpen threshold consume packed bands but do not create
-    // them. Excluding them is what makes live drags true cache hits. Clarity
+    // Non-zero amounts and sharpen threshold consume the same packed bands.
+    // Zero Texture omits both Texture bands, so keep its activity in the key. Clarity
     // no longer has a packed band at all -- it reads its brightness map -- so
     // its radius and map description are excluded too, and a Radius drag
     // leaves every texture and sharpen band cached.
@@ -438,7 +440,8 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
       CLARITY_MAP_ORIGIN_X_INDEX, CLARITY_MAP_ORIGIN_Y_INDEX,
       CLARITY_BASE_SCALE_INDEX, CLARITY_BASE_ORIGIN_X_INDEX, CLARITY_BASE_ORIGIN_Y_INDEX,
     ];
-    const ignored = [14, 15, 16, 17, 19];
+    const ignored = [15, 16, 17, 19];
+    if (values.length > 14) values[14] = Number(texture ?? Math.abs(values[14]) > Math.fround(0.000001));
     [...ignored, ...clarityMap].forEach((index) => { if (index < values.length) values[index] = 0; });
     return `${inputIdentity}|${JSON.stringify(values)}`;
   }

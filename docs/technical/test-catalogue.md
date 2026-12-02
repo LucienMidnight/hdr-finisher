@@ -89,12 +89,12 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 3 | 0.0093 | unknown |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 18 | 0.036 | unknown |  |
 | tests/grade-preview-settle.test.js | a zoomed tiled edit settles exactly once after edit sync and requests one scope | 14 | 2.0596 | unknown |  |
-| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 33 | 0.1095 | unknown |  |
+| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 34 | 0.1095 | unknown |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.0636 | unknown |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0106 | unknown |  |
-| tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 32 | 0.7219 | unknown |  |
+| tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 33 | 0.7219 | unknown |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0249 | unknown |  |
-| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 27 | 0.0075 | unknown |  |
+| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 31 | 0.0075 | unknown |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0078 | unknown |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.004 | unknown |  |
 | tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 5 | 0.007 | unknown |  |
@@ -186,7 +186,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/recent-projects.test.js | recent projects survive restart, put the latest first and reject non-project entries | 1 | 0.0132 | unknown |  |
 | tests/release-runner.test.js | every standalone JS driver is listed once and all listed files exist | 31 | 19.7425 | unknown | test('failed-start status stops the run without a retry or later drivers', {skip:process.platform!=='win32'}, t => { |
 | tests/render-coordinator.test.js | queued preview keeps the action that requested it | 25 | 0.012 | unknown |  |
-| tests/render-failure.test.js | every Section 5.8 class is recognized from the error it produces | 7 | 0.0022 | unknown |  |
+| tests/render-failure.test.js | every Section 5.8 class is recognized from the error it produces | 8 | 0.0022 | unknown |  |
 | tests/render-plan-admission.test.js | a recorded graph produces an identical plan every time | 23 | 0.012 | unknown |  |
 | tests/retouch-source-refresh.test.js | repair refresh changes only bounded native pixels and discards reduced evidence | 12 | 0.0373 | unknown |  |
 | tests/reuse-test-photo.test.js | persistent test copies reuse pixels and restore disposable sidecars on success or failure | 2 | 0.1993 | unknown |  |
@@ -472,7 +472,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/viewer-state-transitions.test.js | an exact result at the current generation is Ready | 17 | 0.0028 | unknown |  |
 | tests/viewport-request.test.js | Fit produces a whole-output request with no padding to amplify | 15 | 0.0062 | unknown |  |
 | tests/vignette-midpoint.test.js | typed midpoint rule accepts 200 and preserves migrated half steps | 2 | 0.0058 | unknown |  |
-| tests/webgpu-allocation-agreement.test.js | grading residency reports the four core textures the device actually created | 23 | 0.2667 | unknown |  |
+| tests/webgpu-allocation-agreement.test.js | grading residency reports the four core textures the device actually created | 24 | 0.2667 | unknown |  |
 | tests/webgpu-memory-diagnostics.test.js | direct model reproduces the approved two-level 24MP logical baseline | 11 | 0.0222 | unknown |  |
 | tests/webgpu-shaders.test.js | the peak and Denoise WGSL sources retain the audited byte identities | 4 | 0.0118 | unknown |  |
 | tests/whole-image-preview-pipe.test.js | whole-image purposes cannot inherit a native Full edge | 3 | 0.0016 | unknown |  |

@@ -39,6 +39,13 @@ test("recoverable classes never disable WebGPU", () => {
   assert.equal(policy.snapshot().disabled, false);
 });
 
+test("invalid JavaScript values are not counted as WebGPU validation failures", () => {
+  const policy = new HDRRenderFailurePolicy({ validationThreshold: 1 });
+  assert.equal(policy.record(new TypeError("Invalid value used as weak map key"), { work: "photo" }).kind, "unknown");
+  assert.equal(policy.record(new ReferenceError("Invalid validation result"), { work: "photo" }).workDisabled, false);
+  assert.equal(policy.record({ name: "GPUValidationError", message: "texture format mismatch" }, { work: "photo" }).workDisabled, true);
+});
+
 test("repeated validation failure stops the GPU for that photo only, and success resets the count", () => {
   const policy = new HDRRenderFailurePolicy({ validationThreshold: 3 });
   const validation = (work = "photo-a") => policy.record(new Error("validation error: invalid value"), { work });

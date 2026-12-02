@@ -645,3 +645,45 @@ sample remain open items outside normal Grade dragging.
 The fast suites passed with 1,790 Node tests and one skip (after
 `e73ee215`), and 5,364 Python tests, 126 skips and one non-strict
 unexpected pass.
+
+## Phase 0 — Exact Grade research
+
+Reduced Clean Grain can skip the raw mip. Its textureless metadata used
+to reach the HSL cache's texture-keyed WeakMap and throw after reduction
+had already succeeded. Matching the atlas to the resolved reduction
+and its blend strength removed the exception. JavaScript exceptions no
+longer permanently mark the photo's GPU Grain preparation invalid.
+Both 3984 px and 2817 px warm zoom-outs stayed on GPU reduction with
+Global HSL active. [Paired timings](../performance-table.md#december-2-2026--phase-0-exact-grade-macbook-neo).
+
+Bounded Grade groups adjoining cores without widening cache entries or
+the Denoise allowance. Phase A still never accepts a presented tile. Both
+phases use the same scratch graph on release. Texture keeps its original
+arithmetic and HSL keeps its full-float fields and guide. Bounded Detail
+loads a precomputed float32 log-luminance plane for horizontal blur.
+Sharpen-only no longer computes or reads Texture bands.
+
+On the MacBook Neo the permanent Film spatial check matched **9,721,564
+visible half-float pixels per tier** at 74% and 100%, in both physical
+corners, with zero graph or Denoise assembly replacements across live,
+settled and refinement. The separate same-photo comparison against
+`3bf0a21c` matched every captured half-float byte at Fit, 100% and 124.1%
+with Global HSL, Texture, Sharpen, Clarity, Clean Grain and Film active
+(4,011,506 pixels). The ordinary heavy-zoom driver found zero blank,
+stale or lone-patch samples over 25 actions through Fit and 30–100%.
+The highest app physical footprint sampled across the candidate checks
+was **3.591 GB** in the permanent Film test.
+
+At 124.1% the 15-core replay ran HSL + Detail as five or six rectangles.
+It removed 21–22% of haloed graph area, not the proposed 3–4.5 MP target.
+The warm Grain gesture improved from 401 to 354 ms between completed
+draws, while the no-Grain repeat stayed within the 10% cadence band.
+The larger attachments slowed HSL-only in the first 15-core rehearsal,
+so the final code retains the small graph when there is no repeated
+Detail or Film work. Steve's original 1.4 MP viewport and grade were
+not replicated exactly. The slower no-Grain HSL + Detail release in
+this replay is still open for a real-session check.
+
+The fast suites passed with 1,798 Node tests and one skip, catalogue
+in sync, and 5,364 Python tests, 126 skips and one non-strict unexpected
+pass.

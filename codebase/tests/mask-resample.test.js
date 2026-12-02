@@ -139,9 +139,10 @@ test('a straightened combination is warped whole for Fit and tiles, and prepared
  assert.ok(result.entries.get('t'));assert.equal(f.made[1][1],mask);
  const extents=[];
  f.renderer.gpuMaskExtent=async(_s,expression)=>{extents.push(expression);return{min:0,max:255};};
- f.renderer.resourceGeneration=0;f.renderer.renderSerials=new Map([['canvas',3]]);f.renderer.sourceAbortSignal=()=>undefined;
+ const canvas={};
+ f.renderer.resourceGeneration=0;f.renderer.renderSerials=new WeakMap([[canvas,3]]);f.renderer.sourceAbortSignal=()=>undefined;
  f.renderer.softLeafMask=async()=>{throw Error('unexpected bitmap');};
- f.renderer.prefetchZoomMasks('canvas','session',[local,{id:'b',mask:luma}],1,f.straighten,{viewport:{}},3,4000);
+ f.renderer.prefetchZoomMasks(canvas,'session',[local,{id:'b',mask:luma}],1,f.straighten,{viewport:{}},3,4000);
  assert.deepEqual(extents,[mask,luma]);
  // Without resampling geometry the established graph route is untouched.
  let graphs=0;f.renderer.loadGpuMaskGraph=async()=>{graphs++;return{kind:'gpu-mask-graph'};};
@@ -173,10 +174,11 @@ test('an index-geometry combination with a feathered brush is composed on the GP
  assert.equal(regions.length,1);
  assert.equal(await f.renderer.loadGpuComposedRegion('session',batch,4000,cropped,()=>true,undefined,{...proxy,width:1999}),null,'a picture of another size keeps the fallback');
  const extents=[],bitmaps=[];
- f.renderer.renderSerials=new Map([['canvas',3]]);f.renderer.sourceAbortSignal=()=>undefined;
+ const canvas={};
+ f.renderer.renderSerials=new WeakMap([[canvas,3]]);f.renderer.sourceAbortSignal=()=>undefined;
  f.renderer.softLeafMask=async(_s,local)=>{bitmaps.push(local.id);return null;};
  const gradient={operator:'leaf',leaf:{type:'linear_gradient',start:{x:.1,y:.2},end:{x:.8,y:.9},gradient_midpoint_1:.3,gradient_midpoint_2:.7}};
- f.renderer.prefetchZoomMasks('canvas','session',[{id:'gradient',mask:gradient},{id:'hard',mask:f.brush()}],1,cropped,{viewport:{}},3,4000);
+ f.renderer.prefetchZoomMasks(canvas,'session',[{id:'gradient',mask:gradient},{id:'hard',mask:f.brush()}],1,cropped,{viewport:{}},3,4000);
  assert.deepEqual(bitmaps,[],'a cropped analytic leaf is rastered per region and prefetches no bitmap');
 });
 test('the source rectangle carries the bicubic reach and the shader terms reproduce the plan',()=>{

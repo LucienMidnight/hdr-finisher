@@ -858,7 +858,7 @@
       "suite": "node",
       "area": "grade",
       "purpose": "scheduled coarse requests reach the renderer without downgrading settled requests",
-      "test_count": 33,
+      "test_count": 34,
       "seconds": {
         "windows": 0.1095,
         "mac": null
@@ -900,7 +900,7 @@
       "suite": "node",
       "area": "grain",
       "purpose": "the help line appears only when the slower CPU route is used or the method cannot run",
-      "test_count": 32,
+      "test_count": 33,
       "seconds": {
         "windows": 0.7219,
         "mac": null
@@ -928,7 +928,7 @@
       "suite": "node",
       "area": "graph",
       "purpose": "the declared contract names every module the sprint asks about",
-      "test_count": 27,
+      "test_count": 31,
       "seconds": {
         "windows": 0.0075,
         "mac": null
@@ -2220,7 +2220,7 @@
       "suite": "node",
       "area": "render",
       "purpose": "every Section 5.8 class is recognized from the error it produces",
-      "test_count": 7,
+      "test_count": 8,
       "seconds": {
         "windows": 0.0022,
         "mac": null
@@ -6972,7 +6972,7 @@
       "suite": "node",
       "area": "webgpu",
       "purpose": "grading residency reports the four core textures the device actually created",
-      "test_count": 23,
+      "test_count": 24,
       "seconds": {
         "windows": 0.2667,
         "mac": null

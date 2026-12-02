@@ -12,6 +12,9 @@
     const message = String(error?.message || "");
     if (/device (?:was |has been |is )?lost|GPU process (?:crashed|exited)/i.test(message)) return "device_lost";
     if (error?.name === "TimeoutError" || error?.status === 503 || /\((502|503|504)\)/.test(message)) return "transport_timeout";
+    if (renderFailure?.isRuntimeError(error)) {
+      return renderFailure.classify(error).kind === "transport" ? "transport_timeout" : "javascript_runtime_error";
+    }
     if (/supported source size|strip.*exceeds.*limit/i.test(message)) return "source_too_large";
     if (/lens correction/i.test(message)) return "unsupported_lens_correction";
     if (/geometry adjustment|bayer|sensor data/i.test(message) && /uses the CPU|needs|unsupported|not available/i.test(message)) {
@@ -105,7 +108,9 @@
       const now = this.now();
       const failure = { reason, snapshot, device, temporary, retried: Boolean(previous?.retried),
         expires: temporary ? now + this.ttlMs : Infinity, retryAt: now + this.transportDelayMs };
-      this.entries.set(key, failure);
+      // A renderer exception isn't evidence that this source cannot do GPU
+      // Grain. Fall back for this request without disabling Grain on the photo.
+      if (reason !== "javascript_runtime_error") this.entries.set(key, failure);
       return failure;
     }
 

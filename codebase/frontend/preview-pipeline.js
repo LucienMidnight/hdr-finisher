@@ -1966,6 +1966,7 @@ async function renderGpuDraftForView(lane, request) {
         sourceIdentity, repairSourceGeneration, denoiseMethod);
       const failure = renderer.noteGrainFailure(key, error, request.action);
       if (!failure) return refuse("superseded-during-render");
+      if (failure.reason === "javascript_runtime_error") return refuse("gpu-failed:unknown", error.message);
       if (await renderer.recoverGrainFailure(key, failure, current, request.action)) {
         return renderGpuDraftForView(lane, { ...request, skipMicroQuick: true });
       }

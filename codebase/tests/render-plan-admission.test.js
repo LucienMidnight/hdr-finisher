@@ -330,6 +330,7 @@ test("local Detail invalidates downstream bands when an earlier local changes", 
 test("Detail halo covers the maximum separable and coarse-guide reach", () => {
   const params = new Float32Array(186);
   params[148] = 1;
+  params[149] = 0.4;
   params[150] = 0.5;
   params[151] = 3;
   params[153] = 3;

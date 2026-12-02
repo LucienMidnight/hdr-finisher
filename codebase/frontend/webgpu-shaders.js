@@ -2936,7 +2936,16 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
         / f32(width * width * width);
     }
 
+    // The bounded tiled route computes this once at full float precision.
+    // Binding 0 is unfilterable-float and the blur still uses integer loads.
+    override detailUseLogPlane: bool = false;
+
+    @fragment fn detailLogLumaFragmentMain(input: VertexOut) -> @location(0) f32 {
+      return detailLogLuma(textureLoad(sourceTexture, vec2i(input.position.xy), 0).rgb);
+    }
+
     fn detailBoxSample(coordinate: vec2i, vertical: bool, channel: u32) -> f32 {
+      if (!vertical && detailUseLogPlane) { return textureLoad(sourceTexture, coordinate, 0).r; }
       let sample = textureLoad(spatialTexture, coordinate, 0);
       if (vertical) {
         if (channel == 3u) { return sample.w + sample.z; }
@@ -3224,22 +3233,26 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       let dimensions = vec2u(validTileDimensions());
       let coordinate = clamp(vec2i(input.position.xy), vec2i(0), vec2i(dimensions) - vec2i(1));
       let radii = detailRadii();
-      return packSharpenBand(
-        detailBoxBlur(coordinate, radii.x, false, 0u),
-        detailBoxBlur(coordinate, radii.y, false, 1u),
-        sharpenBlur(coordinate, radii.w, false)
-      );
+      var fine = 0.0;
+      var coarse = 0.0;
+      if (abs(p[${GPU_PARAMS.TEXTURE_AMOUNT}]) > 0.000001) {
+        fine = detailBoxBlur(coordinate, radii.x, false, 0u);
+        coarse = detailBoxBlur(coordinate, radii.y, false, 1u);
+      }
+      return packSharpenBand(fine, coarse, sharpenBlur(coordinate, radii.w, false));
     }
 
     @fragment fn detailVerticalFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let dimensions = vec2u(validTileDimensions());
       let coordinate = clamp(vec2i(input.position.xy), vec2i(0), vec2i(dimensions) - vec2i(1));
       let radii = detailRadii();
-      return packSharpenBand(
-        detailBoxBlur(coordinate, radii.x, true, 0u),
-        detailBoxBlur(coordinate, radii.y, true, 1u),
-        sharpenBlur(coordinate, radii.w, true)
-      );
+      var fine = 0.0;
+      var coarse = 0.0;
+      if (abs(p[${GPU_PARAMS.TEXTURE_AMOUNT}]) > 0.000001) {
+        fine = detailBoxBlur(coordinate, radii.x, true, 0u);
+        coarse = detailBoxBlur(coordinate, radii.y, true, 1u);
+      }
+      return packSharpenBand(fine, coarse, sharpenBlur(coordinate, radii.w, true));
     }
 
     @fragment fn detailCompositeFragmentMain(input: VertexOut) -> @location(0) vec4f {
@@ -3285,22 +3298,26 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       let dimensions = vec2u(validTileDimensions());
       let coordinate = clamp(vec2i(input.position.xy), vec2i(0), vec2i(dimensions) - vec2i(1));
       let radii = localDetailRadii();
-      return packSharpenBand(
-        detailBoxBlur(coordinate, radii.x, false, 0u),
-        detailBoxBlur(coordinate, radii.y, false, 1u),
-        sharpenBlur(coordinate, radii.w, false)
-      );
+      var fine = 0.0;
+      var coarse = 0.0;
+      if (abs(p[${MASK_PARAMS.LOCAL.TEXTURE_AMOUNT}]) > 0.000001) {
+        fine = detailBoxBlur(coordinate, radii.x, false, 0u);
+        coarse = detailBoxBlur(coordinate, radii.y, false, 1u);
+      }
+      return packSharpenBand(fine, coarse, sharpenBlur(coordinate, radii.w, false));
     }
 
     @fragment fn localDetailVerticalFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let dimensions = vec2u(validTileDimensions());
       let coordinate = clamp(vec2i(input.position.xy), vec2i(0), vec2i(dimensions) - vec2i(1));
       let radii = localDetailRadii();
-      return packSharpenBand(
-        detailBoxBlur(coordinate, radii.x, true, 0u),
-        detailBoxBlur(coordinate, radii.y, true, 1u),
-        sharpenBlur(coordinate, radii.w, true)
-      );
+      var fine = 0.0;
+      var coarse = 0.0;
+      if (abs(p[${MASK_PARAMS.LOCAL.TEXTURE_AMOUNT}]) > 0.000001) {
+        fine = detailBoxBlur(coordinate, radii.x, true, 0u);
+        coarse = detailBoxBlur(coordinate, radii.y, true, 1u);
+      }
+      return packSharpenBand(fine, coarse, sharpenBlur(coordinate, radii.w, true));
     }
 
     @fragment fn localDetailCompositeFragmentMain(input: VertexOut) -> @location(0) vec4f {

@@ -1,3 +1,49 @@
+## December 2, 2026 — Phase 0 exact Grade (MacBook Neo)
+
+MacBook Neo, Apple A18 Pro, 8 GiB unified memory, 2 GiB GPU and 4.0 GB
+whole-app caps. Same curated `DSC05622.ARW`, 7968 × 5320, fresh profiles,
+GPU lock, 1408 × 794 points at 2× DPR, lens correction and Peak Fit off.
+Before is `3bf0a21c` and after is this research revision. Exposure rows
+are one 3.15 s pointer replay each at 124.1%, with Film off and the
+1656 × 692 viewport spanning 15 original cores. Area counts haloed graph work, not the separate HSL and
+Clarity pre-passes. Intervals are between completed live draws, not
+physical display scans. Changes within 10% are inconclusive in these
+single-gesture samples.
+
+| Exposure drag | Graph MP | Median / worst interval (ms) | Release to exact (ms) |
+| --- | ---: | ---: | ---: |
+| Both off, no Clean Grain | 3.93 → 3.93 | 35 / 103 → 35 / 116 | 2 → 2 |
+| HSL only, no Clean Grain | 5.99 → 5.99 | 133 / 141 → 143 / 154 | 2 → 26 |
+| Detail only, no Clean Grain | 5.92 → 5.14 | 65 / 103 → 66 / 99 | 11 → 3 |
+| HSL + Detail, no Clean Grain | 8.39 → 6.56 | 318 / 328 → 335 / 344 | 298 → 369 |
+| Sharpen only, no Clean Grain | 5.92 → 4.09 | 49 / 91 → 39 / 72 | 4 → 3 |
+| Both off, warm Clean Grain | 3.93 → 3.93 | 35 / 91 → 35 / 90 | 4 → 3 |
+| HSL only, warm Clean Grain | 5.99 → 5.99 | 157 / 173 → 172 / 184 | 2 → 5 |
+| Detail only, warm Clean Grain | 5.92 → 5.14 | 71 / 341 → 68 / 118 | 16 → 42 |
+| HSL + Detail, warm Clean Grain | 8.39 → 6.63 | 401 / 754 → 354 / 366 | 645 → 326 |
+| Sharpen only, warm Clean Grain | 5.92 → 4.09 | 53 / 193 → 43 / 82 | 21 → 24 |
+
+Detail's 15 cores ran as five or six bounded rectangles. Sharpen-only
+lost 50 px of border per side (58 → 8). The largest live work graph in the
+replay was 96.7 MB after, including the float32 Detail plane. Peak
+whole-app physical footprint for the 15-core replays was **2.962 →
+2.965 GB**, sampled every 250 ms. The candidate run also included two
+zoom-outs. The warm HSL + Detail drag improved, but the no-Grain replay
+settled more slowly despite processing fewer pixels. Single gestures
+do not establish a consistent settle-time gain.
+
+| Warm zoom-out, Global HSL on | Before | After |
+| --- | ---: | ---: |
+| 100% → 65%, 3984 px | 14.720 s | 114–116 ms |
+| 100% → 30%, 2817 px | 18.953 s | 131–134 ms |
+
+Each baseline threw the WeakMap TypeError and recorded a permanent GPU
+validation refusal before using CPU-prepared Grain. Neither candidate
+threw or left a failure latch. The GPU drew both exact reductions
+without the original mip upload. The standard heavy-zoom check sampled
+**3.352 GB** with zero blank, stale or lone-patch frames. See the
+[byte parity and scope of evidence](audits/2026-12-02-mac-interactivity-audit.md#phase-0--exact-grade-research).
+
 ## December 2, 2026 — RAW open and live Grade (MacBook Neo)
 
 MacBook Neo, Apple A18 Pro, 8 GB unified memory, 4 GB app ceiling. Locked

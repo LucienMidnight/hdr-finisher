@@ -8,6 +8,24 @@
   scopes UI; backend `render_cache.py`, `cpu_strips.py`, `preview.py`,
   `scopes.py`, `overlay.py`, `peak_*.py`.
 
+## December 2, 2026 — Phase 0 exact Grade research
+
+On the local research branch, ordinary bounded Grade can process adjoining
+512-pixel cores together. Pan reuse and Detail band storage still use each
+core's original position. The shared scratch rectangle is capped and can
+fall back to one core at a time under pressure. Pointwise grades and
+grades with only shared HSL or global Clarity retain the smaller graph.
+The two-phase Film input,
+native Clean Grain cores, HSL precision and delivery routes keep their
+existing contracts.
+
+Tiled Detail computes a float32 log-luminance plane once per packed-band
+pass. Sharpen without Texture no longer computes Texture's blurs, and
+global Clarity alone adds no Detail border. Reduced Clean Grain can reuse
+Global HSL coverage without an original source texture. An unrelated
+JavaScript exception is no longer recorded as a permanent Grain verdict.
+[Verification and timings](../../technical/audits/2026-12-02-mac-interactivity-audit.md#phase-0--exact-grade-research).
+
 ## December 2, 2026 — Smaller Film tiles in magnified Grade
 
 Eligible live and exact bounded Grade draws store the half-float picture

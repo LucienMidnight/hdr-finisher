@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { test } = require('node:test');
-const { frontendSource } = require('./frontend-source.js');
+const { frontendSource, declarations } = require('./frontend-source.js');
 const source = frontendSource('webgpu-preview.js');
 const begin = source.indexOf('      let encodeError = null;', source.indexOf('async encodeTiledGeneration'));
 const end = source.indexOf('      if (validationError) {', source.indexOf('      if (encodeError) {', begin));
@@ -56,7 +56,7 @@ function encoding({ cancelled = false, throws = false, patchCoversViewport = nul
     allocationHalo: 0, hslViewRefusal: null,
     scaleContract: require('../frontend/graph-scale.js').HDRGraphScale,
   });
-  const run = vm.runInContext(`(async function() { ${source.slice(begin, end)} return { rendered: true }; }).call(renderer)`, context);
+  const run = vm.runInContext(declarations('isObjectKey') + `\n(async function() { ${source.slice(begin, end)} return { rendered: true }; }).call(renderer)`, context);
   return { run, peakTarget, dropped, canvas, previousRegion, display,
     // If the encoder fails before reaching the fence, report that failure.
     readyToCopy: () => Promise.race([waitingOnFence, run.then(() => assert.fail('No swap fence'))]),
