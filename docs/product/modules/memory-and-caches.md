@@ -1980,6 +1980,15 @@ redraw, still subject to shared memory reclaim. The Fit and reduced levels
 remain separate. Cache shares, the HSL cap and the whole-app ceiling are
 unchanged.
 
+### December 2: Stage-local Film input during a Grade drag
+
+The live split owns one temporary RGBA16F rectangle after Local Adjustments.
+It is admitted with the shared tile graph, the smaller upstream HSL and
+Denoise assembly work, and any additional source cores. It cannot exceed
+96 MiB or a device texture dimension. A planning refusal uses the original
+one-phase draw. The temporary texture stays charged through its GPU fence
+even if the draw is cancelled. No cache share or app ceiling changed.
+
 ## 8. Open work
 
 - **Grade Grain reclaim at the same byte count.** An empty reclaim can stay

@@ -626,6 +626,55 @@
     return step > 1 && value % step ? Math.ceil(value / step) * step : value;
   }
 
+  // Denoise's grid is a power of two. A 64 px allocation bucket is also
+  // aligned on every Film grid and on the smaller Denoise grids.
+  function bucketTileHalo(halo, denoiseAlignment) {
+    return alignReach(halo, Math.max(64, denoiseAlignment));
+  }
+
+  function upstreamTileHalo(detailHalo, blackAndWhiteHalo, denoiseAlignment) {
+    return alignReach(Math.ceil(detailHalo + blackAndWhiteHalo), Math.max(SPATIAL_SCALE, denoiseAlignment));
+  }
+
+  /**
+   * Plan the exact post-Local surface for a batch of pending tiles.
+   * The upstream grid covers only its intersection with this surface: using
+   * whole border tiles would read beyond the source fetch's composed halo.
+   */
+  function filmSpatialTilePlan(frame, pending, tileSize, spatialHalo, upstreamHalo, denoiseAlignment = 1, composedCapacity = 0) {
+    if (!pending.length || spatialHalo <= 0) return null;
+    const alignment = Math.max(SPATIAL_SCALE, denoiseAlignment);
+    if (tileSize % alignment) return null;
+    const bounds = { x: 0, y: 0, width: frame.width, height: frame.height };
+    const support = alignReach(Math.ceil(spatialHalo), alignment);
+    const filmTiles = pending.map(tile => ({
+      ...tile,
+      haloRect: expandPassRect(tile.rect, support, support, bounds),
+    }));
+    const region = filmTiles.map(tile => tile.haloRect).reduce(unionPassRect);
+    const upstreamTiles = [];
+    for (let y = Math.floor(region.y / tileSize) * tileSize; y < region.y + region.height; y += tileSize) {
+      for (let x = Math.floor(region.x / tileSize) * tileSize; x < region.x + region.width; x += tileSize) {
+        const rect = intersectPassRect(region, { x, y, width: tileSize, height: tileSize });
+        upstreamTiles.push({
+          key: `upstream:${rect.x},${rect.y},${rect.width},${rect.height}`,
+          rect,
+          halo: upstreamHalo,
+          haloRect: expandPassRect(rect, upstreamHalo, upstreamHalo, bounds),
+        });
+      }
+    }
+    const work = halo => ({
+      width: Math.min(frame.width, tileSize + 2 * halo),
+      height: Math.min(frame.height, tileSize + 2 * halo),
+    });
+    // Spend any bucket slack on capacity only, without reading a larger
+    // rectangle or changing the Phase A/B handoff.
+    const upstreamCapacity = Math.max(upstreamHalo, composedCapacity - support);
+    return { region, upstreamTiles, filmTiles, upstreamWork: work(upstreamCapacity),
+      graphWork: work(Math.max(upstreamCapacity, support)) };
+  }
+
   /**
    * The declared contract, one entry per module the sprint names.
    *
@@ -807,6 +856,9 @@
     hslSelectionReach,
     composedReach,
     alignReach,
+    bucketTileHalo,
+    upstreamTileHalo,
+    filmSpatialTilePlan,
     MODULE_SCALE_CONTRACT,
     moduleContract,
   });

@@ -20,6 +20,7 @@
       denoise_resolves: renderer?.denoiseCounters?.resolveCalls || 0,
       detail_hits: renderer?.detailCacheCounters?.hits || 0,
       source_hits: renderer?.gestureCounters?.sourceHits || 0,
+      hsl_route_switches: renderer?.gestureCounters?.hslRouteSwitches || 0,
       evictions: (ledger?.evictions || 0) + (renderer?.gestureCounters?.pressureEvictions || 0),
       trims: renderer?.gestureCounters?.trims || 0,
     };
@@ -36,7 +37,8 @@
     return { processed_edge_px: frame.processedLongEdge, execution: frame.execution, transport: frame.transport,
       processed_mp: tiles ? ms(tiles.processedPixels / 1e6) : mp(width, height),
       region_mp: mp(width, height), presentation_mp: region ? mp(detail.width, detail.height) : mp(frame.width, frame.height),
-      tiles: tiles?.foregroundTiles ?? null };
+      tiles: tiles?.foregroundTiles ?? null, hsl_view_hit: tiles?.hslViewHit ?? null,
+      hsl_view_refusal: tiles?.hslViewRefusal ?? null };
   };
   function endSlider(outcome = "released") {
     const entry = slider;

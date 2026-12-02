@@ -348,6 +348,85 @@ test("the denoise grid rounds a composed halo up, never down", () => {
   assert.equal(Scale.alignReach(0, 8), 0);
 });
 
+test("halo allocation buckets stay fixed within each 64 px interval", () => {
+  for (const alignment of [1, 2, 4, 8, 16, 32, 64, 128]) {
+    const first = Math.max(64, alignment);
+    assert.equal(Scale.bucketTileHalo(0, alignment), 0);
+    for (let halo = 513; halo <= 576; halo++) {
+      const bucket = Scale.bucketTileHalo(halo, alignment);
+      assert.equal(bucket, Math.ceil(halo / first) * first);
+      assert.equal(bucket % Scale.SPATIAL_SCALE, 0);
+      assert.equal(bucket % alignment, 0);
+    }
+  }
+});
+
+test("stage-local Film partitions only the pending tiles' post-Local extent", () => {
+  const frame = { x: 0, y: 0, width: 5321, height: 7966 };
+  const tileSize = 512;
+  const tile = (x, y) => ({ key: `${x},${y}`, rect: Scale.intersectPassRect({ x, y, width: tileSize, height: tileSize }, frame) });
+  for (const alignment of [1, 4, 8, 16, 32]) {
+    const upstream = Scale.upstreamTileHalo(173, 39, alignment);
+    assert.ok(upstream >= 212);
+    assert.equal(upstream % 4, 0);
+    assert.equal(upstream % alignment, 0);
+    const spatial = 348;
+    const composed = Scale.bucketTileHalo(212 + spatial, alignment);
+    for (const pending of [[tile(0, 0), tile(512, 512)], [tile(2048, 3072)],
+      [tile(5120, 7680), tile(4608, 7168)], [tile(0, 7680)], [tile(5120, 0)]]) {
+      const viewport = pending.map(t => t.rect).reduce(Scale.unionPassRect);
+      const fetchHalo = alignment <= Scale.SPATIAL_SCALE ? upstream + spatial : composed;
+      const source = Scale.expandPassRect(viewport, fetchHalo, fetchHalo, frame);
+      const plan = Scale.filmSpatialTilePlan(frame, pending, tileSize, spatial, upstream, alignment, composed);
+      assert.deepEqual(plan.filmTiles.map(t => [t.key, t.rect]), pending.map(t => [t.key, t.rect]));
+      let area = 0;
+      for (const { rect, haloRect } of plan.upstreamTiles) {
+        assert.equal(rect.x % 4, 0);
+        assert.equal(rect.y % 4, 0);
+        assert.equal(haloRect.x % alignment, 0);
+        assert.equal(haloRect.y % alignment, 0);
+        assert.ok(Request.covers(plan.region, rect));
+        assert.ok(Request.covers(source, haloRect));
+        assert.ok(haloRect.width <= plan.upstreamWork.width && haloRect.height <= plan.upstreamWork.height);
+        area += rect.width * rect.height;
+      }
+      assert.equal(area, plan.region.width * plan.region.height);
+      for (const { haloRect } of plan.filmTiles) {
+        assert.ok(Request.covers(plan.region, haloRect));
+        assert.equal(haloRect.x % Scale.spatialGridScale(frame.width, frame.height), 0);
+        assert.equal(haloRect.y % Scale.spatialGridScale(frame.width, frame.height), 0);
+        assert.ok(haloRect.width <= plan.graphWork.width && haloRect.height <= plan.graphWork.height);
+      }
+    }
+  }
+  assert.equal(Scale.filmSpatialTilePlan(frame, [], tileSize, 348, 212), null);
+  assert.equal(Scale.filmSpatialTilePlan(frame, [tile(0, 0)], tileSize, 0, 212), null);
+});
+
+test("stage-local Film gives Mist, Halation, Scatter, Structure and Scan the same input as the frame", () => {
+  const { indices: P } = require("../frontend/gpu-param-layout.js").HDRGpuParamLayout;
+  for (const frame of [{ x: 0, y: 0, width: 5321, height: 7966 }, { x: 0, y: 0, width: 2659, height: 3983 },
+    { x: 0, y: 0, width: 1299, height: 1919 }]) {
+    for (const overrides of [{ 88: 100, 95: 100, 108: 0, [P.SCAN_SHARPENING]: 1 },
+      { 88: 100, 92: 0 }, { 85: 0, 95: 100 }, { 85: 0, 92: 0, 108: 0, [P.SCAN_SHARPENING]: 1 }]) {
+      const params = activeParams(overrides);
+      const halo = Scale.spatialReach(frame.width, frame.height, params);
+      const support = Scale.filmPassSupport(frame.width, frame.height, params);
+      for (const x of [0, 512, Math.floor(frame.width / 512) * 512]) {
+        for (const y of [0, 512, Math.floor(frame.height / 512) * 512]) {
+          const rect = Scale.intersectPassRect({ x, y, width: 512, height: 512 }, frame);
+          const { haloRect } = Scale.filmSpatialTilePlan(frame, [{ rect }], 512, halo, 0).filmTiles[0];
+          const bounds = { x: 0, y: 0, width: haloRect.width, height: haloRect.height };
+          const { input } = Scale.filmTilePassRects(Scale.tilePassRect(rect, haloRect), bounds, support);
+          assert.ok(Request.covers(bounds, input));
+          assert.deepEqual({ ...input, x: input.x + haloRect.x, y: input.y + haloRect.y },
+            Scale.filmTilePassRects(rect, frame, support).input);
+        }
+      }
+    }
+  }
+});
+
 test("the local-detail switch is one rule for the chain, the metrics and the halo", () => {
   assert.equal(Scale.localDetailActive({ detail: { sharpen_amount: 1 } }), true);
   assert.equal(Scale.localDetailActive({ detail: { clarity_amount: -0.5 } }), true);

@@ -36,7 +36,7 @@ function encoding({ cancelled = false, throws = false, patchCoversViewport = nul
   const peakTarget = swap ? null : { busy: true };
   const context = vm.createContext({ renderer, cancelled, peakTarget,
     floatPeak:false, floatPeakRead:null, hslTileOwner:null, hslTileEngine:null, hslOverlay:null, hslOverlayAtlas:null,
-    hslViewHit:null, admitHslView:false, hslCapacity:null, keepHsl:false, hslViewBuilt:false, hslView:null,
+    hslViewHit:null, hslViewPlan:null, admitHslView:false, hslCapacity:null, keepHsl:false, hslViewBuilt:false, hslView:null,
     tileParams:{}, slots:new Float32Array(0),
     lane: 'hdr', longEdge: 1600, options: { coversViewport: () => patchCoversViewport,
       gradeMemory: swap, keepMountedRegion, onFrameSubmitted: region => display.push(region?.frameWidth ?? 'whole') },
@@ -52,6 +52,8 @@ function encoding({ cancelled = false, throws = false, patchCoversViewport = nul
     denoiseTileKey: () => null, denoiseSource: null, denoiseControls: {}, noiseView: false,
     detailResultView: {}, clarityFrame: null, plan: { tiles: [] }, foregroundTiles: [],
     corePrefix: null, corePins: [], nativePlan: null, useNativeCores: false, discardClarityFrame() {},
+    filmSpatialPlan: null, filmSpatialInput: null, filmTiles: [], upstreamTiles: [],
+    allocationHalo: 0, hslViewRefusal: null,
     scaleContract: require('../frontend/graph-scale.js').HDRGraphScale,
   });
   const run = vm.runInContext(`(async function() { ${source.slice(begin, end)} return { rendered: true }; }).call(renderer)`, context);

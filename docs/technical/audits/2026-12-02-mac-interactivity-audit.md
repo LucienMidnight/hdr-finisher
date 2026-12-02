@@ -390,3 +390,82 @@ comparison, so it does not certify Stage 1.
 The final Node suite passed 1,780 with one skip. Python passed 5,364
 with 126 skips and one non-strict unexpected pass. The packed-core seam
 check passed in that suite. Stage 2's Film halo work is untouched.
+
+## Stage 2 — Bounded HSL and stage-local Film
+
+The HSL cap now compares what will be held **after** a scratch-to-view
+swap. The allocator still charges positive growth conservatively. A stale
+foreground view waits for its retirement fence before admission. At 74%,
+both Saturation drags in the 2a-only check hit the view at a 560 px halo
+with no refusal. One Exposure drag initially switched to per-tile
+scratch on `fits-cap`. The scratch retirement now takes the foreground
+fence too. During the Stage 2 matrix, no 74% GPU Exposure drag switched
+routes. At 100% one drag fell back once on shared-memory headroom and
+returned to the view. That was a pressure refusal, not a stale key
+triggering an allocation on top of retiring scratch.
+
+Live Grade takes a bounded half-float copy of the post-Local picture,
+then finishes Film on the existing foreground tiles. The first phase
+fills only the intersection of each 512 px core and the Film input
+rectangle. Its tiles never update the presented-tile cache. The full
+composed reach is still available to source fetching and native Denoise.
+With the augmented grade at 74%, the shared work texture dropped from
+1632² to 1208². A typical live draw had 40 upstream and 18 Film tiles,
+a 67.3 MB intermediate, and separate 45.2 MB HSL coverage and 56.2 MB
+band scratch. Local gradients made no backend mask-tile requests.
+
+The live halo stayed in one 64 px bucket during the 74% Edge Feather
+replay. The live tile graph did not resize between Feather ticks. A
+changed Feather recipe still rebuilds its exact HSL view and temporary
+selection bands. This check does not establish zero HSL allocations.
+Detail and Mist results keep their input identity checks. Bucketing does
+not make a changed input valid in an old cache.
+
+### Why one 100% Exposure drag settled slowly
+
+The 4.62 s result from Stage 1 was not a stable 100% penalty. A slow
+`5cf0135d` replay took 5.73 s from release at 100%. It completed a
+15-tile live draw with six Clarity chunks, then an 18-tile padded redraw
+with only two new Clarity chunks. Those draws took 1.97 and 3.83 s.
+At 74% the last draw of a comparable replay was 18 live tiles with
+six chunks and took 1.57 s. The slower route did not refill more of the
+Clarity map. It did one more, wider-footprint draw after release.
+
+The separate timestamp replay did not reproduce the slow 100% settle.
+It finished its 15 live tiles and six Clarity chunks before release
+and was exact 17 ms later, compared with 1.46 s after release at 74%.
+Both zooms reconstructed zero native Grain cores during that replay.
+Over the whole gestures, non-overlapping GPU timestamp advances were
+2.52 s at 74% and 1.71 s at 100% for global Detail and Local passes
+together. Clarity map passes were 77 and 54 ms, respectively.
+These are GPU trace totals, not additive parts of the release wait.
+That supports the extra redraw explanation and rules out a larger
+Clarity refill in the observed slow 100% case. It does not recover
+per-pass attribution for the original 4.62 s sample.
+
+The [paired control replay](../performance-table.md#december-2-2026--stage-2-hsl-and-live-film-macbook-neo)
+includes the faster live cadence and the slower exact releases on some
+controls. The 74% CPU Saturation, Clarity and Halation replays often took
+the unchanged, padded 32-tile route on release. Giving the live
+allocation its own bucket leaves the original foreground tile keys
+available at refinement and during pans.
+
+### Settled peak readback
+
+The ordinary foreground `peakTarget` scans every pixel in each tile's
+valid halo. Its value is returned in `metrics.exactPeak` and exposed
+through the renderer's diagnostics. The normal viewer acceptance path
+does not use that value for either the picture or the scope panel. The
+awaited readback does also pace the render queue.
+
+The same reduction code has **separate** consumers. `measureEditingPeak`
+aggregates its own bounded analysis patches. `measureExactScopePeakInner`
+uses that result for the scope's Peak estimate and editing measurement
+evidence. Proof and Export use the evidence for comparison warnings
+against their own measurements, not to set output pixels. The
+`highlightAnchorOnly` route consumes its own pre-compression reduction
+to cache a Peak Fit anchor and drive the shoulder. Peak diagnostics and
+tests also read the metric directly. None of those are the ordinary
+settled Grade draw's returned peak. Stage 2 leaves the settled draw and
+all explicit peak requests on the original path so changing the
+reduction domain and its backpressure can be considered separately.

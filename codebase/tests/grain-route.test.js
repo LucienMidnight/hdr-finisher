@@ -315,6 +315,9 @@ test("Grain cannot reclaim a mask collected while another render batch is loadin
     longEdge: 3200, editRevision: 4, measureOnly: false, identity: "viewport", options: { sessionId: "session" } });
   const collect = vm.runInContext(`(async function () {
     const plan = { tiles: foregroundTiles };
+    const filmSpatialPlan = null;
+    const upstreamTiles = foregroundTiles;
+    const upstreamSlots = foregroundTiles;
     const maskBatches = activeLocals.map((local, localIndex) => ({ local, localIndex }));
     try { ${source.slice(start, end)} return maskMatrix; }
     finally { ${cleanup} }

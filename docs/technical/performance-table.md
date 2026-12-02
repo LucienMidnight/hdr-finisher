@@ -85,6 +85,60 @@ lone-patch frames. Its 74% and 100% Exposure drags drew 1.7 and 2.3
 pictures/s. The augmented 100% Exposure drag still drew no updated
 picture until release in this replay.
 
+## December 2, 2026 — Stage 2 HSL and live Film (MacBook Neo)
+
+Apple A18 Pro, 8 GB unified memory, 1408 × 794 points at 2× DPR,
+2 GiB GPU preview budget, 4.0 GB app ceiling. The same augmented
+`DSC00264.ARW` grade as Stage 1. The CPU rows force only Clean Grain
+preparation to the CPU. Grade still renders on the GPU. Before is
+`5cf0135d`. After is the Stage 2 measurement candidate. Each row is the
+median of three trusted pointer drags, nominally 2.1 s. Use 5% as the
+ordinary noise floor. Final HSL hits are counts across the three last
+tiled draws. Refusals count completed Stage 2 tiled draws during each
+replay. The original route did not log refusal codes.
+
+First and live pace here sample changed visible picture keys at animation
+frames. They are not independent measurements of GPU completion or
+display scanout. Release to exact uses the accepted Ready generation.
+A reported 0.00 s means that generation was already on screen at release.
+The memory column is the maximum sampled whole-app physical footprint
+for the three replays, not a median or a logical GPU total.
+
+| Clean Grain route | View and drag | First changed key (s) | Live keys/s | Release to exact (s) | Final HSL hits | Stage 2 HSL refusals | Sampled peak (GB) |
+| --- | --- | ---: | ---: | ---: | ---: | --- | ---: |
+| GPU | 74% Exposure | 0.18 → 0.17 | 0.62 → 0.85 | 1.45 → 0.64 | 1/3 → 2/3 | — | 3.575 → 3.835 |
+| GPU | 74% HSL Saturation | 0.10 → 0.12 | 1.15 → 1.33 | 1.16 → 0.64 | 3/3 → 3/3 | — | 3.409 → 3.479 |
+| GPU | 74% Clarity | 0.10 → 0.09 | 0.78 → 1.73 | 5.42 → 0.53 | 1/3 → 3/3 | — | 3.523 → 3.403 |
+| GPU | 74% Local Clarity | 0.18 → 0.07 | 0.46 → 1.76 | 1.77 → 5.47 | 0/3 → 1/3 | fits-cap ×1 | 3.740 → 3.743 |
+| GPU | 74% Edge Feather | 0.15 → 0.14 | 0.57 → 0.81 | 1.53 → 1.15 | 0/3 → 0/3 | — | 3.454 → 3.500 |
+| GPU | 74% Halation | 0.15 → 0.10 | 0.64 → 1.37 | 1.84 → 0.50 | 0/3 → 1/3 | — | 3.752 → 3.525 |
+| GPU | 100% Exposure | 0.20 → 0.15 | 0.75 → 0.91 | 1.17 → 0.94 | 0/3 → 0/3 | admit-app-headroom ×1 | 3.552 → 3.339 |
+| GPU | 100% HSL Saturation | 0.09 → 0.10 | 1.41 → 1.88 | 2.85 → 3.42 | 2/3 → 2/3 | — | 3.395 → 3.447 |
+| GPU | 100% Clarity | 0.11 → 0.13 | 1.33 → 2.01 | 2.74 → 3.65 | 2/3 → 1/3 | — | 3.416 → 3.473 |
+| GPU | 100% Local Clarity | 0.06 → 0.09 | 1.36 → 1.81 | 0.62 → 0.36 | 3/3 → 3/3 | — | 3.424 → 3.592 |
+| GPU | 100% Edge Feather | 0.14 → 0.13 | 0.78 → 0.89 | 3.19 → 0.99 | 0/3 → 0/3 | — | 3.451 → 3.354 |
+| GPU | 100% Halation | 0.11 → 0.12 | 1.35 → 1.89 | 0.61 → 0.44 | 2/3 → 2/3 | — | 3.491 → 3.554 |
+| CPU | 74% Exposure | 0.20 → 0.13 | 0.80 → 1.04 | 1.20 → 0.64 | 2/3 → 2/3 | — | 3.717 → 3.229 |
+| CPU | 74% HSL Saturation | 0.24 → 0.16 | 0.65 → 1.40 | 1.28 → 6.00 | 3/3 → 2/3 | — | 3.655 → 3.691 |
+| CPU | 74% Clarity | 0.23 → 0.24 | 0.78 → 1.87 | 0.98 → 5.83 | 2/3 → 3/3 | — | 3.346 → 3.494 |
+| CPU | 74% Local Clarity | 0.06 → 0.24 | 1.40 → 1.69 | 0.99 → 0.48 | 2/3 → 2/3 | — | 3.460 → 3.570 |
+| CPU | 74% Edge Feather | 0.28 → 0.27 | 0.46 → 0.70 | 6.45 → 6.05 | 0/3 → 0/3 | — | 3.664 → 3.613 |
+| CPU | 74% Halation | 0.12 → 0.23 | 0.80 → 1.58 | 0.07 → 5.01 | 2/3 → 2/3 | — | 3.308 → 3.625 |
+| CPU | 100% Exposure | 0.23 → 0.23 | 0.66 → 1.08 | 0.00 → 0.97 | 0/3 → 0/3 | — | 3.161 → 3.274 |
+| CPU | 100% HSL Saturation | 0.22 → 0.13 | 0.89 → 1.89 | 0.01 → 3.37 | 3/3 → 2/3 | — | 3.160 → 3.316 |
+| CPU | 100% Clarity | 0.19 → 0.21 | 1.16 → 1.90 | 3.05 → 0.45 | 2/3 → 3/3 | — | 3.266 → 3.402 |
+| CPU | 100% Local Clarity | 0.21 → 0.21 | 1.25 → 2.18 | 3.00 → 0.39 | 3/3 → 3/3 | — | 3.266 → 3.469 |
+| CPU | 100% Edge Feather | 0.24 → 0.22 | 0.65 → 0.91 | 3.57 → 0.96 | 0/3 → 0/3 | — | 3.287 → 3.221 |
+| CPU | 100% Halation | 0.20 → 0.13 | 1.24 → 2.34 | 3.10 → 3.21 | 3/3 → 2/3 | — | 3.311 → 3.384 |
+
+Whole-run peaks at 0.2 s intervals were **3.752 → 3.835 GB** for GPU
+preparation and **3.717 → 3.691 GB** for CPU preparation. The live picture
+key rate went up in all measured rows. Release latency did not improve
+uniformly. In particular, after several 74% CPU drags, the exact release
+was a 32-tile padded refinement, not an 18-tile cropped live draw. The
+74% CPU Saturation, Clarity and Halation medians include that longer
+refinement. Do not read the table as a claim that all waits improved.
+
 ## December 1, 2026 — Clean Grain Fit and Grade frame pacing (MacBook Neo)
 
 Apple A18 Pro, 8 GB unified memory, 4 GB app ceiling, 2 GiB preview budget.

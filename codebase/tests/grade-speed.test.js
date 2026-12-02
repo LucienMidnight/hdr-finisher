@@ -15,6 +15,23 @@ vm.runInContext(frontendSource('webgpu-preview.js'), context);
 const Preview = context.window.HDRWebGPUPreview;
 const indices = HDRGpuParamLayout.indices;
 
+test('a smaller HSL view can replace an over-cap tile engine after its fence', () => {
+  const preview = new Preview(null);
+  const scratch = 221_100_000;
+  const view = 191_100_000;
+  preview.hslSelectionResources.set({}, { byteSize: scratch });
+  preview.gpuAllocator = { usedBytes: () => 999_000_000, budgetBytes: 1_000_000_000 };
+  assert.equal(preview.tiledHslSwapRefusal(view, scratch), null);
+  assert.equal(preview.tiledHslSwapRefusal(view), 'fits-cap');
+  preview.hslRetiringBytes = 10_000_000;
+  assert.equal(preview.tiledHslSwapRefusal(view, scratch), 'fits-cap');
+  preview.hslRetiringBytes = 0;
+  assert.equal(preview.tiledHslSwapRefusal(view, 180_000_000), 'fits-cap');
+  preview.hslSelectionResources.clear();
+  preview.hslSelectionResources.set({}, { byteSize: 12_000_000 });
+  assert.equal(preview.tiledHslSwapRefusal(16_000_000, 12_000_000), 'admit-allocator');
+});
+
 test('scheduled coarse requests reach the renderer without downgrading settled requests', async () => {
   const requests = [];
   const state = { currentView: 'hdr', session: { session_id: 'grain-test', source: { width: 7968, height: 5320 } },
