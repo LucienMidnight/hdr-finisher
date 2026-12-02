@@ -299,6 +299,55 @@ test('expired Grain tiles are not user cancels and a fresh preparation can be re
   assert.deepEqual(uploads, [64]);
 });
 
+test('prepared native Grain uploads at most two cores per fence and can reuse partial edges', async () => {
+  const source = { width: 1025, height: 2 };
+  const grain = { token: "native", url: "/grain" };
+  const fetched = [], uploaded = [], fences = [];
+  const gpu = renderer(async url => {
+    const q = new URL(url, "https://test.invalid").searchParams;
+    fetched.push(Number(q.get("x")));
+    return new Response(new Uint8Array(Number(q.get("width")) * 2 * 16));
+  });
+  gpu.device = {
+    createTexture: () => ({}),
+    queue: {
+      writeTexture: (_, body) => uploaded.push(body.byteLength),
+      onSubmittedWorkDone: async () => fences.push([...uploaded]),
+    },
+  };
+  const cores = [512, 512, 1].map((width, i) => ({ x: i * 512, y: 0, width, height: 2 }));
+  const key = core => core.x;
+  const load = () => gpu.loadPreparedGrainCores(grain, source, cores.filter(core => !gpu.denoiseTiles.has(key(core))),
+    key, () => {}, () => true);
+  await load();
+  await load();
+  assert.deepEqual(fetched, [0, 512, 1024]);
+  assert.deepEqual(fences, [[16384, 16384], [16384, 16384, 32]]);
+  assert.equal(gpu.denoiseTiles.get(1024).grainToken, grain.token);
+  assert.equal(gpu.preparedGrainUploadBytes, 0);
+});
+
+test('a settled calibration retry refreshes stale shared-memory headroom without retrying permanent failures', async () => {
+  const gpu = renderer(null, { HDRGrainRoute });
+  gpu.available = true;
+  gpu.device = {};
+  gpu.grainMemorySample = { unifiedMemory: true, receivedAt: performance.now() - 6000 };
+  let refreshes = 0, headroom = 50;
+  gpu.grainMemorySnapshot = () => ({ budget_bytes: 1112, resident_bytes: 0, allocator_bytes: 0,
+    app_headroom_bytes: headroom, requested_bytes: 100 });
+  gpu.refreshGrainMemorySample = async () => { refreshes++; headroom = 200; };
+  gpu.noteGrainFailure("temporary", { grainReason: "app_memory_ceiling" });
+  gpu.noteGrainFailure("validation", { grainReason: "gpu_validation_error" });
+  assert.equal(await gpu.grainFailureReadyForGrade("validation"), false);
+  assert.equal(await gpu.grainFailureReadyForGrade("temporary", () => false), false);
+  assert.equal(refreshes, 0);
+  assert.equal(await gpu.grainFailureReadyForGrade("temporary"), true);
+  assert.equal(refreshes, 1);
+  assert.equal(gpu.startGrainRetry("temporary"), true);
+  assert.equal(await gpu.grainFailureReadyForGrade("temporary"), false);
+  assert.equal(refreshes, 1);
+});
+
 test('prepared Grain can warm a native viewport without allocating a GPU texture', async () => {
   const seen = [];
   const gpu = renderer(async url => {
@@ -520,7 +569,7 @@ test("source bypass requires every ready core from the same native preparation a
   const region = { x: 406, y: 0, width: 1236, height: 618,
     denoiseCoreCoverage: { x: 512, y: 0, width: 1024, height: 512 } };
   const source = () => gpu.residentNativeDenoiseSource(region, options, "photo", "hdr", 7300, "{}", "source");
-  const prefix = gpu.nativeDenoiseCorePrefix(frame, selector, true, true);
+  const prefix = gpu.nativeDenoiseCorePrefix(frame, selector, false, false);
   const first = { ready: true }, last = { ready: false };
   gpu.denoiseTiles.set(prefix + "|512,0", first);
   assert.equal(source(), null);
@@ -530,7 +579,8 @@ test("source bypass requires every ready core from the same native preparation a
   assert.deepEqual(Array.from(source().entries), [first, last]);
   assert.equal(source().proxy.texture, undefined);
   selector.controls.colorSplotches = .5;
-  assert.equal(source().entries.length, 2, "packed endpoints can blend a new strength");
+  assert.equal(source(), null, "a new strength cannot reuse already blended colour cores");
+  selector.controls.colorSplotches = 1;
   selector.controls.grainEvenness = .7;
   assert.equal(source(), null);
   delete selector.controls.grainEvenness;

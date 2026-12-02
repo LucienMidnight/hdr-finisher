@@ -49,7 +49,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/denoise-analysis-singleflight.test.js | Denoise method controls recover after a rejected save, missing GPU, or expired preparation | 8 | 0.9084 | unknown |  |
 | tests/denoise-compare-presentation.test.js | hdr clean_grain split-vertical waits for and presents its denoised comparison | 26 | 0.8207 | unknown |  |
 | tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 12 | 0.0069 | unknown |  |
-| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 25 | 1.2629 | unknown |  |
+| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 27 | 1.2629 | unknown |  |
 | tests/denoise-preview-presentation.test.js | panning back reveals a covering Clean Grain picture immediately and skips a stale grade | 55 | 2.4151 | unknown |  |
 | tests/denoise-source-load-ownership.test.js | adaptive source loading survives a grading supersession while its source stays current | 3 | 0.0016 | unknown |  |
 | tests/desktop-memory-pressure.test.js | trims once per level rise, never at none | 15 | 0.0711 | unknown |  |
@@ -94,7 +94,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0106 | unknown |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 32 | 0.7219 | unknown |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0249 | unknown |  |
-| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 23 | 0.0075 | unknown |  |
+| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 24 | 0.0075 | unknown |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0078 | unknown |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.004 | unknown |  |
 | tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 5 | 0.007 | unknown |  |

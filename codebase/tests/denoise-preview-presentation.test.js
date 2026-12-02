@@ -581,7 +581,10 @@ for (const method of ["standard", "clean_grain"]) {
     vm.runInContext(declarations("gradeGrainGpuPreferred", "gradeGrainGpuEnabled", "gradeSourceIdentity", "liveGradeGrainSelected", "gradeGrainAction"), context);
     context.denoiseUnderlayerEdge = () => 1600;
     context.nativeGeometryOutputRect = () => previous;
-    assert.equal(await context.renderGpuDraftInner("hdr", { longEdge: 5202, viewport: previous }), true);
+    // A backend Fit picture may not have sent a measured rectangle. The
+    // native zoom still needs a bounded replacement, not a whole-photo draw.
+    const request = method === "clean_grain" ? { viewport: null, viewportRequested: true } : { viewport: previous };
+    assert.equal(await context.renderGpuDraftInner("hdr", { longEdge: 5202, ...request }), true);
     assert.equal(underlayerDraws, 1);
     assert.deepEqual(detailBeforeReplacement, { target: detail, region: previous, width: previous.width, hidden: false });
     const { gradeKey, lane: drawnLane, processingEdge, requestedViewport, ...bounds } = canvas.hdrFrameRegion;

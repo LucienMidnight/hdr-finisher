@@ -1377,7 +1377,9 @@ async function renderGpuDraftForView(lane, request) {
   }
   const canvas = els.previewCanvas;
   const denoiseViewport = state.zoomMode === "custom" && !allowInactive && !request.underlayerOnly && !roiCatchUp
-    && nativeDenoiseViewport(lane) && Boolean(request.viewport)
+    // A backend Fit picture can leave no measured rect on the request.
+    // The bounded path remeasures against the exact output before drawing.
+    && nativeDenoiseViewport(lane) && Boolean(request.viewport || request.viewportRequested)
     && state.gpuPreview.executionOverride !== "direct";
   const geometryViewport = !allowInactive && !request.underlayerOnly && !roiCatchUp
     && state.activeWorkflow === "grade" && state.zoomMode === "custom"
@@ -1503,8 +1505,11 @@ async function renderGpuDraftForView(lane, request) {
     const runtime = state.denoiseRuntime[lane];
     const grainCache = state.gpuPreview.denoiseSourceSelector?.cache;
     const staleGrainRoute = grainCache?.grain?.gpu && !gradeGrainGpuEnabled(lane);
-    const retryGrain = tier !== "interactive" && gradeGrainGpuPreferred(lane) && grainCache?.grainFallbackKey
-      && state.gpuPreview.grainFailureCanRun(grainCache.grainFallbackKey);
+    const retryGrain = grainCache?.grainFallbackKey && tier !== "interactive" && !state.previewScheduler?.interacting
+      && gradeGrainGpuPreferred(lane) && !gradeZoomMoving()
+      && await state.gpuPreview.grainFailureReadyForGrade(grainCache.grainFallbackKey,
+        () => request.isCurrent?.() !== false && !state.previewScheduler?.interacting && !gradeZoomMoving());
+    if (request.isCurrent?.() === false) return refuse("superseded-before-denoise-preparation");
     if (retryGrain || retryMicro) runtime.dirty = true;
     if (staleGrainRoute || runtime.analysisInFlight || runtime.dirty || !denoise?.cacheReady || denoise.identity !== expectedIdentity) {
       const retarget = () => !runtime.analysisInFlight && !runtime.dirty && state.gpuPreview.retargetPreparedDenoise?.(
@@ -1613,9 +1618,9 @@ async function renderGpuDraftForView(lane, request) {
     backgroundUnderlayer: request.backgroundUnderlayer,
     cancelUnderlayer: request.backgroundUnderlayer ? () => request.token?.cancel("superseded-at-renderer") : null,
     keepProxies: request.backgroundUnderlayer,
-    // First paint only the visible CPU Grain tiles. Pan requests use the
-    // ordinary padding once this preparation has an exact picture.
-    minimumRoiFraction: boundedPresentation && cpuGrainToken && !preparedGrain.warmedRegion && !panPass
+    // The first CPU-backed view still draws only the visible tiles. Core
+    // fetching is demand-driven, so there is no separate region warmup.
+    minimumRoiFraction: boundedPresentation && cpuGrainToken && !preparedGrain.nativeViewportReady && !panPass
       ? 0 : boundedPresentation && liveGradeGrainSelected(lane) ? 0.18 : undefined,
     noiseView: denoiseNoiseViewActive(lane),
     boundedPresentation,

@@ -152,6 +152,17 @@ def test_clean_color_controls_native_and_reduced_correction(tmp_path):
             assert corrected[:, 3].any()
             np.testing.assert_allclose(base[:, :3].copy().view("<f4"),
                                        corrected[:, :3].copy().view("<f4"), atol=2e-6)
+        # The frontend stores packed 512 cores, not scratch-native tiles.
+        # Compare a legacy halo that crosses both boundaries and both short
+        # physical edges to the same halo stitched from four transfers.
+        x, y = 373, 355
+        assembled = np.empty((height, width, 4), dtype="<u4")
+        for top in range(0, height, 512):
+            for left in range(0, width, 512):
+                h, w = min(512, height - top), min(512, width - left)
+                body = expected.region(top, left, h, w, height, width)
+                assembled[top:top+h, left:left+w] = np.frombuffer(body, dtype="<u4").reshape(h, w, 4)
+        assert assembled[y:, x:].tobytes() == expected.region(y, x, height-y, width-x, height, width)
     finally:
         prepared.close()
         expected.close()

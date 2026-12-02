@@ -1968,6 +1968,18 @@ half the Denoise share of an empty budget (16 bytes a pixel). On the Neo a
 42 MP photo at 60% uses the 45% level, so it is slightly soft instead of being
 refused. Reclaim now includes reservations and growth since the last census.
 
+### December 2: 512 × 512 native Clean Grain view
+
+CPU-backed native Grade stores the prepared packed cores in the existing
+Denoise tile cache. At most two 4 MiB payloads and their two uploads are
+charged together through the queue fence. GPU colour cores store the exact
+blended half-float input and use one packed core as scratch. A warm
+cache-only draw can retire its duplicated raw ROI when its masks do not
+need source pixels. Already funded cores can stay through a no-growth
+redraw, still subject to shared memory reclaim. The Fit and reduced levels
+remain separate. Cache shares, the HSL cap and the whole-app ceiling are
+unchanged.
+
 ## 8. Open work
 
 - **Grade Grain reclaim at the same byte count.** An empty reclaim can stay

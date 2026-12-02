@@ -306,3 +306,87 @@ At the 4.154 GB peak, the GPU helper held 2.781 GB and the backend held
 memory delta from RAW cleanup. The augmented recipe is not qualified
 against the 4 GB limit. Keep memory capture on when investigating native
 Denoise reuse and overlapping tiles.
+
+## Stage 1 — Native Clean Grain core reuse
+
+The replay at `82784f66` found two different stalls. On the GPU, a
+74% HSL edit briefly reduced the halo from 560 to 492 pixels. Its 70
+already-ready cores occupied 293.6 MB, just above the recomputed
+284.5 MB allowance. All 18 foreground tiles and six Clarity chunks
+were covered, nothing was pending or missing, and there were no
+reused tiles inflating that count. After the refusal, the padded redraw
+needed 348.7 MB against 304.0 MB with 18 missing cores. It fell back
+to 44 overlapping regional resolves. The probe's approximate coverage
+flag used an overestimate of the Denoise margin. The first rejection
+was the budget, not missing input. Both plans held the raster region
+`(0, 1906, 5320, 4380)` and were not cache-only.
+
+The forced CPU route was already prepared by the time the paired
+74% run reached its first warmup request, unlike the separate cold
+8.0 s preparation trace above. The warm drags still transferred 2.08,
+2.01 and 1.74 GB of overlapping inputs. The backend had already written
+the requested native pixels to scratch. The repeated work was getting
+those same bytes to the renderer and applying them over every halo.
+
+Stage 1 keeps one reconstruction lattice per frame. On the GPU, the
+existing pack and blend now run once per 512 × 512 core, caching the
+same half-float pixels the Grade graph used to read from its blended
+halo. The 74% footprint fell from 348.7 MB to 174.3 MB for the padded
+88-core view. Cache-only reads can release the duplicated original ROI
+when no mask needs source pixels. A changed halo retires the previous
+working graph before allocating its replacement when the queue is
+idle. Neither change calls for eviction of the separate reduced
+Clean Grain pictures.
+
+On CPU fallback, the browser requests native 512 × 512 packed fields
+in pairs. Edge cores are clipped to the physical frame and transport
+staging is charged until the upload fence. HSL, Clarity and Grade tiles
+assemble their inputs from those same cores. The backend still uses
+its own scratch lattice. The raw packed field test stitches across
+both 512 boundaries and both short physical edges and compares bytes
+with the original halo read. If the CPU core set cannot be admitted,
+the native draw refuses rather than downloading a batch of packed
+halos. A temporary GPU calibration failure can refresh stale headroom
+outside a drag before using the existing retry. Permanent failures do
+not retry on the same device.
+
+The GPU rehearsal had zero regional resolves on all six warm drags.
+See the [paired timings](../performance-table.md#december-2-2026--stage-1-native-clean-grain-macbook-neo)
+for first picture, live pace and release-to-exact settle. A warm 3984 px
+reduction served the GPU 100% → 65% step. Film halo reach, the
+200 MB HSL coverage cap and the 4 GB whole-app ceiling did not change.
+
+### Stage 1 verification
+
+The ordinary heavy-zoom driver passed Fit and 30–100%, with no blank,
+lone-patch or stale zoom samples. The whole app peaked at 2.940 GB
+over 378 samples. The GPU 74% stress screenshot matched the saved
+baseline byte for byte. The original 100% screenshot followed timed
+drags whose last control values could differ by run. A fixed-grade
+100% replay matched the baseline PNG and all 1,762,332 raw
+half-float pixels in a paired direct-from-Fit capture. The CPU renderer
+matched its own baseline exactly at both 74% and 100%, including all
+4,983,652 raw half-float pixels. The two algorithms are not byte-identical
+to one another, as already seen in their baseline captures. After Stage 1
+their finished HDR agreement was ΔE ITP mean/p99 of 0.0055/0.143 at 74%
+and 0.0058/0.147 at 100%.
+
+A separate pressure probe exposed the old whole-photo path when Fit had
+fallen back to the backend and a zoom intent had no premeasured rectangle.
+That run reached 4.297 GB with no native plan. The final code honours the
+bounded zoom intent and requires a region for native CPU preparation.
+With backend Fit and a missing request rectangle explicitly forced, the
+paired reference drew native cores with zero full native source transfers
+and peaked at 3.491 GB. Its 19.77 s first 74% picture includes the cold CPU
+preparation from that forced starting state, not the warm redraw timing.
+
+The Global HSL delivery check passed the renderer agreement and
+encoded ceiling checks. Each route's full-size Proof was byte-identical
+to its export. The separate 50 MP `grain-large-photo-parity.js` driver
+timed out at the CPU SDR Fit transition after the same six captures on
+both Stage 1 and `82784f66`. That driver did not reach its aggregate
+comparison, so it does not certify Stage 1.
+
+The final Node suite passed 1,780 with one skip. Python passed 5,364
+with 126 skips and one non-strict unexpected pass. The packed-core seam
+check passed in that suite. Stage 2's Film halo work is untouched.

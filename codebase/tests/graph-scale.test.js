@@ -522,6 +522,25 @@ test("a stationary drag reserves already warm Denoise padding without reconstruc
   assert.equal(renderer.denoiseTiles.size, 3, "planning neither allocates nor evicts");
 });
 
+test("native planning needs only live readers and lets an already funded core set stay warm", () => {
+  const context = loadRendererContext();
+  context.HDRViewportRequest = Request;
+  const renderer = Object.create(context.window.HDRWebGPUPreview.prototype);
+  const bpp = 16, bytes = 512 ** 2 * bpp;
+  renderer.nativeDenoiseBudget = () => bytes - 1;
+  renderer.nativeCoreViewBytes = bytes;
+  renderer.denoiseTiles = new Map([["grain|512,0", { ready: true, byteSize: bytes }]]);
+  const proxy = { width: 1536, height: 512, region: { x: 512, y: 0, width: 512, height: 512 } };
+  const tile = x => ({ haloRect: { x, y: 0, width: 512, height: 512 } });
+  const plan = (foreground, reused, clarity, prepared) =>
+    renderer.planTiledNativeInputs(proxy, foreground, reused, clarity, "grain", bpp, 0, 0, true, prepared);
+  assert.deepEqual(Array.from(plan([tile(512)], [tile(0)], null, false).cores.keys()), ["grain|512,0"]);
+  assert.equal(plan([tile(512)], [], { chunks: [{ region: tile(1024).haloRect }] }, false), null);
+  renderer.nativeDenoiseBudget = () => bytes * 2;
+  assert.equal(plan([tile(1024)], [], null, false), null, "GPU needs the real source support");
+  assert.ok(plan([tile(1024)], [], null, true), "CPU cores read from their preparation, not the GPU source");
+});
+
 test("the renderer's declared contract is the module's", () => {
   // The renderer runs in its own VM realm, so its arrays do not share the host
   // Array prototype. Compare contents, not realms.

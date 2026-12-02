@@ -34,6 +34,57 @@ The locked ordinary heavy-zoom check passed through Fit and 30–100%
 briefly reached 4.154 GB at 74% after RAW had already opened. That recipe
 is not qualified at 4 GB and remains open in the audit.
 
+## December 2, 2026 — Stage 1 native Clean Grain (MacBook Neo)
+
+Apple A18 Pro, 8 GB unified memory, 1408 × 794 points at 2× DPR,
+2 GiB preview budget and 4.0 GB whole-app ceiling. Locked fresh Electron
+on the 42 MP `DSC00264.ARW`, with the augmented Local, HSL Feather,
+Clarity and Film grade from the [audit](audits/2026-12-02-mac-interactivity-audit.md#stage-1--native-clean-grain-core-reuse).
+Before is `82784f66`. After is this revision. Single trusted drags per
+row, nominally 2.1 s, with 5% ordinary variation. CPU preparation was
+forced by a calibration validation refusal without turning off native
+zoom. Rendering the grade still runs on the GPU. The last two columns
+describe the final recorded draw, not the sum of all work in the drag.
+
+| Clean Grain route | View and drag | First changed picture (s) | Live pictures/s | Release to exact (s) | Resolves / hits / cores | HSL view hit |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| GPU | 74% Exposure | 1.63 → 1.51 | 0.61 → 0.65 | 2.38 → 1.49 | 0/70/70 → 0/70/70 | no → no |
+| GPU | 74% HSL Saturation | 22.35 → 1.14 | 0.00 → 0.54 | 20.21 → 2.39 | 44/0/0 → 0/70/70 | no → no |
+| GPU | 74% Clarity | 19.75 → 2.15 | 0.00 → 0.44 | 17.67 → 2.01 | 32/0/0 → 0/70/70 | no → no |
+| GPU | 100% Exposure | 14.73 → 6.71 | 0.00 → 0.00 | 12.58 → 4.62 | 24/0/0 → 0/70/70 | no → no |
+| GPU | 100% HSL Saturation | 3.18 → 0.99 | 0.00 → 0.46 | 11.55 → 3.14 | 24/0/0 → 0/70/70 | no → no |
+| GPU | 100% Clarity | 1.80 → 0.78 | 0.33 → 1.39 | 3.29 → 2.78 | 7/63/70 → 0/70/70 | no → yes |
+| CPU | 74% Exposure | 13.12 → 1.63 | 0.00 → 0.63 | 11.02 → 1.51 | 44/0/0 → 0/70/70 | no → no |
+| CPU | 74% HSL Saturation | 13.24 → 1.26 | 0.00 → 0.69 | 11.10 → 1.24 | 41/3/0 → 0/70/70 | no → yes |
+| CPU | 74% Clarity | 11.92 → 1.18 | 0.00 → 0.45 | 9.77 → 5.69 | 31/1/0 → 18/70/88 | no → no |
+| CPU | 100% Exposure | 7.89 → 5.93 | 0.00 → 0.00 | 5.75 → 3.80 | 17/7/0 → 0/70/70 | no → no |
+| CPU | 100% HSL Saturation | 8.03 → 0.94 | 0.00 → 0.93 | 5.91 → 3.18 | 17/7/0 → 0/70/70 | no → no |
+| CPU | 100% Clarity | 7.70 → 0.68 | 0.00 → 1.39 | 5.51 → 3.46 | 17/1/0 → 0/70/70 | no → yes |
+
+Whole-app physical footprint sampled every 0.2 s peaked at
+**4.501 → 3.834 GB** on the GPU route and **3.449 → 3.637 GB**
+with forced CPU preparation. These are peaks over each full run, not
+ceilings or steady allocations. No blank or lone-patch samples in the
+augmented runs. GPU 100% → 65% reached exact at 2.414 s (before 2.598 s)
+using the kept 3984 px reduction, no native resolves. The CPU-backed
+65% reduction still uses its preexisting backend path and took 8.13 s
+(before 7.21 s).
+
+Warm 74% GPU drags resolved no native cores. Forced CPU transferred
+0 bytes of packed Clean Grain during its warm Exposure and HSL drags,
+eliminating about 2 GB per drag. First 74% CPU picture took
+6.256 → 3.997 s, with an initial 293.6 MB packed core transfer. A later
+padded draw fetched the additional cores rather than downloading their
+neighbours again. A deliberately cold zoom from backend Fit, without a
+premeasured viewport, took 19.77 s and drew native cores at a 3.491 GB
+peak. The earlier unbounded route in that diagnostic reached 4.297 GB.
+
+The standard heavy stack with no HSL or Local additions passed through
+Fit and 30–100% at a 2.940 GB sampled peak with no blank, stale or
+lone-patch frames. Its 74% and 100% Exposure drags drew 1.7 and 2.3
+pictures/s. The augmented 100% Exposure drag still drew no updated
+picture until release in this replay.
+
 ## December 1, 2026 — Clean Grain Fit and Grade frame pacing (MacBook Neo)
 
 Apple A18 Pro, 8 GB unified memory, 4 GB app ceiling, 2 GiB preview budget.
