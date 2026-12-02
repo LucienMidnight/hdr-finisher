@@ -3057,14 +3057,16 @@
     {
       "path": "tests/performance/grade-heavy-zoom.js",
       "areas": [
-        "preview"
+        "preview",
+        "film",
+        "ui"
       ],
       "tier": "full",
-      "protects": "Heavy grade (Clean Grain, Film, Mist, Grain, Detail) zooms, drags and pans on a real RAW, judged by the picture visible on each frame: sharp times, pictures per second, stale, lone-patch and blank frames, and the memory behind them.",
+      "protects": "Heavy Clean Grain and Film zooms, drags, pans, and app memory on a real RAW. A magnified Film edit must stay visible when a wheel burst reaches Fit during a delayed refresh. Global and Local picker cursors must stay on the photo without disabling Navigator dragging.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Heavy grade (Clean Grain, Film, Mist, Grain, Detail) zooms, drags and pans on a real RAW, judged by the picture visible on each frame: sharp times, pictures per second, stale, lone-patch and blank frames, and the memory behind them. A stale zoom, lone patch, blank frame or view that never settles fails. The Mac app footprint must stay within 4.0 GB; timings are recorded for the same machine's before and after.",
+      "brief": "Heavy grade (Clean Grain, Film, Mist, Grain, Detail) zooms, drags and pans on a real RAW. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.",
       "expectedMinutes": {
         "win": null,
         "mac": null

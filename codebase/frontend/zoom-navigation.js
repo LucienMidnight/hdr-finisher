@@ -2,6 +2,8 @@ let heldZoom = null;
 let queuedContinuousZoom = null;
 let zoomMotionTimer = 0;
 let zoomMotionAnchor = null;
+let wheelFitStop = null;
+const CONTINUOUS_ZOOM_SETTLE_MS = 200;
 
 function gradeZoomMoving() {
   return Boolean(queuedContinuousZoom || (state.zoomRefinementTimer && state.zoomRefinementTimer === zoomMotionTimer));
@@ -13,7 +15,9 @@ function discardQueuedZoom() {
 }
 
 function requestedZoomPercent() {
-  return queuedContinuousZoom?.percent ?? pendingCustomZoom()?.intent.percent ?? state.zoomPercent ?? 100;
+  const held = pendingCustomZoom()?.intent;
+  return queuedContinuousZoom?.percent ?? (held?.mode === "fit" ? state.fitZoomPercent : held?.percent)
+    ?? state.zoomPercent ?? 100;
 }
 
 function queueContinuousZoom(percent, anchor = null) {
@@ -43,6 +47,7 @@ let lastZoomScroll = null;
 function resetZoomNavigation() {
   discardQueuedZoom();
   heldZoom = null;
+  wheelFitStop = null;
   lastZoomScroll = null;
   window.clearTimeout(state.zoomRefinementTimer);
   state.zoomRefinementTimer = 0;
@@ -160,7 +165,7 @@ function holdZoomForWholePicture(intent) {
   return true;
 }
 
-function setZoomMode(mode, { replay = false } = {}) {
+function setZoomMode(mode, { replay = false, continuous = false } = {}) {
   if (!replay) discardQueuedZoom();
   if (mode === "actual") {
     setCustomZoom(100);
@@ -177,7 +182,7 @@ function setZoomMode(mode, { replay = false } = {}) {
   const initialPercent = state.zoomPercent;
   if (changed) {
     if (!replay) {
-      window.HDRGradeGesture?.zoomStep(initialPercent, state.fitZoomPercent, false);
+      window.HDRGradeGesture?.zoomStep(initialPercent, state.fitZoomPercent, continuous);
       if (holdZoomForWholePicture({ mode: "fit" })) return;
     }
     cancelGeometryUnderlayer();
@@ -581,7 +586,7 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
         state.zoomRefinementInFlight = null;
       }
     }
-  }, continuous ? 200 : 0);
+  }, continuous ? CONTINUOUS_ZOOM_SETTLE_MS : 0);
   state.zoomRefinementTimer = timer;
   zoomMotionTimer = continuous ? timer : 0;
 }
@@ -661,20 +666,21 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   if (!continuous && !replay) discardQueuedZoom();
   const nextPercent = clamp(Number(percent) || 100, MIN_ZOOM_PERCENT, MAX_ZOOM_PERCENT);
   const previousPercent = state.zoomPercent;
-  const changed = state.zoomMode !== "custom" || Math.abs(previousPercent - nextPercent) > 0.001;
+  const previousFit = state.fitZoomPercent;
+  const previousMode = state.zoomMode;
+  const changed = previousMode !== "custom" || Math.abs(previousPercent - nextPercent) > 0.001;
   if (changed) globalThis.cancelGradeDenoiseSliderWork?.();
   const lane = state.currentView;
-  let interrupted = false;
-  if ((changed || pendingCustomZoom()) && !replay) {
+  const newIntent = (changed || pendingCustomZoom()) && !replay;
+  const intent = { mode: "custom", percent: nextPercent, anchor, continuous };
+  if (newIntent) {
     window.HDRGradeGesture?.zoomStep(previousPercent, nextPercent, continuous, steps);
-    // Only a view that shows the whole photo needs a current whole picture.
-    // A magnified view can draw its own viewport even while Fit is rebuilding.
-    if (nextPercent <= state.fitZoomPercent + 0.001) {
-      if (holdZoomForWholePicture({ mode: "custom", percent: nextPercent, anchor, continuous })) return;
-    }
-    interrupted = interruptHeldZoom(lane);
+    if (nextPercent <= previousFit + 0.001 && holdZoomForWholePicture(intent)) return;
   }
-  if (changed) cancelGeometryUnderlayer();
+  const canvas = els.previewCanvas;
+  const region = canvas.hdrFrameRegion;
+  const checkCoverage = newIntent && nextPercent < previousPercent && region && zoomNeedsWholePicture(lane);
+  const previousScroll = checkCoverage && { left: els.dropzone.scrollLeft, top: els.dropzone.scrollTop };
   const anchoredRect = anchor?.previewElement?.getBoundingClientRect();
   const oldRect = previewIsVisible()
     ? (anchoredRect?.width > 0 ? anchoredRect : activePreviewElement().getBoundingClientRect()) : null;
@@ -691,6 +697,7 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
     : oldRect?.width ? clamp((anchorX - oldRect.left) / oldRect.width, 0, 1) : 0.5;
   const normalizedY = reuseAnchor ? oldAnchor.normalizedY
     : oldRect?.height ? clamp((anchorY - oldRect.top) / oldRect.height, 0, 1) : 0.5;
+  const previousAnchor = zoomMotionAnchor;
   zoomMotionAnchor = continuous && oldRect ? { sessionId, lane, x: anchorX, y: anchorY, normalizedX, normalizedY } : null;
   state.zoomMode = "custom";
   state.zoomPercent = nextPercent;
@@ -705,6 +712,25 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
     if (zoomMotionAnchor && (Math.abs(els.dropzone.scrollLeft - left) > 1
       || Math.abs(els.dropzone.scrollTop - top) > 1)) zoomMotionAnchor = null;
   }
+  // Even above Fit, a wider view can uncover the old grade. Check the real
+  // anchored layout (including clamped scrolling) before it can paint. If it
+  // would leave the patch, restore the mounted view and refresh its base first.
+  if (checkCoverage && !sharpPatchCoversViewport(region)) {
+    state.zoomMode = previousMode;
+    state.zoomPercent = previousPercent;
+    zoomMotionAnchor = previousAnchor;
+    applyZoomGeometry();
+    els.dropzone.scrollLeft = previousScroll.left;
+    els.dropzone.scrollTop = previousScroll.top;
+    // Measuring the discarded layout can hide its scrollbars. Restore the
+    // mounted view's Fit threshold along with its scroll and zoom.
+    state.fitZoomPercent = previousFit;
+    syncOverlayPlacement();
+    holdZoomForWholePicture(intent);
+    return;
+  }
+  const interrupted = newIntent && interruptHeldZoom(lane);
+  if (changed) cancelGeometryUnderlayer();
   rememberZoomScroll();
   adoptCachedCleanGrainPatch(lane);
   const hadRegion = Boolean(els.previewCanvas.hdrFrameRegion);
@@ -949,7 +975,30 @@ function handleViewerWheel(event) {
     : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
       ? event.deltaY * els.dropzone.clientHeight
       : event.deltaY;
-  const nextPercent = clamp(requestedZoomPercent() * Math.exp(-delta * 0.0022), MIN_ZOOM_PERCENT, MAX_ZOOM_PERCENT);
+  if (!delta) return;
+  const now = performance.now();
+  const lane = state.currentView, session = state.session?.session_id;
+  // A slow whole-picture refresh must not bank momentum below Fit. Ignore
+  // the tail of this outward burst even if the picture finishes in the
+  // middle of it. A reversal or explicit zoom still takes effect, and a new
+  // burst can continue below Fit after the hold.
+  if (wheelFitStop && delta > 0 && state.activeWorkflow === "grade" && wheelFitStop.lane === lane && wheelFitStop.session === session
+    && (pendingCustomZoom() || now - wheelFitStop.at <= CONTINUOUS_ZOOM_SETTLE_MS)) {
+    wheelFitStop.at = now;
+    return;
+  }
+  wheelFitStop = null;
+  const requested = requestedZoomPercent();
+  const nextPercent = clamp(requested * Math.exp(-delta * 0.0022), MIN_ZOOM_PERCENT, MAX_ZOOM_PERCENT);
+  const fit = state.fitZoomPercent;
+  if (delta > 0 && requested > fit && nextPercent <= fit && state.activeWorkflow === "grade"
+    && (pendingCustomZoom() || zoomNeedsWholePicture(lane))) {
+    wheelFitStop = { lane, session, at: now };
+    // Use real Fit so the scale is calculated once the zoom scrollbars are
+    // gone, not replayed as a custom percent measured with them present.
+    setZoomMode("fit", { continuous: true });
+    return;
+  }
   queueContinuousZoom(nextPercent, { clientX: event.clientX, clientY: event.clientY, previewElement: preview });
 }
 

@@ -1269,9 +1269,9 @@ function syncSharpPatchVisibility(lane) {
   // Do not mix a prior grade's sharp patch with a newly refreshed base.
   // During an edit the still-mounted picture stays until its replacement.
   const covered = sharpPatchCoversViewport(region);
-  // Once a pan or resize leaves the patch, show a single covering picture
-  // while the padded request catches up. Never mix the patch with an older
-  // base, or uncover a base that has already been retired.
+  // Zoom-out waits for a matching base before it can leave the patch. Pans
+  // and resizes move immediately: show one covering picture while they refine,
+  // without mixing an older base and a partial patch.
   const hasCoveringBase = canvas.hdrWholeFrame && canvas.width > 1 && canvas.height > 1
     && canvas.style.display !== "none";
   const show = (covered || !hasCoveringBase) && (!validBase

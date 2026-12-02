@@ -80,7 +80,7 @@ function fixture() {
     },
   });
   vm.runInContext('let zoomMotionTimer = 0;\n' + declarations(
-    "scheduleZoomRefinement", "refineZoomView", "holdingNativeDenoisePictureForFit", "scheduleZoomScopeRefresh",
+    "CONTINUOUS_ZOOM_SETTLE_MS", "scheduleZoomRefinement", "refineZoomView", "holdingNativeDenoisePictureForFit", "scheduleZoomScopeRefresh",
     "clearZoomScopeRefresh", "refreshScopes", "refreshScopesAfterPresentation", "suspendGradeInstruments",
     "LIVE_SCOPE_MAX_AGE_MS", "scopeFrameTimes", "LIVE_TILED_SCOPE_EDGE", "liveTiledScopePacing",
     "liveScopeVisible", "liveTiledScopeSlot", "recordLiveTiledScopeCost",

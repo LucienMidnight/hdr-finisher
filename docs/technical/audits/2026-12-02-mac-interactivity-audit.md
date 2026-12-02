@@ -841,3 +841,10 @@ calibration, the 88 focused Denoise, Export and Library cache tests also
 passed. The catalogue is current. The separate quick Library trial ran
 during the offline crop audit and failed its system-reserve guard, not the
 4.0 GB whole-app limit. It is not counted as a pass.
+
+The follow-up viewer fixes rechecked the three gates with full-frame
+calibration restored. Heavy zoom passed with no stale, blank or lone-patch
+frames at 3.644 GB. The isolated Library check drew all nine eligible
+pictures at 2.962 GB. The exact Film parity check passed twice at up to
+3.331 GB after a first-run mismatch that the original frontend and two
+fresh reruns did not reproduce. [Verification](../performance-table.md#december-2-2026--grade-zoom-and-colour-picking-regression-macbook-neo).

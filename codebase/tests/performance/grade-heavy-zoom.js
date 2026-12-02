@@ -29,9 +29,8 @@ async function settled(page, timeout = 60000) {
 }
 
 // What is on screen: a sharp patch that covers the view, the whole base, or neither.
-const watch = page => page.evaluate(() => {
+const watch = (page, measureScale = false) => page.evaluate(measureScale => {
   window.heavyFrames = [];
-  const drawn = new WeakMap();
   const whole = () => els.previewCanvas.hdrWholeFrame?.key;
   const tick = at => {
     if (!window.heavyFrames) return;
@@ -45,11 +44,13 @@ const watch = page => page.evaluate(() => {
       blank: !previewIsVisible() || (!covers && canvas.width <= 1), key: visibleKey, currentShown: visibleKey === current,
       exact: Boolean(state.acceptedPresentation?.exact) && state.acceptedPresentation.processedLongEdge === requiredProcessingLongEdge(),
       zoom: state.zoomMode === 'fit' ? state.fitZoomPercent : state.zoomPercent,
+      fit: measureScale ? state.zoomMode === 'fit' : undefined,
+      cssWidth: measureScale ? activePreviewElement().getBoundingClientRect().width : undefined,
       edge: covers ? state.acceptedPresentation?.processedLongEdge : canvas.hdrWholeFrame?.edge });
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
-});
+}, measureScale);
 const frames = page => page.evaluate(() => { const value = window.heavyFrames; window.heavyFrames = null; return value; });
 const memory = page => page.evaluate(() => {
   const r = state.gpuPreview, resident = r.resourceMemorySnapshot().resident;
@@ -113,6 +114,164 @@ async function drag(page, seconds = 3) {
     lone: list.filter(frame => frame.lone).length, blank: list.filter(frame => frame.blank).length };
 }
 
+async function filmZoomOut(page) {
+  await page.evaluate(() => setZoomMode('fit'));
+  await settled(page);
+  const initial = await page.evaluate(() => {
+    if (!hasValidWholeBase(els.previewCanvas, 'hdr')) throw Error('No current Fit base before zoom and edit');
+    const key = els.previewCanvas.hdrWholeFrame.key;
+    setCustomZoom(150);
+    return key;
+  });
+  await settled(page);
+  await page.evaluate(() => {
+    // Hold the optional idle refresh and the requested draw separately so this
+    // always exercises the handoff from a current patch over an old picture.
+    cancelGeometryUnderlayer();
+    const schedule = scheduleGradeUnderlayer, draw = drawResidentGradeUnderlayer;
+    scheduleGradeUnderlayer = () => {};
+    const gate = new Promise(resolve => { window.releaseFilmBase = resolve; });
+    drawResidentGradeUnderlayer = async (...args) => { await gate; return draw(...args); };
+    window.restoreFilmBase = () => { scheduleGradeUnderlayer = schedule; drawResidentGradeUnderlayer = draw; };
+    commitAdjustmentValue('hdr.film_look.look_strength', 37, { manual: true });
+  });
+  try {
+    await settled(page);
+    const start = await page.evaluate(preFilm => {
+      const canvas = els.previewCanvas, region = canvas.hdrFrameRegion;
+      if (canvas.hdrWholeFrame?.key !== preFilm || hasValidWholeBase(canvas, 'hdr')
+        || region?.gradeKey !== currentWholeFrameKey('hdr') || !sharpPatchCoversViewport(region)) {
+        throw Error('Film edit did not leave a current sharp patch covering the older complete picture');
+      }
+      const view = els.dropzone.getBoundingClientRect();
+      return { fit: state.fitZoomPercent, zoom: state.zoomPercent, width: activePreviewElement().getBoundingClientRect().width,
+        x: view.left + view.width / 2, y: view.top + view.height / 2 };
+    }, initial);
+    await watch(page, true);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.wheel(0, Math.log(start.zoom / (1.3 * start.fit)) / 0.0022);
+    await page.waitForFunction(fit => pendingCustomZoom()?.intent.percent > fit, start.fit, { timeout: 6000 });
+    await page.mouse.wheel(0, 270); // Cross Fit while the base is still blocked.
+    for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 28);
+    await page.waitForFunction(() => pendingCustomZoom()?.intent.mode === 'fit', null, { timeout: 6000 }).catch(async error => {
+      console.error('Wheel did not reach held Fit:', await page.evaluate(() => ({ zoom: state.zoomPercent,
+        fit: state.fitZoomPercent, requested: requestedZoomPercent(), mode: pendingCustomZoom()?.intent.mode,
+        stopped: Boolean(wheelFitStop) })));
+      throw error;
+    });
+    await page.evaluate(() => releaseFilmBase());
+    await settled(page);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const list = await frames(page);
+    const old = list.filter(frame => Math.abs(frame.zoom - start.zoom) < 0.001);
+    const atFit = list.filter(frame => frame.fit);
+    const result = { startZoom: start.zoom, fitZoom: await page.evaluate(() => state.fitZoomPercent), finalZoom: list.at(-1)?.zoom,
+      startEdge: old[0]?.edge, finalEdge: atFit.at(-1)?.edge,
+      heldFrames: old.length, fitFrames: atFit.length, frames: list.length,
+      stale: list.filter(frame => !frame.currentShown).length,
+      lone: list.filter(frame => frame.lone).length, blank: list.filter(frame => frame.blank).length };
+    assert.ok(old.length > 0 && atFit.length > 0, JSON.stringify(result));
+    assert.equal(old.length + atFit.length, list.length, 'Only the held scale and Fit may be visible');
+    assert.equal(result.finalZoom, result.fitZoom);
+    assert.ok(old.every(frame => frame.cssWidth === start.width));
+    assert.ok(atFit.every(frame => frame.cssWidth === atFit[0].cssWidth), 'Proxy replacement changed the visible Fit scale');
+    assert.notEqual(result.startEdge, result.finalEdge, 'The handoff replaced the proxy');
+    // getBoundingClientRect reports widths quantized to CSS layout pixels.
+    assert.ok(Math.abs(atFit[0].cssWidth - start.width * result.fitZoom / start.zoom) < 1 / 32, 'Fit scale follows the source, not the new proxy');
+    return result;
+  } finally {
+    await page.evaluate(() => { releaseFilmBase(); restoreFilmBase(); });
+  }
+}
+
+async function zoomedPicker(page) {
+  const panel = page.locator('#hsl-global-panel');
+  await page.evaluate(() => {
+    setZoomMode('fit');
+    document.querySelector('[data-group="hsl"]').classList.remove('collapsed');
+  });
+  await settled(page);
+  const photoPoint = () => page.evaluate(() => {
+    const photo = activePreviewElement().getBoundingClientRect(), view = els.dropzone.getBoundingClientRect();
+    const left = Math.max(photo.left, view.left), top = Math.max(photo.top, view.top);
+    return { x: left + (Math.min(photo.right, view.right) - left) * 0.35,
+      y: top + (Math.min(photo.bottom, view.bottom) - top) * 0.40 };
+  });
+  const cursorAt = point => page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)).cursor, point);
+  const mode = name => panel.getByRole('button', { name, exact: true }).click();
+  const pipette = /data:image\/svg\+xml/;
+  await mode('Pick');
+  assert.match(await cursorAt(await photoPoint()), pipette, 'Fit shows the picker on the photo');
+  const mat = await page.evaluate(() => {
+    const photo = activePreviewElement().getBoundingClientRect(), view = els.dropzone.getBoundingClientRect();
+    return photo.top - view.top > 8 ? { x: photo.left + photo.width / 2, y: (view.top + photo.top) / 2 }
+      : { x: (view.left + photo.left) / 2, y: photo.top + photo.height / 2 };
+  });
+  assert.doesNotMatch(await cursorAt(mat), pipette, 'The surrounding mat does not show the picker');
+  await mode('Stop picking');
+  await page.evaluate(() => setCustomZoom(150));
+  await settled(page);
+  await page.waitForFunction(() => els.previewCanvas.parentElement.hasAttribute('data-region')
+    && !els.navigationThumb.classList.contains('hidden'));
+  const navTitle = page.locator('.navigation-thumb-title');
+  const navImage = page.locator('#navigation-thumb-image');
+  const center = (box, x = 0.5, y = 0.5) => ({ x: box.x + box.width * x, y: box.y + box.height * y });
+  const move = point => page.mouse.move(point.x, point.y, { steps: 5 });
+  for (const name of ['Pick', 'Add', 'Subtract']) {
+    await mode(name);
+    const point = await photoPoint();
+    assert.match(await cursorAt(point), pipette, `${name} over the photo while Navigator is shown`);
+    assert.equal(await cursorAt(center(await navTitle.boundingBox())), 'grab');
+    assert.equal(await cursorAt(center(await navImage.boundingBox())), 'crosshair');
+    if (name === 'Subtract') break;
+    const sampled = page.waitForResponse(response => response.url().endsWith('/hsl-sample'));
+    if (name === 'Pick') await page.mouse.click(point.x, point.y);
+    else {
+      await move(point);
+      await page.mouse.down();
+      await move({ x: point.x + 80, y: point.y });
+      assert.ok(await page.evaluate(() => hslUI.stroke?.points.length > 1), 'Dragging collects more than one photo point');
+      await page.mouse.up();
+    }
+    const response = await sampled;
+    assert.equal(response.status(), 200);
+    assert.ok((await response.json()).samples.length > (name === 'Pick' ? 0 : 1));
+    await page.waitForFunction(() => !hslUI.panels[0].sampling);
+  }
+  await mode('Stop picking');
+  assert.doesNotMatch(await cursorAt(await photoPoint()), pipette);
+  const titleBefore = center(await navTitle.boundingBox());
+  await move(titleBefore);
+  await page.mouse.down();
+  await move({ x: titleBefore.x - 24, y: titleBefore.y - 24 });
+  await page.mouse.up();
+  assert.notDeepEqual(center(await navTitle.boundingBox()), titleBefore, 'Navigator can still be dragged');
+  const nav = await navImage.boundingBox();
+  await move(center(nav, 0.35));
+  await page.mouse.down();
+  const scroll = await page.evaluate(() => els.dropzone.scrollLeft);
+  await move(center(nav, 0.72));
+  await page.mouse.up();
+  assert.notEqual(await page.evaluate(() => els.dropzone.scrollLeft), scroll, 'Dragging the overview still pans the photo');
+  await settled(page);
+  await page.locator('#grade-mode-local').click();
+  for (const tool of ['hue_range', 'luminance_range']) {
+    await page.locator(`[data-local-tool="${tool}"]`).click();
+    await page.waitForFunction(tool => selectedMaskLeaf()?.type === tool && localGizmoVisible(selectedLocal()), tool);
+    const point = await photoPoint();
+    assert.match(await cursorAt(point), pipette, `${tool} shows its picker on the regional photo`);
+    await move(point);
+    await page.mouse.down();
+    assert.equal(await page.evaluate(() => state.localPointerGesture?.type), 'luminance_sample');
+    await move({ x: point.x + 80, y: point.y });
+    assert.ok(await page.evaluate(() => state.localPointerGesture?.points.length > 1));
+    await page.mouse.up();
+    await page.waitForFunction(() => !state.localPointerGesture);
+    await settled(page);
+  }
+  return { globalModes: 3, localModes: 2, navigatorCursors: 2, navigatorDrags: 2 };
+}
+
 (async () => {
   const relative = path.relative(photoFolder, input);
   assert.ok(!relative.startsWith('..') && !path.isAbsolute(relative), 'Use only a shared test photo, never an original');
@@ -154,6 +313,10 @@ async function drag(page, seconds = 3) {
     await settled(page, 180000);
     await page.waitForTimeout(3000);
     report.source = await page.evaluate(() => state.session.source && { width: state.session.source.width, height: state.session.source.height });
+    report.gpuBudgetBytes = await page.evaluate(() => state.gpuPreview.memoryBudgetBytes());
+    if (process.platform === 'darwin' && process.arch === 'arm64') {
+      assert.ok(report.gpuBudgetBytes <= 2 * 1024 ** 3, `Mac GPU budget exceeds 2 GiB: ${report.gpuBudgetBytes} bytes`);
+    }
     const row = async (action, value) => {
       const entry = { action, ...value, memory: await memory(page) };
       report.rows.push(entry);
@@ -181,6 +344,8 @@ async function drag(page, seconds = 3) {
     }
     for (const zoom of zooms) await row(`step ${zoom}`, await zoomTo(page, zoom));
     await row('last drag', await drag(page));
+    await row('Film edit then wheel to Fit', await filmZoomOut(page));
+    await row('zoomed photo picker and Navigator', await zoomedPicker(page));
     report.memory = await page.evaluate(() => heavyMemory);
     console.log(JSON.stringify({ appMemory: report.memory }));
     if (process.platform === 'darwin' && process.arch === 'arm64') {

@@ -164,7 +164,7 @@ function grade({ tiled = true, cpu = false, faster = false, blockDrag = false, c
     "gpuScopeEligible", "liveScopeVisible", "liveTiledScopeSlot", "liveTiledScopePacing", "scopeFrameTimes", "refreshScopesAfterPresentation", "cancelCpuScopeRequests",
     "scopePresentationIdentity", "scopePresentationMatches", "scopeWaitingForWholePicture", "wholeScopePresentation",
     "gradeSourceIdentity", "microGrainPreviewKey",
-    "clearZoomScopeRefresh", "debouncePreview", "scheduleZoomRefinement", "scheduleZoomScopeRefresh", "refineZoomView",
+    "clearZoomScopeRefresh", "debouncePreview", "CONTINUOUS_ZOOM_SETTLE_MS", "scheduleZoomRefinement", "scheduleZoomScopeRefresh", "refineZoomView",
     "scheduleLocalPreview", "commitSelectedLocal"), c);
   Object.assign(state.acceptedPresentation, c.scopePresentationIdentity("hdr"));
   if (denoiseMethod) state.gpuPreview = grainRenderer(c, denoiseMethod, target);

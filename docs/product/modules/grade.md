@@ -709,6 +709,10 @@ Escape cancels sampling and hides its gizmo; Show gizmo arms it again. Mode,
 session, lane and workflow changes clear the relevant picker. There is no
 white-balance eyedropper in the current app.
 
+December 2: the pipette stays visible over the photo at magnified zoom,
+including regional Clean Grain and Micro Grain previews. The surrounding
+mat and Navigator keep their own cursors and interactions.
+
 ## November 16: Start HDR from SDR (N5 / X2) not enabled
 
 An unexposed research fitter copies known SDR creative settings into ordinary

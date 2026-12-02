@@ -113,6 +113,10 @@ function mountPartialPicture(readyBase = false) {
         Math.max(0, (600 - height) / 2) - els.dropzone.scrollTop, width, height);
     },
   });
+  canvas.getBoundingClientRect = () => {
+    const width = Number.parseFloat(canvas.style.width), height = Number.parseFloat(canvas.style.height);
+    return box((800 - width) / 2, (600 - height) / 2, width, height);
+  };
   Object.assign(els.previewDenoiseDetail, { width: region.width, height: region.height, hidden: false });
   const noop = () => {};
   Object.assign(c, {
@@ -213,6 +217,66 @@ test("custom zoom-out coalesces steps and keeps the old layout until there is a 
   assert.equal(state.zoomPercent, 50);
   assert.equal(els.previewDenoiseDetail.hidden, true);
 });
+
+test("zoom-out above Fit only waits once the current patch cannot cover the next view", async () => {
+  const { c, els, state, canvas, region, retry } = mountPartialPicture(true);
+  Object.assign(region, { gradeKey: "current", x: 375, y: 210, width: 650, height: 480 });
+  c.scheduleZoomRefinement = () => {};
+  assert.equal(c.sharpPatchCoversViewport(region), true);
+  c.setCustomZoom(145);
+  assert.equal(state.zoomPercent, 145, "a small covered adjustment still moves immediately");
+  assert.equal(c.pendingCustomZoom(), null);
+  const before = [canvas.parentElement.style.width, els.dropzone.scrollLeft, els.dropzone.scrollTop];
+  c.setCustomZoom(90);
+  assert.ok(90 > state.fitZoomPercent);
+  assert.equal(c.pendingCustomZoom()?.intent.percent, 90);
+  assert.equal(state.zoomPercent, 145);
+  assert.deepEqual([canvas.parentElement.style.width, els.dropzone.scrollLeft, els.dropzone.scrollTop], before);
+  assert.equal(els.previewDenoiseDetail.hidden, false);
+  assert.equal(canvas.hdrWholeFrame.key, "previous-grade");
+  c.denoiseUnderlayerEdge = () => 1500;
+  c.drawResidentGradeUnderlayer = async () => { canvas.hdrWholeFrame.key = "current"; return true; };
+  await retry().fn();
+  assert.equal(state.zoomPercent, 90);
+  assert.equal(els.previewDenoiseDetail.hidden, true, "the current whole picture is now safe to uncover");
+});
+
+for (const explicit of [false, true]) {
+  test(`wheel momentum stops at Fit during a hold${explicit ? ", but an explicit smaller zoom wins" : " and after it finishes"}`, async () => {
+    const { c, state, canvas, retry } = mountPartialPicture(true);
+    const fit = state.fitZoomPercent;
+    let now = 1000;
+    c.performance.now = () => now;
+    c.WheelEvent = { DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 };
+    c.requestAnimationFrame = fn => fn();
+    c.scheduleZoomRefinement = () => {};
+    const roll = deltaY => c.handleViewerWheel({ clientX: 400, clientY: 300, deltaY, deltaMode: 0, preventDefault() {} });
+    roll(550);
+    const timer = retry();
+    assert.equal(c.pendingCustomZoom()?.intent.mode, "fit");
+    assert.equal(state.zoomPercent, 150);
+    let publish;
+    c.denoiseUnderlayerEdge = () => 1500;
+    c.drawResidentGradeUnderlayer = () => new Promise(resolve => { publish = resolve; });
+    const draw = timer.fn();
+    for (let i = 0; i < 10; i++) { now += 50; roll(60); }
+    now += 250;
+    roll(60);
+    assert.equal(c.pendingCustomZoom()?.intent.mode, "fit");
+    if (explicit) { c.setCustomZoom(40); now += 50; roll(60); }
+    canvas.hdrWholeFrame.key = "current";
+    publish(true);
+    await draw;
+    assert.equal(state.zoomPercent, explicit ? 40 : fit);
+    assert.equal(state.zoomMode, explicit ? "custom" : "fit");
+    now += 50;
+    roll(60);
+    assert.equal(state.zoomPercent, explicit ? 40 : fit, "late momentum does not move the newly revealed picture");
+    now += 250;
+    roll(60);
+    assert.ok(state.zoomPercent < (explicit ? 40 : fit), "a new wheel gesture is allowed to zoom out");
+  });
+}
 
 function mountPanViewer() {
   const viewer = mountPartialPicture(true);
@@ -471,8 +535,8 @@ test("Fit rebuild cannot swallow a new 100% click, zoom drag, or uncovered navig
   await new Promise(resolve => setImmediate(resolve));
   assert.ok(finishFit);
   c.setZoomMode("actual");
-  assert.equal(state.zoomPercent, 100);
-  assert.equal(c.pendingCustomZoom(), null);
+  assert.equal(state.zoomPercent, 150, "the mounted patch cannot cover 100% with the old base");
+  assert.equal(c.pendingCustomZoom()?.intent.percent, 100, "the explicit click replaces Fit");
   c.requestAnimationFrame = fn => fn();
   c.queueContinuousZoom(180);
   assert.equal(state.zoomPercent, 180);
@@ -486,7 +550,7 @@ test("Fit rebuild cannot swallow a new 100% click, zoom drag, or uncovered navig
   c.noteViewerPan();
   assert.equal(els.dropzone.scrollLeft, 1300, "a pan onto the previous edit moves immediately");
   assert.equal(c.pendingCustomZoom(), null);
-  assert.equal(requested.length, 3, "an uncovered pan needs an owner even if the tile scheduler declines");
+  assert.equal(requested.length, 2, "an uncovered pan needs an owner even if the tile scheduler declines");
   els.dropzone.scrollLeft = 1100;
   c.noteViewerPan();
   assert.equal(els.dropzone.scrollLeft, 1100, "a second pan also moves immediately");

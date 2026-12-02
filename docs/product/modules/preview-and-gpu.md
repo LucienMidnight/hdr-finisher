@@ -8,6 +8,15 @@
   scopes UI; backend `render_cache.py`, `cpu_strips.py`, `preview.py`,
   `scopes.py`, `overlay.py`, `peak_*.py`.
 
+## December 2, 2026 — Zooming out after a Grade edit
+
+Zoom moves immediately while the sharp picture still covers the next view.
+If the next scale would uncover a whole picture from an older grade, the
+viewer keeps the current view until the matching whole picture is ready.
+This also applies above Fit. An outward wheel burst that reaches Fit during
+that wait stops there. A fresh gesture or an explicit zoom can go smaller.
+Panning still moves immediately and can supersede a waiting zoom.
+
 ## December 2, 2026 — Phase 4 split-resolution Clean Grain
 
 Grade and trial GPU delivery share one native reconstruction, with two fine

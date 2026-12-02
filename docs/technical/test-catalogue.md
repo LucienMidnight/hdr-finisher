@@ -71,7 +71,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/fit-filtering-compare.test.js | Fit-filtering screenshot metrics, crop extraction and Lanczos resampling | 14 | unknown | 0.0032 |  |
 | tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.0938 | unknown |  |
 | tests/geometry-math.test.js | neutral geometry is decided from geometry alone | 9 | 0.0447 | unknown |  |
-| tests/geometry-preview-recovery.test.js | capacity recovery requests the bounded route at the same reduced edge | 23 | 1.0211 | unknown |  |
+| tests/geometry-preview-recovery.test.js | capacity recovery requests the bounded route at the same reduced edge | 26 | 1.0211 | unknown |  |
 | tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 3 | 0.227 | unknown |  |
 | tests/gpu-allocator.test.js | the least recently used registered entry is evicted first | 8 | 0.008 | unknown |  |
 | tests/gpu-brush-mask.test.js | qualified brush bitmap reuses cache without a CPU mask request | 7 | 0.2529 | unknown |  |
@@ -1042,6 +1042,15 @@ film look interaction. Launches the native Electron shell with a disposable prof
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/performance/grade-heavy-zoom.js`
+
+Heavy grade (Clean Grain, Film, Mist, Grain, Detail) zooms, drags and pans on a real RAW. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/DSC00264.ARW; DSC00264.ARW.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
 
 ### film / diagnostic
 
@@ -3729,7 +3738,7 @@ Phase 1.5 -- Section 5.8 failure policy: a recoverable failure must not. Runs as
 
 #### `tests/performance/grade-heavy-zoom.js`
 
-Heavy grade (Clean Grain, Film, Mist, Grain, Detail) zooms, drags and pans on a real RAW, judged by the picture visible on each frame: sharp times, pictures per second, stale, lone-patch and blank frames, and the memory behind them. A stale zoom, lone patch, blank frame or view that never settles fails. The Mac app footprint must stay within 4.0 GB; timings are recorded for the same machine's before and after.
+Heavy grade (Clean Grain, Film, Mist, Grain, Detail) zooms, drags and pans on a real RAW. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4850,6 +4859,15 @@ Actual GPU grading versus export, including signed near-black RAW pixels. Runs a
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/performance/grade-heavy-zoom.js`
+
+Heavy grade (Clean Grain, Film, Mist, Grain, Detail) zooms, drags and pans on a real RAW. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/DSC00264.ARW; DSC00264.ARW.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
 
 #### `tests/performance/phase4-regression-browser.js`
 

@@ -1,3 +1,22 @@
+## December 2, 2026 — Grade zoom and colour picking regression (MacBook Neo)
+
+MacBook Neo A18 Pro, 8 GiB, 1408 × 794 points at 2× DPR. Each Electron
+check ran alone under the GPU lock with the unchanged 2 GiB GPU budget and
+4.0 GB whole-app ceiling. The Grade checks used the restored full-frame
+Clean Grain calibration. Code is the commit containing this note, based on
+`5fc182e7`.
+
+| Action | Observed | Conditions |
+| --- | --- | --- |
+| Heavy Grade zoom and drag | 0 stale, 0 blank, 0 lone-patch frames. Peak physical footprint 3,643,666,408 bytes. | `DSC00264.ARW`. First sharp frames at 30/45/60/80/100% took 235/307/191/2,204/198 ms. The corresponding returns to Fit took 19/30/40/15/41 ms. |
+| Wheel down to Fit after a magnified Film edit | 21 frames at 150%, then 3 at 10.7681% Fit. 0 stale, 0 blank, 0 lone-patch frames and no change in scale after reaching Fit. | Same RAW and grade, with the idle refresh disabled and the requested whole-picture draw delayed by the test. Proxy edge changed from 7,968 px to 858 px. |
+| Film spatial parity | 0 differing bytes across 9,721,564 pixels per tier on two fresh reruns. Peaks 3,330,993,552 and 3,292,638,152 bytes. | Same RAW, opposite corners at 74% and 100%, live/settled/refinement. The first run differed by 211,251 bytes per tier at 74% bottom-right. An original-frontend comparison and both reruns were exact with no change to the guard. |
+| Plain Library viewport quick check | 9/9 photos drawn, first at 0.4 s, no errors. Peak physical footprint 2,961,748,040 bytes. | `track1-library`, frozen mixed fixture, no concurrent CPU audits. 93.307 s including launch, longest drawing gap 67 ms. |
+
+The same heavy Grade check used the eyedropper at Fit and regional zoom,
+checked three Global HSL modes and both Local range tools, and verified
+both Navigator cursors and drag actions.
+
 ## December 2, 2026 — Phase 4 split-resolution Clean Grain (MacBook Neo)
 
 The sampled calibration was rejected because it left only 31% of the

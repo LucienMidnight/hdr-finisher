@@ -690,7 +690,18 @@ html.desktop-shell .window-menu-popover button[role="menuitemradio"][aria-checke
 }
 
 /* Only the photo and its sampling overlay carry the tool cursor. */
-:root .photo-pick-armed :is(img, canvas, .local-mask-overlay) { cursor: var(--photo-pick-cursor) !important; }
+:root .photo-pick-armed :is(img, canvas, .local-mask-overlay, #preview-canvas-frame[data-region]) {
+  cursor: var(--photo-pick-cursor) !important;
+}
+
+/* Regional canvases remain pointer-transparent. Only the armed tool makes
+   the photo-sized frame a hit target, below interactive mask overlays. */
+.photo-pick-armed #preview-canvas-frame[data-region]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
 
 /* Chromium's customizable selects retain the native form, accessibility and
    keyboard model, while the popup is rendered in the top layer in every window. */
