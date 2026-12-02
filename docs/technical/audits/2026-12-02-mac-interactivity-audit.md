@@ -732,3 +732,48 @@ candidate replay was **2.853 GB**.
 The full fast reruns finished with 1,800 Node passes and one skip, and
 5,366 Python passes, 126 skips and one non-strict unexpected pass. The
 generated catalogue matches the updated test inventory.
+
+## Phase 3 — Multiscale Detail
+
+Texture moves to a frame-aligned half/quarter pyramid for both Global and
+Local Detail. Magnified Grade can build a whole-frame Tier F Clarity map
+instead of redoing wide Local Clarity inside every tile. Full delivery
+derives its maps from the native grade. The shipping Sharpen kernel and
+fence stay in place. Cropped and uncropped Grade share the float32
+Sharpen input, and bounded Texture writes only the sampled pyramid cells.
+
+The [paired 124.1% replay](../performance-table.md#december-2-2026--phase-3-multiscale-detail-macbook-neo)
+uses 15 native cores on the same MacBook Neo and includes the built-in
+Portra 400 Natural preset. The 2 GiB GPU budget and 4.0 GB app memory
+ceiling are unchanged.
+
+Full-size Ultra HDR JPEG on `IMG_0114.CR2` with Global and Local Detail
+passed the existing finished-pixel gates. HDR ΔE ITP mean / p99.9 was
+0.0870 / 0.2180 and SDR ΔE 2000 was 0.0143 / 0.0547. Finished GPU and
+forced-CPU HDR both reached exactly 1000 nits, and both decoded files
+peaked at 996.534 nits. Proof matched Export byte for byte on each route,
+and the active Detail case peaked at **3.833 GB**. The neutral comparison
+also passed the image checks, but its GPU Proof reached **4.337 GB**,
+reproducing the separate, pre-existing delivery-memory overage in Phase 2.
+That neutral route remains unqualified at 4.0 GB.
+
+The Film + HSL + Global and Local Detail check compared 9,721,564 RGBA16F
+pixels per tier at 74% and 100%, on opposite frame edges. The live, settled
+and refinement draws each matched the uncropped route exactly. Peak
+whole-app footprint was **3.261 GB**. The heavy-zoom driver recorded zero
+blank, stale or lone-patch frames and peaked at **3.505 GB**. Clarity's
+CPU/GPU check peaked at **1.194 GB**, with a worst added mean of 0.017
+eight-bit levels and p99.9 of 1. The tiled Detail check passed the
+existing seam limit at 255, 256 and 512 px and peaked at **1.587 GB**.
+The isolated Detail reference exercised all 84 Global and Local HDR/SDR
+control cases on the production packer without changing its limits. The
+largest p99 luminance error was 0.140%, and the largest individual error
+was 0.242%.
+
+The full Node suite passed 1,802 tests with one skip. The Python suite
+passed 5,368 with 126 skips and one non-strict unexpected pass. The
+generated catalogue matches the updated fast-test inventory.
+
+An additional native Clean Grain replay matched all 1,145,952 visible
+half-float pixels with the 15 cores drawn one at a time and in six
+batches. The comparison peaked at **3.256 GB**.

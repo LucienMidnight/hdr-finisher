@@ -7,6 +7,23 @@ the implementation. Proposal decision 9 still needs Steve's list of remaining
 Retouch changes and an example photo/grade that reproduces the Match fault.
 Those are separate from the Retouch and Match fixes already documented below.
 
+## December 2: Phase 3 multiscale Detail
+
+Global and Local Texture use the same half-scale fine band and quarter-scale
+coarse band on CPU and GPU. The existing edge protection still limits halos.
+Clarity at wider radii can use a single whole-frame map per stage in magnified
+Grade, so a large-radius Local does not have to rebuild the same neighbourhood
+for every tile. Narrow radii and a missing Fit source keep the native map route.
+In delivery, the maps come from the exact graded source, not the reduced editing
+picture. Local Clarity reads its own unmasked candidate after preceding locals
+and is mixed through its mask afterward.
+
+The controls, processing order and shipping Sharpen filter, threshold and halo
+fence are unchanged. Existing grades with nonzero Texture or Clarity can look
+slightly different. This is a research-branch implementation, with visual
+acceptance on Steve's photos still open.
+[Checks and measurements](../../technical/audits/2026-12-02-mac-interactivity-audit.md#phase-3--multiscale-detail).
+
 ## December 2: Multiscale HSL candidate
 
 The research branch uses the same selection maths for Global HSL and Local
@@ -2802,8 +2819,9 @@ and lens corrections, Denoise, Black & White, SDR Match, group presets
 - **Match entire HDR grade fault** reported October 11: a match reported
   success with wrong colours, and later the automatic match failed. Not
   investigated; Steve's photos and message are not recorded yet.
-- **Local Clarity** (brush or mask) still adds a per-tile reach and costs
-  more GPU work than global Clarity (CLARITY-01).
+- **Local Clarity** (brush or mask) uses a wider per-tile reach on the native
+  fallback route. Phase 3 uses a shared whole-frame map for eligible radii
+  and keeps the narrow-radius fallback (CLARITY-01).
 - **HDR Lift/Gamma/Gain** is still shown (deprecation pending).
 - **Local-grade transfer between lanes** (copy a local grade or mask from
   HDR to SDR). Not started.

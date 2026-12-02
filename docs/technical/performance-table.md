@@ -1,3 +1,52 @@
+## December 2, 2026 — Phase 3 multiscale Detail (MacBook Neo)
+
+Paired `20d6df67` → Phase 3 on the same Apple A18 Pro MacBook Neo (8 GiB),
+fresh profiles and the shared GPU lock at 1408 × 794 points and 2× DPR.
+One 3.15 s Exposure drag per row on `DSC05622.ARW` (7968 × 5320),
+at 124.1% with the same 1656 × 692 native viewport and fifteen 512 px
+cores. Lens correction and Peak Fit were off. Detail used Texture +40,
+Clarity +42 at 0.75%, and Sharpen 80 at 0.8 px and Threshold 10. Ordinary
+HSL used 12 px Feather and zero Shift. Stress adds 48 px Feather, 4 px
+Shift and a Local Clarity +42 gradient at 1.2%. Clean Grain was warm
+(0.7 Amount, Small, splotch and fringe cleanup, Evenness 0.65). Film was
+off except for the unchanged built-in Portra 400 Natural recipe.
+
+Intervals are between completed live GPU draws. Release-to-exact is
+measured from pointer-up. Processed MP counts haloed tile rectangles
+(including both halves of split Film), excluding selection and Clarity
+prepasses. The 250 ms RAM samples cover the whole app process tree,
+including the backend and GPU process. One replay each does not establish
+a timing range.
+
+| Exposure drag | Median interval (ms) | Worst interval (ms) | Release to exact (ms) | Processed MP | Peak RAM (GB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Detail, no Grain | 54.3 → 46.4 | 79.3 → 100.3 | 47.1 → 1.9 | 5.14 → 5.60 | 1.786 → 2.405 |
+| HSL + Detail, no Grain | 93.9 → 64.2 | 116.2 → 115.4 | 61.3 → 2.5 | 6.49 → 6.94 | 2.261 → 2.596 |
+| Wide HSL + Detail + Local Clarity, no Grain | 530.1 → 117.8 | 558.4 → 139.7 | 582.9 → 80.9 | 47.21 → 11.29 | 3.019 → 2.815 |
+| Sharpen only, no Grain | 34.6 → 39.0 | 63.1 → 79.1 | 8.6 → 14.0 | 4.03 → 3.99 | 2.764 → 2.848 |
+| Detail, warm Clean Grain | 59.3 → 48.5 | 92.5 → 74.0 | 59.0 → 29.7 | 5.14 → 5.55 | 2.498 → 2.472 |
+| HSL + Detail, warm Clean Grain | 96.1 → 68.2 | 107.4 → 88.9 | 81.8 → 23.5 | 6.58 → 6.97 | 2.527 → 2.565 |
+| Wide HSL + Detail + Local Clarity, warm Clean Grain | 520.8 → 127.3 | 524.7 → 201.8 | 587.5 → 113.6 | 47.31 → 11.33 | 2.948 → 2.578 |
+| Sharpen only, warm Clean Grain | 36.8 → 37.5 | 82.9 → 103.9 | 1.8 → 27.5 | 4.05 → 4.01 | 2.767 → 2.503 |
+| HSL + Detail + Portra 400 Natural, warm Clean Grain | 190.5 → 132.8 | 200.5 → 169.4 | 253.2 → 128.9 | 13.25 → 14.18 | 2.904 → 2.786 |
+
+Across the complete replays, peak whole-app footprint was **3.019 →
+2.848 GB**. Ordinary warm HSL + Detail took **68.2 ms** between
+completed pictures in this pair. Three additional warm replays measured
+69.4, 70.4 and 71.25 ms; the final build did not meet the 65 ms target.
+Their whole-app test run peaked at 2.994 GB. The wide stress case removed about three quarters of haloed work by using one whole-frame
+Local Clarity map per draw. With Portra, processed tile area increased
+even though cadence and release time improved. Sharpen-only cadence
+stayed close to baseline, with some worse intervals or release times.
+The GPU budget remained 2 GiB.
+
+Full-size Ultra HDR JPEG on the same MacBook Neo with `IMG_0114.CR2`
+took 7.774 / 11.731 s for neutral GPU / CPU export and 12.371 / 25.353 s
+with Global and Local Detail active. Each Proof matched its Export.
+Active Detail peaked at **3.833 GB** across delivery. The pre-existing
+neutral GPU Proof overage reproduced at **4.337 GB**.
+[Finished colour and ceiling results](audits/2026-12-02-mac-interactivity-audit.md#phase-3--multiscale-detail).
+
 ## December 2, 2026 — Phase 2 multiscale HSL candidate (MacBook Neo)
 
 Paired `be91ea5f` → Phase 2 working tree on Apple A18 Pro, 8 GiB, locked

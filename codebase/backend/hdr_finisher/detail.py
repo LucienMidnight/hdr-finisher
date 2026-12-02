@@ -46,9 +46,19 @@ def apply_detail(
     if detail_is_neutral(detail):
         return image
     log_luma = _detail_log_luma(image, kind)
-    return _finish_detail(image, log_luma, detail, math.hypot(*image.shape[:2]), source_pixel_scale,
-                          lambda name, radius: clarity_base(log_luma, radius) if name == "clarity"
-                          else _gaussian_blur(log_luma, radius))
+    diagonal = math.hypot(*image.shape[:2])
+    texture = _texture_pyramid(log_luma, diagonal) if detail.texture_amount else {}
+    sharp_sigma = max(.3, float(detail.sharpen_radius_px) * max(.05, float(source_pixel_scale)))
+    sharpen = _gaussian_blur(log_luma, sharp_sigma) if detail.sharpen_amount else None
+    plan = clarity_map_plan(diagonal * detail.clarity_radius_percent / 100.0) if detail.clarity_amount else None
+    clarity = _clarity_field(log_luma, plan) if plan else None
+
+    result = np.empty_like(image, dtype=np.float32)
+    for top in range(0, len(image), 128):
+        bottom = min(len(image), top + 128)
+        result[top:bottom] = _detail_band(image, log_luma, detail, diagonal, source_pixel_scale,
+                                          texture, sharpen, clarity, plan, top, bottom)
+    return result
 
 
 def _detail_log_luma(image, kind):
@@ -142,17 +152,10 @@ def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale
         def plane(name):
             return DeliveryFrame(Path(directory) / name, shape)
 
-        bases = {}
-        if detail.texture_amount:
-            bases["fine"] = max(.35, diagonal * .0003)
-            bases["coarse"] = max(.70, diagonal * .0012)
-        if detail.sharpen_amount:
-            bases["sharpen"] = max(.3, float(detail.sharpen_radius_px) * max(.05, float(source_pixel_scale)))
+        sharpen_sigma = max(.3, float(detail.sharpen_radius_px) * max(.05, float(source_pixel_scale)))
         clarity_plan = clarity_map_plan(diagonal * float(detail.clarity_radius_percent) / 100.0) if detail.clarity_amount else None
-        total_steps = (
-            2
-            + sum(6 for sigma in bases.values() if sigma >= .35)
-            + (0 if clarity_plan is None else (2 if clarity_plan["scale"] == 1 else 1))
+        total_steps = 2 + (6 if detail.sharpen_amount and sharpen_sigma >= .35 else 0) + (
+            0 if clarity_plan is None else 2 if clarity_plan["scale"] == 1 else 1
         )
         completed_steps = 0
 
@@ -170,13 +173,10 @@ def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale
         completed_steps += 1
         log_luma = stack.enter_context(log_frame.map("r"))
         scratch = plane("scratch")
-        blurred = {}
-        for name, sigma in bases.items():
-            if sigma < .35:
-                blurred[name] = log_luma
-                continue
-            radius = _gaussian_box_radius(sigma)
-            base = plane(name)
+        sharpen = log_luma
+        if detail.sharpen_amount and sharpen_sigma >= .35:
+            radius = _gaussian_box_radius(sharpen_sigma)
+            base = plane("sharpen")
             previous = log_frame
             for _ in range(3):
                 transform_lines(previous, scratch, 1, lambda part: _box_blur_axis(part, radius, 1), progress=report_step)
@@ -184,12 +184,13 @@ def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale
                 transform_lines(scratch, base, 0, lambda part: _box_blur_axis(part, radius, 0), progress=report_step)
                 completed_steps += 1
                 previous = base
-            blurred[name] = stack.enter_context(base.map("r"))
+            sharpen = stack.enter_context(base.map("r"))
+
+        texture = _texture_pyramid(log_luma, diagonal) if detail.texture_amount else {}
 
         clarity = None
         if clarity_plan is not None:
             scale = clarity_plan["scale"]
-            base_scale = min(scale, clarity_base_scale(height, width))
             kernel = _clarity_kernel(clarity_plan["dense_sigma"], clarity_plan["taps"])
             if scale == 1:
                 base = plane("clarity")
@@ -197,44 +198,52 @@ def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale
                 completed_steps += 1
                 transform_lines(scratch, base, 0, lambda part: _dense_blur_axis(part, kernel, 0), progress=report_step)
                 completed_steps += 1
-                blurred["clarity"] = stack.enter_context(base.map("r"))
+                clarity = stack.enter_context(base.map("r"))
             else:
-                coarse = np.empty((-(-height // base_scale), -(-width // base_scale)), dtype=np.float32)
-                aligned_rows = max(base_scale, rows // base_scale * base_scale)
-                for top in range(0, height, aligned_rows):
-                    bottom = min(height, top + aligned_rows)
-                    coarse[top // base_scale:-(-bottom // base_scale)] = _block_mean(log_luma[top:bottom], base_scale)
-                    report_step(bottom)
+                clarity = _clarity_field(log_luma, clarity_plan, report_step)
                 completed_steps += 1
-                coarse = _block_mean(coarse, scale // base_scale)
-                clarity = _dense_blur_axis(_dense_blur_axis(coarse, kernel, 1), kernel, 0)
 
-        halo = max(1 if detail.sharpen_amount else 0,
-                   int(round(2 * bases.get("coarse", 0))))
         source = stack.enter_context(src_frame.map("r"))
 
         def bands():
             for top in range(0, height, rows):
                 bottom = min(height, top + rows)
-                halo_top, halo_end = max(0, top - halo), min(height, bottom + halo)
-                region = slice(halo_top, halo_end)
-
-                def read_base(name, radius):
-                    if name == "clarity" and clarity is not None:
-                        first = max(0, halo_top // scale - 2)
-                        last = min(len(clarity), -(-halo_end // scale) + 3)
-                        horizontal = _bspline_upsample_axis(clarity[first:last], scale, width, 1)
-                        return _bspline_upsample_axis(horizontal, scale, halo_end - halo_top, 0,
-                                                     start=halo_top - first * scale)
-                    return blurred[name][region]
-
-                result = _finish_detail(source[region], log_luma[region], detail, diagonal, source_pixel_scale, read_base)
-                interior = result[top - halo_top:bottom - halo_top]
+                interior = _detail_band(source, log_luma, detail, diagonal, source_pixel_scale,
+                                        texture, sharpen, clarity, clarity_plan, top, bottom)
                 yield interior if finish_band is None else finish_band(interior, top)
                 report_step(bottom)
 
         dst_frame.write(bands())
     return dst_frame
+
+
+def _detail_band(source, log_luma, detail, diagonal, source_pixel_scale,
+                 texture, sharpen, clarity, clarity_plan, top, bottom):
+    # The full-frame compact planes are already filtered. A strip only
+    # overlaps its neighbours for the Texture gate and Sharpen extrema.
+    height, width = log_luma.shape
+    coarse_sigma = max(.70, diagonal * .0012)
+    halo = max(int(bool(detail.sharpen_amount)), _texture_gate_reach(coarse_sigma) if texture else 0)
+    halo_top, halo_end = max(0, top - halo), min(height, bottom + halo)
+    region = slice(halo_top, halo_end)
+
+    def read_base(name, radius):
+        if name == "sharpen":
+            return sharpen[region]
+        if name != "clarity":
+            level, step = texture[name]
+            return _sample_texture(level, step, (halo_end - halo_top, width), top=halo_top)
+        scale = clarity_plan["scale"]
+        if scale == 1:
+            return clarity[region]
+        first = max(0, halo_top // scale - 2)
+        last = min(len(clarity), -(-halo_end // scale) + 3)
+        horizontal = _bspline_upsample_axis(clarity[first:last], scale, width, 1)
+        return _bspline_upsample_axis(horizontal, scale, halo_end - halo_top, 0,
+                                     start=halo_top - first * scale)
+
+    result = _finish_detail(source[region], log_luma[region], detail, diagonal, source_pixel_scale, read_base)
+    return result[top - halo_top:bottom - halo_top]
 
 
 # Clarity's base is built on a brightness pyramid: box-average the log
@@ -255,6 +264,7 @@ CLARITY_RADIUS_MIN_PERCENT = 0.2
 def clarity_map_plan(sigma: float) -> dict:
     target = max(0.5, float(sigma))
     level = 0 if target < 2.0 * CLARITY_MAP_MIN_TEXELS else int(math.floor(math.log2(target / CLARITY_MAP_MIN_TEXELS)))
+    level = min(5, level)  # Tier F starts at 1/8 and never blurs below 1/32.
     scale = 2 ** level
     inherent = 0.0 if level == 0 else (1.0 - 4.0 ** -level) / 12.0 + 1.0 / 3.0
     dense_sigma = math.sqrt(max((target / scale) ** 2 - inherent, 0.0))
@@ -263,23 +273,80 @@ def clarity_map_plan(sigma: float) -> dict:
     return {"sigma": target, "level": level, "scale": scale, "dense_sigma": dense_sigma, "taps": taps, "reach": reach}
 
 
-def clarity_base_scale(height: int, width: int) -> int:
-    diagonal = math.hypot(height, width)
-    return clarity_map_plan(max(0.5, diagonal * CLARITY_RADIUS_MIN_PERCENT / 100.0))["scale"]
+def _pool_rows(values, scale, progress=None):
+    """Pool frame-aligned cells with at most 128 native rows of scratch."""
+    if scale == 1:
+        return values
+    height, width = values.shape
+    result = np.empty((-(-height // scale), -(-width // scale)), np.float32)
+    for top in range(0, height, 128):
+        bottom = min(height, top + 128)
+        result[top // scale:-(-bottom // scale)] = _block_mean(values[top:bottom], scale)
+        if progress is not None:
+            progress(bottom)
+    return result
+
+
+def _clarity_field(log_luma, plan, progress=None):
+    scale = plan["scale"]
+    base_scale = min(8, scale)
+    values = _pool_rows(log_luma, base_scale, progress)
+    values = _block_mean(values, scale // base_scale)
+    kernel = _clarity_kernel(plan["dense_sigma"], plan["taps"])
+    return _dense_blur_axis(_dense_blur_axis(values, kernel, 1), kernel, 0)
 
 
 def clarity_base(log_luma: np.ndarray, sigma: float) -> np.ndarray:
     plan = clarity_map_plan(sigma)
     scale = plan["scale"]
     height, width = log_luma.shape
-    base_scale = min(scale, clarity_base_scale(height, width))
-    values = _block_mean(log_luma.astype(np.float32, copy=False), base_scale)
-    values = _block_mean(values, scale // base_scale)
-    kernel = _clarity_kernel(plan["dense_sigma"], plan["taps"])
-    values = _dense_blur_axis(_dense_blur_axis(values, kernel, 1), kernel, 0)
+    field = _clarity_field(log_luma.astype(np.float32, copy=False), plan)
     if scale == 1:
-        return values
-    return _bspline_upsample_axis(_bspline_upsample_axis(values, scale, width, 1), scale, height, 0)
+        return field
+    return _bspline_upsample_axis(_bspline_upsample_axis(field, scale, width, 1), scale, height, 0)
+
+
+def _texture_pyramid(log_luma, diagonal):
+    half = _pool_rows(log_luma, 2)
+    quarter = _pool_rows(half, 2)
+    return {
+        "fine": (_texture_blur(half, max(.35, diagonal * .0003), 2), 2),
+        "coarse": (_texture_blur(quarter, max(.70, diagonal * .0012), 4), 4),
+    }
+
+
+def _texture_blur(values, sigma, scale):
+    import cv2
+
+    radius = _gaussian_box_radius(sigma)
+    # Match the variance of the three shipping boxes, after deducting the
+    # blur already supplied by cell pooling and bilinear reconstruction.
+    dense = math.sqrt(max(.01, radius * (radius + 1) - (scale * scale - 1) / 12 - scale * scale / 6)) / scale
+    offsets = np.arange(-math.ceil(4 * dense), math.ceil(4 * dense) + 1, dtype=np.float64)
+    weights = np.exp(-.5 * (offsets / dense) ** 2)
+    weights = (weights / weights.sum()).astype(np.float32)
+    return cv2.sepFilter2D(values, -1, weights, weights, borderType=cv2.BORDER_REFLECT)
+
+
+def _sample_texture(values, scale, shape, *, top=0, left=0):
+    result = np.zeros(shape, np.float32)
+    axes = [(np.arange(start, start + size, dtype=np.float32) + .5) / scale - .5
+            for start, size in zip((top, left), shape)]
+    lows = [np.floor(axis).astype(np.int32) for axis in axes]
+    y, x = lows
+    fy, fx = [axis - low.astype(np.float32) for axis, low in zip(axes, lows)]
+    for dy in (0, 1):
+        iy = np.clip(y + dy, 0, values.shape[0] - 1)
+        wy = fy if dy else 1 - fy
+        for dx in (0, 1):
+            ix = np.clip(x + dx, 0, values.shape[1] - 1)
+            wx = fx if dx else 1 - fx
+            result += values[iy[:, None], ix[None, :]] * (wy[:, None] * wx[None, :])
+    return result
+
+
+def _texture_gate_reach(coarse_sigma):
+    return max(1, int(math.floor(2 * coarse_sigma + .5)))
 
 
 def _block_mean(values: np.ndarray, block: int) -> np.ndarray:
@@ -354,7 +421,7 @@ def _gaussian_box_radius(sigma):
 def _texture_edge_weight(log_luma: np.ndarray, coarse: np.ndarray, coarse_radius: float) -> np.ndarray:
     guide = np.abs(log_luma - coarse).astype(np.float32)
     shifted = np.empty_like(coarse, dtype=np.float32)
-    requested_reach = max(1, int(round(2.0 * coarse_radius)))
+    requested_reach = _texture_gate_reach(coarse_radius)
 
     for axis in (1, 0):
         reach = min(requested_reach, log_luma.shape[axis] - 1)

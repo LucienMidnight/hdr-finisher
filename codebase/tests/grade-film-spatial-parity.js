@@ -135,7 +135,8 @@ const ready = page => page.waitForFunction(() => {
                 && params[p.HALATION_AMOUNT] > 0 && params[p.FILM_RESOLUTION] < 1
                 && params[p.STRUCTURE_ENABLED] > 0 && params[p.STRUCTURE_SOFTNESS] > 0 && params[p.SCAN_SHARPENING] > 0
                 && HDRGraphScale.hslSelectionReach(params) > 0
-                && options.activeLocals.some(local => HDRGraphScale.localClarityActive(local.hdr_grade)))) {
+                && options.activeLocals.some(({ hdr_grade: grade }) => HDRGraphScale.localClarityActive(grade)
+                  && grade.detail.texture_amount !== 0 && grade.detail.sharpen_amount > 0))) {
               throw Error("The requested spatial, HSL and Local passes were not all enabled");
             }
 

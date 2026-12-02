@@ -90,6 +90,7 @@ print(json.dumps(dict(width=w,height=h,source=encoded(rgba),mask=encoded(mask),c
       device.queue.writeTexture({ texture: source }, packed(decoded(fixtures.source)), { bytesPerRow: width * 8 }, [width, height]);
       device.queue.writeTexture({ texture: maskTexture }, packed(maskFloat), { bytesPerRow: width * 8 }, [width, height]);
       const pipelines = renderer.pipelineFor('rgba16float');
+      const pyramid = renderer.makeDetailPyramid(width, height, false);
       const stride = Math.ceil(width * 8 / 256) * 256;
       const read = device.createBuffer({ size: stride * height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
       const results = [];
@@ -110,8 +111,11 @@ print(json.dumps(dict(width=w,height=h,source=encoded(rgba),mask=encoded(mask),c
             render.setPipeline(pipeline); render.setBindGroup(0, group); render.draw(3); render.end();
           };
           const localRoute = fixture.route === 'local';
-          pass(localRoute ? pipelines.localDetailHorizontal : pipelines.detailHorizontal, a, bind(source, source));
-          pass(localRoute ? pipelines.localDetailVertical : pipelines.detailVertical, b, bind(a, a));
+          renderer.encodePackedDetail(encoder, pipelines, {
+            source: source.createView(), scratch: a.createView(), packed: b.createView(), pyramid,
+            binding: { buffer }, region: { x: 0, y: 0, width, height }, local: localRoute,
+            texture: fixture.detail.texture_amount !== 0, sharpen: fixture.detail.sharpen_amount > 0,
+          });
           let clarity = b;
           if (fixture.detail.clarity_amount) {
             const plan = { scale: values[167], baseScale: values[172],
@@ -144,7 +148,7 @@ print(json.dumps(dict(width=w,height=h,source=encoded(rgba),mask=encoded(mask),c
             pixels: width * height, luminanceP99: errors[Math.floor(errors.length * .99)],
             luminanceMax: errors.at(-1), maxChannelError });
         }
-      } finally { [source, maskTexture, a, b, candidate, mixed, read].forEach(resource => resource.destroy()); }
+      } finally { [source, maskTexture, a, b, candidate, mixed, read, pyramid].forEach(resource => resource.destroy()); }
       const validationError = await device.popErrorScope();
       if (validationError) throw new Error(validationError.message);
       return { adapter: renderer.adapterInfo, scope: 'isolated Detail and local influence, before output colour conversion', results };

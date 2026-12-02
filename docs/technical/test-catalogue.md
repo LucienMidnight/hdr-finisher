@@ -89,12 +89,12 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 3 | 0.0093 | unknown |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 18 | 0.036 | unknown |  |
 | tests/grade-preview-settle.test.js | a zoomed tiled edit settles exactly once after edit sync and requests one scope | 14 | 2.0596 | unknown |  |
-| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 34 | 0.1095 | unknown |  |
+| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 35 | 0.1095 | unknown |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.0636 | unknown |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0106 | unknown |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 33 | 0.7219 | unknown |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0249 | unknown |  |
-| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 31 | 0.0075 | unknown |  |
+| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 32 | 0.0075 | unknown |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0078 | unknown |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.004 | unknown |  |
 | tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 6 | 0.007 | unknown |  |
@@ -247,7 +247,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_rawnind.py | Optional result tests: local verified weights only, no download. | 15 | 0.164 | unknown | Conditional skip: candidate.kind != 'bayer'; Conditional skip: not (MODEL_ROOT / f'model_{request.param}.onnx').is_file(); pytest.skip('Bayer camera-RGB gain only'); pytest.skip('Bayer downstream scene-linear colour tail only'); pytest.skip('Bayer sensor convention only'); pytest.skip('Research-only RawNIND model not installed') |
 | tests/test_denoise_speck_cleanup.py | Result-based research tests; no photographs or network weights needed. | 12 | 1.0249 | unknown |  |
 | tests/test_desktop_security.py | Checks desktop security behavior and regression contracts. | 6 | 0.1755 | unknown |  |
-| tests/test_detail_processing.py | Checks detail processing behavior and regression contracts. | 10 | 4.8365 | unknown |  |
+| tests/test_detail_processing.py | Checks detail processing behavior and regression contracts. | 12 | 4.8365 | unknown |  |
 | tests/test_detail_softness_microcontrast.py | Softness and Microcontrast moved from Film Look to Detail (NEXT-01 #2). | 6 | 0.0249 | unknown |  |
 | tests/test_diagnostics.py | Checks diagnostics behavior and regression contracts. | 2 | 0.0357 | unknown |  |
 | tests/test_dng_color.py | Checks dng color behavior and regression contracts. | 16 | 0.0233 | unknown | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |

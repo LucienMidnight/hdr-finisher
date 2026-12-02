@@ -261,7 +261,8 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
     const sourceBytesPerPixel = options.sourceBytesPerPixel === 16 ? 16 : 8;
     const sourceBytes = pixels * sourceBytesPerPixel;
     const gradingBytes = pixels * 8 * 4;
-    const detailBytes = detailActive ? pixels * 8 * 2 : 0;
+    const detailBytes = (detailActive ? pixels * 8 * 2 : 0)
+      + (options.detailPyramid ? graphScaleContract().detailPyramidBytes(normalizedWidth, normalizedHeight) : 0);
     const spatialGrid = spatialGridScale(normalizedWidth, normalizedHeight);
     const spatialWidth = Math.ceil(normalizedWidth / spatialGrid);
     const spatialHeight = Math.ceil(normalizedHeight / spatialGrid);
@@ -421,10 +422,12 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
       BASE_GRADE_FIELDS.map(index => params.at(index)), sharedHsl, hsl]);
   }
 
-  function globalPackedDetailIdentity(params, baseIdentity, texture = Math.abs(params[GPU_PARAMS.TEXTURE_AMOUNT]) > Math.fround(0.000001)) {
-    // Only the x/y/w radii of detailRadii() are read. Texture's radii come
-    // from the keyed frame dimensions, and Sharpen's from this scaled radius.
-    return `${baseIdentity}|sharpen:${params[GPU_PARAMS.SHARPEN_RADIUS]}|texture:${texture}`;
+  function globalPackedDetailIdentity(params, baseIdentity,
+    texture = Math.abs(params[GPU_PARAMS.TEXTURE_AMOUNT]) > Math.fround(.000001),
+    sharpen = params[GPU_PARAMS.SHARPEN_AMOUNT] > Math.fround(.000001)) {
+    // Zero Sharpen omits the native passes. A later nonzero amount must
+    // never reuse the zeroed sharpen channels of a Texture-only tile.
+    return `${baseIdentity}|sharpen:${sharpen}:${params[GPU_PARAMS.SHARPEN_RADIUS]}|texture:${texture}`;
   }
 
   function detailBandIdentity(params, inputIdentity, scope = "global", texture) {
@@ -440,7 +443,8 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
       CLARITY_MAP_ORIGIN_X_INDEX, CLARITY_MAP_ORIGIN_Y_INDEX,
       CLARITY_BASE_SCALE_INDEX, CLARITY_BASE_ORIGIN_X_INDEX, CLARITY_BASE_ORIGIN_Y_INDEX,
     ];
-    const ignored = [15, 16, 17, 19];
+    const ignored = [15, 16, 19];
+    if (values.length > 17) values[17] = Number(values[17] > Math.fround(.000001));
     if (values.length > 14) values[14] = Number(texture ?? Math.abs(values[14]) > Math.fround(0.000001));
     [...ignored, ...clarityMap].forEach((index) => { if (index < values.length) values[index] = 0; });
     return `${inputIdentity}|${JSON.stringify(values)}`;
@@ -474,7 +478,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
   function writeClarityPlan(values, width, height, radiusPercent, originX = 0, originY = 0) {
     const contract = graphScaleContract();
     const plan = contract.clarityMapPlan(contract.claritySigma(width, height, radiusPercent));
-    const baseScale = Math.min(plan.scale, contract.clarityBaseScale(width, height));
+    const baseScale = Math.min(plan.scale, 8);
     values[CLARITY_MAP_SCALE_INDEX] = plan.scale;
     values[CLARITY_MAP_SIGMA_INDEX] = plan.denseSigma;
     values[CLARITY_MAP_TAPS_INDEX] = plan.taps;
@@ -572,6 +576,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
 
     // Per-tile working set, sized to one tile rather than to the image.
     add("tile-grading-core", "grading", "resident", workPixels * 8 * 4, { textures: 4, tile: true });
+    if (options.detailPyramid) add("tile-detail-pyramid", "detail", "transient", graphScaleContract().detailPyramidBytes(workWidth, workHeight, true));
     if (detailActive) {
       add("tile-detail-packed-cache", "detail", "cached",
         Math.max(0, Math.floor(Number(options.detailCacheBytes) || width * height * 8)),
@@ -680,6 +685,7 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
     add("source-proxy", "source", "cached", residentSourceBytes ?? pixels * sourceBytesPerPixel * cachedProxyLevels,
       { levels: cachedProxyLevels, bytesPerPixel: sourceBytesPerPixel, measured: residentSourceBytes !== null });
     add("grading-core", "grading", "resident", pixels * 8 * 4, { textures: 4 });
+    if (options.detailPyramid) add("detail-pyramid", "detail", "resident", graphScaleContract().detailPyramidBytes(width, height));
     if (detailActive) add("grading-detail", "detail", "resident", pixels * 8 * 2, { textures: 2 });
     if (spatialActive) add("spatial-film", "spatial", "resident", spatialPixels * 8 * 2, { textures: 2 });
     if (options.lensGlowCache) add("lens-glow", "spatial", "resident", spatialPixels * 8, { textures: 1 });

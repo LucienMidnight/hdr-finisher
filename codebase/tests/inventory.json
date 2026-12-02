@@ -858,7 +858,7 @@
       "suite": "node",
       "area": "grade",
       "purpose": "scheduled coarse requests reach the renderer without downgrading settled requests",
-      "test_count": 34,
+      "test_count": 35,
       "seconds": {
         "windows": 0.1095,
         "mac": null
@@ -928,7 +928,7 @@
       "suite": "node",
       "area": "graph",
       "purpose": "the declared contract names every module the sprint asks about",
-      "test_count": 31,
+      "test_count": 32,
       "seconds": {
         "windows": 0.0075,
         "mac": null
@@ -3219,7 +3219,7 @@
       "suite": "python",
       "area": "detail",
       "purpose": "Checks detail processing behavior and regression contracts.",
-      "test_count": 10,
+      "test_count": 12,
       "seconds": {
         "windows": 4.8365,
         "mac": null

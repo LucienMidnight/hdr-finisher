@@ -97,7 +97,12 @@ def test_clarity_map_level_keeps_the_blur_a_few_texels_wide() -> None:
             assert sigma < 2 * CLARITY_MAP_MIN_TEXELS
             continue
         texels = sigma / plan["scale"]
-        assert CLARITY_MAP_MIN_TEXELS <= texels < 2 * CLARITY_MAP_MIN_TEXELS
+        assert plan["scale"] <= 32
+        assert CLARITY_MAP_MIN_TEXELS <= texels
+        if plan["scale"] < 32:
+            assert texels < 2 * CLARITY_MAP_MIN_TEXELS
+        if sigma >= 192:
+            assert plan["scale"] == 32
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")

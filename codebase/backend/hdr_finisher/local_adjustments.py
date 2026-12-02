@@ -196,6 +196,9 @@ def apply_local_stack_to_frame(source, scratch, fixed_source, local_adjustments,
 
                     transform_bands(source, scratch, render, rows=rows)
                 else:
+                    # A local's Tier F map belongs to its unmasked candidate,
+                    # including every earlier local's mask mix. Pool that whole
+                    # staged candidate before mixing this local into the frame.
                     transform_bands(source, candidate, lambda part, top: _apply_local_grade(
                         part, recipe, kind, **grade_options, include_detail=False), rows=rows)
                     with source.map("r") as original:

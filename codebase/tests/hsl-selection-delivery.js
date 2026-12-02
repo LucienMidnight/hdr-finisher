@@ -3,12 +3,13 @@
 // The finished pre-encode GPU/CPU gap is measured with HSL neutral first; the active edit may add at
 // most 0.15 mean / 0.5 p99 to it. Also the 1000-nit HDR ceiling on every file and that
 // full-size Proof is the delivered file.
-// node tests/run-in-electron.js tests/hsl-selection-delivery.js [--local | --all]
+// node tests/run-in-electron.js tests/hsl-selection-delivery.js [--local | --all | --detail | --neutral-only]
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {chromium}=require('playwright');const {execFileSync}=require('node:child_process');
 const {photosPath}=require('./helpers/photos-root.cjs');
 const local=process.argv.includes('--local'),all=process.argv.includes('--all'),keep=process.argv.includes('--keep');
-assert.ok(!(local&&all),'Choose --local or --all');
+const detail=process.argv.includes('--detail'),neutralOnly=process.argv.includes('--neutral-only');
+assert.ok([local,all,detail,neutralOnly].filter(Boolean).length<2,'Choose one delivery case selector');
 const python=require('../tools/lib/platform.cjs').pythonExecutable(),env={...process.env,PYTHONPATH:path.resolve(__dirname,'../backend')};
 const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.lane===state.currentView
  &&state.acceptedPresentation.generation===state.previewGeneration[state.currentView]&&viewerState().status==='ready';
@@ -38,9 +39,11 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     await global.HDRFinisherElectronTestHarness.selectExportPath(file);
     const grant=await page.evaluate(()=>window.hdrFinisherDesktop.chooseExportPath({extension:'jpg',suggestedName:'hsl.jpg'}));
     const settings={format:'jpeg_ultrahdr',quality:95,jpeg_chroma_subsampling:'444',jpeg_gain_map_quality:95,jpeg_gain_map_scale:'full',dithering:'off',guarantee_hdr_peak:true,output_finishing:{resize_mode:'original',sharpening:'off'}};
+    console.log("scenario start " + tag + (forced ? " CPU export" : " GPU export"));
     const t=Date.now();const exported=await api(`/api/session/${session.session_id}/export`,{...settings,output_path:file,path_grant:grant.grant});
     timings[forced?'cpu_export_s':'gpu_export_s']=(Date.now()-t)/1000;
     assert.ok(exported.accepted);assert.equal(exported.renderer,forced?'cpu':'gpu',JSON.stringify(exported));
+    console.log("scenario start " + tag + (forced ? " CPU Proof" : " GPU Proof"));
     const proof=await api(`/api/session/${session.session_id}/proof/artifact`,{...settings,full_size:true});assert.equal(proof.renderer,exported.renderer);
     const bytes=await page.request.get(new URL(`/api/proof/artifact/${proof.artifact_id}.jpg`,base).href);assert.ok(bytes.ok());
     const proofBytes=await bytes.body();
@@ -66,15 +69,35 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
   // --all shares the identical neutral renderer/ceiling/Proof checks. Keep
   // standalone modes self-contained; never reuse results from another run.
   await configure(false);const off=await deliver('neutral');
-  for(const localMode of all?[false,true]:[local]){
-   // Remove the global edit before adding a local mask, so the local case
-   // still measures the hue mask alone against the neutral baseline.
-   if(all&&localMode)await configure(false,false);
-   await configure(true,localMode);const on=await deliver(localMode?'local':'global');
+  const compare=(on, label)=>{
    for(const lane of ['hdr','sdr']){
     assert.ok(off[lane].passed&&on[lane].passed,`${lane}: finished renderer agreement ${JSON.stringify({off:off[lane],on:on[lane]})}`);
     assert.ok(on[lane].mean<=off[lane].mean+.15&&on[lane].p99<=off[lane].p99+.5,
-     `${lane}: HSL adds a GPU/CPU difference ${JSON.stringify({off:off[lane],on:on[lane]})}`);
+     `${lane}: ${label} adds a GPU/CPU difference ${JSON.stringify({off:off[lane],on:on[lane]})}`);
+   }
+  };
+  if(detail){
+   await page.evaluate(async()=>{
+    activateWorkflowTab('grade');
+    const document=structuredClone(state.editDocument);
+    document.global_adjustments.hdr.detail_section_enabled=true;
+    Object.assign(document.global_adjustments.hdr.detail,{texture_amount:50,clarity_amount:42,
+      clarity_radius_percent:.75,sharpen_amount:80,sharpen_radius_px:.8,sharpen_threshold:10});
+    const adjustment=newLocalAdjustment('linear_gradient');
+    Object.assign(adjustment.mask.leaf,{start:{x:.15,y:.23},end:{x:.84,y:.71}});
+    adjustment.hdr_grade.exposure=.15;
+    Object.assign(adjustment.hdr_grade.detail,{texture_amount:-50,clarity_amount:36,clarity_radius_percent:1.2});
+    document.local_adjustments=[adjustment];
+    if(!await queueEditCommand('replace_document',{document}))throw Error('Detail grade rejected');
+    state.previewScheduler?.cancel();while(state.gpuDraftInFlight)await state.gpuDraftInFlight.catch(()=>null);
+   });
+   compare(await deliver('global-local-detail'),'Detail');
+  }else if(!neutralOnly){
+   for(const localMode of all?[false,true]:[local]){
+    // Remove the global edit before comparing the local hue mask alone.
+    if(all&&localMode)await configure(false,false);
+    await configure(true,localMode);
+    compare(await deliver(localMode?'local':'global'),'HSL');
    }
   }
   assert.deepEqual(errors,[]);console.log('PASS');

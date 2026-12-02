@@ -8,6 +8,26 @@
   scopes UI; backend `render_cache.py`, `cpu_strips.py`, `preview.py`,
   `scopes.py`, `overlay.py`, `peak_*.py`.
 
+## December 2, 2026 — Phase 3 multiscale Detail
+
+Texture uses frame-aligned half and quarter log-luminance grids, filtered and
+sampled at the native pixels. Each bounded pass writes only the pyramid
+cells needed by its output and any published packed bands. Sharpen keeps its
+three-box convolution, exact physical-edge clamping and local extrema fence.
+The cropped and uncropped Grade paths use the same float32 Sharpen input.
+
+Eligible Global and Local Clarity use Tier F, a whole-frame one-eighth-scale
+source prepared from the resident Fit picture. Each map sees its own ordered
+grade input. Output maps are compact and keep their frame origin across panning,
+Film and bounded redraws. Ordinary Global-only Grade reuses Tier F selection
+scratch across drag ticks. Film and Local recipes keep the transient lease.
+For native Clean Grain with Global Texture and no Film neighbourhood, batch
+planning charges the actual scratch rectangle under the existing 64 MiB
+growth cap. HSL selection can prepare fewer bands on that same scratch.
+Native fallback keeps the required tile support, and full delivery pools
+the exact native grading input. No change to the 2 GiB GPU or 4.0 GB app
+limits. [Checks and measurements](../../technical/audits/2026-12-02-mac-interactivity-audit.md#phase-3--multiscale-detail).
+
 ## December 2, 2026 — Multiscale HSL candidate
 
 The shared selection engine writes one native-resolution float32 brightness

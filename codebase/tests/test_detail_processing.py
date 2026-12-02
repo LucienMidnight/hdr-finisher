@@ -224,3 +224,60 @@ def test_sdr_local_detail_retains_headroom_through_mask_mix():
     # A zero-influence edge must not clip just because a local exists elsewhere.
     np.testing.assert_array_equal(result[:, -1], image[:, -1])
     assert _apply_local_grade(image, local.sdr_grade, PreviewKind.SDR).max() > 1
+
+
+def test_odd_frame_texture_and_tier_f_are_independent_of_delivery_strip_origin(tmp_path):
+    """Odd right/bottom cells, then three different unaligned delivery cuts."""
+    import math
+    from backend.hdr_finisher.detail import clarity_map_plan
+    from tools.perf_prototypes.detail_multiscale import clarity_layer, resolve, tier_f
+
+    y, x = np.mgrid[:517, :2591].astype(np.float32)
+    luma = .34 * np.exp2(.3 * np.tanh((x - 1199 - y * .7) / 5) + .18 * np.sin(x / 3) * np.cos(y / 7))
+    image = np.stack((luma, luma * 1.06, luma * .91), axis=-1).astype(np.float32)
+    height, width = luma.shape
+    diagonal = math.hypot(height, width)
+    src = DeliveryFrame.spill(tmp_path / "source.rgb", image)
+    dst = DeliveryFrame(tmp_path / "detail.rgb", image.shape)
+    percent = 1.9
+    assert clarity_map_plan(diagonal * percent / 100)["scale"] == 16
+    layer = clarity_layer(tier_f(image), diagonal, percent)
+    for amount in (-50, 50):
+        grade = DetailAdjustments(texture_amount=amount, clarity_amount=50, clarity_radius_percent=percent,
+                                  sharpen_amount=80, sharpen_radius_px=.8)
+        exact = apply_detail(image, grade, PreviewKind.HDR)
+        prototype = resolve(image, (0, 0, width, height), (height, width), grade, layer)
+        np.testing.assert_array_equal(exact, prototype)
+        for rows in (65, 127, 211):
+            apply_detail_to_frame(src, dst, grade, PreviewKind.HDR, rows=rows)
+            with dst.map("r") as delivered:
+                np.testing.assert_array_equal(delivered, exact)
+
+
+def test_local_tier_f_uses_the_ordered_unmasked_candidate(tmp_path):
+    from backend.hdr_finisher.local_adjustments import apply_local_stack, apply_local_stack_to_frame
+    from backend.hdr_finisher.models import GeometryAdjustments, LocalAdjustment, LocalGrade, MaskExpression, MaskLeaf
+
+    y, x = np.mgrid[:343, :1697].astype(np.float32)
+    luma = .40 * np.exp2(.5 * np.sin(x / 50) + .2 * np.cos(y / 7))
+    image = np.repeat(luma[..., None], 3, axis=2)
+    geometry = GeometryAdjustments()
+
+    def local(exposure, detail):
+        return LocalAdjustment(hdr_grade=LocalGrade(exposure=exposure, detail=detail),
+                               mask=MaskExpression(leaf=MaskLeaf(type="linear_gradient", start={"x": 0, "y": 0}, end={"x": 1, "y": 1})))
+
+    first = local(.4, DetailAdjustments(texture_amount=20))
+    second = local(-.15, DetailAdjustments(clarity_amount=60, clarity_radius_percent=2.1))
+    mask_arrays = {first.id: (x % 248).astype(np.uint8), second.id: (y % 255).astype(np.uint8)}
+    masks = {key: DeliveryFrame.spill(tmp_path / key, value)
+             for key, value in mask_arrays.items()}
+    source = DeliveryFrame.spill(tmp_path / "source.rgb", image)
+    scratch = DeliveryFrame(tmp_path / "scratch.rgb", image.shape)
+    reference = DeliveryFrame.spill(tmp_path / "reference.rgb", image)
+    direct = apply_local_stack(image, image, [first, second], PreviewKind.HDR, geometry,
+                               compiled_masks=mask_arrays)
+    out = apply_local_stack_to_frame(source, scratch, reference, [first, second], PreviewKind.HDR,
+                                     geometry, compiled_masks=masks, rows=73)
+    with out.map("r") as rendered:
+        np.testing.assert_array_equal(rendered, direct)

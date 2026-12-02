@@ -433,7 +433,10 @@ function tiledFixture(width = 64) {
     composedTileHalo: () => ({ halo: 0 }),
     memoryBudgetBytes: () => 2 ** 20, resourceMemorySnapshot: () => ({ resident: { totalBytes: 0 } }),
     ensurePresentationTarget: (width, height) => ({ width, height, texture: texture() }),
-    ensureTileGraph: () => graph, ensureScopePeakTarget: () => null, bindGraphResources: noop,
+    ensureTileGraph: (...args) => {
+      if (args.at(-1) && !graph.detailPyramid) graph.detailPyramid = preview.makeDetailPyramid(width, 64, true);
+      return graph;
+    }, ensureScopePeakTarget: () => null, bindGraphResources: noop,
     configureSurface: noop, loadSceneMaskRegion: async () => null, markResidentMaskFrame: noop,
     scheduleTileCacheTrim: noop, recordSubmission: noop, recordFrameMasks: noop,
     encodeFilmChain: (_encoder, _pipelines, _graph, _source, _bind, _params, _width, _height, { lensGlowTile }) => used.push(lensGlowTile),
@@ -737,7 +740,7 @@ test('Clarity-only tiled Grade skips global bands until Texture or Sharpen is en
   const allocate = preview.ensureTileGraph;
   const scratchRequests = [];
   preview.ensureTileGraph = (...args) => {
-    scratchRequests.push(args.at(-2));
+    scratchRequests.push(args.at(-3));
     return allocate(...args);
   };
   // The GPU parity driver checks the finished map and pixels separately.
@@ -1142,7 +1145,7 @@ test('Local Texture crossing zero retains warm bands only for the same upstream 
   assert.equal(preview.detailBandTiles.size, 0);
   const changed = await render(-30);
   assert.equal(changed.detailLocalCacheHits, 0);
-  assert.equal(changed.detailAnalysisPasses, 2);
+  assert.equal(changed.detailAnalysisPasses, 7);
 });
 
 
@@ -1159,4 +1162,29 @@ test('a separate scope measurement receives the exact peak without replacing vie
   assert.equal(result.rendered, true);
   assert.equal(result.metrics.exactPeak, 7.125);
   assert.equal(preview.tiledExecutionMetrics, viewerMetrics);
+});
+
+
+test("an odd tile charges and retires all four Texture pyramid planes", () => {
+  const preview = new Preview({});
+  const created = [];
+  preview.device = { createTexture: spec => {
+    const texture = { spec, releases: 0, destroy() { this.releases++; } };
+    created.push(texture);
+    return texture;
+  } };
+  preview.recordAllocation = () => {};
+  preview.recordAllocationFailure = () => {};
+  preview.retireGpuResource = (_bytes, release) => release();
+  const plan = preview.tileGraphBytes(259, 261, "rgba16float", false, false, 4, true, false, true);
+  const graph = preview.ensureTileGraph(259, 261, "rgba16float", "rgba16float", false, false, 4, false, true, false, true);
+  assert.equal(graph.byteSize, plan);
+  const planes = created.filter(texture => texture.spec.label?.startsWith("detail-pyramid"));
+  assert.equal(planes.length, 4);
+  const bytes = planes.reduce((sum, texture) => sum + 4 * texture.spec.size.width * texture.spec.size.height, 0);
+  assert.equal(plan - preview.tileGraphBytes(259, 261, "rgba16float", false, false, 4), bytes);
+  assert.equal(preview.ensureTileGraph(259, 261, "rgba16float", "rgba16float", false, false, 4, false, true, false, true), graph);
+  preview.destroyTileGraph("tileGraph", true);
+  assert.ok(planes.every(texture => texture.releases === 1));
+  assert.equal(preview.tileGraph, null);
 });

@@ -456,6 +456,8 @@ def render_staged_grade(source, reference, adjustments, kind, directory, *, loca
 
     result = stage_a
     if branch.detail_section_enabled and not detail_is_neutral(branch.detail):
+        # Finish the full graded prefix before building Detail's frame-aligned
+        # planes. They must never restart at the delivery strip boundaries.
         result = apply_detail_to_frame(result, stage_b, branch.detail, lane, rows=rows)
     if local_adjustments:
         grade_options = (dict(reference_white_nits=color_context.hdr_reference_white_nits,

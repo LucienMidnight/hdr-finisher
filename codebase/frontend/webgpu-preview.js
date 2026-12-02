@@ -836,6 +836,15 @@
           addressModeV: "clamp-to-edge",
         });
         this.pipelineLayout = this.device.createPipelineLayout({ bindGroupLayouts: [this.bindGroupLayout] });
+        this.detailTierSourceLayout = this.device.createBindGroupLayout({ entries: [
+          { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "unfilterable-float" } },
+          { binding: 1, visibility: GPUShaderStage.FRAGMENT, buffer: {type: "read-only-storage"} },
+        ] });
+        this.detailTierSourcePipeline = await this.device.createRenderPipelineAsync({
+          layout: this.device.createPipelineLayout({bindGroupLayouts: [this.detailTierSourceLayout]}),
+          vertex: {module: this.module, entryPoint: "vertexMain"},
+          fragment: {module: this.module, entryPoint: "detailTierSourceFragmentMain", targets: [{format: "rgba16float"}]},
+        });
         this.hslSeedLayout = this.device.createBindGroupLayout({ entries: [
           { binding: 0, visibility: GPUShaderStage.COMPUTE, storageTexture: { format: "r32float" } },
           { binding: 1, visibility: GPUShaderStage.COMPUTE, storageTexture: { format: "rg32float" } },
@@ -1056,6 +1065,7 @@
       this.denoiseTileIdentity = null;
       this.denoiseTileCounters = { hits: 0, misses: 0, evictions: 0 };
       this.releaseClarityMaps();
+      this.releaseGradeClarityTier();
       this.detailCacheCounters = {
         hits: 0, misses: 0, analysisPasses: 0, evictions: 0,
         globalHits: 0, globalMisses: 0, localHits: 0, localMisses: 0,
@@ -1343,7 +1353,7 @@
       const tileGraphBytes = (this.tileGraph?.byteSize || 0) + (this.analysisTileGraph?.byteSize || 0);
       const filmSpatialInputBytes = [...this.filmSpatialInputs].reduce((sum, entry) => sum + entry.byteSize, 0);
       const hslSelectionBytes = [...this.hslSelectionResources.values()].reduce((sum, entry) => sum + entry.byteSize, 0);
-      const clarityMapBytes = [...(this.clarityMaps?.values() || []), ...this.claritySurroundEntries]
+      const clarityMapBytes = [...(this.clarityMaps?.values() || []), ...this.claritySurroundEntries, ...(this.clarityTierSource ? [this.clarityTierSource] : [])]
         .reduce((sum, entry) => sum + entry.byteSize, 0);
       const scopeBytes = [...this.scopeResources.values()].reduce(
         (sum, pool) => sum + pool.reduce((poolSum, resource) => poolSum + (resource.byteSize || 0), 0),
@@ -1361,6 +1371,7 @@
       }, 0);
       const gradingDetailBytes = intermediateEntries.reduce((sum, entry) => (
         sum + (entry.detailATexture && entry.detailBTexture ? entry.width * entry.height * 8 * 2 : 0)
+          + (entry.detailPyramid?.byteSize || 0)
       ), 0);
       const gradingIntermediateBytes = gradingCoreBytes + gradingSpatialBytes + gradingDetailBytes;
       const denoiseCache = this.denoiseSourceSelector?.cache;
@@ -1447,6 +1458,7 @@
       const planned = planningEntry
         ? directPreviewMemoryModel(planningEntry.width, planningEntry.height, {
           detailActive: Boolean(planningEntry.detailATexture && planningEntry.detailBTexture),
+          detailPyramid: Boolean(planningEntry.detailPyramid),
           spatialActive: Boolean(planningEntry.spatialATexture && planningEntry.spatialBTexture),
           lensGlowCache: Boolean(planningEntry.lensGlowTexture),
           denoiseLevels: this.denoiseSourceSelector?.cache?.levels?.length || 0,
@@ -1529,7 +1541,7 @@
             const detailBytes = entry.detailATexture && entry.detailBTexture
               ? entry.width * entry.height * 8 * 2
               : 0;
-            return sum + entry.width * entry.height * 8 * 4 + spatialBytes + detailBytes;
+            return sum + entry.width * entry.height * 8 * 4 + spatialBytes + detailBytes + (entry.detailPyramid?.byteSize || 0);
           }, 0),
           denoiseTextures: (this.denoiseSourceSelector?.resolved ? 1 : 0)
             + (this.denoiseSourceSelector?.cache?.textureCount || 0),
@@ -1621,7 +1633,10 @@
       this.destroyAfterActiveRenders(() => {
         if (!isCurrent()) return;
         for (const [canvas, graph] of this.intermediates) {
-          if (inactive.detail) this.retireGraphTextures(graph, ["detailATexture", "detailBTexture"], graph.width * graph.height * 8);
+          if (inactive.detail) {
+            this.retireGraphTextures(graph, ["detailATexture", "detailBTexture"], graph.width * graph.height * 8);
+            if (graph.detailPyramid) this.retireGraphTextures(graph, ["detailPyramid"], graph.detailPyramid.byteSize);
+          }
           if (inactive.spatial && this.scopeSources.get(canvas)?.spatialTexture !== graph.spatialATexture) {
             const grid = spatialGridScale(graph.width, graph.height);
             this.retireGraphTextures(graph, ["spatialATexture", "spatialBTexture", "lensGlowTexture"],
@@ -1633,10 +1648,14 @@
           const graph = this.tileGraph;
           graph.byteSize -= this.retireGraphTextures(graph, ["detailScratchTexture", "detailResultTexture"], graph.width * graph.height * 8);
           graph.byteSize -= this.retireGraphTextures(graph, ["detailLogLumaTexture"], graph.width * graph.height * 4);
+          if (graph.detailPyramid) graph.byteSize -= this.retireGraphTextures(graph, ["detailPyramid"], graph.detailPyramid.byteSize);
           graph.detailScratch = false;
           this.syncGpuCacheBytes(graph);
         }
-        if (inactive.clarity) this.releaseClarityMaps();
+        if (inactive.clarity) {
+          this.releaseClarityMaps();
+          this.releaseGradeClarityTier();
+        }
         if (inactive.hsl) this.releaseGlobalHslSelection();
       });
     }
@@ -2208,7 +2227,9 @@
     // can stay parked for comparison without retaining the scratch that made it.
     useHslSelectionCanvas(canvas, route) {
       for (const [other, owned] of this.hslSelectionEngines) {
-        if (other !== canvas || owned.route !== route) this.releaseHslSelectionCanvas(other);
+        if (other !== this.clarityTierCanvas && (other !== canvas || owned.route !== route)) {
+          this.releaseHslSelectionCanvas(other);
+        }
       }
     }
 
@@ -2246,7 +2267,7 @@
       if (!owner || owner.inUse) {
         const engine = this.hslSelectionTemplate.fork();
         owner = { engine, canvas, route, capacity, byteSize: 0, allocatorEntry: null,
-          attached: keep && !owner, foreground: keep && !mask };
+          attached: keep && !owner, foreground: keep && !mask && canvas !== this.clarityTierCanvas };
         if (owner.attached) {
           if (mask) this.hslMaskEngine = owner;
           else this.hslSelectionEngines.set(canvas, owner);
@@ -2764,25 +2785,92 @@
      * stop following the image and follow the tile instead, so peak residency
      * stays flat as the selected tier grows.
      */
-    tileGraphMatches(graph, width, height, outputFormat, sourceFormat, spatialActive, denoiseActive, spatialGrid, detailScratch = true, detailLogLuma = false) {
+    detailTextureActive(params, locals, lane) {
+      return (params[GPU_PARAMS.DETAIL_ENABLED] > .5 && Math.abs(params[GPU_PARAMS.TEXTURE_AMOUNT]) > .000001)
+        || locals.some(local => Math.abs(local[`${lane}_grade`]?.detail?.texture_amount || 0) > .000001);
+    }
+
+    makeDetailPyramid(width, height, tiled, create = spec => this.device.createTexture(spec)) {
+      const textures = [];
+      try {
+        for (const step of [2, 4]) {
+          const extra = tiled ? step - 1 : 0;
+          const size = { width: Math.ceil((width + extra) / step), height: Math.ceil((height + extra) / step) };
+          for (let i = 0; i < 2; ++i) {
+            textures.push(create({ size, label: `detail-pyramid-${step}-${i}`, format: CLARITY_MAP_FORMAT,
+              usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }));
+          }
+        }
+      } catch (error) {
+        textures.forEach(texture => texture.destroy());
+        throw error;
+      }
+      return { textures, byteSize: graphScaleContract().detailPyramidBytes(width, height, tiled),
+        destroy: () => textures.forEach(texture => texture.destroy()) };
+    }
+
+    encodePackedDetail(encoder, pipelines, { source, scratch, packed, log, pyramid, binding,
+      region, rects, texture, sharpen, textureTaps, local = false }) {
+      const { x, y, width, height } = region;
+      const draw = (target, pipeline, resources, rect, scissor) =>
+        this.encodeClarityPass(encoder, target, pipeline, resources, rect, false, scissor || rect);
+      const bind = (input, spatial = source, overlay = source) =>
+        this.bindGraphResources(input, spatial, binding, overlay);
+      const frame = { x: 0, y: 0, width, height };
+      let fine = source, coarse = source;
+      if (texture) {
+        const [half, halfScratch, quarter, quarterScratch] = pyramid.textures.map(tex => tex.createView());
+        const rect = step => ({ x: 0, y: 0, width: Math.ceil((x + width) / step) - Math.floor(x / step),
+          height: Math.ceil((y + height) / step) - Math.floor(y / step) });
+        const h = rect(2), q = rect(4);
+        const writes = rects?.vertical && textureTaps
+          ? graphScaleContract().detailPyramidPassRects(region, rects.vertical, textureTaps) : null;
+        draw(half, pipelines.detailPoolHalf, bind(source), h, writes?.half.pool);
+        draw(quarter, pipelines.detailPoolQuarter, bind(half), q, writes?.quarter.pool);
+        draw(halfScratch, pipelines.detailFineHorizontal, bind(half), h, writes?.half.horizontal);
+        draw(half, pipelines.detailFineVertical, bind(halfScratch), h, writes?.half.vertical);
+        draw(quarterScratch, pipelines.detailCoarseHorizontal, bind(quarter), q, writes?.quarter.horizontal);
+        draw(quarter, pipelines.detailCoarseVertical, bind(quarterScratch), q, writes?.quarter.vertical);
+        fine = half;
+        coarse = quarter;
+      }
+      let sharp = source;
+      if (sharpen) {
+        const horizontal = log
+          ? (local ? pipelines.localDetailHorizontalLog : pipelines.detailHorizontalLog)
+          : (local ? pipelines.localDetailHorizontal : pipelines.detailHorizontal);
+        if (log) draw(log, pipelines.detailLogLuma, bind(source), frame, rects?.logLuma);
+        draw(scratch, horizontal, bind(log || source), frame, rects?.horizontal);
+        sharp = scratch;
+      }
+      const vertical = local
+        ? (texture ? pipelines.localDetailVerticalPyramid : pipelines.localDetailVertical)
+        : (texture ? pipelines.detailVerticalPyramid : pipelines.detailVertical);
+      draw(packed, vertical, bind(sharp, fine, coarse), frame, rects?.vertical);
+      return 1 + (texture ? 6 : 0) + (sharpen ? (log ? 2 : 1) : 0);
+    }
+
+    tileGraphMatches(graph, width, height, outputFormat, sourceFormat, spatialActive, denoiseActive, spatialGrid, detailScratch = true, detailLogLuma = false, detailPyramid = false) {
       return graph && graph.width === width && graph.height === height
         && graph.outputFormat === outputFormat && graph.sourceFormat === sourceFormat
         && graph.spatialActive === spatialActive && graph.denoiseActive === denoiseActive
         && graph.spatialGrid === spatialGrid && (!detailScratch || graph.detailScratch)
-        && (!detailLogLuma || graph.detailLogLumaTexture);
+        && (!detailLogLuma || graph.detailLogLumaTexture)
+        && (!detailPyramid || graph.detailPyramid);
     }
 
-    tileGraphBytes(width, height, sourceFormat, spatialActive, denoiseActive, spatialGrid, detailScratch = true, detailLogLuma = false) {
+    tileGraphBytes(width, height, sourceFormat, spatialActive, denoiseActive, spatialGrid, detailScratch = true, detailLogLuma = false, detailPyramid = false) {
       return width * height * (8 * (detailScratch ? 6 : 4) + (sourceFormat === "rgba16float" ? 8 : 16)
         + (denoiseActive ? 8 : 0) + (detailLogLuma ? 4 : 0))
+        + (detailPyramid ? graphScaleContract().detailPyramidBytes(width, height, true) : 0)
         + (spatialActive ? Math.ceil(width / spatialGrid) * Math.ceil(height / spatialGrid) * 8 * 2 : 0);
     }
 
     ensureTileGraph(width, height, outputFormat, sourceFormat, spatialActive = false, denoiseActive = false, spatialGrid = 4,
-      analysis = false, detailScratch = true, detailLogLuma = false) {
+      analysis = false, detailScratch = true, detailLogLuma = false, detailPyramid = false) {
       const graphKey = analysis ? "analysisTileGraph" : "tileGraph";
       const current = this[graphKey];
-      if (this.tileGraphMatches(current, width, height, outputFormat, sourceFormat, spatialActive, denoiseActive, spatialGrid, detailScratch, detailLogLuma)) {
+      if (this.tileGraphMatches(current, width, height, outputFormat, sourceFormat, spatialActive, denoiseActive, spatialGrid, detailScratch, detailLogLuma, detailPyramid)) {
         return current;
       }
       const allocated = [];
@@ -2804,6 +2892,8 @@
       });
       let next;
       try {
+        const pyramid = detailPyramid ? this.makeDetailPyramid(width, height, true) : null;
+        if (pyramid) allocated.push(...pyramid.textures);
         next = {
           width,
           height,
@@ -2817,6 +2907,7 @@
           detailScratchTexture: detailScratch ? make("rgba16float", attachment) : null,
           detailResultTexture: detailScratch ? make("rgba16float", attachment | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST) : null,
           detailLogLumaTexture: detailLogLuma ? make("r32float", attachment) : null,
+          detailPyramid: pyramid,
           filmTexture: make("rgba16float", attachment | GPUTextureUsage.STORAGE_BINDING),
           // A measurement copies its patch out of the finished tile.
           finishTexture: make("rgba16float", attachment | GPUTextureUsage.COPY_SRC | GPUTextureUsage.STORAGE_BINDING),
@@ -2839,7 +2930,7 @@
                 | GPUTextureUsage.COPY_SRC,
             })
             : null,
-          byteSize: this.tileGraphBytes(width, height, sourceFormat, spatialActive, denoiseActive, spatialGrid, detailScratch, detailLogLuma),
+          byteSize: this.tileGraphBytes(width, height, sourceFormat, spatialActive, denoiseActive, spatialGrid, detailScratch, detailLogLuma, detailPyramid),
         };
       } catch (error) {
         allocated.forEach(texture => texture.destroy());
@@ -2874,6 +2965,7 @@
         graph.detailScratchTexture?.destroy();
         graph.detailResultTexture?.destroy();
         graph.detailLogLumaTexture?.destroy();
+        graph.detailPyramid?.destroy();
         graph.filmTexture?.destroy();
         graph.finishTexture?.destroy();
         graph.spatialATexture?.destroy();
@@ -3974,7 +4066,7 @@
       const swapBytes = swap ? this.gradeCanvasSwapCost(swap.width, swap.height, swap.format) : 0;
       const intermediateBytes = Object.values(intermediate || {}).reduce((bytes, texture) =>
         bytes + (texture?.format === "rgba16float" ? texture.width * texture.height * 8 : 0), intermediate?.compositeParamBuffer?.size || 0);
-      this.retireGpuResource(swapBytes + intermediateBytes, () => {
+      this.retireGpuResource(swapBytes + intermediateBytes + (intermediate?.detailPyramid?.byteSize || 0), () => {
         canvas.getContext?.("webgpu")?.unconfigure?.();
         canvas.width = 1;
         canvas.height = 1;
@@ -5134,6 +5226,7 @@
       let hslTileOwner = null;
       let hslOverlayAtlas = null;
       let filmSpatialInput = null;
+      const deliveryClarityMaps = new Map();
       const newLensGlowTiles = new Map();
       const lensWeightEncoders = new WeakSet();
       const maskPins = new Set();
@@ -5214,15 +5307,35 @@
       const surround = options.claritySurround || null;
       const scaleContract = graphScaleContract();
       const haloParams = surroundHaloParams(params, surround);
+      // A full delivery can construct each Local map once from exact native
+      // candidates before it starts the Film/output tiles. A viewport without
+      // a resident Fit map still uses the exact finite native fallback.
+      const deliveryClarityPlans = new Map();
+      if (options.delivery && !options.viewport && !proxy.region && !noiseView) {
+        activeLocals.forEach(local => {
+          const grade = local[`${lane}_grade`];
+          if (!scaleContract.localClarityActive(grade)) return;
+          const plan = writeClarityPlan(new Float32Array(PARAM_COUNT), proxy.width, proxy.height,
+            grade.detail.clarity_radius_percent);
+          if (tileSize % plan.baseScale === 0) deliveryClarityPlans.set(local.id,
+            clarityMapExtents(plan, 0, 0, proxy.width, proxy.height));
+        });
+      }
+      const wholeLocalMaps = deliveryClarityPlans.size
+        ? { ...surround, locals: deliveryClarityPlans } : surround;
       let { halo, detailHalo, spatialHalo } = this.composedTileHalo(
         proxy.width, proxy.height, haloParams,
-        surroundHaloLocals(activeLocals, lane, surround), lane,
+        surroundHaloLocals(activeLocals, lane, wholeLocalMaps), lane,
       );
       if (denoiseActive && halo % denoiseAlignment) {
         halo = Math.ceil(halo / denoiseAlignment) * denoiseAlignment;
       }
       const boundedGrade = usesBoundedGradeTilePath(params, options, adaptiveDenoise && preparedGrain?.micro);
-      const detailLogLuma = boundedGrade && (globalBandReads || activeLocals.some(local => {
+      const detailPyramid = !noiseView && this.detailTextureActive(params, activeLocals, lane);
+      // Both bounded passes and the uncropped Grade peak pass must use the
+      // same float32 Sharpen input. An inline log in the convolution can
+      // round differently from a stored float32 log on Metal.
+      const detailLogLuma = (boundedGrade || (options.gradePreview && options.boundedPresentation)) && (globalBandReads || activeLocals.some(local => {
         const detail = local[`${lane}_grade`]?.detail;
         return Math.abs(detail?.texture_amount || 0) > 0.000001 || detail?.sharpen_amount > 0.000001;
       }));
@@ -5281,7 +5394,8 @@
         && previous.applicationGeneration === Number(options.applicationGeneration ?? 0)
         && previous?.gradeTileParams?.every((value, index) => Object.is(value, gradeTileParams[index]))
         ? previous.tileRevision : editRevision;
-      const identity = `${proxy.identity}|${tileRevision}|${surface.format}${noiseView ? "|noise" : ""}${denoiseIdentity}`;
+      const clarityIdentity = surround?.tier ? `|clarity-tier:${surround.version}` : "";
+      const identity = `${proxy.identity}|${tileRevision}|${surface.format}${noiseView ? "|noise" : ""}${denoiseIdentity}${clarityIdentity}`;
       const nodes = ["geometry"];
       if (denoiseActive) nodes.push({ id: "denoise", halo });
       nodes.push("exposure", "white-balance", "curves", "color", "grading");
@@ -5457,6 +5571,7 @@
       // has little repeated tile work to remove. The larger attachments
       // slowed the HSL-only 15-core replay, so keep its smaller graph.
       const worthBatching = detailLogLuma || localDetailActive || filmNeighbourhoodActive;
+      const nativeGlobalTextureBatch = detailPyramid && corePrefix && !activeLocals.length && !filmNeighbourhoodActive;
       if (worthBatching && cropPasses && options.gradeMemory && !options.singleTileGrade
           && (!denoiseActive || corePrefix || options.fineGrainReduced)
           && upstreamMembers.length > 1 && upstreamMembers.length <= 64) {
@@ -5464,11 +5579,19 @@
         // 64 MiB even if a large viewport could form a single rectangle.
         // Admission below also accounts for HSL, assembly and app headroom.
         const baseArea = baseWork.width * baseWork.height;
-        const pixelBytes = this.tileGraphBytes(1, 1, proxy.pixelFormat, spatialActive, denoiseActive,
-          spatialGrid, detailScratch, detailLogLuma);
-        const cap = baseArea + Math.max(0, Math.min(2_000_000 - baseArea, Math.floor(64 * 2 ** 20 / pixelBytes)));
+        const graphBytes = (width, height) => this.tileGraphBytes(width, height, proxy.pixelFormat, spatialActive,
+          denoiseActive, spatialGrid, detailScratch, detailLogLuma, detailPyramid);
+        const maxGrowth = 64 * 2 ** 20;
+        const exactGrowth = nativeGlobalTextureBatch;
+        const baseBytes = exactGrowth ? graphBytes(baseWork.width, baseWork.height) : 0;
+        // At 1x1 the rounded pyramid planes cost 16 bytes. At tile size
+        // they average 2.5 bytes per pixel. Price the actual rectangle for
+        // ordinary Native Clean Grain + Texture, without raising the cap.
+        const cap = Math.max(baseArea, exactGrowth ? 2_000_000
+          : Math.min(2_000_000, baseArea + Math.floor(maxGrowth / graphBytes(1, 1))));
         const dimension = this.device.limits.maxTextureDimension2D;
-        const upstream = scaleContract.batchGradeTiles(upstreamMembers, baseWork, cap, dimension);
+        const upstream = scaleContract.batchGradeTiles(upstreamMembers, baseWork, cap, dimension,
+          exactGrowth ? (width, height) => graphBytes(width, height) - baseBytes <= maxGrowth : null);
         const film = filmSpatialPlan ? scaleContract.batchGradeTiles(filmMembers, upstream.work, cap, dimension) : upstream;
         upstreamTiles = upstream.tiles;
         filmTiles = film.tiles;
@@ -5496,7 +5619,11 @@
         else if (denoiseActive && !corePrefix && !options.fineGrainReduced) hslViewRefusal = "native-cores";
       }
       if (keepHsl && hslCapacity && foregroundTiles.length && !micro && !hslViewRefusal) {
-        const bounds = this.tiledHslBounds(proxy, params, upstreamTiles, baseUpstreamWork,
+        // The larger admitted native batches can also prepare the atlas in
+        // fewer bands using that same source texture. The atlas still uses
+        // its normal byte cap, and every band keeps the same HSL support.
+        const hslWork = nativeGlobalTextureBatch && batchedTiles ? upstreamWork : baseUpstreamWork;
+        const bounds = this.tiledHslBounds(proxy, params, upstreamTiles, hslWork,
           denoiseAlignment, detailHalo + spatialHalo, !surround?.global && scaleContract.clarityActive(params), foregroundTiles);
         if (bounds) {
           hslViewKey = this.tiledHslKey(proxy, params, options, denoiseActive ? denoiseSelector : null, denoiseControls, corePrefix);
@@ -5550,7 +5677,7 @@
         // replacement, without evicting the source cores or reduced views.
         if ((corePrefix || filmSpatialPlan || batchedTiles || graph?.filmSpatialUpstream) && graph && this.resourceRenderCount === 1 && !this.activeScopeCount
             && !this.tileGraphMatches(graph, workWidth, workHeight, surface.format, proxy.pixelFormat,
-              spatialActive, denoiseActive, spatialGrid, detailScratch, detailLogLuma)) {
+              spatialActive, denoiseActive, spatialGrid, detailScratch, detailLogLuma, detailPyramid)) {
           const ready = await this.waitForSubmittedWork();
           if (!ready || options.isCurrent?.() === false) return { rendered: false, refusals: ["superseded-before-tile-graph"] };
           if (this.tileGraph === graph && this.resourceRenderCount === 1 && !this.activeScopeCount) {
@@ -5563,9 +5690,9 @@
             ? 0 : pictureWidth * pictureHeight * (surface.format === "rgba16float" ? 8 : 4);
           const graph = this.tileGraph;
           const graphMatches = this.tileGraphMatches(graph, workWidth, workHeight, surface.format, proxy.pixelFormat,
-            spatialActive, denoiseActive, spatialGrid, detailScratch, detailLogLuma);
+            spatialActive, denoiseActive, spatialGrid, detailScratch, detailLogLuma, detailPyramid);
           const graphGrowth = graphMatches ? 0
-            : this.tileGraphBytes(workWidth, workHeight, proxy.pixelFormat, spatialActive, denoiseActive, spatialGrid, detailScratch, detailLogLuma);
+            : this.tileGraphBytes(workWidth, workHeight, proxy.pixelFormat, spatialActive, denoiseActive, spatialGrid, detailScratch, detailLogLuma, detailPyramid);
           // A batch can hold up to four packed Grain tiles even with no free
           // tile-cache space. The existing graph has its own one-tile resolve.
           let grainScratch = adaptiveDenoise && denoiseSelector.cache.grain && !options.fineGrainReduced
@@ -5644,7 +5771,7 @@
       let lensTileFrameKey = null;
       const graph = this.ensureTileGraph(
         workWidth, workHeight, surface.format, proxy.pixelFormat, spatialActive, denoiseActive,
-        spatialGrid, Boolean(options.analysisPatch), detailScratch, detailLogLuma,
+        spatialGrid, Boolean(options.analysisPatch), detailScratch, detailLogLuma, detailPyramid,
       );
       if (!graph) return { rendered: false, refusals: ["tile graph allocation failed"] };
       graph.filmSpatialUpstream = filmSpatialPlan ? upstreamWork
@@ -5964,7 +6091,7 @@
         slots[base + GPU_PARAMS.TILE_VALID_HEIGHT] = tile.haloRect.height;
         slots[base + GPU_PARAMS.FRAME_WIDTH] = proxy.width;
         slots[base + GPU_PARAMS.FRAME_HEIGHT] = proxy.height;
-        if (surround?.global) {
+        if (surround?.global && !surround.tier) {
           const origin = surroundMapRect(tile.haloRect, params[CLARITY_MAP_SCALE_INDEX]);
           slots[base + CLARITY_MAP_ORIGIN_X_INDEX] = origin.x;
           slots[base + CLARITY_MAP_ORIGIN_Y_INDEX] = origin.y;
@@ -6002,14 +6129,16 @@
       // The reconstruction route below decides which coverage offsets to write.
 
       const tiledLocalState = buildTiledLocalState(
-        JSON.stringify([detailInputIdentity, useNativeCores ? coreIdentity : legacyReconstruction]),
+        JSON.stringify([detailInputIdentity, useNativeCores ? coreIdentity : legacyReconstruction,
+          surround?.tier ? [surround.sourceKey, Boolean(surround.global), [...surround.locals.keys()]] : null]),
         params, activeLocals, lane, options.sourcePixelScale || 1, this.localCurveOffsets,
         options.detailCurveSignatures?.locals, warmLocalIds,
       );
       const localBandReads = tiledLocalState.map(({ params }) => graphScaleContract().localDetailReadsPackedBands(params));
-      const globalDetailSupport = cropPasses && globalBandReads
+      const detailRectsActive = cropPasses || deliveryClarityPlans.size > 0;
+      const globalDetailSupport = detailRectsActive && globalBandReads
         ? scaleContract.detailPassSupport(proxy.width, proxy.height, params) : null;
-      const localDetailSupports = cropPasses ? tiledLocalState.map(({ params: values }, index) => localBandReads[index]
+      const localDetailSupports = detailRectsActive ? tiledLocalState.map(({ params: values }, index) => localBandReads[index]
         ? scaleContract.detailPassSupport(proxy.width, proxy.height, values, true) : null) : null;
       const localBuffers = activeLocals.map((local, localIndex) => {
         const localStride = Math.ceil(PARAM_COUNT * 4 / alignment) * alignment;
@@ -6031,8 +6160,11 @@
           // A local builds its Clarity map inside the tile; the map starts at
           // the frame block holding the halo rectangle's first pixel.
           const slot = values.subarray(offset, offset + PARAM_COUNT);
-          const clarity = writeClarityPlan(slot, proxy.width, proxy.height, slot[16], tile.haloRect.x, tile.haloRect.y);
-          if (surround?.locals.has(local.id)) {
+          const keptClarity = surround?.locals.get(local.id);
+          const compact = keptClarity?.nativeScale > 0 || deliveryClarityPlans.has(local.id);
+          const clarity = writeClarityPlan(slot, proxy.width, proxy.height, slot[16],
+            compact ? 0 : tile.haloRect.x, compact ? 0 : tile.haloRect.y);
+          if (keptClarity && !compact) {
             const origin = surroundMapRect(tile.haloRect, clarity.scale);
             slot[CLARITY_MAP_ORIGIN_X_INDEX] = origin.x;
             slot[CLARITY_MAP_ORIGIN_Y_INDEX] = origin.y;
@@ -6048,6 +6180,7 @@
       const scratchView = graph.detailScratchTexture?.createView();
       const detailResultView = graph.detailResultTexture?.createView();
       const detailLogLumaView = detailLogLuma ? graph.detailLogLumaTexture.createView() : null;
+      const detailExtremaLogView = detailLogLuma ? graph.detailLogLumaTexture.createView({dimension: "2d-array"}) : null;
       const filmView = graph.filmTexture.createView();
       const finishView = graph.finishTexture.createView();
       // No finished picture exists in the noise view, so there is no peak to
@@ -6073,7 +6206,9 @@
           ? detailPrefix : null);
       const warmGlobalPrefix = globalBandReads || this.presentedDetailPrefixes.has(globalPrefix) ? globalPrefix : null;
       const heldTexture = !noiseView && warmGlobal ? `global|${globalPackedDetailIdentity(params, baseIdentity, true)}` : null;
-      const keepWarm = [heldTexture, ...tiledLocalState.map(({ warmDetailPrefix }) => warmDetailPrefix)]
+      const heldSharpen = warmGlobal ? `global|${globalPackedDetailIdentity(params, baseIdentity, false, true)}` : null;
+      const heldBoth = warmGlobal ? `global|${globalPackedDetailIdentity(params, baseIdentity, true, true)}` : null;
+      const keepWarm = [heldTexture, heldSharpen, heldBoth, ...tiledLocalState.map(({ warmDetailPrefix }) => warmDetailPrefix)]
         .filter(prefix => prefix && this.presentedDetailPrefixes.has(prefix));
       const detailPrefixes = new Set([warmGlobalPrefix, ...localPrefixes, ...keepWarm].filter(Boolean));
       const pinnedDetail = [];
@@ -6490,17 +6625,17 @@
         renderPass.draw(3);
         renderPass.end();
       };
-      const encodePackedDetail = (view, binding, width, height, rects, local = false) => {
-        const bind = (source, spatial = source) => this.bindGraphResources(source, spatial, binding, spatial);
-        let horizontal = local ? pipelines.localDetailHorizontal : pipelines.detailHorizontal;
-        if (detailLogLumaView) {
-          pass(detailLogLumaView, pipelines.detailLogLuma, bind(view), width, height, 0, rects?.logLuma);
-          horizontal = local ? pipelines.localDetailHorizontalLog : pipelines.detailHorizontalLog;
-        }
-        pass(scratchView, horizontal, detailLogLumaView ? bind(detailLogLumaView, view) : bind(view),
-          width, height, 0, rects?.horizontal);
-        pass(detailResultView, local ? pipelines.localDetailVertical : pipelines.detailVertical, bind(scratchView),
-          width, height, 0, rects?.vertical);
+      const detailDiagonal = Math.hypot(proxy.width, proxy.height);
+      const textureTaps = detailPyramid ? [
+        scaleContract.textureBandTaps(Math.max(.35, detailDiagonal * .0003), 2),
+        scaleContract.textureBandTaps(Math.max(.70, detailDiagonal * .0012), 4),
+      ] : null;
+      const encodePackedDetail = (source, binding, region, rects, values = params, local = false) => {
+        const keys = local ? MASK_PARAMS.LOCAL : GPU_PARAMS;
+        return this.encodePackedDetail(encoder, pipelines, { source, scratch: scratchView,
+          packed: detailResultView, log: detailLogLumaView, pyramid: graph.detailPyramid, binding, region, rects, textureTaps, local,
+          texture: Math.abs(values[keys.TEXTURE_AMOUNT]) > Math.fround(.000001),
+          sharpen: values[keys.SHARPEN_AMOUNT] > Math.fround(.000001) });
       };
       // A measurement pass must not acquire the swap chain: doing so would
       // hand it a texture sized to the canvas the viewer is looking at, and
@@ -6648,7 +6783,7 @@
         lensTileFrameKey = this.presentedLensGlowTileFrameKey;
       }
       if (viewerTiles && !cancelled && foregroundTiles.length) {
-        const lensGlowRecipe = !noiseView && !surround && !this.disableLensGlowCache
+        const lensGlowRecipe = !noiseView && (!surround || surround.tier) && !this.disableLensGlowCache
           && (!clarityFrame || clarityFrame.state === this.clarityFrameMap)
           && lensGlowActive(params) && options.lensGlowRecipe;
         if (lensGlowRecipe) {
@@ -6658,7 +6793,7 @@
             : null;
           const lensSource = useNativeCores ? { ...proxy, lensGlowInput: corePrefix } : preparedSource || proxy;
           lensTileFrameKey = this.lensGlowCacheKey(lensSource, lane, lensGlowRecipe, activeLocals, params,
-            [reconstruction, tileSize, allocationHalo, Boolean(filmSpatialPlan), clarityFrame?.state.version], !denoiseActive);
+            [reconstruction, tileSize, allocationHalo, Boolean(filmSpatialPlan), clarityFrame?.state.version, surround?.key], !denoiseActive);
         }
         this.setLensGlowTileFrameKey(lensTileFrameKey);
       }
@@ -6671,7 +6806,7 @@
       };
       // The final upstream texture is either base or local, both half-float.
       // A split draw only needs exact output over its intersection with F.
-      const encodeUpstreamTile = async (tile, haloRect, need = null) => {
+      const encodeUpstreamTile = async (tile, haloRect, need = null, stopBeforeLocal = -1) => {
         const index = planIndexOf.get(tile);
         const { width, height } = haloRect;
         const writes = need ? { bounds: { x: 0, y: 0, width, height },
@@ -6710,11 +6845,12 @@
         if (writes) {
           const { bounds, core, film } = writes;
           if (globalDetailSupport) globalBands = bandsFor(tile, globalPrefix, "global");
-          localDetailSupports.forEach((support, j) => {
-            if (support) localBands[j] = bandsFor(tile, localPrefixes[j], "local");
+          const lastLocal = stopBeforeLocal < 0 ? activeLocals.length : stopBeforeLocal;
+          localDetailSupports?.forEach((support, j) => {
+            if (j < lastLocal && support) localBands[j] = bandsFor(tile, localPrefixes[j], "local");
           });
           let need = film?.input ?? core;
-          for (let j = activeLocals.length - 1; j >= 0; j--) {
+          for (let j = lastLocal - 1; j >= 0; j--) {
             const local = activeLocals[j], grade = local[`${lane}_grade`];
             const composite = need;
             if (!gpuLocalDetailActive(grade)) {
@@ -6730,7 +6866,7 @@
             } else {
               localRects[j] = { composite };
             }
-            if (!surround?.locals.has(local.id) && scaleContract.localClarityActive(grade)) {
+            if (!wholeLocalMaps?.locals.has(local.id) && scaleContract.localClarityActive(grade)) {
               const radius = Number(grade.detail?.clarity_radius_percent) || 1.2;
               const clarity = writeClarityPlan(new Float32Array(PARAM_COUNT), proxy.width, proxy.height, radius);
               const extents = clarityMapExtents(clarity, tile.haloRect.x, tile.haloRect.y, width, height);
@@ -6770,6 +6906,7 @@
           let localSource = graph.baseTexture;
 
           if (detailActive) {
+            let packedLog = false;
             if (globalBandReads) {
               const prefix = globalPrefix;
               const packed = writes ? globalBands : bandsFor(tile, prefix, "global");
@@ -6777,20 +6914,24 @@
               // hit must fill the same read rectangle as the vertical pass.
               const assembled = packed.every(({ band }) => band?.hit) && assemblePackedHalo(prefix, tile, detailRects?.vertical);
               if (!assembled) {
-                this.detailCacheCounters.analysisPasses += 2;
-                encodePackedDetail(baseView, parameterBinding, width, height, detailRects);
+                this.detailCacheCounters.analysisPasses += encodePackedDetail(baseView, parameterBinding, haloRect, detailRects);
+                packedLog = detailExtremaLogView && params[GPU_PARAMS.SHARPEN_AMOUNT] > .000001;
                 writePackedCores(packed, haloRect);
               }
             }
             const globalClarityView = surround?.global && graphScaleContract().clarityActive(params)
-              ? this.encodeSurroundClarityMap(encoder, pipelines, surround, surround.global, params[GPU_PARAMS.CLARITY_RADIUS], proxy, tile.haloRect).createView()
+              ? (surround.tier ? surround.global.texture : this.encodeSurroundClarityMap(
+                encoder, pipelines, surround, surround.global, params[GPU_PARAMS.CLARITY_RADIUS], proxy, tile.haloRect)).createView()
               : clarityMapView;
-            pass(localView, pipelines.detailComposite,
-              bind(baseView, globalBandReads ? detailResultView : baseView, globalClarityView), width, height, 1, detailRects?.composite);
+            const bands = globalBandReads ? detailResultView : baseView;
+            pass(localView, packedLog ? pipelines.detailCompositeLog : pipelines.detailComposite,
+              this.bindGraphResources(baseView, bands, parameterBinding, globalClarityView,
+                packedLog ? detailExtremaLogView : undefined), width, height, 1, detailRects?.composite);
             localSource = graph.localTexture;
           }
 
-          activeLocals.forEach((local, localIndex) => {
+          for (let localIndex = 0; localIndex < activeLocals.length; localIndex++) {
+            const local = activeLocals[localIndex];
             const rects = localRects[localIndex];
             const target = localSource === graph.baseTexture ? graph.localTexture : graph.baseTexture;
             const targetView = target.createView();
@@ -6799,6 +6940,12 @@
               offset: index * localBuffers[localIndex].stride,
               size: PARAM_COUNT * 4,
             };
+            if (localIndex === stopBeforeLocal) {
+              const candidate = localSource.createView();
+              pass(finishView, pipelines.localCandidate, bind(candidate, candidate, candidate, localBinding),
+                width, height, 1, writes.core);
+              return graph.finishTexture;
+            }
             const maskView = maskMatrix[index][localIndex].texture.createView();
             if (gpuLocalDetailActive(local[`${lane}_grade`])) {
               pass(finishView, pipelines.localCandidate,
@@ -6810,8 +6957,8 @@
                 const packed = writes ? localBands[localIndex] : bandsFor(tile, prefix, "local");
                 const assembled = packed.every(({ band }) => band?.hit) && assemblePackedHalo(prefix, tile, rects?.vertical);
                 if (!assembled) {
-                  this.detailCacheCounters.analysisPasses += 2;
-                  encodePackedDetail(finishView, localBinding, width, height, rects, true);
+                  this.detailCacheCounters.analysisPasses += encodePackedDetail(
+                    finishView, localBinding, haloRect, rects, tiledLocalState[localIndex].params, true);
                   writePackedCores(packed, haloRect);
                 }
               }
@@ -6820,10 +6967,14 @@
               // tile's own pixels read is the one the whole-frame map holds.
               let localClarityView = packedBandsView;
               const radiusPercent = Number(local[`${lane}_grade`].detail?.clarity_radius_percent) || 1.2;
-              if (surround?.locals.has(local.id)) {
-                localClarityView = this.encodeSurroundClarityMap(
-                  encoder, pipelines, surround, surround.locals.get(local.id), radiusPercent, proxy, tile.haloRect,
-                ).createView();
+              const deliveryMap = deliveryClarityMaps.get(local.id);
+              if (deliveryMap) {
+                localClarityView = deliveryMap.texture.createView();
+              } else if (surround?.locals.has(local.id)) {
+                const kept = surround.locals.get(local.id);
+                localClarityView = (surround.tier ? kept.texture : this.encodeSurroundClarityMap(
+                  encoder, pipelines, surround, kept, radiusPercent, proxy, tile.haloRect,
+                )).createView();
               } else if (graphScaleContract().localClarityActive(local[`${lane}_grade`])) {
                 const extents = rects?.clarity?.extents || clarityMapExtents(writeClarityPlan(
                   new Float32Array(PARAM_COUNT), proxy.width, proxy.height, radiusPercent,
@@ -6843,7 +6994,7 @@
                 bind(localSource.createView(), maskView, maskView, localBinding), width, height, 1, rects?.composite);
             }
             localSource = target;
-          });
+          }
 
           return localSource;
         }
@@ -6870,6 +7021,49 @@
           (source, spatial, original) => bind(source, spatial, original), params, width, height,
           { lensGlowTile, parameterBinding, writes, filmDetailBytes, lensWeightEncoders });
       };
+
+      if (deliveryClarityPlans.size) {
+        const plans = [...deliveryClarityPlans.values()];
+        const maxW = Math.max(...plans.map(plan => plan.baseWidth));
+        const maxH = Math.max(...plans.map(plan => plan.baseHeight));
+        const extra = maxW * maxH * 12 + plans.reduce((bytes, plan) => bytes + plan.width * plan.height * 4, 0);
+        if ((this.gpuAllocator?.usedBytes() || 0) + extra > this.memoryBudgetBytes()) {
+          cancelled = true;
+        } else {
+          const scratch = this.clarityMapTextures("delivery-local", maxW, maxH);
+          for (let index = 0; index < activeLocals.length && !cancelled; index++) {
+            const id = activeLocals[index].id;
+            const mapPlan = deliveryClarityPlans.get(id);
+            if (!mapPlan) continue;
+            const step = mapPlan.baseScale;
+            let first = true;
+            let planBinding;
+            for (const tile of upstreamTiles) {
+              if (!isCurrent()) { cancelled = true; break; }
+              const { rect, haloRect } = tile;
+              const candidate = await encodeUpstreamTile(tile, haloRect, rect, index);
+              const view = candidate.createView();
+              planBinding = {buffer: localBuffers[index].buffer,
+                offset: planIndexOf.get(tile) * localBuffers[index].stride, size: PARAM_COUNT * 4};
+              const cells = {x: rect.x / step, y: rect.y / step,
+                width: Math.ceil(rect.width / step), height: Math.ceil(rect.height / step)};
+              this.encodeClarityPass(encoder, scratch.textures[0].createView(), pipelines.clarityReduce,
+                this.bindGraphResources(view, view, planBinding, view), cells, !first);
+              first = false;
+              if (++batchTiles >= tileBatchSize) {
+                await flushTiles();
+                await this.waitForSubmittedWork();
+                await options.beforeDeliverySubmit?.();
+              }
+            }
+            if (!cancelled && planBinding) {
+              const finished = this.encodeClarityLevels(encoder, pipelines,
+                view => this.bindGraphResources(view, view, planBinding, view), scratch.textures, mapPlan);
+              deliveryClarityMaps.set(id, this.captureClarityMap(encoder, finished, mapPlan));
+            }
+          }
+        }
+      }
 
       // A phase A tile fills F but is never composited or accepted by the pan
       // scheduler. Both phases use the same batches, encoder and queue fence.
@@ -7327,6 +7521,8 @@
         // The Clarity frame map: how many regions its pre-pass had to fill, and
         // whether it was re-blurred. A Radius or Amount change fills none.
         clarityMapChunks: clarityChunks,
+        clarityTierScale: surround?.tier?.step || null,
+        clarityWholeLocalMaps: deliveryClarityMaps.size + (surround?.tier ? surround.locals.size : 0),
         hslSelectionPixels,
         hslCoverageBytes: hslView?.bytes || 0,
         hslCoveragePeakBytes: hslViewBuilt ? hslView.bytes + globalThis.HDRHslSelectionGpu.capacityBytes(hslViewPlan.capacity)
@@ -7362,6 +7558,12 @@
         sourceSerial: proxy.sourceSerial ?? null, execution: "tiled", metrics,
       };
       } finally {
+        if (deliveryClarityMaps.size) this.releaseClaritySurround({locals: deliveryClarityMaps});
+        const scratch = options.delivery && this.clarityMaps?.get("delivery-local");
+        if (scratch) {
+          this.clarityMaps.delete("delivery-local");
+          this.retireClarityTextures(scratch);
+        }
         if (filmSpatialInput) {
           this.filmSpatialInputs.delete(filmSpatialInput);
           this.gpuCacheRelease(filmSpatialInput);
@@ -7532,7 +7734,7 @@
       // Discard an old canvas's scratch before even fetching the new source.
       if (keepHsl) {
         for (const other of this.hslSelectionEngines.keys()) {
-          if (other !== canvas) this.releaseHslSelectionCanvas(other);
+          if (other !== canvas && other !== this.clarityTierCanvas) this.releaseHslSelectionCanvas(other);
         }
       }
       const geometrySignature = JSON.stringify(adjustments.shared?.geometry || {});
@@ -7553,6 +7755,16 @@
       const reduceCleanZoom = Boolean(sourceOptions?.reducedCleanGrainZoom);
       // The reduction is defined on the complete processing grid (the same
       // path as Fit). Grade only the portion visible through that grid.
+      // The compact maps must exist before the input ROI is sized. Falling
+      // back here keeps the exact native route's halo and source in agreement.
+      if (gradeMemory && sourceOptions?.gradePreview && !backgroundUnderlayer
+          && !sourceOptions.noiseView
+          && (sourceOptions.viewport || sourceOptions.roiCatchUp)) {
+        const tier = await this.gradeClarityTier(sessionId, lane, adjustments, curveSampler, activeLocals,
+          editRevision, referenceWhiteNits, sourceSize, sourceOptions, currentRender);
+        if (!currentRender()) return refuse("superseded-before-clarity-tier");
+        if (tier) sourceOptions = { ...sourceOptions, claritySurround: tier };
+      }
       const region = denoiseAtScale || backgroundUnderlayer || reduceCleanZoom ? null : this.roiRegionFor(
         canvas, context, sessionId, lane, adjustments, sourceSize, referenceWhiteNits, sourceOptions, activeLocals, longEdge,
       );
@@ -7627,7 +7839,7 @@
       );
       // The transport can fall through from a regional miss to a whole
       // upload. Do not fund that bigger allocation with the region estimate.
-      let proxy = reductionFrame ?? coreSource?.proxy ?? (liveScopeProxy ? sourceOptions.residentSource
+      let proxy = sourceOptions?.clarityTierSource ?? reductionFrame ?? coreSource?.proxy ?? (liveScopeProxy ? sourceOptions.residentSource
         : await loadSource(region, requireRegion || Boolean(gradeMemory && region)));
       if (!proxy && gradeMemory && region && !requireRegion && currentRender()) {
         const fits = await gateSource(null);
@@ -7681,12 +7893,14 @@
       const localDetailActive = activeLocals.some((local) => gpuLocalDetailActive(local[`${lane}_grade`]));
       const globalBandReads = graphScaleContract().globalDetailReadsPackedBands(params);
       const detailScratch = globalBandReads || localDetailActive;
+      const detailPyramid = !sourceOptions?.noiseView && this.detailTextureActive(params, activeLocals, lane);
       const releaseGradeScratch = this.committedGradeScratch(sourceOptions, params, activeLocals, lane,
         globalBandReads, localDetailActive, spatialActive);
       const retainedIntermediate = this.intermediates.get(canvas);
       if (backgroundUnderlayer && (retainedIntermediate?.width !== proxy.width
           || retainedIntermediate?.height !== proxy.height
           || (detailScratch && !retainedIntermediate.detailATexture)
+          || (detailPyramid && !retainedIntermediate.detailPyramid)
           || (spatialActive && !retainedIntermediate.spatialATexture))) return refuse("resident-underlayer-intermediate-unavailable");
       const lensGlowCache = !backgroundUnderlayer && !releaseGradeScratch?.spatial && Boolean((retainedIntermediate?.width === proxy.width
           && retainedIntermediate?.height === proxy.height && retainedIntermediate?.lensGlowTexture)
@@ -7721,13 +7935,15 @@
       const hslOverlay = hslChannels && keepHsl && sourceOptions?.gradePreview
         ? this.hslOverlayRequest?.(lane, adjustments, proxy.longEdge) : null;
       const plan = this.planRender(proxy.width, proxy.height, {
-        executionOverride: liveScopeProxy ? null : microNative ? "tiled" : this.executionOverrideFor(sourceOptions),
+        executionOverride: sourceOptions?.captureClarity?.tier ? "direct"
+          : liveScopeProxy ? null : microNative ? "tiled" : this.executionOverrideFor(sourceOptions),
         liveScopeProxy,
         // A region proxy covers only the visible area; if Direct is admitted
         // the whole frame is loaded below, so admission charges it now.
         pendingSourceBytes: proxy.region && !proxy.coreOnly ? proxy.width * proxy.height * (proxy.pixelFormat === "rgba16float" ? 8 : 16) : 0,
         cleanGrain: Boolean(cleanGrain?.token && !quickCpuGrain),
         detailActive: detailScratch,
+        detailPyramid,
         spatialActive,
         lensGlowCache,
         lensKernelActive: lensGlowActive(params),
@@ -7743,7 +7959,7 @@
         tileSize: sourceOptions?.tileSize,
         backgroundUnderlayer,
       });
-      if ((backgroundUnderlayer || liveScopeProxy) && plan.decision.mode !== "direct") return null;
+      if ((backgroundUnderlayer || liveScopeProxy || sourceOptions?.captureClarity?.tier) && plan.decision.mode !== "direct") return null;
       if (keepHsl) this.useHslSelectionCanvas(canvas, plan.decision.mode);
       const directHslCapacity = this.hslSelectionCapacity(proxy.width, proxy.height, params, hslChannels);
       if (keepHsl && !directHslCapacity) this.releaseHslSelectionCanvas(canvas);
@@ -7783,13 +7999,14 @@
             + (fitModel ? pixels * 8 : 0)
             + (resident ? 0 : pixels * 8 * 4)
             + (detailScratch && !resident?.detailATexture ? pixels * 8 * 2 : 0)
+            + (detailPyramid && !resident?.detailPyramid ? graphScaleContract().detailPyramidBytes(width, height) : 0)
             + (spatialActive && !resident?.spatialATexture ? spatialBytes * 2 : 0)
             + (lensGlowCache && !resident?.lensGlowTexture ? spatialBytes : 0);
         }, currentRender, sourceOptions?.action);
         if (!currentRender()) return refuse("superseded-before-intermediate");
         if (!fits) return refuse("app-memory-ceiling");
       }
-      const reduceGrain = !microQuick && !sourceOptions?.fineGrainUnderlayer && !sourceOptions?.originalSource
+      const reduceGrain = !microQuick && !sourceOptions?.clarityTierSource && !sourceOptions?.fineGrainUnderlayer && !sourceOptions?.originalSource
         && !sourceOptions?.delivery && !sourceOptions?.frameAnchor && !sourceOptions?.measureOnly;
       if (backgroundUnderlayer && !sourceOptions?.originalSource) {
         if (underlayerGrain) {
@@ -7898,8 +8115,9 @@
       // accepted presentation at all, which strands the geometry handoff. Tiled
       // skips this entirely: it carries bounded per-tile masks instead.
       if (plan.decision.mode !== "tiled") {
+        const maskLocals = sourceOptions?.captureClarity?.tier ? activeLocals.slice(0, -1) : activeLocals;
         if (!sourceOptions?.measureOnly) this.maskUseSerial += 1;
-        if (!liveScopeProxy) this.markResidentMaskFrame(sessionId, activeLocals, longEdge, geometrySignature);
+        if (!liveScopeProxy && !sourceOptions?.captureClarity?.tier) this.markResidentMaskFrame(sessionId, activeLocals, longEdge, geometrySignature);
         const isMaskCurrent = () => resourceGeneration === this.resourceGeneration
           && serial === this.renderSerials.get(canvas)
           && sourceOptions?.isCurrent?.() !== false;
@@ -7911,7 +8129,7 @@
           : await this.loadDirectMasks({
           generation: `${sessionId}:${lane}:${longEdge}:${geometrySignature}:${Number(sourceOptions?.applicationGeneration ?? 0)}:${serial}`,
           sessionId,
-          activeLocals,
+          activeLocals: maskLocals,
           longEdge,
           editRevision,
           geometrySignature,
@@ -7967,7 +8185,9 @@
       // generation from whether it reconstructs tiles.
       params[NOISE_VIEW_INDEX] = noiseView ? (sourceProxy !== proxy ? 1 : 2) : 0;
       writeMaskRect(params, 0, overlayIndex >= 0 ? masks[overlayIndex] : null, proxy.width, proxy.height);
-      writeClarityPlan(params, proxy.width, proxy.height, params[GPU_PARAMS.CLARITY_RADIUS]);
+      const tierCapture = sourceOptions?.captureClarity?.tier;
+      const globalTierScale = this.writeDirectClarityPlan(params, proxy.width, proxy.height,
+        params[GPU_PARAMS.CLARITY_RADIUS], tierCapture);
       // Direct's frame is every intermediate's size, which is what the shader
       // falls back to. The Clarity map passes read map-sized textures, so the
       // frame is stated rather than inferred.
@@ -8025,6 +8245,7 @@
           action: sourceOptions?.action,
           originalSource: sourceOptions?.originalSource,
           gradePreview: sourceOptions?.gradePreview,
+          claritySurround: sourceOptions?.claritySurround,
           tier: sourceOptions?.tier,
           hslOverlay,
           backgroundUnderlayer,
@@ -8118,6 +8339,7 @@
         spatialActive,
         detailScratch,
         lensGlowCache,
+        detailPyramid,
       );
       if (!intermediate) {
         if (backgroundUnderlayer) return refuse("underlayer-scratch-allocation-failed");
@@ -8150,16 +8372,6 @@
       let baseBindGroup = params[NOISE_VIEW_INDEX] === 1
         ? makeBindGroup(proxy.texture.createView(), spatialAView, this.paramBuffer, sourceProxy.texture.createView())
         : makeBindGroup(sourceProxy.texture.createView(), spatialAView);
-      // Detail blur samples the filterable spatial binding so fractional radii
-      // move continuously instead of jumping between integer texels. Each pass
-      // binds its immutable input to both sampled slots; neither aliases that
-      // pass's render attachment.
-      const detailHorizontalBindGroup = globalBandReads
-        ? makeBindGroup(intermediate.baseTexture.createView(), intermediate.baseTexture.createView())
-        : null;
-      const detailVerticalBindGroup = globalBandReads
-        ? makeBindGroup(intermediate.detailATexture.createView(), intermediate.detailATexture.createView())
-        : null;
       const detailBandsView = globalBandReads ? intermediate.detailBTexture.createView() : null;
       const detailCompositeBindGroup = detailActive
         ? makeBindGroup(intermediate.baseTexture.createView(), detailBandsView || intermediate.baseTexture.createView())
@@ -8178,7 +8390,11 @@
       let encoder = this.device.createCommandEncoder();
       // Global HSL's selection reads the HSL stage input over the whole frame,
       // and is reused while nothing above HSL changes.
-      hslDirectOwner = this.acquireHslSelection(canvas, "direct", directHslCapacity, keepHsl);
+      // The ordinary global Grade path can retain the Tier F selection
+      // scratch between ticks. Film and locals keep the transient lease.
+      if (tierCapture && !directHslCapacity) this.releaseHslSelectionCanvas(canvas);
+      hslDirectOwner = this.acquireHslSelection(canvas, "direct", directHslCapacity,
+        keepHsl || sourceOptions?.keepClarityTierHsl === true);
       const hslEngine = hslDirectOwner?.engine;
       const hslSelection = this.encodeHslSelection(hslEngine, encoder, pipelines, baseBindGroup, {
         width: proxy.width, height: proxy.height, params,
@@ -8200,7 +8416,7 @@
         sourceOptions.captureClarity.frameWidth = proxy.width;
         sourceOptions.captureClarity.frameHeight = proxy.height;
       }
-      const gpuTiming = this.instrumentationEnabled && this.device.features.has("timestamp-query")
+      const gpuTiming = !tierCapture && this.instrumentationEnabled && this.device.features.has("timestamp-query")
         ? this.createGpuTimingResources()
         : null;
       const basePass = encoder.beginRenderPass({
@@ -8218,35 +8434,23 @@
       basePass.end();
       // Show noise presents the base pass directly: nothing after it belongs
       // to what Denoise removed.
+      const captureTierDone = () => {
+        if (!currentRender()) return false;
+        this.device.queue.submit([encoder.finish()]);
+        if (hslSelection) hslEngine.commit(hslSelection.token);
+        return {width: proxy.width, height: proxy.height};
+      };
       if (!noiseView) {
         let localSource = intermediate.baseTexture;
         if (detailActive) {
           if (globalBandReads) {
-            const detailHorizontalPass = encoder.beginRenderPass({
-              colorAttachments: [{
-                view: intermediate.detailATexture.createView(),
-                clearValue: { r: 0, g: 0, b: 0, a: 0 },
-                loadOp: "clear",
-                storeOp: "store",
-              }],
+            this.encodePackedDetail(encoder, pipelines, {
+              source: intermediate.baseTexture.createView(), scratch: intermediate.detailATexture.createView(),
+              packed: detailBandsView, pyramid: intermediate.detailPyramid, binding: { buffer: this.paramBuffer },
+              region: { x: 0, y: 0, width: proxy.width, height: proxy.height },
+              texture: Math.abs(params[GPU_PARAMS.TEXTURE_AMOUNT]) > Math.fround(.000001),
+              sharpen: params[GPU_PARAMS.SHARPEN_AMOUNT] > Math.fround(.000001),
             });
-            detailHorizontalPass.setPipeline(pipelines.detailHorizontal);
-            detailHorizontalPass.setBindGroup(0, detailHorizontalBindGroup);
-            detailHorizontalPass.draw(3);
-            detailHorizontalPass.end();
-
-            const detailVerticalPass = encoder.beginRenderPass({
-              colorAttachments: [{
-                view: intermediate.detailBTexture.createView(),
-                clearValue: { r: 0, g: 0, b: 0, a: 0 },
-                loadOp: "clear",
-                storeOp: "store",
-              }],
-            });
-            detailVerticalPass.setPipeline(pipelines.detailVertical);
-            detailVerticalPass.setBindGroup(0, detailVerticalBindGroup);
-            detailVerticalPass.draw(3);
-            detailVerticalPass.end();
           }
 
           let compositeBindGroup = detailCompositeBindGroup;
@@ -8254,13 +8458,16 @@
             const extents = clarityMapExtents({
               scale: params[CLARITY_MAP_SCALE_INDEX], baseScale: params[CLARITY_BASE_SCALE_INDEX],
             }, 0, 0, proxy.width, proxy.height);
-            const maps = this.clarityMapTextures("work", extents.baseWidth, extents.baseHeight);
+            const maps = this.clarityMapTextures(tierCapture ? "tier-work" : "work", extents.baseWidth, extents.baseHeight);
             const map = this.encodeClarityMap(
               encoder, pipelines, (view) => makeBindGroup(view, view, this.paramBuffer, view),
               intermediate.baseTexture.createView(), maps.textures, extents,
             );
             if (sourceOptions?.captureClarity) {
-              sourceOptions.captureClarity.global = this.captureClarityMap(encoder, map, extents);
+              if (!tierCapture || globalTierScale) {
+                sourceOptions.captureClarity.global = this.captureClarityMap(encoder, map, extents, globalTierScale);
+              }
+              if (tierCapture && !activeLocals.length) return captureTierDone();
             }
             compositeBindGroup = makeBindGroup(
               intermediate.baseTexture.createView(), detailBandsView || intermediate.baseTexture.createView(), this.paramBuffer, map.createView(),
@@ -8283,7 +8490,7 @@
         for (let index = 0; index < activeLocals.length; index += 1) {
           const local = activeLocals[index];
           const target = localSource === intermediate.baseTexture ? intermediate.localTexture : intermediate.baseTexture;
-          const localBuffer = this.localParamBuffer(local, lane, sourcePixelScale, proxy.width, proxy.height, masks[index], params);
+          const localBuffer = this.localParamBuffer(local, lane, sourcePixelScale, proxy.width, proxy.height, masks[index] || null, params, tierCapture);
           if (gpuLocalDetailActive(local[`${lane}_grade`])) {
             // Preserve the pre-local source until the final mask mix. The normal
             // ping-pong target holds the unmasked candidate, while the two Detail
@@ -8308,33 +8515,12 @@
             let packedBandsView = candidateView;
             if (graphScaleContract().localDetailReadsPackedBands(values)) {
               packedBandsView = intermediate.detailBTexture.createView();
-              const horizontalBindGroup = makeBindGroup(candidateView, candidateView, localBuffer);
-              const horizontalPass = encoder.beginRenderPass({
-                colorAttachments: [{
-                  view: scratchView,
-                  clearValue: { r: 0, g: 0, b: 0, a: 0 },
-                  loadOp: "clear",
-                  storeOp: "store",
-                }],
+              this.encodePackedDetail(encoder, pipelines, { source: candidateView, scratch: scratchView,
+                packed: packedBandsView, pyramid: intermediate.detailPyramid, binding: { buffer: localBuffer },
+                region: { x: 0, y: 0, width: proxy.width, height: proxy.height }, local: true,
+                texture: Math.abs(values[MASK_PARAMS.LOCAL.TEXTURE_AMOUNT]) > Math.fround(.000001),
+                sharpen: values[MASK_PARAMS.LOCAL.SHARPEN_AMOUNT] > Math.fround(.000001),
               });
-              horizontalPass.setPipeline(pipelines.localDetailHorizontal);
-              horizontalPass.setBindGroup(0, horizontalBindGroup);
-              horizontalPass.draw(3);
-              horizontalPass.end();
-
-              const verticalBindGroup = makeBindGroup(scratchView, scratchView, localBuffer);
-              const verticalPass = encoder.beginRenderPass({
-                colorAttachments: [{
-                  view: packedBandsView,
-                  clearValue: { r: 0, g: 0, b: 0, a: 0 },
-                  loadOp: "clear",
-                  storeOp: "store",
-                }],
-              });
-              verticalPass.setPipeline(pipelines.localDetailVertical);
-              verticalPass.setBindGroup(0, verticalBindGroup);
-              verticalPass.draw(3);
-              verticalPass.end();
             }
 
             let clarityMapView = packedBandsView;
@@ -8342,12 +8528,18 @@
               const extents = clarityMapExtents({
                 scale: values[CLARITY_MAP_SCALE_INDEX], baseScale: values[CLARITY_BASE_SCALE_INDEX],
               }, 0, 0, proxy.width, proxy.height);
-              const maps = this.clarityMapTextures("work", extents.baseWidth, extents.baseHeight);
+              const maps = this.clarityMapTextures(tierCapture ? "tier-work" : "work", extents.baseWidth, extents.baseHeight);
               const map = this.encodeClarityMap(
                 encoder, pipelines, (view) => makeBindGroup(view, view, localBuffer, view),
                 candidateView, maps.textures, extents,
               );
-              sourceOptions?.captureClarity?.locals.set(local.id, this.captureClarityMap(encoder, map, extents));
+              if (sourceOptions?.captureClarity) {
+                const nativeScale = tierCapture
+                  ? this.tierClarityPlan(tierCapture, values[MASK_PARAMS.LOCAL.CLARITY_RADIUS])?.scale : 0;
+                if (!tierCapture || nativeScale) sourceOptions.captureClarity.locals.set(local.id,
+                  this.captureClarityMap(encoder, map, extents, nativeScale));
+                if (tierCapture && index === activeLocals.length - 1) return captureTierDone();
+              }
               clarityMapView = map.createView();
             }
             const detailCompositeBindGroup = makeBindGroup(
@@ -12254,6 +12446,21 @@
         fragment: { module: this.module, entryPoint: "detailCompositeFragmentMain", targets: [{ format: "rgba16float" }] },
         primitive: { topology: "triangle-list" },
       });
+      const pyramidPass = (name, step, vertical = false) => detailPass(name, CLARITY_MAP_FORMAT,
+        { detailPyramidScale: step, ...(name === "detailPyramidBlurFragmentMain" ? { detailPyramidVertical: Number(vertical) } : {}) });
+      const detailCompositeLogs = {
+        detailCompositeLog: detailPass("detailCompositeFragmentMain", "rgba16float", { detailCompositeLog: 1 }),
+      };
+      const pyramidPipelines = {
+        detailPoolHalf: pyramidPass("detailPyramidPoolFragmentMain", 2),
+        detailPoolQuarter: pyramidPass("detailPyramidPoolFragmentMain", 4),
+        detailFineHorizontal: pyramidPass("detailPyramidBlurFragmentMain", 2),
+        detailFineVertical: pyramidPass("detailPyramidBlurFragmentMain", 2, true),
+        detailCoarseHorizontal: pyramidPass("detailPyramidBlurFragmentMain", 4),
+        detailCoarseVertical: pyramidPass("detailPyramidBlurFragmentMain", 4, true),
+        detailVerticalPyramid: detailPass("detailVerticalFragmentMain", "rgba16float", { detailUsePyramid: 1 }),
+        localDetailVerticalPyramid: detailPass("localDetailVerticalFragmentMain", "rgba16float", { detailUsePyramid: 1 }),
+      };
       const clarityPipeline = (entryPoint) => create({
         layout: this.pipelineLayout,
         vertex: { module: this.module, entryPoint: "vertexMain" },
@@ -12378,6 +12585,8 @@
         localDetailMix,
         detailHorizontal,
         detailLogLuma,
+        ...pyramidPipelines,
+        ...detailCompositeLogs,
         detailHorizontalLog,
         localDetailHorizontalLog,
         detailVertical,
@@ -12423,7 +12632,7 @@
       for (const resource of Object.values(intermediate)) resource?.destroy?.();
     }
 
-    ensureIntermediate(canvas, width, height, spatialActive = false, detailActive = false, lensGlowCache = false) {
+    ensureIntermediate(canvas, width, height, spatialActive = false, detailActive = false, lensGlowCache = false, detailPyramid = false) {
       const current = this.intermediates.get(canvas);
       const spatialGrid = spatialGridScale(width, height);
       const spatialWidth = Math.max(1, Math.ceil(width / spatialGrid));
@@ -12478,6 +12687,11 @@
           }
           this.recordAllocation("grading-detail-intermediates", width * height * 8 * 2, { width, height });
         }
+        if (detailPyramid && !current.detailPyramid) {
+          try { current.detailPyramid = guard(() => this.makeDetailPyramid(width, height, false), "detail-pyramid"); }
+          catch { return null; }
+          this.recordAllocation("detail-pyramid", current.detailPyramid.byteSize, { width, height });
+        }
         // Retain spatial textures after first use. Bypass toggles and non-spatial
         // slider edits can then reuse every 4K intermediate instead of destroying
         // and reallocating the full render set.
@@ -12506,6 +12720,7 @@
           localTexture: allocate(createTexture, "grading-local"),
           detailATexture: detailActive ? allocate(createTexture, "grading-detail-a") : null,
           detailBTexture: detailActive ? allocate(createTexture, "grading-detail-b") : null,
+          detailPyramid: detailPyramid ? allocate(() => this.makeDetailPyramid(width, height, false), "detail-pyramid") : null,
           spatialATexture: spatialActive ? allocate(createSpatialTexture, "spatial-a") : null,
           spatialBTexture: spatialActive ? allocate(createSpatialTexture, "spatial-b") : null,
           lensGlowTexture: lensGlowCache ? allocate(createSpatialTexture, "lens-glow") : null,
@@ -12523,7 +12738,7 @@
       this.recordAllocation(
         "grading-intermediates",
         width * height * 8 * (4 + (detailActive ? 2 : 0)) + (spatialActive ? spatialWidth * spatialHeight * 8 * 2 : 0)
-          + (lensGlowCache ? spatialWidth * spatialHeight * 8 : 0),
+          + (lensGlowCache ? spatialWidth * spatialHeight * 8 : 0) + (intermediate.detailPyramid?.byteSize || 0),
         { width, height, spatialWidth: spatialActive ? spatialWidth : 0, spatialHeight: spatialActive ? spatialHeight : 0 },
       );
       return intermediate;
@@ -13927,7 +14142,7 @@
     }
 
     /** Keep a finished Clarity map past the render that made it. */
-    captureClarityMap(encoder, finished, extents) {
+    captureClarityMap(encoder, finished, extents, nativeScale = 0) {
       const texture = this.device.createTexture({
         size: { width: extents.width, height: extents.height },
         format: CLARITY_MAP_FORMAT,
@@ -13936,7 +14151,7 @@
       encoder.copyTextureToTexture({ texture: finished }, { texture },
         { width: extents.width, height: extents.height, depthOrArrayLayers: 1 });
       const byteSize = extents.width * extents.height * 4;
-      const entry = { texture, textures: [texture], scale: extents.scale, byteSize,
+      const entry = { texture, textures: [texture], scale: extents.scale, nativeScale, byteSize,
         allocatorEntry: this.gpuAllocator?.register({ kind: "clarity-surround", bytes: byteSize, pinned: true }) };
       this.claritySurroundEntries.add(entry);
       return entry;
@@ -13972,8 +14187,7 @@
       return texture;
     }
 
-    releaseAnalysisIntermediate() {
-      const canvas = this.editingAnalysisCanvas;
+    releaseAnalysisIntermediate(canvas = this.editingAnalysisCanvas) {
       const intermediate = canvas && this.intermediates.get(canvas);
       if (!intermediate) return;
       this.releaseHslSelectionCanvas(canvas);
@@ -13981,13 +14195,179 @@
       this.intermediates.delete(canvas);
       const bytes = Object.values(intermediate).reduce((sum, texture) =>
         sum + (texture?.format === "rgba16float" ? texture.width * texture.height * 8 : 0), intermediate.compositeParamBuffer?.size || 0);
-      this.retireGpuResource(bytes, () => this.destroyIntermediate(intermediate));
+      this.retireGpuResource(bytes + (intermediate.detailPyramid?.byteSize || 0), () => this.destroyIntermediate(intermediate));
     }
 
     releaseClaritySurround(surround) {
       if (!surround) return;
       for (const entry of [surround.global, ...surround.locals.values()]) {
         if (this.claritySurroundEntries.delete(entry)) this.retireClarityTextures(entry);
+      }
+    }
+
+    tierClarityPlan(tier, radius) {
+      const contract = graphScaleContract();
+      const plan = contract.clarityMapPlan(contract.claritySigma(tier.width, tier.height, radius));
+      return plan.scale >= tier.step ? plan : null;
+    }
+
+    writeDirectClarityPlan(values, width, height, radius, tier) {
+      writeClarityPlan(values, width, height, radius);
+      const plan = tier && this.tierClarityPlan(tier, radius);
+      if (!plan) return 0;
+      values[CLARITY_MAP_SCALE_INDEX] = plan.scale / tier.step;
+      values[CLARITY_BASE_SCALE_INDEX] = 1;
+      values[CLARITY_MAP_SIGMA_INDEX] = plan.denseSigma;
+      values[CLARITY_MAP_TAPS_INDEX] = plan.taps;
+      return plan.scale;
+    }
+
+    releaseGradeClarityTier() {
+      this.clarityTierGeneration = (this.clarityTierGeneration || 0) + 1;
+      this.releaseClaritySurround(this.clarityTierMap);
+      this.clarityTierMap = null;
+      const source = this.clarityTierSource;
+      this.clarityTierSource = null;
+      if (source) this.retireClarityTextures(source);
+      if (this.clarityTierCanvas) this.releaseAnalysisIntermediate(this.clarityTierCanvas);
+    }
+
+    /**
+     * Foreground Clarity reads one stable frame-aligned map per stage. Build
+     * from the resident Fit picture (prefer its resolved Clean Grain view)
+     * before asking for native tiles. Native delivery still pools its exact
+     * graded pixels and never borrows the editing view's reduced source.
+     */
+    async gradeClarityTier(sessionId, lane, adjustments, curveSampler, locals, revision, white, sourceSize, options, current) {
+      const frame = options.frameSize;
+      if (!frame?.width || !frame.height) return null;
+      const tier = { width: frame.width, height: frame.height, step: 8 };
+      const branch = lane === "sdr" && adjustments.sdr.linked_to_hdr ? "hdr" : lane;
+      const grade = adjustments[branch];
+      const keepHsl = !grade.film_look_section_enabled && !locals.length;
+      if (!keepHsl && this.clarityTierCanvas) this.releaseHslSelectionCanvas(this.clarityTierCanvas);
+      const global = grade.detail_section_enabled && grade.detail?.clarity_amount
+        && this.tierClarityPlan(tier, grade.detail.clarity_radius_percent);
+      const last = locals.findLastIndex(local => {
+        const detail = local[`${lane}_grade`]?.detail;
+        return detail?.clarity_amount && this.tierClarityPlan(tier, detail.clarity_radius_percent);
+      });
+      if (!global && last < 0) return null;
+
+      const width = Math.ceil(tier.width / tier.step), height = Math.ceil(tier.height / tier.step);
+      const longEdge = Math.max(width, height);
+      const geometrySignature = JSON.stringify(adjustments.shared?.geometry || {});
+      const sourceIdentity = options.identity || "source";
+      const match = entry => entry?.sessionId === sessionId && entry.lane === lane && entry.sourceIdentity === sourceIdentity
+        && entry.geometrySignature === geometrySignature && !entry.region && entry.texture
+        && Math.max(entry.width, entry.height) >= .75 * longEdge && Math.max(entry.width, entry.height) <= 3 * longEdge;
+      const closest = entries => {
+        const distance = entry => Math.abs(Math.log(Math.max(entry.width, entry.height) / longEdge));
+        return entries.filter(match).sort((a, b) => distance(a) - distance(b))[0];
+      };
+      const selector = this.denoiseSourceSelector;
+      const denoised = options.originalSource || !this.adaptiveDenoiseSelected() ? null : closest([
+        ...[...this.fineGrainReduced.entries()].flatMap(([key, entry]) => entry.sourceFrame && entry.nextChunk === undefined
+          && key === this.reducedGrainKey(entry.sourceFrame, selector) && !entry.cleanGrainDelta
+          ? [{ ...entry.sourceFrame, ...entry, region: null }] : []),
+        selector.resolved ? { ...selector.original, ...selector.resolved, region: null } : null,
+      ]);
+      const input = denoised || closest([...this.proxies.values()]);
+      // Before Fit is resident, or for a small-fit source that cannot supply
+      // the grid, keep the native map path and its matching halo.
+      if (!input) return null;
+      const reduced = { ...adjustments, [branch]: { ...grade,
+        highlight_section_enabled: false, film_look_section_enabled: false, frame_section_enabled: false } };
+      // Later Detail amounts and Film never change the prefix of the last
+      // map. Earlier stages must still run before a later Local candidate.
+      if (last < 0) {
+        reduced[branch].detail = { ...grade.detail, texture_amount: 0, sharpen_amount: 0,
+          clarity_amount: 1, softness: 0, microcontrast: 0 };
+      }
+      locals = locals.slice(0, last + 1);
+      const prefixLocals = locals.map((local, i) => i !== last ? local : {
+        ...local, [`${lane}_grade`]: { ...local[`${lane}_grade`], detail: {
+          ...local[`${lane}_grade`].detail, texture_amount: 0, sharpen_amount: 0, clarity_amount: 1,
+        } },
+      });
+      const sourceKey = JSON.stringify([sessionId, input.identity, input.sourceEpoch, this.lensTextureToken(input.texture), tier]);
+      const key = JSON.stringify([sourceKey, white, reduced[branch], reduced.shared?.geometry, prefixLocals,
+        lane === "sdr" ? reduced.sdr : null]);
+      if (this.clarityTierMap?.key === key) return this.clarityTierMap;
+
+      // Serialize writes on a dedicated scratch canvas, even if an earlier
+      // slider event was cancelled while waiting for a Local mask.
+      while (this.clarityTierFlight) {
+        await this.clarityTierFlight.catch(() => null);
+        if (!current()) return null;
+        if (this.clarityTierMap?.key === key) return this.clarityTierMap;
+      }
+      const generation = this.clarityTierGeneration;
+      const valid = () => current() && generation === this.clarityTierGeneration && !options.signal?.aborted;
+      const flight = this.buildGradeClarityTier({ sessionId, lane, reduced, curveSampler, prefixLocals, revision,
+        white, sourceSize, options, valid, tier, input, width, height, longEdge, sourceKey, key, keepHsl });
+      this.clarityTierFlight = flight;
+      try { return await flight; }
+      finally { if (this.clarityTierFlight === flight) this.clarityTierFlight = null; }
+    }
+
+    async buildGradeClarityTier({sessionId, lane, reduced, curveSampler, prefixLocals, revision, white, sourceSize,
+      options, valid, tier, input, width, height, longEdge, sourceKey, key, keepHsl}) {
+      const pin = this.gpuAllocator?.pin(input.allocatorEntry);
+      const canvas = this.clarityTierCanvas ||= document.createElement("canvas");
+      const surround = { key, tier, sourceKey, frameWidth: width, frameHeight: height, global: null, locals: new Map() };
+      try {
+        const resident = this.intermediates.get(canvas);
+        const sourceGrowth = this.clarityTierSource?.key !== sourceKey;
+        const graphGrowth = resident?.width !== width || resident?.height !== height;
+        if ((sourceGrowth || graphGrowth) && !await this.admitGradeMemory("detail-clarity-tier",
+          () => width * height * (8 + 32 + 16 + 3 + 12 + 4 * (1 + prefixLocals.length)),
+          valid, options.action)) return null;
+        if (!valid()) return null;
+        let prepared = this.clarityTierSource;
+        if (prepared?.key !== sourceKey) {
+          const texture = this.device.createTexture({ size: { width, height }, format: "rgba16float",
+            label: "Clarity Tier F source", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
+          const descriptor = new Float32Array(PARAM_COUNT);
+          descriptor[GPU_PARAMS.FRAME_WIDTH] = tier.width;
+          descriptor[GPU_PARAMS.FRAME_HEIGHT] = tier.height;
+          const parameter = this.createStorageBuffer(descriptor);
+          try {
+            this.device.queue.writeBuffer(parameter, 0, descriptor);
+            const encoder = this.device.createCommandEncoder();
+            const src = input.texture.createView();
+            const binding = this.device.createBindGroup({
+              layout: this.detailTierSourceLayout,
+              entries: [{ binding: 0, resource: src }, { binding: 1, resource: { buffer: parameter } }],
+            });
+            this.encodeClarityPass(encoder, texture.createView(), this.detailTierSourcePipeline,
+              binding, { x: 0, y: 0, width, height });
+            this.device.queue.submit([encoder.finish()]);
+          } catch (error) {
+            texture.destroy();
+            throw error;
+          } finally { this.destroyAfterActiveRenders(() => parameter.destroy()); }
+          const byteSize = width * height * 8;
+          const { identity } = input;
+          prepared = { ...input, key: sourceKey, identity: `${identity}:clarity-tier:${width}x${height}`,
+            texture, textures: [texture], width, height, longEdge, byteSize, pixelFormat: "rgba16float", bindGroups: new Map(),
+            allocatorEntry: this.gpuAllocator?.register({ kind: "clarity-tier-source", bytes: byteSize, pinned: true }) };
+          if (this.clarityTierSource) this.retireClarityTextures(this.clarityTierSource);
+          this.clarityTierSource = prepared;
+          this.recordAllocation("clarity-tier-source", byteSize, {width, height});
+        }
+        const result = await this.renderToFrame(canvas, sessionId, lane, reduced, curveSampler, longEdge, prefixLocals,
+          revision, null, white, sourceSize, { isCurrent: valid, measureOnly: true, captureClarity: surround,
+            clarityTierSource: prepared, keepClarityTierHsl: keepHsl, identity: options.identity, keepProxies: true,
+            originalSource: true, signal: options.signal, cancelCoarseFetches: true });
+        if (!result?.width || !valid() || (!surround.global && !surround.locals.size)) return null;
+        this.releaseClaritySurround(this.clarityTierMap);
+        surround.version = ++this.clarityFrameMapVersion;
+        this.clarityTierMap = surround;
+        return surround;
+      } finally {
+        this.gpuAllocator?.unpin(pin);
+        if (this.clarityTierMap !== surround) this.releaseClaritySurround(surround);
       }
     }
 
@@ -14111,12 +14491,12 @@
       return entry;
     }
 
-    localParamBuffer(local, lane, sourcePixelScale, frameWidth = 0, frameHeight = 0, maskEntry = null, globalParams = null) {
+    localParamBuffer(local, lane, sourcePixelScale, frameWidth = 0, frameHeight = 0, maskEntry = null, globalParams = null, tier = null) {
       const key = `${local.id}:${lane}`;
       let buffer = this.localParamBuffers.get(key);
       const values = buildLocalParams(local, lane, sourcePixelScale,this.localCurveOffsets?.get(local.id) || 0, globalParams);
       if (frameWidth > 0 && frameHeight > 0) {
-        writeClarityPlan(values, frameWidth, frameHeight, values[MASK_PARAMS.LOCAL.CLARITY_RADIUS]);
+        this.writeDirectClarityPlan(values, frameWidth, frameHeight, values[MASK_PARAMS.LOCAL.CLARITY_RADIUS], tier);
         values[GPU_PARAMS.FRAME_WIDTH] = frameWidth;
         values[GPU_PARAMS.FRAME_HEIGHT] = frameHeight;
         writeMaskRect(values, 0, maskEntry, frameWidth, frameHeight);

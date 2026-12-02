@@ -105,7 +105,7 @@ async function checkClarityBands(page, edge) {
   const url = argument("--url", process.env.HDR_FINISHER_URL || "http://127.0.0.1:8000");
   const input = argument("--input", null);
   const filmStructure = process.argv.includes("--film-structure");
-  const tileSizes = (argument("--tile-sizes", "256,512") || "").split(",").map(Number).filter(Boolean);
+  const tileSizes = (argument("--tile-sizes", "255,256,512") || "").split(",").map(Number).filter(Boolean);
 
   const browser = await chromium.launch({
     headless: true,
