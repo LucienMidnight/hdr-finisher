@@ -819,6 +819,7 @@ function renderInterpretationGate() {
 }
 
 function retireActiveSession(replacementSessionId = null, { preservePicture = false, retainPreview = false } = {}) {
+  if (typeof flushDeferredDenoisePersist === "function") flushDeferredDenoisePersist();
   if (state.session?.session_id && state.session.session_id !== replacementSessionId) window.HDRGradeOpenFailed?.(state.session.session_id);
   suspendGradeInstruments();
   status.clear("match");

@@ -3528,15 +3528,17 @@
       }
       const missing = [...plan.cores].reduce((total, [key, { width, height }]) =>
         total + (this.denoiseTiles.has(key) ? 0 : width * height * 16), 0);
+      // Include a single half-float output slot for the bounded conversion on
+      // release. Check the deterministic budget before evicting warm blended
+      // cores so a refused view keeps its cache intact.
+      const outputSlot = ADAPTIVE_DENOISE_TILE ** 2 * 8;
+      if (plan.reserved + outputSlot > this.nativeDenoiseBudget(allowance)) return false;
       if (victims.size) {
         if (!await this.waitForSubmittedWork() || !current() || gesture !== this.nativeSplotchesGesture) return false;
         if ([...victims].some(key => this.denoiseTiles.get(key)?.allocatorEntry?.pins)) return false;
         for (const key of victims) this.evictGpuCacheEntry("denoise-tile", key, true);
         if (!await this.waitForSubmittedWork() || !current() || gesture !== this.nativeSplotchesGesture) return false;
       }
-      // Include a single half-float output slot for the bounded conversion on
-      // release. It does not extend the view's standing allowance.
-      const outputSlot = ADAPTIVE_DENOISE_TILE ** 2 * 8;
       const requested = missing + growth + outputSlot;
       if (plan.reserved + outputSlot > this.nativeDenoiseBudget(allowance)
           || HDRGrainRoute.headroom(this.grainMemorySnapshot(requested)) < requested) return false;

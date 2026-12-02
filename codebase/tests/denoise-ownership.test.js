@@ -654,3 +654,55 @@ test("CPU native core upload releases staging accounting on mid-pair abort and s
   assert.equal(gpu.denoiseTiles.has("grain-core|tok-1|0,0"), true);
   assert.equal(gpu.denoiseTiles.has("legacy-halo"), false);
 });
+
+test("paused Denoise release flushes its deferred save on photo switch without double-saving", async () => {
+  const h = harness();
+  const { state, context } = h;
+  state.session.source = { width: 1200, height: 800 };
+  state.denoise.hdr.enabled = true;
+  state.denoise.hdr.controls.method = "clean_grain";
+  state.denoise.hdr.controls.amount = 0.8;
+  state.denoiseRuntime.hdr.status = "ready";
+  let finishWarm;
+  const warmPromise = new Promise(resolve => { finishWarm = resolve; });
+  state.gpuPreview.pendingGradeFineGrainFit = () => warmPromise;
+  context.gradeFineGrainFitRequest = () => ({ fitKey: "k" });
+  const savedSessions = [];
+  context.persistDenoiseSettings = async () => {
+    savedSessions.push(state.session?.session_id);
+    return true;
+  };
+  const committing = context.commitDenoiseControl("amount");
+  await Promise.resolve();
+  assert.deepEqual(savedSessions, [], "save waits while warm calibration runs");
+  assert.ok(state.deferredDenoisePersist, "deferred save is registered");
+  // Simulate retireActiveSession flushing before installing the replacement photo.
+  await context.flushDeferredDenoisePersist();
+  state.session = { session_id: "second", source: { width: 1200, height: 800 } };
+  finishWarm();
+  await committing;
+  assert.deepEqual(savedSessions, ["first"], "flushed once for the outgoing photo and never saved onto the new photo");
+  assert.equal(state.deferredDenoisePersist, null);
+});
+
+test("packed Color Splotches refusal checks budget before evicting warm blended cores", async () => {
+  const gpu = renderer(null);
+  const proxy = {
+    sessionId: "s", lane: "hdr", geometrySignature: "{}", sourceIdentity: "src",
+    sourceEpoch: 1, width: 2048, height: 2048, pixelFormat: "rgba16float", workingSpace: "acescg",
+  };
+  const frameKey = JSON.stringify(gpu.nativeDenoiseCoreFrame(proxy));
+  let evicted = 0, waited = 0;
+  gpu.waitForSubmittedWork = async () => { waited += 1; return true; };
+  gpu.evictGpuCacheEntry = () => { evicted += 1; };
+  gpu.denoiseTiles.set("blended|0,0", { coreFrameKey: frameKey, byteSize: 512 ** 2 * 8, ready: true, texture: { destroy() {} } });
+  const outputSlot = 512 ** 2 * 8;
+  const plan = { cores: new Map([["packed|0,0", { width: 512, height: 512 }]]), evict: [], reserved: 100 * 1024 * 1024 };
+  gpu.nativeDenoiseBudget = () => plan.reserved + outputSlot - 1;
+  const gesture = { sessionId: "s", lane: "hdr" };
+  gpu.nativeSplotchesGesture = gesture;
+  const admitted = await gpu.admitNativeSplotchesCores(gesture, proxy, plan, "packed", 0, 0, () => true);
+  assert.equal(admitted, false);
+  assert.equal(evicted, 0, "warm blended cores stay intact when packed view exceeds budget");
+  assert.equal(waited, 0, "budget refusal avoids waiting on a queue fence");
+});

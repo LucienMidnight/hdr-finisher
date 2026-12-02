@@ -962,6 +962,12 @@ function bindEvents() {
         if (eventName === "change") void commitDenoiseControl(key);
       });
     }
+    control?.addEventListener("lostpointercapture", () => {
+      if (state.previewScheduler?.interacting || state.gpuPreview?.nativeSplotchesGesture) {
+        endDenoiseSliderGesture(key, true);
+        state.previewScheduler?.endInteraction();
+      }
+    });
   }
   els.denoiseRecalculate?.addEventListener("click", () => recalculateDenoise(state.currentView, { force: true }));
   els.denoiseRouteAction?.addEventListener("click", runDenoiseRouteAction);

@@ -720,6 +720,16 @@ function gradeFineGrainFitRequest(lane) {
     editRevision: state.editRevision, controls: denoiseRendererControls(state.denoise[lane].controls) };
 }
 
+function flushDeferredDenoisePersist() {
+  const entry = state.deferredDenoisePersist;
+  if (!entry) return null;
+  state.deferredDenoisePersist = null;
+  return entry.run();
+}
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("pagehide", () => { flushDeferredDenoisePersist(); });
+}
+
 function clearGradeFineGrainWarmupTimer() {
   if (state.cleanGrainFitWarmupTimer != null) window.clearTimeout(state.cleanGrainFitWarmupTimer);
   state.cleanGrainFitWarmupTimer = null;
@@ -928,10 +938,28 @@ async function commitDenoiseControl(key, value) {
   invalidatePreview(lane, { markDirty: false });
   const stillCurrent = () => state.session?.session_id === sessionId && state.denoiseRuntime[lane] === runtime
     && runtime.generation === generation && (!warmed || settings.controls[key] === releaseValue);
+  if (state.deferredDenoisePersist) {
+    state.deferredDenoisePersist.replaced = true;
+    state.deferredDenoisePersist = null;
+  }
   // Keep the acknowledged source revision stable until the matching warm
   // strips finish. Otherwise saving the slider can invalidate their HTTP
-  // requests and turn the release into a second cold calibration.
-  const saving = (warmed ? warmed.then(() => stillCurrent() && persistDenoiseSettings())
+  // requests and turn the release into a second cold calibration. Flush
+  // before a session switch or unload so the released value is never lost.
+  let savePromise = null;
+  const deferred = warmed ? {
+    replaced: false,
+    run() {
+      if (this.replaced || state.session?.session_id !== sessionId) return Promise.resolve(false);
+      if (!savePromise) {
+        if (state.deferredDenoisePersist === this) state.deferredDenoisePersist = null;
+        savePromise = persistDenoiseSettings().catch(() => false);
+      }
+      return savePromise;
+    },
+  } : null;
+  if (deferred) state.deferredDenoisePersist = deferred;
+  const saving = (warmed ? warmed.then(() => stillCurrent() && deferred.run())
     : persistDenoiseSettings()).catch(() => false);
   if (settings.enabled) {
     runtime.status = "recalculating";
