@@ -127,7 +127,7 @@
       && params[GPU_PARAMS.LENS_FILTER] > 0.5 && params[GPU_PARAMS.LENS_SCATTER] > 0;
   }
 
-  // Inputs read by hslFieldsFragmentMain before HSL captures the picture.
+  // Inputs read by hslFieldsComputeMain in the pre-HSL prefix.
   // The contiguous fields below are arrays in the shader, not stage ranges.
   const HSL_PREPARE_FIELDS = [...BASE_GRADE_BEFORE_HSL_FIELDS,
     GPU_PARAMS.TILE_VALID_WIDTH, GPU_PARAMS.TILE_VALID_HEIGHT];
@@ -258,6 +258,8 @@
       this.clarityFrameMap = null;
       this.clarityFrameMapVersion = 0;
       this.pipelineLayout = null;
+      this.hslSeedLayout = null;
+      this.hslFieldsLayout = null;
       this.maskBindGroupLayout = null;
       this.maskPipelineLayout = null;
       this.maskPipelines = null;
@@ -812,18 +814,19 @@
         )).join("; "));
         this.bindGroupLayout = this.device.createBindGroupLayout({
           entries: [
-            { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "unfilterable-float" } },
-            { binding: 1, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "read-only-storage" } },
-            { binding: 2, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "read-only-storage" } },
-            { binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
-            { binding: 4, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "filtering" } },
-            { binding: 5, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
-            { binding: 6, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "read-only-storage" } },
-            { binding: 7, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "unfilterable-float", viewDimension: "2d-array" } },
+            { binding: 0, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, texture: { sampleType: "unfilterable-float" } },
+            { binding: 1, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
+            { binding: 2, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
+            { binding: 3, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, texture: { sampleType: "float" } },
+            { binding: 4, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, sampler: { type: "filtering" } },
+            { binding: 5, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, texture: { sampleType: "float" } },
+            { binding: 6, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
+            { binding: 7, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, texture: { sampleType: "unfilterable-float", viewDimension: "2d-array" } },
           ],
         });
         this.hslSelectionPlaceholder = this.device.createTexture({
-          label: "HSL selection placeholder", size: [1, 1, 1], format: "rgba32float", usage: GPUTextureUsage.TEXTURE_BINDING,
+          // Outside the range of valid channel counts, including a 1×1 image.
+          label: "HSL selection placeholder", size: [1, 1, 17], format: "r32float", usage: GPUTextureUsage.TEXTURE_BINDING,
         });
         this.hslSelectionPlaceholderView = this.hslSelectionPlaceholder.createView({ dimension: "2d-array" });
         this.spatialSampler = this.device.createSampler({
@@ -833,6 +836,12 @@
           addressModeV: "clamp-to-edge",
         });
         this.pipelineLayout = this.device.createPipelineLayout({ bindGroupLayouts: [this.bindGroupLayout] });
+        this.hslSeedLayout = this.device.createBindGroupLayout({ entries: [
+          { binding: 0, visibility: GPUShaderStage.COMPUTE, storageTexture: { format: "r32float" } },
+          { binding: 1, visibility: GPUShaderStage.COMPUTE, storageTexture: { format: "rg32float" } },
+          { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
+        ] });
+        this.hslFieldsLayout = this.device.createPipelineLayout({ bindGroupLayouts: [this.bindGroupLayout, this.hslSeedLayout] });
         await beforePipeline();
         this.scopePipeline = await this.device.createRenderPipelineAsync({
           layout: this.pipelineLayout,
@@ -954,6 +963,8 @@
       this.clarityMaps = null;
       this.clarityFrameMap = null;
       this.pipelineLayout = null;
+      this.hslSeedLayout = null;
+      this.hslFieldsLayout = null;
       this.maskBindGroupLayout = null;
       this.maskPipelineLayout = null;
       this.maskPipelines = null;
@@ -2208,7 +2219,7 @@
 
     hslSelectionCapacity(width, height, params, channels) {
       const HSL = globalThis.HDRHslSelectionGpu;
-      return channels ? HSL.capacity(width, height, Math.ceil(channels / 4),
+      return channels ? HSL.capacity(width, height, channels,
         HSL.geometry(params[GPU_PARAMS.SOURCE_PIXEL_SCALE] || 1).cell) : null;
     }
 
@@ -2241,7 +2252,7 @@
           else this.hslSelectionEngines.set(canvas, owner);
         }
         owner.updateMemory = () => {
-          const bytes = engine.bytes() + engine.retiredTextureBytes + (owner.coverage?.bytes || 0);
+          const bytes = engine.bytes() + engine.retiredBytes + (owner.coverage?.bytes || 0);
           if (owner.byteSize === bytes) return;
           owner.byteSize = bytes;
           if (!bytes) {
@@ -2278,7 +2289,8 @@
       owner.inUse = false;
       if (owner.attached && (owner.engine.capacity || owner.coverage?.key)) {
         // This lease's encoder has either submitted or been abandoned.
-        owner.engine.dropRetired();
+        const retired = owner.engine.takeRetired();
+        if (retired.bytes) this.retireHslResource(retired.bytes, retired.destroy);
         this.gpuAllocator?.unpin(owner.allocatorEntry);
       } else {
         this.detachHslSelection(owner);
@@ -2489,8 +2501,7 @@
         label: "HSL retained view coverage",
         size: [plan.rect.width, plan.rect.height, plan.capacity.layers],
         format: plan.format,
-        usage: GPUTextureUsage.TEXTURE_BINDING | (plan.format === "rgba32float"
-          ? GPUTextureUsage.COPY_DST : GPUTextureUsage.STORAGE_BINDING),
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
       });
       owner.coverage = { texture, view: texture.createView({ dimension: "2d-array" }),
         bytes: plan.bytes, rect: plan.rect, key: null };
@@ -2511,16 +2522,21 @@
       channels = engine ? channels || this.hslSelectionChannels(params) : [];
       if (!channels.length) return null;
       const scale = params[GPU_PARAMS.SOURCE_PIXEL_SCALE] || 1;
-      engine.ensure(width, height, Math.ceil(channels.length / 4), globalThis.HDRHslSelectionGpu.geometry(scale).cell);
+      const cell = globalThis.HDRHslSelectionGpu.geometry(scale).cell;
+      engine.ensure(width, height, channels.length, cell);
       if (!engine.isPrepared(prepareKey)) {
-        const pass = encoder.beginRenderPass({
-          colorAttachments: [{ view: engine.fieldsView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" }],
-        });
-        pass.setViewport(0, 0, width, height, 0, 1);
-        pass.setScissorRect(0, 0, width, height);
+        const cw = Math.floor((originX + width - 1) / cell) - Math.floor(originX / cell) + 1;
+        const ch = Math.floor((originY + height - 1) / cell) - Math.floor(originY / cell) + 1;
+        const seed = engine.paramBuffer(new Float32Array([width, height, originX, originY, cell, cw]));
+        const pass = encoder.beginComputePass({ label: "HSL pre-grade guide and coarse chroma" });
         pass.setPipeline(pipelines.hslFields);
         pass.setBindGroup(0, bindGroup);
-        pass.draw(3);
+        pass.setBindGroup(1, this.device.createBindGroup({ layout: this.hslSeedLayout, entries: [
+          { binding: 0, resource: engine.textures.guide.createView() },
+          { binding: 1, resource: engine.textures.coarse.createView() },
+          { binding: 2, resource: { buffer: seed } },
+        ] }));
+        pass.dispatchWorkgroups(Math.ceil(cw / Math.floor(64 / (cell * cell))), ch);
         pass.end();
       }
       const token = engine.encode(encoder, {
@@ -12165,10 +12181,8 @@
         primitive: { topology: "triangle-list" },
       });
       const hslFields = create({
-        layout: this.pipelineLayout,
-        vertex: { module: this.module, entryPoint: "vertexMain" },
-        fragment: { module: this.module, entryPoint: "hslFieldsFragmentMain", targets: [{ format: "rgba32float" }] },
-        primitive: { topology: "triangle-list" },
+        layout: this.hslFieldsLayout,
+        compute: { module: this.module, entryPoint: "hslFieldsComputeMain" },
       });
       const hslMask = create({
         layout: this.pipelineLayout,

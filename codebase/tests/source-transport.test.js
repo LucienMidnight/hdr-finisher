@@ -737,10 +737,10 @@ test("a viewport Hue mask snaps its crop outward and retains the non-grid frame 
   const load = () => renderer.loadLocalMaskTiles("photo", { local, localIndex: 0, tiles: [tile] },
     5202, 0, "{}", () => true, null, proxy, null, { params });
   assert.equal((await load()).entries.size, 1);
-  assert.deepEqual(regions[0], { x: 172, y: 160, width: 580, height: 480 });
+  assert.deepEqual(regions[0], { x: 176, y: 164, width: 572, height: 476 });
   Object.assign(viewport, { x: 4831, y: 3197, width: 371, height: 266 });
   await load();
-  assert.deepEqual(regions[1], { x: 4748, y: 3116, width: 454, height: 347 });
+  assert.deepEqual(regions[1], { x: 4752, y: 3120, width: 450, height: 343 });
 });
 
 test("a tall Hue mask reads the Black & White guide neighbourhood on both sides of a seam", async () => {
@@ -762,7 +762,7 @@ test("a tall Hue mask reads the Black & White guide neighbourhood on both sides 
   });
   const proxy = { width: 4096, height: 2800, texture };
   await renderer.loadGpuHueLeaf("photo", local.mask, { proxy, params }, 4096);
-  assert.deepEqual(copies, [[0, 1064], [984, 1104], [2008, 792]]);
+  assert.deepEqual(copies, [[0, 1058], [990, 1092], [2014, 786]]);
 });
 
 test("a streamed response that ends early is recoverable and publishes nothing", async () => {

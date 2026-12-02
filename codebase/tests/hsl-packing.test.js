@@ -64,6 +64,19 @@ test('edge reach expands the planned halo in processing pixels',()=>{
  for(const s of [1,.5,.3]){
   const params=new Float32Array(layout.count);h.pack(params,settings);
   params[layout.indices.HSL_SHARED_SELECTION]=1;params[layout.indices.SOURCE_PIXEL_SCALE]=s;
-  assert.equal(scale.hslSelectionReach(params),geometry(s).reach+Math.ceil(8*s)+Math.ceil(32*s));
+  assert.equal(scale.hslSelectionReach(params),geometry(s,{edge:8,edge_feather:16}).reach);
  }
+});
+
+test("HSL geometry keeps the half grid and changes Feather grids only above twenty-four source pixels", () => {
+  const { geometry } = require("../frontend/hsl-selection-gpu.js");
+  for (const scale of [1, .75, .125]) {
+    for (const [edge_feather, level] of [[0, 0], [4, 4], [16, 4], [24, 4], [24.25, 8], [48, 8]]) {
+      const g = geometry(scale, { edge: -3.25, edge_feather });
+      assert.equal(g.fitScale, 2);
+      assert.equal(g.featherScale, level);
+      assert.equal(g.shift, Math.fround(-3.25 * scale / 2));
+      assert.ok(g.featherTaps <= 16);
+    }
+  }
 });

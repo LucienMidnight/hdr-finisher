@@ -1906,13 +1906,16 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       return acescgToSrgb(sceneColor(srgbToAcescg(input)));
     }
     ${HSL_WGSL}
-    fn renderHdrBase(source: vec3f) -> vec3f {
+    fn renderHdrBeforeHsl(source: vec3f) -> vec3f {
       let scene = sceneColor(hdrContrast(hdrBase(source)));
       var guide = scene;
       if (blackAndWhiteNeedsGuide()) { guide = sceneColor(hdrContrast(hdrBase(blackAndWhiteGuideSource))); }
       let balanced = blackAndWhite(scene, guide);
       let equalized = toneEqualizer(balanced);
-      let primaries = hdrPrimaries(equalized);
+      return hdrPrimaries(equalized);
+    }
+    fn renderHdrBase(source: vec3f) -> vec3f {
+      let primaries = renderHdrBeforeHsl(source);
       // Export retains signed HDR channels until Detail and locals have run.
       // Clipping here changes the neighbourhood's luminance and Sharpen fence.
       return applyColorGrading(applyCurves(applyHsl(primaries, true), true), true);
@@ -1938,7 +1941,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       let rgb = source * exp2(p[${GPU_PARAMS.EXPOSURE}]);
       return sceneColor(rgb);
     }
-    fn renderSdrBase(source: vec3f) -> vec3f {
+    fn renderSdrBeforeHsl(source: vec3f) -> vec3f {
       var rgb: vec3f;
       let needsGuide = blackAndWhiteNeedsGuide();
       if (p[${GPU_PARAMS.SOURCE_LINEAR_SRGB}] > 0.5) {
@@ -1954,7 +1957,6 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
         rgb = sdrContrast(rgb);
         rgb = sdrReferenceColor(rgb);
         rgb = sdrPrimaries(rgb);
-        rgb = applyColorGrading(applyCurves(applyHsl(rgb, false), false), false);
       } else {
         let scene = sdrScenePrefix(source);
         var guide = scene;
@@ -1965,11 +1967,14 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
         rgb = toneEqualizer(rgb);
         rgb = sdrContrast(rgb);
         rgb = sdrPrimaries(rgb);
-        rgb = applyColorGrading(applyCurves(applyHsl(rgb, false), false), false);
       }
+      return rgb;
+    }
+    fn renderSdrBase(source: vec3f) -> vec3f {
+      let rgb = renderSdrBeforeHsl(source);
       // Contrast and wheels retain headroom for Detail, locals and Film Look.
       // The final output gamut mapper owns SDR white and gamut.
-      return rgb;
+      return applyColorGrading(applyCurves(applyHsl(rgb, false), false), false);
     }
 
     fn filmLuma(rgb: vec3f) -> f32 {
@@ -3379,25 +3384,51 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       if (blackAndWhiteNeedsGuide()) {
         blackAndWhiteGuideSource = blackAndWhiteLatticeMean(sourceTexture, coordinate, validTileDimensions());
       }
-      hslSelectionActive = p[${GPU_PARAMS.HSL_SHARED_SELECTION}] > 0.5 && textureDimensions(hslSelection).x > 1u;
+      hslSelectionActive = p[${GPU_PARAMS.HSL_SHARED_SELECTION}] > 0.5 && textureNumLayers(hslSelection) <= 16u;
       hslSelectionPixel = coordinate + vec2i(i32(p[${GPU_PARAMS.HSL_COVERAGE_OFFSET_X}]), i32(p[${GPU_PARAMS.HSL_COVERAGE_OFFSET_Y}]));
       if (p[${GPU_PARAMS.HDR_LANE}] > 0.5) { return vec4f(renderHdrBase(source), 1.0); }
       return vec4f(renderSdrBase(source), 1.0);
     }
 
-    // The HSL stage input as selection fields, for the shared selection. Same
-    // prefix as the base pass; everything after HSL is discarded.
-    @fragment fn hslFieldsFragmentMain(input: VertexOut) -> @location(0) vec4f {
-      let dimensions = textureDimensions(sourceTexture);
-      let coordinate = clamp(vec2i(input.position.xy), vec2i(0), vec2i(dimensions) - vec2i(1));
-      let source = textureLoad(sourceTexture, coordinate, 0).rgb;
-      if (blackAndWhiteNeedsGuide()) {
-        blackAndWhiteGuideSource = blackAndWhiteLatticeMean(sourceTexture, coordinate, validTileDimensions());
+    // Each lane grades one native texel, storing just its f32 guide.
+    // Threads sharing a frame-aligned chroma cell pool relative a/L,b/L in
+    // workgroup memory. A partial cell averages its actual pixels only.
+    @group(1) @binding(0) var hslNativeGuide: texture_storage_2d<r32float,write>;
+    @group(1) @binding(1) var hslRawChroma: texture_storage_2d<rg32float,write>;
+    @group(1) @binding(2) var<storage,read> hslSeed: array<f32>;
+    var<workgroup> hslAb: array<vec3f,64>;
+    @compute @workgroup_size(64) fn hslFieldsComputeMain(
+      @builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) lane: u32
+    ) {
+      let size = vec2i(i32(hslSeed[0]), i32(hslSeed[1]));
+      let origin = vec2i(i32(hslSeed[2]), i32(hslSeed[3]));
+      let cell = u32(hslSeed[4]);
+      let area = cell * cell;
+      let cellsPerGroup = 64u / area;
+      let inCell = lane % area;
+      let localCell = vec2i(i32(group.x * cellsPerGroup + lane / area), i32(group.y));
+      let frameCell = localCell + origin / i32(cell);
+      let coordinate = frameCell * i32(cell) + vec2i(i32(inCell % cell), i32(inCell / cell)) - origin;
+      let valid = lane < cellsPerGroup * area && localCell.x < i32(hslSeed[5]);
+      hslAb[lane] = vec3f(0.);
+      if (valid && all(coordinate >= vec2i(0)) && all(coordinate < size)) {
+        let source = textureLoad(sourceTexture, coordinate, 0).rgb;
+        if (blackAndWhiteNeedsGuide()) {
+          blackAndWhiteGuideSource = blackAndWhiteLatticeMean(sourceTexture, coordinate, size);
+        }
+        var rgb: vec3f;
+        if (p[${GPU_PARAMS.HDR_LANE}] > .5) { rgb = acescgToSrgb(renderHdrBeforeHsl(source)); }
+        else { rgb = renderSdrBeforeHsl(source); }
+        let fields = hslSelectionFields(rgb);
+        textureStore(hslNativeGuide, coordinate, vec4f(fields.z));
+        hslAb[lane] = vec3f(fields.xy, 1.);
       }
-      hslCapture = true;
-      // Not select(): it evaluates both lanes and the last capture would win.
-      if (p[${GPU_PARAMS.HDR_LANE}] > 0.5) { _ = renderHdrBase(source); } else { _ = renderSdrBase(source); }
-      return hslSelectionFields(hslCaptured);
+      workgroupBarrier();
+      if (valid && inCell == 0u) {
+        var sums = vec3f(0.);
+        for (var j = 0u; j < area; j++) { sums += hslAb[lane+j]; }
+        textureStore(hslRawChroma, localCell, vec4f(sums.xy / max(1., sums.z), 0., 0.));
+      }
     }
 
     // A Local hue-mask leaf: lane 0 of the bound shared selection, written into

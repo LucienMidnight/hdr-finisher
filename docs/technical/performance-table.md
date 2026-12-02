@@ -1,3 +1,41 @@
+## December 2, 2026 — Phase 2 multiscale HSL candidate (MacBook Neo)
+
+Paired `be91ea5f` → Phase 2 working tree on Apple A18 Pro, 8 GiB, locked
+Electron at 1408 × 794 points and 2× DPR, with fresh profiles. Curated
+`DSC05622.ARW` (7968 × 5320), lens correction, Peak Fit and Film off.
+One 3.15 s Exposure pointer replay per case at 124.1%, using the same
+1656 × 692 native viewport and fifteen 512 px cores. The disposable replay
+was rebuilt from the documented conditions. Ordinary HSL used 12 px
+Feather and zero Shift, matching Phase 0's 5.99 MP baseline graph. Times
+are intervals between completed live draws, not display refreshes.
+
+| Exposure drag | Median interval (ms) | Worst interval (ms) | Release to exact (ms) |
+| --- | ---: | ---: | ---: |
+| HSL, no Grain | 131.1 → 46.9 | 148.6 → 81.9 | 163.2 → 48.7 |
+| HSL, warm Clean Grain | 162.5 → 46.9 | 186.5 → 79.6 | 92.7 → 13.0 |
+| HSL + Detail, no Grain | 301.5 → 100.3 | 379.8 → 123.5 | 364.4 → 103.0 |
+| HSL + Detail, warm Clean Grain | 314.4 → 100.8 | 348.3 → 128.6 | 365.1 → 107.5 |
+| Feather 48 px + Shift 4 px, no Grain | 381.5 → 65.8 | 402.9 → 108.6 | 712.5 → 42.4 |
+| Feather 48 px + Shift 4 px, warm Clean Grain | 395.1 → 65.7 | 409.1 → 86.8 | 437.8 → 58.8 |
+
+| Warm exact zoom-out, Global HSL + Clean Grain | Before → candidate (ms) |
+| --- | ---: |
+| 100% → 65%, 3984 px | 179.6 → 100.2 |
+| 100% → 30%, 2817 px | 132.6 → 99.3 |
+
+Both zoom-outs used GPU reduced Grain. The whole-app footprint peaked at
+**2.648 → 2.853 GB** in the paired replays (250 ms samples), below 4.0 GB.
+The GPU budget was 2 GiB. The biggest cadence gain was wide Feather, even
+though the graph still touched 9.2–9.4 MP. These single gestures do not
+establish run-to-run ranges.
+
+On the same MacBook Neo, the locked `IMG_0114.CR2` delivery check produced
+byte-identical full-size Proof and Export on each renderer. Ultra HDR JPEG
+GPU / forced-CPU export took 7.994 / 9.896 s neutral, 10.864 / 50.621 s with
+Global HSL, and 11.600 / 32.067 s with a Local hue mask. Colour agreement
+and both HDR ceilings passed, but delivery sampled **4.332 GB**, above the
+4.0 GB app cap. [Phase 2 image results and memory audit](audits/2026-12-02-mac-interactivity-audit.md#phase-2--multiscale-hsl-candidate).
+
 ## December 2, 2026 — Phase 0 exact Grade (MacBook Neo)
 
 MacBook Neo, Apple A18 Pro, 8 GiB unified memory, 2 GiB GPU and 4.0 GB

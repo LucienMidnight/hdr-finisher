@@ -250,7 +250,7 @@ def strip_execution_refusals(
 
 def _grade_halo(branch, source_pixel_scale):
     from .hsl import recipe_active
-    from .hsl_selection import MIN_SCALE, geometry
+    from .hsl_selection import FIT_SCALE, geometry
 
     reach = BW_GUIDE_REACH if (branch.black_and_white_section_enabled
                               and black_and_white_needs_guide(branch.black_and_white)) else 0
@@ -258,11 +258,9 @@ def _grade_halo(branch, source_pixel_scale):
               if branch.hsl_section_enabled and recipe_active(channel.recipe)]
     if not active:
         return reach, 1
-    scale = min(1.0, max(MIN_SCALE, float(source_pixel_scale)))
-    geo = geometry(scale)
-    edge = max(math.ceil(abs(recipe.edge) * scale) for recipe in active)
-    feather = max(math.ceil(4 * recipe.edge_feather * scale / 2) for recipe in active)
-    return reach + geo.reach + edge + feather + geo.cell, geo.cell
+    selection = max(geometry(source_pixel_scale, edge=r.edge, edge_feather=r.edge_feather).reach
+                    for r in active)
+    return reach + selection, FIT_SCALE
 
 
 def scan_sharpening_halo(branch, source_pixel_scale):

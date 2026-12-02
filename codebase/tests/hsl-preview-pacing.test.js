@@ -45,7 +45,10 @@ test('resident Local hue crop covers tile halos plus selection reach and clamps 
  let crop;p.loadGpuHueLeaf=async(...args)=>{crop=args[7];return {};};
  const tiles=[{key:'a',haloRect:{x:1200,y:1400,width:512,height:512}},{key:'b',haloRect:{x:1712,y:1400,width:512,height:512}}];
  const invoke=()=>p.loadLocalMaskTiles('s',{local:{mask},tiles},6000,1,'g',()=>true,null,proxy,null,hue);
- await invoke();const reach=HslSelectionGpu.geometry(1,{edge:8,edge_feather:16}).reach;
+ await invoke();const grid=HslSelectionGpu.geometry(1,{edge:8,edge_feather:16});
+ // Both requested tile bounds land on cells at this scale. A fractional
+ // cell of added support still requires the entire cell at each crop edge.
+ const reach=Math.ceil(grid.reach/grid.cell)*grid.cell;
  assert.deepEqual(JSON.parse(JSON.stringify(crop)),{x:1200-reach,y:1400-reach,width:1024+2*reach,height:512+2*reach});
  const firstCrop=JSON.stringify(crop);leaf.edge=-8;leaf.edge_feather=16;await invoke();assert.equal(JSON.stringify(crop),firstCrop);
  tiles[0].haloRect={x:0,y:0,width:6000,height:4000};await invoke();assert.equal(crop,null);

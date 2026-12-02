@@ -49,15 +49,15 @@ before = selection(rgb, yellow)[0]
 seam = float(np.abs(tile_weight[ty - y0:ty - y0 + th, tx - x0:tx - x0 + tw] - weight[ty:ty + th, tx:tx + tw]).max())
 cases[0]['weights'][0] = weight.tolist()
 # Exercise every edge control on the full frame, half scale, and a halo tile.
-for edge, feather, detail in [(-3,0,50),(3,0,50),(0,6,50),(0,0,0),(0,0,100),(8,16,100),(-8,16,0),(.75,.5,25),(0,32,50),(0,64,50)]:
+for edge, feather, detail in [(-3,0,50),(3,0,50),(4,4,75),(4,48,75),(0,6,50),(0,0,0),(0,0,100),(8,16,100),(-8,16,0),(.75,.5,25),(0,32,50),(0,64,50)]:
     controls=dict(edge=edge,edge_feather=feather,edge_detail=detail)
     cs=[dict(c,**controls) for c in channels]
-    for scale in (1,.5):
+    for scale in (1,.75,.5):
         prepared=prepare(rgb,scale)
         weights=[select(prepared,yellow,**controls),select(prepared,wide,.04,**controls)]
         cases.append(dict(name=f'edge-{edge}-{feather}-{detail}-scale-{scale}',x=0,y=0,width=w,height=h,scale=scale,
                           channels=cs,weights=[v.tolist() for v in weights]))
-        halo=geometry(scale).reach + int(np.ceil(abs(edge)*scale)) + int(np.ceil(2*feather*scale))
+        halo=geometry(scale, **{k: controls[k] for k in ('edge', 'edge_feather')}).reach
         # At the largest radius, use a crop whose halo starts inside the frame.
         cx, cw = (186, 30) if feather == 64 else (tx, tw)
         x0,y0=max(0,cx-halo),max(0,ty-halo)
@@ -65,15 +65,14 @@ for edge, feather, detail in [(-3,0,50),(3,0,50),(0,6,50),(0,0,0),(0,0,100),(8,1
         prepared=prepare(rgb[y0:y1,x0:x1],scale,(x0,y0))
         cropped=[select(prepared,yellow,**controls),select(prepared,wide,.04,**controls)]
         for full_weights,tile_weights in zip(weights,cropped):
-            np.testing.assert_allclose(tile_weights[ty-y0:ty-y0+th,cx-x0:cx-x0+cw],full_weights[ty:ty+th,cx:cx+cw],atol=1e-6)
+            np.testing.assert_array_equal(tile_weights[ty-y0:ty-y0+th,cx-x0:cx-x0+cw],full_weights[ty:ty+th,cx:cx+cw])
         cases.append(dict(name=f'tile-{edge}-{feather}-{detail}-scale-{scale}',x=x0,y=y0,width=x1-x0,height=y1-y0,scale=scale,
                           interior=[cx-x0,ty-y0,cw,th],channels=cs,weights=[v.tolist() for v in cropped]))
-path = Path(__file__).resolve().parents[1] / 'output/hsl-selection-engine'
-path.mkdir(parents=True, exist_ok=True)
+path = Path(sys.argv[1])
 payload = dict(width=w, height=h, fields=fields(rgb).tolist(), channels=channels, cases=cases,
                tile_seam_max=seam,
                noisy_std_before=float(before[16:112, 16:140].std()),
                noisy_std_after=float(weight[16:112, 16:140].std()), selected_mean=float(weight[16:112, 16:140].mean()),
                fringe_mean=float(weight[:, 158:160].mean()), neutral_mean=float(weight[:, 180:].mean()))
-(path / 'fixture.json').write_text(json.dumps(payload))
+path.write_text(json.dumps(payload), encoding='utf-8')
 print(json.dumps({k: v for k, v in payload.items() if k not in ('fields', 'cases', 'channels')}))

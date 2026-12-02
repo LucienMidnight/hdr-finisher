@@ -687,3 +687,48 @@ this replay is still open for a real-session check.
 The fast suites passed with 1,798 Node tests and one skip, catalogue
 in sync, and 5,364 Python tests, 126 skips and one non-strict unexpected
 pass.
+
+## Phase 2 — Multiscale HSL candidate
+
+The shared Global HSL and Local hue selection uses a Darktable-style
+float32 half-grid guided fit, native-brightness reconstruction, half-grid
+Shift and quarter/eighth-grid Feather. On the MacBook Neo, the isolated
+GPU/CPU engine check measured exactly zero tile and band seams. Its largest
+sampled coverage error against CPU was 0.00000592 on a 0–1 scale.
+
+Full-size Ultra HDR JPEG on `IMG_0114.CR2` passed the unchanged finished
+renderer gates on the GPU and forced CPU. Proof matched Export byte for
+byte on each route. Finished and decoded peaks stayed at or below 1000 nits.
+The decoded-pair and own-source JPEG differences are diagnostic and do not
+replace the finished renderer comparison.
+
+| Case | HDR ΔE ITP mean / p99.9 | SDR ΔE 2000 mean / p99.9 | Finished GPU / CPU peak (nits) | Highest decoded peak (nits) |
+| --- | ---: | ---: | ---: | ---: |
+| Neutral | 0.0237 / 0.0642 | 0.0139 / 0.0526 | 981.516 / 981.450 | 940.362 |
+| Global HSL | 0.0268 / 0.1025 | 0.0135 / 0.0517 | 999.9998 / 1000.000 | 983.793 |
+| Local hue | 0.0370 / 0.1806 | 0.0165 / 0.0664 | 999.9999 / 1000.000 | 978.975 |
+
+The delivery driver's image checks passed, but independent 250 ms samples
+of the entire app reached **4.332 GB**, over the unchanged 4.0 GB limit.
+The neutral-only delivery replay on `be91ea5f` reproduced the overage
+before Phase 2 at **4.221 GB** during GPU Proof. This isolates a pre-existing
+delivery memory issue, not a before/after estimate of the active HSL case.
+Image parity does not clear that memory gate. No Phase 2 commit was made.
+
+The heavy Grade zoom driver reported zero blank, stale or lone-patch
+frames at Fit and 30–100%, peaking at **3.117 GB**. The Film spatial
+driver matched all 9,721,564 visible half-float pixels in each of the
+three Grade tiers at 74% and 100%, with the existing Detail reuse
+assertions intact. That check peaked at **3.402 GB**. Both ran at the
+1408 × 794 MacBook Neo window size with the shared GPU lock.
+
+The [paired replay](../performance-table.md#december-2-2026--phase-2-multiscale-hsl-candidate-macbook-neo)
+held the same 15 cores at 124.1%. With warm Clean Grain, HSL + Detail
+improved from 314.4 to 100.8 ms between completed draws, and 48 px Feather
+with 4 px Shift improved from 395.1 to 65.7 ms. Both exact reduced zoom-outs
+completed in about 100 ms on the GPU. Peak whole-app footprint in the
+candidate replay was **2.853 GB**.
+
+The full fast reruns finished with 1,800 Node passes and one skip, and
+5,366 Python passes, 126 skips and one non-strict unexpected pass. The
+generated catalogue matches the updated test inventory.

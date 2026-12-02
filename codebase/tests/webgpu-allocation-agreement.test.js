@@ -19,7 +19,7 @@ const { frontendSource } = require("./frontend-source.js");
 const PARAM_COUNT = require("../frontend/gpu-param-layout.js").HDRGpuParamLayout.count;
 
 const BYTES_PER_PIXEL = {
-  rgba32float: 16,
+  rgba32float: 16, rg32float: 8,
   rgba16float: 8,
   r32float: 4,
   rg16float: 4,

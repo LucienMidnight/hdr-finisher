@@ -134,7 +134,7 @@ test("view coverage keeps only final lanes after its scratch has actually left t
   const owner = lease(canvas, "tiled", 128, 128);
   const heldScratch = owner.engine.bytes();
   const plan = { rect: { x: 20, y: 40, width: 512, height: 512 }, capacity: { layers: 1 },
-    bytes: 512 * 512 * 8, format: "rg32float" };
+    bytes: 512 * 512 * 4, format: "r32float" };
   renderer.device.createTexture = () => ({ createView() {}, destroy() { this.destroyed = true; } });
   const coverage = renderer.allocateTiledHslCoverage(owner, plan);
   coverage.key = "qualified source";
@@ -156,4 +156,26 @@ test("view coverage keeps only final lanes after its scratch has actually left t
   await retired;
   assert.equal(renderer.gpuAllocator.usedBytes(), 0);
   assert.equal(renderer.hslSelectionReleaseFence, null, "device loss must unblock future view allocations");
+});
+
+test("HSL charges actual reduced f32 textures and fenced parameter buffers", async () => {
+  const { renderer, lease, settle } = rendererHarness();
+  const allocations = new Map();
+  const bpp = { r32float: 4, rg32float: 8, rgba32float: 16 };
+  renderer.device.createTexture = ({ size: [w, h, layers], format }) => {
+    const texture = { destroy() { allocations.delete(this); } };
+    allocations.set(texture, w * h * layers * bpp[format]);
+    return texture;
+  };
+  renderer.device.createBuffer = ({ size }) => ({ destroy() {}, unmap() {}, getMappedRange: () => new ArrayBuffer(size) });
+  const owner = lease({}, "tiled", 103, 97);
+  const actual = [...allocations.values()].reduce((a, b) => a + b, 0);
+  assert.equal(owner.engine.bytes(), actual);
+  assert.ok(actual < 103 * 97 * 21);
+  owner.engine.paramBuffer(new Float32Array(8));
+  assert.equal(renderer.gpuAllocator.usedBytes(), actual + 32);
+  renderer.finishHslSelection(owner);
+  assert.equal(renderer.hslAllocatedBytes(), actual + 32);
+  await settle();
+  assert.equal(renderer.gpuAllocator.usedBytes(), actual);
 });

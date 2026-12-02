@@ -97,11 +97,11 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 31 | 0.0075 | unknown |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0078 | unknown |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.004 | unknown |  |
-| tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 5 | 0.007 | unknown |  |
+| tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 6 | 0.007 | unknown |  |
 | tests/hsl-picker.test.js | HSL picks visible image coordinates in CSS points at 1x, including pan | 11 | 0.0257 | unknown |  |
 | tests/hsl-preview-pacing.test.js | Global HSL exact drag frames finish across newer slider inputs, only while enabled | 4 | 0.1416 | unknown |  |
 | tests/hsl-prototype.test.js | picker unions separated colors, subtracts, wraps red and rejects neutral samples | 9 | 0.0091 | unknown |  |
-| tests/hsl-resource-lifetime.test.js | HSL parameter buffers survive encoding and are destroyed with retired submission resources | 6 | 0.0017 | 0.0618 |  |
+| tests/hsl-resource-lifetime.test.js | HSL parameter buffers survive encoding and are destroyed with retired submission resources | 7 | 0.0017 | 0.0618 |  |
 | tests/hsl-selection-delivery.test.js | combined HSL mode delivers neutral once and checks both isolated edits in full | 4 | 0.2202 | unknown |  |
 | tests/hsl-viewport.test.js | 2x selection requests the clipped viewport and places its cropped overlay in full-photo coordinates | 2 | 0.0547 | unknown |  |
 | tests/interpretation-ownership.test.js | late interpretation success cannot reinstall a replaced photo | 4 | 0.0061 | unknown |  |
@@ -313,7 +313,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_histogram_correctness.py | Checks histogram correctness behavior and regression contracts. | 5 | 1.5715 | unknown |  |
 | tests/test_hosting_probe.py | Checks hosting probe behavior and regression contracts. | 3 | 0.0199 | unknown |  |
 | tests/test_hsl_integration.py | Pipeline, settings carriers, exact neutral and actual-stage sampling. | 52 | 1.9528 | unknown |  |
-| tests/test_hsl_selection.py | Behaviour of the shared colour selection CPU reference and its use by HSL. | 12 | 0.0395 | unknown |  |
+| tests/test_hsl_selection.py | Behaviour of the shared colour selection CPU reference and its use by HSL. | 14 | 0.0395 | unknown |  |
 | tests/test_hsl.py | Behavioral contract for the production Python port of the HSL prototype. | 7 | 0.859 | unknown |  |
 | tests/test_hue_mask.py | Local hue-mask leaves on the shared colour selection (selected before HSL). | 9 | 0.1824 | unknown |  |
 | tests/test_import_bands.py | Checks import bands behavior and regression contracts. | 11 | 0.5436 | unknown |  |

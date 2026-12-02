@@ -529,17 +529,13 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
    * presentation surface whole but sizes the working set to one tile plus its
    * halo, so peak residency stops following the image.
    */
-  // Shared HSL selection scratch: fields, guide and two coefficient textures
-  // (rgba32float), plus one rgba32float coverage layer per four channels.
+  // Keep standalone planning and the GPU allocator on the same model.
   function hslSelectionBytes(width, height, options) {
     const count = Math.max(0, Math.floor(Number(options.hslSelectionChannels) || 0));
     if (!count) return 0;
     const cell = Math.max(1, Math.floor(Number(options.hslSelectionCell) || 1));
-    const HSL = globalThis.HDRHslSelectionGpu;
-    if (HSL) return HSL.capacityBytes(HSL.capacity(width, height, Math.ceil(count / 4), cell));
-    // Standalone planning also includes the three RGBA32F coarse textures.
-    return width * height * (64 + 16 * Math.ceil(count / 4))
-      + (Math.ceil(width / cell) + 2) * (Math.ceil(height / cell) + 2) * 48;
+    const HSL = globalThis.HDRHslSelectionGpu || require("./hsl-selection-gpu.js").HslSelectionGpu;
+    return HSL.capacityBytes(HSL.capacity(width, height, count, cell));
   }
 
   function buildTiledPlan(options = {}) {

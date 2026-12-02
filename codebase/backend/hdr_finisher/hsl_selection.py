@@ -16,17 +16,16 @@ import cv2
 import numpy as np
 from .hsl import to_lab, _smooth, _delta
 
-# Source pixels: coarse cell edge (chroma averaged over about eight), guided
-# filter radius and bright-edge surround radius at native scale.
+# Same spatial contract as hsl-selection-gpu.js. All work planes are f32.
 CELL_SOURCE_PIXELS = 4
-GUIDE_SOURCE_PIXELS = 4
-SURROUND_SOURCE_PIXELS = 2
-GUIDE_EPSILON = .03
-MIN_SCALE = .05  # the GPU's SOURCE_PIXEL_SCALE floor
+FIT_SCALE = 2
+FIT_EPSILON = .023
+MIN_SCALE = .05
+_MOMENT = np.array([4, 8, 5, 8, 4], np.float32) / 29
+_COEFF = np.array([1, 4, 1, 4, 1], np.float32) / 11
 
 
 def _round(value):
-    # JavaScript Math.round, not Python's banker's rounding.
     return int(math.floor(value + .5))
 
 
@@ -35,22 +34,59 @@ class SelectionGeometry:
     cell: int
     sigma: float
     taps: int
-    guide: int
-    surround: int
+    fit_scale: int
+    shift: float
+    feather_scale: int
+    feather_sigma: float
+    feather_taps: int
+    feather_mix: float
+    shape_mix: float
+    detail_gain: float
+    reach: int
 
-    @property
-    def reach(self):
-        """Pixels past a tile edge that change its interior selection."""
-        return self.cell * (self.taps + 2) + 2 * self.guide + self.surround + 2
+
+def _smooth_unit(x):
+    x = min(1., max(0., x))
+    return x * x * (3 - 2 * x)
 
 
-def geometry(scale=1.0):
-    s = min(1.0, max(MIN_SCALE, float(scale)))
+def geometry(scale=1.0, *, edge=0, edge_feather=0):
+    s = min(1., max(MIN_SCALE, float(scale)))
     cell = max(1, _round(CELL_SOURCE_PIXELS * s))
     sigma = CELL_SOURCE_PIXELS * s / cell
-    return SelectionGeometry(cell, sigma, max(1, math.ceil(4 * sigma)),
-                             max(1, _round(GUIDE_SOURCE_PIXELS * s)),
-                             max(1, _round(SURROUND_SOURCE_PIXELS * s)))
+    taps = max(1, math.ceil(4 * sigma))
+    shift = float(np.float32(edge * s / FIT_SCALE))
+    feather = edge_feather * s
+    level = (8 if edge_feather > 24 else 4) if feather > 0 else 0
+    spread = feather / 2
+    # The input box and the output bilinear tent already spread the mask.
+    # For sub-grid fades, mix in only as much of that variance as requested.
+    variance = (level**2 - 1) / 12 + level**2 / 6 if level else 0
+    feather_sigma = math.sqrt(max(.25, spread**2 - variance)) / level if level else 0.
+    feather_taps = math.ceil(4 * feather_sigma)
+    feather_mix = min(1., spread**2 / (variance + .25)) if level else 0.
+    shape_mix = _smooth_unit(abs(edge) * s + feather)
+    detail_gain = 1. - _smooth_unit(feather / 4)
+
+    # Trace a 1D native pixel back through the two coefficient/moment
+    # kernels, optional Shift and Feather, and the coarse chroma blur.
+    # Periodic on the common lattice; the same bound applies to both axes.
+    reach = 0
+    for x in range(cell * (level or FIT_SCALE)):
+        lo = (2 * x + 1 - FIT_SCALE) // (2 * FIT_SCALE)
+        hi = lo + 1
+        if level:
+            fl = (2 * x + 1 - level) // (2 * level)
+            ratio = level // FIT_SCALE
+            lo = min(lo, (fl - feather_taps) * ratio)
+            hi = max(hi, (fl + 2 + feather_taps) * ratio - 1)
+        radius = math.ceil(abs(shift)) + 4
+        left, right = FIT_SCALE * (lo - radius), FIT_SCALE * (hi + radius + 1) - 1
+        clo = (2 * left + 1 - cell) // (2 * cell) - taps
+        chi = (2 * right + 1 - cell) // (2 * cell) + 1 + taps
+        reach = max(reach, x - cell * clo, cell * (chi + 1) - 1 - x)
+    return SelectionGeometry(cell, sigma, taps, FIT_SCALE, shift, level, feather_sigma,
+                             feather_taps, feather_mix, shape_mix, detail_gain, reach)
 
 
 @dataclass(frozen=True)
@@ -66,11 +102,6 @@ class PreparedSelection:
         return self.guide.shape
 
 
-def _box(values, radius):
-    return cv2.boxFilter(values, -1, (2 * radius + 1, 2 * radius + 1),
-                         borderType=cv2.BORDER_REFLECT)
-
-
 def _cells(length, origin, cell):
     starts = [0] + [i for i in range(1, length) if (origin + i) % cell == 0]
     return np.asarray(starts)
@@ -79,32 +110,37 @@ def _cells(length, origin, cell):
 def _coarse_mean(values, origin, cell):
     ys = _cells(values.shape[0], origin[1], cell)
     xs = _cells(values.shape[1], origin[0], cell)
-    sums = np.add.reduceat(np.add.reduceat(values.astype(np.float64), ys, axis=0), xs, axis=1)
+    sums = np.add.reduceat(np.add.reduceat(values, ys, axis=0, dtype=np.float64), xs, axis=1)
     rows = np.diff(np.append(ys, values.shape[0]))
     cols = np.diff(np.append(xs, values.shape[1]))
     return (sums / (rows[:, None] * cols[None, :])[..., None]).astype(np.float32)
 
 
-def _interpolation(length, origin, cell, coarse_length):
-    first = origin // cell
-    position = (np.arange(length) + origin + .5) / cell - .5 - first
-    base = np.floor(position).astype(np.int64)
-    frac = (position - base).astype(np.float32)
-    lo = np.clip(base, 0, coarse_length - 1)
-    hi = np.clip(base + 1, 0, coarse_length - 1)
-    return lo, hi, frac
+def _grid_indices(length, origin, step):
+    return np.arange(origin // step, (origin + length - 1) // step + 1)
 
 
-def _interpolate(coarse, prepared_shape, origin, cell):
-    """Bilinear from cell centres; the outermost samples clamp."""
-    h, w = prepared_shape
-    y0, y1, fy = _interpolation(h, origin[1], cell, coarse.shape[0])
-    x0, x1, fx = _interpolation(w, origin[0], cell, coarse.shape[1])
+def _sample(coarse, x, y, step, first):
+    """Bilinear from frame cell centres, clamping the outermost samples."""
+    def indices(axis, start, size):
+        position = axis / step - .5 - start
+        base = np.floor(position).astype(np.int64)
+        frac = (position - base).astype(np.float32)
+        return np.clip(base, 0, size - 1), np.clip(base + 1, 0, size - 1), frac
+
+    y0, y1, fy = indices(y, first[1], coarse.shape[0])
+    x0, x1, fx = indices(x, first[0], coarse.shape[1])
     fx = fx[None, :, None] if coarse.ndim == 3 else fx[None, :]
     fy = fy[:, None, None] if coarse.ndim == 3 else fy[:, None]
-    top = coarse[y0][:, x0] * (1 - fx) + coarse[y0][:, x1] * fx
-    bottom = coarse[y1][:, x0] * (1 - fx) + coarse[y1][:, x1] * fx
-    return (top * (1 - fy) + bottom * fy).astype(np.float32)
+    top = coarse[y0[:, None], x0] * (1 - fx) + coarse[y0[:, None], x1] * fx
+    bottom = coarse[y1[:, None], x0] * (1 - fx) + coarse[y1[:, None], x1] * fx
+    return top * (1 - fy) + bottom * fy
+
+
+def _interpolate(coarse, shape, origin, cell):
+    return _sample(coarse, np.arange(shape[1]) + origin[0] + .5,
+                   np.arange(shape[0]) + origin[1] + .5, cell,
+                   (origin[0] // cell, origin[1] // cell))
 
 
 def prepare(rgb, scale=1.0, origin=(0, 0)):
@@ -143,47 +179,119 @@ def _qualify(chroma, ranges, floor):
     return (inc * (1 - exc) * _smooth(floor, floor + .04, np.linalg.norm(chroma, axis=-1))).astype(np.float32)
 
 
-def select(prepared, ranges, floor=.02, *, edge=0, edge_feather=0, edge_detail=50):
-    """Coverage 0..1 at full resolution for one set of hue ranges."""
-    geo, guide = prepared.geometry, prepared.guide
-    low = _interpolate(_qualify(prepared.chroma, ranges, floor), guide.shape, prepared.origin, geo.cell)
-    mean_i = _box(guide, geo.guide)
-    mean_p = _box(low, geo.guide)
-    variance = _box(guide * guide, geo.guide) - mean_i * mean_i
-    epsilon = GUIDE_EPSILON * 10 ** ((50 - edge_detail) / 25)
-    a = (_box(guide * low, geo.guide) - mean_i * mean_p) / np.maximum(variance + epsilon, epsilon)
-    if edge_detail == 0:
-        a = np.zeros_like(a)
+def _fit(prepared, qualified, edge_detail):
+    guide, (ox, oy), cell = prepared.guide, prepared.origin, prepared.geometry.cell
+    gy = _grid_indices(guide.shape[0], oy, FIT_SCALE)
+    gx = _grid_indices(guide.shape[1], ox, FIT_SCALE)
+    first = (ox // cell, oy // cell)
+    p = _sample(qualified, gx * 2 + 1, gy * 2 + 1, cell, first)
+    i, ii, ip = (np.zeros_like(p) for _ in range(3))
+    for dy in range(2):
+        y = np.clip(gy * 2 + dy, oy, oy + guide.shape[0] - 1)
+        for dx in range(2):
+            x = np.clip(gx * 2 + dx, ox, ox + guide.shape[1] - 1)
+            light = guide[(y - oy)[:, None], x - ox]
+            i += light
+            ii += light * light
+            ip += light * _sample(qualified, x + .5, y + .5, cell, first)
+    i *= .25
+    ii *= .25
+    ip *= .25
+
+    def average(field, kernel):
+        return cv2.sepFilter2D(field, -1, kernel, kernel, borderType=cv2.BORDER_REFLECT)
+
+    mean_i, mean_p = average(i, _MOMENT), average(p, _MOMENT)
+    variance = np.maximum(average(ii, _MOMENT) - mean_i * mean_i, 0)
+    eps = np.float32(FIT_EPSILON * 10 ** ((50 - edge_detail) / 25))
+    a = ((average(ip, _MOMENT) - mean_i * mean_p) / (variance + eps)
+         if edge_detail else np.zeros_like(mean_i))
     b = mean_p - a * mean_i
-    refined = _box(a, geo.guide) * guide + _box(b, geo.guide)
-    refined = np.clip(refined, 0, 1).astype(np.float32)
-    if edge == 0 and edge_feather == 0:
-        return refined
-    radius = abs(edge) * prepared.scale
-    # Separable square grow/shrink, interpolated for fractional source pixels.
+    return i, average(a, _COEFF), average(b, _COEFF), gx, gy
+
+
+def _shift(field, edge):
+    radius = abs(edge)
+    lo, hi = math.floor(radius), math.ceil(radius)
+    fraction = np.float32(radius - lo)
+    op = cv2.dilate if edge >= 0 else cv2.erode
     for axis in (0, 1):
-        lo = math.floor(radius)
         def morph(r):
             kernel = np.ones((1, 2*r+1) if axis == 0 else (2*r+1, 1), np.uint8)
-            return (cv2.dilate if edge >= 0 else cv2.erode)(refined, kernel, borderType=cv2.BORDER_REFLECT)
-        refined = morph(lo) * (1 - (radius-lo)) + morph(math.ceil(radius)) * (radius-lo)
-    # Excluded colours and neutrals cannot seed the fade, including after Grow.
-    # The spatial fade itself is free to extend across the resulting boundary.
-    ab = _interpolate(prepared.chroma, guide.shape, prepared.origin, geo.cell)
-    hue = np.degrees(np.arctan2(ab[..., 1], ab[..., 0]))
-    exc = np.zeros_like(hue)
-    for r in ranges:
-        if r.subtract:
-            exc = np.maximum(exc, 1-_smooth(r.width, r.width+r.feather, np.abs(_delta(hue, r.center))))
-    permitted = (1-exc)*_smooth(floor, floor+.04, np.linalg.norm(ab, axis=-1))
-    refined = np.minimum(refined, permitted).astype(np.float32)
-    sigma = edge_feather * prepared.scale / 2
-    if sigma > 0:
-        taps = math.ceil(4*sigma)
-        kernel = np.exp(-.5 * (np.arange(-taps, taps+1)/sigma)**2)
-        kernel = (kernel/kernel.sum()).astype(np.float32)
-        refined = cv2.sepFilter2D(refined, -1, kernel, kernel, borderType=cv2.BORDER_REFLECT)
-    return refined
+            return op(field, kernel, borderType=cv2.BORDER_REFLECT)
+        field = morph(lo) if lo == hi else morph(lo) * (1 - fraction) + morph(hi) * fraction
+    return field
+
+
+def _gate(chroma, ranges, floor):
+    permitted = _smooth(floor, floor + .04, np.linalg.norm(chroma, axis=-1))
+    excluded = [r for r in ranges if r.subtract]
+    if excluded:
+        hue = np.degrees(np.arctan2(chroma[..., 1], chroma[..., 0]))
+        ignore = np.zeros_like(hue)
+        for r in excluded:
+            ignore = np.maximum(ignore, 1 - _smooth(
+                r.width, r.width + r.feather, np.abs(_delta(hue, r.center))))
+        permitted *= 1 - ignore
+    return permitted
+
+
+def _feather(field, gx, gy, geo):
+    ratio = geo.feather_scale // FIT_SCALE
+    xf = _grid_indices(len(gx), gx[0], ratio) * ratio
+    yf = _grid_indices(len(gy), gy[0], ratio) * ratio
+    pooled = np.zeros((len(yf), len(xf)), np.float32)
+    for dy in range(ratio):
+        y = np.clip(yf + dy, gy[0], gy[-1]) - gy[0]
+        for dx in range(ratio):
+            x = np.clip(xf + dx, gx[0], gx[-1]) - gx[0]
+            pooled += field[y[:, None], x]
+    pooled *= 1 / ratio**2
+    x = np.arange(-geo.feather_taps, geo.feather_taps + 1)
+    kernel = np.exp(-.5 * (x / geo.feather_sigma)**2)
+    kernel = (kernel / kernel.sum()).astype(np.float32)
+    return cv2.sepFilter2D(pooled, -1, kernel, kernel, borderType=cv2.BORDER_REFLECT)
+
+
+def select(prepared, ranges, floor=.02, *, edge=0, edge_feather=0, edge_detail=50):
+    """Fit on the half grid, shape coverage there, and reconstruct once."""
+    geo = geometry(prepared.scale, edge=edge, edge_feather=edge_feather)
+    guide, origin = prepared.guide, prepared.origin
+    qualified = _qualify(prepared.chroma, ranges, floor)
+    i, a, b, gx, gy = _fit(prepared, qualified, edge_detail)
+    blurred = None
+    if geo.shape_mix:
+        fitted = np.clip(a * i + b, 0, 1)
+        shifted = _shift(fitted, geo.shift) if geo.shift else fitted
+        cell = geo.cell
+        ab = _sample(prepared.chroma, gx * 2 + 1, gy * 2 + 1, cell,
+                     (origin[0] // cell, origin[1] // cell))
+        gated = np.minimum(shifted, _gate(ab, ranges, floor))
+        # Anchor the shaped fit at the shifted/gated value. On the edge of
+        # the allowed range (and as Feather widens), drop its native slope.
+        gain = geo.detail_gain * _smooth(0., .04, gated) * _smooth(0., .04, 1 - gated)
+        shaped_a = a * gain
+        t = np.float32(geo.shape_mix)
+        a = a * (1 - t) + shaped_a * t
+        b = b * (1 - t) + (gated - shaped_a * i) * t
+        if geo.feather_scale:
+            blurred = _feather(gated, gx, gy, geo)
+
+    # Bounded row bands avoid several native-sized temporary arrays.
+    out = np.empty_like(guide)
+    nx = np.arange(guide.shape[1]) + origin[0] + .5
+    for top in range(0, len(guide), 128):
+        bottom = min(len(guide), top + 128)
+        ny = np.arange(top, bottom) + origin[1] + .5
+        first = (gx[0], gy[0])
+        value = _sample(a, nx, ny, FIT_SCALE, first) * guide[top:bottom]
+        value += _sample(b, nx, ny, FIT_SCALE, first)
+        if blurred is not None:
+            level = geo.feather_scale
+            smooth = _sample(blurred, nx, ny, level, (origin[0] // level, origin[1] // level))
+            value += np.float32(geo.feather_mix) * (smooth - _sample(gated, nx, ny, FIT_SCALE, first))
+        out[top:bottom] = np.clip(value, 0, 1)
+    return out
 
 
 def hue_ranges(leaf):

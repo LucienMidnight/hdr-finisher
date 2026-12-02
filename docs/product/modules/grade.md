@@ -7,6 +7,16 @@ the implementation. Proposal decision 9 still needs Steve's list of remaining
 Retouch changes and an example photo/grade that reproduces the Match fault.
 Those are separate from the Retouch and Match fixes already documented below.
 
+## December 2: Multiscale HSL candidate
+
+The research branch uses the same selection maths for Global HSL and Local
+hue masks in Grade, CPU fallback, Export and Proof. It solves the edge fit
+at half resolution and applies it against native brightness, so a selection
+can still follow a fine edge. Shift runs on the half grid. Feather runs on
+the quarter grid up to 24 source pixels and the eighth grid above that.
+The controls and their units stay the same. Existing selections can look
+slightly different, including with Feather at zero.
+
 ## November 30: HSL Feather follows a region across colours
 
 Global HSL and Local hue masks use colour and neutrality to decide where

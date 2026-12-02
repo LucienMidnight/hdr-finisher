@@ -970,7 +970,7 @@
       "suite": "node",
       "area": "hsl",
       "purpose": "HSL packs every bounded channel and range without touching existing slots",
-      "test_count": 5,
+      "test_count": 6,
       "seconds": {
         "windows": 0.007,
         "mac": null
@@ -1026,7 +1026,7 @@
       "suite": "node",
       "area": "hsl",
       "purpose": "HSL parameter buffers survive encoding and are destroyed with retired submission resources",
-      "test_count": 6,
+      "test_count": 7,
       "seconds": {
         "windows": 0.0017,
         "mac": 0.0618
@@ -4344,7 +4344,7 @@
       "suite": "python",
       "area": "hsl",
       "purpose": "Behaviour of the shared colour selection CPU reference and its use by HSL.",
-      "test_count": 12,
+      "test_count": 14,
       "seconds": {
         "windows": 0.0395,
         "mac": null

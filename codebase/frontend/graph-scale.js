@@ -604,7 +604,7 @@
   }
 
   // Global HSL's shared selection reads the HSL stage input around each pixel
-  // (hsl-selection-gpu.js geometry().reach, in processing pixels).
+  // (hsl-selection-gpu.js geometry().reach, including frame-lattice phase).
   function hslSelectionReach(params) {
     if (!(params.length > GPU_PARAMS.HSL_SHARED_SELECTION) || !(params[GPU_PARAMS.HSL_SHARED_SELECTION] > 0.5)
       || !(params[GPU_PARAMS.HSL_CHANNEL_COUNT] > 0)) return 0;

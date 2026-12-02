@@ -215,16 +215,15 @@ def _compile_lane_mask(fixed_source, expression, geometry, hue_source, kind, dir
     from contextlib import nullcontext
     from .color import acescg_to_linear_srgb
     from .delivery_frames import DeliveryFrame, transform_bands
-    from .hsl_selection import geometry as selection_geometry, prepare, select_hue
+    from .hsl_selection import FIT_SCALE, geometry as selection_geometry, prepare, select_hue
 
     directory.mkdir()
-    geo = selection_geometry(scale)
     hue_map = hue_source.map("r") if hue_source is not None else nullcontext(None)
     with hue_map as hue, fixed_source.map("r") as pixels:
         def hue_rows(leaf, top, bottom):
-            halo = geo.reach + math.ceil((abs(leaf.edge) + 2 * leaf.edge_feather) * scale) + geo.cell
-            first = max(0, (top - halo) // geo.cell * geo.cell)
-            last = min(len(pixels), (bottom + halo + geo.cell - 1) // geo.cell * geo.cell)
+            halo = selection_geometry(scale, edge=leaf.edge, edge_feather=leaf.edge_feather).reach
+            first = max(0, (top - halo) // FIT_SCALE * FIT_SCALE)
+            last = min(len(pixels), (bottom + halo + FIT_SCALE - 1) // FIT_SCALE * FIT_SCALE)
             source = (hue if hue is not None else pixels)[first:last]
             if kind == PreviewKind.HDR or hue is None:
                 source = acescg_to_linear_srgb(source)
@@ -555,12 +554,10 @@ MASK_REGION_CHUNK_PIXELS = 2 * 1024**2
 def hue_region_margin(expression, adjustments, scale, long_edge):
     from .adjustments import BW_GUIDE_REACH, black_and_white_needs_guide
     from .finishing import geometry_resample_stage
-    from .hsl_selection import MIN_SCALE, geometry as selection_geometry
+    from .hsl_selection import geometry as selection_geometry
 
     if geometry_resample_stage(adjustments.shared.geometry) != "index":
         return None
-    grid = selection_geometry(scale)
-    scale = min(1.0, max(MIN_SCALE, scale))
     hdr = adjustments.hdr
     guide = BW_GUIDE_REACH if hdr.black_and_white_section_enabled and black_and_white_needs_guide(hdr.black_and_white) else 0
     def margin(node):
@@ -572,7 +569,7 @@ def hue_region_margin(expression, adjustments, scale, long_edge):
         if not node.enabled or leaf is None:
             return 0
         if leaf.type == "hue_range":
-            return grid.reach + grid.cell + math.ceil(abs(leaf.edge) * scale) + math.ceil(2 * leaf.edge_feather * scale) + guide
+            return selection_geometry(scale, edge=leaf.edge, edge_feather=leaf.edge_feather).reach + guide
         if leaf.type == "luminance_range" and leaf.mask_feather > 0:
             return None
         return mask_region_margin(node, long_edge)
@@ -583,7 +580,7 @@ def hue_region_margin(expression, adjustments, scale, long_edge):
 def compile_hue_mask_region(source, expression, adjustments, color_context, scale, size, rect, margin):
     from .finishing import apply_geometry_region
     from .hsl_sampling import capture_stage_input
-    from .hsl_selection import geometry as selection_geometry, prepare, select_hue
+    from .hsl_selection import FIT_SCALE, prepare, select_hue
     from .hue_mask import stage as hue_stage
 
     left, top, right, bottom = rect
@@ -591,7 +588,7 @@ def compile_hue_mask_region(source, expression, adjustments, color_context, scal
     standalone = expression.operator == "leaf"
     if standalone and (not expression.enabled or leaf.hue_center is None):
         return np.zeros((bottom - top, right - left), dtype=np.uint8)
-    cell = selection_geometry(scale).cell
+    cell = FIT_SCALE
     start_x = max(0, (left - margin) // cell * cell)
     start_y = max(0, (top - margin) // cell * cell)
     end_x = min(size[0], math.ceil((right + margin) / cell) * cell)

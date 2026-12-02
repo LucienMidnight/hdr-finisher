@@ -4,12 +4,14 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {_electron}=require('playwright');
 (async()=>{
- const root=path.resolve(__dirname,'..'),out=path.join(root,'output/hsl-selection-engine');
- require('node:child_process').execFileSync(require('../tools/lib/platform.cjs').pythonExecutable(),[path.join(root,'tools/hsl_selection_fixture.py')],{stdio:'inherit'});
- const fixture=JSON.parse(fs.readFileSync(path.join(out,'fixture.json')));
+ const root=path.resolve(__dirname,'..');
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'hdr-test-selection-'));
  let app;
  try {
+  const fixturePath=path.join(profile,'fixture.json');
+  require('node:child_process').execFileSync(require('../tools/lib/platform.cjs').pythonExecutable(),
+    [path.join(root,'tools/hsl_selection_fixture.py'),fixturePath],{stdio:'inherit'});
+  const fixture=JSON.parse(fs.readFileSync(fixturePath));
  app=await _electron.launch({executablePath:require('../desktop/node_modules/electron'),args:[path.join(root,'tools/hsl-prototype/electron-main.cjs')],env:{...process.env,HDR_FINISHER_USER_DATA_DIR:profile,HSL_PROTOTYPE_TEST:'1'}});
   const page=await app.firstWindow();await page.waitForFunction(()=>window.hslPrototype?.ready);
   await page.addScriptTag({content:fs.readFileSync(path.join(root,'frontend/hsl-selection-gpu.js'),'utf8')});
@@ -18,17 +20,28 @@ const {_electron}=require('playwright');
    const device=await adapter.requestDevice();const errors=[];device.addEventListener('uncapturederror',e=>errors.push(e.error.message));
    const engine=await new HDRHslSelectionGpu(device).initialize();
    const all=new Float32Array(f.width*f.height*4);f.fields.flat().forEach((v,i)=>all.set(v,i*4));
+   function seed(c) {
+    const cell=HDRHslSelectionGpu.geometry(c.scale).cell;
+    const ox=Math.floor(c.x/cell), oy=Math.floor(c.y/cell);
+    const cw=Math.ceil((c.x+c.width)/cell)-ox, ch=Math.ceil((c.y+c.height)/cell)-oy;
+    const raw=new Float64Array(cw*ch*2), counts=new Uint32Array(cw*ch), guide=new Float32Array(c.width*c.height);
+    for (let y=0;y<c.height;y++) for (let x=0;x<c.width;x++) {
+     const at=((y+c.y)*f.width+x+c.x)*4;
+     const k=(Math.floor((y+c.y)/cell)-oy)*cw+Math.floor((x+c.x)/cell)-ox;
+     raw[k*2]+=all[at]; raw[k*2+1]+=all[at+1]; counts[k]++;
+     guide[y*c.width+x]=all[at+2];
+    }
+    const chroma=Float32Array.from(raw,(v,k)=>v/counts[k>>1]);
+    device.queue.writeTexture({texture:engine.textures.guide},guide,{bytesPerRow:c.width*4},[c.width,c.height]);
+    device.queue.writeTexture({texture:engine.textures.coarse},chroma,{bytesPerRow:cw*8},[cw,ch]);
+   }
    let alphaMatches = false;
    async function run(c,channels,{prepareKey=null,selectKey=null}={}){
     const encoder=device.createCommandEncoder();
-    engine.ensure(c.width,c.height,Math.ceil(channels.length/4),HDRHslSelectionGpu.geometry(c.scale).cell);
-    if(!engine.isPrepared(prepareKey)){
-     const region=new Float32Array(c.width*c.height*4);
-     for(let y=0;y<c.height;y++)region.set(all.subarray(((c.y+y)*f.width+c.x)*4,((c.y+y)*f.width+c.x+c.width)*4),y*c.width*4);
-     device.queue.writeTexture({texture:engine.textures.fields},region,{bytesPerRow:c.width*16},{width:c.width,height:c.height});
-    }
+    engine.ensure(c.width,c.height,channels.length,HDRHslSelectionGpu.geometry(c.scale).cell);
+    if(!engine.isPrepared(prepareKey)) seed(c);
     const token=engine.encode(encoder,{width:c.width,height:c.height,originX:c.x,originY:c.y,scale:c.scale,channels,prepareKey,selectKey}),layers=token.layers;
-    const row=Math.ceil(c.width*16/256)*256;
+    const row=Math.ceil(c.width*4/256)*256;
     const read=device.createBuffer({size:row*c.height*layers,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
     encoder.copyTextureToBuffer({texture:engine.textures.output},{buffer:read,bytesPerRow:row,rowsPerImage:c.height},{width:c.width,height:c.height,depthOrArrayLayers:layers});
     const capture = c.name === 'edge-0-64-50-scale-1';
@@ -45,7 +58,7 @@ const {_electron}=require('playwright');
     }
     device.queue.submit([encoder.finish()]);engine.commit(token);engine.dropRetired();await read.mapAsync(GPUMapMode.READ);
     const v=new Float32Array(read.getMappedRange().slice(0));read.unmap();read.destroy();
-    const at = (lane,x,y)=>v[Math.floor(lane/4)*row/4*c.height+y*row/4+x*4+lane%4];
+    const at = (lane,x,y)=>v[(lane*c.height+y)*row/4+x];
     if(capture){
      await alpha.mapAsync(GPUMapMode.READ);
      alphaMatches=new Uint32Array(alpha.getMappedRange()).every((a,i)=>
@@ -97,22 +110,18 @@ const {_electron}=require('playwright');
     if(!plan || plan.bands.length<2)throw Error('Expected a band join');
     const {capacity,format}=plan, size=[rect.width,rect.height,capacity.layers];
     const texture=device.createTexture({size,format,usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|
-      GPUTextureUsage.COPY_SRC|(format==='rgba32float'?0:GPUTextureUsage.STORAGE_BINDING)});
+      GPUTextureUsage.COPY_SRC});
     const coverage={rect,texture,view:texture.createView({dimension:'2d-array'})};
     for(const band of plan.bands){
      const {read}=band;
-     const encoder=device.createCommandEncoder(),fields=new Float32Array(read.width*read.height*4);
+     const encoder=device.createCommandEncoder();
      engine.ensure(capacity.width,capacity.height,capacity.layers,geo.cell);
-     for(let y=0;y<read.height;y++){
-      const i=((read.y+y)*f.width+read.x)*4;
-      fields.set(all.subarray(i,i+read.width*4),y*read.width*4);
-     }
-     device.queue.writeTexture({texture:engine.textures.fields},fields,{bytesPerRow:read.width*16},[read.width,read.height]);
+     seed({...read,scale:feathered.scale});
      engine.encode(encoder,{width:read.width,height:read.height,originX:read.x,originY:read.y,scale:feathered.scale,channels});
      engine.copyCoverage(encoder,coverage,band);
      device.queue.submit([encoder.finish()]);engine.dropRetired();
     }
-    const components=channels.length<=2?channels.length:4, row=Math.ceil(rect.width*components*4/256)*256;
+    const row=Math.ceil(rect.width*4/256)*256;
     const out=device.createBuffer({size:row*rect.height*capacity.layers,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
     const overlaySize=rect.width*rect.height*4;
     const overlay=device.createBuffer({size:overlaySize,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
@@ -126,7 +135,7 @@ const {_electron}=require('playwright');
     const pixels=new Float32Array(out.getMappedRange()),alpha=new Uint32Array(overlayRead.getMappedRange());
     let max=0, sameOverlay=true;
     for(let lane=0;lane<channels.length;lane++)for(let y=0;y<rect.height;y++)for(let x=0;x<rect.width;x++){
-     const v=pixels[(Math.floor(lane/4)*rect.height+y)*row/4+x*components+lane%4];
+     const v=pixels[(lane*rect.height+y)*row/4+x];
      max=Math.max(max,Math.abs(v-expected(lane,x+rect.x,y+rect.y)));
      if(lane===channels.length-1 && alpha[y*rect.width+x]!==Math.round(v*.73*115))sameOverlay=false;
     }
@@ -141,14 +150,14 @@ const {_electron}=require('playwright');
   }
   assert.ok(report.equalGlobalLocal,'Equal Global/Local settings produced different coverage');
   assert.ok(report.reused&&report.edgesReused&&report.invalidated,JSON.stringify(report));assert.deepEqual(report.errors,[]);
-  assert.equal(fixture.tile_seam_max,0);assert.ok(report.tileSeamMax<.000001,'GPU tile joins: '+report.tileSeamMax);
+  assert.equal(fixture.tile_seam_max,0);assert.equal(report.tileSeamMax,0,'GPU tile joins');
   assert.ok(report.edgeEditMs<=report.rangeEditMs*1.2+10,'Edge edit exceeds proposed timing allowance');
   assert.ok(fixture.selected_mean>.8);assert.ok(fixture.noisy_std_after<fixture.noisy_std_before*.3);assert.ok(fixture.fringe_mean>.8);assert.ok(fixture.neutral_mean<.001);
   assert.ok(report.featheredNeutral > .15, 'Feather must extend into the neutral patch');
   assert.ok(report.alphaMatches, 'Show selection must sample exactly the coverage the renderer applies');
   for (const c of report.banded) {
-   assert.ok(c.max < .000001 && c.sameOverlay, JSON.stringify(c));
+   assert.ok(c.max === 0 && c.sameOverlay, JSON.stringify(c));
   }
-  fs.writeFileSync(path.join(out,'result.json'),JSON.stringify(report,null,2));console.log('PASS shared selection GPU/CPU',JSON.stringify(report));
+  console.log('PASS shared selection GPU/CPU',JSON.stringify(report));
  }finally{try{await app?.close();}finally{fs.rmSync(profile,{recursive:true,force:true});}}
 })().catch(e=>{console.error(e);process.exitCode=1});

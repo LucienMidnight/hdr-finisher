@@ -8,6 +8,16 @@
   scopes UI; backend `render_cache.py`, `cpu_strips.py`, `preview.py`,
   `scopes.py`, `overlay.py`, `peak_*.py`.
 
+## December 2, 2026 — Multiscale HSL candidate
+
+The shared selection engine writes one native-resolution float32 brightness
+guide and coarse chroma directly. It fits the guided coefficients and applies
+Shift on a frame-aligned half grid, uses a quarter or eighth grid for Feather,
+then reconstructs coverage against the native guide. Guided-filter maths and
+retained per-channel coverage remain float32. Tile and strip overlaps use the
+full filter support, and scratch and in-flight parameters are charged until
+their GPU fence completes. The 2 GiB GPU and 4.0 GB app limits are unchanged.
+
 ## December 2, 2026 — Phase 0 exact Grade research
 
 On the local research branch, ordinary bounded Grade can process adjoining

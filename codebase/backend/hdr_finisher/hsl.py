@@ -187,11 +187,11 @@ def _apply_recipe_rows(image, active, mask, shared_selection, convert=None, rest
     output = np.empty(image.shape, dtype=image.dtype if convert is None else np.float32)
     cell, halo = 1, 0
     if shared_selection is not None:
-        from .hsl_selection import MIN_SCALE, geometry
-        selection_scale = min(1.0, max(MIN_SCALE, float(shared_selection)))
-        geo = geometry(selection_scale)
-        cell = geo.cell
-        halo = geo.reach + max(math.ceil((abs(r.edge) + 2 * r.edge_feather) * selection_scale) + 1 for r in active)
+        from .hsl_selection import FIT_SCALE, geometry
+        # Half/quarter/eighth samples use frame coordinates even if a band
+        # begins in the middle of a cell. Pad by each recipe's full support.
+        cell = FIT_SCALE
+        halo = max(geometry(shared_selection, edge=r.edge, edge_feather=r.edge_feather).reach for r in active)
     if mask is not None:
         mask = np.asarray(mask)
     origin_x, origin_y = selection_origin

@@ -82,18 +82,62 @@ def test_global_hsl_lift_is_even_and_neutral_hsl_is_untouched():
     assert ratio.std() < .02 and ratio.mean() > 1.3
 
 
-def test_edge_defaults_are_exactly_the_original_guided_filter():
-    from hdr_finisher.hsl_selection import _box, _interpolate, _qualify
-    prepared=prepare(_noisy_yellow())
-    ranges=[HSLRange(center=109,width=15,feather=21)]
-    g=prepared.guide; radius=prepared.geometry.guide
-    low=_interpolate(_qualify(prepared.chroma,ranges,.02),g.shape,prepared.origin,prepared.geometry.cell)
-    mi=_box(g,radius);mp=_box(low,radius)
-    var=_box(g*g,radius)-mi*mi
-    a=(_box(g*low,radius)-mi*mp)/np.maximum(var+.03,.03)
-    expected=np.clip(_box(a,radius)*g+_box(mp-a*mi,radius),0,1).astype(np.float32)
-    np.testing.assert_array_equal(select(prepared,ranges),expected)
-    np.testing.assert_array_equal(select(prepared,ranges,edge=0,edge_feather=0,edge_detail=50),expected)
+def test_half_grid_fit_reconstructs_at_the_native_brightness_edge():
+    from hdr_finisher.hsl_selection import prepare_fields
+
+    # The brightness edge sits inside a 2x2 cell, away from the centre of
+    # either lattice. Only evaluation with the native guide can snap to it.
+    ab = np.tile([0., .2], (33, 97, 1)).astype(np.float32)
+    ab[:, 49:] = [.2, 0.]
+    guide = np.full((33, 97), -2., np.float32)
+    guide[:, 49:] = .5
+    prepared = prepare_fields(ab, guide)
+    ranges = [HSLRange(center=90, width=25, feather=18)]
+    fitted = select(prepared, ranges)
+    smoothed = select(prepared, ranges, edge_detail=0)
+    native = fitted[:, 48] - fitted[:, 49]
+    unfitted = smoothed[:, 48] - smoothed[:, 49]
+    assert native.min() > 2 * unfitted.max()
+    assert fitted.dtype == np.float32
+    np.testing.assert_array_equal(fitted, select(prepared, ranges, edge=0, edge_feather=0, edge_detail=50))
+
+
+def test_multiscale_hsl_odd_frames_and_alternate_origins_are_exact():
+    from hdr_finisher.hsl_selection import prepare_fields
+
+    rng = np.random.default_rng(26)
+    ab = rng.normal([.07, .08], .05, (313, 357, 2)).astype(np.float32)
+    guide = rng.normal(-1., .8, ab.shape[:2]).astype(np.float32)
+    ranges = [HSLRange(center=55, width=24, feather=25),
+              HSLRange(center=105, width=12, feather=12, subtract=True)]
+    for scale in (1., .75, .11):
+        prepared = prepare_fields(ab, guide, scale)
+        for feather, level in ((0, 0), (4, 4), (16, 4), (24, 4), (24.25, 8), (48, 8)):
+            controls = dict(edge=-3.25, edge_feather=feather)
+            geo = geometry(scale, **controls)
+            assert (geo.fit_scale, geo.feather_scale) == (2, level)
+            assert geo.feather_taps <= 16
+            whole = select(prepared, ranges, **controls)
+            for x, y in ((140, 140), (141, 143)):
+                x0, y0 = x - geo.reach, y - geo.reach
+                x1, y1 = x + 15 + geo.reach, y + 11 + geo.reach
+                tile = prepare_fields(ab[y0:y1, x0:x1], guide[y0:y1, x0:x1], scale, (x0, y0))
+                cropped = select(tile, ranges, **controls)
+                np.testing.assert_array_equal(cropped[y-y0:y-y0+11, x-x0:x-x0+15], whole[y:y+11, x:x+15])
+
+
+def test_multiscale_hsl_keeps_constant_tiny_images_at_reduced_scale():
+    from hdr_finisher.hsl_selection import prepare_fields
+
+    ranges = [HSLRange(center=90, width=16, feather=22)]
+    for shape in ((1, 1), (1, 3), (5, 1), (3, 7)):
+        guide = np.full(shape, -8., np.float32)
+        ab = np.broadcast_to(np.array([0., .2], np.float32), shape + (2,))
+        prepared = prepare_fields(ab, guide, .09, (3, 5))
+        for edge, feather in ((0, 0), (-2.5, 4), (4, 48)):
+            coverage = select(prepared, ranges, edge=edge, edge_feather=feather, edge_detail=100)
+            assert coverage.shape == shape
+            np.testing.assert_allclose(coverage, 1., atol=1e-6)
 
 
 def test_edge_grows_and_shrinks_and_feather_smooths():
@@ -119,8 +163,6 @@ def test_edge_grows_and_shrinks_and_feather_smooths():
 
 
 def test_feather_spreads_the_grow_result_past_neutral_and_subtracted_hue_ceilings():
-    import cv2
-
     # A dark selection interrupted by a neutral stripe and a subtracted hue.
     lab = np.tile([.12, 0., .035], (65, 321, 1)).astype(np.float32)
     lab[:, 100:130, 1:] = 0
@@ -133,11 +175,7 @@ def test_feather_spreads_the_grow_result_past_neutral_and_subtracted_hue_ceiling
         assert not unfeathered[:, 115].any()
         assert not unfeathered[:, 205].any()
         feathered = select(prepared, ranges, edge=edge, edge_feather=64)
-        taps = np.arange(-128, 129) / 32
-        kernel = np.exp(-.5 * taps**2)
-        kernel = (kernel / kernel.sum()).astype(np.float32)
-        expected = cv2.sepFilter2D(unfeathered, -1, kernel, kernel, borderType=cv2.BORDER_REFLECT)
-        np.testing.assert_array_equal(feathered, expected)
+        assert np.abs(np.diff(feathered, axis=1)).max() < np.abs(np.diff(unfeathered, axis=1)).max()
         assert feathered[:, [115, 205]].min() > .3
 
 

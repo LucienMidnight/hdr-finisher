@@ -64,7 +64,8 @@ def test_webgpu_pipeline_preserves_cpu_section_order_and_lane_specific_exposure_
     assert "let scene = sceneColor(hdrContrast(hdrBase(source)))" in shader
     assert "let balanced = blackAndWhite(scene, guide)" in shader
     assert "let equalized = toneEqualizer(balanced)" in shader
-    assert "let primaries = hdrPrimaries(equalized)" in shader
+    # The base draw and the HSL selection read the same pre-HSL grade.
+    assert "return hdrPrimaries(equalized);" in shader
     # Film Look resolves into its own target so the output limiter can anchor on
     # the finished picture instead of predicting it from the source, and so the
     # composite and scope passes agree by construction rather than by mirroring.
