@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en" data-theme="modern-dark">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clean Grain · Specks &amp; background mottling</title>
+<style>
+/*TOKENS*/
+* { box-sizing: border-box }
+:root { color-scheme: dark }
+body { margin: 0; background: var(--app); color: var(--text); font: var(--font-weight-regular) var(--font-size-lg)/var(--line-height-normal) var(--font-body); font-variant-numeric: tabular-nums }
+main { max-width: 78rem; margin: auto; padding: var(--space-30) var(--space-24) var(--space-40) }
+.kicker { margin: 0; color: var(--accent-strong); font-size: var(--font-size-sm); letter-spacing: var(--tracking-caps); font-weight: var(--font-weight-semibold); text-transform: uppercase }
+h1 { margin: var(--space-6) 0 var(--space-10); font-size: var(--font-size-display); line-height: var(--line-height-none); letter-spacing: var(--tracking-tight); font-weight: var(--font-weight-semibold) }
+h2 { margin: 0 0 var(--space-4); font-size: var(--font-size-3xl); line-height: var(--line-height-tight); font-weight: var(--font-weight-semibold) }
+h3 { margin: 0 0 var(--space-6); font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold) }
+.sub, .context, .hint { color: var(--body); margin: 0; max-width: 78ch }
+.hint, .context { font-size: var(--font-size-md) }
+nav { margin: var(--space-20) 0; display: flex; flex-wrap: wrap; border-bottom: var(--space-1) solid var(--border); column-gap: var(--space-20) }
+button, select, input { font: inherit; color: var(--text) }
+button, select { background: var(--raised); border: var(--space-1) solid var(--border); border-radius: var(--radius-2); padding: var(--space-5) var(--space-12); min-height: var(--panel-control-h) }
+button { cursor: pointer }
+button:disabled { cursor: default; opacity: var(--disabled-opacity) }
+button:focus-visible, select:focus-visible, input:focus-visible, .photo:focus-visible { outline: var(--space-2) solid var(--accent); outline-offset: var(--space-2) }
+nav button { background: none; color: var(--muted); border: 0; border-radius: 0; border-bottom: var(--space-2) solid transparent; padding: var(--space-10) 0 }
+nav button[aria-selected="true"] { color: var(--text); border-color: var(--accent) }
+.bar, .sliders { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-16); margin: var(--space-16) 0 }
+label { display: flex; flex-direction: column; gap: var(--space-4); color: var(--text); font-size: var(--font-size-md); min-width: 0 }
+select { width: 100%; max-width: 100% }
+.scene { flex: 1 1 18rem }
+.setting { flex: 1 1 16rem }
+.slider { flex: 1 1 16rem }
+.slider div, .ticks { display: flex; justify-content: space-between; gap: var(--space-12) }
+input[type="range"] { appearance: none; width: 100%; margin: var(--space-4) 0; height: var(--instrument-slider-track-h); background: var(--rail-face); box-shadow: var(--rail-shadow); border-radius: var(--radius-1); cursor: pointer }
+input[type="range"]::-webkit-slider-thumb { appearance: none; width: var(--instrument-slider-thumb-w); height: var(--instrument-slider-thumb-h); background: var(--thumb-face); border-radius: var(--radius-1) }
+input[type="range"]::-moz-range-thumb { width: var(--instrument-slider-thumb-w); height: var(--instrument-slider-thumb-h); background: var(--thumb-face); border: 0; border-radius: var(--radius-1) }
+.ticks { color: var(--muted); font-size: var(--font-size-xs) }
+.tools { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: center }
+.tools [aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong) }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-12); margin: var(--space-16) 0 var(--space-8) }
+figure { border: var(--space-1) solid var(--border); border-radius: var(--radius-2); margin: 0; min-width: 0; overflow: hidden; background: var(--panel) }
+figcaption { padding: var(--space-8) var(--space-12); font-size: var(--font-size-lg); line-height: var(--line-height-tight); font-weight: var(--font-weight-semibold) }
+.photo { overflow: auto; height: var(--image-height); max-height: min(58vh, 34rem); background: var(--viewer); scrollbar-color: var(--muted) var(--panel) }
+.photo img { display: block; width: var(--image-width); max-width: none; image-rendering: pixelated; margin-inline: auto }
+caption { text-align: left; padding-bottom: var(--space-6); color: var(--body) }
+.readings, details { background: var(--panel); border: var(--space-1) solid var(--border); border-radius: var(--radius-2); padding: var(--space-12) var(--space-16); margin-top: var(--space-16) }
+summary { cursor: pointer; font-weight: var(--font-weight-semibold) }
+.table-box { overflow-x: auto; margin-top: var(--space-10) }
+table { width: 100%; border-collapse: collapse; font-size: var(--font-size-md) }
+th, td { padding: var(--space-6) var(--space-10); border-bottom: var(--space-1) solid var(--hairline); text-align: left; white-space: nowrap }
+th[scope="row"] { white-space: normal }
+th { font-weight: var(--font-weight-semibold); color: var(--body) }
+tr.active { background: var(--raised) }
+.muted { color: var(--muted) }
+[hidden] { display: none !important }
+@media(max-width: 45rem) {
+  main { padding-inline: var(--space-12) }
+  nav { column-gap: var(--space-12) }
+  .pair { gap: var(--space-6) }
+  figcaption { font-size: var(--font-size-md) }
+  .photo { max-height: 48vh }
+}
+</style>
+<main>
+  <header>
+    <p class="kicker">Private research review · 03 Dec 2026</p>
+    <h1>What Clean Grain leaves behind</h1>
+    <p class="sub">Three different marks call for three different controls. Compare the same RAW crop on both sides, then check what the stronger settings do to stars, lettering and fine grain. The app has not changed.</p>
+  </header>
+  <nav role="tablist" aria-label="Review sections" id="tabs"></nav>
+  <section id="review" role="tabpanel">
+    <h2 id="topic"></h2>
+    <p class="context" id="insight"></p>
+    <div class="bar">
+      <label class="scene">Photo crop <select id="scene"></select></label>
+      <label class="setting">Try a control or candidate <select id="mode"></select></label>
+      <label class="slider" id="slider"><div><span id="slidername">Strength</span><output id="value" for="strength"></output></div>
+        <input id="strength" type="range" min="0" max="100" step="50" value="100" aria-labelledby="slidername">
+        <span class="ticks" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></span>
+      </label>
+      <label class="slider" id="darkslider" hidden><div><span id="darkname">Dark Specks strength</span><output id="darkvalue" for="darkstrength"></output></div>
+        <input id="darkstrength" type="range" min="0" max="100" step="50" value="100" aria-labelledby="darkname">
+        <span class="ticks" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></span>
+      </label>
+    </div>
+    <div class="tools">
+      <button id="two" type="button" aria-pressed="true">2×</button><button id="four" type="button" aria-pressed="false">4×</button>
+      <button id="blink" type="button" aria-pressed="false">Show Current on right</button>
+      <span class="hint">Scroll either crop to pan both together.</span>
+    </div>
+    <div class="pair" id="pair">
+      <figure><figcaption>Current (Phase 4)</figcaption><div class="photo" tabindex="0" aria-label="Pan current crop"><img id="left" alt=""></div></figure>
+      <figure><figcaption id="candidate"></figcaption><div class="photo" tabindex="0" aria-label="Pan comparison crop"><img id="right" alt=""></div></figure>
+    </div>
+    <p id="metadata" class="hint"></p>
+    <div class="readings">
+      <h3>Same-pixel measurements</h3>
+      <p class="hint" id="metric-help"></p>
+      <div class="table-box"><table id="metrics"></table></div>
+    </div>
+  </section>
+  <details id="methods">
+    <summary>How to read the numbers and reproduce the comparisons</summary>
+    <p class="context">Current calls the shipped Phase 4 CPU wavelet and spot stages with the production tile sizes and a whole-photo noise/grain fit. The four edited RAWs use saved HDR Denoise and RAW development, including the noise floor before lens correction when available. The review uses saved Exposure plus a fixed per-crop display lift, without downstream sharpening, clarity, grading, local edits or HDR display tone. Old mark coordinates are kept on lens-off references.</p>
+    <p class="context">Tail values use the same top 0.5% of Phase 4 residual pixels in every lane. These are screening measurements, not confirmed sensor defects. Mottling uses a difference-of-Gaussians chroma band. Grain uses the full fine-band Y RMS in the flat crops. Star measurements use each marked feature’s peak and 3×3 core. Detail compares the strongest baseline color and brightness structures, where 100% means unchanged strength and direction.</p>
+    <div class="table-box"><table id="marks"></table></div>
+    <p id="seams" class="context"></p>
+  </details>
+  <noscript>Enable JavaScript to compare the embedded crops. No network connection is needed.</noscript>
+</main>
+<script id="review-data" type="application/json">/*DATA*/</script>
+<script>
+"use strict";
+const data = JSON.parse(document.querySelector("#review-data").textContent);
+const $ = id => document.getElementById(id);
+const specs = {
+  color: ["Color Specks", "Look for isolated red, green or blue marks in shadows and flat surfaces. The native 3×3 / 5×5 candidate looks for a mark that does not continue into an edge."],
+  mottle: ["Background Mottling", "Look at the color clouds across a smooth surface, not individual pixels. The candidate uses local texture and color edges to protect subjects instead of switching off on bright surfaces."],
+  mono: ["Mono Specks (Dark & Light)", "Move Light Specks and Dark Specks separately. Each has renders at 0%, 50% and 100%. Choose Mono Specks to move them together. Light protection deliberately leaves some pinpricks in quiet dark areas where they could be stars."],
+  sweep: ["Slider Sweeps & Combined", "Try 0%, 50% and 100% for each proposed control on the same crop. All three changes them together. At 0% the crop is identical to Current."],
+  detail: ["Detail Safety & Metrics", "Start with stars and Red T*. Check that the point and lettering stay intact, and that foliage or skin still looks like itself. The unprotected comparison is a stress test, not a recommended setting."]
+};
+const options = {
+  color: ["Color Specks", ["ref","c50","c100"]],
+  mottle: ["Background Mottling", ["ref","b50","b100"]],
+  mono: ["Mono Specks", ["ref","m50","m100"]],
+  split: ["Independent Light / Dark Specks", {0:{0:"ref",50:"d50",100:"d100"},50:{0:"l50",50:"m50",100:"l50d100"},100:{0:"l100",50:"l100d50",100:"m100"}}],
+  light: ["Light Specks", ["ref","l50","l100"]],
+  dark: ["Dark Specks", ["ref","d50","d100"]],
+  all: ["All three", ["ref","all50","all100"]],
+  rank: ["3×3 rank only · 100%", ["rank"]],
+  fullColor: ["Color Specks · 100%", ["c100"]],
+  fullMono: ["Mono Specks · 100%", ["m100"]],
+  b4: ["Denser 1/4 grid · 100%", ["b4"]],
+  pre: ["Before wavelet · 100%", ["pre"]],
+  stress: ["Without point-light protection · stress test", ["stress"]]
+};
+const modes = {color:["color","rank"],mottle:["mottle","b4"],mono:["split","mono","pre"],
+               sweep:["all","color","mottle","mono","light","dark"],detail:["all","fullColor","rank","fullMono","pre","stress"]};
+const initialPhoto = {mottle:"Sony side portrait · gray backdrop", mono:"Sony side portrait · backdrop light and dark peaks",
+                      sweep:"Sony backdrop · all three controls", detail:"Night sky · isolated star A"};
+const state = {group:"color",row:0,zoom:2,blink:false,strength:100,light:100,dark:100};
+const tabs = Object.keys(specs).filter(group => data.rows.some(r => r.group === group));
+const columns = {
+  color: [["color_tail","Color specks"],["flat_y_rms","Fine Y RMS"]],
+  mottle:[["low_chroma","Broad chroma RMS"],["flat_y_rms","Fine Y RMS"]],
+  mono:[["light_tail","Light specks"],["dark_tail","Dark specks"],["flat_y_rms","Fine Y RMS"]],
+  sweep:[["color_tail","Color specks"],["low_chroma","Broad chroma RMS"],["light_tail","Light specks"],
+         ["dark_tail","Dark specks"],["flat_y_rms","Fine Y RMS"]],
+  detail:[["detail_color","Detail color"],["detail_color_edge","Color edge"],["detail_y_edge","Brightness edge"],
+          ["point_peak","Point peak"],["point_core","Point core"]]
+};
+function node(tag, text) {
+  const n = document.createElement(tag);
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+function fill(select, rows) {
+  select.replaceChildren(...rows.map(([key, label]) => {const o = node("option", label); o.value = key; return o;}));
+}
+function table(id, head, rows, active = -1) {
+  const top = node("thead"), tr = node("tr"), body = node("tbody");
+  head.forEach(label => {const th = node("th", label); th.scope = "col"; tr.append(th);}); top.append(tr);
+  rows.forEach((row, index) => {
+    const line = node("tr"); if (active === index) line.className = "active";
+    row.forEach((v,i) => {
+      const cell = node(i ? "td" : "th", v); if (!i) cell.scope = "row";
+      line.append(cell);
+    });
+    body.append(line);
+  });
+  $(id).replaceChildren(top,body);
+}
+const pct = x => x == null ? "—" : (100*x).toFixed(1) + "%";
+function list() {return data.rows.filter(r => r.group === state.group);}
+function chooseGroup(group) {
+  if (!tabs.includes(group)) return;
+  state.group = group;
+  [...$("tabs").children].forEach(x => {
+    const yes = x.id === "tab-" + group;
+    x.setAttribute("aria-selected", yes); x.tabIndex = yes ? 0 : -1;
+  });
+  $("review").setAttribute("aria-labelledby", "tab-" + group);
+  [$("topic").textContent,$("insight").textContent] = specs[group];
+  const rows = list();
+  fill($("scene"),rows.map((r,i) => [i,r.title]));
+  const opening = rows.findIndex(r => r.title === initialPhoto[group]);
+  $("scene").value = opening < 0 ? 0 : opening;
+  chooseScene();
+}
+function chooseScene() {
+  state.row = Number($("scene").value);
+  const r = list()[state.row], previous = $("mode").value;
+  const available = modes[state.group].filter(k => {
+    const keys = options[k][1];
+    return (k === "split" ? Object.values(keys).flatMap(Object.values) : keys).every(v => r.images[v]);
+  });
+  fill($("mode"), available.map(k => [k,options[k][0]]));
+  if (available.includes(previous)) $("mode").value = previous;
+  state.blink = false;
+  draw(true);
+}
+function draw(recenter = false) {
+  const r = list()[state.row];
+  const selection = $("mode").value;
+  const [label, keys] = options[selection];
+  const split = selection === "split";
+  const raw = split ? state.light : state.strength;
+  const dark = state.dark;
+  const key = split ? keys[raw][dark] : keys.length === 1 ? keys[0] : keys[raw/50];
+  $("slider").hidden = keys.length === 1;
+  $("darkslider").hidden = !split;
+  $("slidername").textContent = (split ? "Light Specks" : label) + " strength";
+  $("strength").value = raw;
+  $("value").textContent = raw + "%";
+  $("strength").setAttribute("aria-valuetext", raw + "%");
+  $("darkvalue").textContent = dark + "%";
+  $("darkstrength").value = dark;
+  $("darkstrength").setAttribute("aria-valuetext", dark + "%");
+  $("left").src = data.assets[r.images.ref];
+  $("right").src = data.assets[r.images[state.blink ? "ref" : key]];
+  $("left").alt = r.title + ", Current";
+  $("right").alt = r.title + ", " + (state.blink ? "Current" : data.variants[key]);
+  $("candidate").textContent = state.blink ? "Current on right (A/B)" : (key === "ref" ? "0% · Current unchanged" : data.variants[key]);
+  $("blink").textContent = state.blink ? "Show candidate on right" : "Show Current on right";
+  $("blink").setAttribute("aria-pressed", state.blink);
+  $("two").setAttribute("aria-pressed", state.zoom === 2);
+  $("four").setAttribute("aria-pressed", state.zoom === 4);
+  $("pair").style.setProperty("--image-width",r.shape[1]*state.zoom+"px");
+  $("pair").style.setProperty("--image-height",r.shape[0]*state.zoom+"px");
+  $("metadata").textContent = r.photo + " · " + r.shape[1] + "×" + r.shape[0] + " native px · saved exposure " +
+    (r.exposure || 0) + " EV · review lift +" + r.lift + " EV · median scene Y " + r.median_y.toPrecision(3);
+  $("metric-help").textContent = state.group === "detail" ?
+    "100% matches Current. Screen for 98% or more at point lights and 95% or more on detail." :
+    "100% matches Current. Lower residuals indicate less of the artifact. Fine Y RMS should stay within 85–115% to retain natural grain.";
+  const cols = columns[state.group];
+  const lanes = Object.keys(r.scores);
+  table("metrics", ["Candidate",...cols.map(x=>x[1])], lanes.map(v => [data.variants[v],...cols.map(([k])=>pct(r.scores[v][k]))]),
+        lanes.indexOf(state.blink ? "ref" : key));
+  if (recenter) requestAnimationFrame(() => photos.forEach(p => {
+    p.scrollLeft = (p.scrollWidth-p.clientWidth)/2; p.scrollTop = (p.scrollHeight-p.clientHeight)/2;
+  }));
+}
+tabs.forEach((group,index) => {
+  const b = node("button", specs[group][0]);
+  b.id = "tab-" + group; b.type = "button"; b.setAttribute("role","tab"); b.setAttribute("aria-controls","review");
+  b.onclick = () => chooseGroup(group);
+  b.onkeydown = e => {
+    const steps = {ArrowLeft:-1,ArrowRight:1};
+    if (!(e.key in steps || e.key === "Home" || e.key === "End")) return;
+    e.preventDefault();
+    const target = e.key === "Home" ? 0 : e.key === "End" ? tabs.length-1 : (index+steps[e.key]+tabs.length)%tabs.length;
+    chooseGroup(tabs[target]); $("tab-"+tabs[target]).focus();
+  };
+  $("tabs").append(b);
+});
+const photos = [...document.querySelectorAll(".photo")];
+photos.forEach((p,i) => p.addEventListener("scroll", () => {
+  const q = photos[1-i];
+  if (Math.abs(q.scrollLeft-p.scrollLeft)>1) q.scrollLeft=p.scrollLeft;
+  if (Math.abs(q.scrollTop-p.scrollTop)>1) q.scrollTop=p.scrollTop;
+}));
+$("scene").onchange = chooseScene;
+$("mode").onchange = () => {state.blink = false; draw();};
+$("strength").oninput = e => {state[$("mode").value === "split" ? "light" : "strength"] = Number(e.target.value); state.blink = false; draw();};
+$("darkstrength").oninput = e => {state.dark = Number(e.target.value); state.blink = false; draw();};
+$("two").onclick = () => {state.zoom=2; draw(true);};
+$("four").onclick = () => {state.zoom=4; draw(true);};
+$("blink").onclick = () => {state.blink=!state.blink; draw();};
+const markRows = Object.entries(data.marks).flatMap(([photo,item]) =>
+  Object.entries(item.scores).map(([key,v]) => [photo+" · "+data.variants[key],item.marks,item.strong_current_marks,
+    pct(v.median_residual_ratio),v.below_current_noise_cut]));
+if (markRows.length) table("marks",["Fixed Steve-marked sites","All marks","Strong in Current","Median color excursion","Under original threshold"],markRows);
+const seams = Object.values(data.seams).flatMap(Object.values);
+$("seams").textContent = seams.length ? "Largest padded tile-join difference across all real-image checks: " +
+  Math.max(...seams.map(s=>s.max)).toExponential(2) + " scene-linear RGB. These are CPU checks, not a GPU benchmark." : "";
+if (tabs.length) chooseGroup(tabs[0]);
+</script>
+</html>

@@ -661,6 +661,9 @@ menu wording, size label and Library toolbar; workflow tab font only).
 - `docs/technical/research/unified-multiscale-phase1-2026-12-02.md`:
   offline Grade crop screens and standalone MacBook Neo WebGPU timings.
   No shipping changes or quality approval.
+- `docs/technical/research/clean-grain-specks-mottle-2026-12-03.md`:
+  Phase 4 residual color specks, background mottling, and separate light/dark
+  brightness-speck trials with an offline crop review. Research only.
 - `docs/technical/research/demosaic-lens-resampler-2026-11-30/report.md`:
   Phase 0 research on lens-correction bilinear grid/worm artifacts, Bayer
   signed AHD vs RCD/LMMSE, Fuji X-Trans Markesteijn, Denoise coupling and
