@@ -593,3 +593,64 @@ test("source bypass requires every ready core from the same native preparation a
   options.noiseView = true;
   assert.equal(source(), null);
 });
+
+test("CPU native core upload releases staging accounting on mid-pair abort and survives scale retirement", async () => {
+  const gpu = renderer(null);
+  let deferredBytes = 0, submittedWaits = 0, destroyedTextures = 0;
+  gpu.gpuAllocator = {
+    register(entry) { return entry; },
+    unregister() {},
+    touch() {},
+    release() {},
+    deferRetirement(bytes) {
+      deferredBytes += bytes;
+      return () => { deferredBytes -= bytes; };
+    },
+  };
+  gpu.device = {
+    createTexture() { return { destroy() { destroyedTextures += 1; } }; },
+    queue: {
+      writeTexture() {},
+      async onSubmittedWorkDone() { submittedWaits += 1; },
+    },
+  };
+  const grain = { token: "tok-1", stale: false };
+  const source = { width: 1024, height: 512 };
+  let active = true;
+  const loaded = [];
+  let firstLoaded;
+  const waitFirst = new Promise(resolve => { firstLoaded = resolve; });
+  gpu.requestPreparedGrain = async (_grain, core) => ({
+    async arrayBuffer() {
+      if (core.x === 512) {
+        await waitFirst;
+        active = false;
+      }
+      return new ArrayBuffer(core.width * core.height * 16);
+    },
+  });
+  await assert.rejects(
+    gpu.loadPreparedGrainCores(
+      grain, source,
+      [{ x: 0, y: 0, width: 512, height: 512 }, { x: 512, y: 0, width: 512, height: 512 }],
+      core => `grain-core|tok-1|${core.x},${core.y}`,
+      key => { loaded.push(key); firstLoaded(); },
+      () => active,
+    ),
+    { name: "AbortError" },
+  );
+  assert.equal(gpu.preparedGrainUploadBytes, 0, "staging bytes always release on abort");
+  assert.equal(deferredBytes, 0, "allocator retirement always releases on abort");
+  assert.equal(submittedWaits, 1, "completed texture upload still fences before returning");
+  assert.equal(destroyedTextures, 0);
+  assert.deepEqual(loaded, ["grain-core|tok-1|0,0"]);
+
+  // Scale change on CPU route drops legacy halo tiles but keeps native CPU cores.
+  gpu.denoiseTiles.set("legacy-halo", { texture: { destroy() { destroyedTextures += 1; } }, byteSize: 64, ready: true });
+  gpu.lastPresentedFrame = { sessionId: "s", lane: "hdr", longEdge: 2000 };
+  gpu.presentationTarget = { byteSize: 0, texture: { destroy() {} } };
+  gpu.denoiseSourceSelector = { cache: { grain } };
+  await gpu.retireDenoiseZoomResources("s", "hdr", 7300, false);
+  assert.equal(gpu.denoiseTiles.has("grain-core|tok-1|0,0"), true);
+  assert.equal(gpu.denoiseTiles.has("legacy-halo"), false);
+});

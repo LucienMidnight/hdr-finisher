@@ -298,7 +298,7 @@
       "suite": "node",
       "area": "denoise",
       "purpose": "Denoise off starts saving its own photo alongside a delayed redraw",
-      "test_count": 27,
+      "test_count": 28,
       "seconds": {
         "windows": 1.2629,
         "mac": null

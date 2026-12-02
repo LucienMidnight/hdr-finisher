@@ -3458,7 +3458,7 @@
         endpoints])}`;
     }
 
-    planTiledNativeInputs(proxy, foreground, reused, clarity, prefix, bpp, allowance, colourMargin, retainPadding, prepared = false) {
+    planTiledNativeInputs(proxy, foreground, reused, clarity, prefix, bpp, allowance, colourMargin, retainPadding, prepared = false, outcome = null) {
       // Accepted tiles don't read their source again. Keep their already
       // cached cores opportunistically as padding, never as new work.
       const regions = foreground.map(tile => tile.haloRect)
@@ -3474,6 +3474,7 @@
       const covered = prepared || missing.every(([, core]) => globalThis.HDRViewportRequest.covers(held,
         nativeDenoiseSourceRect(core, proxy, margin)));
       const refuse = reason => {
+        if (outcome) outcome.reason = reason;
         this.recordStage("denoise-native-plan-refused", { reason, total, budget, missing: missing.length, pending,
           covered, coreOnly: Boolean(proxy.coreOnly), foreground: foreground.length, reused: reused.length,
           clarity: clarity?.chunks?.length ?? 0, region: proxy.region, route: prepared ? "cpu" : "gpu" });
@@ -5212,6 +5213,7 @@
       if (hslViewPlan && (!options.gradeMemory || !(this.grainMemorySample?.unifiedMemory ?? this.unifiedGrainMemory))) {
         admitCoverage(0, 0);
       }
+      let legacyGrainScratch = 0, admittedGrainScratch = 0, pendingPostGraphGrowth = 0;
       if (options.gradeMemory && !measureOnly) {
         const graph = this.tileGraph;
         // Crossing zero on HSL can change the halo. The old graph is not
@@ -5239,6 +5241,7 @@
           // tile-cache space. The existing graph has its own one-tile resolve.
           let grainScratch = adaptiveDenoise && denoiseSelector.cache.grain && !options.fineGrainReduced
             ? workWidth * workHeight * 16 * 4 : 0;
+          legacyGrainScratch = grainScratch;
           if (corePrefix) {
             // Charge one assembly surface and any newly held cores, not one
             // halo per consumer. Clarity's map can refill after any grade edit,
@@ -5261,15 +5264,23 @@
               if (!this.denoiseTiles.get(key)?.ready) missing += bytes;
             }
             const budget = this.nativeDenoiseBudget(coreAllowance);
-            const alreadyAssembled = graphMatches && graph.denoiseCoreAssembly?.format === coreAssemblyFormat;
-            const assembly = coreAssemblyFormat && regions.length && !alreadyAssembled ? (cacheColourDelta
-              ? ADAPTIVE_DENOISE_TILE ** 2 * 16 : workWidth * workHeight * coreBpp) : 0;
+            const assemblyWidth = cacheColourDelta ? ADAPTIVE_DENOISE_TILE : workWidth;
+            const assemblyHeight = cacheColourDelta ? ADAPTIVE_DENOISE_TILE : workHeight;
+            const assemblyUsage = GPUTextureUsage.TEXTURE_BINDING
+              | (cacheColourDelta ? GPUTextureUsage.STORAGE_BINDING : GPUTextureUsage.COPY_DST);
+            const existingAssembly = graph?.denoiseCoreAssembly;
+            const alreadyAssembled = graphMatches && existingAssembly?.format === coreAssemblyFormat
+              && existingAssembly.width === assemblyWidth && existingAssembly.height === assemblyHeight
+              && graph.denoiseCoreAssemblyUsage === assemblyUsage;
+            const assembly = coreAssemblyFormat && regions.length && !alreadyAssembled
+              ? assemblyWidth * assemblyHeight * (coreAssemblyFormat === "rgba32uint" ? 16 : 8) : 0;
             const upload = preparedCores ? Math.min(missing * 2, this.preparedCoreUploadBytes()) : 0;
             if (proxy.coreOnly) grainScratch = assembly;
             else if (preparedCores || total <= (missing ? budget : Math.max(budget, this.nativeCoreViewBytes || 0))) {
               grainScratch = missing + assembly + upload;
             }
           }
+          admittedGrainScratch = grainScratch;
           const clarityGrowth = !noiseView && foregroundTiles.length && !surround?.global && graphScaleContract().clarityActive(params)
             ? this.gradeClarityMapGrowth("frame", proxy.width, proxy.height, [params[GPU_PARAMS.CLARITY_RADIUS]]) : 0;
           const hslGrowth = hslViewHit
@@ -5277,8 +5288,9 @@
             // the regular work shape too. The two are never actively leased.
             ? globalThis.HDRHslSelectionGpu.capacityBytes(hslCapacity)
             : hslCapacity ? this.hslSelectionGrowth(keepHsl ? this.hslSelectionEngines.get(canvas) : null, hslCapacity) : 0;
-          const otherGrowth = targetGrowth + graphGrowth + grainScratch + clarityGrowth
-            + this.gradeCanvasSwapGrowth(canvas, pictureWidth, pictureHeight, surface.format);
+          const swapGrowth = this.gradeCanvasSwapGrowth(canvas, pictureWidth, pictureHeight, surface.format);
+          pendingPostGraphGrowth = clarityGrowth + hslGrowth + swapGrowth;
+          const otherGrowth = targetGrowth + graphGrowth + grainScratch + clarityGrowth + swapGrowth;
           return admitCoverage(otherGrowth, hslGrowth, Boolean(this.grainMemorySample?.unifiedMemory ?? this.unifiedGrainMemory));
         }, options.isCurrent, options.action);
         if (options.isCurrent?.() === false) return { rendered: false, refusals: ["superseded-before-presentation"] };
@@ -5481,16 +5493,29 @@
       let clarityFrame = planClarity();
       // Native cores and regional reconstruction are different pixel inputs.
       // Choose the route before publishing or reading either cached analysis.
+      const nativeOutcome = { reason: null };
       const nativePlan = corePrefix ? this.planTiledNativeInputs(proxy, foregroundTiles, reusedTiles,
-        clarityFrame, corePrefix, coreBpp, coreAllowance, colourMargin, Boolean(croppedPicture || reusedTiles.length), preparedCores) : null;
+        clarityFrame, corePrefix, coreBpp, coreAllowance, colourMargin, Boolean(croppedPicture || reusedTiles.length), preparedCores, nativeOutcome) : null;
       const useNativeCores = Boolean(nativePlan);
       if (coreIdentity && !useNativeCores) {
         this[mapSlot] = previousClarity;
         if (proxy.coreOnly) return { rendered: false, needsDenoiseSource: true };
+        const memoryRefusal = nativeOutcome.reason === "budget-or-cache-only" || nativeOutcome.reason === "pinned";
+        // Non-memory planner refusals (in-flight cores or unaligned source crop)
+        // are temporary and must retry rather than trigger reduced memory fallback.
+        if (!memoryRefusal && (preparedCores || reusedTiles.length || nativeOutcome.reason === "pending")) {
+          return { rendered: false, refusals: [`native-plan-${nativeOutcome.reason || "refused"}`] };
+        }
         // The native CPU route must not rent a set of overlapping packed
         // halos if the working set is refused. A retained native picture
         // also can't composite legacy-origin tiles over its accepted cores.
         if (preparedCores || reusedTiles.length) return { rendered: false, appMemoryRefused: true };
+        if (options.gradeMemory && !measureOnly && legacyGrainScratch > admittedGrainScratch) {
+          const legacyFits = await this.admitGradeMemory("tiled-preview-legacy-grain",
+            () => legacyGrainScratch + pendingPostGraphGrowth, options.isCurrent, options.action);
+          if (options.isCurrent?.() === false) return { rendered: false, refusals: ["superseded-before-presentation"] };
+          if (!legacyFits) return { rendered: false, appMemoryRefused: true };
+        }
         baseIdentity = gradeIdentity(legacyReconstruction);
         clarityFrame = planClarity();
       }
@@ -5865,11 +5890,14 @@
         // packed scratch is needed. CPU cores arrive already packed.
         const width = cacheColourDelta ? ADAPTIVE_DENOISE_TILE : graph.width;
         const height = cacheColourDelta ? ADAPTIVE_DENOISE_TILE : graph.height;
+        const usage = GPUTextureUsage.TEXTURE_BINDING
+          | (cacheColourDelta ? GPUTextureUsage.STORAGE_BINDING : GPUTextureUsage.COPY_DST);
         const previous = graph.denoiseCoreAssembly;
-        if (previous?.format !== coreAssemblyFormat || previous.width !== width || previous.height !== height) {
+        if (previous?.format !== coreAssemblyFormat || previous.width !== width || previous.height !== height
+            || graph.denoiseCoreAssemblyUsage !== usage) {
           graph.denoiseCoreAssembly = this.device.createTexture({ label: "denoise-core-assembly", size: { width, height },
-            format: coreAssemblyFormat, usage: GPUTextureUsage.TEXTURE_BINDING
-              | (cacheColourDelta ? GPUTextureUsage.STORAGE_BINDING : GPUTextureUsage.COPY_DST) });
+            format: coreAssemblyFormat, usage });
+          graph.denoiseCoreAssemblyUsage = usage;
           const bytes = texture => texture ? texture.width * texture.height * (texture.format === "rgba32uint" ? 16 : 8) : 0;
           graph.byteSize += bytes(graph.denoiseCoreAssembly) - bytes(previous);
           if (previous) this.retireGpuResource(bytes(previous), () => previous.destroy());
@@ -5897,6 +5925,7 @@
           const key = coreKey(core);
           let entry = this.denoiseTiles.get(key);
           if (!entry) {
+            if (preparedCores) throw new DOMException("Prepared grain core missing.", "AbortError");
             const byteSize = core.width * core.height * coreBpp;
             const texture = this.device.createTexture({
               label: "native-denoise-core",

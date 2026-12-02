@@ -532,12 +532,21 @@ test("native planning needs only live readers and lets an already funded core se
   renderer.denoiseTiles = new Map([["grain|512,0", { ready: true, byteSize: bytes }]]);
   const proxy = { width: 1536, height: 512, region: { x: 512, y: 0, width: 512, height: 512 } };
   const tile = x => ({ haloRect: { x, y: 0, width: 512, height: 512 } });
-  const plan = (foreground, reused, clarity, prepared) =>
-    renderer.planTiledNativeInputs(proxy, foreground, reused, clarity, "grain", bpp, 0, 0, true, prepared);
+  const plan = (foreground, reused, clarity, prepared, outcome) =>
+    renderer.planTiledNativeInputs(proxy, foreground, reused, clarity, "grain", bpp, 0, 0, true, prepared, outcome);
   assert.deepEqual(Array.from(plan([tile(512)], [tile(0)], null, false).cores.keys()), ["grain|512,0"]);
-  assert.equal(plan([tile(512)], [], { chunks: [{ region: tile(1024).haloRect }] }, false), null);
+  const overBudget = {};
+  assert.equal(plan([tile(512)], [], { chunks: [{ region: tile(1024).haloRect }] }, false, overBudget), null);
+  assert.equal(overBudget.reason, "budget-or-cache-only");
   renderer.nativeDenoiseBudget = () => bytes * 2;
-  assert.equal(plan([tile(1024)], [], null, false), null, "GPU needs the real source support");
+  const uncovered = {};
+  assert.equal(plan([tile(1024)], [], null, false, uncovered), null, "GPU needs the real source support");
+  assert.equal(uncovered.reason, "source-coverage");
+  const pending = {};
+  renderer.denoiseTiles.set("grain|512,0", { ready: false, byteSize: bytes });
+  assert.equal(plan([tile(512)], [], null, true, pending), null, "in-flight cores refuse as pending");
+  assert.equal(pending.reason, "pending");
+  renderer.denoiseTiles.set("grain|512,0", { ready: true, byteSize: bytes });
   assert.ok(plan([tile(1024)], [], null, true), "CPU cores read from their preparation, not the GPU source");
 });
 
