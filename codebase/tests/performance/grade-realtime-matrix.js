@@ -477,7 +477,8 @@ async function main() {
         });
         assert.deepEqual(probe.errors, []);
         assert.ok(probe.rows.length, 'No GPU timestamps captured');
-        passProbeCells.push({ key: c.key, start: raw.start, release: raw.release, ...probe,
+        passProbeCells.push({ key: c.key, start: raw.start, first: raw.first, release: raw.release,
+          draws: raw.draws, spans: raw.spans, ...probe,
           scopeRequests: raw.spans.filter(span => span.kind === 'GPU scope request/readback') });
       }
       const afterValue = beforeValue === null ? null : await locator.inputValue();

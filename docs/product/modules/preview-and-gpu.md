@@ -1,3 +1,16 @@
+## December 4, 2026 — Bounded Grade scheduling
+
+A bounded GPU picture that has cleared its final presentation fence tells
+the drag scheduler it is complete, even when it had to rebuild the tiles.
+The scheduler still waits for Direct draws that have only submitted work.
+The 60 fps scheduler cap, one in-flight drag frame, tile coverage and
+complete-picture presentation checks are unchanged.
+
+The proposed half-resolution middle tier was faster, but the HDR crop at
+74% did not meet the existing perceptual agreement limits. The view keeps
+the previous processing levels. Clean Grain's first wide native repack
+and Film Grain's finishing cost above Fit remain open.
+
 ## December 4, 2026 — Wide HSL Feather coverage map
 
 Large-Feather Global HSL uses one low-resolution whole-frame coverage

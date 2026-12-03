@@ -305,8 +305,10 @@ function initializePreviewScheduler() {
       // input coalesces to the newest task instead of queueing obsolete
       // frames (up to seven were measured in flight at 200%).
       const frame = state.gpuPreview?.lastPresentedFrame;
+      const accepted = state.acceptedPresentation;
       const alreadyFenced = frame?.tiledQueueComplete && frame.lane === task.lane
-        && frame.applicationGeneration === state.acceptedPresentation?.generation;
+        && accepted?.execution === "tiled" && frame.sessionId === accepted.sessionId
+        && frame.applicationGeneration === accepted.generation;
       if (rendered && !alreadyFenced) await state.gpuPreview?.waitForSubmittedWork?.();
       // Presentation can arrive while this GPU fence still owns frameInFlight.
       // Wake again after it retires; the zero-delay dispatch observes the

@@ -568,6 +568,7 @@ test('Clarity-only tiled Grade skips global bands until Texture or Sharpen is en
 
 test('one bounded Grade batch publishes only its completely drawn pan cores and keeps 512-wide Detail bands', async () => {
   const { preview, detail, context, Scheduler, proxy, params } = tiledFixture(1536);
+  preview.available = true;
   preview.device.limits = { maxTextureDimension2D: 8192 };
   preview.device.queue.onSubmittedWorkDone = async () => {};
   preview.planClarityFrameMap = () => null;
@@ -584,6 +585,8 @@ test('one bounded Grade batch publishes only its completely drawn pan cores and 
   });
   const cropped = await render({ x: 502, y: 0, width: 540, height: 64 });
   assert.equal(cropped.rendered, true);
+  assert.equal(preview.lastPresentedFrame.tiledQueueComplete, true,
+    'the cropped frame has already waited for its presentation submission');
   assert.equal(cropped.metrics.gradeBatches, 1);
   assert.equal(cropped.metrics.foregroundTiles, 3);
   assert.equal(accept.length, 1, 'the clipped border cores are not accepted for panning');

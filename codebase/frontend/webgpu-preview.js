@@ -7519,7 +7519,10 @@
         // Keep one Grade generation in flight through GPU completion, even
         // on release. Do not copy or map a peak with no consumer.
         const completed = await this.waitForSubmittedWork(options);
-        if (frameForFence && completed && checkpointHit && !croppedPicture) frameForFence.tiledQueueComplete = true;
+        // This is the fence after the final presentation submission. The
+        // scheduler does not need a second fence for this same generation,
+        // whether the tiles rebuilt the grade or borrowed a checkpoint.
+        if (frameForFence && completed) frameForFence.tiledQueueComplete = true;
       }
       const detailCacheBytes = viewerTiles ? this.trimDetailBandTiles(pinnedDetail)
         : [...this.detailBandTiles.values()].reduce((bytes, entry) => bytes + entry.byteSize, 0);

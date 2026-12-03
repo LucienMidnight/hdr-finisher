@@ -1,3 +1,33 @@
+## December 4, 2026 — Grade frame breakdown and queue fences (MacBook Neo)
+
+Apple A18 Pro / 8 GB, 1408 × 794 points at 2× DPR, curated Sony
+DSC05622.ARW. The before column uses the Step 1 wide-HSL matrix
+(`17fd0bd4`). The after replay uses the fence-only change on that base,
+matched by gesture, zoom and scope setting.
+
+| Action | Before → after | Conditions |
+| --- | --- | --- |
+| Exposure at 74% | 1.2 → 1.2 fps | MacBook Neo, collapsed Scopes, native level |
+| HSL Saturation at 100% | 7.6 → 9.2 fps | MacBook Neo, collapsed Scopes, native level |
+| Shadows at 124.1% | 9.9 → 11.8 fps | MacBook Neo, collapsed Scopes, native level |
+| Bloom at 100% | 20.3 → 36.8 fps | MacBook Neo, collapsed Scopes, one gesture per replay |
+| Full Grade matrix | 90/90 exact in 318.1 s | MacBook Neo, 3.850 GB app and 1.513 GiB GPU peak, below the unchanged limits |
+
+The 100% early-slider intervals were predominantly GPU work. They covered
+about 20 visible 512 px tiles and typically spent 66–77 ms at the
+presentation queue fence. Developed Film Grain accounted for about 28–31 ms
+of timestamps per warmed interval. At 74% the first Exposure trace spent
+about 1.09 s in Clean Grain packing. There is no 20 fps scheduler cap.
+Removing the second fence helps some drags but did not bring early native
+sliders to 20 fps. Timing changes are directional on this single replay.
+
+A separate 90-cell half-resolution trial reached 15.8 fps at 74% Exposure,
+but the HDR center crop differed from native Grade by 4.344 at the ΔE ITP
+99.9th percentile, above the existing 3.0 limit, so it was reverted.
+Full comparison and breakdown are in
+`codebase/output/step2-zoom-levels/matrix/comparison.md` and
+`codebase/output/step2-zoom-levels/notes.md`.
+
 ## December 4, 2026 — Wide HSL Feather coverage map (MacBook Neo)
 
 Same curated DSC05622.ARW recipe and 1408 × 794 points at 2× DPR, by cell

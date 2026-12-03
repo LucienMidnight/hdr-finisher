@@ -19,7 +19,8 @@ function installObserver() {
     return () => {
       if (!active.delete(span)) return;
       span.end = performance.now();
-      if (lab.row === row && span.kind !== 'tiled generation' && span.end - span.start >= 0.25) recordSpan(row, span);
+      if (lab.row === row && (lab.profile || span.kind !== 'tiled generation')
+        && span.end - span.start >= 0.25) recordSpan(row, span);
     };
   };
   window.HDRGradeMatrixSpan = begin;
@@ -56,6 +57,16 @@ function installObserver() {
     generation: request.presentation?.generation
   }));
   runGpuScopeRequest = scopes.runGpuScopeRequest;
+  lab.profile = Boolean(window.__gpuPassProbe);
+  if (lab.profile) {
+    wrap(state.previewScheduler.callbacks, 'onFrame', 'scheduled frame');
+    for (const [method, kind] of [
+      ['resizeNativeFineGrain', 'resize resolved Grain base'],
+      ['resolveDenoiseProxy', 'resolve Denoise base'],
+      ['loadPreparedGrainCores', 'fetch/pack native Grain cores'],
+      ['encodePreparedDenoiseBatch', 'encode cached Grain mix'],
+    ]) wrap(renderer, method, kind);
+  }
 
   // enforceBudget already computes usedBytes() after every positive charge
   // (except deferred retirement). Observe that result and the rare retirement
@@ -130,6 +141,12 @@ function installObserver() {
           filmSplit: m.filmSpatialTiles > 0, clarityScale: m.clarityTierScale, splitGrainCores: m.nativePackedDenoiseCores,
           filmCheckpointHit: m.filmCheckpointHit, filmFinishHit: m.filmFinishHit,
           processedPixels: m.processedPixels, filmSpatialBytes: m.filmSpatialBytes, batches: m.gradeBatches,
+          ...(lab.profile ? { visibleTiles: m.visibleCount, foregroundTiles: m.foregroundTiles,
+            upstreamTiles: m.upstreamTiles, upstreamBatches: m.upstreamBatches, submissions: m.submissions,
+            tileSize: m.tileSize, workingTile: [m.tileWidth, m.tileHeight], upstreamTile: [m.upstreamWidth, m.upstreamHeight],
+            viewport: m.viewport, roi: m.roi, encodeMs: m.encodeMs, grainCacheHit: m.grainCacheHit,
+            nativeGrainCores: m.nativeDenoiseCores, denoiseTileResolves: m.denoiseTileResolves,
+            denoiseTileHits: m.denoiseTileHits } : {}),
           hslFrameMapBytes: m.hslFrameMapBytes || 0, hslSelectionPixels: m.hslSelectionPixels, halo: m.halo }; })()
         : a.execution === 'direct' ? { filmCheckpointHit: renderer.lastPresentedFrame?.filmCheckpointHit,
           filmFinishHit: renderer.lastPresentedFrame?.filmFinishHit } : null,
