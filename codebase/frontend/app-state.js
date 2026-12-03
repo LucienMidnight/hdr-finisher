@@ -160,6 +160,9 @@ Object.assign(MANUAL_VALUE_RULES, {
   "current.color_grading.highlights.luminance_ev": { min: -1, max: 1, decimals: 2 },
   "current.color_grading.blending": { min: 0, max: 100, decimals: 0 },
   "current.color_grading.balance": { min: -100, max: 100, decimals: 0 },
+  "current.bloom.amount": { min: 0, max: 100, decimals: 0 },
+  "current.bloom.threshold": { min: 0, max: 100, decimals: 0 },
+  "current.bloom.radius": { min: 0, max: 100, decimals: 0 },
   "current.vignette.amount": { min: -200, max: 200, decimals: 0 },
   "current.vignette.midpoint": { min: 0, max: 200, decimals: 1 },
   "current.vignette.roundness": { min: -100, max: 100, decimals: 0 },
@@ -205,8 +208,6 @@ Object.assign(MANUAL_VALUE_RULES, {
   "current.film_look.grain_midtone_response": { min: 0, max: 150, decimals: 0 },
   "current.film_look.grain_highlight_response": { min: 0, max: 150, decimals: 0 },
   "current.film_look.film_resolution": { min: 0, max: 100, decimals: 0 },
-  "current.film_look.lens_strength": { min: 0.125, max: 2, decimals: 3 },
-  "current.film_look.lens_size": { min: 0.25, max: 4, decimals: 2 },
   "current.film_look.halation_amount": { min: 0, max: 100, decimals: 0 },
   "current.film_look.halation_radius": { min: 0, max: 5, decimals: 2 },
   "current.film_look.halation_hue_offset": { min: -100, max: 100, decimals: 0 },
@@ -729,16 +730,16 @@ const defaultFilmLook = () => HDRFilmCharacter.defaults({film_stock:"none"});
 const FILM_LOOK_PRESET_RECIPE_VERSION = 6;
 const FILM_LOOK_PRESETS = Object.freeze([
   Object.freeze({"id": "portra-400-natural", "name": "Portra 400 Natural", "description": "Portra 400 on its own paper, with its own character.", "recipeVersion": 6, "recipe": {"film_stock": "kodak_portra_400", "print_paper": "default", "stock_overrides": []}}),
-  Object.freeze({"id": "clean-cinema", "name": "Clean Cinema", "description": "Fine, clean cinema print with light diffusion.", "recipeVersion": 6, "recipe": {"film_stock": "kodak_vision3_250d", "print_paper": "kodak_2383", "grain_film_format": "35mm", "lens_filter": "black_pro_mist", "lens_strength": 0.125, "lens_size": 1, "stock_overrides": ["print_paper", "grain_film_format", "lens_filter", "lens_strength", "lens_size"]}}),
+  Object.freeze({"id": "clean-cinema", "name": "Clean Cinema", "description": "Clean 35mm cinema print with fine grain.", "recipeVersion": 6, "recipe": {"film_stock": "kodak_vision3_250d", "print_paper": "kodak_2383", "grain_film_format": "35mm", "stock_overrides": ["print_paper", "grain_film_format"]}}),
   Object.freeze({"id": "soft-color-negative", "name": "Soft Color Negative", "description": "Soft contrast and gentle portrait colour.", "recipeVersion": 6, "recipe": {"film_stock": "fujifilm_pro_400h", "print_paper": "default", "print_contrast": -15, "stock_separation": -10, "stock_overrides": ["print_contrast", "stock_separation"]}}),
   Object.freeze({"id": "dense-print", "name": "Dense Print", "description": "Deep colour with a firm Crystal Archive print.", "recipeVersion": 6, "recipe": {"film_stock": "kodak_ektar_100", "print_paper": "fujifilm_crystal_archive_typeii", "print_contrast": 15, "stock_overrides": ["print_paper", "print_contrast"]}}),
-  Object.freeze({"id": "high-speed-texture", "name": "High-Speed Texture", "description": "Pushed Portra with coarse Super 16 grain and open glow.", "recipeVersion": 6, "recipe": {"film_stock": "kodak_portra_800", "print_paper": "default", "push_pull": 1, "grain_film_format": "super16", "lens_filter": "pro_mist", "lens_strength": 0.25, "lens_size": 1, "stock_overrides": ["push_pull", "grain_film_format", "lens_filter", "lens_strength", "lens_size"]}}),
-  Object.freeze({"id": "night-tungsten", "name": "Night Tungsten", "description": "Tungsten cinema stock with a soft highlight glow.", "recipeVersion": 6, "recipe": {"film_stock": "kodak_vision3_500t", "print_paper": "kodak_2383", "lens_filter": "pro_mist", "lens_strength": 0.25, "lens_size": 1, "stock_overrides": ["print_paper", "lens_filter", "lens_strength", "lens_size"]}}),
+  Object.freeze({"id": "high-speed-texture", "name": "High-Speed Texture", "description": "Pushed Portra with coarse Super 16 grain.", "recipeVersion": 6, "recipe": {"film_stock": "kodak_portra_800", "print_paper": "default", "push_pull": 1, "grain_film_format": "super16", "stock_overrides": ["push_pull", "grain_film_format"]}}),
+  Object.freeze({"id": "night-tungsten", "name": "Night Tungsten", "description": "Tungsten cinema stock with warm highlights.", "recipeVersion": 6, "recipe": {"film_stock": "kodak_vision3_500t", "print_paper": "kodak_2383", "stock_overrides": ["print_paper"]}}),
   Object.freeze({"id": "everyday-gold", "name": "Everyday Gold", "description": "Warm everyday consumer print.", "recipeVersion": 6, "recipe": {"film_stock": "kodak_gold_200", "print_paper": "default", "stock_print_warmth": 12, "stock_overrides": ["stock_print_warmth"]}}),
   Object.freeze({"id": "lab-scan", "name": "Lab Scan", "description": "Fine Portra 160 with clean lab levels and light sharpening.", "recipeVersion": 6, "recipe": {"film_stock": "kodak_portra_160", "print_paper": "default", "lab_levels": true, "scan_sharpening": 25, "stock_overrides": ["lab_levels", "scan_sharpening"]}}),
   Object.freeze({"id": "velvia-landscape", "name": "Velvia Landscape", "description": "Saturated Velvia slide colour, scanned directly.", "recipeVersion": 6, "recipe": {"film_stock": "fujifilm_velvia_100", "print_paper": "default", "stock_overrides": []}}),
   Object.freeze({"id": "kodachrome", "name": "Kodachrome", "description": "Classic Kodachrome slide colour, scanned directly.", "recipeVersion": 6, "recipe": {"film_stock": "kodak_kodachrome_64", "print_paper": "default", "stock_overrides": []}}),
-  Object.freeze({"id": "super-8-memories", "name": "Super 8 Memories", "description": "Small-format home-movie grain and bloom.", "recipeVersion": 6, "recipe": {"film_stock": "kodak_vision3_200t", "print_paper": "default", "grain_film_format": "super8", "lens_filter": "cinebloom", "lens_strength": 0.25, "lens_size": 1, "stock_overrides": ["grain_film_format", "lens_filter", "lens_strength", "lens_size"]}}),
+  Object.freeze({"id": "super-8-memories", "name": "Super 8 Memories", "description": "Small-format home-movie grain.", "recipeVersion": 6, "recipe": {"film_stock": "kodak_vision3_200t", "print_paper": "default", "grain_film_format": "super8", "stock_overrides": ["grain_film_format"]}}),
 ]);
 
 const defaultColorGrading = () => ({
@@ -749,6 +750,7 @@ const defaultColorGrading = () => ({
   balance: 0,
 });
 
+const defaultBloom = () => ({ amount: 0, threshold: 50, radius: 40 });
 const defaultVignette = () => ({ amount: 0, midpoint: 25, midpoint_scale_version: 2, roundness: 0, feather: 75, highlight_protection: 0, center_x: 0.5, center_y: 0.5, scale_x: 100, scale_y: 100 });
 // BW-01 Black & White: how bright each colour becomes in grey. All zero is the
 // plain luminance conversion, the same as Saturation -100.
@@ -799,10 +801,12 @@ const defaultAdjustments = () => ({
     black_and_white_section_enabled: false,
     film_look_section_enabled: true,
     color_grading_section_enabled: true,
+    bloom_section_enabled: true,
     vignette_section_enabled: true,
     black_and_white: defaultBlackAndWhite(),
     film_look: defaultFilmLook(),
     color_grading: defaultColorGrading(),
+    bloom: defaultBloom(),
     vignette: defaultVignette(),
     detail: { texture_amount: 0, clarity_amount: 0, clarity_radius_percent: 1.2, sharpen_amount: 0, sharpen_radius_px: 0.8, sharpen_threshold: 1, softness: 0, microcontrast: 0 },
     exposure: 0,
@@ -867,10 +871,12 @@ const defaultAdjustments = () => ({
     black_and_white_section_enabled: false,
     film_look_section_enabled: true,
     color_grading_section_enabled: true,
+    bloom_section_enabled: true,
     vignette_section_enabled: true,
     black_and_white: defaultBlackAndWhite(),
     film_look: defaultFilmLook(),
     color_grading: defaultColorGrading(),
+    bloom: defaultBloom(),
     vignette: defaultVignette(),
     detail: { texture_amount: 0, clarity_amount: 0, clarity_radius_percent: 1.2, sharpen_amount: 0, sharpen_radius_px: 0.8, sharpen_threshold: 1, softness: 0, microcontrast: 0 },
     exposure: 0,
@@ -1309,6 +1315,7 @@ const els = {
   colorGradingMatchHdr: document.getElementById("color-grading-match-hdr"),
   colorGradingSdrActions: document.getElementById("color-grading-sdr-actions"),
   colorGradingState: document.getElementById("color-grading-state"),
+  bloomReset: document.getElementById("bloom-reset"),
   vignetteReset: document.getElementById("vignette-reset"),
   vignetteMatchHdr: document.getElementById("vignette-match-hdr"),
   vignetteSdrActions: document.getElementById("vignette-sdr-actions"),
@@ -1399,6 +1406,7 @@ const GROUP_PRESET_LABELS = {
   detail: "Detail",
   "black-and-white": "Black & White",
   "film-look": "Film Look",
+  bloom: "Bloom",
   vignette: "Vignette",
   denoise: "Denoise",
 };

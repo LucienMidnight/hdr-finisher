@@ -1,3 +1,17 @@
+## December 3, 2026 — Bloom
+
+Bloom is a separate finishing module after Film Look and before Vignette.
+It has Amount (0 by default), Threshold (50) and Radius (40), plus bypass.
+A soft knee, firefly suppression and hue preservation work automatically.
+
+The renderer takes a fixed, approximately 1024-pixel whole-photo grade
+without Detail, Halation, Grain, Film Resolution, Scan Sharpening, Vignette or
+output highlight compression. It builds and folds six pyramid levels. Fit,
+native zoom and GPU delivery use the same frame-relative map definition,
+with no extra tile halo. WebGPU holds the prefix separately from the map, so
+Amount reuses both and Threshold or Radius rebuilds only the map. The HDR
+delivery ceiling is still applied after Bloom.
+
 ## Follow-up from the November 13 investigation
 
 The [investigation plan](../../technical/archive/briefs/next-version-investigation-sprint-2026-11-13.md)

@@ -1310,9 +1310,13 @@ class SessionRenderCache:
         finally:
             self._micro_render_lock.release()
         fixed = np.ascontiguousarray(_oriented_view(pixels, geometry))
+        bloom_map = self._preview_bloom_map(
+            adjustments, kind, local_adjustments, self.source_epoch, is_current, micro_preview=(frame, controls),
+        )
         result = apply_fixed_source_adjustments(
             fixed, adjustments, kind, color_context=self.color_context,
             frame_window=FrameWindow(left=x, top=y, width=width, height=height),
+            bloom_map=bloom_map,
         )
         if halo:
             result = np.ascontiguousarray(result[out_y - y:out_end_y - y, out_x - x:out_end_x - x])
@@ -2028,6 +2032,38 @@ class SessionRenderCache:
             # completion to notice cancellation. The owner remains shared.
             flight.wait(0.05)
 
+    def _preview_bloom_map(self, adjustments, kind, local_adjustments, epoch, is_current,
+                           *, denoise_controls=None, micro_preview=None, cached_micro=None):
+        from .adjustments import _film_diagnostic_map_active
+        from .bloom import BLOOM_SOURCE_LONG_EDGE, bloom_is_active, bloom_prefix_adjustments, build_bloom_map
+
+        lane = PreviewKind.HDR if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr else PreviewKind.SDR
+        branch = getattr(adjustments, lane.value)
+        if not bloom_is_active(branch) or _film_diagnostic_map_active(branch):
+            return None
+        edge = BLOOM_SOURCE_LONG_EDGE
+        source, reference = self._proxies(edge, is_current=is_current)
+        if micro_preview is not None:
+            from .denoise_micro_grain import MicroGrainControls
+
+            frame, controls = micro_preview
+            if not isinstance(controls, MicroGrainControls):
+                controls = MicroGrainControls.from_settings(controls)
+            source, _ = self.micro_preview_source(frame, controls, edge, is_current)
+        elif cached_micro is not None:
+            source = downsample_image(cached_micro[0], edge, is_current=is_current, bounded=True)
+        masks = self._compiled_masks(source, adjustments, local_adjustments, edge, source_epoch=epoch)
+        prefix = bloom_prefix_adjustments(adjustments, lane).model_copy(update={"shared": adjustments.shared})
+        source_filter = (self.proxy_denoise_filter(adjustments, edge, denoise_controls, epoch=epoch,
+            usage="CPU Bloom", is_current=is_current) if denoise_controls is not None else None)
+        pixels = apply_adjustments(
+            source, prefix, lane, sdr_reference_image=reference, local_adjustments=local_adjustments,
+            compiled_local_masks=masks, color_context=self.color_context,
+            source_pixel_scale=min(1.0, edge / max(self.image.shape[:2])), source_filter=source_filter,
+            include_grain=False, include_output_highlight_compression=False, apply_output_clamp=False,
+        )
+        return build_bloom_map(pixels, branch.bloom, lane)
+
     def adjusted_frame(
         self,
         adjustments: AdjustmentState,
@@ -2094,6 +2130,10 @@ class SessionRenderCache:
 
             scale = min(1.0, edge / max(self.image.shape[:2]))
             with render_work(is_current):
+                bloom_map = self._preview_bloom_map(
+                    adjustments, kind, local_adjustments, source_epoch, is_current,
+                    denoise_controls=denoise_controls, micro_preview=micro_preview, cached_micro=cached_micro,
+                )
                 # Reuse the reduced Micro source, but keep SDR finishing
                 # intermediates in strips when the grade supports exact strips.
                 if ((micro_preview is not None or cached_micro is not None) and kind == PreviewKind.SDR
@@ -2111,7 +2151,7 @@ class SessionRenderCache:
                         processed, _ = render_in_strips(
                             source, adjustments, kind, sdr_reference_image=sdr_reference,
                             color_context=self.color_context, source_pixel_scale=scale,
-                            long_edge=edge, is_current=is_current,
+                            long_edge=edge, is_current=is_current, bloom_map=bloom_map,
                         )
                     except StripCancelled as exc:
                         with self._lock:
@@ -2127,7 +2167,7 @@ class SessionRenderCache:
                         compiled_local_masks=compiled_masks,
                         color_context=self.color_context,
                         source_pixel_scale=scale,
-                        source_filter=source_filter,
+                        source_filter=source_filter, bloom_map=bloom_map,
                     )
             processed = downsample_image(processed, edge)
             if is_current is not None and not is_current():
@@ -2221,6 +2261,7 @@ class SessionRenderCache:
 
         assert flight is not None
         try:
+            bloom_map = self._preview_bloom_map(adjustments, kind, local_adjustments, source_epoch, is_current)
             processed, report = render_in_strips(
                 source,
                 adjustments,
@@ -2232,7 +2273,7 @@ class SessionRenderCache:
                 local_adjustments=local_adjustments,
                 denoise_active=denoise_active,
                 budget_bytes=budget_bytes,
-                is_current=is_current,
+                is_current=is_current, bloom_map=bloom_map,
             )
             with self._lock:
                 self._frames[key] = processed

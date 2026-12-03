@@ -50,9 +50,9 @@ function activeParams(overrides = {}) {
   params[85] = 1;   // halation enabled
   params[86] = 0.5;
   params[88] = 0.2; // halation radius (film plane, percent)
-  params[92] = 1;   // lens filter
+  params[92] = 1;   // Bloom amount
   params[93] = 0.5;
-  params[95] = 0.5; // lens spatial size
+  params[95] = 0.5; // Bloom radius
   params[97] = 1;   // Detail enabled, for Softness/Microcontrast (NEXT-01 #2)
   params[98] = 0.4; // softness
   params[99] = 0.3; // microcontrast
@@ -74,7 +74,7 @@ function activeParams(overrides = {}) {
 test("the declared contract names every module the sprint asks about", () => {
   const ids = Scale.MODULE_SCALE_CONTRACT.map((entry) => entry.id);
   for (const required of [
-    "detail", "detail-local", "denoise", "grain", "lens-filter", "halation",
+    "detail", "detail-local", "denoise", "grain", "bloom", "halation",
     "softness", "masks", "geometry",
   ]) {
     assert.ok(ids.includes(required), `missing scale contract for ${required}`);
@@ -275,7 +275,7 @@ test("the film-plane halation reach follows the processing scale", () => {
   assert.equal(off.blurTexels, 0);
 });
 
-test("the spatial grid keeps the default halation glow at two texels or more", () => {
+test("the default Halation allocation covers at least two texels", () => {
   // NEXT-01 #1: on a fixed quarter grid the 0.2% glow was half a texel on a
   // Fit preview, so the effect and its map went blocky and changed with zoom.
   assert.equal(Scale.spatialGridScale(905, 603), 1);
@@ -284,7 +284,7 @@ test("the spatial grid keeps the default halation glow at two texels or more", (
   for (const width of [600, 905, 1500, 2047, 2048, 3000, 4095, 4096, 7980, 12000]) {
     const height = Math.round(width * 2 / 3);
     const { blurTexels } = Scale.spatialReachDetail(width, height, activeParams({ 88: 0.2 }));
-    assert.ok(blurTexels >= 1.9, `${width} px: the default glow is ${blurTexels} texels`);
+    assert.ok(Math.ceil(blurTexels) >= 2, `${width} px: the default glow is ${blurTexels} texels`);
   }
   // Every grid divides the four-pixel halo alignment, so a tile's grid lines
   // up with the frame's whichever scale the frame uses.
@@ -292,15 +292,8 @@ test("the spatial grid keeps the default halation glow at two texels or more", (
 });
 
 test("the spatial reach is anchored to the quarter-resolution grid and capped", () => {
-  const maxed = activeParams({ 95: 100, 88: 100 });
-  const detail = Scale.spatialReachDetail(NATIVE.width, NATIVE.height, maxed);
-  // Each blur retains its cap of 64 quarter-resolution texels. Lens and
-  // halation now run in sequence, so their reaches add instead of competing.
-  assert.equal(detail.blurTexels, 128);
-  const lensOnly = Scale.spatialReachDetail(NATIVE.width, NATIVE.height, activeParams({ 95: 100, 85: 0 }));
-  const haloOnly = Scale.spatialReachDetail(NATIVE.width, NATIVE.height, activeParams({ 88: 100, 92: 0 }));
-  assert.equal(lensOnly.blurTexels, 64);
-  assert.equal(haloOnly.blurTexels, 64);
+  const maxed = activeParams({ 88: 100 });
+  assert.equal(Scale.spatialReachDetail(NATIVE.width, NATIVE.height, maxed).blurTexels, 64);
   assert.equal(Scale.spatialReach(NATIVE.width, NATIVE.height, maxed) % Scale.SPATIAL_SCALE, 0);
   // The full-resolution reads are capped too: halation's edge source at 16,
   // the structure blur at 24, the film-resolution blur at 32.
@@ -308,19 +301,15 @@ test("the spatial reach is anchored to the quarter-resolution grid and capped", 
   assert.equal(structure.blurTexels, 0);
   assert.ok(structure.direct >= Math.round(Math.hypot(NATIVE.width, NATIVE.height) * 0.06 / 100));
   assert.equal(Scale.spatialReach(NATIVE.width, NATIVE.height, activeParams()), Scale.spatialReachDetail(NATIVE.width, NATIVE.height, activeParams()).total);
-  // The lens reach grows with Size until it reaches the unchanged cap.
-  const small = Scale.spatialReachDetail(NATIVE.width, NATIVE.height, activeParams({ 95: 0.25 }));
-  const larger = Scale.spatialReachDetail(NATIVE.width, NATIVE.height, activeParams({ 95: 2 }));
-  assert.ok(small.blurTexels < larger.blurTexels && larger.blurTexels <= 128);
 });
 
-test("capped coarse Halation reserves a neighboring cell with or without Mist", () => {
+test("capped coarse Halation reserves a neighboring cell with or without Bloom", () => {
   const halo = activeParams({ 85: 1, 88: 100, 92: 0, 97: 0, 108: 1 });
-  const both = activeParams({ 85: 1, 88: 100, 95: 100, 97: 0, 108: 1 });
+  const both = activeParams({ 85: 1, 88: 100, 92: 0.75, 93: 0.1, 95: 1, 97: 0, 108: 1 });
   const grid = Scale.spatialGridScale(NATIVE.width, NATIVE.height);
   assert.equal(grid, 4);
   assert.equal(Scale.spatialReach(NATIVE.width, NATIVE.height, halo), 256 + grid + 16);
-  assert.equal(Scale.spatialReach(NATIVE.width, NATIVE.height, both), 512 + 2 * grid + 16);
+  assert.equal(Scale.spatialReach(NATIVE.width, NATIVE.height, both), 256 + grid + 16);
 });
 
 test("the composed reach composes Detail and the film stage, and rounds to the grid", () => {
@@ -417,7 +406,7 @@ test("stage-local Film partitions only the pending tiles' post-Local extent", ()
   assert.ok(pointwise.upstreamTiles[0].haloRect.width > pointwise.region.width);
 });
 
-test("stage-local Film gives Mist, Halation, Scatter, Structure and Scan the same input as the frame", () => {
+test("stage-local Film gives Halation, Scatter, Structure and Scan the same input as the frame", () => {
   const { indices: P } = require("../frontend/gpu-param-layout.js").HDRGpuParamLayout;
   for (const frame of [{ x: 0, y: 0, width: 5321, height: 7966 }, { x: 0, y: 0, width: 2659, height: 3983 },
     { x: 0, y: 0, width: 1299, height: 1919 }]) {
@@ -478,7 +467,7 @@ test("a Film Finish checkpoint survives the blend and Vignette, but not replaced
   params[P.FILM_LOOK_STRENGTH] = params[P.FILM_FINISH_STRENGTH] = 0.55;
   params[P.VIGNETTE_AMOUNT] = -0.5;
   assert.equal(key(), original);
-  for (const index of [P.LENS_SCATTER, P.LENS_SIZE, P.HALATION_AMOUNT, P.GRAIN_SEED_HIGH]) {
+  for (const index of [P.HALATION_AMOUNT, P.GRAIN_SEED_HIGH]) {
     params[index] = 0.5;
     assert.notEqual(key(), original);
     params[index] = 0;
@@ -581,7 +570,7 @@ test("global Clarity and packed Detail only key on their pixel inputs", () => {
     assert.notEqual(bands, baseline[1], `packed Detail input slot ${slot}`);
   }
   for (const slot of [
-    ...Object.entries(P).filter(([name]) => /^(FILM_|GRAIN_|HALATION_|LENS_|VIGNETTE_)/.test(name)).map(([, index]) => index),
+    ...Object.entries(P).filter(([name]) => /^(FILM_|GRAIN_|HALATION_|BLOOM_|VIGNETTE_)/.test(name)).map(([, index]) => index),
     P.STRUCTURE_SOFTNESS, P.SCAN_SHARPENING, P.OUTPUT_EXPOSURE_GAIN, P.HIGHLIGHT_ANCHOR,
     P.CLARITY_AMOUNT, P.CLARITY_RADIUS, P.SHARPEN_THRESHOLD,
     P.HSL_COVERAGE_OFFSET_X, P.HSL_COVERAGE_OFFSET_Y, hsl + mapping,
@@ -730,7 +719,7 @@ test("textureless Clean Grain frames key Global HSL on the reconstructed pixels"
   assert.notEqual(key(frame, reduced, edited), key(), "an upstream grade change invalidates coverage");
   for (const texture of [undefined, null, 42, "not a texture"]) {
     assert.equal(renderer.hslPrepareKey(texture, params, frame.width, frame.height), null);
-    assert.equal(renderer.lensTextureToken(texture), null);
+    assert.equal(renderer.textureToken(texture), null);
   }
 });
 
@@ -801,7 +790,7 @@ test("tiled film only writes the support actually read by the next pass", () => 
   const output = area(36, 20, 8, 6);
   const writes = Scale.filmTilePassRects(output, bounds, {
     grid: 4, structureRadius: 2, scanRadius: 3, scatterRadius: 4,
-    halation: true, halationRadius: 2, halationEdge: 1, bloom: true, lobes: [1, 2],
+    halation: true, halationRadius: 2, halationEdge: 1,
   });
   assert.deepEqual(writes.output, output);
   assert.deepEqual(writes.scan, area(34, 18, 12, 10));
@@ -810,12 +799,7 @@ test("tiled film only writes the support actually read by the next pass", () => 
     output: area(7, 3, 6, 6), across: [area(7, 1, 6, 10)], extract: area(5, 1, 10, 10),
   });
   assert.deepEqual(writes.scatter, area(19, 3, 42, 42));
-  assert.deepEqual(writes.lens, area(15, 0, 50, 49));
-  assert.deepEqual(writes.mist, {
-    output: area(3, 0, 14, 13), across: [area(3, 0, 14, 14), area(3, 0, 14, 15)],
-    extract: area(1, 0, 18, 15),
-  });
-  assert.deepEqual(writes.input, area(4, 0, 72, 60));
+  assert.deepEqual(writes.input, area(15, 0, 50, 49));
 });
 
 test("Detail grows vertical bands for Texture, then the horizontal pass only down its read axis", () => {

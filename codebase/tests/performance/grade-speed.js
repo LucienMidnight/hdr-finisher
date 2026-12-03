@@ -117,12 +117,9 @@ async function drag(page, selector, low, high) {
       await drag(page, selector, 0.35, 0.65);
     }
     await page.evaluate(() => {
-      const control = document.getElementById('film-lens-filter');
-      control.value = 'black_pro_mist';
-      control.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('[data-group=bloom]').classList.remove('collapsed');
     });
-    await stable(page);
-    await drag(page, '#film-lens-strength', 0.15, 0.55);
+    await drag(page, '#bloom-amount', 0.15, 0.55);
     }
     if ((part === 'all' || part === 'denoise') && !process.argv.includes('--skip-denoise')) {
     await page.evaluate(async () => { await switchLane('hdr'); await setDenoiseEnabled(true); });

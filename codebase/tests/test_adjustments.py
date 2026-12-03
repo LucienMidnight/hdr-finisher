@@ -230,21 +230,6 @@ def test_vertical_strip_and_custom_gate_anchor_film_plane_units_consistently() -
     assert _film_pixels_per_mm(4_800, 64_000, look) == pytest.approx(100.0)
 
 
-def test_lens_filter_spread_follows_film_format() -> None:
-    image = np.zeros((81, 121, 3), dtype=np.float32)
-    image[38:43, 58:63] = 8.0
-    state = AdjustmentState()
-    look = state.hdr.film_look
-    look.halation_enabled = False
-    look.lens_filter = "black_pro_mist"
-    look.lens_size = 3
-
-    look.grain_film_format = "65mm"
-    large_format = apply_adjustments(image, state, PreviewKind.HDR)
-    look.grain_film_format = "super8"
-    small_format = apply_adjustments(image, state, PreviewKind.HDR)
-
-    assert not np.array_equal(large_format, small_format)
 
 
 @pytest.mark.parametrize(("hue_offset", "saturation"), [(-100, 100), (0, 75), (100, 35), (0, 0)])
@@ -377,7 +362,6 @@ def test_cpu_film_stages_follow_light_and_mix_the_completed_module(monkeypatch) 
     state = AdjustmentState()
     look = state.hdr.film_look
     look.halation_amount = 20
-    look.lens_filter = "black_pro_mist"
     look.film_resolution = 90
     look.grain_enabled = False
     look.look_strength = 50
@@ -392,8 +376,6 @@ def test_cpu_film_stages_follow_light_and_mix_the_completed_module(monkeypatch) 
             return (result, np.zeros_like(current)) if name == "halation" else result
         return run
 
-    import hdr_finisher.lens_filter as lens_module
-    monkeypatch.setattr(lens_module, "apply_filter", stage("lens", .01))
     for name, function, increment in (
         ("scatter", "_apply_film_resolution", .02),
         ("halation", "_apply_halation", .03),
@@ -402,9 +384,9 @@ def test_cpu_film_stages_follow_light_and_mix_the_completed_module(monkeypatch) 
     ):
         monkeypatch.setattr(adjustments_module, function, stage(name, increment))
     output = adjustments_module._apply_film_look(image, state, PreviewKind.HDR)
-    assert [name for name, _ in calls] == ["lens", "scatter", "halation", "scan", "detail"]
-    np.testing.assert_allclose([value for _, value in calls], [.18, .19, .21, .24, .23], atol=1e-7)
-    np.testing.assert_allclose(output, .28, atol=1e-7)
+    assert [name for name, _ in calls] == ["scatter", "halation", "scan", "detail"]
+    np.testing.assert_allclose([value for _, value in calls], [.18, .20, .23, .225], atol=1e-7)
+    np.testing.assert_allclose(output, .275, atol=1e-7)
     np.testing.assert_array_equal(image, np.full_like(image, .18))
 
 
@@ -539,7 +521,6 @@ def test_inactive_film_spatial_stages_do_not_blur(monkeypatch: pytest.MonkeyPatc
     look = getattr(state, kind.value).film_look
     look.halation_enabled = True
     look.halation_amount = 0
-    look.lens_filter = "none"
     getattr(state, kind.value).detail.softness = 0
     getattr(state, kind.value).detail.microcontrast = 0
     look.film_resolution = 100
@@ -553,15 +534,13 @@ def test_inactive_film_spatial_stages_do_not_blur(monkeypatch: pytest.MonkeyPatc
     apply_adjustments(image, state, kind)
 
 
-def test_halation_and_lens_remain_spatial_with_density_grain() -> None:
+def test_halation_remains_spatial_with_density_grain() -> None:
     image = np.zeros((41, 41, 3), dtype=np.float32)
     image[20, 20] = 8.0
     state = AdjustmentState()
     look = state.hdr.film_look
     look.halation_amount = 70
     look.halation_radius = 2.0
-    look.lens_filter = "black_pro_mist"
-    look.lens_size = 3.0
     look.grain_amount = 30
     output = apply_adjustments(image, state, PreviewKind.HDR)
 
@@ -634,19 +613,6 @@ def test_film_resolution_attenuates_microcontrast_but_protects_hard_edges() -> N
     assert float(edge_result[40, 40, 0] - edge_result[40, 41, 0]) > 0.95
 
 
-def test_lens_filter_has_a_smooth_monotonic_hard_edge_profile() -> None:
-    image = np.zeros((101, 101, 3), dtype=np.float32)
-    image[:, :51] = 8.0
-    state = AdjustmentState()
-    look = state.hdr.film_look
-    look.lens_filter = "black_pro_mist"
-    look.lens_size = 4.0
-    look.halation_enabled = False
-
-    output = apply_adjustments(image, state, PreviewKind.HDR)
-    dark_side_profile = output[50, 51:71, 0]
-    assert np.all(np.diff(dark_side_profile) <= 1e-6)
-    assert len(np.unique(np.round(dark_side_profile, 5))) > 5
 
 
 def test_gentle_contrast_at_max_slider_stays_in_range() -> None:

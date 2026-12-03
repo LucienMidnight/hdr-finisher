@@ -204,10 +204,6 @@ function renderFilmStockControls() {
   const printControls = document.querySelector(".film-print-controls");
   if (printControls) printControls.disabled = slide;
   document.querySelector('[data-film-section="print"]')?.classList.toggle("film-slide", slide);
-  for (const key of ["lens_strength", "lens_size"]) {
-    const control = document.querySelector(`[data-path="current.film_look.${key}"]`);
-    if (control) control.disabled = state.adjustments[state.currentView].film_look.lens_filter === "none";
-  }
   renderFilmPanel();
 }
 
@@ -286,6 +282,8 @@ function renderControlState({ highlightLanes = null } = {}) {
   const blackAndWhiteModified = state.adjustments[state.currentView]?.black_and_white_section_enabled === true
     || !valuesEqual(state.adjustments[state.currentView]?.black_and_white, currentLaneDefaults.black_and_white);
   document.querySelector(".black-and-white-group")?.classList.toggle("modified", blackAndWhiteModified);
+  const bloomModified = !valuesEqual(state.adjustments[state.currentView]?.bloom, currentLaneDefaults.bloom);
+  els.bloomReset?.closest(".control-group")?.classList.toggle("modified", bloomModified);
   const vignetteModified = !valuesEqual(state.adjustments[state.currentView]?.vignette, currentLaneDefaults.vignette);
   if (els.vignetteState) els.vignetteState.textContent = "";
   els.vignetteReset?.closest(".control-group")?.classList.toggle("modified", vignetteModified);
@@ -597,13 +595,12 @@ function renderFilmPanel() {
       facts.replaceChildren(...chips.map(copy => { const chip = document.createElement("span"); chip.textContent = copy; return chip; }));
     }
   }
-  const formatKeys = ["grain_film_format", "grain_capture_geometry", "grain_custom_width_mm", "grain_custom_height_mm", "stock_exposure", "lens_filter", "lens_strength", "lens_size"];
+  const formatKeys = ["grain_film_format", "grain_capture_geometry", "grain_custom_width_mm", "grain_custom_height_mm", "stock_exposure"];
   const printKeys = [...FILM_PRINT_KEYS];
   const scanKeys = ["lab_levels", "scan_sharpening"];
   const stageKeys = {camera:formatKeys, negative:HDRFilmCharacter.tracked.filter(key => ![...formatKeys, ...printKeys, ...scanKeys, "push_pull", "look_strength"].includes(key)), development:["push_pull"], print:printKeys, scan:scanKeys};
-  const grade = {0.125:"1/8", 0.25:"1/4", 0.5:"1/2", 1:"1", 2:"2"}[film.lens_strength] || Number(film.lens_strength).toFixed(2);
   const summaries = {
-    camera:text("grain_film_format")+(film.lens_filter === "none" ? "" : ` · ${text("lens_filter")} ${grade}`),
+    camera:text("grain_film_format"),
     negative:(film.grain_enabled ? `Grain ${Math.round(film.grain_amount)}` : "No grain")+" · "+(film.halation_enabled ? `Halation ${Math.round(HDRFilmCharacter.toUi(film, "halation_amount", film.halation_amount))}%` : "No halation"),
     development:film.push_pull === 0 ? "Normal" : film.push_pull > 0 ? `Push +${film.push_pull}` : `Pull ${film.push_pull}`,
     print:slide ? "No print" : paper+(film.stock_print_warmth ? film.stock_print_warmth > 0 ? " · Warm" : " · Cool" : ""),

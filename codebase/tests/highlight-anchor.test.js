@@ -212,7 +212,7 @@ test("native Maximum reads each exact neutral-paper patch value in one mapping",
 test("a wide Denoise and Detail margin measures the brightest patches that fit instead of none", async () => {
   const preview = new Preview(null);
   const size = { width: 7968, height: 5320 };
-  Object.assign(context, { HDRTone: require("../frontend/tone-engine.js"), HDRLensFilters: require("../frontend/lens-filters.js") });
+  Object.assign(context, { HDRTone: require("../frontend/tone-engine.js") });
   const patches = Array.from({ length: 16 }, (_, index) => ({ x: index * 256, y: 256, width: 128, height: 128 }));
   const anchor = preview.highlightAnchorRequest("hdr", ADJUSTMENTS, original, peakFitParams());
   preview.rankEditingPeakCandidates = async () => ({ ...size, working_space: "acescg", patches: [...patches], anchor });

@@ -54,7 +54,7 @@ tifffile.imwrite(sys.argv[1],rgb,photometric='rgb')
       const result = await page.evaluate(async stock => {
         await HDRFilmStocks.request(stock);
         state.adjustments.sdr.film_look_section_enabled=true;
-        Object.assign(state.adjustments.sdr.film_look,{film_stock:stock,grain_amount:0,halation_amount:0,lens_filter:'none',film_resolution:100});
+        Object.assign(state.adjustments.sdr.film_look,{film_stock:stock,grain_amount:0,halation_amount:0,film_resolution:100});
         state.globalEditDirty=true;
         if(!await syncGlobalEditState())throw Error('Grade sync failed');
         invalidatePreview('sdr');await settlePreview('sdr',{});

@@ -42,8 +42,8 @@ module.exports = async function checkIndicatorDots(page) {
           }
           if(count>1) failures.push({row:row.textContent.trim().slice(0,80),count});
         }
-        const lens = document.querySelector('#film-lens-strength').closest('.control-row');
-        if (!lens.querySelector('.film-stock-reset:not([hidden])')) failures.push('missing deliberate reset marker');
+        const exposure = document.querySelector('#film-stock-exposure').closest('.control-row');
+        if (!exposure.querySelector('.film-stock-reset:not([hidden])')) failures.push('missing deliberate reset marker');
         return failures;
       }, theme);
       assert.deepEqual(failures,[],theme);

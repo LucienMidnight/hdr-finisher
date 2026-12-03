@@ -17,7 +17,7 @@ module.exports = async function(page) {
    group=document.querySelector('[data-group="film-look"]');
    for (const section of group.querySelectorAll('[data-film-section]')) {
     const keys=[...new Set([...section.querySelectorAll('[data-path]')].map(c=>c.dataset.path.split('.').at(-1)))];
-    const camera=['grain_film_format','grain_capture_geometry','grain_custom_width_mm','grain_custom_height_mm','stock_exposure','lens_filter','lens_strength','lens_size'];
+    const camera=['grain_film_format','grain_capture_geometry','grain_custom_width_mm','grain_custom_height_mm','stock_exposure'];
     const owned=section.dataset.filmSection==='camera' ? camera : section.dataset.filmSection==='negative' ? HDRFilmCharacter.tracked.filter(key=>![...camera,...FILM_PRINT_KEYS,'lab_levels','scan_sharpening','push_pull','look_strength'].includes(key)) : keys;
     const count=owned.filter(key=>state.adjustments[state.currentView].film_look.stock_overrides.includes(key)).length;
     // tooltips.js moves title into data-native-tooltip (the text the hover tooltip shows).
@@ -96,10 +96,10 @@ module.exports = async function(page) {
    }
    await switchLane('sdr');matchHdrFilmLookToSdr();await syncGlobalEditState();
    check(JSON.stringify(state.adjustments.hdr.film_look)===JSON.stringify(state.adjustments.sdr.film_look),'Match HDR sparse ownership');
-   const control=document.querySelector('[data-path="current.film_look.lens_size"]');control.value='1.7';control.dispatchEvent(new Event('input',{bubbles:true}));await syncGlobalEditState();
-   check(state.adjustments.hdr.film_look.lens_size!==1.7,'Match HDR shared references');
-   document.querySelector('[data-stock-reset="lens_size"]').click();await syncGlobalEditState();
-   check(state.adjustments.sdr.film_look.lens_size===1 && !state.adjustments.sdr.film_look.stock_overrides.includes('lens_size'),'new control dot reset');
+   const control=document.querySelector('[data-path="current.film_look.stock_exposure"]');control.value='1.7';control.dispatchEvent(new Event('input',{bubbles:true}));await syncGlobalEditState();
+   check(state.adjustments.hdr.film_look.stock_exposure!==1.7,'Match HDR shared references');
+   document.querySelector('[data-stock-reset="stock_exposure"]').click();await syncGlobalEditState();
+   check(state.adjustments.sdr.film_look.stock_exposure===0 && !state.adjustments.sdr.film_look.stock_overrides.includes('stock_exposure'),'new control dot reset');
    return true;
   } finally {
    window.HDRApplicationShell=shell;state.adjustments=original;syncControlsFromState();invalidatePreview('hdr');invalidatePreview('sdr');await syncGlobalEditState();

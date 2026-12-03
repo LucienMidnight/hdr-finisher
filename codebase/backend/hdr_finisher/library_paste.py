@@ -38,7 +38,7 @@ def setting_label(path):
     parts=path.split('.')
     if parts[0]=='global_adjustments':
         parts=parts[2:]
-        if len(parts)>1 and parts[0] in ('film_look','color_grading','black_and_white','detail','vignette','geometry'): parts=parts[1:]
+        if len(parts)>1 and parts[0] in ('film_look','color_grading','black_and_white','detail','bloom','vignette','geometry'): parts=parts[1:]
     elif parts[0]=='denoise': parts=parts[2:]
     elif parts[:2]==['source','raw_import_settings']: parts=parts[2:]
     if len(parts)>1 and parts[0] in ('controls','lens'): parts=parts[1:]
@@ -55,7 +55,7 @@ SETTING_LABELS = {
     'curves_section_enabled':'Curves enabled', 'detail_section_enabled':'Detail enabled',
     'black_and_white_section_enabled':'Black & white enabled',
     'film_look_section_enabled':'Film look enabled',
-    'color_grading_section_enabled':'Colour grading enabled', 'vignette_section_enabled':'Vignette enabled',
+    'color_grading_section_enabled':'Colour grading enabled', 'bloom_section_enabled':'Bloom enabled', 'vignette_section_enabled':'Vignette enabled',
     'hsl':'HSL', 'channels':'Colour channels', 'exposure':'Exposure', 'output_exposure':'SDR exposure comp', 'contrast':'Contrast',
     'contrast_pivot':'Contrast pivot', 'blacks':'Blacks', 'whites':'Whites', 'shadows':'Shadows',
     'midtones':'Midtones', 'highlights':'Highlights', 'shadows_center':'Shadows centre',
@@ -93,7 +93,7 @@ SETTING_LABELS = {
     'film_resolution':'Film resolution', 'film_grain_seed':'Grain pattern',
     'halation_enabled':'Halation enabled', 'halation_amount':'Halation amount', 'halation_radius':'Halation radius',
     'halation_hue_offset':'Halation hue', 'halation_saturation':'Halation saturation', 'halation_view_map':'Halation map',
-    'lens_filter':'Lens filter', 'lens_strength':'Filter strength', 'lens_size':'Filter size',
+    'threshold':'Threshold', 'radius':'Radius',
     'hue':'Hue', 'luminance_ev':'Luminance (EV)', 'blending':'Blending', 'balance':'Balance',
     'amount':'Amount', 'midpoint':'Midpoint', 'roundness':'Roundness', 'feather':'Feather',
     'highlight_protection':'Highlight protection', 'center_x':'Horizontal centre', 'center_y':'Vertical centre',
@@ -126,18 +126,18 @@ def setting_group(field):
     if field.startswith('highlight_compression_') or field == 'highlight_section_enabled': return 'highlights'
     if field.startswith('tone_equalizer'): return 'equalizer'
     if field.endswith('_curve') or field == 'curves_section_enabled': return 'curves'
-    for name in ('hsl','film_look','color_grading','vignette','detail','black_and_white'):
+    for name in ('hsl','film_look','color_grading','bloom','vignette','detail','black_and_white'):
         if field == name or field == name+'_section_enabled': return name.replace('_','-')
     if field in ('exposure','output_exposure','contrast','contrast_pivot','blacks','whites','tone_section_enabled') or field.startswith(('shadows','midtones','highlights')): return 'tone'
     return 'color'
 
 
 MODULE_ORDER = ('denoise','tone','highlights','equalizer','color','hsl','curves',
-                'color-grading','black-and-white','detail','film-look','vignette')
+                'color-grading','black-and-white','detail','film-look','bloom','vignette')
 LABELS = {'denoise':'Denoise','tone':'Tone','highlights':'Highlight compression',
     'equalizer':'Exposure bands','color':'Colour','hsl':'HSL','curves':'Curves',
     'color-grading':'Colour grading','black-and-white':'Black & white',
-    'detail':'Detail','film-look':'Film look','vignette':'Vignette'}
+    'detail':'Detail','film-look':'Film look','bloom':'Bloom','vignette':'Vignette'}
 SAFE_EXCLUSIONS = ('lens-corrections','geometry','perspective','local-adjustments')
 
 

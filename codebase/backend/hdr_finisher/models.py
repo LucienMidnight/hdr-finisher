@@ -197,9 +197,6 @@ class FilmLookAdjustments(BaseModel):
         "grain_midtone_response",
         "grain_highlight_response",
         "film_resolution",
-        "lens_filter",
-        "lens_strength",
-        "lens_size",
         "halation_enabled",
         "halation_amount",
         "halation_radius",
@@ -247,9 +244,13 @@ class FilmLookAdjustments(BaseModel):
     halation_saturation: float = Field(default=75.0, ge=0.0, le=100.0)
     halation_view_map: bool = False
 
-    lens_filter: Literal["none", "black_pro_mist", "pro_mist", "glimmerglass", "cinebloom"] = "none"
-    lens_strength: float = Field(default=0.5, ge=0.125, le=2.0)
-    lens_size: float = Field(default=1.0, ge=0.25, le=4.0)
+
+class BloomAdjustments(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    amount: float = Field(default=0.0, ge=0.0, le=100.0)
+    threshold: float = Field(default=50.0, ge=0.0, le=100.0)
+    radius: float = Field(default=40.0, ge=0.0, le=100.0)
 
 
 class ColorWheelAdjustments(BaseModel):
@@ -424,9 +425,11 @@ class _BranchAdjustments(BaseModel):
     black_and_white_section_enabled: bool = False
     film_look_section_enabled: bool = True
     color_grading_section_enabled: bool = True
+    bloom_section_enabled: bool = True
     vignette_section_enabled: bool = True
     film_look: FilmLookAdjustments = Field(default_factory=FilmLookAdjustments)
     color_grading: ColorGradingAdjustments = Field(default_factory=ColorGradingAdjustments)
+    bloom: BloomAdjustments = Field(default_factory=BloomAdjustments)
     vignette: VignetteAdjustments = Field(default_factory=VignetteAdjustments)
     detail: BranchDetailAdjustments = Field(default_factory=BranchDetailAdjustments)
     black_and_white: BlackAndWhiteAdjustments = Field(default_factory=BlackAndWhiteAdjustments)
@@ -518,8 +521,8 @@ _COMMON_BRANCH_FIELD_ORDER = (
     "tone_section_enabled", "highlight_section_enabled", "tone_equalizer_section_enabled",
     "color_section_enabled", "hsl_section_enabled", "hsl", "curves_section_enabled",
     "detail_section_enabled", "black_and_white_section_enabled", "film_look_section_enabled",
-    "color_grading_section_enabled", "vignette_section_enabled", "film_look", "color_grading",
-    "vignette", "detail", "black_and_white", "exposure",
+    "color_grading_section_enabled", "bloom_section_enabled", "vignette_section_enabled", "film_look", "color_grading",
+    "bloom", "vignette", "detail", "black_and_white", "exposure",
 )
 _COMMON_TONE_FIELD_ORDER = (
     "tone_equalizer_nodes", "tone_equalizer_influence_radius", "tone_equalizer_smoothing",

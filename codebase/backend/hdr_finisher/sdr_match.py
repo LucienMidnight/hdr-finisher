@@ -480,6 +480,7 @@ def _semantic_sdr_translation(adjustments: AdjustmentState, settled_hdr: np.ndar
     sdr.detail_section_enabled = hdr.detail_section_enabled
     sdr.film_look_section_enabled = hdr.film_look_section_enabled
     sdr.color_grading_section_enabled = hdr.color_grading_section_enabled
+    sdr.bloom_section_enabled = hdr.bloom_section_enabled
     sdr.vignette_section_enabled = hdr.vignette_section_enabled
     # A mono HDR target needs a mono SDR: the translation cannot reach grey
     # through Saturation alone once the B&W sliders reshape it (BW-01).
@@ -495,6 +496,7 @@ def _semantic_sdr_translation(adjustments: AdjustmentState, settled_hdr: np.ndar
         setattr(sdr, name, getattr(hdr, name))
     sdr.highlight_desaturation_start = min(hdr.highlight_desaturation_start, 0.99)
     sdr.detail = hdr.detail.model_copy(deep=True)
+    sdr.bloom = hdr.bloom.model_copy(deep=True)
     sdr.vignette = hdr.vignette.model_copy(deep=True)
     sdr.film_look = hdr.film_look.model_copy(deep=True)
     sdr.hsl_section_enabled = hdr.hsl_section_enabled

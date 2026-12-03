@@ -21,7 +21,6 @@ module.exports = async function checkFilmPanel(page) {
  assert.equal(await page.evaluate(()=>JSON.stringify(state.adjustments[state.currentView].film_look)),originalFilm,'folding changes processing');
  await stage('camera').click();
  assert.equal(await group.locator('[data-film-shortcuts="Lens"]').count(),0);
- for (const id of ['film-lens-filter','film-lens-strength','film-lens-size']) assert.equal(await group.locator(`#${id}`).isVisible(),true);
  for (const section of ['print','scan']) {
   await stage(section).click();
   assert.equal(await group.locator(`[data-film-section="${section}"] .film-stage-shortcuts`).count(),0);
@@ -38,8 +37,6 @@ module.exports = async function checkFilmPanel(page) {
  await choose('kodak_portra_400');
  assert.equal(await group.evaluate(el=>el.classList.contains('modified')),true);
  assert.equal(await group.locator('#film-look-state').innerText(),'');
- assert.equal(await group.locator('#film-lens-strength').isDisabled(),true);
- assert.equal(await group.locator('#film-lens-filter').getAttribute('aria-label'),'Lens Filter');
  assert.equal(await group.locator('[data-path="current.film_look.halation_enabled"]').getAttribute('aria-label'),'Halation');
  const format = group.locator('#film-grain-format');
  await format.selectOption('custom');

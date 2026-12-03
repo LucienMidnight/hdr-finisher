@@ -522,7 +522,7 @@
       "suite": "node",
       "area": "film",
       "purpose": "strict byte cases fail mean drift and keep the existing p99.9 gate",
-      "test_count": 6,
+      "test_count": 5,
       "seconds": {
         "windows": 1.0525,
         "mac": null
@@ -536,7 +536,7 @@
       "suite": "node",
       "area": "film",
       "purpose": "all approved Looks replace previous choices and survive sparse save/reopen and stock changes",
-      "test_count": 7,
+      "test_count": 6,
       "seconds": {
         "windows": 0.0164,
         "mac": null
@@ -858,7 +858,7 @@
       "suite": "node",
       "area": "grade",
       "purpose": "scheduled coarse requests reach the renderer without downgrading settled requests",
-      "test_count": 35,
+      "test_count": 27,
       "seconds": {
         "windows": 0.1095,
         "mac": null
@@ -1085,20 +1085,6 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0022,
-        "mac": null
-      },
-      "markers": [],
-      "requirements": [],
-      "platform_notes": []
-    },
-    {
-      "file": "tests/lens-filters.test.js",
-      "suite": "node",
-      "area": "lens",
-      "purpose": "lens components agree with pinned upstream coefficients and preserve channel energy",
-      "test_count": 3,
-      "seconds": {
-        "windows": 0.0032,
         "mac": null
       },
       "markers": [],
@@ -2458,7 +2444,7 @@
       "suite": "python",
       "area": "adjustments",
       "purpose": "Checks adjustments behavior and regression contracts.",
-      "test_count": 246,
+      "test_count": 244,
       "seconds": {
         "windows": 9.8053,
         "mac": null
@@ -2602,6 +2588,20 @@
       "markers": [
         "parametrize"
       ],
+      "requirements": [],
+      "platform_notes": []
+    },
+    {
+      "file": "tests/test_bloom.py",
+      "suite": "python",
+      "area": "bloom",
+      "purpose": "Bloom map determinism, frame-relative sampling, and CPU delivery identity.",
+      "test_count": 7,
+      "seconds": {
+        "windows": null,
+        "mac": null
+      },
+      "markers": [],
       "requirements": [],
       "platform_notes": []
     },
@@ -3468,7 +3468,7 @@
       "suite": "python",
       "area": "export",
       "purpose": "Checks export memory exactness behavior and regression contracts.",
-      "test_count": 107,
+      "test_count": 106,
       "seconds": {
         "windows": 76.1988,
         "mac": null
@@ -4489,22 +4489,6 @@
       "test_count": 39,
       "seconds": {
         "windows": 16.0888,
-        "mac": null
-      },
-      "markers": [
-        "parametrize"
-      ],
-      "requirements": [],
-      "platform_notes": []
-    },
-    {
-      "file": "tests/test_lens_filter.py",
-      "suite": "python",
-      "area": "lens",
-      "purpose": "Physical lens-filter results; no source-text contracts.",
-      "test_count": 24,
-      "seconds": {
-        "windows": 0.5519,
         "mac": null
       },
       "markers": [
@@ -6500,7 +6484,7 @@
       "suite": "python",
       "area": "sdr",
       "purpose": "Checks sdr match materialization behavior and regression contracts.",
-      "test_count": 14,
+      "test_count": 10,
       "seconds": {
         "windows": 26.8237,
         "mac": null

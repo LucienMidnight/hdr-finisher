@@ -489,6 +489,7 @@ function formatControlValue(path, value) {
   const numeric = Number(value);
   if (path.endsWith("straighten_angle")) return `${numeric.toFixed(1)}\u00b0`;
   if (path.endsWith("luminance_ev")) return `${numeric.toFixed(2)} EV`;
+  if (path.includes(".bloom.")) return `${Math.round(numeric)}%`;
   if (path.includes("color_grading") || path.includes("vignette")) {
     if (path.endsWith(".hue")) return `${Math.round(numeric)}\u00b0`;
     return `${numeric > 0 && path.endsWith("balance") ? "+" : ""}${Math.round(numeric)}${path.endsWith("balance") ? "" : "%"}`;
@@ -508,11 +509,6 @@ function formatControlValue(path, value) {
   if (path.endsWith("_nits")) return `${Math.round(numeric)} nit`;
   if (path.endsWith("highlight_compression_start_percent") || path.endsWith("highlight_compression_manual_peak_percent")) return `${Math.round(numeric)}%`;
   if (path.endsWith("film_look.halation_radius")) return `${numeric.toFixed(2)}% 35mm gate`;
-  if (path.endsWith("film_look.lens_size")) return `${numeric.toFixed(2)}x`;
-  if (path.endsWith("film_look.lens_strength")) {
-    const grades = {0.125:"1/8",0.25:"1/4",0.5:"1/2",1:"1",2:"2"};
-    return grades[numeric] || Number(numeric.toFixed(3)).toString();
-  }
   if (path.endsWith("film_look.print_exposure")) return `${numeric > 0 ? "+" : ""}${numeric.toFixed(2)} EV`;
   if (path.endsWith("film_look.stock_exposure")) return `${numeric > 0 ? "+" : ""}${numeric.toFixed(2)} EV`;
   if (path.includes("film_look")) {

@@ -61,7 +61,7 @@ const ready = page => page.waitForFunction(() => {
       grade.detail = { ...grade.detail, clarity_amount: 22, texture_amount: 18, softness: 32, microcontrast: 24 };
       grade.film_look_section_enabled = true;
       Object.assign(grade.film_look, {
-        film_stock: "kodak_portra_400", lens_filter: "black_pro_mist", lens_strength: 0.38,
+        film_stock: "kodak_portra_400",
         halation_enabled: true, halation_amount: 15, halation_radius: 0.45,
         film_resolution: 65, scan_sharpening: 29, grain_enabled: true, grain_amount: 22,
       });
@@ -139,7 +139,7 @@ const ready = page => page.waitForFunction(() => {
                   : (viewport.x + viewport.width < frame.width || viewport.y + viewport.height < frame.height))) {
               throw Error(`Viewport does not touch ${edge} at ${zoom}%: ${JSON.stringify({ viewport, width: frame.width, height: frame.height })}`);
             }
-            if (!(params[p.LENS_FILTER] > 0 && params[p.LENS_SCATTER] > 0 && params[p.HALATION_ENABLED] > 0
+            if (!(params[p.HALATION_ENABLED] > 0
                 && params[p.HALATION_AMOUNT] > 0 && params[p.FILM_RESOLUTION] < 1
                 && params[p.STRUCTURE_ENABLED] > 0 && params[p.STRUCTURE_SOFTNESS] > 0 && params[p.SCAN_SHARPENING] > 0
                 && HDRGraphScale.hslSelectionReach(params) > 0

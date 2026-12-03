@@ -156,19 +156,20 @@
     return (expression.children || []).some(maskHasHueLeaf);
   }
 
-  function lensGlowActive(params) {
-    return params[GPU_PARAMS.FILM_RESPONSE_ENABLED] >= 0.5 && params[GPU_PARAMS.FILM_LOOK_STRENGTH] > 0
-      && params[GPU_PARAMS.LENS_FILTER] > 0.5 && params[GPU_PARAMS.LENS_SCATTER] > 0;
-  }
+  const BLOOM_EDGE = 1024;
+  const BLOOM_LEVELS = 6;
+  const bloomActive = (params) => params[GPU_PARAMS.BLOOM_AMOUNT] > 0
+    && !(params[GPU_PARAMS.FILM_LOOK_ENABLED] > 0.5 && params[GPU_PARAMS.FILM_LOOK_STRENGTH] > 0
+      && ((params[GPU_PARAMS.HALATION_ENABLED] > 0.5 && params[GPU_PARAMS.HALATION_VIEW_MAP] > 0.5)
+        || (params[GPU_PARAMS.GRAIN_ENABLED] > 0.5 && params[GPU_PARAMS.GRAIN_VIEW_MAP] > 0.5)));
 
-  // Packed inputs to Mist mix, Halation, Grain and the stock/print pass.
+  // Packed inputs to Halation, Grain and the stock/print pass.
   // Look Strength only gates this result. Scan applies its actual value,
   // sharpening and Vignette after reading this checkpoint.
   const filmFinishFields = params => [
     params[GPU_PARAMS.FILM_PRINT_EXPOSURE_GAIN], params[GPU_PARAMS.FILM_DEVELOPMENT_GAMMA],
     params[GPU_PARAMS.HALATION_ENABLED], params[GPU_PARAMS.HALATION_AMOUNT], params[GPU_PARAMS.HALATION_RADIUS],
     params[GPU_PARAMS.HALATION_HUE], params[GPU_PARAMS.HALATION_SATURATION],
-    params[GPU_PARAMS.LENS_FILTER], params[GPU_PARAMS.LENS_SCATTER], params[GPU_PARAMS.LENS_SIZE],
     params[GPU_PARAMS.FILM_RESOLUTION], params[GPU_PARAMS.FILM_REFERENCE_WHITE_NITS], params[GPU_PARAMS.SOURCE_PIXEL_SCALE],
     params[GPU_PARAMS.FILM_GATE_WIDTH_MM], params[GPU_PARAMS.FILM_GATE_HEIGHT_MM], params[GPU_PARAMS.FILM_GATE_AXIS],
     params[GPU_PARAMS.GRAIN_ENABLED], params[GPU_PARAMS.GRAIN_AMOUNT], params[GPU_PARAMS.GRAIN_SIZE],
@@ -244,6 +245,7 @@
       this.adapter = null;
       this.device = null;
       this.module = null;
+      this.bloomPipelines = null;
       this.maskModule = null;
       this.pipelines = new Map();
       this.proxies = new Map();
@@ -271,9 +273,6 @@
       this.paramBuffer = null;
       this.curveBuffer = null;
       this.filmStockBuffer = null;
-      this.lensKernel = null;
-      this.lensKernelLayout = null;
-      this.lensBlurLayout = null;
       this.filmStockPlaceholder = null;
       this.filmStockUploads = new Map();
       this.curveSampleCache = new Map();
@@ -406,9 +405,8 @@
       this.presentedDetailPrefixes = new Set();
       this.maskTiles = new Map();
       this.denoiseTiles = new Map();
-      this.lensGlowTiles = this.trackGpuCache("lens-glow-tile", new Map());
-      this.lensTextureIds = new WeakMap();
-      this.nextLensTextureId = 0;
+      this.textureIds = new WeakMap();
+      this.nextTextureId = 0;
       // Every cache map is registered through the allocator, so
       // a set, delete or clear *is* an allocation event and no call site can
       // forget to report one. Reads touch the global LRU order.
@@ -669,7 +667,7 @@
     evictGpuCacheEntry(kind, key, unreferenced = false) {
       const cache = {
         "source-proxy": this.proxies, "detail-band-tile": this.detailBandTiles,
-        "mask-tile": this.maskTiles, "denoise-tile": this.denoiseTiles, "lens-glow-tile": this.lensGlowTiles,
+        "mask-tile": this.maskTiles, "denoise-tile": this.denoiseTiles,
         "scene-luminance": this.sceneLuminance, "local-mask": this.localMasks,
         "oriented-luminance": this.orientedLuminance, "fine-grain-reduced": this.fineGrainReduced,
         "film-checkpoint": this.filmCheckpoints,
@@ -703,7 +701,6 @@
       );
       const parameterBufferBytes = (this.paramBuffer?.size || 0) + (this.curveBuffer?.size || 0)
         + (this.filmStockBuffer?.size || 0)
-        + (this.lensKernel?.bytes || (options.lensKernelActive ? this.lensKernelBytes() : 0))
         + [...this.localParamBuffers.values()].reduce((sum, buffer) => sum + (buffer.size || 0), 0);
       // Resident source levels at their real size, plus a whole-frame source
       // this render is about to load (a region proxy that Direct replaces).
@@ -719,6 +716,8 @@
         booleanMaskPasses: [...this.localMasks.values()].filter((mask) => mask.kind === "gpu-mask-graph").length,
         sceneLuminanceEntries: this.sceneLuminance.size,
         scopeBytes,
+        bloomPrefixBytes: this.bloomPrefix?.byteSize,
+        bloomMapBytes: this.bloomMap?.byteSize,
         parameterBufferBytes,
         // In GiB, the unit the planner takes: the calibrated Auto or the
         // user's limit, never the bare "auto" fallback.
@@ -1009,13 +1008,13 @@
       this.resetSession(sessionId);
       this.gradeCanvasSwaps.clear();
       this._grainFailures = grainFailures;
-      this.lensKernel?.texture.destroy();
       this.device = null;
       this.adapter = null;
       this.adapterInfo = null;
       this.gpuBudget = null;
       this.context = null;
       this.module = null;
+      this.bloomPipelines = null;
       this.maskModule = null;
       this.pipelines = new Map();
       this.surfaceKeys = new WeakMap();
@@ -1044,9 +1043,6 @@
       this.paramBuffer = null;
       this.curveBuffer = null;
       this.filmStockBuffer = null;
-      this.lensKernel = null;
-      this.lensKernelLayout = null;
-      this.lensBlurLayout = null;
       this.filmStockPlaceholder = null;
       this.filmStockUploads = new Map();
       const oldPeakTargets = this.scopePeakTargets;
@@ -1100,6 +1096,7 @@
       this.backgroundMaskRequestCoordinator?.cancel();
       this.localMaskInflight.clear();
       // A different session has no accepted frame to retain.
+      this.releaseBloom();
       this.lastPresentedFrame = null;
       this.frameMaskRecord = null;
       this.softMasks.clear();
@@ -1118,7 +1115,6 @@
       this.destroyTileGraph();
       this.destroyTileGraph("analysisTileGraph");
       this.retainPresentedDetailBands();
-      this.clearLensGlowTiles();
       for (const key of this.maskTiles.keys()) this.evictGpuCacheEntry("mask-tile", key);
       this.dropDenoiseTiles();
       this.nativeDenoiseCoreSource = null;
@@ -1413,7 +1409,6 @@
         .reduce((sum, entry) => sum + (entry.byteSize || 0), 0);
       const maskTileBytes = [...this.maskTiles.values()].reduce((sum, entry) => sum + (entry.byteSize || 0), 0);
       const denoiseTileBytes = [...this.denoiseTiles.values()].reduce((sum, entry) => sum + (entry.byteSize || 0), 0);
-      const lensGlowTileBytes = [...this.lensGlowTiles.values()].reduce((sum, entry) => sum + entry.byteSize, 0);
       const tileGraphBytes = (this.tileGraph?.byteSize || 0) + (this.analysisTileGraph?.byteSize || 0);
       const filmSpatialInputBytes = [...this.filmSpatialInputs].reduce((sum, entry) => sum + entry.byteSize, 0);
       const hslSelectionBytes = [...this.hslSelectionResources.values()].reduce((sum, entry) => sum + entry.byteSize, 0);
@@ -1431,7 +1426,7 @@
       const gradingSpatialBytes = intermediateEntries.reduce((sum, entry) => {
         if (!entry.spatialATexture || !entry.spatialBTexture) return sum;
         const grid = spatialGridScale(entry.width, entry.height);
-        return sum + Math.ceil(entry.width / grid) * Math.ceil(entry.height / grid) * 8 * (2 + (entry.lensGlowTexture ? 1 : 0));
+        return sum + Math.ceil(entry.width / grid) * Math.ceil(entry.height / grid) * 8 * 2;
       }, 0);
       const gradingDetailBytes = intermediateEntries.reduce((sum, entry) => (
         sum + (entry.detailATexture && entry.detailBTexture ? entry.width * entry.height * 8 * 2 : 0)
@@ -1455,7 +1450,6 @@
       const denoiseResolvedBytes = this.denoiseSourceSelector?.resolved?.byteSize || 0;
       const parameterBufferBytes = (this.paramBuffer?.size || 0) + (this.curveBuffer?.size || 0)
         + (this.filmStockBuffer?.size || 0)
-        + (this.lensKernel?.bytes || 0)
         + [...this.localParamBuffers.values()].reduce((sum, buffer) => sum + (buffer.size || 0), 0)
         + intermediateEntries.reduce((sum, entry) => sum + (entry.compositeParamBuffer?.size || 0), 0)
         + denoiseParameterBufferBytes;
@@ -1466,6 +1460,8 @@
       const presentationSurfaceBytes = this.presentationTarget?.byteSize || 0;
       const canvasSwapBytes = this.gradeCanvasSwapBytes();
       const residentCategories = {
+        bloomPrefixBytes: this.bloomPrefix?.byteSize || 0,
+        bloomMapBytes: this.bloomMap?.byteSize || 0,
         sourceProxyBytes: proxyBytes,
         gradingCoreBytes,
         gradingSpatialBytes,
@@ -1475,7 +1471,6 @@
         detailBandCacheBytes,
         maskTileBytes,
         denoiseTileBytes,
-        lensGlowTileBytes,
         tileGraphBytes,
         filmSpatialInputBytes,
         hslSelectionBytes,
@@ -1492,13 +1487,14 @@
       };
       const residentBytes = Object.values(residentCategories).reduce((sum, value) => sum + value, 0);
       const cachedCategories = {
+        bloomPrefixBytes: residentCategories.bloomPrefixBytes,
+        bloomMapBytes: residentCategories.bloomMapBytes,
         sourceProxyBytes: proxyBytes,
         sceneLuminanceBytes,
         localMaskBytes,
         detailBandCacheBytes,
         maskTileBytes,
         denoiseTileBytes,
-        lensGlowTileBytes,
         denoiseEvidenceBytes,
         denoiseReconstructionScratchBytes,
       };
@@ -1524,7 +1520,6 @@
           detailActive: Boolean(planningEntry.detailATexture && planningEntry.detailBTexture),
           detailPyramid: Boolean(planningEntry.detailPyramid),
           spatialActive: Boolean(planningEntry.spatialATexture && planningEntry.spatialBTexture),
-          lensGlowCache: Boolean(planningEntry.lensGlowTexture),
           denoiseLevels: this.denoiseSourceSelector?.cache?.levels?.length || 0,
           retainedPresentationOverlapBytes,
         })
@@ -1600,7 +1595,7 @@
             const spatialWidth = Math.max(1, Math.ceil(entry.width / grid));
             const spatialHeight = Math.max(1, Math.ceil(entry.height / grid));
             const spatialBytes = entry.spatialATexture && entry.spatialBTexture
-              ? spatialWidth * spatialHeight * 8 * (2 + (entry.lensGlowTexture ? 1 : 0))
+              ? spatialWidth * spatialHeight * 8 * 2
               : 0;
             const detailBytes = entry.detailATexture && entry.detailBTexture
               ? entry.width * entry.height * 8 * 2
@@ -1703,9 +1698,8 @@
           }
           if (inactive.spatial && this.scopeSources.get(canvas)?.spatialTexture !== graph.spatialATexture) {
             const grid = spatialGridScale(graph.width, graph.height);
-            this.retireGraphTextures(graph, ["spatialATexture", "spatialBTexture", "lensGlowTexture"],
+            this.retireGraphTextures(graph, ["spatialATexture", "spatialBTexture"],
               Math.ceil(graph.width / grid) * Math.ceil(graph.height / grid) * 8);
-            graph.lensGlowKey = null;
           }
         }
         if (inactive.detail && this.tileGraph?.detailScratch) {
@@ -2251,8 +2245,8 @@
     tiledDetailInputIdentity(proxy, options, selector, controls) {
       return JSON.stringify([
         proxy.identity, proxy.sourceEpoch, options.detailCurveSignatures?.global,
-        options.fineGrainReduced ? this.lensGlowSourceKey(options.fineGrainReduced, false) : null,
-        selector ? [this.lensGlowDenoiseKey(selector, controls, options), this.highlightSourceToken(proxy)] : null,
+        options.fineGrainReduced ? this.sourceTextureKey(options.fineGrainReduced) : null,
+        selector ? [this.denoiseInputKey(selector, controls, options), this.highlightSourceToken(proxy)] : null,
         proxy === this.denoiseSourceSelector?.resolved ? this.highlightSourceToken(proxy) : null,
       ]);
     }
@@ -2265,7 +2259,7 @@
         && proxy.sessionId != null && proxy.sourceIdentity != null;
       const source = [proxy.sessionId, options.lane, proxy.geometrySignature, proxy.sourceIdentity,
         proxy.sourceEpoch, proxy.width, proxy.height, proxy.pixelFormat, proxy.workingSpace,
-        stableSource ? null : this.lensTextureToken(options.fineGrainReduced?.texture ?? proxy.texture), reconstruction];
+        stableSource ? null : this.textureToken(options.fineGrainReduced?.texture ?? proxy.texture), reconstruction];
       return baseGradeIdentity(params, source, options.detailCurveSignatures?.globalSamples, sharedHsl);
     }
 
@@ -2534,8 +2528,8 @@
         : this.hslPrepareKey(proxy.texture, params, proxy.width, proxy.height, proxy.sourceEpoch);
       if (source == null) return null;
       const reconstruction = options.fineGrainReduced
-        ? this.lensGlowSourceKey(options.fineGrainReduced, false)
-        : denoise ? [corePrefix, this.lensGlowDenoiseKey(denoise, controls, options)] : null;
+        ? this.sourceTextureKey(options.fineGrainReduced)
+        : denoise ? [corePrefix, this.denoiseInputKey(denoise, controls, options)] : null;
       return JSON.stringify([source, reconstruction]);
     }
 
@@ -3485,6 +3479,11 @@
       if (stocks?.required(filmBranch) && params[GPU_PARAMS.FILM_STOCK_SLOT] === 0) {
         return { rendered: false, refusals: ["film-stock-unavailable"] };
       }
+      const bloomMap = bloomActive(params) ? await this.prepareBloom({
+        proxy, lane, adjustments, curveSampler, localAdjustments, editRevision, referenceWhiteNits,
+        sourceSize, options: sourceOptions, current,
+      }) : null;
+      if (!current() || (bloomActive(params) && !bloomMap)) return { rendered: false, refusals: ["bloom-map-unavailable"] };
       const { spatialActive, detailActive } = this.graphActivity(params);
 
       const refusals = this.tiledExecutionRefusals({
@@ -3532,7 +3531,8 @@
         tileBatchSize: sourceOptions?.tileBatchSize,
         analysisPatch: sourceOptions?.analysisPatch,
         peakReadback: sourceOptions?.peakReadback,
-        lensGlowRecipe: adjustments,
+        bloomMap,
+        filmCheckpointRecipe: adjustments,
         detailCurveSignatures: detailActive || activeLocals.some(local => gpuLocalDetailActive(local[`${lane}_grade`]))
           ? this.detailCurveSignatures(lane, activeLocals) : null,
         neutralPaperAnchor: highlightAnchorOnly && adjustments[lane].film_look.film_stock === "none",
@@ -5097,19 +5097,17 @@
       return bytes;
     }
 
-    retainPresentedTiles(maskKeys = [], denoiseKeys = [], lensGlowFrameKey = null) {
+    retainPresentedTiles(maskKeys = [], denoiseKeys = []) {
       const masks = new Set(maskKeys);
       const denoise = new Set(denoiseKeys);
       // A frame change can make tiles reclaimable without changing held bytes.
       if ([...(this.presentedMaskKeys || [])].some(key => !masks.has(key))
-        || [...(this.presentedDenoiseTileKeys || [])].some(key => !denoise.has(key))
-        || this.presentedLensGlowTileFrameKey !== lensGlowFrameKey) {
+        || [...(this.presentedDenoiseTileKeys || [])].some(key => !denoise.has(key))) {
         this.emptyGrainReclaimBytes = null;
       }
       if (!denoise.size) this.nativeCoreViewBytes = 0;
       this.presentedMaskKeys = masks;
       this.presentedDenoiseTileKeys = denoise;
-      this.presentedLensGlowTileFrameKey = lensGlowFrameKey;
     }
 
     scheduleTileCacheTrim() {
@@ -5164,10 +5162,7 @@
       let tiledGrainCache = null;
       let filmInputSubmitted = false;
       let tiledGrainCacheSubmitted = false;
-      let lensGlowTileHits = 0;
       const deliveryClarityMaps = new Map();
-      const newLensGlowTiles = new Map();
-      const lensWeightEncoders = new WeakSet();
       const maskPins = new Set();
       try {
       const tileSize = Math.max(64, Math.floor(Number(options.tileSize) || Scheduler.DEFAULT_TILE_SIZE));
@@ -5347,8 +5342,8 @@
       if (detailActive || localDetailActive) nodes.push({ id: "detail", halo });
       if (activeLocals.length) nodes.push({ id: "mask-feather", halo });
       if (params[GPU_PARAMS.HALATION_ENABLED] > 0.5) nodes.push({ id: "halation", halo });
-      if (params[GPU_PARAMS.LENS_FILTER] > 0.5 && params[GPU_PARAMS.LENS_SCATTER] > 0) nodes.push({ id: "lens-filter", halo });
       if (filmNeighbourhoodActive && !spatialActive) nodes.push({ id: "softness", halo });
+      if (options.bloomMap && !noiseView) nodes.push("bloom");
       if (params[GPU_PARAMS.VIGNETTE_ENABLED] > 0.5 && params[GPU_PARAMS.VIGNETTE_AMOUNT] !== 0) nodes.push("vignette");
       if (params[GPU_PARAMS.FILM_LOOK_ENABLED] > 0.5 && params[GPU_PARAMS.FILM_FINISH_STRENGTH] > 0) nodes.push("grain");
       const plan = scheduler.plan({
@@ -5568,13 +5563,13 @@
       // input while this generation plans or starts to encode it.
       const checkpointKey = filmSpatialPlan && options.gradeMemory && !hslOverlay && !noiseView
         && (surround?.global || !scaleContract.clarityActive(params))
-        ? this.filmCheckpointKey(proxy, lane, options.lensGlowRecipe, activeLocals, params,
+        ? this.filmCheckpointKey(proxy, lane, options.filmCheckpointRecipe, activeLocals, params,
           [denoiseAlignment, denoiseActive && !corePrefix && upstreamTiles.map(({ rect, haloRect }) => [rect, haloRect]),
             options.backendLumaMasks, options.nativeGeometryViewport],
           [surround?.key, corePrefix, !corePrefix && !options.fineGrainReduced && proxy.region,
             denoiseActive && [denoiseSelector.generation,
-            this.lensGlowDenoiseKey(denoiseSelector, denoiseControls, options)],
-            options.fineGrainReduced && this.lensGlowSourceKey(options.fineGrainReduced, false)],
+            this.denoiseInputKey(denoiseSelector, denoiseControls, options)],
+            options.fineGrainReduced && this.sourceTextureKey(options.fineGrainReduced)],
           Boolean(hslCapacity))
         : null;
       filmSpatialInput = this.acquireFilmCheckpoint("tiled", checkpointKey, filmSpatialPlan?.region);
@@ -5763,7 +5758,6 @@
         ? null
         : this.ensurePresentationTarget(pictureWidth, pictureHeight, surface.format, targetRegion);
       let cancelled = false;
-      let lensTileFrameKey = null;
       const graph = this.ensureTileGraph(
         workWidth, workHeight, surface.format, proxy.pixelFormat, spatialActive, denoiseActive,
         spatialGrid, Boolean(options.analysisPatch), detailScratch, detailLogLuma, detailPyramid,
@@ -5944,13 +5938,13 @@
       const wantClarityFrame = !checkpointHit && !noiseView && foregroundTiles.length && scaleContract.clarityActive(params)
         && !surround?.global;
       const legacyReconstruction = !denoiseActive ? null
-        : options.fineGrainReduced ? ["reduced", this.lensGlowSourceKey(options.fineGrainReduced, false)]
+        : options.fineGrainReduced ? ["reduced", this.sourceTextureKey(options.fineGrainReduced)]
         : !adaptiveDenoise ? ["resolved", this.highlightSourceToken(proxy)]
         : ["region", workWidth, workHeight, proxy.region, denoiseSelector.cache.model, denoiseSelector.cache.settings,
-          denoiseSelector.cache.grain?.token, this.lensGlowDenoiseKey(denoiseSelector, denoiseControls, options)];
+          denoiseSelector.cache.grain?.token, this.denoiseInputKey(denoiseSelector, denoiseControls, options)];
       const gradeIdentity = reconstruction => this.tiledBaseGradeIdentity(proxy, params, options, reconstruction, Boolean(hslCapacity));
       const coreIdentity = corePrefix && !options.fineGrainReduced
-        ? ["native", corePrefix, this.lensGlowDenoiseKey(denoiseSelector, denoiseControls, options)] : null;
+        ? ["native", corePrefix, this.denoiseInputKey(denoiseSelector, denoiseControls, options)] : null;
       let baseIdentity = gradeIdentity(coreIdentity || legacyReconstruction);
       const mapSlot = options.analysisMasks ? "analysisClarityFrameMap" : "clarityFrameMap";
       const previousClarity = this[mapSlot];
@@ -6837,27 +6831,6 @@
         }
       }
 
-      if (viewerTiles && !cancelled && !foregroundTiles.length && retainedFrame) {
-        lensTileFrameKey = this.presentedLensGlowTileFrameKey;
-      }
-      if (viewerTiles && !cancelled && foregroundTiles.length) {
-        const lensGlowRecipe = !noiseView && (!surround || surround.tier) && !this.disableLensGlowCache
-          && (!clarityFrame || clarityFrame.state === this.clarityFrameMap)
-          && lensGlowActive(params) && options.lensGlowRecipe;
-        if (lensGlowRecipe) {
-          const preparedSource = denoiseActive && options.fineGrainReduced;
-          const reconstruction = denoiseActive && !preparedSource
-            ? this.lensGlowDenoiseKey(denoiseSelector, denoiseControls, options)
-            : null;
-          const lensSource = useNativeCores ? { ...proxy, lensGlowInput: corePrefix } : preparedSource || proxy;
-          // Tile origins, sizes and valid blur rectangles are checked by the
-          // tile cache itself. Scratch capacity is not part of the blur.
-          lensTileFrameKey = this.lensGlowCacheKey(lensSource, lane, lensGlowRecipe, activeLocals, params,
-            [reconstruction, Boolean(filmSpatialPlan), clarityFrame?.state.version, surround?.key], !denoiseActive);
-        }
-        this.setLensGlowTileFrameKey(lensTileFrameKey);
-      }
-
       const bindingForTile = (tile) => {
         const parameterBinding = { buffer: tileParams, offset: planIndexOf.get(tile) * stride, size: params.byteLength };
         const bind = (source, spatial = source, overlay = spatial, binding = parameterBinding) =>
@@ -7064,20 +7037,11 @@
         } finally { endUpstream?.(); }
       };
 
-      const filmSpatialMasks = filmSpatialPlan ? [...new Set(maskMatrix.flat())] : null;
       const encodeFilmTile = (tile, haloRect, localSource) => {
         const { width, height } = haloRect;
         const writes = tileWrites.get(tile)?.film;
-        const masks = filmSpatialMasks || maskMatrix[planIndexOf.get(tile)];
-        const lensGlowTile = this.lensGlowTileFor(
-          finishHit ? null : lensTileFrameKey, haloRect, graph.spatialGrid, masks, newLensGlowTiles, writes?.mist?.output,
-        );
-        if (lensGlowTile?.ready) lensGlowTileHits++;
         if (filmSpatialInput) {
-          // A warm Mist blur no longer reads the wide extraction apron.
-          // Only Lens mix and Scan need the original grade in this case.
-          const read = finishHit ? writes.scan : lensGlowTile?.ready && writes?.mist
-            ? scaleContract.unionPassRect(writes.lens, writes.scan) : { x: 0, y: 0, width, height };
+          const read = finishHit ? writes.scan : { x: 0, y: 0, width, height };
           encoder.copyTextureToTexture(
             { texture: filmSpatialInput.texture,
               origin: [haloRect.x + read.x - filmSpatialInput.region.x, haloRect.y + read.y - filmSpatialInput.region.y] },
@@ -7103,7 +7067,7 @@
         }
         this.encodeFilmChain(encoder, pipelines, graph, localSource.createView(),
           (source, spatial, original) => bind(source, spatial, original), params, width, height,
-          { lensGlowTile, parameterBinding, writes, filmDetailBytes, lensWeightEncoders, finishedInput, captureFinish,
+          { bloomMap: options.bloomMap, parameterBinding, writes, filmDetailBytes, finishedInput, captureFinish,
             grainCache: tiledGrainCache, transientBuffers: denoiseParamBuffers,
             exactFilmCopy: options.gradeMemory && options.gradePreview && !options.requireTilePeak });
       };
@@ -7474,15 +7438,13 @@
             width, height, pixelFormat, workingSpace, preparation: denoiseSelector.generation, regionTransport: true };
         }
       }
-      for (const entry of newLensGlowTiles.values()) entry.ready = true;
-      newLensGlowTiles.clear();
       if (viewerTiles) {
         if (useNativeCores && preparedCores) preparedGrain.nativeViewportReady = true;
         this.retainPresentedDetailBands(detailPrefixes);
         const keptDenoise = !useNativeCores && denoiseActive && !options.fineGrainReduced
           ? reusedTiles.map(tile => denoiseTileKey(tile.haloRect)).filter(Boolean) : [];
         this.retainPresentedTiles(pinnedMasks, checkpointHit ? this.presentedDenoiseTileKeys
-          : [...denoiseTilesUsed, ...keptDenoise, ...(nativePlan?.padding || [])], lensTileFrameKey);
+          : [...denoiseTilesUsed, ...keptDenoise, ...(nativePlan?.padding || [])]);
       }
       let frameForFence = null;
       if (viewerTiles) {
@@ -7560,7 +7522,6 @@
         filmCheckpointHit: checkpointHit,
         filmFinishHit: finishHit,
         grainCacheHit: tiledGrainCacheHit,
-        lensGlowTileHits,
         filmSpatialBytes, upstreamWidth, upstreamHeight,
         exactPeak: measuredPeak, exactPeakLongEdge: Math.max(proxy.width, proxy.height),
         tileCount: plan.tileCount, visibleCount: plan.visibleCount, submissions,
@@ -7686,9 +7647,6 @@
         if (hslOverlayAtlas && !hslOverlayAtlas.submitted) hslOverlayAtlas.release(true);
         analysisTileParams?.destroy();
         for (const pin of maskPins) this.gpuAllocator.unpin(pin);
-        for (const [key, entry] of newLensGlowTiles) {
-          if (this.lensGlowTiles.get(key) === entry) this.evictGpuCacheEntry("lens-glow-tile", key);
-        }
         this.scheduleTileCacheTrim();
       }
     }
@@ -7815,7 +7773,6 @@
       let fitDenoiseScratch = null;
       let fitDenoisePin = null;
       let draftReturned = false;
-      let lensGlowKey = null, lensGlowHit = false;
       let hslDirectOwner = null;
       let hslOverlayAtlas = null;
       let directFilmInput = null;
@@ -7975,6 +7932,11 @@
         || serial !== this.renderSerials.get(canvas)
         || sourceOptions?.isCurrent?.() === false) return refuse("superseded-before-proxy");
       if (!proxy) return refuse(requireRegion ? "required-source-region-unavailable" : "superseded-before-proxy");
+      if (sourceOptions?.captureBloomPrefix && Math.max(proxy.width, proxy.height) > BLOOM_EDGE) {
+        // Some Library providers only supply a fixed-size cached picture.
+        // Do not turn that into a larger Bloom working set.
+        return refuse("bloom-prefix-source-too-large");
+      }
       let sourceProxy = backgroundUnderlayer || proxy.coreOnly || reductionFrame ? proxy : this.selectedDenoiseSource(proxy);
       // Export's Match analysis reads the source as decoded, not a reconstruction.
       // So does the Before view, which shows the picture without Denoise.
@@ -8006,6 +7968,12 @@
       // parameter slots, so the surface-format rebuild below cannot change
       // them.
       if (stocks?.required(filmBranch) && params[GPU_PARAMS.FILM_STOCK_SLOT] === 0) return refuse("film-stock-unavailable");
+      const needsBloom = !sourceOptions?.noiseView && bloomActive(params);
+      const bloomMap = needsBloom ? await this.prepareBloom({
+        proxy, lane, adjustments, curveSampler, localAdjustments, editRevision, referenceWhiteNits,
+        sourceSize, options: sourceOptions, current: currentRender,
+      }) : null;
+      if (!currentRender() || (needsBloom && !bloomMap)) return refuse("bloom-map-unavailable");
       const { spatialActive, detailActive } = this.graphActivity(params);
       const localDetailActive = activeLocals.some((local) => gpuLocalDetailActive(local[`${lane}_grade`]));
       const globalBandReads = graphScaleContract().globalDetailReadsPackedBands(params);
@@ -8019,11 +7987,6 @@
           || (detailScratch && !retainedIntermediate.detailATexture)
           || (detailPyramid && !retainedIntermediate.detailPyramid)
           || (spatialActive && !retainedIntermediate.spatialATexture))) return refuse("resident-underlayer-intermediate-unavailable");
-      const lensGlowCache = !backgroundUnderlayer && !releaseGradeScratch?.spatial && Boolean((retainedIntermediate?.width === proxy.width
-          && retainedIntermediate?.height === proxy.height && retainedIntermediate?.lensGlowTexture)
-        || (!sourceOptions?.delivery && !sourceOptions?.measureOnly
-          && params[GPU_PARAMS.FILM_RESPONSE_ENABLED] >= 0.5 && params[GPU_PARAMS.FILM_LOOK_STRENGTH] > 0
-          && params[GPU_PARAMS.LENS_FILTER] > 0.5 && params[GPU_PARAMS.LENS_SCATTER] > 0));
       // Admission runs against the graph this render is about to build, so the
       // plan and the decision describe real work rather than a generic guess.
       // Stale levels leave before admission, so the plan charges what the
@@ -8052,7 +8015,7 @@
       const hslOverlay = hslChannels && keepHsl && sourceOptions?.gradePreview
         ? this.hslOverlayRequest?.(lane, adjustments, proxy.longEdge) : null;
       const plan = this.planRender(proxy.width, proxy.height, {
-        executionOverride: sourceOptions?.captureClarity?.tier ? "direct"
+        executionOverride: sourceOptions?.captureClarity?.tier || sourceOptions?.captureBloomPrefix ? "direct"
           : liveScopeProxy ? null : microNative ? "tiled" : this.executionOverrideFor(sourceOptions),
         liveScopeProxy,
         // A region proxy covers only the visible area; if Direct is admitted
@@ -8062,8 +8025,6 @@
         detailActive: detailScratch,
         detailPyramid,
         spatialActive,
-        lensGlowCache,
-        lensKernelActive: lensGlowActive(params),
         // Without this the tiled model sizes its working set to a bare tile
         // while the encoder builds one tile plus its halo, and admission would
         // be decided against a working set nobody allocates. A spatial graph
@@ -8117,8 +8078,7 @@
             + (resident ? 0 : pixels * 8 * 4)
             + (detailScratch && !resident?.detailATexture ? pixels * 8 * 2 : 0)
             + (detailPyramid && !resident?.detailPyramid ? graphScaleContract().detailPyramidBytes(width, height) : 0)
-            + (spatialActive && !resident?.spatialATexture ? spatialBytes * 2 : 0)
-            + (lensGlowCache && !resident?.lensGlowTexture ? spatialBytes : 0);
+            + (spatialActive && !resident?.spatialATexture ? spatialBytes * 2 : 0);
         }, currentRender, sourceOptions?.action);
         if (!currentRender()) return refuse("superseded-before-intermediate");
         if (!fits) return refuse("app-memory-ceiling");
@@ -8240,6 +8200,7 @@
       // screen -- and, if the render is then superseded, leave it there with no
       // accepted presentation at all, which strands the geometry handoff. Tiled
       // skips this entirely: it carries bounded per-tile masks instead.
+      if (sourceOptions?.captureBloomPrefix && plan.decision.mode !== "direct") return refuse("bloom-prefix-admission");
       if (plan.decision.mode !== "tiled") {
         const maskLocals = sourceOptions?.captureClarity?.tier ? activeLocals.slice(0, -1) : activeLocals;
         if (!sourceOptions?.measureOnly) this.maskUseSerial += 1;
@@ -8379,7 +8340,8 @@
           backgroundUnderlayer,
           auxiliaryFrame: sourceOptions?.measureOnly,
           detailCurveSignatures: detailActive || localDetailActive ? this.detailCurveSignatures(lane, activeLocals) : null,
-          lensGlowRecipe: sourceOptions?.gradePreview ? adjustments : null,
+          bloomMap,
+          filmCheckpointRecipe: sourceOptions?.gradePreview ? adjustments : null,
           requestSignal: coarseFetchSignal,
           delivery: sourceOptions?.delivery,
           beforeDeliverySubmit: sourceOptions?.beforeDeliverySubmit,
@@ -8466,7 +8428,6 @@
         proxy.height,
         spatialActive,
         detailScratch,
-        lensGlowCache,
         detailPyramid,
       );
       if (!intermediate) {
@@ -8521,7 +8482,7 @@
         && !noiseView && !hslOverlay && !sourceOptions?.captureClarity
         && !sourceOptions?.underlayerOnly && !liveScopeProxy && !finishedSdrAnchor && !fitDenoiseScratch
         ? this.filmCheckpointKey(cleanGrainBlend ? reducedGrain : sourceProxy, lane, adjustments, activeLocals, params, checkpointRegion,
-          [this.lensGlowSourceKey(sourceProxy, false), this.lensMaskKey(masks)],
+          [this.sourceTextureKey(sourceProxy), this.maskTextureKey(masks)],
           Boolean(directHslCapacity))
         : null;
       directFilmInput = this.acquireFilmCheckpoint("direct", checkpointKey);
@@ -8779,23 +8740,25 @@
         // The same RGBA16F scratch also serves unrelated Direct jobs. Only
         // retain a key for the finished input actually submitted below.
         intermediate.filmFinishKey = null;
-        lensGlowKey = lensGlowCache && !this.disableLensGlowCache && !sourceOptions?.delivery && !sourceOptions?.measureOnly
-          ? this.lensGlowCacheKey(sourceProxy, lane, adjustments, activeLocals, params, this.lensMaskKey(masks)) : null;
-        lensGlowHit = !finishHit && Boolean(lensGlowKey && intermediate.lensGlowKey === lensGlowKey);
         endUpstream?.();
         const endFilm = markDirect?.("Film/Finish (encode)");
-        const glowEncoded = this.encodeFilmChain(encoder, pipelines, intermediate, localSource.createView(),
+        this.encodeFilmChain(encoder, pipelines, intermediate, localSource.createView(),
           (source, spatial, original) => makeBindGroup(source, spatial, this.paramBuffer, original),
           params, proxy.width, proxy.height,
-          { lensGlowKey, parameterBinding: { buffer: this.paramBuffer },
+          { bloomMap, parameterBinding: { buffer: this.paramBuffer },
             retainFinish: Boolean(finishKey), finishedInput: finishHit ? intermediate.filmTexture.createView() : null,
             grainCache: directGrainCache,
             transientBuffers: directTransientBuffers,
             exactFilmCopy: gradeMemory && sourceOptions?.gradePreview });
         endFilm?.();
-        if (!glowEncoded) lensGlowKey = null;
       }
       endUpstream?.();
+      if (sourceOptions?.captureBloomPrefix) {
+        if (!currentRender()) return false;
+        sourceOptions?.beforeDeliverySubmit?.();
+        this.device.queue.submit([encoder.finish()]);
+        return { texture: intermediate.finishTexture, params };
+      }
       // Do not hold a device-wide error scope across the presentation gate.
       // Publish the optional copy only after both scopes and its queue fence.
       const inputValidation = directFilmValidationDevice?.popErrorScope().catch(error => error);
@@ -8921,9 +8884,7 @@
         && !sourceOptions?.measureOnly && !sourceOptions?.delivery && !backgroundUnderlayer && !sourceOptions?.underlayerOnly) {
         this.retainPresentedTiles();
         this.retainPresentedDetailBands();
-        this.setLensGlowTileFrameKey(null);
       }
-      if (lensGlowKey) intermediate.lensGlowKey = lensGlowKey;
       sourceOptions?.onPresented?.(context.getCurrentTexture());
       if (gradeMemory && !draftPresentation) this.noteGradeCanvasSwap(canvas, surface.format);
       if (!sourceOptions?.measureOnly) {
@@ -8951,7 +8912,6 @@
         filmCheckpointHit: checkpointHit,
         filmFinishHit: finishHit,
         grainCacheHit: directGrainCacheHit,
-        lensGlowHit,
         sourceRegion: proxy.region,
         longEdge: proxy.longEdge,
         sourceIdentity: proxy.sourceIdentity,
@@ -9584,7 +9544,7 @@
         params = this.encodePreparedDenoise(encoder, entry, { ...origin, width, height }, target, origin, strength);
         this.device.queue.submit([encoder.finish()]);
         return { ...entry, ...target, cleanGrainDelta: false,
-          lensGlowInput: [this.lensTextureToken(entry.texture), strength] };
+          sourceTextureIdentity: [this.textureToken(entry.texture), strength] };
       } catch (error) {
         target.texture.destroy();
         throw error;
@@ -9920,7 +9880,7 @@
       if (busy && (!reservation || this.activeScopeCount || this.resourceRenderCount > 1)) return false;
       const visible = this.lastPresentedFrame;
       const selector = this.denoiseSourceSelector;
-      const reclaimable = new Set(["source-proxy", "detail-band-tile", "mask-tile", "scene-luminance", "lens-glow-tile",
+      const reclaimable = new Set(["source-proxy", "detail-band-tile", "mask-tile", "scene-luminance",
         "local-mask", "oriented-luminance", "fine-grain-reduced", "denoise-tile", "grain-preview-layer", "hsl-selection", "film-checkpoint"]);
       const allocator = this.gpuAllocator;
       let count = 0;
@@ -9957,7 +9917,6 @@
           && entry.sessionId === visible.sessionId && entry.geometrySignature === visible.geometrySignature)?.[0] : null;
       const fitReducedKey = activeClean ? this.fitGrainReducedKey([...(this.fineGrainReduced || [])].filter(([key, entry]) =>
         entry.sourceFrame && key === this.reducedGrainKey(entry.sourceFrame, selector))) : null;
-      const activeGlow = this.lensGlowTileFrameKey && this.lensGlowTileFrameKey === this.presentedLensGlowTileFrameKey;
       const currentSource = (proxy) => Boolean(visible) && proxy.sessionId === visible.sessionId
         && proxy.lane === visible.lane && proxy.geometrySignature === visible.geometrySignature
         && proxy.sourceIdentity === visible.sourceIdentity;
@@ -10004,8 +9963,7 @@
             tier = level && !live ? 0 : 1;
           }
         } else if ((kind === "denoise-tile" && this.presentedDenoiseTileKeys?.has(key))
-          || (kind === "mask-tile" && this.presentedMaskKeys?.has(key))
-          || (kind === "lens-glow-tile" && activeGlow)) tier = 2;
+          || (kind === "mask-tile" && this.presentedMaskKeys?.has(key))) tier = 2;
         else if ((kind === "denoise-tile" && denoiseTiles.get(key)?.nativeCore)
           || kind === "scene-luminance" || kind === "grain-preview-layer") tier = 1;
         tiers[tier].push(entry);
@@ -12843,11 +12801,6 @@
       });
     }
 
-    clearLensGlowTiles() {
-      for (const key of this.lensGlowTiles.keys()) this.evictGpuCacheEntry("lens-glow-tile", key);
-      this.lensGlowTileFrameKey = null;
-    }
-
     filmCheckpointKey(proxy, lane, adjustments, locals, params, shape, reconstruction, sharedHsl) {
       // Only self-contained analytic masks are stable without fetching a
       // backend mask generation. Their full authored geometry, opacity and
@@ -12856,7 +12809,7 @@
         mask?.operator !== "leaf" || !["linear_gradient", "radial_gradient"].includes(mask.leaf?.type))) return null;
       const linked = lane === "sdr" && adjustments.sdr.linked_to_hdr;
       const {
-        film_look, film_look_section_enabled, vignette, vignette_section_enabled, output_exposure,
+        film_look, film_look_section_enabled, bloom, bloom_section_enabled, vignette, vignette_section_enabled, output_exposure,
         highlight_section_enabled, detail: detailRecipe, ...grade
       } = adjustments[linked ? "hdr" : lane];
       const { softness, microcontrast, ...detail } = detailRecipe || {};
@@ -13079,108 +13032,229 @@
       }
     }
 
-    setLensGlowTileFrameKey(key) {
-      if (key === this.lensGlowTileFrameKey) return;
-      this.clearLensGlowTiles();
-      this.lensGlowTileFrameKey = key;
-    }
-
-    lensGlowTileFor(frameKey, { x, y, width, height }, grid, masks, pending, region) {
-      if (!frameKey || this.lensGlowTileFrameKey !== frameKey) return null;
-      const key = `${x},${y},${width},${height}`;
-      const maskKey = this.lensMaskKey(masks);
-      const spatialWidth = Math.ceil(width / grid);
-      const spatialHeight = Math.ceil(height / grid);
-      const extent = region || { x: 0, y: 0, width: spatialWidth, height: spatialHeight };
-      const cached = this.lensGlowTiles.get(key);
-      if (cached?.maskKey === maskKey && cached.region.x <= extent.x && cached.region.y <= extent.y
-          && cached.region.x + cached.region.width >= extent.x + extent.width
-          && cached.region.y + cached.region.height >= extent.y + extent.height) return cached.ready ? cached : null;
-      if (cached) this.evictGpuCacheEntry("lens-glow-tile", key);
-      const byteSize = spatialWidth * spatialHeight * 8;
-      const resident = this.resourceMemorySnapshot().resident.totalBytes;
-      if (byteSize + Math.max(resident, this.gpuAllocator?.usedBytes() || 0) > this.memoryBudgetBytes() * 0.9) return null;
-      const texture = this.device.createTexture({
-        label: "lens-glow-tile", size: [spatialWidth, spatialHeight], format: "rgba16float",
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-      });
-      const entry = { texture, byteSize, maskKey, region: extent, ready: false };
-      this.lensGlowTiles.set(key, entry);
-      pending.set(key, entry);
-      return entry;
-    }
-
-    lensTextureToken(texture) {
+    textureToken(texture) {
       if (!isObjectKey(texture)) return null;
-      let token = this.lensTextureIds.get(texture);
-      if (!token) this.lensTextureIds.set(texture, token = ++this.nextLensTextureId);
+      let token = this.textureIds.get(texture);
+      if (!token) this.textureIds.set(texture, token = ++this.nextTextureId);
       return token;
     }
 
-    lensMaskKey(masks) {
+    maskTextureKey(masks) {
       return masks.length ? JSON.stringify(masks.map(entry => [
-        this.lensTextureToken(entry.texture), entry.key, entry.wholeFrame, entry.soft, entry.frameRect,
+        this.textureToken(entry.texture), entry.key, entry.wholeFrame, entry.soft, entry.frameRect,
       ])) : null;
     }
 
-    lensGlowDenoiseKey(selector, controls, { microQuick, quickCpuGrain }) {
+    denoiseInputKey(selector, controls, { microQuick, quickCpuGrain }) {
       return [selector.cache.identity, selector.cache.grain?.fitKey, controls, Boolean(microQuick), Boolean(quickCpuGrain)];
     }
 
-    lensGlowSourceKey(proxy, reuseRegion) {
-      if (proxy.lensGlowInput) return proxy.lensGlowInput;
-      if (reuseRegion && proxy.regionTransport && proxy.region && Number.isSafeInteger(proxy.sourceEpoch)) {
-        return [proxy.sessionId, proxy.lane, proxy.longEdge, proxy.geometrySignature, proxy.sourceIdentity];
-      }
+    sourceTextureKey(proxy) {
+      if (proxy.sourceTextureIdentity) return proxy.sourceTextureIdentity;
       const selector = this.denoiseSourceSelector;
       const resolved = proxy === selector?.resolved
         ? [selector.resolvedVersion, Boolean(selector.resolvedQuickCpuGrain)] : null;
-      return [this.lensTextureToken(proxy.texture), proxy.identity, proxy.region, resolved];
+      return [this.textureToken(proxy.texture), proxy.identity, proxy.region, resolved];
     }
 
-    lensGlowCacheKey(proxy, lane, adjustments, locals, params, extra, reuseRegion = false) {
-      // Mist reads the stored base/Detail/local result, working scale, gate
-      // and lens, before film response, resolution loss, halation or grain.
-      const branch = adjustments[lane === "sdr" && adjustments.sdr.linked_to_hdr ? "hdr" : lane];
-      const {
-        film_look, film_look_section_enabled, vignette, vignette_section_enabled, output_exposure,
-        highlight_section_enabled, detail: detailRecipe, ...grade
-      } = branch;
-      const { softness, microcontrast, ...detail } = detailRecipe || {};
-      // The HDR ceiling also feeds the Tone stage. Its pre-Mist values
-      // are read from the packed Tone slots below.
-      const baseGrade = Object.entries(grade).filter(([name]) => !name.startsWith("highlight_compression_"));
-      return JSON.stringify([
-        this.resourceGeneration, this.lensGlowSourceKey(proxy, reuseRegion), proxy.sourceEpoch,
-        lane, proxy.width, proxy.height, proxy.pixelFormat, proxy.workingSpace, adjustments.shared?.geometry,
-        baseGrade, detail, locals, extra,
-        params[GPU_PARAMS.HDR_LANE], params[GPU_PARAMS.SOURCE_LINEAR_SRGB],
-        params[GPU_PARAMS.LINKED_SDR], params[GPU_PARAMS.PROJECT_REFERENCE_WHITE_NITS],
-        params[GPU_PARAMS.TONE_PEAK], params[GPU_PARAMS.TONE_KNEE], params[GPU_PARAMS.TONE_LIMITER],
-        params[GPU_PARAMS.SOURCE_PIXEL_SCALE], params[GPU_PARAMS.LENS_FILTER], params[GPU_PARAMS.LENS_SIZE],
-        params[GPU_PARAMS.FILM_GATE_WIDTH_MM], params[GPU_PARAMS.FILM_GATE_HEIGHT_MM], params[GPU_PARAMS.FILM_GATE_AXIS],
-        params[GPU_PARAMS.HSL_SHARED_SELECTION],
-      ]);
+    releaseBloomEntry(entry, immediately = false) {
+      if (!entry) return;
+      this.gpuAllocator?.unregister(entry.allocatorEntry);
+      this.retireGpuResource(entry.byteSize, () => entry.texture.destroy(), immediately);
     }
 
-    lensKernelBytes() {
-      const [width, height] = window.HDRWebGPUShaders.LENS_KERNEL_SIZE;
-      return width * height * 4;
+    releaseBloom() {
+      this.releaseBloomEntry(this.bloomMap);
+      this.releaseBloomEntry(this.bloomPrefix);
+      this.bloomMap = this.bloomPrefix = null;
     }
 
-    ensureLensKernel() {
-      if (!this.lensKernel) {
-        const texture = this.device.createTexture({
-          label: "film Mist Gaussian weights", size: window.HDRWebGPUShaders.LENS_KERNEL_SIZE, format: "r32float",
-          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-        });
-        const view = texture.createView();
-        const group = this.device.createBindGroup({
-          layout: this.lensKernelLayout, entries: [{ binding: 0, resource: view }],
-        });
-        this.lensKernel = { texture, view, group, bytes: this.lensKernelBytes() };
+    async prepareBloom({ proxy, lane, adjustments, curveSampler, localAdjustments, editRevision, referenceWhiteNits,
+      sourceSize, options, current }) {
+      const linked = lane === "sdr" && adjustments.sdr.linked_to_hdr;
+      const creative = linked ? "hdr" : lane;
+      const branch = adjustments[creative];
+      const { bloom, ...grade } = branch;
+      const film = Object.fromEntries(Object.entries(grade.film_look || {}).filter(([name]) =>
+        !/^(halation_|grain_|film_resolution$|scan_sharpening$|stock_overrides$)/.test(name)));
+      const reduced = { ...grade, bloom_section_enabled: false, vignette_section_enabled: false,
+        detail_section_enabled: false, highlight_section_enabled: false, output_exposure: 0,
+        film_look: { ...film, halation_enabled: false, grain_enabled: false, film_resolution: 100, scan_sharpening: 0 },
+      };
+      const recipe = { ...adjustments, [creative]: reduced };
+      const { detail, vignette, frame, frame_section_enabled, ...prefixKey } = reduced;
+      const identity = options?.identity || "source";
+      const sourceLane = linked ? "hdr" : options?.sourceLane || lane;
+      const originalSource = Boolean(options?.originalSource || options?.frameAnchor);
+      const selector = this.denoiseSourceSelector;
+      const denoise = !originalSource && selector?.selected === "resolved" ? selector.controls : null;
+      const locals = linked ? localAdjustments.map(local => ({ ...local, hdr_grade: local.sdr_grade })) : localAdjustments;
+      const { film_grain_seed, ...sharedPrefix } = adjustments.shared || {};
+      const key = JSON.stringify([proxy.sessionId, creative, sourceLane, identity, proxy.sourceEpoch,
+        sharedPrefix, prefixKey, locals, referenceWhiteNits, denoise]);
+      const mapKey = JSON.stringify([key, bloom.threshold, bloom.radius]);
+      if (this.bloomMap?.key === mapKey) return this.bloomMap;
+      // Background and scope work may sample a published map, but never
+      // launch another prefix render into the shared foreground buffers.
+      if (options?.backgroundUnderlayer || options?.liveScopeProxy) return null;
+      while (this.bloomFlight) {
+        await this.bloomFlight.catch(() => null);
+        if (!current()) return null;
+        if (this.bloomMap?.key === mapKey) return this.bloomMap;
       }
-      return this.lensKernel;
+      const generation = this.resourceGeneration;
+      const valid = () => current() && generation === this.resourceGeneration && !options?.signal?.aborted;
+      const flight = this.buildBloom(key, mapKey, proxy, creative, recipe, bloom, curveSampler, locals,
+        editRevision, referenceWhiteNits, sourceSize, options, sourceLane, originalSource, valid);
+      this.bloomFlight = flight;
+      try {
+        return await flight;
+      } catch (error) {
+        if (!valid() || error?.name === "AbortError") return null;
+        throw error;
+      } finally {
+        if (this.bloomFlight === flight) this.bloomFlight = null;
+      }
+    }
+
+    async buildBloom(key, mapKey, proxy, lane, recipe, bloom, curveSampler, locals, revision, white, sourceSize,
+      options, sourceLane, originalSource, current) {
+      const canvas = this.bloomCanvas ||= document.createElement("canvas");
+      if (this.bloomPrefix?.key !== key) {
+        // Keep the existing presented picture until the new generation has
+        // both its prefix and its map. The small Direct graph is disposable.
+        if (!await this.admitGradeMemory("bloom-prefix", () => BLOOM_EDGE ** 2 * 96, current, options?.action)) return null;
+        if (!current()) return null;
+        let prefix;
+        try {
+          const result = await this.renderToFrame(canvas, proxy.sessionId, lane, recipe, curveSampler,
+            BLOOM_EDGE, locals, revision, null, white, sourceSize, {
+              captureBloomPrefix: true, measureOnly: true, keepProxies: true, sourceLane, originalSource,
+              identity: options?.identity, signal: options?.signal, isCurrent: current,
+              beforeDeliverySubmit: options?.beforeDeliverySubmit,
+            });
+          if (!result?.texture || !current()) return null;
+          const { width, height } = result.texture;
+          const byteSize = width * height * 8;
+          if (!this.bloomHasRoom(byteSize)) return null;
+          const texture = this.bloomTexture(width, height, "bloom-prefix");
+          prefix = { key, texture, byteSize };
+          prefix.allocatorEntry = this.gpuAllocator.register({ kind: "bloom-prefix", bytes: byteSize, pinned: true });
+          const encoder = this.device.createCommandEncoder();
+          encoder.copyTextureToTexture({ texture: result.texture }, { texture }, [width, height]);
+          options?.beforeDeliverySubmit?.();
+          this.device.queue.submit([encoder.finish()]);
+          this.releaseBloomEntry(this.bloomPrefix);
+          this.bloomPrefix = prefix;
+          this.recordAllocation("bloom-prefix", byteSize, { width, height });
+          this.recordStage("bloom-prefix", { width, height });
+        } finally {
+          if (this.bloomPrefix !== prefix) this.releaseBloomEntry(prefix, true);
+          this.releaseAnalysisIntermediate(canvas);
+        }
+      }
+      return this.buildBloomPyramid(this.bloomPrefix, mapKey, bloom, lane, options, current);
+    }
+
+    bloomHasRoom(bytes) {
+      const { resident_bytes, allocator_bytes, budget_bytes } = this.grainMemorySnapshot(bytes);
+      return Math.max(resident_bytes, allocator_bytes) + bytes <= budget_bytes;
+    }
+
+    bloomTexture(width, height, label) {
+      return this.device.createTexture({ label, size: [width, height], format: "rgba16float",
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST });
+    }
+
+    async buildBloomPyramid(prefix, key, bloom, lane, options, current) {
+      const levels = [];
+      const half = value => Math.ceil(value / 2);
+      let width = half(prefix.texture.width), height = half(prefix.texture.height);
+      let bytes = 0;
+      for (let i = 0; i < BLOOM_LEVELS; i++) {
+        levels.push({ width, height });
+        bytes += 16 * width * height;
+        if (i + 1 < BLOOM_LEVELS) bytes += 8 * half(width) * height;
+        width = half(width);
+        height = half(height);
+      }
+      const stride = Math.ceil((GPU_PARAMS.BLOOM_RADIUS + 1) * 4 / 256) * 256;
+      bytes += stride * (BLOOM_LEVELS + 1);
+      if (!await this.admitGradeMemory("bloom-map", () => bytes, current, options?.action) || !current()) return null;
+      const allocator = this.gpuAllocator;
+      if (!this.bloomHasRoom(bytes)) return null;
+      const reservation = allocator.reserve({ kind: "bloom-pyramid", bytes });
+      const textures = [];
+      let scratch, map, mapBytes = 0;
+      try {
+        const alloc = ({ width, height }, label) => {
+          const texture = this.bloomTexture(width, height, label);
+          textures.push(texture);
+          return texture;
+        };
+        scratch = this.device.createBuffer({ size: stride * (BLOOM_LEVELS + 1),
+          usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+        const values = new Float32Array(scratch.size / 4);
+        const white = lane === "hdr" ? 0.18 : 1;
+        const t = (bloom.threshold ?? 50) / 100;
+        values[GPU_PARAMS.HDR_LANE] = lane === "hdr" ? 1 : 0;
+        values[GPU_PARAMS.BLOOM_THRESHOLD] = white * (0.85 * t + 5.15 * t * t * t);
+        const center = 0.5 + 4.5 * (bloom.radius ?? 40) / 100;
+        const weights = levels.map((_, i) => Math.exp(-0.5 * ((i - center) / 1.15) ** 2));
+        const sum = weights.reduce((a, b) => a + b, 0);
+        weights.forEach((weight, i) => {
+          const offset = (i + 1) * stride / 4;
+          values[offset + GPU_PARAMS.BLOOM_RADIUS] = weight / sum;
+          values[offset + GPU_PARAMS.BLOOM_AMOUNT] = i + 1 < BLOOM_LEVELS ? 1 : 0;
+        });
+        this.device.queue.writeBuffer(scratch, 0, values);
+        if (!this.bloomPipelines) this.bloomPipelines = Object.fromEntries(
+          ["Prefilter", "Across", "Down", "Fold"].map(name => [name, this.device.createRenderPipeline({
+            layout: this.pipelineLayout, vertex: { module: this.module, entryPoint: "vertexMain" },
+            fragment: { module: this.module, entryPoint: `bloom${name}FragmentMain`, targets: [{ format: "rgba16float" }] },
+            primitive: { topology: "triangle-list" },
+          })]));
+        const encoder = this.device.createCommandEncoder({ label: "bloom-pyramid" });
+        const run = (name, source, dest, other = source, slot = 0) => {
+          const src = source.createView();
+          const pass = encoder.beginRenderPass({ colorAttachments: [{ view: dest.createView(),
+            clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" }] });
+          pass.setPipeline(this.bloomPipelines[name]);
+          pass.setBindGroup(0, this.bindGraphResources(src, other.createView(), { buffer: scratch, offset: stride * slot, size: stride }, src));
+          pass.draw(3);
+          pass.end();
+        };
+        const down = levels.map(size => alloc(size, "bloom-level"));
+        run("Prefilter", prefix.texture, down[0]);
+        for (let i = 1; i < BLOOM_LEVELS; i++) {
+          const across = alloc({ width: levels[i].width, height: levels[i - 1].height }, "bloom-across");
+          run("Across", down[i - 1], across);
+          run("Down", across, down[i]);
+        }
+        let accumulated;
+        for (let i = BLOOM_LEVELS - 1; i >= 0; i--) {
+          const next = alloc(levels[i], i === 0 ? "bloom-map" : "bloom-fold");
+          run("Fold", down[i], next, accumulated || down[i], i + 1);
+          accumulated = next;
+        }
+        options?.beforeDeliverySubmit?.();
+        this.device.queue.submit([encoder.finish()]);
+        mapBytes = accumulated.width * accumulated.height * 8;
+        allocator.releaseReservation(reservation);
+        map = { key, texture: accumulated, byteSize: mapBytes,
+          allocatorEntry: allocator.register({ kind: "bloom-map", bytes: mapBytes, pinned: true }) };
+        this.releaseBloomEntry(this.bloomMap);
+        this.bloomMap = map;
+        this.recordAllocation("bloom-map", mapBytes, levels[0]);
+        this.recordStage("bloom-map", levels[0]);
+        return map;
+      } finally {
+        allocator.releaseReservation(reservation);
+        this.retireGpuResource(bytes - mapBytes, () => {
+          for (const texture of textures) if (texture !== map?.texture) texture.destroy();
+          scratch?.destroy();
+        }, true);
+      }
     }
 
     encodeFilmChain(encoder, pipelines, graph, originalView, bind, params, width, height, options = {}) {
@@ -13188,23 +13262,19 @@
       const filmView = graph.filmTexture.createView();
       const finishView = graph.finishTexture.createView();
       const fallback = originalView;
+      const bloomView = options.bloomMap?.texture.createView() || fallback;
       const a = graph.spatialATexture?.createView() || fallback;
       const b = graph.spatialBTexture?.createView() || fallback;
-      const glowTexture = options.lensGlowTile?.texture || (options.lensGlowKey && graph.lensGlowTexture);
-      const glow = glowTexture?.createView();
-      const glowHit = options.lensGlowTile ? options.lensGlowTile.ready
-        : Boolean(glow && graph.lensGlowKey === options.lensGlowKey);
-      const pass = (view, pipeline, group, w = width, h = height, instance = 0, accumulate = false, kernel = null, rect = null) => {
+      const pass = (view, pipeline, group, w = width, h = height, rect = null) => {
         const render = encoder.beginRenderPass({ colorAttachments: [{
-          view, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: accumulate ? "load" : "clear", storeOp: "store",
+          view, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store",
         }] });
         render.setViewport(0, 0, w, h, 0, 1);
         if (rect) render.setScissorRect(rect.x, rect.y, rect.width, rect.height);
         else render.setScissorRect(0, 0, w, h);
         render.setPipeline(pipeline);
         render.setBindGroup(0, group);
-        if (kernel) render.setBindGroup(1, kernel);
-        render.draw(3,1,0,instance);
+        render.draw(3);
         render.end();
       };
       const detailPass = (name, source, target) => {
@@ -13216,7 +13286,8 @@
           { binding: 1, resource: rect ? { ...param, size: param.size + options.filmDetailBytes } : param },
           { binding: 8, resource: target },
         ];
-        if (name === "structure") entries.push({ binding: 6, resource: this.filmStockBinding() });
+        if (name === "structure") entries.push({ binding: 3, resource: bloomView },
+          { binding: 6, resource: this.filmStockBinding() });
         const group = this.device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries });
         const block = window.HDRWebGPUShaders.FILM_DETAIL_BLOCK;
         const compute = encoder.beginComputePass({ label: `film-detail-${name}` });
@@ -13228,7 +13299,6 @@
         compute.end();
       };
       const active = params[GPU_PARAMS.FILM_RESPONSE_ENABLED] >= 0.5 && params[GPU_PARAMS.FILM_LOOK_STRENGTH] > 0;
-      const bloom = lensGlowActive(params);
       const halation = active && params[GPU_PARAMS.HALATION_ENABLED] > 0.5;
       const scatter = active && params[GPU_PARAMS.FILM_RESOLUTION] < 1;
       // The base, Detail and local targets already hold RGBA16F pixels. Reuse
@@ -13238,9 +13308,9 @@
       const spatial = () => {
         const grid = graph.spatialGrid || spatialGridScale(width, height);
         const sw = Math.ceil(width / grid), sh = Math.ceil(height / grid);
-        pass(a, pipelines.extract, bind(filmInput, b, originalView), sw, sh, 0, false, null, writes?.halation.extract);
-        pass(b, pipelines.blurHorizontal, bind(filmInput, a, originalView), sw, sh, 0, false, null, writes?.halation.across[0]);
-        pass(a, pipelines.blurVertical, bind(filmInput, b, originalView), sw, sh, 0, false, null, writes?.halation.output);
+        pass(a, pipelines.extract, bind(filmInput, b, originalView), sw, sh, writes?.halation.extract);
+        pass(b, pipelines.blurHorizontal, bind(filmInput, a, originalView), sw, sh, writes?.halation.across[0]);
+        pass(a, pipelines.blurVertical, bind(filmInput, b, originalView), sw, sh, writes?.halation.output);
       };
       const finish = pipelines.finish;
       const structure = params[GPU_PARAMS.STRUCTURE_ENABLED] > 0.5
@@ -13248,47 +13318,12 @@
       const map = active && ((halation && params[GPU_PARAMS.HALATION_VIEW_MAP] > 0.5)
         || (params[GPU_PARAMS.GRAIN_ENABLED] > 0.5 && params[GPU_PARAMS.GRAIN_VIEW_MAP] > 0.5));
       if (options.finishedInput) {
-        pass(finishView, pipelines.scan, bind(options.finishedInput, fallback, originalView),
-          width, height, 0, false, null, writes?.scan);
-        return Boolean(bloom && glowHit);
+        pass(finishView, pipelines.scan, bind(options.finishedInput, bloomView, originalView),
+          width, height, writes?.scan);
+        return;
       }
-      if (bloom || scatter) {
-        if (bloom) {
-          const grid = graph.spatialGrid || spatialGridScale(width, height);
-          const sw = Math.ceil(width / grid), sh = Math.ceil(height / grid);
-          if (!glowHit) {
-            if (options.lensGlowKey) graph.lensGlowKey = null;
-            const [taps, components] = window.HDRWebGPUShaders.LENS_KERNEL_SIZE;
-            const kernel = this.ensureLensKernel();
-            const extractionInput = bind(originalView, fallback, originalView);
-            // All tiles in this batch have the same gate, scale and Mist
-            // recipe. Keep the write and its consumers in one command buffer:
-            // another generation may use the shared texture between batches.
-            const prepared = options.lensWeightEncoders;
-            if (!prepared?.has(encoder)) {
-              pass(kernel.view, pipelines.lensWeights, extractionInput, taps, components);
-              prepared?.add(encoder);
-            }
-            pass(finishView, pipelines.lensExtract, extractionInput, sw, sh, 0, false, null, writes?.mist.extract);
-            const horizontalInput = bind(originalView, finishView, originalView);
-            const verticalInput = bind(originalView, a, originalView);
-            for (let component = 0; component < components; component++) {
-              pass(a, pipelines.lensHorizontal, horizontalInput, sw, sh, component, false, kernel.group, writes?.mist.across[component]);
-              pass(b, pipelines.lensVertical, verticalInput, sw, sh, component, component > 0, kernel.group, writes?.mist.output);
-            }
-            if (glow) {
-              const rect = writes?.mist.output;
-              const origin = rect ? [rect.x, rect.y] : [0, 0];
-              encoder.copyTextureToTexture({ texture: graph.spatialBTexture, origin }, { texture: glowTexture, origin },
-                [rect?.width ?? sw, rect?.height ?? sh]);
-            }
-            this.recordStage("lens-glow", { reused: false, width, height });
-          } else this.recordStage("lens-glow", { reused: true, width, height });
-        }
-        // On a lens-only frame the mixed picture already belongs in the
-        // half-float film input. Scatter still needs its own separate store.
-        pass(scatter ? finishView : filmView, pipelines.lens, bind(originalView, glow || b, originalView), width, height, 0, false, null, writes?.lens);
-        if (scatter) detailPass("scatter", finishView, filmView);
+      if (scatter) {
+        detailPass("scatter", originalView, filmView);
         filmInput = filmView;
       }
       if (halation) spatial();
@@ -13328,14 +13363,14 @@
           compute.end();
           return;
         }
-        pass(targetView, finish, bind(filmSourceView, spatialView, originalView), width, height, 0, false, null, writes?.finish);
+        pass(targetView, finish, bind(filmSourceView, spatialView, originalView), width, height, writes?.finish);
       };
       if (filmInput === originalView && !(structure && !map)) {
-        // When no lens/scatter occupies filmView, scan can store directly in
+        // When no scatter occupies filmView, scan can store directly in
         // the final target without sampling and writing the same texture.
         finishPass(filmView, filmInput, a);
         options.captureFinish?.(graph.filmTexture);
-        pass(finishView, pipelines.scan, bind(filmView, fallback, originalView), width, height, 0, false, null, writes?.scan);
+        pass(finishView, pipelines.scan, bind(filmView, bloomView, originalView), width, height, writes?.scan);
       } else {
         finishPass(finishView, filmInput, a);
         options.captureFinish?.(graph.finishTexture);
@@ -13343,10 +13378,10 @@
           // Direct already owns both surfaces. Move the existing half-float
           // copy before Scan so the unblended Film result is left resident.
           encoder.copyTextureToTexture({ texture: graph.finishTexture }, { texture: graph.filmTexture }, [width, height]);
-          pass(finishView, pipelines.scan, bind(filmView, fallback, originalView), width, height);
-          return Boolean(bloom && glow);
+          pass(finishView, pipelines.scan, bind(filmView, bloomView, originalView), width, height);
+          return;
         }
-        pass(filmView, pipelines.scan, bind(finishView, fallback, originalView), width, height, 0, false, null, writes?.scan);
+        pass(filmView, pipelines.scan, bind(finishView, bloomView, originalView), width, height, writes?.scan);
         if (structure && !map) {
           detailPass("structure", filmView, finishView);
         } else if (options.exactFilmCopy) {
@@ -13358,10 +13393,10 @@
           encoder.copyTextureToTexture({ texture: graph.filmTexture, origin },
             { texture: graph.finishTexture, origin }, [rect?.width ?? width, rect?.height ?? height]);
         } else {
-          pass(finishView, pipelines.response, bind(filmView, fallback, originalView), width, height, 0, false, null, writes?.output);
+          pass(finishView, pipelines.response, bind(filmView, fallback, originalView), width, height, writes?.output);
         }
       }
-      return Boolean(bloom && glow);
+      return;
     }
 
     pipelineFor(format, factory = null) {
@@ -13529,47 +13564,19 @@
         },
         primitive: { topology: "triangle-list" },
       });
-      const lensExtract = create({
-        layout:this.pipelineLayout, vertex:{module:this.module,entryPoint:"vertexMain"},
-        fragment:{module:this.module,entryPoint:"lensExtractFragmentMain",targets:[{format:"rgba16float"}]},
-        primitive:{topology:"triangle-list"},
-      });
-      if (!this.lensBlurLayout) {
-        this.lensKernelLayout = this.device.createBindGroupLayout({ entries: [
-          { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "unfilterable-float" } },
-        ] });
-        this.lensBlurLayout = this.device.createPipelineLayout({ bindGroupLayouts: [this.bindGroupLayout, this.lensKernelLayout] });
-      }
-      const lensWeights = create({
-        layout:this.pipelineLayout, vertex:{module:this.module,entryPoint:"vertexMain"},
-        fragment:{module:this.module,entryPoint:"lensWeightsFragmentMain",targets:[{format:"r32float"}]},
-        primitive:{topology:"triangle-list"},
-      });
-      const lensHorizontal = create({
-        layout:this.lensBlurLayout, vertex:{module:this.module,entryPoint:"vertexMain"},
-        fragment:{module:this.module,entryPoint:"lensHorizontalFragmentMain",targets:[{format:"rgba16float"}]},
-        primitive:{topology:"triangle-list"},
-      });
-      const lensVertical = create({
-        layout:this.lensBlurLayout, vertex:{module:this.module,entryPoint:"vertexMain"},
-        fragment:{module:this.module,entryPoint:"lensVerticalFragmentMain",targets:[{format:"rgba16float",
-          blend:{color:{operation:"add",srcFactor:"one",dstFactor:"one"},alpha:{operation:"add",srcFactor:"one",dstFactor:"one"}}}]},
-        primitive:{topology:"triangle-list"},
-      });
       const pipelines = {
-        lensExtract, lensWeights, lensHorizontal, lensVertical,
         peakCandidateLocal: create({
           layout: this.pipelineLayout,
           vertex: { module: this.module, entryPoint: "vertexMain" },
           fragment: { module: this.module, entryPoint: "peakCandidateLocalFragmentMain", targets: [{ format: "rgba16float" }] },
           primitive: { topology: "triangle-list" },
         }),
-        ...Object.fromEntries(["lens", "scan"].map((name) => [name, create({
+        scan: create({
           layout: this.pipelineLayout,
           vertex: { module: this.module, entryPoint: "vertexMain" },
-          fragment: { module: this.module, entryPoint: `${name}FragmentMain`, targets: [{ format: "rgba16float" }] },
+          fragment: { module: this.module, entryPoint: "scanFragmentMain", targets: [{ format: "rgba16float" }] },
           primitive: { topology: "triangle-list" },
-        })])),
+        }),
         ...Object.fromEntries(["scatter", "structure"].map((name) => [name, create({
           layout: "auto",
           compute: { module: this.module, entryPoint: `${name}ComputeMain` },
@@ -13638,7 +13645,7 @@
       for (const resource of Object.values(intermediate)) resource?.destroy?.();
     }
 
-    ensureIntermediate(canvas, width, height, spatialActive = false, detailActive = false, lensGlowCache = false, detailPyramid = false) {
+    ensureIntermediate(canvas, width, height, spatialActive = false, detailActive = false, detailPyramid = false) {
       const current = this.intermediates.get(canvas);
       const spatialGrid = spatialGridScale(width, height);
       const spatialWidth = Math.max(1, Math.ceil(width / spatialGrid));
@@ -13666,11 +13673,6 @@
         }
       };
       if (current?.width === width && current?.height === height) {
-        if (lensGlowCache && !current.lensGlowTexture) {
-          try { current.lensGlowTexture = guard(createSpatialTexture, "lens-glow"); }
-          catch { return null; }
-          this.recordAllocation("lens-glow", spatialWidth * spatialHeight * 8, { width, height });
-        }
         if (spatialActive && (!current.spatialATexture || !current.spatialBTexture)) {
           try {
             current.spatialATexture = guard(createSpatialTexture, "spatial-a");
@@ -13729,7 +13731,6 @@
           detailPyramid: detailPyramid ? allocate(() => this.makeDetailPyramid(width, height, false), "detail-pyramid") : null,
           spatialATexture: spatialActive ? allocate(createSpatialTexture, "spatial-a") : null,
           spatialBTexture: spatialActive ? allocate(createSpatialTexture, "spatial-b") : null,
-          lensGlowTexture: lensGlowCache ? allocate(createSpatialTexture, "lens-glow") : null,
           spatialActive,
           width,
           height,
@@ -13744,7 +13745,7 @@
       this.recordAllocation(
         "grading-intermediates",
         width * height * 8 * (4 + (detailActive ? 2 : 0)) + (spatialActive ? spatialWidth * spatialHeight * 8 * 2 : 0)
-          + (lensGlowCache ? spatialWidth * spatialHeight * 8 : 0) + (intermediate.detailPyramid?.byteSize || 0),
+          + (intermediate.detailPyramid?.byteSize || 0),
         { width, height, spatialWidth: spatialActive ? spatialWidth : 0, spatialHeight: spatialActive ? spatialHeight : 0 },
       );
       return intermediate;
@@ -15287,7 +15288,7 @@
       // the grid, keep the native map path and its matching halo.
       if (!input) return null;
       const reduced = { ...adjustments, [branch]: { ...grade,
-        highlight_section_enabled: false, film_look_section_enabled: false, frame_section_enabled: false } };
+        highlight_section_enabled: false, bloom_section_enabled: false, film_look_section_enabled: false, frame_section_enabled: false } };
       // Later Detail amounts and Film never change the prefix of the last
       // map. Earlier stages must still run before a later Local candidate.
       if (last < 0) {
@@ -15300,8 +15301,8 @@
           ...local[`${lane}_grade`].detail, texture_amount: 0, sharpen_amount: 0, clarity_amount: 1,
         } },
       });
-      const sourceKey = JSON.stringify([sessionId, input.identity, input.sourceEpoch, this.lensTextureToken(input.texture), tier]);
-      const preFilm = ({ film_look, film_look_section_enabled, vignette, vignette_section_enabled, frame, output_exposure, ...before }) => before;
+      const sourceKey = JSON.stringify([sessionId, input.identity, input.sourceEpoch, this.textureToken(input.texture), tier]);
+      const preFilm = ({ film_look, film_look_section_enabled, bloom, bloom_section_enabled, vignette, vignette_section_enabled, frame, output_exposure, ...before }) => before;
       const key = JSON.stringify([sourceKey, white, preFilm(reduced[branch]), reduced.shared?.geometry, prefixLocals,
         lane === "sdr" ? preFilm(reduced.sdr) : null]);
       if (this.clarityTierMap?.key === key) return this.clarityTierMap;

@@ -1704,17 +1704,6 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
   const GRAIN_RESIZE_SHADER_SOURCE = grainResizeShader(false);
   const CLEAN_GRAIN_RESIZE_SHADER_SOURCE = grainResizeShader(true);
 
-  const LENS_FILTERS = ((typeof window !== "undefined" && window.HDRLensFilters)
-    || (typeof module !== "undefined" && module.exports && require("./lens-filters.js")));
-  const LENS_KERNEL_LIMIT = 256;
-  const LENS_KERNEL_TAPS = LENS_KERNEL_LIMIT + 1;
-  const LENS_LOBE_COUNT = LENS_FILTERS.components[1].length;
-  const LENS_TABLE_LENGTH = (LENS_FILTERS.components.length - 1) * LENS_LOBE_COUNT;
-  // Each component's row ends with its extent and normalization sum.
-  const LENS_KERNEL_SIZE = Object.freeze([LENS_KERNEL_TAPS + 2, LENS_LOBE_COUNT]);
-  const LENS_COMPONENTS_WGSL = LENS_FILTERS.components.slice(1).flat().map(([sigma,weights]) =>
-    `vec4f(${[sigma,...weights].map(value=>Number(value).toPrecision(12)).join(",")})`).join(",\n");
-
   const SHADER_SOURCE = String.raw`
     @group(0) @binding(0) var sourceTexture: texture_2d<f32>;
     @group(0) @binding(1) var<storage, read> p: array<f32>;
@@ -1736,15 +1725,13 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       cacheSize: vec2i,
     }
     @group(0) @binding(10) var<uniform> grainCacheParams: GrainCacheParams;
-    @group(1) @binding(0) var lensWeights: texture_2d<f32>;
 
-    struct VertexOut { @builtin(position) position: vec4f, @location(0) @interpolate(flat) lensComponent: u32 }
+    struct VertexOut { @builtin(position) position: vec4f }
 
-    @vertex fn vertexMain(@builtin(vertex_index) index: u32, @builtin(instance_index) instance: u32) -> VertexOut {
+    @vertex fn vertexMain(@builtin(vertex_index) index: u32) -> VertexOut {
       var positions = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
       var output: VertexOut;
       output.position = vec4f(positions[index], 0.0, 1.0);
-      output.lensComponent = instance;
       return output;
     }
 
@@ -3233,7 +3220,6 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
         && p[${GPU_PARAMS.FILM_RESPONSE_ENABLED}] >= 0.5 && p[${GPU_PARAMS.FILM_LOOK_STRENGTH}] > 0.0
         && (p[${GPU_PARAMS.FILM_STOCK_SLOT}] > 0.5 || p[${GPU_PARAMS.SCAN_SHARPENING}] > 0.0
           || p[${GPU_PARAMS.HALATION_ENABLED}] > 0.5
-          || (p[${GPU_PARAMS.LENS_FILTER}] > 0.5 && p[${GPU_PARAMS.LENS_SCATTER}] > 0.0)
           || p[${GPU_PARAMS.FILM_RESOLUTION}] < 1.0
           || (p[${GPU_PARAMS.GRAIN_ENABLED}] > 0.5 && (p[${GPU_PARAMS.GRAIN_AMOUNT}] > 0.0 || p[${GPU_PARAMS.GRAIN_VIEW_MAP}] > 0.5)));
     }
@@ -3393,26 +3379,6 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       let amount = 0.18 * p[${GPU_PARAMS.GRAIN_AMOUNT}] * master * response * pixelCoverage;
       return grain * amount;
     }
-    // Integer texel reads avoid texture-size-dependent normalized sampler
-    // rounding between a frame and a tile. The interpolation is unchanged.
-    fn sampleLensTexel(texel: vec2f) -> vec3f {
-      let point = texel - vec2f(0.5);
-      let base = vec2i(floor(point));
-      let blend = fract(point);
-      return mix(mix(loadSpatialTexel(base).rgb, loadSpatialTexel(base+vec2i(1,0)).rgb, blend.x),
-        mix(loadSpatialTexel(base+vec2i(0,1)).rgb, loadSpatialTexel(base+vec2i(1,1)).rgb, blend.x), blend.y);
-    }
-    fn lensDiffusion(coordinate: vec2i) -> vec3f {
-      var rgb = sampleFilm(coordinate);
-      if (filmModuleActive()) {
-        let spatial = sampleLensTexel((vec2f(coordinate) + vec2f(0.5)) / spatialScale());
-        if (p[${GPU_PARAMS.LENS_FILTER}] > 0.5) {
-          let amount = p[${GPU_PARAMS.LENS_SCATTER}];
-          rgb = (1.0-amount)*rgb + amount*spatial;
-        }
-      }
-      return rgb;
-    }
     fn resolutionScatter(rgb: vec3f, blur: vec3f, loss: f32) -> vec3f {
       if (!filmModuleActive()) { return rgb; }
       let fineDetail = rgb - blur;
@@ -3425,11 +3391,92 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
     fn sampleScannedFilm(coordinate: vec2i) -> vec3f {
       return filmStoredRgb(textureLoad(sourceTexture, boundedCoordinate(coordinate), 0));
     }
+    // Matches backend/hdr_finisher/bloom.py. The spatial binding in these
+    // passes is the same whole-frame map for Direct and every tile.
+    fn bloomWhite() -> f32 {
+      return select(1.0, 0.18, p[${GPU_PARAMS.HDR_LANE}] > 0.5);
+    }
+    fn bloomBrightness(rgb: vec3f) -> f32 {
+      let metric = select(rgb, acescgToSrgb(rgb), p[${GPU_PARAMS.HDR_LANE}] > 0.5);
+      return max(0.0, max(metric.r, max(metric.g, metric.b)));
+    }
+    fn bloomThreshold(rgb: vec3f) -> vec3f {
+      let safe = clamp(rgb, vec3f(0.0), vec3f(64.0 * bloomWhite()));
+      let threshold = p[${GPU_PARAMS.BLOOM_THRESHOLD}];
+      if (threshold <= 0.0) { return safe; }
+      let brightness = bloomBrightness(safe);
+      let knee = 0.5 * threshold;
+      let rq = clamp(brightness - threshold + knee, 0.0, 2.0 * knee);
+      let soft = (rq * rq) / max(4.0 * knee, 0.000001);
+      return safe * (max(soft, brightness - threshold) / max(brightness, 0.000001));
+    }
+    fn bloomMapAt(pixel: vec2i, frame: vec2f) -> vec3f {
+      let size = vec2i(textureDimensions(spatialTexture));
+      let point = (vec2f(pixel) + vec2f(0.5)) * (vec2f(size) / frame) - vec2f(0.5);
+      let first = clamp(vec2i(floor(point)), vec2i(0), size - 1);
+      let next = min(first + 1, size - 1);
+      let t = clamp(point - vec2f(first), vec2f(0.0), vec2f(1.0));
+      let a = textureLoad(spatialTexture, first, 0).rgb;
+      let b = textureLoad(spatialTexture, vec2i(next.x, first.y), 0).rgb;
+      let c = textureLoad(spatialTexture, vec2i(first.x, next.y), 0).rgb;
+      let d = textureLoad(spatialTexture, next, 0).rgb;
+      let top = a + (b - a) * t.x;
+      let bottom = c + (d - c) * t.x;
+      return top + (bottom - top) * t.y;
+    }
+    fn applyBloom(rgb: vec3f, coordinate: vec2i) -> vec3f {
+      let amount = p[${GPU_PARAMS.BLOOM_AMOUNT}];
+      if (amount <= 0.0) { return rgb; }
+      let glow = bloomMapAt(frameCoordinate(coordinate), frameDimensions());
+      return rgb + amount * (glow - bloomThreshold(rgb));
+    }
+
+    @fragment fn bloomPrefilterFragmentMain(input: VertexOut) -> @location(0) vec4f {
+      let center = vec2i(input.position.xy) * 2;
+      let bound = vec2i(textureDimensions(sourceTexture)) - 1;
+      var sum = vec3f(0.0);
+      var total = 0.0;
+      for (var y = 0; y < 2; y++) {
+        for (var x = 0; x < 2; x++) {
+          let sample = bloomThreshold(filmStoredRgb(textureLoad(sourceTexture, min(center + vec2i(x,y), bound), 0)));
+          let weight = 1.0 / (1.0 + bloomBrightness(sample) / bloomWhite());
+          sum += sample * weight;
+          total += weight;
+        }
+      }
+      return vec4f(sum / max(total, 0.000001), 1.0);
+    }
+    fn bloomBinomial(pixel: vec2i, axis: vec2i) -> vec4f {
+      let center = pixel + pixel * axis;
+      let bound = vec2i(textureDimensions(sourceTexture)) - 1;
+      let weights = array<f32, 5>(0.0625, 0.25, 0.375, 0.25, 0.0625);
+      var sum = vec3f(0.0);
+      for (var i = 0; i < 5; i++) {
+        let at = clamp(center + (i - 2) * axis, vec2i(0), bound);
+        sum += textureLoad(sourceTexture, at, 0).rgb * weights[i];
+      }
+      return vec4f(sum, 1.0);
+    }
+    @fragment fn bloomAcrossFragmentMain(input: VertexOut) -> @location(0) vec4f {
+      return bloomBinomial(vec2i(input.position.xy), vec2i(1, 0));
+    }
+    @fragment fn bloomDownFragmentMain(input: VertexOut) -> @location(0) vec4f {
+      return bloomBinomial(vec2i(input.position.xy), vec2i(0, 1));
+    }
+    @fragment fn bloomFoldFragmentMain(input: VertexOut) -> @location(0) vec4f {
+      let at = vec2i(input.position.xy);
+      var rgb = textureLoad(sourceTexture, at, 0).rgb * p[${GPU_PARAMS.BLOOM_RADIUS}];
+      if (p[${GPU_PARAMS.BLOOM_AMOUNT}] > 0.0) {
+        rgb += bloomMapAt(at, vec2f(textureDimensions(sourceTexture)));
+      }
+      return vec4f(rgb, 1.0);
+    }
+
     fn finishStructure(rgb: vec3f, blur: vec3f, coordinate: vec2i) -> vec3f {
       let adjusted = rgb
         + (blur - rgb) * p[${GPU_PARAMS.STRUCTURE_SOFTNESS}] * 0.65
         + (rgb - blur) * p[${GPU_PARAMS.STRUCTURE_MICROCONTRAST}] * 0.5;
-      return applyVignette(adjusted, coordinate);
+      return applyVignette(applyBloom(adjusted, coordinate), coordinate);
     }
     fn applyFilmLook(coordinate: vec2i) -> vec3f {
       var rgb = sampleFilm(coordinate);
@@ -3551,7 +3598,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
         rgb = mix(original, rgb, p[${GPU_PARAMS.FILM_LOOK_STRENGTH}]);
       }
       if (p[${GPU_PARAMS.STRUCTURE_ENABLED}] > 0.5 && (abs(p[${GPU_PARAMS.STRUCTURE_SOFTNESS}]) > 0.000001 || abs(p[${GPU_PARAMS.STRUCTURE_MICROCONTRAST}]) > 0.000001)) { return rgb; }
-      return applyVignette(rgb, coordinate);
+      return applyVignette(applyBloom(rgb, coordinate), coordinate);
     }
     fn applyVignette(rgb: vec3f, coordinate: vec2i) -> vec3f {
       if (p[${GPU_PARAMS.VIGNETTE_ENABLED}] < 0.5 || abs(p[${GPU_PARAMS.VIGNETTE_AMOUNT}]) < 0.000001) { return rgb; }
@@ -4350,11 +4397,6 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       return textureLoad(sourceTexture, coordinate, 0);
     }
 
-    @fragment fn lensFragmentMain(input: VertexOut) -> @location(0) vec4f {
-      let coordinate = clamp(vec2i(input.position.xy), vec2i(0), validTileDimensions() - vec2i(1));
-      return vec4f(lensDiffusion(coordinate), 1.0);
-    }
-
     fn filmDetailRegion(offset: u32) -> vec4i {
       let start = ${FILM_DETAIL_REGION_START}u + offset;
       if (arrayLength(&p) >= ${FILM_DETAIL_REGION_START + FILM_DETAIL_REGION_FLOATS}u) {
@@ -4388,69 +4430,6 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       textureStore(filmDetailOutput, coordinate, storeFilm(applyOutputExposure(finishStructure(rgb, blur, coordinate))));
     }
 
-    const LENS_COMPONENTS = array<vec4f,${LENS_TABLE_LENGTH}>(${LENS_COMPONENTS_WGSL});
-    fn lensComponent(index: u32) -> vec4f {
-      return LENS_COMPONENTS[(u32(p[${GPU_PARAMS.LENS_FILTER}])-1u)*${LENS_LOBE_COUNT}u+index];
-    }
-    fn lensSigma(index: u32) -> f32 {
-      return max(0.000001,lensComponent(index).x*p[${GPU_PARAMS.LENS_SIZE}]*filmPixelsPerMm(frameDimensions())/(1000.0*spatialScale()));
-    }
-    fn lensExtent(sigma: f32) -> i32 {
-      let cap = floor(${LENS_KERNEL_LIMIT}.0*clamp(p[${GPU_PARAMS.SOURCE_PIXEL_SCALE}],0.05,1.0)/spatialScale());
-      return i32(min(cap,floor(3.0*sigma+0.5)));
-    }
-    fn lensSourceAtSpatial(pixel: vec2i) -> vec3f {
-      let point = (vec2f(clamp(pixel,vec2i(0),validSpatialDimensions()-vec2i(1)))+vec2f(0.5))*spatialScale();
-      let offset = spatialScale()*0.25;
-      return (sampleFilm(vec2i(point+vec2f(-offset,-offset)))
-        +sampleFilm(vec2i(point+vec2f(offset,-offset)))
-        +sampleFilm(vec2i(point+vec2f(-offset,offset)))
-        +sampleFilm(vec2i(point+vec2f(offset,offset))))*0.25;
-    }
-    @fragment fn lensExtractFragmentMain(input: VertexOut) -> @location(0) vec4f {
-      return vec4f(lensSourceAtSpatial(vec2i(input.position.xy)),1.0);
-    }
-    // A Gaussian's negative and positive taps have the same weight.
-    // Keep the center and positive half in the full-precision tap table.
-    fn lensGaussianWeight(tap: i32, sigma: f32) -> f32 {
-      let distance = f32(tap) / sigma;
-      return exp(-0.5 * distance * distance);
-    }
-    @fragment fn lensWeightsFragmentMain(input: VertexOut) -> @location(0) f32 {
-      let column = i32(input.position.x);
-      let sigma = lensSigma(u32(input.position.y));
-      let extent = lensExtent(sigma);
-      if (column == ${LENS_KERNEL_TAPS}) { return f32(extent); }
-      if (column == ${LENS_KERNEL_TAPS + 1}) {
-        var sum = 1.0;
-        for (var tap = 1; tap <= extent; tap++) { sum += 2.0 * lensGaussianWeight(tap, sigma); }
-        return sum;
-      }
-      return lensGaussianWeight(column, sigma);
-    }
-    fn lensWeight(column: i32, component: u32) -> f32 {
-      return textureLoad(lensWeights, vec2i(column, i32(component)), 0).r;
-    }
-    fn lensBlurAxis(input: VertexOut, axis: vec2i) -> vec3f {
-      let component = input.lensComponent;
-      let extent = i32(lensWeight(${LENS_KERNEL_TAPS}, component));
-      let upper = validSpatialDimensions() - vec2i(1);
-      let center = clamp(vec2i(input.position.xy), vec2i(0), upper);
-      var total = textureLoad(spatialTexture, center, 0).rgb;
-      for (var tap = 1; tap <= extent; tap++) {
-        let offset = tap * axis;
-        let a = textureLoad(spatialTexture, max(center - offset, vec2i(0)), 0).rgb;
-        let b = textureLoad(spatialTexture, min(center + offset, upper), 0).rgb;
-        total += (a + b) * lensWeight(tap, component);
-      }
-      return total / lensWeight(${LENS_KERNEL_TAPS + 1}, component);
-    }
-    @fragment fn lensHorizontalFragmentMain(input: VertexOut) -> @location(0) vec4f {
-      return vec4f(lensBlurAxis(input, vec2i(1, 0)), 1.0);
-    }
-    @fragment fn lensVerticalFragmentMain(input: VertexOut) -> @location(0) vec4f {
-      return vec4f(lensBlurAxis(input, vec2i(0, 1)) * lensComponent(input.lensComponent).yzw, 0.0);
-    }
 
     @fragment fn spatialExtractFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let center = input.position.xy * spatialScale();
@@ -4983,7 +4962,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
     GRAIN_DENOISE_SHADER_SOURCE, SPLIT_CLEAN_GRAIN_SHADER_SOURCE, GRAIN_DENOISE_BANDS, GRAIN_DENOISE_RADIUS, GRAIN_FIT_BLOCK, GRAIN_RESIZE_SHADER_SOURCE,
     CLEAN_GRAIN_SHADER_SOURCE, CLEAN_GRAIN_RESIZE_SHADER_SOURCE,
     MICRO_GRAIN_SHADER_SOURCE,
-    SHADER_SOURCE, LENS_KERNEL_SIZE,
+    SHADER_SOURCE,
     LUMA_MASK_SHADER_SOURCE,
   });
 

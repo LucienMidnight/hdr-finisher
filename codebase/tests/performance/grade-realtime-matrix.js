@@ -33,7 +33,7 @@ const RECIPE = {
   detail: { texture_amount: 25, clarity_amount: 28, clarity_radius_percent: .75,
     sharpen_amount: 35, sharpen_radius_px: .8 },
   local: { exposure: .30, clarity: 18, fan: .18 },
-  film: { lens_filter: 'black_pro_mist', lens_strength: .30, lens_size: 1,
+  film: {
     halation_enabled: true, halation_amount: 25, halation_radius: .20, grain_enabled: true,
     grain_amount: 28, print_contrast: 12 },
   clean: { method: 'clean_grain', amount: .80, luminance: .85, color_noise: .90, detail_recovery: .35,
@@ -54,7 +54,7 @@ const CONTROLS = [
   range('local-clarity', 'Local Clarity', '[data-local-grade="detail.clarity_amount"]', 48, 'local'),
   range('local-fan', 'Local Mask Fan', '[data-local-mask-param="gradient_fan"]', 53, 'local'),
   range('print', 'Print Contrast', '#film-print_contrast', 36),
-  range('mist', 'Black Pro-Mist', '#film-lens-strength', .61),
+  range('bloom', 'Bloom Amount', '#bloom-amount', 45),
   range('halation', 'Halation', '#film-halation-amount', 47),
   range('film-grain', 'Film Grain', '#film-grain-amount', 54),
   range('vignette', 'Vignette', '[data-path="current.vignette.amount"]', -46),
@@ -73,9 +73,9 @@ const matrix = ZOOMS.flatMap(zoom => [
 ]).sort((a,b) => Number(b.id === 'clean-enable-cold') - Number(a.id === 'clean-enable-cold')).map(c => ({ ...c, key: `${c.zoom}/${c.id}/${c.scopes}` }));
 const pass1Matrix = [
   ...['Fit', '100'].flatMap(zoom => [
-    ...CONTROLS.filter(c => ['print', 'mist', 'halation', 'vignette'].includes(c.id)),
+    ...CONTROLS.filter(c => ['print', 'bloom', 'halation', 'vignette'].includes(c.id)),
     range('film-strength', 'Film Look Strength', '#film-look-strength', 57),
-    range('mist-size', 'Black Pro-Mist Size', '#film-lens-size', 1.45),
+    range('bloom-radius', 'Bloom Radius', '#bloom-radius', 65),
   ].map(c => ({ ...c, zoom }))),
   { ...CONTROLS.find(c => c.id === 'curve'), zoom: '25.3' },
   { ...range('tone-equalizer', 'Tone Equalizer', '#tone-equalizer-band-value', .8), zoom: '59.6' },

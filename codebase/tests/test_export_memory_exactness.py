@@ -58,16 +58,6 @@ def test_detail_delivery_frame_is_exact(tmp_path, image, kind, controls):
         np.testing.assert_array_equal(actual, detail.apply_detail(pixels, recipe, kind))
 
 
-def test_lens_delivery_frame_is_exact_across_fft_tiles(tmp_path, image):
-    from hdr_finisher.lens_filter import apply_filter, apply_filter_to_frame
-
-    pixels = np.resize(image, (129, 551, 3))
-    source = DeliveryFrame.spill(tmp_path / "source", pixels)
-    destination = DeliveryFrame(tmp_path / "lens", source.shape)
-    arguments = ("black_pro_mist", 42, 1.2, 23)
-    apply_filter_to_frame(source, destination, *arguments)
-    with destination.map("r") as actual:
-        np.testing.assert_array_equal(actual, apply_filter(pixels, *arguments))
 
 
 @pytest.mark.parametrize("kind", [PreviewKind.HDR, PreviewKind.SDR])
@@ -83,7 +73,7 @@ def test_film_delivery_frame_is_exact(tmp_path, image, kind, strength, halation_
     branch.film_look_section_enabled = branch.detail_section_enabled = branch.vignette_section_enabled = True
     branch.film_look = branch.film_look.model_copy(update={
         "look_strength": strength, "film_resolution": 57, "halation_enabled": True, "halation_amount": 48,
-        "halation_radius": halation_radius, "grain_enabled": True, "grain_amount": 37, "lens_filter": "black_pro_mist",
+        "halation_radius": halation_radius, "grain_enabled": True, "grain_amount": 37,
         "scan_sharpening": 25, "film_stock": "kodak_portra_400", "grain_film_format": "super8",
     })
     branch.detail.softness = 31
@@ -159,7 +149,7 @@ def _spatial_grade_state():
                                           sharpen_amount=27, softness=17, microcontrast=7)
         branch.film_look = branch.film_look.model_copy(update={
             "film_stock": "kodak_portra_400", "film_resolution": 62, "grain_amount": 23, "look_strength": 77,
-            "lens_filter": "pro_mist", "halation_amount": 43, "halation_radius": 4.3, "scan_sharpening": 37,
+            "halation_amount": 43, "halation_radius": 4.3, "scan_sharpening": 37,
             "halation_enabled": True, "grain_enabled": True,
         })
         branch.vignette.amount = -17
@@ -191,6 +181,7 @@ def test_staged_creative_graph_is_exact(tmp_path, image, kind, linked):
     pixels = np.resize(image, (213, 257, 3))
     state, locals_ = _spatial_grade_state()
     state.sdr.linked_to_hdr = linked
+    (state.hdr if kind == PreviewKind.HDR or linked else state.sdr).bloom.amount = 37
     fixed = finishing.apply_geometry_to_frame(pixels, state.shared.geometry, tmp_path / "geometry")
     masks = {local.id: compile_geometry_fixed_mask_to_frame(pixels, local.mask, state.shared.geometry,
         tmp_path / f"{local.id}.u8", spatial_only=True, rows=39) for local in locals_ if not has_hue_mask(local.mask)}

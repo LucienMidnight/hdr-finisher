@@ -15,10 +15,11 @@ test('the global parameter list pins Tone endpoint allocations without moving ex
  assert.equal(layout.count,207+13*140);
  assert.equal(new Set(layout.fields.map(f=>f.name)).size,207);
  assert.deepEqual(layout.fields.map(f=>f.index),[...Array.from({length:200},(_,i)=>i),2020,2021,2022,2023,2024,2025,2026]);
- assert.equal(crypto.createHash('sha256').update(JSON.stringify(layout.fields.slice(0,198).map(({name,index})=>[name,index]))).digest('hex'),'87f2ae12787ae55edc689ed40f125ff375db0f050b44573b3c651be8d636cc83');
+ assert.equal(crypto.createHash('sha256').update(JSON.stringify(layout.fields.slice(0,198).map(({name,index})=>[name,index]))).digest('hex'),'d4efc689d0f9eae9865ac82faa3d0ab65c97da3155624305dd2450867a59e5ce');
  // Positions 4-7 and 54-59 renamed, not moved (Oct 27 2026): Shadow/Lift/Gamma/Gain and their
  // pivots/ranges became BLACKS, SHADOWS, MIDTONES, HIGHLIGHTS and the zones' CENTER/WIDTH.
  // Position 60 became HIGHLIGHT_ATTENUATION (AgX-style Attenuate prototype, Oct 2026).
+ // Positions 92, 93 and 95 now belong to Bloom.
  // Position 199 became HSL_SHARED_SELECTION (shared colour selection, Oct 27 2026).
  assert.deepEqual(layout.fields.filter(f=>f.reserved).map(f=>f.index),[14]);
  assert.deepEqual(layout.fields.filter(f=>f.hostOnly).map(f=>f.name),['DETAIL_ENABLED']);
@@ -68,8 +69,7 @@ test('packed Color matrix stays exact across unrelated edits and follows changed
  const vm=require('node:vm');
  const {HDRGpuPassLayouts}=require('../frontend/gpu-param-layout.js');
  const context=vm.createContext({HDRGpuParamLayout:layout,HDRGpuPassLayouts,HDRWebGPUShaders:shaders,
-  HDRHSL:require('../frontend/hsl-engine.js'),HDRTone:require('../frontend/tone-engine.js'),
-  HDRLensFilters:require('../frontend/lens-filters.js')});
+  HDRHSL:require('../frontend/hsl-engine.js'),HDRTone:require('../frontend/tone-engine.js')});
  context.window=context;
  for(const name of ['gpu-render-plan.js','gpu-params.js'])vm.runInContext(read(name),context);
  const branch={tint_purity:19,tint_hue:45,red_hue:-5,blue_purity:8};

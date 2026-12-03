@@ -1,3 +1,12 @@
+## December 3, 2026 — Bloom replaces Lens Filters
+
+Lens Filters are removed from Film Look, including their saved settings.
+Clean Cinema, High-Speed Texture, Night Tungsten and Super 8 Memories no
+longer include a filter. There is no conversion for pre-1.0 projects that
+used Lens Filters. The new [Bloom panel](grade.md#december-3-2026--bloom)
+is separate and follows Film Look before Vignette. Film history below
+describes the previous pipeline where it mentions Lens Filters.
+
 ## December 3, 2026 — Reusing Film Finish in Grade
 
 Film Look Strength and Vignette can reuse the unblended Film Finish pixels

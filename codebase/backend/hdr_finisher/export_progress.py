@@ -36,7 +36,7 @@ STAGE_COST = {
     "local_stack": 0.055,
     "film_stock": 0.27,
     "halation": 0.075,
-    "lens_filter": 0.22,
+    "bloom": 0.025,
     "film_grain": 0.50,
     "vignette": 0.012,
     "output_finishing": 0.015,
@@ -249,7 +249,7 @@ def plan_export(session, settings, adjustments, *, develop_megapixels: float = 0
             if grain or grain_map:
                 plan.add(lane, "film_grain", STAGE_COST["film_grain"] * megapixels)
             if staged:
-                effects = {"lens_filter": look.lens_filter != "none", "film_resolution": look.film_resolution < 100,
+                effects = {"film_resolution": look.film_resolution < 100,
                            "scan_sharpening": look.scan_sharpening > 0}
                 for name, active in effects.items():
                     if active:
@@ -261,6 +261,8 @@ def plan_export(session, settings, adjustments, *, develop_megapixels: float = 0
             from .adjustments import _structure_is_active
             if _structure_is_active(branch):
                 plan.add(lane, "image_structure", STAGE_COST["detail"] * megapixels)
+        if branch.bloom_section_enabled and branch.bloom.amount > 0.0:
+            plan.add(lane, "bloom", STAGE_COST["bloom"] * megapixels)
         if branch.vignette_section_enabled:
             plan.add(lane, "vignette", STAGE_COST["vignette"] * megapixels)
         plan.add(lane, "output_finishing", STAGE_COST["output_finishing"] * megapixels)

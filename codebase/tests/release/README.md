@@ -114,7 +114,7 @@ default rejection, a stricter limit and resume without repeating a pass.
 ## Add a driver
 
 Add one entry to `drivers.json` with its path, purpose, area(s), tier and launch.
-Areas: export-proof, film, lens, library, masks, detail, geometry, preview, ui.
+Areas: export-proof, film, bloom, library, masks, detail, geometry, preview, ui.
 Core runs every release; area runs when its feature changed; full runs only on
 explicit full requests; diagnostic is never selected automatically. Choose the
 less frequent tier when uncertain and explain it in the entry's note.
@@ -189,8 +189,7 @@ covered by the registered signatures, so Film's separate preset-await error
 remains open even alongside its known numerical case.
 Keep numeric error details exact when they identify the recorded failure; do
 not match a broad word like `Timeout` or a driver name alone. Different output
-from the same driver is new. Two entries remain after the 0.9.1 fixes: the extreme Film HDR range and
-the lens tier-consistency decision, documented in docs/known-limitations.md.
+from the same driver is new. The extreme Film HDR range remains documented in docs/known-limitations.md.
 This file classifies results and never suppresses failures or changes guards.
 
 ## Conservative classifications to review
@@ -242,8 +241,8 @@ Helpers still resolve to their parent when explicitly requested.
 
 | Area | Kept runnable | Moved runnable to full | Kept drivers (tests/ unless desktop/) |
 |---|---:|---:|---|
-| film | 4 | 1 | `film-stock-parity.js`, `grain-parity.js`, `performance/tier-film-consistency.js`, `tiled-film-parity.js` |
-| lens | 2 | 2 | `performance/tier-film-consistency.js`, `lens-filter-quick-parity.js` |
+| film | 5 | 1 | `bloom-parity.js`, `film-stock-parity.js`, `grain-parity.js`, `performance/tier-film-consistency.js`, `tiled-film-parity.js` |
+| bloom | 2 | 0 | `bloom-parity.js`, `performance/tier-film-consistency.js` |
 | library | 6 | 25 | `library-picture-startup.js`, `library-background-activity.js`, `library-grade-saving.js`, `photo-library-stage-a.js`, `photo-library-stage-b.js`, `photo-library-stage-c.js` |
 | masks | 6 | 17 | `brush-mask-interaction.js`, `local-adjustments-interaction.js`, `local-crop-anchor-interaction.js`, `luma-region-reference.js`, `mask-raster-reference.js`, `path-mask-interaction.js` |
 | detail | 4 | 12 | `clarity-map-parity.js`, `denoise-adaptive-parity.js`, `denoise-zoomed-region.js`, `sharpen-blur-reference.js` |
@@ -255,7 +254,7 @@ Counts overlap where a driver protects two areas. Export/Proof has its existing
 core checks and no area-tier driver; no export coverage was moved.
 
 Selection rationale: Film keeps stock/export parity and its UI follow-up,
-separate grain/export parity, exact tiling and the shared lens tier guard.
+separate grain/export parity, exact tiling and the standalone Bloom round trip.
 Lens keeps the real-photo 4K/Full contribution guard that exposed the unresolved
 hard-edge echo. Its exhaustive 128/256-case export and tiling matrices stay in
 full: much broader and slower than the small release set. Masks keep brush and
@@ -273,11 +272,9 @@ GPU setup overlapping visible picture preparation and background pause/cancel be
 Overlapping size variants, narrower UI checks, broad matrices, timing probes,
 A/B comparisons, endurance and benchmark workloads belong in full. Files under
 performance/ are retained in area only when their outcome is a correctness
-guard (the lens tier comparison), rather than a performance measurement.
+guard, rather than a performance measurement.
 
-Judgment calls: lens tier consistency remains a known failing guard, not a pass;
-the complete family matrices must still run for changes to pinned lens contracts
-under AGENTS.md. Native desktop smoke is retained alongside the required GitHub
+Native desktop smoke is retained alongside the required GitHub
 packaged smoke because it also checks development-time window behavior.
 
 Latest history-based plan, including the cold-folder follow-up below: an

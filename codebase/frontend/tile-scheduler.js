@@ -38,6 +38,7 @@
     curves: 0,
     color: 0,
     grading: 0,
+    bloom: 0,
     vignette: 0,
     grain: 0,
     // Neighbourhood modules supply their radius-derived halo per plan;
@@ -47,7 +48,6 @@
     "hsl-selection": null,
     denoise: null,
     halation: null,
-    "lens-filter": null,
     softness: null,
     "mask-feather": null,
   });

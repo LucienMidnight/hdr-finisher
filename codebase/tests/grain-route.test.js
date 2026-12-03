@@ -410,7 +410,7 @@ for (const type of ['hue_range', 'luminance_range']) {
   });
 }
 
-test("idle pressure keeps active Grain and Mist work until a real allocation or critical pressure", () => {
+test("idle pressure keeps active Grain work until a real allocation or critical pressure", () => {
   const context = vm.createContext({ window: {}, performance, HDRGrainRoute: { headroom } });
   for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) {
     vm.runInContext(frontendSource(name), context);
@@ -427,10 +427,8 @@ test("idle pressure keeps active Grain and Mist work until a real allocation or 
   };
   const reduced = renderer.reducedGrainKey(selector.original, selector);
   renderer.presentedDenoiseTileKeys = new Set(["visible"]);
-  renderer.presentedLensGlowTileFrameKey = renderer.lensGlowTileFrameKey = "mist";
   register("fine-grain-reduced", reduced, 200);
   register("denoise-tile", "visible", 200);
-  register("lens-glow-tile", "mist", 100);
   register("denoise-tile", "offscreen", 100);
   register("fine-grain-reduced", "previous", 100);
   mockGpuMemorySnapshot(renderer, () => renderer.gpuAllocator.usedBytes() - renderer.pendingGpuRetireBytes);
@@ -438,11 +436,11 @@ test("idle pressure keeps active Grain and Mist work until a real allocation or 
 
   renderer.acceptGrainMemorySample({ unifiedMemory: false, pressure: "moderate", grainReclaim: true });
   assert.deepEqual(destroyed, ["offscreen"]);
-  assert.equal(renderer.reclaimGrainResources(renderer.grainMemorySnapshot(450)), true);
+  assert.equal(renderer.reclaimGrainResources(renderer.grainMemorySnapshot(650)), true);
   assert.deepEqual(destroyed, ["offscreen", "previous", reduced]);
 
   renderer.acceptGrainMemorySample({ unifiedMemory: false, pressure: "critical", grainReclaim: true });
-  assert.deepEqual(destroyed, ["offscreen", "previous", reduced, "visible", "mist"]);
+  assert.deepEqual(destroyed, ["offscreen", "previous", reduced, "visible"]);
 });
 
 test("app ceiling reclaim stops at its shortfall and preserves Fit and visible Denoise", () => {

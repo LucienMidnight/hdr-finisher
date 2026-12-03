@@ -3,7 +3,7 @@
 //
 // A generated picture with every hue across it and brightness from deep
 // shadow to strong HDR highlights down it, rendered by both renderers in each
-// rendition with Peak Fit on. As in lens-filter-parity.js, the measure is what
+// rendition with Peak Fit on. The measure is what
 // Attenuate adds to their disagreement: the difference with Attenuate, less
 // the difference with Smooth color rolloff (the graph's own GPU/CPU gap).
 //

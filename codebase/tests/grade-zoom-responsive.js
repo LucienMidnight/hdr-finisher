@@ -72,11 +72,10 @@ async function pictureHash(page) {
     if (!gradePath) await page.evaluate(async () => {
       const adjustments = structuredClone(state.adjustments);
       Object.assign(adjustments.hdr.film_look, {
-        stock_overrides: ['lens_filter', 'lens_size', 'stock_exposure', 'print_paper', 'print_exposure',
+        stock_overrides: ['stock_exposure', 'print_paper', 'print_exposure',
           'stock_print_warmth', 'stock_preflash', 'print_contrast', 'shadow_contrast', 'highlight_contrast'],
         stock_exposure: 0.79, stock_print_warmth: -30, stock_preflash: 50,
         print_exposure: 0.09, shadow_contrast: 26, print_contrast: -24,
-        lens_filter: 'black_pro_mist', lens_strength: 0.5, lens_size: 1.53,
       });
       await queueEditCommand('set_global_adjustments', { adjustments });
     });
@@ -84,7 +83,6 @@ async function pictureHash(page) {
     await page.evaluate(async () => { if (state.denoise.hdr.enabled) await setDenoiseEnabled(false); });
     await settled(page, 90000);
     report.loaded = await page.evaluate(() => ({ film: state.adjustments.hdr.film_look, denoise: state.denoise, source: state.session.source }));
-    assert.equal(report.loaded.film.lens_filter, 'black_pro_mist', 'The fixture must retain its spatial Film filter');
     if (gradePath) assert.deepEqual(report.loaded.film,
       JSON.parse(fs.readFileSync(path.resolve(gradePath), 'utf8')).grade.global_adjustments.hdr.film_look,
       'The copied stacked Film settings must survive activation unchanged');

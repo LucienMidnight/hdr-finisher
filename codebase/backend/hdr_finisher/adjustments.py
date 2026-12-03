@@ -135,6 +135,7 @@ def apply_adjustments(
     highlight_anchor: HighlightAnchor | None = None,
     apply_output_clamp: bool = True,
     source_filter: Callable[[np.ndarray, bool], np.ndarray] | None = None,
+    bloom_map: np.ndarray | None = None,
 ) -> np.ndarray:
     color_context = color_context or RenderColorContext()
     geometry = adjustments.shared.geometry
@@ -182,6 +183,7 @@ def apply_adjustments(
         source_pixel_scale=source_pixel_scale,
         highlight_anchor=highlight_anchor,
         apply_output_clamp=apply_output_clamp,
+        bloom_map=bloom_map,
     )
 
 
@@ -202,6 +204,7 @@ def apply_fixed_source_adjustments(
     apply_output_clamp: bool = True,
     frame_window: FrameWindow | None = None,
     selection_origin: tuple[int, int] = (0, 0),
+    bloom_map: np.ndarray | None = None,
 ) -> np.ndarray:
     """Grade an already geometry-fixed frame, or one bounded region of one.
 
@@ -210,6 +213,10 @@ def apply_fixed_source_adjustments(
     it must not pay for, or re-apply, a whole-frame geometry pass.
     """
     color_context = color_context or RenderColorContext()
+    resolved_bloom = _resolve_bloom_map(
+        fixed_source, fixed_sdr_reference, adjustments, kind,
+        local_adjustments, compiled_local_masks, color_context, source_pixel_scale, bloom_map,
+    )
     if kind == PreviewKind.HDR:
         return _apply_hdr_adjustments(
             fixed_source,
@@ -225,6 +232,7 @@ def apply_fixed_source_adjustments(
             apply_output_clamp=apply_output_clamp,
             frame_window=frame_window,
             selection_origin=selection_origin,
+            bloom_map=resolved_bloom,
         )
     if adjustments.sdr.linked_to_hdr:
         # HDR creatives, source-anchored locals and Film run once; never apply
@@ -235,7 +243,7 @@ def apply_fixed_source_adjustments(
             local_adjustments=local_adjustments, fixed_source=fixed_source,
             compiled_local_masks=compiled_local_masks, color_context=color_context,
             source_pixel_scale=source_pixel_scale, frame_window=frame_window,
-            selection_origin=selection_origin,
+            selection_origin=selection_origin, bloom_map=resolved_bloom,
         )
         result = acescg_to_linear_srgb(common) * SDR_SCENE_TO_DISPLAY_SCALE
         result = apply_sdr_output_exposure(result, adjustments.sdr.output_exposure, out=result)
@@ -255,6 +263,7 @@ def apply_fixed_source_adjustments(
             highlight_anchor=highlight_anchor,
             frame_window=frame_window,
             selection_origin=selection_origin,
+            bloom_map=resolved_bloom,
         )
     return _apply_sdr_adjustments(
         fixed_source,
@@ -268,7 +277,64 @@ def apply_fixed_source_adjustments(
         highlight_anchor=highlight_anchor,
         frame_window=frame_window,
         selection_origin=selection_origin,
+        bloom_map=resolved_bloom,
     )
+
+
+def _film_diagnostic_map_active(branch: object) -> bool:
+    look = branch.film_look
+    if not (branch.film_look_section_enabled and float(look.look_strength) > 0.0):
+        return False
+    return bool((look.halation_enabled and look.halation_view_map) or (look.grain_enabled and look.grain_view_map))
+
+
+def _resolve_bloom_map(
+    fixed_source: np.ndarray,
+    fixed_sdr_reference: np.ndarray | None,
+    adjustments: AdjustmentState,
+    kind: PreviewKind,
+    local_adjustments: list[LocalAdjustment] | None,
+    compiled_local_masks: dict[str, np.ndarray] | None,
+    color_context: RenderColorContext,
+    source_pixel_scale: float,
+    bloom_map: np.ndarray | None,
+) -> np.ndarray | None:
+    from .bloom import (
+        BLOOM_SOURCE_LONG_EDGE, bloom_is_active, bloom_prefix_adjustments,
+        build_bloom_map, downsample_local_masks,
+    )
+    from .preview import downsample_image
+
+    lane = PreviewKind.HDR if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr else PreviewKind.SDR
+    branch = getattr(adjustments, lane.value)
+    if not bloom_is_active(branch) or _film_diagnostic_map_active(branch):
+        return None
+    if bloom_map is not None:
+        return bloom_map
+    small_source = downsample_image(fixed_source, BLOOM_SOURCE_LONG_EDGE)
+    small_h, small_w = small_source.shape[:2]
+    src_h, src_w = fixed_source.shape[:2]
+    small_ref = (
+        downsample_image(fixed_sdr_reference, BLOOM_SOURCE_LONG_EDGE)
+        if fixed_sdr_reference is not None and lane == PreviewKind.SDR else None
+    )
+    small_scale = min(1.0, (max(small_w, small_h) / max(1, max(src_w, src_h))) * source_pixel_scale)
+    small_masks = downsample_local_masks(compiled_local_masks, small_w, small_h)
+    prefix = bloom_prefix_adjustments(adjustments, lane)
+    pre_bloom = apply_fixed_source_adjustments(
+        small_source,
+        prefix,
+        lane,
+        fixed_sdr_reference=small_ref,
+        include_grain=False,
+        include_output_highlight_compression=False,
+        local_adjustments=local_adjustments,
+        compiled_local_masks=small_masks,
+        color_context=color_context,
+        source_pixel_scale=small_scale,
+        apply_output_clamp=False,
+    )
+    return build_bloom_map(pre_bloom, branch.bloom, lane)
 
 
 def _apply_hdr_adjustments(
@@ -286,6 +352,7 @@ def _apply_hdr_adjustments(
     apply_output_clamp: bool = True,
     frame_window: FrameWindow | None = None,
     selection_origin: tuple[int, int] = (0, 0),
+    bloom_map: np.ndarray | None = None,
 ) -> np.ndarray:
     color_context = color_context or RenderColorContext()
     hdr = adjustments.hdr
@@ -331,6 +398,9 @@ def _apply_hdr_adjustments(
             )
     if hdr.film_look_section_enabled or _structure_is_active(hdr):
         result = _apply_film_look(result, adjustments, PreviewKind.HDR, include_grain=include_grain, frame_window=frame_window, source_pixel_scale=source_pixel_scale)
+    if bloom_map is not None and hdr.bloom_section_enabled and hdr.bloom.amount > 0.0 and not _film_diagnostic_map_active(hdr):
+        from .bloom import apply_bloom
+        result = apply_bloom(result, bloom_map, hdr.bloom, PreviewKind.HDR, frame_window=frame_window)
     if hdr.vignette_section_enabled:
         result = _apply_vignette(result, hdr.vignette, PreviewKind.HDR, frame_window=frame_window)
     if include_output_highlight_compression:
@@ -839,6 +909,7 @@ def _apply_sdr_adjustments(
     highlight_anchor: HighlightAnchor | None = None,
     frame_window: FrameWindow | None = None,
     selection_origin: tuple[int, int] = (0, 0),
+    bloom_map: np.ndarray | None = None,
 ) -> np.ndarray:
     sdr = adjustments.sdr
     result = _sdr_pre_highlight(image, adjustments)
@@ -856,6 +927,7 @@ def _apply_sdr_adjustments(
         color_after_tone_controls=False,
         highlight_anchor=highlight_anchor,
         selection_origin=selection_origin,
+        bloom_map=bloom_map,
     )
 
 
@@ -886,6 +958,7 @@ def _apply_sdr_post_highlight_tail(
     color_after_tone_controls: bool,
     highlight_anchor: HighlightAnchor | None = None,
     selection_origin: tuple[int, int] = (0, 0),
+    bloom_map: np.ndarray | None = None,
 ) -> np.ndarray:
     """The shared display-linear SDR creative and final-output tail.
 
@@ -934,6 +1007,9 @@ def _apply_sdr_post_highlight_tail(
             )
     if sdr.film_look_section_enabled or _structure_is_active(sdr):
         result = _apply_film_look(result, adjustments, PreviewKind.SDR, include_grain=include_grain, frame_window=frame_window, source_pixel_scale=source_pixel_scale)
+    if bloom_map is not None and sdr.bloom_section_enabled and sdr.bloom.amount > 0.0 and not _film_diagnostic_map_active(sdr):
+        from .bloom import apply_bloom
+        result = apply_bloom(result, bloom_map, sdr.bloom, PreviewKind.SDR, frame_window=frame_window)
     if sdr.vignette_section_enabled:
         result = _apply_vignette(result, sdr.vignette, PreviewKind.SDR, frame_window=frame_window)
     result = apply_sdr_output_exposure(result, sdr.output_exposure)
@@ -1017,6 +1093,7 @@ def _apply_sdr_adjustments_to_reference(
     highlight_anchor: HighlightAnchor | None = None,
     frame_window: FrameWindow | None = None,
     selection_origin: tuple[int, int] = (0, 0),
+    bloom_map: np.ndarray | None = None,
 ) -> np.ndarray:
     sdr = adjustments.sdr
     result = _sdr_reference_pre_highlight(image, adjustments)
@@ -1034,6 +1111,7 @@ def _apply_sdr_adjustments_to_reference(
         color_after_tone_controls=True,
         highlight_anchor=highlight_anchor,
         selection_origin=selection_origin,
+        bloom_map=bloom_map,
     )
 
 
@@ -1809,7 +1887,7 @@ def _apply_film_look(
     """Lens -> scatter -> halation -> negative/grain -> print -> scan.
 
     Look Strength mixes the completed module once. Detail structure remains
-    an independent finishing operation, followed by the caller's vignette.
+    an independent finishing operation, followed by the caller's Bloom and Vignette.
     """
     branch = adjustments.hdr if kind == PreviewKind.HDR else adjustments.sdr
     look = branch.film_look
@@ -1819,9 +1897,8 @@ def _apply_film_look(
     halation_active = look.halation_enabled and (
         (look.halation_amount > 0.0 and look.halation_radius > 0.0) or look.halation_view_map
     )
-    lens_active = look.lens_filter != "none"
     module_active = branch.film_look_section_enabled and strength > 0.0 and (
-        _film_stock_is_active(look) or look.scan_sharpening > 0 or halation_active or lens_active
+        _film_stock_is_active(look) or look.scan_sharpening > 0 or halation_active
         or look.film_resolution < 100.0
         or (include_grain and look.grain_enabled and (look.grain_amount > 0.0 or look.grain_view_map))
     )
@@ -1830,11 +1907,6 @@ def _apply_film_look(
     result = image.astype(np.float32, copy=False)
     if module_active:
         full = np.float32(1.0)
-        if lens_active:
-            from .lens_filter import apply_filter
-            _, _, frame_width, frame_height = FrameWindow.resolve(frame_window, image)
-            result = apply_filter(result, look.lens_filter, look.lens_strength, look.lens_size,
-                                  _film_pixels_per_mm(frame_width, frame_height, look), source_pixel_scale)
         if look.film_resolution < 100.0:
             result = _apply_film_resolution(result, look, full)
         if halation_active:

@@ -118,7 +118,7 @@ async function installFilmParityCapture(page, { dump = false } = {}) {
 }
 
 // Before starting a probe, let the live app finish recipe-driven work. A
-// deferred redraw can otherwise supersede the probe or evict its Mist cache.
+// deferred redraw can otherwise supersede the probe or replace its retained frame.
 async function waitForFilmParityIdle(page) {
   await page.waitForFunction(() => {
     const scheduler = state.previewScheduler;

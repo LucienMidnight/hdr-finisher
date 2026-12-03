@@ -532,7 +532,6 @@ async function main() {
             if (c.path?.endsWith('.film_look.grain_capture_geometry')) dependencies.push(['current.film_look.grain_film_format','custom'],['current.film_look.grain_custom_width_mm',36],['current.film_look.grain_custom_height_mm',36]);
             if (c.path?.includes('.film_look.grain_') && !c.path.endsWith('grain_amount')) dependencies.push(['current.film_look.grain_amount',40]);
             if (c.path?.includes('.film_look.halation_') && !c.path.endsWith('halation_amount')) dependencies.push(['current.film_look.halation_amount',80]);
-            if (c.path?.includes('.film_look.lens_') && !c.path.endsWith('lens_filter')) dependencies.push(['current.film_look.lens_filter','black_pro_mist']);
             if (c.path?.includes('.film_look.grain_custom_')) dependencies.push(['current.film_look.grain_film_format','custom']);
             if (c.path?.endsWith('grain_custom_height_mm')) dependencies.push(['current.film_look.grain_capture_geometry','horizontal_strip']);
             if (c.path?.endsWith('grain_custom_width_mm')) dependencies.push(['current.film_look.grain_capture_geometry','vertical_strip']);

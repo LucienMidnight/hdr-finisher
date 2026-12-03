@@ -220,7 +220,6 @@ def strip_execution_refusals(
     if look_active:
         spatial = (
             (look.halation_enabled and (look.halation_view_map or (look.halation_amount > 0.0 and look.halation_radius > 0.0)))
-            or look.lens_filter != "none"
             or look.film_resolution < 100.0
         )
         if spatial:
@@ -324,9 +323,9 @@ def _halation_to_frame(source, destination, look, kind, rows):
     return destination
 
 
-def apply_film_to_frame(source, scratch, state, kind, *, rows=128, source_pixel_scale=1.0):
+def apply_film_to_frame(source, scratch, state, kind, *, rows=128, source_pixel_scale=1.0, bloom_map=None):
     from . import adjustments as grade
-    from .lens_filter import apply_filter_to_frame
+    from .bloom import apply_bloom, bloom_is_active
 
     height, width = source.shape[:2]
     branch = state.hdr if kind == PreviewKind.HDR else state.sdr
@@ -339,10 +338,9 @@ def apply_film_to_frame(source, scratch, state, kind, *, rows=128, source_pixel_
     grain_map = look.grain_enabled and look.grain_view_map
     halation = look.halation_enabled and (
         (look.halation_amount > 0 and look.halation_radius > 0) or look.halation_view_map)
-    lens = look.lens_filter != "none"
     stock = grade._film_stock_is_active(look)
     active = branch.film_look_section_enabled and strength > 0 and (
-        stock or lens or halation or grain or grain_map or look.scan_sharpening > 0 or look.film_resolution < 100)
+        stock or halation or grain or grain_map or look.scan_sharpening > 0 or look.film_resolution < 100)
     initial = source
     pre_film = None
 
@@ -377,11 +375,6 @@ def apply_film_to_frame(source, scratch, state, kind, *, rows=128, source_pixel_
                 pre_film = DeliveryFrame(Path(directory) / "pre-film.rgb", source.shape)
                 source.path.replace(pre_film.path)
                 source = pre_film
-            if lens:
-                with _stage("lens_filter"):
-                    apply_filter_to_frame(source, scratch, look.lens_filter, look.lens_strength, look.lens_size,
-                                          grade._film_pixels_per_mm(width, height, look), source_pixel_scale)
-                advance()
             if look.film_resolution < 100:
                 loss = np.float32((100 - look.film_resolution) / 100.0)
                 with source.map("r") as pixels:
@@ -415,6 +408,9 @@ def apply_film_to_frame(source, scratch, state, kind, *, rows=128, source_pixel_
         with source.map("r") as pixels:
             radius = max(1, grade._radius_pixels(pixels, .06, maximum=24))
         run("image_structure", lambda part, top: grade._apply_image_structure(part, branch.detail, kind, radius=radius), radius)
+    if bloom_is_active(branch) and bloom_map is not None and not (active and (halation and look.halation_view_map or grain_map)):
+        run("bloom", lambda part, top: apply_bloom(part, bloom_map, branch.bloom, kind,
+            frame_window=FrameWindow(left=0, top=top, width=width, height=height)))
     if branch.vignette_section_enabled:
         run("vignette", lambda part, top: grade._apply_vignette(part, branch.vignette, kind,
             frame_window=FrameWindow(left=0, top=top, width=width, height=height)))
@@ -439,7 +435,7 @@ def render_staged_grade(source, reference, adjustments, kind, directory, *, loca
     stage_b = DeliveryFrame(directory / "stage_b.rgb", source.shape)
     hue = DeliveryFrame(directory / "hue.rgb", source.shape) if needs_hue else None
     prefix_branch = branch.model_copy(update=dict(detail_section_enabled=False, film_look_section_enabled=False,
-                                                  vignette_section_enabled=False))
+                                                  bloom_section_enabled=False, vignette_section_enabled=False))
     if lane == PreviewKind.SDR:
         prefix_branch.output_exposure = 0.0  # Apply after the staged Film Look and Vignette.
     prefix = adjustments.model_copy(update={lane.value: prefix_branch,
@@ -468,7 +464,37 @@ def render_staged_grade(source, reference, adjustments, kind, directory, *, loca
             rows=rows, **grade_options)
     if hue is not None:
         hue.path.unlink()
-    result = apply_film_to_frame(result, stage_b if result == stage_a else stage_a, adjustments, lane, rows=rows)
+    from .bloom import (
+        BLOOM_SOURCE_LONG_EDGE, bloom_is_active, bloom_prefix_adjustments,
+        build_bloom_map, downsample_frame_for_bloom, downsample_local_masks,
+    )
+    from .adjustments import _film_diagnostic_map_active
+    bloom_map = None
+    if bloom_is_active(branch) and not _film_diagnostic_map_active(branch):
+        with _stage("bloom"):
+            small_source = downsample_frame_for_bloom(source, BLOOM_SOURCE_LONG_EDGE)
+            small_h, small_w = small_source.shape[:2]
+            small_ref = (
+                downsample_frame_for_bloom(reference, BLOOM_SOURCE_LONG_EDGE)
+                if reference is not None and not linked else None
+            )
+            small_scale = min(1.0, max(small_w, small_h) / max(1, max(width, height)))
+            small_masks = downsample_local_masks(compiled_masks, small_w, small_h)
+            pre_bloom = apply_fixed_source_adjustments(
+                small_source,
+                bloom_prefix_adjustments(adjustments, lane),
+                lane,
+                fixed_sdr_reference=small_ref,
+                include_grain=False,
+                include_output_highlight_compression=False,
+                local_adjustments=list(local_adjustments) if local_adjustments else None,
+                compiled_local_masks=small_masks,
+                color_context=color_context,
+                source_pixel_scale=small_scale,
+                apply_output_clamp=False,
+            )
+            bloom_map = build_bloom_map(pre_bloom, branch.bloom, lane)
+    result = apply_film_to_frame(result, stage_b if result == stage_a else stage_a, adjustments, lane, rows=rows, bloom_map=bloom_map)
     other = stage_b if result == stage_a else stage_a
     if linked:
         result = linked_sdr_to_frame(result, other, adjustments, rows=rows)
@@ -571,6 +597,7 @@ def render_in_strips(
     pre_hsl_output: np.ndarray | None = None,
     apply_delivery_grade_clamp: bool = True,
     geometry_fixed: bool = False,
+    bloom_map: np.ndarray | None = None,
 ) -> tuple[np.ndarray | DeliveryFrame, StripReport]:
     """Render the selected lane strip by strip and return the whole frame.
 
@@ -638,6 +665,43 @@ def render_in_strips(
     # own guide halo too, before snapping the band to the HSL grid.
     halo += scan_halo
 
+    from .bloom import (
+        BLOOM_SOURCE_LONG_EDGE, bloom_is_active, bloom_prefix_adjustments, build_bloom_map,
+    )
+    from .adjustments import _film_diagnostic_map_active
+    from .preview import downsample_image
+
+    strip_bloom_map = bloom_map
+    if strip_bloom_map is None and bloom_is_active(branch) and not _film_diagnostic_map_active(branch):
+        lane_bloom = PreviewKind.HDR if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr else PreviewKind.SDR
+        if geometry_fixed or geometry_resample_stage(geometry) is None:
+            small_source = downsample_image(image, BLOOM_SOURCE_LONG_EDGE)
+            small_ref = (
+                downsample_image(sdr_reference_image, BLOOM_SOURCE_LONG_EDGE)
+                if authored_reference and sdr_reference_image is not None else None
+            )
+        else:
+            from .finishing import apply_geometry
+            small_source = downsample_image(apply_geometry(image, geometry), BLOOM_SOURCE_LONG_EDGE)
+            small_ref = (
+                downsample_image(apply_geometry(sdr_reference_image, geometry), BLOOM_SOURCE_LONG_EDGE)
+                if authored_reference and sdr_reference_image is not None else None
+            )
+        small_h, small_w = small_source.shape[:2]
+        small_scale = min(1.0, (max(small_w, small_h) / max(1, max(output_width, output_height))) * source_pixel_scale)
+        pre_bloom = apply_fixed_source_adjustments(
+            small_source,
+            bloom_prefix_adjustments(adjustments, lane_bloom),
+            lane_bloom,
+            fixed_sdr_reference=small_ref,
+            include_grain=False,
+            include_output_highlight_compression=False,
+            color_context=color_context,
+            source_pixel_scale=small_scale,
+            apply_output_clamp=False,
+        )
+        strip_bloom_map = build_bloom_map(pre_bloom, branch.bloom, lane_bloom)
+
     def grade(top, bottom, *, clamp):
         from .hsl_sampling import observe_stage_input
 
@@ -654,6 +718,7 @@ def render_in_strips(
                 include_output_highlight_compression=False, apply_output_clamp=clamp,
                 frame_window=FrameWindow(left=0, top=first, width=output_width, height=output_height),
                 selection_origin=(0, first),
+                bloom_map=strip_bloom_map,
             )
         if delivery_frame_path is not None:
             from .export_timing import tick

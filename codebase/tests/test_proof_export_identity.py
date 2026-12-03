@@ -336,7 +336,7 @@ def test_film_density_grain_proof_is_export_byte_for_byte(backends, tmp_path, st
         look = branch.film_look
         look.film_stock = stock_id
         look.grain_amount = 65
-        look.lens_filter = "black_pro_mist"
+        branch.bloom.amount = 30
         look.halation_amount = 45
         look.film_resolution = 70
         look.look_strength = 60

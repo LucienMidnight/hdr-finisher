@@ -216,7 +216,7 @@ function arrangeLaneControlGroups(lane) {
   if (!panel) return;
   const groupOrder = [`${lane}-highlights`, `${lane}-tone`, `${lane}-equalizer`,
     "curves", `${lane}-color`, "hsl", "color-grading",
-    "black-and-white", "detail", "film-look", "vignette"];
+    "black-and-white", "detail", "film-look", "bloom", "vignette"];
   let index = 0;
   for (const groupName of groupOrder) {
     const group = document.querySelector(`.control-group[data-group="${groupName}"]`);

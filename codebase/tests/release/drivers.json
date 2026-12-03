@@ -3,7 +3,7 @@
   "areas": [
     "export-proof",
     "film",
-    "lens",
+    "bloom",
     "library",
     "masks",
     "detail",
@@ -58,7 +58,7 @@
       "areas": [
         "export-proof",
         "film",
-        "lens",
+        "bloom",
         "library",
         "masks",
         "detail",
@@ -134,7 +134,7 @@
       "areas": [
         "export-proof",
         "film",
-        "lens",
+        "bloom",
         "library",
         "masks",
         "detail",
@@ -185,9 +185,9 @@
       ]
     },
     {
-      "pattern": "^codebase/(frontend|backend/hdr_finisher)/[^/]*lens",
+      "pattern": "^codebase/(backend/hdr_finisher/bloom\\.py|frontend/[^/]*bloom)",
       "areas": [
-        "lens"
+        "bloom"
       ]
     },
     {
@@ -219,7 +219,7 @@
       "areas": [
         "export-proof",
         "film",
-        "lens",
+        "bloom",
         "library",
         "masks",
         "detail",
@@ -233,7 +233,7 @@
       "areas": [
         "export-proof",
         "film",
-        "lens",
+        "bloom",
         "library",
         "masks",
         "detail",
@@ -247,7 +247,7 @@
       "areas": [
         "export-proof",
         "film",
-        "lens",
+        "bloom",
         "library",
         "masks",
         "detail",
@@ -261,7 +261,7 @@
       "areas": [
         "export-proof",
         "film",
-        "lens",
+        "bloom",
         "library",
         "masks",
         "detail",
@@ -275,7 +275,7 @@
       "areas": [
         "export-proof",
         "film",
-        "lens",
+        "bloom",
         "library",
         "masks",
         "detail",
@@ -289,7 +289,7 @@
       "areas": [
         "export-proof",
         "film",
-        "lens",
+        "bloom",
         "library",
         "masks",
         "detail",
@@ -309,7 +309,7 @@
       "areas": [
         "export-proof",
         "film",
-        "lens",
+        "bloom",
         "library",
         "masks",
         "detail",
@@ -333,7 +333,7 @@
       "areas": [
         "export-proof",
         "film",
-        "lens",
+        "bloom",
         "library",
         "masks",
         "detail",
@@ -1902,7 +1902,7 @@
         "detail"
       ],
       "tier": "area",
-      "protects": "Exact half-float GPU pixels for split and uncropped Film at 74% and 100% on opposite physical frame edges, with Mist, Halation, Scatter, Structure, Scan sharpening, HSL Feather, Local Clarity and Local Texture.",
+      "protects": "Exact half-float GPU pixels for split and uncropped Film at 74% and 100% on opposite physical frame edges, with Halation, Scatter, Structure, Scan sharpening, HSL Feather, Local Clarity and Local Texture.",
       "launch": {
         "method": "electron"
       },
@@ -1949,7 +1949,7 @@
           "--all"
         ]
       },
-      "brief": "Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for combined Black Pro-Mist and Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.",
+      "brief": "Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.",
       "expectedMinutes": {
         "win": null,
         "mac": 8
@@ -2134,11 +2134,11 @@
       "areas": [
         "preview",
         "film",
-        "lens",
+        "bloom",
         "ui"
       ],
       "tier": "diagnostic",
-      "protects": "MacBook whole-wait Show selection, Film/lens input-to-present throughput and Exposure after Denoise; exact settlement after drags.",
+      "protects": "MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Exposure after Denoise; exact settlement after drags.",
       "launch": {
         "method": "electron",
         "args": [
@@ -2147,7 +2147,7 @@
         ],
         "requires": "Reusable output/test-photos/grade-24mp.tiff; --input accepts another source. Pair before/after on the same machine."
       },
-      "brief": "MacBook whole-wait Show selection, Film/lens input-to-present throughput and Exposure after Denoise; exact settlement after drags. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.",
+      "brief": "MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Exposure after Denoise; exact settlement after drags. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -3066,7 +3066,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Heavy grade (Clean Grain, Film, Mist, Grain, Detail) zooms, drags and pans on a real RAW. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.",
+      "brief": "Heavy grade (Clean Grain, Film, Grain, Detail) zooms, drags and pans on a real RAW. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -5126,16 +5126,18 @@
       }
     },
     {
-      "path": "tests/lens-filter-quick-parity.js",
+      "path": "tests/bloom-parity.js",
       "areas": [
-        "lens"
+        "bloom",
+        "film",
+        "export-proof"
       ],
       "tier": "area",
-      "protects": "Lens filters: the WebGPU preview matches the CPU export for each filter at its strongest glow, HDR and SDR.",
+      "protects": "One frame-relative map at Fit and native, byte-exact Direct/Tiled preview and Proof/export, finished GPU/CPU agreement and the existing HDR ceiling.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Lens filters: the WebGPU preview matches the CPU export for each filter at its strongest glow, HDR and SDR. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "On a synthetic odd-size frame, verify the Bloom controls, prefix and map reuse, exact Direct/Tiled pixels, CPU/GPU finished pixel agreement, exact Proof/export bytes, the HDR ceiling and the minimum Mac app footprint. Includes Halation and Vignette.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -5146,7 +5148,9 @@
         "Repository setup completed; Node/npm dependencies installed.",
         "Electron/Playwright and backend virtual environment with native tools from setup.",
         "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
-        "Shared GPU-run lock; real-app checks must not overlap."
+        "Shared GPU-run lock; real-app checks must not overlap.",
+        "WebGPU-capable GPU and native Ultra HDR encoder.",
+        "Synthetic odd-size TIFF generated by the driver."
       ],
       "platforms": {
         "os": [
@@ -5164,14 +5168,14 @@
       "path": "tests/helpers/film-parity-capture.cjs",
       "areas": [
         "film",
-        "lens"
+        "bloom"
       ],
       "tier": "full",
       "protects": "Request-owned readback of the actual Direct and Tiled WebGPU canvas submissions.",
       "launch": {
         "method": "helper",
         "via": [
-          "tests/lens-filter-tiled-parity.js",
+          "tests/bloom-parity.js",
           "tests/tiled-film-parity.js"
         ]
       },
@@ -5184,7 +5188,7 @@
       "deadlinePolicy": "Parent attempt deadline applies.",
       "requirements": [
         "Repository setup completed; Node/npm dependencies installed.",
-        "Parent driver(s): tests/lens-filter-tiled-parity.js, tests/tiled-film-parity.js."
+        "Parent driver(s): tests/bloom-parity.js, tests/tiled-film-parity.js."
       ],
       "platforms": {
         "os": [
@@ -5198,29 +5202,27 @@
       }
     },
     {
-      "path": "tests/lens-filter-parity.js",
+      "path": "tests/helpers/bloom-preview.cjs",
       "areas": [
-        "lens"
+        "bloom"
       ],
       "tier": "full",
-      "protects": "Film stock: the WebGPU preview matches the CPU export.",
+      "protects": "Bloom map reuse and exact native Direct/Tiled pixels.",
       "launch": {
-        "method": "electron"
+        "method": "helper",
+        "via": [
+          "tests/bloom-parity.js"
+        ]
       },
-      "brief": "Film stock: the WebGPU preview matches the CPU export. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Exercises Bloom’s controls and renderer in the existing Bloom parity app session. Not a standalone driver.",
       "expectedMinutes": {
         "win": null,
         "mac": null
       },
-      "deadlineMinutes": 15,
-      "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",
+      "deadlineMinutes": null,
+      "deadlinePolicy": "Parent attempt deadline applies.",
       "requirements": [
-        "Repository setup completed; Node/npm dependencies installed.",
-        "Electron/Playwright and backend virtual environment with native tools from setup.",
-        "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
-        "Shared GPU-run lock; real-app checks must not overlap.",
-        "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.",
-        "Python virtual environment and pinned backend dependencies."
+        "Parent driver: tests/bloom-parity.js."
       ],
       "platforms": {
         "os": [
@@ -5229,44 +5231,7 @@
           "linux"
         ],
         "notes": [
-          "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
-          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock."
-        ]
-      }
-    },
-    {
-      "path": "tests/lens-filter-tiled-parity.js",
-      "areas": [
-        "lens"
-      ],
-      "tier": "full",
-      "protects": "Physical lens filters: exact Direct/Tiled bytes at Fit and native, and exact Mist reuse and invalidation with Grade edits.",
-      "launch": {
-        "method": "electron"
-      },
-      "brief": "Compares the actual Direct and Tiled WebGPU submissions at Fit and native with one authored highlight peak per lane. Compares reused and fresh Mist byte for byte after Grade edits and checks that the cache is invalidated or released when expected.",
-      "expectedMinutes": {
-        "win": null,
-        "mac": 2
-      },
-      "deadlineMinutes": 15,
-      "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",
-      "requirements": [
-        "Repository setup completed; Node/npm dependencies installed.",
-        "Electron/Playwright and backend virtual environment with native tools from setup.",
-        "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
-        "Shared GPU-run lock; real-app checks must not overlap.",
-        "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal."
-      ],
-      "platforms": {
-        "os": [
-          "win",
-          "mac",
-          "linux"
-        ],
-        "notes": [
-          "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
-          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock."
+          "Runs under the parent's shared GPU lock."
         ]
       }
     },
@@ -10777,7 +10742,7 @@
       "path": "tests/performance/tier-film-consistency.js",
       "areas": [
         "film",
-        "lens"
+        "bloom"
       ],
       "tier": "area",
       "protects": "tier film consistency",
@@ -12249,7 +12214,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Compares the actual Direct and Tiled WebGPU submissions byte for byte, including Grain, Mist, Halation and Detail. Also checks that live and settled Grain match at the same scale.",
+      "brief": "Compares the actual Direct and Tiled WebGPU submissions byte for byte, including Grain, Halation and Detail. Also checks that live and settled Grain match at the same scale.",
       "expectedMinutes": {
         "win": null,
         "mac": 0.25
@@ -13961,7 +13926,7 @@
       "path": "tests/library-gpu-raw.js",
       "areas": [
         "library",
-        "lens"
+        "bloom"
       ],
       "tier": "area",
       "protects": "Camera RAW grid thumbnails developed on the GPU, including Lensfun correction, against Grade's CPU development; disposable photo copies only.",
@@ -15143,7 +15108,7 @@
       "path": "tests/raw-development-settings.js",
       "areas": [
         "detail",
-        "lens",
+        "bloom",
         "ui"
       ],
       "tier": "area",

@@ -6,14 +6,14 @@ function groupPresetPaths(groupId) {
   if (!["hdr", "sdr"].includes(lane)) return [];
   if (group === "denoise") return [`denoise.${lane}.controls`];
   if (group === "curves") return ["luma_curve", "red_curve", "green_curve", "blue_curve"].map((key) => `${lane}.${key}`);
-  if (["color-grading", "detail", "film-look", "vignette"].includes(group)) return [`${lane}.${group.replaceAll("-", "_")}`];
+  if (["color-grading", "detail", "film-look", "bloom", "vignette"].includes(group)) return [`${lane}.${group.replaceAll("-", "_")}`];
   return [];
 }
 
 function groupPresetContextForElement(groupElement) {
   const rawGroup = groupElement?.dataset.group || "";
   if (["geometry", "perspective", "local-adjustments"].includes(rawGroup)) return null;
-  const groupId = ["hsl", "curves", "color-grading", "detail", "black-and-white", "film-look", "vignette", "denoise"].includes(rawGroup)
+  const groupId = ["hsl", "curves", "color-grading", "detail", "black-and-white", "film-look", "bloom", "vignette", "denoise"].includes(rawGroup)
     ? `${state.currentView}-${rawGroup}`
     : rawGroup;
   const paths = groupPresetPaths(groupId);

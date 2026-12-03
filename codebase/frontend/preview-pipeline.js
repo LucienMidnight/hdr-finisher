@@ -11,7 +11,8 @@ function pacedPreviewInteraction(lane, reason) {
   const branch = state.adjustments?.[creativeLane];
   const film = branch?.film_look;
   if (film && branch.film_look_section_enabled !== false && (film.look_strength ?? 100) > 0
-    && (film.film_stock !== "none" || film.grain_amount > 0 || film.lens_filter !== "none")) return true;
+    && (film.film_stock !== "none" || film.grain_amount > 0)) return true;
+  if (branch?.bloom_section_enabled !== false && branch?.bloom?.amount > 0) return true;
   if (branch?.hsl_section_enabled !== false
     && branch?.hsl?.channels?.some(channel => HDRHSL.active(channel.recipe))) return true;
   return state.adjustments?.shared?.local_adjustments_enabled !== false

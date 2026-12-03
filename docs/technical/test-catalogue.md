@@ -11,10 +11,10 @@ The selection depends on changed areas since the last tag. Core is the smallest 
 | Selection | Drivers | Windows minutes + retry | Windows unknown | Mac minutes + retry | Mac unknown |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Core | 34 | 0.00 + 0.00 | 34 | 21.19 + 0.00 | 2 |
-| All areas | 126 | 17.30 + 0.00 | 124 | 66.55 + 0.77 | 3 |
-| export-proof | 54 | 13.74 + 0.00 | 53 | 36.52 + 0.00 | 2 |
-| film | 44 | 3.56 + 0.00 | 43 | 28.71 + 0.70 | 2 |
-| lens | 38 | 0.00 + 0.00 | 38 | 22.98 + 0.00 | 3 |
+| All areas | 126 | 17.30 + 0.00 | 124 | 66.10 + 0.77 | 4 |
+| export-proof | 55 | 13.74 + 0.00 | 54 | 36.52 + 0.00 | 3 |
+| film | 45 | 3.56 + 0.00 | 44 | 28.71 + 0.70 | 3 |
+| bloom | 38 | 0.00 + 0.00 | 38 | 22.52 + 0.00 | 4 |
 | library | 68 | 0.00 + 0.00 | 68 | 36.66 + 0.07 | 2 |
 | masks | 52 | 13.74 + 0.00 | 51 | 32.17 + 0.00 | 2 |
 | detail | 43 | 0.00 + 0.00 | 43 | 27.27 + 0.70 | 3 |
@@ -65,8 +65,8 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/export-patterns.test.js | live exported filename expands every token and sanitizes reserved characters | 2 | 0.0016 | unknown |  |
 | tests/film-character-data.test.js | bootstrap exactly matches source metadata and every default has confidence and source | 1 | 0.0027 | unknown |  |
 | tests/film-character.test.js | stock defaults update only inherited controls, including equal-value deliberate edits | 6 | 0.0036 | unknown |  |
-| tests/film-parity-limits.test.js | strict byte cases fail mean drift and keep the existing p99.9 gate | 6 | 1.0525 | unknown |  |
-| tests/film-presets.test.js | all approved Looks replace previous choices and survive sparse save/reopen and stock changes | 7 | 0.0164 | unknown |  |
+| tests/film-parity-limits.test.js | strict byte cases fail mean drift and keep the existing p99.9 gate | 5 | 1.0525 | unknown |  |
+| tests/film-presets.test.js | all approved Looks replace previous choices and survive sparse save/reopen and stock changes | 6 | 0.0164 | unknown |  |
 | tests/film-select-preview.test.js | arrows are temporary; a changed commit makes exactly one undo to the opening value | 8 | 0.0024 | unknown |  |
 | tests/fit-filtering-compare.test.js | Fit-filtering screenshot metrics, crop extraction and Lanczos resampling | 14 | unknown | 0.0032 |  |
 | tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.0938 | unknown |  |
@@ -89,7 +89,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 3 | 0.0093 | unknown |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 18 | 0.036 | unknown |  |
 | tests/grade-preview-settle.test.js | a zoomed tiled edit settles exactly once after edit sync and requests one scope | 14 | 2.0596 | unknown |  |
-| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 35 | 0.1095 | unknown |  |
+| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 27 | 0.1095 | unknown |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.0636 | unknown |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0106 | unknown |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 33 | 0.7219 | unknown |  |
@@ -106,7 +106,6 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/hsl-viewport.test.js | 2x selection requests the clipped viewport and places its cropped overlay in full-photo coordinates | 2 | 0.0547 | unknown |  |
 | tests/interpretation-ownership.test.js | late interpretation success cannot reinstall a replaced photo | 4 | 0.0061 | unknown |  |
 | tests/latest-work-queue.test.js | rapid submits collapse to one in-flight run plus the latest pending | 5 | 0.0022 | unknown |  |
-| tests/lens-filters.test.js | lens components agree with pinned upstream coefficients and preserve channel energy | 3 | 0.0032 | unknown |  |
 | tests/library-activity.test.js | remembered errors stay in Activity after workers finish; ignored errors stay quiet | 12 | 0.0231 | unknown |  |
 | tests/library-album-names.test.js | copy names are editable proposals, unique across album kinds and capitals | 1 | 0.0007 | unknown |  |
 | tests/library-build-previews.test.js | preview completion retains success when refreshing disk usage fails | 2 | 0.0036 | unknown |  |
@@ -202,7 +201,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/shortcut-labels.test.js | Mac explicit bindings use Apple modifier order and distinguish Control from Command | 5 | 0.0049 | unknown |  |
 | tests/source-interpretation.test.js | unresolved interpretation stays visible and export stays blocked until real resolution | 1 | 0.0032 | unknown |  |
 | tests/source-transport.test.js | Frame-aligned Grain calibration and exact fit reuse, reservations and scratch retirement, plus native transport | 63 | 1.238 | unknown |  |
-| tests/test_adjustments.py | Checks adjustments behavior and regression contracts. | 246 | 9.8053 | unknown |  |
+| tests/test_adjustments.py | Checks adjustments behavior and regression contracts. | 244 | 9.8053 | unknown |  |
 | tests/test_advanced_finishing.py | Checks advanced finishing behavior and regression contracts. | 25 | 0.5381 | unknown |  |
 | tests/test_ai_highlights_research.py | Checks ai highlights research behavior and regression contracts. | 15 | 0.6675 | unknown |  |
 | tests/test_api.py | Checks api behavior and regression contracts. | 70 | 17.1858 | unknown |  |
@@ -210,6 +209,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_avif_info.py | Checks avif info behavior and regression contracts. | 3 | 2.7838 | unknown | needs_native_helper; pytest.mark.skipif(resolve_binary("avifdec") is None, reason="avifdec is not available"); pytest.mark.skipif(resolve_binary("avifenc") is None or resolve_binary("avifdec") is None, reason="AVIF tools are not available") |
 | tests/test_batch_export.py | Result-based batch orchestration checks; tiny disposable sources only. | 32 | 140.0879 | unknown | needs_native_helper; Conditional skip: encoder.status.value != 'available'; Conditional skip: format in required and caps[required[format]].status.value != 'available'; pytest.mark.skipif(os.name != "posix", reason="POSIX exclusive publication"); pytest.skip(caps[required[format]].detail); pytest.skip(encoder.detail) |
 | tests/test_black_and_white.py | BW-01 Black & White: a per-rendition monochrome conversion with an | 19 | 0.095 | unknown |  |
+| tests/test_bloom.py | Bloom map determinism, frame-relative sampling, and CPU delivery identity. | 7 | unknown | unknown |  |
 | tests/test_bordermuse_geometry.py | Measured conformance vectors, plus exact-arithmetic boundary checks. | 5 | 0.0059 | unknown |  |
 | tests/test_camera_linear_raw_bridge.py | Checks camera linear raw bridge behavior and regression contracts. | 41 | 0.0736 | unknown |  |
 | tests/test_camera_linear_raw_corpus.py | Checks camera linear raw corpus behavior and regression contracts. | 1 | 0.0003 | unknown | needs_test_photos; windows_only; pytest.mark.skipif(     sys.platform != 'win32' or not CORPUS_ROOT,     reason="PC-only historical qualification: dropped 1.7 GB line-scan DNG and clipped Canon sample; set HDR_FINISHER_RAW_TEST_SUITE on PC", ) |
@@ -262,7 +262,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_exact_highlight_ceiling.py | The final ceiling is exact, including float32 matrix/unit roundoff. | 177 | 0.7999 | unknown |  |
 | tests/test_export_denoise_parity.py | Checks that CPU export uses the exact split Clean Grain reconstruction and retains delivery measurements and bytes. | 38 | 125.9985 | unknown | needs_native_helper; Conditional skip: exporters.resolve_binary(binary) is None; pytest.skip("The pre-file-delivery revision is unavailable"); pytest.skip(f"{binary} is unavailable") |
 | tests/test_export_lifecycle.py | Checks export lifecycle behavior and regression contracts. | 9 | 0.042 | unknown | windows_only; pytest.mark.skipif(exporters.os.name != "nt", reason="Windows exclusive rename"); pytest.mark.skipif(exporters.os.name != "posix", reason="POSIX exclusive copy fallback"); pytest.mark.skipif(exporters.os.name != "posix", reason="POSIX exclusive rename") |
-| tests/test_export_memory_exactness.py | Checks export memory exactness behavior and regression contracts. | 107 | 76.1988 | unknown | needs_native_helper; Conditional skip: capability is not None and capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip(capabilities[capability].detail) |
+| tests/test_export_memory_exactness.py | Checks export memory exactness behavior and regression contracts. | 106 | 76.1988 | unknown | needs_native_helper; Conditional skip: capability is not None and capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip(capabilities[capability].detail) |
 | tests/test_export_metadata.py | Metadata changes must leave delivery-owned bytes and privacy intact. | 10 | 9.7348 | unknown | needs_native_helper; pytest.skip("Run tools/fetch_exiftool.py to install the pinned metadata helper.") |
 | tests/test_export_parallel.py | Checks export parallel behavior and regression contracts. | 9 | 1.9033 | unknown |  |
 | tests/test_export_parity.py | Unit and end-to-end tests for the export/reference parity file-side check. | 21 | 4.8359 | unknown | needs_native_helper; Conditional skip: capability.status != CapabilityStatus.AVAILABLE; pytest.skip(capability.detail) |
@@ -324,7 +324,6 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_large_avif_import_performance.py | Checks large avif import performance behavior and regression contracts. | 1 | 0.0004 | unknown | needs_test_photos; pytest.mark.skipif(not LARGE_AVIF, reason="Set HDR_FINISHER_LARGE_AVIF to run the local 40+ MP AVIF gate.") |
 | tests/test_launcher.py | Checks launcher behavior and regression contracts. | 7 | 1.8823 | unknown |  |
 | tests/test_lens_correction.py | Checks lens correction behavior and regression contracts. | 39 | 16.0888 | unknown |  |
-| tests/test_lens_filter.py | Physical lens-filter results; no source-text contracts. | 24 | 0.5519 | unknown |  |
 | tests/test_library_album_commands.py | Album creation commands on disposable sources, each one undo step. | 4 | 3.8994 | unknown |  |
 | tests/test_library_cache.py | Behaviour checks for the shared Library cache and its JPEG transport. | 21 | 37.1472 | unknown |  |
 | tests/test_library_collections.py | Tag management, albums and the Library index, on temporary copies only. | 11 | 3.9018 | unknown |  |
@@ -441,7 +440,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_sdr_local_match.py | Checks sdr local match behavior and regression contracts. | 17 | 13.4718 | unknown |  |
 | tests/test_sdr_match_editable.py | Match commits one editable recipe, shared by persistence and rendering. | 3 | 15.193 | unknown |  |
 | tests/test_sdr_match_inputs.py | Match reuses fixed source and output-tail inputs without changing pixels. | 10 | 0.5631 | unknown |  |
-| tests/test_sdr_match_materialization.py | Checks sdr match materialization behavior and regression contracts. | 14 | 26.8237 | unknown |  |
+| tests/test_sdr_match_materialization.py | Checks sdr match materialization behavior and regression contracts. | 10 | 26.8237 | unknown |  |
 | tests/test_sdr_match_remote.py | GPU candidate bridge, CPU fallback, ordered parallel search and exact repeat reuse. | 9 | 14.0824 | unknown |  |
 | tests/test_sdr_match_state.py | Checks sdr match state behavior and regression contracts. | 15 | 0.5914 | unknown |  |
 | tests/test_signed_ahd.py | Checks signed ahd behavior and regression contracts. | 17 | 0.0237 | unknown |  |
@@ -657,6 +656,15 @@ Proof size: a reduced proof says it is reduced, and a full-size proof is. Runs a
 
 ### export-proof / area
 
+#### `tests/bloom-parity.js`
+
+On a synthetic odd-size frame, verify the Bloom controls, prefix and map reuse, exact Direct/Tiled pixels, CPU/GPU finished pixel agreement, exact Proof/export bytes, the HDR ceiling and the minimum Mac app footprint. Includes Halation and Vignette.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU and native Ultra HDR encoder. Synthetic odd-size TIFF generated by the driver.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
 #### `tests/color-desat-delivery.js`
 
 Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agreement and HDR ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
@@ -731,7 +739,7 @@ HSL real-device preview and retained lane mapping, stage picker, wheel, channel/
 
 #### `tests/hsl-selection-delivery.js`
 
-Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for combined Black Pro-Mist and Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
+Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
 
 - Expected minutes: Windows 13.739; Mac 7.494.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -906,6 +914,15 @@ GPU analysis overlays, Library review controls and file drops, Performance setti
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): .exr; drop.hdrfinisher; linear.exr; tests/fixtures/linear_unconfirmed.exr; tests/fixtures/sdr_gradient.png.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
+#### `tests/bloom-parity.js`
+
+On a synthetic odd-size frame, verify the Bloom controls, prefix and map reuse, exact Direct/Tiled pixels, CPU/GPU finished pixel agreement, exact Proof/export bytes, the HDR ceiling and the minimum Mac app footprint. Includes Halation and Vignette.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU and native Ultra HDR encoder. Synthetic odd-size TIFF generated by the driver.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
 #### `tests/film-stock-parity.js`
 
 Film stock: the WebGPU preview matches the CPU export. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
@@ -980,7 +997,7 @@ Linked SDR common HDR creatives and overlapping locals; finished float CPU/GPU a
 
 #### `tests/tiled-film-parity.js`
 
-Compares the actual Direct and Tiled WebGPU submissions byte for byte, including Grain, Mist, Halation and Detail. Also checks that live and settled Grain match at the same scale.
+Compares the actual Direct and Tiled WebGPU submissions byte for byte, including Grain, Halation and Detail. Also checks that live and settled Grain match at the same scale.
 
 - Expected minutes: Windows unknown; Mac 0.271.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -1031,7 +1048,7 @@ Reads the rendered WebGPU canvas for the specific parity probe before a later pr
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Parent driver(s): tests/lens-filter-tiled-parity.js, tests/tiled-film-parity.js.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Parent driver(s): tests/bloom-parity.js, tests/tiled-film-parity.js.
 - Platforms: win, mac, linux. Runs under the parent's shared GPU lock.
 
 #### `tests/performance/film-look-interaction.js`
@@ -1045,7 +1062,7 @@ film look interaction. Launches the native Electron shell with a disposable prof
 
 #### `tests/performance/grade-heavy-zoom.js`
 
-Heavy grade (Clean Grain, Film, Mist, Grain, Detail) zooms, drags and pans on a real RAW. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.
+Heavy grade (Clean Grain, Film, Grain, Detail) zooms, drags and pans on a real RAW. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -1083,7 +1100,7 @@ MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HS
 
 #### `tests/performance/grade-speed.js`
 
-MacBook whole-wait Show selection, Film/lens input-to-present throughput and Exposure after Denoise; exact settlement after drags. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
+MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Exposure after Denoise; exact settlement after drags. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -1153,15 +1170,15 @@ Opt-in frozen-backend equal-input Film colour, Match-body, character, saved-grad
 - Requirements: Repository setup completed; Node/npm dependencies installed. Python virtual environment and pinned backend dependencies. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): A7R00619.ARW; DSC00264.ARW; IMG_0790.CR2; IMG_3129.CR2; Projects/DSC00950.hdrfinisher. Pass --output and optionally --backend/--backend-revision; needs existing M1 reduced RAW inputs. Modes all, character, gpu-prepare and timing are explicit separate steps.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.
 
-### lens / area
+### bloom / area
 
-#### `tests/lens-filter-quick-parity.js`
+#### `tests/bloom-parity.js`
 
-Lens filters: the WebGPU preview matches the CPU export for each filter at its strongest glow, HDR and SDR. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+On a synthetic odd-size frame, verify the Bloom controls, prefix and map reuse, exact Direct/Tiled pixels, CPU/GPU finished pixel agreement, exact Proof/export bytes, the HDR ceiling and the minimum Mac app footprint. Includes Halation and Vignette.
 
-- Expected minutes: Windows unknown; Mac 0.454.
+- Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU and native Ultra HDR encoder. Synthetic odd-size TIFF generated by the driver.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/library-gpu-raw.js`
@@ -1191,7 +1208,16 @@ Fresh Clean Grain and Clarity defaults, grouped deferred RAW settings, one sourc
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Curated test input: HDR Test Images/IMG_7723.CR3 (original read-only).
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
-### lens / full
+### bloom / full
+
+#### `tests/helpers/bloom-preview.cjs`
+
+Exercises Bloom’s controls and renderer in the existing Bloom parity app session. Not a standalone driver.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
+- Requirements: Parent driver: tests/bloom-parity.js.
+- Platforms: win, mac, linux. Runs under the parent's shared GPU lock.
 
 #### `tests/helpers/film-parity-capture.cjs`
 
@@ -1199,32 +1225,14 @@ Reads the rendered WebGPU canvas for the specific parity probe before a later pr
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Parent driver(s): tests/lens-filter-tiled-parity.js, tests/tiled-film-parity.js.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Parent driver(s): tests/bloom-parity.js, tests/tiled-film-parity.js.
 - Platforms: win, mac, linux. Runs under the parent's shared GPU lock.
 
-#### `tests/lens-filter-parity.js`
-
-Film stock: the WebGPU preview matches the CPU export. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
-
-- Expected minutes: Windows unknown; Mac unknown.
-- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
-
-#### `tests/lens-filter-tiled-parity.js`
-
-Compares the actual Direct and Tiled WebGPU submissions at Fit and native with one authored highlight peak per lane. Compares reused and fresh Mist byte for byte after Grade edits and checks that the cache is invalidated or released when expected.
-
-- Expected minutes: Windows unknown; Mac 2.000.
-- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
-
-### lens / diagnostic
+### bloom / diagnostic
 
 #### `tests/performance/grade-speed.js`
 
-MacBook whole-wait Show selection, Film/lens input-to-present throughput and Exposure after Denoise; exact settlement after drags. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
+MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Exposure after Denoise; exact settlement after drags. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2305,7 +2313,7 @@ Actual HSL photo picking and wheel gestures, Local hue sampling/gizmo pixels, pe
 
 #### `tests/hsl-selection-delivery.js`
 
-Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for combined Black Pro-Mist and Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
+Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
 
 - Expected minutes: Windows 13.739; Mac 7.494.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3439,7 +3447,7 @@ HSL real-device preview and retained lane mapping, stage picker, wheel, channel/
 
 #### `tests/hsl-selection-delivery.js`
 
-Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for combined Black Pro-Mist and Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
+Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
 
 - Expected minutes: Windows 13.739; Mac 7.494.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3765,7 +3773,7 @@ Phase 1.5 -- Section 5.8 failure policy: a recoverable failure must not. Runs as
 
 #### `tests/performance/grade-heavy-zoom.js`
 
-Heavy grade (Clean Grain, Film, Mist, Grain, Detail) zooms, drags and pans on a real RAW. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.
+Heavy grade (Clean Grain, Film, Grain, Detail) zooms, drags and pans on a real RAW. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4172,7 +4180,7 @@ Matrix cadence and hitch aggregation, compact standalone heatmap and same-protoc
 
 #### `tests/performance/grade-speed.js`
 
-MacBook whole-wait Show selection, Film/lens input-to-present throughput and Exposure after Denoise; exact settlement after drags. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
+MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Exposure after Denoise; exact settlement after drags. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4916,7 +4924,7 @@ Actual GPU grading versus export, including signed near-black RAW pixels. Runs a
 
 #### `tests/performance/grade-heavy-zoom.js`
 
-Heavy grade (Clean Grain, Film, Mist, Grain, Detail) zooms, drags and pans on a real RAW. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.
+Heavy grade (Clean Grain, Film, Grain, Detail) zooms, drags and pans on a real RAW. A stale zoom, lone patch, blank frame or view that never settles fails. After a magnified Film edit, trusted wheel input must keep the current view until the complete picture can take over at Fit, with no late zoom or proxy-scale shift. Hit-test and use the picker at Fit and at regional zoom with Navigator visible, including Local ranges. The Mac app footprint must stay within 4.0 GB.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5053,7 +5061,7 @@ MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HS
 
 #### `tests/performance/grade-speed.js`
 
-MacBook whole-wait Show selection, Film/lens input-to-present throughput and Exposure after Denoise; exact settlement after drags. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
+MacBook whole-wait Show selection, Film/Bloom input-to-present throughput and Exposure after Denoise; exact settlement after drags. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

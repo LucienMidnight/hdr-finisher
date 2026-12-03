@@ -78,39 +78,6 @@ test('Global HSL and Local hue reuse only the same upstream picture', () => {
   keys().forEach((key, i) => assert.notEqual(key, original[i]));
 });
 
-test('lens glow identity follows its source and kernel and ignores downstream edits', () => {
-  const preview = new Preview(null);
-  const proxy = { identity: 'proxy-a', texture: {}, sourceEpoch: 1, width: 1200, height: 800 };
-  const recipe = { shared: { geometry: {} }, hdr: { exposure: 0 }, sdr: { exposure: 0, film_look: {} } };
-  const params = new Float32Array(HDRGpuParamLayout.count);
-  const key = () => preview.lensGlowCacheKey(proxy, 'sdr', recipe, [], params);
-  const original = key();
-  Object.assign(recipe.sdr.film_look, { lens_strength: 2, grain_amount: 45, halation_amount: 6, film_stock: 'kodak_portra_400' });
-  params[indices.LENS_SCATTER] = 0.6;
-  params[indices.HIGHLIGHT_ANCHOR] = 5;
-  assert.equal(key(), original);
-  for (const edit of [
-    () => { recipe.sdr.exposure = 1; },
-    () => { params[indices.LENS_SIZE] = 2; },
-    () => { params[indices.LENS_FILTER] = 3; },
-    () => { params[indices.FILM_GATE_HEIGHT_MM] = 7.41; },
-    () => { proxy.width = 900; },
-    () => { params[indices.SOURCE_PIXEL_SCALE] = 0.5; },
-    () => { recipe.shared.geometry.crop = { x: 0.1, y: 0.1, width: 0.8, height: 0.8 }; },
-    () => { proxy.region = { x: 128, y: 0, width: 500, height: 500 }; },
-    () => { proxy.sourceEpoch += 1; },
-    () => { proxy.texture = {}; },
-    () => { params[indices.TONE_PEAK] = 1; },
-    () => { params[indices.PROJECT_REFERENCE_WHITE_NITS] = 100; },
-    () => { recipe.sdr.linked_to_hdr = true; params[indices.LINKED_SDR] = 1; },
-  ]) {
-    const before = key();
-    edit();
-    assert.notEqual(key(), before);
-  }
-  assert.notEqual(preview.lensGlowCacheKey(proxy, 'hdr', recipe, [], params), key());
-});
-
 test('Clean Grain live controls use 60% only when no Amount is supplied', () => {
   const preview = new Preview(null);
   const selector = preview.denoiseSourceSelector = { selected: 'resolved', cache: {} };
@@ -124,12 +91,12 @@ test('Clean Grain live controls use 60% only when no Amount is supplied', () => 
   }
 });
 
-test('tiled Mist follows Denoise refresh, fit and the live reconstruction recipe', () => {
+test('the tiled grade input follows Denoise refresh, fit and the live reconstruction recipe', () => {
   const preview = new Preview(null);
   const controls = { amount: 0.75 };
   const selector = { cache: { identity: 'model-1', grain: { fitKey: 'fit-1' } } };
   const options = {};
-  const key = () => JSON.stringify(preview.lensGlowDenoiseKey(selector, controls, options));
+  const key = () => JSON.stringify(preview.denoiseInputKey(selector, controls, options));
   for (const edit of [() => { selector.cache.identity = 'model-2'; },
     () => { selector.cache.grain.fitKey = 'fit-2'; }, () => { controls.amount = 0.5; },
     () => { options.microQuick = true; }, () => { options.quickCpuGrain = true; }]) {
@@ -139,7 +106,7 @@ test('tiled Mist follows Denoise refresh, fit and the live reconstruction recipe
   }
 });
 
-test('Direct Mist follows an in-place CPU Grain settlement and its source epoch', async () => {
+test('the Direct grade input follows an in-place CPU Grain settlement and its source epoch', async () => {
   const preview = new Preview(null);
   const texture = {};
   const original = { width: 64, height: 64, sourceEpoch: 4 };
@@ -152,7 +119,7 @@ test('Direct Mist follows an in-place CPU Grain settlement and its source epoch'
   preview.encodeAdaptiveDenoise = () => { routes.push('wavelet'); return { dispatches: 1, tiles: 1 }; };
   preview.encodePreparedDenoise = () => { routes.push('prepared'); return { dispatches: 1, tiles: 1 }; };
   preview.device = { createCommandEncoder: () => ({ finish() {} }), queue: { submit() {}, async onSubmittedWorkDone() {} } };
-  const key = () => JSON.stringify(preview.lensGlowSourceKey(selector.resolved, false));
+  const key = () => JSON.stringify(preview.sourceTextureKey(selector.resolved));
   const resolve = quick => preview.resolveAdaptiveDenoise(selector, [0.75, 0.5, 0.75, 0.5], {},
     preview.denoiseSelectorGeneration, 0, null, null, null, original, () => true, null, quick);
   assert.equal(await resolve(true), true);
@@ -178,147 +145,11 @@ test('reduced Clean Grain blends use the cached base and strength, not temporary
   preview.device = { createCommandEncoder: () => ({ finish() {} }), queue: { submit() {} } };
   const first = preview.blendReducedCleanGrain(base, 0.5);
   const next = preview.blendReducedCleanGrain(base, 0.5);
-  const key = proxy => JSON.stringify(preview.lensGlowSourceKey(proxy, false));
+  const key = proxy => JSON.stringify(preview.sourceTextureKey(proxy));
   assert.notEqual(first.texture, next.texture);
   assert.equal(key(first), key(next));
   assert.notEqual(key(first), key(preview.blendReducedCleanGrain(base, 0.75)));
   assert.notEqual(key(first), key(preview.blendReducedCleanGrain({ ...base, texture: {} }, 0.5)));
-});
-
-test('tiled Mist can keep overlapping halo rectangles across same-epoch region uploads', () => {
-  const preview = new Preview(null);
-  const first = { texture: {}, identity: 'region-1', sourceIdentity: 'source', sessionId: 'session', lane: 'hdr',
-    width: 1200, height: 800, longEdge: 1200, geometrySignature: '{}', regionTransport: true, sourceEpoch: 0,
-    region: { x: 0, y: 0, width: 900, height: 800 } };
-  const next = { ...first, texture: {}, identity: 'region-2', region: { ...first.region, x: 300 } };
-  const params = new Float32Array(HDRGpuParamLayout.count);
-  const key = (proxy, reuse) => preview.lensGlowCacheKey(proxy, 'hdr', { hdr: {} }, [], params, null, reuse);
-  assert.equal(key(first, true), key(next, true));
-  assert.notEqual(key(first, false), key(next, false));
-  assert.notEqual(key(first, true), key({ ...next, sourceEpoch: 1 }, true));
-  assert.notEqual(key(first, true), key({ ...next, sourceIdentity: 'another-source' }, true));
-});
-
-test('tiled Mist waits for ready tiles, replaces changed masks and checks live GPU headroom', () => {
-  const preview = new Preview(null);
-  const pending = new Map();
-  const firstRect = { x: 0, y: 0, width: 64, height: 64 };
-  const secondRect = { ...firstRect, x: 64 };
-  const masks = [{ key: 'brush', texture: {} }];
-  const destroyed = [];
-  let otherBytes = 0;
-  preview.memoryBudgetBytes = () => 6000;
-  preview.resourceMemorySnapshot = () => ({ resident: { totalBytes: otherBytes
-    + [...preview.lensGlowTiles.values()].reduce((total, entry) => total + entry.byteSize, 0) } });
-  preview.device = { createTexture: () => { const texture = { destroy: () => destroyed.push(texture) }; return texture; } };
-  preview.setLensGlowTileFrameKey('frame');
-  const tile = (rect, currentMasks = masks, frame = 'frame') => preview.lensGlowTileFor(frame, rect, 4, currentMasks, pending);
-  const first = tile(firstRect);
-  assert.equal(first.ready, false);
-  assert.equal(tile(firstRect), null);
-  first.ready = true;
-  assert.equal(tile(firstRect), first);
-  otherBytes += 1500;
-  assert.equal(tile(secondRect), null);
-  otherBytes = 0;
-  assert.ok(tile(secondRect));
-  const replacement = tile(firstRect, [{ ...masks[0], texture: {} }]);
-  assert.notEqual(replacement, first);
-  assert.equal(replacement.ready, false);
-  assert.deepEqual(destroyed, [first.texture]);
-  preview.setLensGlowTileFrameKey(null);
-  assert.equal(preview.lensGlowTiles.size, 0);
-  assert.equal(destroyed.length, 3);
-  assert.equal(tile(firstRect), null);
-});
-
-test('a scissored Mist cache entry cannot answer a larger draw or exact peak job', () => {
-  const preview = new Preview(null);
-  const pending = new Map();
-  const rect = { x: 0, y: 0, width: 64, height: 64 };
-  preview.memoryBudgetBytes = () => 1e6;
-  preview.resourceMemorySnapshot = () => ({ resident: { totalBytes: 0 } });
-  preview.device = { createTexture: () => ({ destroy() {} }) };
-  preview.setLensGlowTileFrameKey('frame');
-  const tile = region => preview.lensGlowTileFor('frame', rect, 4, [], pending, region);
-  const smaller = tile({ x: 1, y: 2, width: 10, height: 8 });
-  smaller.ready = true;
-  assert.equal(tile({ x: 2, y: 3, width: 2, height: 2 }), smaller);
-  const full = tile();
-  assert.notEqual(full, smaller);
-  assert.equal(full.ready, false);
-  full.ready = true;
-  assert.equal(tile({ x: 2, y: 3, width: 2, height: 2 }), full);
-});
-
-test('lens cache skips only the summed glow and keeps the same Film finish', () => {
-  const preview = new Preview(null);
-  const texture = name => ({ name, createView: () => name });
-  const allocations = [];
-  preview.device = {
-    createTexture(descriptor) {
-      allocations.push(descriptor);
-      return texture('weights');
-    },
-    createBindGroup: ({ entries }) => entries[0].resource,
-  };
-  const graph = Object.fromEntries(['film', 'finish', 'spatialA', 'spatialB', 'lensGlow']
-    .map(name => [name + 'Texture', texture(name)]));
-  graph.spatialGrid = 4;
-  const passes = [];
-  let copies = 0;
-  const encoder = { beginRenderPass: () => ({ setViewport() {}, setScissorRect() {},
-    setPipeline: pipeline => passes.push(pipeline), setBindGroup() {}, draw() {}, end() {} }),
-    copyTextureToTexture: () => { copies++; } };
-  const pipelines = Object.fromEntries(['response', 'lensWeights', 'lensExtract', 'lensHorizontal', 'lensVertical', 'lens',
-    'scatter', 'finish', 'scan', 'structure', 'extract', 'blurHorizontal', 'blurVertical']
-    .map(name => [name, name]));
-  const params = new Float32Array(HDRGpuParamLayout.count);
-  for (const field of ['FILM_RESPONSE_ENABLED', 'FILM_LOOK_STRENGTH', 'LENS_FILTER', 'LENS_SCATTER', 'FILM_RESOLUTION', 'HALATION_ENABLED']) params[indices[field]] = 1;
-  const render = () => preview.encodeFilmChain(encoder, pipelines, graph, 'original', () => ({}),
-    params, 1200, 800, { lensGlowKey: 'same' });
-  assert.equal(render(), true);
-  assert.equal(allocations.length, 1);
-  assert.equal(allocations[0].format, 'r32float');
-  assert.deepEqual(passes.slice(0, 2), ['lensWeights', 'lensExtract']);
-  assert.equal(passes.filter(pass => pass === 'lensVertical').length, 8,
-    'a cache miss runs one vertical pass for each of the eight fitted Mist lobes');
-  assert.ok(passes.includes('finish'));
-  assert.equal(copies, 1);
-  graph.lensGlowKey = 'same';
-  passes.length = 0;
-  assert.equal(render(), true);
-  assert.ok(!passes.includes('lensWeights'));
-  assert.ok(!passes.includes('lensVertical'));
-  assert.ok(passes.includes('blurVertical'));
-  assert.ok(passes.includes('finish'));
-  assert.equal(copies, 1);
-  preview.encodeFilmChain(encoder, pipelines, graph, 'original', () => ({}), params, 1200, 800);
-  assert.equal(graph.lensGlowKey, 'same');
-  assert.equal(copies, 1);
-  graph.lensGlowKey = null;
-  passes.length = 0;
-  const lensWeightEncoders = new WeakSet();
-  const tiled = commands => preview.encodeFilmChain(commands, pipelines, graph, 'original', () => ({}),
-    params, 1200, 800, { lensWeightEncoders });
-  tiled(encoder);
-  tiled(encoder);
-  tiled({ ...encoder });
-  assert.equal(passes.filter(pass => pass === 'lensWeights').length, 2,
-    'the first tile writes weights in each command buffer before any dependent blur');
-  assert.equal(passes.filter(pass => pass === 'lensVertical').length, 24,
-    'every tile still runs all eight blur lobes');
-  params[indices.LENS_SCATTER] = 0;
-  assert.equal(render(), false);
-});
-
-test('lens glow is charged to existing resident GPU admission', () => {
-  const options = { spatialActive: true, denoiseLevels: 0 };
-  const baseline = Preview.directPreviewMemoryModel(1200, 800, options);
-  const cached = Preview.directPreviewMemoryModel(1200, 800, { ...options, lensGlowCache: true });
-  assert.equal(cached.plannedBytes - baseline.plannedBytes, baseline.categories.spatialBytes / 2);
-  const plan = Preview.buildRenderPlan({ width: 1200, height: 800, ...options, lensGlowCache: true });
-  assert.equal(plan.entries.find(entry => entry.id === 'lens-glow').bytes, cached.categories.lensGlowBytes);
 });
 
 test('film detail dispatches over the whole partial tile without a frame scratch texture', () => {
@@ -342,7 +173,7 @@ test('film detail dispatches over the whole partial tile without a frame scratch
   const pipelines = Object.fromEntries(['scatter','structure'].map(name => [name, {
     name, getBindGroupLayout: () => name,
   }]));
-  Object.assign(pipelines, { response: 'response', lens: 'lens', finish: 'finish', scan: 'scan' });
+  Object.assign(pipelines, { response: 'response', finish: 'finish', scan: 'scan' });
   const graph = { filmTexture: { createView: () => 'film' }, finishTexture: { createView: () => 'finish' } };
   const params = new Float32Array(HDRGpuParamLayout.count);
   const parameterBinding = { buffer: 'tile parameters', offset: 256, size: params.byteLength };
@@ -360,12 +191,11 @@ test('film detail dispatches over the whole partial tile without a frame scratch
   set('STRUCTURE_SOFTNESS', 0.8);
   set('STRUCTURE_MICROCONTRAST', -0.5);
   render();
-  assert.deepEqual(order, ['lens', 'scatter', 'finish', 'scan', 'structure']);
-  assert.equal(inputs.get('lens'), 'original', 'Lens reads the already stored input without copying it');
+  assert.deepEqual(order, ['scatter', 'finish', 'scan', 'structure']);
   assert.deepEqual(encoded.map(({name}) => name), ['scatter', 'structure']);
   const block = context.window.HDRWebGPUShaders.FILM_DETAIL_BLOCK;
   assert.deepEqual(encoded.map(({name,width,height,entries}) => [name,width,height,entries[0],entries[8]]), [
-    ['scatter', Math.ceil(257/block.width), Math.ceil(129/block.height), 'finish', 'film'],
+    ['scatter', Math.ceil(257/block.width), Math.ceil(129/block.height), 'original', 'film'],
     ['structure', Math.ceil(257/block.width), Math.ceil(129/block.height), 'film', 'finish'],
   ]);
   assert.ok(encoded.every(({entries}) => entries[1] === parameterBinding));
@@ -438,42 +268,12 @@ function tiledFixture(width = 64) {
       return graph;
     }, ensureScopePeakTarget: () => null, bindGraphResources: noop,
     configureSurface: noop, loadSceneMaskRegion: async () => null, markResidentMaskFrame: noop,
-    scheduleTileCacheTrim: noop, recordSubmission: noop, recordFrameMasks: noop,
-    encodeFilmChain: (_encoder, _pipelines, _graph, _source, _bind, _params, _width, _height, { lensGlowTile }) => used.push(lensGlowTile),
+    scheduleTileCacheTrim: noop, recordSubmission: noop, recordFrameMasks: noop, encodeFilmChain: noop,
   });
   const params = new Float32Array(HDRGpuParamLayout.count);
   const proxy = { identity: 'photo', ...region, texture: texture(), pixelFormat: 'rgba16float' };
   return { preview, detail, context, Scheduler, proxy, params, used };
 }
-
-test('the bounded zoom canvas reuses Mist tiles and invalidates them on a changed input', async () => {
-  const { preview, detail, context, Scheduler, proxy, params, used } = tiledFixture();
-  for (const field of ['FILM_RESPONSE_ENABLED', 'FILM_LOOK_STRENGTH', 'LENS_FILTER', 'LENS_SCATTER']) params[indices[field]] = 1;
-  const render = async (exposure, { measureOnly = false, comparison = false } = {}) => {
-    const result = await preview.encodeTiledGeneration(comparison ? {} : detail, context, proxy, { format: 'rgba16float' }, {}, params, {
-      Scheduler, measureOnly, tileSize: 64, boundedPresentation: !measureOnly && !comparison, lensGlowRecipe: { hdr: { exposure } },
-    });
-    assert.equal(result.rendered, true);
-  };
-  await render(0);
-  await render(0);
-  assert.ok(used[0]?.ready, 'the finished tile is retained on the detail canvas');
-  assert.equal(used[1], used[0]);
-  await render(1, { measureOnly: true });
-  assert.equal(used[2], null);
-  assert.equal(preview.lensGlowTiles.size, 1);
-  await render(1);
-  assert.ok(used[3]?.ready);
-  assert.notEqual(used[3], used[0]);
-
-  const viewerGlow = preview.presentedLensGlowTileFrameKey;
-  assert.ok(viewerGlow);
-  preview.retainPresentedTiles(['visible-mask'], ['visible-denoise'], viewerGlow);
-  await render(1, { comparison: true });
-  assert.deepEqual([...preview.presentedMaskKeys], ['visible-mask']);
-  assert.deepEqual([...preview.presentedDenoiseTileKeys], ['visible-denoise']);
-  assert.equal(preview.presentedLensGlowTileFrameKey, viewerGlow);
-});
 
 test('a Clarity ROI covers downstream readers and pads the base chunks for B&W', () => {
   const preview = new Preview(null);
@@ -847,17 +647,15 @@ test('only a Direct viewer presentation releases the previous tiled pins', async
   const comparison = { getContext: canvas.getContext };
   const present = (options, target = canvas) => preview.renderToFrame(target, 'photo', 'hdr', { hdr: {}, sdr: {}, shared: {} },
     () => [], 64, [], 1, null, 203, null, options);
-  preview.retainPresentedTiles(['visible-mask'], ['visible-denoise'], 'visible-glow');
+  preview.retainPresentedTiles(['visible-mask'], ['visible-denoise']);
   assert.equal((await present({ measureOnly: true })).execution, 'direct');
   assert.equal((await present({ underlayerOnly: true })).execution, 'direct');
   assert.equal((await present({}, comparison)).execution, 'direct');
   assert.deepEqual([...preview.presentedMaskKeys], ['visible-mask']);
   assert.deepEqual([...preview.presentedDenoiseTileKeys], ['visible-denoise']);
-  assert.equal(preview.presentedLensGlowTileFrameKey, 'visible-glow');
   assert.equal((await present({})).execution, 'direct');
   assert.equal(preview.presentedMaskKeys.size, 0);
   assert.equal(preview.presentedDenoiseTileKeys.size, 0);
-  assert.equal(preview.presentedLensGlowTileFrameKey, null);
 });
 
 function stockFixture() {
@@ -1078,35 +876,6 @@ test('gesture diagnostics count each resolve once and evaluate each zoom key onc
   zoom = events.shift().fields;
   assert.equal(zoom.sharp_ms, 250);
   assert.equal(zoom.stale_frames, 0);
-});
-
-
-test('a cancelled Mist generation evicts its incomplete tile and the next draw caches it', async () => {
-  const { preview, detail, context, Scheduler, proxy, params, used } = tiledFixture();
-  for (const field of ['FILM_RESPONSE_ENABLED', 'FILM_LOOK_STRENGTH', 'LENS_FILTER', 'LENS_SCATTER']) params[indices[field]] = 1;
-  let current = true, cancel = true, destroys = 0;
-  const createTexture = preview.device.createTexture;
-  preview.device.createTexture = desc => desc?.label === 'lens-glow-tile'
-    ? { ...createTexture(), destroy() { destroys++; } } : createTexture();
-  const encode = preview.encodeFilmChain;
-  preview.encodeFilmChain = (...args) => {
-    encode(...args);
-    if (cancel && used.at(-1)) current = false;
-  };
-  const render = () => preview.encodeTiledGeneration(detail, context, proxy, { format: 'rgba16float' }, {}, params, {
-    Scheduler, tileSize: 64, boundedPresentation: true, lensGlowRecipe: { hdr: {} }, isCurrent: () => current,
-  });
-  assert.equal((await render()).rendered, false);
-  assert.equal(used[0]?.ready, false);
-  assert.equal(preview.lensGlowTiles.size, 0);
-  assert.equal(destroys, 1);
-  current = true;
-  cancel = false;
-  assert.equal((await render()).rendered, true);
-  assert.ok(used[1]?.ready);
-  assert.notEqual(used[1], used[0]);
-  assert.equal((await render()).rendered, true);
-  assert.equal(used[2], used[1]);
 });
 
 

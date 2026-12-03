@@ -243,7 +243,7 @@ function initializePreviewScheduler() {
     highQuality: () => previewNeedsRefinement(),
     onInteractionStart: control => {
       cancelGeometryUnderlayer();
-      state.lateGradeDrag = /^(?:(?:current|hdr|sdr)\.)?(?:film_look\.|vignette\.|output_exposure$)/.test(control || "");
+      state.lateGradeDrag = /^(?:(?:current|hdr|sdr)\.)?(?:film_look\.|bloom\.|vignette\.|output_exposure$)/.test(control || "");
       window.HDRGradeGesture?.beginSlider(control);
     },
     onInteractionEnd: outcome => {
@@ -1083,6 +1083,7 @@ function bindEvents() {
   });
   els.colorGradingReset?.addEventListener("click", () => resetLaneObject("color_grading", defaultColorGrading()));
   els.colorGradingMatchHdr?.addEventListener("click", () => matchLaneObject("color_grading"));
+  els.bloomReset?.addEventListener("click", () => resetLaneObject("bloom", defaultBloom()));
   els.vignetteReset?.addEventListener("click", () => resetLaneObject("vignette", defaultVignette()));
   els.vignetteMatchHdr?.addEventListener("click", () => matchLaneObject("vignette"));
   bindColorWheels();

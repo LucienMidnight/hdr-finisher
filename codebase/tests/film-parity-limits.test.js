@@ -4,9 +4,9 @@ const { assessParity, limitsFor } = require('./helpers/film-parity-limits.cjs');
 const { createColourComparator } = require('./helpers/parity-colour.cjs');
 
 test('strict byte cases fail mean drift and keep the existing p99.9 gate', () => {
-  const result = assessParity({ context: '1520px hdr glimmerglass', mean: .101, p999: 1 });
+  const result = assessParity({ context: '1520px hdr stock', mean: .101, p999: 1 });
   assert.equal(result.passed, false);
-  assert.match(result.message, /1520px hdr glimmerglass out of sync: added byte mean/);
+  assert.match(result.message, /1520px hdr stock out of sync: added byte mean/);
   assert.match(result.message, /exceeds 0.1 by/);
   assert.equal(assessParity({ mean: .1, p999: 2 }).passed, true);
   assert.equal(assessParity({ mean: .01, p999: 3 }).passed, false);
@@ -33,7 +33,7 @@ test('perceptual gates fail either metric independently, even if strict bytes pa
 });
 
 test('a new case, real-file diagnostic and extreme HDR cannot inherit an exception', () => {
-  assert.equal(limitsFor('lens', 1520, 'hdr', 'new filter'), null);
+  assert.equal(limitsFor('bloom', 1520, 'hdr', 'new case'), null);
   assert.equal(limitsFor('film', 1200, 'hdr', 'Velvia physical chain'), null);
   assert.equal(limitsFor('film', 1200, 'sdr', 'Velvia no grain'), null);
   assert.equal(limitsFor('film', 1200, 'sdr', 'Velvia physical chain', { extremeHdr: true }), null);
@@ -57,35 +57,9 @@ test('finished RGBA comparator measures full colour and rejects incomplete cover
   } finally { comparator.close(); }
 });
 
-test('only the 60 measured lens cases receive perceptual limits', () => {
-  const { LENS_PERCEPTUAL_CASES, LENS_PERCEPTUAL_LIMITS } = require('./helpers/film-parity-limits.cjs');
-  const strictHighStrength = new Set([
-    '1520/hdr/glimmerglass 2 0.25 35mm',
-    '1520/hdr/glimmerglass 2 0.25 super8',
-    '1520/hdr/cinebloom 2 0.25 35mm',
-    '2400/hdr/glimmerglass 2 0.25 super8',
-  ]);
-  const measured = [];
-  for (const edge of [1520, 2400]) for (const lane of ['hdr', 'sdr'])
-    for (const family of ['glimmerglass', 'black_pro_mist', 'pro_mist', 'cinebloom'])
-      for (const strength of [.125, 2]) for (const size of [.25, 4]) for (const format of ['35mm', 'super8']) {
-        const label = `${family} ${strength} ${size} ${format}`;
-        const key = `${edge}/${lane}/${label}`;
-        const expected = strength === 2 && !strictHighStrength.has(key);
-        assert.equal(limitsFor('lens', edge, lane, label), expected ? LENS_PERCEPTUAL_LIMITS[lane] : null, key);
-        if (expected) measured.push(key);
-      }
-  assert.equal(measured.length, 60);
-  assert.deepEqual([...LENS_PERCEPTUAL_CASES].sort(), measured.sort());
-  assert.equal(limitsFor('lens', 1200, 'sdr', 'pro_mist 2 4 35mm'), null);
-  assert.equal(limitsFor('lens', 1520, 'sdr', 'pro_mist 2 4 35mm', { extremeHdr: true }), null);
-  assert.equal(limitsFor('lens', 1520, 'sdr', 'pro_mist 2 4 35mm', { inputPath: 'photo.tiff' }), null);
-});
-
 test('Steve 2026-11-14 drift caps and the original byte gates are pinned', () => {
-  const { STRICT_BYTE_LIMITS, LENS_PERCEPTUAL_LIMITS, VELVIA_SDR_PERCEPTUAL_LIMITS } = require('./helpers/film-parity-limits.cjs');
+  const { STRICT_BYTE_LIMITS, VELVIA_SDR_PERCEPTUAL_LIMITS } = require('./helpers/film-parity-limits.cjs');
   assert.deepEqual(STRICT_BYTE_LIMITS, { mean: .1, p999: 2 });
-  assert.deepEqual(LENS_PERCEPTUAL_LIMITS, { hdr: { mean: .161, p999: 1.155 }, sdr: { mean: .248, p999: 1.202 } });
   assert.deepEqual(VELVIA_SDR_PERCEPTUAL_LIMITS, { sdr: { mean: .125, p999: 1.065 } });
   assert.equal(limitsFor('film', 1200, 'sdr', 'Velvia physical chain'), VELVIA_SDR_PERCEPTUAL_LIMITS.sdr);
 });

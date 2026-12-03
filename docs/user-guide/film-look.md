@@ -8,7 +8,7 @@ You do not need to know film to use it. Pick a Look or a stock, set **Look Stren
 
 The panel follows the path light takes through real film. Your picture is treated as the scene in front of the camera. It passes through five stages, in this order:
 
-1. **Camera:** the film size, exposure and any lens filter.
+1. **Camera:** the film size and exposure.
 2. **Negative:** the stock's colour and tone, halation, film resolution and grain.
 3. **Development:** push or pull processing.
 4. **Print:** the paper and the enlarger.
@@ -89,19 +89,12 @@ Fit view approximates the grain you will see at full size. Check at 100% before 
 
 Grain and halation values come from film data sheets where the manufacturer publishes them. Where the manufacturer publishes no data, values are estimates. The stock card marks these with "estimate". Treat them as a good starting point and judge by eye.
 
-## Add a lens filter
+## Add a highlight glow
 
-Lens filters are in the **Camera** stage. They spread light before it reaches the film, the way a filter on the front of a lens does. They move light around rather than adding it.
-
-Choose a **Lens Filter**:
-
-- **None** turns the filter off.
-- **Black Pro-Mist** is a light, gentle diffusion.
-- **Pro-Mist** is a softer glow.
-- **Glimmerglass** gives sparkle around highlights.
-- **CineBloom** gives a heavy bloom.
-
-**Strength** picks the grade of the filter, like the numbered filters sold for lenses. **Size** scales the glow. 1.00x is normal. Large glows on small film formats can look tighter than a real filter, because the widest edges are shortened.
+Use the separate **Bloom** panel below Film Look to spread light from bright
+parts of the edited photo. Bloom is applied after the Film Look, before
+Vignette, and works with or without a film stock. It is independent of
+Halation, which simulates light reflected inside the film.
 
 ## Stock-owned values and reset dots
 
@@ -133,7 +126,7 @@ Built-in Looks are listed under **Built-in**:
 
 Applying a Look replaces your current Film Look. Treat it as a starting point and change anything afterward.
 
-Stage presets are the shortcut buttons inside **Camera**, **Print**, **Development** and **Scan**. They change only that stage, so you can mix a lens filter from one idea with a print from another.
+Stage presets are the shortcut buttons inside **Camera**, **Print**, **Development** and **Scan**. They change only that stage, so you can mix a film format from one idea with a print from another.
 
 ## Save and reuse a look
 

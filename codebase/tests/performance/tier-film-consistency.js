@@ -33,8 +33,8 @@ function argument(name, fallback = null) {
 
   const configure = (scenario) => page.evaluate((selected) => {
     const look = state.adjustments.hdr.film_look;
-    const lens = selected !== "neutral" && selected !== "halation";
     const halation = selected === "halation" || selected === "combined";
+    state.adjustments.hdr.bloom = { amount: selected === "combined" ? 35 : 0, threshold: 50, radius: 60 };
     Object.assign(look, {
       look_strength: 100,
       grain_enabled: false,
@@ -43,9 +43,6 @@ function argument(name, fallback = null) {
       halation_amount: halation ? 70 : 0,
       halation_radius: 1.2,
       film_stock: "none",
-      lens_filter: lens ? (selected === "pro_mist" ? "pro_mist" : "black_pro_mist") : "none",
-      lens_strength: 0.5,
-      lens_size: 3,
     });
   }, scenario);
 
@@ -96,7 +93,7 @@ function argument(name, fallback = null) {
     const neutral4k = await captureTier("4096");
     const neutralFull = await captureTier("full");
     const scenarios = {};
-    for (const scenario of ["black_pro_mist", "pro_mist", "halation", "combined"]) {
+    for (const scenario of ["halation", "combined"]) {
       await configure(scenario);
       scenarios[scenario] = {
         tier4k: await captureTier("4096"),
@@ -181,30 +178,6 @@ function argument(name, fallback = null) {
 
     console.log(JSON.stringify(metrics, null, 2));
     if (metrics.error) throw new Error(metrics.error);
-    // Compare the lens families with the 1.25x guard, measured relative to
-    // each filter's own glow strength (Steve, November 8, 2026): Pro-Mist glows
-    // more than Black Pro-Mist, so its raw tier difference is larger even when
-    // it differs less across tiers in proportion. Glow strength is the mean
-    // effect over both tiers. Do not relax the 1.25 limit.
-    const relativeToGlow = (scenario) => {
-      const glow = (scenario.meanEffect4k + scenario.meanEffectFull) / 2;
-      if (!(glow > 0)) throw new Error(`Lens filter produced no glow: ${JSON.stringify(scenario)}`);
-      return {
-        glowStrength: glow,
-        meanRelative: scenario.meanContributionDisagreement / glow,
-        peakRelative: scenario.peakContributionDisagreement / glow,
-      };
-    };
-    const blackRelative = relativeToGlow(metrics.black_pro_mist);
-    const proRelative = relativeToGlow(metrics.pro_mist);
-    console.log(JSON.stringify({ relativeToGlow: { blackProMist: blackRelative, proMist: proRelative } }));
-    if (proRelative.meanRelative > blackRelative.meanRelative * 1.25
-      || proRelative.peakRelative > blackRelative.peakRelative * 1.25) {
-      throw new Error(
-        "Pro-Mist adds a tier-sensitive hard-edge echo relative to Black Pro-Mist (relative to glow strength): "
-        + JSON.stringify({ blackProMist: { ...metrics.black_pro_mist, ...blackRelative }, proMist: { ...metrics.pro_mist, ...proRelative } }),
-      );
-    }
     if (errors.length) throw new Error(`Browser errors: ${errors.join(" | ")}`);
   } finally {
     await browser.close();

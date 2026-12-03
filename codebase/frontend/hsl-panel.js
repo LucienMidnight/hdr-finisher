@@ -151,7 +151,7 @@ function hslAddCustom(ui){
 // Match the CPU stage tap: these modules are read only after Global HSL.
 const hslDownstreamKeys = new Set(['hsl','hsl_section_enabled','curves_section_enabled',
   'luma_curve','red_curve','green_curve','blue_curve','detail','detail_section_enabled',
-  'film_look','film_look_section_enabled','vignette','vignette_section_enabled',
+  'film_look','film_look_section_enabled','bloom','bloom_section_enabled','vignette','vignette_section_enabled',
   'color_grading','color_grading_section_enabled','output_exposure']);
 
 function hslGlobalDenoiseControls(lane) {

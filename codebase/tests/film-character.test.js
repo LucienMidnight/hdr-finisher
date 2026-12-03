@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const C = require('../frontend/film-character.js');
 const data = require('../frontend/film-character-data.js');
-function film() { return {...data.stocks.none.defaults, film_stock:'none', stock_overrides:[], grain_film_format:'16mm', push_pull:0, lens_filter:'cinebloom', look_strength:60, stock_exposure:1}; }
+function film() { return {...data.stocks.none.defaults, film_stock:'none', stock_overrides:[], grain_film_format:'16mm', push_pull:0, look_strength:60, stock_exposure:1}; }
 test('stock defaults update only inherited controls, including equal-value deliberate edits', () => {
  const f=film(); C.select(f,'kodak_portra_400');
  assert.equal(f.grain_amount,data.portra_400_anchor_amount);
@@ -13,7 +13,7 @@ test('stock defaults update only inherited controls, including equal-value delib
  const amount=f.grain_amount; C.select(f,'kodak_vision3_500t');
  assert.equal(f.grain_amount,amount); assert.equal(f.print_paper,'kodak_2383');
  assert.equal(f.grain_size,data.stocks.kodak_vision3_500t.defaults.grain_size);
- for (const [k,v] of Object.entries({grain_film_format:'16mm',push_pull:0,lens_filter:'cinebloom',look_strength:60,stock_exposure:1})) assert.equal(f[k],v);
+ for (const [k,v] of Object.entries({grain_film_format:'16mm',push_pull:0,look_strength:60,stock_exposure:1})) assert.equal(f[k],v);
  C.reset(f,'grain_amount'); assert.equal(f.grain_amount,data.stocks.kodak_vision3_500t.defaults.grain_amount);
  C.select(f,'kodak_gold_200'); assert.equal(f.grain_amount,data.stocks.kodak_gold_200.defaults.grain_amount);
 });

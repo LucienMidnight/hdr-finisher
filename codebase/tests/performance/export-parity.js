@@ -45,8 +45,6 @@ const TRACKED_DEFAULTS = {
   grain_amount: 0,
   grain_size: 50,
   halation_amount: 0,
-  lens_size: 1,
-  lens_strength: 0.5,
   texture_amount: 0,
   clarity_amount: 0,
   sharpen_amount: 0,
@@ -80,9 +78,6 @@ const SCENARIOS = [
     band: "halation",
     settings: [
       ["current.film_look.halation_amount", 35],
-      ["current.film_look.lens_filter", "black_pro_mist"],
-      ["current.film_look.lens_strength", 0.5],
-      ["current.film_look.lens_size", 1],
     ],
   },
   { id: "fine-detail", band: "fine", settings: [] },

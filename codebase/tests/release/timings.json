@@ -763,22 +763,6 @@
         "lastSampleKey": "2026-11-27T19:18:12.965Z|tests__jxl-source-colour.js.2.1795807089681.log"
       }
     },
-    "tests/lens-filter-quick-parity.js": {
-      "mac": {
-        "medianSeconds": 27.258,
-        "lastSeconds": 24.383,
-        "sampleCount": 2,
-        "sampleSeconds": [
-          30.133,
-          24.383
-        ],
-        "revision": "ba6438cc9211423b965cdd843872226fb2355331",
-        "date": "2026-11-29",
-        "exitCode": 0,
-        "source": "complete successful release-driver attempts",
-        "lastSampleKey": "2026-11-29T01:33:24.526Z|tests__lens-filter-quick-parity.js.1.1795915980143.log"
-      }
-    },
     "tests/library-background-activity.js": {
       "mac": {
         "medianSeconds": 7.777,

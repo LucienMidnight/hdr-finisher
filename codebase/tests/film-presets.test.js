@@ -70,23 +70,6 @@ test('Portra leads the list while a new Film Look remains Neutral',()=>{
 });
 
 
-test('saved lens choices round-trip in lane state and full Look recipes',()=>{
- // These are the values previously written by the five Lens shortcuts.
- for(const [filter,strength] of [['none',.5],['black_pro_mist',.125],['pro_mist',.25],['glimmerglass',.25],['cinebloom',.5]]) {
-  const f=C.select(defaultFilmLook(),'kodak_portra_400');
-  for(const [key,value] of Object.entries({lens_filter:filter,lens_strength:strength,lens_size:1})) C.set(f,key,value);
-  const reopened=plain(f);
-  assert.deepEqual(plain(C.expand(plain(C.sparse(reopened)))),reopened);
-  for(const look of looks) {
-   const recipe={...plain(look.recipe),lens_filter:filter,lens_strength:strength,lens_size:1};
-   const restored=C.expand(plain(recipe));
-   assert.equal(restored.lens_filter,filter); assert.equal(restored.lens_strength,strength); assert.equal(restored.lens_size,1);
-   assert.deepEqual(plain(C.expand(plain(C.sparse(restored)))),plain(restored));
-  }
- }
-});
-
-
 test('former Print and Scan values survive saved lane and full Look recipe round-trips',()=>{
  const printBase={print_paper:'default',print_exposure:0,stock_print_warmth:0,stock_print_tint:0,stock_preflash:0,print_contrast:0,shadow_contrast:0,highlight_contrast:0};
  const prints=[{}, {stock_print_warmth:15}, {stock_print_warmth:-15}, {print_contrast:-20}, {print_contrast:20}, {print_paper:'kodak_2383'}].map(values=>({...printBase,...values}));

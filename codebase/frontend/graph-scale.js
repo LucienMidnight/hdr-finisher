@@ -6,10 +6,6 @@
   const MASK_PARAMS = ((typeof window !== "undefined" && window.HDRGpuPassLayouts)
     || (typeof module !== "undefined" && module.exports && require("./gpu-param-layout.js").HDRGpuPassLayouts)).indices;
 
-
-  const LENS_FILTERS = ((typeof window !== "undefined" && window.HDRLensFilters)
-    || (typeof module !== "undefined" && module.exports && require("./lens-filters.js")));
-
   /**
    * The processing-scale contract for the preview graph (sprint PRD Phase 3
    * item 3; PRD 5.9 module parity policy).
@@ -101,10 +97,8 @@
    */
   function graphActivity(params) {
     const filmActive = params[GPU_PARAMS.FILM_RESPONSE_ENABLED] > 0.5 && params[GPU_PARAMS.FILM_LOOK_STRENGTH] > 0;
-    // Halation and bloom are the two stages that need the quarter-resolution
-    // pair, because they are the two that blur on it.
-    const spatialActive = filmActive
-      && (params[GPU_PARAMS.HALATION_ENABLED] > 0.5 || (params[GPU_PARAMS.LENS_FILTER] > 0.5 && params[GPU_PARAMS.LENS_SCATTER] > 0));
+    // Only Halation needs the per-tile spatial scratch pair.
+    const spatialActive = filmActive && params[GPU_PARAMS.HALATION_ENABLED] > 0.5;
     // Softness/Microcontrast and film resolution blur the film texture
     // directly, at full resolution. They allocate nothing, but they read past
     // the pixel they are writing just as surely, so they need a halo. Softness
@@ -328,7 +322,6 @@
     // The shader caps a blur at 256 full-resolution pixels (the CPU/export
     // cap), which is 256 / grid texels.
     const blurCap = 256 / grid;
-    const bloomActive = params[GPU_PARAMS.LENS_FILTER] > 0.5 && params[GPU_PARAMS.LENS_SCATTER] > 0;
     const halationActive = params[GPU_PARAMS.HALATION_ENABLED] > 0.5;
 
     // `spatialBlur`: a Gaussian sampled one texel apart out to floor(radius),
@@ -337,17 +330,9 @@
     // reaches, which is the right way round: a halo shorter than the kernel
     // substitutes the tile's edge for the picture and shows a seam.
     let blurTexels = 0;
-    if (bloomActive) {
-      const ppm = filmPixelsPerMm(...quarter, params);
-      const maxUm = Math.max(...(LENS_FILTERS.components[Math.round(params[GPU_PARAMS.LENS_FILTER])] || []).map(c=>c[0]));
-      blurTexels = Math.max(0,Math.floor(Math.min(blurCap*Math.min(1,Math.max(.05,params[GPU_PARAMS.SOURCE_PIXEL_SCALE])),
-        Math.floor(3*maxUm*ppm*params[GPU_PARAMS.LENS_SIZE]/1000+.5))));
-    }
     if (halationActive) {
       // `filmPixelsPerMm` over the frame's quarter-resolution size.
       const pixelsPerMm = filmPixelsPerMm(...quarter, params);
-      // Lens diffusion and halation now run in sequence: their support adds.
-      // Each blur keeps its existing cap; the tile must include both reaches.
       blurTexels += clamp(pixelsPerMm * 43.2666153 * Math.max(finiteNumber(params[GPU_PARAMS.HALATION_RADIUS], 0), 0) / 100, 0.25, blurCap);
     }
 
@@ -376,11 +361,9 @@
     }
 
     if (params[GPU_PARAMS.SCAN_SHARPENING] > 0) direct += Math.floor(4 * 0.7 * clamp(finiteNumber(params[GPU_PARAMS.SOURCE_PIXEL_SCALE], 1), 0.05, 1) + 0.5);
-    // Each extraction samples inside its grid cell. The full-size mix then
-    // bilinearly reads the neighboring cell at a sub-texel phase. At grid 1
-    // Halation reads exactly at the texel centre; keep the existing lens
-    // guard, and add independent interpolation support when the two chain.
-    const sampleTexels = (bloomActive ? 1 : 0) + (halationActive && grid > 1 ? 1 : 0);
+    // Normalized sampling can round to either side of the center even at
+    // grid 1. The Halation pass rectangles reserve that adjacent texel.
+    const sampleTexels = halationActive ? 1 : 0;
     const total = (Math.ceil(blurTexels) + sampleTexels) * grid + Math.ceil(direct);
     return {
       quarter,
@@ -482,7 +465,6 @@
   function filmPassSupport(width, height, params) {
     const grid = spatialGridScale(width, height);
     const active = params[GPU_PARAMS.FILM_RESPONSE_ENABLED] >= 0.5 && params[GPU_PARAMS.FILM_LOOK_STRENGTH] > 0;
-    const bloom = active && params[GPU_PARAMS.LENS_FILTER] > 0.5 && params[GPU_PARAMS.LENS_SCATTER] > 0;
     const halation = active && params[GPU_PARAMS.HALATION_ENABLED] > 0.5;
     const scatter = active && params[GPU_PARAMS.FILM_RESOLUTION] < 1;
     const map = active && ((halation && params[GPU_PARAMS.HALATION_VIEW_MAP] > 0.5)
@@ -498,11 +480,8 @@
     // to include a tap when float32 and float64 straddle the rounding point.
     const roundUp = (value) => Math.floor(value + 0.5001);
     const halationPercent = params[GPU_PARAMS.HALATION_RADIUS];
-    const lobes = bloom ? LENS_FILTERS.components[Math.round(params[GPU_PARAMS.LENS_FILTER])]
-      .map(([microns]) => Math.min(Math.floor(256 / grid * scale + 0.0001),
-        roundUp(3 * microns * params[GPU_PARAMS.LENS_SIZE] * ppm / (1000 * grid)))) : [];
     return {
-      grid, bloom, halation, scatter, structure, lobes,
+      grid, halation, scatter, structure,
       scanRadius: active && !map && params[GPU_PARAMS.SCAN_SHARPENING] > 0 ? roundUp(4 * 0.7 * scale) : 0,
       structureRadius: structure ? clamp(roundUp(Math.hypot(width, height) * 0.06 / 100), 1, 24) : 0,
       scatterRadius: scatter ? clamp(roundUp(physical(0.04 + 0.08 * (1 - params[GPU_PARAMS.FILM_RESOLUTION]))), 1, 32) : 0,
@@ -526,19 +505,15 @@
     const scan = expandPassRect(output, support.structureRadius, support.structureRadius, bounds);
     const finish = expandPassRect(scan, support.scanRadius, support.scanRadius, bounds);
     let film = finish;
-    let halation, mist;
+    let halation;
     if (support.halation) {
       halation = separablePassRects(bilinearSpatialRect(finish, grid, spatial), [support.halationRadius], spatial);
       film = expandPassRect(unionPassRect(finish, scalePassRect(halation.extract, grid)),
         support.halationEdge, support.halationEdge, bounds);
     }
-    const lens = expandPassRect(film, support.scatterRadius, support.scatterRadius, bounds);
-    let input = unionPassRect(lens, scan);
-    if (support.bloom) {
-      mist = separablePassRects(bilinearSpatialRect(lens, grid, spatial), support.lobes, spatial);
-      input = unionPassRect(input, intersectPassRect(scalePassRect(mist.extract, grid), bounds));
-    }
-    return { output, scan, finish, scatter: film, lens, mist, halation, input };
+    const scatterInput = expandPassRect(film, support.scatterRadius, support.scatterRadius, bounds);
+    const input = unionPassRect(scatterInput, scan);
+    return { output, scan, finish, scatter: film, halation, input };
   }
 
   function detailPassSupport(width, height, params, local = false) {
@@ -839,17 +814,6 @@
       cpuFallback: "apply_final_grain",
     }),
     Object.freeze({
-      id: "lens-filter",
-      label: "Lens filter",
-      unit: "film-plane",
-      radius: "the filter PSF in film-plane micrometres, sampled on the quarter-resolution "
-        + "grid anchored to the frame",
-      halo: "spatial",
-      coarse: "yes",
-      cache: "none",
-      cpuFallback: "lens_filter.apply_filter",
-    }),
-    Object.freeze({
       id: "halation",
       label: "Halation",
       unit: "film-plane",
@@ -895,6 +859,16 @@
       coarse: "yes",
       cache: "geometry signature is part of every proxy, mask and tile identity",
       cpuFallback: "apply_geometry",
+    }),
+    Object.freeze({
+      id: "bloom",
+      label: "Bloom",
+      unit: "frame-relative (pointwise)",
+      radius: "six levels of the fixed 1024px pre-Bloom picture",
+      halo: "0 px at every processing scale",
+      coarse: "yes, sample the same map",
+      cache: "source and upstream grade, with threshold and radius for the map",
+      cpuFallback: "build_bloom_map and apply_bloom",
     }),
     Object.freeze({
       id: "vignette",

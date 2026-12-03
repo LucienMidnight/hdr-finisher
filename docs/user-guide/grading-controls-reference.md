@@ -169,7 +169,7 @@ scanned directly without print.
 The five folding stages have triangles, summaries and a small modified-state dot:
 
 - Camera: the Format dropdown, Capture and physical dimensions for
-  Custom format; Film Exposure; Lens shortcuts, Lens Filter, Strength and Size.
+  Custom format and Film Exposure.
 - Negative (open initially): Stock Color, Stock Tone, Color Separation; Halation
   tile and map; Film Resolution; Grain tile and map, with Tone response trims.
 - Development: five Push/Pull buttons, -2 through +2. The note identifies the
@@ -212,9 +212,6 @@ Film stock data is derived from [spektrafilm](https://github.com/andreavolpato/s
 | Halation Spread | Sets scatter scale relative to the film gate and Format. | Slider 0–2%; direct entry 0–5% of 35mm gate |
 | Halation Hue Offset / Saturation | Tune the warm scatter color without changing the source grade. | Hue -100 to +100%; Saturation 0–100% |
 | Show halation map | Replaces the viewer with a grey map of where the halation glow can appear. It shows placement, not strength. It is suppressed during export. | Off/On |
-| Lens Filter | None (bypass), Black Pro-Mist, Pro-Mist, Glimmerglass or CineBloom; spreads light before film without adding energy. | Family selection |
-| Lens Strength | Continuous commercial filter grades with 1/8, 1/4, 1/2, 1 and 2 marks. | 0.125–2 |
-| Lens Size | Scales the film-plane glow; 1 is normal size. Existing spatial caps shorten the longest tails. | 0.25–4 |
 | Grain Amount / Size / Softness / Chroma | Set density-grain strength, scale, clumping, and colored component. | 0–100% |
 | Tone response: Shadows / Midtones / Highlights | Weight grain by local density instead of overlaying uniform noise. | 0–150% |
 | Film Resolution | Reduces pre-grain resolving character as the value moves below 100%. | 0–100% |
@@ -228,6 +225,18 @@ Softness and Microcontrast moved to the Detail section:
 |---|---|---|
 | Softness | Softens digital edge hardness across the whole picture, in colour. Runs after the completed film scan; follows Detail's on/off, not Film Look's Look Strength. | 0–100 |
 | Microcontrast | Lowers or raises fine local contrast across the whole picture, in colour. Works differently from Texture. Same placement as Softness. | -100 to +100 |
+
+## Bloom
+
+Bloom spreads light from a photo's highlights. It runs after Film Look and
+before Vignette, including in Proof and Export. Use the panel switch to
+compare with and without the glow.
+
+| Control | Purpose | Range |
+|---|---|---|
+| Amount | How strongly the glow is mixed in. Zero leaves the picture unchanged. | 0–100% |
+| Threshold | How bright an area must be to produce glow. Raise this to restrict Bloom to stronger highlights. | 0–100% |
+| Radius | How far the glow spreads relative to the picture. | 0–100% |
 
 ## Global and Local Tone ranges in HDR and SDR
 

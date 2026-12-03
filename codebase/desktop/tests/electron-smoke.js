@@ -758,8 +758,6 @@ async function main() {
     const appliedFilmModel = await window.evaluate(() => state.adjustments.hdr.film_look);
     assert.equal(appliedFilmModel.film_stock, "kodak_vision3_250d");
     assert.equal(appliedFilmModel.print_paper, "kodak_2383");
-    assert.equal(appliedFilmModel.lens_filter, "black_pro_mist");
-    assert.equal(appliedFilmModel.lens_strength, 0.125);
     assert.deepEqual(Object.keys(appliedFilmModel).sort(), Object.keys(await window.evaluate(() => defaultFilmLook())).sort());
 
     // Keep the destination lookup pending while the filename is edited.

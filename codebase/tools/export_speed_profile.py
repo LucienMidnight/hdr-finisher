@@ -152,10 +152,10 @@ def _max_grade(grade: dict, source_name: str) -> dict:
         branch["hsl"]["channels"][0]["recipe"].update(saturation=14.0, luminance=0.2)
         branch["black_and_white"].update(reds=22.0, greens=10.0, blues=-16.0)
         branch["detail"]["sharpen_amount"] = 30.0
-        branch["film_look"].update(look_strength=1.0, lens_filter="black_pro_mist", scan_sharpening=35.0)
-        for key in ("look_strength", "lens_filter"):
-            if key not in branch["film_look"]["stock_overrides"]:
-                branch["film_look"]["stock_overrides"].append(key)
+        branch["film_look"].update(look_strength=1.0, scan_sharpening=35.0)
+        branch["bloom"] = {"amount": 25, "threshold": 50, "radius": 40}
+        if "look_strength" not in branch["film_look"]["stock_overrides"]:
+            branch["film_look"]["stock_overrides"].append("look_strength")
     # The fixture already has enabled local grades and soft brush strokes.
     grade["local_adjustments"][0]["mask"]["leaf"]["mask_feather"] = 0.006
     return grade

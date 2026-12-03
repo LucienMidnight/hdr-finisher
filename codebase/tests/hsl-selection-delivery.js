@@ -9,7 +9,8 @@ const {chromium}=require('playwright');const {execFileSync}=require('node:child_
 const {photosPath}=require('./helpers/photos-root.cjs');
 const local=process.argv.includes('--local'),all=process.argv.includes('--all'),keep=process.argv.includes('--keep');
 const detail=process.argv.includes('--detail'),neutralOnly=process.argv.includes('--neutral-only');
-const filmSpatial=process.argv.includes('--film-spatial');
+const bloom=process.argv.includes('--bloom');
+const filmSpatial=process.argv.includes('--film-spatial')||bloom;
 const cleanSdrOnly=process.argv.includes('--clean-grain-sdr-only');
 const cleanGrain=process.argv.includes('--clean-grain')||cleanSdrOnly;
 const strictFootprint=process.platform==='darwin'&&process.arch==='arm64'&&(cleanGrain||os.totalmem()<=8*1024**3);
@@ -101,20 +102,24 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
   },{local:localMode,active});
   if(filmSpatial){
    await configure(false);
-   await page.evaluate(async()=>{
+   await page.evaluate(async bloom=>{
     const document=structuredClone(state.editDocument);
     document.global_adjustments.sdr.linked_to_hdr=false;
     for(const lane of ['hdr','sdr']){
      const grade=document.global_adjustments[lane];
      grade.film_look_section_enabled=true;
      Object.assign(grade.film_look,{film_stock:'none',look_strength:100,grain_enabled:false,
-      lens_filter:'black_pro_mist',lens_strength:.38,lens_size:2.5,
       halation_enabled:true,halation_amount:25,halation_radius:.7});
+     if(bloom){
+      grade.bloom={amount:42,threshold:25,radius:63};
+      grade.vignette.amount=-23;
+     }
     }
     if(!await queueEditCommand('replace_document',{document}))throw Error('Film spatial grade rejected');
     state.previewScheduler?.cancel();while(state.gpuDraftInFlight)await state.gpuDraftInFlight.catch(()=>null);
-   });
-   await deliver('mist-halation-odd-ultra-hdr');
+   },bloom);
+   if(bloom) await require('./helpers/bloom-preview.cjs')(page);
+   await deliver(bloom?'bloom-halation-odd-ultra-hdr':'halation-odd-ultra-hdr');
    assert.deepEqual(errors,[]);console.log('PASS');return;
   }
   if(cleanGrain){

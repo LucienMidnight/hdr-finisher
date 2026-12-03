@@ -102,7 +102,8 @@ def test_build_writes_valid_profiles_with_active_max_stages(tmp_path):
         assert branch.detail.texture_amount and branch.detail.clarity_amount and branch.detail.sharpen_amount
         assert branch.film_look_section_enabled
         look = branch.film_look
-        assert look.look_strength == 1.0 and look.film_stock != "none" and look.lens_filter != "none"
+        assert look.look_strength == 1.0 and look.film_stock != "none"
+        assert branch.bloom.amount > 0
         assert look.halation_enabled and look.halation_amount > 0 and look.halation_radius > 0
         assert look.grain_enabled and look.grain_amount > 0 and look.scan_sharpening > 0
         assert branch.vignette_section_enabled and branch.vignette.amount != 0

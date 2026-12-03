@@ -1,3 +1,19 @@
+## December 3, 2026 — Bloom delivery qualification (MacBook Neo)
+
+One 4097 × 1025 fixture with Bloom, Halation and Vignette, using the
+1408 × 794 window and full-size Ultra HDR JPEG. The Bloom working copy was
+based on `2db0d88e`. Fit and native preview shared the map, and the native
+Direct and Tiled render surfaces matched byte for byte.
+
+| Route | Export wall time | Peak app footprint during delivery check |
+| --- | ---: | ---: |
+| GPU | 3.43 s | 1.95 GB |
+| Forced CPU | 6.65 s | 1.91 GB |
+
+Proof matched export byte for byte on both routes. Both finished HDR
+renders peaked at 1000 nits. These are delivery samples, not slider-drag
+measurements.
+
 ## December 3, 2026 — Clean Grain slider and wheel-to-Fit follow-up (MacBook Neo)
 
 Compared with `97106d44` on the Apple A18 Pro / 8 GiB MacBook Neo at

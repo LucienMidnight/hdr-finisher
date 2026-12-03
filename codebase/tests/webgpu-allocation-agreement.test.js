@@ -453,7 +453,6 @@ test("committed bypass retires Detail, Clarity, Film and global HSL scratch but 
   preview.retireInactiveGradeScratch({ detail: true, clarity: true, spatial: true, hsl: true }, () => true);
   assert.equal(direct.detailATexture, null);
   assert.equal(direct.spatialATexture, null);
-  assert.equal(direct.lensGlowTexture, null);
   assert.equal(tiled.detailScratchTexture, null);
   assert.equal(preview.clarityMaps.size, 0);
   assert.equal(preview.lastPresentedFrame, accepted);

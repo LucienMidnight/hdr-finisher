@@ -355,10 +355,7 @@
      "halation_radius": 0.450693909,
      "halation_hue_offset": 21.320152,
      "halation_saturation": 100.0,
-     "halation_view_map": false,
-     "lens_filter": "none",
-     "lens_strength": 0.5,
-     "lens_size": 1.0
+     "halation_view_map": false
     },
     "color_grading": {
      "shadows": {
@@ -846,10 +843,7 @@
      "halation_radius": 0.450693909,
      "halation_hue_offset": 21.320152,
      "halation_saturation": 100.0,
-     "halation_view_map": false,
-     "lens_filter": "none",
-     "lens_strength": 0.5,
-     "lens_size": 1.0
+     "halation_view_map": false
     },
     "color_grading": {
      "shadows": {

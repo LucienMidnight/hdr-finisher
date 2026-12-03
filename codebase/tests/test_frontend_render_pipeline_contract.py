@@ -104,7 +104,6 @@ def test_webgpu_pipeline_preserves_cpu_section_order_and_lane_specific_exposure_
     assert "(mappedRgb - vec3f(targetValue)) * (1.0 - progress)" in shader
     assert "let requiredRatio = clamp(" in shader
     assert "let targetValue = exp2(effectiveStartStop + stopSpan * mapped)" in shader
-    assert "fn lensDiffusion(coordinate: vec2i)" in shader
     assert "rgb = filmStockStage(rgb, -0.3010299956639812 * stops)" in shader
     assert "rgb = mix(original, rgb, p[79])" in shader
     assert "spatialExtractFragmentMain" in shader
@@ -172,7 +171,7 @@ def test_film_look_panel_exposes_cinema_controls_and_branch_matching() -> None:
     for path in [
         "push_pull", "print_paper", "print_exposure", "print_contrast", "grain_amount", "grain_shadow_response",
         "grain_midtone_response", "grain_highlight_response", "halation_amount",
-        "lens_filter", "lens_strength", "lens_size", "grain_film_format",
+        "grain_film_format",
         "grain_capture_geometry", "grain_custom_width_mm", "grain_custom_height_mm",
         "grain_view_map", "halation_view_map",
         "shadow_contrast", "highlight_contrast", "scan_sharpening",

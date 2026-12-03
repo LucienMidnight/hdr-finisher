@@ -1397,7 +1397,7 @@ test("a live underlayer reports resident scratch without requesting export preem
   preview.activeRenderCount = 1;
   await preview.reportDeliveryActivity();
   preview.geometryUnderlayerRender = {};
-  const scratch = preview.ensureIntermediate(canvas, 1600, 900, true, true, true);
+  const scratch = preview.ensureIntermediate(canvas, 1600, 900, true, true);
   await preview.reportDeliveryActivity();
   preview.geometryUnderlayerRender = null;
   preview.finishActiveRender();
@@ -1406,7 +1406,7 @@ test("a live underlayer reports resident scratch without requesting export preem
   assert.ok(scratchBytes > 0);
   assert.deepEqual(heartbeats.map(beat => beat.active), [true, false, false]);
   assert.deepEqual(heartbeats.map(beat => beat.bytes - heartbeats[0].bytes), [0, scratchBytes, scratchBytes]);
-  assert.equal(preview.ensureIntermediate(canvas, 1600, 900, true, true, true), scratch);
+  assert.equal(preview.ensureIntermediate(canvas, 1600, 900, true, true), scratch);
 });
 
 test("switching to Export drops Grade priority while its GPU work is still retiring", async () => {

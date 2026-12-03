@@ -1529,11 +1529,7 @@
             <label class="numeric-control">Physical Height<span class="component-unit"><input id="film-grain-custom-height" type="number" min="1" max="500" step="0.1" value="24" data-path="current.film_look.grain_custom_height_mm"><span>mm</span></span></label>
           </div>
 <div class="control-row" data-control-path="current.film_look.stock_exposure"><div class="control-heading"><label class="tooltip-trigger" for="film-stock-exposure" data-tooltip="Exposes the negative brighter or darker before printing, which moves the picture along the stock&#39;s curve.">Film Exposure</label><output data-value-path="current.film_look.stock_exposure">0.00 EV</output></div><input id="film-stock-exposure" type="range" min="-3" max="3" step="0.01" value="0" data-path="current.film_look.stock_exposure"></div>
-<label class="select-control"><span>Lens Filter</span><select id="film-lens-filter" data-path="current.film_look.lens_filter"><option value="none" selected>None</option><option value="black_pro_mist">Black Pro-Mist</option><option value="pro_mist">Pro-Mist</option><option value="glimmerglass">Glimmerglass</option><option value="cinebloom">CineBloom</option></select></label>
-<div class="control-pair">
-            <div class="control-row" data-control-path="current.film_look.lens_strength"><div class="control-heading"><label for="film-lens-strength">Strength</label><output data-value-path="current.film_look.lens_strength">1/2</output></div><input id="film-lens-strength" type="range" min="0.125" max="2" step="0.001" value="0.5" list="film-lens-grades" data-path="current.film_look.lens_strength"><datalist id="film-lens-grades"><option value="0.125" label="1/8"></option><option value="0.25" label="1/4"></option><option value="0.5" label="1/2"></option><option value="1" label="1"></option><option value="2" label="2"></option></datalist></div>
-            <div class="control-row" data-control-path="current.film_look.lens_size"><div class="control-heading"><label for="film-lens-size">Size</label><output data-value-path="current.film_look.lens_size">1.00x</output></div><input id="film-lens-size" type="range" min="0.25" max="4" step="0.01" value="1" data-path="current.film_look.lens_size"></div>
-          </div></div></section>
+          </div></section>
           <section class="film-stage" data-film-section="negative"><button type="button" class="film-stage-heading" aria-expanded="true" aria-controls="film-stage-negative"><span class="film-stage-triangle" aria-hidden="true"></span><span class="film-stage-name">Negative</span><span class="film-stage-summary"></span><span class="film-stage-mod"></span></button><div id="film-stage-negative" class="film-stage-body"><div class="control-pair">
             <div class="control-row" data-control-path="current.film_look.stock_color"><div class="control-heading"><label class="tooltip-trigger" for="film-stock-color" data-tooltip="How much of the stock&#39;s color is used. At 0 your own color is kept.">Stock Color</label><output data-value-path="current.film_look.stock_color">100%</output></div><input id="film-stock-color" type="range" min="0" max="100" step="1" value="100" data-path="current.film_look.stock_color"></div>
             <div class="control-row" data-control-path="current.film_look.stock_tone"><div class="control-heading"><label class="tooltip-trigger" for="film-stock-tone" data-tooltip="How much of the stock&#39;s contrast curve is used. At 0 your own tone is kept.">Stock Tone</label><output data-value-path="current.film_look.stock_tone">100%</output></div><input id="film-stock-tone" type="range" min="0" max="100" step="1" value="100" data-path="current.film_look.stock_tone"></div>
@@ -1591,6 +1587,19 @@
 <label class="film-module-toggle"><input type="checkbox" data-path="current.film_look.lab_levels"> Lab Levels (auto black and white)</label>
 <div class="control-row" data-control-path="current.film_look.scan_sharpening"><div class="control-heading"><label class="tooltip-trigger" for="film-scan_sharpening" data-tooltip="Sharpens the completed scan, including grain, before Look Strength mixes it with your picture. Starts off; 70 matches spektrafilm’s amount. Unlike Detail, it sharpens all colours without restricting itself to stronger edges.">Scan Sharpening</label><output data-value-path="current.film_look.scan_sharpening">0</output></div><input id="film-scan_sharpening" type="range" min="0" max="100" step="1" value="0" data-path="current.film_look.scan_sharpening"></div></div></section>
           <p id="film-output-note" class="film-panel-note"></p>
+        </div>
+      </section>
+
+      <section class="control-group collapsed bloom-group" data-group="bloom">
+        <div class="control-group-header">
+          <button class="group-toggle" type="button" aria-expanded="false">Bloom</button>
+          <button class="section-bypass text-button" type="button" data-section-path="current.bloom_section_enabled" aria-pressed="true" aria-label="Toggle Bloom preview">&#9673;</button>
+          <button id="bloom-reset" class="group-reset text-button" type="button">Reset</button>
+        </div>
+        <div class="control-group-body">
+          <div class="control-row" data-control-path="current.bloom.amount"><div class="control-heading"><label for="bloom-amount" class="tooltip-trigger" data-tooltip="Sets the strength of the glow.">Amount</label><output data-value-path="current.bloom.amount">0%</output></div><input id="bloom-amount" type="range" min="0" max="100" step="1" value="0" data-path="current.bloom.amount"></div>
+          <div class="control-row" data-control-path="current.bloom.threshold"><div class="control-heading"><label for="bloom-threshold" class="tooltip-trigger" data-tooltip="Raise to limit glow to brighter areas.">Threshold</label><output data-value-path="current.bloom.threshold">50%</output></div><input id="bloom-threshold" type="range" min="0" max="100" step="1" value="50" data-path="current.bloom.threshold"></div>
+          <div class="control-row" data-control-path="current.bloom.radius"><div class="control-heading"><label for="bloom-radius" class="tooltip-trigger" data-tooltip="Sets how far the glow spreads.">Radius</label><output data-value-path="current.bloom.radius">40%</output></div><input id="bloom-radius" type="range" min="0" max="100" step="1" value="40" data-path="current.bloom.radius"></div>
         </div>
       </section>
 
@@ -2065,7 +2074,6 @@
   <script src="/static/hsl-shader.js?v=__HDR_FINISHER_ASSET_VERSION__"></script>
   <script src="/static/hsl-selection-gpu.js?v=__HDR_FINISHER_ASSET_VERSION__"></script>
   <script src="/static/gpu-param-layout.js?v=__HDR_FINISHER_ASSET_VERSION__"></script>
-  <script src="/static/lens-filters.js?v=__HDR_FINISHER_ASSET_VERSION__"></script>
   <script src="/static/graph-scale.js?v=__HDR_FINISHER_ASSET_VERSION__"></script>
   <script src="/static/gpu-allocator.js?v=__HDR_FINISHER_ASSET_VERSION__"></script>
   <script src="/static/gpu-budget.js?v=__HDR_FINISHER_ASSET_VERSION__"></script>

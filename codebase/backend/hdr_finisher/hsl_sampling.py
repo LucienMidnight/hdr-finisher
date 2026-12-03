@@ -110,7 +110,7 @@ def stage_input_signature(adjustments, lane):
         branch['linked_to_hdr'] = True
     downstream = {"hsl", "hsl_section_enabled", "curves_section_enabled", "luma_curve", "red_curve",
                   "green_curve", "blue_curve", "detail", "detail_section_enabled", "film_look",
-                  "film_look_section_enabled", "vignette", "vignette_section_enabled",
+                  "film_look_section_enabled", "bloom", "bloom_section_enabled", "vignette", "vignette_section_enabled",
                   "color_grading", "color_grading_section_enabled"}
     if lane == PreviewKind.HDR:
         downstream.add("highlight_section_enabled")

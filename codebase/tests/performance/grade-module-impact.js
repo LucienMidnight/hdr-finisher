@@ -59,7 +59,6 @@ const RECIPES = {
     '$lane.detail.sharpen_radius_px': .8, '$lane.detail.sharpen_threshold': 0,
     '$lane.detail.softness': 0, '$lane.detail.microcontrast': 0 } },
   film: { changes: { '$lane.film_look.film_stock': 'kodak_portra_400', '$lane.film_look.look_strength': 80,
-    '$lane.film_look.lens_filter': 'black_pro_mist', '$lane.film_look.lens_strength': .3, '$lane.film_look.lens_size': 1,
     '$lane.film_look.halation_enabled': true, '$lane.film_look.halation_amount': 25, '$lane.film_look.halation_radius': .20,
     '$lane.film_look.grain_enabled': true, '$lane.film_look.grain_amount': 28, '$lane.film_look.film_resolution': 90,
     '$lane.film_look.print_contrast': 20, '$lane.film_look.scan_sharpening': 25 } },
@@ -90,7 +89,7 @@ const RANGE = {
   color: ['#$lane-saturation', '#$lane-tint'],
   hsl: ['#hsl-global-panel [data-hsl-key="saturation"]'], bw: ['#bw-reds'],
   vignette: ['[data-path="current.vignette.amount"]'], detail: ['#detail-clarity', '#detail-sharpen', '#detail-clarity-radius'],
-  film: ['#film-print_contrast', '#film-look-strength', '#film-lens-strength', '#film-halation-amount', '#film-grain-amount'],
+  film: ['#film-print_contrast', '#film-look-strength', '#film-halation-amount', '#film-grain-amount'],
   local: ['[data-local-grade="exposure"]'],
 };
 

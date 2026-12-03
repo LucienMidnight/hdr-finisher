@@ -360,24 +360,12 @@ def test_color_grading_wheels_are_translated_into_sdr_primaries() -> None:
             assert error <= 1.0, f"{wheel_name} at {hue} deg drifted {error:.1f} deg"
 
 
-@pytest.mark.parametrize("family", ["glimmerglass", "black_pro_mist", "pro_mist", "cinebloom"])
-def test_match_copies_physical_lens_recipe_without_threshold_translation(family) -> None:
-    from hdr_finisher.sdr_match import _semantic_sdr_translation
-    adjustments = AdjustmentState()
-    look = adjustments.hdr.film_look
-    look.lens_filter, look.lens_strength, look.lens_size = family, 0.375, 2.5
-    translated = _semantic_sdr_translation(adjustments, np.full((8, 8, 3), 20.0, np.float32))
-    assert translated.film_look.lens_filter == family
-    assert translated.film_look.lens_strength == 0.375
-    assert translated.film_look.lens_size == 2.5
 
 
-def test_match_coloured_lens_target_meets_existing_quality_gate() -> None:
+def test_match_coloured_bloom_target_meets_existing_quality_gate() -> None:
     source = tifffile.imread(FIXTURE).astype(np.float32)
     adjustments, locals_ = _calibrated_grade()
-    adjustments.hdr.film_look.lens_filter = "black_pro_mist"
-    adjustments.hdr.film_look.lens_strength = 0.5
-    # The clipping fix makes this formerly rejected recipe fit without a waiver.
+    adjustments.hdr.bloom.amount = 30
     result = materialize_sdr_match(source, adjustments, locals_, reference_white_nits=203, source_pixel_scale=1.0)
     assert result.status == ("matched" if result.adjustments.sdr.linked_to_hdr else "needs_review")
     assert result.quality.p95_luma_error <= MATCH_REVIEW_P95_LUMA_LIMIT

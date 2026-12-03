@@ -9,7 +9,7 @@ const { execFileSync } = require('node:child_process');
 const { runInNewContext } = require('node:vm');
 const preF1 = 'aee3d656';
 const legacyEnv = { window: {} };
-for (const name of ['gpu-param-layout', 'hsl-shader', 'lens-filters', 'webgpu-shaders']) {
+for (const name of ['gpu-param-layout', 'hsl-shader', 'webgpu-shaders']) {
   const reference = execFileSync('git', ['show', `${preF1}:codebase/frontend/${name}.js`], { encoding: 'utf8' });
   runInNewContext(reference, legacyEnv);
 }
