@@ -437,7 +437,7 @@ def test_cpu_show_selection_uses_the_prepared_micro_grain_source(monkeypatch):
     # Simulate a Bayer reconstruction which changes the stage's colour, so
     # a stale scene proxy cannot produce the same mask by coincidence.
     prepared = np.full_like(pixels, .18)
-    monkeypatch.setattr(cache, "micro_preview_source", lambda frame, controls, edge, *_:
+    monkeypatch.setattr(cache, "micro_preview_source", lambda frame, controls, edge, *_, **_options:
                         (downsample_image(prepared, edge), ("bayer", controls, edge)))
 
     for feather in (48, 6):  # Shared wide frame map and ordinary per-proxy selection.
@@ -452,3 +452,135 @@ def test_cpu_show_selection_uses_the_prepared_micro_grain_source(monkeypatch):
         assert alpha().max() > 20
         request.denoise_controls = session.denoise.sdr.controls
         assert not alpha().any()
+
+
+def test_cropped_micro_grain_uses_the_native_delivery_guide_in_preview_and_show_selection(monkeypatch, tmp_path):
+    from base64 import b64decode
+    from io import BytesIO
+    from types import SimpleNamespace
+    from PIL import Image
+    from hdr_finisher import denoise_micro_grain
+    from hdr_finisher.exporters import _prepared_delivery_source
+    from hdr_finisher.hsl_sampling import HSLSampleRequest, sample_stage
+    from hdr_finisher.hsl_selection import build_frame_maps, sample_frame_map
+    from hdr_finisher.models import DenoiseDocumentSettings, PreviewKind, RawImportSettings
+    from hdr_finisher.render_cache import SessionRenderCache
+
+    lane = PreviewKind.SDR
+    pixels, settings, recipe = _wide_hsl_case(lane)
+    prepared = np.ascontiguousarray(pixels[:102, :4096])  # Complete Bayer cells.
+    original = prepared[:, ::-1].copy()
+    settings.shared.geometry.crop.x = .12
+    settings.shared.geometry.crop.width = .5
+    settings.shared.geometry.flip_horizontal = True
+    denoise = DenoiseDocumentSettings(sdr={"enabled": True, "controls": {"method": "micro_grain"}})
+    path = tmp_path / "photo.ARW"
+    path.touch()
+    cache = SessionRenderCache(original, None)
+    session = SimpleNamespace(image=original, sdr_reference_image=None, denoise=denoise, source_path=path,
+        render_cache=cache, metadata={"raw_development": {"signed_sensor_samples": True}},
+        raw_import_settings=RawImportSettings())
+    rendered = []
+
+    class Sensor:
+        gain = np.float32(1)
+        prepared_nbytes = 1024
+
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def clear_bayer_cache(self):
+            pass
+
+        def render(self, controls, *, cancelled):
+            rendered.append(controls)
+            return prepared.copy()
+
+    monkeypatch.setattr(denoise_micro_grain, "MicroGrainSource", Sensor)
+    monkeypatch.setattr(denoise_micro_grain, "_recent_source", (None, None))
+    controls = denoise.sdr.controls
+    micro = session, controls
+    cache.adjusted_frame(settings, lane, 640, micro_preview=micro)
+    preview, = cache._preview_hsl_map(settings, lane, cache.source_epoch, None, micro_preview=micro)
+    cached_micro = cache.cached_micro_preview_source(session, controls, 640)
+    cached, = cache._preview_hsl_map(settings, lane, cache.source_epoch, None, cached_micro=cached_micro)
+    np.testing.assert_array_equal(preview, cached)
+    request = HSLSampleRequest(lane=lane, points=[{"x": .5, "y": .5}], adjustments=settings,
+                               edit_revision=0, long_edge=640, selection_recipe=recipe, denoise_controls=controls)
+    response = sample_stage(cache, request, micro_preview=micro)
+    overlay = np.asarray(Image.open(BytesIO(b64decode(response["selection_overlay"].split(",")[1]))))
+    sampled = sample_frame_map(preview, overlay.shape[:2], overlay.shape[:2], (0, 0))
+    np.testing.assert_array_equal(overlay[..., 3], np.rint(sampled * recipe.opacity * 115).astype(np.uint8))
+    recipe.edge_feather = 64
+    edited, = cache._preview_hsl_map(settings, lane, cache.source_epoch, None, cached_micro=cached_micro)
+    assert np.max(np.abs(preview - edited)) > .01
+    assert len(rendered) == 1, "the preview and shared guide come from one Bayer reconstruction"
+    source, reference, grade = _prepared_delivery_source(session, settings, lane)
+    delivered, = build_frame_maps(source, reference, grade, lane, cache.color_context, 1, geometry_fixed=False)
+    assert preview.shape == (51, 1024) and np.ptp(preview) > .1
+    np.testing.assert_array_equal(edited, delivered)
+
+
+def test_bloom_preview_uses_the_shared_wide_feather_coverage():
+    from hdr_finisher.adjustments import apply_adjustments
+    from hdr_finisher.bloom import BLOOM_SOURCE_LONG_EDGE, bloom_prefix_adjustments, build_bloom_map
+    from hdr_finisher.hsl_selection import build_frame_maps
+    from hdr_finisher.models import PreviewKind
+    from hdr_finisher.preview import downsample_image
+    from hdr_finisher.render_cache import SessionRenderCache
+
+    lane = PreviewKind.HDR
+    pixels, settings, _ = _wide_hsl_case(lane)
+    settings.shared.geometry.crop.width = .5
+    settings.hdr.bloom_section_enabled = True
+    settings.hdr.bloom.amount = 100
+    settings.hdr.bloom.threshold = 0
+    settings.hdr.bloom.radius = 25
+    cache = SessionRenderCache(pixels, None)
+    field = build_frame_maps(pixels, None, settings, lane, cache.color_context, 1, geometry_fixed=False)
+    prefix = bloom_prefix_adjustments(settings, lane).model_copy(update={"shared": settings.shared})
+    proxy = downsample_image(pixels, BLOOM_SOURCE_LONG_EDGE)
+
+    def bloom_from(field):
+        prefix_pixels = apply_adjustments(proxy, prefix, lane, color_context=cache.color_context,
+            source_pixel_scale=BLOOM_SOURCE_LONG_EDGE / pixels.shape[1], hsl_map=field,
+            include_grain=False, include_output_highlight_compression=False, apply_output_clamp=False)
+        return build_bloom_map(prefix_pixels, settings.hdr.bloom, lane)
+
+    source = downsample_image(pixels, 640)
+    correct = bloom_from(field)
+    assert np.max(np.abs(correct - bloom_from(None))) > .001, "fixture distinguishes the second selection"
+    expected = apply_adjustments(source, settings, lane, color_context=cache.color_context,
+                                 source_pixel_scale=640 / pixels.shape[1], hsl_map=field, bloom_map=correct)
+    np.testing.assert_array_equal(cache.adjusted_frame(settings, lane, 640), expected)
+    actual_strips, _ = SessionRenderCache(pixels, None).adjusted_frame_in_strips(settings, lane, 640)
+    np.testing.assert_array_equal(actual_strips, expected)
+
+
+def test_native_hsl_spools_belong_to_the_desktop_scratch_root(monkeypatch, tmp_path):
+    from hdr_finisher import app_memory
+    from hdr_finisher.delivery_frames import DeliveryFrame
+    from hdr_finisher.models import DenoiseLiveControls, PreviewKind
+    from hdr_finisher.render_cache import SessionRenderCache
+
+    scratch = tmp_path / "desktop-proof-scratch"
+    monkeypatch.setenv("HDR_FINISHER_PROOF_ROOT", str(scratch))
+    monkeypatch.setattr(app_memory, "_sample", (0, None))
+    monkeypatch.setattr(app_memory, "process_tree", lambda _: [])
+    pixels, settings, _ = _wide_hsl_case(PreviewKind.HDR)
+    settings.shared.geometry.straighten_angle = .3
+    cache = SessionRenderCache(pixels, None)
+    write = DeliveryFrame.write
+    written = []
+
+    def observe(frame, bands):
+        write(frame, bands)
+        assert frame.path.is_relative_to(scratch) and frame.path.stat().st_size > 0
+        written.append(frame.path.name)
+
+    monkeypatch.setattr(DeliveryFrame, "write", observe)
+    cache.compact_hsl_source(PreviewKind.HDR, settings, lambda: True)
+    cache._preview_hsl_map(settings, PreviewKind.HDR, cache.source_epoch, None,
+                           denoise_controls=DenoiseLiveControls(method="clean_grain", amount=.9))
+    assert written == ["geometry.rgb", "geometry.rgb", "grain.rgb"]
+    assert list(scratch.iterdir()) == []

@@ -7,6 +7,8 @@ succeed together or the ordinary CPU graph renders both.
 from __future__ import annotations
 import atexit
 import asyncio
+from collections import OrderedDict
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -45,7 +47,7 @@ _activity = {"until": 0., "bytes": 0, "budget": 536870912}
 
 
 class _CachedPair(NamedTuple):
-    signature: tuple
+    signature: bytes
     images: dict | None
     record: dict
     memory_refused: bool
@@ -124,6 +126,46 @@ def render_pair(frame, settings, adjustments):
     # belong to this source/grade/finishing, including a failed GPU attempt.
     with owner._delivery_lock:
         return _render_pair(frame, owner, settings, adjustments)
+
+
+def record_completed_delivery(frame, settings, response):
+    """Keep a small record of what was actually published, not the pixels."""
+    signature = getattr(settings, "_delivery_signature", None)
+    if signature is None:
+        return
+    completed = time.monotonic_ns(), response.renderer, response.fallback_reason
+    owner = getattr(frame, "delivery_owner", frame)
+    with owner._delivery_lock:
+        if not hasattr(owner, "_completed_deliveries"):
+            owner._completed_deliveries = OrderedDict()
+        records = owner._completed_deliveries
+        previous = records.get(signature)
+        if previous is not None and previous[0] > completed[0]:
+            return
+        records[signature] = completed
+        records.move_to_end(signature)
+        if len(records) > 32:
+            records.popitem(last=False)
+
+
+def reuse_proof_delivery(owner, signature, renderer, fallback_reason):
+    """Check a cached full-size Proof without reviving its old GPU decision."""
+    if signature is None:
+        return True  # No shared delivery route took part in this artifact.
+    lock = getattr(owner, "_delivery_lock", None)
+    if lock is None:
+        return False
+    with lock:
+        completed = getattr(owner, "_completed_deliveries", {}).get(signature)
+        if completed is None or completed[1:] != (renderer, fallback_reason):
+            return False
+        pair = getattr(owner, "_delivery_cache", None)
+        if (pair is not None and pair.signature == signature and pair.memory_refused
+                and renderer == "cpu" and pair.record["fallback_reason"] == fallback_reason):
+            # Pair only the current fallback. A subsequent independent Export
+            # can retry, and reading old Proof bytes never restores a decision.
+            owner._delivery_cache = pair._replace(mate_is_proof=False)
+        return True
 
 
 def grain_delivery_enabled(frame):
@@ -270,12 +312,15 @@ def _render_pair(frame, owner, settings, adjustments):
     # derives the same size and passes all locals. Key on what is rendered so
     # both share one finished pair and one CPU fallback decision.
     from .exporters import denoise_delivery_key
-    signature = (id(frame.image), id(getattr(frame, "sdr_reference_image", None)),
+    inputs = (id(frame.image), id(getattr(frame, "sdr_reference_image", None)),
+        getattr(getattr(owner, "render_cache", None), "source_epoch", 0),
         adjustments.model_dump_json(), repr(adjustments.enabled_locals(getattr(frame, "local_adjustments", None))),
         denoise_delivery_key(frame), getattr(frame, "hdr_reference_white_nits", 203),
         settings.output_finishing.model_dump_json(), policy["effective_force_cpu"],
         settings.export_with_frame, repr(getattr(frame, "framing", None)),
         native_size, getattr(frame, "framing_output_limit", None), grain_trial, streamed, lanes)
+    signature = hashlib.sha256(repr(inputs).encode("utf-8")).digest()
+    object.__setattr__(settings, "_delivery_signature", signature)
     is_proof = frame is not owner
     local_cache = getattr(settings, "_delivery_memory_decision", None)
     local_hit = local_cache is not None and local_cache.signature == signature
@@ -786,12 +831,14 @@ def create_gpu_delivery_router():
             render_cache=SessionRenderCache(image, reference, color_context=context))
         with _lock: _sessions[value["id"]] = frame
         active[value["id"]] = (directory, value)
+        # The worker needs both the fixed limit and what is free right now.
+        # Grade's idle textures count against this turn, not every later job.
+        value["gpu_budget_cap"] = _activity["budget"] if scheduler.gpu_budget_known else None
         value["budget"] = max(0, _activity["budget"] - _activity["bytes"])
         if value.get("streamed"):
             census = app_memory.snapshot()
             starting = max(app_memory.STARTING, census["totalBytes"] + census["reservedBytes"])
             host_bytes = _streamed_host_bytes(value)
-            value["gpu_budget_before_host"] = value["budget"]
             value["budget"] = min(value["budget"], max(0, app_memory.CEILING - starting - host_bytes))
             from .library_diagnostics import log
             log("gpu_delivery_streamed_admission", starting_bytes=starting, host_transfer_bytes=host_bytes,

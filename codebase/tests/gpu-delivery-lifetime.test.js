@@ -2,7 +2,7 @@
 // completed job, including upload failure and scheduler cancellation.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-async function worker(){
+async function worker(budgetCheck){
   const refs=[],errors=[],events=[];let pending,active,uploads=0,completion,clock=0,creativeBudget;
   const track=buffer=>{refs.push(new WeakRef(buffer));return buffer;};
   const buffer=size=>track(new ArrayBuffer(size));
@@ -68,6 +68,21 @@ async function worker(){
     sampleCurvePoints(){},TextEncoder,TextDecoder,
     Blob:class{constructor(parts){for(const part of parts){const data=part.buffer||part;if(data instanceof ArrayBuffer)track(data);}}},
   });
+  if(budgetCheck){
+    for(const streamed of [false,true]) for(const cap of [256*1024**2,2*1024**3,null]){
+      const budget=256*1024*1024;
+      active={id:`budget-${streamed}-${cap}`,width:64,height:64,output:[64,64],streamed,budget,
+        gpu_budget_cap:cap,finishing:{sharpening:'off'}};
+      completion=null;
+      const idle=new Promise(resolve=>{resolveIdle=resolve;});
+      while(!pending)await new Promise(setImmediate);
+      const deliver=pending;pending=null;deliver(active);await idle;
+      assert.match(completion.error,/Insufficient memory for the delivery graph/);
+      assert.equal(Boolean(completion.memory_refused),cap!==budget);
+      assert.equal(uploads,0,'preflight must refuse before uploading');
+    }
+    return;
+  }
   for(const operation of ['retouch','dng_correction','edge_colour','finishing','raw']){
     for(const outcome of ['success','failure','cancelled','grade-preempted','priority-preempted','reservation-preempted']){
       // Invalidation must be tested after allocation, so cancellation happens at
@@ -110,11 +125,15 @@ async function worker(){
   }
 }
 if(process.argv.includes('--lifetime-worker')){
-  worker().then(()=>process.exit(0),error=>{console.error(error);process.exit(1);});
+  worker(process.argv.includes('--budget')).then(()=>process.exit(0),error=>{console.error(error);process.exit(1);});
 }else{
   const {test}=require('node:test'),{spawnSync}=require('node:child_process');
   test('completed delivery buffers are unreachable before the next job, on success, failure, cancellation and hand-over',()=>{
     const child=spawnSync(process.execPath,['--expose-gc',__filename,'--lifetime-worker'],{encoding:'utf8',timeout:20000});
+    assert.equal(child.status,0,child.stderr||child.error?.message);
+  });
+  test('delivery distinguishes temporary GPU occupancy from the fixed graph limit',()=>{
+    const child=spawnSync(process.execPath,['--expose-gc',__filename,'--lifetime-worker','--budget'],{encoding:'utf8',timeout:20000});
     assert.equal(child.status,0,child.stderr||child.error?.message);
   });
 }

@@ -154,7 +154,8 @@ def sample_stage(cache, request, *, micro_preview=None):
             if request.local_id is None:
                 raise _Captured(cache.hsl_stage_input(request.adjustments, request.long_edge, request.lane,
                                                       denoise_controls=denoise_controls,
-                                                      micro_preview=micro_preview), request.lane)
+                                                      micro_preview=micro_preview,
+                                                      want_shared_hsl=request.selection_recipe is not None), request.lane)
             source, reference = cache._proxies(request.long_edge)
             apply_adjustments(source, request.adjustments, request.lane,
                               sdr_reference_image=reference, local_adjustments=locals_,

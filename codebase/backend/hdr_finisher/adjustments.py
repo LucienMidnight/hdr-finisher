@@ -228,7 +228,7 @@ def apply_fixed_source_adjustments(
                                        color_context, source_pixel_scale)
         resolved_bloom = _resolve_bloom_map(
             fixed_source, fixed_sdr_reference, adjustments, kind,
-            local_adjustments, compiled_local_masks, color_context, source_pixel_scale, bloom_map,
+            local_adjustments, compiled_local_masks, color_context, source_pixel_scale, bloom_map, hsl_map,
         )
     if kind == PreviewKind.HDR:
         return _apply_hdr_adjustments(
@@ -311,6 +311,7 @@ def _resolve_bloom_map(
     color_context: RenderColorContext,
     source_pixel_scale: float,
     bloom_map: np.ndarray | None,
+    hsl_map: tuple[np.ndarray, ...] | None,
 ) -> np.ndarray | None:
     from .bloom import (
         BLOOM_SOURCE_LONG_EDGE, bloom_is_active, bloom_prefix_adjustments,
@@ -346,6 +347,7 @@ def _resolve_bloom_map(
         color_context=color_context,
         source_pixel_scale=small_scale,
         apply_output_clamp=False,
+        hsl_map=hsl_map,
     )
     return build_bloom_map(pre_bloom, branch.bloom, lane)
 

@@ -151,6 +151,66 @@ def backends():
     return capabilities, build_export_backends(capabilities)
 
 
+@pytest.mark.needs_native_helper
+def test_reopened_proof_matches_successful_gpu_export_after_temporary_cpu_fallback(backends, tmp_path, monkeypatch):
+    import json
+    from hdr_finisher import app_memory, delivery, gpu_delivery
+
+    capabilities, exporters = backends
+    if capabilities["ultrahdr_encoder"].status != CapabilityStatus.AVAILABLE:
+        pytest.skip("Ultra HDR encoder unavailable")
+    monkeypatch.setattr(delivery, "PREFERENCES_PATH", tmp_path / "policy.json")
+    monkeypatch.delenv(delivery.FORCE_CPU_ENV, raising=False)
+    monkeypatch.delenv(gpu_delivery.STREAMED_TRIAL_ENV, raising=False)
+    monkeypatch.setattr(app_memory, "unified_memory", lambda: False)
+    monkeypatch.setenv(gpu_delivery.ROOT_ENV, str(tmp_path))
+    heartbeat = tmp_path / "heartbeat"
+    heartbeat.touch()
+    attempts = []
+
+    def reply(directory, *_):
+        attempts.append(directory.name)
+        if len(attempts) == 1:
+            return {"error": "Grade is using the GPU budget.", "memory_refused": True}
+        job = json.loads((directory / "request.json").read_text(encoding="utf-8"))
+        with gpu_delivery.DeliveryMemory() as memory:
+            for lane, value in (("hdr", .62), ("sdr", .42)):
+                memory.attach(job["memory"][lane])[..., :3] = value
+        return {}
+
+    monkeypatch.setattr(gpu_delivery, "_wait_for_result", reply)
+    backend = exporters["jpeg_ultrahdr"]
+    session = _session(np.full((12, 16, 3), .18, dtype=np.float32))
+    session.local_adjustments = []
+    store = ProofArtifactStore()
+    request = ProofArtifactRequest(adjustments=session.adjustments, full_size=True,
+                                   format="jpeg_ultrahdr", quality=ExportSettings().quality)
+
+    def export(name):
+        heartbeat.touch()
+        result = backend.export(session, request.to_export_settings(str(tmp_path / f"{name}.jpg")))
+        assert result.accepted, result.message
+        return result, _sha(Path(result.output_path))
+
+    try:
+        cpu, cpu_hash = export("cpu")
+        first = store.create(session, request, backend)
+        assert first.renderer == cpu.renderer == "cpu"
+        assert first.sha256 == cpu_hash
+        assert len(attempts) == 1
+        gpu, gpu_hash = export("gpu")
+        assert gpu.renderer == "gpu" and gpu_hash != cpu_hash
+        assert session._delivery_cache is None, "the completed GPU pixels are no longer in memory"
+        assert len(attempts) == 2
+        reopened = store.create(session, request, backend)
+        assert reopened.renderer == "gpu" and reopened.sha256 == gpu_hash
+        assert reopened.fallback_reason is None and session._delivery_record["fallback_reason"] is None
+        assert store.create(session, request, backend).artifact_id == reopened.artifact_id
+        assert len(attempts) == 3, "only the obsolete Proof needed to be rebuilt"
+    finally:
+        store.clear()
+
+
 @pytest.mark.slow
 @pytest.mark.needs_native_helper
 @pytest.mark.parametrize("format_name", sorted(FORMATS))

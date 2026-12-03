@@ -343,6 +343,7 @@ def native_frame_source(source, geometry, *, is_current=None):
     # well. Spool bounded bands instead of holding a second native frame in RAM.
     from tempfile import TemporaryDirectory
     from pathlib import Path
+    from .config import proof_scratch_root
     from .delivery_frames import DeliveryFrame
     from .preview import ResizeCancelled
 
@@ -356,7 +357,7 @@ def native_frame_source(source, geometry, *, is_current=None):
             yield apply_geometry_region(source, geometry, (0, top, width, min(top + 64, height)),
                                         range_cache=ranges, range_cache_key="hsl-map")
 
-    with TemporaryDirectory(prefix="hsl-frame-map-") as directory:
+    with TemporaryDirectory(prefix="hsl-frame-map-", dir=proof_scratch_root()) as directory:
         frame = DeliveryFrame(Path(directory) / "geometry.rgb", (height, width, source.shape[2]))
         frame.write(bands())
         with frame.map("r") as pixels:

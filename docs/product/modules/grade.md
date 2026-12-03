@@ -10,9 +10,11 @@ The map uses the final crop and orientation. For GPU Clean Grain the
 guide reduces the native reconstruction with the selected calibration and
 controls. Fit can generate the map input and its own picture from the same
 native strips. CPU preview and delivery also reduce the native Clean Grain
-result, rather than denoising a smaller picture to build the guide. CPU Show
-Selection uses the prepared Micro Grain source when Grade uses it and
-refreshes if another channel changes whether the wide map applies.
+result, rather than denoising a smaller picture to build the guide. CPU
+Micro Grain first crops and orients its native Bayer reconstruction, then
+reduces it for the guide shared by Grade, Show Selection and delivery. CPU
+Bloom uses the same coverage as the main grade to build its light source.
+Show Selection refreshes if another channel changes whether the wide map applies.
 Local Hue masks, smaller Feather settings and mixed wide/narrow Global
 grades retain the existing guided selection.
 

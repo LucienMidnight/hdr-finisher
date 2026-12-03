@@ -39,6 +39,10 @@ def test_paired_handoff_reuses_compatible_versions_and_proof_owner(tmp_path, mon
             assert gpu_delivery.render_pair(frame, settings, frame.adjustments) is None
             assert frame._delivery_record["fallback_reason"] == "The GPU delivery renderer is unavailable."
         client.get("/api/delivery/gpu/permit")
+        gpu_cap = 2 * 1024**3
+        resident = 1792 * 1024**2
+        client.post("/api/delivery/gpu/activity", json={"id": "grade", "active": False,
+                                                       "budget": gpu_cap, "bytes": resident})
         pending=worker.submit(gpu_delivery.render_pair, frame, settings, frame.adjustments)
         deadline=time.monotonic()+5
         while True:
@@ -46,6 +50,8 @@ def test_paired_handoff_reuses_compatible_versions_and_proof_owner(tmp_path, mon
             if job is not None: break
             assert time.monotonic()<deadline
             time.sleep(.01)
+        assert job["gpu_budget_cap"] == gpu_cap
+        assert job["budget"] == gpu_cap - resident
         width, height = (3, 2) if mode == "resized" else (6, 4)
         first_rows = height // 2
         cut = first_rows * width * 16
@@ -345,6 +351,7 @@ def test_streamed_delivery_returns_encoder_rgb_without_shared_arrays(tmp_path, m
             assert time.monotonic() < deadline and not pending.done()
             time.sleep(.01)
         assert job["lanes"] == list(lanes)
+        assert job["gpu_budget_cap"] is None, "an unreported allowance is not a fixed limit"
         assert {"file_sources", "memory"}.isdisjoint(job)
         assert (gpu_delivery.session(job["id"]).image is frame.image) == same_process
         np.testing.assert_array_equal(gpu_delivery.session(job["id"]).image, frame.image)

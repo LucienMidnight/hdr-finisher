@@ -982,6 +982,7 @@ def _execute_export(
     timings = timings_ms if timings_ms is not None else {}
     jxl_lease = None
     object.__setattr__(settings, "_delivery_memory_decision", None)
+    object.__setattr__(settings, "_delivery_signature", None)
     object.__setattr__(settings, "_bounded_cpu_delivery", False)
     try:
         output_path = Path(
@@ -1049,6 +1050,8 @@ def _execute_export(
         timings_ms=timings,
         measurement_warnings=measurement_warnings(settings.editing_measurements, settings._exact_measurements),
     )
+    from .gpu_delivery import record_completed_delivery
+    record_completed_delivery(session, settings, response)
     from .export_timing import active_clock
     clock = active_clock()
     if clock is not None and clock.progress is not None:

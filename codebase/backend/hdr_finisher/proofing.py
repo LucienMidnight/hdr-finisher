@@ -78,7 +78,7 @@ class ProofArtifact:
     exact_measurements: dict | None = None
     renderer: str = "cpu"
     fallback_reason: str | None = None
-    delivery_cache: tuple | None = None
+    delivery_signature: bytes | None = None
     delivery_notes: tuple[str, ...] = ()
     jpeg_decoded: Path | None = None
     jpeg_gain_range: tuple[np.ndarray, np.ndarray] | None = None
@@ -275,15 +275,10 @@ class ProofArtifactStore:
             with self._lock:
                 cached_id = self._request_cache.get(signature)
                 cached = self._artifacts.get(cached_id or "")
-                if cached is not None and cached.path.exists():
-                    if cached.delivery_cache is not None:
-                        pair = cached.delivery_cache
-                        if getattr(pair, "memory_refused", False):
-                            # Reusing this CPU Proof makes its next matching
-                            # export a pair, even if it was viewed before.
-                            pair = pair._replace(mate_is_proof=False)
-                        session._delivery_cache = pair
-                        session._delivery_record = pair[2]
+            if cached is not None and cached.path.exists():
+                from .gpu_delivery import reuse_proof_delivery
+                if not cached.full_size or reuse_proof_delivery(
+                        session, cached.delivery_signature, cached.renderer, cached.fallback_reason):
                     return self._response(cached, request.editing_measurements)
 
         render_cache = getattr(session, "render_cache")
@@ -351,6 +346,9 @@ class ProofArtifactStore:
             )
             if not result.accepted or not result.output_path:
                 raise RuntimeError(result.message)
+            # Endpoint reconstruction below may invoke the delivery broker
+            # again. Its decision is not the one that produced these bytes.
+            delivery_signature = getattr(export_settings, "_delivery_signature", None)
             output_path = Path(result.output_path)
             with output_path.open("rb") as payload:
                 digest = hashlib.file_digest(payload, "sha256").hexdigest()
@@ -456,7 +454,7 @@ class ProofArtifactStore:
             renderer=result.renderer,
             delivery_notes=tuple(result.delivery_notes),
             fallback_reason=result.fallback_reason,
-            delivery_cache=getattr(proxy_session, "_delivery_cache", None),
+            delivery_signature=delivery_signature,
             endpoint_storage=storage,
         )
         with self._full_tile_lock, self._lock:

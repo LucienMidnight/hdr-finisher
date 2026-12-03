@@ -442,13 +442,15 @@ def render_staged_grade(source, reference, adjustments, kind, directory, *, loca
         "shared": adjustments.shared.model_copy(update={"geometry": GeometryAdjustments()})})
     budget = DEFAULT_STRIP_BUDGET_BYTES if rows is None else rows * width * _BYTES_PER_PIXEL * STRIP_WORKING_SET_MULTIPLIER
     rows = rows or plan_strips(width, height, budget_bytes=budget).strip_rows
+    from .hsl_selection import build_frame_maps
     with ExitStack() as stack:
         pixels = stack.enter_context(source.map("r"))
         authored = None if reference is None or linked else stack.enter_context(reference.map("r"))
         hue_output = None if hue is None else stack.enter_context(hue.map("w+"))
+        hsl_map = build_frame_maps(pixels, authored, prefix, lane, color_context, 1.0)
         render_in_strips(pixels, prefix, lane, sdr_reference_image=authored, color_context=color_context,
                          budget_bytes=budget, delivery_frame_path=stage_a.path, pre_hsl_output=hue_output,
-                         apply_delivery_grade_clamp=False, geometry_fixed=True)
+                         apply_delivery_grade_clamp=False, geometry_fixed=True, hsl_map=hsl_map)
 
     result = stage_a
     if branch.detail_section_enabled and not detail_is_neutral(branch.detail):
@@ -492,6 +494,7 @@ def render_staged_grade(source, reference, adjustments, kind, directory, *, loca
                 color_context=color_context,
                 source_pixel_scale=small_scale,
                 apply_output_clamp=False,
+                hsl_map=hsl_map,
             )
             bloom_map = build_bloom_map(pre_bloom, branch.bloom, lane)
     result = apply_film_to_frame(result, stage_b if result == stage_a else stage_a, adjustments, lane, rows=rows, bloom_map=bloom_map)
@@ -704,6 +707,7 @@ def render_in_strips(
             color_context=color_context,
             source_pixel_scale=small_scale,
             apply_output_clamp=False,
+            hsl_map=hsl_map,
         )
         strip_bloom_map = build_bloom_map(pre_bloom, branch.bloom, lane_bloom)
 

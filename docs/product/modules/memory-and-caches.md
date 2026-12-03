@@ -17,6 +17,10 @@ for a small Show Selection preview. It writes one band of native tiles at a
 time without a dirty full-frame mapping. If work cannot fit, the request
 defers. Large cold Grade source mips filter the same pixels in bounded,
 serial planes, including when a native GPU view is already resident.
+One compact post-geometry Micro Grain guide shares the same CPU working
+cache, keyed to the Bayer preparation and its controls. It can be built
+alongside the visible preview without another Bayer reconstruction. Native
+HSL scratch belongs to the desktop's per-launch cleanup root.
 CPU delivery holds its map only for the render. No memory ceiling, allocator
 budget, or cache share changed.
 

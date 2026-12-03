@@ -231,18 +231,18 @@ def downsample_image(
                 done += 1
                 if progress is not None:
                     progress(done, channel_count)
-        result = np.stack(completed, axis=-1)
+        resized_channels = completed
     else:
         resized_channels = []
         for channel_index in range(channel_count):
             resized_channels.append(resize_channel(channel_index))
             if progress is not None:
                 progress(channel_index + 1, channel_count)
-        result = np.stack(resized_channels, axis=-1)
-
     if is_current is not None and not is_current():
         raise ResizeCancelled("A newer source replaced this resize.")
 
+    if not bounded:
+        result = np.stack(resized_channels, axis=-1)
     if source.ndim == 2:
         return result[..., 0]
     return result

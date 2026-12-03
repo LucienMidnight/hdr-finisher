@@ -1,3 +1,36 @@
+## December 4, 2026 — Cold Grade mip footprint (MacBook Neo)
+
+MacBook Neo, A18 Pro / 8 GB, 1408 × 794 points at 2× DPR,
+DSC05622.ARW. At `c872224a`, the 90-cell matrix reached 4,189,548,592 bytes
+of whole-app physical footprint during setup for 74% Exposure. With the
+native HSL Clean Grain guard alone the replay still reached 4,166,660,000
+bytes there. The backend log tied that spike to a cold source-proxy
+response, with no CPU HSL Clean Grain calibration in the replay.
+
+With the bounded cold mip in `daa8acc3` and the frontend review changes in
+the shared working tree, all 90 cells settled exactly in 334.5 s. Whole-app
+footprint peaked at **3,885,542,992 bytes** during setup for 74% Clean Grain
+Amount, below the unchanged 4,000,000,000-byte ceiling. GPU allocator peak
+was 1,491,982,660 bytes, separately below 2 GiB. Evidence is in
+`codebase/output/backend-final/matrix/matrix.json`.
+
+The shared locked delivery check on the same MacBook Neo used `IMG_0114.CR2`,
+native Ultra HDR JPEG and opt-in GPU Clean Grain. Wide Feather passed with
+1000-nit finished peaks on both renderers, 997.44 nits decoded and 0.1533
+p99.9 ΔE ITP between the finished renderers. Full-size Proof and Export were
+byte-identical on each renderer.
+
+| Export recipe | GPU export | CPU export | Whole-app peak, GPU / CPU |
+| --- | ---: | ---: | ---: |
+| Clean Grain, neutral HSL | 20.817 s | 37.326 s | 2.732 / 2.174 GB |
+| Clean Grain, wide HSL Feather | 28.603 s | 55.434 s | 3.205 / 2.789 GB |
+
+The locked odd-frame Bloom/Halation check on the same MacBook Neo compared
+4,199,425 Direct and Tiled preview pixels without a difference. Native
+Ultra HDR export took 3.746 s on GPU and 7.647 s on CPU, peaking at 1.892
+and 1.886 GB respectively. Both renderer paths matched their Proof bytes,
+and the finished HDR result stayed at 1000 nits on both (999.93 decoded).
+
 ## December 4, 2026 — Step 1 review fixes (MacBook Neo)
 
 MacBook Neo, A18 Pro / 8 GB, 1408 × 794 points at 2× DPR,

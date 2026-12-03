@@ -43,7 +43,7 @@
   // Hand-over is normal scheduling; preserve the broker requeue reason.
   const yielded=reason=>Object.assign(Error(reason),{deliveryPreempted:true});
   const deliveryBudgetError=(job,reason,required)=>Object.assign(Error(reason),{
-    memoryRefused:required<=job.gpu_budget_before_host,
+    memoryRefused:job.gpu_budget_cap===null||required<=job.gpu_budget_cap,
   });
   async function reserveDeliveryBudget(job, minimumBytes){
     const lease=await fetch(`/api/delivery/gpu/${job.id}/reserve`,{method:"POST",
