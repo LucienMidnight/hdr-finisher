@@ -20,10 +20,11 @@ cores. The route stays under the existing tile, GPU and app limits.
 
 During continuous zoom, a Clean Grain reduction may use an already
 completed matching level, but must not start or wait for a cold native
-reduction. If crossing Fit would expose the outdated whole image, the
-renderer draws a warm resident underlayer immediately; only cold whole-
-picture work holds the covering sharp picture until the wheel is quiet.
-The hold is not a Fit preview.
+reduction. If zooming out needs a cold Clean Grain Fit rebuild and a
+covering Fit canvas is already mounted, zoom moves immediately instead of
+locking the viewer; the cold Fit rebuild starts after 200 ms of wheel
+quiet and swaps in the exact Fit image when finished. Warm Fit underlayers
+still draw immediately without waiting for wheel quiet.
 
 ## December 3, 2026 — Clean Grain workgroup fusion
 

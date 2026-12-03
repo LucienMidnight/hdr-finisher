@@ -112,10 +112,21 @@ function noteHeldZoomMotion(task, at = performance.now()) {
   }
 }
 
+function shouldHoldZoomForWholePicture(lane) {
+  if (!state.session?.session_id || !zoomNeedsWholePicture(lane)) return false;
+  // Never lock zoom waiting on a multi-second cold Clean Grain Fit rebuild.
+  // When a covering Fit canvas is already mounted, move immediately and let
+  // scheduleZoomRefinement rebuild the exact Fit picture once scrolling stops.
+  const canvas = els.previewCanvas;
+  const hasCoveringBase = Boolean(canvas.hdrWholeFrame && canvas.width > 1 && canvas.height > 1
+    && canvas.style.display !== "none");
+  return !(hasCoveringBase && state.gpuPreview?.needsColdCleanGrainReduction?.(denoiseUnderlayerEdge()));
+}
+
 function holdZoomForWholePicture(intent) {
   const lane = state.currentView;
   const sessionId = state.session?.session_id;
-  if (!sessionId || !zoomNeedsWholePicture(lane)) return false;
+  if (!shouldHoldZoomForWholePicture(lane)) return false;
   const existing = pendingCustomZoom();
   if (existing) {
     existing.intent = intent;
@@ -746,7 +757,7 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   }
   const canvas = els.previewCanvas;
   const region = canvas.hdrFrameRegion;
-  const checkCoverage = newIntent && nextPercent < previousPercent && region && zoomNeedsWholePicture(lane);
+  const checkCoverage = newIntent && nextPercent < previousPercent && region && shouldHoldZoomForWholePicture(lane);
   const previousScroll = checkCoverage && { left: els.dropzone.scrollLeft, top: els.dropzone.scrollTop };
   const anchoredRect = anchor?.previewElement?.getBoundingClientRect();
   const oldRect = previewIsVisible()
@@ -1054,6 +1065,9 @@ function handleViewerWheel(event) {
     wheelFitStop.at = now;
     const task = pendingCustomZoom();
     if (task?.intent.mode === "fit" && task.intent.continuous) noteHeldZoomMotion(task, now);
+    else if (state.zoomMode === "fit" && state.zoomRefinementTimer && state.zoomRefinementTimer === zoomMotionTimer) {
+      scheduleZoomRefinement({ continuous: true });
+    }
     return;
   }
   wheelFitStop = null;

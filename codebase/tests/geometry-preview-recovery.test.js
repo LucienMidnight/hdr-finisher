@@ -343,8 +343,27 @@ test("warm Fit GPU render runs immediately even when resident underlayer misses 
   assert.equal(c.pendingCustomZoom(), null);
 });
 
-test("resumed wheel motion cancels a cold Fit handoff and keeps the covered picture", async () => {
-  const { c, state, canvas, retry } = mountPartialPicture(true);
+test("cold Clean Grain Fit moves zoom immediately (both custom and Fit) when a covering Fit base is already mounted", () => {
+  const { c, state, els } = mountPartialPicture(true);
+  let refined = null;
+  c.denoiseUnderlayerEdge = () => 972;
+  c.scheduleZoomRefinement = options => { refined = options; };
+  state.gpuPreview = { needsColdCleanGrainReduction: () => true };
+  c.setCustomZoom(80, { clientX: 400, clientY: 300 }, { continuous: true });
+  assert.equal(state.zoomMode, "custom");
+  assert.equal(state.zoomPercent, 80, "custom zoom-out above Fit must not revert back to 150%");
+  assert.equal(c.pendingCustomZoom(), null);
+  assert.equal(els.previewDenoiseDetail.hidden, true, "uncovered stale sharp patch hides cleanly over the Fit base");
+  assert.equal(refined?.continuous, true);
+  refined = null;
+  c.setZoomMode("fit", { continuous: true });
+  assert.equal(state.zoomMode, "fit", "zoom must never stick waiting for a cold Clean Grain Fit rebuild");
+  assert.equal(c.pendingCustomZoom(), null);
+  assert.equal(refined?.continuous, true);
+});
+
+test("resumed wheel motion cancels a cold Fit handoff and keeps the covered picture when no Fit base is mounted", async () => {
+  const { c, state, canvas, retry } = mountPartialPicture(false);
   let now = 1000, completeFirst, draws = 0;
   c.performance.now = () => now;
   c.denoiseUnderlayerEdge = () => 1500;
@@ -355,7 +374,10 @@ test("resumed wheel motion cancels a cold Fit handoff and keeps the covered pict
   c.drawResidentGradeUnderlayer = async () => false;
   c.renderGpuDraft = () => {
     if (++draws === 1) return new Promise(resolve => { completeFirst = resolve; });
-    canvas.hdrWholeFrame.key = "current";
+    canvas.width = 1500;
+    canvas.height = 964;
+    canvas.hdrWholeFrame = { key: "current", lane: "hdr", sessionId: "photo",
+      geometrySignature: c.geometrySignature() };
     return true;
   };
   c.renderPreviewForLane = () => assert.fail("A cancelled cold handoff must not start a CPU fallback");
@@ -380,7 +402,7 @@ test("resumed wheel motion cancels a cold Fit handoff and keeps the covered pict
 });
 
 test("deferred Clean Grain zoom reduction retries on GPU instead of falling back to CPU", async () => {
-  const { c, state, canvas, retry } = mountPartialPicture(true);
+  const { c, state, canvas, retry } = mountPartialPicture(false);
   let now = 1000, gpuCalls = 0, cpuCalls = 0;
   c.performance.now = () => now;
   c.denoiseUnderlayerEdge = () => 1500;
@@ -393,7 +415,10 @@ test("deferred Clean Grain zoom reduction retries on GPU instead of falling back
       return false;
     }
     state.lastGpuDraftRefusal = null;
-    canvas.hdrWholeFrame.key = "current";
+    canvas.width = 1500;
+    canvas.height = 964;
+    canvas.hdrWholeFrame = { key: "current", lane: "hdr", sessionId: "photo",
+      geometrySignature: c.geometrySignature() };
     return true;
   };
   c.renderPreviewForLane = async () => { cpuCalls++; return true; };

@@ -325,10 +325,11 @@ async function evennessZoomOut(page) {
       return { reductions: reductions.map(r => ({ ...r, afterWheelMs: r.at - lastWheel })),
         fit: state.zoomMode === 'fit', scope: els.scopeFreshness.textContent,
         afterWheelToExactMs: performance.now() - lastWheel,
-        blank: frames.filter(f => !f.visible).length, stale: frames.filter(f => !f.current).length,
+        blank: frames.filter(f => !f.visible).length,
+        finalCurrent: Boolean(frames.at(-1)?.current),
         maxFrameGapMs: Math.max(...frames.slice(1).map((f, i) => f.at - frames[i].at)) };
     });
-    assert.ok(observed.fit && !observed.blank && !observed.stale, JSON.stringify(observed));
+    assert.ok(observed.fit && !observed.blank && observed.finalCurrent, JSON.stringify(observed));
     assert.ok(observed.reductions.length && observed.reductions.every(r => !r.moving && r.afterWheelMs >= 190),
       `Cold Fit reduction began during the wheel burst: ${JSON.stringify(observed)}`);
     return observed;
