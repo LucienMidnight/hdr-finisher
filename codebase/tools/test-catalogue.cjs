@@ -49,5 +49,12 @@ function render(list = require('../tests/release/drivers.json'), timings = readT
   return lines.join('\n')+'\n';
 }
 function generate() { const text=render(); if (!fs.existsSync(FILE)||fs.readFileSync(FILE,'utf8')!==text) fs.writeFileSync(FILE,text); }
-if (require.main===module) generate();
+if (require.main === module) {
+  if (process.argv.includes('--check')) {
+    if (!fs.existsSync(FILE) || fs.readFileSync(FILE, 'utf8').replace(/\r\n/g, '\n') !== render()) {
+      console.error('Test catalogue is stale. Run node codebase/tools/test-catalogue.cjs to regenerate it.');
+      process.exitCode = 1;
+    }
+  } else generate();
+}
 module.exports={render,generate,FILE};

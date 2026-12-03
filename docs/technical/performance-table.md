@@ -1,3 +1,39 @@
+## December 3, 2026 — Full-control Grade baseline (MacBook Neo)
+
+Apple A18 Pro, 8 GiB, 1408 × 794 points at 2× DPR, HDR on curated 42.4 MP
+`DSC05622.ARW`. One centered, authored heavy stack with Clean Grain,
+48 px HSL Feather, Detail, a gradient Local and Portra 400 Natural with
+Black Pro-Mist and Halation. Section 2 diagnostic on `b9da925e`
+plus the observer. Full matrix 90 cells in 461.7 s.
+FPS and timing ranges below are for drag controls with Scopes collapsed.
+A first or last feedback gap is included in the “worst live gap” column.
+FPS is omitted when there are fewer than two draws. The 74% Small → Large
+size change did not verify exact settle before 12 seconds and is retained
+as a censored observation.
+
+| Zoom | Observed median FPS range | Worst inter-draw ms | Worst live gap ms | Verified exact settle range (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Fit | 5.2–11.7 | 302 | 302 | 2.2–5168.2 |
+| 74% | 2.5–2.9 | 963.6 | 1452 | 1048.4–8751.6 |
+| 100% | 1.1–3.8 | 968.4 | 1536.5 | 987–3017.2 |
+| 124.1% | 1.4–6 | 878.3 | 4390.2 | 889.5–2464.7 |
+
+Peak sampled whole-app physical footprint was **4.074 GB** (908
+samples, 501 ms mean spacing, 500 ms nominal). Within measured cells it
+was 3.861 GB (Fit Small → Large). The session peak exceeded the unchanged
+4.0 GB ceiling outside the timed cells. GPU allocator high-water was
+**1597.4 MiB** (Fit Splotch Size (Small → Large)), separate from physical RAM.
+
+Fit Clean Grain cold enable was 4314.2 ms versus 134.1
+ms warm. Fit Amount was 6.8 FPS and 5168.2 ms to
+exact. For hitches over 100 ms, exclusive wall-time overlaps ranked
+GPU queue waits (183.5 s), upstream preparation (80.1 s), GPU scope
+requests/readback (36.0 s) and Fit Clean Grain solve/cache (14.7 s).
+Unattributed time was 5.1 s. The upstream span includes existing waits.
+These are aggregate overlaps across gestures, not per-pass kernel timings.
+Scope pairs, limitations and the Section 3–4 priorities are in the
+[Mac interactivity audit](audits/2026-12-02-mac-interactivity-audit.md#december-3--full-control-real-time-baseline).
+
 ## December 3, 2026 — Bounded neutral GPU Export and Proof (MacBook Neo)
 
 Compared `b2500539` with the bounded handoff, then replayed with the final

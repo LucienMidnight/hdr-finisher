@@ -1072,6 +1072,15 @@ Scan reference and CPU fallback for the Fit grain acceptance matrix. Runs the Py
 - Requirements: Repository setup completed; Node/npm dependencies installed. Python virtual environment and pinned backend dependencies.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.
 
+#### `tests/performance/grade-realtime-matrix.js`
+
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, release to exact matching viewport coverage and overlapping hitch spans, without adding GPU fences or readbacks. Frozen baseline and compact HTML comparison. This is diagnostic, not a release gate.
+
+- Expected minutes: Windows unknown; Mac 7.695.
+- Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and native tools. Shared GPU-run lock; MacBook Neo display session with 1408x794 point window and 2x DPR. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. WebGPU and disposable test profile. Optional --output, --baseline and --filter flags.
+- Platforms: mac. MacBook Neo A18 Pro, 8 GiB. Same hardware, recipe and viewport protocol only for comparisons. Windows is not calibrated and has no estimate. No user sidecar is opened or saved.
+
 #### `tests/performance/grade-speed.js`
 
 MacBook whole-wait Show selection, Film/lens input-to-present throughput and Exposure after Denoise; exact settlement after drags. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
@@ -2640,6 +2649,15 @@ GPU admission decomposition. Read-only fixture, disposable session. Runs asserti
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
+#### `tests/performance/grade-realtime-matrix.js`
+
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, release to exact matching viewport coverage and overlapping hitch spans, without adding GPU fences or readbacks. Frozen baseline and compact HTML comparison. This is diagnostic, not a release gate.
+
+- Expected minutes: Windows unknown; Mac 7.695.
+- Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and native tools. Shared GPU-run lock; MacBook Neo display session with 1408x794 point window and 2x DPR. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. WebGPU and disposable test profile. Optional --output, --baseline and --filter flags.
+- Platforms: mac. MacBook Neo A18 Pro, 8 GiB. Same hardware, recipe and viewport protocol only for comparisons. Windows is not calibrated and has no estimate. No user sidecar is opened or saved.
+
 #### `tests/performance/hsl-picker-speed.js`
 
 HSL picker input scoping and Retina coordinates; HDR/SDR Fit/100% Show selection whole-wait and backend stage timings on plain and optional stacked grades. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
@@ -3077,6 +3095,15 @@ Builds the Denoise proxy corpus for subsequent diagnostic comparisons. Runs the 
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): denoise-{args.width}x{args.height}.exr. Read the script usage and provide its explicit input/corpus arguments; this diagnostic is never automatic.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.
+
+#### `tests/performance/grade-realtime-matrix.js`
+
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, release to exact matching viewport coverage and overlapping hitch spans, without adding GPU fences or readbacks. Frozen baseline and compact HTML comparison. This is diagnostic, not a release gate.
+
+- Expected minutes: Windows unknown; Mac 7.695.
+- Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and native tools. Shared GPU-run lock; MacBook Neo display session with 1408x794 point window and 2x DPR. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. WebGPU and disposable test profile. Optional --output, --baseline and --filter flags.
+- Platforms: mac. MacBook Neo A18 Pro, 8 GiB. Same hardware, recipe and viewport protocol only for comparisons. Windows is not calibrated and has no estimate. No user sidecar is opened or saved.
 
 #### `tools/denoise_eval/candidates/hot_pixel_gpu.cjs`
 
@@ -4107,6 +4134,33 @@ Grade first picture idle versus during real paste, native-release segment report
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
+#### `tests/performance/grade-realtime-matrix.js`
+
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, release to exact matching viewport coverage and overlapping hitch spans, without adding GPU fences or readbacks. Frozen baseline and compact HTML comparison. This is diagnostic, not a release gate.
+
+- Expected minutes: Windows unknown; Mac 7.695.
+- Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and native tools. Shared GPU-run lock; MacBook Neo display session with 1408x794 point window and 2x DPR. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. WebGPU and disposable test profile. Optional --output, --baseline and --filter flags.
+- Platforms: mac. MacBook Neo A18 Pro, 8 GiB. Same hardware, recipe and viewport protocol only for comparisons. Windows is not calibrated and has no estimate. No user sidecar is opened or saved.
+
+#### `tests/performance/grade-realtime-observe.cjs`
+
+Test-only presentation, exact-coverage, memory and existing-wait observation for the isolated Grade renderer. Used by the matrix driver, never a standalone test.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
+- Requirements: Repository setup; parent driver tests/performance/grade-realtime-matrix.js.
+- Platforms: mac. The measured driver targets the MacBook Neo.
+
+#### `tests/performance/grade-realtime-report.cjs`
+
+Matrix cadence and hitch aggregation, compact standalone heatmap and same-protocol comparison rendering. Used by the matrix driver, never a standalone test.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
+- Requirements: Repository setup; parent driver tests/performance/grade-realtime-matrix.js.
+- Platforms: mac. The measured driver targets the MacBook Neo.
+
 #### `tests/performance/grade-release-sweep.js`
 
 0.9.2 per-control Grade inventory, screen change/reset and lingering latency. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
@@ -4978,6 +5032,15 @@ Isolated HSL prototype float GPU/CPU agreement, multi-range selection and basic 
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/performance/grade-realtime-matrix.js`
+
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, release to exact matching viewport coverage and overlapping hitch spans, without adding GPU fences or readbacks. Frozen baseline and compact HTML comparison. This is diagnostic, not a release gate.
+
+- Expected minutes: Windows unknown; Mac 7.695.
+- Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and native tools. Shared GPU-run lock; MacBook Neo display session with 1408x794 point window and 2x DPR. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. WebGPU and disposable test profile. Optional --output, --baseline and --filter flags.
+- Platforms: mac. MacBook Neo A18 Pro, 8 GiB. Same hardware, recipe and viewport protocol only for comparisons. Windows is not calibrated and has no estimate. No user sidecar is opened or saved.
 
 #### `tests/performance/grade-release-sweep.js`
 

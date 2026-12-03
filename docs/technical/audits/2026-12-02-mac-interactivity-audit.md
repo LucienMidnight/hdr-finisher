@@ -950,3 +950,109 @@ smoke check passed.
 Fast checks passed. Node passed 1,808 with one skip. Python passed
 5,379 with 126 skips and one non-strict unexpected pass. The generated
 test catalogue matches.
+
+## December 3 — Full-control real-time baseline
+
+The new Section 2 matrix uses a different Sony RAW and a fixed, heavier
+recipe than the December 2 probes above. It is a new comparison baseline,
+not a speed regression claim against those earlier tests.
+
+### Findings on the minimum Mac
+
+The 90-cell run took 7.7 minutes. 89 cells verified
+exact settle. Timed out at 12 seconds without verified exact settle: 74% Splotch Size (Small → Large).
+The largest measured inter-draw hitch was **968.4 ms**
+(100% Clean Grain Amount). The largest first/live/tail gap was
+**4390.2 ms** (124.1% Color Splotches, 0 live draws).
+The nominal 1.5 s Splotches gesture ran for 4.39 s at 124.1%, with
+zero live draws and a 5.35 s wait for first feedback. That is a
+feedback gap, not a measured interval between frames.
+The slowest verified release settle was 8751.6 ms
+(74% Clean Grain Amount). All exact Fit rows used a 1285 px
+processing edge; the verified magnified settles used the native 7968 px
+edge. The live draft does not inherit the settle's edge or label.
+
+| Histogram closed → open | Median FPS | Worst live gap (ms) | Exact settle (ms) |
+| --- | ---: | ---: | ---: |
+| Fit Exposure | 10.1 → 8.8 (-1.3) | 119.9 → 132.8 (+12.9) | 393.6 → 485.8 (+92.2) |
+| Fit Print Contrast | 11.6 → 10.3 (-1.3) | 200.7 → 132 (-68.7) | 375.3 → 438.7 (+63.4) |
+| 124.1% Exposure | 5.5 → 6 (+0.5) | 275.4 → 265.7 (-9.7) | 889.5 → 856.7 (-32.8) |
+| 124.1% Print Contrast | 2.9 → 6 (+3.1) | 656.5 → 199.7 (-456.8) | 1345.4 → 946.8 (-398.6) |
+
+The comparison includes the smaller visible viewport when Scopes are open.
+It is useful for user-perceived overhead, but it does not isolate the
+Histogram kernel from that layout change.
+
+1. **Section 3, start with existing queue waits.** For live gaps alone the
+   overlapping evidence ranked GPU queue wait (147.9 s), upstream preparation
+   (28.5 s), unattributed time (4.3 s) and GPU scope requests (2.6 s).
+   Look at the recorded generations before attributing a queue drain to the
+   latest slider tick. Memory admissions did not dominate the measured
+   overlap. A clean timing result must still preserve exact viewport coverage.
+2. **Check late-stage reuse before tuning individual Film kernels.**
+   At Fit, Print Contrast, Black Pro-Mist and Halation were
+   11.6, 11.4 and 10.5 FPS respectively. At 100% they were 3.6, 3.3 and
+   3.4 FPS. Film-heavy controls share the
+   broader upstream and queue costs. This run cannot assign device time
+   separately to Finish/Presentation, Mist and Halation. Use a separate
+   pass probe before deciding which Film spatial pass to move.
+3. **Section 4, split calibration from reconstruction.** Fit cold enable
+   was 4314.2 ms (0.94 s calibration and 3.19 s Fit solve/cache).
+   Fit Amount was 5168.2 ms (1.42 s calibration, 3.67 s solve/cache). These are
+   existing wait windows, not shader pass costs. The warm-enable result
+   (134.1 ms) shows why the cold and warm conditions cannot
+   be combined. On native zoom, prioritize the zero-live-draw cases and the
+   two size transitions independently from the better Fit Splotches settle.
+
+### Replay and evidence
+
+From `codebase/`, run:
+
+```sh
+HDR_FINISHER_ELECTRON_WINDOW_SIZE=1408x794 TMPDIR=/tmp .venv/bin/python \
+  tools/gpu-run-lock.py --label section2-realtime-matrix -- \
+  node tests/run-in-electron.js tests/performance/grade-realtime-matrix.js \
+  --output output/review-realtime-matrix-after \
+  --baseline output/review-realtime-matrix/baseline.json
+```
+
+Omit both flags for the baseline folder. A first complete run freezes
+`baseline.json`; repeat runs never overwrite it. Every run emits
+`matrix.json` and a self-contained `index.html`. Use a separate output
+directory for comparisons. The optional `--filter '^(Fit|124.1)/exposure/'`
+selects cells by zoom, control and Scopes state. A filtered run is useful
+for diagnosis but cannot establish a new baseline.
+
+- The driver verifies the curated `DSC05622.ARW` source hash and opens it
+  without a project or sidecar. The saved result records the full authored
+  HDR recipe, including Portra 400 Natural, Black Pro-Mist, Halation, a
+  48 px HSL Feather, Detail and one active linear-gradient Local.
+- The window is 1408 × 794 points at 2× DPR. The viewport is centered at
+  each zoom. The nominal drag path is 60 pointer moves at 25 ms intervals.
+  Recorded input counts are the changes the controls actually emit.
+  The size selector and enable button are discrete, so they have no live
+  FPS. The initial Fit enable warms Clean Grain for the remaining rows.
+  The warm re-enable keeps the caches. Both size transitions are measured.
+  The disposable profile uses the defaults without opting into Faster
+  Dragging.
+- A live draw is an animation-frame observation of newly presented Grade
+  pixels covering the view, not a GPU submission or a hardware scanout.
+  The median and p95 are computed across intervals between live draws.
+  The worst live gap also includes first feedback and the last-draw-to-release
+  gap. Exact requires the final grade key, HDR lane, render generation,
+  requested processing edge and full visible coverage, with refinement
+  idle. It can confirm a final live picture that survives release unchanged.
+- Analysis spans observe existing waits only. The report assigns overlapping
+  time once, prioritizing queue waits over nested stages, and leaves uncovered
+  time unattributed. A scope span can overlap an image hitch without causing
+  it. Film and Finish encode timings are CPU-side observations, not
+  separate GPU pass timings. Upstream preparation also encompasses waits. For a causal GPU-pass split, use the separate
+  pass probe after the headline run.
+- The app's 500 ms nominal memory relay supplies sampled physical footprint.
+  The allocator high-water separately records GPU ledger charges, including
+  reservations and deferred retirements. Neither changes the app budget.
+  The 4.074 GB session peak was outside the measured cell windows. The
+  peak timestamp was not retained, so this run cannot localize that excursion
+  to a particular setup or restore operation. Keep this memory case open.
+  One gesture per cell is directional. Recheck changes larger than 15% and
+  30 ms before assigning a timing delta to a code change.

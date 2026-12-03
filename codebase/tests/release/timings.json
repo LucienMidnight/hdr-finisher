@@ -1440,6 +1440,21 @@
         "lastSampleKey": "2026-11-29T01:37:34.967Z|tests__performance__export-parity.js.1.1795916210916.log"
       }
     },
+    "tests/performance/grade-realtime-matrix.js": {
+      "mac": {
+        "medianSeconds": 461.7,
+        "lastSeconds": 461.7,
+        "sampleCount": 1,
+        "sampleSeconds": [
+          461.7
+        ],
+        "revision": "b9da925e85e0220594f47d7d41af4e07818512ac",
+        "date": "2026-12-03",
+        "exitCode": 0,
+        "source": "Complete standalone Section 2 diagnostic matrix; measured driver seconds, including censored cells",
+        "lastSampleKey": "2026-12-03T03:05:29.872Z|grade-realtime-matrix-baseline"
+      }
+    },
     "tests/performance/preview-export-compare.js": {
       "mac": {
         "medianSeconds": 167.868,

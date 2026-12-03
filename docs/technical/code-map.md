@@ -759,6 +759,14 @@ disposable renderer; small final crops check exact displayed-pixel regression.
 `preview-watchdog.test.js`, `scope-gpu-handoff.test.js` and the coordinator tests
 cover real-busy versus orphaned work, cancellation and preserved CPU fallback.
 
+`tests/performance/grade-realtime-matrix.js` freezes an authored Grade recipe,
+native pointer paths and a centered viewport across four zooms. Its observer
+records accepted visible coverage and samples the desktop memory relay. Its
+report helper separates live draw gaps from exact settle and renders optional
+same-protocol baseline diffs. The renderer's optional `HDRGradeMatrixSpan`
+records existing tiled queue and encode boundaries only for this disposable
+test. No workload or timing query is added.
+
 ### November 17: optional RAW Pixel cleanup
 
 `backend/hdr_finisher/raw_pixel_cleanup.py` owns the provisional per-phase noise

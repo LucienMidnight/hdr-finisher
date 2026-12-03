@@ -15479,6 +15479,111 @@
       }
     },
     {
+      "path": "tests/performance/grade-realtime-matrix.js",
+      "areas": [
+        "preview",
+        "detail",
+        "film",
+        "masks",
+        "ui"
+      ],
+      "tier": "diagnostic",
+      "protects": "A fixed heavy Grade stack across four zooms, visible drag cadence and exact settle, Histogram overhead and sampled whole-app and GPU allocator memory.",
+      "launch": {
+        "method": "electron",
+        "args": [
+          "--output",
+          "{output}/grade-realtime-matrix"
+        ]
+      },
+      "brief": "MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, release to exact matching viewport coverage and overlapping hitch spans, without adding GPU fences or readbacks. Frozen baseline and compact HTML comparison. This is diagnostic, not a release gate.",
+      "expectedMinutes": {
+        "win": null,
+        "mac": null
+      },
+      "deadlineMinutes": 19,
+      "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",
+      "requirements": [
+        "Repository setup, Electron/Playwright, backend virtual environment and native tools.",
+        "Shared GPU-run lock; MacBook Neo display session with 1408x794 point window and 2x DPR.",
+        "Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256.",
+        "WebGPU and disposable test profile. Optional --output, --baseline and --filter flags."
+      ],
+      "platforms": {
+        "os": [
+          "mac"
+        ],
+        "notes": [
+          "MacBook Neo A18 Pro, 8 GiB. Same hardware, recipe and viewport protocol only for comparisons.",
+          "Windows is not calibrated and has no estimate. No user sidecar is opened or saved."
+        ]
+      }
+    },
+    {
+      "path": "tests/performance/grade-realtime-observe.cjs",
+      "areas": [
+        "preview"
+      ],
+      "tier": "diagnostic",
+      "protects": "Test-only presentation, exact-coverage, memory and existing-wait observation for the isolated Grade renderer.",
+      "launch": {
+        "method": "helper",
+        "via": [
+          "tests/performance/grade-realtime-matrix.js"
+        ]
+      },
+      "brief": "Test-only presentation, exact-coverage, memory and existing-wait observation for the isolated Grade renderer. Used by the matrix driver, never a standalone test.",
+      "expectedMinutes": {
+        "win": null,
+        "mac": null
+      },
+      "deadlineMinutes": null,
+      "deadlinePolicy": "Parent attempt deadline applies.",
+      "requirements": [
+        "Repository setup; parent driver tests/performance/grade-realtime-matrix.js."
+      ],
+      "platforms": {
+        "os": [
+          "mac"
+        ],
+        "notes": [
+          "The measured driver targets the MacBook Neo."
+        ]
+      }
+    },
+    {
+      "path": "tests/performance/grade-realtime-report.cjs",
+      "areas": [
+        "preview"
+      ],
+      "tier": "diagnostic",
+      "protects": "Matrix cadence and hitch aggregation, compact standalone heatmap and same-protocol comparison rendering.",
+      "launch": {
+        "method": "helper",
+        "via": [
+          "tests/performance/grade-realtime-matrix.js"
+        ]
+      },
+      "brief": "Matrix cadence and hitch aggregation, compact standalone heatmap and same-protocol comparison rendering. Used by the matrix driver, never a standalone test.",
+      "expectedMinutes": {
+        "win": null,
+        "mac": null
+      },
+      "deadlineMinutes": null,
+      "deadlinePolicy": "Parent attempt deadline applies.",
+      "requirements": [
+        "Repository setup; parent driver tests/performance/grade-realtime-matrix.js."
+      ],
+      "platforms": {
+        "os": [
+          "mac"
+        ],
+        "notes": [
+          "The measured driver targets the MacBook Neo."
+        ]
+      }
+    },
+    {
       "path": "tests/performance/stacked-raw-latency.js",
       "areas": [
         "preview",

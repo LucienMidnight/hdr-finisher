@@ -1295,9 +1295,11 @@
       }
     }
 
-    async waitForSubmittedWork() {
+    async waitForSubmittedWork(tileOptions = null) {
       if (!this.available || !this.device) return false;
       const queue = this.device.queue;
+      const end = tileOptions && globalThis.HDRGradeMatrixSpan?.(
+        "tiled GPU queue wait", tileOptions.applicationGeneration, tileOptions.action);
       try {
         if (this.gpuRetireFences.has(queue)) await Promise.resolve();
         await queue.onSubmittedWorkDone();
@@ -1306,6 +1308,8 @@
         // Device-loss handling owns fallback and resource reset. Backpressure
         // must not turn that asynchronous transition into an unhandled error.
         return false;
+      } finally {
+        end?.();
       }
     }
 
@@ -5265,6 +5269,8 @@
 
     /** Encode and submit one complete haloed tiled generation. */
     async encodeTiledGeneration(canvas, context, proxy, surface, pipelines, params, options = {}) {
+      const matrixSpan = globalThis.HDRGradeMatrixSpan;
+      const mark = matrixSpan ? kind => matrixSpan(kind, options.applicationGeneration, options.action) : null;
       if (!isObjectKey(canvas)) return { rendered: false, refusals: ["invalid canvas"] };
       const Scheduler = options.Scheduler
         || (typeof window !== "undefined" ? window.HDRTileScheduler : null);
@@ -5726,7 +5732,7 @@
         if ((corePrefix || filmSpatialPlan || batchedTiles || graph?.filmSpatialUpstream) && graph && this.resourceRenderCount === 1 && !this.activeScopeCount
             && !this.tileGraphMatches(graph, workWidth, workHeight, surface.format, proxy.pixelFormat,
               spatialActive, denoiseActive, spatialGrid, detailScratch, detailLogLuma, detailPyramid)) {
-          const ready = await this.waitForSubmittedWork();
+          const ready = await this.waitForSubmittedWork(options);
           if (!ready || options.isCurrent?.() === false) return { rendered: false, refusals: ["superseded-before-tile-graph"] };
           if (this.tileGraph === graph && this.resourceRenderCount === 1 && !this.activeScopeCount) {
             this.destroyTileGraph("tileGraph", true);
@@ -5812,6 +5818,7 @@
       }
       // The retained target holds the accepted frame between generations, so a
       // viewport pass can load it and process only its foreground tiles.
+      const endScratch = mark?.("tile scratch / presentation allocation");
       const presentationTarget = measureOnly
         ? null
         : this.ensurePresentationTarget(pictureWidth, pictureHeight, surface.format, targetRegion);
@@ -5821,6 +5828,7 @@
         workWidth, workHeight, surface.format, proxy.pixelFormat, spatialActive, denoiseActive,
         spatialGrid, Boolean(options.analysisPatch), detailScratch, detailLogLuma, detailPyramid,
       );
+      endScratch?.();
       if (!graph) return { rendered: false, refusals: ["tile graph allocation failed"] };
       graph.filmSpatialUpstream = filmSpatialPlan ? upstreamWork
         : (graph === retainedSplitGraph ? graph.filmSpatialUpstream : null);
@@ -6400,7 +6408,7 @@
       // The old tile scratch must not overlap the larger working set. Take its
       // lease before waiting, and don't hold an error scope across this await.
       if (hslTileOwner?.attached && canBuildHslView && hslTileEngine.capacity) {
-        await this.waitForSubmittedWork();
+        await this.waitForSubmittedWork(options);
         if (!currentHslRender()) return abandonBeforeEncode();
         hslViewRefusal = hslTileOwner.attached ? viewBuildRefusal(hslTileEngine.bytes()) : "coverage-in-use";
         canBuildHslView = !hslViewRefusal;
@@ -6808,7 +6816,7 @@
           const grainSubmitted = flushTiles();
           if (grainSubmitted) await grainSubmitted;
           if (options.beforeDeliverySubmit) {
-            await this.waitForSubmittedWork();
+            await this.waitForSubmittedWork(options);
             await options.beforeDeliverySubmit();
           }
         }
@@ -6855,6 +6863,8 @@
       // The final upstream texture is either base or local, both half-float.
       // A split draw only needs exact output over its intersection with F.
       const encodeUpstreamTile = async (tile, haloRect, need = null, stopBeforeLocal = -1) => {
+        const endUpstream = mark?.("upstream recompute (encode / prepare)");
+        try {
         const index = planIndexOf.get(tile);
         const { width, height } = haloRect;
         const writes = need ? { bounds: { x: 0, y: 0, width, height },
@@ -7047,6 +7057,7 @@
           return localSource;
         }
         return null;
+        } finally { endUpstream?.(); }
       };
 
       const filmSpatialMasks = filmSpatialPlan ? [...new Set(maskMatrix.flat())] : null;
@@ -7100,7 +7111,7 @@
               first = false;
               if (++batchTiles >= tileBatchSize) {
                 await flushTiles();
-                await this.waitForSubmittedWork();
+                await this.waitForSubmittedWork(options);
                 await options.beforeDeliverySubmit?.();
               }
             }
@@ -7152,7 +7163,10 @@
         const { width, height } = tile.haloRect;
         const { parameterBinding, bind } = bindingForTile(tile);
         const localSource = filmSpatialInput ? null : await encodeUpstreamTile(tile, tile.haloRect);
-        if (!noiseView) encodeFilmTile(tile, tile.haloRect, localSource);
+        if (!noiseView) {
+          const endFilm = mark?.("Film/Finish (encode)");
+          try { encodeFilmTile(tile, tile.haloRect, localSource); } finally { endFilm?.(); }
+        }
         if (options.delivery) {
           encoder.copyTextureToTexture(
             {texture:graph.finishTexture, origin:[tile.rect.x-tile.haloRect.x,tile.rect.y-tile.haloRect.y]},
@@ -7217,6 +7231,7 @@
           }
         }
         if (!measureOnly) {
+          const endComposite = mark?.("Finish/Presentation (encode)");
           const overlayView = options.overlayIndex >= 0
             ? maskMatrix[index][options.overlayIndex].texture.createView()
             : sourceView;
@@ -7240,6 +7255,7 @@
           compositePass.setBindGroup(0, compositeBind);
           compositePass.draw(3);
           compositePass.end();
+          endComposite?.();
         }
         // Only a tile that was actually composited may be recorded as current
         // for this generation. A measurement pass never presents, so it must
@@ -7258,9 +7274,9 @@
           // at the next tile boundary. Queueing the entire native frame here
           // made the next foreground view wait seconds behind obsolete grain.
           // Delivery and measurement retain their existing submission policy.
-          if (options.roiCatchUp && !measureOnly) await this.waitForSubmittedWork();
+          if (options.roiCatchUp && !measureOnly) await this.waitForSubmittedWork(options);
           if (options.beforeDeliverySubmit) {
-            await this.waitForSubmittedWork(); await options.beforeDeliverySubmit();
+            await this.waitForSubmittedWork(options); await options.beforeDeliverySubmit();
           }
         }
       }
@@ -7293,7 +7309,7 @@
       if (!cancelled && presentationTarget && options.gradeMemory && (canvas.isConnected || canvas.hdrGrainLayer)
           && (canvas.width !== presentationTarget.width || canvas.height !== presentationTarget.height
             || this.gradeCanvasSwaps.get(canvas)?.format !== surface.format)) {
-        const ready = await this.waitForSubmittedWork();
+        const ready = await this.waitForSubmittedWork(options);
         cancelled = !ready || this.presentationTarget !== presentationTarget || !presentation.current() || !isCurrent()
           || (pictureRegion && options.coversViewport?.(pictureRegion, proxy.width, proxy.height) === false);
       }
@@ -8464,6 +8480,9 @@
         sourceOptions.captureClarity.frameWidth = proxy.width;
         sourceOptions.captureClarity.frameHeight = proxy.height;
       }
+      const matrixSpan = globalThis.HDRGradeMatrixSpan;
+      const markDirect = matrixSpan ? kind => matrixSpan(kind, sourceOptions?.applicationGeneration, sourceOptions?.action) : null;
+      const endUpstream = markDirect?.("upstream recompute (encode / prepare)");
       const gpuTiming = !tierCapture && this.instrumentationEnabled && this.device.features.has("timestamp-query")
         ? this.createGpuTimingResources()
         : null;
@@ -8647,12 +8666,16 @@
         }
         lensGlowKey = lensGlowCache && !this.disableLensGlowCache && !sourceOptions?.delivery && !sourceOptions?.measureOnly
           ? this.lensGlowCacheKey(sourceProxy, lane, adjustments, activeLocals, params, this.lensMaskKey(masks)) : null;
+        endUpstream?.();
+        const endFilm = markDirect?.("Film/Finish (encode)");
         const glowEncoded = this.encodeFilmChain(encoder, pipelines, intermediate, localSource.createView(),
           (source, spatial, original) => makeBindGroup(source, spatial, this.paramBuffer, original),
           params, proxy.width, proxy.height,
           { lensGlowKey, parameterBinding: { buffer: this.paramBuffer } });
+        endFilm?.();
         if (!glowEncoded) lensGlowKey = null;
       }
+      endUpstream?.();
       if (finishedSdrAnchor && !sourceOptions?.delivery) {
         this.beforeLibrarySubmit?.("live-highlight-anchor");
         sourceOptions?.beforeLibrarySubmit?.();
@@ -8690,6 +8713,7 @@
         if (canvas.width !== proxy.width) canvas.width = proxy.width;
         if (canvas.height !== proxy.height) canvas.height = proxy.height;
       }
+      const endPresentation = markDirect?.("presentation gate / encode");
       const presentation = this.presentationGate && !liveScopeProxy
         ? await this.presentationGate.acquire(
           canvas,
@@ -8737,6 +8761,7 @@
       this.beforeLibrarySubmit?.("live-picture");
       sourceOptions?.beforeLibrarySubmit?.();
       this.device.queue.submit([encoder.finish()]);
+      endPresentation?.();
       if ((canvas === this.canvas || sourceOptions?.boundedPresentation)
         && !sourceOptions?.measureOnly && !sourceOptions?.delivery && !backgroundUnderlayer && !sourceOptions?.underlayerOnly) {
         this.retainPresentedTiles();

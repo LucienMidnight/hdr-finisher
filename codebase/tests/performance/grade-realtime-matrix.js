@@ -1,0 +1,369 @@
+/** Run from codebase/ via gpu-run-lock.py and tests/run-in-electron.js.
+ * --output <directory> --baseline <previous JSON> --filter <regex over cell IDs>
+ * A complete first run freezes baseline.json. Every run writes matrix.json.
+ */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { createHash } = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+const { setTimeout: delay } = require('node:timers/promises');
+const { parseArgs } = require('node:util');
+const { chromium } = require('playwright');
+const { photosRoot } = require('../helpers/photos-root.cjs');
+const { selectLocalDraft, commitLocalDraft } = require('../helpers/local-adjustments');
+const { installObserver } = require('./grade-realtime-observe.cjs');
+const { summarize, render } = require('./grade-realtime-report.cjs');
+
+const PHOTO = 'DSC05622.ARW';
+const ZOOMS = ['Fit', '74', '100', '124.1'];
+const TICK_MS = 25, TICKS = 60, CELL_LIMIT = 12_000, RUN_LIMIT = 18 * 60_000;
+const RECIPE = {
+  grade: { exposure: .45, shadows: 12, tone_section_enabled: true, curves_section_enabled: true,
+    luma_curve: [[0,0],[.25,.19],[.5,.58],[.75,.83],[1,1]],
+    hsl_section_enabled: true, detail_section_enabled: true, film_look_section_enabled: true,
+    color_grading_section_enabled: true, vignette_section_enabled: true },
+  hsl: { ranges: [{ center: 110, width: 155, feather: 24, subtract: false }],
+    hue: 12, saturation: 40, luminance: .25, edge_feather: 48, edge_detail: 55 },
+  detail: { texture_amount: 25, clarity_amount: 28, clarity_radius_percent: .75,
+    sharpen_amount: 35, sharpen_radius_px: .8 },
+  local: { exposure: .30, clarity: 18, fan: .18 },
+  film: { lens_filter: 'black_pro_mist', lens_strength: .30, lens_size: 1,
+    halation_enabled: true, halation_amount: 25, halation_radius: .20, grain_enabled: true,
+    grain_amount: 28, print_contrast: 12 },
+  clean: { method: 'clean_grain', amount: .80, luminance: .85, color_noise: .90, detail_recovery: .35,
+    grain_evenness: 1, color_splotches: .80, clean_splotches: true, clean_fringes: true,
+    protect_color_edges: true, splotch_size: 'small' }
+};
+const range = (id, name, selector, target, group = 'global') => ({ id, name, selector, target, group, type: 'range' });
+const CONTROLS = [
+  range('exposure', 'Exposure', '#hdr-exposure', .97),
+  range('shadows', 'Shadows', '#hdr-shadows', 42),
+  { id: 'curve', name: 'Luma Curve', selector: '#curve-editor', group: 'global', type: 'canvas' },
+  range('hsl-saturation', 'HSL Saturation', '#hsl-global-panel [data-hsl-key="saturation"]', 68),
+  range('hsl-feather', 'HSL Edge Feather', '#hsl-global-panel [data-hsl-key="edge_feather"]', 59),
+  range('texture', 'Texture', '#detail-texture', 48),
+  range('clarity', 'Clarity', '#detail-clarity', 48),
+  range('sharpen', 'Sharpen', '#detail-sharpen', 63),
+  range('local-exposure', 'Local Exposure', '[data-local-grade="exposure"]', .78, 'local'),
+  range('local-clarity', 'Local Clarity', '[data-local-grade="detail.clarity_amount"]', 48, 'local'),
+  range('local-fan', 'Local Mask Fan', '[data-local-mask-param="gradient_fan"]', 53, 'local'),
+  range('print', 'Print Contrast', '#film-print_contrast', 36),
+  range('mist', 'Black Pro-Mist', '#film-lens-strength', .61),
+  range('halation', 'Halation', '#film-halation-amount', 47),
+  range('film-grain', 'Film Grain', '#film-grain-amount', 54),
+  range('vignette', 'Vignette', '[data-path="current.vignette.amount"]', -46),
+  { id: 'color-grading', name: 'Color Grading', selector: '[data-wheel="shadows"] .color-wheel-pad', group: 'global', type: 'canvas' },
+  range('clean-amount', 'Clean Grain Amount', '#denoise-amount', .51, 'clean'),
+  range('clean-splotches', 'Color Splotches', '#denoise-splotches', .51, 'clean'),
+  { id: 'clean-size', name: 'Splotch Size (Small → Large)', selector: '#denoise-splotch-size', group: 'clean', type: 'select', target: 'large' },
+  { id: 'clean-size-small', name: 'Splotch Size (Large → Small)', selector: '#denoise-splotch-size', group: 'clean', type: 'select', target: 'small' },
+  { id: 'clean-enable', name: 'Clean Grain Fit Enable (warm)', selector: '#denoise-bypass', group: 'clean', type: 'click', fitOnly: true },
+  { id: 'clean-enable-cold', name: 'Clean Grain Fit Enable (cold)', selector: '#denoise-bypass', group: 'clean', type: 'click', fitOnly: true },
+];
+const matrix = ZOOMS.flatMap(zoom => [
+  ...CONTROLS.filter(c => !c.fitOnly || zoom === 'Fit').map(c => ({ ...c, zoom, scopes: 'collapsed' })),
+  ...(['Fit','124.1'].includes(zoom) ? CONTROLS.filter(c => ['exposure','print'].includes(c.id))
+    .map(c => ({ ...c, zoom, scopes: 'histogram' })) : [])
+]).sort((a,b) => Number(b.id === 'clean-enable-cold') - Number(a.id === 'clean-enable-cold')).map(c => ({ ...c, key: `${c.zoom}/${c.id}/${c.scopes}` }));
+const sha = b => createHash('sha256').update(b).digest('hex');
+function comparableRecipe(recipe) {
+  // A fresh disposable Local has new document and mask IDs. Compare its
+  // authored contents and take defaults seriously, without comparing IDs.
+  const withoutIds = value => Array.isArray(value) ? value.map(withoutIds)
+    : value && typeof value === 'object' ? Object.fromEntries(
+      Object.entries(value).filter(([k]) => k !== 'id').map(([k,v]) => [k,withoutIds(v)]))
+      : value;
+  return withoutIds(recipe);
+}
+
+async function ready(page, timeout = 20_000) {
+  await page.waitForFunction(() => __realtimeMatrix.ready(), null, { timeout }).catch(async error => {
+    throw Error(`Start did not reach exact idle: ${JSON.stringify(await page.evaluate(() => __realtimeMatrix.evidence()))}`, { cause: error });
+  });
+}
+
+async function openAndAuthor(page, photo) {
+  await page.evaluate(async photo => {
+    state.appPreferences.gradeAutosave = false;
+    await openDesktopSelection({ kind: 'source', ...await desktop.grantSourcePath(photo) });
+    activateWorkflowTab('grade');
+  }, photo);
+  await page.waitForFunction(() => state.session && state.gpuPreview?.available && state.acceptedPresentation?.exact
+    && !state.gradeOpen, null, { timeout: 120_000 });
+  await page.evaluate(installObserver);
+  const localId = await selectLocalDraft(page, 'linear_gradient');
+  await commitLocalDraft(page, 'linear_gradient', localId);
+  const recipe = await page.evaluate(async recipe => {
+    const adjustments = structuredClone(state.adjustments), g = adjustments.hdr;
+    Object.assign(g, recipe.grade);
+    Object.assign(g.hsl.channels.find(c => c.id === 'red').recipe, recipe.hsl);
+    Object.assign(g.detail, recipe.detail);
+    g.vignette.amount = -22;
+    Object.assign(g.color_grading.shadows, { hue: 220, saturation: 16 });
+    const natural = HDRFilmCharacter.expand(FILM_LOOK_PRESETS.find(p => p.id === 'portra-400-natural').recipe);
+    g.film_look = { ...g.film_look, ...natural, ...recipe.film,
+      stock_overrides: [...new Set([...natural.stock_overrides,
+        ...['grain_amount', 'halation_amount', 'halation_radius', 'print_contrast']])] };
+    adjustments.shared.local_adjustments_enabled = true;
+    if (!await queueEditCommand('set_global_adjustments', { adjustments })) throw Error('Grade recipe rejected');
+    const local = structuredClone(selectedLocal());
+    local.hdr_grade.exposure = recipe.local.exposure;
+    local.hdr_grade.detail.clarity_amount = recipe.local.clarity;
+    local.mask.leaf.gradient_fan = recipe.local.fan;
+    if (!await queueEditCommand('update_local', { local }, local.id)) throw Error('Local recipe rejected');
+    Object.assign(state.denoise.hdr.controls, recipe.clean);
+    invalidateDenoisePreparation('hdr', { dirty: true });
+    if (!await persistDenoiseSettings()) throw Error('Denoise recipe rejected');
+    if (state.denoise.hdr.enabled) throw Error('Expected Clean Grain to start off for the cold row');
+    hideLocalMaskOverlayForGradePreview();
+    syncControlsFromState();
+    syncCurveControlsFromState();
+    drawCurveEditor();
+    renderDenoiseControls();
+    const hsl = hslUI.panels[0];
+    hsl.channel = 'red';
+    hsl.range = 0;
+    hslSync(hsl);
+    return { adjustments: structuredClone(state.adjustments), local: structuredClone(selectedLocal()), clean: structuredClone(state.denoise.hdr.controls) };
+  }, RECIPE);
+  await ready(page, 90_000);
+  return recipe;
+}
+
+async function position(page, zoom, scopes) {
+  if (await page.evaluate(() => !state.dockCollapsed) !== (scopes === 'histogram')) {
+    await page.locator('#dock-collapse').click();
+  }
+  if (scopes === 'histogram') await page.locator('#scope-mode').selectOption('histogram');
+  await page.evaluate(zoom => {
+    if (zoom === 'Fit') setZoomMode('fit'); else setCustomZoom(Number(zoom));
+  }, zoom);
+  await ready(page, 40_000);
+  await page.evaluate(() => {
+    const pane = els.dropzone;
+    pane.scrollLeft = (pane.scrollWidth - pane.clientWidth) / 2;
+    pane.scrollTop = (pane.scrollHeight - pane.clientHeight) / 2;
+  });
+  await ready(page, 40_000);
+  const position = await page.evaluate(() => ({
+    zoom: state.zoomMode === 'fit' ? 'Fit' : String(state.zoomPercent), dpr: devicePixelRatio,
+    x: els.dropzone.scrollLeft, y: els.dropzone.scrollTop,
+    w: els.dropzone.clientWidth, h: els.dropzone.clientHeight,
+    scopes: state.dockCollapsed ? 'collapsed' : els.scopeMode.value,
+  }));
+  assert.equal(position.zoom, zoom);
+  assert.equal(position.scopes, scopes);
+  return position;
+}
+
+async function prepare(page, control) {
+  const tabs = { global: '[data-control-mode="global"]', clean: '[data-control-mode="global"]', local: '#grade-mode-local' };
+  const tab = page.locator(tabs[control.group]);
+  if (await tab.getAttribute('aria-selected') !== 'true') await tab.click();
+  if (control.id === 'clean-size-small') {
+    if (await page.evaluate(() => state.denoise.hdr.controls.splotch_size) !== 'large') {
+      await page.evaluate(() => commitDenoiseControl('splotch_size', 'large'));
+    }
+    await ready(page, 40_000);
+  }
+  if (control.id === 'clean-enable') {
+    await page.evaluate(() => setDenoiseEnabled(false));
+    await ready(page, 40_000);
+  }
+  if (control.id === 'color-grading' || control.id === 'curve') {
+    await reveal(page, control.id === 'curve' ? '[data-curve-channel="luma"]' : '#wheel-tab-shadows').then(el => el.click());
+  }
+  const locator = await reveal(page, control.selector);
+  assert.ok(await locator.isEnabled(), `Disabled control: ${control.selector}`);
+  await ready(page);
+  return locator;
+}
+
+async function reveal(page, selector) {
+  const locator = page.locator(selector).first();
+  await locator.evaluate(el => {
+    const parents = [];
+    for (let p = el.parentElement; p; p = p.parentElement) parents.unshift(p);
+    for (const p of parents) {
+      if (p.classList.contains('collapsed')) p.querySelector(':scope > .control-group-header .group-toggle')?.click();
+      if (p.tagName === 'DETAILS') p.open = true;
+      p.querySelector(':scope > .film-stage-heading[aria-expanded="false"]')?.click();
+    }
+  });
+  await locator.scrollIntoViewIfNeeded();
+  return locator;
+}
+
+async function gesture(page, locator, control) {
+  if (control.type === 'click') return locator.click();
+  if (control.type === 'select') {
+    await locator.selectOption(control.target);
+    assert.equal(await locator.inputValue(), control.target);
+    return;
+  }
+  const [x, y, dx, dy] = await locator.evaluate((el, c) => {
+    const box = el.getBoundingClientRect();
+    if (c.id === 'curve') {
+      const point = curvePointCanvasPosition([.5, .58]);
+      const { width, height } = canvasLogicalSize(el);
+      return [box.left + point.x * box.width / width, box.top + point.y * box.height / height, 0, -box.height * .12];
+    }
+    if (c.id === 'color-grading') {
+      const puck = el.querySelector('.color-wheel-puck').getBoundingClientRect();
+      return [puck.left + puck.width / 2, puck.top + puck.height / 2, 11, -9];
+    }
+    const fraction = v => (Number(v) - Number(el.min)) / (Number(el.max) - Number(el.min));
+    const thumb = el.closest('.range-shell') ? 0 : parseFloat(getComputedStyle(el, '::-webkit-slider-thumb').width);
+    const inset = thumb > 0 && thumb < box.width / 2 ? thumb / 2 : 0;
+    const at = v => box.x + Math.max(1, Math.min(box.width - 1, inset + (box.width - inset * 2) * fraction(v)));
+    if (fraction(c.target) < 0 || fraction(c.target) > 1) throw Error('Target outside slider range: ' + el.id);
+    const x = at(el.value);
+    return [x, box.y + box.height / 2, at(c.target) - x, 0];
+  }, control);
+  assert.ok(await locator.evaluate((el, point) => el.contains(document.elementFromPoint(...point)), [x,y]), 'Cannot hit control');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  const start = performance.now();
+  // Fixed points on an absolute clock. If the renderer applies backpressure,
+  // keep the points and report the achieved rate instead of hiding missed ticks.
+  try {
+    for (let i = 1; i <= TICKS; i++) {
+      await delay(Math.max(0, start + i * TICK_MS - performance.now()));
+      const progress = i / TICKS;
+      const f = .75 * progress + .25 * (1 - Math.cos(progress * Math.PI * 3)) / 2;
+      await page.mouse.move(x + dx * f, y + dy * f);
+    }
+  } finally { await page.mouse.up(); }
+}
+
+async function restore(page, control, recipe) {
+  await page.evaluate(async ({ c, recipe }) => {
+    if (c.id.startsWith('clean-enable')) return;
+    if (c.group === 'local') {
+      if (!await queueEditCommand('update_local', { local: recipe.local }, recipe.local.id)) throw Error('Local restore failed');
+      renderLocalAdjustments();
+    } else if (c.group === 'clean') {
+      if (Object.entries(recipe.clean).every(([k,v]) => state.denoise.hdr.controls[k] === v)) return;
+      Object.assign(state.denoise.hdr.controls, recipe.clean);
+      invalidateDenoisePreparation('hdr', { dirty: true });
+      if (!await persistDenoiseSettings()) throw Error('Denoise restore failed');
+      renderDenoiseControls();
+      await recalculateDenoise('hdr');
+    } else {
+      if (!await queueEditCommand('set_global_adjustments', { adjustments: recipe.adjustments })) throw Error('Global restore failed');
+      syncControlsFromState();
+      syncCurveControlsFromState();
+      drawCurveEditor();
+      hslSync(hslUI.panels[0]);
+    }
+  }, { c: control, recipe });
+  await ready(page, 35_000);
+}
+
+async function main() {
+  const started = performance.now();
+  const { values } = parseArgs({ options: {
+    output: { type: 'string', default: 'output/review-realtime-matrix' },
+    baseline: { type: 'string' }, filter: { type: 'string' }
+  } });
+  const output = path.resolve(values.output), baselinePath = path.join(output, 'baseline.json');
+  const comparison = values.baseline ?? (fs.existsSync(baselinePath) ? baselinePath : null);
+  const before = comparison ? JSON.parse(fs.readFileSync(comparison)) : null;
+  const filter = values.filter ? new RegExp(values.filter, 'i') : null;
+  const selected = matrix.filter(c => !filter || filter.test(c.key));
+  assert.ok(selected.length, 'No matching matrix cells');
+  assert.ok(global.HDRFinisherElectronTestHarness, 'Run through tests/run-in-electron.js');
+  const file = path.join(photosRoot(), 'HDR Test Images', PHOTO);
+  const photoHash = sha(fs.readFileSync(file));
+  assert.equal(photoHash, require('../test-photos.manifest.json').files.find(f => f.name === PHOTO).sha256);
+  // The standard opener ignores sidecars for a source selection, but isolate
+  // even the filename on disk so no nearby sidecar can affect the baseline.
+  const fixture = path.resolve('output/test-photos', 'realtime-matrix');
+  fs.mkdirSync(fixture, { recursive: true });
+  const copy = path.join(fixture, PHOTO);
+  if (!fs.existsSync(copy)) {
+    try { fs.linkSync(file, copy); } catch { fs.copyFileSync(file, copy, fs.constants.COPYFILE_EXCL); }
+  }
+  assert.equal(sha(fs.readFileSync(copy)), photoHash);
+  assert.ok(!fs.existsSync(copy + '.hdrf'), 'Remove or move the unexpected matrix sidecar before profiling');
+  const protocol = { recipe: RECIPE, controls: matrix, tickMs: TICK_MS, ticks: TICKS, settleTimeoutMs: CELL_LIMIT,
+    warmPolicy: 'One fresh source session, authored stack, exact-idle before each gesture. Restore the same values between rows, retain app caches. Cold Fit Enable is first use of Clean Grain in a fresh profile after RAW and the non-Denoise grade settle. Warm Fit Enable re-enables after an off settle without clearing caches.',
+    viewport: 'Centered scroll position after every zoom/scope block', appMemoryNominalSampleMs: 500,
+    comparisonNoise: 'With one gesture per cell, recheck nontrivial changes larger than 15% and 30 ms before attributing a timing delta.' };
+  const protocolHash = sha(JSON.stringify(protocol));
+  if (before) {
+    assert.equal(before.protocolHash, protocolHash, 'Incompatible comparison recipe or gesture protocol');
+    assert.equal(before.photoHash, photoHash, 'Incompatible comparison RAW');
+  }
+  const report = { schema: 1, date: new Date().toISOString(), revision: execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
+    photo: PHOTO, photoHash, protocol, protocolHash, cells: [], expected: matrix.length, errors: [],
+    machine: { platform: process.platform, chip: os.cpus()[0].model.trim(), ramGiB: os.totalmem() / 2**30 } };
+  fs.mkdirSync(output, { recursive: true });
+  const save = () => {
+    report.durationSeconds = Math.round((performance.now() - started) / 100) / 10;
+    fs.writeFileSync(path.join(output, 'matrix.json'), JSON.stringify(report));
+    const html = render(report, before);
+    assert.ok(Buffer.byteLength(html) < 5e6, 'Heatmap exceeds 5 MB');
+    fs.writeFileSync(path.join(output, 'index.html'), html);
+  };
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    page.on('pageerror', e => report.errors.push(e.message));
+    await page.goto(process.env.HDR_FINISHER_URL, { waitUntil: 'networkidle' });
+    const recipe = await openAndAuthor(page, copy);
+    report.authored = recipe;
+    if (before) assert.deepEqual(comparableRecipe(recipe), comparableRecipe(before.authored), 'Incompatible applied grade recipe');
+    Object.assign(report.machine, await page.evaluate(() => ({ window: [outerWidth,outerHeight], dpr: devicePixelRatio,
+      gpuBudgetBytes: state.gpuPreview.memoryBudgetBytes(), adapter: state.gpuPreview.diagnosticsSnapshot().adapter,
+      source: [state.session.source.width, state.session.source.height] })));
+    assert.deepEqual(report.machine.window, [1408,794]);
+    assert.equal(report.machine.dpr, 2);
+    assert.ok(report.machine.gpuBudgetBytes <= 2**31);
+    if (before) for (const field of ['platform','chip','ramGiB','window','dpr','gpuBudgetBytes','source']) {
+      assert.deepEqual(report.machine[field], before.machine[field], `Incompatible comparison machine field: ${field}`);
+    }
+    if (selected[0].id !== 'clean-enable-cold') {
+      await page.evaluate(() => setDenoiseEnabled(true));
+      await ready(page, 60_000);
+    }
+    let block, viewport;
+    for (const [index, c] of selected.entries()) {
+      assert.ok(performance.now() - started < RUN_LIMIT, 'Stopped before the matrix wall-time budget');
+      if (block !== c.zoom + c.scopes) {
+        viewport = await position(page, c.zoom, c.scopes);
+        block = c.zoom + c.scopes;
+      }
+      const locator = await prepare(page, c);
+      const beforeValue = ['range','select'].includes(c.type) ? await locator.inputValue() : null;
+      await page.evaluate(c => __realtimeMatrix.start(c), c);
+      let failure = null;
+      try {
+        await gesture(page, locator, c);
+        await page.waitForFunction(() => __realtimeMatrix.done(), null, { timeout: CELL_LIMIT });
+      } catch (error) { failure = error.message.split('\n')[0]; }
+      const raw = await page.evaluate(() => __realtimeMatrix.finish());
+      const afterValue = beforeValue === null ? null : await locator.inputValue();
+      const cell = { ...summarize(raw), viewport, failure, controlValues: beforeValue === null ? null : [beforeValue, afterValue] };
+      if (beforeValue !== null) assert.notEqual(afterValue, beforeValue, `Control did not change: ${c.key}`);
+      assert.ok(raw.inputs > 0, `No intended control input for ${c.key}: ${failure || 'not observed'}`);
+      report.cells.push(cell);
+      console.log(JSON.stringify({ key: c.key, fps: cell.fps, worst: cell.worstMs, settle: cell.settleMs,
+        draws: cell.liveDraws, inputs: cell.inputs, edge: raw.last.edge, exact: raw.last.exact, pending: raw.last.pending, failure }));
+      save();
+      // A paired Large → Small row is the restoration gesture. Filtered
+      // runs missing one half still prepare the same starting size.
+      if (c.id !== 'clean-size' || selected[index + 1]?.id !== 'clean-size-small') await restore(page, c, recipe);
+    }
+    report.complete = !filter && report.cells.length === matrix.length;
+    report.memoryObserver = await page.evaluate(() => __realtimeMatrix.memoryObserver);
+    save();
+    assert.deepEqual(report.errors, [], 'Grade renderer errors');
+    if (report.complete && !comparison) fs.writeFileSync(baselinePath, JSON.stringify(report), { flag: 'wx' });
+  } finally { await browser.close(); }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });
