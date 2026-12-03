@@ -5687,28 +5687,35 @@
               const bottom = Math.min(proxy.height, Math.max(...foregroundTiles.map(({ rect }) => rect.y + rect.height)) + source);
               regions.push({ x: left, y: top, width: right - left, height: bottom - top });
             }
-            const cores = nativeDenoiseCoreUnion(proxy, regions, corePrefix);
-            let total = 0, missing = 0;
-            for (const [key, { width, height }] of cores) {
-              const bytes = width * height * coreBpp;
-              total += bytes;
-              if (!this.denoiseTiles.get(key)?.ready) missing += bytes;
-            }
-            const budget = this.nativeDenoiseBudget(coreAllowance);
-            const assemblyWidth = cacheColourDelta ? ADAPTIVE_DENOISE_TILE : upstreamWidth;
-            const assemblyHeight = cacheColourDelta ? ADAPTIVE_DENOISE_TILE : upstreamHeight;
-            const assemblyUsage = GPUTextureUsage.TEXTURE_BINDING
-              | (cacheColourDelta ? GPUTextureUsage.STORAGE_BINDING : GPUTextureUsage.COPY_DST);
-            const existingAssembly = graph?.denoiseCoreAssembly;
-            const alreadyAssembled = graphMatches && existingAssembly?.format === coreAssemblyFormat
-              && existingAssembly.width === assemblyWidth && existingAssembly.height === assemblyHeight
-              && graph.denoiseCoreAssemblyUsage === assemblyUsage;
-            const assembly = coreAssemblyFormat && regions.length && !alreadyAssembled
-              ? assemblyWidth * assemblyHeight * (coreAssemblyFormat === "rgba32uint" ? 16 : 8) : 0;
-            const upload = preparedCores ? Math.min(missing * 2, this.preparedCoreUploadBytes()) : 0;
-            if (proxy.coreOnly) grainScratch = assembly;
-            else if (preparedCores || total <= (missing ? budget : Math.max(budget, this.nativeCoreViewBytes || 0))) {
-              grainScratch = missing + assembly + upload;
+            const packedReady = Boolean(packedCorePrefix && foregroundTiles.length
+              && [...nativeDenoiseCoreUnion(proxy, regions, packedCorePrefix).keys()]
+                .every(key => this.denoiseTiles.get(key)?.ready));
+            if (packedReady) {
+              grainScratch = 0;
+            } else {
+              const cores = nativeDenoiseCoreUnion(proxy, regions, corePrefix);
+              let total = 0, missing = 0;
+              for (const [key, { width, height }] of cores) {
+                const bytes = width * height * coreBpp;
+                total += bytes;
+                if (!this.denoiseTiles.get(key)?.ready) missing += bytes;
+              }
+              const budget = this.nativeDenoiseBudget(coreAllowance);
+              const assemblyWidth = cacheColourDelta ? ADAPTIVE_DENOISE_TILE : upstreamWidth;
+              const assemblyHeight = cacheColourDelta ? ADAPTIVE_DENOISE_TILE : upstreamHeight;
+              const assemblyUsage = GPUTextureUsage.TEXTURE_BINDING
+                | (cacheColourDelta ? GPUTextureUsage.STORAGE_BINDING : GPUTextureUsage.COPY_DST);
+              const existingAssembly = graph?.denoiseCoreAssembly;
+              const alreadyAssembled = graphMatches && existingAssembly?.format === coreAssemblyFormat
+                && existingAssembly.width === assemblyWidth && existingAssembly.height === assemblyHeight
+                && graph.denoiseCoreAssemblyUsage === assemblyUsage;
+              const assembly = coreAssemblyFormat && regions.length && !alreadyAssembled
+                ? assemblyWidth * assemblyHeight * (coreAssemblyFormat === "rgba32uint" ? 16 : 8) : 0;
+              const upload = preparedCores ? Math.min(missing * 2, this.preparedCoreUploadBytes()) : 0;
+              if (proxy.coreOnly) grainScratch = assembly;
+              else if (preparedCores || total <= (missing ? budget : Math.max(budget, this.nativeCoreViewBytes || 0))) {
+                grainScratch = missing + assembly + upload;
+              }
             }
           }
           admittedGrainScratch = grainScratch;
@@ -8096,7 +8103,9 @@
           sourceOptions?.checkpointGrainReduction, sourceOptions?.grainZoomLevels, sourceOptions?.cleanGrainZoomMoving);
       }
       if (!currentRender()) return refuse("superseded-before-grain-blend");
-      if (reduceGrain && !reducedGrain && cleanGrain?.gpu && !cleanGrain.micro && sourceOptions?.cleanGrainZoomMoving?.()
+      if (reduceGrain && !reducedGrain && cleanGrain?.gpu && !cleanGrain.micro
+          && this.denoiseSourceSelector?.controls?.method === "clean_grain"
+          && sourceOptions?.cleanGrainZoomMoving?.()
           && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height)) {
         return refuse("grain-reduction-deferred-during-zoom");
       }

@@ -48,6 +48,7 @@ let lastZoomScroll = null;
 /** The photo or its device was replaced; no earlier zoom or pan intent applies. */
 function resetZoomNavigation() {
   discardQueuedZoom();
+  window.clearTimeout(heldZoom?.timer);
   heldZoom = null;
   wheelFitStop = null;
   lastZoomScroll = null;
@@ -66,6 +67,7 @@ function rememberZoomScroll() {
 
 function interruptHeldZoom(lane) {
   if (!pendingCustomZoom()) return false;
+  window.clearTimeout(heldZoom?.timer);
   heldZoom = null;
   state.renderCoordinator?.cancelLane(lane, "superseded-by-navigation", { detach: true });
   return true;
@@ -79,6 +81,7 @@ function pendingCustomZoom() {
 function cancelHeldZoomForPan() {
   const task = pendingCustomZoom();
   if (!task) return false;
+  window.clearTimeout(task.timer);
   heldZoom = null;
   const coordinator = state.renderCoordinator;
   const reason = "superseded-by-pan";
@@ -116,7 +119,10 @@ function holdZoomForWholePicture(intent) {
   if (existing) {
     existing.intent = intent;
     if (intent.continuous) noteHeldZoomMotion(existing);
-    else existing.motionAt = null;
+    else {
+      existing.motionAt = null;
+      if (!existing.running && existing.schedule) existing.schedule(0);
+    }
     return true;
   }
   window.clearTimeout(state.zoomRefinementTimer);
@@ -127,11 +133,12 @@ function holdZoomForWholePicture(intent) {
   state.renderCoordinator?.cancelLane(lane, "zoom-needs-whole-picture", { detach: true });
   rememberZoomScroll();
   const task = heldZoom = { lane, sessionId, intent, scroll: lastZoomScroll,
-    motionAt: intent.continuous ? performance.now() : null };
+    motionAt: intent.continuous ? performance.now() : null, timer: 0, schedule: null };
   renderViewerStatus();
   window.HDRGradeGesture?.zoomHold();
   // The old layout is still mounted. Only the latest intent is replayed.
   const renderWhole = async () => {
+    task.timer = 0;
     // The scroll can change before its event is delivered. Never replay a
     // deferred layout over the new position, even in that gap.
     const inSession = () => pendingCustomZoom() === task && state.activeWorkflow === "grade"
@@ -142,7 +149,7 @@ function holdZoomForWholePicture(intent) {
     if (remaining > 0) {
       // Keep the current covered picture mounted. In particular, don't put a
       // cold native Clean Grain reduction on the GPU during the wheel burst.
-      window.setTimeout(renderWhole, Math.ceil(remaining));
+      task.schedule(Math.ceil(remaining));
       return;
     }
     try {
@@ -162,8 +169,13 @@ function holdZoomForWholePicture(intent) {
       if (!drawn && current()) {
         drawn = await draw(() => renderGpuDraft(lane, { tier: "refinement", longEdge: edge, viewport: false,
           preservePicture: true, reason: "zoom-whole-picture" })).catch(() => false);
+        if (!drawn && current()
+            && (state.lastGpuDraftRefusal?.reason === "grain-reduction-deferred-during-zoom" || gradeZoomMoving())) {
+          task.motionAt = Math.max(task.motionAt ?? 0, performance.now());
+          task.restart = true;
+        }
       }
-      if (!drawn && current()) {
+      if (!drawn && current() && !(typeof transientGpuRefusal === "function" && transientGpuRefusal())) {
         drawn = await draw(() => renderPreviewForLane(lane, true, edge, {
           denoiseFallback: true, raw: false, wholePicture: true, showProgress: false, isCurrent: current,
         }));
@@ -185,14 +197,18 @@ function holdZoomForWholePicture(intent) {
       task.running = false;
       if (task.restart && inSession()) {
         task.restart = false;
-        window.setTimeout(renderWhole, 0);
+        task.schedule(0);
       } else {
         if (heldZoom === task) heldZoom = null;
         if (state.session?.session_id === sessionId && state.currentView === lane) renderViewerStatus();
       }
     }
   };
-  window.setTimeout(renderWhole, 0);
+  task.schedule = (delay) => {
+    window.clearTimeout(task.timer);
+    task.timer = window.setTimeout(renderWhole, delay);
+  };
+  task.schedule(0);
   return true;
 }
 
@@ -1023,6 +1039,7 @@ function handleViewerWheel(event) {
   wheelFitStop = null;
   const requested = requestedZoomPercent();
   const nextPercent = clamp(requested * Math.exp(-delta * 0.0022), MIN_ZOOM_PERCENT, MAX_ZOOM_PERCENT);
+  if (Math.abs(nextPercent - requested) <= 0.001) return;
   const fit = state.fitZoomPercent;
   if (delta > 0 && requested > fit && nextPercent <= fit && state.activeWorkflow === "grade"
     && (pendingCustomZoom() || zoomNeedsWholePicture(lane))) {

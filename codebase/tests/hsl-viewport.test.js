@@ -107,3 +107,34 @@ test('selection keeps the last bitmap until the next decodes and ignores a clear
   deliver({ selection_overlay: 'stale-png' });await second;
   assert.equal(active, null, 'A late response cannot resurrect a cleared selection');
 });
+
+test('Global HSL release does not launch CPU fallback while settled GPU render is queued', async () => {
+  const button = { getAttribute: () => 'true', setAttribute() {} };
+  const ui = { scope: 'global', channel: 'red', gesture: false, host: { querySelector: () => button } };
+  const recipe = { ranges: [{ center: 10, width: 16, feather: 12 }], hue: 20, saturation: 0, luminance: 0, uniformity: 0, opacity: 100 };
+  const stage = { exposure: 0, hsl_section_enabled: true, hsl: { channels: [{ id: 'red', kind: 'preset', recipe }] } };
+  let cpuFallbacks = 0;
+  const active = { hslNativeKey: null, hslNativeEdge: null };
+  const context = vm.createContext({
+    state: {
+      session: { session_id: 'photo' }, activeWorkflow: 'grade', currentView: 'hdr',
+      renderingMode: 'gpu', comparePeekActive: false,
+      adjustments: { hdr: stage, sdr: { linked_to_hdr: true } },
+      gpuPreview: { available: true, hslOverlayReadback: null },
+      gpuDraftInFlight: Promise.resolve(),
+      acceptedPresentation: { lane: 'hdr', exact: false, processedLongEdge: 4000 },
+      previewScheduler: { settleTimer: 1, settleAfterFrame: null, settleTask: null, frameInFlight: false, frame: null },
+    },
+    HDRHSL: { active: () => true },
+    valuesEqual: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+    hslUI: { panels: [ui], overlayRevision: 1, nativePaints: 0 },
+    document: { getElementById: () => active },
+    hslBypassed: () => false, hslChannel: () => stage.hsl.channels[0],
+    hslVisibleRect: () => null, selectedLocal: () => null, hslOwner: () => stage,
+    hslQueueCpuSelection: () => { cpuFallbacks++; },
+    renderGpuDraft: async () => true,
+  });
+  vm.runInContext(declarations('hslDownstreamKeys', 'hslGlobalDenoiseControls', 'hslGlobalSelectionKey', 'stablePreviewJson', 'hslNativeChannel', 'hslNativeOverlayRequest', 'hslSettleGpuSelection'), context);
+  await context.hslSettleGpuSelection({ ui, revision: 1 });
+  assert.equal(cpuFallbacks, 0, 'pending GPU settle must not trigger a premature CPU /hsl-sample fallback');
+});

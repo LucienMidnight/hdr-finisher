@@ -1047,10 +1047,9 @@ async function runLiveDenoise({ lane, sessionId, generation, controls, wholeFram
     state.gpuPreview.setDenoiseControls(controls);
     invalidatePreview(lane, { markDirty: false });
     const clean = controls.method === "clean_grain";
-    const exactBlend = liveGrainControl === "color_splotches" && state.gpuPreview.hasReducedCleanGrain();
     // Native sliders need the coordinator's paced interactive snapshot too:
     // an exact-tier request is cancelled by every newer pointer value.
-    const live = (provisional || interacting) && (clean || !viewport && !exactBlend);
+    const live = (provisional || interacting) && (clean || !viewport);
     const rendered = await renderGpuDraft(lane, { longEdge: refinementProxyLongEdge(), viewport,
       tier: live ? "interactive" : "settled",
       reason: viewport && clean ? liveGrainControl === "grain_evenness"

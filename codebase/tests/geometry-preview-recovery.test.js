@@ -321,6 +321,37 @@ test("resumed wheel motion cancels a cold Fit handoff and keeps the covered pict
   assert.equal(state.zoomMode, "fit");
 });
 
+test("deferred Clean Grain zoom reduction retries on GPU instead of falling back to CPU", async () => {
+  const { c, state, canvas, retry } = mountPartialPicture(true);
+  let now = 1000, gpuCalls = 0, cpuCalls = 0;
+  c.performance.now = () => now;
+  c.denoiseUnderlayerEdge = () => 1500;
+  c.scheduleZoomRefinement = () => {};
+  c.drawResidentGradeUnderlayer = async () => false;
+  c.renderGpuDraft = async () => {
+    if (++gpuCalls === 1) {
+      state.lastGpuDraftRefusal = { reason: "grain-reduction-deferred-during-zoom" };
+      return false;
+    }
+    state.lastGpuDraftRefusal = null;
+    canvas.hdrWholeFrame.key = "current";
+    return true;
+  };
+  c.renderPreviewForLane = async () => { cpuCalls++; return true; };
+  c.setZoomMode("fit", { continuous: true });
+  now += 200;
+  await retry().fn();
+  assert.equal(gpuCalls, 1);
+  assert.equal(cpuCalls, 0, "deferred zoom reduction must never fall back to CPU");
+  assert.equal(state.zoomMode, "custom");
+  assert.ok(c.pendingCustomZoom());
+  now += 200;
+  await retry().fn();
+  assert.equal(gpuCalls, 2);
+  assert.equal(cpuCalls, 0);
+  assert.equal(state.zoomMode, "fit");
+});
+
 function mountPanViewer() {
   const viewer = mountPartialPicture(true);
   const { c, els, state, region } = viewer;

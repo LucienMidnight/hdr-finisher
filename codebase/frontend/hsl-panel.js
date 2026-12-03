@@ -128,8 +128,10 @@ function hslBegin(ui){
   state.previewScheduler?.beginInteraction("hsl");
 }
 function hslPreview(ui, selectionChanged = false){
-  if(ui.host.querySelector('[data-hsl-selection]').getAttribute('aria-pressed')==='true'
-    &&(selectionChanged||hslNativeChannel(ui)))void hslSelection(ui,{draft:true});
+  if(ui.host.querySelector('[data-hsl-selection]').getAttribute('aria-pressed')==='true'){
+    if(selectionChanged)void hslSelection(ui,{draft:true});
+    else if(hslNativeChannel(ui))state.gpuPreview.hslOverlayRequest=hslNativeOverlayRequest;
+  }
   if(ui.scope==='local'){hideLocalMaskOverlayForGradePreview();scheduleLocalPreview();}
   else {invalidatePreview(state.currentView);debouncePreview(state.currentView);}
 }
@@ -389,7 +391,7 @@ function hslPlaceOverlay(image=document.getElementById('hsl-selection-overlay'))
 // Both routes finish their asynchronous work offscreen. Updating the bitmap
 // and its placement is one synchronous operation on the mounted surface.
 function hslPaintSelection(ui,region,width,height,paint,nativeKey=null,nativeEdge=null){
-  if(!previewIsVisible())return false;
+  if(state.activeWorkflow!=='grade'||!previewIsVisible())return false;
   const previous=document.getElementById('hsl-selection-overlay');
   const canvas=previous||document.createElement('canvas');
   const ctx=canvas.getContext('2d');
@@ -449,15 +451,23 @@ async function hslSettleGpuSelection(request){
   const current=()=>revision===hslUI.overlayRevision&&lane===state.currentView&&!ui.gesture;
   try{
     await state.gpuDraftInFlight;
+    await state.previewScheduler?.settleTask;
+    await state.gpuDraftInFlight;
     await renderer.hslOverlayReadback?.done;
     if(!current())return;
     const frame=state.acceptedPresentation,edge=frame?.processedLongEdge;
-    if(hslNativeChannel(ui,lane)&&frame?.exact&&frame.lane===lane&&edge){
-      if(!hslNativeOverlayRequest(lane,state.adjustments,edge))return;
-      await renderGpuDraft(lane,{tier:'refinement',longEdge:edge,
-        reason:'hsl-selection-overlay',viewport:state.zoomMode==='custom',preservePicture:true});
-      await renderer.hslOverlayReadback?.done;
-      if(!current()||!hslNativeOverlayRequest(lane,state.adjustments,edge))return;
+    if(hslNativeChannel(ui,lane)){
+      if(edge&&!hslNativeOverlayRequest(lane,state.adjustments,edge))return;
+      if(frame?.exact&&frame.lane===lane&&edge){
+        await renderGpuDraft(lane,{tier:'refinement',longEdge:edge,
+          reason:'hsl-selection-overlay',viewport:state.zoomMode==='custom',preservePicture:true});
+        await renderer.hslOverlayReadback?.done;
+        if(!current()||!hslNativeOverlayRequest(lane,state.adjustments,edge))return;
+      }else if(state.previewScheduler&&(state.previewScheduler.settleTimer
+          ||state.previewScheduler.settleAfterFrame||state.previewScheduler.settleTask
+          ||state.previewScheduler.frameInFlight||state.previewScheduler.frame!==null)){
+        return;
+      }
     }
   }catch{ /* A refused GPU readout may still be sampled when settled. */ }
   if(current())return hslQueueCpuSelection({...request,nativeFallback:true});
