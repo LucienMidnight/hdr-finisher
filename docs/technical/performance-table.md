@@ -1,3 +1,26 @@
+## December 4, 2026 — Wide HSL Feather coverage map (MacBook Neo)
+
+Same curated DSC05622.ARW recipe and 1408 × 794 points at 2× DPR, by cell
+key against the `319e380f` run. The change was built on `38efab48`; the
+Evenness merge only affects comparison of Clean Grain cells.
+
+| Action | Before → after | Conditions |
+| --- | --- | --- |
+| Exposure at 74% | 2.76 → 0.89 s to exact settle | MacBook Neo, first magnified drag, no measurable FPS before, 1.2 fps after |
+| HSL Edge Feather at 74% / Fit | 0.8 → 5.5 / 19.7 → 13.4 fps | MacBook Neo, collapsed Scopes; the smaller halo does not eliminate the map's own rebuild cost |
+| Color Grading at 74% / 124.1% | No measurable FPS → 5.9 / 12.0 → 15.0 fps | MacBook Neo, collapsed Scopes |
+| Full Grade matrix | 90/90 exact settles in 300.8 s; 3.765 GB peak, 1.499 GiB GPU | MacBook Neo, same photo, Fit and three zooms; physical footprint and allocator peaks are separate |
+
+Native HSL selection read reach is now zero for the 48 px Feather recipe
+(previously 135 px); the measured composed tile halo with the existing
+Clarity tier is 104 px. Some controls slowed, and most magnified drags
+remain short of 20 fps. An earlier render that kept a full creative
+intermediate for the compact HSL pass reached 4.356 GB; the qualifying
+run uses only selection scratch and waits for it to retire before native
+allocations. Full comparison and crops:
+`codebase/output/step1-wide-maps/matrix/comparison.md` and
+`codebase/output/step1-wide-maps/review/index.html`.
+
 ## December 3, 2026 — Bloom delivery qualification (MacBook Neo)
 
 One 4097 × 1025 fixture with Bloom, Halation and Vignette, using the

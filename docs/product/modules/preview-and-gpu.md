@@ -1,3 +1,14 @@
+## December 4, 2026 — Wide HSL Feather coverage map
+
+Large-Feather Global HSL uses one low-resolution whole-frame coverage
+map instead of resolving the same broad selection on every padded tile.
+The renderer keeps this map until the picture upstream of HSL, its source
+or its selection controls change. HSL colour-only adjustments reuse it.
+Tile planning excludes HSL selection reach only when a compatible map is
+available. Native HSL's full reach still applies to narrow or mixed
+selections. Regional sampling clamps at the picture boundary, not the
+current tile. See [Grade](grade.md#december-4-2026--wide-hsl-feather).
+
 # Module PRD: Preview and GPU
 
 - **Owner:** Steve

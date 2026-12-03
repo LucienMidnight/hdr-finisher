@@ -247,7 +247,7 @@ def strip_execution_refusals(
     return reasons
 
 
-def _grade_halo(branch, source_pixel_scale):
+def _grade_halo(branch, source_pixel_scale, hsl_map=None):
     from .hsl import recipe_active
     from .hsl_selection import FIT_SCALE, geometry
 
@@ -255,7 +255,7 @@ def _grade_halo(branch, source_pixel_scale):
                               and black_and_white_needs_guide(branch.black_and_white)) else 0
     active = [channel.recipe for channel in branch.hsl.channels
               if branch.hsl_section_enabled and recipe_active(channel.recipe)]
-    if not active:
+    if not active or hsl_map is not None:
         return reach, 1
     selection = max(geometry(source_pixel_scale, edge=r.edge, edge_feather=r.edge_feather).reach
                     for r in active)
@@ -598,6 +598,7 @@ def render_in_strips(
     apply_delivery_grade_clamp: bool = True,
     geometry_fixed: bool = False,
     bloom_map: np.ndarray | None = None,
+    hsl_map: tuple[np.ndarray, ...] | None = None,
 ) -> tuple[np.ndarray | DeliveryFrame, StripReport]:
     """Render the selected lane strip by strip and return the whole frame.
 
@@ -660,7 +661,11 @@ def render_in_strips(
             return apply_geometry_region(source, geometry, (0, top, output_width, bottom),
                                          range_cache=range_cache.setdefault(key, {}), range_cache_key=key)
 
-    halo, cell = _grade_halo(branch, source_pixel_scale)
+    from .hsl_selection import build_frame_maps
+    if hsl_map is None:
+        hsl_map = build_frame_maps(image, sdr_reference_image if authored_reference else None, adjustments, kind,
+                                   color_context, source_pixel_scale, geometry_fixed=geometry_fixed)
+    halo, cell = _grade_halo(branch, source_pixel_scale, hsl_map)
     # Scan Sharpening runs after B&W and HSL. Its input neighbours need their
     # own guide halo too, before snapping the band to the HSL grid.
     halo += scan_halo
@@ -719,6 +724,7 @@ def render_in_strips(
                 frame_window=FrameWindow(left=0, top=first, width=output_width, height=output_height),
                 selection_origin=(0, first),
                 bloom_map=strip_bloom_map,
+                hsl_map=hsl_map,
             )
         if delivery_frame_path is not None:
             from .export_timing import tick

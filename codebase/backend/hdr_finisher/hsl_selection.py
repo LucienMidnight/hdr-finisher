@@ -306,3 +306,68 @@ def select_hue(prepared, leaf):
         return np.zeros(prepared.shape, np.float32)
     return select(prepared, hue_ranges(leaf), leaf.saturation_floor, edge=leaf.edge,
                   edge_feather=leaf.edge_feather, edge_detail=leaf.edge_detail)
+
+
+# At large Feather, the guided reconstruction is entirely its low-frequency
+# coverage (shape_mix=feather_mix=1 and detail_gain=0 on the native grid).
+# Keep precise native guides for smaller feather and mixed-channel grades.
+FRAME_MAP_EDGE = 1024
+FRAME_MAP_MIN_FEATHER = 32
+
+
+def frame_map_recipes(branch):
+    from .hsl import recipe_active
+    active = [channel.recipe for channel in branch.hsl.channels
+              if branch.hsl_section_enabled and recipe_active(channel.recipe)]
+    return active if active and all(r.edge_feather >= FRAME_MAP_MIN_FEATHER for r in active) else []
+
+
+def build_frame_maps(source, reference, adjustments, kind, color_context, source_pixel_scale, *, geometry_fixed=True):
+    from .models import PreviewKind
+    from .hsl_sampling import capture_stage_input
+    from .preview import downsample_image
+
+    creative = PreviewKind.HDR if kind == PreviewKind.SDR and adjustments.sdr.linked_to_hdr else kind
+    branch = getattr(adjustments, creative.value)
+    recipes = frame_map_recipes(branch)
+    if not recipes or max(source.shape[:2]) / source_pixel_scale <= FRAME_MAP_EDGE:
+        return None
+    if not geometry_fixed:
+        from .finishing import apply_geometry
+        source = apply_geometry(source, adjustments.shared.geometry)
+        if reference is not None:
+            reference = apply_geometry(reference, adjustments.shared.geometry)
+    small = downsample_image(source, FRAME_MAP_EDGE, bounded=True)
+    small_ref = downsample_image(reference, FRAME_MAP_EDGE, bounded=True) if reference is not None else None
+    scale = source_pixel_scale * max(small.shape[:2]) / max(source.shape[:2])
+    stage = capture_stage_input(small, adjustments, creative, reference=small_ref,
+                                color_context=color_context, source_pixel_scale=scale, geometry_fixed=True)
+    return maps_from_stage(stage, recipes, creative, scale)
+
+
+def maps_from_stage(stage, recipes, creative, scale):
+    from .color import acescg_to_linear_srgb
+    from .models import PreviewKind
+
+    pixels = acescg_to_linear_srgb(stage) if creative == PreviewKind.HDR else stage
+    prepared = prepare(pixels, scale)
+    return tuple(select(prepared, recipe.ranges, edge=recipe.edge, edge_feather=recipe.edge_feather,
+                        edge_detail=recipe.edge_detail) for recipe in recipes)
+
+
+def sample_frame_map(field, shape, frame_shape, origin):
+    """Bilinear coverage at frame-relative pixel centres, including strips."""
+    h, w = shape
+    frame_h, frame_w = frame_shape
+    mh, mw = field.shape
+    left, top = origin
+    def axis(count, offset, full, size):
+        position = (np.arange(offset, offset + count, dtype=np.float32) + np.float32(.5)) * np.float32(size / full) - np.float32(.5)
+        start = np.floor(position).astype(np.intp)
+        weight = position - start.astype(np.float32)
+        return start.clip(0, size - 1), (start + 1).clip(0, size - 1), weight
+    x0, x1, xw = axis(w, left, frame_w, mw)
+    y0, y1, yw = axis(h, top, frame_h, mh)
+    upper = field[y0[:, None], x0] * (1 - xw) + field[y0[:, None], x1] * xw
+    lower = field[y1[:, None], x0] * (1 - xw) + field[y1[:, None], x1] * xw
+    return upper * (1 - yw[:, None]) + lower * yw[:, None]

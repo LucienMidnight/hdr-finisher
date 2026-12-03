@@ -620,7 +620,7 @@
   // (hsl-selection-gpu.js geometry().reach, including frame-lattice phase).
   function hslSelectionReach(params) {
     if (!(params.length > GPU_PARAMS.HSL_SHARED_SELECTION) || !(params[GPU_PARAMS.HSL_SHARED_SELECTION] > 0.5)
-      || !(params[GPU_PARAMS.HSL_CHANNEL_COUNT] > 0)) return 0;
+      || params[GPU_PARAMS.HSL_SHARED_SELECTION] > 2.5 || !(params[GPU_PARAMS.HSL_CHANNEL_COUNT] > 0)) return 0;
     const Selection = globalThis.HDRHslSelectionGpu
       || (typeof module !== "undefined" && module.exports && require("./hsl-selection-gpu.js").HslSelectionGpu);
     if (!Selection) return 0;

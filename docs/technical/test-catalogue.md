@@ -313,7 +313,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_histogram_correctness.py | Checks histogram correctness behavior and regression contracts. | 5 | 1.5715 | unknown |  |
 | tests/test_hosting_probe.py | Checks hosting probe behavior and regression contracts. | 3 | 0.0199 | unknown |  |
 | tests/test_hsl_integration.py | Pipeline, settings carriers, exact neutral and actual-stage sampling. | 52 | 1.9528 | unknown |  |
-| tests/test_hsl_selection.py | Behaviour of the shared colour selection CPU reference and its use by HSL. | 14 | 0.0395 | unknown |  |
+| tests/test_hsl_selection.py | Behaviour of the shared colour selection CPU reference and its use by HSL. | 15 | 0.0395 | unknown |  |
 | tests/test_hsl.py | Behavioral contract for the production Python port of the HSL prototype. | 7 | 0.859 | unknown |  |
 | tests/test_hue_mask.py | Local hue-mask leaves on the shared colour selection (selected before HSL). | 9 | 0.1824 | unknown |  |
 | tests/test_import_bands.py | Checks import bands behavior and regression contracts. | 11 | 0.5436 | unknown |  |
@@ -739,7 +739,7 @@ HSL real-device preview and retained lane mapping, stage picker, wheel, channel/
 
 #### `tests/hsl-selection-delivery.js`
 
-Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
+Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --wide-feather to run the same GPU/CPU and Proof checks with the shared large-Feather frame map, --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
 
 - Expected minutes: Windows 13.739; Mac 7.494.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2313,7 +2313,7 @@ Actual HSL photo picking and wheel gestures, Local hue sampling/gizmo pixels, pe
 
 #### `tests/hsl-selection-delivery.js`
 
-Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
+Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --wide-feather to run the same GPU/CPU and Proof checks with the shared large-Feather frame map, --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
 
 - Expected minutes: Windows 13.739; Mac 7.494.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3447,7 +3447,7 @@ HSL real-device preview and retained lane mapping, stage picker, wheel, channel/
 
 #### `tests/hsl-selection-delivery.js`
 
-Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
+Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --wide-feather to run the same GPU/CPU and Proof checks with the shared large-Feather frame map, --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
 
 - Expected minutes: Windows 13.739; Mac 7.494.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

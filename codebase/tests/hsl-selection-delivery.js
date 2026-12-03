@@ -3,18 +3,19 @@
 // The finished pre-encode GPU/CPU gap is measured with HSL neutral first; the active edit may add at
 // most 0.15 mean / 0.5 p99 to it. Also the 1000-nit HDR ceiling on every file and that
 // full-size Proof is the delivered file.
-// node tests/run-in-electron.js tests/hsl-selection-delivery.js [--local | --all | --detail | --neutral-only | --clean-grain | --film-spatial]
+// node tests/run-in-electron.js tests/hsl-selection-delivery.js [--local | --all | --detail | --neutral-only | --clean-grain | --film-spatial | --wide-feather]
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {chromium}=require('playwright');const {execFileSync}=require('node:child_process');
 const {photosPath}=require('./helpers/photos-root.cjs');
 const local=process.argv.includes('--local'),all=process.argv.includes('--all'),keep=process.argv.includes('--keep');
 const detail=process.argv.includes('--detail'),neutralOnly=process.argv.includes('--neutral-only');
+const wideFeather=process.argv.includes('--wide-feather');
 const bloom=process.argv.includes('--bloom');
 const filmSpatial=process.argv.includes('--film-spatial')||bloom;
 const cleanSdrOnly=process.argv.includes('--clean-grain-sdr-only');
 const cleanGrain=process.argv.includes('--clean-grain')||cleanSdrOnly;
 const strictFootprint=process.platform==='darwin'&&process.arch==='arm64'&&(cleanGrain||os.totalmem()<=8*1024**3);
-assert.ok([local,all,detail,neutralOnly,cleanGrain,filmSpatial].filter(Boolean).length<2,'Choose one delivery case selector');
+assert.ok([local,all,detail,neutralOnly,cleanGrain,filmSpatial,wideFeather].filter(Boolean).length<2,'Choose one delivery case selector');
 const python=require('../tools/lib/platform.cjs').pythonExecutable(),env={...process.env,PYTHONPATH:path.resolve(__dirname,'../backend')};
 const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.lane===state.currentView
  &&state.acceptedPresentation.generation===state.previewGeneration[state.currentView]&&viewerState().status==='ready';
@@ -88,18 +89,18 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     assert.ok(result.peak_nits<=1000&&Object.values(result.finished_peak_nits).every(nits=>nits<=1000),
      JSON.stringify({finished:result.finished_peak_nits,decoded:result.peak_nits}));
    /* Both read-only helper calls enforce the shared encoding allowance. */return result;};
-  const configure=(active,localMode=local)=>page.evaluate(async ({local,active})=>{
+  const configure=(active,localMode=local)=>page.evaluate(async ({local,active,wideFeather})=>{
    activateWorkflowTab('grade');
    for(const lane of ['hdr','sdr']){const b=state.adjustments[lane];b.highlight_section_enabled=true;b.highlight_compression_mode='peak_fit';
     if(lane==='hdr'){b.highlight_compression_target_nits=1000;b.highlight_compression_start_nits=400;}
-    if(!local){const r=b.hsl.channels.find(c=>c.id==='yellow').recipe;r.ranges[0].width=15;r.ranges[0].feather=21;r.luminance=active?.8:0;r.uniformity=0;r.opacity=1;r.edge=3;r.edge_feather=6;r.edge_detail=75;b.hsl_section_enabled=true;}}
+    if(!local){const r=b.hsl.channels.find(c=>c.id==='yellow').recipe;r.ranges[0].width=15;r.ranges[0].feather=21;r.luminance=active?.8:0;r.uniformity=0;r.opacity=1;r.edge=3;r.edge_feather=wideFeather?48:6;r.edge_detail=75;b.hsl_section_enabled=true;}}
    state.globalEditDirty=true;await syncGlobalEditState();
    if(local&&active){setGradeMode('local');await assignToolToPending('hue_range');
     Object.assign(selectedMaskLeaf(),{hue_center:109,hue_width:24,hue_smoothness:41,saturation_floor:.04,edge:3,edge_feather:6,edge_detail:75});
     selectedLocal().sdr_grade.exposure=1.05;selectedLocal().hdr_grade.exposure=1.05;
     if(!await commitSelectedLocal({maskContent:true}))throw Error('Local mask commit failed');setGradeMode('global');}
    state.previewScheduler?.cancel();while(state.gpuDraftInFlight)await state.gpuDraftInFlight.catch(()=>null);
-  },{local:localMode,active});
+  },{local:localMode,active,wideFeather});
   if(filmSpatial){
    await configure(false);
    await page.evaluate(async bloom=>{
@@ -173,7 +174,7 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     // Remove the global edit before comparing the local hue mask alone.
     if(all&&localMode)await configure(false,false);
     await configure(true,localMode);
-    compare(await deliver(localMode?'local':'global'),'HSL');
+    compare(await deliver(localMode?'local':wideFeather?'global-wide-feather':'global'),'HSL');
    }
   }
   assert.deepEqual(errors,[]);console.log('PASS');

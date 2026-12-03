@@ -21,11 +21,25 @@ fn hslSrgbToAces(rgb:vec3f)->vec3f {
 // per channel preserves coverage in every preview and delivery route.
 var<private> hslSelectionActive: bool = false;
 var<private> hslSelectionPixel: vec2i = vec2i(0);
+var<private> hslMapFrame: vec2f = vec2f(0.0);
 fn hslSelectionFields(rgb: vec3f) -> vec3f {
  let v = hslLab(rgb); let light = max(abs(v.x), 1e-6);
  return vec3f(v.yz / light, log2(max(light, 1e-4)));
 }
 fn hslSharedCoverage(k: u32) -> f32 {
+ if (hslMapFrame.x > 0.0) {
+  let dims = vec2i(textureDimensions(hslSelection));
+  let position = (vec2f(hslSelectionPixel) + 0.5) * vec2f(dims) / hslMapFrame - 0.5;
+  let q = vec2i(floor(position));
+  let t = fract(position);
+  let a = clamp(q, vec2i(0), dims - 1);
+  let b = clamp(q + 1, vec2i(0), dims - 1);
+  let top = mix(textureLoad(hslSelection, a, i32(k), 0).x,
+                textureLoad(hslSelection, vec2i(b.x, a.y), i32(k), 0).x, t.x);
+  let bottom = mix(textureLoad(hslSelection, vec2i(a.x, b.y), i32(k), 0).x,
+                   textureLoad(hslSelection, b, i32(k), 0).x, t.x);
+  return mix(top, bottom, t.y);
+ }
  return textureLoad(hslSelection, hslSelectionPixel, i32(k), 0).x;
 }
 fn applyHsl(input:vec3f,hdr:bool)->vec3f {

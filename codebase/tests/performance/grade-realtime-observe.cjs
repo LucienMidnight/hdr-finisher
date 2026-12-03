@@ -129,7 +129,8 @@ function installObserver() {
         ? (() => { const m = renderer.tiledExecutionMetrics; return m && { source: m.sourceRoute,
           filmSplit: m.filmSpatialTiles > 0, clarityScale: m.clarityTierScale, splitGrainCores: m.nativePackedDenoiseCores,
           filmCheckpointHit: m.filmCheckpointHit, filmFinishHit: m.filmFinishHit,
-          processedPixels: m.processedPixels, filmSpatialBytes: m.filmSpatialBytes, batches: m.gradeBatches }; })()
+          processedPixels: m.processedPixels, filmSpatialBytes: m.filmSpatialBytes, batches: m.gradeBatches,
+          hslFrameMapBytes: m.hslFrameMapBytes || 0, hslSelectionPixels: m.hslSelectionPixels, halo: m.halo }; })()
         : a.execution === 'direct' ? { filmCheckpointHit: renderer.lastPresentedFrame?.filmCheckpointHit,
           filmFinishHit: renderer.lastPresentedFrame?.filmFinishHit } : null,
       coverage: shown.coverage, grain: a.grainRoute, grainSplit: !!a.grainRoute

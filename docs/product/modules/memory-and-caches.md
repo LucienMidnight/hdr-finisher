@@ -1,3 +1,15 @@
+## December 4: Wide HSL Feather map
+
+The GPU keeps one current whole-frame Global HSL coverage map for all
+active wide-Feather channels. It is capped at a 1024-pixel long edge and
+uses one float per map pixel per channel. The map and its replacement
+scratch go through the existing memory admission and GPU allocator.
+The map is counted when sizing an optional narrow-HSL viewport coverage
+cache, and its old texture is retired with the GPU work that reads it.
+CPU preview keeps one matching entry under its existing derived-data
+RAM accounting. CPU delivery holds its map only for the render. No
+memory ceiling, allocator budget, or cache share changed.
+
 ### December 3: Immutable input for late Grade edits
 
 The Grade renderer can retain one Fit and one bounded magnified pre-Film

@@ -182,11 +182,12 @@ def apply_recipes(image, recipes, mask=None, shared_selection=None, *, selection
     return _apply_recipe_rows(image, active, mask, shared_selection, selection_origin=selection_origin)
 
 
-def _apply_recipe_rows(image, active, mask, shared_selection, convert=None, restore=None, *, selection_origin=(0, 0)):
+def _apply_recipe_rows(image, active, mask, shared_selection, convert=None, restore=None, *,
+                       selection_origin=(0, 0), selection_map=None, frame_shape=None):
     height = len(image)
     output = np.empty(image.shape, dtype=image.dtype if convert is None else np.float32)
     cell, halo = 1, 0
-    if shared_selection is not None:
+    if shared_selection is not None and selection_map is None:
         from .hsl_selection import FIT_SCALE, geometry
         # Half/quarter/eighth samples use frame coordinates even if a band
         # begins in the middle of a cell. Pad by each recipe's full support.
@@ -203,21 +204,26 @@ def _apply_recipe_rows(image, active, mask, shared_selection, convert=None, rest
         if convert is not None:
             source = convert(source)
         part = _apply_recipe_strip(source, active, None if mask is None else mask[first:last],
-                                   shared_selection, (origin_x, origin_y + first), slice(top - first, bottom - first))
+                                   shared_selection, (origin_x, origin_y + first), slice(top - first, bottom - first),
+                                   selection_map, frame_shape)
         output[top:bottom] = part if restore is None else restore(part)
     return output
 
 
-def _apply_recipe_strip(image, active, mask, shared_selection, selection_origin, interior=slice(None)):
+def _apply_recipe_strip(image, active, mask, shared_selection, selection_origin, interior=slice(None),
+                        selection_map=None, frame_shape=None):
     original = np.asarray(image[interior])[..., :3].astype(np.float64)
     prepared = None
-    if shared_selection is not None:
+    if shared_selection is not None and selection_map is None:
         from .hsl_selection import prepare
         prepared = prepare(image, shared_selection, origin=selection_origin)
     result = original.copy()
-    for r in active:
+    for index, r in enumerate(active):
         weight, target, lab, hue, chroma = selection(original, r.ranges)
-        if prepared is not None:
+        if selection_map is not None:
+            from .hsl_selection import sample_frame_map
+            weight = sample_frame_map(selection_map[index], original.shape[:2], frame_shape, selection_origin)
+        elif prepared is not None:
             from .hsl_selection import select
             weight = select(prepared, r.ranges, edge=r.edge, edge_feather=r.edge_feather, edge_detail=r.edge_detail)[interior].astype(np.float64)
         weight *= r.opacity
@@ -233,7 +239,8 @@ def _apply_recipe_strip(image, active, mask, shared_selection, selection_origin,
     return output
 
 
-def apply_stage(image, recipes, kind, shared_selection=None, *, selection_origin: tuple[int, int] = (0, 0)):
+def apply_stage(image, recipes, kind, shared_selection=None, *,
+                selection_origin: tuple[int, int] = (0, 0), selection_map=None, frame_shape=None):
     """Apply in the engine's D65 space, retaining exact neutral passthrough."""
     active = [r for r in recipes if recipe_active(r)]
     if not active:
@@ -244,7 +251,11 @@ def apply_stage(image, recipes, kind, shared_selection=None, *, selection_origin
             return linear_srgb_to_acescg(apply_recipes(acescg_to_linear_srgb(image), active,
                 shared_selection=shared_selection, selection_origin=selection_origin))
         return _apply_recipe_rows(image, active, None, shared_selection, acescg_to_linear_srgb, linear_srgb_to_acescg,
-                                  selection_origin=selection_origin)
+                                  selection_origin=selection_origin, selection_map=selection_map,
+                                  frame_shape=frame_shape or image.shape[:2])
+    if selection_map is not None and image.ndim == 3:
+        return _apply_recipe_rows(image, active, None, shared_selection, selection_origin=selection_origin,
+                                  selection_map=selection_map, frame_shape=frame_shape or image.shape[:2])
     return apply_recipes(image, active, shared_selection=shared_selection, selection_origin=selection_origin)
 
 

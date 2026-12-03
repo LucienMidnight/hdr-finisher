@@ -868,6 +868,7 @@ class SessionRenderCache:
         self._micro_source_epoch = 0
         self._hue_stages: OrderedDict = OrderedDict()
         self._hsl_inputs: OrderedDict = OrderedDict()
+        self._hsl_maps: OrderedDict = OrderedDict()
         self._ram_lru = OrderedDict()
         self._ram_key = 'grade-session-' + str(id(self))
         app_memory.register(self._ram_key, 'working', self.trim_memory, trim_moderate=self.trim_moderate_memory)
@@ -1313,10 +1314,11 @@ class SessionRenderCache:
         bloom_map = self._preview_bloom_map(
             adjustments, kind, local_adjustments, self.source_epoch, is_current, micro_preview=(frame, controls),
         )
+        hsl_map = self._preview_hsl_map(adjustments, kind, self.source_epoch, is_current, micro_preview=(frame, controls))
         result = apply_fixed_source_adjustments(
             fixed, adjustments, kind, color_context=self.color_context,
             frame_window=FrameWindow(left=x, top=y, width=width, height=height),
-            bloom_map=bloom_map,
+            bloom_map=bloom_map, hsl_map=hsl_map,
         )
         if halo:
             result = np.ascontiguousarray(result[out_y - y:out_end_y - y, out_x - x:out_end_x - x])
@@ -1432,6 +1434,7 @@ class SessionRenderCache:
                 self.pre_tca_noise_floor = pre_tca_noise_floor
             self._hue_stages.clear()
             self._hsl_inputs.clear()
+            self._hsl_maps.clear()
             self.sdr_reference_image = sdr_reference_image
             self.source_identity = identity
             self.sdr_identity = sdr_identity
@@ -2032,6 +2035,59 @@ class SessionRenderCache:
             # completion to notice cancellation. The owner remains shared.
             flight.wait(0.05)
 
+    def _preview_hsl_map(self, adjustments, kind, epoch, is_current, *,
+                         denoise_controls=None, micro_preview=None, cached_micro=None):
+        from .hsl_sampling import capture_stage_input, stage_input_signature
+        from .hsl_selection import FRAME_MAP_EDGE, frame_map_recipes, maps_from_stage
+        from .finishing import geometry_output_dimensions
+
+        lane = PreviewKind.HDR if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr else PreviewKind.SDR
+        recipes = frame_map_recipes(getattr(adjustments, lane.value))
+        if not recipes:
+            return None
+        geometry = adjustments.shared.geometry
+        height, width = self.image.shape[:2]
+        if max(geometry_output_dimensions(width, height, geometry)) <= FRAME_MAP_EDGE:
+            return None
+        key = (epoch, lane.value, repr(self.color_context.cache_key), geometry.model_dump_json(),
+               json.dumps(stage_input_signature(adjustments, lane), separators=(",", ":")),
+               tuple((tuple(r.model_dump_json() for r in recipe.ranges), recipe.edge, recipe.edge_feather,
+                      recipe.edge_detail) for recipe in recipes),
+               None if denoise_controls is None else denoise_controls.model_dump_json())
+        # A regional Micro source has a separate prepared frame and lifetime.
+        # Use its resolved prefix, without sharing it with the ordinary source.
+        cacheable = micro_preview is None and cached_micro is None
+        if cacheable:
+            with self._lock:
+                cached = self._hsl_maps.get(key)
+                if cached is not None:
+                    self._touch_ram_locked('_hsl_maps', key)
+                    return cached
+        edge = FRAME_MAP_EDGE
+        source, reference = self._proxies(edge, is_current=is_current)
+        if micro_preview is not None:
+            from .denoise_micro_grain import MicroGrainControls
+            frame, controls = micro_preview
+            if not isinstance(controls, MicroGrainControls):
+                controls = MicroGrainControls.from_settings(controls)
+            source, _ = self.micro_preview_source(frame, controls, edge, is_current)
+        elif cached_micro is not None:
+            source = downsample_image(cached_micro[0], edge, is_current=is_current, bounded=True)
+        source_filter = (self.proxy_denoise_filter(adjustments, edge, denoise_controls, epoch=epoch,
+            usage="CPU HSL map", is_current=is_current) if denoise_controls is not None else None)
+        scale = min(1.0, edge / max(width, height))
+        stage = capture_stage_input(source, adjustments, lane, reference=reference, color_context=self.color_context,
+                                    source_pixel_scale=scale, source_filter=source_filter)
+        maps = maps_from_stage(stage, recipes, lane, scale)
+        if cacheable:
+            with self._lock:
+                if epoch == self._source_epoch and (is_current is None or is_current()):
+                    self._hsl_maps.clear()
+                    self._hsl_maps[key] = maps
+                    self._touch_ram_locked('_hsl_maps', key)
+                    self._rebalance_locked()
+        return maps
+
     def _preview_bloom_map(self, adjustments, kind, local_adjustments, epoch, is_current,
                            *, denoise_controls=None, micro_preview=None, cached_micro=None):
         from .adjustments import _film_diagnostic_map_active
@@ -2130,6 +2186,10 @@ class SessionRenderCache:
 
             scale = min(1.0, edge / max(self.image.shape[:2]))
             with render_work(is_current):
+                hsl_map = self._preview_hsl_map(
+                    adjustments, kind, source_epoch, is_current, denoise_controls=denoise_controls,
+                    micro_preview=micro_preview, cached_micro=cached_micro,
+                )
                 bloom_map = self._preview_bloom_map(
                     adjustments, kind, local_adjustments, source_epoch, is_current,
                     denoise_controls=denoise_controls, micro_preview=micro_preview, cached_micro=cached_micro,
@@ -2151,7 +2211,7 @@ class SessionRenderCache:
                         processed, _ = render_in_strips(
                             source, adjustments, kind, sdr_reference_image=sdr_reference,
                             color_context=self.color_context, source_pixel_scale=scale,
-                            long_edge=edge, is_current=is_current, bloom_map=bloom_map,
+                            long_edge=edge, is_current=is_current, bloom_map=bloom_map, hsl_map=hsl_map,
                         )
                     except StripCancelled as exc:
                         with self._lock:
@@ -2167,7 +2227,7 @@ class SessionRenderCache:
                         compiled_local_masks=compiled_masks,
                         color_context=self.color_context,
                         source_pixel_scale=scale,
-                        source_filter=source_filter, bloom_map=bloom_map,
+                        source_filter=source_filter, bloom_map=bloom_map, hsl_map=hsl_map,
                     )
             processed = downsample_image(processed, edge)
             if is_current is not None and not is_current():
@@ -2262,6 +2322,7 @@ class SessionRenderCache:
         assert flight is not None
         try:
             bloom_map = self._preview_bloom_map(adjustments, kind, local_adjustments, source_epoch, is_current)
+            hsl_map = self._preview_hsl_map(adjustments, kind, source_epoch, is_current)
             processed, report = render_in_strips(
                 source,
                 adjustments,
@@ -2273,7 +2334,7 @@ class SessionRenderCache:
                 local_adjustments=local_adjustments,
                 denoise_active=denoise_active,
                 budget_bytes=budget_bytes,
-                is_current=is_current, bloom_map=bloom_map,
+                is_current=is_current, bloom_map=bloom_map, hsl_map=hsl_map,
             )
             with self._lock:
                 self._frames[key] = processed
@@ -2725,7 +2786,7 @@ class SessionRenderCache:
     @staticmethod
     def _ram_collections():
         return ('_source_proxies', '_sdr_proxies', '_frames', '_scopes',
-                '_masks', '_geometry_maps', '_hue_stages', '_hsl_inputs', '_peak_candidates', '_source_ranges',
+                '_masks', '_geometry_maps', '_hue_stages', '_hsl_inputs', '_hsl_maps', '_peak_candidates', '_source_ranges',
                 '_micro_prepared', '_micro_previews')
 
     def _rebalance_locked(self, target=None, *, preserve_micro=False):

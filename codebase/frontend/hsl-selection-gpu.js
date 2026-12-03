@@ -295,7 +295,20 @@ fn shifted(q: vec2i, axis: vec2i, vertical: bool) -> f32 {
   let xy = vec2i(id.xy);
   if (!inside(xy,vec2i(i32(p[1]),i32(p[2])))) { return; }
   let pixel=vec2i(i32(p[3]),i32(p[4]))+xy*i32(p[7]);
-  let weight=textureLoad(coverage,pixel,i32(p[8]),0).x;
+  let dim=vec2i(textureDimensions(coverage));
+  let layer=i32(p[8]);
+  var weight=0.;
+  if (p[10]>0.) {
+    let pos=(vec2f(pixel)+0.5)*vec2f(dim)/vec2f(p[10],p[11])-0.5;
+    let q=vec2i(floor(pos));
+    let f=fract(pos);
+    let a=bounded(q,dim); let b=bounded(q+1,dim);
+    let upper=mix(textureLoad(coverage,a,layer,0).x,textureLoad(coverage,vec2i(b.x,a.y),layer,0).x,f.x);
+    let lower=mix(textureLoad(coverage,vec2i(a.x,b.y),layer,0).x,textureLoad(coverage,b,layer,0).x,f.x);
+    weight=mix(upper,lower,f.y);
+  } else {
+    weight=textureLoad(coverage,pixel,layer,0).x;
+  }
   let dst=vec2i(i32(p[5]),i32(p[6]))+xy;
   overlayAlpha[u32(dst.y)*u32(p[0])+u32(dst.x)]=u32(floor(clamp(weight*p[9],0.,1.)*115.+.5));
 }
@@ -400,7 +413,7 @@ fn shifted(q: vec2i, axis: vec2i, vertical: bool) -> f32 {
       encoder.copyTextureToTexture({ texture: this.textures.output, origin: src },
         { texture: coverage.texture, origin: dst }, [core.width, core.height, coverage.texture.depthOrArrayLayers]);
     }
-    captureOverlay(encoder, atlas, core, halo, channel, opacity, selection = this.outputView()) {
+    captureOverlay(encoder, atlas, core, halo, channel, opacity, selection = this.outputView(), frame = null) {
       const { rect, step, width, height, buffer } = atlas;
       // Assign each sample to exactly one kept tile core, never the halo.
       const ix = Math.max(0, Math.ceil((core.x - rect.x) / step));
@@ -409,7 +422,8 @@ fn shifted(q: vec2i, axis: vec2i, vertical: bool) -> f32 {
       const h = Math.min(height, Math.ceil((core.y + core.height - rect.y) / step)) - iy;
       if (w <= 0 || h <= 0) return 0;
       const params = this.paramBuffer(new Float32Array([width, w, h,
-        rect.x + ix * step - halo.x, rect.y + iy * step - halo.y, ix, iy, step, channel, opacity]));
+        rect.x + ix * step - halo.x, rect.y + iy * step - halo.y, ix, iy, step, channel, opacity,
+        frame?.width || 0, frame?.height || 0]));
       this.dispatch(encoder, "captureOverlay", { 5: { buffer: params }, 10: selection, 12: { buffer } }, w, h);
       return w * h;
     }

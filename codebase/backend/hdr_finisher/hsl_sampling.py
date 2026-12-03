@@ -84,19 +84,26 @@ def tap(pixels, kind, local_id=None):
         raise _Captured(pixels, kind)
 
 
-def capture_stage_input(source, adjustments, kind, *, reference=None, color_context=None, source_pixel_scale=1.0, source_filter=None):
+def capture_stage_input(source, adjustments, kind, *, reference=None, color_context=None, source_pixel_scale=1.0,
+                        source_filter=None, geometry_fixed=False):
     """The Global HSL stage input of ``source`` (geometry applied), in the lane's space."""
-    from .adjustments import apply_adjustments
+    from .adjustments import apply_adjustments, apply_fixed_source_adjustments
     token = _target.set(("stage", None))
+    observer_token = _observer.set(None)
     try:
-        apply_adjustments(source, adjustments, kind, sdr_reference_image=reference,
-                          color_context=color_context, source_pixel_scale=source_pixel_scale, source_filter=source_filter)
+        if geometry_fixed:
+            apply_fixed_source_adjustments(source, adjustments, kind, fixed_sdr_reference=reference,
+                                           color_context=color_context, source_pixel_scale=source_pixel_scale)
+        else:
+            apply_adjustments(source, adjustments, kind, sdr_reference_image=reference,
+                              color_context=color_context, source_pixel_scale=source_pixel_scale, source_filter=source_filter)
     except _Captured as captured:
         if kind == PreviewKind.SDR and captured.kind == PreviewKind.HDR:
             from .color import acescg_to_linear_srgb
             return acescg_to_linear_srgb(captured.pixels)
         return captured.pixels
     finally:
+        _observer.reset(observer_token)
         _target.reset(token)
     raise ValueError("The HSL stage could not be captured")
 

@@ -1,3 +1,21 @@
+## December 4, 2026 — Wide HSL Feather
+
+When all active Global HSL channels use Edge Feather 32 or higher on a
+frame larger than the map, Grade uses a coverage map made from a
+1024-pixel copy of the picture at the input to HSL. At wide Feather the
+native guided reconstruction already reduces to low-frequency coverage.
+Colour changes still apply to the original pixel. Fit, tiled Grade,
+Proof and Export sample the map in whole-frame coordinates. Local Hue
+masks, smaller Feather settings and mixed wide/narrow Global grades retain
+the existing guided selection.
+
+The HSL map can change the look very slightly where small bright or
+colourful details no longer drive the selection at native resolution.
+Crop review is under `codebase/output/step1-wide-maps/review`.
+The rest of the wide-effect work is still open. Clarity continues to use
+its existing native and reduced maps, and Halation and Texture still
+use their existing filters. Tone Equalizer has no spatial halo.
+
 ## December 3, 2026 — Bloom
 
 Bloom is a separate finishing module after Film Look and before Vignette.

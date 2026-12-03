@@ -204,3 +204,25 @@ def test_edge_settings_save_and_local_uses_the_same_selection():
     saved=HSLRecipe.model_validate_json(recipe.model_dump_json())
     np.testing.assert_array_equal(select_hue(prepared,restored),select(prepared,saved.ranges,edge=saved.edge,
                                   edge_feather=saved.edge_feather,edge_detail=saved.edge_detail))
+
+
+def test_wide_hsl_frame_map_matches_the_same_pixels_in_odd_regions():
+    from hdr_finisher.hsl_selection import sample_frame_map
+    from hdr_finisher.models import PreviewKind
+
+    rng = np.random.default_rng(32)
+    field = rng.random((37, 53), dtype=np.float32)
+    frame_shape = (257, 409)
+    rgb = _noisy_yellow(*frame_shape)
+    recipe = HSLRecipe(ranges=[HSLRange(center=109, width=24, feather=21)],
+                       saturation=40, edge_feather=48)
+    maps = (field,)
+    expected_weight = sample_frame_map(field, frame_shape, frame_shape, (0, 0))
+    assert np.ptp(expected_weight) > .8
+    full = apply_stage(rgb, [recipe], PreviewKind.SDR, shared_selection=1, selection_map=maps)
+    assert np.max(np.abs(full - rgb)) > .01
+    for x, y, w, h in ((0, 0, 77, 39), (117, 123, 67, 131), (297, 207, 112, 50)):
+        patch = rgb[y:y + h, x:x + w]
+        partial = apply_stage(patch, [recipe], PreviewKind.SDR, shared_selection=1,
+                              selection_map=maps, selection_origin=(x, y), frame_shape=frame_shape)
+        np.testing.assert_array_equal(partial, full[y:y + h, x:x + w])

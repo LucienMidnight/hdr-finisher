@@ -62,7 +62,7 @@ test('combined HSL mode delivers neutral once and checks both isolated edits in 
  const r=await exercise(['--all']);
  assert.equal(r.exitCode,0);
  assert.deepEqual(r.compares,['neutral','global','local']);
- assert.deepEqual(r.configurations,[{local:false,active:false},{local:false,active:true},{local:false,active:false},{local:true,active:true}]);
+ assert.deepEqual(r.configurations.map(({local,active})=>[local,active]),[[false,false],[false,true],[false,false],[true,true]]);
  assert.deepEqual(r.exports.map(e=>[e.tag,e.forced]),[['neutral',false],['neutral',true],['global',false],['global',true],['local',false],['local',true]]);
  assert.equal(r.proofs.length,6);
  for(const p of r.proofs)assert.equal(p.settings.full_size,true);
