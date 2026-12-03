@@ -208,6 +208,7 @@ test("custom zoom-out coalesces steps and keeps the old layout until there is a 
   assert.equal(canvas.parentElement.style.width, mountedWidth);
   assert.equal(els.previewDenoiseDetail.hidden, false);
   c.denoiseUnderlayerEdge = () => 1500;
+  state.gpuPreview = { needsColdCleanGrainReduction: () => true };
   let attempts = 0;
   c.drawResidentGradeUnderlayer = async () => false;
   c.renderGpuDraft = async () => {
@@ -220,7 +221,7 @@ test("custom zoom-out coalesces steps and keeps the old layout until there is a 
   };
   now += 100;
   await timer.fn();
-  assert.equal(attempts, 0, "cold whole-picture work waits for the wheel quiet window");
+  assert.equal(attempts, 0, "cold Clean Grain work waits for the wheel quiet window");
   assert.equal(retry().delay, 100);
   now += 100;
   await retry().fn();
@@ -314,12 +315,41 @@ test("warm resident Fit underlayer runs immediately during continuous wheel zoom
   assert.equal(c.pendingCustomZoom(), null);
 });
 
+test("warm Fit GPU render runs immediately even when resident underlayer misses (e.g. Clean Grain Fit or new Texture)", async () => {
+  const { c, state, canvas, retry } = mountPartialPicture(true);
+  let now = 1000, gpuCalls = 0, completeGpu;
+  c.performance.now = () => now;
+  c.denoiseUnderlayerEdge = () => 972;
+  c.scheduleZoomRefinement = () => {};
+  state.gpuPreview = { needsColdCleanGrainReduction: () => false };
+  const cancellations = [];
+  state.renderCoordinator = { cancelLane: (_lane, reason) => cancellations.push(reason) };
+  c.drawResidentGradeUnderlayer = async () => false;
+  c.renderGpuDraft = () => {
+    gpuCalls++;
+    return new Promise(resolve => { completeGpu = resolve; });
+  };
+  c.setZoomMode("fit", { continuous: true });
+  const running = retry().fn();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(gpuCalls, 1, "warm Fit runs immediately instead of stalling 200 ms per wheel tick");
+  now += 16;
+  c.setZoomMode("fit", { continuous: true });
+  assert.notEqual(cancellations.at(-1), "superseded-by-zoom", "continuing wheel ticks do not cancel warm Fit");
+  canvas.hdrWholeFrame.key = "current";
+  completeGpu(true);
+  await running;
+  assert.equal(state.zoomMode, "fit");
+  assert.equal(c.pendingCustomZoom(), null);
+});
+
 test("resumed wheel motion cancels a cold Fit handoff and keeps the covered picture", async () => {
   const { c, state, canvas, retry } = mountPartialPicture(true);
   let now = 1000, completeFirst, draws = 0;
   c.performance.now = () => now;
   c.denoiseUnderlayerEdge = () => 1500;
   c.scheduleZoomRefinement = () => {};
+  state.gpuPreview = { needsColdCleanGrainReduction: () => true };
   const cancellations = [];
   state.renderCoordinator = { cancelLane: (_lane, reason) => cancellations.push(reason) };
   c.drawResidentGradeUnderlayer = async () => false;
@@ -355,6 +385,7 @@ test("deferred Clean Grain zoom reduction retries on GPU instead of falling back
   c.performance.now = () => now;
   c.denoiseUnderlayerEdge = () => 1500;
   c.scheduleZoomRefinement = () => {};
+  state.gpuPreview = { needsColdCleanGrainReduction: () => true };
   c.drawResidentGradeUnderlayer = async () => false;
   c.renderGpuDraft = async () => {
     if (++gpuCalls === 1) {

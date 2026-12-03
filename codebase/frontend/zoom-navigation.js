@@ -7,7 +7,7 @@ const CONTINUOUS_ZOOM_SETTLE_MS = 200;
 
 function gradeZoomMoving() {
   const held = pendingCustomZoom();
-  const motionAt = held?.residentMissedKey ? held.motionAt : null;
+  const motionAt = held?.coldDeferred ? held.motionAt : null;
   return Boolean(queuedContinuousZoom || (state.zoomRefinementTimer && state.zoomRefinementTimer === zoomMotionTimer)
     || (motionAt != null && performance.now() - motionAt < CONTINUOUS_ZOOM_SETTLE_MS));
 }
@@ -135,7 +135,7 @@ function holdZoomForWholePicture(intent) {
   rememberZoomScroll();
   const task = heldZoom = { lane, sessionId, intent, scroll: lastZoomScroll,
     motionAt: intent.continuous ? performance.now() : null, timer: 0, schedule: null,
-    residentMissedKey: null, coldRunning: false, deferDelay: null };
+    residentMissedKey: null, coldDeferred: false, coldRunning: false, deferDelay: null };
   renderViewerStatus();
   window.HDRGradeGesture?.zoomHold();
   // The old layout is still mounted. Only the latest intent is replayed.
@@ -160,25 +160,32 @@ function holdZoomForWholePicture(intent) {
         try { return result = await render(); }
         finally { finish?.(result ? "success" : current() ? "refused" : "cancelled"); }
       };
-      // Always try the resident Fit underlayer immediately (5-14 ms when warm)
-      // so continuous wheel zoom never stalls waiting for wheel inertia to end.
+      // Always try the resident Fit underlayer immediately so continuous wheel
+      // zoom never stalls waiting for wheel inertia to end.
       let drawn = task.residentMissedKey === wholeKey ? false
         : await draw(() => drawResidentGradeUnderlayer(lane, edge, generation, current)).catch(() => false);
       if (!drawn && current()) {
         task.residentMissedKey = wholeKey;
-        const remaining = task.motionAt == null ? 0
-          : CONTINUOUS_ZOOM_SETTLE_MS - (performance.now() - task.motionAt);
-        if (remaining > 0) {
-          // Only cold whole-picture work (such as a cold Clean Grain reduction)
-          // waits for the wheel burst to finish.
-          task.deferDelay = Math.ceil(remaining);
-          return;
+        // Only a genuinely cold Clean Grain reduction (missing reduced Fit
+        // cache) takes seconds and must wait for wheel motion to settle.
+        // Warm Fit caches and non-Clean-Grain grades draw in ~5-15 ms and must
+        // run immediately so zooming out never freezes on "Loading Fit".
+        const coldCleanGrain = Boolean(state.gpuPreview?.needsColdCleanGrainReduction?.(edge));
+        if (coldCleanGrain) {
+          task.coldDeferred = true;
+          const remaining = task.motionAt == null ? 0
+            : CONTINUOUS_ZOOM_SETTLE_MS - (performance.now() - task.motionAt);
+          if (remaining > 0) {
+            task.deferDelay = Math.ceil(remaining);
+            return;
+          }
+          task.coldRunning = true;
         }
-        task.coldRunning = true;
         drawn = await draw(() => renderGpuDraft(lane, { tier: "refinement", longEdge: edge, viewport: false,
           preservePicture: true, reason: "zoom-whole-picture" })).catch(() => false);
         if (!drawn && current()
-            && (state.lastGpuDraftRefusal?.reason === "grain-reduction-deferred-during-zoom" || gradeZoomMoving())) {
+            && (state.lastGpuDraftRefusal?.reason === "grain-reduction-deferred-during-zoom" || (coldCleanGrain && gradeZoomMoving()))) {
+          task.coldDeferred = true;
           task.motionAt = Math.max(task.motionAt ?? 0, performance.now());
           task.restart = true;
         }

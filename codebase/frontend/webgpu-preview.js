@@ -9523,6 +9523,25 @@
         && this.fineGrainReduced.has(this.reducedGrainKey(proxy, selector)));
     }
 
+    needsColdCleanGrainReduction(edge) {
+      const selector = this.denoiseSourceSelector;
+      if (!selector || selector.selected !== "resolved") return false;
+      const grain = selector.cache?.grain;
+      if (!grain?.gpu || grain.micro || selector.controls?.method !== "clean_grain") return false;
+      if (Number.isFinite(edge) && Math.max(grain.width, grain.height) <= edge) return false;
+      for (const [key, entry] of this.fineGrainReduced || []) {
+        if (entry.nextChunk !== undefined) continue;
+        if (!entry.sourceFrame || (Number.isFinite(edge) && entry.sourceFrame.longEdge !== edge)) continue;
+        if (key === this.reducedGrainKey(entry.sourceFrame, selector)) return false;
+      }
+      const original = selector.original;
+      if (original && (!Number.isFinite(edge) || original.longEdge === edge)
+          && this.fineGrainReduced?.has(this.reducedGrainKey(original, selector))) {
+        return false;
+      }
+      return true;
+    }
+
     async ensureFineGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint, zoomLevels, zoomMoving) {
       if (!this.adaptiveDenoiseFor(proxy)) return null;
       const selector = this.denoiseSourceSelector;
