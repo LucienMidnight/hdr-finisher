@@ -14,6 +14,7 @@ import shutil
 import tempfile
 import time
 from types import SimpleNamespace
+from typing import NamedTuple
 from uuid import uuid4
 from threading import RLock
 from functools import wraps
@@ -41,6 +42,14 @@ _router_pid = None
 _lock = RLock()
 _clients = {}
 _activity = {"until": 0., "bytes": 0, "budget": 536870912}
+
+
+class _CachedPair(NamedTuple):
+    signature: tuple
+    images: dict | None
+    record: dict
+    memory_refused: bool
+    mate_is_proof: bool | None
 
 
 # One priority step per this many seconds of waiting. Visible Library pictures
@@ -267,7 +276,18 @@ def _render_pair(frame, owner, settings, adjustments):
         settings.output_finishing.model_dump_json(), policy["effective_force_cpu"],
         settings.export_with_frame, repr(getattr(frame, "framing", None)),
         native_size, getattr(frame, "framing_output_limit", None), grain_trial, streamed, lanes)
-    cached = getattr(owner, "_delivery_cache", None)
+    is_proof = frame is not owner
+    local_cache = getattr(settings, "_delivery_memory_decision", None)
+    local_hit = local_cache is not None and local_cache.signature == signature
+    cached = local_cache if local_hit else getattr(owner, "_delivery_cache", None)
+    if cached and cached[0] == signature and getattr(cached, "memory_refused", False) and not local_hit:
+        # A temporary refusal applies to both lanes and the next matching
+        # request of the opposite kind. A second export is a new attempt.
+        if cached.mate_is_proof == is_proof:
+            cached = owner._delivery_cache = cached._replace(mate_is_proof=None)
+            object.__setattr__(settings, "_delivery_memory_decision", cached)
+        else:
+            cached = None
     if cached and cached[0] == signature:
         frame._delivery_cache = cached
         frame._delivery_record = cached[2]
@@ -279,6 +299,7 @@ def _render_pair(frame, owner, settings, adjustments):
     root = Path(os.environ[ROOT_ENV]) if os.environ.get(ROOT_ENV) else None
     directory = None
     cacheable = True
+    memory_refused = False
     memory = DeliveryMemory()
     resources = []
     try:
@@ -287,6 +308,7 @@ def _render_pair(frame, owner, settings, adjustments):
             return None
         if getattr(settings, "_bounded_cpu_delivery", False):
             reason = "app_memory_ceiling"
+            memory_refused = True
             record = {"renderer": "cpu", "fallback_reason":
                 "GPU delivery working set does not fit the existing app memory ceiling; using bounded CPU strips."}
             return None
@@ -325,6 +347,8 @@ def _render_pair(frame, owner, settings, adjustments):
                         + (reference.nbytes if reference is not None else 0)
                         + (len(raw["body"]) if raw else 0))
             if starting + required > app_memory.CEILING:
+                reason = "app_memory_ceiling"
+                memory_refused = app_memory.STARTING + required <= app_memory.CEILING
                 record = {"renderer": "cpu", "fallback_reason":
                     "GPU Grain delivery working set does not fit the app memory ceiling."}
                 return None
@@ -391,7 +415,10 @@ def _render_pair(frame, owner, settings, adjustments):
                 (directory / name).unlink(missing_ok=True)
             reply = _wait_for_result(directory, root, frame)
         if reply.get("error"):
-            if reply["error"] in PREEMPTED_REASONS:
+            if reply.get("memory_refused"):
+                reason = "app_memory_ceiling"
+                memory_refused = True
+            elif reply["error"] in PREEMPTED_REASONS:
                 reason = "gpu_preempted"
             raise RuntimeError(reply["error"])
         images = {}
@@ -436,7 +463,11 @@ def _render_pair(frame, owner, settings, adjustments):
                    width_px=native_size[0], height_px=native_size[1])
         frame._delivery_record = record
         owner._delivery_record = record
-        frame._delivery_cache = owner._delivery_cache = (signature, result, record) if cacheable else None
+        pair = (_CachedPair(signature, result, record, memory_refused, not is_proof if memory_refused else None)
+                if cacheable else None)
+        frame._delivery_cache = owner._delivery_cache = pair
+        if pair is not None and memory_refused:
+            object.__setattr__(settings, "_delivery_memory_decision", pair)
     return result
 
 
@@ -679,7 +710,8 @@ def create_gpu_delivery_router():
                 except (OSError, ValueError, KeyError): continue
         preempt = time.monotonic() < _activity["until"] or higher
         if identity in active and active[identity][1].get("streamed") and active[identity][1].get("reservation"):
-            app_memory.admit(identity, active[identity][1]["reservation"] + STREAMED_HOST_BYTES)
+            value = active[identity][1]
+            app_memory.admit(identity, value["reservation"] + _streamed_host_bytes(value))
         return {"cancelled": bool(identity and identity not in active),
             "reason": priority_reason if higher else "GPU delivery released the shared memory budget for Grade.",
             "preempt": preempt, "ready": not preempt,
@@ -759,6 +791,7 @@ def create_gpu_delivery_router():
             census = app_memory.snapshot()
             starting = max(app_memory.STARTING, census["totalBytes"] + census["reservedBytes"])
             host_bytes = _streamed_host_bytes(value)
+            value["gpu_budget_before_host"] = value["budget"]
             value["budget"] = min(value["budget"], max(0, app_memory.CEILING - starting - host_bytes))
             from .library_diagnostics import log
             log("gpu_delivery_streamed_admission", starting_bytes=starting, host_transfer_bytes=host_bytes,
@@ -823,19 +856,42 @@ def create_gpu_delivery_router():
         return Response(status_code=204)
 
     @router.post("/{identity}/reserve")
-    async def reserve(identity: str, request: Request):
-        requested = max(0, int((await request.json())["bytes"]))
+    def reserve(identity: str, body: dict):
+        requested = max(0, int(body["bytes"]))
+        minimum = max(0, int(body.get("minimum_bytes", requested)))
+        if minimum > requested:
+            raise HTTPException(400, "Minimum reservation exceeds the request.")
         with budget_lock:
             accounting()
             if identity not in active: raise HTTPException(404, "GPU delivery job expired.")
             if requested > max(0, _activity["budget"] - _activity["bytes"]):
                 raise HTTPException(409, "Grade needs the shared GPU budget.")
             value = active[identity][1]
-            if value.get("streamed") and (requested > value["budget"] or
-                    not app_memory.admit(identity, requested + _streamed_host_bytes(value))["granted"]):
-                raise HTTPException(507, "GPU delivery working set does not fit the app memory ceiling.")
+            if value.get("streamed"):
+                # The queue's budget is a planning hint. Other app processes
+                # can grow between that estimate and the actual reservation.
+                # Give the renderer the smaller safe budget when its graph
+                # can still fit, including the whole existing host allowance.
+                host = _streamed_host_bytes(value)
+                grant = None
+                try:
+                    if requested <= value["budget"]:
+                        grant = app_memory.admit(identity, requested + host, refresh=True,
+                                                 minimum=minimum + host)
+                except OSError:
+                    pass  # An unavailable census is not a grant.
+                if not grant or not grant["granted"]:
+                    value["memory_refused"] = True
+                    raise HTTPException(507, "GPU delivery working set does not fit the app memory ceiling.")
+                value.pop("memory_refused", None)
+                granted = grant["grantedBytes"] - host
+                if granted < requested:
+                    from .library_diagnostics import log
+                    log("gpu_delivery_streamed_resized_reservation", starting_bytes=grant["totalBytes"],
+                        host_transfer_bytes=host, requested_bytes=requested, gpu_budget_bytes=granted)
+                requested = granted
             value["reservation"] = requested
-            return {}
+            return {"bytes": requested}
 
     @router.websocket("/{identity}/rows/{lane}")
     async def stream_pixels(identity: str, lane: str, socket: WebSocket):
@@ -957,14 +1013,19 @@ def create_gpu_delivery_router():
         return Response(status_code=204)
 
     @router.post("/{identity}/complete")
-    async def complete(identity: str, request: Request):
-        item = active.pop(identity, None)
+    def complete(identity: str, reply: dict):
+        # Serialize release with the final census/grant. A renderer watchdog
+        # can complete while the reserve request is still running.
+        with budget_lock:
+            item = active.pop(identity, None)
+            if item:
+                with _lock: _sessions.pop(identity, None)
+                if item[1].get("streamed"):
+                    app_memory.admit(identity, 0, release=True)
         if item:
-            with _lock: _sessions.pop(identity, None)
             directory, value = item
-            if value.get("streamed"):
-                app_memory.admit(identity, 0, release=True)
-            reply = await request.json()
+            if reply.get("error") and value.get("memory_refused"):
+                reply["memory_refused"] = True
             if value.get("raw") and not reply.get("error"):
                 if not value.get("raw_measurements"):
                     reply = {"error": "GPU RAW development was incomplete."}

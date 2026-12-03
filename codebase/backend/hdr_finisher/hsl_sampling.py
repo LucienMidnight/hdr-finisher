@@ -128,7 +128,7 @@ def stage_input_signature(adjustments, lane):
     return {key: value for key, value in branch.items() if key not in downstream}
 
 
-def sample_stage(cache, request):
+def sample_stage(cache, request, *, micro_preview=None):
     started = perf_counter()
     timings = {}
     from .adjustments import apply_adjustments
@@ -143,12 +143,18 @@ def sample_stage(cache, request):
         target.opacity = 1
         getattr(target, f"{request.lane.value}_grade").enabled = True
     scale = min(1, request.long_edge / max(cache.image.shape[:2]))
+    denoise_controls = request.denoise_controls
+    if denoise_controls is not None and denoise_controls.method == "micro_grain":
+        # Preview substitutes a prepared Bayer source for Micro Grain, or
+        # displays the ordinary source when Micro Grain is unavailable.
+        denoise_controls = None
     token = _target.set(("stage", request.local_id))
     try:
         try:
             if request.local_id is None:
                 raise _Captured(cache.hsl_stage_input(request.adjustments, request.long_edge, request.lane,
-                                                      denoise_controls=request.denoise_controls), request.lane)
+                                                      denoise_controls=denoise_controls,
+                                                      micro_preview=micro_preview), request.lane)
             source, reference = cache._proxies(request.long_edge)
             apply_adjustments(source, request.adjustments, request.lane,
                               sdr_reference_image=reference, local_adjustments=locals_,
@@ -185,8 +191,8 @@ def sample_stage(cache, request):
                         return recipe.ranges, recipe.edge, recipe.edge_feather, recipe.edge_detail
                     chosen = next((i for i, recipe in enumerate(frame_map_recipes(getattr(request.adjustments, creative.value)))
                                    if coverage_key(recipe) == coverage_key(request.selection_recipe)), None)
-                    maps = (cache._preview_hsl_map(request.adjustments, creative, cache.source_epoch, None,
-                                                   denoise_controls=request.denoise_controls)
+                    maps = (cache._preview_hsl_map(request.adjustments, request.lane, cache.source_epoch, None,
+                                                   denoise_controls=denoise_controls, micro_preview=micro_preview)
                             if chosen is not None else None)
                     if maps is not None:
                         rect = output_rect if region is not None else (0, 0, width, height)

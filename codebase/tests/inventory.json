@@ -1054,7 +1054,7 @@
       "suite": "node",
       "area": "hsl",
       "purpose": "2x selection requests the clipped viewport and places its cropped overlay in full-photo coordinates",
-      "test_count": 2,
+      "test_count": 4,
       "seconds": {
         "windows": 0.0547,
         "mac": null
@@ -4060,7 +4060,7 @@
       "suite": "python",
       "area": "gpu",
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
-      "test_count": 47,
+      "test_count": 51,
       "seconds": {
         "windows": 11.1933,
         "mac": null
@@ -4359,7 +4359,7 @@
       "suite": "python",
       "area": "hsl",
       "purpose": "Behaviour of the shared colour selection CPU reference and its use by HSL.",
-      "test_count": 18,
+      "test_count": 20,
       "seconds": {
         "windows": 0.0395,
         "mac": null

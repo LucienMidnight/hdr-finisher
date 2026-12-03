@@ -981,6 +981,8 @@ def _execute_export(
     staged_output: Path | None = None
     timings = timings_ms if timings_ms is not None else {}
     jxl_lease = None
+    object.__setattr__(settings, "_delivery_memory_decision", None)
+    object.__setattr__(settings, "_bounded_cpu_delivery", False)
     try:
         output_path = Path(
             _resolve_output_path(getattr(session, "session_id", "session"), settings, suffix)

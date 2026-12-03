@@ -277,8 +277,13 @@ class ProofArtifactStore:
                 cached = self._artifacts.get(cached_id or "")
                 if cached is not None and cached.path.exists():
                     if cached.delivery_cache is not None:
-                        session._delivery_cache = cached.delivery_cache
-                        session._delivery_record = cached.delivery_cache[2]
+                        pair = cached.delivery_cache
+                        if getattr(pair, "memory_refused", False):
+                            # Reusing this CPU Proof makes its next matching
+                            # export a pair, even if it was viewed before.
+                            pair = pair._replace(mate_is_proof=False)
+                        session._delivery_cache = pair
+                        session._delivery_record = pair[2]
                     return self._response(cached, request.editing_measurements)
 
         render_cache = getattr(session, "render_cache")

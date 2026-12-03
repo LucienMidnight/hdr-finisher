@@ -164,11 +164,20 @@ function hslGlobalDenoiseControls(lane) {
 function hslGlobalSelectionKey(ui){
   const lane=state.currentView, adjustments=state.adjustments;
   const channel=hslChannel(ui), recipe=channel?.recipe;
+  const linked=lane==='sdr'&&adjustments?.sdr?.linked_to_hdr;
+  const creative=linked?adjustments?.hdr:adjustments?.[lane];
+  const coverage=r=>[r?.ranges,r?.edge,r?.edge_feather,r?.edge_detail];
+  const active=creative?.hsl_section_enabled!==false
+    ?creative?.hsl?.channels.filter(c=>HDRHSL.active(c.recipe))||[]:[];
+  // Match the backend frame-map recipe gate. Another active narrow channel
+  // switches this selection to the local guide without changing its recipe.
+  const usesFrameMap=active.length>0&&active.every(c=>c.recipe.edge_feather>=32)
+    &&active.some(c=>stablePreviewJson(coverage(c.recipe))===stablePreviewJson(coverage(recipe)));
   const beforeHsl=branch=>Object.fromEntries(Object.entries(branch||{}).filter(([key])=>!hslDownstreamKeys.has(key)));
   return stablePreviewJson([state.session?.session_id,lane,state.renderCoordinator?.generation(lane,'source'),
     state.repairSourceGeneration,state.editDocument?.hdr_reference_white_nits,adjustments?.shared?.geometry,
-    hslGlobalDenoiseControls(lane),beforeHsl(adjustments?.[lane]),lane==='sdr'&&adjustments?.sdr?.linked_to_hdr?beforeHsl(adjustments.hdr):null,
-    channel?.id,recipe?.ranges,recipe?.edge,recipe?.edge_feather,recipe?.edge_detail,recipe?.opacity]);
+    hslGlobalDenoiseControls(lane),beforeHsl(adjustments?.[lane]),linked?beforeHsl(adjustments.hdr):null,
+    channel?.id,coverage(recipe),recipe?.opacity,usesFrameMap]);
 }
 
 function renderHslPanels(){

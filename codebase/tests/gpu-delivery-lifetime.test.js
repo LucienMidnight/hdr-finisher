@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 async function worker(){
-  const refs=[],errors=[],events=[];let pending,active,uploads=0,completion,clock=0;
+  const refs=[],errors=[],events=[];let pending,active,uploads=0,completion,clock=0,creativeBudget;
   const track=buffer=>{refs.push(new WeakRef(buffer));return buffer;};
   const buffer=size=>track(new ArrayBuffer(size));
   const plane=()=>new Float32Array(buffer(16384));
@@ -16,7 +16,7 @@ async function worker(){
     constructor(){this.device=device;this.proxies=new Map();}
     async initialize(){this.available=true;return true;}
     resetSession(){this.proxies.clear();}
-    setMemoryBudget(){}
+    setMemoryBudget(gib){creativeBudget=gib*1024**3;}
     async loadProxy(){return {width:64,height:64,identity:'source'};}
     async renderTo(...args){await args.at(-1).beforeDeliverySubmit();args.at(-1).delivery.params=[];return {execution:'direct'};}
   }
@@ -33,7 +33,12 @@ async function worker(){
   const fetch=async(url,options)=>{
     if(url.endsWith('/next'))return new Promise(resolve=>{pending=job=>resolve({ok:true,json:async()=>job});});
     if(url.endsWith('/complete'))completion=JSON.parse(options.body);
-    if(url.endsWith('/reserve')&&active.refuseReservation)return {ok:false};
+    if(url.endsWith('/reserve')){
+      if(active.refuseReservation)return {ok:false};
+      const request=JSON.parse(options.body),bytes=Math.min(request.bytes,1_200_000_000);
+      if(request.minimum_bytes!==undefined)assert.ok(request.minimum_bytes<=bytes);
+      return {ok:true,json:async()=>({bytes})};
+    }
     if(url.includes('/permit')){const reason=active.yieldReason;return {ok:true,json:async()=>({ready:!reason,
       preempt:!!reason,reason,cancelled:active.cancel})};}
     if(url.includes('/pixels/')||url.endsWith('/raw-developed')){
@@ -67,7 +72,7 @@ async function worker(){
     for(const outcome of ['success','failure','cancelled','grade-preempted','priority-preempted','reservation-preempted']){
       // Invalidation must be tested after allocation, so cancellation happens at
       // the second permit (after a retouch computation or DNG development).
-      refs.length=0;errors.length=0;events.length=0;uploads=0;completion=null;
+      refs.length=0;errors.length=0;events.length=0;uploads=0;completion=null;creativeBudget=undefined;
       const job={id:operation+outcome,operation,width:64,height:64,output:[64,64],budget:4e9,
         adjustments:{shared:{geometry:{}},sdr:{}},denoise:{},finishing:{sharpening:'off'},
         retouch:{input_count:4096,scratch_count:4096,output_count:4096},dng:{mosaic_bytes:65536},
@@ -88,7 +93,11 @@ async function worker(){
       for(let n=0;n<3;n++){await new Promise(setImmediate);global.gc();}
       if(!job.refuseReservation)assert.ok(refs.length>0,`${operation} ${outcome}: no photo buffers exercised`);
       assert.equal(refs.filter(ref=>ref.deref()).length,0,`${operation} ${outcome}: completed buffers retained`);
-      if(outcome==='success'){assert.ok(uploads>0,`${operation}: no output delivered`);assert.equal(completion.error,undefined);}
+      if(outcome==='success'){
+        assert.ok(uploads>0,`${operation}: no output delivered`);assert.equal(completion.error,undefined);
+        if(operation==='finishing'||operation==='raw')
+          assert.equal(creativeBudget,1_200_000_000-Finishing.reservation(job),'use the actual grant, not the original quote');
+      }
       else if(reason){
         assert.equal(completion.error,reason,'broker must receive the existing requeue reason');
         assert.equal(errors.length,0,'expected hand-over must not be a renderer error');

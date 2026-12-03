@@ -9,9 +9,12 @@ Grade may keep the one compact half-float Clean Grain guide input with
 its current map. Both textures count when sizing optional narrow-HSL viewport
 coverage and retire with the GPU work that reads them. Delivery keeps no
 additional guide input across renders.
-CPU preview keeps one matching entry under its existing derived-data
-RAM accounting. CPU delivery holds its map only for the render. No
-memory ceiling, allocator budget, or cache share changed.
+CPU preview keeps one matching map and at most two compact Clean Grain
+bases under the existing working-cache share. Only the reduced bases are
+retained. Native reconstruction uses temporary mapped scratch, and grade
+edits reuse the reduced base until its source, geometry or Denoise changes.
+CPU delivery holds its map only for the render. No memory ceiling, allocator
+budget, or cache share changed.
 
 ### December 3: Immutable input for late Grade edits
 

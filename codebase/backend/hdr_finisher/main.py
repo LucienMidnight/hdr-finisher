@@ -1083,10 +1083,16 @@ def _render_selected_execution(
 
 
 def _preview_micro_controls(session, kind, request, adjustments):
-    settings = session.denoise.hdr if kind == PreviewKind.HDR else session.denoise.sdr
-    if not settings.enabled or settings.controls.method != "micro_grain" or request.micro_grain_original:
+    if request.micro_grain_original:
         return None
-    controls = request.micro_grain_controls or settings.controls
+    return _eligible_preview_micro_controls(session, kind, adjustments, request.micro_grain_controls)
+
+
+def _eligible_preview_micro_controls(session, kind, adjustments, controls):
+    settings = session.denoise.hdr if kind == PreviewKind.HDR else session.denoise.sdr
+    if not settings.enabled or settings.controls.method != "micro_grain":
+        return None
+    controls = controls or settings.controls
     authored = (kind == PreviewKind.SDR and session.sdr_reference_image is not None
                 and adjustments.sdr.use_authored_base and not adjustments.sdr.linked_to_hdr)
     if not authored and (controls.micro_luminance or controls.micro_color):
@@ -2709,7 +2715,13 @@ def hsl_sample(session_id: str, request: HSLSampleRequest):
         raise _revision_conflict(exc) from exc
     _guard_preview_resources(session, request.long_edge)
     try:
-        return sample_stage(session.render_cache, request)
+        micro = None
+        if request.denoise_controls is not None and request.denoise_controls.method == "micro_grain":
+            controls = _eligible_preview_micro_controls(session, request.lane, request.adjustments,
+                                                       request.denoise_controls)
+            if controls is not None:
+                micro = (session, controls)
+        return sample_stage(session.render_cache, request, micro_preview=micro)
     except StaleRender as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:

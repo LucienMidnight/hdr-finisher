@@ -5,6 +5,10 @@ trial uses bounded JPEG row transfers for eligible native Ultra HDR up
 to 18.02 MP. This keeps Export and an immediate full-size Proof from
 overlapping native shared transport arrays. Normal Clean Grain delivery
 defaults, CPU fallback and the app and HDR limits are unchanged.
+Streamed GPU delivery checks fresh whole-app memory when it reserves space.
+It uses a smaller GPU budget if the render still fits after that check.
+A temporary refusal keeps a matching Proof and Export on the same renderer,
+but a later independent export checks available memory again.
 
 ## December 3 — Bounded Ultra HDR JPEG on minimum unified memory
 

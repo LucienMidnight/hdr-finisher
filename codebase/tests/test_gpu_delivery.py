@@ -125,6 +125,44 @@ def test_full_size_proof_and_export_share_one_delivery_decision(tmp_path, monkey
     assert len(decisions)==3
 
 
+@pytest.mark.parametrize("visits", [("proof", "export", "export"), ("export", "proof", "export"), ("export", "export")])
+def test_memory_refusal_is_shared_by_matching_proof_and_export_then_retried(tmp_path, monkeypatch, visits):
+    import json
+    from hdr_finisher.exporters import _render_delivery_files
+
+    app = _broker(tmp_path, monkeypatch)
+    export = _frame()
+    proof = SimpleNamespace(**vars(export), delivery_owner=export, framing_source_size=(6, 4))
+    attempts = []
+    renderers = []
+
+    def reply(directory, *_):
+        attempts.append(directory.name)
+        if len(attempts) == 1:
+            return {"error": "Not enough app memory right now.", "memory_refused": True}
+        job = json.loads((directory / "request.json").read_text(encoding="utf-8"))
+        with gpu_delivery.DeliveryMemory() as memory:
+            for lane in job["lanes"]:
+                memory.attach(job["memory"][lane])[...] = .25
+        return {}
+
+    def render(frame, settings, kind, adjustments, **_):
+        pair = gpu_delivery.render_pair(frame, settings, adjustments)
+        renderers.append(frame._delivery_record["renderer"])
+        return frame.image if pair is None else pair[kind.value]
+
+    monkeypatch.setattr(gpu_delivery, "_wait_for_result", reply)
+    with TestClient(app) as client:
+        client.get("/api/delivery/gpu/permit")
+        for index, role in enumerate(visits):
+            frame = proof if role == "proof" else export
+            directory = tmp_path / f"{index}-{role}"
+            directory.mkdir()
+            _render_delivery_files(frame, ExportSettings(), frame.adjustments, directory, render=render)
+    assert renderers == ["cpu"] * (2 * (len(visits) - 1)) + ["gpu", "gpu"]
+    assert len(attempts) == 2
+
+
 def test_foreground_residency_is_shared_and_pause_is_priority(tmp_path, monkeypatch):
     monkeypatch.setattr(gpu_delivery, "_clients", {})
     monkeypatch.setenv(gpu_delivery.ROOT_ENV, "")
@@ -286,10 +324,10 @@ def test_streamed_delivery_returns_encoder_rgb_without_shared_arrays(tmp_path, m
         monkeypatch.setattr(gpu_delivery, "_router_pid", None)
     monkeypatch.setattr(app_memory, "snapshot", lambda: {"totalBytes": 0, "reservedBytes": 0})
     reservations = []
-    def admit(identity, size, *, release=False):
+    def admit(identity, size, *, release=False, refresh=False, minimum=None):
         if not release:
             reservations.append((identity, size))
-        return {"granted": True}
+        return {"granted": True, "grantedBytes": size}
     monkeypatch.setattr(app_memory, "admit", admit)
     monkeypatch.setattr(gpu_delivery.DeliveryMemory, "allocate", lambda *args: pytest.fail("Allocated shared pixels"))
     frame = _frame()
@@ -369,6 +407,45 @@ def test_streamed_delivery_returns_encoder_rgb_without_shared_arrays(tmp_path, m
                 np.testing.assert_array_equal(mapped, input_pixels[..., :3])
             del encoder_frame
             assert not output.exists()
+
+
+def test_streamed_reservation_rechecks_memory_after_job_sizing(tmp_path, monkeypatch):
+    app = _broker(tmp_path, monkeypatch)
+    monkeypatch.setattr(gpu_delivery, "streamed_delivery_enabled", lambda *args: True)
+    monkeypatch.setattr(app_memory, "CEILING", 4_000_000_000)
+    monkeypatch.setattr(app_memory, "_reservations", {})
+    monkeypatch.setattr(app_memory, "_caches", {})
+    monkeypatch.setattr(app_memory, "_waiting_until", 0)
+    initial = [{"workingSetBytes": 3_000_000_000}]
+    charged = 3_000_000_000
+    monkeypatch.setattr(app_memory, "_sample", (time.monotonic(), initial))
+    monkeypatch.setattr(app_memory, "process_tree", lambda root: [{"workingSetBytes": charged}])
+    monkeypatch.setattr(app_memory, "system_pressure", lambda: "none")
+    frame = _frame()
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
+        client.get("/api/delivery/gpu/permit")
+        pending = worker.submit(gpu_delivery.render_pair, frame, ExportSettings(), frame.adjustments)
+        deadline = time.monotonic() + 5
+        while (job := client.get("/api/delivery/gpu/next").json()) is None:
+            assert time.monotonic() < deadline and not pending.done()
+            time.sleep(.01)
+        path = f"/api/delivery/gpu/{job['id']}"
+        # The last census is still fresh enough to be reused by telemetry.
+        charged = 3_350_000_000
+        assert app_memory.snapshot(cached_only=True)["totalBytes"] == 3_000_000_000
+        try:
+            assert client.post(f"{path}/reserve", json={"bytes": job["budget"]}).status_code == 507
+            assert app_memory.snapshot(cached_only=True)["reservedBytes"] == 0
+            elastic = client.post(f"{path}/reserve", json={"bytes": job["budget"], "minimum_bytes": 400_000_000})
+            assert elastic.status_code == 200
+            host = gpu_delivery.STREAMED_HOST_BYTES + 4 * 6 * 16 * len(job["lanes"])
+            assert elastic.json()["bytes"] == app_memory.CEILING - charged - host
+            assert app_memory.snapshot(cached_only=True)["totalBytes"] == charged
+            assert app_memory.snapshot(cached_only=True)["reservedBytes"] == elastic.json()["bytes"] + host
+            assert client.post(f"{path}/reserve", json={"bytes": job["budget"]}).status_code == 507
+        finally:
+            client.post(f"{path}/complete", json={"error": "Test finished."})
+            assert pending.result(timeout=5) is None
 
 
 def test_raw_reservation_yields_without_releasing_live_memory(tmp_path, monkeypatch):
@@ -597,6 +674,7 @@ def test_full_size_denoise_does_not_measure_on_cpu_before_the_gpu_turn(tmp_path,
         raise AssertionError("GPU delivery measured noise on the CPU")
     monkeypatch.setattr(denoise_adaptive, "estimate_adaptive_model", forbidden)
     monkeypatch.setenv(gpu_delivery.GRAIN_TRIAL_ENV, "1")
+    monkeypatch.setattr(app_memory, "snapshot", lambda: {"totalBytes": 0, "reservedBytes": 0})
     from hdr_finisher.render_cache import SessionRenderCache
     app = _broker(tmp_path, monkeypatch)
     image = np.random.default_rng(7).uniform(.05, .6, (96, 128, 3)).astype(np.float32)

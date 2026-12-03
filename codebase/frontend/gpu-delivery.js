@@ -42,6 +42,16 @@
   const PERMIT_REUSE_MS=100;let permitted=0;
   // Hand-over is normal scheduling; preserve the broker requeue reason.
   const yielded=reason=>Object.assign(Error(reason),{deliveryPreempted:true});
+  const deliveryBudgetError=(job,reason,required)=>Object.assign(Error(reason),{
+    memoryRefused:required<=job.gpu_budget_before_host,
+  });
+  async function reserveDeliveryBudget(job, minimumBytes){
+    const lease=await fetch(`/api/delivery/gpu/${job.id}/reserve`,{method:"POST",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify({bytes:job.budget,minimum_bytes:minimumBytes})});
+    if(lease.status===507)throw Error("GPU delivery working set does not fit the app memory ceiling.");
+    if(!lease.ok)throw yielded("Grade needs the shared GPU memory budget.");
+    job.budget=(await lease.json()).bytes;
+  }
   async function permit(){
     if(performance.now()-permitted<PERMIT_REUSE_MS)return;
     for(;;){const response=await fetch(`/api/delivery/gpu/permit${identity?"?identity="+identity:""}`);if(!response.ok)throw Error("Delivery scheduler unavailable.");
@@ -214,10 +224,8 @@
       if(job.raw){
         // RAW scratch is released before the creative graph starts.
         const scratch=HDRLibraryGpuRaw.rawBudget(job.raw);
-        if(scratch>job.budget)throw Error("GPU RAW development exceeds the available memory budget.");
-        const lease=await fetch(`/api/delivery/gpu/${job.id}/reserve`,{method:"POST",
-          headers:{"Content-Type":"application/json"},body:JSON.stringify({bytes:job.budget})});
-        if(!lease.ok)throw yielded("Grade needs the shared GPU memory budget.");
+        if(scratch>job.budget)throw deliveryBudgetError(job,"GPU RAW development exceeds the available memory budget.",scratch);
+        await reserveDeliveryBudget(job,Math.ceil(scratch));
         await permit();
         const response=await fetch(`/api/delivery/gpu/${job.id}/raw-sensor`);
         if(!response.ok)throw Error("GPU RAW sensor handoff failed.");
@@ -249,13 +257,11 @@
       // and six float scratch images used by sharpening. An unsharpened export
       // must not be refused for sharpening buffers it never allocates.
       const reserve=HDRGpuDeliveryFinishing.reservation(job);
-      if(reserve>job.budget*.8)throw Error("GPU delivery finishing exceeds the available memory budget.");
-      const lease=await fetch(`/api/delivery/gpu/${job.id}/reserve`,{method:"POST",
-        headers:{"Content-Type":"application/json"},body:JSON.stringify({bytes:job.budget})});
-      if(lease.status===507)throw Error("GPU delivery working set does not fit the app memory ceiling.");
-      if(!lease.ok)throw yielded("Grade needs the shared GPU memory budget.");
+      const finishingMinimum=Math.ceil(reserve/.8), creativeMinimum=reserve+256*1024*1024;
+      if(job.budget<finishingMinimum)throw deliveryBudgetError(job,"GPU delivery finishing exceeds the available memory budget.",finishingMinimum);
+      if(job.budget<creativeMinimum)throw deliveryBudgetError(job,"Insufficient memory for the delivery graph.",creativeMinimum);
+      await reserveDeliveryBudget(job,Math.max(finishingMinimum,creativeMinimum));
       const creativeBudget=job.budget-reserve;
-      if(creativeBudget<256*1024*1024)throw Error("Insufficient memory for the delivery graph.");
       gpu.setMemoryBudget(creativeBudget/(1024**3));
       finishing=new HDRGpuDeliveryFinishing(gpu,permit);
       if(!job.streamed)await finishing.initialize();
@@ -346,7 +352,7 @@
         level: "warn", route: "refused", reason: error.deliveryPreempted ? "gpu_preempted" : "gpu_delivery_failed",
         duration_ms: Math.round(performance.now() - started),
       }, action);
-      await complete({error:error.message}).catch(()=>{});
+      await complete({error:error.message,...(error.memoryRefused?{memory_refused:true}:{})}).catch(()=>{});
       await pause(100);
     }finally{
       activity?.stop();activity=null;identity=null;finishing?.destroy();gpu?.resetSession(null);

@@ -138,3 +138,39 @@ test('Global HSL release does not launch CPU fallback while settled GPU render i
   await context.hslSettleGpuSelection({ ui, revision: 1 });
   assert.equal(cpuFallbacks, 0, 'pending GPU settle must not trigger a premature CPU /hsl-sample fallback');
 });
+
+test('a narrow active channel refreshes the wide selection shown on the CPU', () => {
+  const HDRHSL = require('../frontend/hsl-engine.js');
+  const hsl = HDRHSL.defaultSettings();
+  const yellow = hsl.channels.find(c => c.id === 'yellow');
+  const red = hsl.channels.find(c => c.id === 'red');
+  Object.assign(yellow.recipe, { edge_feather: 48, luminance: .8 });
+  Object.assign(red.recipe, { edge_feather: 6 });
+  const ui = { scope: 'global', host: { querySelector: () => ({ getAttribute: () => 'true' }) } };
+  let scheduled;
+  const requests = [];
+  const context = vm.createContext({ HDRHSL,
+    state: { session: { session_id: 'photo' }, currentView: 'hdr', adjustments: { hdr: {hsl, hsl_section_enabled:true} } },
+    hslUI: { panels: [ui] }, hslChannel: () => yellow, hslBypassed: () => false,
+    clearTimeout() {}, setTimeout: callback => { scheduled = callback; }, hslSelection: owner => requests.push(owner),
+  });
+  vm.runInContext(declarations('hslDownstreamKeys', 'hslGlobalDenoiseControls', 'hslGlobalSelectionKey',
+    'refreshHslSelection', 'stablePreviewJson'), context);
+  context.hslUI.selectionKey = context.hslGlobalSelectionKey(ui);
+  red.recipe.edge_feather = 8;
+  context.refreshHslSelection();
+  assert.equal(scheduled, undefined, 'a neutral channel does not change coverage');
+  red.recipe.luminance = .4;
+  context.refreshHslSelection();
+  assert.equal(typeof scheduled, 'function');
+  scheduled();
+  scheduled = undefined;
+  red.recipe.luminance = .6;
+  context.refreshHslSelection();
+  assert.equal(scheduled, undefined, 'the narrow channel stays active');
+  red.recipe.edge_feather = 48;
+  context.refreshHslSelection();
+  assert.equal(typeof scheduled, 'function');
+  scheduled();
+  assert.deepEqual(requests, [ui, ui]);
+});

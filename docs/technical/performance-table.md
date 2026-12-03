@@ -48,6 +48,25 @@ peaked at 3.252 GB. Full and focused records are under
 `codebase/output/step1-fix/matrix-full` and
 `codebase/output/step1-fix/matrix-focus-exact`.
 
+Backend review-fix check on the same MacBook Neo and window, with
+`IMG_0114.CR2`, native Ultra HDR JPEG, and the GPU Clean Grain trial enabled.
+Proof and Export again matched byte for byte on each renderer. Finished HDR
+was capped at 1000 nits and the wide-Feather renderer difference was 0.1533
+p99.9 ΔE ITP. These are single QA samples, not a speed comparison.
+
+| Export recipe | GPU export | CPU export | Whole-app peak, GPU / CPU |
+| --- | ---: | ---: | ---: |
+| Clean Grain, neutral HSL | 18.601 s | 32.879 s | 2.797 / 2.173 GB |
+| Clean Grain, wide HSL Feather | 26.833 s | 44.807 s | 3.271 / 2.758 GB |
+| Denoise off, neutral HSL | 7.194 s | 13.307 s | 3.198 / 2.718 GB |
+| Denoise off, wide HSL Feather | 13.091 s | 29.707 s | 3.529 / 2.969 GB |
+
+In the Denoise-off wide case, the fresh census reduced the GPU Proof
+grant from 1,222,313,760 to 1,176,012,552 bytes. Proof stayed on the GPU
+and matched Export byte for byte. The finished HDR ceiling remained
+1000 nits, with 994.30 nits decoded and a GPU/CPU difference of 0.1071
+p99.9 ΔE ITP.
+
 ## December 4, 2026 — Grade frame breakdown and queue fences (MacBook Neo)
 
 Apple A18 Pro / 8 GB, 1408 × 794 points at 2× DPR, curated Sony

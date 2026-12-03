@@ -467,22 +467,25 @@ def pressure_level(total,system='none'):
     return 'none'
 
 
-def admit(key,size,release=False):
+def admit(key,size,release=False,*,refresh=False,minimum=None):
+    """Reserve the request, or a safe smaller amount when a minimum is given."""
     global _waiting_until
     if release:
         with _lock: _reservations.pop(key,None)
         return dict(granted=True)
     with _lock:
-        if key in _reservations:
-            _reservations[key]=(_reservations[key][0],time.monotonic()+30)
-            return dict(granted=True)
-    value=snapshot()
+        if not refresh and key in _reservations:
+            previous_size=_reservations[key][0]
+            _reservations[key]=(previous_size,time.monotonic()+30)
+            return dict(granted=True,grantedBytes=previous_size)
+    value=snapshot(refresh=True) if refresh else snapshot()
     size=max(1,int(size))
+    minimum=size if minimum is None else max(1,int(minimum))
     with _lock:
-        reserved=sum(row[0] for row in _reservations.values())
+        reserved=sum(row[0] for owner,row in _reservations.items() if owner!=key)
     # Retained Grade levels need eviction only when total RAM is needed.
     # Ordinary admission and lease renewal must not destroy another owner.
-    if value['totalBytes']+reserved+size>CEILING and value['caches']['working']['bytes']:
+    if value['totalBytes']+reserved+minimum>CEILING and value['caches']['working']['bytes']:
         diagnostic("memory", "cache_trim_requested", route="cpu", reason="app_memory_ceiling",
                    requested_bytes=size, budget_bytes=CEILING, app_ram_bytes=value['totalBytes'],
                    reserved_bytes=reserved, resident_bytes=value['caches']['working']['bytes'])
@@ -493,12 +496,13 @@ def admit(key,size,release=False):
     with _lock:
         # Shares cap retained caches. WORKING is the minimum room caches
         # leave free, not a combined job limit or a per-job maximum.
-        reserved=sum(row[0] for row in _reservations.values())
-        granted=value['totalBytes']+reserved+size<=CEILING
-        if granted: _reservations[key]=(size,time.monotonic()+30)
+        reserved=sum(row[0] for owner,row in _reservations.items() if owner!=key)
+        granted_bytes=min(size,CEILING-value['totalBytes']-reserved)
+        granted=granted_bytes>=minimum
+        if granted: _reservations[key]=(granted_bytes,time.monotonic()+30)
         else: _waiting_until=time.monotonic()+2
     if not granted:
         diagnostic("memory", "admission_refused", level="warn", route="refused", reason="app_memory_ceiling",
                    requested_bytes=size, budget_bytes=CEILING, app_ram_bytes=value['totalBytes'],
                    reserved_bytes=reserved, pressure_level=value['pressure'])
-    return dict(value,granted=granted)
+    return dict(value,granted=granted,grantedBytes=granted_bytes if granted else 0)

@@ -9,7 +9,10 @@ Proof, Export and Show Selection sample the map in whole-frame coordinates.
 The map uses the final crop and orientation. For GPU Clean Grain the
 guide reduces the native reconstruction with the selected calibration and
 controls. Fit can generate the map input and its own picture from the same
-native strips.
+native strips. CPU preview and delivery also reduce the native Clean Grain
+result, rather than denoising a smaller picture to build the guide. CPU Show
+Selection uses the prepared Micro Grain source when Grade uses it and
+refreshes if another channel changes whether the wide map applies.
 Local Hue masks, smaller Feather settings and mixed wide/narrow Global
 grades retain the existing guided selection.
 

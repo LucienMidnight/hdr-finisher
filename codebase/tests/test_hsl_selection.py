@@ -276,6 +276,45 @@ def test_preview_and_native_delivery_share_the_map_after_crop_and_flip():
     assert cache._preview_hsl_map(settings, PreviewKind.HDR, cache.source_epoch, None) is None
 
 
+def test_clean_grain_preview_builds_wide_hsl_from_the_delivery_base():
+    from types import SimpleNamespace
+    from hdr_finisher.exporters import _prepared_delivery_source
+    from hdr_finisher.hsl_selection import build_frame_maps
+    from hdr_finisher.models import DenoiseDocumentSettings, PreviewKind
+    from hdr_finisher.render_cache import SessionRenderCache
+
+    lane = PreviewKind.HDR
+    pixels, settings, recipe = _wide_hsl_case(lane)
+    pixels += np.random.default_rng(5).normal(0, .027, pixels.shape).astype(np.float32)
+    settings.shared.geometry.crop.width = .59
+    settings.shared.geometry.flip_horizontal = True
+    denoise = DenoiseDocumentSettings(hdr={"enabled": True, "controls": {"amount": .9, "splotch_size": "large"}})
+    cache = SessionRenderCache(pixels, None)
+    session = SimpleNamespace(image=pixels, sdr_reference_image=None, render_cache=cache, denoise=denoise)
+
+    def maps():
+        preview, = cache._preview_hsl_map(settings, lane, cache.source_epoch, None,
+                                          denoise_controls=denoise.hdr.controls)
+        source, reference, grade = _prepared_delivery_source(session, settings, lane)
+        delivered, = build_frame_maps(source, reference, grade, lane, cache.color_context, 1)
+        np.testing.assert_array_equal(preview, delivered)
+        return preview
+
+    original = maps()
+    assert np.ptp(original) > .4, "wide Feather must actually select pixels"
+    on = cache.adjusted_frame(settings, lane, 640, denoise_controls=denoise.hdr.controls)
+    neutral = settings.model_copy(deep=True)
+    neutral.hdr.hsl_section_enabled = False
+    off = cache.adjusted_frame(neutral, lane, 640, denoise_controls=denoise.hdr.controls)
+    assert np.max(np.abs(on - off)) > .05, "the same CPU renderer applies the wide HSL edit"
+    recipe.edge_feather = 64
+    assert np.max(np.abs(maps() - original)) > .01
+    changed_source = pixels[:, ::-1].copy()
+    cache.replace_source(changed_source, None)
+    session.image = changed_source
+    assert np.max(np.abs(maps() - original)) > .1
+
+
 def test_hdr_target_invalidates_hsl_map_and_matches_a_fresh_render():
     from hdr_finisher.models import PreviewKind
     from hdr_finisher.render_cache import SessionRenderCache
@@ -317,3 +356,41 @@ def test_cpu_show_selection_samples_the_applied_map_at_both_overlay_sizes():
         expected = np.rint(sample_frame_map(field, overlay.shape[:2], shape, origin)*recipe.opacity*115).astype(np.uint8)
         assert np.ptp(expected) > 10
         np.testing.assert_array_equal(overlay[..., 3], expected)
+
+
+def test_cpu_show_selection_uses_the_prepared_micro_grain_source(monkeypatch):
+    from base64 import b64decode
+    from io import BytesIO
+    from types import SimpleNamespace
+    from PIL import Image
+    from hdr_finisher import main
+    from hdr_finisher.hsl_sampling import HSLSampleRequest
+    from hdr_finisher.models import DenoiseDocumentSettings, PreviewKind
+    from hdr_finisher.preview import downsample_image
+    from hdr_finisher.render_cache import SessionRenderCache
+
+    pixels, settings, recipe = _wide_hsl_case(PreviewKind.SDR)
+    cache = SessionRenderCache(pixels, None)
+    session = SimpleNamespace(edit_revision=0, render_cache=cache, sdr_reference_image=None,
+                              denoise=DenoiseDocumentSettings(sdr={"enabled": True,
+                                  "controls": {"method": "micro_grain"}}))
+    monkeypatch.setattr(main.store, "get", lambda identity: session)
+    monkeypatch.setattr(main, "_guard_preview_resources", lambda *_: None)
+    # Simulate a Bayer reconstruction which changes the stage's colour, so
+    # a stale scene proxy cannot produce the same mask by coincidence.
+    prepared = np.full_like(pixels, .18)
+    monkeypatch.setattr(cache, "micro_preview_source", lambda frame, controls, edge, *_:
+                        (downsample_image(prepared, edge), ("bayer", controls, edge)))
+
+    for feather in (48, 6):  # Shared wide frame map and ordinary per-proxy selection.
+        recipe.edge_feather = feather
+        request = HSLSampleRequest(lane="sdr", points=[{"x": .5, "y": .5}], adjustments=settings,
+                                   edit_revision=0, long_edge=640, selection_recipe=recipe)
+
+        def alpha():
+            response = main.hsl_sample("photo", request)
+            return np.asarray(Image.open(BytesIO(b64decode(response["selection_overlay"].split(",")[1]))))[..., 3]
+
+        assert alpha().max() > 20
+        request.denoise_controls = session.denoise.sdr.controls
+        assert not alpha().any()

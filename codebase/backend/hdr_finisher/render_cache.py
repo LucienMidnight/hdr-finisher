@@ -869,6 +869,8 @@ class SessionRenderCache:
         self._hue_stages: OrderedDict = OrderedDict()
         self._hsl_inputs: OrderedDict = OrderedDict()
         self._hsl_maps: OrderedDict = OrderedDict()
+        self._hsl_grain_bases: OrderedDict = OrderedDict()
+        self._hsl_grain_lock = Lock()
         self._ram_lru = OrderedDict()
         self._ram_key = 'grade-session-' + str(id(self))
         app_memory.register(self._ram_key, 'working', self.trim_memory, trim_moderate=self.trim_moderate_memory)
@@ -1435,6 +1437,7 @@ class SessionRenderCache:
             self._hue_stages.clear()
             self._hsl_inputs.clear()
             self._hsl_maps.clear()
+            self._hsl_grain_bases.clear()
             self.sdr_reference_image = sdr_reference_image
             self.source_identity = identity
             self.sdr_identity = sdr_identity
@@ -1748,21 +1751,33 @@ class SessionRenderCache:
             self._rebalance_locked()
         return result
 
-    def hsl_stage_input(self, adjustments: AdjustmentState, edge: int, lane: PreviewKind, *, denoise_controls=None):
+    def hsl_stage_input(self, adjustments: AdjustmentState, edge: int, lane: PreviewKind, *,
+                        denoise_controls=None, micro_preview=None):
         from .hsl_sampling import capture_stage_input, stage_input_signature
         lane = PreviewKind(lane)
+        epoch = self.source_epoch
+        micro_key = None
+        if micro_preview is not None:
+            from .denoise_micro_grain import MicroGrainControls
+
+            frame, controls = micro_preview
+            source, micro_key = self.micro_preview_source(frame, MicroGrainControls.from_settings(controls), edge, None)
         with self._lock:
-            epoch = self._source_epoch
+            if epoch != self._source_epoch:
+                raise StaleRender("The HSL sample source changed.")
             context = self.color_context
             key = (epoch, edge, lane.value, repr(context.cache_key),
                    adjustments.shared.geometry.model_dump_json(),
                    json.dumps(stage_input_signature(adjustments, lane), separators=(",", ":")),
-                   denoise_controls.model_dump_json() if denoise_controls is not None else None)
+                   denoise_controls.model_dump_json() if denoise_controls is not None else None, micro_key)
             cached = self._hsl_inputs.get(key)
             if cached is not None:
                 self._touch_ram_locked('_hsl_inputs', key)
                 return cached
-            source, reference = self._proxies_locked(edge)
+            if micro_preview is None:
+                source, reference = self._proxies_locked(edge)
+            else:
+                reference = None  # Authored SDR does not use the Bayer source.
             scale = min(1.0, edge / max(self.image.shape[:2]))
         source_filter = (self.proxy_denoise_filter(adjustments, edge, denoise_controls, epoch=epoch, usage="HSL sampling")
                          if denoise_controls is not None else None)
@@ -2052,6 +2067,69 @@ class SessionRenderCache:
             # completion to notice cancellation. The owner remains shared.
             flight.wait(0.05)
 
+    def _compact_hsl_grain_base(self, source, geometry, controls, authored, key, is_current):
+        """Denoise native, post-geometry pixels just as CPU delivery does."""
+        from contextlib import nullcontext
+        from .denoise_adaptive import AdaptiveControls, estimate_adaptive_model, resolve_adaptive
+        from .finishing import apply_geometry_to_frame, geometry_is_identity
+        from .grain_work import render_work
+        from .hsl_selection import compact_frame_source
+
+        epoch = key[0]
+
+        def current():
+            return self.source_epoch == epoch and (is_current is None or is_current())
+
+        def check():
+            if not current():
+                raise StaleRender("A newer source replaced this HSL map.")
+
+        while not self._hsl_grain_lock.acquire(timeout=.05):
+            check()
+        try:
+            check()
+            with self._lock:
+                cached = self._hsl_grain_bases.get(key)
+                if cached is not None:
+                    self._hsl_grain_bases.move_to_end(key)
+                    self._touch_ram_locked('_hsl_grain_bases', key)
+                    return cached
+            # Don't keep a second native RGB frame in the Python heap. Only
+            # the compact reduction survives this operation or a grade edit.
+            with TemporaryDirectory(prefix="hsl-clean-grain-") as scratch, render_work(current):
+                directory = Path(scratch)
+                fixed = (nullcontext(source) if geometry_is_identity(geometry) else
+                         apply_geometry_to_frame(source, geometry, directory / "fixed.rgb").map("r"))
+                with fixed as pixels:
+                    measurement = pixels if authored else source
+                    model = self.cpu_denoise_model(
+                        epoch=epoch, authored=authored, geometry=geometry if authored else GeometryAdjustments(),
+                        size=measurement.shape[:2], processing_size="native", usage="CPU HSL map",
+                        measure=lambda: estimate_adaptive_model(measurement),
+                        floor=None if authored else self.pre_tca_noise_floor,
+                    )
+                    check()
+                    output = DeliveryFrame(directory / "grain.rgb", pixels.shape)
+                    with output.map("w+") as mapped:
+                        resolve_adaptive(pixels, model, AdaptiveControls(**controls.model_dump()),
+                                         allocate_output=lambda shape: mapped)
+                        reduced = compact_frame_source(mapped, is_current=current)
+                        scale = max(reduced.shape[:2]) / max(pixels.shape[:2])
+            check()
+            result = reduced, scale
+            with self._lock:
+                if self._source_epoch == epoch:
+                    self._hsl_grain_bases[key] = result
+                    # Keep one compact source for each rendition, under the
+                    # same working-cache admission as other Grade surfaces.
+                    if len(self._hsl_grain_bases) > 2:
+                        self._hsl_grain_bases.popitem(last=False)
+                    self._touch_ram_locked('_hsl_grain_bases', key)
+                    self._rebalance_locked()
+            return result
+        finally:
+            self._hsl_grain_lock.release()
+
     def _preview_hsl_map(self, adjustments, kind, epoch, is_current, *,
                          denoise_controls=None, micro_preview=None, cached_micro=None):
         from .hsl_sampling import stage_input_signature
@@ -2064,11 +2142,17 @@ class SessionRenderCache:
         geometry = adjustments.shared.geometry
         with self._lock:
             source, reference, context = self.image, self.sdr_reference_image, self.color_context
+        authored = lane == PreviewKind.SDR and adjustments.sdr.use_authored_base and reference is not None
+        controls_key = None if denoise_controls is None else denoise_controls.model_dump_json()
+        clean_grain = (micro_preview is None and cached_micro is None and denoise_controls is not None
+                       and denoise_controls.method == "clean_grain" and denoise_controls.amount > 0
+                       and (denoise_controls.luminance or denoise_controls.color_noise))
+        grain_key = (epoch, authored, geometry.model_dump_json(), controls_key) if clean_grain else None
         key = (epoch, lane.value, repr(context.cache_key), geometry.model_dump_json(),
                json.dumps(stage_input_signature(adjustments, lane), separators=(",", ":")),
                tuple((tuple(r.model_dump_json() for r in recipe.ranges), recipe.edge, recipe.edge_feather,
                       recipe.edge_detail) for recipe in recipes),
-               None if denoise_controls is None else denoise_controls.model_dump_json())
+               grain_key if clean_grain else controls_key)
         # A regional Micro source has a separate prepared frame and lifetime.
         cacheable = micro_preview is None and cached_micro is None
         if cacheable:
@@ -2089,11 +2173,20 @@ class SessionRenderCache:
         elif cached_micro is not None:
             source = cached_micro[0]
             scale = min(1.0, max(source.shape[:2]) / max(self.image.shape[:2]))
-        source_filter = (self.proxy_denoise_filter(adjustments, edge, denoise_controls, epoch=epoch,
-            usage="CPU HSL map", is_current=is_current) if denoise_controls is not None else None)
         try:
-            maps = build_frame_maps(source, reference, adjustments, lane, context, scale, geometry_fixed=False,
-                                    source_filter=source_filter, is_current=is_current)
+            if clean_grain:
+                base = reference if authored else source
+                if max(geometry_output_dimensions(base.shape[1], base.shape[0], geometry)) <= edge:
+                    return None
+                reduced, scale = self._compact_hsl_grain_base(base, geometry, denoise_controls, authored,
+                                                              grain_key, is_current)
+                maps = build_frame_maps(reduced, reduced if authored else None, adjustments, lane, context, scale,
+                                        is_current=is_current)
+            else:
+                source_filter = (self.proxy_denoise_filter(adjustments, edge, denoise_controls, epoch=epoch,
+                    usage="CPU HSL map", is_current=is_current) if denoise_controls is not None else None)
+                maps = build_frame_maps(source, reference, adjustments, lane, context, scale, geometry_fixed=False,
+                                        source_filter=source_filter, is_current=is_current)
         except ResizeCancelled as exc:
             raise StaleRender("A newer adjustment replaced this HSL map.") from exc
         if cacheable and maps is not None:
@@ -2803,7 +2896,8 @@ class SessionRenderCache:
     @staticmethod
     def _ram_collections():
         return ('_source_proxies', '_sdr_proxies', '_frames', '_scopes',
-                '_masks', '_geometry_maps', '_hue_stages', '_hsl_inputs', '_hsl_maps', '_peak_candidates', '_source_ranges',
+                '_masks', '_geometry_maps', '_hue_stages', '_hsl_inputs', '_hsl_maps', '_hsl_grain_bases',
+                '_peak_candidates', '_source_ranges',
                 '_micro_prepared', '_micro_previews')
 
     def _rebalance_locked(self, target=None, *, preserve_micro=False):
