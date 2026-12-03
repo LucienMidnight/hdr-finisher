@@ -653,7 +653,10 @@
       if (kind === "oriented-luminance") entry.destroyed = true;
       this.retireGpuResource(entry.byteSize || 0, () => {
         if (kind === "local-mask") this.destroyLocalMaskEntry(entry);
-        else entry.texture?.destroy();
+        else {
+          entry.texture?.destroy();
+          entry.buffer?.destroy();
+        }
       }, unreferenced);
     }
 
@@ -5158,7 +5161,9 @@
       let hslOverlayAtlas = null;
       let filmSpatialInput = null;
       let filmFinishInput = null;
+      let tiledGrainCache = null;
       let filmInputSubmitted = false;
+      let tiledGrainCacheSubmitted = false;
       let lensGlowTileHits = 0;
       const deliveryClarityMaps = new Map();
       const newLensGlowTiles = new Map();
@@ -6109,6 +6114,10 @@
         return { ...rect, x: rect.x + tile.haloRect.x, y: rect.y + tile.haloRect.y };
       };
       let finishHit = false;
+      const finishUnionRegion = filmTiles.length
+        ? filmTiles.map(tile => tileWrites.get(tile)?.film?.finish
+          ? finishRect(tile) : tile.haloRect).reduce(scaleContract.unionPassRect)
+        : null;
       if (tiledFinishKey && filmSpatialInput && filmTiles.length) {
         const region = filmTiles.map(finishRect).reduce(scaleContract.unionPassRect);
         filmFinishInput = this.acquireFilmCheckpoint("tiled-finish", tiledFinishKey, region);
@@ -6118,9 +6127,40 @@
         // stable pre-Film input. Allow a late edit to warm its live ROI,
         // which can differ from the settled, padded viewport.
         if (!finishHit && checkpointHit && (options.tier !== "interactive" || options.seedFilmCheckpoint)
-          && !this.filmCheckpoints.get("tiled-finish")?.allocatorEntry?.pins
-          && region.width * region.height * 8 + this.filmCheckpointBytes("tiled-finish") <= FILM_SPATIAL_INPUT_MAX_BYTES) {
-          filmFinishInput = this.allocateFilmInput(region, pendingPostGraphGrowth);
+          && !this.filmCheckpoints.get("tiled-finish")?.allocatorEntry?.pins) {
+          const finishBytes = region.width * region.height * 8;
+          if (finishBytes + this.filmCheckpointBytes("tiled-finish") > FILM_SPATIAL_INPUT_MAX_BYTES) {
+            for (const idleSlot of ["tiled-grain", "direct-grain"]) {
+              const idle = this.filmCheckpoints.get(idleSlot);
+              if (idle && !idle.allocatorEntry?.pins) this.evictGpuCacheEntry("film-checkpoint", idleSlot, true);
+              if (finishBytes + this.filmCheckpointBytes("tiled-finish") <= FILM_SPATIAL_INPUT_MAX_BYTES) break;
+            }
+          }
+          if (finishBytes + this.filmCheckpointBytes("tiled-finish") <= FILM_SPATIAL_INPUT_MAX_BYTES) {
+            filmFinishInput = this.allocateFilmInput(region, pendingPostGraphGrowth);
+          }
+        }
+      }
+      const pendingPreFilmBytes = (filmSpatialInput && !checkpointHit ? filmSpatialInput.byteSize : 0)
+        + (filmFinishInput && !finishHit ? filmFinishInput.byteSize : 0);
+      const tiledGrainKey = options.gradeMemory && options.gradePreview && !options.delivery
+        && !options.measureOnly && !options.scopeAnalysis && !noiseView
+        && !options.underlayerOnly && !options.backgroundUnderlayer && !finishHit && finishUnionRegion
+        ? this.grainCacheKey(proxy, params) : null;
+      let tiledGrainCacheHit = false;
+      if (tiledGrainKey) {
+        if (pendingPreFilmBytes && this.filmCheckpointBytes("tiled") + pendingPreFilmBytes > FILM_SPATIAL_INPUT_MAX_BYTES) {
+          for (const idleSlot of ["tiled-finish", "tiled-grain", "direct-grain"]) {
+            const idle = this.filmCheckpoints.get(idleSlot);
+            if (idle && !idle.allocatorEntry?.pins) this.evictGpuCacheEntry("film-checkpoint", idleSlot, true);
+            if (this.filmCheckpointBytes("tiled") + pendingPreFilmBytes <= FILM_SPATIAL_INPUT_MAX_BYTES) break;
+          }
+        }
+        tiledGrainCache = this.acquireGrainCache("tiled-grain", tiledGrainKey, finishUnionRegion);
+        tiledGrainCacheHit = Boolean(tiledGrainCache);
+        if (!tiledGrainCache) {
+          tiledGrainCache = this.allocateGrainCache("tiled-grain", tiledGrainKey, finishUnionRegion,
+            pendingPostGraphGrowth, pendingPreFilmBytes);
         }
       }
       // The reconstruction route below decides which coverage offsets to write.
@@ -6421,6 +6461,7 @@
         options.beforeLibrarySubmit?.();
         this.device.queue.submit([encoder.finish()]);
         filmInputSubmitted ||= Boolean(filmSpatialInput);
+        if (tiledGrainCache) tiledGrainCacheSubmitted = true;
         denoiseTilesUnsubmitted.length = 0;
         unsubmittedDetailBands.clear();
         this.recordSubmission(lane, options, batchTiles);
@@ -6473,6 +6514,7 @@
               uploaded.add(key);
             }, () => isCurrent() && denoiseSelector === this.denoiseSourceSelector, options.signal);
         }
+        const packedWrites = packedGpuCores ? [] : null;
         for (const core of cores) {
           const key = coreKey(core);
           let entry = this.denoiseTiles.get(key);
@@ -6515,13 +6557,18 @@
           readNativeCores.add(key);
           const { x, y, width, height } = scaleContract.intersectPassRect(core, region);
           if (packedGpuCores) {
-            denoiseParamBuffers.push(this.encodePreparedDenoise(encoder, entry, { x, y, width, height },
-              { texture: graph.denoiseResolvedTexture }, region, denoiseControls.colorSplotches,
-              { x: x - core.x, y: y - core.y }).paramBuffer);
+            packedWrites.push({
+              prepared: entry, target: { x, y, width, height },
+              sourceOffset: { x: x - core.x, y: y - core.y },
+            });
           } else {
             encoder.copyTextureToTexture({ texture: entry.texture, origin: [x - core.x, y - core.y] },
               { texture: packedHalo || graph.sourceTexture, origin: [x - region.x, y - region.y] }, { width, height });
           }
+        }
+        if (packedWrites?.length) {
+          denoiseParamBuffers.push(this.encodePreparedDenoiseBatch(encoder, packedWrites,
+            { texture: graph.denoiseResolvedTexture }, region, denoiseControls.colorSplotches).paramBuffer);
         }
         if (packedHalo) {
           denoiseParamBuffers.push(preparedCores
@@ -7054,6 +7101,7 @@
         this.encodeFilmChain(encoder, pipelines, graph, localSource.createView(),
           (source, spatial, original) => bind(source, spatial, original), params, width, height,
           { lensGlowTile, parameterBinding, writes, filmDetailBytes, lensWeightEncoders, finishedInput, captureFinish,
+            grainCache: tiledGrainCache, transientBuffers: denoiseParamBuffers,
             exactFilmCopy: options.gradeMemory && options.gradePreview && !options.requireTilePeak });
       };
 
@@ -7332,6 +7380,7 @@
       submissions += 1;
       this.device.queue.submit([encoder.finish()]);
       filmInputSubmitted ||= Boolean(filmSpatialInput);
+      if (tiledGrainCache) tiledGrainCacheSubmitted = true;
       for (const key of compositedTiles) scheduler.acceptTile(key, plan.generation);
       unsubmittedDetailBands.clear();
       if (presentationTarget && options.gradeMemory) this.noteGradeCanvasSwap(canvas, surface.format);
@@ -7398,6 +7447,9 @@
       if (finishHit) this.recordStage("film-finish-hit", { lane, execution: "tiled", longEdge });
       if (filmFinishInput && !finishHit && isCurrent()) {
         this.publishFilmCheckpoint("tiled-finish", tiledFinishKey, filmFinishInput);
+      }
+      if (tiledGrainCache && !tiledGrainCacheHit && isCurrent()) {
+        this.publishFilmCheckpoint("tiled-grain", tiledGrainKey, tiledGrainCache);
       }
       if (hslViewBuilt) {
         // Only validated/submitted coverage can be read by another generation.
@@ -7504,6 +7556,7 @@
         gradeBatches: filmTiles.length, upstreamBatches: filmSpatialPlan ? processedUpstream : 0,
         filmCheckpointHit: checkpointHit,
         filmFinishHit: finishHit,
+        grainCacheHit: tiledGrainCacheHit,
         lensGlowTileHits,
         filmSpatialBytes, upstreamWidth, upstreamHeight,
         exactPeak: measuredPeak, exactPeakLongEdge: Math.max(proxy.width, proxy.height),
@@ -7624,6 +7677,7 @@
         }
         this.releaseFilmInput(filmSpatialInput, filmInputSubmitted);
         this.releaseFilmInput(filmFinishInput, filmInputSubmitted);
+        this.releaseFilmInput(tiledGrainCache, tiledGrainCacheSubmitted);
         if (hslTileOwner?.coverage && !hslTileOwner.coverage.key) this.detachHslSelection(hslTileOwner);
         this.finishHslSelection(hslTileOwner);
         if (hslOverlayAtlas && !hslOverlayAtlas.submitted) hslOverlayAtlas.release(true);
@@ -7763,6 +7817,9 @@
       let hslOverlayAtlas = null;
       let directFilmInput = null;
       let directFilmSubmitted = false;
+      let directGrainCache = null;
+      let directGrainCacheSubmitted = false;
+      const directTransientBuffers = [];
       let directFilmValidationDevice = null;
       try {
       if (this.deliveryActivityTimer && !backgroundUnderlayer && !liveScopeProxy
@@ -8472,7 +8529,24 @@
       const seedCheckpoint = !checkpointHit && checkpointKey
         && (sourceOptions?.tier !== "interactive" || sourceOptions?.seedFilmCheckpoint)
         && !this.filmCheckpoints.get("direct")?.allocatorEntry?.pins;
-      if (seedCheckpoint) {
+      const pendingDirectPreFilm = seedCheckpoint ? checkpointRegion.width * checkpointRegion.height * 8 : 0;
+      const directGrainKey = gradeMemory && keepHsl && sourceOptions?.gradePreview
+        && !noiseView && !hslOverlay && !sourceOptions?.captureClarity && !sourceOptions?.delivery
+        && !sourceOptions?.measureOnly && !sourceOptions?.underlayerOnly && !liveScopeProxy
+        && !backgroundUnderlayer && !finishHit
+        ? this.grainCacheKey(proxy, params) : null;
+      let directGrainCacheHit = false;
+      if (directGrainKey) {
+        directGrainCache = this.acquireGrainCache("direct-grain", directGrainKey, checkpointRegion);
+        directGrainCacheHit = Boolean(directGrainCache);
+        if (!directGrainCache) {
+          const swap = this.gradeCanvasSwapGrowth(canvas, proxy.width, proxy.height, surface.format);
+          directGrainCache = this.allocateGrainCache("direct-grain", directGrainKey, checkpointRegion,
+            swap, pendingDirectPreFilm);
+        }
+      }
+      const seedGrainCache = Boolean(directGrainCache && !directGrainCacheHit);
+      if (seedCheckpoint || seedGrainCache) {
         directFilmValidationDevice = this.device;
         directFilmValidationDevice.pushErrorScope("validation");
       }
@@ -8712,6 +8786,8 @@
           params, proxy.width, proxy.height,
           { lensGlowKey, parameterBinding: { buffer: this.paramBuffer },
             retainFinish: Boolean(finishKey), finishedInput: finishHit ? intermediate.filmTexture.createView() : null,
+            grainCache: directGrainCache,
+            transientBuffers: directTransientBuffers,
             exactFilmCopy: gradeMemory && sourceOptions?.gradePreview });
         endFilm?.();
         if (!glowEncoded) lensGlowKey = null;
@@ -8725,6 +8801,7 @@
         this.beforeLibrarySubmit?.("live-highlight-anchor");
         sourceOptions?.beforeLibrarySubmit?.();
         this.device.queue.submit([encoder.finish()]);
+        if (directGrainCache) directGrainCacheSubmitted = true;
         const pipeline = await this.waitForUnderlayerPreparation(
           this.ensurePeakReductionPipeline("scaledFilmPeakReductionMain"), backgroundSignal);
         const key = `frame:${serial}:${anchor.key}`;
@@ -8806,24 +8883,32 @@
       this.beforeLibrarySubmit?.("live-picture");
       sourceOptions?.beforeLibrarySubmit?.();
       const pendingCheckpoint = !checkpointHit && directFilmInput;
+      const pendingGrainCache = !directGrainCacheHit && directGrainCache;
       const checkpointDevice = this.device;
-      if (pendingCheckpoint) this.device.pushErrorScope("validation");
+      if (pendingCheckpoint || pendingGrainCache) this.device.pushErrorScope("validation");
       let submitValidation;
       try {
         this.device.queue.submit([encoder.finish()]);
         directFilmSubmitted = Boolean(directFilmInput);
+        if (directGrainCache) directGrainCacheSubmitted = true;
       } finally {
-        if (pendingCheckpoint) submitValidation = this.device.popErrorScope().catch(error => error);
+        if (pendingCheckpoint || pendingGrainCache) submitValidation = this.device.popErrorScope().catch(error => error);
       }
-      if (pendingCheckpoint) {
-        directFilmInput = null;
-        void Promise.all([inputValidation, submitValidation, pendingCheckpoint.queue.onSubmittedWorkDone()])
+      if (pendingCheckpoint || pendingGrainCache) {
+        if (pendingCheckpoint) directFilmInput = null;
+        if (pendingGrainCache) directGrainCache = null;
+        const queue = (pendingCheckpoint || pendingGrainCache).queue;
+        void Promise.all([inputValidation, submitValidation, queue.onSubmittedWorkDone()])
           .then(([inputError, submitError]) => {
             if (!inputError && !submitError && resourceGeneration === this.resourceGeneration
               && !this.deviceLost && this.device === checkpointDevice) {
-              this.publishFilmCheckpoint("direct", checkpointKey, pendingCheckpoint);
+              if (pendingCheckpoint) this.publishFilmCheckpoint("direct", checkpointKey, pendingCheckpoint);
+              if (pendingGrainCache) this.publishFilmCheckpoint("direct-grain", directGrainKey, pendingGrainCache);
             }
-          }).catch(() => {}).finally(() => this.releaseFilmInput(pendingCheckpoint, false));
+          }).catch(() => {}).finally(() => {
+            if (pendingCheckpoint) this.releaseFilmInput(pendingCheckpoint, false);
+            if (pendingGrainCache) this.releaseFilmInput(pendingGrainCache, false);
+          });
       }
       if (checkpointHit) this.recordStage("film-checkpoint-hit", { lane, execution: "direct", longEdge });
       if (finishHit) this.recordStage("film-finish-hit", { lane, execution: "direct", longEdge });
@@ -8862,6 +8947,7 @@
         tier: sourceOptions?.tier,
         filmCheckpointHit: checkpointHit,
         filmFinishHit: finishHit,
+        grainCacheHit: directGrainCacheHit,
         lensGlowHit,
         sourceRegion: proxy.region,
         longEdge: proxy.longEdge,
@@ -8953,7 +9039,9 @@
       };
       } finally {
         if (directFilmValidationDevice) void directFilmValidationDevice.popErrorScope().catch(() => {});
+        directTransientBuffers.forEach((buffer) => buffer.destroy());
         this.releaseFilmInput(directFilmInput, directFilmSubmitted);
+        this.releaseFilmInput(directGrainCache, directGrainCacheSubmitted);
         this.finishHslSelection(hslDirectOwner);
         if (hslOverlayAtlas && !hslOverlayAtlas.submitted) hslOverlayAtlas.release(true);
         if (!draftReturned) draftPresentation?.destroy();
@@ -11136,30 +11224,42 @@
     }
 
     encodePreparedDenoise(encoder, prepared, target, candidate, origin, strength, sourceOffset = { x: 0, y: 0 }) {
+      return this.encodePreparedDenoiseBatch(encoder, [{ prepared, target, sourceOffset }], candidate, origin, strength);
+    }
+
+    encodePreparedDenoiseBatch(encoder, items, candidate, origin, strength) {
       const { preparedLayout, prepared: pipeline } = this.adaptiveDenoisePipelines;
+      const slot = Math.max(ADAPTIVE_DENOISE_SLOT, this.device.limits.minUniformBufferOffsetAlignment || 256);
       const paramBuffer = this.device.createBuffer({
-        size: ADAPTIVE_DENOISE_SLOT, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        size: slot * items.length, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
-      this.device.queue.writeBuffer(paramBuffer, 0, new Float32Array([
-        sourceOffset.x, sourceOffset.y, 0, 0, // packed source origin
-        0, 0, 0, 0, // frame
-        target.x, target.y, target.width, target.height,
-        origin.x, origin.y, 0, 0,
-        0, 0, 0, 0, // model
-        strength, 0, 0, 0,
-        0, 0, 0, 0, // sigma
-      ]));
-      const bindGroup = this.device.createBindGroup({ layout: preparedLayout, entries: [
-        { binding: 5, resource: candidate.texture.createView() },
-        { binding: 6, resource: { buffer: paramBuffer, size: 112 } },
-        { binding: 8, resource: prepared.texture.createView() },
-      ] });
+      const words = slot / 4;
+      const values = new Float32Array(words * items.length);
+      for (let i = 0; i < items.length; i++) {
+        const { target, sourceOffset = { x: 0, y: 0 } } = items[i];
+        const base = i * words;
+        values[base] = sourceOffset.x; values[base + 1] = sourceOffset.y;
+        values[base + 8] = target.x; values[base + 9] = target.y;
+        values[base + 10] = target.width; values[base + 11] = target.height;
+        values[base + 12] = origin.x; values[base + 13] = origin.y;
+        values[base + 20] = strength;
+      }
+      this.device.queue.writeBuffer(paramBuffer, 0, values);
+      const candidateView = candidate.texture.createView();
       const pass = encoder.beginComputePass();
       pass.setPipeline(pipeline);
-      pass.setBindGroup(0, bindGroup);
-      pass.dispatchWorkgroups(Math.ceil(target.width / 8), Math.ceil(target.height / 8));
+      for (let i = 0; i < items.length; i++) {
+        const { prepared, target } = items[i];
+        const bindGroup = this.device.createBindGroup({ layout: preparedLayout, entries: [
+          { binding: 5, resource: candidateView },
+          { binding: 6, resource: { buffer: paramBuffer, offset: i * slot, size: 112 } },
+          { binding: 8, resource: prepared.texture.createView() },
+        ] });
+        pass.setBindGroup(0, bindGroup);
+        pass.dispatchWorkgroups(Math.ceil(target.width / 8), Math.ceil(target.height / 8));
+      }
       pass.end();
-      return { paramBuffer, dispatches: 1, tiles: 1 };
+      return { paramBuffer, dispatches: items.length, tiles: items.length };
     }
 
     /**
@@ -12821,19 +12921,124 @@
       }
     }
 
+    grainCacheKey(proxy, params) {
+      if (!proxy || !params || this.disableFilmCheckpoint
+        || params[GPU_PARAMS.FILM_LOOK_ENABLED] <= 0.5
+        || params[GPU_PARAMS.FILM_FINISH_STRENGTH] <= 0
+        || params[GPU_PARAMS.FILM_RESPONSE_ENABLED] < 0.5
+        || params[GPU_PARAMS.FILM_LOOK_STRENGTH] <= 0
+        || params[GPU_PARAMS.GRAIN_ENABLED] <= 0.5
+        || params[GPU_PARAMS.GRAIN_AMOUNT] <= 0
+        || params[GPU_PARAMS.GRAIN_VIEW_MAP] > 0.5
+        || params[GPU_PARAMS.HALATION_VIEW_MAP] > 0.5) return null;
+      return JSON.stringify([
+        this.resourceGeneration, proxy.width, proxy.height,
+        params[GPU_PARAMS.SOURCE_PIXEL_SCALE],
+        params[GPU_PARAMS.FILM_GATE_WIDTH_MM], params[GPU_PARAMS.FILM_GATE_HEIGHT_MM], params[GPU_PARAMS.FILM_GATE_AXIS],
+        params[GPU_PARAMS.GRAIN_SIZE], params[GPU_PARAMS.GRAIN_SOFTNESS],
+        params[GPU_PARAMS.GRAIN_FILM_TYPE], params[GPU_PARAMS.GRAIN_SEED_LOW],
+        params[GPU_PARAMS.GRAIN_SEED_HIGH], params[GPU_PARAMS.GRAIN_GAMMA_R],
+        params[GPU_PARAMS.GRAIN_GAMMA_G], params[GPU_PARAMS.GRAIN_GAMMA_B],
+        params[GPU_PARAMS.HDR_LANE] > 0.5,
+      ]);
+    }
+
+    acquireGrainCache(slot, key, region) {
+      const entry = this.filmCheckpoints.get(slot);
+      if (!key || entry?.key !== key || !entry.buffer) return null;
+      if (region) {
+        const covered = globalThis.HDRViewportRequest.covers(entry.region, region)
+          || (entry.partial && entry.region.x === region.x && entry.region.width === region.width
+            && entry.region.y >= region.y && entry.region.y + entry.region.height <= region.y + region.height);
+        if (!covered) return null;
+      }
+      this.gpuAllocator.pin(entry.allocatorEntry);
+      this.touchGpuCache(entry);
+      return entry;
+    }
+
+    allocateGrainCache(slot, key, region, otherGrowth = 0, reservedCheckpointBytes = 0) {
+      const allocator = this.gpuAllocator;
+      if (!allocator || !key || !region || !(region.width > 0 && region.height > 0)) return null;
+      if (this.filmCheckpoints.get(slot)?.allocatorEntry?.pins) return null;
+      const otherGrainSlot = slot === "direct-grain" ? "tiled-grain" : "direct-grain";
+      const otherGrain = this.filmCheckpoints.get(otherGrainSlot);
+      const evictableOther = otherGrain && !otherGrain.allocatorEntry?.pins ? otherGrain.byteSize : 0;
+      const keptBytes = this.filmCheckpointBytes(slot) - evictableOther;
+      const maxBinding = Math.min(
+        this.device?.limits?.maxStorageBufferBindingSize || 128 * 1024 * 1024,
+        this.device?.limits?.maxBufferSize || 256 * 1024 * 1024,
+      );
+      const maxBytes = Math.min(FILM_SPATIAL_INPUT_MAX_BYTES - keptBytes - reservedCheckpointBytes, maxBinding);
+      const rowBytes = region.width * 24;
+      if (maxBytes < rowBytes * 64) return null;
+      let cacheRegion = { x: region.x, y: region.y, width: region.width, height: region.height };
+      let partial = false;
+      if (region.height * rowBytes > maxBytes) {
+        const rows = Math.floor(maxBytes / rowBytes);
+        if (rows < 64) return null;
+        cacheRegion = {
+          x: region.x,
+          y: region.y + Math.floor((region.height - rows) / 2),
+          width: region.width,
+          height: rows,
+        };
+        partial = true;
+      }
+      const bytes = cacheRegion.width * cacheRegion.height * 24;
+      const limits = this.grainMemorySnapshot(bytes + otherGrowth);
+      if (bytes + otherGrowth + Math.max(limits.allocator_bytes, limits.resident_bytes) > allocator.budgetBytes
+        || bytes + otherGrowth > (limits.app_headroom_bytes ?? Infinity)) return null;
+      if (this.filmCheckpointBytes(slot) + reservedCheckpointBytes + bytes > FILM_SPATIAL_INPUT_MAX_BYTES && evictableOther > 0) {
+        this.evictGpuCacheEntry("film-checkpoint", otherGrainSlot, true);
+      }
+      const reservation = allocator.reserve({ kind: "film-input", bytes });
+      try {
+        const buffer = this.device.createBuffer({
+          label: `film-grain-cache:${slot}`,
+          size: bytes,
+          usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        });
+        const entry = { buffer, byteSize: bytes, region: cacheRegion, partial, cleared: false, queue: this.device.queue };
+        this.filmSpatialInputs.add(entry);
+        allocator.releaseReservation(reservation);
+        entry.allocatorEntry = allocator.register({ kind: "film-input", bytes, pinned: true });
+        this.recordAllocation("film-grain-cache", bytes, cacheRegion);
+        return entry;
+      } catch (error) {
+        this.recordAllocationFailure("film-grain-cache", error);
+        return null;
+      } finally {
+        allocator.releaseReservation(reservation);
+      }
+    }
+
     publishFilmCheckpoint(slot, key, entry) {
       if (!key) return false;
       const previous = this.filmCheckpoints.get(slot);
       if (previous?.allocatorEntry?.pins) return false;
-      // The retained Fit and zoom inputs share the existing stage-local
-      // Film rectangle cap. Do not evict unrelated Grade resources to cache.
+      // The retained Fit, zoom, finish and grain caches share the existing
+      // stage-local 96 MiB Film rectangle cap. Pre-Film inputs keep priority
+      // over late-stage finish and grain caches.
       if (this.filmCheckpointBytes(slot) + entry.byteSize > FILM_SPATIAL_INPUT_MAX_BYTES) {
-        const finish = this.filmCheckpoints.get("tiled-finish");
-        if (slot === "tiled-finish" || !finish || finish.allocatorEntry?.pins
-          || this.filmCheckpointBytes(slot) + entry.byteSize - finish.byteSize > FILM_SPATIAL_INPUT_MAX_BYTES) return false;
-        // Prefer the pre-Film input, which serves more edits, over an idle
-        // late-stage copy when the same allowance cannot keep both.
-        this.evictGpuCacheEntry("film-checkpoint", "tiled-finish", true);
+        const evictOrder = slot === "direct" || slot === "tiled"
+          ? ["tiled-finish", "tiled-grain", "direct-grain"]
+          : slot === "tiled-finish" ? ["tiled-grain", "direct-grain"]
+          : slot === "direct-grain" ? ["tiled-grain"]
+          : slot === "tiled-grain" ? ["direct-grain"]
+          : [];
+        let needed = this.filmCheckpointBytes(slot) + entry.byteSize - FILM_SPATIAL_INPUT_MAX_BYTES;
+        const victims = [];
+        for (const victimSlot of evictOrder) {
+          if (needed <= 0) break;
+          if (victimSlot === slot) continue;
+          const victim = this.filmCheckpoints.get(victimSlot);
+          if (!victim || victim.allocatorEntry?.pins) continue;
+          victims.push(victimSlot);
+          needed -= victim.byteSize;
+        }
+        if (needed > 0) return false;
+        for (const victimSlot of victims) this.evictGpuCacheEntry("film-checkpoint", victimSlot, true);
       }
       if (previous) this.evictGpuCacheEntry("film-checkpoint", slot, true);
       const allocation = entry.allocatorEntry;
@@ -12864,7 +13069,10 @@
       } else {
         this.filmSpatialInputs.delete(entry);
         this.gpuCacheRelease(entry);
-        this.retireGpuResource(entry.byteSize, () => entry.texture.destroy(), true);
+        this.retireGpuResource(entry.byteSize, () => {
+          entry.texture?.destroy();
+          entry.buffer?.destroy();
+        }, true);
       }
     }
 
@@ -13081,14 +13289,52 @@
         filmInput = filmView;
       }
       if (halation) spatial();
+      const finishPass = (targetView, filmSourceView, spatialView) => {
+        const cache = options.grainCache;
+        if (cache?.buffer && pipelines.finishGrainCache && !map && active
+          && params[GPU_PARAMS.GRAIN_ENABLED] > 0.5 && params[GPU_PARAMS.GRAIN_AMOUNT] > 0) {
+          if (!cache.cleared) {
+            encoder.clearBuffer(cache.buffer);
+            cache.cleared = true;
+          }
+          const rect = writes?.finish || { x: 0, y: 0, width, height };
+          const paramBuf = this.device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+          options.transientBuffers?.push(paramBuf);
+          this.device.queue.writeBuffer(paramBuf, 0, new Int32Array([
+            rect.x, rect.y, rect.width, rect.height,
+            cache.region.x, cache.region.y, cache.region.width, cache.region.height,
+          ]));
+          const param = options.parameterBinding ?? { buffer: this.paramBuffer };
+          const group = this.device.createBindGroup({
+            layout: pipelines.finishGrainCache.getBindGroupLayout(0),
+            entries: [
+              { binding: 0, resource: filmSourceView },
+              { binding: 1, resource: param },
+              { binding: 3, resource: spatialView },
+              { binding: 4, resource: this.spatialSampler },
+              { binding: 6, resource: this.filmStockBinding() },
+              { binding: 8, resource: targetView },
+              { binding: 9, resource: { buffer: cache.buffer } },
+              { binding: 10, resource: { buffer: paramBuf, size: 32 } },
+            ],
+          });
+          const compute = encoder.beginComputePass({ label: "film-finish-grain-cache" });
+          compute.setPipeline(pipelines.finishGrainCache);
+          compute.setBindGroup(0, group);
+          compute.dispatchWorkgroups(Math.ceil(rect.width / 8), Math.ceil(rect.height / 8));
+          compute.end();
+          return;
+        }
+        pass(targetView, finish, bind(filmSourceView, spatialView, originalView), width, height, 0, false, null, writes?.finish);
+      };
       if (filmInput === originalView && !(structure && !map)) {
         // When no lens/scatter occupies filmView, scan can store directly in
         // the final target without sampling and writing the same texture.
-        pass(filmView, finish, bind(filmInput, a, originalView), width, height, 0, false, null, writes?.finish);
+        finishPass(filmView, filmInput, a);
         options.captureFinish?.(graph.filmTexture);
         pass(finishView, pipelines.scan, bind(filmView, fallback, originalView), width, height, 0, false, null, writes?.scan);
       } else {
-        pass(finishView, finish, bind(filmInput, a, originalView), width, height, 0, false, null, writes?.finish);
+        finishPass(finishView, filmInput, a);
         options.captureFinish?.(graph.finishTexture);
         if (options.retainFinish && !structure) {
           // Direct already owns both surfaces. Move the existing half-float
@@ -13325,6 +13571,10 @@
           layout: "auto",
           compute: { module: this.module, entryPoint: `${name}ComputeMain` },
         })])),
+        finishGrainCache: create({
+          layout: "auto",
+          compute: { module: this.module, entryPoint: "finishGrainCacheComputeMain" },
+        }),
         base,
         hslFields,
         hslMask,

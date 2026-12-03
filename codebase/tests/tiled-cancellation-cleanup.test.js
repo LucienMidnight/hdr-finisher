@@ -54,7 +54,7 @@ function encoding({ cancelled = false, throws = false, patchCoversViewport = nul
     deliveryClarityPlans: new Map(), deliveryClarityMaps: new Map(),
     plan: { tiles: [] }, foregroundTiles: [],
     corePrefix: null, corePins: [], nativePlan: null, useNativeCores: false, discardClarityFrame() {},
-    filmSpatialPlan: null, filmSpatialInput: null, filmInputSubmitted: false, checkpointHit: false,
+    filmSpatialPlan: null, filmSpatialInput: null, filmInputSubmitted: false, tiledGrainCache: null, tiledGrainCacheSubmitted: false, checkpointHit: false,
     filmTiles: [], upstreamTiles: [], processedUpstream: 0,
     allocationHalo: 0, hslViewRefusal: null,
     scaleContract: require('../frontend/graph-scale.js').HDRGraphScale,

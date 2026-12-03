@@ -5,6 +5,7 @@
 function pacedPreviewInteraction(lane, reason) {
   if (!state.previewScheduler?.interacting) return false;
   if ((reason ?? state.renderCoordinator?.inFlight?.(lane)?.request.reason) === "drag-coarse") return true;
+  if (typeof interactiveDraftGuaranteedTiled === "function" && interactiveDraftGuaranteedTiled(lane)) return true;
   if (state.denoise?.[lane]?.enabled) return true;
   const creativeLane = lane === "sdr" && state.adjustments?.sdr?.linked_to_hdr ? "hdr" : lane;
   const branch = state.adjustments?.[creativeLane];

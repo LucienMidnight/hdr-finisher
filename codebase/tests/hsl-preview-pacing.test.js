@@ -32,6 +32,15 @@ test('neutral HSL does not opt ordinary editing in; Denoise keeps its existing p
  t.state.denoise.hdr={enabled:true};assert.equal(t.invalidate(),true);
  t.state.previewScheduler.interacting=false;assert.equal(t.invalidate(),false);
 });
+test('tiled drags keep pacing even when Denoise, Film Look and HSL are off',()=>{
+ const state={previewScheduler:{interacting:true},adjustments:{hdr:{hsl:HDRHSL.defaultSettings()},sdr:{hsl:HDRHSL.defaultSettings()},shared:{}},denoise:{},previewGeneration:{hdr:0,sdr:0}};
+ let tiled=true;
+ const context={state,HDRHSL,HDRMaskExpression,localAdjustments:()=>[],interactiveDraftGuaranteedTiled:()=>tiled,window:{}};
+ vm.createContext(context);vm.runInContext(declarations('pacedPreviewInteraction'),context);
+ assert.equal(context.pacedPreviewInteraction('hdr'),true);
+ tiled=false;assert.equal(context.pacedPreviewInteraction('hdr'),false);
+ tiled=true;state.previewScheduler.interacting=false;assert.equal(context.pacedPreviewInteraction('hdr'),false);
+});
 
 // Execute the actual Local-mask adapter with a fake leaf producer. The crop
 // must contain all requested tiles plus the selection's full neighbourhood.

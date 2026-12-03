@@ -1728,6 +1728,14 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
     // bind a 1x1 placeholder, which keeps HSL pointwise there.
     @group(0) @binding(7) var hslSelection: texture_2d_array<f32>;
     @group(0) @binding(8) var filmDetailOutput: texture_storage_2d<rgba16float, write>;
+    @group(0) @binding(9) var<storage, read_write> grainCache: array<u32>;
+    struct GrainCacheParams {
+      writeOrigin: vec2i,
+      writeSize: vec2i,
+      cacheOrigin: vec2i,
+      cacheSize: vec2i,
+    }
+    @group(0) @binding(10) var<uniform> grainCacheParams: GrainCacheParams;
     @group(1) @binding(0) var lensWeights: texture_2d<f32>;
 
     struct VertexOut { @builtin(position) position: vec4f, @location(0) @interpolate(flat) lensComponent: u32 }
@@ -2723,10 +2731,13 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       let referenceWhite = 1.0 / stockLaneScale();
       let middleGrey = 0.18 / stockLaneScale();
       // Calibrate at zero camera/print EV, independently of the picture.
-      let middle = stockFromSrgb(stockPrintScan(base, stockDensity(base, stockToSrgb(vec3f(middleGrey)), 1.0), 1.0));
       let neutral = filmStock[base + ${STOCK.SCAN_FILM}u] >= 2.0;
       let delta = select(densityDelta, -densityDelta, neutral);
-      let toneGain = select(middleGrey / max(filmLuma(middle), 0.000001), 1.0, neutral);
+      var toneGain = 1.0;
+      if (!neutral) {
+        let middle = stockFromSrgb(stockPrintScan(base, stockDensity(base, stockToSrgb(vec3f(middleGrey)), 1.0), 1.0));
+        toneGain = middleGrey / max(filmLuma(middle), 0.000001);
+      }
       let rawLuma = filmLuma(rgb);
       let luma = max(rawLuma, 0.0);
       let highlightScale = referenceWhite / max(luma, referenceWhite);
@@ -3063,12 +3074,13 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
     }
     // Film grain: exposure develops individual grains, which overlap as
     // a union. The CPU splats the same packed grains that the GPU gathers.
-    fn grainCount(draw: f32) -> u32 {
-      return select(0u, 1u, draw > 0.052865729) + select(0u, 1u, draw > 0.208290971)
-        + select(0u, 1u, draw > 0.436766078) + select(0u, 1u, draw > 0.660671682)
-        + select(0u, 1u, draw > 0.825242301) + select(0u, 1u, draw > 0.922009825)
-        + select(0u, 1u, draw > 0.969425912) + select(0u, 1u, draw > 0.989340669)
-        + select(0u, 1u, draw > 0.996659342);
+    fn grainCountU(h24: u32) -> u32 {
+      // Exact integer thresholds verified against all 2^24 values of f32(h24) * 2^-24.
+      return select(0u, 1u, h24 > 886939u) + select(0u, 1u, h24 > 3494542u)
+        + select(0u, 1u, h24 > 7327719u) + select(0u, 1u, h24 > 11084232u)
+        + select(0u, 1u, h24 > 13845268u) + select(0u, 1u, h24 > 15468758u)
+        + select(0u, 1u, h24 > 16264268u) + select(0u, 1u, h24 > 16598382u)
+        + select(0u, 1u, h24 > 16721169u);
     }
     fn grainMix(value: u32) -> u32 {
       var x = value;
@@ -3143,7 +3155,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       for (var cy = lo.y; cy <= hi.y; cy++) {
         for (var cx = lo.x; cx <= hi.x; cx++) {
           let h = grainCell(vec2i(cx, cy), seeded);
-          let count = grainCount(f32(h >> 8u) * (1.0 / 16777216.0));
+          let count = grainCountU(h >> 8u);
           for (var k = 0u; k < count; k++) {
             let bits = grainPack(h, k);
             let dev = grainActivation(bits, develop);
@@ -3169,7 +3181,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
         for (var x = -1; x <= 1; x++) {
           let cell = base + vec2i(x, y);
           let h = grainCell(cell, seeded);
-          let count = grainCount(f32(h >> 8u) * (1.0 / 16777216.0));
+          let count = grainCountU(h >> 8u);
           for (var k = 0u; k < count; k++) {
             let bits = grainPack(h, k);
             let dev = grainActivation(bits, develop);
@@ -3266,6 +3278,110 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
         let weights = vec3f(0.2126, 0.7152, 0.0722);
         let mono = dot(layers, weights) / length(weights);
         // Color separation fades toward monochrome as highlights approach clipping.
+        let chroma = p[${GPU_PARAMS.GRAIN_CHROMA}] * (1.0 - 0.8 * smoothRange(0.88, 1.0, signal));
+        grain = vec3f(mono) + chroma * 0.6 * (layers - vec3f(mono));
+      }
+      grain *= 0.37;
+      let shadowWeight = pow(1.0 - signal, 2.0);
+      let highlightWeight = pow(signal, 2.0);
+      let midWeight = max(0.0, 1.0 - shadowWeight - highlightWeight);
+      let response = shadowWeight * p[${GPU_PARAMS.GRAIN_SHADOW_RESPONSE}] + midWeight * p[${GPU_PARAMS.GRAIN_MIDTONE_RESPONSE}] + highlightWeight * p[${GPU_PARAMS.GRAIN_HIGHLIGHT_RESPONSE}];
+      let amount = 0.18 * p[${GPU_PARAMS.GRAIN_AMOUNT}] * master * response * pixelCoverage;
+      return grain * amount;
+    }
+    // Exact per-pixel Film Grain layer cache for Grade preview. Stores
+    // (signal + 1.0, exact f32 layer) per channel in grainCache so unchanged
+    // development signals (including all pixels >= -1.53 stops and all post-
+    // grain slider drags) reuse the bit-identical layer value without
+    // re-running the Poisson grain gather.
+    fn filmGrainStopsCached(rgb: vec3f, coordinate: vec2i, master: f32) -> vec3f {
+      if (p[${GPU_PARAMS.GRAIN_ENABLED}] < 0.5 || p[${GPU_PARAMS.GRAIN_AMOUNT}] <= 0.0) { return vec3f(0.0); }
+      let scale = clamp(p[${GPU_PARAMS.SOURCE_PIXEL_SCALE}], 0.05, 1.0);
+      let pixelsPerMm = filmPixelsPerMm(frameDimensions());
+      let physicalPitch = pixelsPerMm * (6.0 + 24.0 * p[${GPU_PARAMS.GRAIN_SIZE}]) / 1000.0;
+      let pitch = max(scale, physicalPitch);
+      let pixelCoverage = min(1.0, physicalPitch / scale);
+      let frameCoord = frameCoordinate(coordinate);
+      let frame = vec2f(frameCoord);
+      let signal = clamp(filmSignalFromLuma(max(filmLuma(rgb), 0.0)), 0.0, 1.0);
+      let blackAndWhite = p[${GPU_PARAMS.GRAIN_FILM_TYPE}] > 0.5;
+      let opacity = select(0.45, 0.55, blackAndWhite);
+      let clumping = select(0.12, 0.20, blackAndWhite);
+      let edge = select(0.25, 0.45, blackAndWhite) * (1.0 - p[${GPU_PARAMS.GRAIN_SOFTNESS}]);
+      let gamma = select(vec3f(1.0), vec3f(p[${GPU_PARAMS.GRAIN_GAMMA_R}],
+        p[${GPU_PARAMS.GRAIN_GAMMA_G}], p[${GPU_PARAMS.GRAIN_GAMMA_B}]), scale < 0.5);
+      let developLinear = select(rgb, acescgToSrgb(rgb) * 2.7367268, p[${GPU_PARAMS.HDR_LANE}] > 0.5);
+      let rel = frameCoord - grainCacheParams.cacheOrigin;
+      let inCache = rel.x >= 0 && rel.y >= 0
+        && rel.x < grainCacheParams.cacheSize.x && rel.y < grainCacheParams.cacheSize.y;
+      let slot = select(0u, u32(rel.y * grainCacheParams.cacheSize.x + rel.x) * 6u, inCache);
+      var grain = vec3f(0.0);
+      if (blackAndWhite) {
+        let developLuma = clamp(srgbEncode(clamp(lumaSrgb(developLinear), 0.0, 1.0)) / 0.45, 0.0, 1.0);
+        let key = bitcast<u32>(developLuma) + 1u;
+        var layer: f32;
+        if (inCache && grainCache[slot] == key) {
+          layer = bitcast<f32>(grainCache[slot + 3u]);
+        } else {
+          let midSpread = grainCoverageStats(grainDevelop(0.5), opacity, edge).y;
+          layer = grainLayerNoise(frame, pitch, scale, developLuma, 239u, opacity, clumping, edge, midSpread, gamma.g);
+          if (inCache) {
+            grainCache[slot] = key;
+            grainCache[slot + 3u] = bitcast<u32>(layer);
+          }
+        }
+        grain = vec3f(layer);
+      } else {
+        let developRgb = clamp(developLinear, vec3f(0.0), vec3f(1.0));
+        let channelSignal = clamp(
+          vec3f(srgbEncode(developRgb.r), srgbEncode(developRgb.g), srgbEncode(developRgb.b)) / 0.45, vec3f(0.0), vec3f(1.0)
+        );
+        let keyR = bitcast<u32>(channelSignal.r) + 1u;
+        let keyG = bitcast<u32>(channelSignal.g) + 1u;
+        let keyB = bitcast<u32>(channelSignal.b) + 1u;
+        let hitR = inCache && grainCache[slot] == keyR;
+        let hitG = inCache && grainCache[slot + 1u] == keyG;
+        let hitB = inCache && grainCache[slot + 2u] == keyB;
+        var lR: f32;
+        var lG: f32;
+        var lB: f32;
+        if (hitR && hitG && hitB) {
+          lR = bitcast<f32>(grainCache[slot + 3u]);
+          lG = bitcast<f32>(grainCache[slot + 4u]);
+          lB = bitcast<f32>(grainCache[slot + 5u]);
+        } else {
+          let midSpread = grainCoverageStats(grainDevelop(0.5), opacity, edge).y;
+          if (hitR) {
+            lR = bitcast<f32>(grainCache[slot + 3u]);
+          } else {
+            lR = grainLayerNoise(frame, max(scale, physicalPitch * 0.9), scale, channelSignal.r, 211u, opacity, clumping, edge, midSpread, gamma.r);
+            if (inCache) {
+              grainCache[slot] = keyR;
+              grainCache[slot + 3u] = bitcast<u32>(lR);
+            }
+          }
+          if (hitG) {
+            lG = bitcast<f32>(grainCache[slot + 4u]);
+          } else {
+            lG = grainLayerNoise(frame, max(scale, physicalPitch), scale, channelSignal.g, 223u, opacity, clumping, edge, midSpread, gamma.g);
+            if (inCache) {
+              grainCache[slot + 1u] = keyG;
+              grainCache[slot + 4u] = bitcast<u32>(lG);
+            }
+          }
+          if (hitB) {
+            lB = bitcast<f32>(grainCache[slot + 5u]);
+          } else {
+            lB = grainLayerNoise(frame, max(scale, physicalPitch * 1.3), scale, channelSignal.b, 227u, opacity, clumping, edge, midSpread, gamma.b);
+            if (inCache) {
+              grainCache[slot + 2u] = keyB;
+              grainCache[slot + 5u] = bitcast<u32>(lB);
+            }
+          }
+        }
+        let layers = vec3f(lR, lG, lB);
+        let weights = vec3f(0.2126, 0.7152, 0.0722);
+        let mono = dot(layers, weights) / length(weights);
         let chroma = p[${GPU_PARAMS.GRAIN_CHROMA}] * (1.0 - 0.8 * smoothRange(0.88, 1.0, signal));
         grain = vec3f(mono) + chroma * 0.6 * (layers - vec3f(mono));
       }
@@ -4370,6 +4486,36 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
     @fragment fn finishFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let coordinate = clamp(vec2i(input.position.xy), vec2i(0), validTileDimensions() - vec2i(1));
       return storeFilm(applyFilmLook(coordinate));
+    }
+
+    @compute @workgroup_size(8, 8)
+    fn finishGrainCacheComputeMain(@builtin(global_invocation_id) id: vec3u) {
+      let local = vec2i(id.xy);
+      if (local.x >= grainCacheParams.writeSize.x || local.y >= grainCacheParams.writeSize.y) { return; }
+      let coordinate = clamp(grainCacheParams.writeOrigin + local, vec2i(0), validTileDimensions() - vec2i(1));
+      var rgb = sampleFilm(coordinate);
+      if (filmModuleActive()) {
+        if (p[${GPU_PARAMS.HALATION_ENABLED}] > 0.5) {
+          let spatial = sampleSpatialTexel((vec2f(coordinate) + vec2f(0.5)) / spatialScale());
+          let halationRadius = filmPhysicalOffset(p[${GPU_PARAMS.HALATION_RADIUS}], 256);
+          let edgeRadius = clamp(halationRadius / 4, 1, 16);
+          let edgeSource = halationEdgeSource(coordinate, 0.75, edgeRadius);
+          let haloY = max(spatial.a - edgeSource * 0.15, 0.0);
+          let angle = radians(45.0 * p[${GPU_PARAMS.HALATION_HUE}]);
+          let warm = vec3f(1.0, 0.30 + 0.20 * sin(angle), 0.08 * max(-sin(angle), 0.0));
+          let warmY = lumaSrgb(warm);
+          let canonicalTintSrgb = mix(vec3f(warmY), warm, clamp(p[${GPU_PARAMS.HALATION_SATURATION}], 0.0, 1.0));
+          let tint = select(canonicalTintSrgb, srgbToAcescg(canonicalTintSrgb), p[${GPU_PARAMS.HDR_LANE}] > 0.5);
+          rgb += haloY * tint * (0.42 * p[${GPU_PARAMS.HALATION_AMOUNT}]);
+        }
+        let stops = filmGrainStopsCached(rgb, coordinate, 1.0);
+        if (p[${GPU_PARAMS.FILM_STOCK_SLOT}] > 0.5) {
+          rgb = filmStockStage(rgb, -0.3010299956639812 * stops);
+        } else {
+          rgb *= exp2(stops);
+        }
+      }
+      textureStore(filmDetailOutput, coordinate, storeFilm(rgb));
     }
 
     fn finishedAt(coordinate: vec2i) -> vec3f {

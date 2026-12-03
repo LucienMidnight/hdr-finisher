@@ -15,6 +15,14 @@ allowance. If both cannot be kept, the earlier checkpoint takes priority
 because it serves more edits. Fit Film Finish can reuse its existing scratch
 surface without keeping another texture.
 
+The exact per-pixel Film Grain layer cache (`direct-grain` and `tiled-grain`,
+24 bytes per cached pixel storing the exact float32 development signal and
+exact float32 grain layer per channel) also shares this same 96 MiB Film
+checkpoint allowance. Pre-Film inputs and the zoomed Film Finish checkpoint
+keep strict priority over idle grain caches, and oversized viewports clamp
+their cached band vertically to stay within the remaining allowance. No cache
+limit, GPU budget or app ceiling changed.
+
 A reduced Clean Grain blend and replaced Direct scratch remain charged
 until the last GPU user retires. On Apple Silicon, the process census
 already includes graphics memory. Admission adds only measured-ledger

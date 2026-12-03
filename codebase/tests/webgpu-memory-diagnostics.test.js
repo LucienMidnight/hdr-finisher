@@ -364,3 +364,115 @@ test("a tiled memory preflight can drain and release rebuildable Denoise tiles w
   assert.equal(preview.presentationTarget, target);
   assert.equal(target.valid, true);
 });
+
+test("Film Grain cache key survives non-grain edits and invalidates on grain geometry changes", () => {
+  const { HDRGpuParamLayout: layout } = require("../frontend/gpu-param-layout.js");
+  const idx = layout.indices;
+  const preview = new Preview(null);
+  const proxy = { width: 1285, height: 858 };
+  const params = new Float32Array(layout.count);
+  params[idx.FILM_LOOK_ENABLED] = 1;
+  params[idx.FILM_FINISH_STRENGTH] = 1;
+  params[idx.FILM_RESPONSE_ENABLED] = 1;
+  params[idx.FILM_LOOK_STRENGTH] = 1;
+  params[idx.GRAIN_ENABLED] = 1;
+  params[idx.GRAIN_AMOUNT] = 0.28;
+  params[idx.GRAIN_SIZE] = 0.3;
+  params[idx.GRAIN_SOFTNESS] = 0.15;
+  params[idx.SOURCE_PIXEL_SCALE] = 0.161;
+  params[idx.HDR_LANE] = 1;
+
+  const base = preview.grainCacheKey(proxy, params);
+  assert.ok(base);
+  // Exposure, Print Contrast, Grain Amount, Grain Chroma, Film Stock and Vignette keep the same key.
+  params[idx.EXPOSURE] = 1.2;
+  params[idx.FILM_PRINT_EXPOSURE_GAIN] = 1.4;
+  params[idx.GRAIN_AMOUNT] = 0.75;
+  params[idx.GRAIN_CHROMA] = 0.9;
+  params[idx.FILM_STOCK_SLOT] = 3;
+  params[idx.VIGNETTE_AMOUNT] = -0.5;
+  assert.equal(preview.grainCacheKey(proxy, params), base);
+  // Grain geometry or lane changes invalidate the key.
+  params[idx.GRAIN_SIZE] = 0.45;
+  assert.notEqual(preview.grainCacheKey(proxy, params), base);
+  params[idx.GRAIN_SIZE] = 0.3;
+  params[idx.GRAIN_SEED_LOW] = 7;
+  assert.notEqual(preview.grainCacheKey(proxy, params), base);
+  params[idx.GRAIN_SEED_LOW] = 0;
+  params[idx.GRAIN_VIEW_MAP] = 1;
+  assert.equal(preview.grainCacheKey(proxy, params), null);
+});
+
+test("Film Grain cache shares the 96 MiB Film checkpoint allowance and yields to pre-Film checkpoints", () => {
+  context.GPUBufferUsage = { STORAGE: 0x80, COPY_DST: 0x08, UNIFORM: 0x40 };
+  context.HDRViewportRequest = require("../frontend/viewport-request.js");
+  const preview = new Preview(null);
+  const allocator = preview.gpuAllocator;
+  allocator.setBudget(512 * 1024 * 1024);
+  const destroyed = [];
+  preview.device = {
+    limits: { maxStorageBufferBindingSize: 128 * 1024 * 1024, maxBufferSize: 256 * 1024 * 1024 },
+    queue: { onSubmittedWorkDone: () => Promise.resolve() },
+    createBuffer: ({ label, size }) => ({ label, size, destroy: () => destroyed.push(label) }),
+    createTexture: ({ label }) => ({ label, destroy: () => destroyed.push(label) }),
+  };
+  preview.grainMemorySnapshot = () => ({
+    allocator_bytes: allocator.usedBytes(), resident_bytes: 0, app_headroom_bytes: 512 * 1024 * 1024,
+  });
+  const cap = 96 * 1024 * 1024;
+  // Allocate a Fit grain cache (25.2 MiB) and publish it.
+  const fitRegion = { x: 0, y: 0, width: 1285, height: 858 };
+  const fitGrain = preview.allocateGrainCache("direct-grain", "fit-key", fitRegion, 0, 8 * 1024 * 1024);
+  assert.ok(fitGrain);
+  assert.equal(fitGrain.partial, false);
+  assert.ok(preview.publishFilmCheckpoint("direct-grain", "fit-key", fitGrain));
+  preview.releaseFilmInput(fitGrain, false);
+  // An oversized region (2817x1792 = 121 MiB > 96 MiB) clamps vertically to stay within the remaining 96 MiB allowance.
+  const midRegion = { x: 0, y: 64, width: 2817, height: 1792 };
+  const midGrain = preview.allocateGrainCache("tiled-grain", "mid-key", midRegion, 0, 32 * 1024 * 1024);
+  assert.ok(midGrain);
+  assert.equal(midGrain.partial, true);
+  assert.ok(midGrain.byteSize <= cap - 32 * 1024 * 1024);
+  assert.ok(preview.publishFilmCheckpoint("tiled-grain", "mid-key", midGrain));
+  preview.releaseFilmInput(midGrain, false);
+  assert.ok(preview.filmCheckpointBytes() <= cap);
+  // A large pre-Film input checkpoint (80 MiB) can evict idle grain caches to publish inside 96 MiB.
+  const preFilm = preview.allocateFilmInput({ x: 0, y: 0, width: 4096, height: 2560 });
+  assert.ok(preFilm);
+  assert.ok(preview.publishFilmCheckpoint("tiled", "pre-film-key", preFilm));
+  preview.releaseFilmInput(preFilm, false);
+  assert.ok(preview.filmCheckpointBytes() <= cap);
+  assert.ok(destroyed.some(label => String(label).startsWith("film-grain-cache:")));
+});
+
+test("encodePreparedDenoiseBatch packs multiple packed cores into one compute pass and one uniform buffer", () => {
+  context.GPUBufferUsage = { STORAGE: 0x80, COPY_DST: 0x08, UNIFORM: 0x40 };
+  const preview = new Preview(null);
+  let buffersCreated = 0, passesOpened = 0, dispatches = 0;
+  const writes = [];
+  preview.adaptiveDenoisePipelines = { preparedLayout: "layout", prepared: "pipeline" };
+  preview.device = {
+    limits: { minUniformBufferOffsetAlignment: 256 },
+    createBuffer: (desc) => { buffersCreated++; return { ...desc, destroy() {} }; },
+    createBindGroup: (desc) => desc,
+    queue: { writeBuffer: (_buf, _off, data) => writes.push(data.byteLength) },
+  };
+  const encoder = {
+    beginComputePass: () => {
+      passesOpened++;
+      return { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() { dispatches++; }, end() {} };
+    },
+  };
+  const tex = () => ({ texture: { createView: () => ({}) } });
+  const items = [
+    { prepared: tex(), target: { x: 0, y: 0, width: 512, height: 512 }, sourceOffset: { x: 0, y: 0 } },
+    { prepared: tex(), target: { x: 512, y: 0, width: 512, height: 512 }, sourceOffset: { x: 0, y: 0 } },
+    { prepared: tex(), target: { x: 0, y: 512, width: 512, height: 512 }, sourceOffset: { x: 0, y: 0 } },
+  ];
+  const res = preview.encodePreparedDenoiseBatch(encoder, items, tex(), { x: 0, y: 0 }, 0.8);
+  assert.equal(buffersCreated, 1);
+  assert.equal(passesOpened, 1);
+  assert.equal(dispatches, 3);
+  assert.equal(writes.length, 1);
+  assert.equal(res.dispatches, 3);
+});
