@@ -10231,13 +10231,20 @@
       const fullWidth = width <= Math.min(workEdge, sourceTransport().SOURCE_TILE_REQUEST_EDGE);
       const columns = workCount(columnRatio, width, proxy.width, proxy.width,
         fullWidth && micro ? workEdge : Math.min(4096, workEdge - 2 * margin - alignmentPad));
+      const chunkLayout = { stride, columns, resizeMargin };
+      // A chunk number is meaningful only in the plan that wrote it. Adding
+      // or dropping the HSL companion can change the strip and column cuts
+      // even when the wide-tile choice stays the same.
+      const resumed = checkpoint && Boolean(checkpoint.wideTile) === Boolean(fitTile)
+        && checkpoint.chunkLayout?.stride === stride && checkpoint.chunkLayout.columns === columns
+        && checkpoint.chunkLayout.resizeMargin === resizeMargin;
+      if (checkpoint && !resumed) this.releaseFineGrainReduced(checkpointKey);
       const maxRows = nativeExtent(stride, rowRatio, height);
       const maxWidth = nativeExtent(columns, columnRatio, width);
       // The native reconstruction is nearly all of the cost, and the middle
       // zooms reduce the same one. Fill them here too while memory allows, so
       // the first zoom does not reconstruct the whole photo again.
       const stripUpload = fineGrainStripUpload(device, Math.min(width, maxWidth + 2 * margin + alignmentPad), Math.min(height, maxRows + 2 * margin + alignmentPad));
-      const resumed = Boolean(checkpointKey && this.fineGrainReduced.has(checkpointKey));
       const outputs = [{ frame: proxy, rowRatio, columnRatio, box }];
       const extraLevels = micro || resumed ? [] : levels;
       if (extraLevels.length) {
@@ -10334,12 +10341,9 @@
           Object.values(adaptiveScratch.textures).forEach(own);
           fitSelector = { ...selector, cache: { ...selector.cache, adaptiveScratch } };
         }
-        // A checkpoint indexes chunks of one particular tile plan. If the
-        // larger scratch cannot be used any more, start a new reduction.
-        if (checkpoint && Boolean(checkpoint.wideTile) !== Boolean(fitTile)) this.releaseFineGrainReduced(checkpointKey);
         // The partial texture is held inside the ordinary reduced cache. It
         // cannot be displayed and loses its slot on memory pressure.
-        const saved = checkpointKey && this.fineGrainReduced.get(checkpointKey);
+        const saved = resumed && this.fineGrainReduced.get(checkpointKey);
         if (saved) {
           this.fineGrainReduced.delete(checkpointKey);
           this.gpuCacheRelease(saved);
@@ -10445,7 +10449,7 @@
                 height: Math.min(height, bottom + margin) - top };
             const source = micro ? null : await this.loadProxyRegion(proxy.sessionId, proxy.lane, grain.nativeEdge,
               proxy.geometrySignature, revision, proxy.sourceIdentity, null, sourceRect,
-              { signal: denoiseDeadline(signal, 15000), isCurrent: current, transient: true, stripUpload,
+              { signal: denoiseDeadline(signal, 15000), isCurrent: current, transient: true, stripUpload, beforeSubmit,
                 headers: globalThis.HDRDiagnostics?.headers?.(action) });
             if (!micro && (!source || source.width !== width || source.height !== height
                 || source.region.x !== sourceRect.x || source.region.y !== sourceRect.y
@@ -10578,7 +10582,7 @@
           && controls === selector.controls && selector.selected !== "original"
           && this.fineGrainReduced.size < FINE_GRAIN_REDUCED_CACHE_SIZE
           && this.fineGrainReducedBytes() + result.byteSize <= this.denoiseTileBudget()) {
-          const partial = { ...outputEntry(result), nextChunk, ...(grain.split ? { wideTile: Boolean(fitTile) } : {}) };
+          const partial = { ...outputEntry(result), nextChunk, chunkLayout, ...(grain.split ? { wideTile: Boolean(fitTile) } : {}) };
           partial.allocatorEntry = this.gpuAllocator?.register({ kind: "fine-grain-reduced", key: checkpointKey,
             bytes: partial.byteSize, evict: () => this.releaseFineGrainReduced(checkpointKey) });
           this.fineGrainReduced.set(checkpointKey, partial);
@@ -13268,12 +13272,12 @@
           if (!this.bloomHasRoom(bytes)
               || !await this.admitGradeMemory("hsl-frame-map", () => bytes, valid, options?.action)
               || !valid()) return null;
-          const draft = identity === "perspective-draft";
-          const hslFrameSource = draft || !window.HDRGeometryMath?.geometryTransformIsNeutral(adjustments.shared?.geometry);
           if (options?.beforeDeliverySubmit) await options.beforeDeliverySubmit();
           if (!valid()) return null;
+          // Use the bounded resize even without a geometry transform. A cold
+          // ordinary proxy can hold three native-size float channel copies.
           const source = reusable || await this.loadProxy(proxy.sessionId, sourceLane, HSL_MAP_EDGE, geometry,
-            editRevision, identity, { hslFrameSource, signal: options?.signal, isCurrent: valid });
+            editRevision, identity, { hslFrameSource: true, signal: options?.signal, isCurrent: valid });
           if (!valid() || !source || source.sourceEpoch !== proxy.sourceEpoch
               || Math.max(source.width, source.height) !== HSL_MAP_EDGE) return null;
           pin = this.gpuAllocator?.pin(source.allocatorEntry);

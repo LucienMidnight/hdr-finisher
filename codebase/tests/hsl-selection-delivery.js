@@ -1,8 +1,8 @@
 // Shared colour selection on a real photo: full-size GPU and forced-CPU export of a
 // copy of Balanced Rock with Steve's Global HSL (or --local hue-mask) settings.
 // The finished pre-encode GPU/CPU gap is measured with HSL neutral first; the active edit may add at
-// most 0.15 mean / 0.5 p99 to it. Also the 1000-nit HDR ceiling on every file and that
-// full-size Proof is the delivered file.
+// most 0.15 mean / 0.5 p99 to it. Wide Feather must visibly change each renderer's
+// own pixels. Also check the 1000-nit HDR ceiling and Proof/export byte identity.
 // node tests/run-in-electron.js tests/hsl-selection-delivery.js [--local | --all | --detail | --neutral-only | --clean-grain | --film-spatial | --wide-feather]
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {chromium}=require('playwright');const {execFileSync}=require('node:child_process');
@@ -49,7 +49,7 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
   await page.waitForFunction(settled,null,{timeout:300000});
   // The RAW route's GPU/CPU gap exists with HSL neutral on this photo, so HSL is
   // judged by what it adds: active agreement within neutral + (0.15 mean, 0.5 p99).
-  const deliver=async(tag,format='jpeg_ultrahdr')=>{
+  const deliver=async(tag,format='jpeg_ultrahdr',wideBaseline)=>{
    // Use the Export workflow's normal hand-off. Grade may still be preparing
    // Denoise after a settled first picture and correctly preempts delivery.
    await page.locator('[data-workflow-tab="export"]').click();
@@ -82,7 +82,9 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     timings[forced?'cpu_memory':'gpu_memory']=memory;
    }
    const mode=filmSpatial?'compare-film-spatial':format==='sdr_jpeg'?'compare-sdr':'compare';
-   const result=JSON.parse(execFileSync(python,[path.join(__dirname,'helpers/gpu_delivery_fixture.py'),mode,dir],{env,encoding:'utf8'}));
+   const args=[path.join(__dirname,'helpers/gpu_delivery_fixture.py'),mode,dir];
+   if(wideBaseline)args.push(path.join(root,wideBaseline));
+   const result=JSON.parse(execFileSync(python,args,{env,encoding:'utf8'}));
    console.log(tag,JSON.stringify({...result,...timings}));
    if(strictFootprint){
     for(const memory of [timings.gpu_memory,timings.cpu_memory])
@@ -127,7 +129,9 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     gpu.loadProxy=async(id,lane,edge,geometry,revision,identity,options)=>{
      const proxy=await load(id,lane,edge,geometry,revision,identity,options);
      if(edge!==1024)return proxy;
-     const query=new URLSearchParams({long_edge:edge,format:'rgba32f',edit_revision:revision,geometry_signature:geometry});
+     if(!options?.hslFrameSource)throw Error('Expected the bounded compact HSL source');
+     const query=new URLSearchParams({long_edge:edge,format:'rgba32f',edit_revision:revision,
+      geometry_signature:geometry,hsl_frame_source:true});
      const r=await fetch('/api/session/'+id+'/proxy/'+lane+'?'+query);
      if(!r.ok||r.headers.get('X-Pixel-Format')!=='rgba32float')throw Error('Expected the unfilterable source');
      const size={width:proxy.width,height:proxy.height};
@@ -196,11 +200,12 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     if(!await queueEditCommand('replace_document',{document}))throw Error('Clean Grain grade rejected');
    });
    if(!cleanSdrOnly){
-    const hdr=await deliver('clean-grain-ultra-hdr');
+    const neutralTag='clean-grain-ultra-hdr';
+    const hdr=await deliver(neutralTag,'jpeg_ultrahdr',wideFeather?neutralTag:undefined);
     assert.ok(hdr.hdr.denoise_passed&&hdr.sdr.denoise_passed,JSON.stringify(hdr));
     if(wideFeather){
      await configure(true,false);
-     const wide=await deliver('clean-grain-wide-feather');
+     const wide=await deliver('clean-grain-wide-feather','jpeg_ultrahdr',neutralTag);
      for(const lane of ['hdr','sdr']){
       assert.ok(wide[lane].denoise_passed,JSON.stringify(wide[lane]));
       assert.ok(wide[lane].mean<=hdr[lane].mean+.15&&wide[lane].p99<=hdr[lane].p99+.5,
@@ -217,7 +222,7 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
   }
   // --all shares the identical neutral renderer/ceiling/Proof checks. Keep
   // standalone modes self-contained; never reuse results from another run.
-  await configure(false);const off=await deliver('neutral');
+  await configure(false);const off=await deliver('neutral','jpeg_ultrahdr',all||wideFeather?'neutral':undefined);
   const compare=(on, label)=>{
    for(const lane of ['hdr','sdr']){
     assert.ok(on[lane].mean<=off[lane].mean+.15&&on[lane].p99<=off[lane].p99+.5,
@@ -245,7 +250,7 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     // Remove the global edit before comparing the local hue mask alone.
     if(all&&localMode)await configure(false,false);
     await configure(true,localMode,wide);
-    compare(await deliver(localMode?'local':wide?'global-wide-feather':'global'),'HSL');
+    compare(await deliver(localMode?'local':wide?'global-wide-feather':'global','jpeg_ultrahdr',wide?'neutral':undefined),'HSL');
    }
   }
   assert.deepEqual(errors,[]);console.log('PASS');

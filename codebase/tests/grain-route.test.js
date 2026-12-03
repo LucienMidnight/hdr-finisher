@@ -863,6 +863,7 @@ test("Fit's native pass also fills the middle zooms, every pixel once, within th
 
 test("an interrupted Fit reduction resumes only unfinished strips and publishes after the last completes", async () => {
   const strips = [], destroyed = [], stages = [];
+  const writes = [];
   const regionWidth = 2048, regionHeight = 3072;
   let preempt = true, current = true, picture;
   const resource = label => ({ createView() { return this; }, destroy() { destroyed.push(label); } });
@@ -881,7 +882,9 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
       return texture;
     },
     createBuffer: () => resource("buffer"), createBindGroup() {},
-    queue: { writeBuffer() {}, submit() {}, onSubmittedWorkDone: async () => {} },
+    queue: { writeBuffer(_buffer, _offset, v) {
+      if (!v[9] && v[2] === 1024 && v[3] === 1536) writes.push([v[6], v[7], v[10], v[11]]);
+    }, submit() {}, onSubmittedWorkDone: async () => {} },
     createCommandEncoder: () => ({ beginComputePass: () => pass, finish() {} }),
     pushErrorScope() {}, popErrorScope: async () => null,
   };
@@ -907,8 +910,8 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
     controls: { method: "clean_grain" },
     cache: { grain: { gpu: true, width: regionWidth, height: regionHeight, nativeEdge: regionHeight, fitKey: "perspective" } },
   };
-  const draw = (interactive = false, revision = 4, signal) => renderer.ensureFineGrainReduced(proxy, revision,
-    () => current, interactive, signal, undefined, () => !current);
+  const draw = (interactive = false, revision = 4, signal, levels) => renderer.ensureFineGrainReduced(proxy, revision,
+    () => current, interactive, signal, undefined, () => !current, levels);
   await assert.rejects(draw(), { name: "AbortError" });
   const retained = picture;
   assert.ok(!destroyed.includes("grain-reduced"), "zoom freed scratch but must keep the filtered strips");
@@ -933,6 +936,28 @@ test("an interrupted Fit reduction resumes only unfinished strips and publishes 
   const edited = await draw(false, 5);
   assert.notEqual(edited.texture, obsolete, "an edit must not take over an older partial output");
   assert.deepEqual(strips.slice(2, 4), strips.slice(0, 2), "the new edit must start at the first native strip");
+
+  renderer.releaseFineGrainReduced();
+  strips.length = writes.length = 0;
+  preempt = true;
+  await assert.rejects(draw(false, 4, undefined, async () => [
+    { width: 683, height: 1024, longEdge: 1024, hslCompanion: true },
+  ]), { name: "AbortError" });
+  const withCompanion = picture;
+  const interruptedStride = writes[0][1];
+  writes.length = 0;
+  preempt = false;
+  current = true;
+  const withoutCompanion = await draw();
+  assert.notEqual(writes[0][1], interruptedStride, "the companion changed the strip layout");
+  const coverage = new Uint8Array(proxy.width * proxy.height);
+  for (const [y, h, x, w] of writes) {
+    for (let row = y; row < y + h; row++) {
+      for (let column = x; column < x + w; column++) coverage[row * proxy.width + column]++;
+    }
+  }
+  assert.ok(coverage.every(count => count === 1), "a different layout must fill the whole Fit picture");
+  assert.notEqual(withoutCompanion.texture, withCompanion, "a mismatched partial picture is discarded");
 
   renderer.releaseFineGrainReduced();
   let release;

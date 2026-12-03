@@ -229,6 +229,49 @@ test("whole-source 507 backs off without blocking a first region or caching a 40
   assert.equal(requests.length, 4);
 });
 
+test("a cold neutral-geometry HSL map uses the bounded source even when a normal proxy would not fit", async () => {
+  const native = { width: 5202, height: 3464 };
+  const width = 1024, height = 682, bytesPerRow = width * 8;
+  const requests = [];
+  const Preview = loadPreview(async url => {
+    const request = new URL(url, "http://local");
+    requests.push(request);
+    if (request.searchParams.get("hsl_frame_source") !== "true") {
+      return { ok: false, status: 507, json: async () => ({ detail: "Ordinary proxy exceeds host allowance" }) };
+    }
+    return { ok: true, headers: new Headers({
+      "X-Image-Width": String(width), "X-Image-Height": String(height), "X-Bytes-Per-Row": String(bytesPerRow),
+      "X-Geometry-Signature": "{}", "X-Pixel-Format": "rgba16float", "X-Source-Epoch": "7",
+    }), arrayBuffer: async () => new ArrayBuffer(bytesPerRow * height) };
+  }, { setup: context => {
+    context.HDRTone = require("../frontend/tone-engine.js");
+    context.HDRHslSelectionGpu = require("../frontend/hsl-selection-gpu.js").HslSelectionGpu;
+    context.window.HDRGeometryMath = require("../frontend/geometry-math.js").HDRGeometryMath;
+  } });
+  const renderer = new Preview(null);
+  const harness = createDevice();
+  renderer.device = harness.device;
+  renderer.hslSelectionTemplate = {};
+  renderer.hslSelectionChannels = () => [{ edge_feather: 48 }];
+  renderer.bloomHasRoom = () => true;
+  renderer.admitGradeMemory = async () => true;
+  renderer.pipelineFor = () => ({});
+  renderer.encodeCompactHslMap = async (_pipeline, source, _params, entry) => {
+    assert.deepEqual([source.width, source.height, source.sourceEpoch], [width, height, 7]);
+    entry.texture = source.texture;
+    return true;
+  };
+  const map = await renderer.prepareHslFrameMap({
+    proxy: { sessionId: "photo", nativeFrameSize: native, sourceEpoch: 7, workingSpace: "acescg" },
+    lane: "hdr", adjustments: { hdr: {}, sdr: {}, shared: { geometry: {} } }, params: [],
+    editRevision: 4, referenceWhiteNits: 203, sourceSize: native,
+    options: { delivery: true, beforeDeliverySubmit: async () => {} }, current: () => true,
+  });
+  assert.equal(map?.layers, 1);
+  assert.deepEqual(requests.map(request => request.pathname), ["/api/session/photo/proxy/hdr"]);
+  assert.equal(harness.writes.length, 1);
+});
+
 test("optional source regions return null on 507 while newer edits and resets get a fresh attempt", async () => {
   let requests = 0;
   let now = 10;
@@ -1514,6 +1557,36 @@ test("a source region fetches its chunks side by side, bounded by the staging ri
   assert.ok(covered.every((count) => count === 1), "every row written exactly once");
   const chunks = backend.state.requests.filter((request) => !request.probe);
   assert.ok(chunks.every((request) => request.epoch === "7" && request.x === region.x && request.width === region.width));
+});
+
+test("native strip uploads wait for each GPU permit and never submit a revoked copy", async () => {
+  const backend = createRegionBackend({ width: 5202, height: 3464, delayMs: 0 });
+  const region = { x: 128, y: 256, width: 128, height: 128 };
+  const { preview, harness } = regionPreview(backend, 64, region.width);
+  const stripUpload = { device: harness.device, maxWidth: 128, maxRows: 128, slots: 1,
+    chunkBytes: 128 * 8 * 64, ring: [], retired: [] };
+  const gates = [Promise.withResolvers(), Promise.withResolvers()];
+  const reached = [Promise.withResolvers(), Promise.withResolvers()];
+  let permits = 0, submits = 0;
+  harness.device.queue.submit = () => submits++;
+  const pending = preview.loadProxyRegion("photo", "hdr", 5202, "{}", 4, "source", null, region, {
+    transient: true, stripUpload, beforeSubmit: () => {
+      const i = permits++;
+      reached[i].resolve();
+      return gates[i].promise;
+    },
+  });
+  const complete = pending.then(() => "finished", () => "refused");
+  assert.equal(await Promise.race([complete, reached[0].promise]), undefined, "the first copy waits for admission");
+  assert.equal(submits, 0);
+  gates[0].resolve();
+  assert.equal(await Promise.race([complete, reached[1].promise]), undefined, "the next copy needs another permit");
+  assert.equal(submits, 1);
+  const refused = assert.rejects(pending, /Delivery yielded to Grade/);
+  gates[1].reject(Error("Delivery yielded to Grade"));
+  await refused;
+  assert.equal(submits, 1);
+  assert.equal(preview.proxies.size, 0);
 });
 
 test("small peak patches upload directly and still validate the source epoch", async () => {

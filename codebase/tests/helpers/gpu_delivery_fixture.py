@@ -9,6 +9,30 @@ from delivery_comparison import compare_delivery, finished_capture, metric
 from hdr_finisher.hdr_ceiling import channel_nits
 from hdr_finisher.hdr_delivery import check_decoded_hdr_ceiling
 
+
+def wide_feather_change(root, baseline):
+    """Compare actual pre-encode pixels from the same renderer and lane."""
+    from delivery_comparison import percentile99
+
+    changes = {}
+    for renderer in ("gpu", "cpu"):
+        folder, metadata = finished_capture(root / f"{renderer}.jpg")
+        for lane in ("hdr", "sdr"):
+            # Keep only a regular frame-wide sample between exports, so this
+            # gate does not retain any full-size neutral captures.
+            samples = np.load(folder / f"{lane}.npy", mmap_mode="r")[::8, ::8]
+            saved = baseline / f"{renderer}-{lane}-neutral.npy"
+            if root == baseline:
+                np.save(saved, samples)
+            else:
+                difference = percentile99(np.load(saved), samples, lane, metadata["reference_white_nits"])
+                # A visible change across the top 1% cannot be explained by
+                # a few edge pixels or floating-point noise.
+                assert difference > 1, f"{renderer}/{lane}: wide Feather had no visible effect (p99 {difference:.4f})"
+                changes[f"{renderer}/{lane}"] = difference
+    return changes
+
+
 if sys.argv[1] == "make":
     import tifffile
     denoise = len(sys.argv) > 3 and sys.argv[3] == "denoise"
@@ -70,6 +94,8 @@ else:
             np.load(folder / "hdr.npy"), metadata["reference_white_nits"]).max())
     result["peak_nits"] = max(check_decoded_hdr_ceiling(root / f"{renderer}.jpg", "jpeg_ultrahdr", 1000)
                               for renderer in ("gpu", "cpu"))
+    if len(sys.argv) > 3:
+        result["wide_feather_change_p99"] = wide_feather_change(root, Path(sys.argv[3]))
     failed_regions = {}
     if sys.argv[1] == "compare-film-spatial":
         gpu, metadata = finished_capture(root / "gpu.jpg")

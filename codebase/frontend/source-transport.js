@@ -111,7 +111,7 @@
    * Dawn upload before the render submits.
    */
   async function copyChunkStaged(device, assertCurrent, ring, retired, slot, data, {
-    bytesPerRow, rows, width, texture, origin, stagingCapacity = 0,
+    bytesPerRow, rows, width, texture, origin, stagingCapacity = 0, beforeSubmit,
   }) {
     assertCurrent("Source chunk was superseded before upload");
     const capacity = Math.max(stagingCapacity, bytesPerRow * rows);
@@ -138,6 +138,10 @@
       { texture, origin },
       { width, height: rows },
     );
+    if (beforeSubmit) {
+      await beforeSubmit();
+      assertCurrent("Source chunk was superseded while waiting for a GPU permit");
+    }
     device.queue.submit([encoder.finish()]);
     return staging;
   }
@@ -723,12 +727,14 @@
             // A small standalone patch already fits in one upload. Queue the
             // same bytes directly so its render need not wait for a staging
             // map and queue drain. Larger patches keep the bounded ring.
+            if (options.beforeSubmit) await options.beforeSubmit();
             assertCurrent("Peak source patch was superseded");
             device.queue.writeTexture({ texture, origin }, data,
               { bytesPerRow, rowsPerImage: chunk.height }, { width: chunk.width, height: chunk.height });
           } else {
             await copyChunkStaged(device, assertCurrent, stagingRing, retiredStaging, slot, data, {
               bytesPerRow, rows: chunk.height, width: chunk.width, texture, stagingCapacity: strip?.chunkBytes, origin,
+              beforeSubmit: options.beforeSubmit,
             });
           }
           assertCurrent("ROI source region stream was superseded");
@@ -741,6 +747,8 @@
           { texture },
           { width: delivered.width, height: delivered.height },
         );
+        if (options.beforeSubmit) await options.beforeSubmit();
+        assertCurrent("Held source region was superseded before upload");
         device.queue.submit([encoder.finish()]);
       } else if (overlap) {
         const { previous, x, width } = overlap;
@@ -750,6 +758,8 @@
           { texture, origin: { x: x - delivered.x, y: 0 } },
           { width, height: delivered.height },
         );
+        if (options.beforeSubmit) await options.beforeSubmit();
+        assertCurrent("Overlapping source region was superseded before upload");
         device.queue.submit([encoder.finish()]);
       }
       // Every lane stops before the partial texture is released: a copy into
