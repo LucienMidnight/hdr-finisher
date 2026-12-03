@@ -21,7 +21,7 @@ from .avif_info import inspect_avif
 from .binaries import resolve_binary
 from .color import acescg_to_linear_bt2020, linear_bt2020_to_acescg, linear_srgb_to_acescg
 from .color_context import RenderColorContext, nits_to_scene_linear, scene_linear_to_nits
-from .config import APP_VERSION
+from .config import APP_VERSION, proof_scratch_root
 from .delivery_frames import DeliveryFrame, row_bands
 from .exporters import (
     ExportBackend, _finishing_adjustments_for_export, _render_delivery_files,
@@ -236,7 +236,7 @@ def _jpeg_endpoint_bands(primary, raw, artifact):
 
 class ProofArtifactStore:
     def __init__(self) -> None:
-        self.root = Path(mkdtemp(prefix="hdr_finisher_proof_", dir=os.environ.get("HDR_FINISHER_PROOF_ROOT") or None))
+        self.root = Path(mkdtemp(prefix="hdr_finisher_proof_", dir=proof_scratch_root()))
         self._lock = RLock()
         self._artifacts: dict[str, ProofArtifact] = {}
         self._tiles: dict[str, ProofTile] = {}

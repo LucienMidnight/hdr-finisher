@@ -1022,3 +1022,19 @@ def test_proof_endpoint_failure_closes_source_bands_before_cleanup(monkeypatch, 
         assert not list(store.root.glob("endpoints-*"))
     finally:
         store.clear()
+
+
+def test_proof_scratch_root_recreates_removed_directory(monkeypatch, tmp_path):
+    from hdr_finisher.config import proof_scratch_root
+
+    removed = tmp_path / "swept-run" / "hdr-proof-123"
+    monkeypatch.setenv("HDR_FINISHER_PROOF_ROOT", str(removed))
+    assert not removed.exists()
+    resolved = proof_scratch_root()
+    assert resolved == str(removed)
+    assert removed.is_dir()
+
+    blocker = tmp_path / "not-a-directory"
+    blocker.write_text("file")
+    monkeypatch.setenv("HDR_FINISHER_PROOF_ROOT", str(blocker / "child"))
+    assert proof_scratch_root() is None

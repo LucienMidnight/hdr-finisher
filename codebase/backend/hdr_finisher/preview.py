@@ -15,7 +15,7 @@ from .binaries import resolve_binary
 from .subprocess_utils import hidden_window_options
 from .color import acescg_to_linear_bt2020, acescg_to_linear_srgb
 from .color_context import DEFAULT_HDR_REFERENCE_WHITE_NITS, scene_linear_to_nits
-from .config import MAX_PREVIEW_LONG_EDGE, PREVIEW_IMAGE_FORMAT
+from .config import MAX_PREVIEW_LONG_EDGE, PREVIEW_IMAGE_FORMAT, proof_scratch_root
 from .models import AdjustmentState, PreviewKind
 from .y4m import write_y4m_bands
 
@@ -268,7 +268,7 @@ def _encode_hdr_avif(
     quality: int = 82,
     *, banded: bool = False,
 ) -> bytes:
-    scratch_root = (os.environ.get("HDR_FINISHER_PROOF_ROOT") or None) if banded else None
+    scratch_root = proof_scratch_root() if banded else None
     try:
         with TemporaryDirectory(
             prefix="hdr_finisher_preview_",

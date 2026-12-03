@@ -1028,3 +1028,10 @@ test("memory-refused native preview prepares a screen-sized CPU replacement with
   assert.ok(accepted[13]);
   URL.revokeObjectURL(state.previewCache.hdr.url);
 });
+
+test("a mask tile server failure is not misclassified as a superseded GPU refusal", () => {
+  const ctx = vm.createContext({ state: {} });
+  vm.runInContext(declarations("transientGpuRefusal"), ctx);
+  assert.equal(ctx.transientGpuRefusal("tiled-encode-failed:mask tile superseded"), true);
+  assert.equal(ctx.transientGpuRefusal("tiled-encode-failed:mask tile unavailable"), false);
+});

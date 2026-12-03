@@ -23,7 +23,7 @@ import numpy as np
 
 from .adjustments import apply_adjustments
 from .color_context import DEFAULT_HDR_REFERENCE_WHITE_NITS, RenderColorContext
-from .config import APP_DATA_DIR
+from .config import APP_DATA_DIR, proof_scratch_root
 from .delivery_frames import DeliveryFrame
 from .cpu_strips import (
     DEFAULT_STRIP_BUDGET_BYTES,
@@ -1150,7 +1150,7 @@ class SessionRenderCache:
                     def allocate_lens_output(shape):
                         # The desktop's per-launch scratch root is swept after a crash.
                         directory = scratch.enter_context(TemporaryDirectory(
-                            prefix="micro-lens-", dir=os.environ.get("HDR_FINISHER_PROOF_ROOT") or None,
+                            prefix="micro-lens-", dir=proof_scratch_root(),
                             ignore_cleanup_errors=True,
                         ))
                         return scratch.enter_context(DeliveryFrame(Path(directory) / "remapped.rgb", shape).map("w+"))
@@ -1927,7 +1927,7 @@ class SessionRenderCache:
         with mask_phase("compute"):
             geometry = adjustments.shared.geometry
             if method == "strips":
-                with TemporaryDirectory(prefix="viewport-mask-", dir=os.environ.get("HDR_FINISHER_PROOF_ROOT") or None) as directory:
+                with TemporaryDirectory(prefix="viewport-mask-", dir=proof_scratch_root()) as directory:
                     mask = compile_geometry_fixed_mask_to_frame(
                         source, expression, geometry, Path(directory) / "mask.u8",
                         spatial_only=True, viewport=(left, top, right, bottom),

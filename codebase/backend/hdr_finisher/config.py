@@ -62,3 +62,15 @@ MAX_PREVIEW_LONG_EDGE = 1920
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = int(os.environ.get("HDR_FINISHER_PORT", "8000"))
 PREVIEW_IMAGE_FORMAT = "PNG"
+
+
+def proof_scratch_root() -> str | None:
+    """Return HDR_FINISHER_PROOF_ROOT, recreating it if a temp sweeper removed it."""
+    root = os.environ.get("HDR_FINISHER_PROOF_ROOT")
+    if not root:
+        return None
+    try:
+        os.makedirs(root, exist_ok=True)
+    except OSError:
+        return None
+    return root

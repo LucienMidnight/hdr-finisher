@@ -5929,10 +5929,13 @@
           });
         }
       }
-      if (!loadedMasks.current || !isCurrent() || upstreamTiles.some((tile) => (
+      if (!loadedMasks.current || !isCurrent()) {
+        return { rendered: false, refusals: ["mask tile superseded"] };
+      }
+      if (upstreamTiles.some((tile) => (
         maskMatrix[tileIndexByKey.get(tile.key)].some((entry) => !entry)
       ))) {
-        return { rendered: false, refusals: ["mask tile unavailable or superseded"] };
+        return { rendered: false, refusals: ["mask tile unavailable"] };
       }
       // Global Clarity reads one brightness map of the whole frame, filled by a
       // pre-pass that runs only the base grade, so it adds nothing to the
