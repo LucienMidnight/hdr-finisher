@@ -10,6 +10,7 @@ scale, so a reduced preview, a zoomed tile and an export select the same
 area of the photograph. The coarse grid is anchored to the frame origin, so a
 tile with enough halo reproduces the whole-frame result.
 """
+from contextlib import contextmanager
 from dataclasses import dataclass
 import math
 import cv2
@@ -322,21 +323,21 @@ def frame_map_recipes(branch):
     return active if active and all(r.edge_feather >= FRAME_MAP_MIN_FEATHER for r in active) else []
 
 
-def compact_frame_source(source, geometry=None, *, is_current=None):
-    """Resize the native, post-geometry picture without copying a native RGB frame."""
+@contextmanager
+def native_frame_source(source, geometry, *, is_current=None):
+    """Borrow an indexed view, or spool warped native pixels in bounded rows."""
     from .finishing import (
         _crop_bounds, _oriented_view, apply_geometry_region, geometry_output_dimensions,
         geometry_resample_stage,
     )
-    from .preview import downsample_image
-
     if geometry is None:
-        return downsample_image(source, FRAME_MAP_EDGE, is_current=is_current, bounded=True)
+        yield source
+        return
     if geometry_resample_stage(geometry) == "index":
         oriented = _oriented_view(source, geometry)
         left, top, right, bottom = _crop_bounds(oriented.shape[1], oriented.shape[0], geometry)
-        return downsample_image(oriented[top:bottom, left:right], FRAME_MAP_EDGE,
-                                is_current=is_current, bounded=True)
+        yield oriented[top:bottom, left:right]
+        return
 
     # Rotated/warped pictures need native geometry samples before filtering as
     # well. Spool bounded bands instead of holding a second native frame in RAM.
@@ -359,9 +360,19 @@ def compact_frame_source(source, geometry=None, *, is_current=None):
         frame = DeliveryFrame(Path(directory) / "geometry.rgb", (height, width, source.shape[2]))
         frame.write(bands())
         with frame.map("r") as pixels:
-            # Own the result even when the image is already below the map edge.
-            result = downsample_image(pixels, FRAME_MAP_EDGE, is_current=is_current, bounded=True)
-            return result.copy() if result is pixels else result
+            yield pixels
+
+
+def compact_frame_source(source, geometry=None, *, is_current=None):
+    """Resize the native, post-geometry picture without copying a native RGB frame."""
+    from .finishing import geometry_resample_stage
+    from .preview import downsample_image
+
+    with native_frame_source(source, geometry, is_current=is_current) as pixels:
+        result = downsample_image(pixels, FRAME_MAP_EDGE, is_current=is_current, bounded=True)
+        if result is pixels and geometry is not None and geometry_resample_stage(geometry) != "index":
+            return result.copy()  # The temporary mapped frame closes here.
+        return result
 
 
 def build_frame_maps(source, reference, adjustments, kind, color_context, source_pixel_scale, *,

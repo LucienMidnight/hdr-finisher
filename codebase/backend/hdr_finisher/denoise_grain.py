@@ -52,7 +52,7 @@ def _region(read, height, width, origin, size, margin):
     return pixels, core, edges
 
 
-def fit_grain(height, width, read, model, controls, is_current=None):
+def fit_grain(height, width, read, model, controls, is_current=None, *, serial=False):
     """Fit two brightness gains with the same RGB projection as reconstruction."""
     size = adaptive.TILE_SIZE
     luma_strength, _ = controls.strengths()
@@ -60,6 +60,8 @@ def fit_grain(height, width, read, model, controls, is_current=None):
     fine_floor = np.float32(controls.fine_band_floor())
 
     def sums(origin):
+        from .grain_work import checkpoint
+        checkpoint()
         if is_current is not None and not is_current():
             raise InterruptedError("A newer edit replaced the Denoise grain fit.")
         pixels, core, edges = _region(read, height, width, origin, size, 17 + GRAIN_RADIUS)
@@ -80,8 +82,12 @@ def fit_grain(height, width, read, model, controls, is_current=None):
             current = smooth
         return result
 
-    with CpuExecutor() as pool:
-        totals = np.sum(list(pool.map(sums, _origins(height, width, size))), axis=0)
+    origins = _origins(height, width, size)
+    if serial:
+        totals = np.sum(list(map(sums, origins)), axis=0)
+    else:
+        with CpuExecutor() as pool:
+            totals = np.sum(list(pool.map(sums, origins)), axis=0)
     fit = []
     for power, target, first, second in totals:
         scale = np.sqrt(target / max(second, 1e-30))
@@ -699,20 +705,34 @@ class GrainPreparation:
         return result.tobytes()
 
 
-def resolve_grain(source, model, controls, *, allocate_output=None):
+def _split_margin(controls):
     from . import denoise_clean_split as split
 
-    if controls.amount <= 0 or not (controls.luminance or controls.color_noise):
-        return adaptive._resolve_standard(source, model, controls, allocate_output=allocate_output)
     splotches, fringes = _colour_controls(controls)
     splotches = splotches and controls.color_splotches > 0
     broad = splotches and controls.splotch_size == "large"
+    return splotches, fringes, split.colour_margin(splotches, fringes, broad, controls.protect_color_edges)
+
+
+def serial_grain_scratch_bytes(height, width, channels, controls):
+    from .denoise_clean_split import WAVELET_MARGIN
+
+    _, _, downstream = _split_margin(controls)
+    size = adaptive.TILE_SIZE
+    reach = size + 2 * (WAVELET_MARGIN + downstream)
+    # One haloed tile's wavelet/colour planes, including indexed gathers
+    # and native-library temporaries, plus one row of output cores.
+    return 320 * min(height, reach) * min(width, reach) + min(height, size) * width * channels * 4
+
+
+def _grain_tile_renderer(source, model, controls, *, serial=False):
+    from . import denoise_clean_split as split
+
+    splotches, fringes, downstream = _split_margin(controls)
     height, width = source.shape[:2]
-    result = adaptive._denoise_output(source, allocate_output)
     read = lambda y, x, b, r: source[y:b, x:r]
-    fit = (fit_grain(height, width, read, model, controls)
+    fit = (fit_grain(height, width, read, model, controls, serial=serial)
            if controls.grain_evenness and controls.luminance else None)
-    downstream = split.colour_margin(splotches, fringes, broad, controls.protect_color_edges)
     size = adaptive.TILE_SIZE
 
     def run(origin):
@@ -726,8 +746,45 @@ def resolve_grain(source, model, controls, *, allocate_output=None):
                               None if spots is None else spots[core], controls.color_splotches)
         if shift is not None:
             rgb = rgb + np.float32(controls.grain_evenness) * shift[core][..., None]
-        y, x = origin
-        result[y:y+size, x:x+size, :3] = rgb
+        return rgb
+
+    return run
+
+
+def resolve_grain_bands(source, model, controls, *, check):
+    """Yield CPU delivery's exact native tiles in one reusable, serial band.
+
+    Writing these bands avoids charging a whole dirty memory map to the app.
+    No worker retains a completed tile after it has been copied into the band.
+    """
+    from .export_timing import tick
+
+    size = adaptive.TILE_SIZE
+    height, width, channels = source.shape
+    render = _grain_tile_renderer(source, model, controls, serial=True)
+    band = np.empty((min(height, size), width, channels), dtype=np.float32)
+    for top in range(0, height, size):
+        output = band[:min(size, height - top)]
+        for left in range(0, width, size):
+            check()
+            rgb = render((top, left))
+            output[:, left:left + size, :3] = rgb
+            del rgb
+        if channels > 3:
+            output[..., 3:] = source[top:top + len(output), :, 3:]
+        if not adaptive._denoise_is_finite(output):
+            raise FloatingPointError("Grain Denoise produced a non-finite value.")
+        yield output
+        tick(top + len(output), height)
+
+
+def resolve_grain(source, model, controls, *, allocate_output=None):
+    if controls.amount <= 0 or not (controls.luminance or controls.color_noise):
+        return adaptive._resolve_standard(source, model, controls, allocate_output=allocate_output)
+    result = adaptive._denoise_output(source, allocate_output)
+    render = _grain_tile_renderer(source, model, controls)
+    size = adaptive.TILE_SIZE
+    height, width = source.shape[:2]
 
     from itertools import count
     from .export_timing import tick
@@ -736,7 +793,8 @@ def resolve_grain(source, model, controls, *, allocate_output=None):
     lock = Lock()
 
     def run_and_report(origin):
-        run(origin)
+        y, x = origin
+        result[y:y+size, x:x+size, :3] = render(origin)
         with lock:
             done = next(finished)
         tick(done, len(origins))

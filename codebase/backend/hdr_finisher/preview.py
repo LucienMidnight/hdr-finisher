@@ -206,10 +206,17 @@ def downsample_image(
         # Lanczos overshoots beside a clipped highlight; a whole-image limit
         # leaves that overshoot in place and it shows as coloured specks.
         low, high = _local_range(channel.astype(np.float32, copy=False), target_w, target_h)
-        return np.clip(resized, low, high)
+        return np.clip(resized, low, high, out=resized if bounded else None)
 
-    resized_channels: list[np.ndarray] = []
-    if not bounded and channel_count > 1 and channels.shape[0] * channels.shape[1] >= PARALLEL_CHANNEL_MIN_PIXELS:
+    if bounded:
+        # Do not keep every resized plane alive next to another complete RGB
+        # stack. The same interleaved result is filled one plane at a time.
+        result = np.empty((target_h, target_w, channel_count), dtype=np.float32)
+        for channel_index in range(channel_count):
+            result[..., channel_index] = resize_channel(channel_index)
+            if progress is not None:
+                progress(channel_index + 1, channel_count)
+    elif channel_count > 1 and channels.shape[0] * channels.shape[1] >= PARALLEL_CHANNEL_MIN_PIXELS:
         # Progress is reported from this thread as each future completes, so a
         # callback never runs on a worker and the count stays monotonic.
         with ThreadPoolExecutor(
@@ -224,17 +231,18 @@ def downsample_image(
                 done += 1
                 if progress is not None:
                     progress(done, channel_count)
-        resized_channels = completed
+        result = np.stack(completed, axis=-1)
     else:
+        resized_channels = []
         for channel_index in range(channel_count):
             resized_channels.append(resize_channel(channel_index))
             if progress is not None:
                 progress(channel_index + 1, channel_count)
+        result = np.stack(resized_channels, axis=-1)
 
     if is_current is not None and not is_current():
         raise ResizeCancelled("A newer source replaced this resize.")
 
-    result = np.stack(resized_channels, axis=-1)
     if source.ndim == 2:
         return result[..., 0]
     return result

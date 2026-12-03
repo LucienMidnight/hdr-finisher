@@ -10,9 +10,13 @@ its current map. Both textures count when sizing optional narrow-HSL viewport
 coverage and retire with the GPU work that reads them. Delivery keeps no
 additional guide input across renders.
 CPU preview keeps one matching map and at most two compact Clean Grain
-bases under the existing working-cache share. Only the reduced bases are
-retained. Native reconstruction uses temporary mapped scratch, and grade
-edits reuse the reduced base until its source, geometry or Denoise changes.
+bases under the existing working-cache share. Grade edits reuse the reduced
+base until its source, geometry or Denoise changes. A cold Clean Grain map
+checks fresh whole-app headroom before calibration or reconstruction, even
+for a small Show Selection preview. It writes one band of native tiles at a
+time without a dirty full-frame mapping. If work cannot fit, the request
+defers. Large cold Grade source mips filter the same pixels in bounded,
+serial planes, including when a native GPU view is already resident.
 CPU delivery holds its map only for the render. No memory ceiling, allocator
 budget, or cache share changed.
 

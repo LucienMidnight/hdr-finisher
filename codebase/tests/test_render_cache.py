@@ -1409,3 +1409,21 @@ def test_single_lane_proxy_does_not_build_the_other_authored_source(monkeypatch)
     _, _, read_window = cache.geometry_source_windows(PreviewKind.SDR, 256, grade)
     np.testing.assert_array_equal(read_window(3, 2, 15, 19), tile)
     assert reduced == [.25]
+def test_large_cold_grade_proxy_filters_in_bands_without_changing_pixels(monkeypatch):
+    from PIL import Image
+
+    pixels = np.random.default_rng(5).uniform(-.2, 3, (709, 1203, 3)).astype(np.float32)
+    expected = downsample_image(pixels, 601)
+    cache = SessionRenderCache(pixels, None)
+    # Treat the small stand-in as a native file-backed-size frame. Observe
+    # Pillow's actual inputs, not which implementation or flag was picked.
+    monkeypatch.setattr(render_cache_module, "SOURCE_SPILL_BYTES", pixels.nbytes)
+    fromarray = Image.fromarray
+    bands = []
+    def observe(array, *args, **kwargs):
+        bands.append(array.shape)
+        return fromarray(array, *args, **kwargs)
+    monkeypatch.setattr(Image, "fromarray", observe)
+    preview, _, _ = cache.geometry_source_proxy(PreviewKind.HDR, 601, AdjustmentState())
+    assert bands and all(min(shape) <= 128 for shape in bands)
+    np.testing.assert_array_equal(preview, expected)

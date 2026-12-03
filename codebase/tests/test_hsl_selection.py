@@ -276,13 +276,16 @@ def test_preview_and_native_delivery_share_the_map_after_crop_and_flip():
     assert cache._preview_hsl_map(settings, PreviewKind.HDR, cache.source_epoch, None) is None
 
 
-def test_clean_grain_preview_builds_wide_hsl_from_the_delivery_base():
+def test_clean_grain_preview_builds_wide_hsl_from_the_delivery_base(monkeypatch):
     from types import SimpleNamespace
+    from hdr_finisher import app_memory
     from hdr_finisher.exporters import _prepared_delivery_source
     from hdr_finisher.hsl_selection import build_frame_maps
     from hdr_finisher.models import DenoiseDocumentSettings, PreviewKind
     from hdr_finisher.render_cache import SessionRenderCache
 
+    monkeypatch.setattr(app_memory, "_sample", (0, None))
+    monkeypatch.setattr(app_memory, "process_tree", lambda _: [])
     lane = PreviewKind.HDR
     pixels, settings, recipe = _wide_hsl_case(lane)
     pixels += np.random.default_rng(5).normal(0, .027, pixels.shape).astype(np.float32)
@@ -313,6 +316,61 @@ def test_clean_grain_preview_builds_wide_hsl_from_the_delivery_base():
     cache.replace_source(changed_source, None)
     session.image = changed_source
     assert np.max(np.abs(maps() - original)) > .1
+
+
+def test_small_clean_grain_selection_reserves_native_work_and_reuses_a_warm_map(monkeypatch):
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    import os
+    import pytest
+    from hdr_finisher import app_memory, denoise_adaptive, main
+    from hdr_finisher.hsl_sampling import HSLSampleRequest
+    from hdr_finisher.models import DenoiseDocumentSettings, PreviewKind
+    from hdr_finisher.render_cache import SessionRenderCache
+
+    pixels, settings, recipe = _wide_hsl_case(PreviewKind.HDR)
+    cache = SessionRenderCache(pixels, None)
+    session = SimpleNamespace(edit_revision=0, image=pixels, render_cache=cache)
+    controls = DenoiseDocumentSettings(hdr={"enabled": True, "controls": {"amount": .9}}).hdr.controls
+    request = HSLSampleRequest(lane="hdr", points=[{"x": .5, "y": .5}], adjustments=settings,
+                               edit_revision=0, long_edge=640, selection_recipe=recipe, denoise_controls=controls)
+    monkeypatch.setattr(main.store, "get", lambda identity: session)
+    monkeypatch.setattr(app_memory, "_sample", (0, None))
+    monkeypatch.setattr(app_memory, "_reservations", {})
+    monkeypatch.setattr(app_memory, "_waiting_until", 0)
+    monkeypatch.setattr(app_memory, "system_pressure", lambda: "none")
+    room = 1_000_000
+    census = []
+    def processes(_):
+        used = app_memory.CEILING - room
+        census.append(used)
+        return [{"pid": os.getpid(), "workingSetBytes": used, "chargedBytes": used}]
+    monkeypatch.setattr(app_memory, "process_tree", processes)
+    estimate = denoise_adaptive.estimate_adaptive_model
+    native_samples = []
+    def measure(image, *, workers=None):
+        if max(image.shape[:2]) > request.long_edge:
+            assert workers == 1
+            assert 0 < app_memory.snapshot(cached_only=True)["reservedBytes"] <= room
+            native_samples.append(image.shape)
+        return estimate(image, workers=workers)
+    monkeypatch.setattr(denoise_adaptive, "estimate_adaptive_model", measure)
+
+    with pytest.raises(HTTPException) as denied:
+        main.hsl_sample("photo", request)
+    assert denied.value.status_code == 409
+    assert "Waiting for memory" in denied.value.detail
+    assert census[-1] == app_memory.CEILING - room
+    assert not native_samples and not app_memory._reservations
+
+    room = 800_000_000
+    overlay = main.hsl_sample("photo", request)["selection_overlay"]
+    assert census[-1] == app_memory.CEILING - room
+    assert native_samples == [pixels.shape] and not app_memory._reservations
+    room = 1_000_000
+    census.clear()
+    assert main.hsl_sample("photo", request)["selection_overlay"] == overlay
+    assert not census
 
 
 def test_hdr_target_invalidates_hsl_map_and_matches_a_fresh_render():

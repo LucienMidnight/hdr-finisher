@@ -467,7 +467,7 @@ def pressure_level(total,system='none'):
     return 'none'
 
 
-def admit(key,size,release=False,*,refresh=False,minimum=None):
+def admit(key,size,release=False,*,refresh=False,minimum=None,scoped=False):
     """Reserve the request, or a safe smaller amount when a minimum is given."""
     global _waiting_until
     if release:
@@ -499,7 +499,9 @@ def admit(key,size,release=False,*,refresh=False,minimum=None):
         reserved=sum(row[0] for owner,row in _reservations.items() if owner!=key)
         granted_bytes=min(size,CEILING-value['totalBytes']-reserved)
         granted=granted_bytes>=minimum
-        if granted: _reservations[key]=(granted_bytes,time.monotonic()+30)
+        # In-process callers with a finally block own the lease until they
+        # stop using scratch. Remote callers still expire if they disappear.
+        if granted: _reservations[key]=(granted_bytes,float('inf') if scoped else time.monotonic()+30)
         else: _waiting_until=time.monotonic()+2
     if not granted:
         diagnostic("memory", "admission_refused", level="warn", route="refused", reason="app_memory_ceiling",

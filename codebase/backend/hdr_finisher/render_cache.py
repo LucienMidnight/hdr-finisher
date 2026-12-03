@@ -24,7 +24,7 @@ import numpy as np
 from .adjustments import apply_adjustments
 from .color_context import DEFAULT_HDR_REFERENCE_WHITE_NITS, RenderColorContext
 from .config import APP_DATA_DIR, proof_scratch_root
-from .delivery_frames import DeliveryFrame
+from .delivery_frames import DeliveryFrame, SOURCE_SPILL_BYTES
 from .cpu_strips import (
     DEFAULT_STRIP_BUDGET_BYTES,
     StripCancelled,
@@ -2069,11 +2069,10 @@ class SessionRenderCache:
 
     def _compact_hsl_grain_base(self, source, geometry, controls, authored, key, is_current):
         """Denoise native, post-geometry pixels just as CPU delivery does."""
-        from contextlib import nullcontext
-        from .denoise_adaptive import AdaptiveControls, estimate_adaptive_model, resolve_adaptive
-        from .finishing import apply_geometry_to_frame, geometry_is_identity
+        from .denoise_adaptive import AdaptiveControls, estimate_adaptive_model, serial_estimation_scratch_bytes
+        from .denoise_grain import resolve_grain_bands, serial_grain_scratch_bytes
         from .grain_work import render_work
-        from .hsl_selection import compact_frame_source
+        from .hsl_selection import FRAME_MAP_EDGE, compact_frame_source, native_frame_source
 
         epoch = key[0]
 
@@ -2094,27 +2093,43 @@ class SessionRenderCache:
                     self._hsl_grain_bases.move_to_end(key)
                     self._touch_ram_locked('_hsl_grain_bases', key)
                     return cached
-            # Don't keep a second native RGB frame in the Python heap. Only
-            # the compact reduction survives this operation or a grade edit.
-            with TemporaryDirectory(prefix="hsl-clean-grain-") as scratch, render_work(current):
-                directory = Path(scratch)
-                fixed = (nullcontext(source) if geometry_is_identity(geometry) else
-                         apply_geometry_to_frame(source, geometry, directory / "fixed.rgb").map("r"))
-                with fixed as pixels:
+            width, height = geometry_output_dimensions(source.shape[1], source.shape[0], geometry)
+            channels = source.shape[2]
+            recipe = AdaptiveControls(**controls.model_dump())
+            calibration_shape = (height, width) if authored else source.shape[:2]
+            target_width, target_height = downsample_target_dimensions(width, height, FRAME_MAP_EDGE)
+            # Separable resize keeps one horizontal intermediate and one
+            # local-range reduction at a time, plus compact output planes.
+            resize_bytes = 8 * height * target_width + 8 * max(height, width) * 128 + 32 * target_height * target_width
+            geometry_bytes = (0 if geometry_resample_stage(geometry) == "index" else
+                              8 * source.shape[0] * source.shape[1] + 4 * channels * 3 * min(64, height) * width)
+            scratch_bytes = 8 * 1024**2 + max(
+                serial_estimation_scratch_bytes(*calibration_shape),
+                serial_grain_scratch_bytes(height, width, channels, recipe), resize_bytes, geometry_bytes,
+            )
+            lease = (self._ram_key, "hsl-native-grain")
+            if not app_memory.admit(lease, scratch_bytes, refresh=True, scoped=True)["granted"]:
+                raise StaleRender("Waiting for memory to prepare the full-picture HSL selection.")
+            try:
+                # The app never owns a dirty full-frame output mapping.
+                # Only the compact reduction survives this operation or a grade edit.
+                with (TemporaryDirectory(prefix="hsl-clean-grain-") as scratch, render_work(current),
+                      native_frame_source(source, geometry, is_current=current) as pixels):
                     measurement = pixels if authored else source
                     model = self.cpu_denoise_model(
                         epoch=epoch, authored=authored, geometry=geometry if authored else GeometryAdjustments(),
                         size=measurement.shape[:2], processing_size="native", usage="CPU HSL map",
-                        measure=lambda: estimate_adaptive_model(measurement),
+                        measure=lambda: estimate_adaptive_model(measurement, workers=1),
                         floor=None if authored else self.pre_tca_noise_floor,
                     )
                     check()
-                    output = DeliveryFrame(directory / "grain.rgb", pixels.shape)
-                    with output.map("w+") as mapped:
-                        resolve_adaptive(pixels, model, AdaptiveControls(**controls.model_dump()),
-                                         allocate_output=lambda shape: mapped)
+                    output = DeliveryFrame(Path(scratch) / "grain.rgb", pixels.shape)
+                    output.write(resolve_grain_bands(pixels, model, recipe, check=check))
+                    with output.map("r") as mapped:
                         reduced = compact_frame_source(mapped, is_current=current)
                         scale = max(reduced.shape[:2]) / max(pixels.shape[:2])
+            finally:
+                app_memory.admit(lease, 0, release=True)
             check()
             result = reduced, scale
             with self._lock:
@@ -2708,6 +2723,11 @@ class SessionRenderCache:
         self, edge: int, image: np.ndarray, identity: SourceMipIdentity | None,
         is_current: Callable[[], bool] | None, persist: bool, *, bounded: bool = False,
     ) -> tuple[np.ndarray, str]:
+        # A cold mip can be requested while the native Grade graph is still
+        # resident. Pillow's parallel route packs all strided native planes
+        # and their copies at once. Large Grade sources use the same exact
+        # separable filter in bounded bands instead.
+        bounded = bounded or image.nbytes >= SOURCE_SPILL_BYTES
         if identity is not None and self.mip_store is not None:
             level, state = self.mip_store.level(
                 identity, edge, image, is_current=is_current, persist=persist, bounded=bounded,

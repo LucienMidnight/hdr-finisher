@@ -4359,7 +4359,7 @@
       "suite": "python",
       "area": "hsl",
       "purpose": "Behaviour of the shared colour selection CPU reference and its use by HSL.",
-      "test_count": 20,
+      "test_count": 21,
       "seconds": {
         "windows": 0.0395,
         "mac": null
@@ -6232,7 +6232,7 @@
       "suite": "python",
       "area": "render",
       "purpose": "Checks render cache behavior and regression contracts.",
-      "test_count": 62,
+      "test_count": 63,
       "seconds": {
         "windows": 7.6057,
         "mac": null

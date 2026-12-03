@@ -486,6 +486,14 @@ def _sample_tiles(height: int, width: int, *, grid=None) -> list[tuple[int, int,
     return [(int(y), int(x), int(y) + th, int(x) + tw) for y in ys for x in xs]
 
 
+def serial_estimation_scratch_bytes(height: int, width: int) -> int:
+    areas = [(y1 - y0) * (x1 - x0) for y0, x0, y1, x1 in _sample_tiles(height, width)]
+    # The variance fit collects three float planes and joined/filtered copies.
+    # The tail fit may keep six quiet-energy planes across all windows, plus
+    # the one window's overlapping wavelet, energy and selection temporaries.
+    return 56 * sum(areas) + 128 * max(areas)
+
+
 def _map_estimation_windows(function, windows):
     # Windows are independent; join in the original order so all quantiles and
     # fitting arithmetic see exactly the same samples as serial measurement.
