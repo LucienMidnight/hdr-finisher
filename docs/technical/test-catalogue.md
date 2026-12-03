@@ -201,7 +201,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/shared-export-status.test.js | shared export progress offers pause/resume and cancel, completion removes controls | 4 | 0.0111 | unknown |  |
 | tests/shortcut-labels.test.js | Mac explicit bindings use Apple modifier order and distinguish Control from Command | 5 | 0.0049 | unknown |  |
 | tests/source-interpretation.test.js | unresolved interpretation stays visible and export stays blocked until real resolution | 1 | 0.0032 | unknown |  |
-| tests/source-transport.test.js | Frame-aligned Grain calibration, reservation and scratch retirement, plus native transport and reuse | 62 | 1.238 | unknown |  |
+| tests/source-transport.test.js | Frame-aligned Grain calibration and exact fit reuse, reservations and scratch retirement, plus native transport | 63 | 1.238 | unknown |  |
 | tests/test_adjustments.py | Checks adjustments behavior and regression contracts. | 246 | 9.8053 | unknown |  |
 | tests/test_advanced_finishing.py | Checks advanced finishing behavior and regression contracts. | 25 | 0.5381 | unknown |  |
 | tests/test_ai_highlights_research.py | Checks ai highlights research behavior and regression contracts. | 15 | 0.6675 | unknown |  |
@@ -2779,7 +2779,7 @@ Clarity's brightness map: the WebGPU preview matches the CPU export. Runs assert
 
 #### `tests/denoise-adaptive-parity.js`
 
-Clean Grain preview against the split CPU reference with optional passes off and on, exact wide-tile and strip joins and Fit resume, native tile reuse, live blends and recalculation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Clean Grain preview against the split CPU reference, exact fused versus separate GPU coefficients and packed pixels, odd wide-tile and strip joins, Fit resume, native tile reuse, live blends and recalculation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows unknown; Mac 0.457.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

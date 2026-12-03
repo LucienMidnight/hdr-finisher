@@ -1302,7 +1302,7 @@ async function renderGpuDraftInner(lane = state.currentView, request = {}) {
   if (request.action || request.allowInactive || request.tier === "interactive" || request.panPass || request.backgroundUnderlayer) {
     return renderGpuDraftForView(lane, request);
   }
-  const action = gradeGrainAction(lane, ["grade-grain-control", "grade-grain-splotches"].includes(request.reason)
+  const action = gradeGrainAction(lane, ["grade-grain-control", "grade-grain-native-control", "grade-grain-splotches"].includes(request.reason)
     ? "release_grain_control" : "grade_grain_view");
   if (!action) return renderGpuDraftForView(lane, request);
   let drawn = false, failed = false;
@@ -1570,7 +1570,8 @@ async function renderGpuDraftForView(lane, request) {
   // A stationary edit's exact release only owes the same guarded viewport
   // as the drag. Keep padded coverage for a new view, pan or zoom, and let
   // the pan cache refill any partially composited tile when it becomes visible.
-  const stationaryEdit = boundedPresentation && (liveEdit || settledEdit || request.reason === "grade-grain-splotches")
+  const stationaryGrainEdit = request.reason === "grade-grain-splotches" || request.reason === "grade-grain-native-control";
+  const stationaryEdit = boundedPresentation && (liveEdit || settledEdit || stationaryGrainEdit)
     && !request.coarse && !panPass && !gradeZoomMoving()
     && !pendingCustomZoom() && !state.renderCoordinator?.panPending(lane)
     && !retireGeometryUnderlayer && canvas.hdrWholeFrame?.lane === lane
@@ -1750,6 +1751,14 @@ async function renderGpuDraftForView(lane, request) {
   };
   const renderer = state.gpuPreview;
   const gpuGrain = !request.backgroundUnderlayer && liveGradeGrainSelected(lane) && renderer.denoiseSourceSelector.cache.grain;
+  // A fit-driving control can use the previous coefficients during a drag,
+  // but even a full-resolution viewport is not exact for the new setting.
+  const grainControls = gpuGrain ? renderer.denoiseSourceSelector.controls : null;
+  const mismatchFit = denoiseMethod === "clean_grain" && gpuGrain?.fit && !sourceOptions.originalSource
+    && grainControls.grainEvenness > 0 && grainControls.luminance > 0
+    && gpuGrain.fitKey !== renderer.fineGrainFitKey({
+      ...gradeFineGrainFitRequest(lane), controls: grainControls, model: renderer.denoiseSourceSelector.cache.model,
+    });
   if (!sourceOptions.isCurrent()) return refuse("superseded-before-render");
   try {
     const draw = boundedPresentation
@@ -1805,7 +1814,7 @@ async function renderGpuDraftForView(lane, request) {
       && renderer.denoiseSourceSelector?.controls;
     const fitDenoiseMismatch = fitDenoiseControls && Object.entries(denoiseRendererControls(state.denoise[lane].controls))
       .some(([key, value]) => fitDenoiseControls[key] !== value);
-    const approximate = Boolean(result.approximate || fitDenoiseMismatch
+    const approximate = Boolean(result.approximate || mismatchFit || fitDenoiseMismatch
       || request.microQuick || (micro && tier === "interactive" && !boundedPresentation));
     if (!allowInactive && !boundedPresentation) {
       canvas.hdrWholeFrame = !viewport || result.execution === "direct" ? {

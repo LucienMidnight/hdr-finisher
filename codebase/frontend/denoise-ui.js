@@ -611,6 +611,8 @@ async function recalculateDenoiseForView(lane, options) {
       geometrySignature(), sourceIdentity);
     const rendered = await renderGpuDraft(lane, {
       longEdge: currentEdge, action: options.action, preservePicture: Boolean(options.preservePicture),
+      reason: nativePreparation && nativeDenoiseViewport(lane) && options.operation === "release_grain_control"
+        ? "grade-grain-native-control" : undefined,
     });
     if (!current() || pending.generation !== runtime.generation) return false;
     if (rendered === false && lane === state.currentView && !transientGpuRefusal() && !previewSourceCapacityRefused()) {
@@ -1054,14 +1056,19 @@ async function runLiveDenoise({ lane, sessionId, generation, controls, wholeFram
     }
     state.gpuPreview.setDenoiseControls(controls);
     invalidatePreview(lane, { markDirty: false });
+    const clean = controls.method === "clean_grain";
     const exactBlend = liveGrainControl === "color_splotches" && state.gpuPreview.hasReducedCleanGrain();
+    // Native sliders need the coordinator's paced interactive snapshot too:
+    // an exact-tier request is cancelled by every newer pointer value.
+    const live = (provisional || interacting) && (clean ? viewport || !exactBlend : !viewport && !exactBlend);
     const rendered = await renderGpuDraft(lane, { longEdge: refinementProxyLongEdge(), viewport,
-      tier: (provisional || interacting) && !viewport && !exactBlend ? "interactive" : "settled",
-      reason: viewport && liveGrainControl === "color_splotches" ? "grade-grain-splotches" : "grade-grain-control" });
+      tier: live ? "interactive" : "settled",
+      reason: viewport && liveGrainControl === "color_splotches" ? "grade-grain-splotches"
+        : viewport && clean ? "grade-grain-native-control" : "grade-grain-control" });
     if (!rendered && isCurrent() && controls.method === "micro_grain" && state.denoiseRuntime[lane].microBackup) {
       await renderPreviewForLane(lane, true, refinementProxyLongEdge(), { denoiseFallback: true, showProgress: false });
     }
-    if (isCurrent()) debounceOverlayAndScopes();
+    if (isCurrent() && (!interacting || !clean)) debounceOverlayAndScopes();
     return;
   }
   const startedAt = performance.now();

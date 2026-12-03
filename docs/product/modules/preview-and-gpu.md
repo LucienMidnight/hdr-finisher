@@ -8,6 +8,23 @@
   scopes UI; backend `render_cache.py`, `cpu_strips.py`, `preview.py`,
   `scopes.py`, `overlay.py`, `peak_*.py`.
 
+## December 3, 2026 — Clean Grain workgroup fusion
+
+Clean Grain reconstructs both separable box axes and the Wiener band's
+energy and gain inside workgroups when device limits allow. Each group
+recomputes the input halo it needs. The next dispatch still waits for
+the completed output from all workgroups. Reflection, edge replication,
+coarse cell phase, rolling box phase and the native colour bounds are
+unchanged. Reconstruction keeps the separate B3 axes because fusing
+them did not preserve the packed GPU bits.
+
+Full-frame Evenness calibration fuses its B3 axes and energy/gain stages
+separately. It still produces one partial per original 32 × 32 block
+and accumulates partials in the same order. It stores only one float
+channel for variance, gain and the horizontal gain mean. The existing
+per-photo fit cache is now least-recently-used. It holds coefficients,
+not any full-frame intermediates. No app or GPU limit changed.
+
 ## December 3, 2026 — Reuse the picture immediately before Film
 
 Fit and bounded magnified Grade can keep an immutable half-float copy of

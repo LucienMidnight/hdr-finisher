@@ -1185,3 +1185,86 @@ fixture. This is a pre-existing output difference, not a tolerance waiver.
 Fast verification passed with 1,810 Node cases and one skip, the
 generated test catalogue, and 5,379 Python passes, 126 skips and one
 non-strict unexpected pass.
+
+## December 3 — Section 4 exact Clean Grain
+
+The whole 90-cell replay verified exactly current pictures in every cell.
+The formerly timed-out 74% Small → Large change settled in 4.158 s,
+and Large → Small in 2.875 s instead of 8.241 / 8.755 s in Sections 2
+and 3. Stationary Clean Grain changes had been classified as new padded
+views. They now redraw the guarded visible rectangle when the same
+viewport is already mounted. This preserves the old picture until the
+new rectangle is complete. A real pan, zoom or geometry change still
+gets its normal coverage. The exact 74% Amount release uses the same
+bounded route and fell to 3.617 s from 8.752 / 9.334 s.
+
+The replay peaked at 3,976,474,552 bytes whole-app physical footprint
+during 74% Exposure, and 1,683,779,788 bytes in the GPU ledger. Counts
+are separate on unified memory. Both passed the unchanged 4.0 GB and
+2 GiB gates. The revised observer no longer charges an open timing span
+from a previous cell again in every later cell. It did not change the
+gestures, exactness gate, sample cadence or the frozen Section 2 receipt.
+
+Fused dispatches share their own replicated horizontal/vertical halo
+and preserve the original accumulation at each axis. The device exposed
+16,384 bytes of workgroup storage and 256 invocations, plus 256 lanes
+per X/Y axis. The largest fused kernel needs 14,144 bytes and 8 × 8 lanes.
+The full-frame fit uses the same 32 × 32 partials and ordered CPU totals.
+Its scalar variance, gain and mean textures lower the measured
+calibration scratch reservation from 84 to 60 bytes per scratch pixel.
+The alternate two-channel B3 calibration and the split reconstruction
+B3 fusion failed bit comparisons and were discarded. The selected
+fit path matched all six tested setting combinations exactly, including
+the no-change Color Noise and nonzero Evenness check. The slowest of 12
+warm fit lookups took 0.2 ms in the real renderer.
+
+The packed comparison used 921,041 pixels (1147 × 803), a strip break at
+row 613 and native and wide tiles. Small fell from 86 to 67 dispatches
+per tile and Large from 94 to 74, short of 14–24. Old versus new Small
+and Large had zero different packed components. Large also had zero
+different components between tile layouts and the interrupted Fit
+resume matched the uninterrupted packed result. Finished adaptive
+preview stayed within 0.44× the existing half-float allowance versus
+the Python reference.
+
+The native paced Color Splotches path no longer requests settled-tier
+work for every pointer value. The matrix saw no live draw at 74%,
+100% or 124.1%. GPU queue waits covered most of the no-draw interval at
+100% and 124.1%. At 74%, most of the interval was not attributed by the
+probe, and its exact release also got slower in this replay. The Fit limits and native Amount FPS / settle goals were
+not met. No endpoint approximation was shipped. Even if interpolation
+made drag feedback immediate, the current exact-release route was still
+2.018–3.617 s at native zoom, above the <0.4 s acceptance requirement.
+An older fit used by the existing live preview is marked approximate
+when it no longer matches. Delivery is unchanged.
+
+The independent marked gate redeveloped the verified Canon and Sony
+RAWs and scored the original fixed sites with shipping CPU reconstruction.
+Flat brightness grain RMS was 0.997725× and 1.045143× respectively.
+It cleared 11/11 Canon and 5/5 Sony spots, with zero new negative RGB
+channels and no scene-Y changes beyond float32 roundoff. Max scene-Y
+error across those verification windows was 4.77 × 10⁻⁷ on Canon and
+4.47 × 10⁻⁸ on Sony. Micro Grain's Bayer recipe was not changed.
+
+The 50 MP replay passed 8/8 finished HDR and SDR checks at Fit and 110%,
+with GPU Micro Grain Fit still working and a 3.086 GB app peak. Full-tier
+Denoise bypass passed for both Direct and Tiled. Heavy zoom produced
+zero blank, stale or lone-patch frames (3.611 GB). Film spatial parity
+had zero differing RGBA16F pixels, including its edited checkpoint
+check (3.276 GB). The default standalone SDR JPEG path passed GPU/CPU
+agreement (maximum 2.002 GB). Standalone SDR JPEG has no Proof endpoint.
+With the documented Grain and streamed trial flags, Ultra HDR Proof was
+byte-identical to Export on both the GPU and forced-CPU routes. Maximum
+peak was 948.335 nits before encoding and 931.577 nits after decoding,
+with a 2.628 GB maximum app footprint. Finished HDR GPU/CPU mean /
+P99.9 were 0.0348 / 0.0841 ΔE ITP. The report-only encoded diagnostic
+was outside its target. The first invocation without the trial flags
+correctly selected the default CPU Ultra HDR route and could not prove
+GPU delivery. [Default-route log](../../../codebase/output/review-realtime-matrix/section4-default-delivery.log)
+
+Fast checks passed with 1,811 Node passes and one skip, the generated
+test catalogue, and 5,379 Python passes, 126 skips and one non-strict
+unexpected pass.
+
+[Three-way timings](../performance-table.md#december-3-2026--section-4-exact-clean-grain-macbook-neo)
+and [local 90-cell heatmap](../../../codebase/output/review-realtime-matrix/index.html).

@@ -3519,11 +3519,11 @@
         "detail"
       ],
       "tier": "area",
-      "protects": "Clean Grain preview against the split CPU reference with optional passes off and on, exact wide-tile and strip joins and Fit resume, native tile reuse, live blends and recalculation.",
+      "protects": "Clean Grain preview against the split CPU reference, exact fused versus separate GPU coefficients and packed pixels, odd wide-tile and strip joins, Fit resume, native tile reuse, live blends and recalculation.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Clean Grain preview against the split CPU reference with optional passes off and on, exact wide-tile and strip joins and Fit resume, native tile reuse, live blends and recalculation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Clean Grain preview against the split CPU reference, exact fused versus separate GPU coefficients and packed pixels, odd wide-tile and strip joins, Fit resume, native tile reuse, live blends and recalculation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
       "expectedMinutes": {
         "win": null,
         "mac": null

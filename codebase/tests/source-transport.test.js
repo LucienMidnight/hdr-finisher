@@ -1817,6 +1817,36 @@ test("Grade release reuses a pending warm calibration without replacing its live
   assert.equal(r.fineGrainFitFlights.size, 0);
 });
 
+test("Exact Fine Grain fit hits refresh the per-photo LRU and ignore chroma and nonzero Evenness", async () => {
+  const Renderer = loadPreview(async () => { throw Error("A fit cache hit must not fetch"); });
+  const r = new Renderer(null);
+  const controls = { amount: .7, luminance: .7, detailRecovery: .6, fineNoise: .4, mediumNoise: .6,
+    colorNoise: .75, grainEvenness: 1 };
+  const request = { sessionId: "photo", lane: "hdr", sourceIdentity: "source", native: 8000,
+    geometrySignature: "{}", repairGeneration: 0, refresh: 0, model: { noise: 1 }, controls, current: () => true };
+  r.ensureSplitCleanGrainPipelines = async () => { throw Error("A fit hit must not compile"); };
+  r.fineGrainFits = new Map();
+  const key = r.fineGrainFitKey(request);
+  const fit = { fit: [[.7, .3], [.8, .2]] };
+  r.rememberFineGrainFit(key, fit);
+  const otherKeys = [.1, .2, .3, .4].map(amount => r.fineGrainFitKey({ ...request, controls: { ...controls, amount } }));
+  otherKeys.slice(0, 3).forEach(key => r.rememberFineGrainFit(key, { fit: null }));
+  const changed = { ...request, controls: { ...controls, colorNoise: .2, grainEvenness: .3, colorSplotches: .5 } };
+  changed.fitKey = r.fineGrainFitKey(changed);
+  assert.equal(changed.fitKey, key);
+  assert.equal(await r.calibrateFineGrain(changed), fit);
+  r.rememberFineGrainFit(otherKeys[3], {});
+  assert.equal(r.fineGrainFits.size, 4);
+  assert.equal(r.fineGrainFits.has(otherKeys[0]), false);
+  assert.equal(await r.calibrateFineGrain(changed), fit);
+  for (const [name, value] of Object.entries({ amount: .9, luminance: .8, detailRecovery: .9,
+    fineNoise: .9, mediumNoise: .9, grainEvenness: 0 })) {
+    assert.notEqual(r.fineGrainFitKey({ ...request, controls: { ...controls, [name]: value } }), key);
+  }
+  assert.notEqual(r.fineGrainFitKey({ ...request, sourceIdentity: "authored-sdr" }), key);
+  assert.notEqual(r.fineGrainFitKey({ ...request, repairGeneration: 1 }), key);
+});
+
 test("Grade warm calibration yields to delivery and will not start during a shrink", async () => {
   const Renderer = loadPreview(async () => ({ ok: true, json: async () => ({ idle: true }) }));
   const r = new Renderer(null);

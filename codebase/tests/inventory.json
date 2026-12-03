@@ -2429,8 +2429,8 @@
       "file": "tests/source-transport.test.js",
       "suite": "node",
       "area": "source",
-      "purpose": "Frame-aligned Grain calibration, reservation and scratch retirement, plus native transport and reuse",
-      "test_count": 62,
+      "purpose": "Frame-aligned Grain calibration and exact fit reuse, reservations and scratch retirement, plus native transport",
+      "test_count": 63,
       "seconds": {
         "windows": 1.238,
         "mac": null

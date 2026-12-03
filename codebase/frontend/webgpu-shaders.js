@@ -442,7 +442,62 @@ fn adaptiveFinalMain(@builtin(global_invocation_id) id: vec3u) {
   const GRAIN_DENOISE_BANDS = [1, 2];
   const GRAIN_DENOISE_RADIUS = 18;
   const GRAIN_FIT_BLOCK = 32;
-  const GRAIN_DENOISE_SHADER_SOURCE = ADAPTIVE_DENOISE_SHADER_SOURCE + `
+  // Two separable axes in one dispatch. The intermediate is still float32,
+  // with the same order of taps. Only independent rows are shared between
+  // lanes, and every group computes its own halo. vec4f has a 16-byte stride:
+  // (26 * 26 + 8 * 26) * 16 = 14,144 bytes of workgroup storage.
+  const GRAIN_SEPARABLE_TILE = (name, b3, calibration = false) => `
+var<workgroup> separableInput: array<vec4f, 676>;
+var<workgroup> separableRows: array<vec4f, 208>;
+
+fn separableInputAt(q: vec2i, dims: vec2i, reach: i32) -> vec4f {
+  ${calibration ? `
+  let origin = scratchOrigin();
+  let f = q + origin;
+  let p = clampLocal(vec2i(reflectFrame(f.x, i32(ap.frame.x), reach),
+                          reflectFrame(f.y, i32(ap.frame.y), reach)) - origin);
+  ` : b3 ? `
+  let p = vec2i(cleanReflect(q.x, dims.x), cleanReflect(q.y, dims.y));
+  ` : `
+  let p = clamp(q, vec2i(0), dims - 1);
+  `}
+  return textureLoad(srcTex, p, 0);
+}
+
+@compute @workgroup_size(8, 8)
+fn ${name}(@builtin(global_invocation_id) id: vec3u,
+           @builtin(local_invocation_id) local: vec3u,
+           @builtin(local_invocation_index) index: u32) {
+  let radius = ${b3 ? '2' : 'i32(ap.frame.z)'};
+  let step = ${calibration ? '1 << u32(ap.frame.z)' : b3 ? 'i32(ap.frame.z)' : '1'};
+  let reach = radius * step;
+  let n = u32(8 + 2 * reach);
+  let p = ${b3 ? 'vec2i(id.xy)' : 'splitShifted(id)'};
+  let base = p - vec2i(local.xy) - vec2i(reach);
+  let dims = ${b3 ? 'scratchSize()' : 'splitCoarseSize()'};
+  for (var i = index; i < n * n; i += 64u) {
+    separableInput[i] = separableInputAt(base + vec2i(i32(i % n), i32(i / n)), dims, reach);
+  }
+  workgroupBarrier();
+  for (var i = index; i < 8u * n; i += 64u) {
+    let first = i / 8u * n + i % 8u;
+    var sum = vec4f(0.);
+    for (var tap = -radius; tap <= radius; tap++) {
+      sum += ${b3 ? 'B3[tap+2] * ' : ''}separableInput[first + u32((tap+radius) * step)];
+    }
+    separableRows[i] = ${b3 ? 'sum' : 'sum / f32(2 * radius + 1)'};
+  }
+  workgroupBarrier();
+  if (!inScratch(id)) { return; }
+  var sum = vec4f(0.);
+  let first = local.y * 8u + local.x;
+  for (var tap = -radius; tap <= radius; tap++) {
+    sum += ${b3 ? 'B3[tap+2] * ' : ''}separableRows[first + u32((tap+radius) * step) * 8u];
+  }
+  textureStore(dstTex, p, ${b3 ? 'sum' : 'sum / f32(2 * radius + 1)'});
+}`;
+
+  const GRAIN_DENOISE_SHADER_SOURCE = ADAPTIVE_DENOISE_SHADER_SOURCE + GRAIN_SEPARABLE_TILE("adaptiveFitBlurMain", true, true) + `
 // Eight adjacent outputs share the 14 band samples for their seven taps.
 var<workgroup> grainBandSamples: array<vec3f, 112>;
 @compute @workgroup_size(8, 8)
@@ -491,6 +546,38 @@ fn adaptiveGrainFitGainMain(@builtin(global_invocation_id) id: vec3u) {
   var sum = 0.;
   for (var tap = -3; tap <= 3; tap++) {
     sum += textureLoad(srcTex,clampLocal(p + vec2i(0,tap)),0).x;
+  }
+  let variance = textureLoad(aux3Tex,p,0).x;
+  textureStore(dstTex,p,vec4f(adaptiveGrainGain(vec3f(sum / 7.,0.,0.),variance).x,0.,0.,0.));
+}
+
+var<workgroup> fitBandSamples: array<f32, 196>;
+var<workgroup> fitEnergyRows: array<f32, 112>;
+@compute @workgroup_size(8, 8)
+fn adaptiveFitEnergyGainMain(@builtin(global_invocation_id) id: vec3u,
+                            @builtin(local_invocation_id) local: vec3u,
+                            @builtin(local_invocation_index) index: u32) {
+  let base = vec2i(id.xy - local.xy) - 3;
+  for (var i = index; i < 196u; i += 64u) {
+    let q = clampLocal(base + vec2i(i32(i % 14u), i32(i / 14u)));
+    fitBandSamples[i] = textureLoad(srcTex,q,0).x - textureLoad(auxTex,q,0).x;
+  }
+  workgroupBarrier();
+  for (var i = index; i < 112u; i += 64u) {
+    let first = i/8u*14u + i%8u;
+    var sum = 0.;
+    for (var tap = 0u; tap < 7u; tap++) {
+      let b = fitBandSamples[first + tap];
+      sum += b * b;
+    }
+    fitEnergyRows[i] = sum / 7.;
+  }
+  workgroupBarrier();
+  if (!inScratch(id)) { return; }
+  let p = vec2i(id.xy);
+  var sum = 0.;
+  for (var tap = 0u; tap < 7u; tap++) {
+    sum += fitEnergyRows[(local.y + tap)*8u + local.x];
   }
   let variance = textureLoad(aux3Tex,p,0).x;
   textureStore(dstTex,p,vec4f(adaptiveGrainGain(vec3f(sum / 7.,0.,0.),variance).x,0.,0.,0.));
@@ -981,6 +1068,8 @@ fn splitAxis() -> vec2i { return select(vec2i(1,0), vec2i(0,1), ap.frame.w > .5)
 fn splitCoarseSize() -> vec2i { return vec2i(ap.frame.xy); }
 fn splitShifted(id: vec3u) -> vec2i { return vec2i(id.xy) + vec2i(ap.dest.zw); }
 
+${GRAIN_SEPARABLE_TILE("splitBoxXYMain", false).replaceAll("separable", "boxSeparable")}
+
 @compute @workgroup_size(8, 8)
 fn splitB3Main(@builtin(global_invocation_id) id: vec3u) {
   if (!inScratch(id)) { return; }
@@ -1102,7 +1191,10 @@ fn splitBandMain(@builtin(global_invocation_id) id: vec3u) {
   for (var tap = -r; tap <= r; tap++) {
     total += splitRead(aux2Tex,p + vec2i(0,tap),splitCoarseSize()).xyz;
   }
-  let power = total / f32(2*r+1);
+  splitStoreBand(p, total / f32(2*r+1));
+}
+
+fn splitStoreBand(p: vec2i, power: vec3f) {
   let variance = textureLoad(aux3Tex, p, 0).x;
   let s = vec3f(ap.strength.x, ap.strength.y, ap.strength.y) * ap.sigma.xyz;
   let noise = s * s * variance;
@@ -1115,6 +1207,41 @@ fn splitBandMain(@builtin(global_invocation_id) id: vec3u) {
     if (ap.frame.w > 1.5) { previous = textureLoad(sumTex,p,0); }
     textureStore(dstTex,p,previous + vec4f(band * (gain - 1.), 0.));
   }
+}
+
+// Fused horizontal energy, vertical energy and Wiener gain/delta.
+var<workgroup> splitEnergySamples: array<vec3f, 196>;
+var<workgroup> splitEnergyRows: array<vec3f, 112>;
+@compute @workgroup_size(8, 8)
+fn splitBandXYMain(@builtin(global_invocation_id) id: vec3u,
+                   @builtin(local_invocation_id) local: vec3u,
+                   @builtin(local_invocation_index) index: u32) {
+  let p = splitShifted(id);
+  let r = i32(ap.frame.z);
+  let n = u32(8 + 2*r);
+  let base = p - vec2i(local.xy) - vec2i(r);
+  let dims = splitCoarseSize();
+  for (var i = index; i < n*n; i += 64u) {
+    let q = base + vec2i(i32(i % n), i32(i / n));
+    splitEnergySamples[i] = splitRead(srcTex,q,dims).xyz - splitRead(auxTex,q,dims).xyz;
+  }
+  workgroupBarrier();
+  for (var i = index; i < 8u*n; i += 64u) {
+    let first = i/8u*n + i%8u;
+    var sum = vec3f(0.);
+    for (var tap = 0u; tap <= 2u*u32(r); tap++) {
+      let v = splitEnergySamples[first + tap];
+      sum += v * v;
+    }
+    splitEnergyRows[i] = sum / f32(2*r+1);
+  }
+  workgroupBarrier();
+  if (!inScratch(id)) { return; }
+  var total = vec3f(0.);
+  for (var tap = 0u; tap <= 2u*u32(r); tap++) {
+    total += splitEnergyRows[(local.y + tap)*8u + local.x];
+  }
+  splitStoreBand(p, total / f32(2*r+1));
 }
 
 @compute @workgroup_size(8, 8)

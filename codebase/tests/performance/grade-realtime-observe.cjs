@@ -19,7 +19,7 @@ function installObserver() {
     return () => {
       if (!active.delete(span)) return;
       span.end = performance.now();
-      if (span.kind !== 'tiled generation' && span.end - span.start >= 0.25) recordSpan(row, span);
+      if (lab.row === row && span.kind !== 'tiled generation' && span.end - span.start >= 0.25) recordSpan(row, span);
     };
   };
   window.HDRGradeMatrixSpan = begin;
@@ -233,7 +233,10 @@ function installObserver() {
   lab.finish = () => {
     const row = lab.row;
     const { at: end, ...last } = evidence();
-    for (const span of active) if (span.kind !== 'tiled generation') recordSpan(row, { ...span, end, openAtEnd: true });
+    for (const span of active) {
+      if (span.start >= row.start && span.kind !== 'tiled generation') recordSpan(row, { ...span, end, openAtEnd: true });
+      active.delete(span);
+    }
     const refusals = Object.fromEntries(Object.entries(state.gpuDraftRefusals || {})
       .map(([k, v]) => [k, v - (row.refusalsBefore[k] || 0)]).filter(([, v]) => v > 0));
     lab.row = null;

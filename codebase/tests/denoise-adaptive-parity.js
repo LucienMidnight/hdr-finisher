@@ -78,7 +78,11 @@ async function checkSplitGrainSeams(page) {
     const cut = 613;
     const strips = [{ ...full, height: cut }, { ...full, y: cut, height: height - cut }];
     device.queue.writeTexture({ texture }, image, { bytesPerRow: pitch * 16, rowsPerImage: height }, [width, height]);
-    async function capture(tile, regions) {
+    const pipelines = renderer.adaptiveDenoisePipelines;
+    const fused = pipelines.split;
+    const separate = { ...fused, boxXY: null, bandXY: null };
+    async function capture(tile, regions, stages = fused) {
+      pipelines.split = stages;
       const scratch = renderer.createSplitCleanGrainScratch(228, tile);
       const selector = { cache: { model, grain, adaptiveScratch: scratch } };
       const filtered = device.createTexture({ size: [width, height], format: "rgba32uint",
@@ -88,7 +92,7 @@ async function checkSplitGrainSeams(page) {
       try {
         device.pushErrorScope("validation");
         let validation;
-        let tiles = 0;
+        let tiles = 0, dispatches = 0;
         try {
           const encoder = device.createCommandEncoder();
           for (const region of regions) {
@@ -96,6 +100,7 @@ async function checkSplitGrainSeams(page) {
               { texture: filtered, cleanGrainDelta: true }, { x: 0, y: 0 }, source);
             uniforms.push(encoded.paramBuffer);
             tiles += encoded.tiles;
+            dispatches += encoded.dispatches;
           }
           encoder.copyTextureToBuffer({ texture: filtered }, { buffer, bytesPerRow: pitch * 16 }, [width, height]);
           device.queue.submit([encoder.finish()]);
@@ -105,8 +110,9 @@ async function checkSplitGrainSeams(page) {
         const fault = await validation;
         if (fault) throw Error(fault.message);
         await buffer.mapAsync(GPUMapMode.READ);
-        return { tiles, fields: new Uint32Array(buffer.getMappedRange()).slice() };
+        return { tiles, dispatches, fields: new Uint32Array(buffer.getMappedRange()).slice() };
       } finally {
+        pipelines.split = fused;
         buffer.destroy();
         filtered.destroy();
         uniforms.forEach(buffer => buffer.destroy());
@@ -192,14 +198,65 @@ async function checkSplitGrainSeams(page) {
       const baseline = await capture(undefined, [full]);
       const wide = await capture(wideTile, [full]);
       const streamed = await capture(wideTile, strips);
-      const different = [0, 0];
+      const reference = await capture(wideTile, strips, separate);
+      const different = [0, 0, 0];
       for (let y = 0; y < height; y++) for (let x = 0; x < width * 4; x++) {
         const at = y * pitch * 4 + x;
         if (baseline.fields[at] !== wide.fields[at]) different[0]++;
         if (baseline.fields[at] !== streamed.fields[at]) different[1]++;
+        if (reference.fields[at] !== streamed.fields[at]) different[2]++;
+      }
+      const coefficients = [];
+      for (const [amount, luminance, colorNoise, detailRecovery, fineNoise, mediumNoise, grainEvenness] of [
+        [.70, .80, .5, .62, .67, .35, .65],
+        [.15, .80, .5, .62, .67, .35, .65],
+        [1.00, .80, .5, .62, .67, .35, .65],
+        [.70, .35, .5, .62, .67, .35, .65],
+        [.70, .80, .9, .62, .67, .35, .20],
+        [.70, .80, .5, .20, .19, .97, .65],
+      ]) {
+        const settings = { ...controls, amount, luminance, colorNoise, detailRecovery, fineNoise, mediumNoise, grainEvenness };
+        const measure = unfused => renderer.measureFineGrain(renderer.sessionId, "hdr", width, null, null, null,
+          model, settings, null, () => true, { residentSource: source, unfused });
+        const before = await measure(true);
+        const after = await measure(false);
+        if (!before.fit.every((band, i) => band.every((value, j) => Object.is(value, after.fit[i][j])))) {
+          throw Error("Fused fit changed coefficients: " + JSON.stringify({ settings, before: before.fit, after: after.fit }));
+        }
+        coefficients.push(after.fit);
+      }
+      if (JSON.stringify(coefficients[0]) !== JSON.stringify(coefficients[4])) {
+        throw Error("Chroma or nonzero Evenness changed exact fit coefficients");
       }
       const resumedFitExact = await checkResumedFit();
-      return { different, pixels: width * height, tiles: [baseline.tiles, wide.tiles, streamed.tiles], resumedFitExact };
+      controls.splotchSize = "small";
+      const small = await capture(wideTile, strips);
+      const smallReference = await capture(wideTile, strips, separate);
+      for (let y = 0; y < height; y++) for (let x = 0; x < width * 4; x++) {
+        const at = y * pitch * 4 + x;
+        if (small.fields[at] !== smallReference.fields[at]) throw Error("Small Clean Grain changed packed bits");
+      }
+      const request = { sessionId: renderer.sessionId, lane: "hdr", sourceIdentity: "source", native: width,
+        geometrySignature: "test-fit", repairGeneration: 0, refresh: 0, model, controls, current: () => true };
+      request.fitKey = renderer.fineGrainFitKey(request);
+      const cached = { fit: coefficients[0], width, height };
+      renderer.rememberFineGrainFit(request.fitKey, cached);
+      let warmFitHitMs = 0;
+      try {
+        for (let i = 0; i < 12; i++) {
+          const start = performance.now();
+          if (await renderer.calibrateFineGrain(request) !== cached) throw Error("Warm calibration did not reuse its exact fit");
+          warmFitHitMs = Math.max(warmFitHitMs, performance.now() - start);
+        }
+      } finally {
+        renderer.fineGrainFits.delete(request.fitKey);
+      }
+      return { different, pixels: width * height, tiles: [baseline.tiles, wide.tiles, streamed.tiles], resumedFitExact,
+        coefficients, warmFitHitMs, workgroupStorageLimit: device.limits.maxComputeWorkgroupStorageSize,
+        dispatches: {
+          large: { fused: streamed.dispatches / streamed.tiles, separate: reference.dispatches / reference.tiles },
+          small: { fused: small.dispatches / small.tiles, separate: smallReference.dispatches / smallReference.tiles },
+        } };
     } finally {
       texture.destroy();
     }
@@ -207,6 +264,10 @@ async function checkSplitGrainSeams(page) {
   assert(result.tiles[1] < result.tiles[0] && result.tiles[2] >= result.tiles[1], JSON.stringify(result));
   assert(result.different.every(count => count === 0), "Wide Clean Grain tile or strip is not byte-identical: " + JSON.stringify(result));
   assert(result.resumedFitExact === true, "Resuming wide Fit changed the picture");
+  if (result.workgroupStorageLimit >= 16384) {
+    assert(Object.values(result.dispatches).every(({ fused, separate }) => fused < separate),
+      "Workgroup fusion did not reduce dispatches");
+  }
   console.log("Clean Grain packed tile/strip parity", JSON.stringify(result));
 }
 

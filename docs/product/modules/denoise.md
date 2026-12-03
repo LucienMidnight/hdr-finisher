@@ -1,3 +1,21 @@
+### December 3 - Exact Clean Grain fit reuse and bounded slider release
+
+Grade keeps the four most recently used exact brightness-grain fits for
+the open photo. A hit moves that fit to the front without recompiling
+shaders or reading the source again. Amount, Luminance, Fine and Medium
+Noise and Detail Recovery still affect the full-frame measurement.
+Color Noise, Color Splotches and changes between nonzero Evenness levels
+do not change its coefficients. A new setting still measures the whole
+source. An earlier fit can give drag feedback, but never marks a newer
+picture exact.
+
+At native zoom, a stationary Clean Grain slider or size change redraws
+the guarded visible region. Pan, zoom and geometry changes keep the
+normal coverage rules. Color Splotches can finish a live snapshot
+before moving on to the newest input. It still needs to build the
+packed colour cores if they are absent, so feedback may come only
+after release on a large view. Micro Grain is unchanged.
+
 ### December 3 - Less GPU work for the same Clean Grain picture
 
 Fit reduces the same full native Clean Grain result using 1024 × 768

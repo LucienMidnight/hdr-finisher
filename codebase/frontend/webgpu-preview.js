@@ -9,6 +9,14 @@
   const SPLIT_GRAIN_WAVELET_MARGIN = 76;
   const SPLIT_GRAIN_FIT_TILE = { width: 1024, height: 768 };
 
+  // The largest fused kernel uses 884 vec4f entries (16 bytes each).
+  // Keep the separate dispatches on devices without that workgroup capacity.
+  function supportsGrainWorkgroupFusion({ limits }) {
+    return limits.maxComputeWorkgroupStorageSize >= 884 * 16
+      && limits.maxComputeInvocationsPerWorkgroup >= 64
+      && limits.maxComputeWorkgroupSizeX >= 8 && limits.maxComputeWorkgroupSizeY >= 8;
+  }
+
   function gpuLumaMaskCacheKey(sessionId, longEdge, geometrySignature, mask, regionIdentity = "") {
     return `${sessionId}:${longEdge}:${geometrySignature}:gpu-luma:${gpuLumaBaseIdentity(mask)}${regionIdentity}`
       + `:refinement:${Number(mask.leaf.mask_feather) || 0}:${Boolean(mask.inverted)}`;
@@ -9194,6 +9202,7 @@
           { binding: 8, visibility: compute, texture: { sampleType: "uint" } },
         ] });
         const names = ["grainGain", "grainFitGain", "grainBox", "grainAccumulate", "grainEndpoints", "grainEnergyHorizontal"];
+
         pipelines.grainPipelines = Promise.all([
           ...names.map(async (name) => {
             pipelines[name] = await device.createComputePipelineAsync({
@@ -9242,6 +9251,9 @@
             "LiftWave", "GuideNoise", "Luma", "Normalise", "RawTexture", "RawPeak", "SpotGuides", "Sample",
             "Pairs", "Relative", "Repair", "AfterSmall", "Fringe", "SpotLift", "Output", "Pack"]
             .map(name => [name[0].toLowerCase() + name.slice(1), `split${name}Main`]);
+          if (supportsGrainWorkgroupFusion(device)) {
+            entries.push(["boxXY", "splitBoxXYMain"], ["bandXY", "splitBandXYMain"]);
+          }
           entries.push(["load", "adaptiveLoadMain"], ["noise", "adaptiveNoiseMain"]);
           adaptive.split = Object.fromEntries(await Promise.all(entries.map(async ([name, entryPoint]) => [
             name, await device.createComputePipelineAsync({ layout: name === "pack" ? layout.pack : name === "liftWave" ? layout.wave : layout.shared,
@@ -9382,6 +9394,28 @@
           { binding: 6, visibility, buffer: { type: "uniform" } },
           { binding: 9, visibility, buffer: { type: "storage" } },
         ] });
+        const narrow = async (format, entries) => {
+          const narrowModule = device.createShaderModule({
+            code: GRAIN_DENOISE_SHADER_SOURCE.replace("texture_storage_2d<rgba32float", `texture_storage_2d<${format}`),
+          });
+          return Promise.all(entries.map(async ([name, entryPoint, inputBindings]) => {
+            const bindings = [...inputBindings, 4, 6];
+            const layout = device.createBindGroupLayout({ entries: [
+              ...inputBindings.map(binding => ({ binding, visibility, texture: { sampleType: "unfilterable-float" } })),
+              { binding: 4, visibility, storageTexture: { format } },
+              { binding: 6, visibility, buffer: { type: "uniform" } },
+            ] });
+            const pipeline = await device.createComputePipelineAsync({
+              layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), compute: { module: narrowModule, entryPoint },
+            });
+            return [name, { pipeline, bindings }];
+          }));
+        };
+        const fused = supportsGrainWorkgroupFusion(device) ? Promise.all([
+          narrow("rgba32float", [["blur", "adaptiveFitBlurMain", [0]]]),
+          narrow("r32float", [["noise", "adaptiveNoiseMain", [0]],
+            ["energyGain", "adaptiveFitEnergyGainMain", [0, 1, 3]], ["box", "adaptiveGrainBoxMain", [0]]]),
+        ]).then(groups => Object.fromEntries(groups.flat())) : null;
         pipelines.grainFitPipeline = Promise.all([
           this.device.createComputePipelineAsync({
             layout: this.device.createPipelineLayout({ bindGroupLayouts: [group] }),
@@ -9396,8 +9430,10 @@
             ] })] }),
             compute: { module: narrowNoise, entryPoint: "adaptiveNoiseMain" },
           }).catch(() => null),
-        ]).then(([fit, mix, measurementNoise]) => {
+          fused,
+        ]).then(([fit, mix, measurementNoise, fusedFit]) => {
           pipelines.grainMix = mix;
+          pipelines.fusedFit = fusedFit;
           pipelines.measurementNoise = measurementNoise;
           return fit;
         }).catch(error => {
@@ -10441,7 +10477,7 @@
     }
 
     async measureFineGrain(sessionId, lane, native, geometry, revision, sourceIdentity, model, controls, signal, current,
-      { residentSource, beforeSubmit, action, prefetch = false, warm = false } = {}) {
+      { residentSource, beforeSubmit, action, prefetch = false, warm = false, unfused = false } = {}) {
       const started = performance.now();
       const grainFit = await this.ensureGrainFitPipeline();
       if (!current()) throw new DOMException("Grain fit was replaced.", "AbortError");
@@ -10478,8 +10514,10 @@
           requested_bytes: partialBytes * maxChunks, max_buffer_bytes: device.limits.maxBufferSize,
         });
       }
+      const fused = !unfused && this.adaptiveDenoisePipelines?.fusedFit;
+      const scratchBpp = fused ? 60 : this.adaptiveDenoisePipelines?.measurementNoise ? 84 : 96;
       const reservation = await this.reserveFineGrain("fine-grain-fit", {
-        measurementScratch: (rows + 2 * margin) ** 2 * (this.adaptiveDenoisePipelines?.measurementNoise ? 84 : 96),
+        measurementScratch: (rows + 2 * margin) ** 2 * scratchBpp,
         sourceStrip: residentSource ? 0 : stripUpload.maxWidth * stripUpload.maxRows * 8,
         uploadAndResponses: residentSource ? 0 : 2 * stripUpload.slots * stripUpload.chunkBytes,
         partialsAndReadback: partialBytes * (1 + maxChunks),
@@ -10557,7 +10595,7 @@
         partials = device.createBuffer({ size: partialBytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
         readback = device.createBuffer({ size: chunkCount * partialBytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
         pending = Promise.resolve(first);
-        adaptiveScratch = this.createAdaptiveDenoiseScratch(margin, true);
+        adaptiveScratch = this.createAdaptiveDenoiseScratch(margin, true, fused);
         const selector = { cache: { model, adaptiveScratch } };
         for (let y = 0; y < height; y += rows) {
           for (let x = 0; x < width; x += chunkWidth) {
@@ -10661,20 +10699,22 @@
     }
 
     /** One tile's worth of scratch, reused by every tile of every resolve. */
-    createAdaptiveDenoiseScratch(margin = ADAPTIVE_DENOISE_MARGIN, measurementOnly = false) {
+    createAdaptiveDenoiseScratch(margin = ADAPTIVE_DENOISE_MARGIN, measurementOnly = false, fusedFit = null) {
       const size = ADAPTIVE_DENOISE_TILE + 2 * margin;
       const measurementNoise = measurementOnly && this.adaptiveDenoisePipelines?.measurementNoise;
-      const make = (name) => this.device.createTexture({
+      const names = ["current", "next", "energyRow", "blur", "energy", "noise"];
+      if (!measurementOnly) names.push("sumA", "sumB");
+      const format = (name, i) => fusedFit ? (i < 3 ? "rgba32float" : "r32float")
+        : measurementNoise && name === "noise" ? "r32float" : "rgba32float";
+      const make = (name, i) => this.device.createTexture({
         label: `adaptive-denoise-${name}`,
         size: { width: size, height: size },
-        format: measurementNoise && name === "noise" ? "r32float" : "rgba32float",
+        format: format(name, i),
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
       });
-      const names = ["current", "next", "blur", "energyRow", "energy", "noise"];
-      if (!measurementOnly) names.push("sumA", "sumB");
-      const textures = Object.fromEntries(names.map(name => [name, make(name)]));
-      return { textures, margin, byteSize: size * size * (names.length * 16 - (measurementNoise ? 12 : 0)),
-        textureCount: names.length, measurementNoise };
+      const textures = Object.fromEntries(names.map((name, i) => [name, make(name, i)]));
+      return { textures, margin, byteSize: size * size * (fusedFit ? 60 : names.length * 16 - (measurementNoise ? 12 : 0)),
+        textureCount: names.length, measurementNoise, fusedFit };
     }
 
     warmDenoiseModel(sessionId, lane, native) {
@@ -10784,15 +10824,19 @@
     async calibrateFineGrain(request, { deliveryGrainSource, beforeDeliverySubmit, warm = false } = {}) {
       const { sessionId, lane, sourceIdentity, native, longEdge, geometrySignature,
         editRevision, model, controls, signal, current, action } = request;
-      await this.ensureSplitCleanGrainPipelines();
       if (!current()) return null;
       const needsFit = controls.grainEvenness !== 0 && controls.luminance > 0;
+      const lookup = performance.now();
       const cached = this.fineGrainFits.get(request.fitKey);
+      if (cached) this.rememberFineGrainFit(request.fitKey, cached);
+      const cacheMs = performance.now() - lookup;
       globalThis.HDRDiagnostics?.event?.("denoise", "grain_fit_cache", { lane, hit: Boolean(cached), needed: needsFit }, action);
       if (cached) {
-        this.recordStage("fine-grain-fit-hit", { lane });
+        this.recordStage("fine-grain-fit-hit", { lane, durationMs: cacheMs });
         return cached;
       }
+      await this.ensureSplitCleanGrainPipelines();
+      if (!current()) return null;
       if (!needsFit) {
         const size = deliveryGrainSource || await this.loadProxyRegion(sessionId, lane, native, geometrySignature,
           editRevision, sourceIdentity, null, { x: 0, y: 0, width: 1, height: 1 },
@@ -11138,7 +11182,7 @@
     encodeAdaptiveDenoise(encoder, selector, weights, sizes, target, candidate, destinationOrigin, source, reduction = null, micro = null) {
       const pipelines = this.adaptiveDenoisePipelines;
       const { model, grain } = selector.cache;
-      const { textures: scratch, measurementNoise } = selector.cache.adaptiveScratch;
+      const { textures: scratch, measurementNoise, fusedFit } = selector.cache.adaptiveScratch;
       const frameWidth = source.width;
       const frameHeight = source.height;
       // What of the frame the source texture holds. A region source is fetched
@@ -11225,7 +11269,7 @@
         splitPass.dispatchWorkgroups(Math.ceil(width / 8), Math.ceil(height / 8));
         slot++;
       };
-      const dispatch = (pipeline, binding, values, { width, height }, partials = null) => {
+      const dispatch = (pipeline, binding, values, { width, height }, partials = null, fitBindings = null) => {
         slots.set(values, slot * (ADAPTIVE_DENOISE_SLOT / 4));
         const view = texture => texture.createView();
         const entries = [
@@ -11240,12 +11284,12 @@
         ];
         const narrow = pipeline === measurementNoise && !!measurementNoise;
         const bindGroup = this.device.createBindGroup({
-          layout: partials || binding.packed || narrow ? pipeline.getBindGroupLayout(0) : pipelines.layout,
+          layout: partials || binding.packed || narrow || fitBindings ? pipeline.getBindGroupLayout(0) : pipelines.layout,
           entries: partials ? entries.filter(entry => entry.binding < 4 || entry.binding === 6)
             .concat({ binding: 9, resource: { buffer: partials } })
             : binding.packed ? entries.filter(entry => entry.binding < 4 || entry.binding === 6)
               .concat({ binding: 8, resource: view(binding.packed) })
-              : narrow ? entries.filter(entry => [0, 4, 6].includes(entry.binding)) : entries,
+              : narrow || fitBindings ? entries.filter(entry => (fitBindings || [0, 4, 6]).includes(entry.binding)) : entries,
         });
         const pass = encoder.beginComputePass();
         pass.setPipeline(pipeline);
@@ -11277,7 +11321,15 @@
           tile.x, tile.y, tile.width, tile.height,
           ...origin, model.a, model.b, model.c, scale, ...weights, ...sigmas, offset,
         ];
+        const dispatchFit = (name, binding, values) => {
+          const { pipeline, bindings } = fusedFit[name];
+          dispatch(pipeline, binding, values, region, null, bindings);
+        };
         const blur = (level, from, to) => {
+          if (fusedFit) {
+            dispatchFit("blur", { src: from.createView(), dst: to }, common(level, 0));
+            return;
+          }
           dispatch(pipelines.blur, { src: from.createView(), dst: scratch.blur }, common(level, 0), region);
           dispatch(pipelines.blur, { src: scratch.blur.createView(), dst: to }, common(level, 1), region);
         };
@@ -11287,7 +11339,8 @@
         blur(0, scratch.current, scratch.next);
         const noiseLowpass = reduction ? scratch.energyRow : scratch.sumA;
         blur(1, scratch.next, noiseLowpass);
-        dispatch(measurementNoise || pipelines.noise, { src: noiseLowpass.createView(), dst: scratch.noise }, common(0, 0), region);
+        if (fusedFit) dispatchFit("noise", { src: noiseLowpass.createView(), dst: scratch.noise }, common(0, 0));
+        else dispatch(measurementNoise || pipelines.noise, { src: noiseLowpass.createView(), dst: scratch.noise }, common(0, 0), region);
         // The first two wavelet levels are already in scratch from the noise
         // map. Calibration starts at its first measured band. In a resolve,
         // level 1 uses the original level 0 input (now dead) as its sum target.
@@ -11310,11 +11363,19 @@
             [current, next] = [next, current];
             continue;
           }
-          dispatch(horizontalEnergy, { src: current.createView(), aux: next, dst: energyRow }, common(level, 0), region);
+          if (!fusedFit) {
+            dispatch(horizontalEnergy, { src: current.createView(), aux: next, dst: energyRow }, common(level, 0), region);
+          }
           if (reduction) {
-            dispatch(pipelines.grainFitGain, { src: energyRow.createView(), aux3: scratch.noise, dst: scratch.energy },
-              common(level, 0, sigmas), region);
-            dispatch(pipelines.grainBox, { src: scratch.energy.createView(), dst: scratch.blur }, common(level, 0), region);
+            if (fusedFit) {
+              dispatchFit("energyGain", { src: current.createView(), aux: next, aux3: scratch.noise, dst: scratch.energy },
+                common(level, 0, sigmas));
+            } else {
+              dispatch(pipelines.grainFitGain, { src: energyRow.createView(), aux3: scratch.noise, dst: scratch.energy },
+                common(level, 0, sigmas), region);
+            }
+            if (fusedFit) dispatchFit("box", { src: scratch.energy.createView(), dst: scratch.blur }, common(level, 0));
+            else dispatch(pipelines.grainBox, { src: scratch.energy.createView(), dst: scratch.blur }, common(level, 0), region);
             dispatch(reduction.grainFit, { src: current.createView(), aux: next, aux2: scratch.energy, aux3: scratch.blur },
               common(level, 0, sigmas, { origin: [grainBand * reduction.stride + partialOffset, 0, 0, 0] }),
               tile, reduction.partials);
@@ -11389,6 +11450,7 @@
         run("b3", domain, tmp, out, { step, axis: 1 });
       };
       const box = (domain, input, tmp, out, step) => {
+        if (stages.boxXY) return run("boxXY", domain, input, out, { step });
         run("box", domain, input, tmp, { step });
         run("box", domain, tmp, out, { step, axis: 1 });
       };
@@ -11396,12 +11458,14 @@
         run("pool", domain, input, out, { from, step, axis: max ? 1 : 0 });
       const band = (domain, from, input, low, variance, horizontal, out, level, gainOnly = false, sum = null) => {
         const step = level < 2 ? 3 : level === 2 ? 2 : 1;
-        const rows = grow({ x: 0, y: 0, ...domain }, from, 0, step);
-        run("energy", rows, input, horizontal, { bindings: { aux: low }, step, from, offset: origin(rows) });
+        if (!stages.bandXY) {
+          const rows = grow({ x: 0, y: 0, ...domain }, from, 0, step);
+          run("energy", rows, input, horizontal, { bindings: { aux: low }, step, from, offset: origin(rows) });
+        }
         const bandScale = [1, 1, .963727, .956410, .988937][level] * strengths.sizeMultiplier(level);
         const fineMultiplier = level < 2 ? strengths.fineMultiplier : 1;
-        run("band", domain, input, out, {
-          bindings: { aux: low, aux2: horizontal, aux3: variance, sum },
+        run(stages.bandXY ? "bandXY" : "band", domain, input, out, {
+          bindings: { aux: low, aux2: stages.bandXY ? null : horizontal, aux3: variance, sum },
           step, from, offset: origin(domain), axis: gainOnly ? 0 : sum ? 2 : 1,
           strength: [strengths.luma * fineMultiplier, strengths.chroma * fineMultiplier, 0, level < 2 ? strengths.fineFloor : 0],
           sigma: model.band_sigmas.map(band => band[level] * bandScale).concat(0),
@@ -11443,8 +11507,12 @@
           height: Math.min(region.height - gy, cells.height * 4) };
         band(gainRect, region, n[1], n[2], n[3], n[4], n[5], 1, true);
         run("pool", cells, n[5], q[3], { from: region, step: 4, offset: origin(cells) });
-        run("box", rows, q[3], q[5], { from: quarter, step: 4, offset: origin(rows) });
-        run("box", averages, q[5], q[4], { from: quarter, step: 4, axis: 1, offset: origin(averages) });
+        if (stages.boxXY) {
+          run("boxXY", averages, q[3], q[4], { from: quarter, step: 4, offset: origin(averages) });
+        } else {
+          run("box", rows, q[3], q[5], { from: quarter, step: 4, offset: origin(rows) });
+          run("box", averages, q[5], q[4], { from: quarter, step: 4, axis: 1, offset: origin(averages) });
+        }
         delta(fine, n[1], n[2], n[5], n[3], n[6], q[4], quarter, 4, 0);
         fineDelta = n[3];
       } else {

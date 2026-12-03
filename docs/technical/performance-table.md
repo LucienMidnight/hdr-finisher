@@ -74,6 +74,45 @@ Clean Grain took 16.3 / 30.4 s for Ultra HDR and 6.0 / 23.9 s for
 standalone SDR. These are qualification replays, not speed claims about
 delivery. The maximum Export/Proof footprint was 3.414 GB.
 
+## December 3, 2026 — Section 4 exact Clean Grain (MacBook Neo)
+
+The same calibrated 42.4 MP Sony, heavy Grade stack, A18 Pro / 8 GiB
+and 1408 × 794 point window at 2× DPR. One gesture per cell, Scopes
+collapsed for the times below. Section 4 was measured with the working
+tree for this change on top of `8710feaa`. It leaves the frozen Section 2
+`baseline.json` intact and replaces the local heatmap and matrix.
+
+| Action | Section 2 `ba173d77` | Section 3 `8710feaa` | Section 4 |
+| --- | ---: | ---: | ---: |
+| Fit cold enable, exact | 4.314 s | 4.696 s | 4.728 s |
+| Fit warm enable, exact | 134.1 ms | 140.1 ms | 133.9 ms |
+| Fit Amount, live / exact | 6.8 FPS / 5.168 s | 6.6 FPS / 5.584 s | 6.0 FPS / 5.547 s |
+| 74% Amount, live / exact | 0 draws / 8.752 s | 0 draws / 9.334 s | 0 draws / 3.617 s |
+| 100% Amount, live / exact | 1.1 FPS / 2.567 s | 1.0 FPS / 2.865 s | 0.9 FPS / 2.896 s |
+| 124.1% Amount, live / exact | 1.4 FPS / 2.465 s | 1.4 FPS / 2.432 s | 1.4 FPS / 2.018 s |
+| 74% Small → Large, exact | >12 s | >12 s | 4.158 s |
+| Native Color Splotches, exact (74% / 100% / 124.1%) | 2.718 / 3.017 / 1.661 s | 2.716 / 4.000 / 3.330 s | 3.751 / 2.883 / 1.049 s |
+| Full matrix, exact cells / wall time | 89/90 / 461.7 s | 89/90 / 439.2 s | 90/90 / 416.1 s |
+| Peak app footprint / GPU ledger | 4.074 GB / 1597.4 MiB | 3.955 GB / 1568.7 MiB | 3.976 GB / 1605.8 MiB |
+
+The new fit itself took 982.7 ms for cold enable and 1520.1 ms for the
+Fit Amount gesture. The slowest of 12 warm fit lookups took 0.2 ms
+in the real renderer. The exact Fit reconstruction/cache stages took
+3558.8 and 3888.7 ms respectively. Fewer GPU dispatches did not produce a
+measurable Fit speedup on this replay. Both Fit and live native Amount
+missed their speed targets. At 74%, 100% and 124.1%, Color Splotches
+still drew no frames during the gesture. The peak footprint includes
+startup, restores and viewport transitions. The worst live inter-draw
+gap was 1398.2 ms at 100% Amount.
+
+The same Neo's opt-in delivery recheck on the full-size Canon
+`IMG_0114.CR2` took 18.8 / 32.8 s for GPU / forced-CPU Ultra HDR
+Export and 6.8–7.8 / 25.6–26.8 s for standalone SDR JPEG. These are
+qualification replays with different cache histories from Section 3,
+not a delivery speed claim.
+
+[Section 4 explanation and verification](audits/2026-12-02-mac-interactivity-audit.md#december-3--section-4-exact-clean-grain).
+
 ## December 3, 2026 — Bounded neutral GPU Export and Proof (MacBook Neo)
 
 Compared `b2500539` with the bounded handoff, then replayed with the final
