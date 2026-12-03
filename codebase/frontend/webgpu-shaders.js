@@ -697,7 +697,7 @@ fn adaptiveGrainMixMain(@builtin(global_invocation_id) id: vec3u) {
 fn adaptivePreparedMain(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u32(ap.tile.z) || id.y >= u32(ap.tile.w)) { return; }
   let p = vec2i(id.xy);
-  let fields = textureLoad(preparedTex, p, 0);
+  let fields = textureLoad(preparedTex, p + vec2i(ap.scratch.xy), 0);
   let base = bitcast<vec3f>(fields.xyz);
   let delta = fromOpponent(vec3f(0.0, unpack2x16float(fields.w) * ap.strength.x));
   let storeAt = vec2i(ap.tile.xy) + p - vec2i(ap.dest.xy);

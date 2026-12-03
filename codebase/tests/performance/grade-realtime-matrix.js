@@ -1,5 +1,6 @@
 /** Run from codebase/ via gpu-run-lock.py and tests/run-in-electron.js.
  * --output <directory> --baseline <previous JSON> --filter <regex over cell IDs>
+ * --pass2 runs the two Clean Grain controls and a cold 400%-to-Fit handoff.
  * --pass1 selects Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed.
  * --pass-probe <file> runs a separate, instrumented subset only.
  * A complete first run freezes baseline.json. Every run writes matrix.json.
@@ -79,6 +80,10 @@ const pass1Matrix = [
   { ...CONTROLS.find(c => c.id === 'curve'), zoom: '25.3' },
   { ...range('tone-equalizer', 'Tone Equalizer', '#tone-equalizer-band-value', .8), zoom: '59.6' },
 ].map(c => ({ ...c, scopes: 'collapsed', key: `${c.zoom}/${c.id}/collapsed` }));
+const pass2Matrix = [
+  ...['Fit', '132'].map(zoom => ({ ...CONTROLS.find(c => c.id === 'clean-splotches'), zoom })),
+  ...['132', '400'].map(zoom => ({ ...range('clean-evenness', 'Grain Evenness', '#denoise-evenness', .45, 'clean'), zoom })),
+].map(c => ({ ...c, scopes: 'histogram', key: `${c.zoom}/${c.id}/histogram` }));
 const sha = b => createHash('sha256').update(b).digest('hex');
 function comparableRecipe(recipe) {
   // A fresh disposable Local has new document and mask IDs. Compare its
@@ -278,12 +283,66 @@ async function restore(page, control, recipe) {
   await ready(page, 35_000);
 }
 
+async function evennessZoomOut(page) {
+  const point = await page.evaluate(() => {
+    const r = els.dropzone.getBoundingClientRect();
+    const renderer = state.gpuPreview;
+    const resize = renderer.resizeNativeFineGrain;
+    const run = window.__evennessZoomOut = { reductions: [], frames: [], lastWheel: null };
+    const onWheel = e => { if (e.isTrusted) run.lastWheel = performance.now(); };
+    addEventListener('wheel', onWheel, true);
+    renderer.resizeNativeFineGrain = function (...args) {
+      run.reductions.push({ at: performance.now(), moving: gradeZoomMoving(), edge: args[0].longEdge });
+      return resize.apply(this, args);
+    };
+    run.stop = () => {
+      removeEventListener('wheel', onWheel, true);
+      renderer.resizeNativeFineGrain = resize;
+      delete window.__evennessZoomOut;
+    };
+    const tick = at => {
+      if (window.__evennessZoomOut !== run) return;
+      const canvas = els.previewCanvas, region = canvas.hdrFrameRegion;
+      const detail = canvas.hdrSharpDetail?.element || els.previewDenoiseDetail;
+      const covers = region && !detail.hidden && sharpPatchCoversViewport(region);
+      run.frames.push({ at, visible: previewIsVisible() && (covers || canvas.width > 1),
+        current: (covers ? region.gradeKey : canvas.hdrWholeFrame?.key) === currentWholeFrameKey('hdr') });
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  try {
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.wheel(0, 1400); // Past Fit in the first trusted wheel step.
+    for (let i = 0; i < 10; i++) {
+      await page.waitForTimeout(45);
+      await page.mouse.wheel(0, 25);
+    }
+    await ready(page, 35_000);
+    const observed = await page.evaluate(() => {
+      const { frames, reductions, lastWheel } = window.__evennessZoomOut;
+      return { reductions: reductions.map(r => ({ ...r, afterWheelMs: r.at - lastWheel })),
+        fit: state.zoomMode === 'fit', scope: els.scopeFreshness.textContent,
+        afterWheelToExactMs: performance.now() - lastWheel,
+        blank: frames.filter(f => !f.visible).length, stale: frames.filter(f => !f.current).length,
+        maxFrameGapMs: Math.max(...frames.slice(1).map((f, i) => f.at - frames[i].at)) };
+    });
+    assert.ok(observed.fit && !observed.blank && !observed.stale, JSON.stringify(observed));
+    assert.ok(observed.reductions.length && observed.reductions.every(r => !r.moving && r.afterWheelMs >= 190),
+      `Cold Fit reduction began during the wheel burst: ${JSON.stringify(observed)}`);
+    return observed;
+  } finally { await page.evaluate(() => window.__evennessZoomOut?.stop()); }
+}
+
 async function main() {
   const started = performance.now();
   const { values } = parseArgs({ options: {
     output: { type: 'string', default: 'output/review-realtime-matrix' },
-    baseline: { type: 'string' }, filter: { type: 'string' }, 'pass-probe': { type: 'string' }, pass1: { type: 'boolean' }
+    baseline: { type: 'string' }, filter: { type: 'string' }, 'pass-probe': { type: 'string' },
+    pass1: { type: 'boolean' }, pass2: { type: 'boolean' }
   } });
+  assert.ok(!(values.pass1 && values.pass2), 'Choose one focused replay');
   const passProbePath = values['pass-probe'];
   if (passProbePath) assert.ok(values.filter && !values.baseline, 'Pass probe needs its own filtered run and cannot compare with the baseline');
   const passProbeCells = [];
@@ -291,7 +350,7 @@ async function main() {
   const comparison = !passProbePath && (values.baseline ?? (fs.existsSync(baselinePath) ? baselinePath : null));
   const before = comparison ? JSON.parse(fs.readFileSync(comparison)) : null;
   const filter = values.filter ? new RegExp(values.filter, 'i') : null;
-  const cells = values.pass1 ? pass1Matrix : matrix;
+  const cells = values.pass2 ? pass2Matrix : values.pass1 ? pass1Matrix : matrix;
   const selected = cells.filter(c => !filter || filter.test(c.key));
   assert.ok(selected.length, 'No matching matrix cells');
   assert.ok(global.HDRFinisherElectronTestHarness, 'Run through tests/run-in-electron.js');
@@ -366,6 +425,10 @@ async function main() {
       }
       const locator = await prepare(page, c);
       const beforeValue = ['range','select'].includes(c.type) ? await locator.inputValue() : null;
+      const grainBefore = values.pass2 && await page.evaluate(() => ({
+        hits: state.gpuPreview.denoiseTileCounters.hits + (state.gpuPreview.gestureCounters?.reducedHits || 0),
+        resolves: state.gpuPreview.denoiseCounters.resolveCalls,
+      }));
       await page.evaluate(c => __realtimeMatrix.start(c), c);
       if (passProbePath) await page.evaluate(() => __gpuPassProbe.start());
       let failure = null;
@@ -387,12 +450,26 @@ async function main() {
       }
       const afterValue = beforeValue === null ? null : await locator.inputValue();
       const cell = { ...summarize(raw), viewport, failure, controlValues: beforeValue === null ? null : [beforeValue, afterValue] };
+      if (values.pass2 && !failure) {
+        await page.waitForFunction(() => scopePresentationMatches(state.scopeResultPresentation, 'hdr')
+          && els.scopeFreshness.textContent === 'Settled', null, { timeout: CELL_LIMIT });
+        cell.scopeSettled = true;
+        cell.denoiseWork = await page.evaluate(before => ({
+          hits: state.gpuPreview.denoiseTileCounters.hits + (state.gpuPreview.gestureCounters?.reducedHits || 0) - before.hits,
+          resolves: state.gpuPreview.denoiseCounters.resolveCalls - before.resolves,
+        }), grainBefore);
+      }
       if (beforeValue !== null) assert.notEqual(afterValue, beforeValue, `Control did not change: ${c.key}`);
       assert.ok(raw.inputs > 0, `No intended control input for ${c.key}: ${failure || 'not observed'}`);
       report.cells.push(cell);
       console.log(JSON.stringify({ key: c.key, fps: cell.fps, worst: cell.worstMs, settle: cell.settleMs,
         draws: cell.liveDraws, inputs: cell.inputs, edge: raw.last.edge, exact: raw.last.exact, pending: raw.last.pending, failure }));
       save();
+      if (values.pass2 && c.zoom === '400' && !cell.failure) {
+        report.evennessZoomOut = await evennessZoomOut(page);
+        console.log(JSON.stringify({ evennessZoomOut: report.evennessZoomOut }));
+        save();
+      }
       await page.evaluate(key => { __realtimeMatrix.phase = 'restore ' + key; }, c.key);
       // A paired Large → Small row is the restoration gesture. Filtered
       // runs missing one half still prepare the same starting size.

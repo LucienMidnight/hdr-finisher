@@ -759,30 +759,14 @@ function scheduleGradeFineGrainWarmup(key, lane) {
   }, 225);
 }
 
-function beginDenoiseSliderGesture(key) {
-  cancelGradeDenoiseSliderWork();
-  const lane = state.currentView;
-  if (key === "color_splotches" && state.denoise[lane].controls.clean_splotches !== false
-      && liveGradeGrainSelected(lane) && cleanGrainZoomPolicy(lane) === "native" && !denoiseNoiseViewActive(lane)) {
-    state.gpuPreview.startNativeSplotchesGesture(state.session.session_id, lane);
-  }
-}
-
-function endDenoiseSliderGesture(key, cancelled) {
+function endDenoiseSliderGesture(cancelled) {
   state.cleanGrainFitDragLane = null;
   clearGradeFineGrainWarmupTimer();
   if (cancelled) state.gpuPreview?.cancelGradeFineGrainWarmup?.();
-  if (key === "color_splotches") {
-    const strength = cancelled ? undefined : state.denoise[state.currentView].controls.color_splotches;
-    state.gpuPreview?.endNativeSplotchesGesture?.(strength);
-  }
 }
 
 function cancelGradeDenoiseSliderWork() {
-  state.cleanGrainFitDragLane = null;
-  clearGradeFineGrainWarmupTimer();
-  state.gpuPreview?.cancelGradeFineGrainWarmup?.();
-  state.gpuPreview?.endNativeSplotchesGesture?.();
+  endDenoiseSliderGesture(true);
 }
 
 async function updateLiveDenoiseControl(key, value) {
@@ -1066,11 +1050,11 @@ async function runLiveDenoise({ lane, sessionId, generation, controls, wholeFram
     const exactBlend = liveGrainControl === "color_splotches" && state.gpuPreview.hasReducedCleanGrain();
     // Native sliders need the coordinator's paced interactive snapshot too:
     // an exact-tier request is cancelled by every newer pointer value.
-    const live = (provisional || interacting) && (clean ? viewport || !exactBlend : !viewport && !exactBlend);
+    const live = (provisional || interacting) && (clean || !viewport && !exactBlend);
     const rendered = await renderGpuDraft(lane, { longEdge: refinementProxyLongEdge(), viewport,
       tier: live ? "interactive" : "settled",
-      reason: viewport && liveGrainControl === "color_splotches" ? "grade-grain-splotches"
-        : viewport && clean ? "grade-grain-native-control" : "grade-grain-control" });
+      reason: viewport && clean ? liveGrainControl === "grain_evenness"
+        ? "grade-grain-evenness" : "grade-grain-native-control" : "grade-grain-control" });
     if (!rendered && isCurrent() && controls.method === "micro_grain" && state.denoiseRuntime[lane].microBackup) {
       await renderPreviewForLane(lane, true, refinementProxyLongEdge(), { denoiseFallback: true, showProgress: false });
     }

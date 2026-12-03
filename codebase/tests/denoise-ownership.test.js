@@ -739,24 +739,25 @@ test("paused Denoise release flushes its deferred save on photo switch without d
   assert.equal(state.deferredDenoisePersist, null);
 });
 
-test("packed Color Splotches refusal checks budget before evicting warm blended cores", async () => {
-  const gpu = renderer(null);
+test("packed Color Splotches refusal keeps a warm blended view within the same budget", () => {
+  const gpu = renderer(null, require("../frontend/viewport-request.js"));
   const proxy = {
     sessionId: "s", lane: "hdr", geometrySignature: "{}", sourceIdentity: "src",
     sourceEpoch: 1, width: 2048, height: 2048, pixelFormat: "rgba16float", workingSpace: "acescg",
   };
-  const frameKey = JSON.stringify(gpu.nativeDenoiseCoreFrame(proxy));
   let evicted = 0, waited = 0;
   gpu.waitForSubmittedWork = async () => { waited += 1; return true; };
   gpu.evictGpuCacheEntry = () => { evicted += 1; };
-  gpu.denoiseTiles.set("blended|0,0", { coreFrameKey: frameKey, byteSize: 512 ** 2 * 8, ready: true, texture: { destroy() {} } });
-  const outputSlot = 512 ** 2 * 8;
-  const plan = { cores: new Map([["packed|0,0", { width: 512, height: 512 }]]), evict: [], reserved: 100 * 1024 * 1024 };
-  gpu.nativeDenoiseBudget = () => plan.reserved + outputSlot - 1;
-  const gesture = { sessionId: "s", lane: "hdr" };
-  gpu.nativeSplotchesGesture = gesture;
-  const admitted = await gpu.admitNativeSplotchesCores(gesture, proxy, plan, "packed", 0, 0, () => true);
-  assert.equal(admitted, false);
+  const viewport = [{ haloRect: { x: 0, y: 0, width: 512, height: 512 } }];
+  gpu.nativeDenoiseBudget = () => 512 ** 2 * 16 - 1;
+  const plan = bpp => gpu.planTiledNativeInputs(proxy, viewport, [], null,
+    bpp === 16 ? "packed" : "blended", bpp, 0, 0, false, false, null, bpp === 16);
+  const half = plan(8);
+  const [key] = half.cores.keys();
+  gpu.denoiseTiles.set(key, { byteSize: 512 ** 2 * 8, ready: true, texture: { destroy() {} } });
+  assert.equal(plan(16), null);
+  assert.equal(gpu.denoiseTiles.get(key).ready, true);
+  assert.equal(plan(8).evict.length, 0);
   assert.equal(evicted, 0, "warm blended cores stay intact when packed view exceeds budget");
   assert.equal(waited, 0, "budget refusal avoids waiting on a queue fence");
 });

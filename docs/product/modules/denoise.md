@@ -1,3 +1,27 @@
+### December 3 - Color Splotches cache reuse and the wheel-to-Fit handoff
+
+Magnified Grade can keep the existing packed Color Splotches inputs when
+they fit the native Denoise tile allowance and the whole-app limit. A
+strength drag uses those same inputs from the first frame through release.
+It does not convert the whole view to a second cache on release. Views that
+cannot afford the packed route still use the blended half-float route.
+
+Grain Evenness is different. Color cleanup measures the wavelet result,
+including Evenness. Local brightness, noise, normalized chroma, spot
+weights and the signed-channel bound all depend on that result. Neither
+blending two cleaned pictures nor adding one fixed color delta preserves
+the exact pixels between the endpoints. A deterministic 119 × 83 spot
+fixture differed in 16 RGB channels even after half-float rounding. The
+exact Evenness rebuild remains open
+for speed work, including the first cold Fit after an Evenness edit. No
+lower-quality blend was substituted. Micro Grain and delivery are unchanged.
+
+While a wheel burst needs a whole picture that is not ready, Grade holds
+the covered picture and waits for 200 ms of quiet before starting cold
+work. The exact Fit picture replaces the hold and the settled scope
+refresh follows. The final picture can still take seconds after the burst.
+[MacBook Neo replay](../../technical/performance-table.md#december-3-2026--clean-grain-slider-and-wheel-to-fit-follow-up-macbook-neo)
+
 ### December 3 - Exact Clean Grain fit reuse and bounded slider release
 
 Grade keeps the four most recently used exact brightness-grain fits for

@@ -6,7 +6,9 @@ let wheelFitStop = null;
 const CONTINUOUS_ZOOM_SETTLE_MS = 200;
 
 function gradeZoomMoving() {
-  return Boolean(queuedContinuousZoom || (state.zoomRefinementTimer && state.zoomRefinementTimer === zoomMotionTimer));
+  const motionAt = pendingCustomZoom()?.motionAt;
+  return Boolean(queuedContinuousZoom || (state.zoomRefinementTimer && state.zoomRefinementTimer === zoomMotionTimer)
+    || (motionAt != null && performance.now() - motionAt < CONTINUOUS_ZOOM_SETTLE_MS));
 }
 
 function discardQueuedZoom() {
@@ -96,6 +98,16 @@ function zoomNeedsWholePicture(lane) {
       : !hasValidWholeBase(canvas, lane));
 }
 
+function noteHeldZoomMotion(task, at = performance.now()) {
+  task.motionAt = at;
+  if (task.running && !task.restart) {
+    task.restart = true;
+    // Another burst arrived after the last quiet window. Retire its GPU work
+    // at the next checkpoint but leave the current picture and intent held.
+    state.renderCoordinator?.cancelLane(task.lane, "superseded-by-zoom", { detach: true });
+  }
+}
+
 function holdZoomForWholePicture(intent) {
   const lane = state.currentView;
   const sessionId = state.session?.session_id;
@@ -103,6 +115,8 @@ function holdZoomForWholePicture(intent) {
   const existing = pendingCustomZoom();
   if (existing) {
     existing.intent = intent;
+    if (intent.continuous) noteHeldZoomMotion(existing);
+    else existing.motionAt = null;
     return true;
   }
   window.clearTimeout(state.zoomRefinementTimer);
@@ -112,21 +126,31 @@ function holdZoomForWholePicture(intent) {
   state.previewScheduler?.cancel({ keepInteraction: true });
   state.renderCoordinator?.cancelLane(lane, "zoom-needs-whole-picture", { detach: true });
   rememberZoomScroll();
-  const task = heldZoom = { lane, sessionId, intent, scroll: lastZoomScroll };
+  const task = heldZoom = { lane, sessionId, intent, scroll: lastZoomScroll,
+    motionAt: intent.continuous ? performance.now() : null };
   renderViewerStatus();
   window.HDRGradeGesture?.zoomHold();
   // The old layout is still mounted. Only the latest intent is replayed.
-  window.setTimeout(async () => {
+  const renderWhole = async () => {
     // The scroll can change before its event is delivered. Never replay a
     // deferred layout over the new position, even in that gap.
     const inSession = () => pendingCustomZoom() === task && state.activeWorkflow === "grade"
       && !state.comparePeekActive && !state.beforePeekWanted && !geometryDraftActive()
       && els.dropzone.scrollLeft === task.scroll.left && els.dropzone.scrollTop === task.scroll.top;
+    const remaining = !inSession() || task.motionAt == null ? 0
+      : CONTINUOUS_ZOOM_SETTLE_MS - (performance.now() - task.motionAt);
+    if (remaining > 0) {
+      // Keep the current covered picture mounted. In particular, don't put a
+      // cold native Clean Grain reduction on the GPU during the wheel burst.
+      window.setTimeout(renderWhole, Math.ceil(remaining));
+      return;
+    }
     try {
       if (!inSession()) return;
+      task.running = true;
       const generation = state.previewGeneration[lane];
       const wholeKey = currentWholeFrameKey(lane);
-      const current = () => inSession() && generation === state.previewGeneration[lane];
+      const current = () => inSession() && !task.restart && generation === state.previewGeneration[lane];
       const edge = denoiseUnderlayerEdge();
       const draw = async (render) => {
         const finish = window.HDRGradeGesture?.zoomRender();
@@ -144,7 +168,7 @@ function holdZoomForWholePicture(intent) {
           denoiseFallback: true, raw: false, wholePicture: true, showProgress: false, isCurrent: current,
         }));
       }
-      if (!inSession()) return;
+      if (!inSession() || task.restart) return;
       const latest = task.intent;
       heldZoom = null;
       // Live Denoise edits change the picture without a new edit generation.
@@ -156,12 +180,19 @@ function holdZoomForWholePicture(intent) {
       if (latest.mode === "fit") setZoomMode("fit", { replay: true });
       else setCustomZoom(latest.percent, latest.anchor, { continuous: latest.continuous, replay: true });
     } catch (error) {
-      if (inSession()) console.warn("Could not refresh the whole Grade picture for zoom", error);
+      if (inSession() && !task.restart) console.warn("Could not refresh the whole Grade picture for zoom", error);
     } finally {
-      if (heldZoom === task) heldZoom = null;
-      if (state.session?.session_id === sessionId && state.currentView === lane) renderViewerStatus();
+      task.running = false;
+      if (task.restart && inSession()) {
+        task.restart = false;
+        window.setTimeout(renderWhole, 0);
+      } else {
+        if (heldZoom === task) heldZoom = null;
+        if (state.session?.session_id === sessionId && state.currentView === lane) renderViewerStatus();
+      }
     }
-  }, 0);
+  };
+  window.setTimeout(renderWhole, 0);
   return true;
 }
 
@@ -183,7 +214,7 @@ function setZoomMode(mode, { replay = false, continuous = false } = {}) {
   if (changed) {
     if (!replay) {
       window.HDRGradeGesture?.zoomStep(initialPercent, state.fitZoomPercent, continuous);
-      if (holdZoomForWholePicture({ mode: "fit" })) return;
+      if (holdZoomForWholePicture({ mode: "fit", continuous })) return;
     }
     cancelGeometryUnderlayer();
   }
@@ -201,7 +232,7 @@ function setZoomMode(mode, { replay = false, continuous = false } = {}) {
   applyZoomGeometry();
   if (changed || interrupted) {
     adoptGradeWholePicture(state.currentView);
-    scheduleZoomRefinement();
+    scheduleZoomRefinement({ continuous });
   }
   if (cpuRegion) {
     const base = hdrMicro ? els.previewMicroHdrUnderlayer : els.previewMicroUnderlayer;
@@ -985,6 +1016,8 @@ function handleViewerWheel(event) {
   if (wheelFitStop && delta > 0 && state.activeWorkflow === "grade" && wheelFitStop.lane === lane && wheelFitStop.session === session
     && (pendingCustomZoom() || now - wheelFitStop.at <= CONTINUOUS_ZOOM_SETTLE_MS)) {
     wheelFitStop.at = now;
+    const task = pendingCustomZoom();
+    if (task?.intent.mode === "fit" && task.intent.continuous) noteHeldZoomMotion(task, now);
     return;
   }
   wheelFitStop = null;

@@ -197,22 +197,33 @@ test("Fit immediately uses an exact whole picture and clears the sharp overlay",
 test("custom zoom-out coalesces steps and keeps the old layout until there is a matching whole picture", async () => {
   const { c, els, state, canvas, retry } = mountPartialPicture();
   const mountedWidth = canvas.parentElement.style.width;
+  let now = 1000;
+  c.performance.now = () => now;
   c.setCustomZoom(55, { clientX: 400, clientY: 300 }, { continuous: true });
   const timer = retry();
+  now += 100;
   c.setCustomZoom(50, { clientX: 400, clientY: 300 }, { continuous: true });
   assert.equal(timer, retry(), "later steps share a single whole-picture request");
   assert.equal(state.zoomPercent, 150);
   assert.equal(canvas.parentElement.style.width, mountedWidth);
   assert.equal(els.previewDenoiseDetail.hidden, false);
   c.denoiseUnderlayerEdge = () => 1500;
+  let attempts = 0;
   c.drawResidentGradeUnderlayer = async () => {
+    attempts++;
     canvas.width = 1500;
     canvas.height = 964;
     canvas.hdrWholeFrame = { key: "current", lane: "hdr", sessionId: "photo",
       geometrySignature: c.geometrySignature() };
     return true;
   };
+  now += 100;
   await timer.fn();
+  assert.equal(attempts, 0, "the first wheel step cannot start work ahead of a later step's quiet window");
+  assert.equal(retry().delay, 100);
+  now += 100;
+  await retry().fn();
+  assert.equal(attempts, 1);
   assert.notEqual(canvas.parentElement.style.width, mountedWidth);
   assert.equal(state.zoomPercent, 50);
   assert.equal(els.previewDenoiseDetail.hidden, true);
@@ -258,18 +269,18 @@ for (const explicit of [false, true]) {
     let publish;
     c.denoiseUnderlayerEdge = () => 1500;
     c.drawResidentGradeUnderlayer = () => new Promise(resolve => { publish = resolve; });
-    const draw = timer.fn();
     for (let i = 0; i < 10; i++) { now += 50; roll(60); }
-    now += 250;
-    roll(60);
     assert.equal(c.pendingCustomZoom()?.intent.mode, "fit");
+    await timer.fn();
+    assert.equal(publish, undefined);
+    now += 200;
+    const draw = retry().fn();
     if (explicit) { c.setCustomZoom(40); now += 50; roll(60); }
     canvas.hdrWholeFrame.key = "current";
     publish(true);
     await draw;
     assert.equal(state.zoomPercent, explicit ? 40 : fit);
     assert.equal(state.zoomMode, explicit ? "custom" : "fit");
-    now += 50;
     roll(60);
     assert.equal(state.zoomPercent, explicit ? 40 : fit, "late momentum does not move the newly revealed picture");
     now += 250;
@@ -277,6 +288,38 @@ for (const explicit of [false, true]) {
     assert.ok(state.zoomPercent < (explicit ? 40 : fit), "a new wheel gesture is allowed to zoom out");
   });
 }
+
+test("resumed wheel motion cancels a cold Fit handoff and keeps the covered picture", async () => {
+  const { c, state, canvas, retry } = mountPartialPicture(true);
+  let now = 1000, completeFirst, draws = 0;
+  c.performance.now = () => now;
+  c.denoiseUnderlayerEdge = () => 1500;
+  c.scheduleZoomRefinement = () => {};
+  const cancellations = [];
+  state.renderCoordinator = { cancelLane: (_lane, reason) => cancellations.push(reason) };
+  c.drawResidentGradeUnderlayer = () => {
+    if (++draws === 1) return new Promise(resolve => { completeFirst = resolve; });
+    canvas.hdrWholeFrame.key = "current";
+    return true;
+  };
+  c.renderGpuDraft = () => assert.fail("A cancelled handoff must not start a whole-frame fallback");
+  c.setZoomMode("fit", { continuous: true });
+  now += 200;
+  const first = retry().fn();
+  now += 50;
+  c.setZoomMode("fit", { continuous: true });
+  assert.equal(cancellations.at(-1), "superseded-by-zoom");
+  completeFirst(false);
+  await first;
+  assert.equal(state.zoomMode, "custom");
+  assert.ok(c.pendingCustomZoom());
+  await retry().fn();
+  assert.equal(draws, 1);
+  now += 200;
+  await retry().fn();
+  assert.equal(draws, 2);
+  assert.equal(state.zoomMode, "fit");
+});
 
 function mountPanViewer() {
   const viewer = mountPartialPicture(true);

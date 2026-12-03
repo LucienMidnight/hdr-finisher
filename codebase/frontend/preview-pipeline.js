@@ -91,6 +91,7 @@ function transientGpuRefusal(refusal = state.lastGpuDraftRefusal?.reason) {
     // a newer one before it was dispatched.
     || reason === "coalesced-by-newer-render"
     || reason === "geometry-after-offscreen"
+    || reason === "grain-reduction-deferred-during-zoom"
     // One GPU retry is already scheduled: keep the frame, no CPU picture yet.
     || reason.startsWith("gpu-retry-scheduled:")
     || reason.startsWith("peak:newer-render-started")
@@ -1302,7 +1303,7 @@ async function renderGpuDraftInner(lane = state.currentView, request = {}) {
   if (request.action || request.allowInactive || request.tier === "interactive" || request.panPass || request.backgroundUnderlayer) {
     return renderGpuDraftForView(lane, request);
   }
-  const action = gradeGrainAction(lane, ["grade-grain-control", "grade-grain-native-control", "grade-grain-splotches"].includes(request.reason)
+  const action = gradeGrainAction(lane, ["grade-grain-control", "grade-grain-native-control", "grade-grain-evenness"].includes(request.reason)
     ? "release_grain_control" : "grade_grain_view");
   if (!action) return renderGpuDraftForView(lane, request);
   let drawn = false, failed = false;
@@ -1570,7 +1571,7 @@ async function renderGpuDraftForView(lane, request) {
   // A stationary edit's exact release only owes the same guarded viewport
   // as the drag. Keep padded coverage for a new view, pan or zoom, and let
   // the pan cache refill any partially composited tile when it becomes visible.
-  const stationaryGrainEdit = request.reason === "grade-grain-splotches" || request.reason === "grade-grain-native-control";
+  const stationaryGrainEdit = request.reason === "grade-grain-native-control" || request.reason === "grade-grain-evenness";
   const stationaryEdit = boundedPresentation && (liveEdit || settledEdit || stationaryGrainEdit)
     && !request.coarse && !panPass && !gradeZoomMoving()
     && !pendingCustomZoom() && !state.renderCoordinator?.panPending(lane)
@@ -1645,6 +1646,8 @@ async function renderGpuDraftForView(lane, request) {
     fineGrainUnderlayer: request.underlayerOnly && !request.backgroundUnderlayer,
     microQuick: Boolean(request.microQuick),
     signal: request.token?.signal,
+    cleanGrainZoomMoving: () => gradeZoomMoving(),
+    reusePackedGrainOnly: request.reason === "grade-grain-evenness",
     checkpointGrainReduction: state.activeWorkflow === "grade" && !request.backgroundUnderlayer && !allowInactive && !viewport
       && denoiseActive && denoiseMethod === "clean_grain"
       && (state.zoomMode === "fit" || request.reason === "zoom-whole-picture") ? () =>

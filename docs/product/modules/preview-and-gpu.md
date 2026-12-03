@@ -8,6 +8,22 @@
   scopes UI; backend `render_cache.py`, `cpu_strips.py`, `preview.py`,
   `scopes.py`, `overlay.py`, `peak_*.py`.
 
+## December 3, 2026 — Reuse packed native Color Splotches cores
+
+The optional foreground route retains each 512 × 512 packed core under
+the existing Denoise tile allowance. It blends the exact intersections
+directly into the graph's half-float input. There is no packed halo
+assembly or release conversion pass. Only the reconstruction key omits
+Splotches strength. Clarity, Detail, HSL and Film keys still describe the
+rendered strength. A new Evenness value still invalidates the color
+cores. The route stays under the existing tile, GPU and app limits.
+
+During continuous zoom, a Clean Grain reduction may use an already
+completed matching level, but must not start or wait for a cold native
+reduction. If crossing Fit would expose the outdated whole image, the
+renderer holds the covering sharp picture until the wheel is quiet and
+the correct whole picture can replace it. The hold is not a Fit preview.
+
 ## December 3, 2026 — Clean Grain workgroup fusion
 
 Clean Grain reconstructs both separable box axes and the Wiener band's

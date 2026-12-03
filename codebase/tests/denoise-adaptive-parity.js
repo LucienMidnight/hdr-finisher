@@ -194,8 +194,58 @@ async function checkSplitGrainSeams(page) {
         strips.forEach(strip => strip.destroy());
       }
     }
+    async function checkPackedCrop(fields) {
+      const packed = device.createTexture({ size: [width, height], format: "rgba32uint",
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+      const crop = { x: 491, y: 479, width: 113, height: 89 };
+      const result = renderer.createDenoiseTexture(width, height, "full-packed-blend-test");
+      const direct = renderer.createDenoiseTexture(crop.width, crop.height, "cropped-packed-blend-test");
+      const rowBytes = Math.ceil(crop.width * 8 / 256) * 256;
+      const bytes = rowBytes * crop.height;
+      const readback = device.createBuffer({ size: bytes * 2, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+      const uniforms = [];
+      try {
+        device.queue.writeTexture({ texture: packed }, fields, { bytesPerRow: pitch * 16 }, [width, height]);
+        const encode = () => {
+          const encoder = device.createCommandEncoder();
+          uniforms.push(renderer.encodePreparedDenoise(encoder, { texture: packed }, full, result,
+            full, controls.colorSplotches).paramBuffer);
+          // Two partial writes cover the view. Neither shares the packed source
+          // origin with the output, just like clipping native cache cores.
+          const left = { ...crop, width: 512 - crop.x };
+          const right = { ...crop, x: 512, width: crop.width - left.width };
+          for (const rect of [left, right]) {
+            uniforms.push(renderer.encodePreparedDenoise(encoder, { texture: packed }, rect, direct,
+              crop, controls.colorSplotches, rect).paramBuffer);
+          }
+          for (const [texture, origin, offset] of [[result.texture, crop, 0], [direct.texture, full, bytes]]) {
+            encoder.copyTextureToBuffer({ texture, origin }, { buffer: readback, bytesPerRow: rowBytes, offset }, [crop.width, crop.height]);
+          }
+          device.queue.submit([encoder.finish()]);
+        };
+        device.pushErrorScope("validation");
+        try { encode(); } finally {
+          const error = await device.popErrorScope();
+          if (error) throw Error(error.message);
+        }
+        await readback.mapAsync(GPUMapMode.READ);
+        const pixels = new Uint16Array(readback.getMappedRange());
+        for (let y = 0; y < crop.height; y++) for (let x = 0; x < crop.width * 4; x++) {
+          const i = y * rowBytes / 2 + x;
+          if (pixels[i] !== pixels[bytes / 2 + i]) return false;
+        }
+        return true;
+      } finally {
+        readback.destroy();
+        packed.destroy();
+        result.texture.destroy();
+        direct.texture.destroy();
+        uniforms.forEach(buffer => buffer.destroy());
+      }
+    }
     try {
       const baseline = await capture(undefined, [full]);
+      const packedCropExact = await checkPackedCrop(baseline.fields);
       const wide = await capture(wideTile, [full]);
       const streamed = await capture(wideTile, strips);
       const reference = await capture(wideTile, strips, separate);
@@ -251,7 +301,7 @@ async function checkSplitGrainSeams(page) {
       } finally {
         renderer.fineGrainFits.delete(request.fitKey);
       }
-      return { different, pixels: width * height, tiles: [baseline.tiles, wide.tiles, streamed.tiles], resumedFitExact,
+      return { different, pixels: width * height, tiles: [baseline.tiles, wide.tiles, streamed.tiles], resumedFitExact, packedCropExact,
         coefficients, warmFitHitMs, workgroupStorageLimit: device.limits.maxComputeWorkgroupStorageSize,
         dispatches: {
           large: { fused: streamed.dispatches / streamed.tiles, separate: reference.dispatches / reference.tiles },
@@ -264,6 +314,7 @@ async function checkSplitGrainSeams(page) {
   assert(result.tiles[1] < result.tiles[0] && result.tiles[2] >= result.tiles[1], JSON.stringify(result));
   assert(result.different.every(count => count === 0), "Wide Clean Grain tile or strip is not byte-identical: " + JSON.stringify(result));
   assert(result.resumedFitExact === true, "Resuming wide Fit changed the picture");
+  assert(result.packedCropExact === true, "Clipping a packed color tile changed the blended pixels");
   if (result.workgroupStorageLimit >= 16384) {
     assert(Object.values(result.dispatches).every(({ fused, separate }) => fused < separate),
       "Workgroup fusion did not reduce dispatches");

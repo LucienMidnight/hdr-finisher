@@ -953,13 +953,13 @@ function bindEvents() {
     // to the click and fires `input` at once, and that first reconstruction
     // must already count as part of the drag (else it is a whole-frame one).
     control?.addEventListener("pointerdown", () => {
-      beginDenoiseSliderGesture(key);
+      cancelGradeDenoiseSliderWork();
       state.previewScheduler?.beginInteraction(control.id);
     }, { capture: true });
     control?.addEventListener("input", () => updateLiveDenoiseControl(key, Number(control.value)));
     for (const eventName of ["pointerup", "pointercancel", "change"]) {
       control?.addEventListener(eventName, () => {
-        endDenoiseSliderGesture(key, eventName === "pointercancel");
+        endDenoiseSliderGesture(eventName === "pointercancel");
         state.previewScheduler?.endInteraction();
         const stale = state.denoiseWholeFrameStale;
         if (stale) {
@@ -970,8 +970,8 @@ function bindEvents() {
       });
     }
     control?.addEventListener("lostpointercapture", () => {
-      if (state.previewScheduler?.interacting || state.gpuPreview?.nativeSplotchesGesture) {
-        endDenoiseSliderGesture(key, true);
+      if (state.previewScheduler?.interacting) {
+        endDenoiseSliderGesture(true);
         state.previewScheduler?.endInteraction();
       }
     });

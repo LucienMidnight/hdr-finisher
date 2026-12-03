@@ -1,3 +1,33 @@
+## December 3, 2026 — Clean Grain slider and wheel-to-Fit follow-up (MacBook Neo)
+
+Compared with `97106d44` on the Apple A18 Pro / 8 GiB MacBook Neo at
+1408 × 794 points, 2× DPR, using the centered `DSC05622.ARW` HDR stack
+with Portra 400 Natural, Mist, Halation, HSL, Detail, Local and Histogram
+open. Replay with `tests/performance/grade-realtime-matrix.js --pass2`
+through the GPU lock. Interval and FPS use successive visible pictures,
+not input events. The 132% Splotches median only has one interval in
+each run. A dash means no live pictures, not a fast frame.
+
+| Control | Zoom | Live FPS (median interval) before → after | First changed picture (ms) | Release to exact (ms) |
+| --- | --- | --- | ---: | ---: |
+| Color Splotches | Fit | 6.2 (161.5 ms) → 5.8 (173.1 ms) | 15.8 → 16.1 | 3.2 → 4.3 |
+| Color Splotches | 132% | 6.7 (149.9 ms) → 6.0 (167.0 ms) | 1183.7 → 633.5 | 850.9 → 865.1 |
+| Grain Evenness, Color Splotches active | 132% | — → — | 5268.9 → 5182.4 | 1277.1 → 1689.5 |
+| Grain Evenness, Color Splotches active | 400% | — → — | 2084.2 → 2205.8 | 996.2 → 1129.8 |
+
+The first changed frame at 132% Color Splotches arrived sooner. Sustained
+speed did not improve in this sample. At 132% and 400%, Evenness is
+still too slow with color cleanup on. Steve's 1.0–1.1 and 2.4 FPS live
+observations are separate from this heavier replay with no live pictures.
+
+After the 400% edit, the first cold reduction began 214 ms after the
+last wheel input. The view reached exact Fit and a settled Histogram
+in 3.607 s, with an 18.7 ms worst animation-frame gap and zero blank
+or stale frames. Steve's log had a 3.130 s cold reduction during zoom.
+The change moves cold work out of the wheel burst. It does not make the
+reduction or the held transition instant. The replay peaked at 3.424 GB
+app and 1462.5 MiB GPU allocator, separate measurements on unified memory.
+
 ## December 3, 2026 — Film Finish and Show Selection follow-up (MacBook Neo)
 
 On the Apple A18 Pro / 8 GiB MacBook Neo at 1408 × 794, the focused
