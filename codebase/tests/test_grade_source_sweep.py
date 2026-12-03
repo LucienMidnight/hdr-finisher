@@ -3,6 +3,8 @@ import subprocess
 import sys
 import time
 
+import pytest
+
 from hdr_finisher import delivery_frames
 
 
@@ -12,31 +14,35 @@ def _dead_pid():
     return child.pid
 
 
+def _spill(root, name):
+    folder = root / name
+    folder.mkdir()
+    (folder / "source.rgb").write_bytes(b"x" * 16)
+    return folder
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows never removes by PID")
 def test_sweep_removes_spills_of_exited_backends_and_keeps_live_ones(tmp_path):
-    dead = tmp_path / f"grade-source-{_dead_pid()}-abc"
-    live = tmp_path / f"grade-source-{os.getppid()}-def"
-    mine = tmp_path / f"grade-source-{os.getpid()}-ghi"
-    for folder in (dead, live, mine):
-        folder.mkdir()
-        (folder / "source.rgb").write_bytes(b"x" * 16)
+    dead = _spill(tmp_path, f"grade-source-{_dead_pid()}-abc")
+    live = _spill(tmp_path, f"grade-source-{os.getppid()}-def")
+    mine = _spill(tmp_path, f"grade-source-{os.getpid()}-ghi")
 
     delivery_frames._sweep_stale_grade_sources(str(tmp_path))
 
-    if sys.platform != "win32":
-        assert not dead.exists()
+    assert not dead.exists()
     assert live.exists()
     assert mine.exists()
 
 
-def test_sweep_removes_only_old_legacy_spills(tmp_path):
-    old = tmp_path / "grade-source-a1b2c3"
-    fresh = tmp_path / "grade-source-d4e5f6"
-    old.mkdir()
-    fresh.mkdir()
-    stale = time.time() - delivery_frames._STALE_GRADE_SOURCE_SECONDS - 60
-    os.utime(old, (stale, stale))
+def test_sweep_keeps_spills_whose_owner_cannot_be_verified(tmp_path):
+    legacy = _spill(tmp_path, "grade-source-a1b2c3")
+    stale = time.time() - 30 * 24 * 3600
+    os.utime(legacy, (stale, stale))
+    huge = _spill(tmp_path, "grade-source-99999999999999999999999-x")
+    zero = _spill(tmp_path, "grade-source-0-y")
 
     delivery_frames._sweep_stale_grade_sources(str(tmp_path))
 
-    assert not old.exists()
-    assert fresh.exists()
+    assert legacy.exists()  # an old, still-mapped legacy spill may be reopened by path
+    assert huge.exists()
+    assert zero.exists()

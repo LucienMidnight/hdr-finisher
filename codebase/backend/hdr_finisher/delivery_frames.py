@@ -9,7 +9,6 @@ from pathlib import Path
 import math
 import os
 import sys
-import time
 import mmap
 import shutil
 import tempfile
@@ -165,18 +164,18 @@ def _close_grade_source(mapping, directory):
     directory.cleanup()
 
 
-_STALE_GRADE_SOURCE_SECONDS = 12 * 3600
 _grade_sources_swept = False
 
 
 def _grade_source_owner_alive(pid: int) -> bool:
-    if sys.platform == "win32":
-        return True  # Windows cannot remove a mapped file; fall back to age below.
+    """True unless the owner is provably gone. Unknown means alive (keep the spill)."""
+    if sys.platform == "win32" or pid <= 0:
+        return True  # os.kill would terminate on Windows; never guess ownership.
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
-    except PermissionError:
+    except (PermissionError, OverflowError, ValueError, OSError):
         return True
     return True
 
@@ -187,24 +186,24 @@ def _sweep_stale_grade_sources(root: str | None = None) -> None:
     Each spill is a few hundred MB. A killed backend (crash, test teardown,
     forced quit) never runs its weakref finalizer, so leftovers accumulate in
     the system temp folder. Runs once per process before the first spill.
+    Only spills named with an owner PID that is provably no longer running are
+    removed; anything whose owner cannot be verified (legacy names, Windows,
+    permission errors) is kept, because a live process may reopen it by path.
     """
     global _grade_sources_swept
     if root is None:
         if _grade_sources_swept:
             return
         _grade_sources_swept = True
-    now = time.time()
     for path in Path(root or tempfile.gettempdir()).glob("grade-source-*"):
         try:
             owner = path.name.split("-")[2]
-            pid = int(owner) if owner.isdigit() else None
-            if pid == os.getpid():
+            if not owner.isdigit():
                 continue
-            stale_by_age = now - path.stat().st_mtime > _STALE_GRADE_SOURCE_SECONDS
-            if (pid is not None and not _grade_source_owner_alive(pid)) or (
-                    (pid is None or sys.platform == "win32") and stale_by_age):
+            pid = int(owner)
+            if pid != os.getpid() and not _grade_source_owner_alive(pid):
                 shutil.rmtree(path, ignore_errors=True)
-        except (OSError, IndexError):
+        except (OSError, IndexError, ValueError):
             continue
 
 
