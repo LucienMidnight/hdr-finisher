@@ -2,7 +2,7 @@
 <html lang="en" data-theme="modern-dark">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clean Grain · Specks &amp; background mottling</title>
+<title>Clean Grain Artifacts Lab v2</title>
 <style>
 /*TOKENS*/
 * { box-sizing: border-box }
@@ -63,8 +63,9 @@ tr.active { background: var(--raised) }
 <main>
   <header>
     <p class="kicker">Private research review · 03 Dec 2026</p>
-    <h1>What Clean Grain leaves behind</h1>
-    <p class="sub">Three different marks call for three different controls. Compare the same RAW crop on both sides, then check what the stronger settings do to stars, lettering and fine grain. The app has not changed.</p>
+    <h1>Clean Grain Artifacts Lab v2</h1>
+    <p id="status" class="context" hidden></p>
+    <p class="sub">Compare the same native pixels after Clean Grain. Try 50% first, then 100%. Use the lift or difference map to locate subtle changes, then switch back to Graded to judge what you would see in the picture.</p>
   </header>
   <nav role="tablist" aria-label="Review sections" id="tabs"></nav>
   <section id="review" role="tabpanel">
@@ -72,8 +73,14 @@ tr.active { background: var(--raised) }
     <p class="context" id="insight"></p>
     <div class="bar">
       <label class="scene">Photo crop <select id="scene"></select></label>
-      <label class="setting">Try a control or candidate <select id="mode"></select></label>
-      <label class="slider" id="slider"><div><span id="slidername">Strength</span><output id="value" for="strength"></output></div>
+      <label class="setting">Display <select id="display">
+        <option value="graded">Graded · 8-bit SDR presentation of HDR grade</option>
+        <option value="diagnostic">Ungraded lifted diagnostic</option>
+      </select></label>
+      <label class="setting" id="setting">Control <select id="control"></select></label>
+    </div>
+    <div class="sliders">
+      <label class="slider"><div><span id="slidername">Strength</span><output id="value" for="strength"></output></div>
         <input id="strength" type="range" min="0" max="100" step="50" value="100" aria-labelledby="slidername">
         <span class="ticks" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></span>
       </label>
@@ -85,27 +92,27 @@ tr.active { background: var(--raised) }
     <div class="tools">
       <button id="two" type="button" aria-pressed="true">2×</button><button id="four" type="button" aria-pressed="false">4×</button>
       <button id="blink" type="button" aria-pressed="false">Show Current on right</button>
-      <span class="hint">Scroll either crop to pan both together.</span>
+      <button id="diff" type="button" aria-pressed="false">Amplified Difference Map · 12×</button>
+      <span class="hint">Pan either crop to move both. A black map means no difference.</span>
     </div>
     <div class="pair" id="pair">
-      <figure><figcaption>Current (Phase 4)</figcaption><div class="photo" tabindex="0" aria-label="Pan current crop"><img id="left" alt=""></div></figure>
+      <figure><figcaption>Current · 0%</figcaption><div class="photo" tabindex="0" aria-label="Pan current crop"><img id="left" alt=""></div></figure>
       <figure><figcaption id="candidate"></figcaption><div class="photo" tabindex="0" aria-label="Pan comparison crop"><img id="right" alt=""></div></figure>
     </div>
-    <p id="metadata" class="hint"></p>
+    <p id="metadata" class="hint" aria-live="polite"></p>
     <div class="readings">
       <h3>Same-pixel measurements</h3>
-      <p class="hint" id="metric-help"></p>
+      <p class="hint">Code-level differences are from the actual decoded PNGs, before the 12× map. Linear measurements compare the candidate immediately after native Clean Grain, before the grade.</p>
       <div class="table-box"><table id="metrics"></table></div>
     </div>
   </section>
   <details id="methods">
-    <summary>How to read the numbers and reproduce the comparisons</summary>
-    <p class="context">Current calls the shipped Phase 4 CPU wavelet and spot stages with the production tile sizes and a whole-photo noise/grain fit. The four edited RAWs use saved HDR Denoise and RAW development, including the noise floor before lens correction when available. The review uses saved Exposure plus a fixed per-crop display lift, without downstream sharpening, clarity, grading, local edits or HDR display tone. Old mark coordinates are kept on lens-off references.</p>
-    <p class="context">Tail values use the same top 0.5% of Phase 4 residual pixels in every lane. These are screening measurements, not confirmed sensor defects. Mottling uses a difference-of-Gaussians chroma band. Grain uses the full fine-band Y RMS in the flat crops. Star measurements use each marked feature’s peak and 3×3 core. Detail compares the strongest baseline color and brightness structures, where 100% means unchanged strength and direction.</p>
-    <div class="table-box"><table id="marks"></table></div>
-    <p id="seams" class="context"></p>
+    <summary>What was rendered and how to read it</summary>
+    <p class="context">The four edited RAWs were opened from curated files with their saved HDR sidecar settings, including each saved enable flag and reference white. Other curated RAWs are explicitly labeled research controls. Each Graded image is cropped only after the full native scene completes the production CPU pipeline, with whole-frame Film Look, geometry, masks and highlight fitting. This is the deterministic 8-bit SDR presentation of the HDR lane, not HDR display or the authored SDR grade.</p>
+    <p class="context">The lift shows native Clean Grain plus candidate, without any grade or Film Look, using the same exposure lift for both sides. Within each crop, the highest 0.5% of baseline fine chroma, light and dark residual pixels are fixed screening cohorts. They may include real structure and are not the 16 Variant A marks. Ratios describe retained linear signal, not the percent of confirmed defects removed. Stars and lighthouse use named fixed sites and a 3×3 core.</p>
+    <p id="invariants" class="context"></p>
   </details>
-  <noscript>Enable JavaScript to compare the embedded crops. No network connection is needed.</noscript>
+  <noscript>Enable JavaScript to compare these embedded PNGs. No network connection is needed.</noscript>
 </main>
 <script id="review-data" type="application/json">/*DATA*/</script>
 <script>
@@ -113,166 +120,165 @@ tr.active { background: var(--raised) }
 const data = JSON.parse(document.querySelector("#review-data").textContent);
 const $ = id => document.getElementById(id);
 const specs = {
-  color: ["Color Specks", "Look for isolated red, green or blue marks in shadows and flat surfaces. The native 3×3 / 5×5 candidate looks for a mark that does not continue into an edge."],
-  mottle: ["Background Mottling", "Look at the color clouds across a smooth surface, not individual pixels. The candidate uses local texture and color edges to protect subjects instead of switching off on bright surfaces."],
-  mono: ["Mono Specks (Dark & Light)", "Move Light Specks and Dark Specks separately. Each has renders at 0%, 50% and 100%. Choose Mono Specks to move them together. Light protection deliberately leaves some pinpricks in quiet dark areas where they could be stars."],
-  sweep: ["Slider Sweeps & Combined", "Try 0%, 50% and 100% for each proposed control on the same crop. All three changes them together. At 0% the crop is identical to Current."],
-  detail: ["Detail Safety & Metrics", "Start with stars and Red T*. Check that the point and lettering stay intact, and that foliage or skin still looks like itself. The unprotected comparison is a stress test, not a recommended setting."]
+  color: ["Color Specks", "Look for isolated red, green or blue flecks. The outer neighborhood tells compact marks apart from longer colored edges.", ["color"]],
+  mottle: ["Background Mottling", "Look for broad color clouds on smooth surfaces. The two coarse grids protect coherent edges and leave scene brightness unchanged.", ["mottle"]],
+  mono: ["Mono Specks (Dark & Light)", "Move each slider on its own to separate pale points from dark pits. A single bright noise pixel can be indistinguishable from a faint star.", ["mono"]],
+  sweep: ["Combined Sweep", "Use the same backdrop at 0%, 50% and 100% with the three candidates applied in order.", ["combined"]],
+  detail: ["Detail Safety & Metrics", "Check Red T* for color edge loss and skin or foliage for plastic-looking texture. 100% Light Specks can change stars or glints. Leave it off for astrophotography or specular work unless you have checked every important point.", ["combined", "detailMono"]],
 };
-const options = {
-  color: ["Color Specks", ["ref","c50","c100"]],
-  mottle: ["Background Mottling", ["ref","b50","b100"]],
-  mono: ["Mono Specks", ["ref","m50","m100"]],
-  split: ["Independent Light / Dark Specks", {0:{0:"ref",50:"d50",100:"d100"},50:{0:"l50",50:"m50",100:"l50d100"},100:{0:"l100",50:"l100d50",100:"m100"}}],
-  light: ["Light Specks", ["ref","l50","l100"]],
-  dark: ["Dark Specks", ["ref","d50","d100"]],
-  all: ["All three", ["ref","all50","all100"]],
-  rank: ["3×3 rank only · 100%", ["rank"]],
-  fullColor: ["Color Specks · 100%", ["c100"]],
-  fullMono: ["Mono Specks · 100%", ["m100"]],
-  b4: ["Denser 1/4 grid · 100%", ["b4"]],
-  pre: ["Before wavelet · 100%", ["pre"]],
-  stress: ["Without point-light protection · stress test", ["stress"]]
+const names = {color:"Color Specks", mottle:"Background Mottling", mono:"Independent Light and Dark Specks",
+               combined:"All controls", detailMono:"Light and Dark Specks together"};
+const options = { ...data.combos, detailMono:["ref","l50d50","l100d100"] };
+let group = "color", zoom = 2, showingRef = false, amplified = false, ticket = 0;
+const tables = {
+  color_tail:"Fine chroma tail", light_tail:"Light tail", dark_tail:"Dark tail", low_chroma:"Broad chroma RMS",
+  flat_y_rms:"Fine brightness RMS", detail_color:"Detail chroma", detail_color_edge:"Color edges",
+  detail_y_edge:"Brightness edges", point_peak:"Point peak", point_core:"Point 3×3 core",
 };
-const modes = {color:["color","rank"],mottle:["mottle","b4"],mono:["split","mono","pre"],
-               sweep:["all","color","mottle","mono","light","dark"],detail:["all","fullColor","rank","fullMono","pre","stress"]};
-const initialPhoto = {mottle:"Sony side portrait · gray backdrop", mono:"Sony side portrait · backdrop light and dark peaks",
-                      sweep:"Sony backdrop · all three controls", detail:"Night sky · isolated star A"};
-const state = {group:"color",row:0,zoom:2,blink:false,strength:100,light:100,dark:100};
-const tabs = Object.keys(specs).filter(group => data.rows.some(r => r.group === group));
-const columns = {
-  color: [["color_tail","Color specks"],["flat_y_rms","Fine Y RMS"]],
-  mottle:[["low_chroma","Broad chroma RMS"],["flat_y_rms","Fine Y RMS"]],
-  mono:[["light_tail","Light specks"],["dark_tail","Dark specks"],["flat_y_rms","Fine Y RMS"]],
-  sweep:[["color_tail","Color specks"],["low_chroma","Broad chroma RMS"],["light_tail","Light specks"],
-         ["dark_tail","Dark specks"],["flat_y_rms","Fine Y RMS"]],
-  detail:[["detail_color","Detail color"],["detail_color_edge","Color edge"],["detail_y_edge","Brightness edge"],
-          ["point_peak","Point peak"],["point_core","Point core"]]
-};
-function node(tag, text) {
-  const n = document.createElement(tag);
-  if (text !== undefined) n.textContent = text;
-  return n;
+const fmt = (n, decimals=1) => n == null ? "—" : Number(n).toFixed(decimals);
+const percent = n => n == null ? "—" : fmt(n * 100) + "%";
+function row(...cells) {
+  return "<tr><th scope='row'>" + cells[0] + "</th>" + cells.slice(1).map(x => "<td>" + x + "</td>").join("") + "</tr>";
 }
-function fill(select, rows) {
-  select.replaceChildren(...rows.map(([key, label]) => {const o = node("option", label); o.value = key; return o;}));
+function renderMetrics(crop, state, display) {
+  const s = crop.scores[state], p = s[display], l = s.linear;
+  const entries = [["Max / p99", fmt(p.max,0) + " / " + fmt(p.p99,2)], ["Pixels ≥4 / ≥8", fmt(p.ge4,3) + "% / " + fmt(p.ge8,3) + "%"]];
+  for (const name of ["color", "light", "dark"]) {
+    const values = p.sites[name];
+    if (values) entries.push([name[0].toUpperCase()+name.slice(1)+" sites ("+crop.sites[name]+") · median / p90 / p97", fmt(values[0],2)+" / "+fmt(values[1],2)+" / "+fmt(values[4],2)]);
+  }
+  for (const [id, title] of Object.entries(tables)) if (id in l) entries.push([title + " retained", percent(l[id])]);
+  entries.push(["Maximum scene Y change / new negative channels", l.y_max.toExponential(3) + " / " + l.new_negatives]);
+  $("metrics").innerHTML = "<thead><tr><th scope='col'>Measurement</th><th scope='col'>Compared with Current</th></tr></thead><tbody>" +
+    entries.map(e => row(...e)).join("") + "</tbody>";
 }
-function table(id, head, rows, active = -1) {
-  const top = node("thead"), tr = node("tr"), body = node("tbody");
-  head.forEach(label => {const th = node("th", label); th.scope = "col"; tr.append(th);}); top.append(tr);
-  rows.forEach((row, index) => {
-    const line = node("tr"); if (active === index) line.className = "active";
-    row.forEach((v,i) => {
-      const cell = node(i ? "td" : "th", v); if (!i) cell.scope = "row";
-      line.append(cell);
-    });
-    body.append(line);
-  });
-  $(id).replaceChildren(top,body);
+function renderDiff(a, b, gain) {
+  const canvas = document.createElement("canvas");
+  const w = canvas.width = a.naturalWidth, h = canvas.height = a.naturalHeight;
+  const ctx = canvas.getContext("2d", {willReadFrequently:true});
+  ctx.drawImage(a, 0, 0);
+  const left = ctx.getImageData(0,0,w,h);
+  ctx.drawImage(b, 0, 0);
+  const delta = ctx.getImageData(0,0,w,h);
+  for (let i=0; i<delta.data.length; i+=4) {
+    for (let c=0; c<3; c++) delta.data[i+c] = Math.min(255, Math.abs(left.data[i+c]-delta.data[i+c])*gain);
+  }
+  ctx.putImageData(delta, 0, 0);
+  return canvas.toDataURL("image/png");
 }
-const pct = x => x == null ? "—" : (100*x).toFixed(1) + "%";
-function list() {return data.rows.filter(r => r.group === state.group);}
-function chooseGroup(group) {
-  if (!tabs.includes(group)) return;
-  state.group = group;
-  [...$("tabs").children].forEach(x => {
-    const yes = x.id === "tab-" + group;
-    x.setAttribute("aria-selected", yes); x.tabIndex = yes ? 0 : -1;
-  });
-  $("review").setAttribute("aria-labelledby", "tab-" + group);
-  [$("topic").textContent,$("insight").textContent] = specs[group];
-  const rows = list();
-  fill($("scene"),rows.map((r,i) => [i,r.title]));
-  const opening = rows.findIndex(r => r.title === initialPhoto[group]);
-  $("scene").value = opening < 0 ? 0 : opening;
-  chooseScene();
+async function update() {
+  const render = ++ticket;
+  const crop = data.rows[Number($("scene").value)], mode = $("display").value, control = $("control").value;
+  const a = Number($("strength").value), b = Number($("darkstrength").value);
+  $("darkslider").hidden = control !== "mono";
+  $("slidername").textContent = control === "mono" ? "Light Specks strength" : names[control] + " strength";
+  $("value").textContent = a+"%";
+  $("darkvalue").textContent = b+"%";
+  const active = control === "mono" ? options[control][a / 50 * 3 + b / 50] : options[control][a / 50];
+  const state = showingRef ? "ref" : active;
+  const left = $("left"), right = $("right");
+  const baseSrc = data.assets[crop.images[mode].ref], renderSrc = data.assets[crop.images[mode][state]];
+  $("two").setAttribute("aria-pressed", zoom === 2);
+  $("four").setAttribute("aria-pressed", zoom === 4);
+  $("blink").setAttribute("aria-pressed", showingRef);
+  $("blink").textContent = showingRef ? "Show candidate on right" : "Show Current on right";
+  $("diff").setAttribute("aria-pressed", amplified);
+  $("candidate").textContent = amplified ? "12× absolute difference · diagnostic only" : state === "ref" ? "Current · 0%" :
+    control === "mono" ? "Light "+a+"% · Dark "+b+"%" : names[control]+" · "+a+"%";
+  left.alt = crop.title + " at 0%";
+  right.alt = crop.title + (amplified ? " amplified difference map" : " comparison");
+  const [x,y,r,bottom] = crop.rect;
+  $("pair").style.setProperty("--image-width", (r-x)*zoom + "px");
+  $("pair").style.setProperty("--image-height", (bottom-y)*zoom + "px");
+  const source = data.photos[crop.photo];
+  $("metadata").textContent = crop.photo + " · " + (r-x) + " × " + (bottom-y) + " native pixels · " +
+    (mode === "diagnostic" ? "Ungraded diagnostic, +" + crop.lift.toFixed(2) + " EV" :
+      (source.saved ? "Saved HDR grade" : "Neutral HDR research grade, no saved sidecar") + " · " +
+      source.reference_white + " nit working reference white · displayed as 8-bit SDR") +
+    (crop.target && !data.visibility[crop.target][mode] ? " · Visibility target on lifted diagnostic only" :
+      !crop.target && crop.group !== "detail" ? " · Comparison screen, not a visibility target" : "") +
+    (amplified ? " · Amplified map only, not the edited image" : "");
+  renderMetrics(crop, state, mode);
+  $("pair").removeAttribute("data-ready");
+  left.src = baseSrc;
+  if (!amplified) right.src = renderSrc;
+  else {
+    const candidate = new Image();
+    candidate.src = renderSrc;
+    await Promise.all([left.decode().catch(() => null), candidate.decode()]);
+    if (render !== ticket) return;
+    right.src = renderDiff(left, candidate, data.diff_gain);
+  }
+  await Promise.all([left.decode().catch(() => null), right.decode().catch(() => null)]);
+  if (render === ticket) {
+    if (!left.naturalWidth || !right.naturalWidth) throw Error("Broken comparison crop");
+    Object.assign($("pair").dataset, {ready:"true", mode, state, amplified:String(amplified)});
+  }
 }
-function chooseScene() {
-  state.row = Number($("scene").value);
-  const r = list()[state.row], previous = $("mode").value;
-  const available = modes[state.group].filter(k => {
-    const keys = options[k][1];
-    return (k === "split" ? Object.values(keys).flatMap(Object.values) : keys).every(v => r.images[v]);
-  });
-  fill($("mode"), available.map(k => [k,options[k][0]]));
-  if (available.includes(previous)) $("mode").value = previous;
-  state.blink = false;
-  draw(true);
+function select(items, selected, label) {
+  selected.replaceChildren(...items.map(([value, text]) => new Option(text, value)));
+  selected.setAttribute("aria-label", label);
 }
-function draw(recenter = false) {
-  const r = list()[state.row];
-  const selection = $("mode").value;
-  const [label, keys] = options[selection];
-  const split = selection === "split";
-  const raw = split ? state.light : state.strength;
-  const dark = state.dark;
-  const key = split ? keys[raw][dark] : keys.length === 1 ? keys[0] : keys[raw/50];
-  $("slider").hidden = keys.length === 1;
-  $("darkslider").hidden = !split;
-  $("slidername").textContent = (split ? "Light Specks" : label) + " strength";
-  $("strength").value = raw;
-  $("value").textContent = raw + "%";
-  $("strength").setAttribute("aria-valuetext", raw + "%");
-  $("darkvalue").textContent = dark + "%";
-  $("darkstrength").value = dark;
-  $("darkstrength").setAttribute("aria-valuetext", dark + "%");
-  $("left").src = data.assets[r.images.ref];
-  $("right").src = data.assets[r.images[state.blink ? "ref" : key]];
-  $("left").alt = r.title + ", Current";
-  $("right").alt = r.title + ", " + (state.blink ? "Current" : data.variants[key]);
-  $("candidate").textContent = state.blink ? "Current on right (A/B)" : (key === "ref" ? "0% · Current unchanged" : data.variants[key]);
-  $("blink").textContent = state.blink ? "Show candidate on right" : "Show Current on right";
-  $("blink").setAttribute("aria-pressed", state.blink);
-  $("two").setAttribute("aria-pressed", state.zoom === 2);
-  $("four").setAttribute("aria-pressed", state.zoom === 4);
-  $("pair").style.setProperty("--image-width",r.shape[1]*state.zoom+"px");
-  $("pair").style.setProperty("--image-height",r.shape[0]*state.zoom+"px");
-  $("metadata").textContent = r.photo + " · " + r.shape[1] + "×" + r.shape[0] + " native px · saved exposure " +
-    (r.exposure || 0) + " EV · review lift +" + r.lift + " EV · median scene Y " + r.median_y.toPrecision(3);
-  $("metric-help").textContent = state.group === "detail" ?
-    "100% matches Current. Screen for 98% or more at point lights and 95% or more on detail." :
-    "100% matches Current. Lower residuals indicate less of the artifact. Fine Y RMS should stay within 85–115% to retain natural grain.";
-  const cols = columns[state.group];
-  const lanes = Object.keys(r.scores);
-  table("metrics", ["Candidate",...cols.map(x=>x[1])], lanes.map(v => [data.variants[v],...cols.map(([k])=>pct(r.scores[v][k]))]),
-        lanes.indexOf(state.blink ? "ref" : key));
-  if (recenter) requestAnimationFrame(() => photos.forEach(p => {
-    p.scrollLeft = (p.scrollWidth-p.clientWidth)/2; p.scrollTop = (p.scrollHeight-p.clientHeight)/2;
-  }));
+function refreshControls() {
+  const crop = data.rows[Number($("scene").value)];
+  const choices = specs[group][2].filter(c => c !== "detailMono" || crop.point);
+  select(choices.map(c => [c,names[c]]), $("control"), "Control");
+  $("setting").hidden = choices.length === 1;
 }
-tabs.forEach((group,index) => {
-  const b = node("button", specs[group][0]);
-  b.id = "tab-" + group; b.type = "button"; b.setAttribute("role","tab"); b.setAttribute("aria-controls","review");
-  b.onclick = () => chooseGroup(group);
-  b.onkeydown = e => {
-    const steps = {ArrowLeft:-1,ArrowRight:1};
-    if (!(e.key in steps || e.key === "Home" || e.key === "End")) return;
-    e.preventDefault();
-    const target = e.key === "Home" ? 0 : e.key === "End" ? tabs.length-1 : (index+steps[e.key]+tabs.length)%tabs.length;
-    chooseGroup(tabs[target]); $("tab-"+tabs[target]).focus();
+function openTab(id) {
+  group = id;
+  const [label, description] = specs[id];
+  $("topic").textContent = label;
+  $("insight").textContent = description;
+  $("review").setAttribute("aria-labelledby", "tab-" + id);
+  for (const tab of $("tabs").children) {
+    const active = tab.id === "tab-" + id;
+    tab.setAttribute("aria-selected", active);
+    tab.tabIndex = active ? 0 : -1;
+  }
+  select(data.rows.flatMap((r,i) => r.group === id ? [[i,r.title]] : []), $("scene"), "Photo crop");
+  refreshControls();
+  showingRef = false;
+  for (const panel of document.querySelectorAll(".photo")) panel.scrollTo(0,0);
+  update();
+}
+const shownTabs = Object.keys(specs).filter(id => data.rows.some(r => r.group === id));
+for (const id of shownTabs) {
+  const tab = document.createElement("button");
+  tab.id = "tab-" + id;
+  tab.type = "button";
+  tab.setAttribute("role", "tab");
+  tab.setAttribute("aria-controls", "review");
+  tab.textContent = specs[id][0];
+  tab.onclick = () => openTab(id);
+  tab.onkeydown = event => {
+    const i = shownTabs.indexOf(id);
+    const next = ({ArrowLeft:shownTabs[(i+shownTabs.length-1)%shownTabs.length],
+      ArrowRight:shownTabs[(i+1)%shownTabs.length], Home:shownTabs[0], End:shownTabs.at(-1)})[event.key];
+    if (next) { event.preventDefault(); openTab(next); $("tab-"+next).focus(); }
   };
-  $("tabs").append(b);
-});
-const photos = [...document.querySelectorAll(".photo")];
-photos.forEach((p,i) => p.addEventListener("scroll", () => {
-  const q = photos[1-i];
-  if (Math.abs(q.scrollLeft-p.scrollLeft)>1) q.scrollLeft=p.scrollLeft;
-  if (Math.abs(q.scrollTop-p.scrollTop)>1) q.scrollTop=p.scrollTop;
-}));
-$("scene").onchange = chooseScene;
-$("mode").onchange = () => {state.blink = false; draw();};
-$("strength").oninput = e => {state[$("mode").value === "split" ? "light" : "strength"] = Number(e.target.value); state.blink = false; draw();};
-$("darkstrength").oninput = e => {state.dark = Number(e.target.value); state.blink = false; draw();};
-$("two").onclick = () => {state.zoom=2; draw(true);};
-$("four").onclick = () => {state.zoom=4; draw(true);};
-$("blink").onclick = () => {state.blink=!state.blink; draw();};
-const markRows = Object.entries(data.marks).flatMap(([photo,item]) =>
-  Object.entries(item.scores).map(([key,v]) => [photo+" · "+data.variants[key],item.marks,item.strong_current_marks,
-    pct(v.median_residual_ratio),v.below_current_noise_cut]));
-if (markRows.length) table("marks",["Fixed Steve-marked sites","All marks","Strong in Current","Median color excursion","Under original threshold"],markRows);
-const seams = Object.values(data.seams).flatMap(Object.values);
-$("seams").textContent = seams.length ? "Largest padded tile-join difference across all real-image checks: " +
-  Math.max(...seams.map(s=>s.max)).toExponential(2) + " scene-linear RGB. These are CPU checks, not a GPU benchmark." : "";
-if (tabs.length) chooseGroup(tabs[0]);
+  $("tabs").append(tab);
+}
+for (const id of ["strength","darkstrength"]) $(id).oninput = update;
+for (const id of ["control","display"]) $(id).onchange = update;
+$("scene").onchange = () => { refreshControls(); update(); };
+$("two").onclick = () => { zoom = 2; update(); };
+$("four").onclick = () => { zoom = 4; update(); };
+$("blink").onclick = () => { showingRef = !showingRef; update(); };
+$("diff").onclick = () => { amplified = !amplified; update(); };
+const panes = [...document.querySelectorAll(".photo")];
+for (const [i, pane] of panes.entries()) pane.onscroll = () => {
+  const other = panes[1-i];
+  if (other.scrollLeft !== pane.scrollLeft || other.scrollTop !== pane.scrollTop)
+    other.scrollTo(pane.scrollLeft,pane.scrollTop);
+};
+const seamMax = Math.max(...Object.values(data.seams).flatMap(s => Object.values(s).flat()));
+const parity = Object.values(data.photos).every(p => p.zero_parity.linear_max === 0 && p.zero_parity.srgb_max === 0);
+$("invariants").textContent = (parity ? "Zero strength exactly matches the unmodified production CPU grade, including the SDR display transform. " : "") +
+  "Worst overlap difference: "+seamMax.toExponential(3)+" in scene-linear RGB. No newly negative channels.";
+if (data.failures.length) {
+  $("status").hidden = false;
+  $("status").textContent = "Research draft · " + data.failures.length + " visibility or safety checks did not pass.";
+}
+openTab(shownTabs[0]);
 </script>
-</html>

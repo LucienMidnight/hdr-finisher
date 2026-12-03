@@ -1,9 +1,4 @@
-"""Offline residual cleanup after Phase 4 Clean Grain. No app imports this module.
-
-Windows start on the native 4-pixel lattice. For scale 8 the extra phase is
-derived from the global origin, not the current tile. Crop margins are in
-native pixels, and all guide/threshold calculations have finite support.
-"""
+"""Finite-support native Clean Grain candidates. Nothing in the app imports this."""
 from dataclasses import dataclass
 
 import cv2
@@ -14,9 +9,9 @@ from hdr_finisher import denoise_clean_split as split
 LUMA, CHROMA = split.LUMA, split.CHROMA
 box, ramp = split.box, split.ramp
 DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))
-SPECK_HALO = 24
-MOTTLE_HALO = 104
-HALO = MOTTLE_HALO + 2 * SPECK_HALO  # sequential color -> mottle -> mono
+SPECK_HALO = 36
+MOTTLE_HALO = 136
+HALO = MOTTLE_HALO + 2 * SPECK_HALO
 
 
 @dataclass(frozen=True)
@@ -25,9 +20,7 @@ class Settings:
     mottle: float = 0
     light: float = 0
     dark: float = 0
-    color_method: str = "multi"  # or "rank", a 3×3 median-only comparator
-    mottle_scale: int = 8        # or 4, same native passband but denser grid
-    protect_light: bool = True   # False is a destructive stress comparator
+    mottle_scale: int = 0  # 0 = balanced 1/4 and 1/8. Expose grids only to the tests.
 
 
 def length(c):
@@ -65,44 +58,41 @@ def zero_y(rgb, delta):
     return split._bounded(rgb, colour, rgb >= 0)
 
 
-def color_specks(rgb, amount, method="multi"):
-    if not amount:
-        return rgb
+def mix(reference, endpoint, amount):
+    # Exact bypass. Interpolation of bounded endpoints cannot introduce a
+    # negative from a nonnegative channel and makes the slider predictable.
+    if amount == 0:
+        return reference
+    if amount == 1:
+        return endpoint
+    return reference + (endpoint - reference) * np.float32(amount)
+
+
+def color_endpoint(rgb):
     y, light, gy, c = coordinates(rgb)
-    small = median(c, 3)
-    core = length(c - small)
-    sigma = np.maximum(1.45 * box(core, 8), .0025)
-    target = small
-    strength = ramp(core / sigma, 2.6, 5.2)
-    if method == "multi":
-        wide = median(c, 5)
-        residual = c - wide
-        peak = length(residual)
-        # Estimate one-sided agreement in the center's color direction. A
-        # connected 2×2 gets a second chance if it does not reach radius two.
-        unit = residual / np.maximum(peak, 1e-7)[..., None]
-        bridge = np.zeros_like(peak)
-        disagreement = np.zeros_like(peak)
-        for a, b in pairs(c, 2):
-            side_a = np.sum((a - wide) * unit, axis=-1)
-            side_b = np.sum((b - wide) * unit, axis=-1)
-            bridge = np.maximum(bridge, np.maximum(side_a, side_b))
-            disagreement = np.maximum(disagreement, length(a - b))
-        for a, b in pairs(c, 1):
-            side_a = np.sum((a - wide) * unit, axis=-1)
-            side_b = np.sum((b - wide) * unit, axis=-1)
-            bridge = np.maximum(bridge, np.minimum(side_a, side_b))
-        strength = ramp(peak / sigma, 2.25, 4.7)
-        strength *= 1 - ramp(bridge / np.maximum(peak, 1e-7), .32, .78)
-        strength *= 1 - ramp(disagreement, .065 + 4 * sigma, .16 + 7 * sigma)
-        # Preserve colour attached to a real brightness edge or point light.
-        luma_edge = np.maximum.reduce([np.abs(a-b) for a, b in pairs(y, 2)])
-        luma_core = np.abs(y - median(y, 5))
-        strength *= 1 - ramp(np.maximum(luma_edge, luma_core) / (gy + .035 * light), 2.5, 6)
-        target = wide
-    elif method != "rank":
-        raise ValueError(method)
-    return zero_y(rgb, (target - c) * (np.float32(amount * .9) * strength * light)[..., None])
+    target = median(c, 5)  # a compact 3×3 occupies only nine of 25 taps
+    residual = c - target
+    peak = length(residual)
+    sigma = np.maximum(1.2533 * box(length(c - median(c, 3)), 8), .001)
+    clean_midtone = ramp(light, .048, .085)
+    strength = ramp(peak / sigma, 1.6, 3.6) * ramp(
+        peak, .008 + .045 * clean_midtone, .026 + .11 * clean_midtone)
+    unit = residual / np.maximum(peak, 1e-8)[..., None]
+    continuation = np.zeros_like(peak)
+    y_edge = np.zeros_like(peak)
+    for radius in (2, 3, 5):
+        for a, b in pairs(c, radius):
+            pa = np.sum((a - target) * unit, axis=-1)
+            pb = np.sum((b - target) * unit, axis=-1)
+            along = np.minimum(pa, pb) if radius < 5 else np.maximum(pa, pb)
+            continuation = np.maximum(continuation, along)
+    for a, b in pairs(y, 3):
+        y_edge = np.maximum(y_edge, np.abs(a - b))
+    # Three cells catches a line through the core, but a one-sided
+    # neighbor counts only at the far end of the ring.
+    strength *= 1 - ramp(continuation / np.maximum(peak, 1e-8), .38, .84)
+    strength *= 1 - ramp(y_edge / (gy + .03 * light), 2.5, 6.0)
+    return zero_y(rgb, -residual * (np.float32(.96) * strength * light)[..., None])
 
 
 def grid(field, scale, origin):
@@ -111,106 +101,148 @@ def grid(field, scale, origin):
     return split.pool(np.pad(field, pad, mode="edge"), scale)
 
 
-def guided_b3(field, step, guide_y, guide_c, light, gy, gc):
-    """Separable five-tap range-weighted B3, guided by the same pooled input."""
-    dy_scale = .045 * light + 2 * gy + 1e-7
-    dc_scale = .055 + .20 * gc
+def boundary_guides(y, c, light, grain, chroma_noise, scale):
+    """Adjacent-cell barriers. Tangent averaging rewards long color edges."""
+    barriers = []
     for axis in (0, 1):
+        dy, dx = (1, 0) if axis == 0 else (0, 1)
+        colour_step = c - shift(c, dy, dx)
+        # Average signed steps perpendicular to their derivative direction.
+        # Irregular specks cancel while chromatic edges continue along the line.
+        k = (max(3, 24 // scale | 1), 1) if axis == 0 else (1, max(3, 24 // scale | 1))
+        coherent = length(cv2.blur(colour_step, k, borderType=cv2.BORDER_REPLICATE))
+        luma_step = np.abs(cv2.blur(y - shift(y, dy, dx), k, borderType=cv2.BORDER_REPLICATE))
+        luma_step /= light * .06 + grain + 1e-7
+        fraction = np.float32(scale / 8)
+        barriers.append(np.maximum(ramp(luma_step, 1.0 * fraction, 2.8 * fraction),
+                                   ramp(coherent, (.038 + .20 * chroma_noise) * fraction, (.105 + .60 * chroma_noise) * fraction)))
+    return barriers
+
+
+def guided_b3(field, step, barriers):
+    """Five-tap B3 with weights stopped by intervening adjacent-cell edges."""
+    for axis, barrier in enumerate(barriers):
+        dy, dx = (1, 0) if axis == 0 else (0, 1)
         value = field * np.float32(6)
         total = np.full(field.shape[:2], 6, np.float32)
-        for i, base in ((-2, 1), (-1, 4), (1, 4), (2, 1)):
-            dy, dx = (i * step, 0) if axis == 0 else (0, i * step)
-            yd = (guide_y - shift(guide_y, dy, dx)) / dy_scale
-            cd = length(guide_c - shift(guide_c, dy, dx)) / dc_scale
-            w = np.float32(base) / (1 + (yd * yd + cd * cd)**2)
-            value += w[..., None] * shift(field, dy, dx)
-            total += w
+        for sign in (-1, 1):
+            blocked = np.zeros_like(barrier)
+            for i in range(1, 2 * step + 1):
+                edge = i - 1 if sign == 1 else -i
+                blocked = np.maximum(blocked, shift(barrier, edge * dy, edge * dx))
+                if i % step == 0:
+                    weight = np.float32(4 if i == step else 1) * (1 - blocked)
+                    value += weight[..., None] * shift(field, i * sign * dy, i * sign * dx)
+                    total += weight
         field = value / total[..., None]
     return field
 
 
-def background_mottle(rgb, amount, scale=8, origin=(0, 0)):
-    if not amount:
-        return rgb
-    if scale not in (4, 8):
-        raise ValueError(scale)
-    y, light, gy, c = coordinates(rgb)
-    fine_color = length(c - box(c, 2))
-    guides = grid(np.dstack((y, c, gy, light, fine_color)), scale, origin)
-    sy, sc, sg, sl = guides[..., 0], guides[..., 1:3], guides[..., 3], guides[..., 4]
-    # The same nominal native spacing at 1/4 and 1/8. Keep the residual
-    # below the 16 px reference and above the 128–160 px drift unmodified.
-    noise = box(guides[..., 5], 1)
-    fine = guided_b3(sc, 8 // scale, sy, sc, sl, sg, noise)
-    wide = guided_b3(fine, 32 // scale, sy, sc, sl, sg, noise)
-    band = fine - wide
-    # Compare slope over the same native distance on both grids. A flat
-    # color cloud should not become an edge just because cells grew.
-    ye = np.maximum.reduce([np.abs(a-b) for a, b in pairs(sy, 1)]) * np.float32(4/scale)
-    ce = np.maximum.reduce([length(a-b) for a, b in pairs(sc, 1)]) * np.float32(4/scale)
-    structure = np.maximum(ramp(ye / np.maximum(.035 * sl + 1.3 * sg, 1e-7), 1.3, 3.4),
-                           ramp(ce, .019 + .32 * noise, .053 + .55 * noise))
-    structure = cv2.dilate(structure, np.ones((3, 3), np.uint8))
-    # Uniform saturation is not an edge. Only trim the cleanup a little on
-    # such surfaces, and strongly veto large, coherent hue changes.
-    gate = (1 - structure) * (1 - .35 * ramp(length(fine), .17, .55))
-    gate *= 1 - ramp(length(band), .05 + .3 * noise, .12 + .55 * noise)
+def coarse_band(y, light, gy, c, scale, origin):
+    fine_noise = box(length(c - box(c, 2)), 4)
+    guides = grid(np.dstack((y, light, gy, fine_noise, c)), scale, origin)
+    sy, sl, sg, noise, sc = guides[..., 0], guides[..., 1], guides[..., 2], guides[..., 3], guides[..., 4:]
+    barriers = boundary_guides(sy, sc, sl, sg, noise, scale)
+    fine = guided_b3(sc, 8 // scale, barriers)
+    broad = guided_b3(fine, 36 // scale if scale == 4 else 4, barriers)
+    # Leave pixel chroma and the very broad color/illumination field alone.
+    # Suppress the correction at a real edge, not at a large band value.
+    edges = cv2.dilate(np.maximum(*barriers), np.ones((5, 5), np.uint8))
+    # A long brightness slope can mark a face or a shaped object even
+    # without a sharp edge. Test it over native 24 px on either side.
+    sy_long = box(sy, 12 // scale)
+    slope = np.maximum.reduce([np.abs(a-b) for a, b in pairs(sy_long, 24 // scale)])
+    shape = ramp(slope / (sl + 3 * sg + 1e-7), .09, .25)
+    band = (fine - broad) * ((1 - edges) * (1 - shape))[..., None]
     offset = tuple(p % scale for p in origin)
     summed = np.zeros_like(c)
     norm = np.zeros_like(y)
     for idx, area in split.neighbours(y.shape, sc, scale, offset):
-        yd = (y - sy[idx]) / (.06 * sl[idx] + 2.5 * sg[idx] + 1e-7)
-        cd = length(c - sc[idx]) / .12
+        yd = (y - sy[idx]) / (.09 * sl[idx] + 2.5 * sg[idx] + 1e-7)
+        cd = length(c - sc[idx]) / .26
         weight = area / ((1 + yd * yd) * (1 + cd * cd))
-        summed += (weight * gate[idx])[..., None] * band[idx]
+        summed += weight[..., None] * band[idx]
         norm += weight
-    delta = summed * (-np.float32(amount * .95) * light / np.maximum(norm, 1e-10))[..., None]
-    return zero_y(rgb, delta)
+    return summed / np.maximum(norm, 1e-10)[..., None]
 
 
-def mono_specks(rgb, light_amount, dark_amount, protect_light=True):
-    if not (light_amount or dark_amount):
-        return rgb
+def mottle_endpoint(rgb, scale=0, origin=(0, 0)):
+    if scale not in (0, 4, 8):
+        raise ValueError(scale)
     y, light, gy, c = coordinates(rgb)
-    # A local signed asinh VST, used as a soft range requirement rather than a
-    # log clamp that would discard negative RAW samples. Local noise is
-    # shared by the center and reference so contrast ordering stays monotone.
+    if scale:
+        band = coarse_band(y, light, gy, c, scale, origin)
+    else:
+        band = np.float32(.30) * coarse_band(y, light, gy, c, 4, origin)
+        band += np.float32(.70) * coarse_band(y, light, gy, c, 8, origin)
+    # Compensate for the two overlapping B3 transition bands. The native
+    # unfiltered grain rides through untouched and the channel guard is exact.
+    # A normalized opponent band on a colored surface is more attenuated by
+    # the guide and the existing scene chroma. Cap the gain on neutral smooth
+    # surfaces to avoid inverting an already small broad color fluctuation.
+    saturation = length(box(c, 8))
+    gain = 1.45 + 1.35 * ramp(saturation, .09, .49) * ramp(light, .0016, .016)
+    gain += .42 * ramp(light, .065, .17) * (1 - ramp(saturation, .12, .35))
+    return zero_y(rgb, band * (-gain * light)[..., None])
+
+
+def mono_endpoint(rgb):
+    y = rgb @ LUMA
     target = median(y, 5)
-    small = median(y, 3)
-    gy = np.maximum(1.46 * box(np.abs(y - small), 8), .000045)
-    contrast = np.arcsinh((y - target) / (gy + .011 * np.maximum(target, 0)))
-    d = np.sign(y - target)
-    peak = np.abs(y - target)
-    continuity = np.zeros_like(y)
-    variation = np.zeros_like(y)
+    local = median(y, 3)
+    sigma = np.maximum(1.38 * box(np.abs(y - local), 8), 1e-7)
+    residual = y - target
+    sign = np.sign(residual)
+    excursion = np.abs(residual) / (sigma + .002 * np.maximum(target, 0))
+    contrast = np.arcsinh(excursion)
+    strength = ramp(contrast, np.float32(np.arcsinh(3.05)), np.float32(np.arcsinh(5.35)))
+    continuation = np.zeros_like(y)
+    pair_spread = np.zeros_like(y)
     for a, b in pairs(y, 2):
-        continuity = np.maximum(continuity, np.maximum((a-target)*d, (b-target)*d))
-        variation = np.maximum(variation, np.abs(a-b))
-    for a, b in pairs(y, 1):
-        continuity = np.maximum(continuity, np.minimum((a-target)*d, (b-target)*d))
-    strength = ramp(np.abs(contrast), np.float32(np.arcsinh(2.15)), np.float32(np.arcsinh(4.9)))
-    strength *= 1 - ramp(continuity/np.maximum(peak, 1e-7), .34, .80)
-    strength *= 1 - ramp(variation / (gy + .04 * light), 2.7, 6.3)
-    chroma = median(c, 5)
-    strength *= 1 - ramp(length(chroma), .095, .24)
-    strength *= 1 - ramp(length(c - chroma), .075, .22)
-    if protect_light:
-        # An unresolved star and a hot pixel can be identical. Give quiet
-        # dark fields and their point-light neighborhoods the benefit of the
-        # doubt, for BOTH polarities. Anchor to source light, not grade EV.
-        surround = median(target, 5)
-        bright_point = (y - target > np.maximum(7 * gy, .23 * np.maximum(surround, .002)))
-        point_halo = cv2.dilate(bright_point.astype(np.uint8), np.ones((5, 5), np.uint8))
-        quiet_night = box(surround, 4) < .017
-        protect = quiet_night & (point_halo > 0)
-        strength *= np.where(d > 0, ramp(surround, .007, .023), 1)
-        strength *= 1 - protect
-        # Keep bright-peak cores and the surroundings of speculars.
-        bright = cv2.dilate(y, np.ones((5, 5), np.uint8))
-        strength *= 1 - ramp(bright, .18, .46)
-    amount = np.where(d > 0, np.float32(light_amount), np.float32(dark_amount))
-    delta = (target - y) * np.float32(.90) * strength * amount
-    return split._bounded(rgb, np.broadcast_to(delta[..., None], rgb.shape), rgb >= 0)
+        continuation = np.maximum(continuation, np.minimum((a-target)*sign, (b-target)*sign))
+    for a, b in pairs(y, 3):
+        continuation = np.maximum(continuation, np.maximum((a-target)*sign, (b-target)*sign))
+        pair_spread = np.maximum(pair_spread, np.abs(a-b))
+    peak = np.maximum(np.abs(residual), 1e-8)
+    strength *= 1 - ramp(continuation / peak, .37, .85)
+    # A change in the surrounding rank reference is structure, not a
+    # one-pixel impulse. This distinguishes brow/lash and leaf details
+    # from an isolated colored or monochrome pit on a flat surface.
+    edge = np.maximum.reduce([np.abs(a-b) for a, b in pairs(target, 3)])
+    strength *= 1 - ramp(edge / (2.5 * sigma + .008 * np.abs(target)), .85, 2.7)
+    strength *= 1 - ramp(pair_spread / (3 * sigma + peak), .75, 2.1)
+    # A truly extreme glint is worth retaining. A normal unresolved light
+    # point is not identifiable from this frame and may still be removed.
+    glint = ramp(y, .22, .55) * ramp(residual / np.maximum(target, .006), 2., 5.)
+    near = np.maximum.reduce([np.maximum(a-target, b-target) for a,b in pairs(y, 1)])
+    supported = ramp(y, .18, .65) * ramp(near / peak, .55, .82)
+    strength *= 1 - np.maximum(glint, np.where(residual > 0, supported, 0))
+    delta = -residual * np.float32(.95) * strength
+    # Limit overlapping repairs when their combined effect would remove
+    # too much of the surrounding high-pass energy. Solve the local
+    # quadratic for an RMS floor without classifying regions by brightness.
+    fine = y - box(y, 1)
+    correction = delta - box(delta, 1)
+    var = box(fine*fine, 12)
+    power = box(correction*correction, 12)
+    opposing = -box(fine*correction, 12)
+    allowed = np.float32(1 - .865**2) * var
+    reduce = 2*opposing - power > allowed
+    root = np.sqrt(np.maximum(opposing*opposing - power*allowed, 0))
+    budget = np.where(reduce, np.minimum(allowed / np.maximum(opposing + root, 1e-15), 1), 1)
+    # The largest truly isolated impulse can dominate a quiet window's
+    # energy. Do not preserve the defect by counting it as ordinary grain.
+    strong = ramp(excursion, 7, 14) * ramp(strength, .55, .93)
+    isolated = 1 - ramp(box(strong, 8), .014, .06)
+    delta *= np.maximum(budget, strong * isolated)
+    return split._bounded(rgb, np.broadcast_to(delta[..., None], rgb.shape), rgb >= 0), residual > 0
+
+
+def mix_mono(rgb, endpoint, is_light, light, dark):
+    if light == dark:
+        return mix(rgb, endpoint, light)
+    amount = np.where(is_light, np.float32(light), np.float32(dark))
+    return rgb + (endpoint - rgb) * amount[..., None]
 
 
 def resolve(rgb, settings, *, origin=(0, 0)):
@@ -218,9 +250,15 @@ def resolve(rgb, settings, *, origin=(0, 0)):
         raise ValueError("Native window must start on the 4-pixel grid")
     if any(not 0 <= v <= 1 for v in (settings.color, settings.mottle, settings.light, settings.dark)):
         raise ValueError("Slider values must be in [0, 1]")
-    out = color_specks(rgb, settings.color, settings.color_method)
-    out = background_mottle(out, settings.mottle, settings.mottle_scale, origin)
-    return mono_specks(out, settings.light, settings.dark, settings.protect_light)
+    out = rgb
+    if settings.color:
+        out = mix(rgb, color_endpoint(rgb), settings.color)
+    if settings.mottle:
+        out = mix(out, mottle_endpoint(out, settings.mottle_scale, origin), settings.mottle)
+    if settings.light or settings.dark:
+        endpoint, is_light = mono_endpoint(out)
+        out = mix_mono(out, endpoint, is_light, settings.light, settings.dark)
+    return out
 
 
 def invariants(reference, image):

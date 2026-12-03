@@ -7,7 +7,7 @@ import pytest
 
 from hdr_finisher import denoise_adaptive as ad, denoise_grain as grain
 from . import clean_grain_artifacts as c
-from .review_artifacts import Phase4, crop, local, padded
+from .review_artifacts import crop, failures, local, padded, run_filter, seam_check
 
 
 @pytest.fixture(autouse=True)
@@ -37,6 +37,7 @@ def test_identity_and_native_pixels_keep_y_and_a_thin_color_line():
     green = np.array([.029, -.020], np.float32)
     src[91, 32] += dye(green)
     src[44:46, 50:52] -= dye(green)
+    src[121:124, 46:49] += dye(green)
     src[63:211, 125] += dye(green)
     src[105, 145] = [-.005, .009, .021]
     orig = src.copy()
@@ -45,6 +46,7 @@ def test_identity_and_native_pixels_keep_y_and_a_thin_color_line():
     assert out.dtype == np.float32
     assert c.length(chroma(out)[91, 32]) < .20 * c.length(chroma(src)[91, 32])
     assert np.max(c.length(chroma(out)[44:46, 50:52])) < .24 * c.length(green)
+    assert np.max(c.length(chroma(out)[121:124, 46:49])) < .24 * c.length(green)
     assert np.array_equal(out[85:185, 125], src[85:185, 125])
     assert np.array_equal(src, orig)
     assert c.invariants(src, out)["y_outside_roundoff"] == 0
@@ -105,29 +107,76 @@ def test_unknown_single_pixel_star_is_a_documented_ambiguous_case():
     src = flat(.004, noise=.00008)
     src[108, 110] = .014
     post = c.resolve(src, c.Settings(light=1, dark=1))
-    stress = c.resolve(src, c.Settings(light=1, dark=1, protect_light=False))
-    assert np.array_equal(post[108, 110], src[108, 110])
-    assert stress[108, 110, 0] < .007
+    assert post[108, 110, 0] < .007
+    assert c.resolve(src, c.Settings(dark=1))[108, 110, 0] == src[108, 110, 0]
 
 
-def test_exact_shipping_reference_and_pre_wavelet_input_tiles():
+def test_close_portrait_lift_gate_does_not_relax_other_graded_visibility_gates():
+    def score(peak, p90, retained):
+        return {
+            "graded": {"max": 1, "sites": {"color": [0, 0, 0, 0, 0]}},
+            "diagnostic": {"max": peak, "sites": {"color": [0, p90, 0, 0, 0]}},
+            "linear": {"color_tail": retained},
+        }
+
+    row = {"group": "color", "title": "Backdrop", "target": "portrait-dark-color",
+           "scores": {"c50": score(4, 2, .9), "c100": score(8, 4, .8)}}
+    assert failures([row]) == []
+    for target in ("color", "sky-color"):
+        assert len(failures([{**row, "target": target}])) == 2
+
+    def mottle_score(peak, p99, retained):
+        return {
+            "graded": {"max": 0, "p99": 0},
+            "diagnostic": {"max": peak, "p99": p99},
+            "linear": {"low_chroma": retained},
+        }
+
+    row = {"group": "mottle", "title": "Backdrop", "target": "portrait-mottle",
+           "scores": {"b50": mottle_score(4, 3, .9), "b100": mottle_score(8, 5, .7)}}
+    assert failures([row]) == []
+    assert len(failures([{**row, "target": "sky-mottle"}])) == 2
+
+
+def test_canon_half_dark_counts_visible_bytes_and_full_dark_still_checks_fixed_site_p90():
+    def score(site, peak, p90, crop_ge8, site_ge8, retained):
+        return {
+            "diagnostic": {"max": peak, "ge8": crop_ge8, "sites": {site: [0, p90, 0, site_ge8, 0]}},
+            "linear": {f"{site}_tail": retained, "flat_y_rms": .95},
+        }
+
+    scores = {"d50": score("dark", 12, 0, .3, 2.5, .9), "d100": score("dark", 20, 4, .5, 10, .8),
+              "l50": score("light", 5, 2, .1, 0, .9), "l100": score("light", 9, 4, .2, 0, .8)}
+    row = {"group": "mono", "title": "Deep shadows", "target": "mono-diagnostic", "scores": scores}
+    assert failures([row]) == []
+    scores["d50"]["diagnostic"]["ge8"] = .1
+    assert len(failures([row])) == 1
+    scores["d50"]["diagnostic"]["ge8"] = .3
+    scores["d50"]["diagnostic"]["sites"]["dark"][3] = 1.5
+    assert len(failures([row])) == 1
+    scores["d50"]["diagnostic"]["sites"]["dark"][3] = 2.5
+    scores["d100"]["diagnostic"]["sites"]["dark"][1] = 3
+    assert len(failures([row])) == 1
+
+
+def test_streamed_native_endpoint_matches_full_operation(tmp_path, monkeypatch):
+    from hdr_finisher.delivery_frames import DeliveryFrame
+    from . import review_artifacts
+
     src = flat(.036, (541, 535))
-    src[508:510, 509:511] += .026
+    src[252:254, 255:257] += .026
     src[470, 500] -= .02
     controls = ad.AdaptiveControls(method="clean_grain", protect_color_edges=True, splotch_size="large")
     model = ad.estimate_adaptive_model(src, workers=1)
-    fit = grain.fit_grain(*src.shape[:2], lambda y,x,b,r: src[y:b, x:r], model, controls)
-    baseline = Phase4(src, model, controls, fit)
-    pre = Phase4(src, model, controls, fit, pre=True)
-    full = grain.resolve_grain(src, model, controls)
-    box = (461, 457, 533, 541)
-    assert np.array_equal(baseline(box), crop(full, box))
-    # Both execution orders enter the exact Phase 4 stages. Keep the noise and
-    # evenness fit frozen while separately verifying the pre-input support.
-    settled = c.mono_specks(src, 1, 1)
-    pre_whole = Phase4(settled, model, controls, fit)
-    assert np.array_equal(pre(box), pre_whole(box))
-    assert np.max(np.abs(pre(box)-baseline(box))) > 0
+    clean = grain.resolve_grain(src, model, controls)
+    base = DeliveryFrame.spill(tmp_path / "source.rgb", clean)
+    output = DeliveryFrame(tmp_path / "candidate.rgb", src.shape)
+    monkeypatch.setattr(review_artifacts, "TILE", 256)
+    settings = c.Settings(1, 1, 1, 1)
+    run_filter(base, output, "all100", lambda part, origin: c.resolve(part, settings, origin=origin), c.HALO)
+    with output.map("r") as image:
+        np.testing.assert_allclose(image, c.resolve(clean, settings), rtol=4e-7, atol=2e-8)
+    assert max(diff for result in seam_check(clean).values() for diff in result) <= 2e-8
 
 
 def test_4_aligned_windows_match_join_and_odd_frame_end():
@@ -137,7 +186,7 @@ def test_4_aligned_windows_match_join_and_odd_frame_end():
     src[295, 293] += np.array([.021, .007, -.009], np.float32)
     src[305, 301] -= .023
     box = (244, 244, 333, 333)
-    cases = [c.Settings(color=1), c.Settings(color=1, color_method="rank"), c.Settings(light=1),
+    cases = [c.Settings(color=1), c.Settings(mottle=1, mottle_scale=8), c.Settings(light=1),
              c.Settings(dark=1), c.Settings(mottle=1), c.Settings(mottle=1, mottle_scale=4),
              c.Settings(color=1, mottle=1, light=1, dark=1)]
     for settings in cases:
@@ -149,3 +198,37 @@ def test_4_aligned_windows_match_join_and_odd_frame_end():
                 np.testing.assert_allclose(crop(im, local(rect, outer)), crop(full, rect), rtol=4e-7, atol=2e-8)
     with pytest.raises(ValueError, match="4-pixel"):
         c.resolve(src, replace(cases[-1], mottle=.5), origin=(1, 4))
+
+
+def test_decoded_metrics_report_a_sparse_impulse_when_p99_is_zero(tmp_path):
+    from .review_artifacts import decoded_stats, save_pixels
+
+    (tmp_path / "crops").mkdir()
+    before = np.full((80, 81, 3), 16, dtype=np.uint8)
+    after = before.copy()
+    after[16, 20, 2] += 9
+    mask = np.zeros(before.shape[:2], bool)
+    mask[16, 20] = True
+    _, decoded_before = save_pixels(tmp_path, before)
+    _, decoded_after = save_pixels(tmp_path, after)
+    m = decoded_stats(decoded_before, decoded_after, [~mask, mask, mask, mask])
+    assert m["max"] == 9 and m["p99"] == 0
+    assert m["ge4"] == m["ge8"] == pytest.approx(100 / mask.size)
+    assert m["sites"]["color"] == [9, 9, 100, 100, 9]
+
+
+def test_signed_dark_samples_keep_real_edges_without_switching_off_cleanup():
+    src = flat(.003, noise=.00008)
+    src[:, :106] += dye([.0015, .0024])
+    src[23:25, 43:45] -= .002
+    src[154:156, 60:62] += .002
+    src[96:98, 68:70] += dye([.002, -.001])
+    dark = c.resolve(src, c.Settings(dark=1))
+    light = c.resolve(src, c.Settings(light=1))
+    color = c.resolve(src, c.Settings(color=1))
+    assert np.min((dark-src)[23:25, 43:45]) > .0002
+    assert np.max((light-src)[154:156, 60:62]) < -.0002
+    assert np.max(c.length(chroma(color)[96:98, 68:70]-chroma(src)[102,70])) < .001
+    assert not c.invariants(src, color)["y_outside_roundoff"]
+    for out in (dark, light, color):
+        assert not c.invariants(src, out)["new_negatives"]

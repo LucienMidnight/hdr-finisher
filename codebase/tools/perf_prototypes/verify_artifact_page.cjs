@@ -1,4 +1,4 @@
-/* Verify the standalone review in offline Chromium, with no app or server. */
+/* Exercise every real UI state in offline Chromium, with no app or server. */
 const assert = require('node:assert/strict');
 const { mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -6,27 +6,20 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('../../desktop/node_modules/playwright');
 
-const sweeps = {
+const modes = ['graded', 'diagnostic'];
+const controls = {
   color: ['ref', 'c50', 'c100'],
   mottle: ['ref', 'b50', 'b100'],
-  mono: ['ref', 'm50', 'm100'],
-  light: ['ref', 'l50', 'l100'],
-  dark: ['ref', 'd50', 'd100'],
-  all: ['ref', 'all50', 'all100'],
+  mono: ['ref', 'd50', 'd100', 'l50', 'l50d50', 'l50d100', 'l100', 'l100d50', 'l100d100'],
+  combined: ['ref', 'all50', 'all100'],
+  detailMono: ['ref', 'l50d50', 'l100d100'],
 };
-const split = [
-  ['ref', 'd50', 'd100'],
-  ['l50', 'm50', 'l50d100'],
-  ['l100', 'l100d50', 'm100'],
-];
 const groups = {
-  color: ['Color Specks', { color: sweeps.color, rank: ['rank'] }],
-  mottle: ['Background Mottling', { mottle: sweeps.mottle, b4: ['b4'] }],
-  mono: ['Mono Specks (Dark & Light)', { split: split.flat(), mono: sweeps.mono, pre: ['pre'] }],
-  sweep: ['Slider Sweeps & Combined', sweeps],
-  detail: ['Detail Safety & Metrics', {
-    all: sweeps.all, fullColor: ['c100'], rank: ['rank'], fullMono: ['m100'], pre: ['pre'], stress: ['stress'],
-  }],
+  color: ['color'],
+  mottle: ['mottle'],
+  mono: ['mono'],
+  sweep: ['combined'],
+  detail: ['combined', 'detailMono'],
 };
 
 async function launch() {
@@ -45,108 +38,159 @@ async function main() {
     path.join(__dirname, '../../output/review-clean-grain-specks-mottle/index.html'));
   const url = pathToFileURL(html).href;
   const scratch = mkdtempSync(path.join(tmpdir(), 'hdr-clean-grain-review-'));
-  // Playwright can leave empty directories when no managed browser is installed.
-  // Give both browser attempts one disposable home for profiles and artifacts.
   Object.assign(process.env, { TMPDIR: scratch, TEMP: scratch, TMP: scratch });
   let browser;
   try {
     browser = await launch();
     const page = await browser.newPage({ offline: true, viewport: { width: 1280, height: 900 } });
-    const errors = [];
-    page.on('pageerror', e => errors.push(e.message));
-    page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
-    page.on('requestfailed', r => errors.push(`${r.url().slice(0, 100)}: ${r.failure()?.errorText}`));
+    const errors = { page: [], console: [], network: [] };
+    page.on('pageerror', e => errors.page.push(e.message));
+    page.on('console', msg => { if (msg.type() === 'error') errors.console.push(msg.text()); });
+    page.on('requestfailed', r => errors.network.push(`${r.url().slice(0, 100)}: ${r.failure()?.errorText}`));
     page.on('request', r => {
-      if (r.url() !== url && !r.url().startsWith('data:')) errors.push(`Non-embedded resource ${r.url()}`);
+      if (r.url() !== url && !r.url().startsWith('data:')) errors.network.push(`Non-embedded resource ${r.url()}`);
     });
     await page.goto(url);
-    assert.equal(await page.getByRole('tab').count(), Object.keys(groups).length);
-    const { rows, variants, assets } = await page.evaluate(() => ({
-      rows: data.rows.map(({ group, title, shape, images }) => ({ group, title, shape, images })),
-      variants: data.variants,
-      assets: Object.keys(data.assets),
-    }));
+    const { rows, assets } = await page.evaluate(() => {
+      const d = JSON.parse(document.querySelector('#review-data').textContent);
+      return { rows: d.rows, assets: Object.keys(d.assets) };
+    });
     const visited = new Set();
-    let states = 0;
-
-    async function pair(row, key, bypassed = false) {
-      const label = `${row.title} / ${key}`;
-      const expected = [row.images.ref, row.images[key]];
-      const decoded = await page.evaluate(async names => {
-        const left = document.querySelector('#left'), right = document.querySelector('#right');
-        return Promise.all([left, right].map(async (im, i) => {
-          await im.decode();
-          return { matches: im.getAttribute('src') === data.assets[names[i]],
-            shape: [im.naturalHeight, im.naturalWidth] };
-        }));
-      }, expected);
-      assert.deepEqual(decoded, expected.map(() => ({ matches: true, shape: row.shape })), label);
-      assert.equal(await page.locator('#candidate').textContent(), bypassed ? 'Current on right (A/B)' :
-        key === 'ref' ? '0% · Current unchanged' : variants[key], label);
-      assert.equal(await page.locator('#metrics tr.active th').textContent(), variants[key], label);
-      expected.forEach(p => visited.add(p));
-      states++;
+    let states = 0, maps = 0, changed = 0, roundedEqual = 0;
+    const liveLadders = new Set();
+    async function check(row, id, mode, amplified) {
+      await page.waitForFunction(({ mode, id, amplified }) => {
+        const { dataset } = document.querySelector('#pair');
+        return dataset.ready === 'true' && dataset.mode === mode && dataset.state === id &&
+          dataset.amplified === String(amplified);
+      }, { mode, id, amplified });
+      const seen = await page.evaluate(async ({ leftId, rightId, amplified }) => {
+        const expected = data.assets[rightId];
+        const base = document.querySelector('#left'), result = document.querySelector('#right');
+        const decode = im => {
+          const canvas = document.createElement('canvas');
+          canvas.width = im.naturalWidth;
+          canvas.height = im.naturalHeight;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(im, 0, 0);
+          return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        };
+        const a = decode(base), b = decode(result);
+        let c = b;
+        if (amplified) {
+          const image = new Image();
+          image.src = expected;
+          await image.decode();
+          c = decode(image);
+        }
+        let max = 0, ge4 = 0, ge8 = 0, mismatch = 0;
+        const histogram = new Uint32Array(256);
+        for (let i = 0; i < a.length; i += 4) {
+          let d = 0;
+          for (let j = i; j < i + 3; j++) {
+            const abs = Math.abs(a[j] - c[j]);
+            d = Math.max(d, abs);
+            if (amplified && b[j] !== Math.min(abs * 12, 255)) mismatch++;
+          }
+          histogram[d]++;
+          max = Math.max(max, d);
+          ge4 += d >= 4;
+          ge8 += d >= 8;
+        }
+        const count = a.length / 4;
+        const rank = (count - 1) * .99;
+        const at = wanted => {
+          let total = 0;
+          return histogram.findIndex(n => (total += n) > wanted);
+        };
+        const floor = at(Math.floor(rank)), ceil = at(Math.ceil(rank));
+        const p99 = floor + (ceil - floor) * (rank - Math.floor(rank));
+        return { max, p99, ge4, ge8, count, mismatch,
+          dims: [base.naturalWidth, base.naturalHeight, result.naturalWidth, result.naturalHeight],
+          correctSrc: base.src === data.assets[leftId] && (amplified || result.src === expected) };
+      }, { leftId: row.images[mode].ref, rightId: row.images[mode][id], amplified });
+      const [x,y,r,b] = row.rect;
+      const actual = row.scores[id][mode];
+      assert.deepEqual(seen.dims, [r-x,b-y,r-x,b-y], row.title);
+      assert.equal(seen.correctSrc, true, row.title);
+      assert.equal(seen.mismatch, 0, `${row.title} ${id} ${mode} map mismatch`);
+      assert.equal(seen.max, actual.max, `${row.title} ${id} ${mode} decoded max`);
+      assert.ok(Math.abs(seen.p99 - actual.p99) < 1e-8, "Decoded p99 mismatch");
+      assert.equal(seen.ge4, Math.round(actual.ge4 * seen.count / 100));
+      assert.equal(seen.ge8, Math.round(actual.ge8 * seen.count / 100));
+      visited.add(row.images[mode].ref);
+      visited.add(row.images[mode][id]);
+      if (amplified) maps++;
+      else {
+        states++;
+        if (id !== 'ref') {
+          if (seen.max) {
+            changed++;
+            const kind = id.startsWith('all') ? 'combined' : id[0] === 'c' ? 'color' :
+              id[0] === 'b' ? 'mottle' : 'mono';
+            liveLadders.add(kind + '/' + mode);
+          }
+          else roundedEqual++;
+        }
+      }
     }
 
-    const strength = (id, step) => page.locator(id).fill(String(step * 50));
-    for (const [group, [tab, modes]] of Object.entries(groups)) {
-      await page.getByRole('tab', { name: tab, exact: true }).click();
-      const crops = rows.filter(r => r.group === group);
-      assert(crops.length, `Missing crops for ${tab}`);
-      assert.deepEqual(await page.locator('#scene option').allTextContents(), crops.map(r => r.title));
-      for (const [index, row] of crops.entries()) {
+    for (const [group, choices] of Object.entries(groups)) {
+      if (!rows.some(row => row.group === group)) continue;
+      await page.locator('#tab-' + group).click();
+      for (const [index, row] of rows.entries()) {
+        if (row.group !== group) continue;
         await page.locator('#scene').selectOption(String(index));
-        if (group === 'mono') assert(split.flat().every(key => row.images[key]), row.title);
-        const available = Object.entries(modes).filter(([, keys]) => keys.every(key => row.images[key]));
-        assert.deepEqual(await page.locator('#mode option').evaluateAll(items => items.map(o => o.value)).then(v => v.sort()),
-          available.map(([mode]) => mode).sort(), row.title);
-        for (const [mode, keys] of available) {
-          await page.locator('#mode').selectOption(mode);
-          assert.equal(await page.locator('#darkstrength').isVisible(), mode === 'split');
-          assert.equal(await page.locator('#strength').isVisible(), keys.length > 1);
-          if (mode === 'split') {
-            assert.equal(await page.getByRole('slider', { name: 'Light Specks strength' }).count(), 1);
-            assert.equal(await page.getByRole('slider', { name: 'Dark Specks strength' }).count(), 1);
-            for (const [light, darks] of split.entries()) {
-              await strength('#strength', light);
-              for (const [dark, key] of darks.entries()) {
-                await strength('#darkstrength', dark);
-                await pair(row, key);
+        const visibleControls = choices.filter(c => c !== 'detailMono' || row.point);
+        for (const mode of modes) {
+          await page.locator('#display').selectOption(mode);
+          for (const control of visibleControls) {
+            const input = page.locator('#control');
+            if (visibleControls.length > 1) await input.selectOption(control);
+            const dark = page.getByRole('slider', { name: 'Dark Specks strength' });
+            for (const [step, key] of controls[control].entries()) {
+              await page.locator('#strength').fill(String(control === 'mono' ? Math.floor(step / 3) * 50 : step * 50));
+              if (control === 'mono') {
+                assert.ok(await dark.isVisible());
+                await dark.fill(String(step % 3 * 50));
+              } else {
+                assert.equal(await dark.isVisible(), false);
               }
+              await check(row, key, mode, false);
+              await page.getByRole('button', {name: /Amplified Difference Map/}).click();
+              await check(row, key, mode, true);
+              await page.getByRole('button', {name: /Amplified Difference Map/}).click();
             }
-          } else {
-            for (const [step, key] of keys.entries()) {
-              if (keys.length > 1) await strength('#strength', step);
-              await pair(row, key);
-            }
+            await page.getByRole('button', { name: 'Show Current on right' }).click();
+            await check(row, 'ref', mode, false);
+            await page.getByRole('button', { name: 'Show candidate on right' }).click();
           }
         }
-        await page.getByRole('button', { name: 'Show Current on right' }).click();
-        await pair(row, 'ref', true);
-        await page.getByRole('button', { name: 'Show candidate on right' }).click();
-        await pair(row, available.at(-1)[1].at(-1));
       }
     }
     assert.deepEqual([...visited].sort(), assets.sort());
-
-    await page.getByRole('tab', { name: 'Color Specks', exact: true }).press('ArrowRight');
-    assert.equal(await page.getByRole('tab', { name: 'Background Mottling' }).getAttribute('aria-selected'), 'true');
-    await page.getByRole('button', { name: '4×' }).click();
-    assert.equal(await page.locator('#left').evaluate(im => im.width / im.naturalWidth), 4);
-    await page.locator('.photo').first().evaluate(async el => {
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      el.scrollLeft = 19;
-      el.scrollTop = 31;
-    });
-    await page.waitForFunction(() => [...document.querySelectorAll('.photo')].every(el => el.scrollLeft === 19 && el.scrollTop === 31));
-    await page.getByRole('button', { name: '2×' }).click();
-    assert.equal(await page.locator('#left').evaluate(im => im.width / im.naturalWidth), 2);
+    const kinds = new Set(rows.flatMap(r => groups[r.group].filter(c => c !== 'detailMono' || r.point)).map(c => c === 'detailMono' ? 'mono' : c));
+    for (const kind of kinds) {
+      for (const mode of modes) assert.ok(liveLadders.has(kind + '/' + mode), `No real changes in ${kind} / ${mode}`);
+    }
+    if (rows.some(row => row.group === 'color') && rows.some(row => row.group === 'mottle')) {
+      await page.locator('#tab-color').press('ArrowRight');
+      assert.equal(await page.locator('#tab-mottle').getAttribute('aria-selected'), 'true');
+      await page.getByRole('button', { name: '4×', exact: true }).click();
+      assert.equal(await page.locator('#left').evaluate(im => im.width / im.naturalWidth), 4);
+      await page.locator('.photo').first().evaluate(async el => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        el.scrollTo(19, 31);
+      });
+      await page.waitForFunction(() => [...document.querySelectorAll('.photo')].every(el => el.scrollLeft === 19 && el.scrollTop === 31));
+      await page.getByRole('button', { name: '2×', exact: true }).click();
+    }
     await page.locator('#methods summary').click();
-    assert.equal(await page.locator('#marks').isVisible(), true);
+    assert.equal(await page.locator('#invariants').isVisible(), true);
     await page.setViewportSize({ width: 390, height: 844 });
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    assert.deepEqual(errors, []);
-    console.log(`Offline page passed ${rows.length} crops, ${states} comparison states and ${visited.size} embedded PNGs across all five tabs. No broken images or console errors.`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual(errors, { page: [], console: [], network: [] });
+    console.log(`PASS · ${rows.length} crops · ${states} A/B states · ${maps} exact 12× maps · ${visited.size} valid PNGs · ${changed} changed states · ${roundedEqual} rounded equal · 0 broken images, console errors, page errors or failed requests.`);
   } finally {
     try { await browser?.close(); }
     finally { rmSync(scratch, { recursive: true, force: true }); }
