@@ -16,10 +16,11 @@ exact Evenness rebuild remains open
 for speed work, including the first cold Fit after an Evenness edit. No
 lower-quality blend was substituted. Micro Grain and delivery are unchanged.
 
-While a wheel burst needs a whole picture that is not ready, Grade holds
-the covered picture and waits for 200 ms of quiet before starting cold
-work. The exact Fit picture replaces the hold and the settled scope
-refresh follows. The final picture can still take seconds after the burst.
+While a wheel burst needs a whole picture that is not ready, Grade tries
+the resident underlayer immediately and holds only genuinely cold work
+until 200 ms of wheel quiet. The exact Fit picture replaces the hold and
+the settled scope refresh follows. The final cold picture can still take
+seconds after the burst.
 [MacBook Neo replay](../../technical/performance-table.md#december-3-2026--clean-grain-slider-and-wheel-to-fit-follow-up-macbook-neo)
 
 ### December 3 - Exact Clean Grain fit reuse and bounded slider release

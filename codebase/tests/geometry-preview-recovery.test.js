@@ -209,7 +209,8 @@ test("custom zoom-out coalesces steps and keeps the old layout until there is a 
   assert.equal(els.previewDenoiseDetail.hidden, false);
   c.denoiseUnderlayerEdge = () => 1500;
   let attempts = 0;
-  c.drawResidentGradeUnderlayer = async () => {
+  c.drawResidentGradeUnderlayer = async () => false;
+  c.renderGpuDraft = async () => {
     attempts++;
     canvas.width = 1500;
     canvas.height = 964;
@@ -219,7 +220,7 @@ test("custom zoom-out coalesces steps and keeps the old layout until there is a 
   };
   now += 100;
   await timer.fn();
-  assert.equal(attempts, 0, "the first wheel step cannot start work ahead of a later step's quiet window");
+  assert.equal(attempts, 0, "cold whole-picture work waits for the wheel quiet window");
   assert.equal(retry().delay, 100);
   now += 100;
   await retry().fn();
@@ -271,10 +272,8 @@ for (const explicit of [false, true]) {
     c.drawResidentGradeUnderlayer = () => new Promise(resolve => { publish = resolve; });
     for (let i = 0; i < 10; i++) { now += 50; roll(60); }
     assert.equal(c.pendingCustomZoom()?.intent.mode, "fit");
-    await timer.fn();
-    assert.equal(publish, undefined);
-    now += 200;
-    const draw = retry().fn();
+    const draw = timer.fn();
+    assert.equal(typeof publish, "function", "warm resident Fit starts immediately without waiting for wheel momentum");
     if (explicit) { c.setCustomZoom(40); now += 50; roll(60); }
     canvas.hdrWholeFrame.key = "current";
     publish(true);
@@ -289,6 +288,32 @@ for (const explicit of [false, true]) {
   });
 }
 
+test("warm resident Fit underlayer runs immediately during continuous wheel zoom without stalling", async () => {
+  const { c, state, canvas, retry } = mountPartialPicture(true);
+  let now = 1000, residentCalls = 0, completeResident;
+  c.performance.now = () => now;
+  c.denoiseUnderlayerEdge = () => 1500;
+  c.scheduleZoomRefinement = () => {};
+  const cancellations = [];
+  state.renderCoordinator = { cancelLane: (_lane, reason) => cancellations.push(reason) };
+  c.drawResidentGradeUnderlayer = () => {
+    residentCalls++;
+    return new Promise(resolve => { completeResident = resolve; });
+  };
+  c.renderGpuDraft = () => assert.fail("A warm resident underlayer must not fall through to cold render");
+  c.setZoomMode("fit", { continuous: true });
+  const running = retry().fn();
+  assert.equal(residentCalls, 1, "warm resident Fit starts immediately without waiting 200 ms for wheel quiet");
+  now += 16;
+  c.setZoomMode("fit", { continuous: true });
+  assert.notEqual(cancellations.at(-1), "superseded-by-zoom", "continuing wheel ticks do not cancel the warm resident draw");
+  canvas.hdrWholeFrame.key = "current";
+  completeResident(true);
+  await running;
+  assert.equal(state.zoomMode, "fit");
+  assert.equal(c.pendingCustomZoom(), null);
+});
+
 test("resumed wheel motion cancels a cold Fit handoff and keeps the covered picture", async () => {
   const { c, state, canvas, retry } = mountPartialPicture(true);
   let now = 1000, completeFirst, draws = 0;
@@ -297,13 +322,16 @@ test("resumed wheel motion cancels a cold Fit handoff and keeps the covered pict
   c.scheduleZoomRefinement = () => {};
   const cancellations = [];
   state.renderCoordinator = { cancelLane: (_lane, reason) => cancellations.push(reason) };
-  c.drawResidentGradeUnderlayer = () => {
+  c.drawResidentGradeUnderlayer = async () => false;
+  c.renderGpuDraft = () => {
     if (++draws === 1) return new Promise(resolve => { completeFirst = resolve; });
     canvas.hdrWholeFrame.key = "current";
     return true;
   };
-  c.renderGpuDraft = () => assert.fail("A cancelled handoff must not start a whole-frame fallback");
+  c.renderPreviewForLane = () => assert.fail("A cancelled cold handoff must not start a CPU fallback");
   c.setZoomMode("fit", { continuous: true });
+  await retry().fn();
+  assert.equal(draws, 0, "cold Fit waits for 200 ms of wheel quiet before starting");
   now += 200;
   const first = retry().fn();
   now += 50;
@@ -339,6 +367,8 @@ test("deferred Clean Grain zoom reduction retries on GPU instead of falling back
   };
   c.renderPreviewForLane = async () => { cpuCalls++; return true; };
   c.setZoomMode("fit", { continuous: true });
+  await retry().fn();
+  assert.equal(gpuCalls, 0);
   now += 200;
   await retry().fn();
   assert.equal(gpuCalls, 1);

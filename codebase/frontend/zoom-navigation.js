@@ -6,7 +6,8 @@ let wheelFitStop = null;
 const CONTINUOUS_ZOOM_SETTLE_MS = 200;
 
 function gradeZoomMoving() {
-  const motionAt = pendingCustomZoom()?.motionAt;
+  const held = pendingCustomZoom();
+  const motionAt = held?.residentMissedKey ? held.motionAt : null;
   return Boolean(queuedContinuousZoom || (state.zoomRefinementTimer && state.zoomRefinementTimer === zoomMotionTimer)
     || (motionAt != null && performance.now() - motionAt < CONTINUOUS_ZOOM_SETTLE_MS));
 }
@@ -103,10 +104,10 @@ function zoomNeedsWholePicture(lane) {
 
 function noteHeldZoomMotion(task, at = performance.now()) {
   task.motionAt = at;
-  if (task.running && !task.restart) {
+  if (task.coldRunning && !task.restart) {
     task.restart = true;
-    // Another burst arrived after the last quiet window. Retire its GPU work
-    // at the next checkpoint but leave the current picture and intent held.
+    // Another burst arrived after the last quiet window. Retire its cold GPU
+    // work at the next checkpoint, leaving the current picture and intent held.
     state.renderCoordinator?.cancelLane(task.lane, "superseded-by-zoom", { detach: true });
   }
 }
@@ -133,25 +134,19 @@ function holdZoomForWholePicture(intent) {
   state.renderCoordinator?.cancelLane(lane, "zoom-needs-whole-picture", { detach: true });
   rememberZoomScroll();
   const task = heldZoom = { lane, sessionId, intent, scroll: lastZoomScroll,
-    motionAt: intent.continuous ? performance.now() : null, timer: 0, schedule: null };
+    motionAt: intent.continuous ? performance.now() : null, timer: 0, schedule: null,
+    residentMissedKey: null, coldRunning: false, deferDelay: null };
   renderViewerStatus();
   window.HDRGradeGesture?.zoomHold();
   // The old layout is still mounted. Only the latest intent is replayed.
   const renderWhole = async () => {
     task.timer = 0;
+    task.deferDelay = null;
     // The scroll can change before its event is delivered. Never replay a
     // deferred layout over the new position, even in that gap.
     const inSession = () => pendingCustomZoom() === task && state.activeWorkflow === "grade"
       && !state.comparePeekActive && !state.beforePeekWanted && !geometryDraftActive()
       && els.dropzone.scrollLeft === task.scroll.left && els.dropzone.scrollTop === task.scroll.top;
-    const remaining = !inSession() || task.motionAt == null ? 0
-      : CONTINUOUS_ZOOM_SETTLE_MS - (performance.now() - task.motionAt);
-    if (remaining > 0) {
-      // Keep the current covered picture mounted. In particular, don't put a
-      // cold native Clean Grain reduction on the GPU during the wheel burst.
-      task.schedule(Math.ceil(remaining));
-      return;
-    }
     try {
       if (!inSession()) return;
       task.running = true;
@@ -165,8 +160,21 @@ function holdZoomForWholePicture(intent) {
         try { return result = await render(); }
         finally { finish?.(result ? "success" : current() ? "refused" : "cancelled"); }
       };
-      let drawn = await draw(() => drawResidentGradeUnderlayer(lane, edge, generation, current)).catch(() => false);
+      // Always try the resident Fit underlayer immediately (5-14 ms when warm)
+      // so continuous wheel zoom never stalls waiting for wheel inertia to end.
+      let drawn = task.residentMissedKey === wholeKey ? false
+        : await draw(() => drawResidentGradeUnderlayer(lane, edge, generation, current)).catch(() => false);
       if (!drawn && current()) {
+        task.residentMissedKey = wholeKey;
+        const remaining = task.motionAt == null ? 0
+          : CONTINUOUS_ZOOM_SETTLE_MS - (performance.now() - task.motionAt);
+        if (remaining > 0) {
+          // Only cold whole-picture work (such as a cold Clean Grain reduction)
+          // waits for the wheel burst to finish.
+          task.deferDelay = Math.ceil(remaining);
+          return;
+        }
+        task.coldRunning = true;
         drawn = await draw(() => renderGpuDraft(lane, { tier: "refinement", longEdge: edge, viewport: false,
           preservePicture: true, reason: "zoom-whole-picture" })).catch(() => false);
         if (!drawn && current()
@@ -195,7 +203,12 @@ function holdZoomForWholePicture(intent) {
       if (inSession() && !task.restart) console.warn("Could not refresh the whole Grade picture for zoom", error);
     } finally {
       task.running = false;
-      if (task.restart && inSession()) {
+      task.coldRunning = false;
+      if (task.deferDelay != null && inSession()) {
+        const delay = task.deferDelay;
+        task.deferDelay = null;
+        task.schedule(delay);
+      } else if (task.restart && inSession()) {
         task.restart = false;
         task.schedule(0);
       } else {
