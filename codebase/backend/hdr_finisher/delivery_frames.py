@@ -197,10 +197,13 @@ def _sweep_stale_grade_sources(root: str | None = None) -> None:
         _grade_sources_swept = True
     for path in Path(root or tempfile.gettempdir()).glob("grade-source-*"):
         try:
-            owner = path.name.split("-")[2]
-            if not owner.isdigit():
+            # New spills are grade-source-<pid>-<random>; tempfile suffixes
+            # never contain "-". Legacy grade-source-<random> names can be all
+            # digits, so anything without both parts is left alone.
+            parts = path.name.split("-")
+            if len(parts) != 4 or not parts[2].isdigit() or not parts[3]:
                 continue
-            pid = int(owner)
+            pid = int(parts[2])
             if pid != os.getpid() and not _grade_source_owner_alive(pid):
                 shutil.rmtree(path, ignore_errors=True)
         except (OSError, IndexError, ValueError):

@@ -40,9 +40,11 @@ def test_sweep_keeps_spills_whose_owner_cannot_be_verified(tmp_path):
     os.utime(legacy, (stale, stale))
     huge = _spill(tmp_path, "grade-source-99999999999999999999999-x")
     zero = _spill(tmp_path, "grade-source-0-y")
+    digits = _spill(tmp_path, f"grade-source-{_dead_pid()}")  # legacy random suffix that is all digits
 
     delivery_frames._sweep_stale_grade_sources(str(tmp_path))
 
     assert legacy.exists()  # an old, still-mapped legacy spill may be reopened by path
     assert huge.exists()
     assert zero.exists()
+    assert digits.exists()
