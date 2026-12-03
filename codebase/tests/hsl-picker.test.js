@@ -169,3 +169,96 @@ test("Global HSL sends the active lane Denoise and rejects a result after bypass
   finish();
   assert.deepEqual(await bypassed, { samples: [[1, 0, 0]] });
 });
+
+function setupSelection() {
+  const { context } = setup();
+  const recipe = HDRHSL.newRecipe();
+  recipe.ranges = [{ center: 30, width: 20, feather: 10, subtract: false }];
+  const ui = context.ui.picker, channel = { id: 'red', recipe };
+  Object.assign(ui, { channel: 'red', gesture: true });
+  const attributes = new Map([['aria-pressed', 'true']]);
+  const button = { getAttribute: name => attributes.get(name), setAttribute: (name, value) => attributes.set(name, value) };
+  ui.host = { querySelector: () => button };
+  context.ui.panels = [ui];
+  context.state.activeWorkflow = 'grade';
+  const grade = { hsl: { channels: [channel] } };
+  context.state.adjustments = { hdr: grade };
+  context.state.gpuPreview = { available: true };
+  context.stablePreviewJson = JSON.stringify;
+  context.valuesEqual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  context.previewIsVisible = () => true;
+  context.getComputedStyle = () => ({ getPropertyValue: () => '#ff0000' });
+  context.hslNotice = () => {};
+  context.clearTimeout = () => {};
+  context.setTimeout = () => {};
+  let canvas, appends = 0;
+  const ctx = {
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(4*w*h) }),
+    putImageData: image => { ctx.alpha = image.data[3]; }, fillRect() {},
+    drawImage: image => { ctx.alpha = image.src; },
+  };
+  context.els.previewPrimaryPane.append = node => { appends++; canvas = node; };
+  context.document = {
+    getElementById: () => canvas,
+    createElement: tag => tag === 'img' ? {
+      naturalWidth: 8, naturalHeight: 4, decode: async () => {},
+    } : {
+      style: {}, getContext: () => ctx, setAttribute() {}, remove: () => { canvas = undefined; },
+    },
+  };
+  const atlas = { region: { x: 0, y: 0, width: 1, height: 1 }, width: 6, height: 4 };
+  const native = () => context.hslNativeOverlayRequest('hdr', context.state.adjustments, 100);
+  return { context, ui, button, recipe, grade, atlas, native, canvas: () => canvas, appends: () => appends, ctx };
+}
+
+test('Show Selection repaints CPU fallback in place and keeps the previous mask through a failed settle', async () => {
+  const h = setupSelection();
+  h.context.hslFetchStage = async () => ({ selection_overlay: 23 });
+  await h.context.hslSelection(h.ui, { draft: true });
+  const first = h.canvas();
+  assert.equal(h.ctx.alpha, 23);
+  assert.equal(first.style.width, '3000px');
+  let complete;
+  h.context.hslFetchStage = () => new Promise(resolve => { complete = resolve; });
+  const pending = h.context.hslSelection(h.ui, { draft: true });
+  assert.equal(h.ctx.alpha, 23);
+  complete({ selection_overlay: 67 });
+  await pending;
+  assert.equal(h.canvas(), first);
+  assert.equal(h.appends(), 1);
+  assert.equal(h.ctx.alpha, 67);
+  h.context.hslFetchStage = async () => { throw Error('save raced'); };
+  await h.context.hslSelection(h.ui, { force: true });
+  assert.equal(h.canvas(), first);
+  assert.equal(h.ctx.alpha, 67);
+});
+
+test('Show Selection keeps native pixels through delayed CPU drafts and clears on toggle or bypass', async () => {
+  const h = setupSelection();
+  h.context.hslFetchStage = async () => ({ selection_overlay: 17 });
+  await h.context.hslSelection(h.ui, { draft: true });
+  const first = h.canvas();
+  let complete, cpuCalls = 0;
+  h.context.hslFetchStage = () => new Promise(resolve => { complete = resolve; cpuCalls++; });
+  const pending = h.context.hslSelection(h.ui, { draft: true });
+  h.recipe.saturation = 20;
+  h.context.hslSelection(h.ui, { draft: true });
+  h.native().publish(h.atlas, [83]);
+  complete({ selection_overlay: 34 });
+  await pending;
+  assert.equal(h.canvas(), first);
+  assert.equal(h.ctx.alpha, 83);
+  assert.equal(cpuCalls, 1);
+  h.recipe.opacity = .8;
+  const delayed = h.native();
+  h.button.setAttribute('aria-pressed', 'false');
+  h.context.hslSelection(h.ui);
+  delayed.publish(h.atlas, [71]);
+  assert.equal(h.canvas(), undefined);
+  h.button.setAttribute('aria-pressed', 'true');
+  h.native().publish(h.atlas, [19]);
+  h.grade.hsl_section_enabled = false;
+  h.context.refreshHslSelection();
+  assert.equal(h.canvas(), undefined);
+  assert.equal(h.button.getAttribute('aria-pressed'), 'false');
+});

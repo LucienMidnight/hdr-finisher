@@ -29,9 +29,8 @@ async function selection(page, label) {
     await hslSelection(ui);
     const image = document.getElementById('hsl-selection-overlay');
     if (!image) throw Error('Selection was not drawn');
-    await image.decode();
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    return { ms: performance.now() - started, width: image.naturalWidth };
+    return { ms: performance.now() - started, width: image.width };
   });
   report.rows.push({ action: label, ...row });
   await page.evaluate(() => hslClearSelection());

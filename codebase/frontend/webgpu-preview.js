@@ -159,6 +159,27 @@
       && params[GPU_PARAMS.LENS_FILTER] > 0.5 && params[GPU_PARAMS.LENS_SCATTER] > 0;
   }
 
+  // Packed inputs to Mist mix, Halation, Grain and the stock/print pass.
+  // Look Strength only gates this result. Scan applies its actual value,
+  // sharpening and Vignette after reading this checkpoint.
+  const filmFinishFields = params => [
+    params[GPU_PARAMS.FILM_PRINT_EXPOSURE_GAIN], params[GPU_PARAMS.FILM_DEVELOPMENT_GAMMA],
+    params[GPU_PARAMS.HALATION_ENABLED], params[GPU_PARAMS.HALATION_AMOUNT], params[GPU_PARAMS.HALATION_RADIUS],
+    params[GPU_PARAMS.HALATION_HUE], params[GPU_PARAMS.HALATION_SATURATION],
+    params[GPU_PARAMS.LENS_FILTER], params[GPU_PARAMS.LENS_SCATTER], params[GPU_PARAMS.LENS_SIZE],
+    params[GPU_PARAMS.FILM_RESOLUTION], params[GPU_PARAMS.FILM_REFERENCE_WHITE_NITS], params[GPU_PARAMS.SOURCE_PIXEL_SCALE],
+    params[GPU_PARAMS.FILM_GATE_WIDTH_MM], params[GPU_PARAMS.FILM_GATE_HEIGHT_MM], params[GPU_PARAMS.FILM_GATE_AXIS],
+    params[GPU_PARAMS.GRAIN_ENABLED], params[GPU_PARAMS.GRAIN_AMOUNT], params[GPU_PARAMS.GRAIN_SIZE],
+    params[GPU_PARAMS.GRAIN_SOFTNESS], params[GPU_PARAMS.GRAIN_CHROMA],
+    params[GPU_PARAMS.GRAIN_SHADOW_RESPONSE], params[GPU_PARAMS.GRAIN_MIDTONE_RESPONSE], params[GPU_PARAMS.GRAIN_HIGHLIGHT_RESPONSE],
+    params[GPU_PARAMS.GRAIN_FILM_TYPE],
+    params[GPU_PARAMS.GRAIN_SEED_LOW], params[GPU_PARAMS.GRAIN_SEED_HIGH],
+    params[GPU_PARAMS.GRAIN_GAMMA_R], params[GPU_PARAMS.GRAIN_GAMMA_G], params[GPU_PARAMS.GRAIN_GAMMA_B],
+    params[GPU_PARAMS.FILM_STOCK_SLOT], params[GPU_PARAMS.FILM_STOCK_COLOR], params[GPU_PARAMS.FILM_STOCK_TONE],
+    params[GPU_PARAMS.FILM_STOCK_EXPOSURE_GAIN], params[GPU_PARAMS.FILM_STOCK_SEPARATION_GAIN],
+    params[GPU_PARAMS.FILM_STOCK_WARMTH], params[GPU_PARAMS.FILM_STOCK_TINT], params[GPU_PARAMS.FILM_STOCK_PREFLASH],
+  ];
+
   // Inputs read by hslFieldsComputeMain in the pre-HSL prefix.
   // The contiguous fields below are arrays in the shader, not stage ranges.
   const HSL_PREPARE_FIELDS = [...BASE_GRADE_BEFORE_HSL_FIELDS,
@@ -2463,7 +2484,7 @@
     publishHslOverlay(atlas, current) {
       if (!atlas?.encoded) return;
       atlas.submitted = true;
-      void atlas.read.mapAsync(GPUMapMode.READ).then(() => {
+      atlas.done = atlas.read.mapAsync(GPUMapMode.READ).then(() => {
         if (current()) atlas.request.publish(atlas, new Uint32Array(atlas.read.getMappedRange()));
       }).catch(() => null).finally(atlas.release);
     }
@@ -2951,7 +2972,7 @@
           detailResultTexture: detailScratch ? make("rgba16float", attachment | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST) : null,
           detailLogLumaTexture: detailLogLuma ? make("r32float", attachment) : null,
           detailPyramid: pyramid,
-          filmTexture: make("rgba16float", attachment | GPUTextureUsage.COPY_SRC | GPUTextureUsage.STORAGE_BINDING),
+          filmTexture: make("rgba16float", attachment | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST | GPUTextureUsage.STORAGE_BINDING),
           // A measurement copies its patch out of the finished tile.
           finishTexture: make("rgba16float", attachment | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST | GPUTextureUsage.STORAGE_BINDING),
           spatialATexture: spatialActive ? makeSpatial() : null,
@@ -5294,7 +5315,9 @@
       let hslTileOwner = null;
       let hslOverlayAtlas = null;
       let filmSpatialInput = null;
+      let filmFinishInput = null;
       let filmInputSubmitted = false;
+      let lensGlowTileHits = 0;
       const deliveryClarityMaps = new Map();
       const newLensGlowTiles = new Map();
       const lensWeightEncoders = new WeakSet();
@@ -5600,13 +5623,12 @@
       let filmSpatialBytes = 0;
       const cachedTiledCheckpoint = this.filmCheckpoints.get("tiled");
       const pointwiseCheckpoint = (options.seedFilmCheckpoint || Boolean(cachedTiledCheckpoint))
-        && !this.disableFilmCheckpoint
-        && (detailActive || localDetailActive || hslTileChannels);
+        && !this.disableFilmCheckpoint;
       if (cropPasses && !options.singlePhaseFilm && (spatialHalo > 0 || pointwiseCheckpoint)) {
         const upstreamHalo = scaleContract.upstreamTileHalo(detailHalo,
           scaleContract.blackAndWhiteGuideReach(haloParams) + scaleContract.hslSelectionReach(haloParams), denoiseAlignment);
         const candidate = scaleContract.filmSpatialTilePlan(proxy, foregroundTiles, tileSize, spatialHalo,
-          upstreamHalo, denoiseAlignment, bucketHalo ? allocationHalo : 0, pointwiseCheckpoint);
+          upstreamHalo, denoiseAlignment, bucketHalo ? allocationHalo : 0, pointwiseCheckpoint, pictureRegion, filmSupport);
         if (candidate) {
           const { width, height } = candidate.region;
           const bytes = width * height * 8;
@@ -5656,7 +5678,11 @@
         const graphBytes = (width, height) => this.tileGraphBytes(width, height, proxy.pixelFormat, spatialActive,
           denoiseActive, spatialGrid, detailScratch, detailLogLuma, detailPyramid);
         const maxGrowth = 64 * 2 ** 20;
-        const exactGrowth = nativeGlobalTextureBatch;
+        // Reduced-Grain mid-zoom views can cover most of the processing
+        // frame. The smaller upstream-first plan avoids trading one wide
+        // upstream batch for more Film batches on those views.
+        const wideFilmBatch = filmSpatialPlan && !options.fineGrainReduced;
+        const exactGrowth = nativeGlobalTextureBatch || wideFilmBatch;
         const baseBytes = exactGrowth ? graphBytes(baseWork.width, baseWork.height) : 0;
         // At 1x1 the rounded pyramid planes cost 16 bytes. At tile size
         // they average 2.5 bytes per pixel. Price the actual rectangle for
@@ -5664,12 +5690,18 @@
         const cap = Math.max(baseArea, exactGrowth ? 2_000_000
           : Math.min(2_000_000, baseArea + Math.floor(maxGrowth / graphBytes(1, 1))));
         const dimension = this.device.limits.maxTextureDimension2D;
-        const upstream = scaleContract.batchGradeTiles(upstreamMembers, baseWork, cap, dimension,
-          exactGrowth ? (width, height) => graphBytes(width, height) - baseBytes <= maxGrowth : null);
-        const film = filmSpatialPlan ? scaleContract.batchGradeTiles(filmMembers, upstream.work, cap, dimension) : upstream;
+        const fitsGrowth = exactGrowth ? (width, height) => graphBytes(width, height) - baseBytes <= maxGrowth : null;
+        // A split render runs the expensive spatial chain only in phase B.
+        // Size the shared scratch around those batches first, then fit the
+        // cheaper upstream tiles within the same growth and dimension limits.
+        const splitFilm = wideFilmBatch
+          ? scaleContract.batchGradeTiles(filmMembers, baseWork, cap, dimension, fitsGrowth) : null;
+        const upstream = scaleContract.batchGradeTiles(upstreamMembers, splitFilm?.work ?? baseWork, cap, dimension, fitsGrowth);
+        const film = splitFilm ?? (filmSpatialPlan
+          ? scaleContract.batchGradeTiles(filmMembers, upstream.work, cap, dimension, fitsGrowth) : upstream);
         upstreamTiles = upstream.tiles;
         filmTiles = film.tiles;
-        work = film.work;
+        work = splitFilm ? upstream.work : film.work;
         upstreamWork = {
           width: Math.max(baseUpstreamWork.width, ...upstreamTiles.map(tile => tile.haloRect.width)),
           height: Math.max(baseUpstreamWork.height, ...upstreamTiles.map(tile => tile.haloRect.height)),
@@ -5701,9 +5733,18 @@
         : null;
       filmSpatialInput = this.acquireFilmCheckpoint("tiled", checkpointKey, filmSpatialPlan?.region);
       const checkpointHit = Boolean(filmSpatialInput);
-      if (!checkpointHit && filmSpatialPlan && spatialHalo === 0 && !options.seedFilmCheckpoint) {
+      if (!checkpointHit && filmSpatialPlan && spatialHalo === 0 && (!options.seedFilmCheckpoint || !checkpointKey)) {
         return this.encodeTiledGeneration(canvas, context, proxy, surface, pipelines, params, { ...options, singlePhaseFilm: true });
       }
+      // Structure needs the Scan output in a third surface; keep it on the
+      // existing tile-local route. Scan itself can reuse overlapping Finish
+      // aprons: the aligned pass plan computes the same texels on both sides.
+      const finishKey = pictureRegion && !filmSupport?.structure
+        ? this.filmFinishKey(checkpointKey, params) : null;
+      // Tile position and pass bounds remain part of the identity. Some
+      // downstream reads sample at fractional offsets relative to the tile.
+      const tiledFinishKey = finishKey && JSON.stringify([finishKey, pictureRegion,
+        filmTiles.map(({ rect, haloRect }) => [rect, haloRect])]);
       if (keepHsl && !hslCapacity && (noiseView || options.tier !== "interactive")) this.releaseHslSelectionCanvas(canvas);
       let hslViewPlan = null, hslViewKey = null, hslViewHit = null, admitHslView = false;
       let hslViewLanes = null, hslViewChannelKeys = null, hslViewRefusal = null;
@@ -6219,6 +6260,25 @@
         slots[destination + GPU_PARAMS.TILE_ORIGIN_X] -= targetRegion.x;
         slots[destination + GPU_PARAMS.TILE_ORIGIN_Y] -= targetRegion.y;
       });
+      const finishRect = tile => {
+        const rect = tileWrites.get(tile).film.finish;
+        return { ...rect, x: rect.x + tile.haloRect.x, y: rect.y + tile.haloRect.y };
+      };
+      let finishHit = false;
+      if (tiledFinishKey && filmSpatialInput && filmTiles.length) {
+        const region = filmTiles.map(finishRect).reduce(scaleContract.unionPassRect);
+        filmFinishInput = this.acquireFilmCheckpoint("tiled-finish", tiledFinishKey, region);
+        finishHit = Boolean(filmFinishInput);
+        // A compact region for the valid post-Film pixels only, within the
+        // same combined cap as the upstream checkpoints. Capture only on a
+        // stable pre-Film input. Allow a late edit to warm its live ROI,
+        // which can differ from the settled, padded viewport.
+        if (!finishHit && checkpointHit && (options.tier !== "interactive" || options.seedFilmCheckpoint)
+          && !this.filmCheckpoints.get("tiled-finish")?.allocatorEntry?.pins
+          && region.width * region.height * 8 + this.filmCheckpointBytes("tiled-finish") <= FILM_SPATIAL_INPUT_MAX_BYTES) {
+          filmFinishInput = this.allocateFilmInput(region, pendingPostGraphGrowth);
+        }
+      }
       // The reconstruction route below decides which coverage offsets to write.
 
       const tiledLocalState = buildTiledLocalState(
@@ -6892,8 +6952,10 @@
             ? this.lensGlowDenoiseKey(denoiseSelector, denoiseControls, options)
             : null;
           const lensSource = useNativeCores ? { ...proxy, lensGlowInput: corePrefix } : preparedSource || proxy;
+          // Tile origins, sizes and valid blur rectangles are checked by the
+          // tile cache itself. Scratch capacity is not part of the blur.
           lensTileFrameKey = this.lensGlowCacheKey(lensSource, lane, lensGlowRecipe, activeLocals, params,
-            [reconstruction, tileSize, allocationHalo, Boolean(filmSpatialPlan), clarityFrame?.state.version, surround?.key], !denoiseActive);
+            [reconstruction, Boolean(filmSpatialPlan), clarityFrame?.state.version, surround?.key], !denoiseActive);
         }
         this.setLensGlowTileFrameKey(lensTileFrameKey);
       }
@@ -7107,22 +7169,43 @@
       const filmSpatialMasks = filmSpatialPlan ? [...new Set(maskMatrix.flat())] : null;
       const encodeFilmTile = (tile, haloRect, localSource) => {
         const { width, height } = haloRect;
+        const writes = tileWrites.get(tile)?.film;
+        const masks = filmSpatialMasks || maskMatrix[planIndexOf.get(tile)];
+        const lensGlowTile = this.lensGlowTileFor(
+          finishHit ? null : lensTileFrameKey, haloRect, graph.spatialGrid, masks, newLensGlowTiles, writes?.mist?.output,
+        );
+        if (lensGlowTile?.ready) lensGlowTileHits++;
         if (filmSpatialInput) {
+          // A warm Mist blur no longer reads the wide extraction apron.
+          // Only Lens mix and Scan need the original grade in this case.
+          const read = finishHit ? writes.scan : lensGlowTile?.ready && writes?.mist
+            ? scaleContract.unionPassRect(writes.lens, writes.scan) : { x: 0, y: 0, width, height };
           encoder.copyTextureToTexture(
-            { texture: filmSpatialInput.texture, origin: [haloRect.x - filmSpatialInput.region.x, haloRect.y - filmSpatialInput.region.y] },
-            { texture: graph.localTexture }, [width, height],
+            { texture: filmSpatialInput.texture,
+              origin: [haloRect.x + read.x - filmSpatialInput.region.x, haloRect.y + read.y - filmSpatialInput.region.y] },
+            { texture: graph.localTexture, origin: [read.x, read.y] }, [read.width, read.height],
           );
           localSource = graph.localTexture;
         }
         const { bind, parameterBinding } = bindingForTile(tile);
-        const writes = tileWrites.get(tile)?.film;
-        const masks = filmSpatialMasks || maskMatrix[planIndexOf.get(tile)];
-        const lensGlowTile = this.lensGlowTileFor(
-          lensTileFrameKey, haloRect, graph.spatialGrid, masks, newLensGlowTiles, writes?.mist?.output,
-        );
+        let finishedInput, captureFinish;
+        if (filmFinishInput) {
+          const { finish } = writes, region = filmFinishInput.region;
+          const tileOrigin = [finish.x, finish.y];
+          const filmOrigin = [haloRect.x + finish.x - region.x, haloRect.y + finish.y - region.y];
+          const size = [finish.width, finish.height];
+          if (finishHit) {
+            encoder.copyTextureToTexture({ texture: filmFinishInput.texture, origin: filmOrigin },
+              { texture: graph.filmTexture, origin: tileOrigin }, size);
+            finishedInput = graph.filmTexture.createView();
+          } else {
+            captureFinish = texture => encoder.copyTextureToTexture({ texture, origin: tileOrigin },
+              { texture: filmFinishInput.texture, origin: filmOrigin }, size);
+          }
+        }
         this.encodeFilmChain(encoder, pipelines, graph, localSource.createView(),
           (source, spatial, original) => bind(source, spatial, original), params, width, height,
-          { lensGlowTile, parameterBinding, writes, filmDetailBytes, lensWeightEncoders,
+          { lensGlowTile, parameterBinding, writes, filmDetailBytes, lensWeightEncoders, finishedInput, captureFinish,
             exactFilmCopy: options.gradeMemory && options.gradePreview && !options.requireTilePeak });
       };
 
@@ -7464,6 +7547,10 @@
         this.publishFilmCheckpoint("tiled", checkpointKey, filmSpatialInput);
       }
       if (checkpointHit) this.recordStage("film-checkpoint-hit", { lane, execution: "tiled", longEdge });
+      if (finishHit) this.recordStage("film-finish-hit", { lane, execution: "tiled", longEdge });
+      if (filmFinishInput && !finishHit && isCurrent()) {
+        this.publishFilmCheckpoint("tiled-finish", tiledFinishKey, filmFinishInput);
+      }
       if (hslViewBuilt) {
         // Only validated/submitted coverage can be read by another generation.
         hslView.key = hslViewKey;
@@ -7568,6 +7655,8 @@
         upstreamTiles: filmSpatialPlan ? upstreamMembers.length : 0,
         gradeBatches: filmTiles.length, upstreamBatches: filmSpatialPlan ? processedUpstream : 0,
         filmCheckpointHit: checkpointHit,
+        filmFinishHit: finishHit,
+        lensGlowTileHits,
         filmSpatialBytes, upstreamWidth, upstreamHeight,
         exactPeak: measuredPeak, exactPeakLongEdge: Math.max(proxy.width, proxy.height),
         tileCount: plan.tileCount, visibleCount: plan.visibleCount, submissions,
@@ -7609,9 +7698,12 @@
         retainedFrame,
         cancelled,
         // Only the tiles this pass actually processed contribute work.
-        processedPixels: (filmSpatialPlan ? [...upstreamTiles, ...filmTiles] : filmTiles).reduce(
-          (sum, tile) => sum + tile.haloRect.width * tile.haloRect.height, 0,
-        ),
+        processedPixels: (filmSpatialPlan && !checkpointHit ? upstreamTiles : []).reduce(
+          (sum, { haloRect: r }) => sum + r.width * r.height, 0,
+        ) + filmTiles.reduce((sum, tile) => {
+          const r = finishHit ? tileWrites.get(tile).film.scan : tile.haloRect;
+          return sum + r.width * r.height;
+        }, 0),
         outputPixels: proxy.width * proxy.height,
         workingSetBytes: graph.byteSize + filmSpatialBytes, proxyBytes: proxy.byteSize,
         // What the source transport actually carried. A region
@@ -7683,6 +7775,7 @@
           this.retireClarityTextures(scratch);
         }
         this.releaseFilmInput(filmSpatialInput, filmInputSubmitted);
+        this.releaseFilmInput(filmFinishInput, filmInputSubmitted);
         if (hslTileOwner?.coverage && !hslTileOwner.coverage.key) this.detachHslSelection(hslTileOwner);
         this.finishHslSelection(hslTileOwner);
         if (hslOverlayAtlas && !hslOverlayAtlas.submitted) hslOverlayAtlas.release(true);
@@ -7819,7 +7912,7 @@
       let fitDenoiseScratch = null;
       let fitDenoisePin = null;
       let draftReturned = false;
-      let lensGlowKey = null;
+      let lensGlowKey = null, lensGlowHit = false;
       let hslDirectOwner = null;
       let hslOverlayAtlas = null;
       let directFilmInput = null;
@@ -8520,6 +8613,9 @@
         : null;
       directFilmInput = this.acquireFilmCheckpoint("direct", checkpointKey);
       const checkpointHit = Boolean(directFilmInput);
+      const retainFilmFinish = !graphScaleContract().filmPassSupport(proxy.width, proxy.height, params).structure;
+      const finishKey = retainFilmFinish ? this.filmFinishKey(checkpointKey, params) : null;
+      const finishHit = Boolean(checkpointHit && finishKey && intermediate.filmFinishKey === finishKey);
       const seedCheckpoint = !checkpointHit && checkpointKey
         && (sourceOptions?.tier !== "interactive" || sourceOptions?.seedFilmCheckpoint)
         && !this.filmCheckpoints.get("direct")?.allocatorEntry?.pins;
@@ -8750,14 +8846,19 @@
       }
       }
       if (!noiseView) {
+        // The same RGBA16F scratch also serves unrelated Direct jobs. Only
+        // retain a key for the finished input actually submitted below.
+        intermediate.filmFinishKey = null;
         lensGlowKey = lensGlowCache && !this.disableLensGlowCache && !sourceOptions?.delivery && !sourceOptions?.measureOnly
           ? this.lensGlowCacheKey(sourceProxy, lane, adjustments, activeLocals, params, this.lensMaskKey(masks)) : null;
+        lensGlowHit = !finishHit && Boolean(lensGlowKey && intermediate.lensGlowKey === lensGlowKey);
         endUpstream?.();
         const endFilm = markDirect?.("Film/Finish (encode)");
         const glowEncoded = this.encodeFilmChain(encoder, pipelines, intermediate, localSource.createView(),
           (source, spatial, original) => makeBindGroup(source, spatial, this.paramBuffer, original),
           params, proxy.width, proxy.height,
           { lensGlowKey, parameterBinding: { buffer: this.paramBuffer },
+            retainFinish: Boolean(finishKey), finishedInput: finishHit ? intermediate.filmTexture.createView() : null,
             exactFilmCopy: gradeMemory && sourceOptions?.gradePreview });
         endFilm?.();
         if (!glowEncoded) lensGlowKey = null;
@@ -8872,6 +8973,8 @@
           }).catch(() => {}).finally(() => this.releaseFilmInput(pendingCheckpoint, false));
       }
       if (checkpointHit) this.recordStage("film-checkpoint-hit", { lane, execution: "direct", longEdge });
+      if (finishHit) this.recordStage("film-finish-hit", { lane, execution: "direct", longEdge });
+      if (finishKey && !finishedSdrAnchor && !draftPresentation) intermediate.filmFinishKey = finishKey;
       endPresentation?.();
       if ((canvas === this.canvas || sourceOptions?.boundedPresentation)
         && !sourceOptions?.measureOnly && !sourceOptions?.delivery && !backgroundUnderlayer && !sourceOptions?.underlayerOnly) {
@@ -8905,6 +9008,8 @@
         execution: "direct",
         tier: sourceOptions?.tier,
         filmCheckpointHit: checkpointHit,
+        filmFinishHit: finishHit,
+        lensGlowHit,
         sourceRegion: proxy.region,
         longEdge: proxy.longEdge,
         sourceIdentity: proxy.sourceIdentity,
@@ -12801,6 +12906,19 @@
       return entry;
     }
 
+    filmFinishKey(inputKey, params) {
+      if (!inputKey || params[GPU_PARAMS.FILM_LOOK_ENABLED] <= 0.5
+        || params[GPU_PARAMS.FILM_RESPONSE_ENABLED] < 0.5 || params[GPU_PARAMS.FILM_LOOK_STRENGTH] <= 0
+        || params[GPU_PARAMS.FILM_FINISH_STRENGTH] <= 0
+        || params[GPU_PARAMS.HALATION_VIEW_MAP] > 0.5 || params[GPU_PARAMS.GRAIN_VIEW_MAP] > 0.5) return null;
+      // Nonzero Scan Sharpening also activates filmModuleActive() in a stock-
+      // free recipe. Preserve that on/off boundary without keying its value.
+      // A stock/print variant slot may be recycled for a different table.
+      const stocksVersion = params[GPU_PARAMS.FILM_STOCK_SLOT] > 0 ? window.HDRFilmStocks?.version : null;
+      return JSON.stringify([inputKey, stocksVersion, params[GPU_PARAMS.SCAN_SHARPENING] > 0,
+        filmFinishFields(params)]);
+    }
+
     allocateFilmInput(region, otherGrowth = 0) {
       const { width, height } = region;
       const bytes = width * height * 8;
@@ -12836,9 +12954,14 @@
       if (previous?.allocatorEntry?.pins) return false;
       // The retained Fit and zoom inputs share the existing stage-local
       // Film rectangle cap. Do not evict unrelated Grade resources to cache.
-      const held = [...this.filmCheckpoints.values()].reduce((sum, value) =>
-        sum + (value === previous ? 0 : value.byteSize), 0);
-      if (held + entry.byteSize > FILM_SPATIAL_INPUT_MAX_BYTES) return false;
+      if (this.filmCheckpointBytes(slot) + entry.byteSize > FILM_SPATIAL_INPUT_MAX_BYTES) {
+        const finish = this.filmCheckpoints.get("tiled-finish");
+        if (slot === "tiled-finish" || !finish || finish.allocatorEntry?.pins
+          || this.filmCheckpointBytes(slot) + entry.byteSize - finish.byteSize > FILM_SPATIAL_INPUT_MAX_BYTES) return false;
+        // Prefer the pre-Film input, which serves more edits, over an idle
+        // late-stage copy when the same allowance cannot keep both.
+        this.evictGpuCacheEntry("film-checkpoint", "tiled-finish", true);
+      }
       if (previous) this.evictGpuCacheEntry("film-checkpoint", slot, true);
       const allocation = entry.allocatorEntry;
       // Keep the charge and its pin continuous when temporary ownership
@@ -12850,6 +12973,12 @@
       this.filmCheckpoints.set(slot, entry);
       this.emptyGrainReclaimBytes = null;
       return true;
+    }
+
+    filmCheckpointBytes(exceptSlot) {
+      let bytes = 0;
+      for (const [slot, entry] of this.filmCheckpoints) if (slot !== exceptSlot) bytes += entry.byteSize;
+      return bytes;
     }
 
     releaseFilmInput(entry, submitted) {
@@ -13029,6 +13158,16 @@
         pass(b, pipelines.blurHorizontal, bind(filmInput, a, originalView), sw, sh, 0, false, null, writes?.halation.across[0]);
         pass(a, pipelines.blurVertical, bind(filmInput, b, originalView), sw, sh, 0, false, null, writes?.halation.output);
       };
+      const finish = pipelines.finish;
+      const structure = params[GPU_PARAMS.STRUCTURE_ENABLED] > 0.5
+        && (Math.abs(params[GPU_PARAMS.STRUCTURE_SOFTNESS]) > 0.000001 || Math.abs(params[GPU_PARAMS.STRUCTURE_MICROCONTRAST]) > 0.000001);
+      const map = active && ((halation && params[GPU_PARAMS.HALATION_VIEW_MAP] > 0.5)
+        || (params[GPU_PARAMS.GRAIN_ENABLED] > 0.5 && params[GPU_PARAMS.GRAIN_VIEW_MAP] > 0.5));
+      if (options.finishedInput) {
+        pass(finishView, pipelines.scan, bind(options.finishedInput, fallback, originalView),
+          width, height, 0, false, null, writes?.scan);
+        return Boolean(bloom && glowHit);
+      }
       if (bloom || scatter) {
         if (bloom) {
           const grid = graph.spatialGrid || spatialGridScale(width, height);
@@ -13069,18 +13208,22 @@
         filmInput = filmView;
       }
       if (halation) spatial();
-      const finish = pipelines.finish;
-      const structure = params[GPU_PARAMS.STRUCTURE_ENABLED] > 0.5
-        && (Math.abs(params[GPU_PARAMS.STRUCTURE_SOFTNESS]) > 0.000001 || Math.abs(params[GPU_PARAMS.STRUCTURE_MICROCONTRAST]) > 0.000001);
-      const map = active && ((halation && params[GPU_PARAMS.HALATION_VIEW_MAP] > 0.5)
-        || (params[GPU_PARAMS.GRAIN_ENABLED] > 0.5 && params[GPU_PARAMS.GRAIN_VIEW_MAP] > 0.5));
       if (filmInput === originalView && !(structure && !map)) {
         // When no lens/scatter occupies filmView, scan can store directly in
         // the final target without sampling and writing the same texture.
         pass(filmView, finish, bind(filmInput, a, originalView), width, height, 0, false, null, writes?.finish);
+        options.captureFinish?.(graph.filmTexture);
         pass(finishView, pipelines.scan, bind(filmView, fallback, originalView), width, height, 0, false, null, writes?.scan);
       } else {
         pass(finishView, finish, bind(filmInput, a, originalView), width, height, 0, false, null, writes?.finish);
+        options.captureFinish?.(graph.finishTexture);
+        if (options.retainFinish && !structure) {
+          // Direct already owns both surfaces. Move the existing half-float
+          // copy before Scan so the unblended Film result is left resident.
+          encoder.copyTextureToTexture({ texture: graph.finishTexture }, { texture: graph.filmTexture }, [width, height]);
+          pass(finishView, pipelines.scan, bind(filmView, fallback, originalView), width, height);
+          return Boolean(bloom && glow);
+        }
         pass(filmView, pipelines.scan, bind(finishView, fallback, originalView), width, height, 0, false, null, writes?.scan);
         if (structure && !map) {
           detailPass("structure", filmView, finishView);

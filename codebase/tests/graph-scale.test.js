@@ -441,6 +441,54 @@ test("stage-local Film gives Mist, Halation, Scatter, Structure and Scan the sam
   }
 });
 
+test("cropped Film tiles preserve every visible pixel's support on medium and native zooms", () => {
+  const picture = { x: 369, y: 619, width: 1571, height: 819 };
+  const tileSize = 512, alignment = 16;
+  for (const frame of [{ x: 0, y: 0, width: 2817, height: 1881 }, { x: 0, y: 0, width: 7968, height: 5320 }]) {
+    const params = activeParams({ 88: 1, 95: 3, 108: 0.7, 155: frame.width / 7968 });
+    const support = Scale.filmPassSupport(frame.width, frame.height, params);
+    const halo = Scale.spatialReach(frame.width, frame.height, params);
+    const pending = [0, 512, 1024, 1536].flatMap(x => [512, 1024].map(y =>
+      ({ key: `${x},${y}`, rect: { x, y, width: tileSize, height: tileSize } })));
+    const original = Scale.filmSpatialTilePlan(frame, pending, tileSize, halo, 0, alignment);
+    const cropped = Scale.filmSpatialTilePlan(frame, pending, tileSize, halo, 0, alignment, 0, false, picture, support);
+    assert.equal(cropped.filmTiles.reduce((sum, { rect }) => sum + rect.width * rect.height, 0), picture.width * picture.height);
+    assert.ok(cropped.region.width * cropped.region.height < original.region.width * original.region.height);
+    for (const tile of cropped.filmTiles) {
+      const { haloRect } = tile;
+      assert.equal(haloRect.x % alignment, 0);
+      assert.equal(haloRect.y % alignment, 0);
+      assert.ok(Request.covers(haloRect, Scale.filmTilePassRects(tile.rect, frame, support).input));
+      assert.equal(Scale.gradeTileMembers(tile)[0].rect.width, tileSize);
+    }
+  }
+});
+
+test("a Film Finish checkpoint survives the blend and Vignette, but not replaced inputs", () => {
+  const { indices: P } = require("../frontend/gpu-param-layout.js").HDRGpuParamLayout;
+  const { window } = loadRendererContext();
+  window.HDRFilmStocks = { version: 1 };
+  const preview = new window.HDRWebGPUPreview();
+  const params = new Float32Array(P.GRAIN_GAMMA_B + 1);
+  for (const index of [P.FILM_LOOK_ENABLED, P.FILM_RESPONSE_ENABLED, P.FILM_LOOK_STRENGTH, P.FILM_FINISH_STRENGTH,
+    P.FILM_STOCK_SLOT]) params[index] = 1;
+  const key = () => preview.filmFinishKey("pre-Film grade", params);
+  const original = key();
+  assert.ok(original);
+  params[P.FILM_LOOK_STRENGTH] = params[P.FILM_FINISH_STRENGTH] = 0.55;
+  params[P.VIGNETTE_AMOUNT] = -0.5;
+  assert.equal(key(), original);
+  for (const index of [P.LENS_SCATTER, P.LENS_SIZE, P.HALATION_AMOUNT, P.GRAIN_SEED_HIGH]) {
+    params[index] = 0.5;
+    assert.notEqual(key(), original);
+    params[index] = 0;
+  }
+  window.HDRFilmStocks.version++;
+  assert.notEqual(key(), original);
+  params[P.FILM_LOOK_STRENGTH] = 0;
+  assert.equal(key(), null);
+});
+
 test("the local-detail switch is one rule for the chain, the metrics and the halo", () => {
   assert.equal(Scale.localDetailActive({ detail: { sharpen_amount: 1 } }), true);
   assert.equal(Scale.localDetailActive({ detail: { clarity_amount: -0.5 } }), true);

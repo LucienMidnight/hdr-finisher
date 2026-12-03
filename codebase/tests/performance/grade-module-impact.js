@@ -1026,7 +1026,7 @@ async function performControl(page, measure, row, descriptor) {
   const showSelection = '#hsl-global-panel [data-hsl-selection]';
   if (descriptor.gesture === 'hsl-range') {
     await (await reveal(page, showSelection)).click();
-    await page.waitForFunction(() => document.querySelector('#hsl-selection-overlay')?.complete, null, { timeout: LIMIT });
+    await page.waitForFunction(() => document.querySelector('#hsl-selection-overlay')?.width > 0, null, { timeout: LIMIT });
   }
   if (descriptor.repair) await page.locator('#retouch-list .local-adjustment-select').first().click();
   const controlState = () => page.evaluate(d => {

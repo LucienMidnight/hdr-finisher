@@ -721,16 +721,26 @@
    * whole border tiles would read beyond the source fetch's composed halo.
    */
   function filmSpatialTilePlan(frame, pending, tileSize, spatialHalo, upstreamHalo, denoiseAlignment = 1, composedCapacity = 0,
-    allowPointwise = false) {
+    allowPointwise = false, picture = null, filmSupport = null) {
     if (!pending.length || spatialHalo < 0 || (spatialHalo === 0 && !allowPointwise)) return null;
     const alignment = Math.max(SPATIAL_SCALE, denoiseAlignment);
     if (tileSize % alignment) return null;
     const bounds = { x: 0, y: 0, width: frame.width, height: frame.height };
     const support = alignReach(Math.ceil(spatialHalo), alignment);
-    const filmTiles = pending.map(tile => ({
-      ...tile,
-      haloRect: expandPassRect(tile.rect, support, support, bounds),
-    }));
+    const filmTiles = pending.map(tile => {
+      const rect = picture ? intersectPassRect(tile.rect, picture) : tile.rect;
+      if (!rect) return null;
+      if (!filmSupport || !picture) return { ...tile, haloRect: expandPassRect(rect, support, support, bounds) };
+      // Trace only the passes that feed these visible pixels. Align the
+      // resulting origin to the existing Film and reconstruction lattices,
+      // and preserve the underlying scheduler tile for pan accounting.
+      const need = filmTilePassRects(rect, bounds, filmSupport).input;
+      const x = Math.floor(need.x / alignment) * alignment, y = Math.floor(need.y / alignment) * alignment;
+      const right = Math.min(frame.width, Math.ceil((need.x + need.width) / alignment) * alignment);
+      const bottom = Math.min(frame.height, Math.ceil((need.y + need.height) / alignment) * alignment);
+      return { ...tile, rect, members: [tile], haloRect: { x, y, width: right - x, height: bottom - y } };
+    }).filter(Boolean);
+    if (!filmTiles.length) return null;
     const region = filmTiles.map(tile => tile.haloRect).reduce(unionPassRect);
     const upstreamTiles = [];
     for (let y = Math.floor(region.y / tileSize) * tileSize; y < region.y + region.height; y += tileSize) {
@@ -751,8 +761,12 @@
     // Spend any bucket slack on capacity only, without reading a larger
     // rectangle or changing the Phase A/B handoff.
     const upstreamCapacity = Math.max(upstreamHalo, composedCapacity - support);
-    return { region, upstreamTiles, filmTiles, upstreamWork: work(upstreamCapacity),
-      graphWork: work(Math.max(upstreamCapacity, support)) };
+    const upstreamWork = work(upstreamCapacity);
+    const graphWork = picture && filmSupport ? {
+      width: Math.max(upstreamWork.width, ...filmTiles.map(t => t.haloRect.width)),
+      height: Math.max(upstreamWork.height, ...filmTiles.map(t => t.haloRect.height)),
+    } : work(Math.max(upstreamCapacity, support));
+    return { region, upstreamTiles, filmTiles, upstreamWork, graphWork };
   }
 
   /**

@@ -107,7 +107,7 @@ function render(report, before) {
   const prior = new Map(before?.cells.map(c => [c.key,c]));
   const cells = report.cells;
   const closed = cells.filter(c => c.scopes === 'collapsed');
-  const zooms = ['Fit','74','100','124.1'];
+  const zooms = report.protocol?.detailHslLocal === false ? ['Fit','25.3','59.6','100'] : ['Fit','74','100','124.1'];
   const color = (good, warn, n) => n == null ? 'missing' : good ? 'good' : warn ? 'warn' : 'bad';
   const measure = (r, k, cls, label, p) => `<span class="${cls}">${fmt(r[k])} <small>${label}${p ? ' · Δ '+delta(r[k],p[k]) : ''}</small></span>`;
   const tile = c => {

@@ -10,6 +10,11 @@ including its valid Film halo. It is pinned only for encoding, validation
 and submitted GPU work. Idle checkpoints are eligible for ordinary
 pressure and allocator eviction before protected foreground source tiles.
 
+The compact zoomed Film Finish checkpoint shares this same 96 MiB
+allowance. If both cannot be kept, the earlier checkpoint takes priority
+because it serves more edits. Fit Film Finish can reuse its existing scratch
+surface without keeping another texture.
+
 A reduced Clean Grain blend and replaced Direct scratch remain charged
 until the last GPU user retires. On Apple Silicon, the process census
 already includes graphics memory. Admission adds only measured-ledger

@@ -1,5 +1,5 @@
 /* HSL authoring uses the existing grade history, presets and slider controls. */
-const hslUI = { panels: [], picker: null, stroke: null, overlayRevision: 0 };
+const hslUI = { panels: [], picker: null, stroke: null, overlayRevision: 0, nativePaints: 0 };
 
 // Derive the photo cursor from the tools that already own sampling. SVG keeps
 // the tip sharp on Retina; opposing theme inks keep it visible on any photo.
@@ -104,8 +104,8 @@ function initializeHslPanels() {
   document.addEventListener('toggle',event=>{
     if(event.target.matches('details')&&!event.target.open&&event.target.contains(document.getElementById('hsl-local-panel')))hslClearSelection();
   },true);
-  window.addEventListener('resize',hslPlaceOverlay);
-  window.addEventListener('scroll',hslPlaceOverlay,true);
+  window.addEventListener('resize',()=>hslPlaceOverlay());
+  window.addEventListener('scroll',()=>hslPlaceOverlay(),true);
   document.getElementById('hsl-reset').onclick=()=>{const ui=hslUI.panels[0];hslEdit(ui,()=>{hslOwner(ui).hsl=HDRHSL.defaultSettings();hslOwner(ui).hsl_section_enabled=true;ui.channel='red';ui.range=0;});};
   document.getElementById('local-hsl-reset').onclick=()=>{const ui=hslUI.panels[1];if(hslOwner(ui))hslEdit(ui,()=>{hslOwner(ui).hsl=HDRHSL.newRecipe();ui.range=0;});};
   document.getElementById('local-hsl-bypass').onclick=()=>{const ui=hslUI.panels[1];if(hslOwner(ui))hslEdit(ui,()=>{hslOwner(ui).hsl_section_enabled=!hslOwner(ui).hsl_section_enabled;});};
@@ -128,9 +128,10 @@ function hslBegin(ui){
   state.previewScheduler?.beginInteraction("hsl");
 }
 function hslPreview(ui, selectionChanged = false){
+  if(ui.host.querySelector('[data-hsl-selection]').getAttribute('aria-pressed')==='true'
+    &&(selectionChanged||hslNativeChannel(ui)))void hslSelection(ui,{draft:true});
   if(ui.scope==='local'){hideLocalMaskOverlayForGradePreview();scheduleLocalPreview();}
   else {invalidatePreview(state.currentView);debouncePreview(state.currentView);}
-  if(selectionChanged && ui.host.querySelector('[data-hsl-selection]').getAttribute('aria-pressed')==='true')void hslSelection(ui,{draft:true});
 }
 function hslEnd(ui){
   if(!ui.gesture)return;ui.gesture=false;state.previewScheduler?.endInteraction();
@@ -369,8 +370,8 @@ function hslVisibleRect(){
   return{x:(left-photo.left)/photo.width,y:(top-photo.top)/photo.height,width:(right-left)/photo.width,height:(bottom-top)/photo.height};
 }
 function hslClearSelection(){clearTimeout(hslUI.selectionTimer);clearTimeout(hslUI.viewportTimer);hslUI.overlayRevision++;hslUI.pendingSelection=null;hslUI.exactSelectionKey=null;hslUI.selectionKey=null;document.getElementById('hsl-selection-overlay')?.remove();for(const ui of hslUI.panels)ui.host.querySelector('[data-hsl-selection]').setAttribute('aria-pressed','false');}
-function hslPlaceOverlay(){
-  const image=document.getElementById('hsl-selection-overlay'),preview=activePreviewElement();
+function hslPlaceOverlay(image=document.getElementById('hsl-selection-overlay')){
+  const preview=activePreviewElement();
   if(!image||!preview)return;
   if(state.activeWorkflow!=='grade'||!previewIsVisible()){hslClearSelection();return;}
   const r=preview.getBoundingClientRect(),pane=els.previewPrimaryPane.getBoundingClientRect();
@@ -385,15 +386,43 @@ function hslPlaceOverlay(){
   }
 }
 
+// Both routes finish their asynchronous work offscreen. Updating the bitmap
+// and its placement is one synchronous operation on the mounted surface.
+function hslPaintSelection(ui,region,width,height,paint,nativeKey=null,nativeEdge=null){
+  if(!previewIsVisible())return false;
+  const previous=document.getElementById('hsl-selection-overlay');
+  const canvas=previous||document.createElement('canvas');
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return false;
+  if(!previous){
+    canvas.id='hsl-selection-overlay';canvas.setAttribute('aria-hidden','true');
+    canvas.style.cssText='position:absolute;pointer-events:none;z-index:3;max-width:none;';
+  }
+  if(canvas.width!==width)canvas.width=width;
+  if(canvas.height!==height)canvas.height=height;
+  paint(ctx);
+  Object.assign(canvas,{hslOwner:ui,hslRegion:region,hslNativeKey:nativeKey,hslNativeEdge:nativeEdge});
+  hslPlaceOverlay(canvas);
+  if(!previous)els.previewPrimaryPane.append(canvas);
+  return true;
+}
+
+function hslNativeChannel(ui,lane=state.currentView,adjustments=state.adjustments){
+  if(ui?.scope!=='global'||hslBypassed(ui)||state.renderingMode==='cpu'||!state.gpuPreview?.available
+    ||state.activeWorkflow!=='grade'||state.currentView!==lane||state.comparePeekActive)return null;
+  const channel=hslChannel(ui),branch=lane==='sdr'&&adjustments.sdr.linked_to_hdr?adjustments.hdr:adjustments[lane];
+  if(!channel||!HDRHSL.active(channel.recipe)||branch.hsl_section_enabled===false)return null;
+  const index=branch.hsl?.channels.filter(c=>HDRHSL.active(c.recipe))
+    .findIndex(c=>c.id===channel.id&&valuesEqual(c.recipe,channel.recipe))??-1;
+  return index<0?null:{channel,index};
+}
+
 function hslNativeOverlayRequest(lane, adjustments, edge){
-  if(state.activeWorkflow!=='grade'||state.currentView!==lane||state.comparePeekActive)return null;
   const ui=hslUI.panels.find(panel=>panel.scope==='global'
     &&panel.host.querySelector('[data-hsl-selection]').getAttribute('aria-pressed')==='true');
-  if(!ui||hslBypassed(ui))return null;
-  const channel=hslChannel(ui), branch=lane==='sdr'&&adjustments.sdr.linked_to_hdr?adjustments.hdr:adjustments[lane];
-  const active=branch.hsl?.channels.filter(c=>HDRHSL.active(c.recipe))||[];
-  const index=active.findIndex(c=>c.id===channel?.id&&valuesEqual(c.recipe,channel.recipe));
-  if(index<0||branch.hsl_section_enabled===false)return null;
+  const native=hslNativeChannel(ui,lane,adjustments);
+  if(!native)return null;
+  const {channel,index}=native;
   const key=hslGlobalSelectionKey(ui),region=hslVisibleRect(),revision=hslUI.overlayRevision;
   const image=document.getElementById('hsl-selection-overlay');
   if(image?.hslNativeKey===key&&image.hslNativeEdge===edge
@@ -401,38 +430,37 @@ function hslNativeOverlayRequest(lane, adjustments, edge){
       &&region.x+region.width<=image.hslRegion.x+image.hslRegion.width+1e-9
       &&region.y+region.height<=image.hslRegion.y+image.hslRegion.height+1e-9))return null;
   return { index, opacity:channel.recipe.opacity, region, publish(atlas,alpha){
-    if(revision!==hslUI.overlayRevision||key!==hslGlobalSelectionKey(ui)||state.currentView!==lane)return;
-    const paint=document.createElement('canvas');paint.width=atlas.width;paint.height=atlas.height;
-    const ctx=paint.getContext('2d'),pixels=ctx.createImageData(atlas.width,atlas.height);
-    for(let i=0;i<alpha.length;i++)pixels.data[i*4+3]=alpha[i];
-    ctx.putImageData(pixels,0,0);
-    ctx.globalCompositeOperation='source-in';
-    ctx.fillStyle=getComputedStyle(els.previewPrimaryPane).getPropertyValue('--accent').trim();
-    ctx.fillRect(0,0,atlas.width,atlas.height);
-    const next=document.createElement('img');next.id='hsl-selection-overlay';next.alt='';next.hslOwner=ui;
-    next.hslRegion=atlas.region.x===0&&atlas.region.y===0&&atlas.region.width===1&&atlas.region.height===1?null:atlas.region;
-    next.hslNativeKey=key;next.hslNativeEdge=edge;
-    next.style.cssText='position:absolute;pointer-events:none;z-index:3;max-width:none;';
-    next.src=paint.toDataURL();
-    void next.decode().then(()=>{
-      if(revision!==hslUI.overlayRevision||key!==hslGlobalSelectionKey(ui)||state.currentView!==lane)return;
-      const previous=document.getElementById(next.id);
-      if(previous)previous.replaceWith(next);else els.previewPrimaryPane.append(next);
-      hslPlaceOverlay();
-    }).catch(()=>null);
+    if(revision!==hslUI.overlayRevision||key!==hslGlobalSelectionKey(ui)||!hslNativeChannel(ui,lane))return;
+    const r=atlas.region,region=r.x===0&&r.y===0&&r.width===1&&r.height===1?null:r;
+    const accent=getComputedStyle(els.previewPrimaryPane).getPropertyValue('--accent').trim();
+    if(hslPaintSelection(ui,region,atlas.width,atlas.height,ctx=>{
+      const pixels=ctx.createImageData(atlas.width,atlas.height);
+      for(let i=0;i<alpha.length;i++)pixels.data[i*4+3]=alpha[i];
+      ctx.putImageData(pixels,0,0);
+      ctx.globalCompositeOperation='source-in';ctx.fillStyle=accent;
+      ctx.fillRect(0,0,atlas.width,atlas.height);
+      ctx.globalCompositeOperation='source-over';
+    },key,edge))hslUI.nativePaints++;
   }};
 }
 
-function hslRequestGpuSelection(ui,draft){
-  const renderer=state.gpuPreview,lane=state.currentView,frame=state.acceptedPresentation;
-  if(!renderer?.available||state.renderingMode==='cpu')return;
-  renderer.hslOverlayRequest=hslNativeOverlayRequest;
-  // Live edits and zooms already draw the picture. Only turning on Show
-  // selection or choosing another colour needs to request an existing view.
-  if(draft||ui.gesture||state.gpuDraftInFlight||!frame?.exact||frame.lane!==lane||!frame.processedLongEdge)return;
-  if(!hslNativeOverlayRequest(lane,state.adjustments,frame.processedLongEdge))return;
-  void renderGpuDraft(lane,{tier:'refinement',longEdge:frame.processedLongEdge,
-    reason:'hsl-selection-overlay',viewport:state.zoomMode==='custom',preservePicture:true}).catch(()=>null);
+async function hslSettleGpuSelection(request){
+  const {ui,revision}=request,lane=state.currentView,renderer=state.gpuPreview;
+  const current=()=>revision===hslUI.overlayRevision&&lane===state.currentView&&!ui.gesture;
+  try{
+    await state.gpuDraftInFlight;
+    await renderer.hslOverlayReadback?.done;
+    if(!current())return;
+    const frame=state.acceptedPresentation,edge=frame?.processedLongEdge;
+    if(hslNativeChannel(ui,lane)&&frame?.exact&&frame.lane===lane&&edge){
+      if(!hslNativeOverlayRequest(lane,state.adjustments,edge))return;
+      await renderGpuDraft(lane,{tier:'refinement',longEdge:edge,
+        reason:'hsl-selection-overlay',viewport:state.zoomMode==='custom',preservePicture:true});
+      await renderer.hslOverlayReadback?.done;
+      if(!current()||!hslNativeOverlayRequest(lane,state.adjustments,edge))return;
+    }
+  }catch{ /* A refused GPU readout may still be sampled when settled. */ }
+  if(current())return hslQueueCpuSelection({...request,nativeFallback:true});
 }
 
 function hslSelection(ui,{draft=false,force=false}={}){
@@ -447,8 +475,16 @@ function hslSelection(ui,{draft=false,force=false}={}){
   // Let an in-flight draft paint even if more pointer moves arrive. Keep
   // just the newest pending request, and fence drafts when settling or hiding.
   if(!draft)hslUI.overlayRevision++;
-  if(ui.scope==='global'&&state.gpuPreview?.available)hslRequestGpuSelection(ui,draft);
-  hslUI.pendingSelection={ui,draft,key:exactKey,revision:hslUI.overlayRevision};
+  const request={ui,draft,key:exactKey,revision:hslUI.overlayRevision,nativePaints:hslUI.nativePaints};
+  if(hslNativeChannel(ui)){
+    state.gpuPreview.hslOverlayRequest=hslNativeOverlayRequest;
+    hslUI.pendingSelection=null;
+    return draft?undefined:hslSettleGpuSelection(request);
+  }
+  return hslQueueCpuSelection(request);
+}
+function hslQueueCpuSelection(request){
+  hslUI.pendingSelection=request;
   hslUI.selectionWork ||= hslDrainSelection();
   return hslUI.selectionWork;
 }
@@ -461,8 +497,10 @@ async function hslDrainSelection(){
     }
   }finally{hslUI.selectionWork=null;}
 }
-async function hslRenderSelection({ui,draft,key,revision}){
-  const isCurrent=()=>revision===hslUI.overlayRevision;
+async function hslRenderSelection({ui,draft,key,revision,nativePaints,nativeFallback}){
+  const isCurrent=()=>revision===hslUI.overlayRevision&&nativePaints===hslUI.nativePaints
+    &&!hslBypassed(ui)&&(!hslNativeChannel(ui)||(nativeFallback&&!ui.gesture));
+  if(!isCurrent())return;
   ui.selectionRequest=true;
   try{
     const data=await hslFetchStage(ui,[{x:.5,y:.5}],()=>{
@@ -473,20 +511,19 @@ async function hslRenderSelection({ui,draft,key,revision}){
         long_edge:draft?640:1600};
     },{draft,isCurrent});
     if(!data||!isCurrent())return;
-    const image=document.createElement('img');image.id='hsl-selection-overlay';image.alt='';image.src=data.selection_overlay;image.hslRegion=data.selection_region;image.hslOwner=ui;
-    image.style.cssText='position:absolute;pointer-events:none;z-index:3;max-width:none;';
+    const image=document.createElement('img');image.src=data.selection_overlay;
     await image.decode();
     if(!isCurrent())return;
-    const previous=document.getElementById('hsl-selection-overlay');
-    if(ui.scope==='global'&&previous?.hslNativeKey===hslGlobalSelectionKey(ui))return;
-    if(previous)previous.replaceWith(image);else els.previewPrimaryPane.append(image);
-    ui.selectionRequest=0;hslPlaceOverlay();
+    ui.selectionRequest=false;
+    hslPaintSelection(ui,data.selection_region,image.naturalWidth,image.naturalHeight,ctx=>{
+      ctx.globalCompositeOperation='copy';ctx.drawImage(image,0,0);ctx.globalCompositeOperation='source-over';
+    });
   }catch(error){
     // A draft may race a save revision. Keep the last good mask and let
     // the next draft or the settled request use the acknowledged revision.
     if(!draft&&isCurrent()){
       if(key===hslUI.exactSelectionKey)hslUI.exactSelectionKey=null;
-      document.getElementById('hsl-selection-overlay')?.remove();hslNotice(ui,error.message);
+      hslNotice(ui,error.message);
     }
   }finally{ui.selectionRequest=false;}
 }

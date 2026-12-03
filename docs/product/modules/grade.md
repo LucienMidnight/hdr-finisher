@@ -34,6 +34,11 @@ the quarter grid up to 24 source pixels and the eighth grid above that.
 The controls and their units stay the same. Existing selections can look
 slightly different, including with Feather at zero.
 
+Active Global HSL **Show selection** paints each completed readout into the
+same overlay canvas. It keeps the last visible selection while a new one
+arrives and does not ask the CPU for a competing mask during a native drag.
+CPU and Local HSL fallback still update that canvas when their masks are ready.
+
 ## November 30: HSL Feather follows a region across colours
 
 Global HSL and Local hue masks use colour and neutrality to decide where

@@ -11,15 +11,15 @@ The selection depends on changed areas since the last tag. Core is the smallest 
 | Selection | Drivers | Windows minutes + retry | Windows unknown | Mac minutes + retry | Mac unknown |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Core | 34 | 0.00 + 0.00 | 34 | 21.19 + 0.00 | 2 |
-| All areas | 126 | 17.30 + 0.00 | 124 | 65.85 + 0.07 | 4 |
+| All areas | 126 | 17.30 + 0.00 | 124 | 66.55 + 0.77 | 3 |
 | export-proof | 54 | 13.74 + 0.00 | 53 | 36.52 + 0.00 | 2 |
-| film | 44 | 3.56 + 0.00 | 43 | 28.01 + 0.00 | 3 |
+| film | 44 | 3.56 + 0.00 | 43 | 28.71 + 0.70 | 2 |
 | lens | 38 | 0.00 + 0.00 | 38 | 22.98 + 0.00 | 3 |
 | library | 68 | 0.00 + 0.00 | 68 | 36.66 + 0.07 | 2 |
 | masks | 52 | 13.74 + 0.00 | 51 | 32.17 + 0.00 | 2 |
-| detail | 43 | 0.00 + 0.00 | 43 | 26.57 + 0.00 | 4 |
+| detail | 43 | 0.00 + 0.00 | 43 | 27.27 + 0.70 | 3 |
 | geometry | 37 | 0.00 + 0.00 | 37 | 21.71 + 0.00 | 2 |
-| preview | 63 | 13.74 + 0.00 | 62 | 40.39 + 0.07 | 3 |
+| preview | 63 | 13.74 + 0.00 | 62 | 41.09 + 0.77 | 2 |
 | ui | 69 | 0.00 + 0.00 | 69 | 30.00 + 0.00 | 3 |
 
 ## Everyday tests
@@ -94,11 +94,11 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0106 | unknown |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 33 | 0.7219 | unknown |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0249 | unknown |  |
-| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 32 | 0.0075 | unknown |  |
+| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 34 | 0.0075 | unknown |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0078 | unknown |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.004 | unknown |  |
 | tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 6 | 0.007 | unknown |  |
-| tests/hsl-picker.test.js | HSL picks visible image coordinates in CSS points at 1x, including pan | 11 | 0.0257 | unknown |  |
+| tests/hsl-picker.test.js | HSL picks visible CSS coordinates and repaints selection without stale CPU or clear frames | 13 | 0.0257 | unknown |  |
 | tests/hsl-preview-pacing.test.js | Global HSL exact drag frames finish across newer slider inputs, only while enabled | 4 | 0.1416 | unknown |  |
 | tests/hsl-prototype.test.js | picker unions separated colors, subtracts, wraps red and rejects neutral samples | 9 | 0.0091 | unknown |  |
 | tests/hsl-resource-lifetime.test.js | HSL parameter buffers survive encoding and are destroyed with retired submission resources | 7 | 0.0017 | 0.0618 |  |
@@ -917,9 +917,9 @@ Film stock: the WebGPU preview matches the CPU export. Runs assertions and captu
 
 #### `tests/grade-film-spatial-parity.js`
 
-Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route rendered. A warm checkpoint must skip upstream work, including during a changed Halation amount; an exact draw that misses the checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
+Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right against the forced single-phase, uncropped peak path. A warm checkpoint must skip upstream work for Halation, and cached Film Finish must match uncropped Look Strength and Vignette with Scan sharpening active. An exact draw that misses the upstream checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
 
-- Expected minutes: Windows unknown; Mac unknown.
+- Expected minutes: Windows unknown; Mac 0.700.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source input (read-only): DSC00264.ARW.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
@@ -1074,7 +1074,7 @@ Scan reference and CPU fallback for the Fit grain acceptance matrix. Runs the Py
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, release to exact matching viewport coverage and overlapping hitch spans, without adding GPU fences or readbacks. Frozen baseline and compact HTML comparison. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for the focused Film and medium-zoom Curves and Tone Equalizer matrix with Detail, HSL and Local bypassed. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2287,11 +2287,11 @@ HSL real-device preview and retained lane mapping, stage picker, wheel, channel/
 
 #### `tests/hsl-overlay-review.js`
 
-Real-photo selection containment, zoom alignment, disclosure cleanup and Library grid pixels. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Real-photo selection containment, zoom alignment, disclosure cleanup and Library grid pixels. Use --drag-only to check the same visible canvas and zero empty frames during native Show Selection updates on DSC05622.ARW.
 
 - Expected minutes: Windows unknown; Mac 0.295.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/IMG_0114.CR2; IMG_0114.CR2; tests/fixtures/library_photo.png.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): IMG_0114.CR2; DSC05622.ARW; tests/fixtures/library_photo.png.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/hsl-picking.js`
@@ -2651,7 +2651,7 @@ GPU admission decomposition. Read-only fixture, disposable session. Runs asserti
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, release to exact matching viewport coverage and overlapping hitch spans, without adding GPU fences or readbacks. Frozen baseline and compact HTML comparison. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for the focused Film and medium-zoom Curves and Tone Equalizer matrix with Detail, HSL and Local bypassed. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2806,9 +2806,9 @@ GPU measurement versus current CPU on the existing Denoise corpus, finished HDR/
 
 #### `tests/grade-film-spatial-parity.js`
 
-Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route rendered. A warm checkpoint must skip upstream work, including during a changed Halation amount; an exact draw that misses the checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
+Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right against the forced single-phase, uncropped peak path. A warm checkpoint must skip upstream work for Halation, and cached Film Finish must match uncropped Look Strength and Vignette with Scan sharpening active. An exact draw that misses the upstream checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
 
-- Expected minutes: Windows unknown; Mac unknown.
+- Expected minutes: Windows unknown; Mac 0.700.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source input (read-only): DSC00264.ARW.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
@@ -3098,7 +3098,7 @@ Builds the Denoise proxy corpus for subsequent diagnostic comparisons. Runs the 
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, release to exact matching viewport coverage and overlapping hitch spans, without adding GPU fences or readbacks. Frozen baseline and compact HTML comparison. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for the focused Film and medium-zoom Curves and Tone Equalizer matrix with Detail, HSL and Local bypassed. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3403,9 +3403,9 @@ Real Leica/DJI Grade DNG import preserves finished SDR/HDR and borders through b
 
 #### `tests/grade-film-spatial-parity.js`
 
-Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route rendered. A warm checkpoint must skip upstream work, including during a changed Halation amount; an exact draw that misses the checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
+Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right against the forced single-phase, uncropped peak path. A warm checkpoint must skip upstream work for Halation, and cached Film Finish must match uncropped Look Strength and Vignette with Scan sharpening active. An exact draw that misses the upstream checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
 
-- Expected minutes: Windows unknown; Mac unknown.
+- Expected minutes: Windows unknown; Mac 0.700.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source input (read-only): DSC00264.ARW.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
@@ -4136,7 +4136,7 @@ Grade first picture idle versus during real paste, native-release segment report
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, release to exact matching viewport coverage and overlapping hitch spans, without adding GPU fences or readbacks. Frozen baseline and compact HTML comparison. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for the focused Film and medium-zoom Curves and Tone Equalizer matrix with Detail, HSL and Local bypassed. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4644,11 +4644,11 @@ HSL real-device preview and retained lane mapping, stage picker, wheel, channel/
 
 #### `tests/hsl-overlay-review.js`
 
-Real-photo selection containment, zoom alignment, disclosure cleanup and Library grid pixels. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Real-photo selection containment, zoom alignment, disclosure cleanup and Library grid pixels. Use --drag-only to check the same visible canvas and zero empty frames during native Show Selection updates on DSC05622.ARW.
 
 - Expected minutes: Windows unknown; Mac 0.295.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/IMG_0114.CR2; IMG_0114.CR2; tests/fixtures/library_photo.png.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): IMG_0114.CR2; DSC05622.ARW; tests/fixtures/library_photo.png.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/hsl-picking.js`
@@ -5035,7 +5035,7 @@ Isolated HSL prototype float GPU/CPU agreement, multi-range selection and basic 
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, release to exact matching viewport coverage and overlapping hitch spans, without adding GPU fences or readbacks. Frozen baseline and compact HTML comparison. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for the focused Film and medium-zoom Curves and Tone Equalizer matrix with Detail, HSL and Local bypassed. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

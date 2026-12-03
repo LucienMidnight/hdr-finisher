@@ -928,7 +928,7 @@
       "suite": "node",
       "area": "graph",
       "purpose": "the declared contract names every module the sprint asks about",
-      "test_count": 32,
+      "test_count": 34,
       "seconds": {
         "windows": 0.0075,
         "mac": null
@@ -983,8 +983,8 @@
       "file": "tests/hsl-picker.test.js",
       "suite": "node",
       "area": "hsl",
-      "purpose": "HSL picks visible image coordinates in CSS points at 1x, including pan",
-      "test_count": 11,
+      "purpose": "HSL picks visible CSS coordinates and repaints selection without stale CPU or clear frames",
+      "test_count": 13,
       "seconds": {
         "windows": 0.0257,
         "mac": null

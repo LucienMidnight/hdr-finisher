@@ -128,8 +128,11 @@ function installObserver() {
       route: a.execution === 'tiled' && renderer.lastPresentedFrame?.applicationGeneration === a.generation
         ? (() => { const m = renderer.tiledExecutionMetrics; return m && { source: m.sourceRoute,
           filmSplit: m.filmSpatialTiles > 0, clarityScale: m.clarityTierScale, splitGrainCores: m.nativePackedDenoiseCores,
-          filmCheckpointHit: m.filmCheckpointHit }; })()
-        : a.execution === 'direct' ? { filmCheckpointHit: renderer.lastPresentedFrame?.filmCheckpointHit } : null,
+          filmCheckpointHit: m.filmCheckpointHit, filmFinishHit: m.filmFinishHit,
+          lensGlowTileHits: m.lensGlowTileHits,
+          processedPixels: m.processedPixels, filmSpatialBytes: m.filmSpatialBytes, batches: m.gradeBatches }; })()
+        : a.execution === 'direct' ? { filmCheckpointHit: renderer.lastPresentedFrame?.filmCheckpointHit,
+          filmFinishHit: renderer.lastPresentedFrame?.filmFinishHit, lensGlowHit: renderer.lastPresentedFrame?.lensGlowHit } : null,
       coverage: shown.coverage, grain: a.grainRoute, grainSplit: !!a.grainRoute
         && renderer.denoiseSourceSelector?.cache?.grain?.split != null, fallback: a.fallbackReason || a.reducedNotice || null });
   }

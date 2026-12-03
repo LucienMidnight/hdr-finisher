@@ -153,6 +153,19 @@ const ready = page => page.waitForFunction(() => {
             // guarded viewer draws, without relying on retained tiles.
             this.tileScheduler?.accepted.clear();
             if (route.edited) params[p.HALATION_AMOUNT] *= 1.7;
+            if (route.finish) {
+              // Keep the same source, scanner and grade. Structure needs a
+              // different scratch route, so bypass it for post-Film reuse.
+              params[p.STRUCTURE_ENABLED] = 0;
+              if (route.finish === "strength") {
+                params[p.FILM_LOOK_STRENGTH] *= 0.67;
+                params[p.FILM_FINISH_STRENGTH] *= 0.67;
+              }
+              if (route.finish === "vignette") {
+                params[p.VIGNETTE_ENABLED] = 1;
+                params[p.VIGNETTE_AMOUNT] = -0.7;
+              }
+            }
             args[6] = { ...options, visibleOnly: true, singlePhaseFilm: route.reference,
               requireTilePeak: route.reference, onFrameSubmitted: (region, hdr) => {
                 options.onFrameSubmitted?.(region, hdr);
@@ -173,7 +186,7 @@ const ready = page => page.waitForFunction(() => {
                   : metrics.filmSpatialTiles <= 0 || metrics.exactPeak !== null)) {
               throw Error(`Wrong route for ${route.name}: ${JSON.stringify(outcome)}`);
             }
-            if (!route.reference) {
+            if (!route.reference && !route.finish) {
               const graph = this.tileGraph;
               if (splitGraph && (graph !== splitGraph || graph.denoiseCoreAssembly !== splitAssembly)) {
                 throw Error(`Bounded Film replaced its graph or Denoise assembly for ${route.name}`);
@@ -183,7 +196,7 @@ const ready = page => page.waitForFunction(() => {
             }
             phaseMetrics.push({ route: route.name, tiles: metrics.foregroundTiles, graph: metrics.tileWidth,
               split: metrics.filmSpatialTiles, peak: metrics.exactPeak, hslHit: metrics.hslViewHit,
-              filmCheckpointHit: metrics.filmCheckpointHit });
+              filmCheckpointHit: metrics.filmCheckpointHit, filmFinishHit: metrics.filmFinishHit });
             return outcome;
           };
           const draw = async next => {
@@ -228,11 +241,23 @@ const ready = page => page.waitForFunction(() => {
                 await draw({ name: "edited checkpoint", tier: "interactive", reference: false, edited: true }));
               if (!phaseMetrics.at(-1).filmCheckpointHit) throw Error("A Halation amount change missed the warm checkpoint");
             }
-            return { zoom, edge, pixels: ref.length / 8, live, settled, refinement, edited, phaseMetrics };
+            const reusedFinish = {};
+            if (editedReference) {
+              const strengthRef = await draw({ name: "uncropped Look Strength", tier: "settled", reference: true, finish: "strength" });
+              const vignetteRef = await draw({ name: "uncropped Vignette", tier: "settled", reference: true, finish: "vignette" });
+              await draw({ name: "seed Film Finish", tier: "refinement", finish: "seed" });
+              for (const [finish, expected] of [["strength", strengthRef], ["vignette", vignetteRef]]) {
+                const got = await draw({ name: `reuse Film Finish for ${finish}`, tier: "interactive", finish });
+                if (!phaseMetrics.at(-1).filmFinishHit) throw Error(`No Film Finish hit for ${finish}: ${JSON.stringify(phaseMetrics)}`);
+                reusedFinish[finish] = compare(expected, got);
+              }
+            }
+            return { zoom, edge, pixels: ref.length / 8, live, settled, refinement, edited, reusedFinish, phaseMetrics };
           } finally { renderer.encodeTiledGeneration = encode; }
         }, { zoom, edge });
         for (const tier of ["live", "settled", "refinement"]) assert.equal(result[tier].differing, 0, JSON.stringify(result));
         if (result.edited) assert.equal(result.edited.differing, 0, JSON.stringify(result));
+        for (const compare of Object.values(result.reusedFinish)) assert.equal(compare.differing, 0, JSON.stringify(result));
         checkpointHits += result.phaseMetrics.filter(row => row.filmCheckpointHit).length;
         console.log(JSON.stringify(result));
       }

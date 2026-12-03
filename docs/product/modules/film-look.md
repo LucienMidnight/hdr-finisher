@@ -1,3 +1,13 @@
+## December 3, 2026 — Reusing Film Finish in Grade
+
+Film Look Strength and Vignette can reuse the unblended Film Finish pixels
+at Fit and in a stable zoomed view. Scan applies the current Strength and
+Vignette, with Structure staying on its existing route. Black Pro-Mist
+Strength can reuse the blur, but Size, lens type and changed upstream pixels
+still rebuild it. A zoomed draw carries only the Film support its visible
+pixels need. These are Grade preview changes. The shader, Film math, and
+delivery stay unchanged.
+
 ## December 3, 2026 — Late Grade edits and Film spatial passes
 
 Grade can begin Film at the stored half-float post-Local input instead of

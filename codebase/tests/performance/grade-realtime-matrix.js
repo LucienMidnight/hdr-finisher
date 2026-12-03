@@ -1,5 +1,6 @@
 /** Run from codebase/ via gpu-run-lock.py and tests/run-in-electron.js.
  * --output <directory> --baseline <previous JSON> --filter <regex over cell IDs>
+ * --pass1 selects Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed.
  * --pass-probe <file> runs a separate, instrumented subset only.
  * A complete first run freezes baseline.json. Every run writes matrix.json.
  */
@@ -69,6 +70,15 @@ const matrix = ZOOMS.flatMap(zoom => [
   ...(['Fit','124.1'].includes(zoom) ? CONTROLS.filter(c => ['exposure','print'].includes(c.id))
     .map(c => ({ ...c, zoom, scopes: 'histogram' })) : [])
 ]).sort((a,b) => Number(b.id === 'clean-enable-cold') - Number(a.id === 'clean-enable-cold')).map(c => ({ ...c, key: `${c.zoom}/${c.id}/${c.scopes}` }));
+const pass1Matrix = [
+  ...['Fit', '100'].flatMap(zoom => [
+    ...CONTROLS.filter(c => ['print', 'mist', 'halation', 'vignette'].includes(c.id)),
+    range('film-strength', 'Film Look Strength', '#film-look-strength', 57),
+    range('mist-size', 'Black Pro-Mist Size', '#film-lens-size', 1.45),
+  ].map(c => ({ ...c, zoom }))),
+  { ...CONTROLS.find(c => c.id === 'curve'), zoom: '25.3' },
+  { ...range('tone-equalizer', 'Tone Equalizer', '#tone-equalizer-band-value', .8), zoom: '59.6' },
+].map(c => ({ ...c, scopes: 'collapsed', key: `${c.zoom}/${c.id}/collapsed` }));
 const sha = b => createHash('sha256').update(b).digest('hex');
 function comparableRecipe(recipe) {
   // A fresh disposable Local has new document and mask IDs. Compare its
@@ -86,7 +96,7 @@ async function ready(page, timeout = 20_000) {
   });
 }
 
-async function openAndAuthor(page, photo) {
+async function openAndAuthor(page, photo, pass1) {
   await page.evaluate(async photo => {
     state.appPreferences.gradeAutosave = false;
     await openDesktopSelection({ kind: 'source', ...await desktop.grantSourcePath(photo) });
@@ -97,7 +107,7 @@ async function openAndAuthor(page, photo) {
   await page.evaluate(installObserver);
   const localId = await selectLocalDraft(page, 'linear_gradient');
   await commitLocalDraft(page, 'linear_gradient', localId);
-  const recipe = await page.evaluate(async recipe => {
+  const recipe = await page.evaluate(async ({ recipe, pass1 }) => {
     const adjustments = structuredClone(state.adjustments), g = adjustments.hdr;
     Object.assign(g, recipe.grade);
     Object.assign(g.hsl.channels.find(c => c.id === 'red').recipe, recipe.hsl);
@@ -108,7 +118,11 @@ async function openAndAuthor(page, photo) {
     g.film_look = { ...g.film_look, ...natural, ...recipe.film,
       stock_overrides: [...new Set([...natural.stock_overrides,
         ...['grain_amount', 'halation_amount', 'halation_radius', 'print_contrast']])] };
-    adjustments.shared.local_adjustments_enabled = true;
+    adjustments.shared.local_adjustments_enabled = !pass1;
+    if (pass1) {
+      g.detail_section_enabled = false;
+      g.hsl_section_enabled = false;
+    }
     if (!await queueEditCommand('set_global_adjustments', { adjustments })) throw Error('Grade recipe rejected');
     const local = structuredClone(selectedLocal());
     local.hdr_grade.exposure = recipe.local.exposure;
@@ -129,7 +143,7 @@ async function openAndAuthor(page, photo) {
     hsl.range = 0;
     hslSync(hsl);
     return { adjustments: structuredClone(state.adjustments), local: structuredClone(selectedLocal()), clean: structuredClone(state.denoise.hdr.controls) };
-  }, RECIPE);
+  }, { recipe: RECIPE, pass1 });
   await ready(page, 90_000);
   return recipe;
 }
@@ -268,7 +282,7 @@ async function main() {
   const started = performance.now();
   const { values } = parseArgs({ options: {
     output: { type: 'string', default: 'output/review-realtime-matrix' },
-    baseline: { type: 'string' }, filter: { type: 'string' }, 'pass-probe': { type: 'string' }
+    baseline: { type: 'string' }, filter: { type: 'string' }, 'pass-probe': { type: 'string' }, pass1: { type: 'boolean' }
   } });
   const passProbePath = values['pass-probe'];
   if (passProbePath) assert.ok(values.filter && !values.baseline, 'Pass probe needs its own filtered run and cannot compare with the baseline');
@@ -277,7 +291,8 @@ async function main() {
   const comparison = !passProbePath && (values.baseline ?? (fs.existsSync(baselinePath) ? baselinePath : null));
   const before = comparison ? JSON.parse(fs.readFileSync(comparison)) : null;
   const filter = values.filter ? new RegExp(values.filter, 'i') : null;
-  const selected = matrix.filter(c => !filter || filter.test(c.key));
+  const cells = values.pass1 ? pass1Matrix : matrix;
+  const selected = cells.filter(c => !filter || filter.test(c.key));
   assert.ok(selected.length, 'No matching matrix cells');
   assert.ok(global.HDRFinisherElectronTestHarness, 'Run through tests/run-in-electron.js');
   const file = path.join(photosRoot(), 'HDR Test Images', PHOTO);
@@ -293,7 +308,7 @@ async function main() {
   }
   assert.equal(sha(fs.readFileSync(copy)), photoHash);
   assert.ok(!fs.existsSync(copy + '.hdrf'), 'Remove or move the unexpected matrix sidecar before profiling');
-  const protocol = { recipe: RECIPE, controls: matrix, tickMs: TICK_MS, ticks: TICKS, settleTimeoutMs: CELL_LIMIT,
+  const protocol = { recipe: RECIPE, controls: cells, ...(values.pass1 ? { detailHslLocal: false } : {}), tickMs: TICK_MS, ticks: TICKS, settleTimeoutMs: CELL_LIMIT,
     warmPolicy: 'One fresh source session, authored stack, exact-idle before each gesture. Restore the same values between rows, retain app caches. Cold Fit Enable is first use of Clean Grain in a fresh profile after RAW and the non-Denoise grade settle. Warm Fit Enable re-enables after an off settle without clearing caches.',
     viewport: 'Centered scroll position after every zoom/scope block', appMemoryNominalSampleMs: 500,
     comparisonNoise: 'With one gesture per cell, recheck nontrivial changes larger than 15% and 30 ms before attributing a timing delta.' };
@@ -303,7 +318,7 @@ async function main() {
     assert.equal(before.photoHash, photoHash, 'Incompatible comparison RAW');
   }
   const report = { schema: 1, date: new Date().toISOString(), revision: execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
-    photo: PHOTO, photoHash, protocol, protocolHash, cells: [], expected: matrix.length, errors: [],
+    photo: PHOTO, photoHash, protocol, protocolHash, cells: [], expected: cells.length, errors: [],
     machine: { platform: process.platform, chip: os.cpus()[0].model.trim(), ramGiB: os.totalmem() / 2**30 } };
   fs.mkdirSync(output, { recursive: true });
   const save = () => {
@@ -325,7 +340,7 @@ async function main() {
     await page.addInitScript(installOpenMemoryObserver);
     if (passProbePath) await page.addInitScript(require('./gpu-pass-probe.cjs').installGpuPassProbe);
     await page.goto(process.env.HDR_FINISHER_URL, { waitUntil: 'networkidle' });
-    const recipe = await openAndAuthor(page, copy);
+    const recipe = await openAndAuthor(page, copy, values.pass1);
     report.authored = recipe;
     if (before) assert.deepEqual(comparableRecipe(recipe), comparableRecipe(before.authored), 'Incompatible applied grade recipe');
     Object.assign(report.machine, await page.evaluate(() => ({ window: [outerWidth,outerHeight], dpr: devicePixelRatio,
@@ -383,10 +398,12 @@ async function main() {
       // runs missing one half still prepare the same starting size.
       if (c.id !== 'clean-size' || selected[index + 1]?.id !== 'clean-size-small') await restore(page, c, recipe);
     }
-    report.complete = !filter && report.cells.length === matrix.length;
+    report.complete = !filter && report.cells.length === cells.length;
     report.memoryObserver = await page.evaluate(() => __realtimeMatrix.memoryObserver);
     save();
     assert.deepEqual(report.errors, [], 'Grade renderer errors');
+    if (values.pass1) assert.deepEqual(report.cells.filter(c => c.failure).map(c => [c.key, c.failure]), [],
+      'Focused Film and medium-zoom Grade gestures must reach exact settle');
     if (report.complete) {
       const { samples, peakBytes, peakAllocatorBytes } = report.memoryObserver;
       assert.ok(samples > 0 && peakBytes <= 4e9, `Whole session app footprint: ${peakBytes} bytes`);

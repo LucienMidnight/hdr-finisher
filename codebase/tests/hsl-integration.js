@@ -109,7 +109,7 @@ tifffile.imwrite(sys.argv[1],rgb,photometric='rgb')`,[path.join(root,'hues.tiff'
   assert.equal(await page.evaluate(()=>hslChannel(hslUI.panels[0]).recipe.ranges[2].subtract),true);
   await panel.getByRole('button',{name:'Stop picking',exact:true}).click();
   await panel.getByRole('button',{name:'Show selection',exact:true}).click();
-  await page.waitForFunction(()=>document.getElementById('hsl-selection-overlay')?.complete&&document.getElementById('hsl-selection-overlay')?.naturalWidth>0);
+  await page.waitForFunction(()=>document.getElementById('hsl-selection-overlay')?.width>0);
   await panel.getByRole('button',{name:'Show selection',exact:true}).click();
   assert.equal(await page.locator('#hsl-selection-overlay').count(),0);
   const handle=panel.locator('[data-hsl-handle="move"][data-range="1"][tabindex]');

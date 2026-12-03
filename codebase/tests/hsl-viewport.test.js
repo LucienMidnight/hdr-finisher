@@ -33,7 +33,7 @@ test('2x selection requests the clipped viewport and places its cropped overlay 
   assert.equal(scheduled, undefined, 'Pan does not flood an in-flight selection request');
 });
 
-test('selection retains the last overlay until its replacement decodes and ignores a cleared response', async () => {
+test('selection keeps the last bitmap until the next decodes and ignores a cleared response', async () => {
   let active;
   const button = { getAttribute: () => 'true', setAttribute() {} };
   const ui = { scope: 'global', host: { querySelector: () => button } };
@@ -41,16 +41,17 @@ test('selection retains the last overlay until its replacement decodes and ignor
   let decode;
   const requests = [];
   const recipe = {ranges:[{center:10,width:16,feather:12}]};
-  const previous = { replaceWith: image => { active = image; }, remove: () => { active = null; } };
+  const previous = { bitmap: 'previous', width: 8, height: 8, remove: () => { active = null; },
+    getContext: () => ({ drawImage: image => { previous.bitmap = image.src; } }) };
   active = previous;
   const stage = { exposure: 0 };
   let refresh;
   const context = vm.createContext({ state: { session: { session_id: 'photo' }, activeWorkflow: 'grade',
     currentView: 'hdr', gradeMode: 'global', adjustments: { hdr: stage } },
-    hslUI: { panels: [ui], overlayRevision: 0, identity: 'photo:hdr:global:undefined' },
+    hslUI: { panels: [ui], overlayRevision: 0, identity: 'photo:hdr:global:undefined', nativePaints: 0 },
     setTimeout: cb => { refresh = cb; },
-    document: { getElementById: () => active, createElement: () => ({ style: {},
-      remove: () => { active = null; }, replaceWith: image => { active = image; }, decode: () => new Promise(resolve => { decode = resolve; }) }) },
+    document: { getElementById: () => active, createElement: () => ({ naturalWidth: 8, naturalHeight: 8,
+      decode: () => new Promise(resolve => { decode = resolve; }) }) },
     els: { previewPrimaryPane: { append: image => { active = image; } } }, clearTimeout() {},
     hslBypassed: () => false, hslChannel: () => ({ id:'red',recipe }), hslVisibleRect: () => null,
     selectedLocal: () => null, hslOwner: () => stage, hslSync() {}, syncPhotoPickCursor() {},
@@ -58,16 +59,17 @@ test('selection retains the last overlay until its replacement decodes and ignor
       const {selection_recipe, long_edge} = request();
       requests.push([selection_recipe.ranges[0].width, long_edge, draft]);
       return new Promise(resolve => { deliver = resolve; });
-    }, hslPlaceOverlay() {},
+    }, hslPlaceOverlay() {}, previewIsVisible: () => true,
     hslNotice: (_ui, message) => assert.fail(message) });
-  vm.runInContext(declarations('hslDownstreamKeys', 'hslGlobalDenoiseControls', 'hslGlobalSelectionKey', 'refreshHslSelection', 'stablePreviewJson', 'renderHslPanels', 'hslSelection', 'hslDrainSelection', 'hslRenderSelection', 'hslClearSelection'), context);
+  vm.runInContext(declarations('hslDownstreamKeys', 'hslGlobalDenoiseControls', 'hslGlobalSelectionKey', 'refreshHslSelection', 'stablePreviewJson', 'renderHslPanels', 'hslNativeChannel', 'hslSelection', 'hslQueueCpuSelection', 'hslDrainSelection', 'hslRenderSelection', 'hslPaintSelection', 'hslClearSelection'), context);
   const first = context.hslSelection(ui);
   assert.equal(active, previous);
   deliver({ selection_overlay: 'valid-png' });
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(active, previous, 'Fetch completion must not remove the old image before decode');
+  assert.equal(active.bitmap, 'previous', 'Fetch completion must not clear the old bitmap before decode');
   decode();await first;
-  assert.notEqual(active, previous);
+  assert.equal(active, previous);
+  assert.equal(active.bitmap, 'valid-png');
   recipe.saturation = 20;
   stage.color_grading = { shadows: { saturation: 35 } };
   stage.vignette = { amount: -20 };
@@ -89,17 +91,17 @@ test('selection retains the last overlay until its replacement decodes and ignor
   await new Promise(resolve => setImmediate(resolve));
   decode();
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(active.src,'first-drag-png','The picture updates even while inputs are still arriving');
+  assert.equal(active.bitmap,'first-drag-png','The picture updates even while inputs are still arriving');
   assert.deepEqual(requests.at(-1), [30,640,true], 'Only the newest pending recipe is fetched');
   context.hslSelection(ui); // releasing the drag replaces the pending draft with a detailed result
   deliver({selection_overlay:'late-drag-png'});
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(active.src,'first-drag-png','No late draft replaces the overlay after release');
+  assert.equal(active.bitmap,'first-drag-png','No late draft replaces the overlay after release');
   assert.deepEqual(requests.at(-1), [30,1600,false]);
   deliver({selection_overlay:'settled-png'});
   await new Promise(resolve => setImmediate(resolve));
   decode();await live;
-  assert.equal(active.src,'settled-png');
+  assert.equal(active.bitmap,'settled-png');
   const second = context.hslSelection(ui, { force: true });
   context.hslClearSelection();
   deliver({ selection_overlay: 'stale-png' });await second;

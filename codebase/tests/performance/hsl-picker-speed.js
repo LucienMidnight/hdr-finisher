@@ -120,11 +120,10 @@ async function ready(page) {
               await hslSelection(ui);
               const image = document.getElementById('hsl-selection-overlay');
               if (!image) throw Error(ui.host.querySelector('.hsl-notice').textContent);
-              await image.decode();
               await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
               const ms = performance.now() - start;
               hslClearSelection();
-              return { ms, dpr: devicePixelRatio, width: image.naturalWidth, height: image.naturalHeight, region: image.hslRegion };
+              return { ms, dpr: devicePixelRatio, width: image.width, height: image.height, region: image.hslRegion };
             });
             report.rows.push({ grade: name, lane, zoom, trial, rangeEdit: trial === 4, ...timing,
               backend: report.requests.at(-1)?.result.timings_ms });

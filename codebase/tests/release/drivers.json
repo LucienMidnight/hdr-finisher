@@ -1906,10 +1906,10 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route rendered. A warm checkpoint must skip upstream work, including during a changed Halation amount; an exact draw that misses the checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.",
+      "brief": "Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right against the forced single-phase, uncropped peak path. A warm checkpoint must skip upstream work for Halation, and cached Film Finish must match uncropped Look Strength and Vignette with Scan sharpening active. An exact draw that misses the upstream checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.",
       "expectedMinutes": {
         "win": null,
-        "mac": null
+        "mac": 0.7
       },
       "deadlineMinutes": 15,
       "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",
@@ -2101,7 +2101,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Real-photo selection containment, zoom alignment, disclosure cleanup and Library grid pixels. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Real-photo selection containment, zoom alignment, disclosure cleanup and Library grid pixels. Use --drag-only to check the same visible canvas and zero empty frames during native Show Selection updates on DSC05622.ARW.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -2115,7 +2115,7 @@
         "Shared GPU-run lock; real-app checks must not overlap.",
         "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.",
         "Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings.",
-        "Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/IMG_0114.CR2; IMG_0114.CR2; tests/fixtures/library_photo.png."
+        "Source inputs/fixtures referenced by driver (originals read-only): IMG_0114.CR2; DSC05622.ARW; tests/fixtures/library_photo.png."
       ],
       "platforms": {
         "os": [
@@ -15497,7 +15497,7 @@
           "{output}/grade-realtime-matrix"
         ]
       },
-      "brief": "MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, release to exact matching viewport coverage and overlapping hitch spans, without adding GPU fences or readbacks. Frozen baseline and compact HTML comparison. This is diagnostic, not a release gate.",
+      "brief": "MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for the focused Film and medium-zoom Curves and Tone Equalizer matrix with Detail, HSL and Local bypassed. This is diagnostic, not a release gate.",
       "expectedMinutes": {
         "win": null,
         "mac": null

@@ -3,12 +3,14 @@ const {chromium}=require('playwright'),fs=require('fs'),path=require('path');
 const {photosPath}=require('./helpers/photos-root.cjs');
 const out=path.resolve('output/hsl-smooth');fs.mkdirSync(out,{recursive:true});
 const tag=process.argv.includes('--before')?'before':'after';
+const dragOnly=process.argv.includes('--drag-only');
 (async()=>{const browser=await chromium.launch(),page=await browser.newPage();
 try{
 await page.addInitScript(() => localStorage.setItem('hdr-finisher:library-show-all-files','true'));
 await page.goto(process.env.HDR_FINISHER_URL||'http://127.0.0.1:8765');
 await page.waitForFunction(()=>state.gpuPreview?.available,null,{timeout:30000});
-const photo=require('./helpers/reuse-test-photo.cjs')(photosPath('D:/Photos/HDR Test Images/IMG_0114.CR2'),path.join(out,'IMG_0114.CR2'));
+const photo=dragOnly?photosPath('D:/Photos/HDR Test Images/DSC05622.ARW'):
+ require('./helpers/reuse-test-photo.cjs')(photosPath('D:/Photos/HDR Test Images/IMG_0114.CR2'),path.join(out,'IMG_0114.CR2'));
 await page.evaluate(async photo=>{
  state.appPreferences.gradeAutosave=false;
  const grant=await desktop.grantSourcePath(photo);
@@ -24,10 +26,75 @@ assert.ok(samples.length>=2,'Visible interface probes outside the photo');
 const sample=()=>Promise.all(samples.map(p=>page.screenshot({clip:{...p,width:1,height:1}})));
 const show=()=>page.evaluate(async()=>{const ui=hslUI.panels[0];ui.host.querySelector('[data-hsl-selection]').setAttribute('aria-pressed','true');await hslSelection(ui);});
 const overlayReady=()=>page.waitForFunction(()=>{
- const image=document.getElementById('hsl-selection-overlay');if(!image?.naturalWidth)return false;
+ const image=document.getElementById('hsl-selection-overlay');if(!image?.width)return false;
  const region=image.hslRegion,visible=typeof hslVisibleRect==='function'?hslVisibleRect():null;
  return !region||!visible||region.x<=visible.x&&region.y<=visible.y&&region.x+region.width>=visible.x+visible.width&&region.y+region.height>=visible.y+visible.height;
 },null,{timeout:120000});
+if(dragOnly){
+ let cpuRequests=0;
+ page.on('request',request=>{if(request.url().endsWith('/hsl-sample'))cpuRequests++;});
+ await page.evaluate(async()=>{
+  const ui=hslUI.panels[0], adjustments=structuredClone(state.adjustments);
+  const recipe=adjustments.hdr.hsl.channels.find(c=>c.id===ui.channel).recipe;
+  recipe.ranges[0].width=125;
+  recipe.saturation=30;
+  if(!await queueEditCommand('set_global_adjustments',{adjustments}))throw Error('HSL recipe rejected');
+ });
+ await page.waitForFunction(()=>state.acceptedPresentation?.exact&&!state.gpuDraftInFlight);
+ await show();
+ await page.waitForFunction(()=>document.getElementById('hsl-selection-overlay')?.hslNativeKey);
+ cpuRequests=0;
+ const result=await page.evaluate(async()=>{
+  const id='hsl-selection-overlay', overlay=document.getElementById(id), ui=hslUI.panels[0];
+  const snapshot=document.createElement('canvas');
+  snapshot.width=overlay.width;snapshot.height=overlay.height;
+  const snapshotCtx=snapshot.getContext('2d',{willReadFrequently:true});
+  snapshotCtx.drawImage(overlay,0,0);
+  const alpha=snapshotCtx.getImageData(0,0,overlay.width,overlay.height).data;
+  const pixel=alpha.findIndex((v,i)=>i%4===3&&v>=16)>>2;
+  if(pixel<0)throw Error('The initial selection is empty');
+  const x=pixel%overlay.width,y=Math.floor(pixel/overlay.width);
+  snapshot.width=1;snapshot.height=1;
+  let running=true,frames=0,empty=0,replaced=0,last=overlay,lastKey=overlay.hslNativeKey;
+  const updates=[],start=performance.now();
+  const watch=now=>{
+   if(!running)return;
+   frames++;
+   const surface=document.getElementById(id);
+   if(surface!==last)replaced++;
+   if(surface&&(surface!==last||surface.hslNativeKey!==lastKey)){
+    updates.push(now);
+    lastKey=surface.hslNativeKey;
+   }
+   last=surface;
+   snapshotCtx.clearRect(0,0,1,1);
+   if(surface?.getBoundingClientRect().width) snapshotCtx.drawImage(surface,x,y,1,1,0,0,1,1);
+   if(!snapshotCtx.getImageData(0,0,1,1).data[3])empty++;
+   requestAnimationFrame(watch);
+  };
+  requestAnimationFrame(watch);
+  try{
+   hslBegin(ui);
+   for(let i=0;i<24;i++){
+    hslChannel(ui).recipe.ranges[0].width=125+i;
+    hslPreview(ui,true);
+    await new Promise(resolve=>setTimeout(resolve,80));
+   }
+  }finally{running=false;hslEnd(ui);}
+  const intervals=updates.slice(1).map((now,i)=>now-updates[i]).sort((a,b)=>a-b);
+  return {frames,empty,replaced,paints:updates.length,fps:updates.length*1000/(performance.now()-start),
+   medianMs:intervals.length?intervals[Math.floor(intervals.length/2)]:null};
+ });
+ assert.ok(result.frames>10,JSON.stringify(result));
+ if(tag==='after'){
+  assert.ok(result.paints>1,JSON.stringify(result));
+  assert.equal(result.empty,0,JSON.stringify(result));
+  assert.equal(result.replaced,0,JSON.stringify(result));
+  assert.equal(cpuRequests,0,'Active global drag did not request CPU masks');
+ }
+ console.log(`PASS Show Selection ${tag}`,JSON.stringify({...result,cpuRequests}));
+ return;
+}
 const alignment=()=>page.evaluate(()=>{const image=document.getElementById('hsl-selection-overlay'),a=activePreviewElement().getBoundingClientRect(),b=image.getBoundingClientRect(),region=image.hslRegion||{x:0,y:0,width:1,height:1};return[Math.abs(a.left+region.x*a.width-b.left),Math.abs(a.top+region.y*a.height-b.top),Math.abs(region.width*a.width-b.width),Math.abs(region.height*a.height-b.height)];});
 for(const zoom of [113,'fit',100,75,125,'fit']){
  await page.evaluate(zoom=>{if(zoom==='fit')setZoomMode('fit');else setCustomZoom(zoom);},zoom);
@@ -36,7 +103,7 @@ for(const zoom of [113,'fit',100,75,125,'fit']){
  await overlayReady();
  await page.evaluate(()=>document.getElementById('hsl-selection-overlay').style.visibility='hidden');const off=await sample();
  await page.evaluate(()=>document.getElementById('hsl-selection-overlay').style.visibility='');
- await page.waitForFunction(()=>document.getElementById('hsl-selection-overlay')?.naturalWidth>0,null,{timeout:120000});
+ await page.waitForFunction(()=>document.getElementById('hsl-selection-overlay')?.width>0,null,{timeout:120000});
  if(tag==='after')assert.deepEqual(await sample(),off,'Panels, toolbar and scopes are unchanged');
  await page.screenshot({path:path.join(out,`${tag}-overlay-${zoom}.png`)});
  if(tag==='after'){
@@ -50,7 +117,7 @@ if(tag==='after'){
  await overlayReady();
  const pan=await alignment();assert.ok(pan.every(v=>v<1),'Active overlay follows pan');
  await page.evaluate(async()=>{await switchLane('sdr');setZoomMode('fit');});await show();
- await page.waitForFunction(()=>document.getElementById('hsl-selection-overlay')?.naturalWidth>0);
+ await page.waitForFunction(()=>document.getElementById('hsl-selection-overlay')?.width>0);
  await page.screenshot({path:path.join(out,'after-sdr-fit.png')});
  await page.evaluate(async()=>{await switchLane('hdr');setZoomMode('fit');});await show();
  await page.locator('[data-group="hsl"] .group-toggle').click();assert.equal(await page.locator('#hsl-selection-overlay').count(),0,'Collapse clears selection');

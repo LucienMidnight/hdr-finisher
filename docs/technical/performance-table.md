@@ -1,3 +1,27 @@
+## December 3, 2026 — Film Finish and Show Selection follow-up (MacBook Neo)
+
+On the Apple A18 Pro / 8 GiB MacBook Neo at 1408 × 794, the focused
+`DSC05622.ARW` run replayed the same centered Clean Grain, Mist and Halation
+grade against `ccdc2a2b`, with Detail, HSL and Local bypassed. Median visible
+drag intervals for Film Look Strength improved from 83.1 to 33.3 ms at Fit
+and 83.7 to 50.0 ms at 100%. Vignette improved from 72.8 to 49.8 ms at Fit
+and 72.4 to 50.1 ms at 100%. Mist Strength reused the blur at both scales,
+but the 100% drag did not get faster. The 100% pre-Film region fell from
+62.8–73.0 MiB to 37.1 MiB. At 59.6%, Tone Equalizer's usual draw covered
+5.89 million processed pixels instead of 11.02 million. Its median drag
+interval was 111.9 ms, down from 117.1 ms, and release to exact was 837.0
+ms, down from 897.5 ms. The 25.3% Curves draw saved only 0.5% of its work
+area and did not get faster. The final focused replays peaked at 3.254 GB
+app and 1066.8 MiB GPU allocator high-water.
+With Detail, HSL and Local active at 100%, Vignette improved from 91.3 to
+49.8 ms between visible frames. Global HSL Show Selection delivered
+2.5 to 11.5 mask updates/s over the same live range drag. The final run
+had 119 animation frames without a blank mask, a surface replacement
+or a CPU mask request during the drag.
+The separate Finish probe did not justify a half-float shortcut. The Film
+shader and its rounding stay unchanged. Evidence is in
+`codebase/output/responsiveness-pass1/`.
+
 ## December 3, 2026 — Full-control Grade baseline (MacBook Neo)
 
 Apple A18 Pro, 8 GiB, 1408 × 794 points at 2× DPR, HDR on curated 42.4 MP
