@@ -58,10 +58,10 @@
 
   function fineGrainPixelControls(controls, endpoints = false) {
     const { grainEvenness, colorSplotches, splotchSize, ...core } = controls;
-    if (cleanGrainMargin(controls)) {
-      // Spot and fringe guides read wavelet Y after Evenness. They cannot
-      // reuse a colour correction computed at another Evenness value.
-      return { ...core, grainEvenness, splotchSize, ...(endpoints ? {} : { colorSplotches }) };
+    if (controls.method === "clean_grain") {
+      // Both packed and compact cores keep the same independent Y shift.
+      // A compact core has already applied the current splotch strength.
+      return { ...core, splotchSize, ...(endpoints ? {} : { colorSplotches }) };
     }
     return endpoints ? core : { ...core, grainEvenness };
   }
@@ -118,7 +118,8 @@
     const { amount, luminance, colorNoise, detailRecovery, finestNoise, fineNoise,
       mediumNoise, coarseNoise, method, grainEvenness, cleanSplotches, cleanFringes, protectColorEdges, splotchSize } = controls;
     return { amount, luminance, colorNoise, detailRecovery, finestNoise, fineNoise,
-      mediumNoise, coarseNoise, method, grainEvenness, ...(method === "clean_grain" ? { cleanSplotches, cleanFringes, protectColorEdges, splotchSize } : {}) };
+      mediumNoise, coarseNoise, method, ...(method === "clean_grain"
+        ? { cleanSplotches, cleanFringes, protectColorEdges, splotchSize } : { grainEvenness }) };
   }
 
   function denoiseDeadline(signal, milliseconds) {
@@ -3675,7 +3676,7 @@
       }
       if (packed) return `grain-core|${cache.grain.token}|${proxy.width}x${proxy.height}`;
       return `core|${JSON.stringify([...this.nativeDenoiseCoreFrame(proxy), cache.algorithmVersion,
-        cache.grain?.fitKey ?? cache.model, endpoints ? fineGrainPixelControls(controls, true) : controls,
+        cache.grain?.fitKey ?? cache.model, endpoints ? fineGrainPixelControls(controls, controls.method !== "clean_grain") : controls,
         endpoints])}`;
     }
 
@@ -3756,7 +3757,7 @@
       if ([...this.proxies.values()].some(proxy => proxy.sessionId === sessionId && proxy.lane === lane
           && proxy.longEdge === longEdge && proxy.geometrySignature === geometrySignature && proxy.sourceIdentity === sourceIdentity
           && proxy.sourceEpoch !== undefined && proxy.sourceEpoch !== saved.sourceEpoch)) return null;
-      const endpoints = Boolean(selector.cache.grain?.gpu && !cleanGrainMargin(selector.controls));
+      const endpoints = Boolean(selector.cache.grain?.gpu);
       const packedPrefix = this.nativePackedDenoisePrefix(options, saved, selector);
       const cores = nativeDenoiseCores(coverage, saved);
       const entries = [packedPrefix, this.nativeDenoiseCorePrefix(saved, selector, endpoints, false)]
@@ -5227,8 +5228,8 @@
       const cacheColourDelta = cacheGrainEndpoints && colourMargin > 0;
       const preparedGrain = adaptiveDenoise ? denoiseSelector.cache.grain : null;
       const preparedCores = nativeDenoiseCoreMode && this.nativePreparedGrain(proxy, preparedGrain, denoiseControls);
-      const coreEndpoints = cacheGrainEndpoints && !cacheColourDelta;
-      const coreAssemblyFormat = preparedCores || cacheColourDelta ? "rgba32uint" : coreEndpoints ? "rgba16float" : null;
+      const coreEndpoints = cacheGrainEndpoints;
+      const coreAssemblyFormat = preparedCores ? "rgba32uint" : coreEndpoints ? "rgba16float" : null;
       const coreBpp = preparedCores ? 16 : 8;
       const packedCorePrefix = nativeDenoiseCoreMode && cacheColourDelta
         ? this.nativePackedDenoisePrefix(options, proxy, denoiseSelector) : null;
@@ -5701,10 +5702,9 @@
                 if (!this.denoiseTiles.get(key)?.ready) missing += bytes;
               }
               const budget = this.nativeDenoiseBudget(coreAllowance);
-              const assemblyWidth = cacheColourDelta ? ADAPTIVE_DENOISE_TILE : upstreamWidth;
-              const assemblyHeight = cacheColourDelta ? ADAPTIVE_DENOISE_TILE : upstreamHeight;
-              const assemblyUsage = GPUTextureUsage.TEXTURE_BINDING
-                | (cacheColourDelta ? GPUTextureUsage.STORAGE_BINDING : GPUTextureUsage.COPY_DST);
+              const assemblyWidth = upstreamWidth;
+              const assemblyHeight = upstreamHeight;
+              const assemblyUsage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
               const existingAssembly = graph?.denoiseCoreAssembly;
               const alreadyAssembled = graphMatches && existingAssembly?.format === coreAssemblyFormat
                 && existingAssembly.width === assemblyWidth && existingAssembly.height === assemblyHeight
@@ -5790,7 +5790,9 @@
       // will park. Transient draws still need a second use of the same state
       // before keeping tiles, so moving controls cannot churn the cache.
       const microControls = micro ? denoiseSelector.controls : null;
-      const denoiseTileControls = cacheGrainEndpoints ? fineGrainPixelControls(denoiseControls, true) : denoiseControls;
+      const denoiseTileControls = cacheGrainEndpoints
+        ? fineGrainPixelControls(denoiseControls, cacheColourDelta || denoiseControls.method !== "clean_grain")
+        : denoiseControls;
       const denoiseTileIdentity = adaptiveDenoise && !noiseView && !measureOnly
         ? `${cacheGrainEndpoints || micro ? `${denoiseSelector.cache.grain.fitKey}|${proxy.width}x${proxy.height}|${proxy.workingSpace}`
           : denoiseSelector.cache.identity}|${JSON.stringify(denoiseTileControls)}${options.quickCpuGrain ? "|quick" : ""}`
@@ -6474,14 +6476,11 @@
       };
       const ensureCoreAssembly = () => {
         if (coreAssembly || !coreAssemblyFormat) return coreAssembly;
-        // GPU colour cores are blended to the exact graph input format
-        // once, with the existing pack and unpack passes. Only one 512²
-        // packed scratch is needed. CPU cores arrive already packed.
-        const coreScratch = cacheColourDelta;
-        const width = coreScratch ? ADAPTIVE_DENOISE_TILE : upstreamWidth;
-        const height = coreScratch ? ADAPTIVE_DENOISE_TILE : upstreamHeight;
-        const usage = GPUTextureUsage.TEXTURE_BINDING
-          | (coreScratch ? GPUTextureUsage.STORAGE_BINDING : GPUTextureUsage.COPY_DST);
+        // Compact GPU cores carry RGB and the Y shift. CPU cores arrive
+        // packed with independent spot and Evenness endpoints.
+        const width = upstreamWidth;
+        const height = upstreamHeight;
+        const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
         const previous = graph.denoiseCoreAssembly;
         if (previous?.format !== coreAssemblyFormat || previous.width !== width || previous.height !== height
             || graph.denoiseCoreAssemblyUsage !== usage) {
@@ -6497,7 +6496,7 @@
       };
       const denoiseCoreInto = async (region) => {
         const assembly = packedGpuCores ? null : ensureCoreAssembly();
-        const packedHalo = cacheColourDelta ? null : assembly;
+        const packedHalo = packedGpuCores ? null : assembly;
         const cores = nativeDenoiseCores(region, proxy);
         const uploaded = preparedCores ? new Set() : null;
         if (uploaded) {
@@ -6533,15 +6532,10 @@
             denoiseTilesUsed.push(key);
             const resolved = await this.resolveDenoiseProxy(denoiseControls, {
               isCurrent, signal: options.signal, region: core, encoder, source: denoiseSource,
-              destination: { ...entry, texture: cacheColourDelta && !packedGpuCores ? assembly : texture,
-                grainEndpoints: coreEndpoints, cleanGrainDelta: cacheColourDelta },
+              destination: { ...entry, grainEndpoints: coreEndpoints, cleanGrainDelta: packedGpuCores },
             });
             if (!resolved?.encoded) throw new DOMException("Denoise core draw cancelled.", "AbortError");
             denoiseParamBuffers.push(resolved.paramBuffer);
-            if (cacheColourDelta && !packedGpuCores) {
-              denoiseParamBuffers.push(this.encodePreparedDenoise(encoder, { texture: assembly }, core, entry,
-                core, denoiseControls.colorSplotches).paramBuffer);
-            }
             this.denoiseTileCounters.misses += 1;
             denoiseTileResolves += 1;
             coreReconstructedPixels += core.width * core.height;
@@ -6565,12 +6559,12 @@
         }
         if (packedWrites?.length) {
           denoiseParamBuffers.push(this.encodePreparedDenoiseBatch(encoder, packedWrites,
-            { texture: graph.denoiseResolvedTexture }, region, denoiseControls.colorSplotches).paramBuffer);
+            { texture: graph.denoiseResolvedTexture }, region, denoiseControls).paramBuffer);
         }
         if (packedHalo) {
           denoiseParamBuffers.push(preparedCores
             ? this.encodePreparedDenoise(encoder, { texture: packedHalo }, region, { texture: graph.denoiseResolvedTexture },
-              region, denoiseControls.colorSplotches).paramBuffer
+              region, denoiseControls).paramBuffer
             : this.encodeFineGrainMix(encoder, packedHalo, graph.denoiseResolvedTexture, region, denoiseControls.grainEvenness));
         }
         if (packedHalo || packedGpuCores) {
@@ -6598,7 +6592,7 @@
         const blend = () => {
           const params = cacheColourDelta
             ? this.encodePreparedDenoise(encoder, kept, region, { texture: graph.denoiseResolvedTexture },
-              region, denoiseControls.colorSplotches).paramBuffer
+              region, denoiseControls).paramBuffer
             : this.encodeFineGrainMix(encoder, kept.texture, graph.denoiseResolvedTexture, region, denoiseControls.grainEvenness);
           denoiseParamBuffers.push(params);
           encoder.copyTextureToTexture({ texture: graph.denoiseResolvedTexture, origin }, { texture: graph.sourceTexture, origin }, extent);
@@ -8138,8 +8132,7 @@
         const bytes = reducedGrain.width * reducedGrain.height * 8;
         cleanGrainBlendReservation = await this.reserveFineGrain("clean-grain-fit-blend", { output: bytes }, sourceOptions?.action);
         if (!currentRender()) return refuse("superseded-before-grain-blend");
-        const strength = this.denoiseSourceSelector.controls.colorSplotches;
-        cleanGrainBlend = this.blendReducedCleanGrain(reducedGrain, strength);
+        cleanGrainBlend = this.blendReducedCleanGrain(reducedGrain, this.denoiseSourceSelector.controls);
       }
       const fineGrainReduced = cleanGrainBlend || reducedGrain;
       // Another view may retire levels for its tiles while this one waits.
@@ -9534,17 +9527,17 @@
       return [...(this.fineGrainReduced?.values() || [])].reduce((total, entry) => total + entry.byteSize, 0);
     }
 
-    blendReducedCleanGrain(entry, strength) {
+    blendReducedCleanGrain(entry, controls) {
       const { width, height } = entry;
       const target = this.createDenoiseTexture(width, height, "clean-grain-fit-blend");
       const encoder = this.device.createCommandEncoder();
       const origin = { x: 0, y: 0 };
       let params;
       try {
-        params = this.encodePreparedDenoise(encoder, entry, { ...origin, width, height }, target, origin, strength);
+        params = this.encodePreparedDenoise(encoder, entry, { ...origin, width, height }, target, origin, controls);
         this.device.queue.submit([encoder.finish()]);
         return { ...entry, ...target, cleanGrainDelta: false,
-          sourceTextureIdentity: [this.textureToken(entry.texture), strength] };
+          sourceTextureIdentity: [this.textureToken(entry.texture), controls.colorSplotches, controls.grainEvenness] };
       } catch (error) {
         target.texture.destroy();
         throw error;
@@ -9557,7 +9550,7 @@
       const { controls } = selector;
       return JSON.stringify([selector.cache.grain.fitKey, proxy.width, proxy.height, proxy.workingSpace,
         selector.cache.grain.micro ? [controls.microLuminance, controls.microColor, controls.microDetail]
-          : fineGrainPixelControls(controls, Boolean(cleanGrainMargin(controls)))]);
+          : fineGrainPixelControls(controls, controls.method === "clean_grain")]);
     }
 
     hasReducedMicroGrain(width, height) {
@@ -9599,7 +9592,7 @@
       const grain = selector.cache.grain;
       if (!grain?.gpu || (proxy.width === grain.width && proxy.height === grain.height)) return null;
       const controls = selector.controls;
-      const clean = Boolean(cleanGrainMargin(controls));
+      const clean = controls.method === "clean_grain";
       if (interactive && !clean) return null;
       const cacheOnly = () => interactive || (controls.method === "clean_grain" && zoomMoving?.());
       const key = this.reducedGrainKey(proxy, selector);
@@ -10119,7 +10112,7 @@
       { checkpointKey, canCheckpoint, controls = selector.controls, device = this.device,
         resourceGeneration = this.resourceGeneration, levels = [], allowWideTile = true } = {}) {
       const start = performance.now();
-      const clean = Boolean(cleanGrainMargin(controls));
+      const clean = controls.method === "clean_grain";
       const micro = selector.cache.grain.micro;
       const [horizontal, vertical, baseVertical] = await this.ensureFineGrainResizePipelines(clean);
       if (!current()) throw new DOMException("Grain resize was replaced.", "AbortError");
@@ -10405,7 +10398,8 @@
                   const verticalBindings = [[1, samples], [2, low], [3, high]];
                   encode(encoder, horizontal, horizontalBindings, columnCount, target.height, output.params);
                   if (clean) {
-                    // Limit RGB and colour correction independently, then apply the live strength.
+                    // Reduce RGB, spot chroma and the Evenness shift independently.
+                    // Apply both live strengths only after this native reduction.
                     encode(encoder, baseVertical, [...verticalBindings, [9, baseStrip]], columnCount, rowCount, output.params);
                     device.queue.writeBuffer(output.deltaParams, 0, uniforms(1));
                     encode(encoder, horizontal, horizontalBindings, columnCount, target.height, output.deltaParams);
@@ -10853,7 +10847,7 @@
     fineGrainFitKey({ sessionId, geometrySignature, sourceIdentity, native, repairGeneration, refresh, model, controls }) {
       return JSON.stringify([sessionId, geometrySignature, sourceIdentity === "authored-sdr", native,
         repairGeneration, refresh, "split-grain-fit-v1", model, controls.amount, controls.luminance, controls.detailRecovery,
-        controls.fineNoise, controls.mediumNoise, controls.grainEvenness !== 0]);
+        controls.fineNoise, controls.mediumNoise, controls.method === "clean_grain" || controls.grainEvenness !== 0]);
     }
 
     rememberFineGrainFit(key, calibration) {
@@ -10866,7 +10860,11 @@
       const { sessionId, lane, sourceIdentity, native, longEdge, geometrySignature,
         editRevision, model, controls, signal, current, action } = request;
       if (!current()) return null;
-      const needsFit = controls.grainEvenness !== 0 && controls.luminance > 0;
+      // Prepare the two bands even at zero for Clean Grain. The first
+      // movement off zero must not need a new full-frame calibration.
+      const needsFit = controls.luminance > 0
+        && (controls.method === "clean_grain" || controls.grainEvenness !== 0)
+        && (!deliveryGrainSource || controls.grainEvenness !== 0);
       const lookup = performance.now();
       const cached = this.fineGrainFits.get(request.fitKey);
       if (cached) this.rememberFineGrainFit(request.fitKey, cached);
@@ -11030,7 +11028,7 @@
           : await this.runGrainAttempt(sourceKey, action, current, () => this.gradeFineGrainFit(request));
         if (!current()) return false;
         if (calibration) {
-          if (deliveryGrainSource) this.rememberFineGrainFit(fitKey, calibration);
+          if (deliveryGrainSource && calibration.fit) this.rememberFineGrainFit(fitKey, calibration);
           grain = { gpu: true, split: true, fitKey, sourceKey, ...calibration };
         }
       }
@@ -11184,11 +11182,11 @@
       return true;
     }
 
-    encodePreparedDenoise(encoder, prepared, target, candidate, origin, strength, sourceOffset = { x: 0, y: 0 }) {
-      return this.encodePreparedDenoiseBatch(encoder, [{ prepared, target, sourceOffset }], candidate, origin, strength);
+    encodePreparedDenoise(encoder, prepared, target, candidate, origin, controls, sourceOffset = { x: 0, y: 0 }) {
+      return this.encodePreparedDenoiseBatch(encoder, [{ prepared, target, sourceOffset }], candidate, origin, controls);
     }
 
-    encodePreparedDenoiseBatch(encoder, items, candidate, origin, strength) {
+    encodePreparedDenoiseBatch(encoder, items, candidate, origin, controls) {
       const { preparedLayout, prepared: pipeline } = this.adaptiveDenoisePipelines;
       const slot = Math.max(ADAPTIVE_DENOISE_SLOT, this.device.limits.minUniformBufferOffsetAlignment || 256);
       const paramBuffer = this.device.createBuffer({
@@ -11203,7 +11201,9 @@
         values[base + 8] = target.x; values[base + 9] = target.y;
         values[base + 10] = target.width; values[base + 11] = target.height;
         values[base + 12] = origin.x; values[base + 13] = origin.y;
-        values[base + 20] = strength;
+        values[base + 20] = controls.colorSplotches;
+        values[base + 21] = controls.grainEvenness ?? 0;
+        values[base + 22] = controls.method === "clean_grain" ? 1 : 0;
       }
       this.device.queue.writeBuffer(paramBuffer, 0, values);
       const candidateView = candidate.texture.createView();
@@ -11474,7 +11474,9 @@
       const extent = rect => [rect.width, rect.height];
       const scaled = (rect, factor) => ({ width: Math.ceil(rect.width / factor), height: Math.ceil(rect.height / factor) });
       const half = scaled(region, 2), quarter = scaled(region, 4);
-      const evenness = fit ? (candidate.grainEndpoints ? -1 : sizes.grainEvenness) : 0;
+      // Always reconstruct the pre-Evenness wavelet for the colour pass.
+      // The two fitted bands contribute their fully matched Y shift in .w.
+      const evenness = fit && (candidate.grainEndpoints || candidate.cleanGrainDelta || sizes.grainEvenness) ? -1 : 0;
       const plan = splitCleanGrainPlan(sizes);
       const area = splitGrainPad(tile, region, plan.colour);
       const areaHalf = scaled(area, 2), areaQuarter = scaled(area, 4);
@@ -11665,9 +11667,11 @@
         }
       }
       const bindings = { aux: fringe, aux2: spots };
-      if (candidate.cleanGrainDelta) run("pack", area, n[0], null, { size: tile, bindings: { ...bindings, packed: candidate.texture } });
-      else run("output", area, n[0], null, { size: tile, step: plan.colour ? 1 : 0, axis: evenness < 0 ? 1 : 0,
-        strength: [sizes.colorSplotches, 0, 0, 0], bindings: { ...bindings, out: candidate.texture } });
+      const colour = plan.colour ? 1 : 0;
+      if (candidate.cleanGrainDelta) run("pack", area, n[0], null, { size: tile, step: colour,
+        bindings: { ...bindings, packed: candidate.texture } });
+      else run("output", area, n[0], null, { size: tile, step: colour, axis: candidate.grainEndpoints ? 1 : 0,
+        strength: [sizes.colorSplotches, sizes.grainEvenness, 0, 0], bindings: { ...bindings, out: candidate.texture } });
     }
 
     encodeMicroGrain(dispatch, pipelines, scratch, area, tile, destination,
@@ -11803,7 +11807,7 @@
         if (!current()) throw new DOMException("Denoise draw cancelled.", "AbortError");
         const encoder = sharedEncoder || this.device.createCommandEncoder();
         const encoded = prepared
-          ? this.encodePreparedDenoise(encoder, prepared, target, candidate, destinationOrigin, sizes.colorSplotches)
+          ? this.encodePreparedDenoise(encoder, prepared, target, candidate, destinationOrigin, sizes)
           : this.encodeAdaptiveDenoise(encoder, selector, weights, sizes, target, candidate, destinationOrigin, source);
         paramBuffer = encoded.paramBuffer;
         this.denoiseCounters.resolveDispatches += encoded.dispatches;

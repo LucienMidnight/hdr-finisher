@@ -739,8 +739,7 @@ function scheduleGradeFineGrainWarmup(key, lane) {
   const renderer = state.gpuPreview;
   if (!CLEAN_GRAIN_FIT_SLIDERS.has(key) || !state.previewScheduler?.interacting
       || !renderer?.warmGradeFineGrainFit || !state.session?.source
-      || state.denoise[lane].controls.method !== "clean_grain" || !liveGradeGrainSelected(lane)
-      || !state.denoise[lane].controls.grain_evenness) return;
+      || state.denoise[lane].controls.method !== "clean_grain" || !liveGradeGrainSelected(lane)) return;
   const request = gradeFineGrainFitRequest(lane);
   const { controls } = request;
   if (!(controls.amount > 0 && (controls.luminance > 0 || controls.colorNoise > 0))) return;
@@ -787,7 +786,7 @@ async function updateLiveDenoiseControl(key, value) {
   }
   renderDenoiseControls();
   if (runtime.splotchesTurnedOn && key === "color_splotches") return;
-  if (key === "grain_evenness" && !liveGradeGrainSelected(lane)) return;
+  if (key === "grain_evenness" && !liveGrainSelector(key, lane)) return;
   if (!settings.enabled || runtime.status !== "ready" || runtime.showOriginal) return;
   scheduleGradeFineGrainWarmup(key, lane);
   // Section 5.6: reconstruction is coalesced to one in-flight run plus one
@@ -806,6 +805,15 @@ function liveGradeGrainSelected(lane) {
   const selector = state.gpuPreview?.denoiseSourceSelector;
   return gradeGrainGpuEnabled(lane) && selector?.cache?.grain?.gpu && selector.selected === "resolved"
     && selector.controls?.method === state.denoise[lane].controls.method
+    && selector.cache.preparedFrame === JSON.stringify([state.session?.session_id, lane, geometrySignature(), gradeSourceIdentity(lane)]);
+}
+
+function liveGrainSelector(key, lane) {
+  if (liveGradeGrainSelected(lane)) return true;
+  const selector = state.gpuPreview?.denoiseSourceSelector;
+  return key === "grain_evenness" && selector?.cache?.grain?.token && !selector.cache.grain.stale
+    && selector.selected === "resolved"
+    && selector.controls?.method === "clean_grain" && state.denoise[lane].controls.method === "clean_grain"
     && selector.cache.preparedFrame === JSON.stringify([state.session?.session_id, lane, geometrySignature(), gradeSourceIdentity(lane)]);
 }
 
@@ -860,9 +868,9 @@ async function commitDenoiseControl(key, value) {
     }
     return;
   }
-  const needsGrainFit = key === "grain_evenness" && settings.controls.grain_evenness > 0
+  const needsGrainFit = key === "grain_evenness" && settings.controls.luminance > 0 && settings.controls.grain_evenness > 0
     && state.gpuPreview?.denoiseSourceSelector?.cache?.grain?.fit === null;
-  if (!needsGrainFit && runtime.status === "ready" && liveGrainControl(key, lane) && liveGradeGrainSelected(lane)) {
+  if (!needsGrainFit && runtime.status === "ready" && liveGrainControl(key, lane) && liveGrainSelector(key, lane)) {
     const generation = runtime.generation;
     const saved = await persistDenoiseSettings().catch(() => false);
     if (state.session?.session_id !== sessionId || state.denoiseRuntime[lane] !== runtime
@@ -880,7 +888,8 @@ async function commitDenoiseControl(key, value) {
         controls, liveGrainControl: key, wholeFrame: true });
       return;
     }
-    const exactBlend = key === "color_splotches" && state.gpuPreview.hasReducedCleanGrain();
+    const exactBlend = (key === "color_splotches" || key === "grain_evenness")
+      && state.gpuPreview.hasReducedCleanGrain();
     const settledExact = state.acceptedPresentation?.exact
       && state.acceptedPresentation.lane === lane
       && state.acceptedPresentation.schedulerTier === "settled"
@@ -1029,9 +1038,9 @@ async function runLiveDenoise({ lane, sessionId, generation, controls, wholeFram
   }
   const viewport = nativeDenoiseViewport(lane);
   const interacting = !wholeFrame && Boolean(state.previewScheduler?.interacting);
-  if (liveGrainControl === "grain_evenness" && controls.grainEvenness > 0
+  if (liveGrainControl === "grain_evenness" && controls.luminance > 0 && controls.grainEvenness > 0
     && state.gpuPreview?.denoiseSourceSelector?.cache?.grain?.fit === null) return;
-  if (liveGrainControl && lane === state.currentView && liveGradeGrainSelected(lane)
+  if (liveGrainControl && lane === state.currentView && liveGrainSelector(liveGrainControl, lane)
     && (viewport || wholeFrame || controls.method === "clean_grain" || controls.method === "micro_grain")) {
     if (liveGrainControl === "splotch_size" && controls.method === "clean_grain") {
       try {

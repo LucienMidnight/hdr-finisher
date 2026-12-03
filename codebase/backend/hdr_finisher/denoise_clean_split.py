@@ -108,7 +108,7 @@ def _bounded(rgb, total, protect):
     return rgb + scale[..., None] * total
 
 
-def wavelet(rgb, model, controls, fit):
+def wavelet(rgb, model, controls, fit, *, separate_evenness=False):
     rgb = np.ascontiguousarray(rgb, dtype=np.float32)
     values = rgb @ ad.OPPONENT.T
     y = rgb @ LUMA
@@ -118,11 +118,15 @@ def wavelet(rgb, model, controls, fit):
     first, second = values - smooth, smooth - fine_base
     g0 = _gain(first, variance, controls, model, 0, 1)
     g1 = _gain(second, variance, controls, model, 1, 1)
+    y_shift = None
     if fit is not None:
         m, b = fit[0]
         even = sample(box(pool(g1[..., 0], 4), 4), y.shape, 4)
         gain = np.clip(m * even + b, 0, 1)
-        g1[..., 0] += controls.grain_evenness * (gain - g1[..., 0])
+        if separate_evenness:
+            y_shift = second[..., 0] * (gain - g1[..., 0])
+        else:
+            g1[..., 0] += controls.grain_evenness * (gain - g1[..., 0])
     fine = first * (g0 - 1) + second * (g1 - 1)
 
     half = pool(fine_base, 2)
@@ -132,7 +136,11 @@ def wavelet(rgb, model, controls, fit):
     if fit is not None:
         m, b = fit[1]
         gain = np.clip(m * box(g2[..., 0], 9) + b, 0, 1)
-        g2[..., 0] += controls.grain_evenness * (gain - g2[..., 0])
+        if separate_evenness:
+            y_shift += sample(band[..., 0] * (gain - g2[..., 0]), y.shape, 2)
+            y_shift *= np.float32(1 / np.sqrt(3))
+        else:
+            g2[..., 0] += controls.grain_evenness * (gain - g2[..., 0])
     quarter = pool(smooth, 2)
     qy = pool(y, 4)
     qvar = pool(variance, 4)
@@ -164,7 +172,8 @@ def wavelet(rgb, model, controls, fit):
     # Shipping adaptive reconstruction is signed. Presence of a near-zero
     # channel must not veto the brightness correction. Bound only the subsequent
     # zero-Y correction, relative to its actual (possibly signed) input.
-    return rgb + native_luma_delta[..., None] + native_chroma_delta @ CHROMA, y, qvar
+    base = rgb + native_luma_delta[..., None] + native_chroma_delta @ CHROMA
+    return (base, y, qvar, y_shift) if separate_evenness else (base, y, qvar)
 
 
 def colour_deltas(adaptive, source_y, qvar, controls, *, splotches, fringes):

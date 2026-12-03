@@ -497,7 +497,34 @@ fn ${name}(@builtin(global_invocation_id) id: vec3u,
   textureStore(dstTex, p, ${b3 ? 'sum' : 'sum / f32(2 * radius + 1)'});
 }`;
 
-  const GRAIN_DENOISE_SHADER_SOURCE = ADAPTIVE_DENOISE_SHADER_SOURCE + GRAIN_SEPARABLE_TILE("adaptiveFitBlurMain", true, true) + `
+  const CLEAN_GRAIN_RECORD_WGSL = `
+// A Clean Grain record is 16 bytes, like the legacy prepared record.
+// Base RGB (after fringes), the Evenness Y shift and the bounded spot
+// endpoint are independently rounded once before entering the live composite.
+fn cleanGrainBound(base: vec3f, chroma: vec2f) -> vec3f {
+  let delta = fromOpponent(vec3f(0.,chroma));
+  let correction = delta - vec3f(dot(delta,ACES_LUMA));
+  let limits = select(vec3f(1e30),base/max(-correction,vec3f(1e-30)),
+      (base >= vec3f(0.)) & (correction < vec3f(0.)));
+  return base + correction * min(1.,.999999*min(limits.x,min(limits.y,limits.z)));
+}
+
+fn cleanGrainRecord(base: vec3f, yShift: f32, spot: vec2f) -> vec4u {
+  return vec4u(pack2x16float(base.rg),pack2x16float(vec2f(base.b,yShift)),pack2x16float(spot),0u);
+}
+
+fn cleanGrainMix(fields: vec4u, spots: f32) -> vec4f {
+  let by = unpack2x16float(fields.y);
+  let base = vec3f(unpack2x16float(fields.x),by.x);
+  let mixed = cleanGrainBound(base,unpack2x16float(fields.z)*spots);
+  // Match the compact rgba16float native cores even when the packed cores
+  // fit. Only the last pointwise operation depends on Evenness.
+  return vec4f(quantizeToF16(mixed.r),quantizeToF16(mixed.g),quantizeToF16(mixed.b),by.y);
+}
+
+`;
+
+  const GRAIN_DENOISE_SHADER_SOURCE = ADAPTIVE_DENOISE_SHADER_SOURCE + CLEAN_GRAIN_RECORD_WGSL + GRAIN_SEPARABLE_TILE("adaptiveFitBlurMain", true, true) + `
 // Eight adjacent outputs share the 14 band samples for their seven taps.
 var<workgroup> grainBandSamples: array<vec3f, 112>;
 @compute @workgroup_size(8, 8)
@@ -698,9 +725,14 @@ fn adaptivePreparedMain(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u32(ap.tile.z) || id.y >= u32(ap.tile.w)) { return; }
   let p = vec2i(id.xy);
   let fields = textureLoad(preparedTex, p + vec2i(ap.scratch.xy), 0);
+  let storeAt = vec2i(ap.tile.xy) + p - vec2i(ap.dest.xy);
+  if (ap.strength.z > .5) {
+    let mix = cleanGrainMix(fields,ap.strength.x);
+    textureStore(outTex,storeAt,vec4f(mix.rgb+vec3f(ap.strength.y*mix.a),1.));
+    return;
+  }
   let base = bitcast<vec3f>(fields.xyz);
   let delta = fromOpponent(vec3f(0.0, unpack2x16float(fields.w) * ap.strength.x));
-  let storeAt = vec2i(ap.tile.xy) + p - vec2i(ap.dest.xy);
   let c = delta - vec3f(dot(delta,ACES_LUMA));
   let limits = select(vec3f(1e30),base/max(-c,vec3f(1e-30)),(base >= vec3f(0.)) & (c < vec3f(0.)));
   textureStore(outTex, storeAt, vec4f(base + c * min(1.,.999999*min(limits.x,min(limits.y,limits.z))),1.));
@@ -1045,7 +1077,7 @@ fn cleanPackMain(@builtin(global_invocation_id) id: vec3u) {
 
   // Variant A uses float32 work planes and one scene-anchored 2x/4x lattice.
   // ap.frame.xy is the input extent for passes that change resolution.
-  const SPLIT_CLEAN_GRAIN_SHADER_SOURCE = CLEAN_GRAIN_SHADER_SOURCE + `
+  const SPLIT_CLEAN_GRAIN_SHADER_SOURCE = CLEAN_GRAIN_SHADER_SOURCE + CLEAN_GRAIN_RECORD_WGSL + `
 @group(0) @binding(10) var waveQuarter: texture_2d<f32>;
 @group(0) @binding(11) var waveQuarterGuide: texture_2d<f32>;
 fn splitRead(tex: texture_2d<f32>, p: vec2i, dims: vec2i) -> vec4f {
@@ -1500,35 +1532,30 @@ fn splitSpotLiftMain(@builtin(global_invocation_id) id: vec3u) {
   textureStore(dstTex,vec2i(id.xy),vec4f(previous+correction,0.,0.));
 }
 
-fn splitBound(base: vec3f, chroma: vec2f) -> vec3f {
-  let d = fromOpponent(vec3f(0.,chroma));
-  let correction = d - vec3f(dot(d,ACES_LUMA));
-  let limits = select(vec3f(1e30),base/max(-correction,vec3f(1e-30)),
-      (base >= vec3f(0.)) & (correction < vec3f(0.)));
-  return base + correction * min(1.,.999999*min(limits.x,min(limits.y,limits.z)));
+fn splitCleanRecord(id: vec3u) -> vec4u {
+  let at = vec2i(ap.tile.xy) + vec2i(id.xy);
+  let wave = textureLoad(srcTex,at-scratchOrigin(),0);
+  if (ap.frame.z < .5) { return cleanGrainRecord(wave.rgb,wave.w,vec2f(0.)); }
+  let fringe = textureLoad(auxTex,vec2i(id.xy),0).xy;
+  let base = cleanGrainBound(wave.rgb,fringe);
+  let end = cleanGrainBound(wave.rgb,fringe+textureLoad(aux2Tex,vec2i(id.xy),0).xy);
+  return cleanGrainRecord(base,wave.w,toOpponent(end-base).yz);
 }
 
 @compute @workgroup_size(8, 8)
 fn splitOutputMain(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
-  let at = vec2i(ap.tile.xy) + vec2i(id.xy);
-  let v = textureLoad(srcTex,at-scratchOrigin(),0);
-  var rgb = v.rgb;
-  if (ap.frame.z > .5) { rgb = splitBound(rgb,textureLoad(auxTex,vec2i(id.xy),0).xy
-      + ap.strength.x*textureLoad(aux2Tex,vec2i(id.xy),0).xy); }
-  textureStore(outTex,at-vec2i(ap.dest.xy),vec4f(rgb,select(1.,v.w,ap.frame.w > .5)));
+  let at = vec2i(ap.tile.xy) + vec2i(id.xy) - vec2i(ap.dest.xy);
+  let mix = cleanGrainMix(splitCleanRecord(id),ap.strength.x);
+  if (ap.frame.w > .5) { textureStore(outTex,at,mix); }
+  else { textureStore(outTex,at,vec4f(mix.rgb+vec3f(ap.strength.y*mix.a),1.)); }
 }
 
 @compute @workgroup_size(8, 8)
 fn splitPackMain(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
-  let at = vec2i(ap.tile.xy) + vec2i(id.xy);
-  let raw = textureLoad(srcTex,at-scratchOrigin(),0).rgb;
-  let fringe = textureLoad(auxTex,vec2i(id.xy),0).xy;
-  let base = splitBound(raw,fringe);
-  let end = splitBound(raw,fringe+textureLoad(aux2Tex,vec2i(id.xy),0).xy);
-  textureStore(cleanPacked,at-vec2i(ap.dest.xy),
-    vec4u(bitcast<vec3u>(base),pack2x16float(toOpponent(end-base).yz)));
+  let at = vec2i(ap.tile.xy) + vec2i(id.xy) - vec2i(ap.dest.xy);
+  textureStore(cleanPacked,at,splitCleanRecord(id));
 }
 `;
 
@@ -1640,7 +1667,9 @@ fn fineGrainResizeHorizontal(@builtin(global_invocation_id) id: vec3u) {
   var maximum = vec3f(-65504.0);
   for (var col = min(taps.x, bounds.x); col < max(taps.y, bounds.y); col++) {
     ${clean ? `let fields = textureLoad(nativeFields, vec2i(col - i32(resize.source.x), row), 0);
-    let value = select(bitcast<vec3f>(fields.xyz), vec3f(unpack2x16float(fields.w), 0.0), resize.block.y > 0.5);`
+    let by = unpack2x16float(fields.y);
+    let value = select(vec3f(unpack2x16float(fields.x),by.x),
+      vec3f(unpack2x16float(fields.z),by.y), resize.block.y > 0.5);`
       : "let value = textureLoad(pixels, vec2i(col - i32(resize.source.x), row), 0).rgb;"}
     if (col >= taps.x && col < taps.y) {
       let weight = lanczos((f32(col) + 0.5 - center) / max(1.0, ratio));
@@ -1689,7 +1718,8 @@ fn fineGrainResizeVertical(@builtin(global_invocation_id) id: vec3u) {
   let value = resizeVertical(destination);
   let outputPoint = destination + vec2i(i32(resize.block.z), 0);
   ${clean ? `let base = textureLoad(baseStrip, vec2i(id.xy), 0).rgb;
-  textureStore(resizedFields, outputPoint, vec4u(bitcast<vec3u>(base), pack2x16float(value.xy)));`
+  textureStore(resizedFields, outputPoint, vec4u(pack2x16float(base.rg),
+    pack2x16float(vec2f(base.b,value.z)),pack2x16float(value.xy),0u));`
     : "textureStore(resizedPixels, outputPoint, vec4f(value, 1.0));"}
 }
 ${clean ? `

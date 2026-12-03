@@ -1,5 +1,6 @@
 /** Run from codebase/ via gpu-run-lock.py and tests/run-in-electron.js.
  * --output <directory> --baseline <previous JSON> --filter <regex over cell IDs>
+ * --evenness-study runs Clean Grain and Film Grain on the same heavy grade.
  * --pass2 runs the two Clean Grain controls and a cold 400%-to-Fit handoff.
  * --pass1 selects Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed.
  * --pass-probe <file> runs a separate, instrumented subset only.
@@ -84,6 +85,22 @@ const pass2Matrix = [
   ...['Fit', '132'].map(zoom => ({ ...CONTROLS.find(c => c.id === 'clean-splotches'), zoom })),
   ...['132', '400'].map(zoom => ({ ...range('clean-evenness', 'Grain Evenness', '#denoise-evenness', .45, 'clean'), zoom })),
 ].map(c => ({ ...c, scopes: 'histogram', key: `${c.zoom}/${c.id}/histogram` }));
+const evennessStudyMatrix = [
+  ...['Fit', '74', '100', '132', '400'].flatMap(zoom => [
+    range('clean-evenness', 'Grain Evenness', '#denoise-evenness', .45, 'clean'),
+    CONTROLS.find(c => c.id === 'clean-splotches'),
+  ].map(c => ({ ...c, zoom, scopes: 'histogram' }))),
+  ...[
+    CONTROLS.find(c => c.id === 'clean-amount'),
+    ...[['luminance', 'Luminance'], ['color', 'Color Noise'], ['detail', 'Detail Recovery'],
+      ['finest', 'Finest Noise'], ['fine', 'Fine Noise'], ['medium', 'Medium Noise'], ['coarse', 'Coarse Noise']]
+      .map(([id, name]) => range('clean-' + id, name, '#denoise-' + id, .27, 'clean')),
+  ].map(c => ({ ...c, zoom: 'Fit', scopes: 'histogram' })),
+  ...ZOOMS.flatMap(zoom => [
+    CONTROLS.find(c => c.id === 'film-grain'),
+    range('film-grain-size', 'Film Grain Size', '#film-grain-size', 77),
+  ].map(c => ({ ...c, zoom, scopes: 'collapsed' }))),
+].map(c => ({ ...c, key: `${c.zoom}/${c.id}/${c.scopes}` }));
 const sha = b => createHash('sha256').update(b).digest('hex');
 function comparableRecipe(recipe) {
   // A fresh disposable Local has new document and mask IDs. Compare its
@@ -196,6 +213,10 @@ async function prepare(page, control) {
   if (control.id === 'color-grading' || control.id === 'curve') {
     await reveal(page, control.id === 'curve' ? '[data-curve-channel="luma"]' : '#wheel-tab-shadows').then(el => el.click());
   }
+  if (['clean-finest', 'clean-fine', 'clean-medium', 'clean-coarse'].includes(control.id)) {
+    const advanced = await reveal(page, '#denoise-advanced-toggle');
+    if (await advanced.getAttribute('aria-expanded') === 'false') await advanced.click();
+  }
   const locator = await reveal(page, control.selector);
   assert.ok(await locator.isEnabled(), `Disabled control: ${control.selector}`);
   await ready(page);
@@ -283,7 +304,7 @@ async function restore(page, control, recipe) {
   await ready(page, 35_000);
 }
 
-async function evennessZoomOut(page) {
+async function evennessZoomOut(page, allowWarm = false) {
   const point = await page.evaluate(() => {
     const r = els.dropzone.getBoundingClientRect();
     const renderer = state.gpuPreview;
@@ -320,6 +341,13 @@ async function evennessZoomOut(page) {
       await page.mouse.wheel(0, 25);
     }
     await ready(page, 35_000);
+    const enteredFitViaWheel = await page.evaluate(() => state.zoomMode === 'fit');
+    // With a warm whole picture Grade permits continuous zoom below Fit.
+    // Explicitly return to Fit to test the cached exact picture as well.
+    if (allowWarm && !enteredFitViaWheel) {
+      await page.locator('#zoom-fit').click();
+      await ready(page, 35_000);
+    }
     const observed = await page.evaluate(() => {
       const { frames, reductions, lastWheel } = window.__evennessZoomOut;
       return { reductions: reductions.map(r => ({ ...r, afterWheelMs: r.at - lastWheel })),
@@ -330,7 +358,9 @@ async function evennessZoomOut(page) {
         maxFrameGapMs: Math.max(...frames.slice(1).map((f, i) => f.at - frames[i].at)) };
     });
     assert.ok(observed.fit && !observed.blank && observed.finalCurrent, JSON.stringify(observed));
-    assert.ok(observed.reductions.length && observed.reductions.every(r => !r.moving && r.afterWheelMs >= 190),
+    observed.enteredFitViaWheel = enteredFitViaWheel;
+    assert.ok((allowWarm || observed.reductions.length)
+      && (!enteredFitViaWheel || observed.reductions.every(r => !r.moving && r.afterWheelMs >= 190)),
       `Cold Fit reduction began during the wheel burst: ${JSON.stringify(observed)}`);
     return observed;
   } finally { await page.evaluate(() => window.__evennessZoomOut?.stop()); }
@@ -341,9 +371,9 @@ async function main() {
   const { values } = parseArgs({ options: {
     output: { type: 'string', default: 'output/review-realtime-matrix' },
     baseline: { type: 'string' }, filter: { type: 'string' }, 'pass-probe': { type: 'string' },
-    pass1: { type: 'boolean' }, pass2: { type: 'boolean' }
+    pass1: { type: 'boolean' }, pass2: { type: 'boolean' }, 'evenness-study': { type: 'boolean' }
   } });
-  assert.ok(!(values.pass1 && values.pass2), 'Choose one focused replay');
+  assert.ok([values.pass1, values.pass2, values['evenness-study']].filter(Boolean).length <= 1, 'Choose one focused replay');
   const passProbePath = values['pass-probe'];
   if (passProbePath) assert.ok(values.filter && !values.baseline, 'Pass probe needs its own filtered run and cannot compare with the baseline');
   const passProbeCells = [];
@@ -351,7 +381,8 @@ async function main() {
   const comparison = !passProbePath && (values.baseline ?? (fs.existsSync(baselinePath) ? baselinePath : null));
   const before = comparison ? JSON.parse(fs.readFileSync(comparison)) : null;
   const filter = values.filter ? new RegExp(values.filter, 'i') : null;
-  const cells = values.pass2 ? pass2Matrix : values.pass1 ? pass1Matrix : matrix;
+  const study = values['evenness-study'];
+  const cells = study ? evennessStudyMatrix : values.pass2 ? pass2Matrix : values.pass1 ? pass1Matrix : matrix;
   const selected = cells.filter(c => !filter || filter.test(c.key));
   assert.ok(selected.length, 'No matching matrix cells');
   assert.ok(global.HDRFinisherElectronTestHarness, 'Run through tests/run-in-electron.js');
@@ -426,7 +457,7 @@ async function main() {
       }
       const locator = await prepare(page, c);
       const beforeValue = ['range','select'].includes(c.type) ? await locator.inputValue() : null;
-      const grainBefore = values.pass2 && await page.evaluate(() => ({
+      const grainBefore = (values.pass2 || study) && await page.evaluate(() => ({
         hits: state.gpuPreview.denoiseTileCounters.hits + (state.gpuPreview.gestureCounters?.reducedHits || 0),
         resolves: state.gpuPreview.denoiseCounters.resolveCalls,
       }));
@@ -451,7 +482,7 @@ async function main() {
       }
       const afterValue = beforeValue === null ? null : await locator.inputValue();
       const cell = { ...summarize(raw), viewport, failure, controlValues: beforeValue === null ? null : [beforeValue, afterValue] };
-      if (values.pass2 && !failure) {
+      if ((values.pass2 || study) && !failure && c.scopes === 'histogram') {
         await page.waitForFunction(() => scopePresentationMatches(state.scopeResultPresentation, 'hdr')
           && els.scopeFreshness.textContent === 'Settled', null, { timeout: CELL_LIMIT });
         cell.scopeSettled = true;
@@ -466,8 +497,9 @@ async function main() {
       console.log(JSON.stringify({ key: c.key, fps: cell.fps, worst: cell.worstMs, settle: cell.settleMs,
         draws: cell.liveDraws, inputs: cell.inputs, edge: raw.last.edge, exact: raw.last.exact, pending: raw.last.pending, failure }));
       save();
-      if (values.pass2 && c.zoom === '400' && !cell.failure) {
-        report.evennessZoomOut = await evennessZoomOut(page);
+      if ((values.pass2 || study) && c.id === 'clean-evenness' && c.zoom === '400' && !cell.failure) {
+        report.evennessZoomOut = await evennessZoomOut(page, study);
+        block = null;
         console.log(JSON.stringify({ evennessZoomOut: report.evennessZoomOut }));
         save();
       }

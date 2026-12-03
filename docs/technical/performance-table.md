@@ -14,6 +14,51 @@ Proof matched export byte for byte on both routes. Both finished HDR
 renders peaked at 1000 nits. These are delivery samples, not slider-drag
 measurements.
 
+## December 4, 2026 — Grain Evenness decoupling trial (MacBook Neo)
+
+Compared with `319e380f` using `grade-realtime-matrix.js --evenness-study`
+on the Apple A18 Pro / 8 GiB Neo at 1408 × 794 points, 2× DPR. The
+centered `DSC05622.ARW` recipe uses Color Splotches at 80%, Portra 400
+Natural, Mist, Halation, HSL, Detail and Local. Clean Grain rows have
+Histogram open. Film Grain controls were sampled with Scopes collapsed.
+One gesture per cell: treat changes over both 15% and 30 ms as signals
+to recheck, not conclusions from a single sample.
+
+| Zoom | Evenness first changed picture, ms | Evenness release to exact, ms | Live draws |
+| --- | ---: | ---: | ---: |
+| Fit | 5399 → 33 | 3915 → 75 | 0 → 10 |
+| 74% | 3601 → 1751 | 1898 → 949 | 0 → 0 |
+| 100% | 4202 → 650 | 1712 → 896 | 0 → 1 |
+| 132% | 2455 → 569 | 1248 → 781 | 0 → 4 |
+| 400% | 634 → 517 | 840 → 780 | 3 → 7 |
+
+The finished replay reused native or reduced inputs on every Evenness row.
+The resolve counter, which includes Histogram work, fell from 18–199 to
+3. A first prototype sample still rebuilt 48 regions at 74% after a cache
+miss. The full Grade draw is still slow at native zoom even with reuse.
+The existing Fit cache was available after the 400% edit. In the warm run
+the wheel went below Fit, so the driver explicitly returned to Fit. The
+correct picture and settled Histogram took 839 ms from the last wheel
+event, with no cold reduction or blank picture. The old run hit the cold
+wheel-to-Fit stop and took 3685 ms, so these are different interactions.
+
+The eight other Clean Grain sliders were sampled at Fit. None was slower
+outside the replay band. Color Splotches at 100% regressed from 584 to
+935–1283 ms to first feedback on the two trial samples, with more missing
+cores. Release stayed at 830–849 ms. Fit, 74% and 132% Splotches had no
+slowdown outside the band. The old 400% Splotches row actually ran at Fit
+after the wheel probe and is excluded. The full Clean Grain and Film
+Grain timing files are in `codebase/output/film-grain-investigation/shared/`.
+
+Peak whole-app footprint was 3.822 GB and peak GPU allocator use was
+1590 MiB. The full-size Clean Grain Ultra HDR JPEG check matched Proof
+and Export bytes on both GPU and forced CPU. Peak finished HDR was
+947.67 / 948.34 nits, within the unchanged 1000-nit ceiling, and GPU/CPU
+finished colour agreement passed. Ultra HDR JPEG export was 19.95 / 34.60 s,
+at 2.66 / 2.11 GB delivery footprint. Standalone SDR JPEG export was
+6.53 / 27.09 s. These delivery times are samples, not before/after
+measurements. The crop review is separate from this timing result.
+
 ## December 3, 2026 — Clean Grain slider and wheel-to-Fit follow-up (MacBook Neo)
 
 Compared with `97106d44` on the Apple A18 Pro / 8 GiB MacBook Neo at

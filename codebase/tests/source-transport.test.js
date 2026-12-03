@@ -312,14 +312,19 @@ test("Clean Grain blends prepared CPU pixels and falls back when a preparation c
   Object.assign(renderer, {
     denoiseSourceSelector: selector, denoiseCounters: { resolveDispatches: 0, resolveTiles: 0 },
     ensureAdaptiveDenoisePipelines: async () => {}, preparedGrainTile: async () => ({}),
-    encodePreparedDenoise: (...args) => { routes.push(["prepared", args.at(-1)]); return { dispatches: 1, tiles: 1 }; },
+    encodePreparedDenoise: (...args) => {
+      const { colorSplotches, grainEvenness } = args.at(-1);
+      routes.push(["prepared", colorSplotches, grainEvenness]);
+      return { dispatches: 1, tiles: 1 };
+    },
     encodeAdaptiveDenoise: () => { routes.push(["wavelet"]); return { dispatches: 1, tiles: 1 }; },
   });
   const draw = sizes => renderer.resolveAdaptiveDenoise(selector, [0.75, 0.5, 0.75, 0.5], sizes, 1, 0,
     null, {}, {}, { width: 96, height: 64 });
   await draw({ ...controls, colorSplotches: 0.3 });
+  await draw({ ...controls, colorSplotches: 0.3, grainEvenness: 0 });
   await draw({ ...controls, splotchSize: "large", colorSplotches: 0.3 });
-  assert.deepEqual(routes, [["prepared", 0.3], ["wavelet"]]);
+  assert.deepEqual(routes, [["prepared", 0.3, 1], ["prepared", 0.3, 0], ["wavelet"]]);
 });
 
 test("adaptive Denoise shares device compilation and an old device cannot publish", async () => {

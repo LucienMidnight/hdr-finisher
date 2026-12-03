@@ -488,6 +488,8 @@ def create_router(store):
             return current() and source_current()
 
         options = controls.model_dump(exclude={"color_splotches", "micro_luminance", "micro_color", "micro_detail"})
+        if controls.method == "clean_grain":
+            options.pop("grain_evenness")
         model_signature = json.dumps(cached_model["model"], sort_keys=True) if cached_model else None
         base_signature = (key, epoch, geometry.model_dump_json(), refresh, model_signature)
         signature = (*base_signature, tuple(options.items()))
@@ -526,7 +528,7 @@ def create_router(store):
             tile_log_fields = {**fields, "method": settings.method}
             fit = None
             fit_started = perf_counter()
-            if settings.grain_evenness and settings.amount and settings.luminance:
+            if (settings.method == "clean_grain" or settings.grain_evenness) and settings.amount and settings.luminance:
                 if previous is not None and previous.fit_signature == fit_signature and previous.fit is not None:
                     fit = previous.fit
                 else:

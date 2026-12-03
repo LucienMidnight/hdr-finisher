@@ -150,7 +150,7 @@ async function checkSplitGrainSeams(page) {
           device.pushErrorScope("validation");
           let error;
           try {
-            blended = renderer.blendReducedCleanGrain(entry, controls.colorSplotches);
+            blended = renderer.blendReducedCleanGrain(entry, controls);
             const encoder = device.createCommandEncoder();
             encoder.copyTextureToBuffer({ texture: blended.texture }, { buffer: readback, bytesPerRow: rowBytes }, [proxy.width, proxy.height]);
             device.queue.submit([encoder.finish()]);
@@ -209,14 +209,14 @@ async function checkSplitGrainSeams(page) {
         const encode = () => {
           const encoder = device.createCommandEncoder();
           uniforms.push(renderer.encodePreparedDenoise(encoder, { texture: packed }, full, result,
-            full, controls.colorSplotches).paramBuffer);
+            full, controls).paramBuffer);
           // Two partial writes cover the view. Neither shares the packed source
           // origin with the output, just like clipping native cache cores.
           const left = { ...crop, width: 512 - crop.x };
           const right = { ...crop, x: 512, width: crop.width - left.width };
           for (const rect of [left, right]) {
             uniforms.push(renderer.encodePreparedDenoise(encoder, { texture: packed }, rect, direct,
-              crop, controls.colorSplotches, rect).paramBuffer);
+              crop, controls, rect).paramBuffer);
           }
           for (const [texture, origin, offset] of [[result.texture, crop, 0], [direct.texture, full, bytes]]) {
             encoder.copyTextureToBuffer({ texture, origin }, { buffer: readback, bytesPerRow: rowBytes, offset }, [crop.width, crop.height]);

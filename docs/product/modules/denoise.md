@@ -1,3 +1,17 @@
+### December 4 - Grain Evenness decoupling trial (crop sign-off open)
+
+The prototype measures spots and edge fringes on the pre-Evenness
+wavelet. Grain Evenness then adds a separately stored brightness
+correction. Changing it no longer invalidates prepared colour work.
+Fit and native zoom can reuse their existing cache space, but a missing
+native tile still needs reconstruction. The saved control values and
+Micro Grain do not change. Existing Clean Grain pictures can look
+different. The original flat-grain and spot gates pass on both photos.
+The lifted Canon shadows still show a visible difference (worst crop
+mean Delta E 2000 of 0.65 and worst p99 of 6.53). Review the Canon and
+Sony 1:1 crops before adopting this
+order. [MacBook Neo replay](../../technical/performance-table.md#december-4-2026--grain-evenness-decoupling-trial-macbook-neo)
+
 ### December 3 - Color Splotches cache reuse and the wheel-to-Fit handoff
 
 Magnified Grade can keep the existing packed Color Splotches inputs when

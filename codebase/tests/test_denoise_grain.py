@@ -10,7 +10,7 @@ from hdr_finisher.models import DenoiseDocumentSettings
 from tools.perf_prototypes import clean_grain_multiscale as prototype
 
 
-def test_split_clean_grain_matches_variant_a():
+def test_split_clean_grain_at_zero_evenness_matches_variant_a():
     rng = np.random.default_rng(115)
     y, x = np.mgrid[:372, :547].astype(np.float32)
     rgb = np.broadcast_to((.12 + x * .0006 - y * .0007)[..., None], (*x.shape, 3)).copy()
@@ -19,7 +19,7 @@ def test_split_clean_grain_matches_variant_a():
     rgb[100:109, 316:327] -= .06
     model = adaptive.AdaptiveNoiseModel(.0003, .00008, 0, ((1., .6, .36, .21, .12),) * 3)
     settings = adaptive.AdaptiveControls(method="clean_grain", splotch_size="large",
-                                         protect_color_edges=True, color_splotches=.72)
+                                         protect_color_edges=True, color_splotches=.72, grain_evenness=0)
     h, w = rgb.shape[:2]
     fit = grain.fit_grain(h, w, lambda y, x, b, r: rgb[y:b, x:r], model, settings)
     expected, invariants = prototype.resolve(rgb, model, settings, fit)
@@ -45,23 +45,29 @@ def test_split_clean_grain_tiles_and_strips_are_exact(size, protect, fringes, ev
         protect_color_edges=protect, clean_fringes=fringes, grain_evenness=evenness, color_splotches=.83)
     read = lambda y, x, b, r: rgb[y:b, x:r]
     fit = grain.fit_grain(h, w, read, model, settings) if evenness else None
-    wave, y, qvar = split.wavelet(rgb, model, settings, fit)
+    wave, y, qvar, shift = split.wavelet(rgb, model, settings, fit, separate_evenness=True)
     fringe, spots = split.colour_deltas(wave, y, qvar, settings, splotches=True, fringes=fringes)
     expected = split.apply(wave, fringe, spots, settings.color_splotches)
     assert not np.any((wave >= 0) & (expected < 0))
     error = np.abs(expected @ grain.LUMA - wave @ grain.LUMA)
     roundoff = 8 * np.finfo(np.float32).eps * ((np.abs(wave) + np.abs(expected)) @ grain.LUMA)
     assert np.all(error <= roundoff)
+    if shift is not None:
+        expected += np.float32(evenness) * shift[..., None]
+    np.testing.assert_array_equal(adaptive.resolve_adaptive(rgb, model, settings), expected)
     margin = split.colour_margin(True, fringes, size == "large", protect)
     for rows, columns in ((132, 132), (124, w)):
         result = np.empty_like(rgb)
         for y in range(0, h, rows):
             for x in range(0, w, columns):
-                actual, luma, var, core = grain._split_tile(
+                actual, luma, var, core, shift = grain._split_tile(
                     read, h, w, (y, x), (rows, columns), margin, model, settings, fit)
                 fringe, spots = split.colour_deltas(actual, luma, var, settings, splotches=True, fringes=fringes)
-                result[y:y+rows, x:x+columns] = split.apply(
-                    actual[core], None if fringe is None else fringe[core], spots[core], settings.color_splotches)
+                output = split.apply(actual[core], None if fringe is None else fringe[core],
+                                     spots[core], settings.color_splotches)
+                if shift is not None:
+                    output += np.float32(evenness) * shift[core][..., None]
+                result[y:y+rows, x:x+columns] = output
         np.testing.assert_array_equal(result, expected)
 
 
@@ -188,10 +194,11 @@ def test_clean_color_controls_native_and_reduced_correction(tmp_path):
         for region in (native, reduced):
             base = np.frombuffer(prepared.region(*region), dtype="<u4").reshape(-1, 4)
             corrected = np.frombuffer(expected.region(*region), dtype="<u4").reshape(-1, 4)
-            assert not base[:, 3].any()
-            assert corrected[:, 3].any()
-            np.testing.assert_allclose(base[:, :3].copy().view("<f4"),
-                                       corrected[:, :3].copy().view("<f4"), atol=2e-6)
+            assert not base[:, 2].any()
+            assert corrected[:, 2].any()
+            np.testing.assert_array_equal(base.view("<f2")[:, 3], corrected.view("<f2")[:, 3])
+            np.testing.assert_allclose(base.view("<f2")[:, :3].astype(np.float32),
+                                       corrected.view("<f2")[:, :3].astype(np.float32), atol=1e-4)
         # Bounded Fit transfers preserve the same samples. Pillow rounds the
         # Lanczos window origin to float32 independently on each request.
         fit_h, fit_w = reduced[-2:]
@@ -202,9 +209,7 @@ def test_clean_color_controls_native_and_reduced_correction(tmp_path):
                 body = expected.region(top, left, h, w, fit_h, fit_w)
                 packed[top:top+h, left:left+w] = np.frombuffer(body, dtype="<u4").reshape(h, w, 4)
         full = np.frombuffer(expected.region(*reduced), dtype="<u4").reshape(packed.shape)
-        np.testing.assert_allclose(packed[..., :3].view("<f4"), full[..., :3].view("<f4"), atol=2e-8, rtol=0)
-        chroma = lambda fields: np.ascontiguousarray(fields[..., 3]).view("<f2")
-        np.testing.assert_array_max_ulp(chroma(packed), chroma(full), maxulp=1)
+        np.testing.assert_array_max_ulp(packed.view("<f2"), full.view("<f2"), maxulp=1)
         # The frontend stores packed 512 cores, not scratch-native tiles.
         # Compare a legacy halo that crosses both boundaries and both short
         # physical edges to the same halo stitched from four transfers.
@@ -247,7 +252,7 @@ def test_native_warmup_does_not_fill_the_rest_and_visible_reads_share_work(tmp_p
         if x == 0:
             background_entered.set()
             assert release_background.wait(5)
-        return read(y, x, min(y + size, height), min(x + size, width)), None, None, np.s_[:, :]
+        return read(y, x, min(y + size, height), min(x + size, width)), None, None, np.s_[:, :], None
 
     monkeypatch.setattr(cpu_budget, "_cpu_pool", pool)
     monkeypatch.setattr(pool, "submit", observe)
@@ -271,7 +276,7 @@ def test_native_warmup_does_not_fill_the_rest_and_visible_reads_share_work(tmp_p
                 assert visible_submitted.wait(5)
             finally:
                 release_background.set()
-            assert first.result(5) == second.result(5) == grain._pack(source[:1, 2 * size:2 * size + 1]).tobytes()
+            assert first.result(5) == second.result(5) == grain._pack_clean(source[:1, 2 * size:2 * size + 1]).tobytes()
         assert resolved[:3] == [(0, 3 * size), (0, 0), (0, 2 * size)]
         assert resolved.count((0, 2 * size)) == 1
     finally:
@@ -292,7 +297,7 @@ def test_clean_prepares_only_requested_tiles_under_memory_pressure(tmp_path, mon
     def resolve(read, height, width, origin, size, *_):
         rendered.append(origin)
         y, x = origin
-        return read(y, x, min(y + size, height), min(x + size, width)), None, None, np.s_[:, :]
+        return read(y, x, min(y + size, height), min(x + size, width)), None, None, np.s_[:, :], None
 
     monkeypatch.setattr(grain, "_split_tile", resolve)
     monkeypatch.setattr(grain, "colour_delta", lambda rgb, broad: np.zeros_like(rgb))
@@ -300,7 +305,7 @@ def test_clean_prepares_only_requested_tiles_under_memory_pressure(tmp_path, mon
     prepared = grain.GrainPreparation(8, width, lambda y, x, b, r: source[y:b, x:r],
                                       None, settings, None, lambda: True, LibraryCache(tmp_path))
     try:
-        assert prepared.region(0, size, 1, 1, 8, width) == grain._pack(source[:1, :1]).tobytes()
+        assert prepared.region(0, size, 1, 1, 8, width) == grain._pack_clean(source[:1, :1]).tobytes()
         assert rendered == [(0, size)]
     finally:
         prepared.close()
@@ -322,7 +327,7 @@ def test_native_warmup_runs_visible_tiles_together(tmp_path, monkeypatch):
         assert x >= size
         # This can only complete if both visible tiles are dispatched together.
         visible.wait()
-        return read(y, x, height, min(x + size, width)), None, None, np.s_[:, :]
+        return read(y, x, height, min(x + size, width)), None, None, np.s_[:, :], None
 
     monkeypatch.setattr(cpu_budget, "_cpu_pool", pool)
     # A two-thread pool does not override Grain's separate workspace budget.

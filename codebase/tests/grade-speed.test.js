@@ -143,13 +143,15 @@ test('reduced Clean Grain blends use the cached base and strength, not temporary
   preview.createDenoiseTexture = () => ({ texture: {} });
   preview.encodePreparedDenoise = () => ({ paramBuffer: { destroy() {} } });
   preview.device = { createCommandEncoder: () => ({ finish() {} }), queue: { submit() {} } };
-  const first = preview.blendReducedCleanGrain(base, 0.5);
-  const next = preview.blendReducedCleanGrain(base, 0.5);
+  const controls = { colorSplotches: .5, grainEvenness: .65 };
+  const first = preview.blendReducedCleanGrain(base, controls);
+  const next = preview.blendReducedCleanGrain(base, controls);
   const key = proxy => JSON.stringify(preview.sourceTextureKey(proxy));
   assert.notEqual(first.texture, next.texture);
   assert.equal(key(first), key(next));
-  assert.notEqual(key(first), key(preview.blendReducedCleanGrain(base, 0.75)));
-  assert.notEqual(key(first), key(preview.blendReducedCleanGrain({ ...base, texture: {} }, 0.5)));
+  assert.notEqual(key(first), key(preview.blendReducedCleanGrain(base, { ...controls, colorSplotches: .75 })));
+  assert.notEqual(key(first), key(preview.blendReducedCleanGrain({ ...base, texture: {} }, controls)));
+  assert.notEqual(key(first), key(preview.blendReducedCleanGrain(base, { ...controls, grainEvenness: 0 })));
 });
 
 test('film detail dispatches over the whole partial tile without a frame scratch texture', () => {

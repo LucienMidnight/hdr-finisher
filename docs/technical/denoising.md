@@ -44,6 +44,25 @@ this route. The JPEG writer prepares its codec input in rows. The decoded
 ceiling check reads the native HDR samples in bands and applies the same
 colour conversion and peak test.
 
+## December 4, 2026: separate Clean Grain brightness trial
+
+Measure colour on the unadjusted split wavelet and bound each colour
+correction against that same input. Add the signed Grain Evenness Y shift
+after colour cleanup. The full-frame fit is reused across slider values,
+including zero, for interactive preparation. CPU delivery can omit the fit
+at zero when it does not need a reusable endpoint.
+
+The 16-byte Clean Grain preparation stores three half-float RGB channels
+with fringe cleanup, a half-float Evenness Y shift, and two half-float
+splotch components. Fit reduces these fields independently before applying
+the two strengths. Compact native GPU cores still use eight bytes per
+pixel: splotches already mixed at their current strength, plus the separate
+Y shift. Packed native cores can vary both strengths. The pointwise
+composite uses the current saved settings, with no draft reconstruction.
+CPU and WebGPU use the same processing order; the established perceptual
+renderer tolerance still applies. The colour guard does not clamp a signed
+channel change caused by the intentional brightness shift.
+
 ## December 2, 2026: split-resolution Clean Grain
 
 The CPU and WebGPU Clean Grain recipe follows Variant A in the Phase 1b

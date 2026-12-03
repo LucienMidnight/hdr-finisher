@@ -1091,7 +1091,7 @@ Scan reference and CPU fallback for the Fit grain acceptance matrix. Runs the Py
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for the focused Film and medium-zoom Curves and Tone Equalizer matrix with Detail, HSL and Local bypassed. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2659,7 +2659,7 @@ GPU admission decomposition. Read-only fixture, disposable session. Runs asserti
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for the focused Film and medium-zoom Curves and Tone Equalizer matrix with Detail, HSL and Local bypassed. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3106,7 +3106,7 @@ Builds the Denoise proxy corpus for subsequent diagnostic comparisons. Runs the 
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for the focused Film and medium-zoom Curves and Tone Equalizer matrix with Detail, HSL and Local bypassed. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4144,7 +4144,7 @@ Grade first picture idle versus during real paste, native-release segment report
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for the focused Film and medium-zoom Curves and Tone Equalizer matrix with Detail, HSL and Local bypassed. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5043,7 +5043,7 @@ Isolated HSL prototype float GPU/CPU agreement, multi-range selection and basic 
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for the focused Film and medium-zoom Curves and Tone Equalizer matrix with Detail, HSL and Local bypassed. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

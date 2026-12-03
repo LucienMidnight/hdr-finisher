@@ -623,7 +623,7 @@ test("source bypass requires every ready core from the same native preparation a
   const region = { x: 406, y: 0, width: 1236, height: 618,
     denoiseCoreCoverage: { x: 512, y: 0, width: 1024, height: 512 } };
   const source = () => gpu.residentNativeDenoiseSource(region, options, "photo", "hdr", 7300, "{}", "source");
-  const prefix = gpu.nativeDenoiseCorePrefix(frame, selector, false, false);
+  const prefix = gpu.nativeDenoiseCorePrefix(frame, selector, true, false);
   const first = { ready: true }, last = { ready: false };
   gpu.denoiseTiles.set(prefix + "|512,0", first);
   assert.equal(source(), null);
@@ -636,7 +636,7 @@ test("source bypass requires every ready core from the same native preparation a
   assert.equal(source(), null, "a new strength cannot reuse already blended colour cores");
   selector.controls.colorSplotches = 1;
   selector.controls.grainEvenness = .7;
-  assert.equal(source(), null);
+  assert.deepEqual(Array.from(source().entries), [first, last], "Evenness reuses the exact same resolved colour cores");
   delete selector.controls.grainEvenness;
   selector.generation += 1;
   assert.equal(source(), null);

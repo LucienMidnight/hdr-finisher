@@ -84,7 +84,7 @@ def test_authored_sdr_is_separate_only_when_used(context):
 @pytest.mark.parametrize("clean_color", [False, True])
 def test_grain_preparation_is_shared_only_for_the_same_source_and_controls(context, clean_color):
     client, frame = context
-    controls = {"method": "clean_grain", "clean_splotches": clean_color, "clean_fringes": clean_color, "color_splotches": .55}
+    controls = {"method": "clean_grain", "clean_splotches": clean_color, "clean_fringes": clean_color, "color_splotches": .55, "grain_evenness": 0}
     base = "/api/session/test-photo/denoise-grain/"
     region = "?x=0&y=0&width=32&height=32&frame_width=96&frame_height=64"
 
@@ -97,7 +97,7 @@ def test_grain_preparation_is_shared_only_for_the_same_source_and_controls(conte
 
     try:
         hdr = prepare("hdr", controls)
-        sdr = prepare("sdr", {**controls, "color_splotches": .15})
+        sdr = prepare("sdr", {**controls, "color_splotches": .15, "grain_evenness": 1})
         assert sdr == hdr
         native_warm = client.get(base + f"hdr/{hdr}" + region + "&warm_only=true")
         assert native_warm.status_code == 204
