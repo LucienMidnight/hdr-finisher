@@ -897,7 +897,11 @@ async function commitDenoiseControl(key, value) {
       return;
     }
     const exactBlend = key === "color_splotches" && state.gpuPreview.hasReducedCleanGrain();
-    if ((!viewport && !exactBlend) || controls.grainEvenness !== current.grainEvenness
+    const settledExact = state.acceptedPresentation?.exact
+      && state.acceptedPresentation.lane === lane
+      && state.acceptedPresentation.schedulerTier === "settled"
+      && state.acceptedPresentation.generation === state.previewGeneration[lane];
+    if ((!viewport && !exactBlend) || !settledExact || controls.grainEvenness !== current.grainEvenness
       || controls.colorSplotches !== current.colorSplotches || controls.splotchSize !== current.splotchSize) {
       const render = { lane, sessionId, generation: runtime.generation, controls, liveGrainControl: key };
       const queue = denoiseInputQueue();
@@ -908,6 +912,8 @@ async function commitDenoiseControl(key, value) {
         if (settings.controls.splotch_size !== controls.splotchSize) return;
       }
       await queue.submit({ ...render, wholeFrame: true });
+    } else if (lane === state.currentView) {
+      debounceOverlayAndScopes();
     }
     return;
   }

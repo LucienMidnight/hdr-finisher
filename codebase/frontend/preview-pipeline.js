@@ -1754,11 +1754,11 @@ async function renderGpuDraftForView(lane, request) {
   // A fit-driving control can use the previous coefficients during a drag,
   // but even a full-resolution viewport is not exact for the new setting.
   const grainControls = gpuGrain ? renderer.denoiseSourceSelector.controls : null;
-  const mismatchFit = denoiseMethod === "clean_grain" && gpuGrain?.fit && !sourceOptions.originalSource
+  const mismatchFit = denoiseMethod === "clean_grain" && Boolean(gpuGrain && grainControls) && !sourceOptions.originalSource
     && grainControls.grainEvenness > 0 && grainControls.luminance > 0
-    && gpuGrain.fitKey !== renderer.fineGrainFitKey({
+    && (!gpuGrain.fit || gpuGrain.fitKey !== renderer.fineGrainFitKey({
       ...gradeFineGrainFitRequest(lane), controls: grainControls, model: renderer.denoiseSourceSelector.cache.model,
-    });
+    }));
   if (!sourceOptions.isCurrent()) return refuse("superseded-before-render");
   try {
     const draw = boundedPresentation

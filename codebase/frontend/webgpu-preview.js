@@ -5598,7 +5598,9 @@
       }
       let filmSpatialPlan = null;
       let filmSpatialBytes = 0;
-      const pointwiseCheckpoint = options.seedFilmCheckpoint && !this.disableFilmCheckpoint
+      const cachedTiledCheckpoint = this.filmCheckpoints.get("tiled");
+      const pointwiseCheckpoint = (options.seedFilmCheckpoint || Boolean(cachedTiledCheckpoint))
+        && !this.disableFilmCheckpoint
         && (detailActive || localDetailActive || hslTileChannels);
       if (cropPasses && !options.singlePhaseFilm && (spatialHalo > 0 || pointwiseCheckpoint)) {
         const upstreamHalo = scaleContract.upstreamTileHalo(detailHalo,
@@ -5699,6 +5701,9 @@
         : null;
       filmSpatialInput = this.acquireFilmCheckpoint("tiled", checkpointKey, filmSpatialPlan?.region);
       const checkpointHit = Boolean(filmSpatialInput);
+      if (!checkpointHit && filmSpatialPlan && spatialHalo === 0 && !options.seedFilmCheckpoint) {
+        return this.encodeTiledGeneration(canvas, context, proxy, surface, pipelines, params, { ...options, singlePhaseFilm: true });
+      }
       if (keepHsl && !hslCapacity && (noiseView || options.tier !== "interactive")) this.releaseHslSelectionCanvas(canvas);
       let hslViewPlan = null, hslViewKey = null, hslViewHit = null, admitHslView = false;
       let hslViewLanes = null, hslViewChannelKeys = null, hslViewRefusal = null;
@@ -5844,11 +5849,15 @@
         if (batchedTiles && (!fits || (this.gpuAllocator
             && this.gpuAllocator.usedBytes() + requestedBytes() > this.gpuAllocator.budgetBytes))) {
           this.recordStage("grade-batch-refused", { reason: fits ? "allocator" : "app-headroom", lane });
+          this.releaseFilmInput(filmSpatialInput, false);
+          filmSpatialInput = null;
           return this.encodeTiledGeneration(canvas, context, proxy, surface, pipelines, params, { ...options, singleTileGrade: true });
         }
         if (filmSpatialPlan && (!fits || (this.gpuAllocator
             && this.gpuAllocator.usedBytes() + requestedBytes() > this.gpuAllocator.budgetBytes))) {
           this.recordStage("film-spatial-refused", { reason: fits ? "allocator" : "app-headroom", bytes: filmSpatialBytes, lane });
+          this.releaseFilmInput(filmSpatialInput, false);
+          filmSpatialInput = null;
           return this.encodeTiledGeneration(canvas, context, proxy, surface, pipelines, params, { ...options, singlePhaseFilm: true });
         }
         if (!fits) return { rendered: false, appMemoryRefused: true };
@@ -8843,6 +8852,7 @@
       this.beforeLibrarySubmit?.("live-picture");
       sourceOptions?.beforeLibrarySubmit?.();
       const pendingCheckpoint = !checkpointHit && directFilmInput;
+      const checkpointDevice = this.device;
       if (pendingCheckpoint) this.device.pushErrorScope("validation");
       let submitValidation;
       try {
@@ -8855,7 +8865,10 @@
         directFilmInput = null;
         void Promise.all([inputValidation, submitValidation, pendingCheckpoint.queue.onSubmittedWorkDone()])
           .then(([inputError, submitError]) => {
-            if (!inputError && !submitError && currentRender()) this.publishFilmCheckpoint("direct", checkpointKey, pendingCheckpoint);
+            if (!inputError && !submitError && resourceGeneration === this.resourceGeneration
+              && !this.deviceLost && this.device === checkpointDevice) {
+              this.publishFilmCheckpoint("direct", checkpointKey, pendingCheckpoint);
+            }
           }).catch(() => {}).finally(() => this.releaseFilmInput(pendingCheckpoint, false));
       }
       if (checkpointHit) this.recordStage("film-checkpoint-hit", { lane, execution: "direct", longEdge });
@@ -9415,7 +9428,7 @@
           narrow("rgba32float", [["blur", "adaptiveFitBlurMain", [0]]]),
           narrow("r32float", [["noise", "adaptiveNoiseMain", [0]],
             ["energyGain", "adaptiveFitEnergyGainMain", [0, 1, 3]], ["box", "adaptiveGrainBoxMain", [0]]]),
-        ]).then(groups => Object.fromEntries(groups.flat())) : null;
+        ]).then(groups => Object.fromEntries(groups.flat())).catch(() => null) : null;
         pipelines.grainFitPipeline = Promise.all([
           this.device.createComputePipelineAsync({
             layout: this.device.createPipelineLayout({ bindGroupLayouts: [group] }),
@@ -15019,7 +15032,7 @@
         } },
       });
       const sourceKey = JSON.stringify([sessionId, input.identity, input.sourceEpoch, this.lensTextureToken(input.texture), tier]);
-      const preFilm = ({ film_look, vignette, vignette_section_enabled, frame, output_exposure, ...before }) => before;
+      const preFilm = ({ film_look, film_look_section_enabled, vignette, vignette_section_enabled, frame, output_exposure, ...before }) => before;
       const key = JSON.stringify([sourceKey, white, preFilm(reduced[branch]), reduced.shared?.geometry, prefixLocals,
         lane === "sdr" ? preFilm(reduced.sdr) : null]);
       if (this.clarityTierMap?.key === key) return this.clarityTierMap;
