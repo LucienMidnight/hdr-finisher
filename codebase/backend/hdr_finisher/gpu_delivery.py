@@ -143,10 +143,14 @@ def streamed_delivery_enabled(frame, settings, adjustments):
             # On the 8 GiB unified-memory machine, two full-frame RGBA
             # readbacks and Blob uploads can overlap across Export and Proof.
             # Use the bounded handoff for native JPEGs within the verified
-            # image size. Denoise variants keep their existing opt-in route.
+            # image size. The opt-in Clean Grain GPU trial uses the same
+            # bounded transfer: Proof may follow Export before its native
+            # shared arrays leave the process footprint.
+            methods = {lane.controls.method for kind in (PreviewKind.HDR, PreviewKind.SDR)
+                       if (lane := denoise_settings_for_export(frame, kind)) is not None}
+            clean_trial = methods == {"clean_grain"} and os.environ.get(GRAIN_TRIAL_ENV) == "1"
             if (not app_memory.unified_memory() or app_memory.machine_memory() > app_memory.NEO_RAM
-                    or any(denoise_settings_for_export(frame, kind) is not None
-                           for kind in (PreviewKind.HDR, PreviewKind.SDR))):
+                    or (methods and not clean_trial)):
                 return False
         else:
             lane = denoise_settings_for_export(frame, PreviewKind.SDR)

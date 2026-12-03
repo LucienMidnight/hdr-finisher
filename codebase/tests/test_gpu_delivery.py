@@ -253,6 +253,23 @@ def test_denoise_off_ultrahdr_streams_on_the_minimum_unified_host(
     ) is expected
 
 
+def test_opt_in_native_clean_grain_gain_map_uses_bounded_transfer(monkeypatch):
+    monkeypatch.delenv(gpu_delivery.STREAMED_TRIAL_ENV, raising=False)
+    monkeypatch.setenv(gpu_delivery.GRAIN_TRIAL_ENV, "1")
+    monkeypatch.setattr(app_memory, "unified_memory", lambda: True)
+    monkeypatch.setattr(app_memory, "machine_memory", lambda: app_memory.NEO_RAM)
+    frame = _frame()
+    frame.image = np.broadcast_to(np.float32(.18), (3464, 5202, 3))
+    frame.denoise = DenoiseDocumentSettings(hdr={"enabled": True, "controls": {"method": "clean_grain"}})
+    settings = ExportSettings(format="jpeg_ultrahdr")
+    assert gpu_delivery.streamed_delivery_enabled(frame, settings, frame.adjustments)
+    monkeypatch.delenv(gpu_delivery.GRAIN_TRIAL_ENV)
+    assert not gpu_delivery.streamed_delivery_enabled(frame, settings, frame.adjustments)
+    monkeypatch.setenv(gpu_delivery.GRAIN_TRIAL_ENV, "1")
+    frame.denoise.hdr.controls.method = "standard"
+    assert not gpu_delivery.streamed_delivery_enabled(frame, settings, frame.adjustments)
+
+
 @pytest.mark.parametrize("same_process", [True, False])
 @pytest.mark.parametrize("format,lanes", [("jpeg_ultrahdr", ("hdr", "sdr")), ("sdr_jpeg", ("sdr",))])
 def test_streamed_delivery_returns_encoder_rgb_without_shared_arrays(tmp_path, monkeypatch, same_process, format, lanes):

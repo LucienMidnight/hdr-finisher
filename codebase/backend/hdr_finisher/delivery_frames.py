@@ -7,6 +7,9 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 import math
+import os
+import sys
+import time
 import mmap
 import shutil
 import tempfile
@@ -95,8 +98,9 @@ class DeliveryFrame:
         pixels.setflags(write=False)
         if pixels.nbytes < SOURCE_SPILL_BYTES or cls.grade_source_frame(pixels) is not None:
             return pixels
+        _sweep_stale_grade_sources()
         try:
-            directory = tempfile.TemporaryDirectory(prefix="grade-source-")
+            directory = tempfile.TemporaryDirectory(prefix=f"grade-source-{os.getpid()}-")
             try:
                 frame = cls.spill(Path(directory.name) / "source.rgb", pixels)
                 mapped = frame._open_map("r")
@@ -159,6 +163,49 @@ class DeliveryFrame:
 def _close_grade_source(mapping, directory):
     mapping.close()
     directory.cleanup()
+
+
+_STALE_GRADE_SOURCE_SECONDS = 12 * 3600
+_grade_sources_swept = False
+
+
+def _grade_source_owner_alive(pid: int) -> bool:
+    if sys.platform == "win32":
+        return True  # Windows cannot remove a mapped file; fall back to age below.
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _sweep_stale_grade_sources(root: str | None = None) -> None:
+    """Remove Grade source spills left by backends that exited without finalizers.
+
+    Each spill is a few hundred MB. A killed backend (crash, test teardown,
+    forced quit) never runs its weakref finalizer, so leftovers accumulate in
+    the system temp folder. Runs once per process before the first spill.
+    """
+    global _grade_sources_swept
+    if root is None:
+        if _grade_sources_swept:
+            return
+        _grade_sources_swept = True
+    now = time.time()
+    for path in Path(root or tempfile.gettempdir()).glob("grade-source-*"):
+        try:
+            owner = path.name.split("-")[2]
+            pid = int(owner) if owner.isdigit() else None
+            if pid == os.getpid():
+                continue
+            stale_by_age = now - path.stat().st_mtime > _STALE_GRADE_SOURCE_SECONDS
+            if (pid is not None and not _grade_source_owner_alive(pid)) or (
+                    (pid is None or sys.platform == "win32") and stale_by_age):
+                shutil.rmtree(path, ignore_errors=True)
+        except (OSError, IndexError):
+            continue
 
 
 def row_bands(image: np.ndarray | DeliveryFrame, rows: int):

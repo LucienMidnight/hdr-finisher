@@ -1026,10 +1026,10 @@
       "suite": "node",
       "area": "hsl",
       "purpose": "HSL parameter buffers survive encoding and are destroyed with retired submission resources",
-      "test_count": 7,
+      "test_count": 11,
       "seconds": {
         "windows": 0.0017,
-        "mac": 0.0618
+        "mac": 0.1697
       },
       "markers": [],
       "requirements": [],
@@ -1039,7 +1039,7 @@
       "file": "tests/hsl-selection-delivery.test.js",
       "suite": "node",
       "area": "hsl",
-      "purpose": "combined HSL mode delivers neutral once and checks both isolated edits in full",
+      "purpose": "combined HSL mode delivers neutral once and checks narrow and wide global and isolated local edits in full",
       "test_count": 5,
       "seconds": {
         "windows": 0.2202,
@@ -4060,7 +4060,7 @@
       "suite": "python",
       "area": "gpu",
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
-      "test_count": 46,
+      "test_count": 47,
       "seconds": {
         "windows": 11.1933,
         "mac": null
@@ -4115,6 +4115,20 @@
       "markers": [
         "parametrize"
       ],
+      "requirements": [],
+      "platform_notes": []
+    },
+    {
+      "file": "tests/test_grade_source_sweep.py",
+      "suite": "python",
+      "area": "delivery",
+      "purpose": "Stale Grade source spills from exited backends are removed; live and fresh ones are kept.",
+      "test_count": 2,
+      "seconds": {
+        "windows": null,
+        "mac": null
+      },
+      "markers": [],
       "requirements": [],
       "platform_notes": []
     },
@@ -4345,7 +4359,7 @@
       "suite": "python",
       "area": "hsl",
       "purpose": "Behaviour of the shared colour selection CPU reference and its use by HSL.",
-      "test_count": 15,
+      "test_count": 18,
       "seconds": {
         "windows": 0.0395,
         "mac": null

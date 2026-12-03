@@ -12,7 +12,10 @@ async function exercise(args,{badLocal=false,mac=false,peakBytes}={}){
   locator:()=>({click:async()=>{}}),
   evaluate:async(fn,arg)=>{
    if(typeof arg==='string')return {session_id:'session'};
-   if(arg && typeof arg==='object'){configurations.push(arg);return;}
+   if(arg && typeof arg==='object'){
+    if(arg.session_id)return {rendered:true,mapBytes:1,uploaded:1,mode:3};
+    configurations.push(arg);return;
+   }
    return fn(arg);
   },
   request:{
@@ -58,13 +61,14 @@ async function exercise(args,{badLocal=false,mac=false,peakBytes}={}){
  return {configurations:JSON.parse(JSON.stringify(configurations)),exports,proofs,compares,exitCode:fakeProcess.exitCode};
 }
 
-test('combined HSL mode delivers neutral once and checks both isolated edits in full',async()=>{
+test('combined HSL mode delivers neutral once and checks narrow and wide global and isolated local edits in full',async()=>{
  const r=await exercise(['--all']);
  assert.equal(r.exitCode,0);
- assert.deepEqual(r.compares,['neutral','global','local']);
- assert.deepEqual(r.configurations.map(({local,active})=>[local,active]),[[false,false],[false,true],[false,false],[true,true]]);
- assert.deepEqual(r.exports.map(e=>[e.tag,e.forced]),[['neutral',false],['neutral',true],['global',false],['global',true],['local',false],['local',true]]);
- assert.equal(r.proofs.length,6);
+ assert.deepEqual(r.compares,['neutral','global','global-wide-feather','local']);
+ assert.deepEqual(r.configurations.map(({local,active,wideFeather})=>[local,active,wideFeather]),
+  [[false,false,false],[false,true,false],[false,true,true],[false,false,false],[true,true,false]]);
+ assert.deepEqual(r.exports.map(e=>[e.tag,e.forced]),[['neutral',false],['neutral',true],['global',false],['global',true],['global-wide-feather',false],['global-wide-feather',true],['local',false],['local',true]]);
+ assert.equal(r.proofs.length,8);
  for(const p of r.proofs)assert.equal(p.settings.full_size,true);
  for(const e of r.exports){assert.equal(e.settings.output_finishing.resize_mode,'original');assert.equal(e.settings.guarantee_hdr_peak,true);}
 });

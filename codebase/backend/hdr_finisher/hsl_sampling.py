@@ -121,7 +121,10 @@ def stage_input_signature(adjustments, lane):
                   "color_grading", "color_grading_section_enabled"}
     if lane == PreviewKind.HDR:
         downstream.add("highlight_section_enabled")
-        downstream.update(key for key in branch if key.startswith("highlight_compression_"))
+        # Tone's Whites/Shadows use the HDR target before HSL, even if
+        # the downstream Highlight Compression stage is disabled.
+        downstream.update(key for key in branch if key.startswith("highlight_compression_")
+                          and key != "highlight_compression_target_nits")
     return {key: value for key, value in branch.items() if key not in downstream}
 
 
@@ -174,17 +177,30 @@ def sample_stage(cache, request):
                 from PIL import Image
                 if request.local_id is None:
                     # Global HSL: the same shared selection the render applies.
-                    from .hsl_selection import prepare, select
+                    from .hsl_selection import frame_map_recipes, prepare, sample_frame_map, select
                     selection_started = perf_counter()
-                    prepared = prepare(pixels, scale, origin)
-                    timings['prepare'] = (perf_counter() - selection_started) * 1000
-                    selection_started = perf_counter()
-                    weight = select(prepared, request.selection_recipe.ranges,
-                                    edge=request.selection_recipe.edge, edge_feather=request.selection_recipe.edge_feather,
-                                    edge_detail=request.selection_recipe.edge_detail)
+                    creative = (PreviewKind.HDR if request.lane == PreviewKind.SDR
+                                and request.adjustments.sdr.linked_to_hdr else request.lane)
+                    def coverage_key(recipe):
+                        return recipe.ranges, recipe.edge, recipe.edge_feather, recipe.edge_detail
+                    chosen = next((i for i, recipe in enumerate(frame_map_recipes(getattr(request.adjustments, creative.value)))
+                                   if coverage_key(recipe) == coverage_key(request.selection_recipe)), None)
+                    maps = (cache._preview_hsl_map(request.adjustments, creative, cache.source_epoch, None,
+                                                   denoise_controls=request.denoise_controls)
+                            if chosen is not None else None)
+                    if maps is not None:
+                        rect = output_rect if region is not None else (0, 0, width, height)
+                        x0, y0, x1, y1 = rect
+                        weight = sample_frame_map(maps[chosen], (y1-y0, x1-x0), (height, width), (x0, y0))
+                    else:
+                        prepared = prepare(pixels, scale, origin)
+                        timings['prepare'] = (perf_counter() - selection_started) * 1000
+                        weight = select(prepared, request.selection_recipe.ranges,
+                                        edge=request.selection_recipe.edge, edge_feather=request.selection_recipe.edge_feather,
+                                        edge_detail=request.selection_recipe.edge_detail)
+                        if region is not None:
+                            weight = weight[top-start_y:bottom-start_y, left-start_x:right-start_x]
                     timings['select'] = (perf_counter() - selection_started) * 1000
-                    if region is not None:
-                        weight = weight[top-start_y:bottom-start_y, left-start_x:right-start_x]
                 else:
                     weight = selection(pixels, request.selection_recipe.ranges)[0]
                 if request.local_id is not None:

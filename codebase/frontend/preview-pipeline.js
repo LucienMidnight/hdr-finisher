@@ -1579,8 +1579,8 @@ async function renderGpuDraftForView(lane, request) {
     && !pendingCustomZoom() && !state.renderCoordinator?.panPending(lane)
     && !retireGeometryUnderlayer && canvas.hdrWholeFrame?.lane === lane
     && canvas.width > 1 && canvas.style.display !== "none"
-    && canvas.hdrFrameRegion?.processingEdge === longEdge
-    && window.HDRViewportRequest.sameRect(canvas.hdrFrameRegion?.requestedViewport, viewport);
+    && (liveEdit || (canvas.hdrFrameRegion?.processingEdge === longEdge
+      && window.HDRViewportRequest.sameRect(canvas.hdrFrameRegion?.requestedViewport, viewport)));
   const sharpKey = !allowInactive && denoiseViewport && !nativeGeometryViewport && denoiseMethod === "clean_grain"
     && liveGpuGrain && !denoiseNoiseViewActive(lane) ? cleanGrainLayerIdentity(lane, longEdge, generation) : null;
   const activeSharp = sharpKey && canvas.hdrSharpDetail;
@@ -1623,6 +1623,7 @@ async function renderGpuDraftForView(lane, request) {
     // The frame this pass will produce, so that the first magnified pass can
     // fetch only the region it draws.
     frameSize,
+    nativeFrameSize: gpuFrameSizeAt(Math.max(state.session.source.width, state.session.source.height)),
     nativeGeometryViewport,
     roiCatchUp,
     panPass,

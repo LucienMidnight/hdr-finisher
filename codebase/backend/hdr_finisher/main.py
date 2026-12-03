@@ -1641,6 +1641,7 @@ def webgpu_proxy(
     edit_revision: int | None = Query(default=None, ge=0),
     geometry_signature: str | None = Query(default=None),
     perspective_draft_base: bool = Query(default=False),
+    hsl_frame_source: bool = False,
 ) -> Response:
     try:
         session = store.get(session_id)
@@ -1654,13 +1655,15 @@ def webgpu_proxy(
     adjustments = _perspective_draft_base(session, long_edge) if perspective_draft_base else session.adjustments
     _guard_preview_resources(session, long_edge)
     try:
-        proxy, working_space, authoritative_geometry_signature = session.render_cache.geometry_source_proxy(
-            kind,
-            long_edge,
-            adjustments,
-            is_current=lambda: session.edit_revision == revision and session.render_cache.source_epoch == epoch,
-            persist_mips=False,
-        )
+        current = lambda: session.edit_revision == revision and session.render_cache.source_epoch == epoch
+        if hsl_frame_source:
+            proxy, working_space, authoritative_geometry_signature = session.render_cache.compact_hsl_source(
+                kind, adjustments, current,
+            )
+        else:
+            proxy, working_space, authoritative_geometry_signature = session.render_cache.geometry_source_proxy(
+                kind, long_edge, adjustments, is_current=current, persist_mips=False,
+            )
     except StaleRender:
         return JSONResponse(status_code=409, content={"detail": "Stale source mip request dropped."})
     if geometry_signature is not None:
@@ -1678,14 +1681,15 @@ def webgpu_proxy(
     if session.edit_revision != revision or session.render_cache.source_epoch != epoch:
         return JSONResponse(status_code=409, content={"detail": "Stale source mip request dropped."})
     height, width = proxy.shape[:2]
-    source_state = session.render_cache.source_level_state(long_edge)
+    native_width, native_height = session.render_cache.native_geometry_size(kind, adjustments)
+    source_state = None if hsl_frame_source else session.render_cache.source_level_state(long_edge)
     # ASGI sends the complete picture body before running these tasks. They
     # carry only store + identity/epoch metadata, never session/image owners.
     background = BackgroundTasks()
     mip_store = session.render_cache.mip_store
     identity = (session.render_cache.sdr_identity if working_space == "linear-srgb"
                 else session.render_cache.source_identity)
-    if mip_store is not None and identity is not None:
+    if not hsl_frame_source and mip_store is not None and identity is not None:
         background.add_task(mip_store.persist_cached, identity, long_edge,
                             is_current=lambda: store.is_source_current(session_id, epoch))
     return Response(
@@ -1693,6 +1697,8 @@ def webgpu_proxy(
         content=body,
         media_type="application/octet-stream",
         headers={
+            "X-Native-Output-Width": str(native_width),
+            "X-Native-Output-Height": str(native_height),
             "X-Image-Width": str(width),
             "X-Image-Height": str(height),
             "X-Bytes-Per-Row": str(bytes_per_row),
@@ -1922,10 +1928,13 @@ def webgpu_proxy_stream(
     source_state = "native" if native_stream is not None else session.render_cache.source_level_state(long_edge)
     if session.edit_revision != revision or session.render_cache.source_epoch != epoch:
         return JSONResponse(status_code=409, content={"detail": "Stale source mip request dropped."})
+    native_width, native_height = session.render_cache.native_geometry_size(kind, adjustments)
     return StreamingResponse(
         row_strips(),
         media_type="application/octet-stream",
         headers={
+            "X-Native-Output-Width": str(native_width),
+            "X-Native-Output-Height": str(native_height),
             "X-Image-Width": str(width),
             "X-Image-Height": str(height),
             "X-Bytes-Per-Row": str(bytes_per_row),
@@ -2002,10 +2011,13 @@ def webgpu_source_tile(
     delivered = placement["delivered"]
     core = placement["core"]
     source_state = session.render_cache.source_level_state(long_edge)
+    native_width, native_height = session.render_cache.native_geometry_size(kind, session.adjustments)
     return Response(
         content=body,
         media_type="application/octet-stream",
         headers={
+            "X-Native-Output-Width": str(native_width),
+            "X-Native-Output-Height": str(native_height),
             "X-Tile-X": str(delivered[0]),
             "X-Tile-Y": str(delivered[1]),
             "X-Tile-Width": str(delivered[2] - delivered[0]),

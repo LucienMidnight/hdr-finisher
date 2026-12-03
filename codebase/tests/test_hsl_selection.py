@@ -226,3 +226,94 @@ def test_wide_hsl_frame_map_matches_the_same_pixels_in_odd_regions():
         partial = apply_stage(patch, [recipe], PreviewKind.SDR, shared_selection=1,
                               selection_map=maps, selection_origin=(x, y), frame_shape=frame_shape)
         np.testing.assert_array_equal(partial, full[y:y + h, x:x + w])
+
+
+def _wide_hsl_case(lane):
+    from hdr_finisher.color import linear_srgb_to_acescg
+    from hdr_finisher.models import AdjustmentState
+
+    settings = AdjustmentState()
+    settings.sdr.linked_to_hdr = False
+    branch = getattr(settings, lane.value)
+    branch.hsl_section_enabled = True
+    channel = next(channel for channel in branch.hsl.channels if channel.id == "yellow")
+    channel.recipe = HSLRecipe(ranges=[HSLRange(center=109, width=24, feather=21)],
+                               luminance=.8, opacity=.71, edge=3, edge_feather=48, edge_detail=75)
+    x = np.linspace(0, 1, 4097, dtype=np.float32)[None, :]
+    y = np.linspace(0, 1, 103, dtype=np.float32)[:, None]
+    hue = np.deg2rad(109 + 58*np.sin(13*x + y) + 8*np.cos(71*x))
+    lab = np.stack((.46 + .21*x + .07*np.sin(10*y + 20*x), .14*np.cos(hue), .14*np.sin(hue)), axis=-1)
+    pixels = linear_srgb_to_acescg(from_lab(lab)).astype(np.float32)
+    pixels *= .35 + 2*x[..., None]
+    return pixels, settings, channel.recipe
+
+
+def test_preview_and_native_delivery_share_the_map_after_crop_and_flip():
+    from hdr_finisher.finishing import apply_geometry
+    from hdr_finisher.hsl_selection import build_frame_maps
+    from hdr_finisher.preview import downsample_image
+    from hdr_finisher.models import PreviewKind
+    from hdr_finisher.render_cache import SessionRenderCache
+
+    pixels, settings, _ = _wide_hsl_case(PreviewKind.HDR)
+    geometry = settings.shared.geometry
+    geometry.crop = geometry.crop.model_copy(update={"x": .27, "width": .5, "y": .04, "height": .9})
+    geometry.flip_horizontal = geometry.flip_vertical = True
+    cache = SessionRenderCache(pixels, None)
+    preview = cache._preview_hsl_map(settings, PreviewKind.HDR, cache.source_epoch, None)
+    strip_delivery = build_frame_maps(pixels, None, settings, PreviewKind.HDR, cache.color_context, 1,
+                                      geometry_fixed=False)
+    fixed = apply_geometry(pixels, geometry)
+    full_delivery = build_frame_maps(fixed, None, settings, PreviewKind.HDR, cache.color_context, 1)
+    gpu_source, _, _ = cache.compact_hsl_source(PreviewKind.HDR, settings, lambda: True)
+    np.testing.assert_array_equal(gpu_source, downsample_image(fixed, 1024, bounded=True))
+    assert preview[0].shape == (46, 1024)
+    assert np.ptp(preview[0]) > .1
+    np.testing.assert_array_equal(preview[0], strip_delivery[0])
+    np.testing.assert_array_equal(preview[0], full_delivery[0])
+    # Cropping a huge source down to the cutoff must not keep the compact map.
+    geometry.crop = geometry.crop.model_copy(update={"x": .25, "width": .25})
+    assert cache._preview_hsl_map(settings, PreviewKind.HDR, cache.source_epoch, None) is None
+
+
+def test_hdr_target_invalidates_hsl_map_and_matches_a_fresh_render():
+    from hdr_finisher.models import PreviewKind
+    from hdr_finisher.render_cache import SessionRenderCache
+
+    pixels, settings, _ = _wide_hsl_case(PreviewKind.HDR)
+    settings.hdr.tone_section_enabled = True
+    settings.hdr.whites = 90
+    cache = SessionRenderCache(pixels, None)
+    old = cache._preview_hsl_map(settings, PreviewKind.HDR, cache.source_epoch, None)
+    settings.hdr.highlight_compression_target_nits = 300
+    new = cache._preview_hsl_map(settings, PreviewKind.HDR, cache.source_epoch, None)
+    fresh_cache = SessionRenderCache(pixels, None)
+    fresh = fresh_cache._preview_hsl_map(settings, PreviewKind.HDR, fresh_cache.source_epoch, None)
+    assert np.max(np.abs(old[0] - fresh[0])) > .0001
+    np.testing.assert_array_equal(new[0], fresh[0])
+
+
+def test_cpu_show_selection_samples_the_applied_map_at_both_overlay_sizes():
+    from base64 import b64decode
+    from io import BytesIO
+    from PIL import Image
+    from hdr_finisher.hsl_sampling import HSLSampleRequest, sample_stage
+    from hdr_finisher.hsl_selection import sample_frame_map
+    from hdr_finisher.models import PreviewKind
+    from hdr_finisher.render_cache import SessionRenderCache
+
+    pixels, settings, recipe = _wide_hsl_case(PreviewKind.SDR)
+    cache = SessionRenderCache(pixels, None)
+    field, = cache._preview_hsl_map(settings, PreviewKind.SDR, cache.source_epoch, None)
+    for edge in (640, 1600):
+        request = HSLSampleRequest(lane="sdr", points=[{"x": .5, "y": .5}], adjustments=settings,
+                                   edit_revision=0, long_edge=edge, selection_recipe=recipe,
+                                   selection_rect={"x": .29, "y": .18, "width": .35, "height": .6})
+        result = sample_stage(cache, request)
+        region = result["selection_region"]
+        overlay = np.asarray(Image.open(BytesIO(b64decode(result["selection_overlay"].split(",")[1]))))
+        shape = cache.hsl_stage_input(settings, edge, PreviewKind.SDR).shape[:2]
+        origin = (round(region["x"] * shape[1]), round(region["y"] * shape[0]))
+        expected = np.rint(sample_frame_map(field, overlay.shape[:2], shape, origin)*recipe.opacity*115).astype(np.uint8)
+        assert np.ptp(expected) > 10
+        np.testing.assert_array_equal(overlay[..., 3], expected)

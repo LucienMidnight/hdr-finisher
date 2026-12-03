@@ -1,3 +1,11 @@
+## December 4, 2026 — Bounded opt-in Clean Grain gain-map delivery
+
+On the minimum unified-memory Mac, the existing opt-in GPU Clean Grain
+trial uses bounded JPEG row transfers for eligible native Ultra HDR up
+to 18.02 MP. This keeps Export and an immediate full-size Proof from
+overlapping native shared transport arrays. Normal Clean Grain delivery
+defaults, CPU fallback and the app and HDR limits are unchanged.
+
 ## December 3 — Bounded Ultra HDR JPEG on minimum unified memory
 
 With Denoise off, native-size Ultra HDR JPEG Export and Proof on the

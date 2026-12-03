@@ -254,7 +254,7 @@ function installObserver() {
     const row = lab.row;
     const { at: end, ...last } = evidence();
     for (const span of active) {
-      if (span.start >= row.start && span.kind !== 'tiled generation') recordSpan(row, { ...span, end, openAtEnd: true });
+      if (span.start >= row.start && (lab.profile || span.kind !== 'tiled generation')) recordSpan(row, { ...span, end, openAtEnd: true });
       active.delete(span);
     }
     const refusals = Object.fromEntries(Object.entries(state.gpuDraftRefusals || {})

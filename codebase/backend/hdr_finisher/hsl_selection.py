@@ -322,25 +322,70 @@ def frame_map_recipes(branch):
     return active if active and all(r.edge_feather >= FRAME_MAP_MIN_FEATHER for r in active) else []
 
 
-def build_frame_maps(source, reference, adjustments, kind, color_context, source_pixel_scale, *, geometry_fixed=True):
-    from .models import PreviewKind
-    from .hsl_sampling import capture_stage_input
+def compact_frame_source(source, geometry=None, *, is_current=None):
+    """Resize the native, post-geometry picture without copying a native RGB frame."""
+    from .finishing import (
+        _crop_bounds, _oriented_view, apply_geometry_region, geometry_output_dimensions,
+        geometry_resample_stage,
+    )
     from .preview import downsample_image
 
+    if geometry is None:
+        return downsample_image(source, FRAME_MAP_EDGE, is_current=is_current, bounded=True)
+    if geometry_resample_stage(geometry) == "index":
+        oriented = _oriented_view(source, geometry)
+        left, top, right, bottom = _crop_bounds(oriented.shape[1], oriented.shape[0], geometry)
+        return downsample_image(oriented[top:bottom, left:right], FRAME_MAP_EDGE,
+                                is_current=is_current, bounded=True)
+
+    # Rotated/warped pictures need native geometry samples before filtering as
+    # well. Spool bounded bands instead of holding a second native frame in RAM.
+    from tempfile import TemporaryDirectory
+    from pathlib import Path
+    from .delivery_frames import DeliveryFrame
+    from .preview import ResizeCancelled
+
+    width, height = geometry_output_dimensions(source.shape[1], source.shape[0], geometry)
+    ranges = {}
+
+    def bands():
+        for top in range(0, height, 64):
+            if is_current is not None and not is_current():
+                raise ResizeCancelled("A newer source replaced this resize.")
+            yield apply_geometry_region(source, geometry, (0, top, width, min(top + 64, height)),
+                                        range_cache=ranges, range_cache_key="hsl-map")
+
+    with TemporaryDirectory(prefix="hsl-frame-map-") as directory:
+        frame = DeliveryFrame(Path(directory) / "geometry.rgb", (height, width, source.shape[2]))
+        frame.write(bands())
+        with frame.map("r") as pixels:
+            # Own the result even when the image is already below the map edge.
+            result = downsample_image(pixels, FRAME_MAP_EDGE, is_current=is_current, bounded=True)
+            return result.copy() if result is pixels else result
+
+
+def build_frame_maps(source, reference, adjustments, kind, color_context, source_pixel_scale, *,
+                     geometry_fixed=True, source_filter=None, is_current=None):
+    from .finishing import geometry_output_dimensions
+    from .models import PreviewKind
+    from .hsl_sampling import capture_stage_input
+
     creative = PreviewKind.HDR if kind == PreviewKind.SDR and adjustments.sdr.linked_to_hdr else kind
-    branch = getattr(adjustments, creative.value)
-    recipes = frame_map_recipes(branch)
-    if not recipes or max(source.shape[:2]) / source_pixel_scale <= FRAME_MAP_EDGE:
+    recipes = frame_map_recipes(getattr(adjustments, creative.value))
+    if not recipes:
         return None
-    if not geometry_fixed:
-        from .finishing import apply_geometry
-        source = apply_geometry(source, adjustments.shared.geometry)
-        if reference is not None:
-            reference = apply_geometry(reference, adjustments.shared.geometry)
-    small = downsample_image(source, FRAME_MAP_EDGE, bounded=True)
-    small_ref = downsample_image(reference, FRAME_MAP_EDGE, bounded=True) if reference is not None else None
-    scale = source_pixel_scale * max(small.shape[:2]) / max(source.shape[:2])
-    stage = capture_stage_input(small, adjustments, creative, reference=small_ref,
+    authored = creative == PreviewKind.SDR and adjustments.sdr.use_authored_base and reference is not None
+    geometry = None if geometry_fixed else adjustments.shared.geometry
+    pixels = reference if authored else source
+    height, width = pixels.shape[:2]
+    edge = max(width, height) if geometry is None else max(geometry_output_dimensions(width, height, geometry))
+    if edge / source_pixel_scale <= FRAME_MAP_EDGE:
+        return None
+    small = compact_frame_source(pixels, geometry, is_current=is_current)
+    if source_filter is not None:
+        small = source_filter(small, authored)
+    scale = source_pixel_scale * max(small.shape[:2]) / edge
+    stage = capture_stage_input(small, adjustments, creative, reference=small if authored else None,
                                 color_context=color_context, source_pixel_scale=scale, geometry_fixed=True)
     return maps_from_stage(stage, recipes, creative, scale)
 

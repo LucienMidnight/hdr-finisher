@@ -1949,10 +1949,10 @@
           "--all"
         ]
       },
-      "brief": "Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --wide-feather to run the same GPU/CPU and Proof checks with the shared large-Feather frame map, --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.",
+      "brief": "Checks a cold rgba32float wide Feather GPU render, then neutral, narrow and wide Global HSL, and Local HSL delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --wide-feather to run the same GPU/CPU and Proof checks with the shared large-Feather frame map, --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 for the active Grain trial. Eligible native Ultra HDR uses bounded row transfer on minimum unified-memory hardware. Combine --clean-grain --wide-feather to exercise the same Proof and Export checks with a denoised HSL map source. Standalone SDR JPEG has no Proof endpoint.",
       "expectedMinutes": {
         "win": null,
-        "mac": 8
+        "mac": null
       },
       "deadlineMinutes": 15,
       "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",

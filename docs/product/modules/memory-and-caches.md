@@ -3,9 +3,12 @@
 The GPU keeps one current whole-frame Global HSL coverage map for all
 active wide-Feather channels. It is capped at a 1024-pixel long edge and
 uses one float per map pixel per channel. The map and its replacement
-scratch go through the existing memory admission and GPU allocator.
-The map is counted when sizing an optional narrow-HSL viewport coverage
-cache, and its old texture is retired with the GPU work that reads it.
+scratch are admitted together before encoding and stay charged while awaiting
+delivery permission or GPU retirement.
+Grade may keep the one compact half-float Clean Grain guide input with
+its current map. Both textures count when sizing optional narrow-HSL viewport
+coverage and retire with the GPU work that reads them. Delivery keeps no
+additional guide input across renders.
 CPU preview keeps one matching entry under its existing derived-data
 RAM accounting. CPU delivery holds its map only for the render. No
 memory ceiling, allocator budget, or cache share changed.

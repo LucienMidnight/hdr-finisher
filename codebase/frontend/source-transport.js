@@ -36,6 +36,12 @@
     return withCapacityBackoff(refusals, key, load);
   }
 
+  function nativeFrameSize(response) {
+    const width = Number(response.headers.get("X-Native-Output-Width"));
+    const height = Number(response.headers.get("X-Native-Output-Height"));
+    return width > 0 && height > 0 ? { width, height } : undefined;
+  }
+
   function responseSourceEpoch(response) {
     const value = response.headers.get("X-Source-Epoch");
     const epoch = Number(value);
@@ -301,6 +307,7 @@
         geometrySignature,
         sourceIdentity,
         sourceEpoch: responseSourceEpoch(response),
+        nativeFrameSize: nativeFrameSize(response),
         identity: key,
         byteSize,
         streamed: true,
@@ -453,6 +460,7 @@
       geometrySignature,
       sourceIdentity,
       sourceEpoch,
+      nativeFrameSize: nativeFrameSize(probe),
       identity: key,
       byteSize,
       streamed: true,
@@ -554,6 +562,7 @@
       metadata = {
         outputWidth: Number(probe.headers.get("X-Output-Width")),
         outputHeight: Number(probe.headers.get("X-Output-Height")),
+        nativeSize: nativeFrameSize(probe),
         pixelFormat: probe.headers.get("X-Pixel-Format") || "rgba16float",
         workingSpace: probe.headers.get("X-Working-Space") || "acescg",
         acceptedGeometry: probe.headers.get("X-Geometry-Signature") || "{}",
@@ -763,7 +772,7 @@
       texture, width: outputWidth, height: outputHeight, region: { ...delivered },
       textureWidth: delivered.width, textureHeight: delivered.height,
       sessionId, lane, longEdge, workingSpace, pixelFormat, geometrySignature,
-      sourceIdentity, sourceEpoch, identity: key, byteSize, streamed: true, regionTransport: true,
+      sourceIdentity, sourceEpoch, nativeFrameSize: metadata.nativeSize, identity: key, byteSize, streamed: true, regionTransport: true,
       bindGroups: new Map(),
     };
     if (options.transient) return proxy;
@@ -799,12 +808,14 @@
     signal,
     isCurrent,
     startedAt,
+    hslFrameSource,
   }) {
     const device = renderer.device;
     const response = await fetch(
       `/api/session/${sessionId}/proxy/${lane}?long_edge=${Math.max(256, longEdge)}&format=rgba16f&edit_revision=${editRevision}`
         + `&geometry_signature=${encodeURIComponent(geometrySignature)}`
-        + (sourceIdentity === "perspective-draft" ? "&perspective_draft_base=true" : ""),
+        + (sourceIdentity === "perspective-draft" ? "&perspective_draft_base=true" : "")
+        + (hslFrameSource ? "&hsl_frame_source=true" : ""),
       { signal },
     );
     if (!response.ok) throw await sourceResponseError(response, response.status === 409
@@ -844,6 +855,7 @@
       geometrySignature,
       sourceIdentity,
       sourceEpoch: responseSourceEpoch(response),
+      nativeFrameSize: nativeFrameSize(response),
       identity: key,
       byteSize,
       bindGroups: new Map(),
@@ -890,7 +902,7 @@
       ? `:region:${region.x},${region.y},${region.width},${region.height}`
       : "";
     const frameKey = `${sessionId}:${lane}:${longEdge}:${geometrySignature}:${sourceIdentity}`;
-    const key = `${frameKey}${regionKey}`;
+    const key = `${frameKey}${regionKey}${options.hslFrameSource ? ":hsl-frame-source" : ""}`;
     if (renderer.proxies.has(key)) {
       renderer.recordStage("proxy-request", { lane, longEdge, cacheHit: true });
       return renderer.proxies.get(key);
@@ -938,8 +950,8 @@
         }
       }
       if (options.regionOnly || options.requireRegion) return null;
-      return withCapacityBackoff(refusals, `${frameKey}:${editRevision}`, async () => {
-        if (longEdge * longEdge * 8 > renderer.maxSourceChunkBytes) {
+      return withCapacityBackoff(refusals, `${options.hslFrameSource ? key : frameKey}:${editRevision}`, async () => {
+        if (!options.hslFrameSource && longEdge * longEdge * 8 > renderer.maxSourceChunkBytes) {
           if (sourceIdentity === "perspective-draft" || renderer.sourceTransportMode !== "strips") {
             const streaming = await renderer.loadProxyStreaming(
               sessionId, lane, longEdge, geometrySignature, editRevision, sourceIdentity, key,
@@ -969,6 +981,7 @@
           signal,
           isCurrent,
           startedAt,
+          hslFrameSource: options.hslFrameSource,
         });
       });
     })();

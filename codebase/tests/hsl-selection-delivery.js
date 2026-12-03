@@ -15,7 +15,8 @@ const filmSpatial=process.argv.includes('--film-spatial')||bloom;
 const cleanSdrOnly=process.argv.includes('--clean-grain-sdr-only');
 const cleanGrain=process.argv.includes('--clean-grain')||cleanSdrOnly;
 const strictFootprint=process.platform==='darwin'&&process.arch==='arm64'&&(cleanGrain||os.totalmem()<=8*1024**3);
-assert.ok([local,all,detail,neutralOnly,cleanGrain,filmSpatial,wideFeather].filter(Boolean).length<2,'Choose one delivery case selector');
+assert.ok([local,all,detail,neutralOnly,cleanGrain,filmSpatial].filter(Boolean).length<2
+ && !(wideFeather&&(local||all||detail||neutralOnly||filmSpatial)),'Choose one delivery case selector');
 const python=require('../tools/lib/platform.cjs').pythonExecutable(),env={...process.env,PYTHONPATH:path.resolve(__dirname,'../backend')};
 const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.lane===state.currentView
  &&state.acceptedPresentation.generation===state.previewGeneration[state.currentView]&&viewerState().status==='ready';
@@ -53,6 +54,10 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
    // Denoise after a settled first picture and correctly preempts delivery.
    await page.locator('[data-workflow-tab="export"]').click();
    const dir=path.join(root,tag);fs.mkdirSync(dir);const timings={};
+   const captureDir=process.env.HDR_FINISHER_TEST_CAPTURE_DIR;
+   const captures=()=>captureDir&&fs.existsSync(captureDir)?fs.readdirSync(captureDir):[];
+   const existingCaptures=new Set(captures());
+   try{
    const proofSupported=format==='jpeg_ultrahdr';
    for(const forced of [false,true]){
     await api('/api/delivery/preferences',{force_cpu:forced});const file=path.join(dir,forced?'cpu.jpg':'gpu.jpg');
@@ -88,8 +93,17 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
    if(proofSupported)
     assert.ok(result.peak_nits<=1000&&Object.values(result.finished_peak_nits).every(nits=>nits<=1000),
      JSON.stringify({finished:result.finished_peak_nits,decoded:result.peak_nits}));
-   /* Both read-only helper calls enforce the shared encoding allowance. */return result;};
-  const configure=(active,localMode=local)=>page.evaluate(async ({local,active,wideFeather})=>{
+   /* Both read-only helper calls enforce the shared encoding allowance. */return result;
+   }finally{
+    // The oracle has read these full-resolution planes. Release just this
+    // case's captures, including the two Proof captures, before the next case.
+    if(!keep)for(const entry of captures()){
+     if(/^[a-f0-9]{64}$/.test(entry)&&!existingCaptures.has(entry))
+      fs.rmSync(path.join(captureDir,entry),{recursive:true,force:true});
+    }
+   }
+  };
+  const configure=(active,localMode=local,wide=wideFeather)=>page.evaluate(async ({local,active,wideFeather})=>{
    activateWorkflowTab('grade');
    for(const lane of ['hdr','sdr']){const b=state.adjustments[lane];b.highlight_section_enabled=true;b.highlight_compression_mode='peak_fit';
     if(lane==='hdr'){b.highlight_compression_target_nits=1000;b.highlight_compression_start_nits=400;}
@@ -100,7 +114,54 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     selectedLocal().sdr_grade.exposure=1.05;selectedLocal().hdr_grade.exposure=1.05;
     if(!await commitSelectedLocal({maskContent:true}))throw Error('Local mask commit failed');setGradeMode('global');}
    state.previewScheduler?.cancel();while(state.gpuDraftInFlight)await state.gpuDraftInFlight.catch(()=>null);
-  },{local:localMode,active,wideFeather});
+  },{local:localMode,active,wideFeather:wide});
+  if(all||wideFeather){
+   // A second renderer has never uploaded a curve or drawn a neutral job.
+   // Force the compact source to 32-bit float (not filterable on this device).
+   const cold=await page.evaluate(async sourceSession=>{
+    const canvas=document.createElement('canvas'), gpu=new HDRWebGPUPreview(canvas);
+    await gpu.initialize();
+    const device=gpu.device, load=gpu.loadProxy.bind(gpu);
+    if(!device||gpu.curveBuffer)throw Error('Not a cold GPU renderer');
+    const uploaded=[];
+    gpu.loadProxy=async(id,lane,edge,geometry,revision,identity,options)=>{
+     const proxy=await load(id,lane,edge,geometry,revision,identity,options);
+     if(edge!==1024)return proxy;
+     const query=new URLSearchParams({long_edge:edge,format:'rgba32f',edit_revision:revision,geometry_signature:geometry});
+     const r=await fetch('/api/session/'+id+'/proxy/'+lane+'?'+query);
+     if(!r.ok||r.headers.get('X-Pixel-Format')!=='rgba32float')throw Error('Expected the unfilterable source');
+     const size={width:proxy.width,height:proxy.height};
+     const texture=device.createTexture({size,format:'rgba32float',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
+     uploaded.push(texture);
+     device.queue.writeTexture({texture},await r.arrayBuffer(),{bytesPerRow:Number(r.headers.get('X-Bytes-Per-Row'))},size);
+     return {...proxy,texture,pixelFormat:'rgba32float'};
+    };
+    const grade=structuredClone(state.adjustments);
+    const recipe=grade.hdr.hsl.channels.find(c=>c.id==='yellow').recipe;
+    Object.assign(recipe,{edge_feather:48,luminance:.8});
+    grade.hdr.hsl_section_enabled=true;
+    // Simulate the surface mode changing between planning and presentation.
+    // The canvas is still configured normally to stay portable across displays.
+    const configureSurface=gpu.configureSurface.bind(gpu);
+    let surfaceChecks=0;
+    gpu.configureSurface=(...args)=>{
+     const configured=configureSurface(...args);
+     return args[0]===canvas&&++surfaceChecks===2?{...configured,hdr:!configured.hdr}:configured;
+    };
+    device.pushErrorScope('validation');
+    try{
+     const result=await gpu.renderTo(canvas,sourceSession.session_id,'hdr',grade,sampleCurvePoints,1280,[],
+      state.editRevision,null,state.hdrReferenceWhiteNits||203,sourceSession.source);
+     await gpu.waitForSubmittedWork();
+     const error=await device.popErrorScope();
+     return {rendered:Boolean(result?.width>0&&gpu.lastPresentedFrame?.sessionId===sourceSession.session_id),reason:result?.reason,
+      mode:gpu.scopeSources.get(canvas)?.params[GPU_PARAMS.HSL_SHARED_SELECTION],
+      mapBytes:gpu.hslFrameMap?.byteSize,uploaded:uploaded.length,error:error?.message};
+    }finally{uploaded.forEach(texture=>texture.destroy());device.destroy();}
+   },session);
+   assert.ok(cold.rendered&&cold.mapBytes>0&&cold.uploaded===1&&cold.mode===3&&!cold.error,JSON.stringify(cold));
+   console.log('Cold rgba32float wide-Feather job passed');
+  }
   if(filmSpatial){
    await configure(false);
    await page.evaluate(async bloom=>{
@@ -137,6 +198,16 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
    if(!cleanSdrOnly){
     const hdr=await deliver('clean-grain-ultra-hdr');
     assert.ok(hdr.hdr.denoise_passed&&hdr.sdr.denoise_passed,JSON.stringify(hdr));
+    if(wideFeather){
+     await configure(true,false);
+     const wide=await deliver('clean-grain-wide-feather');
+     for(const lane of ['hdr','sdr']){
+      assert.ok(wide[lane].denoise_passed,JSON.stringify(wide[lane]));
+      assert.ok(wide[lane].mean<=hdr[lane].mean+.15&&wide[lane].p99<=hdr[lane].p99+.5,
+       `${lane}: wide Feather with Clean Grain adds a GPU/CPU difference ${JSON.stringify({off:hdr[lane],on:wide[lane]})}`);
+     }
+     assert.deepEqual(errors,[]);console.log('PASS');return;
+    }
    }
    // Proof supports HDR/gain-map formats, so the SDR Proof picture is
    // verified inside that same JPEG. Standalone SDR JPEG exports only.
@@ -170,11 +241,11 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
    });
    compare(await deliver('global-local-detail'),'Detail');
   }else if(!neutralOnly){
-   for(const localMode of all?[false,true]:[local]){
+   for(const [localMode,wide] of all?[[false,false],[false,true],[true,false]]:[[local,wideFeather]]){
     // Remove the global edit before comparing the local hue mask alone.
     if(all&&localMode)await configure(false,false);
-    await configure(true,localMode);
-    compare(await deliver(localMode?'local':wideFeather?'global-wide-feather':'global'),'HSL');
+    await configure(true,localMode,wide);
+    compare(await deliver(localMode?'local':wide?'global-wide-feather':'global'),'HSL');
    }
   }
   assert.deepEqual(errors,[]);console.log('PASS');

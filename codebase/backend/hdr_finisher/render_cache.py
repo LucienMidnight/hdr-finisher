@@ -1481,6 +1481,23 @@ class SessionRenderCache:
             source = self._one_proxy_locked(max(256, int(long_edge)), authored)
         return source, "linear-srgb" if authored else "acescg"
 
+    def _native_geometry_source(self, kind, adjustments):
+        authored = kind == PreviewKind.SDR and adjustments.sdr.use_authored_base and self.sdr_reference_image is not None
+        return (self.sdr_reference_image, "linear-srgb") if authored else (self.image, "acescg")
+
+    def native_geometry_size(self, kind, adjustments):
+        source, _ = self._native_geometry_source(kind, adjustments)
+        return geometry_output_dimensions(source.shape[1], source.shape[0], adjustments.shared.geometry)
+
+    def compact_hsl_source(self, kind, adjustments, is_current):
+        from .hsl_selection import compact_frame_source
+        source, space = self._native_geometry_source(kind, adjustments)
+        try:
+            pixels = compact_frame_source(source, adjustments.shared.geometry, is_current=is_current)
+        except ResizeCancelled as exc:
+            raise StaleRender("A newer source replaced this HSL map.") from exc
+        return pixels, space, adjustments.shared.geometry.model_dump_json()
+
     def geometry_source_proxy(
         self,
         kind: PreviewKind,
@@ -2037,25 +2054,22 @@ class SessionRenderCache:
 
     def _preview_hsl_map(self, adjustments, kind, epoch, is_current, *,
                          denoise_controls=None, micro_preview=None, cached_micro=None):
-        from .hsl_sampling import capture_stage_input, stage_input_signature
-        from .hsl_selection import FRAME_MAP_EDGE, frame_map_recipes, maps_from_stage
-        from .finishing import geometry_output_dimensions
+        from .hsl_sampling import stage_input_signature
+        from .hsl_selection import FRAME_MAP_EDGE, build_frame_maps, frame_map_recipes
 
         lane = PreviewKind.HDR if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr else PreviewKind.SDR
         recipes = frame_map_recipes(getattr(adjustments, lane.value))
         if not recipes:
             return None
         geometry = adjustments.shared.geometry
-        height, width = self.image.shape[:2]
-        if max(geometry_output_dimensions(width, height, geometry)) <= FRAME_MAP_EDGE:
-            return None
-        key = (epoch, lane.value, repr(self.color_context.cache_key), geometry.model_dump_json(),
+        with self._lock:
+            source, reference, context = self.image, self.sdr_reference_image, self.color_context
+        key = (epoch, lane.value, repr(context.cache_key), geometry.model_dump_json(),
                json.dumps(stage_input_signature(adjustments, lane), separators=(",", ":")),
                tuple((tuple(r.model_dump_json() for r in recipe.ranges), recipe.edge, recipe.edge_feather,
                       recipe.edge_detail) for recipe in recipes),
                None if denoise_controls is None else denoise_controls.model_dump_json())
         # A regional Micro source has a separate prepared frame and lifetime.
-        # Use its resolved prefix, without sharing it with the ordinary source.
         cacheable = micro_preview is None and cached_micro is None
         if cacheable:
             with self._lock:
@@ -2063,23 +2077,26 @@ class SessionRenderCache:
                 if cached is not None:
                     self._touch_ram_locked('_hsl_maps', key)
                     return cached
+        scale = 1.0
         edge = FRAME_MAP_EDGE
-        source, reference = self._proxies(edge, is_current=is_current)
         if micro_preview is not None:
             from .denoise_micro_grain import MicroGrainControls
             frame, controls = micro_preview
             if not isinstance(controls, MicroGrainControls):
                 controls = MicroGrainControls.from_settings(controls)
             source, _ = self.micro_preview_source(frame, controls, edge, is_current)
+            scale = min(1.0, edge / max(self.image.shape[:2]))
         elif cached_micro is not None:
-            source = downsample_image(cached_micro[0], edge, is_current=is_current, bounded=True)
+            source = cached_micro[0]
+            scale = min(1.0, max(source.shape[:2]) / max(self.image.shape[:2]))
         source_filter = (self.proxy_denoise_filter(adjustments, edge, denoise_controls, epoch=epoch,
             usage="CPU HSL map", is_current=is_current) if denoise_controls is not None else None)
-        scale = min(1.0, edge / max(width, height))
-        stage = capture_stage_input(source, adjustments, lane, reference=reference, color_context=self.color_context,
-                                    source_pixel_scale=scale, source_filter=source_filter)
-        maps = maps_from_stage(stage, recipes, lane, scale)
-        if cacheable:
+        try:
+            maps = build_frame_maps(source, reference, adjustments, lane, context, scale, geometry_fixed=False,
+                                    source_filter=source_filter, is_current=is_current)
+        except ResizeCancelled as exc:
+            raise StaleRender("A newer adjustment replaced this HSL map.") from exc
+        if cacheable and maps is not None:
             with self._lock:
                 if epoch == self._source_epoch and (is_current is None or is_current()):
                     self._hsl_maps.clear()

@@ -1,3 +1,53 @@
+## December 4, 2026 — Step 1 review fixes (MacBook Neo)
+
+MacBook Neo, A18 Pro / 8 GB, 1408 × 794 points at 2× DPR,
+DSC05622.ARW. The Step 2 reference is `cf0e5efe`. The review-fix
+working tree on that base was compared by cell key. All 90 cells settled
+exactly in 336.8 s, with peaks of 3.830 GB app and 1.384 GiB GPU.
+The focused replay was 34/34 exact in 154.8 s at 3.663 GB app and
+1.324 GiB GPU.
+
+Exposure, HSL, Curve and Color Grading stayed within the noise rule for
+first draw, median and p95 live intervals, and settle in the full replay.
+At 74%, Exposure rose from 1.2 to 2.0 fps, HSL Saturation from 5.4 to
+5.7 fps and HSL Feather from 4.9 to 5.3 fps. The focused replay reached
+5.9 / 6.1 / 6.1 fps respectively. At 124.1%, HSL Feather's worst live
+gap rose from 168.7 ms to 272.7 ms full and 233.3 ms focused. Median
+improved from 91.0 to 74.3 ms and settle from 804.7 to 784.0 ms in the
+full replay. The traces suggest a scope readback coinciding with upstream
+tile work and GPU queue waits while the coverage map is changing.
+Steve accepted that isolated tail hitch.
+
+Remaining Clean Grain timing exceptions in the full replay are below.
+Numbers are Step 2 → review fixes with Scopes collapsed.
+
+| Action | Measurement | Before → after | Conditions |
+| --- | --- | --- | --- |
+| Fit Amount | Live presents / settle | 8 → 0 / 5601.2 → 5233.7 ms | MacBook Neo, collapsed Scopes |
+| 74% Amount | Live presents / settle | 1 → 0 / 1781.4 → 4650.5 ms | MacBook Neo, collapsed Scopes |
+| 100% Amount | Live presents / settle | 5 → 0 / 1772.5 → 4365.2 ms | MacBook Neo, collapsed Scopes |
+| 124.1% Amount | Live presents / settle | 6 → 0 / 1198.7 → 1177.1 ms | MacBook Neo, collapsed Scopes |
+| Fit, 74%, 100%, 124.1% Size (Small → Large) | Settle | 5956.3 → 9727.6 / 3237.7 → 6909.4 / 1558.1 → 5706.1 / 1240.9 → 5039.7 ms | MacBook Neo, collapsed Scopes |
+| 74% Size (Large → Small) | Settle | 1558.8 → 4609.6 ms | MacBook Neo, collapsed Scopes |
+| Fit and 124.1% Splotches | p95 live interval | 84.7 → 188.3 / 150.3 → 222.1 ms | MacBook Neo, collapsed Scopes |
+| 74% Splotches | Longest wait without a live present | 3704.8 → 4902.4 ms | MacBook Neo, collapsed Scopes |
+
+The native Clean Grain guide reuses its input across grade edits and can
+take a second output from the Fit reconstruction. New Amount or Size at
+native zoom still needs a whole-photo solve for the exact guide, and Fit
+falls back to a separate solve if the companion reduction was not admitted.
+Splotches showed sparse, queue-sensitive tail samples. Fit delivered 21
+live presents versus 2 before with 3.4 ms settle versus 146.9 ms before.
+
+Resolving Clean Grain only at the guide's compact size was faster but
+failed finished HDR agreement (7.240 p99.9 ΔE ITP). The native-derived
+guide passed combined Clean Grain and wide Feather delivery at 0.153
+p99.9. Proof and Export matched byte for byte on both renderers, with a
+1000-nit finished ceiling and 997.44 nits decoded. Bounded GPU delivery
+peaked at 3.252 GB. Full and focused records are under
+`codebase/output/step1-fix/matrix-full` and
+`codebase/output/step1-fix/matrix-focus-exact`.
+
 ## December 4, 2026 — Grade frame breakdown and queue fences (MacBook Neo)
 
 Apple A18 Pro / 8 GB, 1408 × 794 points at 2× DPR, curated Sony
@@ -27,6 +77,14 @@ but the HDR center crop differed from native Grade by 4.344 at the ΔE ITP
 Full comparison and breakdown are in
 `codebase/output/step2-zoom-levels/matrix/comparison.md` and
 `codebase/output/step2-zoom-levels/notes.md`.
+
+### Focused Fit rerun of the queue-fence change
+
+The reported Fit drop did not repeat with the same focused cell order on
+the MacBook Neo. Step 1 parent → fence-only change: Exposure 19.9 → 27.4 fps
+(17.0 → 26.3 with Histogram), Luma Curve 15.3 → 15.3 fps and Color Grading
+15.0 → 15.1 fps. Each cell reached exact settle. Exposure varied more
+across full and focused runs than it did consistently with either version.
 
 ## December 4, 2026 — Wide HSL Feather coverage map (MacBook Neo)
 

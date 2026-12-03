@@ -5,9 +5,13 @@ frame larger than the map, Grade uses a coverage map made from a
 1024-pixel copy of the picture at the input to HSL. At wide Feather the
 native guided reconstruction already reduces to low-frequency coverage.
 Colour changes still apply to the original pixel. Fit, tiled Grade,
-Proof and Export sample the map in whole-frame coordinates. Local Hue
-masks, smaller Feather settings and mixed wide/narrow Global grades retain
-the existing guided selection.
+Proof, Export and Show Selection sample the map in whole-frame coordinates.
+The map uses the final crop and orientation. For GPU Clean Grain the
+guide reduces the native reconstruction with the selected calibration and
+controls. Fit can generate the map input and its own picture from the same
+native strips.
+Local Hue masks, smaller Feather settings and mixed wide/narrow Global
+grades retain the existing guided selection.
 
 The HSL map can change the look very slightly where small bright or
 colourful details no longer drive the selection at native resolution.
