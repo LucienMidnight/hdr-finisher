@@ -326,6 +326,7 @@
       this.hslRetiringBytes = 0;
       this.tiledHslRoutes = new WeakMap();
       this.filmSpatialInputs = new Set();
+      this.filmCheckpoints = new Map();
       this.claritySurroundEntries = new Set();
       // Planner state. The budget is an application allocation budget
       // chosen by the user, never a physical VRAM measurement.
@@ -637,10 +638,15 @@
         "mask-tile": this.maskTiles, "denoise-tile": this.denoiseTiles, "lens-glow-tile": this.lensGlowTiles,
         "scene-luminance": this.sceneLuminance, "local-mask": this.localMasks,
         "oriented-luminance": this.orientedLuminance, "fine-grain-reduced": this.fineGrainReduced,
+        "film-checkpoint": this.filmCheckpoints,
       }[kind];
       const entry = cache?.get(key);
       if (!entry) return;
       cache.delete(key);
+      if (kind === "film-checkpoint") {
+        this.filmSpatialInputs.delete(entry);
+        this.gpuCacheRelease(entry);
+      }
       if (kind === "fine-grain-reduced") this.gpuCacheRelease(entry);
       if (kind === "detail-band-tile") this.detailCacheCounters.evictions += 1;
       if (kind === "denoise-tile") {
@@ -1035,6 +1041,7 @@
     resetSession(sessionId = null) {
       if (typeof window !== "undefined") window.HDRSourceTransport?.clearCapacityRefusals(this);
       this.resourceGeneration += 1;
+      for (const key of this.filmCheckpoints.keys()) this.evictGpuCacheEntry("film-checkpoint", key);
       this.clearLiveScope();
       this.denoisePreparationController?.abort();
       this.cancelGradeFineGrainWarmup();
@@ -2936,9 +2943,9 @@
           detailResultTexture: detailScratch ? make("rgba16float", attachment | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST) : null,
           detailLogLumaTexture: detailLogLuma ? make("r32float", attachment) : null,
           detailPyramid: pyramid,
-          filmTexture: make("rgba16float", attachment | GPUTextureUsage.STORAGE_BINDING),
+          filmTexture: make("rgba16float", attachment | GPUTextureUsage.COPY_SRC | GPUTextureUsage.STORAGE_BINDING),
           // A measurement copies its patch out of the finished tile.
-          finishTexture: make("rgba16float", attachment | GPUTextureUsage.COPY_SRC | GPUTextureUsage.STORAGE_BINDING),
+          finishTexture: make("rgba16float", attachment | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST | GPUTextureUsage.STORAGE_BINDING),
           spatialATexture: spatialActive ? makeSpatial() : null,
           spatialBTexture: spatialActive ? makeSpatial(GPUTextureUsage.COPY_SRC) : null,
           spatialWidth,
@@ -5279,6 +5286,7 @@
       let hslTileOwner = null;
       let hslOverlayAtlas = null;
       let filmSpatialInput = null;
+      let filmInputSubmitted = false;
       const deliveryClarityMaps = new Map();
       const newLensGlowTiles = new Map();
       const lensWeightEncoders = new WeakSet();
@@ -5582,11 +5590,13 @@
       }
       let filmSpatialPlan = null;
       let filmSpatialBytes = 0;
-      if (cropPasses && !options.singlePhaseFilm && spatialHalo > 0) {
+      const pointwiseCheckpoint = options.seedFilmCheckpoint && !this.disableFilmCheckpoint
+        && (detailActive || localDetailActive || hslTileChannels);
+      if (cropPasses && !options.singlePhaseFilm && (spatialHalo > 0 || pointwiseCheckpoint)) {
         const upstreamHalo = scaleContract.upstreamTileHalo(detailHalo,
           scaleContract.blackAndWhiteGuideReach(haloParams) + scaleContract.hslSelectionReach(haloParams), denoiseAlignment);
         const candidate = scaleContract.filmSpatialTilePlan(proxy, foregroundTiles, tileSize, spatialHalo,
-          upstreamHalo, denoiseAlignment, bucketHalo ? allocationHalo : 0);
+          upstreamHalo, denoiseAlignment, bucketHalo ? allocationHalo : 0, pointwiseCheckpoint);
         if (candidate) {
           const { width, height } = candidate.region;
           const bytes = width * height * 8;
@@ -5664,15 +5674,32 @@
       const coreAllowance = corePrefix && (cacheGrainEndpoints || preparedCores)
         ? baseUpstreamWork.width * baseUpstreamWork.height * 16 * 3 : 0;
       const hslCapacity = this.hslSelectionCapacity(upstreamWidth, upstreamHeight, params, hslTileChannels);
+      // A split input covers the whole valid downstream halo, not just the
+      // visible crop. Pin it before admission so reclaim cannot retire the
+      // input while this generation plans or starts to encode it.
+      const checkpointKey = filmSpatialPlan && options.gradeMemory && !hslOverlay && !noiseView
+        && !packedGesture
+        && (surround?.global || !scaleContract.clarityActive(params))
+        ? this.filmCheckpointKey(proxy, lane, options.lensGlowRecipe, activeLocals, params,
+          [denoiseAlignment, denoiseActive && !corePrefix && upstreamTiles.map(({ rect, haloRect }) => [rect, haloRect]),
+            options.backendLumaMasks, options.nativeGeometryViewport],
+          [surround?.key, corePrefix, !corePrefix && !options.fineGrainReduced && proxy.region,
+            denoiseActive && [denoiseSelector.generation,
+            this.lensGlowDenoiseKey(denoiseSelector, denoiseControls, options)],
+            options.fineGrainReduced && this.lensGlowSourceKey(options.fineGrainReduced, false)],
+          Boolean(hslCapacity))
+        : null;
+      filmSpatialInput = this.acquireFilmCheckpoint("tiled", checkpointKey, filmSpatialPlan?.region);
+      const checkpointHit = Boolean(filmSpatialInput);
       if (keepHsl && !hslCapacity && (noiseView || options.tier !== "interactive")) this.releaseHslSelectionCanvas(canvas);
       let hslViewPlan = null, hslViewKey = null, hslViewHit = null, admitHslView = false;
       let hslViewLanes = null, hslViewChannelKeys = null, hslViewRefusal = null;
-      if (keepHsl && hslCapacity && foregroundTiles.length && !micro) {
+      if (!checkpointHit && keepHsl && hslCapacity && foregroundTiles.length && !micro) {
         if (options.roiCatchUp) hslViewRefusal = "roi-catch-up";
         else if (!pictureRegion) hslViewRefusal = "no-picture-region";
         else if (denoiseActive && !corePrefix && !options.fineGrainReduced) hslViewRefusal = "native-cores";
       }
-      if (keepHsl && hslCapacity && foregroundTiles.length && !micro && !hslViewRefusal) {
+      if (!checkpointHit && keepHsl && hslCapacity && foregroundTiles.length && !micro && !hslViewRefusal) {
         // The larger admitted native batches can also prepare the atlas in
         // fewer bands using that same source texture. The atlas still uses
         // its normal byte cap, and every band keeps the same HSL support.
@@ -5790,16 +5817,18 @@
             }
           }
           admittedGrainScratch = grainScratch;
-          const clarityGrowth = !noiseView && foregroundTiles.length && !surround?.global && graphScaleContract().clarityActive(params)
+          if (checkpointHit) grainScratch = admittedGrainScratch = 0;
+          const clarityGrowth = !checkpointHit && !noiseView && foregroundTiles.length && !surround?.global && graphScaleContract().clarityActive(params)
             ? this.gradeClarityMapGrowth("frame", proxy.width, proxy.height, [params[GPU_PARAMS.CLARITY_RADIUS]]) : 0;
-          const hslGrowth = !foregroundTiles.length ? 0 : hslViewHit
+          const hslGrowth = checkpointHit || !foregroundTiles.length ? 0 : hslViewHit
             // If pressure evicts the idle atlas before encoding, budget for
             // the regular work shape too. The two are never actively leased.
             ? globalThis.HDRHslSelectionGpu.capacityBytes(hslCapacity)
             : hslCapacity ? this.hslSelectionGrowth(keepHsl ? this.hslSelectionEngines.get(canvas) : null, hslCapacity) : 0;
           const swapGrowth = this.gradeCanvasSwapGrowth(canvas, pictureWidth, pictureHeight, surface.format);
           pendingPostGraphGrowth = clarityGrowth + hslGrowth + swapGrowth;
-          const otherGrowth = targetGrowth + graphGrowth + grainScratch + clarityGrowth + swapGrowth + filmSpatialBytes;
+          const otherGrowth = targetGrowth + graphGrowth + grainScratch + clarityGrowth + swapGrowth
+            + (checkpointHit ? 0 : filmSpatialBytes);
           return admitCoverage(otherGrowth, hslGrowth, Boolean(this.grainMemorySample?.unifiedMemory ?? this.unifiedGrainMemory));
         };
         const fits = await this.admitGradeMemory("tiled-preview", requestedBytes, options.isCurrent, options.action);
@@ -5832,20 +5861,11 @@
       if (!graph) return { rendered: false, refusals: ["tile graph allocation failed"] };
       graph.filmSpatialUpstream = filmSpatialPlan ? upstreamWork
         : (graph === retainedSplitGraph ? graph.filmSpatialUpstream : null);
-      if (filmSpatialPlan) {
-        try {
-          const { width, height } = filmSpatialPlan.region;
-          const texture = this.device.createTexture({ label: "post-Local Film input", size: { width, height }, format: "rgba16float",
-            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST });
-          filmSpatialInput = { texture, byteSize: filmSpatialBytes };
-          this.filmSpatialInputs.add(filmSpatialInput);
-          filmSpatialInput.allocatorEntry = this.gpuAllocator?.register({
-            kind: "film-spatial-input", bytes: filmSpatialBytes, pinned: true,
-          });
-          this.recordAllocation("film-spatial-input", filmSpatialBytes, filmSpatialPlan.region);
-        } catch (error) {
-          this.recordAllocationFailure("film-spatial-input", error);
-          return { rendered: false, refusals: ["film spatial allocation failed"] };
+      if (filmSpatialPlan && !filmSpatialInput) {
+        filmSpatialInput = this.allocateFilmInput(filmSpatialPlan.region, admittedGrainScratch + pendingPostGraphGrowth);
+        if (!filmSpatialInput) {
+          this.recordStage("film-spatial-refused", { reason: "reservation", bytes: filmSpatialBytes, lane });
+          return this.encodeTiledGeneration(canvas, context, proxy, surface, pipelines, params, { ...options, singlePhaseFilm: true });
         }
       }
 
@@ -6007,7 +6027,7 @@
       // pre-pass that runs only the base grade, so it adds nothing to the
       // tile halo. The map is keyed by the picture entering Detail, and by
       // Denoise's live controls when Denoise reconstructs that picture.
-      const wantClarityFrame = !noiseView && foregroundTiles.length && scaleContract.clarityActive(params)
+      const wantClarityFrame = !checkpointHit && !noiseView && foregroundTiles.length && scaleContract.clarityActive(params)
         && !surround?.global;
       const legacyReconstruction = !denoiseActive ? null
         : options.fineGrainReduced ? ["reduced", this.lensGlowSourceKey(options.fineGrainReduced, false)]
@@ -6063,9 +6083,9 @@
           return { rendered: false, refusals: ["superseded-before-packed-cores"] };
         }
       }
-      if (!nativePlan && corePrefix) nativePlan = this.planTiledNativeInputs(proxy, upstreamTiles, reusedTiles,
+      if (!checkpointHit && !nativePlan && corePrefix) nativePlan = this.planTiledNativeInputs(proxy, upstreamTiles, reusedTiles,
         clarityFrame, corePrefix, coreBpp, coreAllowance, sourceMargin, Boolean(croppedPicture || reusedTiles.length), preparedCores, nativeOutcome);
-      const useNativeCores = Boolean(nativePlan);
+      const useNativeCores = checkpointHit ? Boolean(corePrefix) : Boolean(nativePlan);
       if (coreIdentity && !useNativeCores) {
         this[mapSlot] = previousClarity;
         if (proxy.coreOnly) return { rendered: false, needsDenoiseSource: true };
@@ -6317,6 +6337,7 @@
       let validationError = null;
       let validationScopeOpen = false;
       let processedTiles = 0;
+      let processedUpstream = 0;
       // Small-batch submission. The GPU starts on one batch
       // while the CPU encodes the next, and a superseded generation stops
       // submitting at the next batch boundary instead of finishing the image.
@@ -6360,13 +6381,14 @@
         }
         for (const key of nativePlan.evict) this.evictGpuCacheEntry("denoise-tile", key);
       }
-      if (!measureOnly) this.nativeCoreViewBytes = nativePlan?.reserved || 0;
+      if (!measureOnly && !checkpointHit) this.nativeCoreViewBytes = nativePlan?.reserved || 0;
       const canUseHslView = Boolean((hslViewHit || admitHslView)
         && (!denoiseActive || options.fineGrainReduced || useNativeCores));
       let keptHsl = keepHsl ? this.hslSelectionEngines.get(canvas) : null;
-      if (foregroundTiles.length && hslCapacity && keptHsl?.coverage
+      if (!checkpointHit && foregroundTiles.length && hslCapacity && keptHsl?.coverage
           && (keptHsl !== hslViewHit || !canUseHslView)) this.detachHslSelection(keptHsl);
-      if (foregroundTiles.length && hslCapacity && keptHsl?.attached && !keptHsl.coverage && !this.hslSelectionFits(keptHsl, hslCapacity)) {
+      if (!checkpointHit && foregroundTiles.length && hslCapacity && keptHsl?.attached
+          && !keptHsl.coverage && !this.hslSelectionFits(keptHsl, hslCapacity)) {
         this.detachHslSelection(keptHsl);
       }
       const encodeDevice = this.device;
@@ -6378,7 +6400,7 @@
         discardClarityFrame();
         return { rendered: false, refusals: ["superseded before encoding HSL coverage"] };
       };
-      while (keepHsl && hslCapacity && this.hslSelectionReleaseFence) {
+      while (!checkpointHit && keepHsl && hslCapacity && this.hslSelectionReleaseFence) {
         await this.hslSelectionReleaseFence;
         if (!currentHslRender()) return abandonBeforeEncode();
       }
@@ -6400,7 +6422,7 @@
           && this.hslSelectionFits(keptHsl, hslCapacity) ? keptHsl.engine.bytes() : 0);
       }
       let canBuildHslView = admitHslView && canUseHslView && !hslViewRefusal;
-      if (foregroundTiles.length) {
+      if (!checkpointHit && foregroundTiles.length) {
         const capacity = canUseHslView && keptHsl === hslViewHit && hslViewHit ? hslViewHit.capacity : hslCapacity;
         hslTileOwner = this.acquireHslSelection(canvas, "tiled", capacity, keepHsl);
       }
@@ -6471,9 +6493,14 @@
       if (hslOverlay) hslOverlayAtlas = this.startHslOverlay(hslOverlay, proxy.width, proxy.height);
       const flushTiles = () => {
         if (batchTiles === 0) return;
+        if (options.gradePreview && !measureOnly && !isCurrent()) {
+          cancelled = true;
+          return;
+        }
         this.beforeLibrarySubmit?.("tiled-picture");
         options.beforeLibrarySubmit?.();
         this.device.queue.submit([encoder.finish()]);
+        filmInputSubmitted ||= Boolean(filmSpatialInput);
         denoiseTilesUnsubmitted.length = 0;
         unsubmittedDetailBands.clear();
         this.recordSubmission(lane, options, batchTiles);
@@ -7065,7 +7092,7 @@
         const { width, height } = haloRect;
         if (filmSpatialInput) {
           encoder.copyTextureToTexture(
-            { texture: filmSpatialInput.texture, origin: [haloRect.x - filmSpatialPlan.region.x, haloRect.y - filmSpatialPlan.region.y] },
+            { texture: filmSpatialInput.texture, origin: [haloRect.x - filmSpatialInput.region.x, haloRect.y - filmSpatialInput.region.y] },
             { texture: graph.localTexture }, [width, height],
           );
           localSource = graph.localTexture;
@@ -7078,7 +7105,8 @@
         );
         this.encodeFilmChain(encoder, pipelines, graph, localSource.createView(),
           (source, spatial, original) => bind(source, spatial, original), params, width, height,
-          { lensGlowTile, parameterBinding, writes, filmDetailBytes, lensWeightEncoders });
+          { lensGlowTile, parameterBinding, writes, filmDetailBytes, lensWeightEncoders,
+            exactFilmCopy: options.gradeMemory && options.gradePreview && !options.requireTilePeak });
       };
 
       if (deliveryClarityPlans.size) {
@@ -7126,8 +7154,7 @@
 
       // A phase A tile fills F but is never composited or accepted by the pan
       // scheduler. Both phases use the same batches, encoder and queue fence.
-      let processedUpstream = 0;
-      if (filmSpatialInput) {
+      if (filmSpatialInput && !checkpointHit) {
         for (const tile of upstreamTiles) {
           if (cancelled || !isCurrent()) {
             cancelled = true;
@@ -7356,6 +7383,7 @@
       options.beforeLibrarySubmit?.();
       submissions += 1;
       this.device.queue.submit([encoder.finish()]);
+      filmInputSubmitted ||= Boolean(filmSpatialInput);
       for (const key of compositedTiles) scheduler.acceptTile(key, plan.generation);
       unsubmittedDetailBands.clear();
       if (presentationTarget && options.gradeMemory) this.noteGradeCanvasSwap(canvas, surface.format);
@@ -7414,6 +7442,11 @@
         this.recordStage("tiled-validation-error", { message: validationError.message });
         return { rendered: false, refusals: [`validation: ${validationError.message}`] };
       }
+      if (filmSpatialInput && !checkpointHit && (options.tier !== "interactive" || options.seedFilmCheckpoint) && isCurrent()
+        && processedUpstream === upstreamTiles.length && useNativeCores === Boolean(corePrefix)) {
+        this.publishFilmCheckpoint("tiled", checkpointKey, filmSpatialInput);
+      }
+      if (checkpointHit) this.recordStage("film-checkpoint-hit", { lane, execution: "tiled", longEdge });
       if (hslViewBuilt) {
         // Only validated/submitted coverage can be read by another generation.
         hslView.key = hslViewKey;
@@ -7441,12 +7474,14 @@
         this.retainPresentedDetailBands(detailPrefixes);
         const keptDenoise = !useNativeCores && denoiseActive && !options.fineGrainReduced
           ? reusedTiles.map(tile => denoiseTileKey(tile.haloRect)).filter(Boolean) : [];
-        this.retainPresentedTiles(pinnedMasks, [...denoiseTilesUsed, ...keptDenoise, ...(nativePlan?.padding || [])], lensTileFrameKey);
+        this.retainPresentedTiles(pinnedMasks, checkpointHit ? this.presentedDenoiseTileKeys
+          : [...denoiseTilesUsed, ...keptDenoise, ...(nativePlan?.padding || [])], lensTileFrameKey);
       }
+      let frameForFence = null;
       if (viewerTiles) {
         // What the canvas now shows. A later ROI pass of this exact size and
         // identity may keep it and process only its foreground tiles.
-        this.lastPresentedFrame = {
+        frameForFence = this.lastPresentedFrame = {
           sessionId: options.sessionId,
           lane,
           // The signature string, never the global helper: a retained pass
@@ -7501,7 +7536,8 @@
       } else if (skipTilePeak && !noiseView && processedTiles > 0) {
         // Keep one Grade generation in flight through GPU completion, even
         // on release. Do not copy or map a peak with no consumer.
-        await this.waitForSubmittedWork();
+        const completed = await this.waitForSubmittedWork(options);
+        if (frameForFence && completed && checkpointHit && !croppedPicture) frameForFence.tiledQueueComplete = true;
       }
       const detailCacheBytes = viewerTiles ? this.trimDetailBandTiles(pinnedDetail)
         : [...this.detailBandTiles.values()].reduce((bytes, entry) => bytes + entry.byteSize, 0);
@@ -7513,7 +7549,8 @@
         detailHalo, spatialHalo, tileWidth: workWidth, tileHeight: workHeight,
         filmSpatialTiles: filmSpatialPlan ? filmMembers.length : 0,
         upstreamTiles: filmSpatialPlan ? upstreamMembers.length : 0,
-        gradeBatches: filmTiles.length, upstreamBatches: filmSpatialPlan ? upstreamTiles.length : 0,
+        gradeBatches: filmTiles.length, upstreamBatches: filmSpatialPlan ? processedUpstream : 0,
+        filmCheckpointHit: checkpointHit,
         filmSpatialBytes, upstreamWidth, upstreamHeight,
         exactPeak: measuredPeak, exactPeakLongEdge: Math.max(proxy.width, proxy.height),
         tileCount: plan.tileCount, visibleCount: plan.visibleCount, submissions,
@@ -7600,7 +7637,7 @@
         // Regions answered from a tile an earlier generation reconstructed.
         denoiseTileHits,
         denoiseTileCacheBytes,
-        nativeDenoiseCores: useNativeCores ? nativeCores.size : 0,
+        nativeDenoiseCores: nativeCores?.size || 0,
         nativePackedDenoiseCores: packedGpuCores ? nativeCores.size : 0,
         coreReconstructedPixels,
         coreReuses,
@@ -7628,11 +7665,7 @@
           this.clarityMaps.delete("delivery-local");
           this.retireClarityTextures(scratch);
         }
-        if (filmSpatialInput) {
-          this.filmSpatialInputs.delete(filmSpatialInput);
-          this.gpuCacheRelease(filmSpatialInput);
-          this.retireGpuResource(filmSpatialInput.byteSize, () => filmSpatialInput.texture.destroy(), true);
-        }
+        this.releaseFilmInput(filmSpatialInput, filmInputSubmitted);
         if (hslTileOwner?.coverage && !hslTileOwner.coverage.key) this.detachHslSelection(hslTileOwner);
         this.finishHslSelection(hslTileOwner);
         if (hslOverlayAtlas && !hslOverlayAtlas.submitted) hslOverlayAtlas.release(true);
@@ -7763,6 +7796,7 @@
       const canvasPin = this.gpuAllocator?.pin(canvas.hdrGrainLayer?.entry);
       let draftPresentation = null;
       let cleanGrainBlend = null;
+      let cleanGrainBlendReservation = null;
       let reducedGrain = null;
       let reducedGrainPin = null;
       let fitDenoiseScratch = null;
@@ -7771,6 +7805,9 @@
       let lensGlowKey = null;
       let hslDirectOwner = null;
       let hslOverlayAtlas = null;
+      let directFilmInput = null;
+      let directFilmSubmitted = false;
+      let directFilmValidationDevice = null;
       try {
       if (this.deliveryActivityTimer && !backgroundUnderlayer && !liveScopeProxy
         && !await this.acquireForegroundDeliveryBudget(() => sourceOptions?.isCurrent?.() !== false)) {
@@ -8114,13 +8151,16 @@
         && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height)))) {
         return refuse("reduced-clean-grain-unavailable");
       }
+      if (reducedGrain?.allocatorEntry && this.gpuAllocator) reducedGrainPin = this.gpuAllocator.pin(reducedGrain.allocatorEntry);
       if (reducedGrain?.cleanGrainDelta) {
+        const bytes = reducedGrain.width * reducedGrain.height * 8;
+        cleanGrainBlendReservation = await this.reserveFineGrain("clean-grain-fit-blend", { output: bytes }, sourceOptions?.action);
+        if (!currentRender()) return refuse("superseded-before-grain-blend");
         const strength = this.denoiseSourceSelector.controls.colorSplotches;
         cleanGrainBlend = this.blendReducedCleanGrain(reducedGrain, strength);
       }
       const fineGrainReduced = cleanGrainBlend || reducedGrain;
       // Another view may retire levels for its tiles while this one waits.
-      if (reducedGrain?.allocatorEntry && this.gpuAllocator) reducedGrainPin = this.gpuAllocator.pin(reducedGrain.allocatorEntry);
       const approximateDenoise = Boolean(reduceGrain && sourceOptions?.tier === "interactive"
         && cleanGrain?.gpu && !fineGrainReduced
         && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height));
@@ -8309,6 +8349,7 @@
           action: sourceOptions?.action,
           originalSource: sourceOptions?.originalSource,
           gradePreview: sourceOptions?.gradePreview,
+          seedFilmCheckpoint: sourceOptions?.seedFilmCheckpoint,
           claritySurround: sourceOptions?.claritySurround,
           tier: sourceOptions?.tier,
           hslOverlay,
@@ -8452,6 +8493,32 @@
         masks[overlayIndex]?.texture?.createView() || spatialAView,
       );
       let encoder = this.device.createCommandEncoder();
+      const checkpointRegion = { x: 0, y: 0, width: proxy.width, height: proxy.height };
+      const checkpointKey = gradeMemory && keepHsl && sourceOptions?.gradePreview
+        && !noiseView && !hslOverlay && !sourceOptions?.captureClarity
+        && !sourceOptions?.underlayerOnly && !liveScopeProxy && !finishedSdrAnchor && !fitDenoiseScratch
+        ? this.filmCheckpointKey(cleanGrainBlend ? reducedGrain : sourceProxy, lane, adjustments, activeLocals, params, checkpointRegion,
+          [this.lensGlowSourceKey(sourceProxy, false), this.lensMaskKey(masks)],
+          Boolean(directHslCapacity))
+        : null;
+      directFilmInput = this.acquireFilmCheckpoint("direct", checkpointKey);
+      const checkpointHit = Boolean(directFilmInput);
+      const seedCheckpoint = !checkpointHit && checkpointKey
+        && (sourceOptions?.tier !== "interactive" || sourceOptions?.seedFilmCheckpoint)
+        && !this.filmCheckpoints.get("direct")?.allocatorEntry?.pins;
+      if (seedCheckpoint) {
+        directFilmValidationDevice = this.device;
+        directFilmValidationDevice.pushErrorScope("validation");
+      }
+      let localSource = directFilmInput?.texture || intermediate.baseTexture;
+      let hslSelection = null, hslEngine = null;
+      const matrixSpan = globalThis.HDRGradeMatrixSpan;
+      const markDirect = matrixSpan ? kind => matrixSpan(kind, sourceOptions?.applicationGeneration, sourceOptions?.action) : null;
+      const endUpstream = checkpointHit ? null : markDirect?.("upstream recompute (encode / prepare)");
+      const gpuTiming = !checkpointHit && !tierCapture && this.instrumentationEnabled && this.device.features.has("timestamp-query")
+        ? this.createGpuTimingResources()
+        : null;
+      if (!checkpointHit) {
       // Global HSL's selection reads the HSL stage input over the whole frame,
       // and is reused while nothing above HSL changes.
       // The ordinary global Grade path can retain the Tier F selection
@@ -8459,8 +8526,8 @@
       if (tierCapture && !directHslCapacity) this.releaseHslSelectionCanvas(canvas);
       hslDirectOwner = this.acquireHslSelection(canvas, "direct", directHslCapacity,
         keepHsl || sourceOptions?.keepClarityTierHsl === true);
-      const hslEngine = hslDirectOwner?.engine;
-      const hslSelection = this.encodeHslSelection(hslEngine, encoder, pipelines, baseBindGroup, {
+      hslEngine = hslDirectOwner?.engine;
+      hslSelection = this.encodeHslSelection(hslEngine, encoder, pipelines, baseBindGroup, {
         width: proxy.width, height: proxy.height, params,
         prepareKey: this.hslPrepareKey(sourceProxy.texture, params, proxy.width, proxy.height, sourceProxy.sourceEpoch),
       });
@@ -8480,12 +8547,6 @@
         sourceOptions.captureClarity.frameWidth = proxy.width;
         sourceOptions.captureClarity.frameHeight = proxy.height;
       }
-      const matrixSpan = globalThis.HDRGradeMatrixSpan;
-      const markDirect = matrixSpan ? kind => matrixSpan(kind, sourceOptions?.applicationGeneration, sourceOptions?.action) : null;
-      const endUpstream = markDirect?.("upstream recompute (encode / prepare)");
-      const gpuTiming = !tierCapture && this.instrumentationEnabled && this.device.features.has("timestamp-query")
-        ? this.createGpuTimingResources()
-        : null;
       const basePass = encoder.beginRenderPass({
         ...(gpuTiming ? { timestampWrites: { querySet: gpuTiming.querySet, beginningOfPassWriteIndex: 0 } } : {}),
         colorAttachments: [{
@@ -8508,7 +8569,6 @@
         return {width: proxy.width, height: proxy.height};
       };
       if (!noiseView) {
-        let localSource = intermediate.baseTexture;
         if (detailActive) {
           if (globalBandReads) {
             this.encodePackedDetail(encoder, pipelines, {
@@ -8664,6 +8724,15 @@
           localPass.end();
           localSource = target;
         }
+      }
+      if (seedCheckpoint && currentRender()) {
+        const swap = this.gradeCanvasSwapGrowth(canvas, proxy.width, proxy.height, surface.format);
+        directFilmInput = this.allocateFilmInput(checkpointRegion, swap);
+        if (directFilmInput) encoder.copyTextureToTexture({ texture: localSource }, { texture: directFilmInput.texture },
+          [proxy.width, proxy.height]);
+      }
+      }
+      if (!noiseView) {
         lensGlowKey = lensGlowCache && !this.disableLensGlowCache && !sourceOptions?.delivery && !sourceOptions?.measureOnly
           ? this.lensGlowCacheKey(sourceProxy, lane, adjustments, activeLocals, params, this.lensMaskKey(masks)) : null;
         endUpstream?.();
@@ -8671,11 +8740,16 @@
         const glowEncoded = this.encodeFilmChain(encoder, pipelines, intermediate, localSource.createView(),
           (source, spatial, original) => makeBindGroup(source, spatial, this.paramBuffer, original),
           params, proxy.width, proxy.height,
-          { lensGlowKey, parameterBinding: { buffer: this.paramBuffer } });
+          { lensGlowKey, parameterBinding: { buffer: this.paramBuffer },
+            exactFilmCopy: gradeMemory && sourceOptions?.gradePreview });
         endFilm?.();
         if (!glowEncoded) lensGlowKey = null;
       }
       endUpstream?.();
+      // Do not hold a device-wide error scope across the presentation gate.
+      // Publish the optional copy only after both scopes and its queue fence.
+      const inputValidation = directFilmValidationDevice?.popErrorScope().catch(error => error);
+      directFilmValidationDevice = null;
       if (finishedSdrAnchor && !sourceOptions?.delivery) {
         this.beforeLibrarySubmit?.("live-highlight-anchor");
         sourceOptions?.beforeLibrarySubmit?.();
@@ -8760,7 +8834,23 @@
       }
       this.beforeLibrarySubmit?.("live-picture");
       sourceOptions?.beforeLibrarySubmit?.();
-      this.device.queue.submit([encoder.finish()]);
+      const pendingCheckpoint = !checkpointHit && directFilmInput;
+      if (pendingCheckpoint) this.device.pushErrorScope("validation");
+      let submitValidation;
+      try {
+        this.device.queue.submit([encoder.finish()]);
+        directFilmSubmitted = Boolean(directFilmInput);
+      } finally {
+        if (pendingCheckpoint) submitValidation = this.device.popErrorScope().catch(error => error);
+      }
+      if (pendingCheckpoint) {
+        directFilmInput = null;
+        void Promise.all([inputValidation, submitValidation, pendingCheckpoint.queue.onSubmittedWorkDone()])
+          .then(([inputError, submitError]) => {
+            if (!inputError && !submitError && currentRender()) this.publishFilmCheckpoint("direct", checkpointKey, pendingCheckpoint);
+          }).catch(() => {}).finally(() => this.releaseFilmInput(pendingCheckpoint, false));
+      }
+      if (checkpointHit) this.recordStage("film-checkpoint-hit", { lane, execution: "direct", longEdge });
       endPresentation?.();
       if ((canvas === this.canvas || sourceOptions?.boundedPresentation)
         && !sourceOptions?.measureOnly && !sourceOptions?.delivery && !backgroundUnderlayer && !sourceOptions?.underlayerOnly) {
@@ -8793,6 +8883,7 @@
         height: proxy.height,
         execution: "direct",
         tier: sourceOptions?.tier,
+        filmCheckpointHit: checkpointHit,
         sourceRegion: proxy.region,
         longEdge: proxy.longEdge,
         sourceIdentity: proxy.sourceIdentity,
@@ -8879,12 +8970,16 @@
         sourceSerial: serial,
         execution: "direct",
         processedLongEdge: proxy.longEdge,
+        filmCheckpointHit: checkpointHit,
       };
       } finally {
+        if (directFilmValidationDevice) void directFilmValidationDevice.popErrorScope().catch(() => {});
+        this.releaseFilmInput(directFilmInput, directFilmSubmitted);
         this.finishHslSelection(hslDirectOwner);
         if (hslOverlayAtlas && !hslOverlayAtlas.submitted) hslOverlayAtlas.release(true);
         if (!draftReturned) draftPresentation?.destroy();
-        if (cleanGrainBlend) this.destroyAfterActiveRenders(() => cleanGrainBlend.texture.destroy());
+        this.gpuAllocator?.releaseReservation(cleanGrainBlendReservation);
+        if (cleanGrainBlend) this.retireGpuResource(cleanGrainBlend.byteSize, () => cleanGrainBlend.texture.destroy());
         if (fitDenoiseScratch) {
           this.gpuAllocator?.unregister(fitDenoisePin);
           this.retireGpuResource(fitDenoiseScratch.byteSize, () => fitDenoiseScratch.texture.destroy());
@@ -9707,7 +9802,7 @@
       const visible = this.lastPresentedFrame;
       const selector = this.denoiseSourceSelector;
       const reclaimable = new Set(["source-proxy", "detail-band-tile", "mask-tile", "scene-luminance", "lens-glow-tile",
-        "local-mask", "oriented-luminance", "fine-grain-reduced", "denoise-tile", "grain-preview-layer", "hsl-selection"]);
+        "local-mask", "oriented-luminance", "fine-grain-reduced", "denoise-tile", "grain-preview-layer", "hsl-selection", "film-checkpoint"]);
       const allocator = this.gpuAllocator;
       let count = 0;
       let released = 0;
@@ -12591,6 +12686,105 @@
       this.lensGlowTileFrameKey = null;
     }
 
+    filmCheckpointKey(proxy, lane, adjustments, locals, params, shape, reconstruction, sharedHsl) {
+      // Only self-contained analytic masks are stable without fetching a
+      // backend mask generation. Their full authored geometry, opacity and
+      // order are part of the Local recipe below.
+      if (!adjustments || (this.disableFilmCheckpoint) || locals.some(({ mask }) =>
+        mask?.operator !== "leaf" || !["linear_gradient", "radial_gradient"].includes(mask.leaf?.type))) return null;
+      const linked = lane === "sdr" && adjustments.sdr.linked_to_hdr;
+      const {
+        film_look, film_look_section_enabled, vignette, vignette_section_enabled, output_exposure,
+        highlight_section_enabled, detail: detailRecipe, ...grade
+      } = adjustments[linked ? "hdr" : lane];
+      const { softness, microcontrast, ...detail } = detailRecipe || {};
+      const curves = this.detailCurveSignatures(lane, locals);
+      // Color Grading is part of both grade and the packed base key. Only
+      // exclude the late controls. Peak compression also feeds Tone, so keep
+      // the packed Tone values even when the output-only recipe changes.
+      const base = this.tiledBaseGradeIdentity(proxy, params, { lane, detailCurveSignatures: curves },
+        reconstruction, sharedHsl);
+      return JSON.stringify([
+        this.resourceGeneration, proxy.longEdge, adjustments.shared?.geometry, linked,
+        params[GPU_PARAMS.PROJECT_REFERENCE_WHITE_NITS], base,
+        Object.entries(grade).filter(([name]) => !name.startsWith("highlight_compression_")),
+        detail, locals, [...curves.locals], shape,
+      ]);
+    }
+
+    acquireFilmCheckpoint(slot, key, region) {
+      const entry = this.filmCheckpoints.get(slot);
+      if (!key || entry?.key !== key || (region && !globalThis.HDRViewportRequest.covers(entry.region, region))) return null;
+      this.gpuAllocator.pin(entry.allocatorEntry);
+      this.touchGpuCache(entry);
+      return entry;
+    }
+
+    allocateFilmInput(region, otherGrowth = 0) {
+      const { width, height } = region;
+      const bytes = width * height * 8;
+      const allocator = this.gpuAllocator;
+      const limits = this.grainMemorySnapshot(bytes + otherGrowth);
+      if (!allocator || bytes > FILM_SPATIAL_INPUT_MAX_BYTES
+        || bytes + otherGrowth + Math.max(limits.allocator_bytes, limits.resident_bytes) > allocator.budgetBytes
+        || bytes + otherGrowth > (limits.app_headroom_bytes ?? Infinity)) return null;
+      // Reserve before creating the texture. Other growth is the still
+      // unallocated part of this render's admitted working set, not another
+      // copy of the GPU bytes included in the app census.
+      const reservation = allocator.reserve({ kind: "film-input", bytes });
+      try {
+        const texture = this.device.createTexture({ label: "post-Local Film input", size: { width, height },
+          format: "rgba16float", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST });
+        const entry = { texture, byteSize: bytes, region, queue: this.device.queue };
+        this.filmSpatialInputs.add(entry);
+        allocator.releaseReservation(reservation);
+        entry.allocatorEntry = allocator.register({ kind: "film-input", bytes, pinned: true });
+        this.recordAllocation("film-input", bytes, region);
+        return entry;
+      } catch (error) {
+        this.recordAllocationFailure("film-input", error);
+        return null;
+      } finally {
+        allocator.releaseReservation(reservation);
+      }
+    }
+
+    publishFilmCheckpoint(slot, key, entry) {
+      if (!key) return false;
+      const previous = this.filmCheckpoints.get(slot);
+      if (previous?.allocatorEntry?.pins) return false;
+      // The retained Fit and zoom inputs share the existing stage-local
+      // Film rectangle cap. Do not evict unrelated Grade resources to cache.
+      const held = [...this.filmCheckpoints.values()].reduce((sum, value) =>
+        sum + (value === previous ? 0 : value.byteSize), 0);
+      if (held + entry.byteSize > FILM_SPATIAL_INPUT_MAX_BYTES) return false;
+      if (previous) this.evictGpuCacheEntry("film-checkpoint", slot, true);
+      const allocation = entry.allocatorEntry;
+      // Keep the charge and its pin continuous when temporary ownership
+      // becomes LRU ownership.
+      allocation.kind = "film-checkpoint";
+      allocation.key = slot;
+      allocation.evict = () => this.evictGpuCacheEntry("film-checkpoint", slot, true);
+      entry.key = key;
+      this.filmCheckpoints.set(slot, entry);
+      this.emptyGrainReclaimBytes = null;
+      return true;
+    }
+
+    releaseFilmInput(entry, submitted) {
+      if (!entry) return;
+      if (entry.key) {
+        const allocator = this.gpuAllocator, pin = entry.allocatorEntry;
+        const release = () => allocator.unpin(pin);
+        if (submitted) void entry.queue.onSubmittedWorkDone().then(release, release);
+        else release();
+      } else {
+        this.filmSpatialInputs.delete(entry);
+        this.gpuCacheRelease(entry);
+        this.retireGpuResource(entry.byteSize, () => entry.texture.destroy(), true);
+      }
+    }
+
     setLensGlowTileFrameKey(key) {
       if (key === this.lensGlowTileFrameKey) return;
       this.clearLensGlowTiles();
@@ -12809,6 +13003,14 @@
         pass(filmView, pipelines.scan, bind(finishView, fallback, originalView), width, height, 0, false, null, writes?.scan);
         if (structure && !map) {
           detailPass("structure", filmView, finishView);
+        } else if (options.exactFilmCopy) {
+          // The former response pass was a 1:1 half-float load and store.
+          // Copy the same valid extent. Output mapping and exact peak still
+          // consume the same finished texels from the same texture.
+          const rect = writes?.output;
+          const origin = rect ? [rect.x, rect.y] : [0, 0];
+          encoder.copyTextureToTexture({ texture: graph.filmTexture, origin },
+            { texture: graph.finishTexture, origin }, [rect?.width ?? width, rect?.height ?? height]);
         } else {
           pass(finishView, pipelines.response, bind(filmView, fallback, originalView), width, height, 0, false, null, writes?.output);
         }
@@ -13101,7 +13303,7 @@
         format: "rgba16float",
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC | extraUsage,
       });
-      const createFilmTexture = () => createTexture(GPUTextureUsage.STORAGE_BINDING);
+      const createFilmTexture = () => createTexture(GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_DST);
       // PRD 4.3: an allocation failure records a durable backoff. This render
       // retains the last valid presentation; the next plan selects Tiled. The
       // selected preview resolution is never reduced.
@@ -13154,7 +13356,7 @@
       }
       if (current) {
         this.intermediates.delete(canvas);
-        this.destroyAfterActiveRenders(() => this.destroyIntermediate(current));
+        this.retireIntermediate(current);
       }
       let intermediate;
       const allocated = [];
@@ -14647,6 +14849,10 @@
       this.releaseHslSelectionCanvas(canvas);
       this.scopeSources.delete(canvas);
       this.intermediates.delete(canvas);
+      this.retireIntermediate(intermediate);
+    }
+
+    retireIntermediate(intermediate) {
       const bytes = Object.values(intermediate).reduce((sum, texture) =>
         sum + (texture?.format === "rgba16float" ? texture.width * texture.height * 8 : 0), intermediate.compositeParamBuffer?.size || 0);
       this.retireGpuResource(bytes + (intermediate.detailPyramid?.byteSize || 0), () => this.destroyIntermediate(intermediate));
@@ -14745,8 +14951,9 @@
         } },
       });
       const sourceKey = JSON.stringify([sessionId, input.identity, input.sourceEpoch, this.lensTextureToken(input.texture), tier]);
-      const key = JSON.stringify([sourceKey, white, reduced[branch], reduced.shared?.geometry, prefixLocals,
-        lane === "sdr" ? reduced.sdr : null]);
+      const preFilm = ({ film_look, vignette, vignette_section_enabled, frame, output_exposure, ...before }) => before;
+      const key = JSON.stringify([sourceKey, white, preFilm(reduced[branch]), reduced.shared?.geometry, prefixLocals,
+        lane === "sdr" ? preFilm(reduced.sdr) : null]);
       if (this.clarityTierMap?.key === key) return this.clarityTierMap;
 
       // Serialize writes on a dedicated scratch canvas, even if an earlier

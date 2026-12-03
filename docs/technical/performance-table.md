@@ -34,6 +34,46 @@ These are aggregate overlaps across gestures, not per-pass kernel timings.
 Scope pairs, limitations and the Section 3–4 priorities are in the
 [Mac interactivity audit](audits/2026-12-02-mac-interactivity-audit.md#december-3--full-control-real-time-baseline).
 
+## December 3, 2026 — Late Grade edits (MacBook Neo)
+
+Same A18 Pro, 8 GiB, 1408 × 794 points at 2× DPR, curated 42.4 MP Sony
+and heavy HDR recipe as the frozen `ba173d77` Section 2 matrix. Scopes
+collapsed in the rows below. “Late” is Print Contrast, Black Pro-Mist,
+Halation, Film Grain and Vignette. Before and after each use one native
+gesture per cell. The Section 3 comparison is in `index.html` and
+`matrix.json` alongside the unchanged `baseline.json` under
+`codebase/output/review-realtime-matrix/`.
+
+| Zoom | Observed FPS range, all drags | FPS range, late drags | Worst late inter-draw gap (ms) |
+| --- | ---: | ---: | ---: |
+| Fit | 5.2–11.7 → 3.5–14.4 | 10.2–11.6 → 10.5–14.4 | 213.5 → 202.7 |
+| 74% | 2.5–2.9 → 2.3–7.4 | 2.6–2.9 → 5.6–7.4 | 410.3 → 361.1 |
+| 100% | 1.1–3.8 → 1.0–11.8 | 3.3–3.6 → 9.9–11.8 | 327.5 → 232.8 |
+| 124.1% | 1.4–6.0 → 1.4–15.0 | 2.9–5.1 → 13.1–15.0 | 656.5 → 166.6 |
+
+The 90-cell replay took 439.2 s versus 461.7 s. Exact settle again verified
+in 89 cells. At 74%, Clean Grain Small → Large again did not verify exact
+within 12 seconds. The worst measured inter-draw gap across all controls
+increased from 968.4 ms (100% Clean Grain Amount) to 1,247.2 ms (74% HSL
+Feather). The largest first/live/tail gap fell from 4,390.2 to 1,591.5 ms.
+Fit 20–30 FPS and 25–60 FPS late Grade were not reached. From the measured
+late cases, 100% Print Contrast reached 11.8 FPS versus 3.6 and 124.1%
+Print Contrast reached 13.1 FPS versus 2.9.
+
+Sampled session memory was **4.074 → 3.955 GB**, including setup and
+transitions (877 samples after). GPU allocator high-water was 1,597.4 MiB
+in the frozen timed baseline and 1,568.7 MiB across the new run, below
+2 GiB. The new physical peak was during native Color Splotches at 124.1%.
+[Pass timings, process split and Scope pairs](audits/2026-12-02-mac-interactivity-audit.md#december-3--section-3-checkpoint-and-queue-changes).
+
+Same-machine delivery rechecks with the original-size `IMG_0114.CR2`
+and the Ultra HDR conditions below took 7.7–9.3 / 9.8–10.9 s for neutral
+GPU / forced CPU Export, 14.4 / 54.0 s for Global HSL, 10.6 / 32.2 s for
+Local HSL, and 10.9 / 22.7 s for Global and Local Detail. Active Large
+Clean Grain took 16.3 / 30.4 s for Ultra HDR and 6.0 / 23.9 s for
+standalone SDR. These are qualification replays, not speed claims about
+delivery. The maximum Export/Proof footprint was 3.414 GB.
+
 ## December 3, 2026 — Bounded neutral GPU Export and Proof (MacBook Neo)
 
 Compared `b2500539` with the bounded handoff, then replayed with the final

@@ -6987,7 +6987,7 @@
       "suite": "node",
       "area": "webgpu",
       "purpose": "direct model reproduces the approved two-level 24MP logical baseline",
-      "test_count": 11,
+      "test_count": 12,
       "seconds": {
         "windows": 0.0222,
         "mac": null
@@ -7029,7 +7029,7 @@
       "suite": "node",
       "area": "zoom",
       "purpose": "single-action zoom finishes ahead of one settled scope refresh",
-      "test_count": 93,
+      "test_count": 94,
       "seconds": {
         "windows": 16.9201,
         "mac": null

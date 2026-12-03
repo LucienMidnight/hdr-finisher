@@ -84,6 +84,7 @@ const ready = page => page.waitForFunction(() => {
     });
     await ready(page);
 
+    let checkpointHits = 0;
     for (const zoom of [74, 100]) {
       await page.evaluate(zoom => setCustomZoom(zoom), zoom);
       await ready(page);
@@ -151,6 +152,7 @@ const ready = page => page.waitForFunction(() => {
             // the same visible rectangle in the padded reference and the
             // guarded viewer draws, without relying on retained tiles.
             this.tileScheduler?.accepted.clear();
+            if (route.edited) params[p.HALATION_AMOUNT] *= 1.7;
             args[6] = { ...options, visibleOnly: true, singlePhaseFilm: route.reference,
               requireTilePeak: route.reference, onFrameSubmitted: (region, hdr) => {
                 options.onFrameSubmitted?.(region, hdr);
@@ -158,10 +160,14 @@ const ready = page => page.waitForFunction(() => {
               } };
             const globalHits = this.detailCacheCounters.globalHits;
             const outcome = await encode.apply(this, args);
-            if (["settled", "refinement"].includes(route.name) && this.detailCacheCounters.globalHits <= globalHits) {
+            const metrics = outcome?.metrics;
+            if (["settled", "refinement"].includes(route.name) && !metrics?.filmCheckpointHit
+                && this.detailCacheCounters.globalHits <= globalHits) {
               throw Error(`No global Detail cache hits for ${route.name}`);
             }
-            const metrics = outcome?.metrics;
+            if (metrics?.filmCheckpointHit && metrics.upstreamBatches !== 0) {
+              throw Error("Checkpoint hit re-encoded the upstream grade");
+            }
             if (!outcome?.rendered || !(metrics?.foregroundTiles > 1)
                 || (route.reference ? metrics.filmSpatialTiles !== 0 || !Number.isFinite(metrics.exactPeak)
                   : metrics.filmSpatialTiles <= 0 || metrics.exactPeak !== null)) {
@@ -176,15 +182,23 @@ const ready = page => page.waitForFunction(() => {
               splitAssembly = graph.denoiseCoreAssembly;
             }
             phaseMetrics.push({ route: route.name, tiles: metrics.foregroundTiles, graph: metrics.tileWidth,
-              split: metrics.filmSpatialTiles, peak: metrics.exactPeak, hslHit: metrics.hslViewHit });
+              split: metrics.filmSpatialTiles, peak: metrics.exactPeak, hslHit: metrics.hslViewHit,
+              filmCheckpointHit: metrics.filmCheckpointHit });
             return outcome;
           };
           const draw = async next => {
             route = next;
-            capture = null;
-            const ok = await renderGpuDraft("hdr", { longEdge: requiredProcessingLongEdge(), tier: route.tier });
-            if (!ok || !capture) throw Error(`No ${route.name} capture: ${JSON.stringify(state.lastGpuDraftRefusal)}`);
-            return capture;
+            for (let attempt = 0; attempt < 2; attempt++) {
+              capture = null;
+              const ok = await renderGpuDraft("hdr", { longEdge: requiredProcessingLongEdge(), tier: route.tier });
+              if (ok && capture) return capture;
+              // A pending viewer update can supersede a synthetic request.
+              // Retry a refused capture once, never a pixel or route mismatch.
+              if (capture) await capture;
+              if (!state.lastGpuDraftRefusal?.reason?.startsWith("superseded")) break;
+              await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            }
+            throw Error(`No ${route.name} capture: ${JSON.stringify(state.lastGpuDraftRefusal)}`);
           };
           const compare = (ref, got) => {
             if (ref.length !== got.length) throw Error("Presentation rectangles disagree");
@@ -199,17 +213,32 @@ const ready = page => page.waitForFunction(() => {
             if (ref.length < 512 * 512 * 8 || !ref.some((value, i) => i % 8 < 6 && value !== 0)) {
               throw Error("Half-float reference was blank or did not cross tile boundaries");
             }
+            const editedReference = zoom === 100 && edge === "bottom-right"
+              ? await draw({ name: "edited reference", tier: "settled", reference: true, edited: true })
+              : null;
+            if (editedReference && !compare(ref, editedReference).differing) {
+              throw Error("The Halation edit did not affect the finished pixels");
+            }
             const live = compare(ref, await draw({ name: "live", tier: "interactive", reference: false }));
             const settled = compare(ref, await draw({ name: "settled", tier: "settled", reference: false }));
             const refinement = compare(ref, await draw({ name: "refinement", tier: "refinement", reference: false }));
-            return { zoom, edge, pixels: ref.length / 8, live, settled, refinement, phaseMetrics };
+            let edited = null;
+            if (editedReference) {
+              edited = compare(editedReference,
+                await draw({ name: "edited checkpoint", tier: "interactive", reference: false, edited: true }));
+              if (!phaseMetrics.at(-1).filmCheckpointHit) throw Error("A Halation amount change missed the warm checkpoint");
+            }
+            return { zoom, edge, pixels: ref.length / 8, live, settled, refinement, edited, phaseMetrics };
           } finally { renderer.encodeTiledGeneration = encode; }
         }, { zoom, edge });
         for (const tier of ["live", "settled", "refinement"]) assert.equal(result[tier].differing, 0, JSON.stringify(result));
+        if (result.edited) assert.equal(result.edited.differing, 0, JSON.stringify(result));
+        checkpointHits += result.phaseMetrics.filter(row => row.filmCheckpointHit).length;
         console.log(JSON.stringify(result));
       }
     }
     const memory = await page.evaluate(() => filmParityMemory);
+    assert.ok(checkpointHits > 0, "The exact replay never exercised the checkpoint");
     console.log(JSON.stringify({ appMemory: memory }));
     if (process.platform === "darwin" && process.arch === "arm64") {
       assert.ok(memory.count > 0, "No app footprint samples");

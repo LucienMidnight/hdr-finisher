@@ -1906,7 +1906,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks both interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route actually rendered. Settled and refinement draws must hit the global Detail cache. The Mac app footprint must stay within 4.0 GB with Clean Grain active.",
+      "brief": "Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route rendered. A warm checkpoint must skip upstream work, including during a changed Halation amount; an exact draw that misses the checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -1949,7 +1949,7 @@
           "--all"
         ]
       },
-      "brief": "Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, or --detail for Global and Local Detail. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.",
+      "brief": "Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for combined Black Pro-Mist and Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.",
       "expectedMinutes": {
         "win": null,
         "mac": 8
@@ -8836,7 +8836,8 @@
       "launch": {
         "method": "helper",
         "via": [
-          "tests/performance/stacked-raw-latency.js"
+          "tests/performance/stacked-raw-latency.js",
+          "tests/performance/grade-realtime-matrix.js"
         ]
       },
       "brief": "Test-only named GPU timestamps; preserves draw commands and releases query resources. Runs only through its registered parent drivers, never as a standalone check. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.",

@@ -473,10 +473,10 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/viewport-request.test.js | Fit produces a whole-output request with no padding to amplify | 15 | 0.0062 | unknown |  |
 | tests/vignette-midpoint.test.js | typed midpoint rule accepts 200 and preserves migrated half steps | 2 | 0.0058 | unknown |  |
 | tests/webgpu-allocation-agreement.test.js | grading residency reports the four core textures the device actually created | 24 | 0.2667 | unknown |  |
-| tests/webgpu-memory-diagnostics.test.js | direct model reproduces the approved two-level 24MP logical baseline | 11 | 0.0222 | unknown |  |
+| tests/webgpu-memory-diagnostics.test.js | direct model reproduces the approved two-level 24MP logical baseline | 12 | 0.0222 | unknown |  |
 | tests/webgpu-shaders.test.js | the peak and Denoise WGSL sources retain the audited byte identities | 4 | 0.0118 | unknown |  |
 | tests/whole-image-preview-pipe.test.js | whole-image purposes cannot inherit a native Full edge | 3 | 0.0016 | unknown |  |
-| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 93 | 16.9201 | unknown |  |
+| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 94 | 16.9201 | unknown |  |
 
 ## Driver briefs
 
@@ -731,7 +731,7 @@ HSL real-device preview and retained lane mapping, stage picker, wheel, channel/
 
 #### `tests/hsl-selection-delivery.js`
 
-Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, or --detail for Global and Local Detail. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
+Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for combined Black Pro-Mist and Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
 
 - Expected minutes: Windows 13.739; Mac 7.494.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -917,7 +917,7 @@ Film stock: the WebGPU preview matches the CPU export. Runs assertions and captu
 
 #### `tests/grade-film-spatial-parity.js`
 
-Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks both interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route actually rendered. Settled and refinement draws must hit the global Detail cache. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
+Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route rendered. A warm checkpoint must skip upstream work, including during a changed Halation amount; an exact draw that misses the checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2305,7 +2305,7 @@ Actual HSL photo picking and wheel gestures, Local hue sampling/gizmo pixels, pe
 
 #### `tests/hsl-selection-delivery.js`
 
-Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, or --detail for Global and Local Detail. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
+Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for combined Black Pro-Mist and Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
 
 - Expected minutes: Windows 13.739; Mac 7.494.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2806,7 +2806,7 @@ GPU measurement versus current CPU on the existing Denoise corpus, finished HDR/
 
 #### `tests/grade-film-spatial-parity.js`
 
-Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks both interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route actually rendered. Settled and refinement draws must hit the global Detail cache. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
+Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route rendered. A warm checkpoint must skip upstream work, including during a changed Halation amount; an exact draw that misses the checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3403,7 +3403,7 @@ Real Leica/DJI Grade DNG import preserves finished SDR/HDR and borders through b
 
 #### `tests/grade-film-spatial-parity.js`
 
-Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks both interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route actually rendered. Settled and refinement draws must hit the global Detail cache. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
+Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right. Checks interactive and exact Grade against the forced single-phase, uncropped peak path and verifies that each route rendered. A warm checkpoint must skip upstream work, including during a changed Halation amount; an exact draw that misses the checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3439,7 +3439,7 @@ HSL real-device preview and retained lane mapping, stage picker, wheel, channel/
 
 #### `tests/hsl-selection-delivery.js`
 
-Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, or --detail for Global and Local Detail. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
+Checks neutral, global and local HSL selection delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for combined Black Pro-Mist and Halation on an odd synthetic frame, including edge and film-strip agreement. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 and HDR_FINISHER_GPU_STREAMED_DELIVERY=1 for the active Grain trial. Standalone SDR JPEG has no Proof endpoint.
 
 - Expected minutes: Windows 13.739; Mac 7.494.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

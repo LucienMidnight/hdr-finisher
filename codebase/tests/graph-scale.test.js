@@ -412,6 +412,9 @@ test("stage-local Film partitions only the pending tiles' post-Local extent", ()
   }
   assert.equal(Scale.filmSpatialTilePlan(frame, [], tileSize, 348, 212), null);
   assert.equal(Scale.filmSpatialTilePlan(frame, [tile(0, 0)], tileSize, 0, 212), null);
+  const pointwise = Scale.filmSpatialTilePlan(frame, [tile(0, 0)], tileSize, 0, 212, 4, 0, true);
+  assert.deepEqual(pointwise.filmTiles[0].haloRect, tile(0, 0).rect);
+  assert.ok(pointwise.upstreamTiles[0].haloRect.width > pointwise.region.width);
 });
 
 test("stage-local Film gives Mist, Halation, Scatter, Structure and Scan the same input as the frame", () => {

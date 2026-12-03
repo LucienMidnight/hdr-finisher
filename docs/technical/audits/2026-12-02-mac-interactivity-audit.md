@@ -1056,3 +1056,132 @@ for diagnosis but cannot establish a new baseline.
   to a particular setup or restore operation. Keep this memory case open.
   One gesture per cell is directional. Recheck changes larger than 15% and
   30 ms before assigning a timing delta to a code change.
+
+## December 3 — Section 3 separate GPU pass probe
+
+The probe used the same MacBook Neo, 42.4 MP Sony recipe and viewport as
+the baseline. It ran before the implementation, in a separate locked
+Electron session. Ten cells at Fit and 100% captured WebGPU timestamps.
+The figures below are average positive end-time increments per command
+buffer containing the named pass, not sums of overlapping pass intervals or
+whole-gesture times. A magnified draw can submit several buffers.
+
+| Pass or request | Fit | 100% |
+| --- | ---: | ---: |
+| `finishFragmentMain` | 43–48 ms | 10.8–11.2 ms per participating buffer |
+| `scanFragmentMain` | 0.76–0.84 ms | 1.09–1.16 ms per participating buffer |
+| Visible composite, including output mapping | 0.30–0.34 ms | 0.31–0.32 ms per participating buffer |
+| Diagnostic peak tile pass | 0–0.07 ms | 0–0.07 ms |
+| Mist extraction and eight Gaussian lobes, on misses | 17.6–24.9 ms | 4.1–4.4 ms per participating buffer |
+| Halation qualified extraction and two blur passes | 2.1–2.4 ms | 0.38–0.41 ms per participating buffer |
+
+Fit Histogram's live GPU scope shader added 0.42–0.64 ms per request, but
+the end-to-end `scope-requests.js` spans typically took 8–32 ms, with
+one 84 ms request. The final exact scope refresh is a separate operation.
+The optional live requests now stand down during a Grade drag. The
+untimed scope refresh and the exact finished output ceiling paths still run.
+
+The large Fit cost is the physical Film Finish, not the final blit or
+Halation blur. The cold Mist cost is worth avoiding on repeated inputs,
+but the spatial passes already use the frame's 1×/2×/4× lattice. A second
+reduction of the wide lobes was not justified by the measured warm misses.
+No changes were made to their physical radius, discrete tap support,
+normalization, edge addressing or Halation's signal-before-pooling order.
+The CPU comparison uses `lens_filter.py` and `cpu_strips.py` for the
+unchanged reference.
+
+Probe evidence is `codebase/output/review-realtime-matrix/section3-pass-before.json`.
+To replay, run the matrix driver as a separate lock invocation with
+`--filter '^(Fit|100)/(exposure|print|mist|halation)/' --pass-probe output/review-realtime-matrix/section3-pass-before.json`.
+
+## December 3 — Section 3 checkpoint and queue changes
+
+The renderer can reuse a validated post-Local `rgba16float` picture.
+The input key includes the source and device epoch, source rendition,
+working scale and linear space, full upstream recipe, analytic mask
+recipe, and covered viewport halo. It does not include the advancing
+slider generation. Publication checks that the generation is still current.
+The checkpoint is unavailable to auxiliary and delivery renders. Locals
+whose masks need a separately generated backend asset use the ordinary
+path. An optional cache refusal does not change image quality.
+
+The queue audit found a second completion wait after an already-fenced
+bounded draw and work that could enter a tile batch after supersession.
+Both paths now retain their ownership and atomic publication fences
+without starting that unnecessary work. Clean Grain's reduced blend and
+overlapping Direct scratch are charged through GPU retirement. The
+original over-ceiling sample did not preserve a timestamp or process split,
+so these are confirmed accounting gaps, not a claim that either alone
+caused that exact sample.
+
+The full replay kept all 90 cells and the frozen `baseline.json`. The new
+report and data are `index.html` and `matrix.json` alongside it in
+`codebase/output/review-realtime-matrix/`. Both circuits verified 89/90 exact settles.
+The same 74% Small → Large timeout remains. Overall queue-wait overlap
+across active gaps fell from 149.5 to 114.2 seconds when both queue-wait
+labels are combined. It is still the largest overlap, and that sum is not
+a measure of exclusive engine time.
+Print Contrast used the checkpoint on 15 of 16 observed Fit pictures
+and every observed scopes-collapsed magnified picture. All four Color
+Grading cells had zero checkpoint hits.
+
+| Histogram closed → open | Baseline FPS → Section 3 FPS | Baseline open settle cost → Section 3 |
+| --- | ---: | ---: |
+| Fit Exposure | 10.1 → 8.8 / 10.2 → 9.8 | +92.2 → +0.3 ms |
+| Fit Print Contrast | 11.6 → 10.3 / 11.4 → 12.0 | +63.4 → −30.0 ms |
+| 124.1% Exposure | 5.5 → 6.0 / 4.6 → 6.4 | −32.8 → −88.5 ms |
+| 124.1% Print Contrast | 2.9 → 6.0 / 13.1 → 17.7 | −398.6 → −18.5 ms |
+
+The zoom pairs still compare different visible viewport sizes. The matrix
+does not isolate layout from the effect of deferring live scope work.
+
+The new session peak was 3,955,044,712 bytes, sampled during 124.1% Color
+Splotches. The GPU process was charged 2.669 GB, the Grade renderer
+0.805 GB, main Electron 0.096 GB, the hidden renderer and utility helper
+0.076 GB together, and Python and its helpers 0.309 GB. The renderer
+still charged 665 MB of pending GPU retirement at that sample. Do not
+subtract it as if it were free, or add the ledger to the process peak.
+The highest sampled renderer ledger at any point was 1,644,861,208 bytes.
+
+Section 4 still has work on full-frame Clean Grain calibration, Fit GPU
+reconstruction and native drag feedback. Color Splotches rendered
+no live picture at 74%, 100% or 124.1%, and the 74% Amount release took
+9.33 s. The slowest Fit drag was Color Splotches at 3.5 FPS. The worst
+inter-draw delay now came from 74% HSL Feather (1.25 s), not Film. The
+physical Fit Film Finish is also still the ceiling for warm late edits.
+
+The heavy Grade zoom driver found zero blank, stale or lone-patch
+frames and peaked at 3.644 GB. Neutral, Global HSL, Local HSL, Global and
+Local Detail and active Large Clean Grain delivered successfully below 4.0 GB (highest 3.414 GB
+for Local HSL). The HDR Proof files were byte-identical to their
+respective GPU or CPU exports and all finished HDR peaks were at or below
+1,000 nits. The highest decoded peak was 996.534 nits in Detail. A first
+Detail run refused neutral GPU delivery because its 2.700 GB reservation
+could not fit beside 1.320 GB of measured memory. The fresh retry passed
+without changing admission. The standalone SDR JPEG Clean Grain check also passed
+finished-pixel agreement and has no Proof endpoint.
+
+The final `grade-film-spatial-parity.js` replay found zero differing
+RGBA16F pixels at 74% and 100%, at both corners, for live, settled and
+refinement frames against the uncropped exact reference. The changed
+Halation frame at 100% bottom-right also matched with a confirmed
+checkpoint hit. Peak app footprint was 3.272 GB. An earlier attempt
+could not capture the edited checkpoint because the graph or Denoise
+assembly changed.
+
+The added `hsl-selection-delivery.js --film-spatial` case checked Mist +
+Halation on an odd 4097 × 1025 image. Finished GPU/CPU agreement passed
+whole-frame (mean / P99.9 HDR 0.1326 / 1.4291 ΔE ITP, SDR 0.0395 /
+0.3156 ΔE 2000). Film strip joins and SDR edges passed. The HDR
+outer-eight-pixel bands failed the same 3.0 P99.9 limit at exactly
+3.7170085 ΔE ITP both before and after Section 3. The before run
+replayed the five changed frontend files from frozen revision
+`ba173d77` against the same fixture, harness and unchanged backend.
+Both runs kept GPU and CPU Proof byte-identical to their respective
+exports. The finished peaks stayed at or below 1,000 nits and the highest
+decoded peak was 999.360 nits. The regional guard still fails on this
+fixture. This is a pre-existing output difference, not a tolerance waiver.
+
+Fast verification passed with 1,810 Node cases and one skip, the
+generated test catalogue, and 5,379 Python passes, 126 skips and one
+non-strict unexpected pass.

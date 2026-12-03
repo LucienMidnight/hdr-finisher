@@ -3,24 +3,31 @@
 // The finished pre-encode GPU/CPU gap is measured with HSL neutral first; the active edit may add at
 // most 0.15 mean / 0.5 p99 to it. Also the 1000-nit HDR ceiling on every file and that
 // full-size Proof is the delivered file.
-// node tests/run-in-electron.js tests/hsl-selection-delivery.js [--local | --all | --detail | --neutral-only | --clean-grain]
+// node tests/run-in-electron.js tests/hsl-selection-delivery.js [--local | --all | --detail | --neutral-only | --clean-grain | --film-spatial]
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {chromium}=require('playwright');const {execFileSync}=require('node:child_process');
 const {photosPath}=require('./helpers/photos-root.cjs');
 const local=process.argv.includes('--local'),all=process.argv.includes('--all'),keep=process.argv.includes('--keep');
 const detail=process.argv.includes('--detail'),neutralOnly=process.argv.includes('--neutral-only');
+const filmSpatial=process.argv.includes('--film-spatial');
 const cleanSdrOnly=process.argv.includes('--clean-grain-sdr-only');
 const cleanGrain=process.argv.includes('--clean-grain')||cleanSdrOnly;
 const strictFootprint=process.platform==='darwin'&&process.arch==='arm64'&&(cleanGrain||os.totalmem()<=8*1024**3);
-assert.ok([local,all,detail,neutralOnly,cleanGrain].filter(Boolean).length<2,'Choose one delivery case selector');
+assert.ok([local,all,detail,neutralOnly,cleanGrain,filmSpatial].filter(Boolean).length<2,'Choose one delivery case selector');
 const python=require('../tools/lib/platform.cjs').pythonExecutable(),env={...process.env,PYTHONPATH:path.resolve(__dirname,'../backend')};
 const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.lane===state.currentView
  &&state.acceptedPresentation.generation===state.previewGeneration[state.currentView]&&viewerState().status==='ready';
 (async()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'hsl-selection-delivery-'));
- const original=photosPath('D:/Photos/HDR Test Images/IMG_0114.CR2');
- const photos=path.resolve('output/test-photos');fs.mkdirSync(photos,{recursive:true});
- const photo=path.join(photos,'IMG_0114.CR2');if(!fs.existsSync(photo))fs.copyFileSync(original,photo);
+ let photo;
+ if(filmSpatial){
+  photo=path.join(root,'odd-film-spatial.tiff');
+  execFileSync(python,[path.join(__dirname,'helpers/gpu_delivery_fixture.py'),'make',photo,'film-spatial'],{env});
+ }else{
+  const original=photosPath('D:/Photos/HDR Test Images/IMG_0114.CR2');
+  const photos=path.resolve('output/test-photos');fs.mkdirSync(photos,{recursive:true});
+  photo=path.join(photos,'IMG_0114.CR2');if(!fs.existsSync(photo))fs.copyFileSync(original,photo);
+ }
  const browser=await chromium.launch(),page=await browser.newPage(),base=process.env.HDR_FINISHER_URL||'http://127.0.0.1:8765';
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{
@@ -67,7 +74,8 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     console.log(JSON.stringify({tag,renderer:exported.renderer,proofByteIdentical:proofSupported?true:null,...memory}));
     timings[forced?'cpu_memory':'gpu_memory']=memory;
    }
-   const result=JSON.parse(execFileSync(python,[path.join(__dirname,'helpers/gpu_delivery_fixture.py'),format==='sdr_jpeg'?'compare-sdr':'compare',dir],{env,encoding:'utf8'}));
+   const mode=filmSpatial?'compare-film-spatial':format==='sdr_jpeg'?'compare-sdr':'compare';
+   const result=JSON.parse(execFileSync(python,[path.join(__dirname,'helpers/gpu_delivery_fixture.py'),mode,dir],{env,encoding:'utf8'}));
    console.log(tag,JSON.stringify({...result,...timings}));
    if(strictFootprint){
     for(const memory of [timings.gpu_memory,timings.cpu_memory])
@@ -91,6 +99,24 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     if(!await commitSelectedLocal({maskContent:true}))throw Error('Local mask commit failed');setGradeMode('global');}
    state.previewScheduler?.cancel();while(state.gpuDraftInFlight)await state.gpuDraftInFlight.catch(()=>null);
   },{local:localMode,active});
+  if(filmSpatial){
+   await configure(false);
+   await page.evaluate(async()=>{
+    const document=structuredClone(state.editDocument);
+    document.global_adjustments.sdr.linked_to_hdr=false;
+    for(const lane of ['hdr','sdr']){
+     const grade=document.global_adjustments[lane];
+     grade.film_look_section_enabled=true;
+     Object.assign(grade.film_look,{film_stock:'none',look_strength:100,grain_enabled:false,
+      lens_filter:'black_pro_mist',lens_strength:.38,lens_size:2.5,
+      halation_enabled:true,halation_amount:25,halation_radius:.7});
+    }
+    if(!await queueEditCommand('replace_document',{document}))throw Error('Film spatial grade rejected');
+    state.previewScheduler?.cancel();while(state.gpuDraftInFlight)await state.gpuDraftInFlight.catch(()=>null);
+   });
+   await deliver('mist-halation-odd-ultra-hdr');
+   assert.deepEqual(errors,[]);console.log('PASS');return;
+  }
   if(cleanGrain){
    await configure(false);
    await page.evaluate(async()=>{

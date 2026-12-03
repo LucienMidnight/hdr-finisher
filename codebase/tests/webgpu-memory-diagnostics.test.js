@@ -10,6 +10,7 @@ const graphScaleSource = frontendSource("graph-scale.js");
 const shaderSource = frontendSource("webgpu-shaders.js");
 const context = vm.createContext({
   window: {},
+  GPUTextureUsage: { TEXTURE_BINDING: 1, COPY_SRC: 2, COPY_DST: 4 },
   performance: { now: () => 1 },
   console,
 });
@@ -17,6 +18,44 @@ vm.runInContext(graphScaleSource, context);
 vm.runInContext(shaderSource, context);
 vm.runInContext(source, context);
 const Preview = context.window.HDRWebGPUPreview;
+
+test("Film input reserves before allocation and never spends pending retirement or app headroom", async () => {
+  const preview = new Preview(null);
+  const allocator = preview.gpuAllocator;
+  allocator.setBudget(192);
+  let appHeadroom = 63, allocations = 0, destructions = 0, complete;
+  const fence = new Promise(resolve => { complete = resolve; });
+  preview.device = {
+    queue: { onSubmittedWorkDone: () => fence },
+    createTexture() {
+      assert.equal(allocator.snapshot().reservedBytes, 64);
+      ++allocations;
+      return { destroy: () => ++destructions };
+    },
+  };
+  preview.grainMemorySnapshot = () => ({
+    allocator_bytes: allocator.usedBytes(), resident_bytes: 0, app_headroom_bytes: appHeadroom,
+  });
+  const region = { x: 0, y: 0, width: 4, height: 2 };
+  assert.equal(preview.allocateFilmInput(region), null);
+  assert.equal(allocations, 0);
+  appHeadroom = 256;
+  const retire = allocator.deferRetirement(129);
+  assert.equal(preview.allocateFilmInput(region), null);
+  retire();
+  const entry = preview.allocateFilmInput(region);
+  assert.equal(allocations, 1);
+  assert.equal(preview.acquireFilmCheckpoint("direct", "upstream"), null, "an unvalidated fill is not visible");
+  assert.ok(preview.publishFilmCheckpoint("direct", "upstream", entry));
+  preview.releaseFilmInput(entry, true);
+  allocator.setBudget(1);
+  assert.equal(destructions, 0, "a GPU reader still owns the checkpoint");
+  complete();
+  await fence;
+  allocator.enforceBudget();
+  assert.equal(destructions, 1);
+  assert.equal(preview.acquireFilmCheckpoint("direct", "upstream"), null);
+});
 
 test("committed Denoise bypass keeps its one picture so turning it back on is instant", () => {
   const preview = new Preview(null);

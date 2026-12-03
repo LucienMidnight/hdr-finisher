@@ -5,20 +5,26 @@ import sys
 
 import numpy as np
 
-from delivery_comparison import compare_delivery, finished_capture
+from delivery_comparison import compare_delivery, finished_capture, metric
 from hdr_finisher.hdr_ceiling import channel_nits
 from hdr_finisher.hdr_delivery import check_decoded_hdr_ceiling
 
 if sys.argv[1] == "make":
     import tifffile
     denoise = len(sys.argv) > 3 and sys.argv[3] == "denoise"
-    height, width = (128, 192) if denoise else (64, 96)
+    film = len(sys.argv) > 3 and sys.argv[3] == "film-spatial"
+    height, width = (1025, 4097) if film else (128, 192) if denoise else (64, 96)
     rows, columns = np.mgrid[:height, :width].astype(np.float32)
     values = .015 + .55 * (columns / (width - 1)) ** 2 + .04 * np.sin(rows / 5) ** 2
     image = np.stack([values, values * .87, values * .65], axis=-1)
     if denoise:
         image += np.random.default_rng(904).normal(0, .005, image.shape).astype(np.float32)
         image[:, :48] = 1.25
+    if film:
+        # Bright transitions cross physical edges, 128-row Film strip joins,
+        # and multiple GPU tiles. Odd extents exercise the last quarter cell.
+        bars = ((rows + columns / 3) % 127 < 23) & ((columns % 257 < 139) | (rows > height - 32))
+        image[bars] *= np.float32(3.0)
     tifffile.imwrite(sys.argv[2], image, photometric="rgb")
 elif sys.argv[1] == "make-authored":
     from hdr_finisher.exporters import JPEGUltraHDRExportBackend
@@ -64,4 +70,25 @@ else:
             np.load(folder / "hdr.npy"), metadata["reference_white_nits"]).max())
     result["peak_nits"] = max(check_decoded_hdr_ceiling(root / f"{renderer}.jpg", "jpeg_ultrahdr", 1000)
                               for renderer in ("gpu", "cpu"))
+    failed_regions = {}
+    if sys.argv[1] == "compare-film-spatial":
+        gpu, metadata = finished_capture(root / "gpu.jpg")
+        cpu, _ = finished_capture(root / "cpu.jpg")
+        for lane in ("hdr", "sdr"):
+            a, b = (np.load(folder / f"{lane}.npy", mmap_mode="r") for folder in (gpu, cpu))
+            height, width = a.shape[:2]
+            assert (height, width) == (1025, 4097) and a.shape == b.shape, (a.shape, b.shape)
+            white = metadata["reference_white_nits"]
+            def with_edges(image):
+                bands = (image[:8], image[-8:], image[8:-8, :8], image[8:-8, -8:])
+                return np.concatenate([band.reshape(-1, 1, 3) for band in bands])
+
+            def joins(image):
+                return np.concatenate([image[y - 4:y + 4] for y in range(128, height - 4, 128)])
+
+            region_results = {name: metric(region(a), region(b), lane, white)
+                              for name, region in (("odd_edges", with_edges), ("film_strip_joins", joins))}
+            failed_regions.update({f"{lane}/{name}": value for name, value in region_results.items() if not value["passed"]})
+            result[lane].update(region_results)
     print(json.dumps(result))
+    assert not failed_regions, failed_regions

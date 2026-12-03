@@ -1613,6 +1613,7 @@ async function renderGpuDraftForView(lane, request) {
     identity: sourceIdentity,
     tier: provisionalFit ? "interactive" : tier,
     coarse: Boolean(request.coarse),
+    seedFilmCheckpoint: tier === "interactive" && state.previewScheduler?.interacting && state.lateGradeDrag,
     applicationGeneration: generation,
     viewport: viewport || null,
     // The frame this pass will produce, so that the first magnified pass can

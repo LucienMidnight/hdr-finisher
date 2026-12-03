@@ -3,7 +3,8 @@ function installObserver() {
   const renderer = state.gpuPreview;
   const lane = 'hdr';
   const lab = window.__realtimeMatrix = { row: null,
-    memoryObserver: { samples: 0, peakBytes: 0, firstAt: null, lastAt: null } };
+    phase: 'author recipe', memoryObserver: { samples: 0, peakBytes: 0, peakAllocatorBytes: 0,
+      firstAt: null, lastAt: null, ...window.__matrixOpenMemory } };
   const allocator = renderer.gpuAllocator;
   const active = new Set();
   const recordSpan = (row, span) => {
@@ -66,7 +67,9 @@ function installObserver() {
     const original = allocator[method];
     allocator[method] = function (...args) {
       const result = original.apply(this, args);
-      if (lab.row) lab.bump(this.usedBytes());
+      const bytes = this.usedBytes();
+      lab.memoryObserver.peakAllocatorBytes = Math.max(bytes, lab.memoryObserver.peakAllocatorBytes);
+      if (lab.row) lab.bump(bytes);
       return result;
     };
   }
@@ -82,6 +85,9 @@ function installObserver() {
       summary.peakBytes = sample.bytes;
       summary.peakAt = sample.at;
       summary.peakCell = lab.row?.key ?? null;
+      summary.peakPhase = lab.phase;
+      summary.peakProcesses = value.processes;
+      summary.peakAccounting = renderer.resourceMemorySnapshot();
     }
     summary.firstAt ??= sample.at;
     summary.lastAt = sample.at;
@@ -121,8 +127,9 @@ function installObserver() {
       lane: a.lane, tier: a.schedulerTier, transport: a.transport, execution: a.execution,
       route: a.execution === 'tiled' && renderer.lastPresentedFrame?.applicationGeneration === a.generation
         ? (() => { const m = renderer.tiledExecutionMetrics; return m && { source: m.sourceRoute,
-          filmSplit: m.filmSpatialTiles > 0, clarityScale: m.clarityTierScale, splitGrainCores: m.nativePackedDenoiseCores }; })()
-        : null,
+          filmSplit: m.filmSpatialTiles > 0, clarityScale: m.clarityTierScale, splitGrainCores: m.nativePackedDenoiseCores,
+          filmCheckpointHit: m.filmCheckpointHit }; })()
+        : a.execution === 'direct' ? { filmCheckpointHit: renderer.lastPresentedFrame?.filmCheckpointHit } : null,
       coverage: shown.coverage, grain: a.grainRoute, grainSplit: !!a.grainRoute
         && renderer.denoiseSourceSelector?.cache?.grain?.split != null, fallback: a.fallbackReason || a.reducedNotice || null });
   }
@@ -234,4 +241,24 @@ function installObserver() {
   };
 }
 
-module.exports = { installObserver };
+// Observe application startup and source opening before there is a renderer
+// instance to instrument. Do not start an extra allocator or process census.
+function installOpenMemoryObserver() {
+  const report = window.__matrixOpenMemory = { samples: 0, peakBytes: 0, firstAt: null, lastAt: null };
+  window.addEventListener('message', event => {
+    if (window.__realtimeMatrix) return;
+    const value = event.data?.value;
+    if (event.origin !== location.origin || event.data?.type !== 'hdr-memory-pressure'
+      || !Number.isFinite(value?.totalBytes)) return;
+    const at = performance.now();
+    report.samples++;
+    report.firstAt ??= at;
+    report.lastAt = at;
+    if (value.totalBytes > report.peakBytes) {
+      Object.assign(report, { peakBytes: value.totalBytes, peakAt: at, peakCell: null,
+        peakPhase: 'app startup / source open', peakProcesses: value.processes });
+    }
+  });
+}
+
+module.exports = { installObserver, installOpenMemoryObserver };

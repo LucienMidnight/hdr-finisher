@@ -1,3 +1,25 @@
+### December 3: Immutable input for late Grade edits
+
+The Grade renderer can retain one Fit and one bounded magnified pre-Film
+input. Together they use at most the existing 96 MiB Film-input size cap,
+within the same shared graphics budget and app ceiling. This is not a
+guaranteed share. Admit before allocation with the rest of the render's
+growth, count the previous picture and pending retirements, and skip
+retention if it does not fit. A checkpoint covers a stated frame rectangle
+including its valid Film halo. It is pinned only for encoding, validation
+and submitted GPU work. Idle checkpoints are eligible for ordinary
+pressure and allocator eviction before protected foreground source tiles.
+
+A reduced Clean Grain blend and replaced Direct scratch remain charged
+until the last GPU user retires. On Apple Silicon, the process census
+already includes graphics memory. Admission adds only measured-ledger
+growth after that census and work already reserved elsewhere.
+
+The 90-cell MacBook Neo replay measured 3.955 GB peak app footprint
+(down from 4.074 GB) and 1,569 MiB allocator high-water. These are
+separate measures and are not added on unified memory. Neither the
+4.0 GB app ceiling nor the 2 GiB allocator ceiling changed.
+
 ### December 1: Clean Grain zoom cache retention
 
 Native Denoise tiles no longer consume the reduced Clean Grain cache's

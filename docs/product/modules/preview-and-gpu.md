@@ -8,6 +8,28 @@
   scopes UI; backend `render_cache.py`, `cpu_strips.py`, `preview.py`,
   `scopes.py`, `overlay.py`, `peak_*.py`.
 
+## December 3, 2026 — Reuse the picture immediately before Film
+
+Fit and bounded magnified Grade can keep an immutable half-float copy of
+the picture after Color Grading, Detail and Locals. A matching Film,
+Vignette or SDR Output Exposure edit starts from that picture. Edits above
+the boundary, including Color Grading, still render the full graph. Film
+reads the same linear values in linked HDR → SDR and independently graded
+SDR. A stale generation cannot publish a partly filled checkpoint.
+
+Histogram holds the last picture during a Grade slider drag and refreshes
+from the exact settled result on release. Other scopes keep their existing
+pacing. Grade does not submit another tile batch after cancellation. A
+bounded no-growth replay that has already crossed its presentation fence
+does not drain the queue a second time in the slider scheduler.
+
+The MacBook Neo replay stayed inside both memory limits and improved
+late zoom edits (3.3–3.6 → 9.9–11.8 FPS at 100%), but missed the cadence
+targets. The biggest gap between live frames was 1.25 s on HSL Feather
+at 74%. Fit Film Finish and native Clean Grain drag/release time also
+remain open.
+[Replay conditions and measurements](../../technical/performance-table.md#december-3-2026--late-grade-edits-macbook-neo).
+
 ## December 2, 2026 — Zooming out after a Grade edit
 
 Zoom moves immediately while the sharp picture still covers the next view.

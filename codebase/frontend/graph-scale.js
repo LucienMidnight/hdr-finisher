@@ -720,8 +720,9 @@
    * The upstream grid covers only its intersection with this surface: using
    * whole border tiles would read beyond the source fetch's composed halo.
    */
-  function filmSpatialTilePlan(frame, pending, tileSize, spatialHalo, upstreamHalo, denoiseAlignment = 1, composedCapacity = 0) {
-    if (!pending.length || spatialHalo <= 0) return null;
+  function filmSpatialTilePlan(frame, pending, tileSize, spatialHalo, upstreamHalo, denoiseAlignment = 1, composedCapacity = 0,
+    allowPointwise = false) {
+    if (!pending.length || spatialHalo < 0 || (spatialHalo === 0 && !allowPointwise)) return null;
     const alignment = Math.max(SPATIAL_SCALE, denoiseAlignment);
     if (tileSize % alignment) return null;
     const bounds = { x: 0, y: 0, width: frame.width, height: frame.height };

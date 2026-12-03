@@ -1,3 +1,28 @@
+## December 3, 2026 — Late Grade edits and Film spatial passes
+
+Grade can begin Film at the stored half-float post-Local input instead of
+rerunning HSL, Detail and Local Adjustments. The boundary does not move
+Color Grading. When Scan only needs to transfer its finished texels, Grade
+can copy the valid rectangle instead of drawing an equivalent pass. The
+output limiter, exact peak consumer and delivery inputs are unchanged.
+
+The separate MacBook Neo probe did not justify a second spatial pyramid.
+Mist and Halation already share the frame-aligned 1×/2×/4× lattice (breaks
+at 2048 and 4096 pixels). Mist keeps the physical Gaussian tap radius and
+normalization. Halation qualifies the highlight and its local edge at each
+input pixel before pooling that signal. Both keep their original valid
+edge extents, integer blur tap addressing and downstream sampling.
+
+The MacBook Neo preview parity check found zero changed RGBA16F pixels
+at 74% and 100%, at both viewport corners, including a changed Halation
+amount rendered from the checkpoint. The separate combined Mist +
+Halation delivery fixture (4097 × 1025) passed whole-frame HDR and SDR
+GPU/CPU agreement and the strip-join checks. Its stricter HDR edge-band
+P99.9 was 3.717 ΔE ITP, above the unchanged 3.0 limit and exactly the
+same on the frozen pre-Section-3 renderer. The regional check remains a
+failure in `--film-spatial`. Proof matched its respective Export byte
+for byte on both renderers.
+
 ## November 30: Film black shadow-noise guard
 
 With Stock Color below 100 and Stock Tone above 0, scaling photo colour up by

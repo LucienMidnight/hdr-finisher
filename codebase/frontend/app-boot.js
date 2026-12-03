@@ -243,9 +243,13 @@ function initializePreviewScheduler() {
     highQuality: () => previewNeedsRefinement(),
     onInteractionStart: control => {
       cancelGeometryUnderlayer();
+      state.lateGradeDrag = /^(?:(?:current|hdr|sdr)\.)?(?:film_look\.|vignette\.|output_exposure$)/.test(control || "");
       window.HDRGradeGesture?.beginSlider(control);
     },
-    onInteractionEnd: outcome => window.HDRGradeGesture?.endSlider(outcome),
+    onInteractionEnd: outcome => {
+      state.lateGradeDrag = false;
+      window.HDRGradeGesture?.endSlider(outcome);
+    },
     onFrame: async (task) => {
       if (state.localMaskDraftDirty || gradeZoomMoving() || pendingCustomZoom()) return false;
       // A softer frame is only for an active gesture with Faster
@@ -300,7 +304,10 @@ function initializePreviewScheduler() {
       // one to finish on the device, not merely to be submitted, so rapid
       // input coalesces to the newest task instead of queueing obsolete
       // frames (up to seven were measured in flight at 200%).
-      if (rendered) await state.gpuPreview?.waitForSubmittedWork?.();
+      const frame = state.gpuPreview?.lastPresentedFrame;
+      const alreadyFenced = frame?.tiledQueueComplete && frame.lane === task.lane
+        && frame.applicationGeneration === state.acceptedPresentation?.generation;
+      if (rendered && !alreadyFenced) await state.gpuPreview?.waitForSubmittedWork?.();
       // Presentation can arrive while this GPU fence still owns frameInFlight.
       // Wake again after it retires; the zero-delay dispatch observes the
       // scheduler's completed callback rather than rearming its 200 ms poll.

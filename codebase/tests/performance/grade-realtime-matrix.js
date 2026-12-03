@@ -1,5 +1,6 @@
 /** Run from codebase/ via gpu-run-lock.py and tests/run-in-electron.js.
  * --output <directory> --baseline <previous JSON> --filter <regex over cell IDs>
+ * --pass-probe <file> runs a separate, instrumented subset only.
  * A complete first run freezes baseline.json. Every run writes matrix.json.
  */
 'use strict';
@@ -14,7 +15,7 @@ const { parseArgs } = require('node:util');
 const { chromium } = require('playwright');
 const { photosRoot } = require('../helpers/photos-root.cjs');
 const { selectLocalDraft, commitLocalDraft } = require('../helpers/local-adjustments');
-const { installObserver } = require('./grade-realtime-observe.cjs');
+const { installObserver, installOpenMemoryObserver } = require('./grade-realtime-observe.cjs');
 const { summarize, render } = require('./grade-realtime-report.cjs');
 
 const PHOTO = 'DSC05622.ARW';
@@ -267,10 +268,13 @@ async function main() {
   const started = performance.now();
   const { values } = parseArgs({ options: {
     output: { type: 'string', default: 'output/review-realtime-matrix' },
-    baseline: { type: 'string' }, filter: { type: 'string' }
+    baseline: { type: 'string' }, filter: { type: 'string' }, 'pass-probe': { type: 'string' }
   } });
+  const passProbePath = values['pass-probe'];
+  if (passProbePath) assert.ok(values.filter && !values.baseline, 'Pass probe needs its own filtered run and cannot compare with the baseline');
+  const passProbeCells = [];
   const output = path.resolve(values.output), baselinePath = path.join(output, 'baseline.json');
-  const comparison = values.baseline ?? (fs.existsSync(baselinePath) ? baselinePath : null);
+  const comparison = !passProbePath && (values.baseline ?? (fs.existsSync(baselinePath) ? baselinePath : null));
   const before = comparison ? JSON.parse(fs.readFileSync(comparison)) : null;
   const filter = values.filter ? new RegExp(values.filter, 'i') : null;
   const selected = matrix.filter(c => !filter || filter.test(c.key));
@@ -304,6 +308,11 @@ async function main() {
   fs.mkdirSync(output, { recursive: true });
   const save = () => {
     report.durationSeconds = Math.round((performance.now() - started) / 100) / 10;
+    if (passProbePath) {
+      fs.mkdirSync(path.dirname(passProbePath), { recursive: true });
+      fs.writeFileSync(passProbePath, JSON.stringify({ machine: report.machine, cells: passProbeCells }));
+      return;
+    }
     fs.writeFileSync(path.join(output, 'matrix.json'), JSON.stringify(report));
     const html = render(report, before);
     assert.ok(Buffer.byteLength(html) < 5e6, 'Heatmap exceeds 5 MB');
@@ -313,6 +322,8 @@ async function main() {
   try {
     const page = await browser.newPage();
     page.on('pageerror', e => report.errors.push(e.message));
+    await page.addInitScript(installOpenMemoryObserver);
+    if (passProbePath) await page.addInitScript(require('./gpu-pass-probe.cjs').installGpuPassProbe);
     await page.goto(process.env.HDR_FINISHER_URL, { waitUntil: 'networkidle' });
     const recipe = await openAndAuthor(page, copy);
     report.authored = recipe;
@@ -332,6 +343,7 @@ async function main() {
     }
     let block, viewport;
     for (const [index, c] of selected.entries()) {
+      await page.evaluate(key => { __realtimeMatrix.phase = 'position / prepare ' + key; }, c.key);
       assert.ok(performance.now() - started < RUN_LIMIT, 'Stopped before the matrix wall-time budget');
       if (block !== c.zoom + c.scopes) {
         viewport = await position(page, c.zoom, c.scopes);
@@ -340,12 +352,24 @@ async function main() {
       const locator = await prepare(page, c);
       const beforeValue = ['range','select'].includes(c.type) ? await locator.inputValue() : null;
       await page.evaluate(c => __realtimeMatrix.start(c), c);
+      if (passProbePath) await page.evaluate(() => __gpuPassProbe.start());
       let failure = null;
       try {
         await gesture(page, locator, c);
         await page.waitForFunction(() => __realtimeMatrix.done(), null, { timeout: CELL_LIMIT });
       } catch (error) { failure = error.message.split('\n')[0]; }
       const raw = await page.evaluate(() => __realtimeMatrix.finish());
+      if (passProbePath) {
+        await ready(page, 35_000);
+        const probe = await page.evaluate(async () => {
+          await __gpuPassProbe.stop();
+          return { rows: __gpuPassProbe.rows.splice(0), errors: __gpuPassProbe.errors.splice(0) };
+        });
+        assert.deepEqual(probe.errors, []);
+        assert.ok(probe.rows.length, 'No GPU timestamps captured');
+        passProbeCells.push({ key: c.key, start: raw.start, release: raw.release, ...probe,
+          scopeRequests: raw.spans.filter(span => span.kind === 'GPU scope request/readback') });
+      }
       const afterValue = beforeValue === null ? null : await locator.inputValue();
       const cell = { ...summarize(raw), viewport, failure, controlValues: beforeValue === null ? null : [beforeValue, afterValue] };
       if (beforeValue !== null) assert.notEqual(afterValue, beforeValue, `Control did not change: ${c.key}`);
@@ -354,6 +378,7 @@ async function main() {
       console.log(JSON.stringify({ key: c.key, fps: cell.fps, worst: cell.worstMs, settle: cell.settleMs,
         draws: cell.liveDraws, inputs: cell.inputs, edge: raw.last.edge, exact: raw.last.exact, pending: raw.last.pending, failure }));
       save();
+      await page.evaluate(key => { __realtimeMatrix.phase = 'restore ' + key; }, c.key);
       // A paired Large → Small row is the restoration gesture. Filtered
       // runs missing one half still prepare the same starting size.
       if (c.id !== 'clean-size' || selected[index + 1]?.id !== 'clean-size-small') await restore(page, c, recipe);
@@ -362,6 +387,11 @@ async function main() {
     report.memoryObserver = await page.evaluate(() => __realtimeMatrix.memoryObserver);
     save();
     assert.deepEqual(report.errors, [], 'Grade renderer errors');
+    if (report.complete) {
+      const { samples, peakBytes, peakAllocatorBytes } = report.memoryObserver;
+      assert.ok(samples > 0 && peakBytes <= 4e9, `Whole session app footprint: ${peakBytes} bytes`);
+      assert.ok(peakAllocatorBytes <= 2 ** 31, `Whole session allocator high-water: ${peakAllocatorBytes} bytes`);
+    }
     if (report.complete && !comparison) fs.writeFileSync(baselinePath, JSON.stringify(report), { flag: 'wx' });
   } finally { await browser.close(); }
 }

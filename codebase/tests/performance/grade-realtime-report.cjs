@@ -169,7 +169,7 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent)}
 <p>${esc(report.photo)} · HDR · Clean Grain + HSL + Detail + Local + Portra 400 Natural · ${esc(report.machine.window?.join(' × '))} points at ${esc(report.machine.dpr)}×
 <br>${esc(report.date)} · ${esc(report.revision.slice(0,8))}${before ? ' compared with '+esc(before.revision.slice(0,8)) : ''}</p></header>
 <div class="stats"><div><small>Cells measured</small><strong>${cells.length} / ${report.expected}</strong></div>
-<div><small>Session app footprint peak</small><strong>${ram || '—'} GB</strong><small>${timedRam || '—'} GB in timed cells</small></div><div><small>Allocator high-water</small><strong>${gpu || '—'} MiB</strong></div>
+<div><small>Session app footprint peak</small><strong>${ram || '—'} GB</strong><small>${timedRam || '—'} GB in timed cells</small></div><div><small>Allocator high-water</small><strong>${report.memoryObserver?.peakAllocatorBytes ? Math.round(report.memoryObserver.peakAllocatorBytes / 2 ** 20) : gpu || '—'} MiB</strong></div>
 <div><small>Exact verified</small><strong>${cells.filter(c=>c.settleMs!=null).length} / ${cells.length}</strong></div></div>
 ${peakExceeded ? `<p class="budget">The sampled app footprint exceeded the ${budget.toFixed(1)} GB ceiling${timedRam <= budget ? ' outside the timed cells' : ''}. The limit was unchanged.</p>` : ''}
 <h2>Collapsed Scopes</h2><p>Each cell shows median live cadence, worst live gap (including first and last feedback), and release to exact.

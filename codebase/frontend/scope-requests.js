@@ -81,6 +81,10 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
   // Live scopes use the optimistic edit or the presented pixels. Neither
   // waits for the save, and neither falls back to a parallel CPU grade.
   const live = tier === "interactive" && generation !== null;
+  // Keep the last histogram during a Grade drag. The existing release
+  // scheduler refreshes the exact settled scope from the current picture.
+  if (live && state.scopeMode === "histogram" && state.activeWorkflow === "grade"
+      && state.previewScheduler?.interacting) return Promise.resolve(false);
   const useGpu = gpuScopeEligible(lane, live && Boolean(state.previewScheduler?.interacting));
   if (live && (!useGpu || !liveScopeVisible())) return Promise.resolve(false);
   const liveProxy = live && state.acceptedPresentation?.execution === "tiled";

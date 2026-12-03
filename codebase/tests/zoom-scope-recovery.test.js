@@ -36,7 +36,7 @@ function fixture() {
     AbortSignal,
     structuredClone,
     els: { scopeFreshness: freshness, previewCanvas: { style: {} }, previewImage: { style: { display: "none" } } },
-    scopeUi: { freshnessLabel: () => "Settled" },
+    scopeUi: { freshnessLabel: () => "Settled", requestResolution: () => ({ bins: 256, columns: 256 }) },
     stopPreviewWatchdog() {},
     PREVIEW_WATCHDOG_MAX_REARMS: 20,
     PREVIEW_WATCHDOG_INTERVAL_MS: 1000,
@@ -83,7 +83,7 @@ function fixture() {
     "CONTINUOUS_ZOOM_SETTLE_MS", "scheduleZoomRefinement", "refineZoomView", "holdingNativeDenoisePictureForFit", "scheduleZoomScopeRefresh",
     "clearZoomScopeRefresh", "refreshScopes", "refreshScopesAfterPresentation", "suspendGradeInstruments",
     "LIVE_SCOPE_MAX_AGE_MS", "scopeFrameTimes", "LIVE_TILED_SCOPE_EDGE", "liveTiledScopePacing",
-    "liveScopeVisible", "liveTiledScopeSlot", "recordLiveTiledScopeCost",
+    "liveScopeVisible", "liveTiledScopeSlot", "recordLiveTiledScopeCost", "vectorscopeRequestResolution",
     "cancelCpuScopeRequests", "cancelGpuScopeRequests", "rescheduleGpuScopeAfterPan",
     "scopePresentationIdentity", "scopePresentationMatches", "wholeScopePresentation", "scopeWaitingForWholePicture",
     "auxiliaryGpuCancelled", "auxiliaryGpuRefusalCancelled", "showUnavailableMicroScope", "microGrainPreviewKey",
@@ -955,11 +955,28 @@ test("failed auxiliary scope fallback is rescheduled once and then stops", async
   assert.equal(state.zoomScopeTimer, undefined);
 });
 
+test("the Grade Histogram waits for release and then requests the exact peak", async () => {
+  const f = fixture();
+  const { c, state, scopes } = f;
+  useRealGpuScopes(f);
+  let peakCalls = 0;
+  c.measureExactScopePeak = async () => { peakCalls++; return 1000; };
+  state.previewScheduler.interacting = true;
+  assert.equal(await c.refreshScopes(960, { tier: "interactive", generation: 1 }), false);
+  assert.deepEqual(scopes, []);
+  assert.equal(peakCalls, 0);
+  state.previewScheduler.interacting = false;
+  assert.equal(await c.refreshScopes(960, { tier: "settled" }), true);
+  assert.deepEqual(scopes, [{ mode: "histogram", source: "gpu" }]);
+  assert.equal(peakCalls, 1);
+});
+
 for (const change of ["next edit", "expired", "release", "new geometry"]) {
   test(`a live scope snapshot handles ${change} before readback`, async () => {
     const fixtureState = fixture();
     const { c, state, viewer, scopes, tick } = fixtureState;
     useRealGpuScopes(fixtureState);
+    state.scopeMode = "vectorscope";
     state.previewScheduler.interacting = true;
     const sampled = state.acceptedPresentation;
     c.refreshScopesAfterPresentation("sdr");
@@ -1007,6 +1024,7 @@ function tiledDragFixture() {
   const { c, state, scopes } = f;
   state.session.source = { width: 7968, height: 5312 };
   state.acceptedPresentation.execution = "tiled";
+  state.scopeMode = "vectorscope";
   state.previewScheduler.interacting = true;
   state.previewScheduler.interactionScope = new AbortController();
   state.zoomMode = "custom";
