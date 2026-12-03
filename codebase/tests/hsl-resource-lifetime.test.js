@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { HslSelectionGpu } = require("../frontend/hsl-selection-gpu.js");
 global.GPUBufferUsage = { STORAGE: 1 };
+global.GPUTextureUsage = { TEXTURE_BINDING: 1, STORAGE_BINDING: 2, COPY_SRC: 4, COPY_DST: 8, RENDER_ATTACHMENT: 16 };
 
 test("HSL parameter buffers survive encoding and are destroyed with retired submission resources", () => {
   const created = [];
@@ -22,7 +23,6 @@ test("HSL parameter buffers survive encoding and are destroyed with retired subm
 
 
 test("a partially allocated HSL working set is released when allocation throws", () => {
-  global.GPUTextureUsage = { TEXTURE_BINDING: 1, STORAGE_BINDING: 2, COPY_SRC: 4, COPY_DST: 8, RENDER_ATTACHMENT: 16 };
   const created = [];
   const failure = new Error("texture allocation failed");
   const engine = new HslSelectionGpu({ createTexture() {
@@ -42,6 +42,7 @@ function rendererHarness() {
   const vm = require("node:vm");
   const { frontendSource } = require("./frontend-source.js");
   const context = vm.createContext({ window: {}, HDRHslSelectionGpu: HslSelectionGpu, GPUTextureUsage, performance,
+    GPUBufferUsage: { STORAGE: 1, COPY_SRC: 2, COPY_DST: 4, MAP_READ: 8 }, GPUMapMode: { READ: 1 },
     HDRTone: require("../frontend/tone-engine.js") });
   for (const file of ["gpu-allocator.js", "mask-request-coordinator.js", "graph-scale.js", "mask-loader.js", "webgpu-shaders.js", "webgpu-preview.js"]) {
     vm.runInContext(frontendSource(file), context);
@@ -195,6 +196,53 @@ test("compact HSL refuses a map when its output fits but its leased scratch does
   assert.equal(entry.texture, undefined);
   assert.equal(renderer.gpuAllocator.usedBytes(), budget - 8 * 1024 ** 2);
   assert.equal(await renderer.encodeCompactHslMap({}, { width: 1025, height: 2 }, [], entry, () => true), false);
+});
+
+test("wide HSL Show Selection admits tile parameters with its atlas and charges them through the GPU fence", async () => {
+  const { renderer, settle } = rendererHarness();
+  const width = 1024, height = 1024, tileSize = 256;
+  const captures = (width / tileSize) * (height / tileSize);
+  const atlasBytes = width * height * 8, paramBytes = captures * 48;
+  const budget = 2 * 1024 ** 3;
+  renderer.setMemoryBudget(2);
+  const allocator = renderer.gpuAllocator;
+  const buffers = [];
+  renderer.device.createBuffer = ({ size }) => {
+    const data = new ArrayBuffer(size);
+    const buffer = { size, async mapAsync() {}, getMappedRange: () => data, unmap() {},
+      destroy() { this.destroyed = true; } };
+    buffers.push(buffer);
+    return buffer;
+  };
+  let published = 0;
+  const request = { publish(_atlas, alpha) { published = alpha.length; } };
+  const resident = allocator.register({ kind: "resident-picture", bytes: budget - atlasBytes, pinned: true });
+  assert.equal(renderer.startHslOverlay(request, width, height, captures), null);
+  assert.equal(buffers.length, 0, "the atlas alone fitting is not enough to start capture");
+
+  allocator.resize(resident, budget - atlasBytes - paramBytes);
+  const atlas = renderer.startHslOverlay(request, width, height, captures);
+  renderer.device.createBindGroup = () => ({});
+  atlas.mapEngine.pipelines = { captureOverlay: { getBindGroupLayout: () => ({}) } };
+  const encoder = { beginComputePass: () => ({ setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} }),
+    copyBufferToBuffer() {} };
+  for (let y = 0; y < height; y += tileSize) {
+    for (let x = 0; x < width; x += tileSize) {
+      atlas.written += atlas.mapEngine.captureOverlay(encoder, atlas, { x, y, width: tileSize, height: tileSize },
+        { x: 0, y: 0 }, 0, 1, {}, { width, height });
+    }
+  }
+  const allocated = buffers.reduce((bytes, buffer) => bytes + buffer.size, resident.bytes);
+  assert.equal(allocated, budget);
+  assert.equal(allocator.usedBytes(), allocated);
+  renderer.encodeHslOverlayCopy(encoder, atlas);
+  renderer.publishHslOverlay(atlas, () => true);
+  await atlas.done;
+  assert.equal(published, width * height);
+  assert.equal(allocator.usedBytes(), budget, "the GPU fence still owns the atlas and parameter charge");
+  await settle();
+  assert.equal(allocator.usedBytes(), resident.bytes);
+  assert.ok(buffers.every(buffer => buffer.destroyed));
 });
 
 test("compact HSL scratch stays pinned until an asynchronous delivery permit resolves", async () => {

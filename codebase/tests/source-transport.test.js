@@ -200,6 +200,64 @@ test("an old pan store cannot publish over a new photo's source during the copy 
   assert.ok(old.buffers.every(buffer => buffer.destroyed));
 });
 
+test("cold HSL delivery uploads only with a fresh permit and the current render generation", async () => {
+  for (const outcome of ["revoked", "superseded", "permitted"]) {
+    const events = [];
+    const uploadCheck = Promise.withResolvers(), permit = Promise.withResolvers();
+    const native = { width: 6000, height: 48 };
+    const { device, writes, textures } = createDevice();
+    const Preview = loadPreview(async url => {
+      assert.match(url, /hsl_frame_source=true/);
+      const headers = new Headers({ "X-Image-Width": "1024", "X-Image-Height": "8", "X-Bytes-Per-Row": "8192",
+        "X-Source-Epoch": "4", "X-Pixel-Format": "rgba16float" });
+      return { ok: true, headers, async arrayBuffer() { events.push("body"); return new ArrayBuffer(8192 * 8); } };
+    }, { setup: context => {
+      context.HDRTone = require("../frontend/tone-engine.js");
+      context.HDRHslSelectionGpu = require("../frontend/hsl-selection-gpu.js").HslSelectionGpu;
+    } });
+    const preview = new Preview(null);
+    preview.device = device;
+    preview.hslSelectionTemplate = {};
+    preview.hslSelectionChannels = () => [{ edge_feather: 48 }];
+    preview.pipelineFor = () => ({});
+    preview.encodeCompactHslMap = async (_pipe, source, _params, entry) => {
+      events.push("map");
+      assert.equal(source.texture.__entry.width, 1024);
+      entry.texture = { destroy() {} };
+      return true;
+    };
+    const flight = preview.prepareHslFrameMap({
+      proxy: { ...native, longEdge: native.width, sessionId: "photo", sourceEpoch: 4, workingSpace: "acescg" },
+      lane: "hdr", adjustments: { hdr: {}, sdr: {} }, params: [], editRevision: 4, referenceWhiteNits: 203,
+      sourceSize: native, current: () => true,
+      options: { async beforeDeliverySubmit() {
+        events.push("permit");
+        if (events.includes("body")) {
+          uploadCheck.resolve("waiting on upload permit");
+          await permit.promise;
+        }
+      } },
+    });
+    assert.equal(await Promise.race([uploadCheck.promise, flight.then(() => "finished")]), "waiting on upload permit");
+    assert.deepEqual(events, ["permit", "body", "permit"]);
+    assert.equal(writes.length, 0);
+    assert.equal(textures.length, 0);
+    if (outcome === "revoked") {
+      const refused = assert.rejects(flight, /Delivery yielded to Grade/);
+      permit.reject(Error("Delivery yielded to Grade"));
+      await refused;
+    } else {
+      if (outcome === "superseded") preview.resourceGeneration++;
+      permit.resolve();
+      const map = await flight;
+      if (outcome === "permitted") assert.ok(map?.texture);
+      else assert.equal(map, null);
+    }
+    assert.equal(writes.length, outcome === "permitted" ? 1 : 0);
+    assert.equal(preview.proxies.size, writes.length);
+  }
+});
+
 test("whole-source 507 backs off without blocking a first region or caching a 409", async () => {
   let status = 507;
   let time = 1;
@@ -1208,7 +1266,7 @@ test("the first viewport after a geometry edit uses the mapped frame and request
   preview.device = createDevice().device;
   preview.lastPresentedFrame = { sessionId: "session", lane: "hdr", ...sourceSize, workingSpace: "acescg" };
   preview.configureSurface = () => ({ format: "rgba16float" });
-  preview.roiSourceHalo = () => 3;
+  preview.roiSourcePlan = () => ({ halo: 3 });
   const options = await resolveViewport(7968, null, { remeasure: true, isCurrent: () => true });
   assert.equal(mapCalls, 1);
   assert.deepEqual({ ...options.frameSize }, frameSize);
@@ -1237,7 +1295,7 @@ test("a fully visible crop fetches native tiles on the first frame in a differen
   preview.device = createDevice().device;
   preview.lastPresentedFrame = { sessionId: "session", lane: "hdr", ...sourceSize, workingSpace: "acescg" };
   preview.configureSurface = () => ({ format: "rgba16float" });
-  preview.roiSourceHalo = () => 3;
+  preview.roiSourcePlan = () => ({ halo: 3 });
   const options = { frameSize, viewport: { x: 0, y: 0, ...frameSize }, nativeGeometryViewport: true, identity: "generated-sdr" };
   const region = preview.roiRegionFor({}, {}, "session", "sdr", { shared: { geometry } }, sourceSize, 203, options, [], 7968);
   assert.deepEqual({ ...region }, options.viewport);
@@ -1252,7 +1310,7 @@ test("native geometry keeps the viewport when local luminance needs a different 
     { setup: context => vm.runInContext(frontendSource("viewport-request.js"), context) });
   const preview = new Preview(null);
   preview.configureSurface = () => ({ format: "rgba16float" });
-  preview.roiSourceHalo = () => 3;
+  preview.roiSourcePlan = () => ({ halo: 3 });
   preview.sourceSpaceMask = () => null;
   const geometry = { straighten_angle: 1.3 };
   const sourceSize = { width: 7968, height: 5320 };
@@ -1278,7 +1336,7 @@ function hueViewportPreview(fetchImpl) {
   const preview = new Preview(null);
   preview.configureSurface = () => ({ format: "rgba16float" });
   preview.executionOverrideFor = () => "tiled";
-  preview.roiSourceHalo = () => 0;
+  preview.roiSourcePlan = () => ({ halo: 0 });
   preview.retainedTiledFrame = () => true;
   return preview;
 }
@@ -1820,6 +1878,27 @@ test("Micro Grain's Bayer work limit follows the padded region and device storag
   assert.equal(regionLimit(device, { width: 8193, height: 128 }).reason, "source_too_large");
 });
 
+
+test("a stationary Grade edit fetches only visible tiles and their halo, not the pan padding", () => {
+  const Preview = loadPreview(() => assert.fail("Planning must not request a source"), { setup: context => {
+    context.HDRTone = require("../frontend/tone-engine.js");
+    vm.runInContext(frontendSource("viewport-request.js"), context);
+  } });
+  const preview = new Preview(null);
+  preview.configureSurface = () => ({ format: "rgba16float", hdr: true });
+  preview.composedTileHalo = () => ({ halo: 64, detailHalo: 0, spatialHalo: 0 });
+  const frame = { width: 6000, height: 4000 };
+  const view = { gradePreview: true, boundedPresentation: true, nativeGeometryViewport: true, frameSize: frame,
+    viewport: { x: 2060, y: 1548, width: 1000, height: 1000 }, visibleOnly: true };
+  const fetchFor = opts => ({ ...preview.roiRegionFor({}, {}, "photo", "hdr", { hdr: {} }, frame, 203,
+    { ...view, ...opts }, [], frame.width) });
+  const guarded = { x: 1984, y: 1472, width: 1152, height: 1152 };
+  const padded = { x: 1472, y: 960, width: 2176, height: 2176 };
+  assert.deepEqual(fetchFor({ tier: "interactive" }), guarded);
+  assert.deepEqual(fetchFor({ tier: "settled" }), guarded);
+  assert.deepEqual(fetchFor({ tier: "settled", visibleOnly: false, panPass: true }), padded);
+  assert.deepEqual(fetchFor({ tier: "settled", requireTilePeak: true }), padded);
+});
 
 test("native Denoise fetch snaps the actual consumer before adding one source margin", () => {
   const Preview = loadPreview(() => assert.fail("No fetch needed"), {

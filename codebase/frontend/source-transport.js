@@ -819,6 +819,7 @@
     isCurrent,
     startedAt,
     hslFrameSource,
+    beforeSubmit,
   }) {
     const device = renderer.device;
     const response = await fetch(
@@ -840,7 +841,12 @@
     if (acceptedGeometry !== geometrySignature) {
       throw supersededError("Stale WebGPU geometry proxy rejected");
     }
-    if (!transferIsCurrent(renderer, device, signal, isCurrent)()) throw supersededError("Source proxy was superseded");
+    const current = transferIsCurrent(renderer, device, signal, isCurrent);
+    if (!current()) throw supersededError("Source proxy was superseded");
+    if (beforeSubmit) {
+      await beforeSubmit();
+      if (!current()) throw supersededError("Source proxy was superseded");
+    }
     const texture = device.createTexture({
       size: { width, height },
       format: pixelFormat,
@@ -908,6 +914,7 @@
     options = {},
   }) {
     const region = options.region || null;
+    const beforeSubmit = options.hslFrameSource ? options.beforeSubmit : null;
     const regionKey = region
       ? `:region:${region.x},${region.y},${region.width},${region.height}`
       : "";
@@ -939,7 +946,9 @@
         return renderer.proxies.get(resident.identity);
       }
     }
-    const requestKey = options.backgroundUnderlayer || options.scopeRequest ? Symbol(key)
+    // A delivery upload must not join a flight that lacks its permit or can
+    // outlive its job. A fully resident texture can still be reused above.
+    const requestKey = options.backgroundUnderlayer || options.scopeRequest || beforeSubmit ? Symbol(key)
       : `${key}:${editRevision}:${Boolean(options.regionOnly)}:${Boolean(options.requireRegion)}`;
     if (renderer.proxyInflight.has(requestKey)) return renderer.proxyInflight.get(requestKey);
     const signal = options.signal || renderer.sourceAbortSignal();
@@ -992,6 +1001,7 @@
           isCurrent,
           startedAt,
           hslFrameSource: options.hslFrameSource,
+          beforeSubmit,
         });
       });
     })();

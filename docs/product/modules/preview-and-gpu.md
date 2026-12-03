@@ -6,6 +6,11 @@ The scheduler still waits for Direct draws that have only submitted work.
 The 60 fps scheduler cap, one in-flight drag frame, tile coverage and
 complete-picture presentation checks are unchanged.
 
+Stationary edits fetch the visible tile cores and their sampling margins
+without fetching the padded pan box. The composition guard and previously
+accepted picture stay in place. New views, pans and settled work that
+needs the larger area still fetch the padding.
+
 The proposed half-resolution middle tier was faster, but the HDR crop at
 74% did not meet the existing perceptual agreement limits. The view keeps
 the previous processing levels. Clean Grain's first wide native repack
@@ -22,8 +27,11 @@ available. The magnified Clarity prepass also samples this map. Clean Grain
 uses one zoom-independent native reduction for the guide, keyed to its saved
 calibration and current pixel controls. Tone and Feather changes reuse that
 guide input without repeating the native reconstruction.
-Map capture can be the first GPU work in a renderer and waits for delivery
-permission before submitting. Native HSL's full reach still applies to narrow
+Map capture can be the first GPU work in a renderer. Delivery checks its
+permission again after a cold guide source downloads and before GPU upload
+or map submission. Show Selection charges the capture parameters and its
+readback buffers against the same GPU budget through retirement.
+Native HSL's full reach still applies to narrow
 or mixed selections. Regional sampling clamps at the picture boundary, not the
 current tile. See [Grade](grade.md#december-4-2026--wide-hsl-feather).
 

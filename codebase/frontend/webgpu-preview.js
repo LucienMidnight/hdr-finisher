@@ -161,6 +161,8 @@
   const HSL_MAP_EDGE = 1024;
   const HSL_MAP_MIN_FEATHER = 32;
   const HSL_FRAME_MAP_MODE = 3;
+  // The twelve float slots written by HslSelectionGpu.captureOverlay.
+  const HSL_OVERLAY_CAPTURE_BYTES = 12 * Float32Array.BYTES_PER_ELEMENT;
   const BLOOM_LEVELS = 6;
   const bloomActive = (params) => params[GPU_PARAMS.BLOOM_AMOUNT] > 0
     && !(params[GPU_PARAMS.FILM_LOOK_ENABLED] > 0.5 && params[GPU_PARAMS.FILM_LOOK_STRENGTH] > 0
@@ -1511,7 +1513,7 @@
         denoiseReconstructionScratchBytes,
       };
       const cachedBytes = Object.values(cachedCategories).reduce((sum, value) => sum + value, 0);
-      const hslOverlayReadbackBytes = (this.hslOverlayReadback?.size || 0) * 2;
+      const hslOverlayReadbackBytes = this.hslOverlayReadback?.byteSize || 0;
       const preparedGrainUploadBytes = this.preparedGrainUploadBytes || 0;
       const transientBytes = this.pendingGpuRetireBytes + hslOverlayReadbackBytes + preparedGrainUploadBytes;
       const largestPresentationBytes = intermediateEntries.reduce(
@@ -2446,7 +2448,7 @@
       if (this.hslMaskEngine) this.detachHslSelection(this.hslMaskEngine);
     }
 
-    startHslOverlay(request, width, height) {
+    startHslOverlay(request, width, height, mapCaptures = 0) {
       if (!request || this.hslOverlayReadback) return null;
       const r = request.region || { x: 0, y: 0, width: 1, height: 1 };
       const x = Math.max(0, Math.floor(r.x * width) - 1);
@@ -2461,7 +2463,11 @@
       while (Math.ceil(w / step) * Math.ceil(h / step) > maxPixels) step += 1;
       const columns = Math.ceil(w / step), rows = Math.ceil(h / step), size = 4 * columns * rows;
       const allocator = this.gpuAllocator;
-      if (!size || (allocator && allocator.usedBytes() + size * 2 > allocator.budgetBytes)) return null;
+      // The compact map's capture-only engine has no scratch lease. Reserve
+      // its parameters with the atlas before any tile can encode a capture.
+      const byteSize = size * 2 + mapCaptures * HSL_OVERLAY_CAPTURE_BYTES;
+      if (!size || (allocator && allocator.usedBytes() + byteSize > allocator.budgetBytes)) return null;
+      const mapEngine = mapCaptures ? this.hslSelectionTemplate.fork() : null;
       let buffer, read;
       try {
         buffer = this.device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
@@ -2470,14 +2476,15 @@
         buffer?.destroy();
         return null;
       }
-      const entry = allocator?.register({ kind: "hsl-overlay-readback", bytes: size * 2, pinned: true });
+      const entry = allocator?.register({ kind: "hsl-overlay-readback", bytes: byteSize, pinned: true });
       const atlas = { rect: { x, y, width: w, height: h }, step, width: columns, height: rows,
-        size, buffer, read, request, written: 0, region: { x: x / width, y: y / height, width: w / width, height: h / height } };
+        size, byteSize, buffer, read, mapEngine, request, written: 0,
+        region: { x: x / width, y: y / height, width: w / width, height: h / height } };
       atlas.release = (possiblySubmitted = false) => {
         allocator?.unregister(entry);
         if (this.hslOverlayReadback === atlas) this.hslOverlayReadback = null;
         const destroy = () => { buffer.destroy(); read.destroy(); atlas.mapEngine?.destroy(); };
-        if (possiblySubmitted) this.retireGpuResource(size * 2, destroy, true);
+        if (possiblySubmitted) this.retireGpuResource(byteSize, destroy, true);
         else destroy();
       };
       this.hslOverlayReadback = atlas;
@@ -2495,7 +2502,7 @@
       atlas.submitted = true;
       atlas.done = atlas.read.mapAsync(GPUMapMode.READ).then(() => {
         if (current()) atlas.request.publish(atlas, new Uint32Array(atlas.read.getMappedRange()));
-      }).catch(() => null).finally(atlas.release);
+      }).catch(() => null).finally(() => atlas.release(true));
     }
 
     /** Global HSL channels as the selection reads them, from the packed slots. */
@@ -3060,7 +3067,8 @@
      * frame. The frame dimensions are confirmed after the fetch; a mismatch
      * falls back to the whole-frame route.
      */
-    roiRegionFor(canvas, context, sessionId, lane, adjustments, sourceSize, referenceWhiteNits, sourceOptions, activeLocals, longEdge) {
+    roiRegionFor(canvas, context, sessionId, lane, adjustments, sourceSize, referenceWhiteNits, sourceOptions, activeLocals, longEdge,
+      maskOverlay = null) {
       const viewport = sourceOptions?.viewport || null;
       if (!viewport) return null;
       // Only the tiled route draws a region; anything else needs the frame.
@@ -3117,16 +3125,15 @@
         !this.sourceSpaceMask(sessionId, local.mask, longEdge, geometrySignature));
       const selector = this.denoiseSourceSelector;
       const nativeCores = this.nativeDenoiseCoreMode(sourceOptions, previousFrame, selector, longEdge);
-      const halo = this.roiSourceHalo(
+      const { halo, visibleSource } = this.roiSourcePlan(
         lane, adjustments, previousFrame, sourceSize, surface, referenceWhiteNits, sourceOptions, activeLocals,
-        pictureLumaLocals, nativeCores,
+        pictureLumaLocals, nativeCores, maskOverlay,
       );
       const request = this.tileViewportRequest(
         sessionId, lane, previousFrame, sourceSize, sourceOptions, geometrySignature, tileSize, halo,
       );
       // A stationary edit draws the guarded visible area, not the larger
       // pan box. Its source upload only needs to cover that same exact area.
-      const visibleSource = request.visibleOnly && sourceOptions?.gradePreview && sourceOptions?.boundedPresentation;
       let region = Contract.sourceFetchRegion(
         visibleSource ? request.workRoi : request.visible,
         previousFrame.width,
@@ -3263,9 +3270,13 @@
      * will use, so the parameter set and the composed halo are the same ones
      * `encodeTiledGeneration` derives after the proxy arrives.
      */
-    roiSourceHalo(lane, adjustments, frame, sourceSize, surface, referenceWhiteNits, sourceOptions, activeLocals,
-      lumaLocals = activeLocals, omitDenoiseMargin = false) {
-      if (!frame?.workingSpace) return 0;
+    roiSourceHalo(...args) {
+      return this.roiSourcePlan(...args).halo;
+    }
+
+    roiSourcePlan(lane, adjustments, frame, sourceSize, surface, referenceWhiteNits, sourceOptions, activeLocals,
+      lumaLocals = activeLocals, omitDenoiseMargin = false, maskOverlay = null) {
+      if (!frame?.workingSpace) return { halo: 0, visibleSource: false };
       const params = buildParams(
         lane, adjustments, frame.workingSpace, surface.hdr, referenceWhiteNits,
         this.sourcePixelScaleFor(frame, sourceSize),
@@ -3286,7 +3297,8 @@
       );
       const alignment = denoiseActive ? denoiseTileAlignment(selector.cache.settings.levels) : 1;
       if (halo % alignment) halo = Math.ceil(halo / alignment) * alignment;
-      if (usesBoundedGradeTilePath(params, sourceOptions, adaptive && selector.cache.grain?.micro)
+      const micro = adaptive && selector.cache.grain?.micro;
+      if (usesBoundedGradeTilePath(params, sourceOptions, micro)
           && contract.hslSelectionReach(haloParams) > 0) {
         halo = contract.bucketTileHalo(halo, alignment);
       }
@@ -3323,7 +3335,17 @@
           if (plan) halo = Math.max(halo, lumaFeatherReach(plan));
         }
       }
-      return halo;
+      let visibleSource = Boolean(sourceOptions?.visibleOnly && sourceOptions.gradePreview && sourceOptions.boundedPresentation);
+      if (visibleSource && sourceOptions.tier !== "interactive") {
+        // Match settled tile work: peak and selection consumers can still
+        // require the padded ROI even during an otherwise stationary edit.
+        const overlayIndex = maskOverlay?.localId ? activeLocals.findIndex(local => local.id === maskOverlay.localId) : -1;
+        const hslOverlay = this.hslOverlayRequest && this.hslSelectionTemplate
+          && (sourceOptions.hslPreparedMap || this.hslSelectionChannels(params).length)
+          && this.hslOverlayRequest(lane, adjustments, frame.longEdge);
+        visibleSource = usesBoundedGradeTilePath(params, { ...sourceOptions, overlayIndex, hslOverlay }, micro);
+      }
+      return { halo, visibleSource };
     }
 
     /**
@@ -6479,7 +6501,8 @@
         });
       }
       this.device.queue.writeBuffer(tileParams, 0, slots);
-      if (hslOverlay) hslOverlayAtlas = this.startHslOverlay(hslOverlay, proxy.width, proxy.height);
+      if (hslOverlay) hslOverlayAtlas = this.startHslOverlay(hslOverlay, proxy.width, proxy.height,
+        hslFrameMap ? (filmSpatialInput ? upstreamTiles : filmTiles).length : 0);
       const flushTiles = () => {
         if (batchTiles === 0) return;
         if (options.gradePreview && !measureOnly && !isCurrent()) {
@@ -6951,7 +6974,7 @@
         }));
         if (tileSelection && !hslView && !hslFrameMap) hslSelectionPixels += width * height;
         if (hslOverlayAtlas && tileSelection) {
-          const overlayEngine = hslFrameMap ? (hslOverlayAtlas.mapEngine ||= this.hslSelectionTemplate.fork()) : hslTileEngine;
+          const overlayEngine = hslOverlayAtlas.mapEngine || hslTileEngine;
           hslOverlayAtlas.written += overlayEngine.captureOverlay(encoder, hslOverlayAtlas, tile.rect,
             hslFrameMap ? { x: 0, y: 0 } : hslView?.rect || tile.haloRect,
             (hslView && hslViewLanes?.[hslOverlay.index]) ?? hslOverlay.index,
@@ -7884,7 +7907,7 @@
         }
       }
       const region = denoiseAtScale || backgroundUnderlayer || reduceCleanZoom ? null : this.roiRegionFor(
-        canvas, context, sessionId, lane, adjustments, sourceSize, referenceWhiteNits, sourceOptions, activeLocals, longEdge,
+        canvas, context, sessionId, lane, adjustments, sourceSize, referenceWhiteNits, sourceOptions, activeLocals, longEdge, maskOverlay,
       );
       // Native background measurement used to warm these preview bitmaps.
       // A requested zoom can overlap the same bounded fallback with its source
@@ -8605,9 +8628,9 @@
       });
       const overlaySelection = hslFrameMap || hslSelection;
       if (hslOverlay && overlaySelection) {
-        hslOverlayAtlas = this.startHslOverlay(hslOverlay, proxy.width, proxy.height);
+        hslOverlayAtlas = this.startHslOverlay(hslOverlay, proxy.width, proxy.height, hslFrameMap ? 1 : 0);
         if (hslOverlayAtlas) {
-          const overlayEngine = hslFrameMap ? (hslOverlayAtlas.mapEngine ||= this.hslSelectionTemplate.fork()) : hslEngine;
+          const overlayEngine = hslOverlayAtlas.mapEngine || hslEngine;
           hslOverlayAtlas.written = overlayEngine.captureOverlay(encoder, hslOverlayAtlas,
             { x: 0, y: 0, width: proxy.width, height: proxy.height }, { x: 0, y: 0 },
             hslOverlay.index, hslOverlay.opacity, overlaySelection.view, hslFrameMap ? proxy : null);
@@ -13277,7 +13300,8 @@
           // Use the bounded resize even without a geometry transform. A cold
           // ordinary proxy can hold three native-size float channel copies.
           const source = reusable || await this.loadProxy(proxy.sessionId, sourceLane, HSL_MAP_EDGE, geometry,
-            editRevision, identity, { hslFrameSource: true, signal: options?.signal, isCurrent: valid });
+            editRevision, identity, { hslFrameSource: true, signal: options?.signal, isCurrent: valid,
+              beforeSubmit: options?.beforeDeliverySubmit });
           if (!valid() || !source || source.sourceEpoch !== proxy.sourceEpoch
               || Math.max(source.width, source.height) !== HSL_MAP_EDGE) return null;
           pin = this.gpuAllocator?.pin(source.allocatorEntry);
