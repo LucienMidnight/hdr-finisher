@@ -11,15 +11,15 @@ The selection depends on changed areas since the last tag. Core is the smallest 
 | Selection | Drivers | Windows minutes + retry | Windows unknown | Mac minutes + retry | Mac unknown |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Core | 34 | 0.00 + 0.00 | 34 | 21.19 + 0.00 | 2 |
-| All areas | 127 | 17.30 + 0.00 | 125 | 68.20 + 2.87 | 4 |
+| All areas | 129 | 17.30 + 0.00 | 127 | 68.20 + 2.87 | 6 |
 | export-proof | 55 | 13.74 + 0.00 | 54 | 36.52 + 0.00 | 3 |
 | film | 46 | 3.56 + 0.00 | 45 | 30.81 + 2.80 | 3 |
 | bloom | 38 | 0.00 + 0.00 | 38 | 22.52 + 0.00 | 4 |
-| library | 68 | 0.00 + 0.00 | 68 | 36.66 + 0.07 | 2 |
-| masks | 52 | 13.74 + 0.00 | 51 | 32.17 + 0.00 | 2 |
-| detail | 43 | 0.00 + 0.00 | 43 | 28.77 + 2.20 | 3 |
+| library | 69 | 0.00 + 0.00 | 69 | 36.66 + 0.07 | 3 |
+| masks | 53 | 13.74 + 0.00 | 52 | 32.17 + 0.00 | 3 |
+| detail | 45 | 0.00 + 0.00 | 45 | 28.77 + 2.20 | 5 |
 | geometry | 37 | 0.00 + 0.00 | 37 | 21.71 + 0.00 | 2 |
-| preview | 64 | 13.74 + 0.00 | 63 | 43.19 + 2.87 | 2 |
+| preview | 65 | 13.74 + 0.00 | 64 | 43.19 + 2.87 | 3 |
 | ui | 69 | 0.00 + 0.00 | 69 | 30.00 + 0.00 | 3 |
 
 ## Everyday tests
@@ -36,6 +36,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/backend-log.test.js | slow diagnostic disk has bounded buffers and reports omitted records | 1 | 0.011 | unknown |  |
 | tests/backend-startup.test.js | startup extends the idle deadline for genuine progress | 7 | 10.7715 | unknown |  |
 | tests/batch-grid.test.js | batch progress groups each photo without changing badge precedence or retained rows | 3 | 0.0065 | unknown |  |
+| tests/bloom-delivery-permit.test.js | Bloom waits for the delivery permit and drops outdated GPU work. | 2 | unknown | unknown |  |
 | tests/brush-native-feather.test.js | native Feather plans the export reduction grid and needs no viewport halo | 18 | 0.9929 | unknown |  |
 | tests/brush-native-shift.test.js | native Shift plan uses native sigma and the complete summed finite halo | 8 | 0.2699 | unknown |  |
 | tests/brush-regional-erase.test.js | paint qualification excludes erasers; native attenuation retains repaint and frame placement | 4 | 0.1596 | unknown |  |
@@ -89,6 +90,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 3 | 0.0093 | unknown |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.036 | unknown |  |
 | tests/grade-preview-settle.test.js | a zoomed tiled edit settles exactly once after edit sync and requests one scope | 14 | 2.0596 | unknown |  |
+| tests/grade-realtime-report.test.js | A visited realtime cell must have a verified exact picture to qualify a baseline. | 1 | unknown | unknown |  |
 | tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 26 | 0.1095 | 0.2729 |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.0636 | unknown |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0106 | unknown |  |
@@ -314,7 +316,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_histogram_correctness.py | Checks histogram correctness behavior and regression contracts. | 5 | 1.5715 | unknown |  |
 | tests/test_hosting_probe.py | Checks hosting probe behavior and regression contracts. | 3 | 0.0199 | unknown |  |
 | tests/test_hsl_integration.py | Pipeline, settings carriers, exact neutral and actual-stage sampling. | 52 | 1.9528 | 1.0814 |  |
-| tests/test_hsl_selection.py | Global pointwise/Feather behaviour and unchanged Local Hue masks. | 24 | 0.0395 | 5.3512 |  |
+| tests/test_hsl_selection.py | Global pointwise/Feather behaviour and unchanged Local Hue masks. | 26 | 0.0395 | 5.3512 |  |
 | tests/test_hsl.py | Behavioral contract for the production Python port of the HSL prototype. | 7 | 0.859 | unknown |  |
 | tests/test_hue_mask.py | Local hue-mask leaves on the shared colour selection (selected before HSL). | 9 | 0.1824 | unknown |  |
 | tests/test_import_bands.py | Checks import bands behavior and regression contracts. | 11 | 0.5436 | unknown |  |
@@ -464,7 +466,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/tile-scheduler.test.js | tiles are anchored to global output coordinates, not to an index | 17 | 0.1731 | unknown |  |
 | tests/tiled-cancellation-cleanup.test.js | Cancellation closes validation scope, releases peak target and temporary buffers | 12 | 0.0096 | unknown |  |
 | tests/tiled-local-state.test.js | Local Detail prefixes preserve the original cache identity exactly | 4 | 0.0948 | unknown |  |
-| tests/tiled-render-lifetime.test.js | direct renderTiledTo calls retain resources until their async lifetime ends | 3 | 0.0517 | unknown |  |
+| tests/tiled-render-lifetime.test.js | direct renderTiledTo calls retain resources until their async lifetime ends | 4 | 0.0517 | unknown |  |
 | tests/tone-preview.test.js | darwin endpoint tooltips name the platform's drag modifier | 10 | 0.0796 | unknown |  |
 | tests/tone-zones.test.js | CPU and GPU parameter-only interval bounds agree across lanes, references, endpoints and extreme ranges | 2 | 2.4653 | unknown |  |
 | tests/tooltip-catalogue.test.js | tooltip catalogue matches source (preserve pending edits before regenerating) | 3 | 1.1398 | unknown |  |
@@ -1119,7 +1121,7 @@ Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. A finished collection is eligible to write a baseline only when every cell reaches an observed exact picture and memory checks pass. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -1468,6 +1470,15 @@ Activity controls and Stage C conflict attention, disposable photo copies only. 
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/library-clarity-cold-draw.js`
+
+Generates a small PNG and disposable sidecar with active Global Clarity. Draws the uncached picture in Library and verifies the field and picture transport came from the same source epoch.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 5 minutes. Five-minute cap on an isolated draw without private media.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and shared GPU-run lock. WebGPU-capable GPU; synthetic PNG and sidecar generated by the driver.
+- Platforms: win, mac, linux. No platform timing baseline.
 
 #### `tests/library-codec-native.js`
 
@@ -2312,6 +2323,15 @@ Control Panel title tokens, full-bleed outer rail and unchanged boxed lists, sta
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): tests/fixtures/sdr_gradient.png.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
+#### `tests/denoise-display-range-masks.js`
+
+Uses the curated realtime-matrix Sony RAW with a clean disposable profile and no project writes. Authored HDR Local Hue and Luminance Range are both on at Fit, then a cold move to 74% must show the exact tiled GPU image using bounded display-window transport.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 7 minutes. Seven-minute cap for cold RAW opening and one bounded zoom.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and shared GPU-run lock. WebGPU and read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW.
+- Platforms: win, mac, linux. No platform timing baseline.
+
 #### `tests/hsl-integration.js`
 
 HSL real-device preview and retained lane mapping, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
@@ -2696,7 +2716,7 @@ GPU admission decomposition. Read-only fixture, disposable session. Runs asserti
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. A finished collection is eligible to write a baseline only when every cell reaches an observed exact picture and memory checks pass. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2831,6 +2851,15 @@ Clean Grain preview against the split CPU reference, exact fused versus separate
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
 
+#### `tests/denoise-display-range-masks.js`
+
+Uses the curated realtime-matrix Sony RAW with a clean disposable profile and no project writes. Authored HDR Local Hue and Luminance Range are both on at Fit, then a cold move to 74% must show the exact tiled GPU image using bounded display-window transport.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 7 minutes. Seven-minute cap for cold RAW opening and one bounded zoom.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and shared GPU-run lock. WebGPU and read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW.
+- Platforms: win, mac, linux. No platform timing baseline.
+
 #### `tests/denoise-zoomed-region.js`
 
 Denoise zoomed in: only what is on screen is loaded and reconstructed. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
@@ -2866,6 +2895,15 @@ Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): DSC00636.ARW; output/grain-large-photo-parity/DSC00636.ARW.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/library-clarity-cold-draw.js`
+
+Generates a small PNG and disposable sidecar with active Global Clarity. Draws the uncached picture in Library and verifies the field and picture transport came from the same source epoch.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 5 minutes. Five-minute cap on an isolated draw without private media.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and shared GPU-run lock. WebGPU-capable GPU; synthetic PNG and sidecar generated by the driver.
+- Platforms: win, mac, linux. No platform timing baseline.
 
 #### `tests/local-detail-film-parity.js`
 
@@ -3152,7 +3190,7 @@ Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. A finished collection is eligible to write a baseline only when every cell reaches an observed exact picture and memory checks pass. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3427,6 +3465,15 @@ Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agr
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/denoise-display-range-masks.js`
+
+Uses the curated realtime-matrix Sony RAW with a clean disposable profile and no project writes. Authored HDR Local Hue and Luminance Range are both on at Fit, then a cold move to 74% must show the exact tiled GPU image using bounded display-window transport.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 7 minutes. Seven-minute cap for cold RAW opening and one bounded zoom.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and shared GPU-run lock. WebGPU and read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW.
+- Platforms: win, mac, linux. No platform timing baseline.
 
 #### `tests/device-loss-fallback.js`
 
@@ -4217,7 +4264,7 @@ Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. A finished collection is eligible to write a baseline only when every cell reaches an observed exact picture and memory checks pass. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5116,7 +5163,7 @@ Isolated HSL prototype float GPU/CPU agreement, multi-range selection and basic 
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. A finished collection is eligible to write a baseline only when every cell reaches an observed exact picture and memory checks pass. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

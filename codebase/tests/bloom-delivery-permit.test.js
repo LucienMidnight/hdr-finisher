@@ -1,0 +1,71 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const vm = require("node:vm");
+const { frontendSource } = require("./frontend-source.js");
+
+function bloomRenderer() {
+  const context = vm.createContext({ window: {}, performance,
+    GPUBufferUsage: { STORAGE: 1, COPY_DST: 2 } });
+  for (const file of ["gpu-allocator.js", "mask-request-coordinator.js", "webgpu-shaders.js", "webgpu-preview.js"]) {
+    vm.runInContext(frontendSource(file), context);
+  }
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  const events = [];
+  const texture = (width, height) => ({ width, height, createView() {}, destroy() {} });
+  Object.assign(renderer, {
+    bloomCanvas: {},
+    gpuAllocator: new context.window.HDRGpuAllocator({ budgetBytes: 1e9 }),
+    bloomHasRoom: () => true,
+    admitGradeMemory: async () => true,
+    renderToFrame: async () => ({ texture: texture(128, 96) }),
+    releaseAnalysisIntermediate() {},
+    bloomTexture: texture,
+    retireGpuResource(_bytes, retire) { retire(); },
+    bindGraphResources() {},
+    device: {
+      createBuffer: ({ size }) => ({ size, destroy() {} }),
+      createRenderPipeline() {},
+      createCommandEncoder: ({ label } = {}) => ({
+        finish: () => label || "prefix-copy",
+        copyTextureToTexture() {},
+        beginRenderPass: () => ({ setPipeline() {}, setBindGroup() {}, draw() {}, end() {} }),
+      }),
+      queue: { writeBuffer() { events.push("parameters"); },
+        submit([name]) { events.push(name); } },
+    },
+  });
+  return { renderer, events, texture };
+}
+
+for (const stage of ["prefix-copy", "bloom-pyramid"]) {
+  test(`Bloom ${stage} waits for delivery permission and never submits outdated work`, async () => {
+    for (const outcome of ["granted", "superseded", "rejected"]) {
+      const { renderer, events, texture } = bloomRenderer();
+      const entered = Promise.withResolvers();
+      const permit = Promise.withResolvers();
+      let current = true;
+      const options = { beforeDeliverySubmit: () => { entered.resolve(); return permit.promise; } };
+      const work = stage === "prefix-copy"
+        ? (renderer.buildBloomPyramid = () => "map ready", renderer.buildBloom("prefix", "map", {}, "hdr",
+          {}, {}, null, [], 0, 203, {}, options, "hdr", false, () => current))
+        : renderer.buildBloomPyramid({ texture: texture(128, 96) }, "map", {}, "hdr", options, () => current);
+      await entered.promise;
+      assert.deepEqual(events, []);
+      if (outcome === "rejected") {
+        const rejected = assert.rejects(work, /Grade reclaimed delivery/);
+        permit.reject(new Error("Grade reclaimed delivery"));
+        await rejected;
+      } else {
+        current = outcome === "granted";
+        permit.resolve();
+        const result = await work;
+        assert.equal(Boolean(result), current);
+      }
+      assert.deepEqual(events, outcome !== "granted" ? [] : stage === "prefix-copy" ? [stage] : ["parameters", stage]);
+      if (outcome !== "granted") {
+        assert.ok(!renderer.bloomMap && !renderer.bloomPrefix);
+        assert.equal(renderer.gpuAllocator.usedBytes(), 0);
+      }
+    }
+  });
+}

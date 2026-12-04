@@ -1,0 +1,21 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { baselineEligible, summarize } = require("./performance/grade-realtime-report.cjs");
+
+test("a visited realtime cell must have a verified exact picture to qualify a baseline", () => {
+  const raw = { start: 0, first: 1, release: 3, end: 10, draws: [], spans: [], memory: [],
+    type: "range", inputs: 1, last: { exact: true }, allocatorBytes: 0 };
+  const timedOut = { ...summarize(raw), failure: "visible settle timed out" };
+  const report = { complete: true, expected: 1, cells: [timedOut], errors: [],
+    memoryObserver: { samples: 4, peakBytes: 2e9, peakAllocatorBytes: 2 ** 30 } };
+  assert.equal(baselineEligible(report), false);
+  assert.equal(baselineEligible({ ...report, cells: [{ ...timedOut, failure: null }] }), false,
+    "an exact flag on the last frame is not a verified presentation");
+
+  const settled = { at: 7, exact: true, generation: 4, key: "new-grade", edge: 4000 };
+  report.cells = [summarize({ ...raw, settled, draws: [{ ...settled, at: 6 }] })];
+  assert.equal(baselineEligible(report), true);
+  assert.equal(baselineEligible({ ...report, complete: false }), false);
+  assert.equal(baselineEligible({ ...report, errors: ["page error"] }), false);
+  assert.equal(baselineEligible({ ...report, memoryObserver: { ...report.memoryObserver, peakBytes: 4e9 + 1 } }), false);
+});

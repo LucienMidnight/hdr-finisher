@@ -99,3 +99,31 @@ test("cache replacement and local trimming retain textures used by an active ren
   preview.finishActiveRender();
   assert.equal(destroyed, 4);
 });
+
+test("below-native Clean Grain requests a bounded original when a Local mask reads source colour", async () => {
+  for (const type of ["hue_range", "luminance_range"]) {
+    const preview = new (loadPreview())(null);
+    preview.available = true;
+    preview.sessionId = "photo";
+    preview.device = {};
+    const edge = 5896;
+    const region = { x: 512, y: 512, width: 1536, height: 1024 };
+    preview.roiRegionFor = () => region;
+    preview.prefetchZoomMasks = () => {};
+    const requested = [];
+    preview.loadProxy = (...args) => { requested.push(args.at(-1)); return null; };
+    const canvas = { getContext: () => ({}) };
+    const adjustments = { shared: { geometry: {} }, hdr: {} };
+    const local = { id: "local", enabled: true, opacity: 1, hdr_grade: { exposure: 1 },
+      mask: { operator: "leaf", leaf: { type } } };
+    await preview.renderToFrame(canvas, "photo", "hdr", adjustments, null, edge, [local], 0, null, 203,
+      { width: 7968, height: 5320 }, {
+        viewport: region, frameSize: { width: edge, height: 3936 },
+        displayViewport: true, reducedCleanGrainZoom: true, boundedPresentation: true,
+      });
+    assert.equal(requested.length, 1, type);
+    assert.equal(requested[0].region, region);
+    assert.equal(requested[0].requireRegion, true);
+    assert.equal(requested[0].displayWindow, true);
+  }
+});

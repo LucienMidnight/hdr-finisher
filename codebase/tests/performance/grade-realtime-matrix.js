@@ -6,7 +6,7 @@
  * --scope-study measures published live Scopes at Fit, 74%, and native zoom.
  * --display-transport checks the 74% viewport without Denoise or a whole source.
  * --pass-probe <file> runs a separate, instrumented subset only.
- * A complete first run freezes baseline.json. Every run writes matrix.json.
+ * An eligible first run freezes baseline.json. Every run writes matrix.json.
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
 const { photosRoot } = require('../helpers/photos-root.cjs');
 const { selectLocalDraft, commitLocalDraft } = require('../helpers/local-adjustments');
 const { installObserver, installOpenMemoryObserver } = require('./grade-realtime-observe.cjs');
-const { summarize, render } = require('./grade-realtime-report.cjs');
+const { summarize, render, baselineEligible } = require('./grade-realtime-report.cjs');
 
 const PHOTO = 'DSC05622.ARW';
 const ZOOMS = ['Fit', '74', '100', '124.1'];
@@ -429,11 +429,12 @@ async function main() {
     comparisonNoise: 'With one gesture per cell, recheck nontrivial changes larger than 15% and 30 ms before attributing a timing delta.' };
   const protocolHash = sha(JSON.stringify(protocol));
   if (before) {
+    assert.ok(baselineEligible(before), "Comparison baseline lacks complete, verified exact pictures or valid memory evidence");
     assert.equal(before.protocolHash, protocolHash, 'Incompatible comparison recipe or gesture protocol');
     assert.equal(before.photoHash, photoHash, 'Incompatible comparison RAW');
   }
   const report = { schema: 1, date: new Date().toISOString(), revision: execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
-    photo: PHOTO, photoHash, protocol, protocolHash, cells: [], expected: cells.length, errors: [],
+    photo: PHOTO, photoHash, protocol, protocolHash, cells: [], expected: cells.length, errors: [], complete: false, baselineEligible: false,
     machine: { platform: process.platform, chip: os.cpus()[0].model.trim(), ramGiB: os.totalmem() / 2**30 } };
   fs.mkdirSync(output, { recursive: true });
   const save = () => {
@@ -546,6 +547,7 @@ async function main() {
     }
     report.complete = !filter && report.cells.length === cells.length;
     report.memoryObserver = await page.evaluate(() => __realtimeMatrix.memoryObserver);
+    report.baselineEligible = baselineEligible(report);
     save();
     assert.deepEqual(report.errors, [], 'Grade renderer errors');
     if (displayTransport) {
@@ -564,7 +566,9 @@ async function main() {
       assert.ok(samples > 0 && peakBytes <= 4e9, `Whole session app footprint: ${peakBytes} bytes`);
       assert.ok(peakAllocatorBytes <= 2 ** 31, `Whole session allocator high-water: ${peakAllocatorBytes} bytes`);
     }
-    if (report.complete && !comparison) fs.writeFileSync(baselinePath, JSON.stringify(report), { flag: 'wx' });
+    if (report.complete) assert.ok(report.baselineEligible,
+      'Collection finished without verifying every exact picture. See matrix.json for diagnostics.');
+    if (report.baselineEligible && !comparison) fs.writeFileSync(baselinePath, JSON.stringify(report), { flag: 'wx' });
   } finally { await browser.close(); }
 }
 

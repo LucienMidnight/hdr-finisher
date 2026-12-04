@@ -105,6 +105,15 @@ function summarize(raw) {
     releaseSpanTotalsMs: Object.fromEntries(Object.entries(releaseSpanTotals).map(([k,v]) => [k,round(v)])),
     droppedSpans: raw.droppedSpans, hitches: windows, elapsedMs: round(raw.end-start) };
 }
+function baselineEligible(report) {
+  const memory = report.memoryObserver;
+  return report.complete === true && report.cells.length > 0 && report.cells.length === report.expected
+    && report.errors.length === 0 && memory?.samples > 0
+    && Number.isFinite(memory.peakBytes) && memory.peakBytes <= 4e9
+    && Number.isFinite(memory.peakAllocatorBytes) && memory.peakAllocatorBytes <= 2 ** 31
+    && report.cells.every(cell => !cell.failure && cell.exact?.exact === true && Number.isFinite(cell.finalPictureMs));
+}
+
 const esc = value => String(value ?? '—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const fmt = n => n == null ? '—' : n;
 const delta = (n,b) => n == null || b == null ? '—' : (n-b >= 0 ? '+' : '')+round(n-b);
@@ -183,6 +192,7 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent)}
 <div class="stats"><div><small>Cells measured</small><strong>${cells.length} / ${report.expected}</strong></div>
 <div><small>Session app footprint peak</small><strong>${ram || '—'} GB</strong><small>${timedRam || '—'} GB in timed cells</small></div><div><small>Allocator high-water</small><strong>${report.memoryObserver?.peakAllocatorBytes ? Math.round(report.memoryObserver.peakAllocatorBytes / 2 ** 20) : gpu || '—'} MiB</strong></div>
 <div><small>Exact verified</small><strong>${cells.filter(c=>c.settleMs!=null).length} / ${cells.length}</strong></div></div>
+${report.baselineEligible === false ? '<p>This collection is not eligible to serve as a baseline.</p>' : ''}
 ${peakExceeded ? `<p class="budget">The sampled app footprint exceeded the ${budget.toFixed(1)} GB ceiling${timedRam <= budget ? ' outside the timed cells' : ''}. The limit was unchanged.</p>` : ''}
 <h2>Collapsed Scopes</h2><p>Each cell shows median live cadence, worst live gap (including first and last feedback), and release to exact.
 Green meets the lab's reading guide (≥20 FPS, ≤100 ms gap, or ≤350 ms settle). Amber is intermediate. These are guide colours, not release gates. No FPS is inferred from fewer than two live draws. Click a cell for the evidence.</p>
@@ -197,4 +207,4 @@ Green meets the lab's reading guide (≥20 FPS, ≤100 ms gap, or ≤350 ms sett
 <p class="fine">Visible-change clock is the app's animation-frame presentation signal, not a hardware scanout or queue submission timestamp. Exact requires a matching grade key, lane, generation, edge and viewport coverage, with refinement idle. The app samples physical footprint on its existing 500 ms nominal timer${cadence == null ? "." : " (" + samples + " samples, " + cadence + " ms mean spacing in this run)."} The allocator measures tracked GPU charges, not OS process footprint. A blank means unobserved or not applicable.</p>
 </body></html>`;
 }
-module.exports = { summarize, render, ranking };
+module.exports = { summarize, render, ranking, baselineEligible };

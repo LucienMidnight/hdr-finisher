@@ -112,6 +112,20 @@
       "platform_notes": []
     },
     {
+      "file": "tests/bloom-delivery-permit.test.js",
+      "suite": "node",
+      "area": "bloom",
+      "purpose": "Bloom waits for the delivery permit and drops outdated GPU work.",
+      "test_count": 2,
+      "seconds": {
+        "windows": null,
+        "mac": null
+      },
+      "markers": [],
+      "requirements": [],
+      "platform_notes": []
+    },
+    {
       "file": "tests/brush-native-feather.test.js",
       "suite": "node",
       "area": "brush",
@@ -847,6 +861,20 @@
       "test_count": 14,
       "seconds": {
         "windows": 2.0596,
+        "mac": null
+      },
+      "markers": [],
+      "requirements": [],
+      "platform_notes": []
+    },
+    {
+      "file": "tests/grade-realtime-report.test.js",
+      "suite": "node",
+      "area": "grade",
+      "purpose": "A visited realtime cell must have a verified exact picture to qualify a baseline.",
+      "test_count": 1,
+      "seconds": {
+        "windows": null,
         "mac": null
       },
       "markers": [],
@@ -4359,7 +4387,7 @@
       "suite": "python",
       "area": "hsl",
       "purpose": "Global pointwise/Feather behaviour and unchanged Local Hue masks.",
-      "test_count": 24,
+      "test_count": 26,
       "seconds": {
         "windows": 0.0395,
         "mac": 5.3512
@@ -6859,7 +6887,7 @@
       "suite": "node",
       "area": "tiled",
       "purpose": "direct renderTiledTo calls retain resources until their async lifetime ends",
-      "test_count": 3,
+      "test_count": 4,
       "seconds": {
         "windows": 0.0517,
         "mac": null

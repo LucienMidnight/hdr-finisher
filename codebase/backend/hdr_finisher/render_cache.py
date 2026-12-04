@@ -807,6 +807,7 @@ def _open_default_source_mip_store() -> SourceMipStore | None:
 
 
 _KEEP_NOISE_FLOOR = object()
+INITIAL_SOURCE_EPOCH = 0
 
 
 @dataclass
@@ -846,7 +847,7 @@ class SessionRenderCache:
     _evictions: int = field(default=0, init=False, repr=False)
     _singleflight_waits: int = field(default=0, init=False, repr=False)
     _stale_cancellations: int = field(default=0, init=False, repr=False)
-    _source_epoch: int = field(default=0, init=False, repr=False)
+    _source_epoch: int = field(default=INITIAL_SOURCE_EPOCH, init=False, repr=False)
     _denoise_source_key: object = field(default_factory=object, init=False, repr=False)
     grain_preparation_lock: Lock = field(default_factory=Lock, init=False, repr=False)
     _grain_preparations: dict[PreviewKind, Any] = field(default_factory=dict, init=False, repr=False)
@@ -2289,6 +2290,9 @@ class SessionRenderCache:
                     output.write(resolve_grain_bands(pixels, model, recipe, check=check))
                     with output.map("r") as mapped:
                         reduced = compact_frame_source(mapped, is_current=current)
+                        # A small picture needs no resize, so own its pixels before closing the map.
+                        if reduced is mapped:
+                            reduced = np.array(mapped, copy=True)
                         scale = max(reduced.shape[:2]) / max(pixels.shape[:2])
             finally:
                 app_memory.admit(lease, 0, release=True)

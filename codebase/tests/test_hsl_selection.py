@@ -1,5 +1,6 @@
 """Global pointwise/Feather behaviour and unchanged Local Hue masks."""
 import numpy as np
+import pytest
 from hdr_finisher.hsl import HSLRange, HSLRecipe, apply_recipes, apply_stage, from_lab, selection
 from hdr_finisher.hsl_selection import geometry, prepare, select, select_hue
 from hdr_finisher.models import MaskLeaf
@@ -328,6 +329,47 @@ def test_clean_grain_preview_builds_wide_hsl_from_the_delivery_base(monkeypatch)
     cache.replace_source(changed_source, None)
     session.image = changed_source
     assert np.max(np.abs(maps() - original)) > .1
+
+
+@pytest.mark.parametrize("tight_crop", [False, True], ids=["small-original", "tight-crop"])
+def test_clean_grain_feather_keeps_the_small_prepared_picture_readable(monkeypatch, tight_crop):
+    from hdr_finisher import app_memory, hsl_selection
+    from hdr_finisher.finishing import geometry_output_dimensions
+    from hdr_finisher.models import DenoiseDocumentSettings, PreviewKind
+    from hdr_finisher.render_cache import SessionRenderCache
+
+    monkeypatch.setattr(app_memory, "admit", lambda *args, **kwargs: {"granted": True})
+    lane = PreviewKind.HDR
+    pixels, settings, recipe = _wide_hsl_case(lane)
+    if tight_crop:
+        settings.shared.geometry.crop = settings.shared.geometry.crop.model_copy(
+            update={"x": .2, "width": .15, "y": .1, "height": .8})
+    else:
+        pixels = pixels[:, ::6].copy()
+    pixels += np.random.default_rng(5).normal(0, .027, pixels.shape).astype(np.float32)
+    denoise = DenoiseDocumentSettings(hdr={"enabled": True, "controls": {"amount": .9}})
+    cache = SessionRenderCache(pixels, None)
+
+    build_maps = hsl_selection.build_frame_maps
+
+    def read_prepared_picture(source, *args, **kwargs):
+        # Fail before reading freed pages, which would terminate the test process.
+        if isinstance(source, np.memmap) and source._mmap.closed:
+            raise AssertionError("The picture passed to HSL Feather is already closed")
+        return build_maps(source, *args, **kwargs)
+
+    monkeypatch.setattr(hsl_selection, "build_frame_maps", read_prepared_picture)
+    preview, = cache._preview_hsl_map(settings, lane, cache.source_epoch, None,
+                                      denoise_controls=denoise.hdr.controls)
+    width, height = geometry_output_dimensions(pixels.shape[1], pixels.shape[0], settings.shared.geometry)
+    assert max(width, height) <= hsl_selection.FRAME_MAP_EDGE
+    assert preview.shape == (height, width)
+    assert np.isfinite(preview).all()
+    assert np.ptp(preview) > .4
+    recipe.edge_feather = 64
+    changed, = cache._preview_hsl_map(settings, lane, cache.source_epoch, None,
+                                      denoise_controls=denoise.hdr.controls)
+    assert np.max(np.abs(preview - changed)) > .01
 
 
 def test_small_clean_grain_selection_reserves_native_work_and_reuses_a_warm_map(monkeypatch):
