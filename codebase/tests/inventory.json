@@ -854,6 +854,20 @@
       "platform_notes": []
     },
     {
+      "file": "tests/grade-realtime-report.test.js",
+      "suite": "node",
+      "area": "grade",
+      "purpose": "A visited realtime cell must have a verified exact picture to qualify a baseline.",
+      "test_count": 1,
+      "seconds": {
+        "windows": null,
+        "mac": null
+      },
+      "markers": [],
+      "requirements": [],
+      "platform_notes": []
+    },
+    {
       "file": "tests/grade-speed.test.js",
       "suite": "node",
       "area": "grade",
