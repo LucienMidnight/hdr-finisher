@@ -1,3 +1,21 @@
+## December 4, 2026 — Texture: compact band accepted; strength to revisit
+
+**Decision (Steve, December 4).** Steve reviewed the compact Texture crops
+(`codebase/output/texture-redesign/review/index.html`) and saw no difference
+from today's Texture, so the compact half-grid band (about 7–30 px features,
+11 native px of tile support instead of 76) replaces it. On Steve's saved
+grade it removed most of Texture's drag cost (about 15 ms per picture at 74%)
+and shrinks the tile border. Built only once committed with Fit-vs-export
+parity and CPU/GPU export checks; see
+`docs/technical/briefs/realtime-drag-ledger-2026-12-04.md`.
+
+**Open work — Steve to revisit: Texture is too subtle.** Steve: "the texture
+effect is so subtle in HDRF that it almost does nothing. We probably need to
+strengthen that later." Before v1.0, compare our Texture range with
+Lightroom Texture / Capture One Structure / DxO Fine contrast at matching
+slider values, propose a stronger scale, and show Steve crops at +30/+60/+100.
+Do not change the strength without Steve's crop approval.
+
 ## December 4, 2026 — Wide HSL Feather
 
 When all active Global HSL channels use Edge Feather 32 or higher on a

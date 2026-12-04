@@ -21,7 +21,7 @@ counts only if it is more than 15% **and** more than 30 ms per picture.
 | --- | ---: | ---: | ---: | ---: |
 | Before Peak Fit fix (`09184f2b`) | 12 fps | 1.7 | 2.0 | 3.4 |
 | Peak Fit fix (`ac1ab079`, committed) | 12.3 | 4.6 | 7.5 | 8.7 |
-| + Film Grain hybrid lookup (uncommitted, validating; 11:07 run) | 20.2 | 5.3 | 8.4 | 10.0 |
+| + Film Grain hybrid lookup (`307861a5`) | 20.2 | 5.3 | 8.4 | 10.0 |
 | + Texture compact band (prototype, awaiting Steve's crop review) | — | 4.8–4.9* | 7.5–8.1* | 10.1–10.3* |
 | Target | 20–30 | 20–30 | 20–30 | 20–30 |
 
@@ -32,24 +32,31 @@ Picture time at 74% is about **200 ms**; the target is 33–50 ms.
 
 ## Estimated cost per module (Steve's grade, current route)
 
-GPU milliseconds per live picture. "Bounded" = the tile route enabled by
-`ac1ab079`. Timestamp passes overlap, so rows are estimates and do not add up
-exactly. **Bold** = biggest remaining items.
+MacBook Neo, current bounded `307861a5`, warm Exposure drag with Steve’s
+saved grade. GPU milliseconds per changed picture unless noted otherwise.
+Pass timestamps overlap and the table uses estimates of forward GPU time.
+The rows are not all additive, especially Texture within Detail. The timing-only
+module-off controls change the grade and can change the route.
+See `codebase/output/module-costs/report.md` for sample counts, controls,
+the joined Chromium trace and confidence.
 
-| Module / step | Fit | 74% | 100% | 124% | How we know | Status |
+| Module / step | Fit | 74% | 100% | 124.1% | How we know | Status |
 | --- | ---: | ---: | ---: | ---: | --- | --- |
-| **Native HSL selection** (wide Feather; Exposure invalidates its input, rebuilds ~13 MP at 74%) | small | **46** | **28** | ? | split-pass timestamps, bounded (halo-measure) | Untouched since Step 1. Next candidate. |
-| **Film + finish, without grain** (includes Halation, print/finish) | ? | **~21** | **~11** | ? | grain-disabled control (film-grain-fast/native) | Halation not isolated on bounded route yet |
-| Halation alone | ? | ? | ? | ? | only a stale whole-frame ablation: 112/105 ms on the old slow route | **Not measured on current route** |
-| Film Grain | ~33 → ~0 (Fit 12→20 fps) | 34 → ~11 | 14 → ~5 | ~0 | old vs hybrid Finish timestamps | Hybrid validating |
-| Detail family (Texture + Clarity tiles) | ? | 32 | 19 | ? | split-pass, bounded | |
-| Texture alone | ~8 | ~23 → ~0 | ~14 → ~0 | ~21 → ~0 | current vs compact vs off whole-picture gaps | Prototype built; needs Steve's crop OK, then parity work and commit |
-| Global Clarity map (×8 multiscale) | ? | ? | ? | ? | — | **Not measured** |
-| Clean Grain tile application (warm) | <1 | 2–3 | 1–3 | 1 | split-pass | Cheap during other sliders |
-| Clean Grain own sliders (Amount/Size) | 4–9 s settle, no live picture | | | | matrix | Accepted for now ("denoise can be slower") |
-| Input, encode, preparation, scheduling (CPU) | | ~49 | ~50 | | trace: input 21, encode 15, prep 13 | Not GPU; revisit after GPU items |
-| Tile halo overdraw | n/a | 21 MP processed for 4.8 MP shown | | | halo-measure | 216 px halo = HSL 77 + Detail 76 + Halation 60 |
-| Locals / Brush, Tone Equalizer, Bloom | ? | ? | ? | ? | — | Not measured; Tone EQ flat on this grade |
+| **Native HSL selection** | 5 | **42** | **26–28** | **17–18** | Split and normal command timestamps, main picture only | Largest at native zoom. 11 MP of tiled selection at 74%. Exact shared native coverage was refused there and at 100%. |
+| Halation alone | ~2.6 | ~4.7 | ~2.2 | ~1.4 | Extract and blur timestamps plus same-Finish-shader blend subtraction | Halation-off also disables split Film, so whole-picture ablation does not isolate it. |
+| **Other Film / Finish**, without Halation or Grain | ~4 | **~18** | **~9** | **~6** | Same compute shape with Halation blend and Grain math bypassed, plus Scan | Includes print/finish. Combined Finish + Scan with both enabled is ~33 ms at 74%, excluding the separate Halation map passes. |
+| Film Grain | ~1 | ~11–12 | ~5–7 | ~2 | Same-Finish-shader subtraction and Grain-off control | Hybrid shipped in this branch. Warm calculation only. |
+| **Detail tiles**, including Texture | 3.5–3.6 | **29–31** | **18–19** | **~12** | Split and normal command timestamps | Includes applying Clarity, not its shared map build. |
+| Texture share of Detail | ~1 | ~15 | ~10 | ~7 | Texture-off differential inside the measured Detail family | Estimate includes changed Detail footprint. Compact prototype still needs crop review and parity work. |
+| Global Clarity map | 0.6 | 6.3 | 6.3 | 6.5 | Fit inline map, native ×8 build including its prefix | Rebuilt on most Exposure updates. |
+| Locals / Brush | 0.5 | 2.5 | 1.5 | 1.1 | Local pass timestamps with cached masks | No spatial Detail of its own on this grade. |
+| Bloom | ~8 | ~8 | ~8 | ~8 | Prefix and pyramid timestamps | Excludes the blend already timed in Scan. |
+| Tone Equalizer | 0 | 0 | 0 | 0 | Flat nodes, packed enable flag off. Neutral toggle as timing control. | An active curve was not timed. |
+| Clean Grain tile application (warm) | 0.5 | 1.8 | 1.1 | 1.8 | Cached apply pass timestamps | Excludes source copies and cold solve. |
+| Clean Grain own sliders (Amount/Size) | 4–9 s settle, no live picture | — | — | — | Earlier matrix | Accepted for now (“denoise can be slower”). |
+| Final composite + canvas copy | ~0.5 + 0 | ~2.5 + 3.6 | ~1.3 + 2.0 | ~0.8 + 1.3 | Composite timestamps and isolated copy-fence minus empty-fence | Fit writes directly to its canvas. |
+| Input, encode, preparation, scheduling | — | ~43 renderer CPU / ~131 not running | — | — | 21 steady pictures, three Chromium traces, ~170 ms cadence | CPU overlaps GPU work. Final submit to fence ~132 ms, not a separate CPU charge. Observer is not physical display feedback. |
+| Scheduled / visible work (MP) | 1.10 / 1.10 | 17.09 / 4.81 | 10.24 / 2.63 | 7.23 / 1.71 | Live bounded geometry, excludes auxiliary maps | 216 px logical / 256 px allocated. HSL 77 + Detail 76 + Halation 60, then alignment. Shared Clarity support is 164 px, outside the tile halo. |
 
 ## What has been tried
 
@@ -69,8 +76,9 @@ exactly. **Bold** = biggest remaining items.
 | Dec 4 | Film Grain: neutral-dye cache | Fit faster, native slower (7.5→5.8 at 100%) | Dropped (patch kept) | `film-grain-fast/neutral-dye-candidate.patch` |
 | Dec 4 | Film Grain: spektrafilm-like rank model | Fast, but moves specks past HDR look limit | Crop-page option only | `film-grain-fast/review/` |
 | Dec 4 | Film Grain: 8-level exposure lookup, full atlas (Steve's idea) | Fit 12→19.5; native slower (computing missing atlas pixels during drag) | Superseded (patch kept) | `film-grain-fast/lookup-atlas-candidate.patch` |
-| Dec 4 | **Film Grain: hybrid lookup** (atlas where it fits, small on-demand memo for big views) | Validation run 11:07: Exposure 12.3→20.2 / 4.6→5.3 / 7.5→8.4 / 8.7→10.0 fps; Grain Amount 19.9→19.9 / 5.3→6.0 / 9.6→9.7 / 19.9→19.2; peaks 3.56 GB / 1.42 GiB; grain parity, spatial parity, 90-cell matrix pass | Validating (crops, Python left) | `film-grain-fast/native/` |
+| Dec 4 | **Film Grain: hybrid lookup** (atlas where it fits, small on-demand memo for big views) | Validation run 11:07: Exposure 12.3→20.2 / 4.6→5.3 / 7.5→8.4 / 8.7→10.0 fps; Grain Amount 19.9→19.9 / 5.3→6.0 / 9.6→9.7 / 19.9→19.2; peaks 3.56 GB / 1.42 GiB; grain parity, spatial parity, 90-cell matrix pass | Kept `307861a5` (all checks passed) | `film-grain-fast/native/` |
 | Dec 4 | Film Grain: fold two Film passes into one | Agent crashed mid-test (timeout) | Unfinished (patch kept) | `film-grain-fast/native/fused-experiment-frontend.patch` |
+| Dec 4 | App overhead (~50 ms/picture: input, encode, preparation): read-only investigation | Not 50 ms of CPU work: a mix of real work, waiting and how 'shown' is timed; ~40 ms mixed on the bounded route, unmeasured on current build. Electron 43.4 / Chromium 150, no harmful flags found. Quick wins estimated 0–8 ms each (start next picture sooner, redraw fewer controls during drag, cheaper warm preparation). Cannot reach 20–30 fps alone | Report done; needs a pointer-to-display trace before any change | `codebase/output/app-overhead/report.md` |
 
 ### Final hybrid validation, December 4
 
@@ -94,7 +102,7 @@ in place. Validation changed no app or test code. Receipts are in
 
 ## Next, in order (update as we go)
 
-1. Finish validating and commit the Film Grain hybrid.
+1. ~~Commit the Film Grain hybrid~~ done `307861a5`.
 2. Texture compact band: Steve's crop review → parity work → commit.
 3. Measure the **unknowns** on the current route in one profiling pass:
    Halation alone, Clarity map, Locals, Bloom, and the Fit breakdown.
