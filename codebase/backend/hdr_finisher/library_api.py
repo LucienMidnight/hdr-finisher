@@ -168,16 +168,20 @@ class LibraryRoute(APIRoute):
         return checked
 
 
-def direct_drawable(geometry, local_adjustments, denoise) -> bool:
+def direct_drawable(adjustments, local_adjustments, denoise) -> bool:
     """A reduced scene the page can draw from its own developed planes.
 
     A plain crop is a rectangle of those planes (library-gpu.js applies it
     with the backend's rounding). Masks, denoise models and any resampling
-    geometry still need the backend's copy of the scene."""
+    geometry still need the backend's copy of the scene. Global Clarity
+    needs that same source for its whole-picture field."""
+    geometry = adjustments.shared.geometry
+    branches = (adjustments.hdr,) if adjustments.sdr.linked_to_hdr else (adjustments.hdr, adjustments.sdr)
+    clarity = any(branch.detail_section_enabled and branch.detail.clarity_amount for branch in branches)
     resampled = (geometry.rotation or geometry.flip_horizontal or geometry.flip_vertical
         or geometry.straighten_angle or geometry.perspective_rotate
         or geometry.perspective_horizontal or geometry.perspective_vertical)
-    return (not resampled and not local_adjustments
+    return (not resampled and not local_adjustments and not clarity
         and not any(v.get("enabled") for v in (denoise or {}).values() if isinstance(v, dict)))
 
 
@@ -188,11 +192,10 @@ def direct_eligible(document) -> bool:
     try:
         from .models import AdjustmentState
         from .projects import validate_saved
-        geometry = validate_saved(AdjustmentState, document["global_adjustments"]).shared.geometry if document.get("global_adjustments") else None
+        adjustments = validate_saved(AdjustmentState, document["global_adjustments"]) if document.get("global_adjustments") else AdjustmentState()
     except (ValueError, KeyError, TypeError):
         return True
-    from .models import GeometryAdjustments
-    return direct_drawable(geometry or GeometryAdjustments(), document.get("local_adjustments", []), document.get("denoise", {}))
+    return direct_drawable(adjustments, document.get("local_adjustments", []), document.get("denoise", {}))
 
 
 def helper_error(error):
@@ -567,13 +570,13 @@ def create_library_router(worker, browser, store=None):
     def live_pixels(request: Request, key: str, lane: Literal["hdr", "sdr"] = "hdr"):
         started = time.perf_counter()
         try:
-            body, width, height, stride, space = live.pixels(key, lane)
+            body, width, height, stride, space, epoch = live.pixels(key, lane)
         except (KeyError, ValueError, OSError, EOFError) as error:
             raise HTTPException(404, "Preview data unavailable; request it again.") from error
         return Response(body, media_type="application/octet-stream", headers={
             "X-Image-Width": str(width), "X-Image-Height": str(height),
             "X-Bytes-Per-Row": str(stride), "X-Working-Space": space,
-            "Cache-Control": "private, no-store", "X-Library-Pixels-Ms": str((time.perf_counter()-started)*1000),
+            "X-Source-Epoch": str(epoch), "Cache-Control": "private, no-store", "X-Library-Pixels-Ms": str((time.perf_counter()-started)*1000),
             "X-Library-Pixels-Queue-Ms": str((started-request.state.library_arrived)*1000)})
 
     from .library_pictures import picture_key
@@ -1039,7 +1042,7 @@ def create_library_router(worker, browser, store=None):
                 from .projects import validate_saved
                 adjustments = validate_saved(AdjustmentState, described["adjustments"])
                 described["render_identity"] = picture_key(path, 0, header["source_quality"]) + ":" + sha256(json.dumps(document or {}, sort_keys=True).encode()).hexdigest()
-                described["direct_supported"] = direct_drawable(adjustments.shared.geometry, described["locals"], described["denoise"])
+                described["direct_supported"] = direct_drawable(adjustments, described["locals"], described["denoise"])
             if header.get("describe_only") and header.get("source_job"):
                 # The GPU has finished developing this source. The token still
                 # guards deferred publication, but must not park CPU decoders

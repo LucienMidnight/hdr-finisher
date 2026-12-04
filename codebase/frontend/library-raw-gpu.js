@@ -142,7 +142,7 @@ window.HDRLibraryRawGPU = (() => {
     }
     function proxy(meta, lane, entry, geometrySignature, sourceIdentity) {
       return {texture:entry.texture,width:meta.width,height:meta.height,sessionId:meta.key,lane,longEdge:meta.edge,
-        workingSpace:'acescg',pixelFormat:'rgba16float',geometrySignature,sourceIdentity,identity:meta.key+':'+lane,
+        sourceEpoch:meta.source_epoch,workingSpace:'acescg',pixelFormat:'rgba16float',geometrySignature,sourceIdentity,identity:meta.key+':'+lane,
         byteSize:entry.byteSize,bindGroups:new Map(),libraryRetained:true};
     }
     function clear() { for(const key of [...cache.keys()]) remove(key); }

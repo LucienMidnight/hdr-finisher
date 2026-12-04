@@ -80,7 +80,8 @@ def test_cache_off_keeps_scene_in_memory_and_clear_removes_stored_scene(tmp_path
     meta=develop_cpu(root,path,None,640)
     live.cache.accept_transient(meta)
     described=live.describe(path,meta)
-    body,width,height,stride,space=live.pixels(described["key"],"hdr")
+    body,width,height,stride,space,epoch=live.pixels(described["key"],"hdr")
+    assert epoch == described["source_epoch"] == session(described["key"]).render_cache.source_epoch
     assert (width,height)==(640,320) and len(body)==stride*height
     assert not list(root.rglob("*.npz"))
     live.cache.managed.update({"enabled":True})
@@ -117,7 +118,7 @@ def test_live_geometry_and_visible_cpu_fallback_keep_the_saved_grade(tmp_path):
     service=LivePictures(root,LibraryMarks(root),SimpleNamespace(request=lambda path:{"grade":saved}))
     metadata=develop_cpu(root,path,saved,640)
     meta=service.describe(path,metadata)
-    body,width,height,stride,_=service.pixels(meta["key"],"sdr")
+    body,width,height,stride,_,_epoch=service.pixels(meta["key"],"sdr")
     assert (width,height)==(320,640)==(meta["width"],meta["height"])
     assert len(body)==stride*height
     rendered=fallback_picture(root,path,saved,640)
@@ -326,7 +327,7 @@ def test_direct_stored_half_transport_matches_geometry_renderer_bytes(tmp_path, 
     for lane in ("hdr", "sdr"):
         frame = service.frame(meta)
         expected, space, _ = frame.render_cache.geometry_source_proxy(PreviewKind(lane), meta["edge"], frame.adjustments)
-        body, width, height, stride, actual_space = service.pixels(meta["key"], lane)
+        body, width, height, stride, actual_space, _epoch = service.pixels(meta["key"], lane)
         expected_body, expected_stride = encode_rgba_proxy_rows(expected, pixel_format="rgba16float")
         assert (body, stride, actual_space) == (expected_body, expected_stride, space)
         assert (width, height) == (37, 19)
@@ -348,7 +349,7 @@ def test_fresh_scene_draws_from_memory_before_atomic_store(tmp_path, invalidate)
     service.cache = cache
     meta = service.describe(path, result)
     assert not cache.file(result["key"]).exists()
-    body, width, height, stride, space = service.pixels(meta["key"], "hdr")
+    body, width, height, stride, space, _epoch = service.pixels(meta["key"], "hdr")
     assert (width, height, space) == (8, 4, "acescg")
     np.testing.assert_allclose(np.frombuffer(body, dtype=np.float16).reshape(height, stride // 2)[:, :width*4].reshape(height, width, 4)[..., :3], pixels, atol=.0001)
     if invalidate:
@@ -551,7 +552,7 @@ def test_waiting_visible_preview_survives_handoff_reclamation(tmp_path, monkeypa
     cache.trim_memory(0)
     assert not cache.transient
     assert cache.file(result["key"]).is_file()
-    body, width, height, stride, space = service.pixels(meta["key"], "hdr")
+    body, width, height, stride, space, _epoch = service.pixels(meta["key"], "hdr")
     assert (width, height, space) == (8, 4, "acescg")
     np.testing.assert_allclose(np.frombuffer(body, dtype=np.float16).reshape(height, stride // 2)[:, :width*4].reshape(height, width, 4)[..., :3], pixels, atol=.0001)
     assert not cache.pending_stores

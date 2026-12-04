@@ -21,7 +21,7 @@ from .color_context import RenderColorContext
 from .library_pictures import LibraryPictureCache, reduce_picture, picture_key
 from .models import AdjustmentState, DenoiseDocumentSettings, LocalAdjustment, RawImportSettings, SourceInterpretationOverride
 from .projects import validate_saved
-from .render_cache import SessionRenderCache, encode_rgba_proxy_rows
+from .render_cache import INITIAL_SOURCE_EPOCH, SessionRenderCache, encode_rgba_proxy_rows
 
 _LENS_RESAMPLER_VERSION = "keys-a075-signed-2x2"
 _LENS_NOISE_MEASUREMENT_VERSION = "pre-tca-v1"
@@ -420,7 +420,10 @@ class LivePictures:
         grade_id = sha256(json.dumps(grade_key(finishing), sort_keys=True).encode()).hexdigest()
         source_identity = source_identity or picture_key(metadata["path"], metadata["edge"], quality(document))
         identity = "live-" + sha256((source_identity + grade_id).encode()).hexdigest()[:59]
+        # This identity refers to one immutable source and finishing recipe.
+        # A different source is registered under a different key, not replaced in-place.
         result = dict(metadata, route="library-live", source_key=metadata["key"], key=identity,
+            source_epoch=INITIAL_SOURCE_EPOCH,
             path=str(path), adjustments=document.get("global_adjustments") or metadata["adjustments"],
             locals=document.get("local_adjustments", []), denoise=document.get("denoise", {}),
             framing=document.get("framing"),
@@ -470,12 +473,12 @@ class LivePictures:
                 rgba = packed[:, :width * 4].reshape(height, width, 4)
                 rgba[..., :3] = pixels[..., :3]
                 rgba[..., 3] = 1
-                return packed.tobytes(), width, height, stride, "linear-srgb" if authored else "acescg"
+                return packed.tobytes(), width, height, stride, "linear-srgb" if authored else "acescg", metadata["source_epoch"]
         frame = self.frame(metadata)
         from .models import PreviewKind
         pixels, space, _ = frame.render_cache.geometry_source_proxy(PreviewKind(lane), metadata["edge"], frame.adjustments)
         body, stride = encode_rgba_proxy_rows(pixels, 0, pixels.shape[0], prefer_half=True, pixel_format="rgba16float")
-        return body, pixels.shape[1], pixels.shape[0], stride, space
+        return body, pixels.shape[1], pixels.shape[0], stride, space, frame.render_cache.source_epoch
 
     def frame(self, metadata):
         # Overlapping requests share one source read, with no resident pool.

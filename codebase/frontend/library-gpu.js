@@ -283,7 +283,7 @@ class HDRLibraryGPU extends HDRWebGPUPreview {
       pass.dispatchWorkgroups(Math.ceil(r.width/16),Math.ceil(r.height/16));pass.end();this.device.queue.submit([encoder.finish()]);
     }catch(error){texture.destroy();throw error;}finally{params.destroy();}
     const proxy={texture,width,height,...(region?{region:r,textureWidth:r.width,textureHeight:r.height,regionTransport:true,streamed:true}:{}),
-      sessionId,lane,longEdge,workingSpace:authored?'linear-srgb':'acescg',pixelFormat:'rgba16float',geometrySignature,sourceIdentity,identity:key,byteSize:r.width*r.height*8,bindGroups:new Map()};
+      sessionId,lane,longEdge,sourceEpoch:meta.source_epoch,workingSpace:authored?'linear-srgb':'acescg',pixelFormat:'rgba16float',geometrySignature,sourceIdentity,identity:key,byteSize:r.width*r.height*8,bindGroups:new Map()};
     this.proxies.set(key,proxy);
     this.recordAllocation('source-proxy',proxy.byteSize,{width:r.width,height:r.height,lane,longEdge,pixelFormat:'rgba16float',region:!!region});
     HDRLibraryStopwatch('picture_direct_native',{path:meta.path,region:!!region,bytes:proxy.byteSize});
@@ -331,7 +331,7 @@ class HDRLibraryGPU extends HDRWebGPUPreview {
         usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.COPY_SRC});
       const encoder=this.device.createCommandEncoder();encoder.copyTextureToTexture({texture:retained,origin:{x:left,y:top}},{texture},[width,height]);
       this.device.queue.submit([encoder.finish()]);
-      const proxy={texture,width,height,sessionId,lane,longEdge,workingSpace:lane==="sdr" && this.libraryMeta.adjustments.sdr.use_authored_base && this.libraryMeta.has_reference ? "linear-srgb" : "acescg",
+      const proxy={texture,width,height,sessionId,lane,longEdge,sourceEpoch:this.libraryMeta.source_epoch,workingSpace:lane==="sdr" && this.libraryMeta.adjustments.sdr.use_authored_base && this.libraryMeta.has_reference ? "linear-srgb" : "acescg",
         pixelFormat:"rgba16float",geometrySignature,sourceIdentity,identity:key,byteSize:width*height*8,bindGroups:new Map()};
       this.proxies.set(key,proxy);
       HDRLibraryStopwatch("picture_direct_scene",{...window.HDRLibraryPictureLog?.(this.libraryMeta),key:sessionId});
@@ -354,7 +354,7 @@ class HDRLibraryGPU extends HDRWebGPUPreview {
       this.beforeLibrarySubmit('retained-scene-upload');
       const texture=this.device.createTexture({size:[width,height],format:'rgba16float',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.COPY_SRC});
       this.device.queue.writeTexture({texture},rgba,{bytesPerRow:width*8},[width,height]);
-      const proxy={texture,width,height,sessionId,lane,longEdge,workingSpace:authored?'linear-srgb':'acescg',pixelFormat:'rgba16float',geometrySignature,sourceIdentity,identity:key,byteSize:rgba.byteLength,bindGroups:new Map()};
+      const proxy={texture,width,height,sessionId,lane,longEdge,sourceEpoch:this.libraryMeta.source_epoch,workingSpace:authored?'linear-srgb':'acescg',pixelFormat:'rgba16float',geometrySignature,sourceIdentity,identity:key,byteSize:rgba.byteLength,bindGroups:new Map()};
       this.proxies.set(key,proxy);
       HDRLibraryStopwatch('picture_direct_scene',{...window.HDRLibraryPictureLog?.(this.libraryMeta),duration_ms:performance.now()-started,key:sessionId});
       return proxy;
@@ -379,7 +379,9 @@ class HDRLibraryGPU extends HDRWebGPUPreview {
     this.device.queue.writeTexture({ texture }, body, { bytesPerRow: stride, rowsPerImage: height }, [width, height]);
     this.libraryUploadMs = (this.libraryUploadMs || 0) + performance.now() - uploaded;
     window.HDRLibraryTrace?.mark(this.libraryMeta?.trace,"picture_upload",uploaded,{...window.HDRLibraryPictureLog?.(this.libraryMeta),key:sessionId});
+    const epochHeader = response.headers.get("X-Source-Epoch");
     const proxy = { texture, width, height, sessionId, lane, longEdge,
+      sourceEpoch: epochHeader === null ? this.libraryMeta?.source_epoch : Number(epochHeader),
       workingSpace: response.headers.get("X-Working-Space"), pixelFormat: "rgba16float",
       geometrySignature, sourceIdentity, identity: key, byteSize: body.byteLength, bindGroups: new Map() };
     this.proxies.set(key, proxy);
