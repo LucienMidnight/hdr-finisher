@@ -11,15 +11,15 @@ The selection depends on changed areas since the last tag. Core is the smallest 
 | Selection | Drivers | Windows minutes + retry | Windows unknown | Mac minutes + retry | Mac unknown |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Core | 34 | 0.00 + 0.00 | 34 | 21.19 + 0.00 | 2 |
-| All areas | 127 | 17.30 + 0.00 | 125 | 66.70 + 1.37 | 4 |
+| All areas | 127 | 17.30 + 0.00 | 125 | 68.20 + 2.87 | 4 |
 | export-proof | 55 | 13.74 + 0.00 | 54 | 36.52 + 0.00 | 3 |
-| film | 46 | 3.56 + 0.00 | 45 | 29.31 + 1.30 | 3 |
+| film | 46 | 3.56 + 0.00 | 45 | 30.81 + 2.80 | 3 |
 | bloom | 38 | 0.00 + 0.00 | 38 | 22.52 + 0.00 | 4 |
 | library | 68 | 0.00 + 0.00 | 68 | 36.66 + 0.07 | 2 |
 | masks | 52 | 13.74 + 0.00 | 51 | 32.17 + 0.00 | 2 |
-| detail | 43 | 0.00 + 0.00 | 43 | 27.27 + 0.70 | 3 |
+| detail | 43 | 0.00 + 0.00 | 43 | 28.77 + 2.20 | 3 |
 | geometry | 37 | 0.00 + 0.00 | 37 | 21.71 + 0.00 | 2 |
-| preview | 64 | 13.74 + 0.00 | 63 | 41.69 + 1.37 | 2 |
+| preview | 64 | 13.74 + 0.00 | 63 | 43.19 + 2.87 | 2 |
 | ui | 69 | 0.00 + 0.00 | 69 | 30.00 + 0.00 | 3 |
 
 ## Everyday tests
@@ -80,7 +80,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/gpu-delivery-lifetime.test.js | completed delivery buffers are unreachable before the next job, on success, failure, cancellation and hand-over | 2 | 2.8878 | unknown |  |
 | tests/gpu-param-layout.test.js | the global parameter list pins Tone endpoint allocations without moving existing positions | 10 | 0.1846 | 0.2848 |  |
 | tests/gpu-pass-layout.test.js | local and mask pass slots have one frozen position list | 7 | 0.1265 | unknown |  |
-| tests/gpu-pass-probe.test.js | GPU pass probe leaves disabled encoders untouched | 3 | 0.0072 | unknown |  |
+| tests/gpu-pass-probe.test.js | GPU pass probe preserves draws, records pass timings, extents, copies and fences, and cleans up failed readbacks | 3 | 0.0072 | unknown |  |
 | tests/grade-background-pause.test.js | Grade resumes when a canvas tool consumes pointerup | 18 | 0.019 | unknown |  |
 | tests/grade-library-pictures.test.js | publication starts after saving, defers capture, and preserves release timing | 13 | 0.035 | unknown |  |
 | tests/grade-module-collapse.test.js | opening a photo closes modules and RAW settings without changing adjustments | 1 | 0.0022 | unknown |  |
@@ -935,9 +935,9 @@ Film stock: the WebGPU preview matches the CPU export. Runs assertions and captu
 
 #### `tests/grade-film-spatial-parity.js`
 
-Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right against the forced single-phase, uncropped peak path without a Grain cache. A warm Grain memo must preserve pixel identity after both Exposure and Grain Amount change. A warm checkpoint must skip upstream work for Halation, and cached Film Finish must match uncropped Look Strength and Vignette with Scan sharpening active. An exact draw that misses the upstream checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
+Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right against the forced single-phase, uncropped peak path without a Grain cache. A warm Grain memo must preserve pixel identity after both Exposure and Grain Amount change. A warm checkpoint must skip upstream work for Halation, and cached Film Finish must match uncropped Look Strength and Vignette with Scan sharpening active. Use --mask brush, --mask erase, --mask luma or --mask composed for warm-raster reuse versus the same uncached route at the 100% frame edge. Editing the mask must miss the old checkpoint and rebuild with uncached-identical pixels. An exact draw that misses the upstream checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
 
-- Expected minutes: Windows unknown; Mac 0.700.
+- Expected minutes: Windows unknown; Mac 2.200.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source input (read-only): DSC00264.ARW.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
@@ -1081,6 +1081,15 @@ Heavy grade (Clean Grain, Film, Grain, Detail) zooms, drags and pans on a real R
 
 ### film / diagnostic
 
+#### `tests/helpers/film-checkpoint-masks.cjs`
+
+Makes fixed mask shapes with fresh document IDs for the parity and timing drivers. Run only through the parent drivers.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
+- Requirements: Parent drivers: tests/grade-film-spatial-parity.js, tests/performance/grade-peak-fit-speed.js.
+- Platforms: win, mac, linux. See parent drivers for GPU and fixture requirements.
+
 #### `tests/performance/film-grain-size-diagnostic.js`
 
 Pass/fail: native and reduced preview versus a full-resolution scan downsized. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
@@ -1101,7 +1110,7 @@ Scan reference and CPU fallback for the Fit grain acceptance matrix. Runs the Py
 
 #### `tests/performance/grade-peak-fit-speed.js`
 
-Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Optional Film Grain, Texture, Clarity and HSL gestures use --grain, --texture, --clarity, --hsl and --hsl-feather. Use --clarity-probe and --clarity-off for separate GPU pass measurements, not cadence. Use --unbounded for the previous Peak Fit preview route and --matrix for its generated recipe. Never saves the local recipe or sidecar.
+Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Add --film-finish for Print Contrast, Film Grain Amount, Bloom Amount, Halation Amount and Scan Sharpening. Other gestures use --grain, --texture, --clarity, --hsl and --hsl-feather. Use --filter to select zoom/control/repetition keys. Use --film-probe for named GPU timestamps plus rectangles and copies, with optional same-dispatch --film-ablation. Use --clarity-probe and --clarity-off for Clarity. Probes and ablations are not cadence checks. --unbounded runs the previous Peak Fit route. --matrix uses its generated recipe, --matrix-photo selects a curated RAW, --matrix-mask substitutes a fixed Local, and --no-film-checkpoint disables pre-Film and Finish reuse but keeps the Grain cache. Never saves the local recipe or sidecar.
 
 - Expected minutes: Windows unknown; Mac 1.400.
 - Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2631,6 +2640,15 @@ full tier brush feather. Runs assertions and captures in an isolated Electron ap
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Retired Bloom fields remain in recipe; diagnostic until Steve decides whether to remove or update.
 
+#### `tests/helpers/film-checkpoint-masks.cjs`
+
+Makes fixed mask shapes with fresh document IDs for the parity and timing drivers. Run only through the parent drivers.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
+- Requirements: Parent drivers: tests/grade-film-spatial-parity.js, tests/performance/grade-peak-fit-speed.js.
+- Platforms: win, mac, linux. See parent drivers for GPU and fixture requirements.
+
 #### `tests/hsl-prototype-gpu.js`
 
 Isolated HSL prototype float GPU/CPU agreement, multi-range selection and basic UI gestures; no app integration. Launches the native Electron shell with a disposable profile to check window or renderer behaviour. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
@@ -2833,9 +2851,9 @@ GPU measurement versus current CPU on the existing Denoise corpus, finished HDR/
 
 #### `tests/grade-film-spatial-parity.js`
 
-Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right against the forced single-phase, uncropped peak path without a Grain cache. A warm Grain memo must preserve pixel identity after both Exposure and Grain Amount change. A warm checkpoint must skip upstream work for Halation, and cached Film Finish must match uncropped Look Strength and Vignette with Scan sharpening active. An exact draw that misses the upstream checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
+Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right against the forced single-phase, uncropped peak path without a Grain cache. A warm Grain memo must preserve pixel identity after both Exposure and Grain Amount change. A warm checkpoint must skip upstream work for Halation, and cached Film Finish must match uncropped Look Strength and Vignette with Scan sharpening active. Use --mask brush, --mask erase, --mask luma or --mask composed for warm-raster reuse versus the same uncached route at the 100% frame edge. Editing the mask must miss the old checkpoint and rebuild with uncached-identical pixels. An exact draw that misses the upstream checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
 
-- Expected minutes: Windows unknown; Mac 0.700.
+- Expected minutes: Windows unknown; Mac 2.200.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source input (read-only): DSC00264.ARW.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
@@ -3125,7 +3143,7 @@ Builds the Denoise proxy corpus for subsequent diagnostic comparisons. Runs the 
 
 #### `tests/performance/grade-peak-fit-speed.js`
 
-Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Optional Film Grain, Texture, Clarity and HSL gestures use --grain, --texture, --clarity, --hsl and --hsl-feather. Use --clarity-probe and --clarity-off for separate GPU pass measurements, not cadence. Use --unbounded for the previous Peak Fit preview route and --matrix for its generated recipe. Never saves the local recipe or sidecar.
+Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Add --film-finish for Print Contrast, Film Grain Amount, Bloom Amount, Halation Amount and Scan Sharpening. Other gestures use --grain, --texture, --clarity, --hsl and --hsl-feather. Use --filter to select zoom/control/repetition keys. Use --film-probe for named GPU timestamps plus rectangles and copies, with optional same-dispatch --film-ablation. Use --clarity-probe and --clarity-off for Clarity. Probes and ablations are not cadence checks. --unbounded runs the previous Peak Fit route. --matrix uses its generated recipe, --matrix-photo selects a curated RAW, --matrix-mask substitutes a fixed Local, and --no-film-checkpoint disables pre-Film and Finish reuse but keeps the Grain cache. Never saves the local recipe or sidecar.
 
 - Expected minutes: Windows unknown; Mac 1.400.
 - Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3439,9 +3457,9 @@ Real Leica/DJI Grade DNG import preserves finished SDR/HDR and borders through b
 
 #### `tests/grade-film-spatial-parity.js`
 
-Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right against the forced single-phase, uncropped peak path without a Grain cache. A warm Grain memo must preserve pixel identity after both Exposure and Grain Amount change. A warm checkpoint must skip upstream work for Halation, and cached Film Finish must match uncropped Look Strength and Vignette with Scan sharpening active. An exact draw that misses the upstream checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
+Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right against the forced single-phase, uncropped peak path without a Grain cache. A warm Grain memo must preserve pixel identity after both Exposure and Grain Amount change. A warm checkpoint must skip upstream work for Halation, and cached Film Finish must match uncropped Look Strength and Vignette with Scan sharpening active. Use --mask brush, --mask erase, --mask luma or --mask composed for warm-raster reuse versus the same uncached route at the 100% frame edge. Editing the mask must miss the old checkpoint and rebuild with uncached-identical pixels. An exact draw that misses the upstream checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.
 
-- Expected minutes: Windows unknown; Mac 0.700.
+- Expected minutes: Windows unknown; Mac 2.200.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source input (read-only): DSC00264.ARW.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
@@ -4154,11 +4172,11 @@ PERF-03 -- what one tone drag costs at the Full tier. Runs assertions and captur
 
 #### `tests/performance/gpu-pass-probe.cjs`
 
-Test-only named GPU timestamps; preserves draw commands and releases query resources. Runs only through its registered parent drivers, never as a standalone check. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
+Test-only named GPU timestamps and optional pass/copy extents and queue fences. Preserves draw commands and releases query resources. Runs only through its registered parent drivers, never as a standalone check. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Parent driver(s): tests/performance/stacked-raw-latency.js.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Parent drivers: tests/performance/stacked-raw-latency.js, tests/performance/grade-realtime-matrix.js, tests/performance/grade-peak-fit-speed.js.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.
 
 #### `tests/performance/grade-module-impact.js`
@@ -4190,7 +4208,7 @@ Shared local recipe loading, old-route override and memory checks. Never a stand
 
 #### `tests/performance/grade-peak-fit-speed.js`
 
-Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Optional Film Grain, Texture, Clarity and HSL gestures use --grain, --texture, --clarity, --hsl and --hsl-feather. Use --clarity-probe and --clarity-off for separate GPU pass measurements, not cadence. Use --unbounded for the previous Peak Fit preview route and --matrix for its generated recipe. Never saves the local recipe or sidecar.
+Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Add --film-finish for Print Contrast, Film Grain Amount, Bloom Amount, Halation Amount and Scan Sharpening. Other gestures use --grain, --texture, --clarity, --hsl and --hsl-feather. Use --filter to select zoom/control/repetition keys. Use --film-probe for named GPU timestamps plus rectangles and copies, with optional same-dispatch --film-ablation. Use --clarity-probe and --clarity-off for Clarity. Probes and ablations are not cadence checks. --unbounded runs the previous Peak Fit route. --matrix uses its generated recipe, --matrix-photo selects a curated RAW, --matrix-mask substitutes a fixed Local, and --no-film-checkpoint disables pre-Film and Finish reuse but keeps the Grain cache. Never saves the local recipe or sidecar.
 
 - Expected minutes: Windows unknown; Mac 1.400.
 - Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

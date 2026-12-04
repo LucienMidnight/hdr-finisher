@@ -24,6 +24,7 @@ counts only if it is more than 15% **and** more than 30 ms per picture.
 | + Film Grain hybrid lookup (`307861a5`) | 20.2 | 5.3 | 8.4 | 10.0 |
 | + Texture compact band, rebased on Film Grain | 20.0 | 5.5 | 8.3 | 10.2 |
 | + Pointwise Global HSL, matched stock → feature branch | 20.2 → 27.9 | 5.6 → 9.1 | 8.4 → 14.3 | 11.0 → 19.7 |
+| + Clarity approval and Film reuse, stock `4c9aeffc` → candidate (two takes) | 20.1/27.9 → 22.2/28.3 | 11.5/11.4 → 12.0/12.0 | 15.2/19.3 → 19.5/15.9 | 20.3/20.4 → 20.0/20.1 |
 | Target | 20–30 | 20–30 | 20–30 | 20–30 |
 
 The same-session-protocol baseline on `30783d22` for this Texture comparison
@@ -99,8 +100,15 @@ the joined Chromium trace and confidence.
 | Dec 4 | Film Grain: spektrafilm-like rank model | Fast, but moves specks past HDR look limit | Crop-page option only | `film-grain-fast/review/` |
 | Dec 4 | Film Grain: 8-level exposure lookup, full atlas (Steve's idea) | Fit 12→19.5; native slower (computing missing atlas pixels during drag) | Superseded (patch kept) | `film-grain-fast/lookup-atlas-candidate.patch` |
 | Dec 4 | **Film Grain: hybrid lookup** (atlas where it fits, small on-demand memo for big views) | Validation run 11:07: Exposure 12.3→20.2 / 4.6→5.3 / 7.5→8.4 / 8.7→10.0 fps; Grain Amount 19.9→19.9 / 5.3→6.0 / 9.6→9.7 / 19.9→19.2; peaks 3.56 GB / 1.42 GiB; grain parity, spatial parity, 90-cell matrix pass | Kept `307861a5` (all checks passed) | `film-grain-fast/native/` |
-| Dec 4 | Film Grain: fold two Film passes into one | Agent crashed mid-test (timeout) | Unfinished (patch kept) | `film-grain-fast/native/fused-experiment-frontend.patch` |
+| Dec 4 | Film Grain: first attempt to fold two Film passes into one | Timed out. A separate completed retry below found no gain. | Not kept | `film-grain-fast/native/fused-experiment-frontend.patch` |
 | Dec 4 | App overhead (~50 ms/picture: input, encode, preparation): read-only investigation | Not 50 ms of CPU work: a mix of real work, waiting and how 'shown' is timed; ~40 ms mixed on the bounded route, unmeasured on current build. Electron 43.4 / Chromium 150, no harmful flags found. Quick wins estimated 0–8 ms each (start next picture sooner, redraw fewer controls during drag, cheaper warm preparation). Cannot reach 20–30 fps alone | Report done; needs a pointer-to-display trace before any change | `codebase/output/app-overhead/report.md` |
+| Dec 4 | Film Finish: industry-style shaped 3D LUT | [ACES CLF](https://docs.acescentral.com/clf/specification/) uses a shaper before a 3D table. Film here already interpolates 3D physical print and scanner tables. Grain perturbs developed density between stages and Halation changes the input. One RGB cube cannot represent changing density offsets, the signed toe and the HDR extension exactly. A cube per Print value also needs rebuilding during a Print drag. | Not built. An approximate replacement needs a separate finished-pixel check and crop approval. | Shader dataflow and same-dispatch component timings below |
+| Dec 4 | Film Finish: pointwise writes only where consumed; trim copies after Locals | Finish already writes within 0.4% of visible work at 74%. The combined cropped-copy/cache trial fell from 11.4–11.5 to 6.7–7.1 fps on 74% Exposure. Removing the crop alone did not restore speed. Stock recovered to 11.2–11.4, and giving Grain room again restored the cache-only candidate to ~12 fps. No independent win for cropping was shown. | Cropped copies dropped; existing visible scissor unchanged | `codebase/output/film-finish-speed/{profile-summary.jsonl,cropped-copy-candidate.json,baseline-recheck.json}` |
+| Dec 4 | Film Finish: fold pointwise Scan into Grain/Finish | At 74%, Exposure's 30.54 ms across both passes became 30.41 ms in one. Print 28.71 → 29.30 ms. The texture write/read went away, but GPU work and drag cadence did not improve. | Dropped | `codebase/output/film-finish-speed/fusion-summary.jsonl` |
+| Dec 4 | Film Finish: share invariant middle-grey stock calibration once per workgroup | With the fused shader the pass saved ~3 ms. With separate Scan, Finish rose from 26.4 ms to 74.6 ms on Exposure. A barrier per workgroup was not cheap on this GPU. | Dropped | `codebase/output/film-finish-speed/{calibration,brush}-summary.jsonl` |
+| Dec 4 | Bloom: reuse the existing prefix/pyramid when the dragged slider cannot affect it | No Bloom prefix or pyramid pass during steady Grain Amount, Halation Amount or Bloom Amount drags on the instrumented Brush run. Exposure and Print Contrast really change the prefix. The pyramid itself is small. | Existing cache already does this. No coarser or stale Bloom map. | `codebase/output/film-finish-speed/brush-summary.jsonl` |
+| Dec 4 | Film Finish: let late edits reuse the pre-Film picture under any Local mask | Cache checks the authored Local, actual mask textures, composition/refinement state and sampling rectangles before reuse. Brush, erase-stroke Brush, luminance range and composed Locals passed byte-exact native reuse and rebuild after edits. Print, Grain and Halation seed pre-Film only. Scan, Bloom, Vignette and Output Exposure can also reuse Finish. | Kept with Grain taking priority over new raster checkpoints, except on Scan-stage drags; 96 MiB unchanged | `codebase/output/film-finish-speed/{after-final.json,general-mask-check.json,mask-*-final.log}` |
+| Dec 4 | Return Grain space after a Scan-stage drag | At 74%, a Bloom drag could leave a short but nominally warm Grain memo. The next Halation drag's Finish pass rose from 27.7 ms stock to 69.7 ms. Let the clipped memo grow as soon as the space returns and stop pinning a borrowed pre-Film input on a non-Scan drag. The focused Bloom → Halation replay brought Finish to 22.0 ms. | Kept, same allowance and admission checks | `codebase/output/film-finish-speed/{baseline-recheck.json,general-mask-summary.jsonl,borrow-summary.jsonl}` |
 
 ### Final hybrid validation, December 4
 
@@ -230,12 +238,22 @@ Agreed with Steve, December 4 (after the per-module profile,
 4. **Clarity map** (~6 ms every zoom, rebuilt on most Exposure moves):
    skip rebuilds when the dragged slider cannot change it; then its apply
    share inside Detail.
-5. **Film finish** without grain/Halation (~18 ms at 74%).
-6. Exposure at 74% reached 110 ms with HSL on Steve’s grade. Clarity and
-   Finish may reach ~90–100 ms. 20–30 fps (33–50 ms) at 74% will need a
-   bigger change in how much of the photo a drag processes, with preview
-   still equal to export (half-res and display-res drafts failed the HDR
-   look check). Design that after step 3.
+5. **Film finish:** late controls now skip unchanged pre-Film work with
+   Local masks. Bloom makes 26–29 fps and Scan 21 fps at 74%. Exposure still
+   changes the whole pre-Film picture, and Print still changes the Bloom
+   prefix and Finish.
+6. **Close the 74% Exposure gap without changing pixels.** Exposure is
+   now 83 ms per picture, so 20–30 fps still needs about 33–50 ms back.
+   Profile a warm, complete pointer-to-picture trace first. The graph
+   schedules 11.71 MP for 4.81 MP on screen, and Finish already writes only
+   4.83 MP. Prototype sharing overlapping native tile support and feeding
+   the presentation without the extra canvas-sized copy, keeping each
+   pass's exact coordinates, halo and half-float boundaries. Then measure
+   the remaining 26 ms Finish pass separately and try moving invariant
+   stock math out of the per-pixel path only if exact. A workgroup barrier
+   and pass fusion already lost this test. Keep only changes that shorten
+   the whole drag, with the same native pixels as the export route and the
+   same memory caps. Reduced live pictures already failed the HDR look check.
 7. App overhead quick wins (0–8 ms each) once GPU items shrink.
 8. **Fit preview accuracy** for strong Detail grades (pre-existing): reduced
    Fit grades a smaller source instead of reducing the finished native
@@ -330,3 +348,83 @@ the compact-Texture base and feature builds. The GPU-fenced Clarity and
 Detail parity checks ran without that redraw.
 
 - Clarity whole-frame field (`7b8f8337`): Steve approved the crops ("looks better"), merged December 4. Next: Film finish.
+
+#### Film finish measurement
+
+Measured again at `4c9aeffc` on the MacBook Neo, 1408 × 794 points at 2×
+DPR, HDR with scopes collapsed. These are median advances of overlapping
+GPU timestamps during live pictures, in milliseconds. The Grain and
+Halation-blend rows are separate, same-dispatch shader bypasses, so the
+differences are estimates and are not additive to wall time. Fit here
+means the existing reduced Fit route.
+
+| Main picture pass, Exposure | Fit | 74% | 100% | 124.1% |
+| --- | ---: | ---: | ---: | ---: |
+| Halation extraction + two blur axes | 4.06 | 1.77 | 1.18 | 0.72 |
+| Halation blend and the near-pixel edge correction, within Finish | ~1.3 | ~2.4 | ~0.9 | ~0.9 |
+| Grain field lookup and application, within Finish | ~0.7 | ~11.1 | ~4.0 | ~2.2 |
+| Remaining stock density, print response and scanner colour, within Finish | 6.23 | 12.85 | 8.13 | 6.55 |
+| **Whole Finish, including Grain and blend** | **8.26** | **26.41** | **12.98** | **9.63** |
+| Scan, including Bloom/Vignette mix and output exposure | 1.51 | 4.13 | 2.43 | 1.77 |
+| Output ceiling plus display composite (not separable in this shader) | 0.79 | 2.43 | 1.38 | 1.05 |
+| Bloom prefix, four timed grade/Film passes only | 5.83 | 3.60 | 3.80 | 4.33 |
+| Bloom pyramid, all orders (excludes prefix and copies) | 0.26 | 0.26 | 0.20 | 0.26 |
+
+Disabling only the Bloom blend in the same Scan pass did not establish
+a repeatable saving beyond timestamp noise. The Bloom prefix is 0.700 MP
+at every zoom. Its 0.700 MP copy is separate. Fit's main picture is 1.103 MP.
+Native Film Finish and Scan write 4.829 / 2.647 / 1.723 MP vs
+4.811 / 2.633 / 1.712 MP visible. Some native writes are rounded for tile
+alignment. The 74% Halation planes write 0.363 / 0.335 / 0.307 MP at their
+own coarser scale. Cropping pointwise shaders to the visible output is
+already in place. The whole graph nevertheless schedules 11.712 MP at 74%,
+including neighborhoods. At that zoom Exposure copies 5.337 MP into
+post-Local Film input, reads back 6.100 MP of Film tiles including their
+support, and copies 8.900 MP of the retained presentation to the canvas.
+These are GPU-to-GPU blits, not CPU readbacks. The capture records their
+extents and queue fences, not individual blit durations. The ordinary
+interactive peak ceiling runs in the final shader, with no additional
+peak reduction/readback on these main viewport draws.
+
+At 74%, Print Contrast measured 24.64 ms for Finish and 4.06 for Scan.
+All 29 monitored Print intervals rebuilt the Bloom prefix because Print
+changes the light entering it. They did not hit the post-Local Film
+checkpoint on this Brush-masked grade, although Print cannot change the
+post-Local picture. Exposure invalidates both source pixels and the Bloom
+prefix. Grain Amount, Halation and Bloom Amount are deliberately excluded
+from the Bloom input key. Threshold and Radius use the same prefix but
+change the pyramid. Raw passes, rectangle/copy counts and ablation files
+are in `codebase/output/film-finish-speed/`.
+
+With the exact pre-Film checkpoint warm at 74%, Print, Grain Amount and
+Halation schedule about 6.10 MP instead of the 11.71 MP measured for a
+full redraw. Print still spends about 22 ms in Finish and rebuilds its
+Bloom prefix. A warm Bloom Amount change can skip both Finish and the
+unchanged Bloom pyramid. It runs Scan and the final ceiling/display pass
+(about 6.8 and 3.2 GPU ms on that route), plus the remaining GPU copies
+and wait for presentation. The corrected Bloom → Halation replay still
+hits pre-Film and spends 22.0 ms in Finish with the Grain room back.
+See the [matched fps and matrix results](../performance-table.md#december-4-2026--late-film-edits-with-local-masks-macbook-neo).
+
+#### Film checkpoint qualification
+
+The final saved grade reached exact GPU Ready in 48/48 gestures. The
+existing stock set has 40 gestures, with separate longer Bloom and
+checkpoint-off Scan baselines. Eight steady intervals improved beyond
+both timing thresholds, all at 74%. None got slower beyond both. The
+90-cell Clarity matrix also reached exact Ready in every cell, with
+3.560 GB app and 1.390 GiB renderer allocator high-water. The additional
+Canon composed Local stayed exact but saw no repeatable Print speed gain.
+
+Native half-float parity covered both frame edges at 74% and 100%, plus
+Brush, erase-stroke Brush, luminance range and composed masks at the 100%
+edge. Each edited mask changed the uncached picture, missed the previous
+checkpoint and rebuilt exactly. Grain parity passed. Full-size Proof
+and Export matched byte-for-byte for each renderer independently, with
+both standard all-codec and developed Grain fixtures. The developed
+Grain finished peaks were 999.9998/1000 nits on GPU/CPU and the highest
+decoded result was 999.939 nits. The all-codec maximum was 999.861 nits.
+The unchanged Canon and Sony Clean Grain marked-site and grain-shape gates
+passed. The catalogue and fast suites also passed (Node 1,821 passed and
+one skip, Python 5,385 passed with 126 skips and one non-failing unexpected
+pass). See `codebase/output/film-finish-speed/` for local receipts.

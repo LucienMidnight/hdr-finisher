@@ -731,7 +731,7 @@
       "file": "tests/gpu-pass-probe.test.js",
       "suite": "node",
       "area": "gpu",
-      "purpose": "GPU pass probe leaves disabled encoders untouched",
+      "purpose": "GPU pass probe preserves draws, records pass timings, extents, copies and fences, and cleans up failed readbacks",
       "test_count": 3,
       "seconds": {
         "windows": 0.0072,

@@ -371,15 +371,17 @@ async function evennessZoomOut(page, allowWarm = false) {
   } finally { await page.evaluate(() => window.__evennessZoomOut?.stop()); }
 }
 
-function matrixSource() {
-  const file = path.join(photosRoot(), 'HDR Test Images', PHOTO);
+function matrixSource(photo = PHOTO) {
+  const fixtureEntry = require('../test-photos.manifest.json').files.find(f => f.name === photo);
+  assert.ok(fixtureEntry && !photo.endsWith('.hdrf'), 'Expected a curated test photo, not a saved grade');
+  const file = path.join(photosRoot(), 'HDR Test Images', photo);
   const photoHash = sha(fs.readFileSync(file));
-  assert.equal(photoHash, require('../test-photos.manifest.json').files.find(f => f.name === PHOTO).sha256);
+  assert.equal(photoHash, fixtureEntry.sha256);
   // The standard opener ignores sidecars for a source selection, but isolate
   // even the filename on disk so no nearby sidecar can affect the baseline.
   const fixture = path.resolve('output/test-photos', 'realtime-matrix');
   fs.mkdirSync(fixture, { recursive: true });
-  const copy = path.join(fixture, PHOTO);
+  const copy = path.join(fixture, photo);
   if (!fs.existsSync(copy)) {
     try { fs.linkSync(file, copy); } catch { fs.copyFileSync(file, copy, fs.constants.COPYFILE_EXCL); }
   }
@@ -537,5 +539,6 @@ async function main() {
 
 module.exports = { ZOOMS, matrixSource, openAndAuthor, position, prepare, gesture, ready,
   exposure: CONTROLS.find(control => control.id === 'exposure'),
+  filmFinishControls: CONTROLS.filter(control => ['print', 'bloom', 'halation'].includes(control.id)),
   filmGrain: CONTROLS.find(control => control.id === 'film-grain') };
 if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

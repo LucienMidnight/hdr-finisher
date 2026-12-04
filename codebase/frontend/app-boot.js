@@ -243,11 +243,13 @@ function initializePreviewScheduler() {
     highQuality: () => previewNeedsRefinement(),
     onInteractionStart: control => {
       cancelGeometryUnderlayer();
-      state.lateGradeDrag = /^(?:(?:current|hdr|sdr)\.)?(?:film_look\.|bloom\.|vignette\.|output_exposure$)/.test(control || "");
+      const path = (control || "").replace(/^(?:current|hdr|sdr)\./, "");
+      state.lateGradeDrag = /^(?:film_look\.(?:look_strength|scan_sharpening)$|bloom\.|vignette\.|output_exposure$)/.test(path)
+        ? "scan" : path.startsWith("film_look.") ? "film" : null;
       window.HDRGradeGesture?.beginSlider(control);
     },
     onInteractionEnd: outcome => {
-      state.lateGradeDrag = false;
+      state.lateGradeDrag = null;
       window.HDRGradeGesture?.endSlider(outcome);
     },
     onFrame: async (task) => {

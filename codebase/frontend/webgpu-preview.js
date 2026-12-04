@@ -5530,20 +5530,21 @@
             this.denoiseInputKey(denoiseSelector, denoiseControls, options)],
             options.fineGrainReduced && this.sourceTextureKey(options.fineGrainReduced)])
         : null;
-      filmSpatialInput = this.acquireFilmCheckpoint("tiled", checkpointKey, filmSpatialPlan?.region);
+      const rasterMaskCheckpoint = activeLocals.some(({ mask }) => this.filmCheckpointNeedsRaster(mask));
+      const kept = this.filmCheckpoints.get("tiled");
+      const reclaimBorrowedInput = kept?.borrowedGrainSpace && options.tier === "interactive" && !options.seedFilmFinish;
+      if (options.gradePreview && pictureRegion && !measureOnly && !options.backgroundUnderlayer) {
+        // A dormant mask-backed checkpoint must not shrink this view's warm
+        // Grain memo. The currently used input is still pinned below.
+        this.discardIdleMaskFilmCheckpoint("direct");
+        if (kept?.key !== checkpointKey || reclaimBorrowedInput) this.discardIdleMaskFilmCheckpoint("tiled");
+      }
+      filmSpatialInput = options.skipFilmCheckpointHit || reclaimBorrowedInput ? null
+        : this.acquireFilmCheckpoint("tiled", checkpointKey, filmSpatialPlan?.region);
       const checkpointHit = Boolean(filmSpatialInput);
       if (!checkpointHit && filmSpatialPlan && spatialHalo === 0 && (!options.seedFilmCheckpoint || !checkpointKey)) {
         return this.encodeTiledGeneration(canvas, context, proxy, surface, pipelines, params, { ...options, singlePhaseFilm: true });
       }
-      // Structure needs the Scan output in a third surface; keep it on the
-      // existing tile-local route. Scan itself can reuse overlapping Finish
-      // aprons: the aligned pass plan computes the same texels on both sides.
-      const finishKey = pictureRegion && !filmSupport?.structure
-        ? this.filmFinishKey(checkpointKey, params) : null;
-      // Tile position and pass bounds remain part of the identity. Some
-      // downstream reads sample at fractional offsets relative to the tile.
-      const tiledFinishKey = finishKey && JSON.stringify([finishKey, pictureRegion,
-        filmTiles.map(({ rect, haloRect }) => [rect, haloRect])]);
       let legacyGrainScratch = 0, admittedGrainScratch = 0, pendingPostGraphGrowth = 0;
       if ((options.gradeMemory || filmSpatialPlan || batchedTiles) && !measureOnly) {
         const graph = this.tileGraph;
@@ -5813,6 +5814,31 @@
       ))) {
         return { rendered: false, refusals: ["mask tile unavailable"] };
       }
+      // Admission can pin a tentative hit from the recipe and source. It
+      // cannot use that hit until the exact rasters this draw would sample
+      // have been resolved. Texture identities also carry mutable mask
+      // versions and placement. This includes leaves and composed masks.
+      const rasterKey = checkpointKey && rasterMaskCheckpoint
+        ? this.filmMaskRasterKey(activeLocals, upstreamSlots, maskMatrix) : null;
+      if (checkpointHit && rasterMaskCheckpoint && (!rasterKey || filmSpatialInput.rasterKey !== rasterKey)) {
+        this.releaseFilmInput(filmSpatialInput, false);
+        filmSpatialInput = null;
+        this.discardIdleMaskFilmCheckpoint("tiled");
+        return this.encodeTiledGeneration(canvas, context, proxy, surface, pipelines, params, {
+          ...options, skipFilmCheckpointHit: true,
+        });
+      }
+      // Structure needs the Scan output in a third surface. Keep its existing
+      // tile-local route. With a raster-based mask, Finish depends on that
+      // raster as well as the source, recipe and tile bounds.
+      const finishKey = pictureRegion && !filmSupport?.structure && (!rasterMaskCheckpoint || rasterKey)
+        ? this.filmFinishKey(checkpointKey, params) : null;
+      const tiledFinishKey = finishKey && JSON.stringify([finishKey, rasterKey, pictureRegion,
+        filmTiles.map(({ rect, haloRect }) => [rect, haloRect])]);
+      if (options.gradePreview && !measureOnly && !options.backgroundUnderlayer
+        && this.filmCheckpoints.get("tiled-finish")?.key !== tiledFinishKey) {
+        this.discardIdleMaskFilmCheckpoint("tiled-finish");
+      }
       const legacyReconstruction = !denoiseActive ? null
         : options.fineGrainReduced ? ["reduced", this.sourceTextureKey(options.fineGrainReduced)]
         : !adaptiveDenoise ? ["resolved", this.highlightSourceToken(proxy)]
@@ -5943,6 +5969,25 @@
         ? filmTiles.map(tile => tileWrites.get(tile)?.film?.finish
           ? finishRect(tile) : tile.haloRect).reduce(scaleContract.unionPassRect)
         : null;
+      const interactive = options.tier === "interactive";
+      const grainKey = options.gradeMemory && options.gradePreview && !options.delivery
+        && !options.measureOnly && !options.scopeAnalysis && !noiseView
+        && !options.underlayerOnly && !options.backgroundUnderlayer && finishUnionRegion
+        ? this.grainCacheKey(proxy, params) : null;
+      const reach = (filmSupport?.scanRadius ?? 0) + (filmSupport?.structureRadius ?? 0);
+      const grainRegion = !interactive && viewport
+        ? scaleContract.expandPassRect(viewport, reach, reach, { x: 0, y: 0, width: proxy.width, height: proxy.height })
+        : finishUnionRegion;
+      const silver = params[GPU_PARAMS.GRAIN_FILM_TYPE] > 0.5;
+      const memoRowBytes = grainKey ? grainRegion.width * (silver ? 4 : 12) : 0;
+      const fullMemoBytes = grainKey ? memoRowBytes * grainRegion.height : 0;
+      const otherCheckpointBytes = this.filmCheckpointBytes("tiled")
+        - (this.filmCheckpoints.get("tiled-grain")?.byteSize || 0)
+        - (this.filmCheckpoints.get("direct-grain")?.byteSize || 0);
+      const fitsWithMemo = (filmSpatialInput?.byteSize || 0) + otherCheckpointBytes + fullMemoBytes <= FILM_SPATIAL_INPUT_MAX_BYTES;
+      const seedInput = Boolean(checkpointKey && (!interactive || options.seedFilmCheckpoint)
+        && filmSpatialInput && !checkpointHit && (!rasterMaskCheckpoint || (rasterKey
+          && (options.seedFilmFinish || fitsWithMemo))));
       if (tiledFinishKey && filmSpatialInput && filmTiles.length) {
         const region = filmTiles.map(finishRect).reduce(scaleContract.unionPassRect);
         filmFinishInput = this.acquireFilmCheckpoint("tiled-finish", tiledFinishKey, region);
@@ -5951,7 +5996,8 @@
         // same combined cap as the upstream checkpoints. Capture only on a
         // stable pre-Film input. Allow a late edit to warm its live ROI,
         // which can differ from the settled, padded viewport.
-        if (!finishHit && checkpointHit && (options.tier !== "interactive" || options.seedFilmCheckpoint)
+        const seedFinish = options.seedFilmFinish || (!interactive && (!rasterMaskCheckpoint || !grainKey));
+        if (!finishHit && checkpointHit && seedFinish
           && !this.filmCheckpoints.get("tiled-finish")?.allocatorEntry?.pins) {
           const finishBytes = region.width * region.height * 8;
           if (finishBytes + this.filmCheckpointBytes("tiled-finish") > FILM_SPATIAL_INPUT_MAX_BYTES) {
@@ -5966,17 +6012,12 @@
           }
         }
       }
-      const interactive = options.tier === "interactive";
       // Only retained rectangles compete for the checkpoint allowance.
       // Split Film still charges its temporary upstream scratch to the
       // allocator and the whole-app admission check.
-      const pendingCheckpointBytes = (checkpointKey && (!interactive || options.seedFilmCheckpoint)
-        && filmSpatialInput && !checkpointHit ? filmSpatialInput.byteSize : 0)
+      const pendingCheckpointBytes = (seedInput ? filmSpatialInput.byteSize : 0)
         + (filmFinishInput && !finishHit ? filmFinishInput.byteSize : 0);
-      const tiledGrainKey = options.gradeMemory && options.gradePreview && !options.delivery
-        && !options.measureOnly && !options.scopeAnalysis && !noiseView
-        && !options.underlayerOnly && !options.backgroundUnderlayer && !finishHit && finishUnionRegion
-        ? this.grainCacheKey(proxy, params) : null;
+      const tiledGrainKey = finishHit ? null : grainKey;
       let tiledGrainCacheHit = false;
       if (tiledGrainKey) {
         if (pendingCheckpointBytes && this.filmCheckpointBytes("tiled") + pendingCheckpointBytes > FILM_SPATIAL_INPUT_MAX_BYTES) {
@@ -5988,17 +6029,20 @@
         }
         // Padded refinement may paint offscreen pixels. Warm the visible
         // rectangle (and the scanner's actual read apron) for the next drag.
-        const reach = (filmSupport?.scanRadius ?? 0) + (filmSupport?.structureRadius ?? 0);
-        const region = !interactive && viewport
-          ? scaleContract.expandPassRect(viewport, reach, reach, { x: 0, y: 0, width: proxy.width, height: proxy.height })
-          : finishUnionRegion;
-        const silver = params[GPU_PARAMS.GRAIN_FILM_TYPE] > 0.5;
+        const region = grainRegion;
         const atlasBytes = region.width * region.height * (silver ? 8 : 24);
         const capacity = this.grainCacheCapacity("tiled-grain", pendingCheckpointBytes);
         const preferAtlas = !interactive && atlasBytes <= capacity.maxBytes;
         const retained = this.filmCheckpoints.get("tiled-grain");
-        tiledGrainCache = this.acquireGrainCache("tiled-grain", tiledGrainKey, region, !preferAtlas && !interactive,
-          preferAtlas ? false : null);
+        // A Scan-only drag can leave a short memo behind when it borrows
+        // room for Finish. Grow that clipped memo once the room returns.
+        const memoBytes = Math.min(fullMemoBytes, Math.floor(capacity.maxBytes / memoRowBytes) * memoRowBytes);
+        const expandMemo = rasterMaskCheckpoint && !options.seedFilmFinish
+          && retained?.memo && retained.partial && memoBytes > retained.byteSize;
+        if (!expandMemo) {
+          tiledGrainCache = this.acquireGrainCache("tiled-grain", tiledGrainKey, region, !preferAtlas && !interactive,
+            preferAtlas ? false : null);
+        }
         tiledGrainCacheHit = Boolean(tiledGrainCache);
         if (!tiledGrainCache) {
           // Zooms fill a small memo as each exact pixel is rendered. A new
@@ -7029,13 +7073,17 @@
         this.recordStage("tiled-validation-error", { message: validationError.message });
         return { rendered: false, refusals: [`validation: ${validationError.message}`] };
       }
-      if (filmSpatialInput && !checkpointHit && (options.tier !== "interactive" || options.seedFilmCheckpoint) && isCurrent()
+      if (seedInput && isCurrent()
         && processedUpstream === upstreamTiles.length && useNativeCores === Boolean(corePrefix)) {
+        filmSpatialInput.rasterKey = rasterKey;
+        filmSpatialInput.maskRasters = rasterMaskCheckpoint;
+        filmSpatialInput.borrowedGrainSpace = rasterMaskCheckpoint && !fitsWithMemo;
         this.publishFilmCheckpoint("tiled", checkpointKey, filmSpatialInput);
       }
       if (checkpointHit) this.recordStage("film-checkpoint-hit", { lane, execution: "tiled", longEdge });
       if (finishHit) this.recordStage("film-finish-hit", { lane, execution: "tiled", longEdge });
       if (filmFinishInput && !finishHit && isCurrent()) {
+        filmFinishInput.maskRasters = rasterMaskCheckpoint;
         this.publishFilmCheckpoint("tiled-finish", tiledFinishKey, filmFinishInput);
       }
       if (tiledGrainCache && !tiledGrainCacheHit && isCurrent()) {
@@ -7940,6 +7988,7 @@
           gradePreview: sourceOptions?.gradePreview,
           reusePackedGrainOnly: sourceOptions?.reusePackedGrainOnly,
           seedFilmCheckpoint: sourceOptions?.seedFilmCheckpoint,
+          seedFilmFinish: sourceOptions?.seedFilmFinish,
           claritySurround: sourceOptions?.claritySurround,
           tier: sourceOptions?.tier,
           hslOverlay,
@@ -8099,6 +8148,7 @@
       const finishKey = retainFilmFinish ? this.filmFinishKey(checkpointKey, params) : null;
       const finishHit = Boolean(checkpointHit && finishKey && intermediate.filmFinishKey === finishKey);
       const seedCheckpoint = !checkpointHit && checkpointKey
+        && (!activeLocals.some(({ mask }) => this.filmCheckpointNeedsRaster(mask)) || sourceOptions?.seedFilmCheckpoint)
         && (sourceOptions?.tier !== "interactive" || sourceOptions?.seedFilmCheckpoint)
         && !this.filmCheckpoints.get("direct")?.allocatorEntry?.pins;
       const pendingDirectPreFilm = seedCheckpoint ? checkpointRegion.width * checkpointRegion.height * 8 : 0;
@@ -8312,6 +8362,7 @@
       if (seedCheckpoint && currentRender()) {
         const swap = this.gradeCanvasSwapGrowth(canvas, proxy.width, proxy.height, surface.format);
         directFilmInput = this.allocateFilmInput(checkpointRegion, swap);
+        if (directFilmInput) directFilmInput.maskRasters = activeLocals.some(({ mask }) => this.filmCheckpointNeedsRaster(mask));
         if (directFilmInput) encoder.copyTextureToTexture({ texture: localSource }, { texture: directFilmInput.texture },
           [proxy.width, proxy.height]);
       }
@@ -12400,12 +12451,30 @@
       });
     }
 
+    filmCheckpointNeedsRaster(mask) {
+      return mask?.operator !== "leaf" || !["linear_gradient", "radial_gradient"].includes(mask.leaf?.type);
+    }
+
+    filmMaskRasterKey(locals, tiles, masks) {
+      const indices = locals.flatMap(({ mask }, index) => this.filmCheckpointNeedsRaster(mask) ? [index] : []);
+      if (!tiles.length || masks.some(row => indices.some(index => !row[index]?.texture || row[index].destroyed))) return null;
+      // One shared raster carries its own placement. When different rasters
+      // supply different tiles, preserve their association with those tiles.
+      return JSON.stringify(indices.map(index => {
+        const entries = masks.map(row => row[index]);
+        const first = entries[0];
+        if ((first.soft || first.wholeFrame) && entries.every(entry => entry === first)) return this.maskTextureKey([first]);
+        return entries.map((entry, tile) => [tiles[tile].haloRect, this.maskTextureKey([entry])]);
+      }));
+    }
+
+    discardIdleMaskFilmCheckpoint(slot) {
+      const kept = this.filmCheckpoints.get(slot);
+      if (kept?.maskRasters && !kept.allocatorEntry?.pins) this.evictGpuCacheEntry("film-checkpoint", slot, true);
+    }
+
     filmCheckpointKey(proxy, lane, adjustments, locals, params, shape, reconstruction) {
-      // Only self-contained analytic masks are stable without fetching a
-      // backend mask generation. Their full authored geometry, opacity and
-      // order are part of the Local recipe below.
-      if (!adjustments || (this.disableFilmCheckpoint) || locals.some(({ mask }) =>
-        mask?.operator !== "leaf" || !["linear_gradient", "radial_gradient"].includes(mask.leaf?.type))) return null;
+      if (!adjustments || this.disableFilmCheckpoint) return null;
       const linked = lane === "sdr" && adjustments.sdr.linked_to_hdr;
       const {
         film_look, film_look_section_enabled, bloom, bloom_section_enabled, vignette, vignette_section_enabled, output_exposure,
@@ -12647,7 +12716,8 @@
 
     maskTextureKey(masks) {
       return masks.length ? JSON.stringify(masks.map(entry => [
-        this.textureToken(entry.texture), entry.key, entry.wholeFrame, entry.soft, entry.frameRect,
+        this.textureToken(entry.texture), entry.wholeFrame, entry.soft, entry.frameRect,
+        entry.influenceIdentity, entry.refinementIdentity,
       ])) : null;
     }
 

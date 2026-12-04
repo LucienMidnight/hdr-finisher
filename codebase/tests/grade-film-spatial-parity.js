@@ -5,6 +5,11 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const { source } = require("./helpers/reuse-test-photo.cjs");
+const { filmCheckpointMask } = require("./helpers/film-checkpoint-masks.cjs");
+const maskArg = process.argv.indexOf("--mask");
+const maskKind = maskArg < 0 ? "gradient" : process.argv[maskArg + 1];
+const rasterCase = maskKind !== "gradient";
+const authoredMask = filmCheckpointMask(maskKind);
 
 const ready = page => page.waitForFunction(() => {
   const accepted = state.acceptedPresentation;
@@ -53,7 +58,7 @@ const ready = page => page.waitForFunction(() => {
       }
     }, source("DSC00264.ARW"));
     await ready(page);
-    await page.evaluate(async () => {
+    await page.evaluate(async mask => {
       const document = structuredClone(state.editDocument);
       const grade = document.global_adjustments.hdr;
       grade.highlight_section_enabled = false;
@@ -71,7 +76,8 @@ const ready = page => page.waitForFunction(() => {
         saturation: 35, edge_feather: 16, ranges: [{ center: 80, width: 95, feather: 22, subtract: false }],
       });
       const local = newLocalAdjustment("linear_gradient");
-      Object.assign(local.mask.leaf, { start: { x: 0.15, y: 0.23 }, end: { x: 0.84, y: 0.71 }, gradient_fan: 0.25 });
+      local.mask = mask;
+      if (mask.leaf?.type !== "linear_gradient") local.hdr_grade.exposure = 0.4;
       Object.assign(local.hdr_grade.detail, { clarity_amount: 35, clarity_radius_percent: 0.25, sharpen_amount: 30, texture_amount: 18 });
       document.local_adjustments = [local];
       if (!await queueEditCommand("replace_document", { document })) throw Error("Film parity grade was rejected");
@@ -81,14 +87,14 @@ const ready = page => page.waitForFunction(() => {
         clean_splotches: true, clean_fringes: true, grain_evenness: 0.65,
       });
       await setDenoiseEnabled(true);
-    });
+    }, authoredMask);
     await ready(page);
 
     let checkpointHits = 0;
-    for (const zoom of [74, 100]) {
+    for (const zoom of rasterCase ? [100] : [74, 100]) {
       await page.evaluate(zoom => setCustomZoom(zoom), zoom);
       await ready(page);
-      for (const edge of ["top-left", "bottom-right"]) {
+      for (const edge of rasterCase ? ["bottom-right"] : ["top-left", "bottom-right"]) {
         await page.evaluate(edge => {
           const far = edge === "bottom-right";
           const view = els.dropzone;
@@ -98,18 +104,12 @@ const ready = page => page.waitForFunction(() => {
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         await ready(page);
 
-        const result = await page.evaluate(async ({ zoom, edge }) => {
+        const result = await page.evaluate(async ({ zoom, edge, maskKind, rasterCase }) => {
           const renderer = state.gpuPreview;
           const encode = renderer.encodeTiledGeneration;
           const p = HDRGpuParamLayout.indices;
           const phaseMetrics = [];
           let capture, route, splitGraph, splitAssembly;
-          const chain = renderer.encodeFilmChain;
-          renderer.encodeFilmChain = function (...args) {
-            // The unfused reference needs the intermediate Finish texture.
-            if (route?.pointwise && route.reference) args[8] = { ...args[8], retainFinish: true };
-            return chain.apply(this, args);
-          };
           const take = async (target, viewport) => {
             if (!target?.valid || target.format !== "rgba16float"
                 || !HDRViewportRequest.covers(target.region, viewport)) {
@@ -181,19 +181,37 @@ const ready = page => page.waitForFunction(() => {
                 params[p.VIGNETTE_AMOUNT] = -0.7;
               }
             }
-            args[6] = { ...options, visibleOnly: true, singlePhaseFilm: route.reference,
-              requireTilePeak: route.reference, onFrameSubmitted: (region, hdr) => {
+            const uncropped = route.reference && !rasterCase;
+            const locals = route.maskEdit ? options.activeLocals.map(local => {
+              const next = structuredClone(local);
+              if (maskKind === "luma") Object.assign(next.mask.leaf, {
+                full_end_ev: -1, reference_end_ev: 0, fade_out_end_ev: 1,
+              });
+              else if (maskKind === "composed") next.mask.inverted = true;
+              else if (maskKind === "erase") next.mask.leaf.strokes.find(stroke => stroke.erase).opacity = 0.2;
+              else next.mask.leaf.mask_feather = 0.06;
+              return next;
+            }) : options.activeLocals;
+            args[6] = { ...options, visibleOnly: true, singlePhaseFilm: uncropped,
+              activeLocals: locals, seedFilmCheckpoint: route.seed || options.seedFilmCheckpoint,
+              seedFilmFinish: route.finish === "seed" || options.seedFilmFinish,
+              requireTilePeak: uncropped, onFrameSubmitted: (region, hdr) => {
                 options.onFrameSubmitted?.(region, hdr);
                 capture = take(this.presentationTarget, viewport);
               } };
             const globalHits = this.detailCacheCounters.globalHits;
             const grainKey = this.grainCacheKey;
+            const disabled = this.disableFilmCheckpoint;
             let outcome;
-            if (route.reference) this.grainCacheKey = () => null;
+            if (route.reference) {
+              this.grainCacheKey = () => null;
+              this.disableFilmCheckpoint = true;
+            }
             try {
               outcome = await encode.apply(this, args);
             } finally {
               this.grainCacheKey = grainKey;
+              this.disableFilmCheckpoint = disabled;
             }
             const metrics = outcome?.metrics;
             if (["settled", "refinement"].includes(route.name) && !metrics?.filmCheckpointHit
@@ -204,11 +222,11 @@ const ready = page => page.waitForFunction(() => {
               throw Error("Checkpoint hit re-encoded the upstream grade");
             }
             if (!outcome?.rendered || !(metrics?.foregroundTiles > 1)
-                || (route.reference ? metrics.filmSpatialTiles !== 0 || !Number.isFinite(metrics.exactPeak)
+                || (uncropped ? metrics.filmSpatialTiles !== 0 || !Number.isFinite(metrics.exactPeak)
                   : metrics.filmSpatialTiles <= 0 || metrics.exactPeak !== null)) {
               throw Error(`Wrong route for ${route.name}: ${JSON.stringify(outcome)}`);
             }
-            if (!route.reference && !route.finish && !route.grainEdit && !route.pointwise) {
+            if (!rasterCase && !route.reference && !route.finish && !route.grainEdit && !route.pointwise) {
               const graph = this.tileGraph;
               if (splitGraph && (graph !== splitGraph || graph.denoiseCoreAssembly !== splitAssembly)) {
                 throw Error(`Bounded Film replaced its graph or Denoise assembly for ${route.name}`);
@@ -245,6 +263,26 @@ const ready = page => page.waitForFunction(() => {
             return { differing, first, expected: ref[first], actual: got[first] };
           };
           try {
+            if (rasterCase) {
+              // Compare within the same split route so a different, unrelated
+              // mask rasterizer cannot account for any pixel differences.
+              const tier = "settled";
+              const drawMask = (name, route) => draw({ name, tier, ...route });
+              const ref = await drawMask("uncached base", { reference: true });
+              const halation = await drawMask("uncached Halation edit", { reference: true, edited: true });
+              if (!compare(ref, halation).differing) throw Error("Halation did not affect the reference");
+              await drawMask("seed raster checkpoint", { seed: true });
+              const reused = compare(halation, await drawMask("warm Halation edit", { edited: true }));
+              if (!phaseMetrics.at(-1).filmCheckpointHit) throw Error("Stable raster did not hit the pre-Film cache");
+              const rebuilt = await drawMask("changed raster misses checkpoint", { maskEdit: true });
+              if (phaseMetrics.at(-1).filmCheckpointHit) throw Error("Changed mask used stale pre-Film pixels");
+              const warmChanged = await drawMask("edited raster reuses rebuilt checkpoint", { maskEdit: true });
+              if (!phaseMetrics.at(-1).filmCheckpointHit) throw Error("Edited raster did not rebuild the checkpoint");
+              const changed = await drawMask("uncached mask edit", { reference: true, maskEdit: true });
+              if (!compare(ref, changed).differing) throw Error(`${maskKind} edit did not change the reference image`);
+              return { zoom, edge, maskKind, pixels: ref.length / 8, edited: reused,
+                maskEdit: compare(changed, rebuilt), rebuiltCheckpoint: compare(changed, warmChanged), phaseMetrics };
+            }
             const ref = await draw({ name: "uncropped reference", tier: "settled", reference: true });
             if (ref.length < 512 * 512 * 8 || !ref.some((value, i) => i % 8 < 6 && value !== 0)) {
               throw Error("Half-float reference was blank or did not cross tile boundaries");
@@ -278,20 +316,22 @@ const ready = page => page.waitForFunction(() => {
                 if (!phaseMetrics.at(-1).filmFinishHit) throw Error(`No Film Finish hit for ${finish}: ${JSON.stringify(phaseMetrics)}`);
                 reusedFinish[finish] = compare(expected, got);
               }
-              const splitScan = await draw({ name: "separate Grain and Scan passes", tier: "settled", reference: true, pointwise: true });
-              pointwise = compare(splitScan, await draw({ name: "folded pointwise Scan", tier: "interactive", pointwise: true }));
+              const fullScan = await draw({ name: "uncropped pointwise Scan", tier: "settled", reference: true, pointwise: true });
+              pointwise = compare(fullScan, await draw({ name: "bounded pointwise Scan", tier: "interactive", pointwise: true }));
             }
             return { zoom, edge, pixels: ref.length / 8, live, settled, refinement, edited, grainEdit, pointwise, reusedFinish, phaseMetrics };
           } finally {
             renderer.encodeTiledGeneration = encode;
-            renderer.encodeFilmChain = chain;
           }
-        }, { zoom, edge });
-        for (const tier of ["live", "settled", "refinement"]) assert.equal(result[tier].differing, 0, JSON.stringify(result));
+        }, { zoom, edge, maskKind, rasterCase });
+        for (const tier of rasterCase ? [] : ["live", "settled", "refinement"]) assert.equal(result[tier].differing, 0, JSON.stringify(result));
         if (result.edited) assert.equal(result.edited.differing, 0, JSON.stringify(result));
         if (result.grainEdit) assert.equal(result.grainEdit.differing, 0, JSON.stringify(result));
         if (result.pointwise) assert.equal(result.pointwise.differing, 0, JSON.stringify(result));
-        for (const compare of Object.values(result.reusedFinish)) assert.equal(compare.differing, 0, JSON.stringify(result));
+        for (const comparison of [result.maskEdit, result.rebuiltCheckpoint].filter(Boolean)) {
+          assert.equal(comparison.differing, 0, JSON.stringify(result));
+        }
+        for (const compare of Object.values(result.reusedFinish || {})) assert.equal(compare.differing, 0, JSON.stringify(result));
         checkpointHits += result.phaseMetrics.filter(row => row.filmCheckpointHit).length;
         console.log(JSON.stringify(result));
       }

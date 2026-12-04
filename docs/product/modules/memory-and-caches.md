@@ -64,6 +64,14 @@ keep strict priority over idle grain caches, and oversized viewports clamp
 their cached band vertically to stay within the remaining allowance. No cache
 limit, GPU budget or app ceiling changed.
 
+From December 4, the pre-Film checkpoint can reuse pictures with any Local
+mask. A new native raster-mask checkpoint must leave enough room for the
+full visible Grain memo. A late Scan-stage drag may borrow that room to keep
+unchanged Finish pixels. Stale mask-backed checkpoints are dropped, so an
+earlier edit such as Exposure can use the room for Grain again. Fit keys its
+checkpoint to the actual mask textures it samples. The existing 96 MiB
+allowance and the app and GPU ceilings stay the same.
+
 A reduced Clean Grain blend and replaced Direct scratch remain charged
 until the last GPU user retires. On Apple Silicon, the process census
 already includes graphics memory. Admission adds only measured-ledger

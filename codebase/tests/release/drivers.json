@@ -1902,14 +1902,20 @@
         "detail"
       ],
       "tier": "area",
-      "protects": "Exact half-float GPU pixels for split and uncropped Film at 74% and 100% on opposite physical frame edges, with Halation, Scatter, Structure, Scan sharpening, HSL Feather, Local Clarity and Local Texture.",
+      "protects": "Exact half-float GPU pixels for split and uncropped Film at 74% and 100% on opposite physical frame edges, with Halation, Scatter, Structure, Scan sharpening, HSL Feather, Local Clarity and Local Texture. Native cache reuse and invalidation for raster-backed Locals.",
       "launch": {
-        "method": "electron"
+        "method": "electron",
+        "followupArgs": [
+          ["--mask", "brush"],
+          ["--mask", "erase"],
+          ["--mask", "luma"],
+          ["--mask", "composed"]
+        ]
       },
-      "brief": "Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right against the forced single-phase, uncropped peak path without a Grain cache. A warm Grain memo must preserve pixel identity after both Exposure and Grain Amount change. A warm checkpoint must skip upstream work for Halation, and cached Film Finish must match uncropped Look Strength and Vignette with Scan sharpening active. An exact draw that misses the upstream checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.",
+      "brief": "Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right against the forced single-phase, uncropped peak path without a Grain cache. A warm Grain memo must preserve pixel identity after both Exposure and Grain Amount change. A warm checkpoint must skip upstream work for Halation, and cached Film Finish must match uncropped Look Strength and Vignette with Scan sharpening active. Use --mask brush, --mask erase, --mask luma or --mask composed for warm-raster reuse versus the same uncached route at the 100% frame edge. Editing the mask must miss the old checkpoint and rebuild with uncached-identical pixels. An exact draw that misses the upstream checkpoint must reuse global Detail bands. The Mac app footprint must stay within 4.0 GB with Clean Grain active.",
       "expectedMinutes": {
         "win": null,
-        "mac": 0.7
+        "mac": 2.2
       },
       "deadlineMinutes": 15,
       "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",
@@ -8831,6 +8837,22 @@
       }
     },
     {
+      "path": "tests/helpers/film-checkpoint-masks.cjs",
+      "areas": ["film", "masks"],
+      "tier": "diagnostic",
+      "protects": "Shared authored gradient, feathered Brush, Brush with an erase stroke, luminance-range and composed mask fixtures for exact Film checkpoint replay.",
+      "launch": {
+        "method": "helper",
+        "via": ["tests/grade-film-spatial-parity.js", "tests/performance/grade-peak-fit-speed.js"]
+      },
+      "brief": "Makes fixed mask shapes with fresh document IDs for the parity and timing drivers. Run only through the parent drivers.",
+      "expectedMinutes": { "win": null, "mac": null },
+      "deadlineMinutes": null,
+      "deadlinePolicy": "Parent attempt deadline applies.",
+      "requirements": ["Parent drivers: tests/grade-film-spatial-parity.js, tests/performance/grade-peak-fit-speed.js."],
+      "platforms": { "os": ["win", "mac", "linux"], "notes": ["See parent drivers for GPU and fixture requirements."] }
+    },
+    {
       "path": "tests/performance/gpu-pass-probe.cjs",
       "areas": [
         "preview"
@@ -8841,10 +8863,11 @@
         "method": "helper",
         "via": [
           "tests/performance/stacked-raw-latency.js",
-          "tests/performance/grade-realtime-matrix.js"
+          "tests/performance/grade-realtime-matrix.js",
+          "tests/performance/grade-peak-fit-speed.js"
         ]
       },
-      "brief": "Test-only named GPU timestamps; preserves draw commands and releases query resources. Runs only through its registered parent drivers, never as a standalone check. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.",
+      "brief": "Test-only named GPU timestamps and optional pass/copy extents and queue fences. Preserves draw commands and releases query resources. Runs only through its registered parent drivers, never as a standalone check. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -8853,7 +8876,7 @@
       "deadlinePolicy": "Parent attempt deadline applies.",
       "requirements": [
         "Repository setup completed; Node/npm dependencies installed.",
-        "Parent driver(s): tests/performance/stacked-raw-latency.js."
+        "Parent drivers: tests/performance/stacked-raw-latency.js, tests/performance/grade-realtime-matrix.js, tests/performance/grade-peak-fit-speed.js."
       ],
       "platforms": {
         "os": [
@@ -15491,7 +15514,7 @@
         "detail"
       ],
       "tier": "diagnostic",
-      "protects": "Warm Exposure, optional Texture or Film Grain drag cadence and exact Ready for a real saved Peak Fit grade at Fit and native zooms.",
+      "protects": "Warm Exposure, Film Finish, Texture or Clarity drag cadence, with exact Ready for a real saved Peak Fit grade at Fit and native zooms.",
       "launch": {
         "method": "electron",
         "args": [
@@ -15499,7 +15522,7 @@
           "{output}/grade-peak-fit-speed.json"
         ]
       },
-      "brief": "Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Optional Film Grain, Texture, Clarity and HSL gestures use --grain, --texture, --clarity, --hsl and --hsl-feather. Use --clarity-probe and --clarity-off for separate GPU pass measurements, not cadence. Use --unbounded for the previous Peak Fit preview route and --matrix for its generated recipe. Never saves the local recipe or sidecar.",
+      "brief": "Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Add --film-finish for Print Contrast, Film Grain Amount, Bloom Amount, Halation Amount and Scan Sharpening. Other gestures use --grain, --texture, --clarity, --hsl and --hsl-feather. Use --filter to select zoom/control/repetition keys. Use --film-probe for named GPU timestamps plus rectangles and copies, with optional same-dispatch --film-ablation. Use --clarity-probe and --clarity-off for Clarity. Probes and ablations are not cadence checks. --unbounded runs the previous Peak Fit route. --matrix uses its generated recipe, --matrix-photo selects a curated RAW, --matrix-mask substitutes a fixed Local, and --no-film-checkpoint disables pre-Film and Finish reuse but keeps the Grain cache. Never saves the local recipe or sidecar.",
       "expectedMinutes": {
         "win": null,
         "mac": 1.4

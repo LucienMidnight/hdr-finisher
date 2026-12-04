@@ -1,3 +1,13 @@
+## December 4, 2026 — Late Film edits with Local masks
+
+When you drag a late Film slider, Grade can reuse the picture it already
+worked out before Film, with any type of Local mask. That includes Brush
+strokes and erasing, ranges, and combinations of masks. An edit to a mask
+or the earlier grade rebuilds that picture. Print, Grain and Halation still
+redo the Film work they change. Scan, Bloom, Vignette and Output Exposure
+can also skip unchanged Film work when it fits. The picture and delivery
+are unchanged. [Drag timings and open work](../../technical/briefs/realtime-drag-ledger-2026-12-04.md#film-finish-measurement).
+
 ## December 4, 2026 — Grain looked up by exposure
 
 Developed Film Grain is now worked out once at eight exposure levels and, while

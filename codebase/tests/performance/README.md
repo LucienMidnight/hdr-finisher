@@ -20,6 +20,21 @@ Use `--clarity-probe` in separate GPU-timestamp runs with and without
 `--clarity-off` to estimate the Clarity build and apply shares during Exposure.
 The probe adds work and is not used for cadence comparisons. Add `--hsl` for Global HSL Saturation and Hue, or
 `--hsl-feather` for Global HSL Feather.
+
+Use `--film-finish` for Exposure, Print Contrast, Film Grain Amount, Halation
+Amount, Bloom Amount and Scan Sharpening. Bloom Amount and Scan Sharpening
+move across a substantial part of their range. Add
+`--filter '^74/(print|bloom)/'` for a subset by zoom/control/repetition.
+With `--matrix`, use `--matrix-photo IMG_0114.CR2` to apply the matrix grade
+to a different curated RAW and `--matrix-mask composed` to replace its Local
+mask. `--no-film-checkpoint` disables pre-Film and Finish reuse without
+disabling the Grain cache.
+For diagnosis, `--film-probe` adds Print Contrast and records named passes,
+render/compute extents, copy extents and queue fences. Optional
+`--film-ablation grain`, `--film-ablation grain-halation` and
+`--film-ablation bloom-blend` bypass just that shader work while retaining
+the launch shape. These runs intentionally change pixels. Do not use them
+for picture approval or cadence comparisons.
 The driver restores the saved grade after each drag.
 The JSON records visible drag cadence and release to
 exact Ready. Compare on the same machine and viewport. The 90-cell matrix

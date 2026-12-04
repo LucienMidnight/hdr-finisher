@@ -323,7 +323,7 @@ test("Grain cannot reclaim a mask collected while another render batch is loadin
   renderer.maskRequestCoordinator = new context.window.HDRMaskRequestCoordinator(2);
   const source = frontendSource("webgpu-preview.js");
   const start = source.indexOf("      const sceneMaskSource = options.analysisMasks");
-  const end = source.indexOf("      const legacyReconstruction", start);
+  const end = source.indexOf("      const rasterKey", start);
   const cleanup = source.match(/^        for \(const pin of maskPins\).*$/m)[0];
   Object.assign(context, { renderer, early, maskPins: new Set(), isCurrent: () => true, proxy: {}, params: {},
     activeLocals: [{}, {}], foregroundTiles: [{ key: "tile" }], maskIndices: [[0], [1]],

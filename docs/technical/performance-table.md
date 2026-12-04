@@ -1,3 +1,49 @@
+## December 4, 2026 — Late Film edits with Local masks (MacBook Neo)
+
+Steve's DSC05622.ARW, 1408 × 794 points at 2× DPR, HDR with scopes
+collapsed. Two fps readings per cell, stock `4c9aeffc` → candidate.
+Bloom uses the matching longer gesture from the separate stock run.
+The Scan baseline disables only pre-Film and Finish reuse with Grain left
+enabled. All 48 candidate gestures reached exact GPU Ready. The stock
+40, longer Bloom baseline and separate eight Scan baseline gestures also
+reached exact GPU Ready.
+Fit is the existing reduced route, not a new Fit-to-export parity result.
+
+| Drag | Fit | 74% | 100% | 124.1% |
+| --- | ---: | ---: | ---: | ---: |
+| Exposure | 20.1/27.9 → 22.2/28.3 | 11.5/11.4 → 12.0/12.0 | 15.2/19.3 → 19.5/15.9 | 20.3/20.4 → 20.0/20.1 |
+| Print Contrast | 20.3/19.9 → 18.3/20.0 | 11.2/10.3 → 16.0/15.8 | 17.3/16.8 → 21.3/19.9 | 20.0/18.4 → 23.6/26.1 |
+| Scan Sharpening | 20.3/23.3 → 30.1/29.3 | 10.0/9.9 → 21.3/20.6 | 16.0/16.4 → 29.4/29.2 | 22.7/22.5 → 28.8/29.9 |
+| Grain Amount | 21.8/21.4 → 21.9/21.7 | 12.0/12.0 → 19.4/16.9 | 19.2/15.6 → 26.0/26.9 | 26.2/23.5 → 24.6/25.6 |
+| Halation Amount | 20.2/20.1 → 23.0/23.3 | 12.1/11.8 → 19.3/19.6 | 18.4/17.3 → 25.0/29.8 | 24.1/26.5 → 25.4/26.8 |
+| Bloom Amount | 19.9/20.4 → 29.8/30.1 | 12.3/13.1 → 29.2/26.5 | 19.9/19.3 → 36.4/30.1 | 20.8/20.6 → 35.7/36.1 |
+
+At 74%, both Scan, Halation and Bloom gestures and one gesture each
+of Print and Grain saved more than 15% and 30 ms per picture. No saved
+gesture slowed by both. The 48-gesture candidate peaked at 3.208 GB app
+and 1.118 GiB GPU allocator. The 40-gesture stock peaks were 3.168 GB
+and 1.118 GiB. The separate Scan baseline peaked at 3.232 GB and
+1.127 GiB.
+
+On the Canon IMG_0114.CR2 matrix grade with a composed gradient/luminance
+Local, Print at 74% reached exact GPU Ready in both takes per arm but
+the draws did not report pre-Film hits. Cadence was 10.6/10.1 →
+10.2/10.1 fps (94.6/99.0 → 98.0/98.6 ms), with peaks of 3.317 →
+3.292 GB and 1.161 → 1.165 GiB. With Global Clarity off in both arms,
+the no-hit result was 11.7/10.1 → 10.8/11.2 fps (85.7/99.5 →
+92.7/89.1 ms), peaking at 3.389 → 3.356 GB and 1.161 → 1.164 GiB.
+Neither comparison establishes a speed change on that photo. See the
+[Film timing ledger](briefs/realtime-drag-ledger-2026-12-04.md#film-finish-measurement).
+
+All 90 cells in the fixed matrix reached exact GPU Ready in 329.9 s versus
+336.0 s in the Clarity receipt. Using both thresholds, faster/slower counts
+were 1/0 steady cadence, 4/0 first live picture, 8/3 longest drag gap, and
+8/2 release to Ready. The biggest slower Ready reading was 74% HSL
+Saturation (829 → 965 ms), a single gesture. Peaks
+were 3.595 → 3.560 GB app and 1.392 → 1.390 GiB allocator. This matrix
+uses a gradient and does not exercise the later raster-only return of
+borrowed Grain space.
+
 ## December 4, 2026 — Global Clarity candidate (MacBook Neo)
 
 Steve's DSC05622.ARW saved grade, 1408 × 794 points at 2× DPR, HDR with

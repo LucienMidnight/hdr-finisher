@@ -1,11 +1,37 @@
 function installGpuPassProbe() {
   const pipelines = new WeakMap();
   const commands = new WeakMap();
+  const views = new WeakMap();
+  const bindings = new WeakMap();
+  const addresses = new WeakMap();
   const pending = new Set();
   const rows = [];
   const errors = [];
+  const fences = [];
   let enabled = false;
+  let extents = false;
   const devicePrototype = GPUDevice.prototype;
+  const createView = GPUTexture.prototype.createView;
+  GPUTexture.prototype.createView = function (...args) {
+    const view = createView.apply(this, args);
+    if (enabled && extents) views.set(view, this);
+    return view;
+  };
+  const createBindGroup = devicePrototype.createBindGroup;
+  devicePrototype.createBindGroup = function (descriptor) {
+    const group = createBindGroup.call(this, descriptor);
+    if (enabled && extents) {
+      const address = descriptor.entries.find(entry => entry.binding === 10)?.resource?.buffer;
+      if (addresses.has(address)) bindings.set(group, addresses.get(address));
+    }
+    return group;
+  };
+  const writeBuffer = GPUQueue.prototype.writeBuffer;
+  GPUQueue.prototype.writeBuffer = function (buffer, offset, data, ...rest) {
+    if (enabled && extents && offset === 0 && data instanceof Int32Array && data.length === 12 && buffer.size === 48)
+      addresses.set(buffer, Array.from(data.slice(4, 9)));
+    return writeBuffer.call(this, buffer, offset, data, ...rest);
+  };
   for (const method of ['createRenderPipeline', 'createComputePipeline']) {
     const original = devicePrototype[method];
     devicePrototype[method] = function (descriptor) {
@@ -33,6 +59,16 @@ function installGpuPassProbe() {
     const read = device.createBuffer({ size: 4096, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
     const passes = [];
     const record = { encodedAt: performance.now(), passes, querySet, resolve, read };
+    if (extents) {
+      record.label = args[0]?.label || '';
+      record.copies = [];
+      const copy = encoder.copyTextureToTexture.bind(encoder);
+      encoder.copyTextureToTexture = function (source, target, size) {
+        record.copies.push({ afterPass: passes.length, src: source.texture.label, dst: target.texture.label,
+          width: size.width ?? size[0], height: size.height ?? size[1], format: target.texture.format });
+        return copy(source, target, size);
+      };
+    }
     for (const method of ['beginRenderPass', 'beginComputePass']) {
       const original = encoder[method].bind(encoder);
       encoder[method] = function (descriptor = {}) {
@@ -43,6 +79,25 @@ function installGpuPassProbe() {
         } });
         const row = { kind: method, entryPoint: 'unknown' };
         passes.push(row);
+        if (extents) {
+          row.label = descriptor.label;
+          if (method === 'beginRenderPass') {
+            const texture = views.get(descriptor.colorAttachments?.[0]?.view);
+            if (texture) row.target = [texture.label, texture.width, texture.height];
+            for (const [setter, key, count] of [['setViewport', 'viewport', 4], ['setScissorRect', 'rect', 4]]) {
+              const set = pass[setter].bind(pass);
+              pass[setter] = (...value) => { row[key] = value.slice(0, count); return set(...value); };
+            }
+          } else {
+            const dispatch = pass.dispatchWorkgroups.bind(pass);
+            pass.dispatchWorkgroups = (x, y, z) => { row.groups = [x, y ?? 1, z ?? 1]; return dispatch(x, y, z); };
+            const set = pass.setBindGroup.bind(pass);
+            pass.setBindGroup = (index, group, ...rest) => {
+              if (index === 0 && bindings.has(group)) row.work = bindings.get(group);
+              return set(index, group, ...rest);
+            };
+          }
+        }
         const setPipeline = pass.setPipeline.bind(pass);
         pass.setPipeline = pipeline => { row.entryPoint = pipelines.get(pipeline) || 'unlabelled'; return setPipeline(pipeline); };
         return pass;
@@ -73,12 +128,14 @@ function installGpuPassProbe() {
           if (record.passes.length) {
             await record.read.mapAsync(GPUMapMode.READ);
             const timestamps = new BigUint64Array(record.read.getMappedRange());
-            rows.push({ encodedAt: record.encodedAt, submittedAt, readbackReadyAt: performance.now(),
+            rows.push({ encodedAt: record.encodedAt, submittedAt, label: record.label, copies: record.copies,
+              readbackReadyAt: performance.now(),
               passes: record.passes.map((pass, index) => ({ ...pass,
                 startMs: Number(timestamps[index * 2]) / 1e6,
                 durationMs: Number(timestamps[index * 2 + 1] - timestamps[index * 2]) / 1e6 })) });
             record.read.unmap();
-          }
+          } else if (record.copies?.length) rows.push({ encodedAt: record.encodedAt, submittedAt,
+            label: record.label, copies: record.copies, passes: [] });
         } finally { record.read.destroy(); record.resolve.destroy(); record.querySet.destroy(); }
       })().catch(error => errors.push(String(error)));
       pending.add(observation);
@@ -86,7 +143,22 @@ function installGpuPassProbe() {
     }
     return result;
   };
-  window.__gpuPassProbe = { rows, errors, start: () => { enabled = true; }, stop: async () => { enabled = false; await Promise.all(pending); } };
+  const submittedWorkDone = GPUQueue.prototype.onSubmittedWorkDone;
+  GPUQueue.prototype.onSubmittedWorkDone = function (...args) {
+    const result = submittedWorkDone.apply(this, args);
+    if (enabled && extents) {
+      const calledAt = performance.now();
+      const observation = result.then(() => fences.push({ calledAt, readyAt: performance.now() }),
+        error => errors.push(String(error)));
+      pending.add(observation);
+      observation.finally(() => pending.delete(observation));
+    }
+    return result;
+  };
+  window.__gpuPassProbe = { rows, errors, fences, start: (options = {}) => {
+    extents = Boolean(options.extents);
+    enabled = true;
+  }, stop: async () => { enabled = false; await Promise.all(pending); } };
 }
 
 module.exports = { installGpuPassProbe };
