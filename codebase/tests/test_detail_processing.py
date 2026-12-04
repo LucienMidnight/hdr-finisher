@@ -150,6 +150,24 @@ def test_texture_edge_protection_retains_low_amplitude_surface_detail() -> None:
     assert float(np.std(result[..., 1])) > float(np.std(image[..., 1]))
 
 
+def test_texture_prefers_surface_detail_at_a_fixed_native_scale() -> None:
+    def picture(period, width):
+        x = np.arange(width, dtype=np.float32)
+        stripe = np.float32(.18) * np.exp2(.08 * np.sin(x * (2 * np.pi / period) + .4))
+        return np.broadcast_to(stripe[None, :, None], (48, width, 3)).copy()
+
+    settings = DetailAdjustments(texture_amount=100)
+    source = picture(12, 480)
+    result = apply_detail(source, settings, PreviewKind.HDR)
+    response = _mean_change(source[:, 24:-24], result[:, 24:-24])
+    for period in (2, 60):
+        other = picture(period, 480)
+        adjusted = apply_detail(other, settings, PreviewKind.HDR)
+        assert response > 3 * _mean_change(other[:, 24:-24], adjusted[:, 24:-24])
+    wide_result = apply_detail(picture(12, 1920), settings, PreviewKind.HDR)
+    np.testing.assert_array_equal(result[:, 24:-24], wide_result[:, 24:456])
+
+
 def test_sharpen_halo_stays_within_the_local_neighbourhood_bound() -> None:
     """A specular edge must not be sharpened into a value the picture never held.
 
@@ -246,8 +264,11 @@ def test_odd_frame_texture_and_tier_f_are_independent_of_delivery_strip_origin(t
         grade = DetailAdjustments(texture_amount=amount, clarity_amount=50, clarity_radius_percent=percent,
                                   sharpen_amount=80, sharpen_radius_px=.8)
         exact = apply_detail(image, grade, PreviewKind.HDR)
-        prototype = resolve(image, (0, 0, width, height), (height, width), grade, layer)
-        np.testing.assert_array_equal(exact, prototype)
+        # The historical Phase 1 oracle is still a Clarity check, not an
+        # oracle for today's intentionally different Texture band.
+        no_texture = grade.model_copy(update={"texture_amount": 0})
+        prototype = resolve(image, (0, 0, width, height), (height, width), no_texture, layer)
+        np.testing.assert_array_equal(apply_detail(image, no_texture, PreviewKind.HDR), prototype)
         for rows in (65, 127, 211):
             apply_detail_to_frame(src, dst, grade, PreviewKind.HDR, rows=rows)
             with dst.map("r") as delivered:

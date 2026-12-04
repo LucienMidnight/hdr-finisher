@@ -14,7 +14,7 @@ const { summarize } = require('./grade-realtime-report.cjs');
 async function main() {
   const { values } = parseArgs({ options: {
     recipe: { type: 'string', default: LOCAL_RECIPE }, matrix: { type: 'boolean' },
-    repeat: { type: 'string', default: '2' }, unbounded: { type: 'boolean' }, grain: { type: 'boolean' },
+    repeat: { type: 'string', default: '2' }, unbounded: { type: 'boolean' }, grain: { type: 'boolean' }, texture: { type: 'boolean' },
     output: { type: 'string', default: 'output/peakfit-speed.json' },
   } });
   const recipe = values.matrix ? null : readSteveRecipe(values.recipe);
@@ -46,8 +46,11 @@ async function main() {
       await ready(page, 95_000);
     }
     const start = await page.evaluate(() => ({ exposure: state.adjustments.hdr.exposure,
-      grainAmount: state.adjustments.hdr.film_look.grain_amount }));
-    const controls = values.grain ? [exposure, filmGrain] : [exposure];
+      grainAmount: state.adjustments.hdr.film_look.grain_amount, textureAmount: state.adjustments.hdr.detail.texture_amount }));
+    const controls = [exposure];
+    if (values.grain) controls.push(filmGrain);
+    if (values.texture) controls.push({ id: 'texture', name: 'Texture', selector: '#detail-texture',
+      target: 48, group: 'global', type: 'range' });
     for (const zoom of ZOOMS) {
       const viewport = await position(page, zoom, 'collapsed');
       for (const sample of controls) for (let take = 1; take <= repeat; take++) {
@@ -71,10 +74,11 @@ async function main() {
           assert.equal(cell.drawRoutes.some(route => route.includes('split Film')), !values.unbounded,
             `Wrong Film route at ${zoom}%`);
         }
-        await page.evaluate(async ({ exposure, grainAmount }) => {
+        await page.evaluate(async ({ exposure, grainAmount, textureAmount }) => {
           const adjustments = structuredClone(state.adjustments);
           adjustments.hdr.exposure = exposure;
           adjustments.hdr.film_look.grain_amount = grainAmount;
+          adjustments.hdr.detail.texture_amount = textureAmount;
           if (!await queueEditCommand('set_global_adjustments', { adjustments })) throw Error('Restore grade rejected');
           syncControlsFromState();
         }, start);

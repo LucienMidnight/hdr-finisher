@@ -2879,13 +2879,11 @@
     makeDetailPyramid(width, height, tiled, create = spec => this.device.createTexture(spec)) {
       const textures = [];
       try {
-        for (const step of [2, 4]) {
-          const extra = tiled ? step - 1 : 0;
-          const size = { width: Math.ceil((width + extra) / step), height: Math.ceil((height + extra) / step) };
-          for (let i = 0; i < 2; ++i) {
-            textures.push(create({ size, label: `detail-pyramid-${step}-${i}`, format: CLARITY_MAP_FORMAT,
-              usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }));
-          }
+        const extra = Number(tiled);
+        const size = {width: Math.ceil((width + extra) / 2), height: Math.ceil((height + extra) / 2)};
+        for (const format of [CLARITY_MAP_FORMAT, "rgba16float"]) {
+          textures.push(create({size, label: "texture-compact", format,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING}));
         }
       } catch (error) {
         textures.forEach(texture => texture.destroy());
@@ -2896,29 +2894,24 @@
     }
 
     encodePackedDetail(encoder, pipelines, { source, scratch, packed, log, pyramid, binding,
-      region, rects, texture, sharpen, textureTaps, local = false }) {
+      region, rects, texture, sharpen, local = false }) {
       const { x, y, width, height } = region;
       const draw = (target, pipeline, resources, rect, scissor) =>
         this.encodeClarityPass(encoder, target, pipeline, resources, rect, false, scissor || rect);
       const bind = (input, spatial = source, overlay = source) =>
         this.bindGraphResources(input, spatial, binding, overlay);
       const frame = { x: 0, y: 0, width, height };
-      let fine = source, coarse = source;
+      let fine = source;
       if (texture) {
-        const [half, halfScratch, quarter, quarterScratch] = pyramid.textures.map(tex => tex.createView());
-        const rect = step => ({ x: 0, y: 0, width: Math.ceil((x + width) / step) - Math.floor(x / step),
-          height: Math.ceil((y + height) / step) - Math.floor(y / step) });
-        const h = rect(2), q = rect(4);
-        const writes = rects?.vertical && textureTaps
-          ? graphScaleContract().detailPyramidPassRects(region, rects.vertical, textureTaps) : null;
-        draw(half, pipelines.detailPoolHalf, bind(source), h, writes?.half.pool);
-        draw(quarter, pipelines.detailPoolQuarter, bind(half), q, writes?.quarter.pool);
-        draw(halfScratch, pipelines.detailFineHorizontal, bind(half), h, writes?.half.horizontal);
-        draw(half, pipelines.detailFineVertical, bind(halfScratch), h, writes?.half.vertical);
-        draw(quarterScratch, pipelines.detailCoarseHorizontal, bind(quarter), q, writes?.quarter.horizontal);
-        draw(quarter, pipelines.detailCoarseVertical, bind(quarterScratch), q, writes?.quarter.vertical);
+        const [half, horizontal] = pyramid.textures.map(tex => tex.createView());
+        const h = {x: 0, y: 0, width: Math.ceil((x + width) / 2) - Math.floor(x / 2),
+          height: Math.ceil((y + height) / 2) - Math.floor(y / 2)};
+        const writes = rects?.vertical
+          ? graphScaleContract().detailPyramidPassRects(region, rects.vertical) : null;
+        draw(half, pipelines.detailPoolHalf, bind(source), h, writes?.pool);
+        draw(horizontal, pipelines.textureCompactHorizontal, bind(half), h, writes?.horizontal);
+        draw(half, pipelines.textureCompactVertical, bind(horizontal), h, writes?.vertical);
         fine = half;
-        coarse = quarter;
       }
       let sharp = source;
       if (sharpen) {
@@ -2932,8 +2925,8 @@
       const vertical = local
         ? (texture ? pipelines.localDetailVerticalPyramid : pipelines.localDetailVertical)
         : (texture ? pipelines.detailVerticalPyramid : pipelines.detailVertical);
-      draw(packed, vertical, bind(sharp, fine, coarse), frame, rects?.vertical);
-      return 1 + (texture ? 6 : 0) + (sharpen ? (log ? 2 : 1) : 0);
+      draw(packed, vertical, bind(sharp, fine), frame, rects?.vertical);
+      return 1 + (texture ? 3 : 0) + (sharpen ? (log ? 2 : 1) : 0);
     }
 
     tileGraphMatches(graph, width, height, outputFormat, sourceFormat, spatialActive, denoiseActive, spatialGrid, detailScratch = true, detailLogLuma = false, detailPyramid = false) {
@@ -6263,9 +6256,9 @@
       const localBandReads = tiledLocalState.map(({ params }) => graphScaleContract().localDetailReadsPackedBands(params));
       const detailRectsActive = cropPasses || deliveryClarityPlans.size > 0;
       const globalDetailSupport = detailRectsActive && globalBandReads
-        ? scaleContract.detailPassSupport(proxy.width, proxy.height, params) : null;
+        ? scaleContract.detailPassSupport(params) : null;
       const localDetailSupports = detailRectsActive ? tiledLocalState.map(({ params: values }, index) => localBandReads[index]
-        ? scaleContract.detailPassSupport(proxy.width, proxy.height, values, true) : null) : null;
+        ? scaleContract.detailPassSupport(values, true) : null) : null;
       const localBuffers = activeLocals.map((local, localIndex) => {
         const localStride = Math.ceil(PARAM_COUNT * 4 / alignment) * alignment;
         const buffer = this.device.createBuffer({
@@ -6762,15 +6755,10 @@
         renderPass.draw(3);
         renderPass.end();
       };
-      const detailDiagonal = Math.hypot(proxy.width, proxy.height);
-      const textureTaps = detailPyramid ? [
-        scaleContract.textureBandTaps(Math.max(.35, detailDiagonal * .0003), 2),
-        scaleContract.textureBandTaps(Math.max(.70, detailDiagonal * .0012), 4),
-      ] : null;
       const encodePackedDetail = (source, binding, region, rects, values = params, local = false) => {
         const keys = local ? MASK_PARAMS.LOCAL : GPU_PARAMS;
         return this.encodePackedDetail(encoder, pipelines, { source, scratch: scratchView,
-          packed: detailResultView, log: detailLogLumaView, pyramid: graph.detailPyramid, binding, region, rects, textureTaps, local,
+          packed: detailResultView, log: detailLogLumaView, pyramid: graph.detailPyramid, binding, region, rects, local,
           texture: Math.abs(values[keys.TEXTURE_AMOUNT]) > Math.fround(.000001),
           sharpen: values[keys.SHARPEN_AMOUNT] > Math.fround(.000001) });
       };
@@ -13879,18 +13867,13 @@
         fragment: { module: this.module, entryPoint: "detailCompositeFragmentMain", targets: [{ format: "rgba16float" }] },
         primitive: { topology: "triangle-list" },
       });
-      const pyramidPass = (name, step, vertical = false) => detailPass(name, CLARITY_MAP_FORMAT,
-        { detailPyramidScale: step, ...(name === "detailPyramidBlurFragmentMain" ? { detailPyramidVertical: Number(vertical) } : {}) });
       const detailCompositeLogs = {
         detailCompositeLog: detailPass("detailCompositeFragmentMain", "rgba16float", { detailCompositeLog: 1 }),
       };
       const pyramidPipelines = {
-        detailPoolHalf: pyramidPass("detailPyramidPoolFragmentMain", 2),
-        detailPoolQuarter: pyramidPass("detailPyramidPoolFragmentMain", 4),
-        detailFineHorizontal: pyramidPass("detailPyramidBlurFragmentMain", 2),
-        detailFineVertical: pyramidPass("detailPyramidBlurFragmentMain", 2, true),
-        detailCoarseHorizontal: pyramidPass("detailPyramidBlurFragmentMain", 4),
-        detailCoarseVertical: pyramidPass("detailPyramidBlurFragmentMain", 4, true),
+        detailPoolHalf: detailPass("detailPyramidPoolFragmentMain", CLARITY_MAP_FORMAT),
+        textureCompactHorizontal: detailPass("textureCompactHorizontal", "rgba16float"),
+        textureCompactVertical: detailPass("textureCompactVertical", CLARITY_MAP_FORMAT),
         detailVerticalPyramid: detailPass("detailVerticalFragmentMain", "rgba16float", { detailUsePyramid: 1 }),
         localDetailVerticalPyramid: detailPass("localDetailVerticalFragmentMain", "rgba16float", { detailUsePyramid: 1 }),
       };

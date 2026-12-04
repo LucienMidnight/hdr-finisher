@@ -143,11 +143,8 @@
   }
 
   /**
-   * The four separable analysis radii the Detail stage runs at, in processing
-   * pixels: fine texture, coarse texture, clarity, sharpen. The shader's
-   * `detailRadii()` and `localDetailRadii()` are the same four expressions;
-   * this is the JS side of that mirror, which is why the halo below can be
-   * derived from the same numbers the shader will use.
+   * Clarity and Sharpen radii in processing pixels. Texture has fixed
+   * support on the half grid and does not use either radius.
    *
    * The local sharpen radius converts through the *same* scale as the global
    * one: the local shader reads its own parameter buffer, where slot 20 holds
@@ -161,16 +158,12 @@
     const rawScale = finiteNumber(params?.[155], 0) || 1;
     const localScale = Math.min(1, Math.max(0.05, rawScale));
     const global = [
-      Math.max(0.35, diagonal * 0.0003),
-      Math.max(0.70, diagonal * 0.0012),
       Math.max(0.50, diagonal * finiteNumber(params?.[151], 0) / 100),
       Math.max(0.30, finiteNumber(params?.[153], 0) * rawScale),
     ];
     const locals = (Array.isArray(localAdjustments) ? localAdjustments : []).map((local) => {
       const detail = localDetailGrade(local, lane);
       return [
-        Math.max(0.35, diagonal * 0.0003),
-        Math.max(0.70, diagonal * 0.0012),
         Math.max(0.50, diagonal * Math.min(3, Math.max(0.2, finiteNumber(detail.clarity_radius_percent, 1.2))) / 100),
         Math.max(
           0.30,
@@ -246,34 +239,19 @@
     return Math.abs(finiteNumber(grade?.detail?.clarity_amount, 0)) > 0.000001;
   }
 
-  // Match the prototype's four-sigma finite Gaussian, after deducting the
-  // variance of block pooling and linear reconstruction from the native boxes.
-  function textureBandTaps(sigma, scale) {
-    const radius = Math.min(2048, Math.floor(Math.max(3, Math.round(Math.sqrt(4 * (sigma + .0001) ** 2 + 1))) / 2));
-    return Math.ceil(4 * Math.sqrt(Math.max(.01, radius * (radius + 1)
-      - (scale * scale - 1) / 12 - scale * scale / 6)) / scale);
-  }
-
-  function textureBandReach(fine, coarse) {
-    return Math.max(...[[fine, 2], [coarse, 4]].map(([sigma, scale]) =>
-      (textureBandTaps(sigma, scale) + 1.5) * scale - 1));
-  }
-
-  function textureGateReach(sigma) {
-    return Math.max(1, Math.round(2 * sigma));
-  }
+  // Compact Texture uses four half-grid taps plus pool/interpolation.
+  const TEXTURE_COMPACT_REACH = 11;
 
   function detailPyramidBytes(width, height, tiled = false) {
-    const extra = Number(tiled); // a tile may start inside a frame cell
-    return 8 * [2, 4].reduce((bytes, scale) => bytes
-      + Math.ceil((width + extra * (scale - 1)) / scale) * Math.ceil((height + extra * (scale - 1)) / scale), 0);
+    const extra = Number(tiled);
+    return 12 * Math.ceil((width + extra) / 2) * Math.ceil((height + extra) / 2);
   }
 
   /** The local stages consume their predecessors, so their reaches add. */
   function detailReach(width, height, params, localAdjustments = [], lane = "hdr") {
     const { global, locals } = detailRadii(width, height, params, localAdjustments, lane);
-    const packedReach = ([fine, coarse, , sharp], texture, sharpen) => Math.max(
-      texture ? textureBandReach(fine, coarse) + textureGateReach(coarse) : 0,
+    const packedReach = ([, sharp], texture, sharpen) => Math.max(
+      texture ? TEXTURE_COMPACT_REACH : 0,
       sharpen ? Math.max(1, sharpenBlurReach(sharp + 0.0001)) : 0,
     );
     let result = globalDetailReadsPackedBands(params)
@@ -284,7 +262,7 @@
       const texture = Math.abs(finiteNumber(grade?.detail?.texture_amount, 0)) > 0.000001;
       const sharpen = finiteNumber(grade?.detail?.sharpen_amount, 0) > 0.000001;
       result += Math.max(packedReach(radii, texture, sharpen),
-        localClarityActive(grade) ? clarityMapPlan(radii[2]).reach + 2 : 0);
+        localClarityActive(grade) ? clarityMapPlan(radii[0]).reach + 2 : 0);
     });
     return result;
   }
@@ -516,22 +494,17 @@
     return { output, scan, finish, scatter: film, halation, input };
   }
 
-  function detailPassSupport(width, height, params, local = false) {
+  function detailPassSupport(params, local = false) {
     const keys = local ? MASK_PARAMS.LOCAL : GPU_PARAMS;
-    const diagonal = Math.hypot(width, height);
     const texture = Math.abs(params[keys.TEXTURE_AMOUNT]) > Math.fround(0.000001);
     const sharpen = params[keys.SHARPEN_AMOUNT] > Math.fround(0.000001);
-    const coarse = Math.max(0.70, diagonal * 0.0012);
     const sharp = Math.max(0.30, params[keys.SHARPEN_RADIUS] * params[keys.SOURCE_PIXEL_SCALE]);
-    const fine = Math.max(0.35, diagonal * 0.0003);
-    return { bandReach: texture ? textureGateReach(coarse) : 0,
-      textureReach: texture ? textureBandReach(fine, coarse) : 0,
+    return { textureReach: texture ? TEXTURE_COMPACT_REACH : 0,
       blur: sharpen ? sharpenBlurReach(sharp + .0001) : 0, sharpen };
   }
 
   function detailTilePassRects(composite, bounds, support, publishCore = null) {
-    const vertical = expandPassRect(composite, support.bandReach, support.bandReach, bounds);
-    const packed = publishCore ? unionPassRect(vertical, publishCore) : vertical;
+    const packed = publishCore ? unionPassRect(composite, publishCore) : composite;
     const horizontal = expandPassRect(packed, 0, support.blur, bounds);
     const logLuma = expandPassRect(horizontal, support.blur, 0, bounds);
     const texture = expandPassRect(packed, support.textureReach, support.textureReach, bounds);
@@ -540,32 +513,19 @@
     return { composite, vertical: packed, horizontal, logLuma, input };
   }
 
-  // Trace the packed native pixels back through both bilinear samples,
-  // separable Gaussian passes and the shared half-grid pool. Coordinates
-  // stay relative to each scratch texture, even at an unaligned tile edge.
-  function detailPyramidPassRects(region, packed, taps) {
-    const level = (step, radius) => {
-      const origin = { x: Math.floor(region.x / step), y: Math.floor(region.y / step) };
-      const bounds = { x: 0, y: 0,
-        width: Math.ceil((region.x + region.width) / step) - origin.x,
-        height: Math.ceil((region.y + region.height) / step) - origin.y };
-      const first = (pixel, axis) => Math.floor((region[axis] + pixel + .5) / step - .5) - origin[axis];
-      const x = first(packed.x, "x"), y = first(packed.y, "y");
-      const vertical = intersectPassRect({ x, y,
-        width: first(packed.x + packed.width - 1, "x") + 2 - x,
-        height: first(packed.y + packed.height - 1, "y") + 2 - y }, bounds);
-      const horizontal = expandPassRect(vertical, 0, radius, bounds);
-      const pool = expandPassRect(horizontal, radius, 0, bounds);
-      return { origin, bounds, vertical, horizontal, pool };
-    };
-    const half = level(2, taps[0]), quarter = level(4, taps[1]);
-    const forQuarter = intersectPassRect({
-      x: (quarter.pool.x + quarter.origin.x) * 2 - half.origin.x,
-      y: (quarter.pool.y + quarter.origin.y) * 2 - half.origin.y,
-      width: quarter.pool.width * 2, height: quarter.pool.height * 2,
-    }, half.bounds);
-    half.pool = unionPassRect(half.pool, forQuarter);
-    return { half, quarter };
+  function detailPyramidPassRects(region, packed) {
+    const origin = {x: Math.floor(region.x / 2), y: Math.floor(region.y / 2)};
+    const bounds = {x: 0, y: 0,
+      width: Math.ceil((region.x + region.width) / 2) - origin.x,
+      height: Math.ceil((region.y + region.height) / 2) - origin.y};
+    const first = (pixel, axis) => Math.floor((region[axis] + pixel + .5) / 2 - .5) - origin[axis];
+    const x = first(packed.x, "x"), y = first(packed.y, "y");
+    const vertical = intersectPassRect({x, y,
+      width: first(packed.x + packed.width - 1, "x") + 2 - x,
+      height: first(packed.y + packed.height - 1, "y") + 2 - y}, bounds);
+    const horizontal = expandPassRect(vertical, 0, 4, bounds);
+    const pool = expandPassRect(horizontal, 4, 0, bounds);
+    return {origin, bounds, vertical, horizontal, pool};
   }
 
   // A local Clarity map is scratch, not the shared frame cache. Walk its
@@ -764,7 +724,7 @@
       id: "detail",
       label: "Detail (global)",
       unit: "frame-diagonal + source-pixels",
-      radius: "texture and clarity are fractions of the processing frame's diagonal; "
+      radius: "texture uses a fixed half-grid on the processing frame; clarity is a fraction of its diagonal; "
         + "the sharpen radius converts from source pixels by the processing scale (p[155])",
       halo: "detail (texture and sharpen only; clarity reads a frame-level brightness map built "
         + "by its own pre-pass over clarityMapReach, so it adds nothing to the tile halo)",
@@ -918,7 +878,6 @@
     filmPassSupport,
     filmTilePassRects,
     detailPassSupport,
-    textureBandTaps,
     detailPyramidBytes,
     detailTilePassRects,
     detailPyramidPassRects,

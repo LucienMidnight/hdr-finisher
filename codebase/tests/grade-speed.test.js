@@ -941,7 +941,7 @@ test('Local Texture crossing zero retains warm bands only for the same upstream 
   assert.equal(preview.detailBandTiles.size, 0);
   const changed = await render(-30);
   assert.equal(changed.detailLocalCacheHits, 0);
-  assert.equal(changed.detailAnalysisPasses, 7);
+  assert.equal(changed.detailAnalysisPasses, 4);
 });
 
 
@@ -961,7 +961,7 @@ test('a separate scope measurement receives the exact peak without replacing vie
 });
 
 
-test("an odd tile charges and retires all four Texture pyramid planes", () => {
+test("an odd tile charges and retires both compact Texture planes", () => {
   const preview = new Preview({});
   const created = [];
   preview.device = { createTexture: spec => {
@@ -975,9 +975,9 @@ test("an odd tile charges and retires all four Texture pyramid planes", () => {
   const plan = preview.tileGraphBytes(259, 261, "rgba16float", false, false, 4, true, false, true);
   const graph = preview.ensureTileGraph(259, 261, "rgba16float", "rgba16float", false, false, 4, false, true, false, true);
   assert.equal(graph.byteSize, plan);
-  const planes = created.filter(texture => texture.spec.label?.startsWith("detail-pyramid"));
-  assert.equal(planes.length, 4);
-  const bytes = planes.reduce((sum, texture) => sum + 4 * texture.spec.size.width * texture.spec.size.height, 0);
+  const planes = created.filter(texture => texture.spec.label === "texture-compact");
+  assert.equal(planes.length, 2);
+  const bytes = planes.reduce((sum, texture) => sum + (texture.spec.format === "rgba16float" ? 8 : 4) * texture.spec.size.width * texture.spec.size.height, 0);
   assert.equal(plan - preview.tileGraphBytes(259, 261, "rgba16float", false, false, 4), bytes);
   assert.equal(preview.ensureTileGraph(259, 261, "rgba16float", "rgba16float", false, false, 4, false, true, false, true), graph);
   preview.destroyTileGraph("tileGraph", true);

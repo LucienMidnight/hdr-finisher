@@ -327,18 +327,21 @@ test("local Detail invalidates downstream bands when an earlier local changes", 
   assert.notEqual(Preview.detailBandIdentity(params, "source|local-a:v2", "local"), before);
 });
 
-test("Detail halo covers the maximum separable and coarse-guide reach", () => {
+test("Detail reserves the compact Texture reach without carrying global Clarity", () => {
   const params = new Float32Array(186);
   params[148] = 1;
   params[149] = 0.4;
   params[150] = 0.5;
   params[151] = 3;
+  params[152] = 0.6;
   params[153] = 3;
   params[155] = 1;
   const diagonal = Math.hypot(7680, 4320);
   const halo = Preview.detailTileHalo(7680, 4320, params);
-  assert.ok(halo >= Math.ceil(diagonal * 0.0012 * 4));
-  assert.ok(halo >= 3 * 2);
+  assert.equal(halo, 11);
+  assert.equal(Preview.detailTileHalo(1440, 810, params), halo);
+  params[149] = 0;
+  assert.equal(Preview.detailTileHalo(7680, 4320, params), 9);
   // Global Clarity's reach belongs to its frame map, not to the tile: at the
   // maximum radius the halo is a small fraction of the blur's own width.
   assert.ok(halo < diagonal * 0.03, `halo ${halo} still carries the clarity radius`);

@@ -7,7 +7,8 @@ const names=['gpu-params.js','webgpu-shaders.js','gpu-brush-mask.js','gpu-mask-r
 const sources=names.map(name=>fs.readFileSync(path.join(__dirname,'../frontend',name),'utf8'));
 const audit=(input=sources)=>auditPassUses(input,passes.layouts);
 test('local and mask pass slots have one frozen position list',()=>{
- assert.equal(crypto.createHash('sha256').update(JSON.stringify(Object.entries(passes.layouts).map(([name,layout])=>[name,layout.fields]))).digest('hex'),'40c5748bf465e025a28aef30222dba1262b3e4bc242972de49443e1299e22c10');
+ assert.equal(crypto.createHash('sha256').update(JSON.stringify(Object.entries(passes.layouts).map(([name,layout])=>[name,layout.fields.map(({hostOnly,...slot})=>slot)]))).digest('hex'),'40c5748bf465e025a28aef30222dba1262b3e4bc242972de49443e1299e22c10');
+ assert.deepEqual(passes.layouts.LOCAL.fields.filter(f=>f.hostOnly).map(f=>f.name),['CLARITY_RADIUS']);
  for(const layout of Object.values(passes.layouts)){
   assert.ok(Object.isFrozen(layout)&&Object.isFrozen(layout.fields)&&Object.isFrozen(layout.indices));
   assert.equal(new Set(layout.fields.map(f=>f.name)).size,layout.count);
@@ -18,7 +19,7 @@ test('local and mask pass slots have one frozen position list',()=>{
  assert.deepEqual(passes.record('BOX',{AXIS:1,RADIUS:7}),[7,1]);
  assert.throws(()=>passes.record('BOX',{UNKNOWN:0}),/Unknown BOX parameter/);
 });
-test('every local and mask setting is written and consumed by a shader',()=>assert.deepEqual(audit().errors,[]));
+test('every local and mask setting has the expected host or shader consumer',()=>assert.deepEqual(audit().errors,[]));
 test('pass agreement rejects a missing local writer',()=>{
  const changed=sources.map(s=>s.replace('values[MASK_PARAMS.LOCAL.EXPOSURE] =','values[MASK_PARAMS.LOCAL.HIGHLIGHTS] ='));
  assert.ok(audit(changed).errors.includes('LOCAL.EXPOSURE read but never written'));

@@ -200,6 +200,7 @@ def strip_execution_refusals(
     source_width: int | None = None,
     source_height: int | None = None,
     long_edge: int | None = None,
+    compact_texture_halo: bool = False,
 ) -> list[str]:
     """Name every reason this graph cannot run strip by strip and stay exact.
 
@@ -212,7 +213,11 @@ def strip_execution_refusals(
 
     if any(local.enabled and local.opacity > 0.0 for local in (local_adjustments or [])):
         reasons.append("local adjustments")
-    if branch.detail_section_enabled and not detail_is_neutral(branch.detail):
+    # The native viewport caller can pad and align a compact Texture read.
+    # Ordinary strips must still use the dedicated whole-frame Detail stage.
+    detail = branch.detail
+    texture_only = compact_texture_halo and not (detail.clarity_amount or detail.sharpen_amount)
+    if branch.detail_section_enabled and not detail_is_neutral(detail) and not texture_only:
         reasons.append("detail")
 
     look = branch.film_look

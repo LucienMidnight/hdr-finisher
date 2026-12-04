@@ -14,7 +14,6 @@ from .pixel_rows import render_rows
 
 _ACESCG_LUMA = np.array([0.2722287, 0.6740818, 0.0536895], dtype=np.float32)
 _SRGB_LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
-_TEXTURE_EDGE_THRESHOLD_EV = np.float32(0.20)
 # Log luminance needs a floor well above zero. A floor at the edge of float
 # precision makes the local neighbourhood range around any near-black sample
 # span twenty stops or more, which the sharpening halo fence reads as licence
@@ -24,6 +23,10 @@ _DETAIL_LUMA_FLOOR = np.float32(1e-4)
 # neighbourhood. The fence stays range-relative for ordinary structure and only
 # this cap engages at high-contrast edges.
 _SHARPEN_HALO_ALLOWANCE_EV = np.float32(0.25)
+
+# Four half-grid taps, the paired luma sample and the interpolating read.
+# Keep in sync with TEXTURE_COMPACT_REACH in frontend/graph-scale.js.
+TEXTURE_COMPACT_REACH = 11
 
 
 def detail_is_neutral(detail: DetailAdjustments) -> bool:
@@ -47,7 +50,7 @@ def apply_detail(
         return image
     log_luma = _detail_log_luma(image, kind)
     diagonal = math.hypot(*image.shape[:2])
-    texture = _texture_pyramid(log_luma, diagonal) if detail.texture_amount else {}
+    texture = _texture_compact(log_luma, float(detail.texture_amount) > 0) if detail.texture_amount else None
     sharp_sigma = max(.3, float(detail.sharpen_radius_px) * max(.05, float(source_pixel_scale)))
     sharpen = _gaussian_blur(log_luma, sharp_sigma) if detail.sharpen_amount else None
     plan = clarity_map_plan(diagonal * detail.clarity_radius_percent / 100.0) if detail.clarity_amount else None
@@ -76,18 +79,8 @@ def _finish_detail(image, log_luma, detail, diagonal, source_pixel_scale, read_b
     adjusted = log_luma.copy()
 
     if detail.texture_amount:
-        fine_radius = max(0.35, diagonal * 0.0003)
-        coarse_radius = max(0.70, diagonal * 0.0012)
-        fine = read_base("fine", fine_radius)
-        coarse = read_base("coarse", coarse_radius)
-        band = fine - coarse
-        # A difference of blurs rings around narrow, high-contrast structure.
-        # Qualify the band with contrast measured across the coarse filter's
-        # support so wires and hard edges do not acquire light/dark outlines,
-        # while low-amplitude, non-coherent surface texture remains active.
-        edge_weight = _texture_edge_weight(log_luma, coarse, coarse_radius)
-        adjusted += band * edge_weight * np.float32(float(detail.texture_amount) / 100.0)
-        del fine, coarse, band, edge_weight
+        band = read_base("texture", 0)
+        adjusted += band * np.float32(float(detail.texture_amount) / 100.0)
 
     if detail.clarity_amount:
         radius = max(0.5, diagonal * float(detail.clarity_radius_percent) / 100.0)
@@ -186,7 +179,7 @@ def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale
                 previous = base
             sharpen = stack.enter_context(base.map("r"))
 
-        texture = _texture_pyramid(log_luma, diagonal) if detail.texture_amount else {}
+        texture = _texture_compact(log_luma, float(detail.texture_amount) > 0) if detail.texture_amount else None
 
         clarity = None
         if clarity_plan is not None:
@@ -219,20 +212,18 @@ def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale
 
 def _detail_band(source, log_luma, detail, diagonal, source_pixel_scale,
                  texture, sharpen, clarity, clarity_plan, top, bottom):
-    # The full-frame compact planes are already filtered. A strip only
-    # overlaps its neighbours for the Texture gate and Sharpen extrema.
+    # The Texture mask was qualified on the compact plane already. Only
+    # Sharpen's native extrema need an extra source row in this stage.
     height, width = log_luma.shape
-    coarse_sigma = max(.70, diagonal * .0012)
-    halo = max(int(bool(detail.sharpen_amount)), _texture_gate_reach(coarse_sigma) if texture else 0)
+    halo = int(bool(detail.sharpen_amount))
     halo_top, halo_end = max(0, top - halo), min(height, bottom + halo)
     region = slice(halo_top, halo_end)
 
     def read_base(name, radius):
         if name == "sharpen":
             return sharpen[region]
-        if name != "clarity":
-            level, step = texture[name]
-            return _sample_texture(level, step, (halo_end - halo_top, width), top=halo_top)
+        if name == "texture":
+            return _sample_texture(texture, 2, (halo_end - halo_top, width), top=halo_top)
         scale = clarity_plan["scale"]
         if scale == 1:
             return clarity[region]
@@ -306,26 +297,45 @@ def clarity_base(log_luma: np.ndarray, sigma: float) -> np.ndarray:
     return _bspline_upsample_axis(_bspline_upsample_axis(field, scale, width, 1), scale, height, 0)
 
 
-def _texture_pyramid(log_luma, diagonal):
-    half = _pool_rows(log_luma, 2)
-    quarter = _pool_rows(half, 2)
-    return {
-        "fine": (_texture_blur(half, max(.35, diagonal * .0003), 2), 2),
-        "coarse": (_texture_blur(quarter, max(.70, diagonal * .0012), 4), 4),
-    }
+# Half-texel kernel weights and derivative are mirrored by the two compact
+# GPU passes. Luma processing stays in stops and both separable axes extend
+# by repeating the frame edge.
+_TEXTURE_BLUR = np.array([.02763055, .06628225, .12383154, .18017382, .20416369,
+                          .18017382, .12383154, .06628225, .02763055], np.float32)
+_TEXTURE_FINE = np.array([.25, .5, .25], np.float32)
 
 
-def _texture_blur(values, sigma, scale):
+def _texture_compact(log_luma, positive):
     import cv2
 
-    radius = _gaussian_box_radius(sigma)
-    # Match the variance of the three shipping boxes, after deducting the
-    # blur already supplied by cell pooling and bilinear reconstruction.
-    dense = math.sqrt(max(.01, radius * (radius + 1) - (scale * scale - 1) / 12 - scale * scale / 6)) / scale
-    offsets = np.arange(-math.ceil(4 * dense), math.ceil(4 * dense) + 1, dtype=np.float64)
-    weights = np.exp(-.5 * (offsets / dense) ** 2)
-    weights = (weights / weights.sum()).astype(np.float32)
-    return cv2.sepFilter2D(values, -1, weights, weights, borderType=cv2.BORDER_REFLECT)
+    level = _pool_rows(log_luma, 2)
+    result = np.empty_like(level)
+    kernel = np.ones((9, 9), np.uint8)  # rectangular: separable extrema
+    # Bound scratch to 128 compact rows plus four taps at either end.
+    for top in range(0, len(level), 128):
+        bottom = min(len(level), top + 128)
+        start, stop = max(0, top - 4), min(len(level), bottom + 4)
+        rows = slice(top - start, bottom - start)
+        part = level[start:stop]
+
+        def filt(x, y):
+            return cv2.sepFilter2D(part, -1, x, y, borderType=cv2.BORDER_REPLICATE)[rows]
+
+        fine = filt(_TEXTURE_FINE, _TEXTURE_FINE)
+        band = np.clip(fine - filt(_TEXTURE_BLUR, _TEXTURE_BLUR), -.12, .12)
+        low = cv2.erode(part, kernel, borderType=cv2.BORDER_REPLICATE)[rows]
+        high = cv2.dilate(part, kernel, borderType=cv2.BORDER_REPLICATE)[rows]
+        edges = 1 - _texture_smooth(.80, 2.00, high - low)
+        if positive:
+            edges *= _texture_smooth(.003, .016, np.abs(band))
+            edges *= .35 + .65 * _texture_smooth(-9., -5., fine)
+        result[top:bottom] = band * edges
+    return result
+
+
+def _texture_smooth(a, b, values):
+    t = np.clip((values - np.float32(a)) / np.float32(b - a), 0, 1)
+    return t * t * (3 - 2*t)
 
 
 def _sample_texture(values, scale, shape, *, top=0, left=0):
@@ -343,10 +353,6 @@ def _sample_texture(values, scale, shape, *, top=0, left=0):
             wx = fx if dx else 1 - fx
             result += values[iy[:, None], ix[None, :]] * (wy[:, None] * wx[None, :])
     return result
-
-
-def _texture_gate_reach(coarse_sigma):
-    return max(1, int(math.floor(2 * coarse_sigma + .5)))
 
 
 def _block_mean(values: np.ndarray, block: int) -> np.ndarray:
@@ -416,39 +422,6 @@ def _gaussian_blur(values: np.ndarray, sigma: float) -> np.ndarray:
 
 def _gaussian_box_radius(sigma):
     return min(2048, max(3, int(round(math.sqrt(4.0 * sigma * sigma + 1.0)))) // 2)
-
-
-def _texture_edge_weight(log_luma: np.ndarray, coarse: np.ndarray, coarse_radius: float) -> np.ndarray:
-    guide = np.abs(log_luma - coarse).astype(np.float32)
-    shifted = np.empty_like(coarse, dtype=np.float32)
-    requested_reach = _texture_gate_reach(coarse_radius)
-
-    for axis in (1, 0):
-        reach = min(requested_reach, log_luma.shape[axis] - 1)
-        if reach <= 0:
-            continue
-        for direction in (-1, 1):
-            if axis == 1 and direction < 0:
-                shifted[:, reach:] = coarse[:, :-reach]
-                shifted[:, :reach] = coarse[:, :1]
-            elif axis == 1:
-                shifted[:, :-reach] = coarse[:, reach:]
-                shifted[:, -reach:] = coarse[:, -1:]
-            elif direction < 0:
-                shifted[reach:, :] = coarse[:-reach, :]
-                shifted[:reach, :] = coarse[:1, :]
-            else:
-                shifted[:-reach, :] = coarse[reach:, :]
-                shifted[-reach:, :] = coarse[-1:, :]
-            np.subtract(coarse, shifted, out=shifted)
-            np.abs(shifted, out=shifted)
-            np.maximum(guide, shifted, out=guide)
-
-    np.divide(guide, _TEXTURE_EDGE_THRESHOLD_EV, out=guide)
-    np.square(guide, out=guide)
-    np.negative(guide, out=guide)
-    np.exp(guide, out=guide)
-    return guide
 
 
 def _box_blur_axis(values: np.ndarray, radius: int, axis: int) -> np.ndarray:

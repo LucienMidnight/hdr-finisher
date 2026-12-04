@@ -3700,15 +3700,8 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       return log2(max(y, DETAIL_LUMA_FLOOR));
     }
 
-    fn detailRadii() -> vec4f {
-      let dimensions = frameDimensions();
-      let diagonal = length(dimensions);
-      return vec4f(
-        max(0.35, diagonal * 0.0003),
-        max(0.70, diagonal * 0.0012),
-        max(0.50, diagonal * p[${GPU_PARAMS.CLARITY_RADIUS}] / 100.0),
-        max(0.30, p[${GPU_PARAMS.SHARPEN_RADIUS}] * p[${GPU_PARAMS.SOURCE_PIXEL_SCALE}])
-      );
+    fn detailSharpenRadius() -> f32 {
+      return max(0.30, p[${GPU_PARAMS.SHARPEN_RADIUS}] * p[${GPU_PARAMS.SOURCE_PIXEL_SCALE}]);
     }
 
     // Sharpen follows detail.py's three box passes, rather than a sparse
@@ -3992,20 +3985,6 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       return claritySplit(total);
     }
 
-    fn detailTextureEdgeWeight(coordinate: vec2i, logY: f32, coarse: f32) -> f32 {
-      let coarseRadius = max(0.70, length(frameDimensions()) * 0.0012);
-      let reach = max(1, i32(floor(2.0 * coarseRadius + 0.5)));
-      let limit = validTileDimensions() - vec2i(1);
-      let dx = vec2i(reach, 0);
-      let dy = vec2i(0, reach);
-      var guide = abs(logY - coarse);
-      guide = max(guide, abs(coarse - textureLoad(spatialTexture, clamp(coordinate + dx, vec2i(0), limit), 0).y));
-      guide = max(guide, abs(coarse - textureLoad(spatialTexture, clamp(coordinate - dx, vec2i(0), limit), 0).y));
-      guide = max(guide, abs(coarse - textureLoad(spatialTexture, clamp(coordinate + dy, vec2i(0), limit), 0).y));
-      guide = max(guide, abs(coarse - textureLoad(spatialTexture, clamp(coordinate - dy, vec2i(0), limit), 0).y));
-      return exp(-(guide / 0.20) * (guide / 0.20));
-    }
-
     override detailCompositeLog: bool = false;
 
     fn detailLocalExtrema(coordinate: vec2i) -> vec2f {
@@ -4061,120 +4040,117 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       return vec4f(result / (stride.x * stride.y), 1);
     }
 
-    // Fine and coarse Texture live on the frame's s=2 / s=4 grids. Partial
-    // cells repeat the picture edge, not the tile edge. Outside a tile's
-    // valid interior, clamped tile reads are scratch only and never kept.
-    override detailPyramidScale: i32 = 2;
-    override detailPyramidVertical: bool = false;
-
+    // Fixed native half-grid. Edge cells replicate within the actual frame.
     fn detailPyramidOrigin() -> vec2i {
       return vec2i(i32(p[${GPU_PARAMS.TILE_ORIGIN_X}]), i32(p[${GPU_PARAMS.TILE_ORIGIN_Y}]));
     }
 
-    // Packed passes may bind a compact texture in the source slot.
     fn detailNativeDimensions() -> vec2i {
       let extent = vec2i(i32(p[${GPU_PARAMS.TILE_VALID_WIDTH}]), i32(p[${GPU_PARAMS.TILE_VALID_HEIGHT}]));
       if (all(extent > vec2i(0))) { return extent; }
       return vec2i(frameDimensions());
     }
 
-    fn detailPyramidLimit(scale: i32) -> vec2i {
-      return (detailPyramidOrigin() + detailNativeDimensions() + vec2i(scale - 1)) / scale
-        - detailPyramidOrigin() / scale - vec2i(1);
+    fn detailCompactLimit() -> vec2i {
+      return (detailPyramidOrigin() + detailNativeDimensions() + vec2i(1)) / 2
+        - detailPyramidOrigin() / 2 - vec2i(1);
     }
 
     @fragment fn detailPyramidPoolFragmentMain(input: VertexOut) -> @location(0) vec4f {
-      let q = vec2i(input.position.xy);
       let origin = detailPyramidOrigin();
-      let cell = q + origin / detailPyramidScale;
+      let pixel = (vec2i(input.position.xy) + origin / 2) * 2 - origin;
+      let limit = validTileDimensions() - vec2i(1);
       var total = 0.0;
       for (var y = 0; y < 2; y++) {
         for (var x = 0; x < 2; x++) {
-          let coordinate = cell * 2 + vec2i(x, y);
-          if (detailPyramidScale == 2) {
-            let local = clamp(coordinate - origin, vec2i(0), validTileDimensions() - vec2i(1));
-            total += detailLogLuma(textureLoad(sourceTexture, local, 0).rgb);
-          } else {
-            let local = clamp(coordinate - origin / 2, vec2i(0), detailPyramidLimit(2));
-            total += clarityMapValue(textureLoad(sourceTexture, local, 0));
-          }
+          total += detailLogLuma(textureLoad(sourceTexture, clamp(pixel + vec2i(x,y), vec2i(0), limit), 0).rgb);
         }
       }
       return claritySplit(total * 0.25);
     }
 
-    // BORDER_REFLECT (not REFLECT_101), including frames smaller than one
-    // kernel radius. First reflect the full-frame grid, then index the tile.
-    fn detailReflect(pixel: vec2i, count: vec2i) -> vec2i {
-      let period = 2 * count;
-      let q = (pixel % period + period) % period;
-      return min(q, period - q - vec2i(1));
-    }
+    // Two short separable filters. The fine kernel is [1,2,1]/4; the
+    // broader one is a normalized discrete Gaussian, sigma 2 half texels.
+    const TEX_BLUR = array<f32,5>(0.20416369, 0.18017382, 0.12383154, 0.06628225, 0.02763055);
 
-    @fragment fn detailPyramidBlurFragmentMain(input: VertexOut) -> @location(0) vec4f {
-      let step = detailPyramidScale;
-      let size = f32(step);
-      let origin = detailPyramidOrigin() / step;
-      let pixel = vec2i(input.position.xy) + origin;
-      let bounds = clarityTexelLimit(step) + vec2i(1);
-      let diagonal = length(frameDimensions());
-      let sigma = select(max(.70, diagonal * .0012), max(.35, diagonal * .0003), step == 2);
-      let r = min(2048.0, f32(sharpenBoxRadius(sigma)));
-      let dense = sqrt(max(.01, r * (r + 1.0) - (size * size - 1.0) / 12.0 - size * size / 6.0)) / size;
-      let taps = i32(ceil(4.0 * dense));
-      let axis = select(vec2i(1, 0), vec2i(0, 1), detailPyramidVertical);
-      let limit = detailPyramidLimit(step);
-      let interior = all(pixel - axis * taps >= vec2i(0)) && all(pixel + axis * taps < bounds);
-      var sum = 0.0;
-      var weights = 0.0;
-      for (var tap = -taps; tap <= taps; tap++) {
-        let distance = f32(tap) / dense;
-        let weight = exp(-.5 * distance * distance);
-        let coord = pixel + axis * tap;
-        var sample = coord;
-        if (!interior) { sample = detailReflect(coord, bounds); }
-        let q = clamp(sample - origin, vec2i(0), limit);
-        sum += clarityMapValue(textureLoad(sourceTexture, q, 0)) * weight;
-        weights += weight;
+    @fragment fn textureCompactHorizontal(input: VertexOut) -> @location(0) vec4f {
+      let q = vec2i(input.position.xy);
+      let limit = detailCompactLimit();
+      let middle = textureLoad(sourceTexture, q, 0);
+      let center = middle.x + middle.y;
+      var coarse = 0.0;
+      var fine = 0.0;
+      var low = 0.0;
+      var high = 0.0;
+      for (var tap = 1; tap <= 4; tap++) {
+        let d = vec2i(tap,0);
+        let l = textureLoad(sourceTexture, max(q-d, vec2i(0)), 0);
+        let r = textureLoad(sourceTexture, min(q+d, limit), 0);
+        let a = (l.x - middle.x) + (l.y - middle.y);
+        let b = (r.x - middle.x) + (r.y - middle.y);
+        if (tap == 1) { fine = 0.25 * (a + b); }
+        coarse += (a + b) * TEX_BLUR[tap];
+        low = min(low, min(a, b));
+        high = max(high, max(a, b));
       }
-      return claritySplit(sum / weights);
+      // Half precision fine is adequate here because both branches use it
+      // as a common reference. The difference is stored before rounding.
+      return vec4f(center + fine, coarse - fine, low - fine, high - fine);
     }
 
-    fn detailPyramidSample(tex: texture_2d<f32>, coordinate: vec2i, scale: i32) -> f32 {
-      let gridOrigin = detailPyramidOrigin() / scale;
-      let grid = (vec2f(frameCoordinate(coordinate)) + vec2f(0.5)) / f32(scale) - vec2f(0.5) - vec2f(gridOrigin);
-      // Clamp to valid written cells, not the reusable scratch allocation.
-      let limit = detailPyramidLimit(scale);
-      let cell = clamp(grid, vec2f(0), vec2f(limit));
-      let lo = vec2i(floor(cell));
-      let hi = min(lo + vec2i(1), limit);
-      let t = fract(cell);
-      let a = clarityMapValue(textureLoad(tex, lo, 0));
-      let b = clarityMapValue(textureLoad(tex, vec2i(hi.x, lo.y), 0));
-      let c = clarityMapValue(textureLoad(tex, vec2i(lo.x, hi.y), 0));
-      let d = clarityMapValue(textureLoad(tex, hi, 0));
-      return mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
+    @fragment fn textureCompactVertical(input: VertexOut) -> @location(0) vec4f {
+      let q = vec2i(input.position.xy);
+      let limit = detailCompactLimit();
+      let middle = textureLoad(sourceTexture, q, 0);
+      var fine = 0.0;
+      var coarse = middle.y * TEX_BLUR[0];
+      var low = middle.z;
+      var high = middle.w;
+      for (var tap = 1; tap <= 4; tap++) {
+        let d = vec2i(0,tap);
+        let a = textureLoad(sourceTexture, max(q-d, vec2i(0)), 0);
+        let b = textureLoad(sourceTexture, min(q+d, limit), 0);
+        let af = a.x - middle.x;
+        let bf = b.x - middle.x;
+        if (tap == 1) { fine = 0.25 * (af + bf); }
+        coarse += (af + a.y + bf + b.y) * TEX_BLUR[tap];
+        low = min(low, min(af + a.z, bf + b.z));
+        high = max(high, max(af + a.w, bf + b.w));
+      }
+      // Use the full support of pooled cell means, not isolated noisy
+      // native maxima or a gradient that can miss a symmetric wire.
+      let edges = 1.0 - smoothstep(0.80, 2.00, high - low);
+      let band = clamp(fine - coarse, -0.12, 0.12);
+      let noise = smoothstep(0.003, 0.016, abs(band));
+      let shadow = mix(0.35, 1.0, smoothstep(-9.0, -5.0, middle.x + fine));
+      return vec4f(band * edges * noise * shadow, band * edges, 0.0, 1.0);
+    }
+
+    fn textureCompactSample(coordinate: vec2i) -> vec2f {
+      let origin = detailPyramidOrigin();
+      let grid = (vec2f(coordinate + origin % 2) + 0.5) * 0.5 - 0.5;
+      let valid = clamp(grid, vec2f(0), vec2f(detailCompactLimit()));
+      let uv = (valid + 0.5) / vec2f(textureDimensions(spatialTexture));
+      return textureSampleLevel(spatialTexture, spatialSampler, uv, 0.0).xy;
     }
 
     override detailUsePyramid: bool = false;
 
     fn detailPacked(coordinate: vec2i, sharpen: f32) -> vec4f {
       if (!detailUsePyramid) { return packSharpenBand(0.0, 0.0, sharpen); }
-      let fine = detailPyramidSample(spatialTexture, coordinate, 2);
-      let coarse = detailPyramidSample(overlayMaskTexture, coordinate, 4);
-      // Store the difference before rounding, preserving weak texture.
-      return packSharpenBand(fine - coarse, coarse, sharpen);
+      let band = textureCompactSample(coordinate);
+      return packSharpenBand(band.x, band.y, sharpen);
     }
 
     @fragment fn detailHorizontalFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let coordinate = vec2i(input.position.xy);
-      return packSharpenBand(0.0, 0.0, sharpenBlur(coordinate, detailRadii().w, false));
+      return packSharpenBand(0.0, 0.0, sharpenBlur(coordinate, detailSharpenRadius(), false));
     }
 
     @fragment fn detailVerticalFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let coordinate = vec2i(input.position.xy);
       var sharpen = 0.0;
-      if (p[${GPU_PARAMS.SHARPEN_AMOUNT}] > 0.000001) { sharpen = sharpenBlur(coordinate, detailRadii().w, true); }
+      if (p[${GPU_PARAMS.SHARPEN_AMOUNT}] > 0.000001) { sharpen = sharpenBlur(coordinate, detailSharpenRadius(), true); }
       return detailPacked(coordinate, sharpen);
     }
 
@@ -4187,8 +4163,8 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       let logY = log2(sourceY);
       var adjusted = logY;
       if (abs(p[${GPU_PARAMS.TEXTURE_AMOUNT}]) > 0.000001) {
-        let edgeWeight = detailTextureEdgeWeight(coordinate, logY, blurred.y);
-        adjusted += blurred.x * edgeWeight * p[${GPU_PARAMS.TEXTURE_AMOUNT}];
+        let amount = p[${GPU_PARAMS.TEXTURE_AMOUNT}];
+        adjusted += select(blurred.y, blurred.x, amount > 0.0) * amount;
       }
       if (abs(p[${GPU_PARAMS.CLARITY_AMOUNT}]) > 0.000001) {
         let band = logY - clarityBase(coordinate);
@@ -4206,26 +4182,19 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       return vec4f(result, 1.0);
     }
 
-    fn localDetailRadii() -> vec4f {
-      let dimensions = frameDimensions();
-      let diagonal = length(dimensions);
-      return vec4f(
-        max(0.35, diagonal * 0.0003),
-        max(0.70, diagonal * 0.0012),
-        max(0.50, diagonal * p[${MASK_PARAMS.LOCAL.CLARITY_RADIUS}] / 100.0),
-        max(0.30, p[${MASK_PARAMS.LOCAL.SHARPEN_RADIUS}] * p[${MASK_PARAMS.LOCAL.SOURCE_PIXEL_SCALE}])
-      );
+    fn localSharpenRadius() -> f32 {
+      return max(0.30, p[${MASK_PARAMS.LOCAL.SHARPEN_RADIUS}] * p[${MASK_PARAMS.LOCAL.SOURCE_PIXEL_SCALE}]);
     }
 
     @fragment fn localDetailHorizontalFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let coordinate = vec2i(input.position.xy);
-      return packSharpenBand(0.0, 0.0, sharpenBlur(coordinate, localDetailRadii().w, false));
+      return packSharpenBand(0.0, 0.0, sharpenBlur(coordinate, localSharpenRadius(), false));
     }
 
     @fragment fn localDetailVerticalFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let coordinate = vec2i(input.position.xy);
       var sharpen = 0.0;
-      if (p[${MASK_PARAMS.LOCAL.SHARPEN_AMOUNT}] > 0.000001) { sharpen = sharpenBlur(coordinate, localDetailRadii().w, true); }
+      if (p[${MASK_PARAMS.LOCAL.SHARPEN_AMOUNT}] > 0.000001) { sharpen = sharpenBlur(coordinate, localSharpenRadius(), true); }
       return detailPacked(coordinate, sharpen);
     }
 
@@ -4238,8 +4207,8 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       let logY = log2(sourceY);
       var adjusted = logY;
       if (abs(p[${MASK_PARAMS.LOCAL.TEXTURE_AMOUNT}]) > 0.000001) {
-        let edgeWeight = detailTextureEdgeWeight(coordinate, logY, blurred.y);
-        adjusted += blurred.x * edgeWeight * p[${MASK_PARAMS.LOCAL.TEXTURE_AMOUNT}];
+        let amount = p[${MASK_PARAMS.LOCAL.TEXTURE_AMOUNT}];
+        adjusted += select(blurred.y, blurred.x, amount > 0.0) * amount;
       }
       if (abs(p[${MASK_PARAMS.LOCAL.CLARITY_AMOUNT}]) > 0.000001) {
         let band = logY - clarityBase(coordinate);

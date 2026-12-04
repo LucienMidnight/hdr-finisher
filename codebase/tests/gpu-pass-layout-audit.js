@@ -16,7 +16,7 @@ function recordWrites(source){
  return writes;
 }
 function auditPassUses(sources,layouts){
- const written=new Set(),read=new Set(),errors=[];
+ const written=new Set(),read=new Set(),hostRead=new Set(),errors=[];
  const add=(target,layout,name)=>{if(!layouts[layout]||!Object.hasOwn(layouts[layout].indices,name))errors.push(`Unknown ${layout}.${name}`);else target.add(layout+'.'+name);};
  for(const raw of sources){let source=clean(raw);
   if(source.includes("toneZonesWgsl(MASK_PARAMS.LOCAL")){
@@ -26,7 +26,10 @@ function auditPassUses(sources,layouts){
   }
   for(const [layout,name] of recordWrites(source))add(written,layout,name);
   for(const m of source.matchAll(/\bvalues\[MASK_PARAMS\.(\w+)\.(\w+)\]\s*(?:\+=|=(?!=))/g))add(written,m[1],m[2]);
-  // Only shader template readers count; host bounds reads cannot hide an absent GPU reader.
+  for(const m of source.matchAll(/\bvalues\[MASK_PARAMS\.(\w+)\.(\w+)\]/g)){
+   if(!/^\s*=(?!=)/.test(source.slice(m.index+m[0].length)))add(hostRead,m[1],m[2]);
+  }
+  // Host reads count only for fields explicitly declared host-only.
   for(let i=0;i<source.length;i++){
    const end=skipLiteral(source,i);
    if(end!==i){if(source[i]==='`'){
@@ -42,7 +45,8 @@ function auditPassUses(sources,layouts){
   const name=layout+'.'+field.name;
   if(field.reserved){if(read.has(name))errors.push(name+' reserved but read');continue;}
   if(!written.has(name))errors.push(name+' read but never written');
-  if(!read.has(name))errors.push(name+' written but never read');
+  if(!(field.hostOnly?hostRead:read).has(name))errors.push(name+' written but never read');
+  if(field.hostOnly&&read.has(name))errors.push(name+' is host-only but read by a shader');
  }
  return {errors,written,read};
 }

@@ -2,12 +2,24 @@
 
 **Decision (Steve, December 4).** Steve reviewed the compact Texture crops
 (`codebase/output/texture-redesign/review/index.html`) and saw no difference
-from today's Texture, so the compact half-grid band (about 7–30 px features,
-11 native px of tile support instead of 76) replaces it. On Steve's saved
-grade it removed most of Texture's drag cost (about 15 ms per picture at 74%)
-and shrinks the tile border. Built only once committed with Fit-vs-export
-parity and CPU/GPU export checks; see
-`docs/technical/briefs/realtime-drag-ledger-2026-12-04.md`.
+from the previous Texture, so he accepted the compact half-grid band
+(about 7–30 px features, 11 native px of tile support instead of 76).
+Built (merged December 4, `aa20773e`): this band runs for Global and Local Detail on CPU
+and GPU, with no change to the slider range. Existing grades with nonzero
+Texture, including Steve's DSC05622 grade, use the new band without migration.
+Finished Library pictures rebuild without invalidating source development.
+
+**Open work — Fit accuracy (pre-existing, not caused by Texture).** Native
+preview and output use the compact band. The normal reduced Fit still grades a smaller source rather
+than downsampling the finished native result. On the Canon RAW delivery
+case, its HDR difference from either export was about 2.55 mean and 38.2
+at the 99.9th percentile (limits are mean below 1 and percentile at most 3).
+A native-first tiled experiment passed those limits against both exports but
+took 1.29 s including readback, versus 88 ms for reduced Fit on the same
+photo. That experiment is not in the live path. The old Texture on
+`30783d22` gave the same gap (2.53 mean / 38.2 p99.9), so this is a
+limitation of reduced Fit for strong Detail grades, tracked separately. See the
+[drag ledger](../../technical/briefs/realtime-drag-ledger-2026-12-04.md).
 
 **Open work — Steve to revisit: Texture is too subtle.** Steve: "the texture
 effect is so subtle in HDRF that it almost does nothing. We probably need to
@@ -68,8 +80,8 @@ Those are separate from the Retouch and Match fixes already documented below.
 
 ## December 2: Phase 3 multiscale Detail
 
-Global and Local Texture use the same half-scale fine band and quarter-scale
-coarse band on CPU and GPU. The existing edge protection still limits halos.
+Phase 3 introduced matching half-scale fine and quarter-scale coarse Texture
+on CPU and GPU, since superseded on the compact Texture feature branch above.
 Clarity at wider radii can use a single whole-frame map per stage in magnified
 Grade, so a large-radius Local does not have to rebuild the same neighbourhood
 for every tile. Narrow radii and a missing Fit source keep the native map route.

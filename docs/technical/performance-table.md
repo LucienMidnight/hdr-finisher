@@ -1,3 +1,30 @@
+## December 4, 2026 — Compact Texture on top of Film Grain (MacBook Neo)
+
+Steve's saved DSC05622.ARW grade, 1408×794 points at 2× DPR, HDR with
+scopes collapsed. Two repeats per cell, `30783d22` against
+`feat/compact-texture`. All 16 gestures returned to Ready at their required
+tier. Fit uses reduced Direct on both builds, not native-first Fit.
+
+| Drag (fps) | Fit | 74% | 100% | 124.1% |
+| --- | ---: | ---: | ---: | ---: |
+| Exposure | 20.1 → 20.0 | 5.2 → 5.5 | 8.4 → 8.3 | 9.7 → 10.2 |
+| Texture | 20.0 → 20.0 | 5.7 → 10.0 | 9.0 → 16.5 | 15.7 → 20.0 |
+
+Only Texture at 74% and 100% cleared both 15% and 30 ms per picture.
+Peaks changed from 3.356 to 3.340 GB app and 1.203 to 1.209 GiB of GPU
+allocations. The separate real RAW Fit comparison on IMG_0114.CR2 took
+88 ms with reduced Direct versus 1.29 s with native-first tiled reduction,
+both including readback. The native-first result passed the finished HDR
+picture tolerance but is not enabled. Receipts:
+`codebase/output/texture-redesign/production/`.
+
+The latest Film Grain matrix and this run matched all 90 cell keys. All
+settled at the expected tier in 332.6 s versus 324.3 s. Above both 15% and
+30 ms, one steady interval improved and none slowed, but ten releases
+took longer and two took less time. The largest slower release was Clean
+Grain Small at Fit (3.14 → 7.04 s). Matrix peaks were 3.610 GB app and
+1.397 GiB GPU, up from 3.488 GB and 1.394 GiB.
+
 ## December 4, 2026 — Film Grain exposure lookup (MacBook Neo)
 
 Steve's DSC05622.ARW saved grade, `tests/performance/grade-peak-fit-speed.js`,

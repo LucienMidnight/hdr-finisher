@@ -3220,10 +3220,10 @@
       "suite": "python",
       "area": "detail",
       "purpose": "Checks detail processing behavior and regression contracts.",
-      "test_count": 12,
+      "test_count": 13,
       "seconds": {
         "windows": 4.8365,
-        "mac": null
+        "mac": 4.6484
       },
       "markers": [],
       "requirements": [],
@@ -5814,10 +5814,10 @@
       "suite": "python",
       "area": "micro",
       "purpose": "Checks micro grain cpu preview behavior and regression contracts.",
-      "test_count": 52,
+      "test_count": 54,
       "seconds": {
         "windows": 7.1704,
-        "mac": null
+        "mac": 2.6783
       },
       "markers": [
         "parametrize"
