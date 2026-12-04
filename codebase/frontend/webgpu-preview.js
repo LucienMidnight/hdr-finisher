@@ -3298,7 +3298,13 @@
       const alignment = denoiseActive ? denoiseTileAlignment(selector.cache.settings.levels) : 1;
       if (halo % alignment) halo = Math.ceil(halo / alignment) * alignment;
       const micro = adaptive && selector.cache.grain?.micro;
-      if (usesBoundedGradeTilePath(params, sourceOptions, micro)
+      // Source admission precedes anchor resolution. Plan for the authored
+      // frame estimate here; tiled encoding checks the actual frame anchor
+      // after the normal Peak Fit resolution step.
+      const tileOptions = params[GPU_PARAMS.HIGHLIGHT_MODE] === 1
+        ? { ...sourceOptions, frameHighlightAnchor: params[GPU_PARAMS.HIGHLIGHT_ANCHOR] }
+        : sourceOptions;
+      if (usesBoundedGradeTilePath(params, tileOptions, micro)
           && contract.hslSelectionReach(haloParams) > 0) {
         halo = contract.bucketTileHalo(halo, alignment);
       }
@@ -3343,7 +3349,7 @@
         const hslOverlay = this.hslOverlayRequest && this.hslSelectionTemplate
           && (sourceOptions.hslPreparedMap || this.hslSelectionChannels(params).length)
           && this.hslOverlayRequest(lane, adjustments, frame.longEdge);
-        visibleSource = usesBoundedGradeTilePath(params, { ...sourceOptions, overlayIndex, hslOverlay }, micro);
+        visibleSource = usesBoundedGradeTilePath(params, { ...tileOptions, overlayIndex, hslOverlay }, micro);
       }
       return { halo, visibleSource };
     }
@@ -8328,7 +8334,10 @@
           || masks.some((mask) => !mask)
         ) return refuse("superseded-after-masks");
       }
-      const measuredPeak = params[GPU_PARAMS.HIGHLIGHT_ANCHOR];
+      // This scalar is already resolved for the frame (or authored for
+      // manual Peak Fit). Every tile inherits it in its packed parameters;
+      // the optional tile peak returned by the encoder is only diagnostic.
+      const frameHighlightAnchor = params[GPU_PARAMS.HIGHLIGHT_ANCHOR];
       // The resize happens at presentation time, not here. Resizing a visible
       // canvas clears its presented frame, and this generation still has an
       // intermediate graph to build and passes to encode; clearing before then
@@ -8347,7 +8356,7 @@
           referenceWhiteNits,
           sourcePixelScale,
         );
-        params[GPU_PARAMS.HIGHLIGHT_ANCHOR] = measuredPeak;
+        params[GPU_PARAMS.HIGHLIGHT_ANCHOR] = frameHighlightAnchor;
         if (hslFrameMap) params[GPU_PARAMS.HSL_SHARED_SELECTION] = HSL_FRAME_MAP_MODE;
       }
       if (sourceOptions?.fineGrainGrade && lane === "hdr" && params[GPU_PARAMS.HIGHLIGHT_MODE] > 0) {
@@ -8480,6 +8489,7 @@
             && serial === this.renderSerials.get(canvas)
             && sourceOptions?.isCurrent?.() !== false,
         };
+        if (params[GPU_PARAMS.HIGHLIGHT_MODE] === 1) tiledOptions.frameHighlightAnchor = frameHighlightAnchor;
         let usedCoreSource = Boolean(coreSource);
         let tiled = await this.encodeTiledGeneration(canvas, context, tiledSource, surface, pipelines, params, tiledOptions);
         if (tiled?.needsDenoiseSource && currentRender()) {

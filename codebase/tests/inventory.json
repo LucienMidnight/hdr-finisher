@@ -857,8 +857,8 @@
       "file": "tests/grade-speed.test.js",
       "suite": "node",
       "area": "grade",
-      "purpose": "scheduled coarse requests reach the renderer without downgrading settled requests",
-      "test_count": 27,
+      "purpose": "scheduled requests preserve settled quality and bounded Peak Fit requires a prepared frame anchor",
+      "test_count": 28,
       "seconds": {
         "windows": 0.1095,
         "mac": null

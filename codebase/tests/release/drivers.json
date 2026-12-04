@@ -1935,6 +1935,40 @@
       }
     },
     {
+      "path": "tests/grade-peak-fit-parity.js",
+      "areas": [
+        "preview",
+        "film"
+      ],
+      "tier": "area",
+      "protects": "Visible HDR half-float parity at Fit, 74%, 100% and 124.1% when Peak Fit uses clipped tiles and a separately measured frame anchor.",
+      "launch": {
+        "method": "electron"
+      },
+      "brief": "Authors the heavy Grade matrix recipe with Peak Fit enabled and compares every visible RGBA16F pixel against the old uncropped route. Reports exact matches and checks existing HDR perceptual limits over the whole view, tile boundaries and near clipping. Checks that a real anchor measurement completes separately, and exercises the 1000-nit ceiling at 100% with elevated exposure. Optional --steve checks the locally supplied saved grade at all four zooms without saving it.",
+      "expectedMinutes": {
+        "win": null,
+        "mac": 0.6
+      },
+      "deadlineMinutes": 10,
+      "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",
+      "requirements": [
+        "Repository setup, Electron/Playwright, WebGPU with rgba16float canvas support, backend virtual environment and native tools.",
+        "Display session; machine window 2560x1440 Windows or 1408x794 Mac; shared GPU-run lock and disposable test profile.",
+        "Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256."
+      ],
+      "platforms": {
+        "os": [
+          "win",
+          "mac",
+          "linux"
+        ],
+        "notes": [
+          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine. Use the machine window and shared GPU lock."
+        ]
+      }
+    },
+    {
       "path": "tests/hsl-selection-delivery.js",
       "areas": [
         "preview",
@@ -15445,6 +15479,79 @@
       }
     },
     {
+      "path": "tests/performance/grade-peak-fit-speed.js",
+      "areas": [
+        "preview",
+        "film"
+      ],
+      "tier": "diagnostic",
+      "protects": "Warm Exposure drag cadence and exact Ready for a real saved Peak Fit grade at Fit and native zooms.",
+      "launch": {
+        "method": "electron",
+        "args": [
+          "--output",
+          "{output}/grade-peak-fit-speed.json"
+        ]
+      },
+      "brief": "Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. No local recipe or sidecar is saved by the driver.",
+      "expectedMinutes": {
+        "win": null,
+        "mac": 1.4
+      },
+      "deadlineMinutes": 10,
+      "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",
+      "requirements": [
+        "Repository setup, Electron/Playwright, WebGPU, backend virtual environment, shared GPU-run lock and disposable test profile.",
+        "Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256.",
+        "Optional git-ignored local-test-media/recipes/steve-DSC05622.json."
+      ],
+      "platforms": {
+        "os": [
+          "win",
+          "mac",
+          "linux"
+        ],
+        "notes": [
+          "Same machine, window and device pixel ratio for before/after comparisons."
+        ]
+      }
+    },
+    {
+      "path": "tests/performance/grade-peak-fit-common.cjs",
+      "areas": [
+        "preview"
+      ],
+      "tier": "diagnostic",
+      "protects": "Reuses the untouched RAW and defines the previous Peak Fit route for parity and cadence replays.",
+      "launch": {
+        "method": "helper",
+        "via": [
+          "tests/grade-peak-fit-parity.js",
+          "tests/performance/grade-peak-fit-speed.js"
+        ]
+      },
+      "brief": "Shared local recipe loading, old-route override and memory checks. Never a standalone test.",
+      "expectedMinutes": {
+        "win": null,
+        "mac": null
+      },
+      "deadlineMinutes": null,
+      "deadlinePolicy": "Parent attempt deadline applies.",
+      "requirements": [
+        "Run through one of the registered parent drivers."
+      ],
+      "platforms": {
+        "os": [
+          "win",
+          "mac",
+          "linux"
+        ],
+        "notes": [
+          "No independent platform timing."
+        ]
+      }
+    },
+    {
       "path": "tests/performance/grade-realtime-matrix.js",
       "areas": [
         "preview",
@@ -15495,7 +15602,9 @@
       "launch": {
         "method": "helper",
         "via": [
-          "tests/performance/grade-realtime-matrix.js"
+          "tests/performance/grade-realtime-matrix.js",
+          "tests/grade-peak-fit-parity.js",
+          "tests/performance/grade-peak-fit-speed.js"
         ]
       },
       "brief": "Test-only presentation, exact-coverage, memory and existing-wait observation for the isolated Grade renderer. Used by the matrix driver, never a standalone test.",
@@ -15527,7 +15636,8 @@
       "launch": {
         "method": "helper",
         "via": [
-          "tests/performance/grade-realtime-matrix.js"
+          "tests/performance/grade-realtime-matrix.js",
+          "tests/performance/grade-peak-fit-speed.js"
         ]
       },
       "brief": "Matrix cadence and hitch aggregation, compact standalone heatmap and same-protocol comparison rendering. Used by the matrix driver, never a standalone test.",

@@ -829,10 +829,32 @@ test('ordinary bounded Grade shares the cropped path across tiers without narrow
     params[indices.NOISE_VIEW] = 1;
     assert.equal(usesBoundedPath(params, draw), false, 'Show noise GPU parameter');
     params[indices.NOISE_VIEW] = 0;
-    for (const mode of [1, -1]) {
-      params[indices.HIGHLIGHT_MODE] = mode;
-      assert.equal(usesBoundedPath(params, draw), false, mode === 1 ? 'Peak Fit' : 'anchor measurement');
+    params[indices.HIGHLIGHT_MODE] = -1;
+    assert.equal(usesBoundedPath(params, draw), false, 'anchor measurement');
+  }
+});
+
+test('bounded Peak Fit requires the same prepared frame anchor in the tile parameters', () => {
+  const usesBoundedPath = vm.runInContext('usesBoundedGradeTilePath', context);
+  const params = new Float32Array(HDRGpuParamLayout.count);
+  for (const tier of ['interactive', 'settled', 'refinement']) {
+    const draw = { gradePreview: true, boundedPresentation: true, viewport: { x: 1, y: 2, width: 3, height: 4 }, tier };
+    params[indices.HIGHLIGHT_MODE] = 1;
+    // A finite packed source estimate alone doesn't prove the producer has
+    // prepared the shoulder for the whole frame; a tile reduction can't do it.
+    params[indices.HIGHLIGHT_ANCHOR] = 2.5;
+    for (const frameHighlightAnchor of [undefined, NaN, Infinity, -1, 0.5]) {
+      assert.equal(usesBoundedPath(params, { ...draw, frameHighlightAnchor }), false, 'unprepared Peak Fit');
     }
+    const peakFit = { ...draw, frameHighlightAnchor: 2.5 };
+    assert.equal(usesBoundedPath(params, peakFit), true, 'Peak Fit with the shared frame anchor');
+    for (const consumer of ['measureOnly', 'highlightAnchorOnly', 'analysisPatch', 'peakReadback', 'requireTilePeak', 'delivery']) {
+      assert.equal(usesBoundedPath(params, { ...peakFit, [consumer]: true }), false, consumer);
+    }
+    params[indices.HIGHLIGHT_ANCHOR] = 0;
+    assert.equal(usesBoundedPath(params, { ...draw, frameHighlightAnchor: 0 }), true, 'black frame');
+    params[indices.HIGHLIGHT_MODE] = -1;
+    assert.equal(usesBoundedPath(params, { ...draw, frameHighlightAnchor: 0 }), false, 'anchor measurement');
   }
 });
 

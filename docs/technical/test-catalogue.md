@@ -11,15 +11,15 @@ The selection depends on changed areas since the last tag. Core is the smallest 
 | Selection | Drivers | Windows minutes + retry | Windows unknown | Mac minutes + retry | Mac unknown |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Core | 34 | 0.00 + 0.00 | 34 | 21.19 + 0.00 | 2 |
-| All areas | 126 | 17.30 + 0.00 | 124 | 66.10 + 0.77 | 4 |
+| All areas | 127 | 17.30 + 0.00 | 125 | 66.70 + 1.37 | 4 |
 | export-proof | 55 | 13.74 + 0.00 | 54 | 36.52 + 0.00 | 3 |
-| film | 45 | 3.56 + 0.00 | 44 | 28.71 + 0.70 | 3 |
+| film | 46 | 3.56 + 0.00 | 45 | 29.31 + 1.30 | 3 |
 | bloom | 38 | 0.00 + 0.00 | 38 | 22.52 + 0.00 | 4 |
 | library | 68 | 0.00 + 0.00 | 68 | 36.66 + 0.07 | 2 |
 | masks | 52 | 13.74 + 0.00 | 51 | 32.17 + 0.00 | 2 |
 | detail | 43 | 0.00 + 0.00 | 43 | 27.27 + 0.70 | 3 |
 | geometry | 37 | 0.00 + 0.00 | 37 | 21.71 + 0.00 | 2 |
-| preview | 63 | 13.74 + 0.00 | 62 | 41.09 + 0.77 | 2 |
+| preview | 64 | 13.74 + 0.00 | 63 | 41.69 + 1.37 | 2 |
 | ui | 69 | 0.00 + 0.00 | 69 | 30.00 + 0.00 | 3 |
 
 ## Everyday tests
@@ -89,7 +89,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 3 | 0.0093 | unknown |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 18 | 0.036 | unknown |  |
 | tests/grade-preview-settle.test.js | a zoomed tiled edit settles exactly once after edit sync and requests one scope | 14 | 2.0596 | unknown |  |
-| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 27 | 0.1095 | unknown |  |
+| tests/grade-speed.test.js | scheduled requests preserve settled quality and bounded Peak Fit requires a prepared frame anchor | 28 | 0.1095 | unknown |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.0636 | unknown |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0106 | unknown |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 34 | 0.7219 | unknown |  |
@@ -942,6 +942,15 @@ Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source input (read-only): DSC00264.ARW.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
+#### `tests/grade-peak-fit-parity.js`
+
+Authors the heavy Grade matrix recipe with Peak Fit enabled and compares every visible RGBA16F pixel against the old uncropped route. Reports exact matches and checks existing HDR perceptual limits over the whole view, tile boundaries and near clipping. Checks that a real anchor measurement completes separately, and exercises the 1000-nit ceiling at 100% with elevated exposure. Optional --steve checks the locally supplied saved grade at all four zooms without saving it.
+
+- Expected minutes: Windows unknown; Mac 0.600.
+- Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup, Electron/Playwright, WebGPU with rgba16float canvas support, backend virtual environment and native tools. Display session; machine window 2560x1440 Windows or 1408x794 Mac; shared GPU-run lock and disposable test profile. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256.
+- Platforms: win, mac, linux. MacBook Neo A18 Pro / 8 GB is the minimum supported machine. Use the machine window and shared GPU lock.
+
 #### `tests/grain-parity.js`
 
 Film grain: the WebGPU preview matches the CPU export. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
@@ -1089,6 +1098,15 @@ Scan reference and CPU fallback for the Fit grain acceptance matrix. Runs the Py
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Python virtual environment and pinned backend dependencies.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.
+
+#### `tests/performance/grade-peak-fit-speed.js`
+
+Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. No local recipe or sidecar is saved by the driver.
+
+- Expected minutes: Windows unknown; Mac 1.400.
+- Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup, Electron/Playwright, WebGPU, backend virtual environment, shared GPU-run lock and disposable test profile. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. Optional git-ignored local-test-media/recipes/steve-DSC05622.json.
+- Platforms: win, mac, linux. Same machine, window and device pixel ratio for before/after comparisons.
 
 #### `tests/performance/grade-realtime-matrix.js`
 
@@ -3419,6 +3437,15 @@ Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source input (read-only): DSC00264.ARW.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
+#### `tests/grade-peak-fit-parity.js`
+
+Authors the heavy Grade matrix recipe with Peak Fit enabled and compares every visible RGBA16F pixel against the old uncropped route. Reports exact matches and checks existing HDR perceptual limits over the whole view, tile boundaries and near clipping. Checks that a real anchor measurement completes separately, and exercises the 1000-nit ceiling at 100% with elevated exposure. Optional --steve checks the locally supplied saved grade at all four zooms without saving it.
+
+- Expected minutes: Windows unknown; Mac 0.600.
+- Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup, Electron/Playwright, WebGPU with rgba16float canvas support, backend virtual environment and native tools. Display session; machine window 2560x1440 Windows or 1408x794 Mac; shared GPU-run lock and disposable test profile. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256.
+- Platforms: win, mac, linux. MacBook Neo A18 Pro / 8 GB is the minimum supported machine. Use the machine window and shared GPU lock.
+
 #### `tests/grain-large-photo-parity.js`
 
 50 MP Grade Fine and Clean Small GPU routing and finished HDR/SDR agreement at Fit and 110%, plus the Micro Fit route or its logged refusal. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
@@ -4142,6 +4169,24 @@ Grade first picture idle versus during real paste, native-release segment report
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/performance/grade-peak-fit-common.cjs`
+
+Shared local recipe loading, old-route override and memory checks. Never a standalone test.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
+- Requirements: Run through one of the registered parent drivers.
+- Platforms: win, mac, linux. No independent platform timing.
+
+#### `tests/performance/grade-peak-fit-speed.js`
+
+Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. No local recipe or sidecar is saved by the driver.
+
+- Expected minutes: Windows unknown; Mac 1.400.
+- Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup, Electron/Playwright, WebGPU, backend virtual environment, shared GPU-run lock and disposable test profile. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. Optional git-ignored local-test-media/recipes/steve-DSC05622.json.
+- Platforms: win, mac, linux. Same machine, window and device pixel ratio for before/after comparisons.
 
 #### `tests/performance/grade-realtime-matrix.js`
 

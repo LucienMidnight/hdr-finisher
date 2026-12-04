@@ -1,5 +1,24 @@
 # Preview performance harness
 
+## Saved Peak Fit Exposure replay
+
+Save the local DSC05622 edit document, without a surrounding `desired` wrapper,
+as `codebase/local-test-media/recipes/steve-DSC05622.json`. That directory is
+git-ignored. The driver skips if the recipe is absent and uses the curated
+DSC05622 RAW from the machine photo folder, verified by hash. It never opens a
+personal sidecar or writes the local recipe. From `codebase` on the Mac:
+
+```sh
+HDR_FINISHER_ELECTRON_WINDOW_SIZE=1408x794 TMPDIR=/tmp .venv/bin/python tools/gpu-run-lock.py --label peakfit-speed -- node tests/run-in-electron.js tests/performance/grade-peak-fit-speed.js --output output/peakfit-speed.json
+```
+
+Use `--unbounded` for a separate run of the previous Peak Fit route. Use
+`--matrix` to replay the standard Grade recipe with Peak Fit on, without a
+local document. The JSON records visible Exposure drag cadence and release to
+exact Ready. Compare on the same machine and viewport. Pixel parity is checked
+separately by `tests/grade-peak-fit-parity.js` (optional `--steve` for the local
+recipe).
+
 ## Controlled grain revision comparison and stage profiling
 
 From `codebase`, use the shared lock and the reusable DSC01287 test copy:

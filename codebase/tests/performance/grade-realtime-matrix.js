@@ -118,7 +118,7 @@ async function ready(page, timeout = 20_000) {
   });
 }
 
-async function openAndAuthor(page, photo, pass1) {
+async function openAndAuthor(page, photo, pass1, peakFit = false) {
   await page.evaluate(async photo => {
     state.appPreferences.gradeAutosave = false;
     await openDesktopSelection({ kind: 'source', ...await desktop.grantSourcePath(photo) });
@@ -129,9 +129,13 @@ async function openAndAuthor(page, photo, pass1) {
   await page.evaluate(installObserver);
   const localId = await selectLocalDraft(page, 'linear_gradient');
   await commitLocalDraft(page, 'linear_gradient', localId);
-  const recipe = await page.evaluate(async ({ recipe, pass1 }) => {
+  const recipe = await page.evaluate(async ({ recipe, pass1, peakFit }) => {
     const adjustments = structuredClone(state.adjustments), g = adjustments.hdr;
     Object.assign(g, recipe.grade);
+    if (peakFit) Object.assign(g, {
+      highlight_section_enabled: true, highlight_compression_mode: 'peak_fit',
+      highlight_compression_target_nits: 1000,
+    });
     Object.assign(g.hsl.channels.find(c => c.id === 'red').recipe, recipe.hsl);
     Object.assign(g.detail, recipe.detail);
     g.vignette.amount = -22;
@@ -165,7 +169,7 @@ async function openAndAuthor(page, photo, pass1) {
     hsl.range = 0;
     hslSync(hsl);
     return { adjustments: structuredClone(state.adjustments), local: structuredClone(selectedLocal()), clean: structuredClone(state.denoise.hdr.controls) };
-  }, { recipe: RECIPE, pass1 });
+  }, { recipe: RECIPE, pass1, peakFit });
   await ready(page, 90_000);
   return recipe;
 }
@@ -366,6 +370,23 @@ async function evennessZoomOut(page, allowWarm = false) {
   } finally { await page.evaluate(() => window.__evennessZoomOut?.stop()); }
 }
 
+function matrixSource() {
+  const file = path.join(photosRoot(), 'HDR Test Images', PHOTO);
+  const photoHash = sha(fs.readFileSync(file));
+  assert.equal(photoHash, require('../test-photos.manifest.json').files.find(f => f.name === PHOTO).sha256);
+  // The standard opener ignores sidecars for a source selection, but isolate
+  // even the filename on disk so no nearby sidecar can affect the baseline.
+  const fixture = path.resolve('output/test-photos', 'realtime-matrix');
+  fs.mkdirSync(fixture, { recursive: true });
+  const copy = path.join(fixture, PHOTO);
+  if (!fs.existsSync(copy)) {
+    try { fs.linkSync(file, copy); } catch { fs.copyFileSync(file, copy, fs.constants.COPYFILE_EXCL); }
+  }
+  assert.equal(sha(fs.readFileSync(copy)), photoHash);
+  assert.ok(!fs.existsSync(copy + '.hdrf'), 'Remove or move the unexpected matrix sidecar before profiling');
+  return { copy, photoHash };
+}
+
 async function main() {
   const started = performance.now();
   const { values } = parseArgs({ options: {
@@ -386,19 +407,7 @@ async function main() {
   const selected = cells.filter(c => !filter || filter.test(c.key));
   assert.ok(selected.length, 'No matching matrix cells');
   assert.ok(global.HDRFinisherElectronTestHarness, 'Run through tests/run-in-electron.js');
-  const file = path.join(photosRoot(), 'HDR Test Images', PHOTO);
-  const photoHash = sha(fs.readFileSync(file));
-  assert.equal(photoHash, require('../test-photos.manifest.json').files.find(f => f.name === PHOTO).sha256);
-  // The standard opener ignores sidecars for a source selection, but isolate
-  // even the filename on disk so no nearby sidecar can affect the baseline.
-  const fixture = path.resolve('output/test-photos', 'realtime-matrix');
-  fs.mkdirSync(fixture, { recursive: true });
-  const copy = path.join(fixture, PHOTO);
-  if (!fs.existsSync(copy)) {
-    try { fs.linkSync(file, copy); } catch { fs.copyFileSync(file, copy, fs.constants.COPYFILE_EXCL); }
-  }
-  assert.equal(sha(fs.readFileSync(copy)), photoHash);
-  assert.ok(!fs.existsSync(copy + '.hdrf'), 'Remove or move the unexpected matrix sidecar before profiling');
+  const { copy, photoHash } = matrixSource();
   const protocol = { recipe: RECIPE, controls: cells, ...(values.pass1 ? { detailHslLocal: false } : {}), tickMs: TICK_MS, ticks: TICKS, settleTimeoutMs: CELL_LIMIT,
     warmPolicy: 'One fresh source session, authored stack, exact-idle before each gesture. Restore the same values between rows, retain app caches. Cold Fit Enable is first use of Clean Grain in a fresh profile after RAW and the non-Denoise grade settle. Warm Fit Enable re-enables after an off settle without clearing caches.',
     viewport: 'Centered scroll position after every zoom/scope block', appMemoryNominalSampleMs: 500,
@@ -524,4 +533,6 @@ async function main() {
   } finally { await browser.close(); }
 }
 
-main().catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = { ZOOMS, matrixSource, openAndAuthor, position, prepare, gesture, ready,
+  exposure: CONTROLS.find(control => control.id === 'exposure') };
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });
