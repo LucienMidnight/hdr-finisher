@@ -409,19 +409,17 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
   const BASE_GRADE_FIELDS = [...BASE_GRADE_BEFORE_HSL_FIELDS, GPU_PARAMS.CURVES_ENABLED,
     ...gradeParamRange(GPU_PARAMS.COLOR_GRADING_ENABLED, GPU_PARAMS.COLOR_GRADING_HIGHLIGHT_LUMINANCE_EV)];
 
-  function baseGradeIdentity(params, source, curveSamples, sharedHsl = params[GPU_PARAMS.HSL_SHARED_SELECTION] > 0.5) {
+  function baseGradeIdentity(params, source, curveSamples, hasFeatherMap = params[GPU_PARAMS.HSL_SHARED_SELECTION] > 2.5) {
     const hsl = [];
     const { CHANNEL_BASE, CHANNEL_STRIDE } = globalThis.HDRHSL;
     for (let k = 0; k < params[GPU_PARAMS.HSL_CHANNEL_COUNT]; k += 1) {
       const at = CHANNEL_BASE + k * CHANNEL_STRIDE;
-      const header = params.slice(at, at + (sharedHsl ? 8 : 6));
+      const header = params.slice(at, at + 6);
       const ranges = params.slice(at + 8, at + 8 + 4 * params[at + 4]);
-      // Ignore the physical atlas lane and its origin: they address the same
-      // coverage. Include the controls that actually generate and apply it.
-      hsl.push([...header, ...ranges, ...(sharedHsl ? [params[at + 136]] : [])]);
+      hsl.push([...header, ...ranges, params[at + 7]]);
     }
     return JSON.stringify([source, params[GPU_PARAMS.CURVES_ENABLED] ? curveSamples : null,
-      BASE_GRADE_FIELDS.map(index => params.at(index)), sharedHsl, hsl]);
+      BASE_GRADE_FIELDS.map(index => params.at(index)), hasFeatherMap, hsl]);
   }
 
   function globalPackedDetailIdentity(params, baseIdentity,
@@ -536,13 +534,6 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
    * halo, so peak residency stops following the image.
    */
   // Keep standalone planning and the GPU allocator on the same model.
-  function hslSelectionBytes(width, height, options) {
-    const count = Math.max(0, Math.floor(Number(options.hslSelectionChannels) || 0));
-    if (!count) return 0;
-    const cell = Math.max(1, Math.floor(Number(options.hslSelectionCell) || 1));
-    const HSL = globalThis.HDRHslSelectionGpu || require("./hsl-selection-gpu.js").HslSelectionGpu;
-    return HSL.capacityBytes(HSL.capacity(width, height, count, cell));
-  }
 
   function buildTiledPlan(options = {}) {
     const width = Math.max(1, Math.floor(Number(options.width) || 1));
@@ -593,8 +584,6 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
         Math.ceil(workWidth / spatialGridScale(width, height)) * Math.ceil(workHeight / spatialGridScale(width, height)) * 8 * 2,
         { textures: 2, tile: true });
     }
-    add("tile-hsl-selection", "hsl-selection", "resident", hslSelectionBytes(workWidth, workHeight, options),
-      { tile: true, channels: options.hslSelectionChannels || 0 });
     if (denoiseLevels > 0) {
       const denoise = denoiseLogicalBytes(workWidth, workHeight, denoiseLevels);
       add("tile-denoise-evidence", "denoise", "cached", denoise.evidenceBytes, { levels: denoiseLevels, tile: true });
@@ -692,8 +681,6 @@ const GPU_PARAMS = window.HDRGpuParamLayout.indices;
     if (options.detailPyramid) add("detail-pyramid", "detail", "resident", graphScaleContract().detailPyramidBytes(width, height));
     if (detailActive) add("grading-detail", "detail", "resident", pixels * 8 * 2, { textures: 2 });
     if (spatialActive) add("spatial-film", "spatial", "resident", spatialPixels * 8 * 2, { textures: 2 });
-    add("hsl-selection", "hsl-selection", "resident", hslSelectionBytes(width, height, options),
-      { channels: options.hslSelectionChannels || 0 });
 
     if (denoiseLevels > 0) {
       const denoise = denoiseLogicalBytes(width, height, denoiseLevels);

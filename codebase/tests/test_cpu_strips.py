@@ -251,9 +251,9 @@ def test_spatial_grade_matches_whole_frame_exactly(lane, stage):
         branch.black_and_white.blues = -47
     if stage in {"hsl", "combined", "combined_with_scan"}:
         branch.hsl_section_enabled = True
-        for channel, center, edge, detail in zip(branch.hsl.channels, (25, 151, 238), (7, -8, 4), (0, 50, 100)):
+        for channel, center, feather in zip(branch.hsl.channels, (25, 151, 238), (0, 6, 48)):
             channel.recipe = HSLRecipe(ranges=[HSLRange(center=center, width=70, feather=39)],
-                hue=19, saturation=27, luminance=.42, edge=edge, edge_feather=12, edge_detail=detail)
+                hue=19, saturation=27, luminance=.42, edge_feather=feather)
     if stage == "combined_with_scan":
         branch.film_look_section_enabled = True
         branch.film_look.scan_sharpening = 100

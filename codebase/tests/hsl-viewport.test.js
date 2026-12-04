@@ -139,7 +139,7 @@ test('Global HSL release does not launch CPU fallback while settled GPU render i
   assert.equal(cpuFallbacks, 0, 'pending GPU settle must not trigger a premature CPU /hsl-sample fallback');
 });
 
-test('a narrow active channel refreshes the wide selection shown on the CPU', () => {
+test('only the selected channel changes its colour or Feather overlay', () => {
   const HDRHSL = require('../frontend/hsl-engine.js');
   const hsl = HDRHSL.defaultSettings();
   const yellow = hsl.channels.find(c => c.id === 'yellow');
@@ -162,15 +162,10 @@ test('a narrow active channel refreshes the wide selection shown on the CPU', ()
   assert.equal(scheduled, undefined, 'a neutral channel does not change coverage');
   red.recipe.luminance = .4;
   context.refreshHslSelection();
-  assert.equal(typeof scheduled, 'function');
-  scheduled();
-  scheduled = undefined;
-  red.recipe.luminance = .6;
-  context.refreshHslSelection();
-  assert.equal(scheduled, undefined, 'the narrow channel stays active');
-  red.recipe.edge_feather = 48;
+  assert.equal(scheduled, undefined, 'another channel no longer changes the selected channel’s route');
+  yellow.recipe.edge_feather = 12;
   context.refreshHslSelection();
   assert.equal(typeof scheduled, 'function');
   scheduled();
-  assert.deepEqual(requests, [ui, ui]);
+  assert.deepEqual(requests, [ui]);
 });

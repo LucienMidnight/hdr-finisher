@@ -162,7 +162,7 @@ These are matrix-style global primary-shaping controls inspired by darktable-lik
 
 ## HSL
 
-HSL changes selected colours without changing the rest of the photo. Pick a
+Global HSL selects pixels by colour wherever they appear in the photo. Pick a
 colour band or use **Pick** on the picture. **Add** includes more colours
 and **Subtract** excludes them. **Show selection** follows the wheel as you
 drag. When the graphics card draws the adjustment, the overlay uses the same
@@ -170,13 +170,10 @@ selection as the picture, even when zoomed in.
 
 - **Range** widens the band that gets the full adjustment. **Hue softness**
   fades the adjustment into neighbouring hues beyond that band.
-- **Edge feather**, next to Hue softness in Global HSL, spreads the fade across the
-  photo at the selection edge, including nearby colours you didn't select
-  and neutral areas. It goes from 0 to 64 source pixels. Set it to zero when
-  the selection should stay tied to colour.
-- **Edge grow/shrink** expands or contracts selected areas. Raise
-  **Edge detail** to follow light and dark edges more closely. Lower it to
-  smooth across texture.
+- **Edge feather** softens the selection across nearby pixels, including
+  nearby neutral areas, while retaining fine colour edges. It goes from 0
+  to 64 source pixels. At zero, selection uses each pixel's own colour
+  and protects near-neutral pixels and faint colour in deep shadows.
 - **Hue** shifts the selected colours around the wheel. **Saturation**
   changes their richness and **Luminance** changes their brightness.
   **Uniformity** brings them closer to the centre hue. **Amount** controls

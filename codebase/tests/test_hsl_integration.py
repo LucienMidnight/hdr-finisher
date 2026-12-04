@@ -11,21 +11,22 @@ from hdr_finisher.sdr_match import _semantic_sdr_translation, _translate_local_g
 
 
 @pytest.mark.parametrize("scale", [.05, .2, .5, 1])
-@pytest.mark.parametrize("edge,feather", [(0, 0), (8, 16), (-8, 16)])
+@pytest.mark.parametrize("feather", [0, 6, 48])
 @pytest.mark.parametrize("position", [(0, 0), (.31, .27), (.8, .8)])
-def test_selection_viewport_keeps_whole_frame_coverage(scale, edge, feather, position):
+def test_selection_viewport_keeps_whole_frame_coverage(scale, feather, position):
     from hdr_finisher.hsl_sampling import HSLSelectionRect, selection_crop
-    from hdr_finisher.hsl_selection import prepare, select
+    from hdr_finisher.hsl import selection
+    from hdr_finisher.hsl_selection import blur_feather, sample_frame_map
     pixels = np.random.default_rng(41).uniform(.001, 1, (180, 240, 3)).astype(np.float32)
-    recipe = HSLRecipe(ranges=[HSLRange(center=75, width=60, feather=20),
-                               HSLRange(center=110, width=12, feather=8, subtract=True)],
-                       edge=edge, edge_feather=feather, edge_detail=75)
+    ranges = [HSLRange(center=75, width=60, feather=20), HSLRange(center=110, width=12, feather=8, subtract=True)]
     rect = HSLSelectionRect(x=position[0], y=position[1], width=.2, height=.2)
-    (left, top, right, bottom), (start_x, start_y, end_x, end_y) = selection_crop(pixels.shape, rect, recipe, scale)
-    options = dict(edge=edge, edge_feather=feather, edge_detail=75)
-    whole = select(prepare(pixels, scale), recipe.ranges, **options)
-    cropped = select(prepare(pixels[start_y:end_y, start_x:end_x], scale, (start_x, start_y)), recipe.ranges, **options)
-    actual = cropped[top-start_y:bottom-start_y, left-start_x:right-start_x]
+    left, top, right, bottom = selection_crop(pixels.shape, rect)
+    whole = selection(pixels, ranges, global_hsl=True)[0]
+    actual = selection(pixels[top:bottom, left:right], ranges, global_hsl=True)[0]
+    if feather:
+        field = blur_feather(whole[::4, ::4], feather * scale)
+        whole = np.maximum(whole, sample_frame_map(field, whole.shape, whole.shape, (0, 0)))
+        actual = np.maximum(actual, sample_frame_map(field, actual.shape, whole.shape, (left, top)))
     np.testing.assert_array_equal(np.rint(actual * 115).astype(np.uint8),
                                   np.rint(whole[top:bottom, left:right] * 115).astype(np.uint8))
 
@@ -45,7 +46,7 @@ def test_viewport_overlay_decodes_to_the_original_overlay_pixels(lane):
     image = linear_srgb_to_acescg(from_lab(lab)).astype(np.float32)
     cache = SessionRenderCache(image, None)
     grade = AdjustmentState()
-    recipe = HSLRecipe(ranges=[HSLRange(center=75, width=60)], edge=3, edge_feather=8)
+    recipe = HSLRecipe(ranges=[HSLRange(center=75, width=60)], edge_feather=8)
     request = HSLSampleRequest(lane=lane, adjustments=grade, points=[{"x": .5, "y": .5}],
                                edit_revision=0, selection_recipe=recipe)
     def decode(result):

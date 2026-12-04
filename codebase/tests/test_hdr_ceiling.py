@@ -277,8 +277,13 @@ def test_an_export_that_stays_over_target_preserves_the_destination(monkeypatch,
 @pytest.mark.slow
 @pytest.mark.needs_native_helper
 @pytest.mark.parametrize("format_name", ["jpeg_ultrahdr", "avif_gain_map", "jpegxl_hdr"])
-@pytest.mark.parametrize("highlights", [False, True])
-def test_only_active_highlights_get_the_encoding_allowance(monkeypatch, tmp_path, format_name, highlights):
+@pytest.mark.parametrize("highlights,guarantee,accepted", [
+    (True, False, True),   # Normal Highlight Compression keeps encoder rounding.
+    (True, True, False),   # Explicit guarantee checks the actual selected target.
+    (False, True, False),  # The codec ceiling has never had an allowance.
+])
+def test_encoding_allowance_only_for_normal_highlight_delivery(monkeypatch, tmp_path, format_name,
+                                                             highlights, guarantee, accepted):
     from types import SimpleNamespace
     from hdr_finisher import exporters
     from hdr_finisher.capabilities import probe_capabilities
@@ -286,19 +291,20 @@ def test_only_active_highlights_get_the_encoding_allowance(monkeypatch, tmp_path
     backend = exporters.build_export_backends(probe_capabilities())[format_name]
     if backend.capability.status.value != "available":
         pytest.skip(backend.capability.detail)
+    target = 1000 if highlights else 10000
     def decoded(*args):
-        return np.full((96, 128), 10050.0, np.float32)
+        return np.full((96, 128), target * 1.005, np.float32)
     monkeypatch.setattr(exporters, "decoded_avif_ceiling", decoded)
     monkeypatch.setattr(exporters, "decoded_ultrahdr_ceiling", decoded)
     monkeypatch.setattr(exporters, "_decoded_jpegxl_channel_nits", decoded)
     adjustments = AdjustmentState()
     adjustments.hdr.highlight_section_enabled = highlights
-    adjustments.hdr.highlight_compression_target_nits = 10000
+    adjustments.hdr.highlight_compression_target_nits = target
     session = SimpleNamespace(session_id="allowance", image=scene(), adjustments=adjustments,
         hdr_reference_white_nits=203, sdr_reference_image=None, local_adjustments=[])
     result = backend.export(session, ExportSettings(format=format_name, quality=90,
-        guarantee_hdr_peak=True, output_path=str(tmp_path / "delivery")))
-    assert result.accepted is highlights, result.message
+        guarantee_hdr_peak=guarantee, output_path=str(tmp_path / "delivery")))
+    assert result.accepted is accepted, result.message
     assert result.delivery_notes == []
 
 

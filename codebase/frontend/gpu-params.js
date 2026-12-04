@@ -247,10 +247,6 @@
     const projectReferenceWhite = Number(referenceWhiteNits) === 100 ? 100 : 203;
     const branch = adjustments[lane];
     params[GPU_PARAMS.HSL_CHANNEL_COUNT] = HSL.pack(params, branch.hsl, branch.hsl_section_enabled !== false);
-    // Global HSL reads the shared selection when the renderer can build it.
-    // Setting HDRHslSharedSelection to false switches the route off.
-    params[GPU_PARAMS.HSL_SHARED_SELECTION] = params[GPU_PARAMS.HSL_CHANNEL_COUNT] > 0
-      && globalThis.HDRHslSelectionGpu && globalThis.HDRHslSharedSelection !== false ? 1 : 0;
     const colorSource = branch;
     params[GPU_PARAMS.HDR_LANE] = lane === "hdr" ? 1 : 0;
     params[GPU_PARAMS.OUTPUT_EXPOSURE_GAIN] = lane === "sdr" ? Math.pow(2, branch.output_exposure || 0) : 1;

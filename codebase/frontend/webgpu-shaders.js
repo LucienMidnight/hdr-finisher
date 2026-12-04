@@ -1742,9 +1742,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
     @group(0) @binding(4) var spatialSampler: sampler;
     @group(0) @binding(5) var overlayMaskTexture: texture_2d<f32>;
     @group(0) @binding(6) var<storage, read> filmStock: array<f32>;
-    // Global HSL coverage from the shared selection (hsl-selection-gpu.js),
-    // four channels per layer, one texel per base-pass pixel. Other passes
-    // bind a 1x1 placeholder, which keeps HSL pointwise there.
+    // Global Feather, a Local Hue mask, or packed Detail log according to the pass.
     @group(0) @binding(7) var hslSelection: texture_2d_array<f32>;
     @group(0) @binding(8) var filmDetailOutput: texture_storage_2d<rgba16float, write>;
     @group(0) @binding(9) var<storage, read_write> grainAtlas: array<u32>;
@@ -2553,7 +2551,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       let primaries = renderHdrBeforeHsl(source);
       // Export retains signed HDR channels until Detail and locals have run.
       // Clipping here changes the neighbourhood's luminance and Sharpen fence.
-      return applyColorGrading(applyCurves(applyHsl(primaries, true), true), true);
+      return applyColorGrading(applyCurves(applyHsl(primaries, true, true), true), true);
     }
     fn displayHdr(rgb: vec3f) -> vec3f {
       if (p[${GPU_PARAMS.HDR_SURFACE}] > 0.5) {
@@ -2609,7 +2607,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       let rgb = renderSdrBeforeHsl(source);
       // Contrast and wheels retain headroom for Detail, locals and Film Look.
       // The final output gamut mapper owns SDR white and gamut.
-      return applyColorGrading(applyCurves(applyHsl(rgb, false), false), false);
+      return applyColorGrading(applyCurves(applyHsl(rgb, false, true), false), false);
     }
 
     fn filmLuma(rgb: vec3f) -> f32 {
@@ -3677,7 +3675,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
         aces *= vec3f(1.0 + offset * 0.15, 1.0 + p[${MASK_PARAMS.LOCAL.TINT}] * 0.08, 1.0 - offset * 0.15);
         rgb = acescgToSrgb(localSaturation(aces));
       }
-      rgb = applyHsl(rgb,hdr);
+      rgb = applyHsl(rgb,hdr,false);
       // Local curves precede colour wheels and Detail, just as in export.
       rgb = applyCurvesOffset(rgb,hdr,u32(p[${MASK_PARAMS.LOCAL.CURVE_FLAGS}]),u32(p[${MASK_PARAMS.LOCAL.CURVE_OFFSET}]));
       rgb = applyColorGrading(rgb,hdr);
@@ -4257,12 +4255,9 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       if (blackAndWhiteNeedsGuide()) {
         blackAndWhiteGuideSource = blackAndWhiteLatticeMean(sourceTexture, coordinate, validTileDimensions());
       }
-      hslSelectionActive = p[${GPU_PARAMS.HSL_SHARED_SELECTION}] > 0.5 && textureNumLayers(hslSelection) <= 16u;
       if (p[${GPU_PARAMS.HSL_SHARED_SELECTION}] > 2.5) {
         hslMapFrame = frameDimensions();
-        hslSelectionPixel = frameCoordinate(coordinate);
-      } else {
-        hslSelectionPixel = coordinate + vec2i(i32(p[${GPU_PARAMS.HSL_COVERAGE_OFFSET_X}]), i32(p[${GPU_PARAMS.HSL_COVERAGE_OFFSET_Y}]));
+        hslMapPixel = frameCoordinate(coordinate);
       }
       if (p[${GPU_PARAMS.HDR_LANE}] > 0.5) { return vec4f(renderHdrBase(source), 1.0); }
       return vec4f(renderSdrBase(source), 1.0);
@@ -4309,13 +4304,79 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       }
     }
 
+    fn hslGlobalLabAt(coordinate: vec2i, size: vec2i) -> vec3f {
+      let source = textureLoad(sourceTexture, coordinate, 0).rgb;
+      if (blackAndWhiteNeedsGuide()) {
+        blackAndWhiteGuideSource = blackAndWhiteLatticeMean(sourceTexture, coordinate, size);
+      }
+      if (p[${GPU_PARAMS.HDR_LANE}] > 0.5) { return hslLab(acescgToSrgb(renderHdrBeforeHsl(source))); }
+      return hslLab(renderSdrBeforeHsl(source));
+    }
+    fn hslSharpWeight(v: vec3f, at: u32) -> f32 {
+      return hslHueWeight(degrees(atan2(v.z,v.y)), at, false).x * hslNeutral(v.x,length(v.yz),true);
+    }
+
+    @group(1) @binding(3) var hslFeatherOutput: texture_storage_2d_array<r32float, write>;
+    @group(1) @binding(4) var hslFeatherInput: texture_2d_array<f32>;
+    @compute @workgroup_size(8,8) fn hslFeatherSeed(@builtin(global_invocation_id) id: vec3u) {
+      let size = vec2i(textureDimensions(hslFeatherOutput));
+      let coordinate = vec2i(id.xy);
+      if (any(coordinate >= size)) { return; }
+      let at = hslChannelOffset(id.z);
+      if (p[at+7u] <= 0.0) { return; }
+      textureStore(hslFeatherOutput, coordinate, i32(id.z), vec4f(hslSharpWeight(hslGlobalLabAt(coordinate,size),at)));
+    }
+    fn hslBlurFeather(id: vec3u, axis: vec2i) {
+      let size = vec2i(textureDimensions(hslFeatherOutput));
+      let xy = vec2i(id.xy);
+      if (any(xy >= size)) { return; }
+      let radius = p[hslChannelOffset(id.z) + 7u] * p[${GPU_PARAMS.SOURCE_PIXEL_SCALE}];
+      if (radius <= 0.0) { return; }
+      var sum = textureLoad(hslFeatherInput, xy, i32(id.z), 0).x;
+      let reach = i32(ceil(radius));
+      for (var d=1; d<=reach; d++) {
+        let weight = min(1.0, radius - f32(d - 1));
+        let lo = clamp(xy-d*axis, vec2i(0), size-1);
+        let hi = clamp(xy+d*axis, vec2i(0), size-1);
+        sum += weight * (textureLoad(hslFeatherInput,lo,i32(id.z),0).x + textureLoad(hslFeatherInput,hi,i32(id.z),0).x);
+      }
+      let mixIn = select(1.0, min(1.0,radius), axis.y != 0);
+      textureStore(hslFeatherOutput, xy, i32(id.z), vec4f(sum / (1.0+2.0*radius) * mixIn));
+    }
+    @compute @workgroup_size(8,8) fn hslFeatherHorizontal(@builtin(global_invocation_id) id: vec3u) {
+      hslBlurFeather(id,vec2i(1,0));
+    }
+    @compute @workgroup_size(8,8) fn hslFeatherVertical(@builtin(global_invocation_id) id: vec3u) {
+      hslBlurFeather(id,vec2i(0,1));
+    }
+
+    // Optional readout samples the actual base-pass weight at visible native
+    // coordinates. No extra selection computation on ordinary picture renders.
+    @group(1) @binding(5) var<storage,read> hslReadout: array<u32>;
+    @group(1) @binding(6) var<storage,read_write> hslAlpha: array<u32>;
+    @compute @workgroup_size(8,8) fn hslOverlayCompute(@builtin(global_invocation_id) id: vec3u) {
+      if (id.x >= hslReadout[0] || id.y >= hslReadout[1]) { return; }
+      let index = vec2u(hslReadout[2],hslReadout[3]) + id.xy;
+      let pos = vec2u(hslReadout[4],hslReadout[5]) + index*hslReadout[6];
+      let sourceOrigin = vec2u(hslReadout[7],hslReadout[8]);
+      let k = hslReadout[10];
+      let at = hslChannelOffset(k);
+      let v = hslGlobalLabAt(vec2i(pos-sourceOrigin),validTileDimensions());
+      if (p[${GPU_PARAMS.HSL_SHARED_SELECTION}] > 2.5) {
+        hslMapFrame = frameDimensions();
+        hslMapPixel = vec2i(pos);
+      }
+      let w = hslCoverage(hslSharpWeight(v,at),k,at) * p[at+5u];
+      hslAlpha[index.y*hslReadout[9]+index.x] = u32(round(w * 115.0));
+    }
+
     // A Local hue-mask leaf: lane 0 of the bound shared selection, written into
     // a mask texture. TILE_ORIGIN is the selection region's offset inside the
     // mask (one band of a large frame); HSL_SHARED_SELECTION 2 inverts.
     @fragment fn hslMaskFragmentMain(input: VertexOut) -> @location(0) vec4f {
-      hslSelectionPixel = vec2i(input.position.xy)
+      let coordinate = vec2i(input.position.xy)
         - vec2i(i32(p[${GPU_PARAMS.TILE_ORIGIN_X}]), i32(p[${GPU_PARAMS.TILE_ORIGIN_Y}]));
-      var coverage = hslSharedCoverage(0u);
+      var coverage = textureLoad(hslSelection, coordinate, 0, 0).x;
       if (p[${GPU_PARAMS.HSL_SHARED_SELECTION}] > 1.5) { coverage = 1.0 - coverage; }
       return vec4f(coverage, 0.0, 0.0, 1.0);
     }

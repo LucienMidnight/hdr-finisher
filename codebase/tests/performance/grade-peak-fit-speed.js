@@ -14,7 +14,8 @@ const { summarize } = require('./grade-realtime-report.cjs');
 async function main() {
   const { values } = parseArgs({ options: {
     recipe: { type: 'string', default: LOCAL_RECIPE }, matrix: { type: 'boolean' },
-    repeat: { type: 'string', default: '2' }, unbounded: { type: 'boolean' }, grain: { type: 'boolean' }, texture: { type: 'boolean' },
+    repeat: { type: 'string', default: '2' }, unbounded: { type: 'boolean' }, grain: { type: 'boolean' },
+    hsl: { type: 'boolean' }, 'hsl-feather': { type: 'boolean' }, texture: { type: 'boolean' },
     output: { type: 'string', default: 'output/peakfit-speed.json' },
   } });
   const recipe = values.matrix ? null : readSteveRecipe(values.recipe);
@@ -45,17 +46,24 @@ async function main() {
       await page.evaluate(() => setDenoiseEnabled(true));
       await ready(page, 95_000);
     }
-    const start = await page.evaluate(() => ({ exposure: state.adjustments.hdr.exposure,
+    const start = await page.evaluate(() => ({ hsl: structuredClone(state.adjustments.hdr.hsl), exposure: state.adjustments.hdr.exposure,
       grainAmount: state.adjustments.hdr.film_look.grain_amount, textureAmount: state.adjustments.hdr.detail.texture_amount }));
     const controls = [exposure];
     if (values.grain) controls.push(filmGrain);
     if (values.texture) controls.push({ id: 'texture', name: 'Texture', selector: '#detail-texture',
       target: 48, group: 'global', type: 'range' });
+    if (values.hsl) for (const [key, name, target] of [['saturation', 'Saturation', 68], ['hue', 'Hue', 64]]) {
+      controls.push({ id: 'hsl-' + key, name: 'HSL ' + name,
+        selector: '#hsl-global-panel [data-hsl-key="' + key + '"]', target, group: 'global', type: 'range' });
+    }
+    if (values['hsl-feather']) controls.push({ id: 'hsl-feather', name: 'HSL Feather',
+      selector: '#hsl-global-panel [data-hsl-key="edge_feather"]', target: 59, group: 'global', type: 'range' });
     for (const zoom of ZOOMS) {
       const viewport = await position(page, zoom, 'collapsed');
       for (const sample of controls) for (let take = 1; take <= repeat; take++) {
         const control = { ...sample, zoom, scopes: 'collapsed', key: `${zoom}/${sample.id}/${take}` };
         const locator = await prepare(page, control);
+        await locator.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
         await page.evaluate(control => __realtimeMatrix.start(control), control);
         await gesture(page, locator, control);
         let failure;
@@ -74,9 +82,10 @@ async function main() {
           assert.equal(cell.drawRoutes.some(route => route.includes('split Film')), !values.unbounded,
             `Wrong Film route at ${zoom}%`);
         }
-        await page.evaluate(async ({ exposure, grainAmount, textureAmount }) => {
+        await page.evaluate(async ({ exposure, grainAmount, textureAmount, hsl }) => {
           const adjustments = structuredClone(state.adjustments);
           adjustments.hdr.exposure = exposure;
+          if (hsl) adjustments.hdr.hsl = hsl;
           adjustments.hdr.film_look.grain_amount = grainAmount;
           adjustments.hdr.detail.texture_amount = textureAmount;
           if (!await queueEditCommand('set_global_adjustments', { adjustments })) throw Error('Restore grade rejected');

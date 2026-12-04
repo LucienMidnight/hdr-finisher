@@ -47,23 +47,13 @@ class HSLSampleRequest(BaseModel):
     selection_rect: HSLSelectionRect | None = None
 
 
-def selection_crop(shape, rect, recipe, scale):
-    from .hsl_selection import MIN_SCALE, geometry
+def selection_crop(shape, rect):
     height, width = shape[:2]
-    if rect is None:
-        return (0, 0, width, height), (0, 0, width, height)
     left = max(0, min(width - 1, math.floor(rect.x * width) - 1))
     top = max(0, min(height - 1, math.floor(rect.y * height) - 1))
     right = min(width, max(left + 1, math.ceil((rect.x + rect.width) * width) + 1))
     bottom = min(height, max(top + 1, math.ceil((rect.y + rect.height) * height) + 1))
-    geo = geometry(scale)
-    processing_scale = min(1, max(MIN_SCALE, scale))
-    halo = geo.reach + math.ceil(abs(recipe.edge) * processing_scale) + math.ceil(2 * recipe.edge_feather * processing_scale)
-    start_x = max(0, ((left - halo) // geo.cell) * geo.cell)
-    start_y = max(0, ((top - halo) // geo.cell) * geo.cell)
-    end_x = min(width, math.ceil((right + halo) / geo.cell) * geo.cell)
-    end_y = min(height, math.ceil((bottom + halo) / geo.cell) * geo.cell)
-    return (left, top, right, bottom), (start_x, start_y, end_x, end_y)
+    return left, top, right, bottom
 
 
 class _Captured(Exception):
@@ -167,11 +157,9 @@ def sample_stage(cache, request, *, micro_preview=None):
             region = None
             origin = (0, 0)
             if request.selection_recipe is not None and request.local_id is None and request.selection_rect is not None:
-                output_rect, work_rect = selection_crop(pixels.shape, request.selection_rect, request.selection_recipe, scale)
-                left, top, right, bottom = output_rect
-                start_x, start_y, end_x, end_y = work_rect
-                pixels = pixels[start_y:end_y, start_x:end_x]
-                origin = (start_x, start_y)
+                left, top, right, bottom = selection_crop(pixels.shape, request.selection_rect)
+                pixels = pixels[top:bottom, left:right]
+                origin = (left, top)
                 region = {"x": left / width, "y": top / height,
                           "width": (right-left) / width, "height": (bottom-top) / height}
             if captured.kind == PreviewKind.HDR:
@@ -183,30 +171,30 @@ def sample_stage(cache, request, *, micro_preview=None):
                 import numpy as np
                 from PIL import Image
                 if request.local_id is None:
-                    # Global HSL: the same shared selection the render applies.
-                    from .hsl_selection import frame_map_recipes, prepare, sample_frame_map, select
+                    from .hsl_selection import blur_feather, frame_map_recipes, sample_frame_map
+
                     selection_started = perf_counter()
-                    creative = (PreviewKind.HDR if request.lane == PreviewKind.SDR
-                                and request.adjustments.sdr.linked_to_hdr else request.lane)
-                    def coverage_key(recipe):
-                        return recipe.ranges, recipe.edge, recipe.edge_feather, recipe.edge_detail
-                    chosen = next((i for i, recipe in enumerate(frame_map_recipes(getattr(request.adjustments, creative.value)))
-                                   if coverage_key(recipe) == coverage_key(request.selection_recipe)), None)
-                    maps = (cache._preview_hsl_map(request.adjustments, request.lane, cache.source_epoch, None,
-                                                   denoise_controls=denoise_controls, micro_preview=micro_preview)
-                            if chosen is not None else None)
-                    if maps is not None:
-                        rect = output_rect if region is not None else (0, 0, width, height)
-                        x0, y0, x1, y1 = rect
-                        weight = sample_frame_map(maps[chosen], (y1-y0, x1-x0), (height, width), (x0, y0))
-                    else:
-                        prepared = prepare(pixels, scale, origin)
-                        timings['prepare'] = (perf_counter() - selection_started) * 1000
-                        weight = select(prepared, request.selection_recipe.ranges,
-                                        edge=request.selection_recipe.edge, edge_feather=request.selection_recipe.edge_feather,
-                                        edge_detail=request.selection_recipe.edge_detail)
-                        if region is not None:
-                            weight = weight[top-start_y:bottom-start_y, left-start_x:right-start_x]
+                    recipe = request.selection_recipe
+                    weight = selection(pixels, recipe.ranges, global_hsl=True)[0]
+                    if recipe.edge_feather > 0:
+                        creative = PreviewKind.HDR if request.lane == PreviewKind.SDR and request.adjustments.sdr.linked_to_hdr else request.lane
+                        chosen = next((i for i, r in enumerate(frame_map_recipes(getattr(request.adjustments, creative.value)))
+                                       if (r.ranges, r.edge_feather) == (recipe.ranges, recipe.edge_feather)), None)
+                        maps = (cache._preview_hsl_map(request.adjustments, request.lane, cache.source_epoch, None,
+                                                       denoise_controls=denoise_controls, micro_preview=micro_preview)
+                                if chosen is not None else None)
+                        if maps is not None and maps[chosen] is not None:
+                            weight = np.maximum(weight, sample_frame_map(maps[chosen], weight.shape, (height, width), origin))
+                        else:
+                            # Inactive channels have no published map. Make one from
+                            # the full picker proxy, then crop. Never blur over tile edges.
+                            full = captured.pixels
+                            if captured.kind == PreviewKind.HDR:
+                                full = acescg_to_linear_srgb(full)
+                            soft = blur_feather(selection(full, recipe.ranges, global_hsl=True)[0],
+                                                recipe.edge_feather * scale)
+                            x, y = origin
+                            weight = np.maximum(weight, soft[y:y + weight.shape[0], x:x + weight.shape[1]])
                     timings['select'] = (perf_counter() - selection_started) * 1000
                 else:
                     weight = selection(pixels, request.selection_recipe.ranges)[0]

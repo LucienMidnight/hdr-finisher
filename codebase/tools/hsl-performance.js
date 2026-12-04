@@ -66,7 +66,7 @@ try{
   },{lane,view,edges,local});await page.waitForFunction(settled,null,{timeout:180000});
   const row={lane,view,edges,actions:{}};result.rows.push(row);
   await page.waitForFunction(navigationSettled,null,{timeout:180000});
-  for(const action of (process.argv.includes('--only-navigation')?[]:['range','edge','feather','detail','luminance','exposure'])){
+  for(const action of (process.argv.includes('--only-navigation')?[]:local?['range','edge','feather','detail','luminance','exposure']:['range','feather','luminance','exposure'])){
    await page.evaluate(({local,edges})=>{const r=local?selectedMaskLeaf():state.adjustments[state.currentView].hsl.channels.find(c=>c.id==='yellow').recipe;Object.assign(r,{edge:edges?3:0,edge_feather:edges?8:0,edge_detail:edges?75:50});if(!local)hslSync(hslUI.panels[0]);else renderLocalAdjustments();},{local,edges});
    row.actions[action]=await page.evaluate(async({local,action})=>{
     const keys=local?{range:'hue_width',edge:'edge',feather:'edge_feather',detail:'edge_detail'}:{range:'width',edge:'edge',feather:'edge_feather',detail:'edge_detail',luminance:'luminance'};

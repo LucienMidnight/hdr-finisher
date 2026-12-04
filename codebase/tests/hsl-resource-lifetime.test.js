@@ -62,102 +62,36 @@ function rendererHarness() {
     fences.splice(0).forEach(({ resolve, reject }) => deviceLost ? reject(new Error("device lost")) : resolve());
     await Promise.resolve();
   };
-  const lease = (canvas, route, width, height, keep = true) => {
-    const owner = renderer.acquireHslSelection(canvas, route, HslSelectionGpu.capacity(width, height, 1, 4), keep);
+  const lease = (width, height, keep = true) => {
+    const owner = renderer.acquireHslSelection(HslSelectionGpu.capacity(width, height, 1, 4), keep);
     owner.engine.ensure(width, height, 1, 4);
     return owner;
   };
   return { renderer, lease, settle };
 }
 
-test("parked views and zoom levels do not accumulate HSL scratch, but equal-shape redraws reuse it", async () => {
+test("Local Hue retains one warm workspace per size and pins unfinished work", async () => {
   const { renderer, lease, settle } = rendererHarness();
-  const fit = {}, sharp = {};
-  const start = lease(fit, "direct", 100, 80);
-  const fitBytes = start.engine.bytes();
-  renderer.finishHslSelection(start);
-  assert.equal(lease(fit, "direct", 100, 80), start);
-  renderer.finishHslSelection(start);
-  for (let round = 0; round < 2; round++) {
-    for (const [canvas, route, width, height] of [
-      [sharp, "tiled", 64, 128], [sharp, "tiled", 192, 48], [fit, "direct", 100, 80],
-    ]) {
-      renderer.useHslSelectionCanvas(canvas, route);
-      const owner = lease(canvas, route, width, height);
-      renderer.finishHslSelection(owner);
-      await settle();
-      assert.equal(renderer.hslSelectionResources.size, 1);
-      assert.equal(renderer.gpuAllocator.usedBytes(), HslSelectionGpu.capacityBytes(HslSelectionGpu.capacity(width, height, 1, 4)));
-    }
-    assert.equal(renderer.gpuAllocator.usedBytes(), fitBytes);
-  }
-});
-
-test("releasing a tiled canvas keeps unfinished encoding pinned and retires it through its queue fence", async () => {
-  const { renderer, lease, settle } = rendererHarness();
-  const canvas = {};
-  const owner = lease(canvas, "tiled", 64, 96);
+  const owner = lease(100, 80);
+  const size = owner.engine.bytes();
   const textures = Object.values(owner.engine.textures);
-  const bytes = owner.engine.bytes();
-  renderer.releaseGradeGrainSurface(canvas);
-  renderer.gpuAllocator.setBudget(0);
-  assert.equal(renderer.hslSelectionEngines.has(canvas), false);
-  assert.equal(renderer.gpuAllocator.usedBytes(), bytes);
+  renderer.finishHslSelection(owner);
+  assert.equal(lease(100, 80), owner);
+  renderer.releaseHslSelection();
+  assert.equal(renderer.hslMaskEngine, null);
+  assert.equal(renderer.gpuAllocator.usedBytes(), size);
   assert.ok(textures.every(texture => !texture.destroyed));
   renderer.finishHslSelection(owner);
-  assert.ok(textures.every(texture => texture.destroyed));
-  assert.equal(renderer.hslSelectionResources.size, 0);
-  assert.equal(renderer.gpuAllocator.usedBytes(), bytes);
   await settle();
-  assert.equal(renderer.gpuAllocator.usedBytes(), 0);
-});
-
-test("an idle selection is evictable and rebuilding cannot reuse its destroyed textures", async () => {
-  const { renderer, lease, settle } = rendererHarness();
-  const canvas = {};
-  const idle = lease(canvas, "direct", 100, 80);
-  const textures = Object.values(idle.engine.textures);
-  renderer.finishHslSelection(idle);
-  renderer.gpuAllocator.setBudget(0);
-  assert.equal(renderer.hslSelectionEngines.has(canvas), false);
   assert.ok(textures.every(texture => texture.destroyed));
-  await settle();
   assert.equal(renderer.gpuAllocator.usedBytes(), 0);
-  renderer.gpuAllocator.setBudget(1e9);
-  const next = lease(canvas, "direct", 100, 80);
-  assert.notEqual(next.engine, idle.engine);
+  const next = lease(64, 128);
+  assert.notEqual(next, owner);
   renderer.finishHslSelection(next);
-});
-
-
-test("view coverage keeps only final lanes after its scratch has actually left the queue", async () => {
-  const { renderer, lease, settle } = rendererHarness();
-  const canvas = {};
-  const owner = lease(canvas, "tiled", 128, 128);
-  const heldScratch = owner.engine.bytes();
-  const plan = { rect: { x: 20, y: 40, width: 512, height: 512 }, capacity: { layers: 1 },
-    bytes: 512 * 512 * 4, format: "r32float" };
-  renderer.device.createTexture = () => ({ createView() {}, destroy() { this.destroyed = true; } });
-  const coverage = renderer.allocateTiledHslCoverage(owner, plan);
-  coverage.key = "qualified source";
-  assert.equal(renderer.gpuAllocator.usedBytes(), heldScratch + coverage.bytes);
-  const scratch = owner.engine.takeScratch();
-  renderer.retireHslResource(scratch.bytes, scratch.destroy);
-  renderer.finishHslSelection(owner);
-  assert.equal(renderer.gpuAllocator.usedBytes(), heldScratch + coverage.bytes);
-  assert.equal(renderer.hslAllocatedBytes(), heldScratch + coverage.bytes);
-  await settle();
-  assert.equal(renderer.gpuAllocator.usedBytes(), coverage.bytes);
-  assert.equal(coverage.texture.destroyed, undefined);
   renderer.gpuAllocator.setBudget(0);
-  assert.equal(coverage.texture.destroyed, true);
-  const retired = renderer.hslSelectionReleaseFence;
-  assert.ok(retired, "retirement of coverage still blocks allocation until its charge is gone");
-  assert.equal(renderer.gpuAllocator.usedBytes(), coverage.bytes);
-  await settle(true);
-  await retired;
+  await settle();
+  assert.equal(renderer.hslMaskEngine, null);
   assert.equal(renderer.gpuAllocator.usedBytes(), 0);
-  assert.equal(renderer.hslSelectionReleaseFence, null, "device loss must unblock future view allocations");
 });
 
 test("HSL charges actual reduced f32 textures and fenced parameter buffers", async () => {
@@ -170,14 +104,13 @@ test("HSL charges actual reduced f32 textures and fenced parameter buffers", asy
     return texture;
   };
   renderer.device.createBuffer = ({ size }) => ({ destroy() {}, unmap() {}, getMappedRange: () => new ArrayBuffer(size) });
-  const owner = lease({}, "tiled", 103, 97);
+  const owner = lease(103, 97);
   const actual = [...allocations.values()].reduce((a, b) => a + b, 0);
   assert.equal(owner.engine.bytes(), actual);
   assert.ok(actual < 103 * 97 * 21);
   owner.engine.paramBuffer(new Float32Array(8));
   assert.equal(renderer.gpuAllocator.usedBytes(), actual + 32);
   renderer.finishHslSelection(owner);
-  assert.equal(renderer.hslAllocatedBytes(), actual + 32);
   await settle();
   assert.equal(renderer.gpuAllocator.usedBytes(), actual);
 });
@@ -191,18 +124,18 @@ test("compact HSL refuses a map when its output fits but its leased scratch does
   const entry = { layers: 1 };
   let acquired = false;
   renderer.acquireHslSelection = () => { acquired = true; };
-  assert.equal(await renderer.encodeCompactHslMap({}, source, [], entry, () => true), false);
+  assert.equal(await renderer.encodeCompactHslMap({}, source, new Float32Array(1), entry, () => true), false);
   assert.equal(acquired, false);
   assert.equal(entry.texture, undefined);
   assert.equal(renderer.gpuAllocator.usedBytes(), budget - 8 * 1024 ** 2);
-  assert.equal(await renderer.encodeCompactHslMap({}, { width: 1025, height: 2 }, [], entry, () => true), false);
+  assert.equal(await renderer.encodeCompactHslMap({}, { width: 1025, height: 2 }, new Float32Array(1), entry, () => true), false);
 });
 
 test("wide HSL Show Selection admits tile parameters with its atlas and charges them through the GPU fence", async () => {
   const { renderer, settle } = rendererHarness();
   const width = 1024, height = 1024, tileSize = 256;
   const captures = (width / tileSize) * (height / tileSize);
-  const atlasBytes = width * height * 8, paramBytes = captures * 48;
+  const atlasBytes = width * height * 8, paramBytes = captures * 44;
   const budget = 2 * 1024 ** 3;
   renderer.setMemoryBudget(2);
   const allocator = renderer.gpuAllocator;
@@ -223,13 +156,12 @@ test("wide HSL Show Selection admits tile parameters with its atlas and charges 
   allocator.resize(resident, budget - atlasBytes - paramBytes);
   const atlas = renderer.startHslOverlay(request, width, height, captures);
   renderer.device.createBindGroup = () => ({});
-  atlas.mapEngine.pipelines = { captureOverlay: { getBindGroupLayout: () => ({}) } };
   const encoder = { beginComputePass: () => ({ setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} }),
     copyBufferToBuffer() {} };
   for (let y = 0; y < height; y += tileSize) {
     for (let x = 0; x < width; x += tileSize) {
-      atlas.written += atlas.mapEngine.captureOverlay(encoder, atlas, { x, y, width: tileSize, height: tileSize },
-        { x: 0, y: 0 }, 0, 1, {}, { width, height });
+      renderer.encodeHslOverlay(encoder, {}, atlas, {}, {}, { x, y, width: tileSize, height: tileSize },
+        { x: 0, y: 0 }, null);
     }
   }
   const allocated = buffers.reduce((bytes, buffer) => bytes + buffer.size, resident.bytes);
@@ -249,30 +181,33 @@ test("compact HSL scratch stays pinned until an asynchronous delivery permit res
   const { renderer, settle } = rendererHarness();
   let submits = 0, permit;
   renderer.device.queue.submit = () => { submits++; };
+  renderer.device.queue.writeBuffer = () => {};
   renderer.device.createBuffer = ({size}) => ({
     getMappedRange: () => new ArrayBuffer(size), unmap() {}, destroy() {},
   });
   renderer.device.createTexture = () => ({ createView: () => ({}), destroy() {} });
-  renderer.device.createCommandEncoder = () => ({ copyTextureToTexture() {}, finish() {} });
-  renderer.encodeHslSelection = (engine, _encoder, _pipelines, _view, _binding, {width, height}) => {
-    engine.ensure(width, height, 1, HslSelectionGpu.geometry(1).cell);
-    return { token: {} };
-  };
+  renderer.device.createBindGroup = () => ({});
+  renderer.createStorageBuffer = () => renderer.device.createBuffer({ size: 16 });
+  renderer.device.createCommandEncoder = () => ({ beginComputePass: () => ({
+    setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {},
+  }), finish() {} });
   const source = { width: 1024, height: 17, texture: renderer.device.createTexture() };
   const entry = { layers: 1 };
   const flight = renderer.encodeCompactHslMap({}, source, new Float32Array(4), entry, () => true,
     () => new Promise(resolve => { permit = resolve; }));
   assert.equal(submits, 0);
-  const [owner] = renderer.hslSelectionResources.values();
-  assert.ok(owner.inUse && owner.allocatorEntry.pins > 0 && entry.allocatorEntry.pins > 0);
+  assert.ok(entry.allocatorEntry.pins > 0);
+  const full = renderer.compactHslWorkingBytes(1024, 17, new Float32Array(4), 1);
+  assert.equal(renderer.gpuAllocator.usedBytes(), full);
   permit();
   assert.equal(await flight, true);
   assert.equal(submits, 1);
-  assert.equal(owner.inUse, false);
+  assert.equal(renderer.gpuAllocator.usedBytes(), full);
   await settle();
+  assert.equal(renderer.gpuAllocator.usedBytes(), entry.byteSize);
 });
 
-test("Fit and native HSL use the same gate at a rounded crop cutoff", () => {
+test("Fit and native HSL use the same gate on both sides of the map size", () => {
   const { renderer } = rendererHarness();
   renderer.hslSelectionChannels = () => [{ edge_feather: 48 }];
   const sourceSize = { width: 4097, height: 501 };
@@ -282,7 +217,7 @@ test("Fit and native HSL use the same gate at a rounded crop cutoff", () => {
       { width: 251, height: 122, longEdge: 1000, nativeFrameSize },
       { ...nativeFrameSize, longEdge: 4097, nativeFrameSize },
     ]) {
-      assert.equal(Boolean(renderer.hslFrameMapChannels(proxy, [], sourceSize)), nativeWidth > 1024);
+      assert.equal(Boolean(renderer.hslFrameMapChannels(proxy, Object.assign([], { 198: 1 }), sourceSize)), true);
     }
   }
 });
@@ -336,7 +271,7 @@ test("wide HSL reuses a reduced native Clean Grain base across zooms and grade-o
   const adjustments = { hdr: {}, sdr: {}, shared: { geometry: {} } };
   const map = (width, options = {}) => renderer.prepareHslFrameMap({
     proxy: { width, nativeFrameSize: native, sessionId: "photo", sourceEpoch: 4, workingSpace: "acescg" },
-    lane: "hdr", adjustments, params: [], editRevision: 4, referenceWhiteNits: 203,
+    lane: "hdr", adjustments, params: Object.assign([], { 198: 1 }), editRevision: 4, referenceWhiteNits: 203,
     sourceSize: native, options, current: () => true,
   });
   const fit = await map(1280, { gradeFitBase: true });

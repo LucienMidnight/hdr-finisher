@@ -1,6 +1,6 @@
 """HSL recipes and the prototype's Oklab operation in D65 linear sRGB.
 
-Selection is reusable by a future hue-mask leaf. No clipping or output
+Global and Local HSL use colour weights computed per pixel. No clipping or output
 encoding belongs here; the owning render pipeline retains its ceiling.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ class HSLRange(BaseModel):
 
 
 class HSLRecipe(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
     version: int = Field(default=1, ge=1, le=1)
     ranges: list[HSLRange] = Field(default_factory=list, max_length=MAX_RANGES)
     hue: float = Field(default=0, ge=-180, le=180)
@@ -31,9 +31,7 @@ class HSLRecipe(BaseModel):
     luminance: float = Field(default=0, ge=-2, le=2)
     uniformity: float = Field(default=0, ge=0, le=100)
     opacity: float = Field(default=1, ge=0, le=1)
-    edge: float = Field(default=0, ge=-8, le=8)
     edge_feather: float = Field(default=0, ge=0, le=64)
-    edge_detail: float = Field(default=50, ge=0, le=100)
 
 
 BANDS = (
@@ -134,9 +132,13 @@ class HSLSettings(BaseModel):
         return self
 
 
-def selection(rgb, ranges):
+def selection(rgb, ranges, *, global_hsl=False):
     """Return weight and circular target, measured only from stage input."""
     lab = to_lab(rgb)
+    return _selection_from_lab(lab, ranges, global_hsl)
+
+
+def _selection_from_lab(lab, ranges, global_hsl):
     chroma = np.hypot(lab[..., 1], lab[..., 2])
     hue = np.degrees(np.arctan2(lab[..., 2], lab[..., 1]))
     inc = np.zeros_like(hue)
@@ -153,6 +155,9 @@ def selection(rgb, ranges):
             sy += w * math.sin(math.radians(r.center))
     target = np.where(np.hypot(sx, sy) > 1e-5, np.degrees(np.arctan2(sy, sx)), hue)
     weight = inc * (1 - exc) * _smooth(.02, .06, chroma / np.maximum(np.abs(lab[..., 0]), 1e-6))
+    if global_hsl:
+        # Relative chroma alone can be large in nearly black noisy pixels.
+        weight *= _smooth(.002, .008, chroma)
     return weight, target, lab, hue, chroma
 
 
@@ -164,13 +169,8 @@ def recipe_active(recipe):
 _RECIPE_ROWS = 128
 
 
-def apply_recipes(image, recipes, mask=None, shared_selection=None, *, selection_origin: tuple[int, int] = (0, 0)):
-    """Add channel deltas from one input; neutral returns the original array.
-
-    ``shared_selection`` is a processing scale: Global HSL then takes its
-    coverage from the shared selection (hsl_selection.py) at that scale.
-    Without it each pixel is judged alone, as Local HSL still is.
-    """
+def apply_recipes(image, recipes, mask=None):
+    """Local HSL, with the original weight and the separate local mask."""
     active = [r for r in recipes if recipe_active(r)]
     if not active:
         return image
@@ -178,85 +178,68 @@ def apply_recipes(image, recipes, mask=None, shared_selection=None, *, selection
     if mask is not None and np.shape(mask) != image.shape[:-1]:
         raise ValueError("HSL mask dimensions must match the image")
     if image.ndim != 3:
-        return _apply_recipe_strip(image, active, mask, shared_selection, selection_origin)
-    return _apply_recipe_rows(image, active, mask, shared_selection, selection_origin=selection_origin)
+        return _apply_recipe_strip(image, active, mask)
+    return _apply_recipe_rows(image, active, mask)
 
 
-def _apply_recipe_rows(image, active, mask, shared_selection, convert=None, restore=None, *,
-                       selection_origin=(0, 0), selection_map=None, frame_shape=None):
-    height = len(image)
+def _apply_recipe_rows(image, active, mask, convert=None, restore=None, *,
+                       global_hsl=False, selection_origin=(0, 0), selection_map=None, frame_shape=None):
     output = np.empty(image.shape, dtype=image.dtype if convert is None else np.float32)
-    cell, halo = 1, 0
-    if shared_selection is not None and selection_map is None:
-        from .hsl_selection import FIT_SCALE, geometry
-        # Half/quarter/eighth samples use frame coordinates even if a band
-        # begins in the middle of a cell. Pad by each recipe's full support.
-        cell = FIT_SCALE
-        halo = max(geometry(shared_selection, edge=r.edge, edge_feather=r.edge_feather).reach for r in active)
     if mask is not None:
         mask = np.asarray(mask)
     origin_x, origin_y = selection_origin
-    for top in range(0, height, _RECIPE_ROWS):
-        bottom = min(top + _RECIPE_ROWS, height)
-        first = max(0, (origin_y + top - halo) // cell * cell - origin_y)
-        last = min(height, (origin_y + bottom + halo + cell - 1) // cell * cell - origin_y)
-        source = image[first:last]
+    for top in range(0, len(image), _RECIPE_ROWS):
+        bottom = min(top + _RECIPE_ROWS, len(image))
+        source = image[top:bottom]
         if convert is not None:
             source = convert(source)
-        part = _apply_recipe_strip(source, active, None if mask is None else mask[first:last],
-                                   shared_selection, (origin_x, origin_y + first), slice(top - first, bottom - first),
-                                   selection_map, frame_shape)
+        part = _apply_recipe_strip(source, active, None if mask is None else mask[top:bottom],
+                                   global_hsl=global_hsl, selection_origin=(origin_x, origin_y + top),
+                                   selection_map=selection_map, frame_shape=frame_shape)
         output[top:bottom] = part if restore is None else restore(part)
     return output
 
 
-def _apply_recipe_strip(image, active, mask, shared_selection, selection_origin, interior=slice(None),
+def _apply_recipe_strip(image, active, mask, *, global_hsl=False, selection_origin=(0, 0),
                         selection_map=None, frame_shape=None):
-    original = np.asarray(image[interior])[..., :3].astype(np.float64)
-    prepared = None
-    if shared_selection is not None and selection_map is None:
-        from .hsl_selection import prepare
-        prepared = prepare(image, shared_selection, origin=selection_origin)
+    original = np.asarray(image)[..., :3].astype(np.float64)
+    lab = to_lab(original)
     result = original.copy()
     for index, r in enumerate(active):
-        weight, target, lab, hue, chroma = selection(original, r.ranges)
-        if selection_map is not None:
+        weight, target, _, hue, chroma = _selection_from_lab(lab, r.ranges, global_hsl)
+        if selection_map is not None and r.edge_feather > 0:
             from .hsl_selection import sample_frame_map
-            weight = sample_frame_map(selection_map[index], original.shape[:2], frame_shape, selection_origin)
-        elif prepared is not None:
-            from .hsl_selection import select
-            weight = select(prepared, r.ranges, edge=r.edge, edge_feather=r.edge_feather, edge_detail=r.edge_detail)[interior].astype(np.float64)
+
+            soft = sample_frame_map(selection_map[index], original.shape[:2], frame_shape, selection_origin)
+            weight = np.maximum(weight, soft)
         weight *= r.opacity
         if mask is not None:
-            weight *= np.clip(mask[interior], 0, 1)
+            weight *= np.clip(mask, 0, 1)
         angle = np.radians(hue + _delta(target, hue) * r.uniformity / 100 + r.hue)
         gain = 2 ** (r.luminance / 3)
         c = chroma * (1 + r.saturation / 100) * gain
         changed = from_lab(np.stack((lab[..., 0] * gain, c * np.cos(angle), c * np.sin(angle)), axis=-1))
         result += weight[..., None] * (changed - original)
-    output = np.array(image[interior], copy=True)
+    output = np.array(image, copy=True)
     output[..., :3] = result
     return output
 
 
-def apply_stage(image, recipes, kind, shared_selection=None, *,
-                selection_origin: tuple[int, int] = (0, 0), selection_map=None, frame_shape=None):
-    """Apply in the engine's D65 space, retaining exact neutral passthrough."""
+def apply_stage(image, recipes, kind, *, selection_origin=(0, 0), selection_map=None, frame_shape=None):
+    """Global HSL at this pixel plus optional frame-coordinate feather, never a strip halo."""
     active = [r for r in recipes if recipe_active(r)]
     if not active:
         return image
     from .color import acescg_to_linear_srgb, linear_srgb_to_acescg
-    if str(getattr(kind, "value", kind)) == "hdr":
-        if image.ndim != 3:
-            return linear_srgb_to_acescg(apply_recipes(acescg_to_linear_srgb(image), active,
-                shared_selection=shared_selection, selection_origin=selection_origin))
-        return _apply_recipe_rows(image, active, None, shared_selection, acescg_to_linear_srgb, linear_srgb_to_acescg,
-                                  selection_origin=selection_origin, selection_map=selection_map,
-                                  frame_shape=frame_shape or image.shape[:2])
-    if selection_map is not None and image.ndim == 3:
-        return _apply_recipe_rows(image, active, None, shared_selection, selection_origin=selection_origin,
-                                  selection_map=selection_map, frame_shape=frame_shape or image.shape[:2])
-    return apply_recipes(image, active, shared_selection=shared_selection, selection_origin=selection_origin)
+
+    hdr = str(getattr(kind, "value", kind)) == "hdr"
+    options = dict(global_hsl=True, selection_origin=selection_origin, selection_map=selection_map,
+                   frame_shape=frame_shape or image.shape[:2])
+    if image.ndim != 3:
+        change = _apply_recipe_strip(acescg_to_linear_srgb(image) if hdr else image, active, None, **options)
+        return linear_srgb_to_acescg(change) if hdr else change
+    return _apply_recipe_rows(image, active, None, acescg_to_linear_srgb if hdr else None,
+                              linear_srgb_to_acescg if hdr else None, **options)
 
 
 def sample_neighborhood(image, x, y, radius=2):

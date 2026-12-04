@@ -1,6 +1,5 @@
-/* HSL in the base pass. Global HSL reads the shared selection; Local HSL stays pointwise. */
+/* Pointwise HSL. Only optional Global Feather samples a whole-photo weight map. */
 (function(){
-  const { SELECTION_LANE_OFFSET } = globalThis.HDRHSL || require("./hsl-engine.js");
   const wgsl = `
 fn hslLab(rgb: vec3f) -> vec3f {
   let x = vec3f(dot(rgb,vec3f(.4122214708,.5363325363,.0514459929)),dot(rgb,vec3f(.2119034982,.6806995451,.1073969566)),dot(rgb,vec3f(.0883024619,.2817188376,.6299787005)));
@@ -17,62 +16,69 @@ fn hslDelta(h:f32,c:f32)->f32{return fract((h-c+180.0)/360.0)*360.0-180.0;}
 fn hslSrgbToAces(rgb:vec3f)->vec3f {
  return vec3f(dot(rgb,vec3f(.61311781290644,.34118199585562525,.04578734428233729)),dot(rgb,vec3f(.06993408230751336,.9181030375085815,.011932775530201238)),dot(rgb,vec3f(.0204629926377373,.1067686633825107,.8727159106194422)));
 }
-// Shared selection (hsl-selection-gpu.js). One full-float texture layer
-// per channel preserves coverage in every preview and delivery route.
-var<private> hslSelectionActive: bool = false;
-var<private> hslSelectionPixel: vec2i = vec2i(0);
+// Global base and overlay pass the same frame-relative coordinate.
+var<private> hslMapPixel: vec2i = vec2i(0);
 var<private> hslMapFrame: vec2f = vec2f(0.0);
+
+// Local Hue masks still use the original fields and guided selection.
 fn hslSelectionFields(rgb: vec3f) -> vec3f {
  let v = hslLab(rgb); let light = max(abs(v.x), 1e-6);
  return vec3f(v.yz / light, log2(max(light, 1e-4)));
 }
-fn hslSharedCoverage(k: u32) -> f32 {
- if (hslMapFrame.x > 0.0) {
-  let dims = vec2i(textureDimensions(hslSelection));
-  let position = (vec2f(hslSelectionPixel) + 0.5) * vec2f(dims) / hslMapFrame - 0.5;
-  let q = vec2i(floor(position));
-  let t = fract(position);
-  let a = clamp(q, vec2i(0), dims - 1);
-  let b = clamp(q + 1, vec2i(0), dims - 1);
-  let top = mix(textureLoad(hslSelection, a, i32(k), 0).x,
-                textureLoad(hslSelection, vec2i(b.x, a.y), i32(k), 0).x, t.x);
-  let bottom = mix(textureLoad(hslSelection, vec2i(a.x, b.y), i32(k), 0).x,
-                   textureLoad(hslSelection, b, i32(k), 0).x, t.x);
-  return mix(top, bottom, t.y);
- }
- return textureLoad(hslSelection, hslSelectionPixel, i32(k), 0).x;
+fn hslFeatherCoverage(k: u32) -> f32 {
+ let dims = vec2i(textureDimensions(hslSelection));
+ let position = (vec2f(hslMapPixel) + 0.5) * (vec2f(dims) / hslMapFrame) - 0.5;
+ let q = vec2i(floor(position));
+ let t = fract(position);
+ let a = clamp(q, vec2i(0), dims - 1);
+ let b = clamp(q + 1, vec2i(0), dims - 1);
+ let top = mix(textureLoad(hslSelection, a, i32(k), 0).x,
+               textureLoad(hslSelection, vec2i(b.x, a.y), i32(k), 0).x, t.x);
+ let bottom = mix(textureLoad(hslSelection, vec2i(a.x, b.y), i32(k), 0).x,
+                  textureLoad(hslSelection, b, i32(k), 0).x, t.x);
+ return mix(top, bottom, t.y);
 }
-fn applyHsl(input:vec3f,hdr:bool)->vec3f {
+fn hslNeutral(L: f32, C: f32, global: bool) -> f32 {
+ let relative = smoothstep(.02, .06, C / max(abs(L), 1e-6));
+ return relative * select(1.0, smoothstep(.002, .008, C), global);
+}
+// x is the hue weight; yz is the target vector needed only for Uniformity.
+fn hslHueWeight(h: f32, at: u32, findTarget: bool) -> vec3f {
+ var inc=0.0;var exc=0.0;
+ var cv=vec2f(0.0);
+ for(var j=0u;j<u32(p[at+4u]);j++){
+  let ri=at+8u+4u*j;let center=p[ri];let width=p[ri+1u];let softness=p[ri+2u];
+  let w=1.0-smoothstep(width,width+softness,abs(hslDelta(h,center)));
+  if(p[ri+3u]>0.5){exc=max(exc,w);}else{
+   inc=max(inc,w);
+   if(findTarget){cv+=w*vec2f(cos(radians(center)),sin(radians(center)));}
+  }
+ }
+ return vec3f(inc*(1.0-exc),cv);
+}
+fn hslChannelOffset(k: u32) -> u32 { return 200u + k * 140u; }
+fn hslCoverage(sharp: f32, k: u32, at: u32) -> f32 {
+ if (hslMapFrame.x > 0.0 && p[at+7u] > 0.0) {
+  return max(sharp, hslFeatherCoverage(k));
+ }
+ return sharp;
+}
+fn applyHsl(input:vec3f,hdr:bool,global:bool)->vec3f {
  let count=u32(p[198]);
  if(count==0u){return input;}
  var original=input;
  if(hdr){original=acescgToSrgb(input);}
  let v=hslLab(original);let C=length(v.yz);let h=degrees(atan2(v.z,v.y));
+ let neutral=hslNeutral(v.x,C,global);
  var result=original;
  for(var k=0u;k<count;k++){
-  let at=200u+k*140u;
-  var weight = 0.0;
-  if (hslSelectionActive) {
-   let mapped = u32(p[at+${SELECTION_LANE_OFFSET}u]);
-   weight = hslSharedCoverage(select(k, max(1u, mapped) - 1u, mapped != 0u)) * p[at+5u];
-   if (weight == 0.0) { continue; }
-  }
-  // Coverage already includes the pointwise hue tests. Only Uniformity still
-  // needs the original range-centre vector (including outside the seed).
-  var cv=vec2f(0.0);
-  if (!hslSelectionActive || p[at+3u] != 0.0) {
-   var inc=0.0;var exc=0.0;
-   for(var j=0u;j<u32(p[at+4u]);j++){
-    let ri=at+8u+4u*j;let center=p[ri];let width=p[ri+1u];let feather=p[ri+2u];
-    let rangeWeight=1.0-smoothstep(width,width+feather,abs(hslDelta(h,center)));
-    if(p[ri+3u]>0.5){exc=max(exc,rangeWeight);}else{inc=max(inc,rangeWeight);cv+=rangeWeight*vec2f(cos(radians(center)),sin(radians(center)));}
-   }
-   if (!hslSelectionActive) {
-    weight=inc*(1.0-exc)*smoothstep(.02,.06,C/max(abs(v.x),1e-6))*p[at+5u];
-    if(weight==0.0){continue;}
-   }
-  }
-  var hueTarget=h;if(length(cv)>1e-5){hueTarget=degrees(atan2(cv.y,cv.x));}
+  let at=hslChannelOffset(k);
+  let weights=hslHueWeight(h,at,p[at+3u]!=0.0);
+  var coverage=weights.x*neutral;
+  if(global){coverage=hslCoverage(coverage,k,at);}
+  let weight=coverage*p[at+5u];
+  if(weight==0.0){continue;}
+  var hueTarget=h;if(length(weights.yz)>1e-5){hueTarget=degrees(atan2(weights.z,weights.y));}
   let angle=radians(h+hslDelta(hueTarget,h)*p[at+3u]/100.0+p[at]);
   let gain=exp2(p[at+2u]/3.0);let chroma=C*(1.0+p[at+1u]/100.0)*gain;
   let changed=hslRgb(vec3f(v.x*gain,chroma*cos(angle),chroma*sin(angle)));

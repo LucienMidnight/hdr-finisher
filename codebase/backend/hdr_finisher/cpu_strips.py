@@ -241,7 +241,7 @@ def strip_execution_refusals(
     geometry_stage = geometry_resample_stage(geometry)
     if geometry_stage == "roll":
         reasons.append("roll geometry")
-    if geometry_stage == "perspective" and _grade_halo(branch, 1.0)[0]:
+    if geometry_stage == "perspective" and _grade_halo(branch):
         reasons.append("perspective with spatial grade")
     if long_edge is not None and source_width and source_height:
         output_width, output_height = geometry_output_dimensions(source_width, source_height, geometry)
@@ -252,19 +252,9 @@ def strip_execution_refusals(
     return reasons
 
 
-def _grade_halo(branch, source_pixel_scale, hsl_map=None):
-    from .hsl import recipe_active
-    from .hsl_selection import FIT_SCALE, geometry
-
-    reach = BW_GUIDE_REACH if (branch.black_and_white_section_enabled
+def _grade_halo(branch):
+    return BW_GUIDE_REACH if (branch.black_and_white_section_enabled
                               and black_and_white_needs_guide(branch.black_and_white)) else 0
-    active = [channel.recipe for channel in branch.hsl.channels
-              if branch.hsl_section_enabled and recipe_active(channel.recipe)]
-    if not active or hsl_map is not None:
-        return reach, 1
-    selection = max(geometry(source_pixel_scale, edge=r.edge, edge_feather=r.edge_feather).reach
-                    for r in active)
-    return reach + selection, FIT_SCALE
 
 
 def scan_sharpening_halo(branch, source_pixel_scale):
@@ -673,10 +663,8 @@ def render_in_strips(
     if hsl_map is None:
         hsl_map = build_frame_maps(image, sdr_reference_image if authored_reference else None, adjustments, kind,
                                    color_context, source_pixel_scale, geometry_fixed=geometry_fixed)
-    halo, cell = _grade_halo(branch, source_pixel_scale, hsl_map)
-    # Scan Sharpening runs after B&W and HSL. Its input neighbours need their
-    # own guide halo too, before snapping the band to the HSL grid.
-    halo += scan_halo
+    # Scan Sharpening follows the B&W guide. Global HSL adds no strip reach.
+    halo = _grade_halo(branch) + scan_halo
 
     from .bloom import (
         BLOOM_SOURCE_LONG_EDGE, bloom_is_active, bloom_prefix_adjustments, build_bloom_map,
@@ -719,8 +707,8 @@ def render_in_strips(
     def grade(top, bottom, *, clamp):
         from .hsl_sampling import observe_stage_input
 
-        first = max(0, (top - halo) // cell * cell)
-        last = min(output_height, (bottom + halo + cell - 1) // cell * cell)
+        first = max(0, top - halo)
+        last = min(output_height, bottom + halo)
         reference = region(sdr_reference_image, first, last) if authored_reference else None
         def write_hue(part):
             pre_hsl_output[top:bottom] = part[top - first:bottom - first]

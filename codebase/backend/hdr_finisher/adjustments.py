@@ -389,7 +389,7 @@ def _apply_hdr_adjustments(
     if hdr.hsl_section_enabled:
         from .hsl import apply_stage
         result = apply_stage(result, [c.recipe for c in hdr.hsl.channels], PreviewKind.HDR,
-                             shared_selection=source_pixel_scale, selection_origin=selection_origin,
+                             selection_origin=selection_origin,
                              selection_map=hsl_map, frame_shape=(frame_window.height, frame_window.width) if frame_window else None)
     if hdr.curves_section_enabled:
         result = _apply_curves(result, adjustments, PreviewKind.HDR)
@@ -1003,7 +1003,7 @@ def _apply_sdr_post_highlight_tail(
     if sdr.hsl_section_enabled:
         from .hsl import apply_stage
         result = apply_stage(result, [c.recipe for c in sdr.hsl.channels], PreviewKind.SDR,
-                             shared_selection=source_pixel_scale, selection_origin=selection_origin,
+                             selection_origin=selection_origin,
                              selection_map=hsl_map, frame_shape=(frame_window.height, frame_window.width) if frame_window else None)
     if sdr.curves_section_enabled:
         result = _apply_curves(result, adjustments, PreviewKind.SDR)

@@ -37,8 +37,7 @@
     return { processed_edge_px: frame.processedLongEdge, execution: frame.execution, transport: frame.transport,
       processed_mp: tiles ? ms(tiles.processedPixels / 1e6) : mp(width, height),
       region_mp: mp(width, height), presentation_mp: region ? mp(detail.width, detail.height) : mp(frame.width, frame.height),
-      tiles: tiles?.foregroundTiles ?? null, hsl_view_hit: tiles?.hslViewHit ?? null,
-      hsl_view_refusal: tiles?.hslViewRefusal ?? null };
+      tiles: tiles?.foregroundTiles ?? null, hsl_feather_bytes: tiles?.hslFrameMapBytes ?? null };
   };
   function endSlider(outcome = "released") {
     const entry = slider;

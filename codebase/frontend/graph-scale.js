@@ -576,23 +576,6 @@
     return 0;
   }
 
-  // Global HSL's shared selection reads the HSL stage input around each pixel
-  // (hsl-selection-gpu.js geometry().reach, including frame-lattice phase).
-  function hslSelectionReach(params) {
-    if (!(params.length > GPU_PARAMS.HSL_SHARED_SELECTION) || !(params[GPU_PARAMS.HSL_SHARED_SELECTION] > 0.5)
-      || params[GPU_PARAMS.HSL_SHARED_SELECTION] > 2.5 || !(params[GPU_PARAMS.HSL_CHANNEL_COUNT] > 0)) return 0;
-    const Selection = globalThis.HDRHslSelectionGpu
-      || (typeof module !== "undefined" && module.exports && require("./hsl-selection-gpu.js").HslSelectionGpu);
-    if (!Selection) return 0;
-    let reach = 0;
-    const HSL = globalThis.HDRHSL || require("./hsl-engine.js");
-    for (let k=0; k<params[GPU_PARAMS.HSL_CHANNEL_COUNT]; k++) {
-      const at=HSL.CHANNEL_BASE+k*HSL.CHANNEL_STRIDE;
-      reach=Math.max(reach,Selection.geometry(params[GPU_PARAMS.SOURCE_PIXEL_SCALE] || 1,{edge:params[at+6],edge_feather:params[at+7]}).reach);
-    }
-    return reach;
-  }
-
   function spatialReach(width, height, params) {
     return spatialReachDetail(width, height, params).total;
   }
@@ -617,9 +600,8 @@
     // Black & White reads each pixel's colour from the source around it
     // (BW_GUIDE_REACH in adjustments.py) before any later stage runs, so that
     // reach adds to whatever Detail and the film stage need.
-    // The selection reads the HSL stage input, which Black & White's guide
-    // already widened, and Detail then reads HSL's output: all three add.
-    const blackAndWhiteHalo = blackAndWhiteGuideReach(params) + hslSelectionReach(params);
+    // Global HSL is pointwise, with optional whole-frame Feather.
+    const blackAndWhiteHalo = blackAndWhiteGuideReach(params);
     const spatialHalo = filmNeighbourhoodActive ? spatialReach(width, height, params) : 0;
     const halo = spatialHalo > 0
       ? Math.ceil((detailHalo + spatialHalo + blackAndWhiteHalo) / SPATIAL_SCALE) * SPATIAL_SCALE
@@ -885,7 +867,6 @@
     localClarityTilePassRects,
     spatialReach,
     blackAndWhiteGuideReach,
-    hslSelectionReach,
     composedReach,
     alignReach,
     bucketTileHalo,

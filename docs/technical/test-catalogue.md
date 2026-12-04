@@ -78,7 +78,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/gpu-budget.test.js | with nothing verified, Auto is the stated policy and says it is the fallback | 12 | 0.0158 | unknown |  |
 | tests/gpu-delivery-finishing.test.js | finish: job cleanup releases every allocation after failure at any setup or submission step | 10 | 0.4849 | unknown |  |
 | tests/gpu-delivery-lifetime.test.js | completed delivery buffers are unreachable before the next job, on success, failure, cancellation and hand-over | 2 | 2.8878 | unknown |  |
-| tests/gpu-param-layout.test.js | the global parameter list pins Tone endpoint allocations without moving existing positions | 10 | 0.1846 | unknown |  |
+| tests/gpu-param-layout.test.js | the global parameter list pins Tone endpoint allocations without moving existing positions | 10 | 0.1846 | 0.2848 |  |
 | tests/gpu-pass-layout.test.js | local and mask pass slots have one frozen position list | 7 | 0.1265 | unknown |  |
 | tests/gpu-pass-probe.test.js | GPU pass probe leaves disabled encoders untouched | 3 | 0.0072 | unknown |  |
 | tests/grade-background-pause.test.js | Grade resumes when a canvas tool consumes pointerup | 18 | 0.019 | unknown |  |
@@ -89,21 +89,21 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 3 | 0.0093 | unknown |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.036 | unknown |  |
 | tests/grade-preview-settle.test.js | a zoomed tiled edit settles exactly once after edit sync and requests one scope | 14 | 2.0596 | unknown |  |
-| tests/grade-speed.test.js | scheduled requests preserve settled quality and bounded Peak Fit requires a prepared frame anchor | 28 | 0.1095 | unknown |  |
+| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 26 | 0.1095 | 0.2729 |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.0636 | unknown |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0106 | unknown |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 34 | 0.7219 | unknown |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0249 | unknown |  |
-| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 34 | 0.0075 | unknown |  |
+| tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 32 | 0.0075 | 0.1063 |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0078 | unknown |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.004 | unknown |  |
-| tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 6 | 0.007 | unknown |  |
+| tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 5 | 0.007 | 0.0078 |  |
 | tests/hsl-picker.test.js | HSL picks visible CSS coordinates and repaints selection without stale CPU or clear frames | 13 | 0.0257 | unknown |  |
 | tests/hsl-preview-pacing.test.js | Global HSL exact drag frames finish across newer slider inputs, only while enabled | 4 | 0.1416 | unknown |  |
 | tests/hsl-prototype.test.js | picker unions separated colors, subtracts, wraps red and rejects neutral samples | 9 | 0.0091 | unknown |  |
-| tests/hsl-resource-lifetime.test.js | HSL parameter buffers survive encoding and are destroyed with retired submission resources | 11 | 0.0017 | 0.1697 |  |
+| tests/hsl-resource-lifetime.test.js | HSL parameter buffers survive encoding and are destroyed with retired submission resources | 9 | 0.0017 | 0.1378 |  |
 | tests/hsl-selection-delivery.test.js | combined HSL mode delivers neutral once and checks narrow and wide global and isolated local edits in full | 5 | 0.2202 | unknown |  |
-| tests/hsl-viewport.test.js | 2x selection requests the clipped viewport and places its cropped overlay in full-photo coordinates | 4 | 0.0547 | unknown |  |
+| tests/hsl-viewport.test.js | 2x selection requests the clipped viewport and places its cropped overlay in full-photo coordinates | 4 | 0.0547 | 0.4749 |  |
 | tests/interpretation-ownership.test.js | late interpretation success cannot reinstall a replaced photo | 4 | 0.0061 | unknown |  |
 | tests/latest-work-queue.test.js | rapid submits collapse to one in-flight run plus the latest pending | 5 | 0.0022 | unknown |  |
 | tests/library-activity.test.js | remembered errors stay in Activity after workers finish; ignored errors stay quiet | 12 | 0.0231 | unknown |  |
@@ -200,7 +200,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/shared-export-status.test.js | shared export progress offers pause/resume and cancel, completion removes controls | 4 | 0.0111 | unknown |  |
 | tests/shortcut-labels.test.js | Mac explicit bindings use Apple modifier order and distinguish Control from Command | 5 | 0.0049 | unknown |  |
 | tests/source-interpretation.test.js | unresolved interpretation stays visible and export stays blocked until real resolution | 1 | 0.0032 | unknown |  |
-| tests/source-transport.test.js | Frame-aligned Grain calibration and exact fit reuse, reservations and scratch retirement, plus native transport | 65 | 1.238 | unknown |  |
+| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 67 | 1.238 | 0.9037 |  |
 | tests/test_adjustments.py | Checks adjustments behavior and regression contracts. | 244 | 9.8053 | unknown |  |
 | tests/test_advanced_finishing.py | Checks advanced finishing behavior and regression contracts. | 25 | 0.5381 | unknown |  |
 | tests/test_ai_highlights_research.py | Checks ai highlights research behavior and regression contracts. | 15 | 0.6675 | unknown |  |
@@ -221,7 +221,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_core.py | Checks core behavior and regression contracts. | 74 | 1.0859 | unknown |  |
 | tests/test_cpu_budget.py | Checks cpu budget behavior and regression contracts. | 2 | 0.0032 | unknown |  |
 | tests/test_cpu_strips_api.py | Phase 4: the bounded CPU path has to be reachable, and honest when it is not. | 6 | 2.1291 | unknown |  |
-| tests/test_cpu_strips.py | Phase 4: the bounded CPU strip path must equal the whole-frame path exactly. | 189 | 26.6312 | unknown |  |
+| tests/test_cpu_strips.py | Phase 4: the bounded CPU strip path must equal the whole-frame path exactly. | 189 | 26.6312 | 4.2888 |  |
 | tests/test_delivery_colour.py | Checks delivery colour behavior and regression contracts. | 7 | 0.03 | unknown |  |
 | tests/test_delivery_comparison.py | Checks delivery comparison behavior and regression contracts. | 6 | 0.3222 | unknown |  |
 | tests/test_delivery_policy.py | Checks delivery policy behavior and regression contracts. | 8 | 18.3102 | unknown |  |
@@ -262,7 +262,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_exact_highlight_ceiling.py | The final ceiling is exact, including float32 matrix/unit roundoff. | 177 | 0.7999 | unknown |  |
 | tests/test_export_denoise_parity.py | Checks that CPU export uses the exact split Clean Grain reconstruction and retains delivery measurements and bytes. | 38 | 125.9985 | unknown | needs_native_helper; Conditional skip: exporters.resolve_binary(binary) is None; pytest.skip("The pre-file-delivery revision is unavailable"); pytest.skip(f"{binary} is unavailable") |
 | tests/test_export_lifecycle.py | Checks export lifecycle behavior and regression contracts. | 9 | 0.042 | unknown | windows_only; pytest.mark.skipif(exporters.os.name != "nt", reason="Windows exclusive rename"); pytest.mark.skipif(exporters.os.name != "posix", reason="POSIX exclusive copy fallback"); pytest.mark.skipif(exporters.os.name != "posix", reason="POSIX exclusive rename") |
-| tests/test_export_memory_exactness.py | Checks export memory exactness behavior and regression contracts. | 106 | 76.1988 | unknown | needs_native_helper; Conditional skip: capability is not None and capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip(capabilities[capability].detail) |
+| tests/test_export_memory_exactness.py | Checks export memory exactness behavior and regression contracts. | 106 | 76.1988 | 32.8549 | needs_native_helper; Conditional skip: capability is not None and capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip(capabilities[capability].detail) |
 | tests/test_export_metadata.py | Metadata changes must leave delivery-owned bytes and privacy intact. | 10 | 9.7348 | unknown | needs_native_helper; pytest.skip("Run tools/fetch_exiftool.py to install the pinned metadata helper.") |
 | tests/test_export_parallel.py | Checks export parallel behavior and regression contracts. | 9 | 1.9033 | unknown |  |
 | tests/test_export_parity.py | Unit and end-to-end tests for the export/reference parity file-side check. | 21 | 4.8359 | unknown | needs_native_helper; Conditional skip: capability.status != CapabilityStatus.AVAILABLE; pytest.skip(capability.detail) |
@@ -304,7 +304,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_grade_source_sweep.py | Stale Grade source spills from exited backends are removed; live and fresh ones are kept. | 2 | unknown | unknown |  |
 | tests/test_grade_sweep_summary.py | Release reporting distinguishes frame noise and cancelled work from failures. | 2 | 0.0016 | unknown |  |
 | tests/test_grain_work.py | Film Grain cancellation, priority and deterministic output. | 14 | 6.0241 | unknown | Conditional skip: cpu_budget.logical_cpus() < 2; pytest.skip("Multiple CPU workers are needed") |
-| tests/test_hdr_ceiling.py | Decoded HDR target enforcement and local correction. | 94 | 502.9115 | unknown | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; Conditional skip: not (resolve_binary('avifgainmaputil') and resolve_binary('avifdec')); pytest.skip("Bundled AVIF gain-map tools are unavailable."); pytest.skip(backend.capability.detail) |
+| tests/test_hdr_ceiling.py | Decoded HDR target enforcement and local correction. | 97 | 502.9115 | 7.7096 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; Conditional skip: not (resolve_binary('avifgainmaputil') and resolve_binary('avifdec')); pytest.skip("Bundled AVIF gain-map tools are unavailable."); pytest.skip(backend.capability.detail) |
 | tests/test_hdr_delivery.py | Checks hdr delivery behavior and regression contracts. | 6 | 24.2887 | unknown | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_hdr_from_sdr.py | Checks hdr from sdr behavior and regression contracts. | 17 | 0.4837 | unknown |  |
 | tests/test_highlight_attenuate.py | AgX-style Attenuate colour handling (prototype, October 2026): results, not wording. | 8 | 0.0156 | unknown |  |
@@ -313,8 +313,8 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_highlight_edge_gpu.py | Edge-colour uses the shared delivery queue without changing source identity. | 17 | 5.2681 | unknown |  |
 | tests/test_histogram_correctness.py | Checks histogram correctness behavior and regression contracts. | 5 | 1.5715 | unknown |  |
 | tests/test_hosting_probe.py | Checks hosting probe behavior and regression contracts. | 3 | 0.0199 | unknown |  |
-| tests/test_hsl_integration.py | Pipeline, settings carriers, exact neutral and actual-stage sampling. | 52 | 1.9528 | unknown |  |
-| tests/test_hsl_selection.py | Behaviour of the shared colour selection CPU reference and its use by HSL. | 24 | 0.0395 | unknown |  |
+| tests/test_hsl_integration.py | Pipeline, settings carriers, exact neutral and actual-stage sampling. | 52 | 1.9528 | 1.0814 |  |
+| tests/test_hsl_selection.py | Global pointwise/Feather behaviour and unchanged Local Hue masks. | 24 | 0.0395 | 5.3512 |  |
 | tests/test_hsl.py | Behavioral contract for the production Python port of the HSL prototype. | 7 | 0.859 | unknown |  |
 | tests/test_hue_mask.py | Local hue-mask leaves on the shared colour selection (selected before HSL). | 9 | 0.1824 | unknown |  |
 | tests/test_import_bands.py | Checks import bands behavior and regression contracts. | 11 | 0.5436 | unknown |  |
@@ -472,7 +472,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/viewer-state-transitions.test.js | an exact result at the current generation is Ready | 17 | 0.0028 | unknown |  |
 | tests/viewport-request.test.js | Fit produces a whole-output request with no padding to amplify | 15 | 0.0062 | unknown |  |
 | tests/vignette-midpoint.test.js | typed midpoint rule accepts 200 and preserves migrated half steps | 2 | 0.0058 | unknown |  |
-| tests/webgpu-allocation-agreement.test.js | grading residency reports the four core textures the device actually created | 24 | 0.2667 | unknown |  |
+| tests/webgpu-allocation-agreement.test.js | grading residency reports the four core textures the device actually created | 24 | 0.2667 | 0.37 |  |
 | tests/webgpu-memory-diagnostics.test.js | direct model reproduces the approved two-level 24MP logical baseline | 12 | 0.0222 | unknown |  |
 | tests/webgpu-shaders.test.js | the peak and Denoise WGSL sources retain the audited byte identities | 4 | 0.0118 | unknown |  |
 | tests/whole-image-preview-pipe.test.js | whole-image purposes cannot inherit a native Full edge | 3 | 0.0016 | unknown |  |
@@ -740,7 +740,7 @@ HSL real-device preview and retained lane mapping, stage picker, wheel, channel/
 
 #### `tests/hsl-selection-delivery.js`
 
-Checks a cold rgba32float wide Feather GPU render, then neutral, narrow and wide Global HSL, and Local HSL delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --wide-feather to run the same GPU/CPU and Proof checks with the shared large-Feather frame map, --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Use --developed-grain to add Film Grain on that odd frame and check Proof identity independently on GPU and CPU. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 for the active Grain trial. Eligible native Ultra HDR uses bounded row transfer on minimum unified-memory hardware. Combine --clean-grain --wide-feather to exercise the same Proof and Export checks with a denoised HSL map source. Wide-Feather cases also compare each renderer's own finished pixels to its neutral export, including with Clean Grain enabled. Standalone SDR JPEG has no Proof endpoint.
+Checks a cold rgba32float wide Feather GPU render, then neutral, narrow and wide Global HSL, and Local HSL delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --wide-feather to run the same GPU/CPU and Proof checks with the optional blurred whole-photo weights, --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Use --developed-grain to add Film Grain on that odd frame and check Proof identity independently on GPU and CPU. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 for the active Grain trial. Eligible native Ultra HDR uses bounded row transfer on minimum unified-memory hardware. Combine --clean-grain --wide-feather to exercise the same Proof and Export checks with Feather built from the denoised source. Wide-Feather cases also compare each renderer's own finished pixels to its neutral export, including with Clean Grain enabled. Standalone SDR JPEG has no Proof endpoint.
 
 - Expected minutes: Windows 13.739; Mac 7.494.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -1101,7 +1101,7 @@ Scan reference and CPU fallback for the Fit grain acceptance matrix. Runs the Py
 
 #### `tests/performance/grade-peak-fit-speed.js`
 
-Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain to include Film Grain Amount and --texture to include Texture. No local recipe or sidecar is saved by the driver.
+Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain for Film Grain Amount, --texture for Texture, --hsl for HSL Saturation and Hue, and --hsl-feather for HSL Feather. No local recipe or sidecar is saved by the driver.
 
 - Expected minutes: Windows unknown; Mac 1.400.
 - Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2332,7 +2332,7 @@ Actual HSL photo picking and wheel gestures, Local hue sampling/gizmo pixels, pe
 
 #### `tests/hsl-selection-delivery.js`
 
-Checks a cold rgba32float wide Feather GPU render, then neutral, narrow and wide Global HSL, and Local HSL delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --wide-feather to run the same GPU/CPU and Proof checks with the shared large-Feather frame map, --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Use --developed-grain to add Film Grain on that odd frame and check Proof identity independently on GPU and CPU. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 for the active Grain trial. Eligible native Ultra HDR uses bounded row transfer on minimum unified-memory hardware. Combine --clean-grain --wide-feather to exercise the same Proof and Export checks with a denoised HSL map source. Wide-Feather cases also compare each renderer's own finished pixels to its neutral export, including with Clean Grain enabled. Standalone SDR JPEG has no Proof endpoint.
+Checks a cold rgba32float wide Feather GPU render, then neutral, narrow and wide Global HSL, and Local HSL delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --wide-feather to run the same GPU/CPU and Proof checks with the optional blurred whole-photo weights, --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Use --developed-grain to add Film Grain on that odd frame and check Proof identity independently on GPU and CPU. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 for the active Grain trial. Eligible native Ultra HDR uses bounded row transfer on minimum unified-memory hardware. Combine --clean-grain --wide-feather to exercise the same Proof and Export checks with Feather built from the denoised source. Wide-Feather cases also compare each renderer's own finished pixels to its neutral export, including with Clean Grain enabled. Standalone SDR JPEG has no Proof endpoint.
 
 - Expected minutes: Windows 13.739; Mac 7.494.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3125,7 +3125,7 @@ Builds the Denoise proxy corpus for subsequent diagnostic comparisons. Runs the 
 
 #### `tests/performance/grade-peak-fit-speed.js`
 
-Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain to include Film Grain Amount and --texture to include Texture. No local recipe or sidecar is saved by the driver.
+Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain for Film Grain Amount, --texture for Texture, --hsl for HSL Saturation and Hue, and --hsl-feather for HSL Feather. No local recipe or sidecar is saved by the driver.
 
 - Expected minutes: Windows unknown; Mac 1.400.
 - Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3484,7 +3484,7 @@ HSL real-device preview and retained lane mapping, stage picker, wheel, channel/
 
 #### `tests/hsl-selection-delivery.js`
 
-Checks a cold rgba32float wide Feather GPU render, then neutral, narrow and wide Global HSL, and Local HSL delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --wide-feather to run the same GPU/CPU and Proof checks with the shared large-Feather frame map, --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Use --developed-grain to add Film Grain on that odd frame and check Proof identity independently on GPU and CPU. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 for the active Grain trial. Eligible native Ultra HDR uses bounded row transfer on minimum unified-memory hardware. Combine --clean-grain --wide-feather to exercise the same Proof and Export checks with a denoised HSL map source. Wide-Feather cases also compare each renderer's own finished pixels to its neutral export, including with Clean Grain enabled. Standalone SDR JPEG has no Proof endpoint.
+Checks a cold rgba32float wide Feather GPU render, then neutral, narrow and wide Global HSL, and Local HSL delivery in one isolated app session using --all. Each case checks exact full-size Proof/export identity, finished GPU/CPU agreement, the 1000-nit ceiling and the Mac physical footprint. Use --wide-feather to run the same GPU/CPU and Proof checks with the optional blurred whole-photo weights, --neutral-only for the default bounded Ultra HDR handoff on minimum unified-memory hardware, --detail for Global and Local Detail, or --film-spatial for Halation on an odd synthetic frame, including edge and film-strip agreement. Use --developed-grain to add Film Grain on that odd frame and check Proof identity independently on GPU and CPU. Manual --clean-grain coverage uses HDR_FINISHER_GPU_GRAIN_DELIVERY=1 for the active Grain trial. Eligible native Ultra HDR uses bounded row transfer on minimum unified-memory hardware. Combine --clean-grain --wide-feather to exercise the same Proof and Export checks with Feather built from the denoised source. Wide-Feather cases also compare each renderer's own finished pixels to its neutral export, including with Clean Grain enabled. Standalone SDR JPEG has no Proof endpoint.
 
 - Expected minutes: Windows 13.739; Mac 7.494.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4190,7 +4190,7 @@ Shared local recipe loading, old-route override and memory checks. Never a stand
 
 #### `tests/performance/grade-peak-fit-speed.js`
 
-Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain to include Film Grain Amount and --texture to include Texture. No local recipe or sidecar is saved by the driver.
+Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain for Film Grain Amount, --texture for Texture, --hsl for HSL Saturation and Hue, and --hsl-feather for HSL Feather. No local recipe or sidecar is saved by the driver.
 
 - Expected minutes: Windows unknown; Mac 1.400.
 - Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

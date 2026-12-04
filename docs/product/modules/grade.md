@@ -1,3 +1,55 @@
+## December 4, 2026 — Fast Global HSL with optional Edge Feather
+
+**Decision (Steve, December 4).** Use Lightroom's fast colour selection as
+the starting point, but retain a simple Feather where a hard colour cut
+looks rough. More expensive cleanup can wait until the photos demonstrate
+a need for it. Pending Steve's crop review on `feat/hsl-lightroom`.
+
+**What changed.** Each pixel is selected independently in Oklab. Range is
+the full-strength hue band and Hue softness is a smooth cubic falloff into
+overlapping neighbouring hues. Add and Subtract still work. Low relative
+chroma protects neutrals, and an absolute chroma fade protects faint colour
+speckle in deep shadows. Edge Feather keeps its 0–64 source-pixel range. It
+adds a separable blur of the colour weights on a whole-picture grid capped
+at 1024 pixels across the long edge, after crop and orientation. The
+stronger of native and blurred weight wins, so the coarse map cannot erase
+small selected details. It adds no tile border. Zero skips the map.
+Show selection shows that same combined weight and Amount in Grade.
+Grow/Shrink and Edge Detail are gone. Saved Global HSL grades, including
+DSC05622, can look different. The removed fields are ignored, as with Lens
+Filters. Local HSL and Local Hue masks retain their visual behaviour.
+Finished Library thumbnails rebuild without invalidating the source cache.
+
+**Why not reuse an Exposure-independent selection?** Uniform linear
+exposure alone preserves hue and relative chroma. But Global HSL follows the
+lane's exposure, contrast, scene colour, Black & White, Tone Equalizer and
+primaries, and the absolute chroma protection is signal-dependent. The
+saved grade uses nonlinear upstream controls. Reusing a pre-Exposure key
+would choose different colours. The compact source is reusable, and HSL
+Hue/Saturation/Luminance and downstream edits do not rebuild the weights
+unless a recipe becomes active or inactive.
+
+**Adobe reference.** Classic and Camera Raw's Mixer adjusts a named hue
+wherever it appears in the picture. Adobe's targeted adjustment can move
+more than one colour slider, consistent with overlapping bands. Point Color
+samples a colour and narrows or broadens the match in Hue, Saturation and
+Luminance, with Range, Variance and a range preview. Adobe documents no
+spatial Feather in the global Mixer or Point Color, and does not publish
+its band curves, neutral or shadow thresholds, or exact range falloff.
+The cubic rolloff and chroma ramps above are our implementation, not a claim
+to reproduce Adobe's coefficients. Adobe handles chroma speckle separately
+in Detail, with Color Noise Reduction, Color Detail and Smoothness.
+[Lightroom Classic Color Mixer](https://helpx.adobe.com/lightroom-classic/desktop/process-and-develop-photos/color-mixer.html) ·
+[Camera Raw colour tools](https://helpx.adobe.com/camera-raw/desktop/using/make-color-tonal-adjustments-camera.html) ·
+[Adobe's Point Color introduction](https://blog.adobe.com/en/publish/2023/10/10/powerful-photo-editing-easier-than-ever-explore-latest-from-lightroom-adobe-max-2023) ·
+[Adobe's noise controls](https://helpx.adobe.com/lightroom/desktop/edit-photos/edit-photos.html#adjust-photo-details).
+
+**Open work.** Compare native HDR and SDR colour edges and deep shadows in
+`codebase/output/hsl-lightroom/review/index.html`. Decide whether the simple
+Feather is enough before adding cleanup tools. See the
+[drag ledger](../../technical/briefs/realtime-drag-ledger-2026-12-04.md)
+for timings and delivery checks.
+
 ## December 4, 2026 — Texture: compact band accepted; strength to revisit
 
 **Decision (Steve, December 4).** Steve reviewed the compact Texture crops

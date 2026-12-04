@@ -210,8 +210,8 @@
     Object.freeze({ name: "GRAIN_GAMMA_R", index: 2022 }),
     Object.freeze({ name: "GRAIN_GAMMA_G", index: 2023 }),
     Object.freeze({ name: "GRAIN_GAMMA_B", index: 2024 }),
-    Object.freeze({ name: "HSL_COVERAGE_OFFSET_X", index: 2025 }),
-    Object.freeze({ name: "HSL_COVERAGE_OFFSET_Y", index: 2026 }),
+    Object.freeze({ name: "RESERVED_HSL_2025", index: 2025, reserved: true }),
+    Object.freeze({ name: "RESERVED_HSL_2026", index: 2026, reserved: true }),
   ]);
 
   const indices = Object.freeze(Object.fromEntries(fields.map(({ name, index }) => [name, index])));

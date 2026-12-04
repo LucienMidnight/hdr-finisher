@@ -24,9 +24,7 @@ function syncPhotoPickCursor() {
 const hslSliderTips = {
   width: 'Widen the band of colours that get the full adjustment.',
   feather: 'Higher values blend the adjustment into more neighbouring hues.',
-  edge_feather: 'Spread the fade across the photo, including nearby unselected colours and neutrals.',
-  edge: 'Negative values shrink selected areas. Positive values grow them.',
-  edge_detail: 'Higher values follow light and dark edges more closely. Lower values smooth over texture.',
+  edge_feather: 'Soften the selection across nearby pixels without removing fine colour edges.',
   hue: 'Shift selected colours around the wheel. Positive and negative values turn in opposite directions.',
   saturation: 'Raise to make selected colours richer. Lower to mute them.',
   luminance: 'Raise to brighten selected colours. Lower to darken them.',
@@ -50,8 +48,8 @@ function initializeHslPanels() {
       <button type="button" class="text-button" data-hsl-action="stop" data-tooltip="Stop sampling colours from the photo.">Stop picking</button></div>
       <button type="button" class="text-button hsl-selection-toggle" data-hsl-selection aria-pressed="false" data-tooltip="Show where the active selection applies. Stronger overlay means more coverage.">Show selection</button>
       <div class="hsl-sliders"></div><p class="hsl-notice" role="status" aria-live="polite"></p>`;
-    const specs = [['width','Range',1,180,1,16],['feather','Hue softness',1,90,1,12],['edge_feather','Edge feather',0,64,.25,0],['edge','Edge grow/shrink',-8,8,.25,0],['edge_detail','Edge detail',0,100,1,50],['hue','Hue',-180,180,1,0],['saturation','Saturation',-100,100,1,0],['luminance','Luminance',-2,2,.01,0],['uniformity','Uniformity',0,100,1,0],['opacity','Amount',0,1,.01,1]];
-    for (const [key,label,min,max,step,value] of specs.filter(([key]) => scope === 'global' || !['edge','edge_feather','edge_detail'].includes(key))) {
+    const specs = [['width','Range',1,180,1,16],['feather','Hue softness',1,90,1,12],['edge_feather','Edge feather',0,64,.25,0],['hue','Hue',-180,180,1,0],['saturation','Saturation',-100,100,1,0],['luminance','Luminance',-2,2,.01,0],['uniformity','Uniformity',0,100,1,0],['opacity','Amount',0,1,.01,1]];
+    for (const [key,label,min,max,step,value] of specs.filter(([key]) => scope === 'global' || key !== 'edge_feather')) {
       const row = document.createElement('div'); row.className = 'control-row instrument-slider-control';
       row.innerHTML = `<div class="control-heading"><label>${label}</label><output></output></div><input type="range" aria-label="HSL ${label}" data-hsl-key="${key}" min="${min}" max="${max}" step="${step}" value="${value}">`;
       host.querySelector('.hsl-sliders').append(row);
@@ -63,7 +61,7 @@ function initializeHslPanels() {
         hslBegin(ui);
         const target = ['width','feather'].includes(key) ? channel.recipe.ranges[ui.range] : channel.recipe;
         if (!target) return;
-        target[key] = Number(input.value); hslPreview(ui, ['width','feather','edge','edge_feather','edge_detail'].includes(key)); hslSync(ui);
+        target[key] = Number(input.value); hslPreview(ui, ['width','feather','edge_feather','opacity'].includes(key)); hslSync(ui);
       });
       input.addEventListener('change',()=>hslEnd(ui));
       input.addEventListener('pointerup',()=>hslEnd(ui));
@@ -165,19 +163,11 @@ function hslGlobalSelectionKey(ui){
   const lane=state.currentView, adjustments=state.adjustments;
   const channel=hslChannel(ui), recipe=channel?.recipe;
   const linked=lane==='sdr'&&adjustments?.sdr?.linked_to_hdr;
-  const creative=linked?adjustments?.hdr:adjustments?.[lane];
-  const coverage=r=>[r?.ranges,r?.edge,r?.edge_feather,r?.edge_detail];
-  const active=creative?.hsl_section_enabled!==false
-    ?creative?.hsl?.channels.filter(c=>HDRHSL.active(c.recipe))||[]:[];
-  // Match the backend frame-map recipe gate. Another active narrow channel
-  // switches this selection to the local guide without changing its recipe.
-  const usesFrameMap=active.length>0&&active.every(c=>c.recipe.edge_feather>=32)
-    &&active.some(c=>stablePreviewJson(coverage(c.recipe))===stablePreviewJson(coverage(recipe)));
   const beforeHsl=branch=>Object.fromEntries(Object.entries(branch||{}).filter(([key])=>!hslDownstreamKeys.has(key)));
   return stablePreviewJson([state.session?.session_id,lane,state.renderCoordinator?.generation(lane,'source'),
     state.repairSourceGeneration,state.editDocument?.hdr_reference_white_nits,adjustments?.shared?.geometry,
     hslGlobalDenoiseControls(lane),beforeHsl(adjustments?.[lane]),linked?beforeHsl(adjustments.hdr):null,
-    channel?.id,coverage(recipe),recipe?.opacity,usesFrameMap]);
+    channel?.id,recipe?.ranges,recipe?.edge_feather,recipe?.opacity]);
 }
 
 function renderHslPanels(){
@@ -251,7 +241,7 @@ function hslSync(ui){
     input.dataset.defaultValue=String(range?(stock.ranges[0]?.[k]??(k==='width'?16:12)):stock[k]);
     const value=range?r?.[k]??Number(input.defaultValue):c.recipe[k]??stock[k];input.value=String(value);
     input.disabled=!state.session || (range&&(!r||c.kind==='all')) || (k==='uniformity'&&c.kind==='all');
-    input.closest('.control-row').querySelector('output').textContent=['edge','edge_feather'].includes(k)?`${Number(value).toFixed(2)} px`:k==='opacity'?`${Math.round(value*100)}%`:k==='luminance'?`${Number(value).toFixed(2)} EV`:['width','feather','hue'].includes(k)?`${Math.round(value)}°`:`${Math.round(value)}%`;
+    input.closest('.control-row').querySelector('output').textContent=k==='edge_feather'?`${Number(value).toFixed(2)} px`:k==='opacity'?`${Math.round(value*100)}%`:k==='luminance'?`${Number(value).toFixed(2)} EV`:['width','feather','hue'].includes(k)?`${Math.round(value)}°`:`${Math.round(value)}%`;
     updateRangeVisual(input);
   }
   hslWheel(ui);

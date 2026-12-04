@@ -1,4 +1,4 @@
-"""Behaviour of the shared colour selection CPU reference and its use by HSL."""
+"""Global pointwise/Feather behaviour and unchanged Local Hue masks."""
 import numpy as np
 from hdr_finisher.hsl import HSLRange, HSLRecipe, apply_recipes, apply_stage, from_lab, selection
 from hdr_finisher.hsl_selection import geometry, prepare, select, select_hue
@@ -73,13 +73,20 @@ def test_shared_selection_removes_speckle_that_pointwise_selection_shows():
     assert pointwise.std() > .2 and shared.std() < .02 and shared.mean() > .9
 
 
-def test_global_hsl_lift_is_even_and_neutral_hsl_is_untouched():
-    rgb = _noisy_yellow()
-    lift = HSLRecipe(ranges=[HSLRange(center=109, width=15, feather=21)], luminance=.8)
-    assert apply_stage(rgb, [HSLRecipe(ranges=lift.ranges)], "sdr", shared_selection=1.0) is rgb
-    out = apply_recipes(rgb, [lift], shared_selection=1.0)
-    ratio = (out[..., :3].sum(-1) / rgb.sum(-1))[8:-8, 8:-8]
-    assert ratio.std() < .02 and ratio.mean() > 1.3
+def test_sharp_global_selection_preserves_colour_edges_and_protects_noisy_black():
+    # Equal relative chroma but very different signal. A bright yellow pixel
+    # selects even when surrounded by an excluded hue. Deep noise does not.
+    lab = np.tile([.50, .10, 0], (9, 13, 1))
+    lab[4, 6] = [.50, 0, .10]
+    lab[4, 7] = [.005, 0, .001]
+    rgb = from_lab(lab).astype(np.float32)
+    lift = HSLRecipe(ranges=[HSLRange(center=90, width=15, feather=21)], luminance=1)
+    assert apply_stage(rgb, [HSLRecipe(ranges=lift.ranges)], "sdr") is rgb
+    out = apply_stage(rgb, [lift], "sdr")
+    expected = rgb.copy()
+    expected[4, 6] *= 2
+    np.testing.assert_allclose(out, expected, atol=1e-7)
+    np.testing.assert_array_equal(out[4:5], apply_stage(rgb[4:5], [lift], "sdr"))
 
 
 def test_half_grid_fit_reconstructs_at_the_native_brightness_edge():
@@ -185,25 +192,29 @@ def test_hsl_luminance_reaches_feathered_neutrals_but_hue_and_uniformity_do_not_
     rgb = from_lab(lab).astype(np.float32)
     ranges = [HSLRange(center=90, width=20, feather=10)]
     lift = HSLRecipe(ranges=ranges, edge_feather=64, luminance=1)
-    adjusted = apply_recipes(rgb, [lift], shared_selection=1)
-    coverage = select(prepare(rgb), ranges, edge_feather=64)
+    from hdr_finisher.hsl_selection import blur_feather
+
+    sharp = selection(rgb, ranges, global_hsl=True)[0]
+    coverage = blur_feather(sharp, 64)
+    adjusted = apply_stage(rgb, [lift], "sdr", selection_map=(coverage,))
     neutral = (slice(None), slice(98, 102))
     assert coverage[neutral].min() > .4
     np.testing.assert_allclose(adjusted[neutral], rgb[neutral] * (1 + coverage[neutral][..., None]), atol=1e-7)
+    # Feather extends the mask but never dilutes a full-strength native pixel.
+    np.testing.assert_array_equal(adjusted[:, :90], apply_stage(rgb, [lift], "sdr")[:, :90])
     chroma_only = HSLRecipe(ranges=ranges, edge_feather=64, hue=90, saturation=100, uniformity=100)
-    adjusted = apply_recipes(rgb, [chroma_only], shared_selection=1)
+    adjusted = apply_stage(rgb, [chroma_only], "sdr", selection_map=(coverage,))
     np.testing.assert_allclose(adjusted[neutral], rgb[neutral], atol=1e-7)
 
 
-def test_edge_settings_save_and_local_uses_the_same_selection():
-    leaf=MaskLeaf(type='hue_range',hue_center=109,hue_width=15,hue_smoothness=21,
-                  saturation_floor=.02,edge=-3,edge_feather=6,edge_detail=75)
-    restored=MaskLeaf.model_validate_json(leaf.model_dump_json())
-    prepared=prepare(_noisy_yellow())
-    recipe=HSLRecipe(ranges=[HSLRange(center=109,width=15,feather=21)],edge=-3,edge_feather=6,edge_detail=75)
-    saved=HSLRecipe.model_validate_json(recipe.model_dump_json())
-    np.testing.assert_array_equal(select_hue(prepared,restored),select(prepared,saved.ranges,edge=saved.edge,
-                                  edge_feather=saved.edge_feather,edge_detail=saved.edge_detail))
+def test_only_local_hue_masks_save_the_old_spatial_controls():
+    leaf = MaskLeaf(type="hue_range", hue_center=109, edge=-3, edge_feather=6, edge_detail=75)
+    restored = MaskLeaf.model_validate_json(leaf.model_dump_json())
+    expected = prepare(_noisy_yellow())
+    np.testing.assert_array_equal(select_hue(expected, restored), select_hue(expected, leaf))
+    recipe = HSLRecipe.model_validate(leaf.model_dump(include={"edge", "edge_feather", "edge_detail"}))
+    assert recipe.edge_feather == 6
+    assert "edge" not in recipe.model_dump() and "edge_detail" not in recipe.model_dump()
 
 
 def test_wide_hsl_frame_map_matches_the_same_pixels_in_odd_regions():
@@ -219,11 +230,11 @@ def test_wide_hsl_frame_map_matches_the_same_pixels_in_odd_regions():
     maps = (field,)
     expected_weight = sample_frame_map(field, frame_shape, frame_shape, (0, 0))
     assert np.ptp(expected_weight) > .8
-    full = apply_stage(rgb, [recipe], PreviewKind.SDR, shared_selection=1, selection_map=maps)
+    full = apply_stage(rgb, [recipe], PreviewKind.SDR, selection_map=maps)
     assert np.max(np.abs(full - rgb)) > .01
     for x, y, w, h in ((0, 0, 77, 39), (117, 123, 67, 131), (297, 207, 112, 50)):
         patch = rgb[y:y + h, x:x + w]
-        partial = apply_stage(patch, [recipe], PreviewKind.SDR, shared_selection=1,
+        partial = apply_stage(patch, [recipe], PreviewKind.SDR,
                               selection_map=maps, selection_origin=(x, y), frame_shape=frame_shape)
         np.testing.assert_array_equal(partial, full[y:y + h, x:x + w])
 
@@ -238,7 +249,7 @@ def _wide_hsl_case(lane):
     branch.hsl_section_enabled = True
     channel = next(channel for channel in branch.hsl.channels if channel.id == "yellow")
     channel.recipe = HSLRecipe(ranges=[HSLRange(center=109, width=24, feather=21)],
-                               luminance=.8, opacity=.71, edge=3, edge_feather=48, edge_detail=75)
+                               luminance=.8, opacity=.71, edge_feather=48)
     x = np.linspace(0, 1, 4097, dtype=np.float32)[None, :]
     y = np.linspace(0, 1, 103, dtype=np.float32)[:, None]
     hue = np.deg2rad(109 + 58*np.sin(13*x + y) + 8*np.cos(71*x))
@@ -271,9 +282,10 @@ def test_preview_and_native_delivery_share_the_map_after_crop_and_flip():
     assert np.ptp(preview[0]) > .1
     np.testing.assert_array_equal(preview[0], strip_delivery[0])
     np.testing.assert_array_equal(preview[0], full_delivery[0])
-    # Cropping a huge source down to the cutoff must not keep the compact map.
+    # Small post-crop frames still feather, on their native grid.
     geometry.crop = geometry.crop.model_copy(update={"x": .25, "width": .25})
-    assert cache._preview_hsl_map(settings, PreviewKind.HDR, cache.source_epoch, None) is None
+    small, = cache._preview_hsl_map(settings, PreviewKind.HDR, cache.source_epoch, None)
+    assert small.shape == apply_geometry(pixels, geometry).shape[:2]
 
 
 def test_clean_grain_preview_builds_wide_hsl_from_the_delivery_base(monkeypatch):
@@ -373,16 +385,17 @@ def test_small_clean_grain_selection_reserves_native_work_and_reuses_a_warm_map(
     assert not census
 
 
-def test_hdr_target_invalidates_hsl_map_and_matches_a_fresh_render():
+def test_upstream_exposure_invalidates_hsl_map_and_matches_a_fresh_render():
     from hdr_finisher.models import PreviewKind
     from hdr_finisher.render_cache import SessionRenderCache
 
     pixels, settings, _ = _wide_hsl_case(PreviewKind.HDR)
     settings.hdr.tone_section_enabled = True
-    settings.hdr.whites = 90
+    # Exposure alone can cross the absolute chroma floor, even with fixed hue.
+    pixels *= .0001
     cache = SessionRenderCache(pixels, None)
     old = cache._preview_hsl_map(settings, PreviewKind.HDR, cache.source_epoch, None)
-    settings.hdr.highlight_compression_target_nits = 300
+    settings.hdr.exposure = -4
     new = cache._preview_hsl_map(settings, PreviewKind.HDR, cache.source_epoch, None)
     fresh_cache = SessionRenderCache(pixels, None)
     fresh = fresh_cache._preview_hsl_map(settings, PreviewKind.HDR, fresh_cache.source_epoch, None)
@@ -409,9 +422,14 @@ def test_cpu_show_selection_samples_the_applied_map_at_both_overlay_sizes():
         result = sample_stage(cache, request)
         region = result["selection_region"]
         overlay = np.asarray(Image.open(BytesIO(b64decode(result["selection_overlay"].split(",")[1]))))
-        shape = cache.hsl_stage_input(settings, edge, PreviewKind.SDR).shape[:2]
+        pixels = cache.hsl_stage_input(settings, edge, PreviewKind.SDR)
+        shape = pixels.shape[:2]
         origin = (round(region["x"] * shape[1]), round(region["y"] * shape[0]))
-        expected = np.rint(sample_frame_map(field, overlay.shape[:2], shape, origin)*recipe.opacity*115).astype(np.uint8)
+        x, y = origin
+        h, w = overlay.shape[:2]
+        sharp = selection(pixels[y:y+h, x:x+w], recipe.ranges, global_hsl=True)[0]
+        soft = sample_frame_map(field, overlay.shape[:2], shape, origin)
+        expected = np.rint(np.maximum(sharp, soft)*recipe.opacity*115).astype(np.uint8)
         assert np.ptp(expected) > 10
         np.testing.assert_array_equal(overlay[..., 3], expected)
 
@@ -510,7 +528,9 @@ def test_cropped_micro_grain_uses_the_native_delivery_guide_in_preview_and_show_
     response = sample_stage(cache, request, micro_preview=micro)
     overlay = np.asarray(Image.open(BytesIO(b64decode(response["selection_overlay"].split(",")[1]))))
     sampled = sample_frame_map(preview, overlay.shape[:2], overlay.shape[:2], (0, 0))
-    np.testing.assert_array_equal(overlay[..., 3], np.rint(sampled * recipe.opacity * 115).astype(np.uint8))
+    sharp = selection(cache.hsl_stage_input(settings, 640, lane, micro_preview=micro),
+                      recipe.ranges, global_hsl=True)[0]
+    np.testing.assert_array_equal(overlay[..., 3], np.rint(np.maximum(sharp, sampled) * recipe.opacity * 115).astype(np.uint8))
     recipe.edge_feather = 64
     edited, = cache._preview_hsl_map(settings, lane, cache.source_epoch, None, cached_micro=cached_micro)
     assert np.max(np.abs(preview - edited)) > .01

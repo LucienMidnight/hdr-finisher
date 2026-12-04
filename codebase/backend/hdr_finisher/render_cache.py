@@ -8,7 +8,6 @@ from dataclasses import InitVar, dataclass, field
 import hashlib
 import json
 import logging
-from math import lcm
 import os
 from pathlib import Path
 import shutil
@@ -978,12 +977,11 @@ class SessionRenderCache:
         return epoch, source, (lens, geometry.model_dump_json()), controls, FRAME_MAP_EDGE
 
     def _micro_hsl_geometry(self, adjustments, kind):
-        from .hsl_selection import FRAME_MAP_EDGE, frame_map_recipes
+        from .hsl_selection import frame_map_recipes
 
         lane = PreviewKind.HDR if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr else PreviewKind.SDR
         geometry = adjustments.shared.geometry
-        if (frame_map_recipes(getattr(adjustments, lane.value))
-                and max(geometry_output_dimensions(self.image.shape[1], self.image.shape[0], geometry)) > FRAME_MAP_EDGE):
+        if frame_map_recipes(getattr(adjustments, lane.value)):
             return geometry
 
     def cached_micro_preview_source(self, frame, controls, edge):
@@ -1299,9 +1297,8 @@ class SessionRenderCache:
         halo = scan_sharpening_halo(branch, 1.0)
         alignment = 1
         if compact_texture:
-            prefix_halo, prefix_alignment = _grade_halo(branch, 1.0)
-            halo += prefix_halo + TEXTURE_COMPACT_REACH
-            alignment = lcm(2, prefix_alignment)
+            halo += _grade_halo(branch) + TEXTURE_COMPACT_REACH
+            alignment = 2
         out_x, out_y, out_end_x, out_end_y = x, y, end_x, end_y
         x, y = max(0, x - halo), max(0, y - halo)
         x, y = x // alignment * alignment, y // alignment * alignment
@@ -2223,8 +2220,6 @@ class SessionRenderCache:
         base = reference if authored else source
         native_edge = max(geometry_output_dimensions(base.shape[1], base.shape[0], geometry))
         edge = FRAME_MAP_EDGE
-        if native_edge <= edge:
-            return None
         controls_key = None if denoise_controls is None else denoise_controls.model_dump_json()
         clean_grain = (micro_preview is None and cached_micro is None and denoise_controls is not None
                        and denoise_controls.method == "clean_grain" and denoise_controls.amount > 0
@@ -2248,8 +2243,7 @@ class SessionRenderCache:
             preparation = ("micro", micro_key)
         key = (epoch, lane.value, repr(context.cache_key), geometry.model_dump_json(),
                json.dumps(stage_input_signature(adjustments, lane), separators=(",", ":")),
-               tuple((tuple(r.model_dump_json() for r in recipe.ranges), recipe.edge, recipe.edge_feather,
-                      recipe.edge_detail) for recipe in recipes),
+               tuple((tuple(r.model_dump_json() for r in recipe.ranges), recipe.edge_feather) for recipe in recipes),
                preparation)
         with self._lock:
             cached = self._hsl_maps.get(key)

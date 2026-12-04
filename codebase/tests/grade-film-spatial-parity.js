@@ -148,7 +148,7 @@ const ready = page => page.waitForFunction(() => {
             if (!(params[p.HALATION_ENABLED] > 0
                 && params[p.HALATION_AMOUNT] > 0 && params[p.FILM_RESOLUTION] < 1
                 && params[p.STRUCTURE_ENABLED] > 0 && params[p.STRUCTURE_SOFTNESS] > 0 && params[p.SCAN_SHARPENING] > 0
-                && HDRGraphScale.hslSelectionReach(params) > 0
+                && params[p.HSL_CHANNEL_COUNT] > 0 && options.hslFrameMap?.view
                 && options.activeLocals.some(({ hdr_grade: grade }) => HDRGraphScale.localClarityActive(grade)
                   && grade.detail.texture_amount !== 0 && grade.detail.sharpen_amount > 0))) {
               throw Error("The requested spatial, HSL and Local passes were not all enabled");
@@ -217,7 +217,7 @@ const ready = page => page.waitForFunction(() => {
               splitAssembly = graph.denoiseCoreAssembly;
             }
             phaseMetrics.push({ route: route.name, tiles: metrics.foregroundTiles, graph: metrics.tileWidth,
-              split: metrics.filmSpatialTiles, peak: metrics.exactPeak, hslHit: metrics.hslViewHit,
+              split: metrics.filmSpatialTiles, peak: metrics.exactPeak, hslFeatherBytes: metrics.hslFrameMapBytes,
               filmCheckpointHit: metrics.filmCheckpointHit, filmFinishHit: metrics.filmFinishHit,
               grainCacheHit: metrics.grainCacheHit });
             return outcome;

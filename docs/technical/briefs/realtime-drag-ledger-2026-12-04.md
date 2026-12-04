@@ -23,6 +23,7 @@ counts only if it is more than 15% **and** more than 30 ms per picture.
 | Peak Fit fix (`ac1ab079`, committed) | 12.3 | 4.6 | 7.5 | 8.7 |
 | + Film Grain hybrid lookup (`307861a5`) | 20.2 | 5.3 | 8.4 | 10.0 |
 | + Texture compact band, rebased on Film Grain | 20.0 | 5.5 | 8.3 | 10.2 |
+| + Pointwise Global HSL, matched stock → feature branch | 20.2 → 27.9 | 5.6 → 9.1 | 8.4 → 14.3 | 11.0 → 19.7 |
 | Target | 20–30 | 20–30 | 20–30 | 20–30 |
 
 The same-session-protocol baseline on `30783d22` for this Texture comparison
@@ -31,8 +32,8 @@ timing threshold. The Texture drag itself went from 20.0 / 5.7 / 9.0 / 15.7
 to 20.0 / 10.0 / 16.5 / 20.0 fps, clearing the threshold at 74% and 100%.
 Both Fit replays are the existing reduced route, not export-parity results.
 
-Exposure picture time at 74% is about **180 ms** with compact Texture.
-The target is 33–50 ms.
+Exposure picture time at 74% is about **110 ms** with pointwise HSL, down
+from 177 ms on the matched stock build. The target is 33–50 ms.
 
 ## Estimated cost per module (Steve's grade, current route)
 
@@ -47,6 +48,7 @@ the joined Chromium trace and confidence.
 | Module / step | Fit | 74% | 100% | 124.1% | How we know | Status |
 | --- | ---: | ---: | ---: | ---: | --- | --- |
 | **Native HSL selection, compact Texture baseline** | 6.03 | **42.14** | **24.77** | **18.58** | Main picture GPU timestamp advance, Exposure on `7365d964`, MacBook Neo | 10.23 / 6.11 / 4.64 MP of selection at native zoom. Shared native coverage now admits stock Exposure on the sampled frames. Its missing-core refusal still affects Feather drags. |
+| Native HSL selection, pointwise rebuild | Fused | Fused | Fused | Fused | Saved-grade replay against `60aa4876`, MacBook Neo | No separate native coverage pass. The 1024-pixel optional Feather map was not timed in isolation. Tile reach 148 → 72 px and scheduled native area 15.17 → 11.71 / 8.32 → 6.84 / 5.50 → 4.41 MP at 74 / 100 / 124.1%. |
 | 1024 HSL frame map trial, whole Exposure drag | 49.7 → 48.6 | 184.1 → 109.8 | 127.9 → 74.5 | 102.4 → 50.7 | Matched stock → trial picture intervals, two gestures per zoom, MacBook Neo `7365d964` | Removes the 77 px HSL tile border. Map rebuild cost not isolated. Rejected for edge look on the test photos. |
 | HSL pre-grade guide, chroma and qualification | 2.75 | 11.73 | 7.08 | 5.21 | Same Exposure profile | Exposure changes relative Oklab fields or the brightness guide, depending on the grade. |
 | HSL edge-guided fit and Shift | 1.97 | 17.04 | 10.35 | 7.86 | Same Exposure profile | Largest part of the native selection work at 74%. |
@@ -86,6 +88,7 @@ the joined Chromium trace and confidence.
 | Dec 4 | HSL: 1536, 2048 and 3072 px size screen | Isolated native SDR Feather 6 worst crop p99.9 on Canon: 3.232 / 2.392 / 1.069. On a large Sony: 3.644 / 3.114 / 2.355. This screens the HSL operator only, not finished pipeline HDR or delivery. | 1536 dropped; 2048 and 3072 need finished tests | `codebase/output/hsl-speed/map-edge-screen*.log` |
 | Dec 4 | HSL: 2048 px map, CPU and GPU set to the same size | Canon narrow native GPU SDR 0.161/2.430 and HDR 0.217/8.112 mean/p99.9. Sony SDR 1.198/19.646 and HDR 6.798/70.804. At 74%, Exposure took 540.6 and 132.2 ms in two exact settles. The first drag briefly lacked split Film. Peak 3.435 GB app / 1.561 GiB GPU. | Rejected for look and cadence | `codebase/output/hsl-speed/look-2048.log`, `map-2048-74.log` |
 | Dec 4 | HSL: 3072 px map, CPU and GPU set to the same size | Canon narrow native GPU SDR 0.068/1.168 and HDR 0.089/3.858 mean/p99.9. Sony SDR 0.607/10.374 and HDR 3.547/42.076. Worst measured HDR crop on that Sony reached 6.291/59.300. | Rejected for look before performance sweep | `codebase/output/hsl-speed/look-3072.log` |
+| Dec 4 | HSL: native per-pixel colour with optional whole-frame weight Feather | Saved-grade Exposure improves beyond both timing thresholds at all three native zooms. This changes the look on purpose rather than trying to approximate the old guided selection. | Built on `feat/hsl-lightroom`, awaiting Steve’s crop review | `codebase/output/hsl-lightroom/` |
 | Dec 4 | Removing Denoise during drag | No repeatable gain at 100% | Dropped | halo-measure notes |
 | Dec 4 | **Peak Fit on bounded tile route** | 74% 1.7→4.6, 100% 2.0→7.5, 124% 3.4→8.7 fps | Kept `ac1ab079` | `codebase/output/peakfit-bounded/` |
 | Dec 4 | Texture: compact half-grid band (11 px support vs 76) | Texture cost ≈ Texture off; finer band | Steve accepted the crops | `codebase/output/texture-redesign/` |
@@ -182,6 +185,31 @@ comparison, GPU and forced-CPU Proof/Export identity, HSL delivery gates
 and Clean Grain gates were not rerun on a rejected candidate. No branch
 commit, merge or push was made.
 
+### Pointwise Global HSL qualification, December 4
+
+On Steve’s saved grade, both builds reached exact native GPU Ready for
+32/32 main gestures and 16/16 Exposure and Feather follow-up gestures.
+Exposure and Feather improved beyond both the 15% and 30 ms thresholds at
+74%, 100% and 124.1%. The synthetic 90-cell matrix had no steady interval
+beyond both thresholds. Nineteen releases to Ready were slower, largely on
+Fit. The biggest was Clean Grain Small, 7.04 → 9.47 s in one gesture.
+The matrix peaked at 3.638 GB app and 1.395 GiB GPU. The highest allocator
+peak was 1.479 GiB in the separate saved-grade replay. See the
+[performance table](../performance-table.md) for all controls and zooms.
+
+The same strict narrow-Feather JPEG on `60aa4876` peaked at 983.793 nits.
+Pointwise HSL initially decoded to 1000.174 nits, though its finished
+pixels obeyed the cap and each renderer produced identical Proof/Export
+bytes. The explicit **Guarantee HDR peak** option now applies the existing
+local correction for any decoded overshoot. The corrected case peaked at
+996.585 nits on the same check. Normal, non-guaranteed delivery retains
+the existing 1% encoder-rounding allowance. Neutral, narrow Feather, wide
+Feather and Local hue all passed the unchanged strict check, finished
+renderer agreement and independent GPU and forced-CPU Proof/Export
+identity. Canon and Sony Clean Grain passed the unchanged marked-site and
+grain-shape gates. Review the SDR/HDR crop pairs at
+`codebase/output/hsl-lightroom/review/index.html` before merging.
+
 ## Next, in order (update as we go)
 
 Agreed with Steve, December 4 (after the per-module profile,
@@ -194,19 +222,17 @@ Agreed with Steve, December 4 (after the per-module profile,
    `codebase/output/texture-redesign/production/fit-baseline-old/run.log`),
    so it is a pre-existing reduced-Fit limitation, not caused by Texture.
    Tracked as its own item below.
-3. **HSL** (42 ms at 74%, and 77 px of the current 148 px tile border).
-   Removing the border pays most, but using the existing map for narrow
-   channels failed the finished HDR look check even at 3072 px. Keep native
-   selection for narrow Feather. Next try retaining the native chroma-cell
-   guide and refining edges from the native pixel, or share more exact
-   coverage without repeating that border. Require enough saving, the crops,
-   and both delivery routes before shipping.
+3. **HSL:** Steve chose independent native colour selection with a simple
+   optional Feather. The compact grid now supplements rather than replaces
+   the native colour weight. Review the narrow and wide colour boundaries and
+   noisy shadows before merging. Leave optional cleanup tools for a separate
+   decision if the photos show they are needed.
 4. **Clarity map** (~6 ms every zoom, rebuilt on most Exposure moves):
    skip rebuilds when the dragged slider cannot change it; then its apply
    share inside Detail.
 5. **Film finish** without grain/Halation (~18 ms at 74%).
-6. Rough projection at 74%: 174 → ~160 (Texture) → ~110–120 (HSL) →
-   ~90–100 ms (Clarity, Finish). 20–30 fps (33–50 ms) at 74% will need a
+6. Exposure at 74% reached 110 ms with HSL on Steve’s grade. Clarity and
+   Finish may reach ~90–100 ms. 20–30 fps (33–50 ms) at 74% will need a
    bigger change in how much of the photo a drag processes, with preview
    still equal to export (half-res and display-res drafts failed the HDR
    look check). Design that after step 3.

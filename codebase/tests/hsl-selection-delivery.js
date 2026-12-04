@@ -110,7 +110,7 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
    activateWorkflowTab('grade');
    for(const lane of ['hdr','sdr']){const b=state.adjustments[lane];b.highlight_section_enabled=true;b.highlight_compression_mode='peak_fit';
     if(lane==='hdr'){b.highlight_compression_target_nits=1000;b.highlight_compression_start_nits=400;}
-    if(!local){const r=b.hsl.channels.find(c=>c.id==='yellow').recipe;r.ranges[0].width=15;r.ranges[0].feather=21;r.luminance=active?.8:0;r.uniformity=0;r.opacity=1;r.edge=3;r.edge_feather=wideFeather?48:6;r.edge_detail=75;b.hsl_section_enabled=true;}}
+    if(!local){const r=b.hsl.channels.find(c=>c.id==='yellow').recipe;r.ranges[0].width=15;r.ranges[0].feather=21;r.luminance=active?.8:0;r.uniformity=0;r.opacity=1;r.edge_feather=wideFeather?48:6;b.hsl_section_enabled=true;}}
    state.globalEditDirty=true;await syncGlobalEditState();
    if(local&&active){setGradeMode('local');await assignToolToPending('hue_range');
     Object.assign(selectedMaskLeaf(),{hue_center:109,hue_width:24,hue_smoothness:41,saturation_floor:.04,edge:3,edge_feather:6,edge_detail:75});
@@ -247,12 +247,22 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
    });
    compare(await deliver('global-local-detail'),'Detail');
   }else if(!neutralOnly){
+   const failures=[];
    for(const [localMode,wide] of all?[[false,false],[false,true],[true,false]]:[[local,wideFeather]]){
-    // Remove the global edit before comparing the local hue mask alone.
-    if(all&&localMode)await configure(false,false);
-    await configure(true,localMode,wide);
-    compare(await deliver(localMode?'local':wide?'global-wide-feather':'global','jpeg_ultrahdr',wide?'neutral':undefined),'HSL');
+    const tag=localMode?'local':wide?'global-wide-feather':'global';
+    try{
+     // Remove the global edit before comparing the local hue mask alone.
+     if(all&&localMode)await configure(false,false);
+     await configure(true,localMode,wide);
+     compare(await deliver(tag,'jpeg_ultrahdr',wide?'neutral':undefined),'HSL');
+    }catch(error){
+     // A failed case must not hide the independent Local or wide-Feather result.
+     if(!all)throw error;
+     console.error(tag,error);
+     failures.push(error);
+    }
    }
+   if(failures.length)throw new AggregateError(failures,'HSL delivery cases failed');
   }
   assert.deepEqual(errors,[]);console.log('PASS');
  }finally{await api('/api/delivery/preferences',{force_cpu:false}).catch(()=>{});await browser.close();if(keep)console.log('kept',root);else fs.rmSync(root,{recursive:true,force:true});}

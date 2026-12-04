@@ -228,7 +228,7 @@ test("cold HSL delivery uploads only with a fresh permit and the current render 
     };
     const flight = preview.prepareHslFrameMap({
       proxy: { ...native, longEdge: native.width, sessionId: "photo", sourceEpoch: 4, workingSpace: "acescg" },
-      lane: "hdr", adjustments: { hdr: {}, sdr: {} }, params: [], editRevision: 4, referenceWhiteNits: 203,
+      lane: "hdr", adjustments: { hdr: {}, sdr: {} }, params: Object.assign([], { 198: 1 }), editRevision: 4, referenceWhiteNits: 203,
       sourceSize: native, current: () => true,
       options: { async beforeDeliverySubmit() {
         events.push("permit");
@@ -321,7 +321,7 @@ test("a cold neutral-geometry HSL map uses the bounded source even when a normal
   };
   const map = await renderer.prepareHslFrameMap({
     proxy: { sessionId: "photo", nativeFrameSize: native, sourceEpoch: 7, workingSpace: "acescg" },
-    lane: "hdr", adjustments: { hdr: {}, sdr: {}, shared: { geometry: {} } }, params: [],
+    lane: "hdr", adjustments: { hdr: {}, sdr: {}, shared: { geometry: {} } }, params: Object.assign([], { 198: 1 }),
     editRevision: 4, referenceWhiteNits: 203, sourceSize: native,
     options: { delivery: true, beforeDeliverySubmit: async () => {} }, current: () => true,
   });

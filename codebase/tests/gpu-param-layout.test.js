@@ -21,7 +21,7 @@ test('the global parameter list pins Tone endpoint allocations without moving ex
  // Position 60 became HIGHLIGHT_ATTENUATION (AgX-style Attenuate prototype, Oct 2026).
  // Positions 92, 93 and 95 now belong to Bloom.
  // Position 199 became HSL_SHARED_SELECTION (shared colour selection, Oct 27 2026).
- assert.deepEqual(layout.fields.filter(f=>f.reserved).map(f=>f.index),[14]);
+ assert.deepEqual(layout.fields.filter(f=>f.reserved).map(f=>f.index),[14,2025,2026]);
  assert.deepEqual(layout.fields.filter(f=>f.hostOnly).map(f=>f.name),['DETAIL_ENABLED','CLARITY_RADIUS']);
  assert.ok(Object.isFrozen(layout)&&Object.isFrozen(layout.indices)&&Object.isFrozen(layout.fields));
  assert.ok(layout.fields.every(Object.isFrozen));

@@ -2,7 +2,6 @@
   // Local hue masks: selection pixels per band; larger frames are banded.
   const HUE_MASK_BAND_PIXELS = 4 * 1024 * 1024;
   // Exact view coverage and its one temporary band share a single working set.
-  const HSL_VIEW_MAX_BYTES = 200_000_000;
   const FILM_SPATIAL_INPUT_MAX_BYTES = 96 * 1024 * 1024;
   const FINE_GRAIN_FIT_CACHE_SIZE = 4;
   const SPLIT_GRAIN_ALIGNMENT = 4;
@@ -159,10 +158,8 @@
 
   const BLOOM_EDGE = 1024;
   const HSL_MAP_EDGE = 1024;
-  const HSL_MAP_MIN_FEATHER = 32;
   const HSL_FRAME_MAP_MODE = 3;
-  // The twelve float slots written by HslSelectionGpu.captureOverlay.
-  const HSL_OVERLAY_CAPTURE_BYTES = 12 * Float32Array.BYTES_PER_ELEMENT;
+  const HSL_OVERLAY_CAPTURE_BYTES = 11 * Uint32Array.BYTES_PER_ELEMENT;
   const BLOOM_LEVELS = 6;
   const bloomActive = (params) => params[GPU_PARAMS.BLOOM_AMOUNT] > 0
     && !(params[GPU_PARAMS.FILM_LOOK_ENABLED] > 0.5 && params[GPU_PARAMS.FILM_LOOK_STRENGTH] > 0
@@ -360,9 +357,6 @@
       this.fineGrainTransientBytes = 0;
       this.denoiseMeasurementBytes = 0;
       this.hslSelectionResources = new Map();
-      this.hslSelectionEngines = new Map();
-      this.hslRetiringBytes = 0;
-      this.tiledHslRoutes = new WeakMap();
       this.filmSpatialInputs = new Set();
       this.filmCheckpoints = new Map();
       this.claritySurroundEntries = new Set();
@@ -379,7 +373,7 @@
       // no larger than this.
       this.maxSourceChunkBytes = 16 * 1024 * 1024;
       this.sourceTransportMetrics = null;
-      this.gestureCounters = { sourceHits: 0, reducedHits: 0, reducedMisses: 0, trims: 0, pressureEvictions: 0, hslRouteSwitches: 0 };
+      this.gestureCounters = { sourceHits: 0, reducedHits: 0, reducedMisses: 0, trims: 0, pressureEvictions: 0 };
       // Which route carries an above-budget source frame.
       // "stream" reads one chunked row-strip response through the staging ring,
       // "single" reads one prebuilt whole-frame response the same way, and
@@ -923,6 +917,24 @@
           { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
         ] });
         this.hslFieldsLayout = this.device.createPipelineLayout({ bindGroupLayouts: [this.hslSourceLayout, this.hslSeedLayout] });
+        const featherOutput = { binding: 3, visibility: GPUShaderStage.COMPUTE,
+          storageTexture: { format: "r32float", viewDimension: "2d-array" } };
+        const featherInput = { binding: 4, visibility: GPUShaderStage.COMPUTE,
+          texture: { sampleType: "unfilterable-float", viewDimension: "2d-array" } };
+        this.hslFeatherSeedLayout = this.device.createBindGroupLayout({ entries: [featherOutput] });
+        this.hslFeatherBlurLayout = this.device.createBindGroupLayout({ entries: [featherOutput, featherInput] });
+        this.hslFeatherParamLayout = this.device.createBindGroupLayout({ entries: [
+          { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
+        ] });
+        this.hslReadoutSourceLayout = this.device.createBindGroupLayout({ entries: [
+          { binding: 0, visibility: GPUShaderStage.COMPUTE, texture: { sampleType: "unfilterable-float" } },
+          { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
+          { ...featherInput, binding: 7 },
+        ] });
+        this.hslReadoutLayout = this.device.createBindGroupLayout({ entries: [
+          { binding: 5, visibility: GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
+          { binding: 6, visibility: GPUShaderStage.COMPUTE, buffer: { type: "storage" } },
+        ] });
         await beforePipeline();
         this.scopePipeline = await this.device.createRenderPipelineAsync({
           layout: this.pipelineLayout,
@@ -1071,8 +1083,6 @@
       this.maskProbePipeline = null;
       this.frameMaskRecord = null;
       this.hslSelectionTemplate = null;
-      this.hslSelectionEngines = new Map();
-      this.hslSelectionReleaseFence = null;
       this.hslSelectionPlaceholder = null;
       this.hslSelectionPlaceholderView = null;
       this.deviceLost = false;
@@ -1700,7 +1710,7 @@
         detail: !detailActive && !localDetailActive,
         clarity: !scale.clarityActive(params) && !activeLocals.some(local => scale.localClarityActive(local[`${lane}_grade`])),
         spatial: !spatialActive,
-        hsl: !this.hslSelectionChannels(params).length,
+        hsl: !this.hslSelectionChannels(params).some(c => c.edge_feather > 0),
       };
     }
 
@@ -1731,7 +1741,7 @@
           this.releaseClarityMaps();
           this.releaseGradeClarityTier();
         }
-        if (inactive.hsl) this.releaseGlobalHslSelection();
+        if (inactive.hsl) this.releaseHslFrameMap();
       });
     }
 
@@ -2268,7 +2278,7 @@
       ]);
     }
 
-    tiledBaseGradeIdentity(proxy, params, options, reconstruction, sharedHsl) {
+    tiledBaseGradeIdentity(proxy, params, options, reconstruction) {
       // The same native source can arrive through a region upload or through
       // resident Denoise cores. Region placement isn't source identity.
       const resolved = proxy === this.denoiseSourceSelector?.resolved;
@@ -2278,8 +2288,7 @@
         proxy.sourceEpoch, proxy.width, proxy.height, proxy.pixelFormat, proxy.workingSpace,
         stableSource ? null : this.textureToken(options.fineGrainReduced?.texture ?? proxy.texture), reconstruction];
       return baseGradeIdentity(params, source, options.detailCurveSignatures?.globalSamples,
-        sharedHsl || params[GPU_PARAMS.HSL_SHARED_SELECTION] === HSL_FRAME_MAP_MODE)
-        + (params[GPU_PARAMS.HSL_SHARED_SELECTION] === HSL_FRAME_MAP_MODE ? "|hsl-frame-map" : "");
+        params[GPU_PARAMS.HSL_SHARED_SELECTION] === HSL_FRAME_MAP_MODE);
     }
 
     /** The one bind-group shape every pass on either route uses. */
@@ -2300,31 +2309,10 @@
       });
     }
 
-    // Only the foreground view keeps its selection warm. A canvas swap chain
-    // can stay parked for comparison without retaining the scratch that made it.
-    useHslSelectionCanvas(canvas, route) {
-      for (const [other, owned] of this.hslSelectionEngines) {
-        if (other !== this.clarityTierCanvas && (other !== canvas || owned.route !== route)) {
-          this.releaseHslSelectionCanvas(other);
-        }
-      }
-    }
-
-    releaseHslSelectionCanvas(canvas) {
-      const owner = this.hslSelectionEngines?.get(canvas);
-      if (owner) this.detachHslSelection(owner);
-    }
-
     hslSelectionCapacity(width, height, params, channels) {
       const HSL = globalThis.HDRHslSelectionGpu;
       return channels ? HSL.capacity(width, height, channels,
         HSL.geometry(params[GPU_PARAMS.SOURCE_PIXEL_SCALE] || 1).cell) : null;
-    }
-
-    hslSelectionGrowth(owner, capacity) {
-      if (owner && !this.hslSelectionFits(owner, capacity)) this.detachHslSelection(owner);
-      return capacity && (!owner || !owner.attached || owner.inUse || !owner.engine.capacity)
-        ? globalThis.HDRHslSelectionGpu.capacityBytes(capacity) : 0;
     }
 
     hslSelectionFits(owner, capacity) {
@@ -2333,24 +2321,19 @@
 
     // Each lease has exclusive use through encoding, submission or abandonment.
     // Detaching an in-use owner keeps it charged and pinned until it is released.
-    acquireHslSelection(canvas, route, capacity, keep = false) {
+    acquireHslSelection(capacity, keep = false) {
       if (!capacity || !this.hslSelectionTemplate) return null;
-      const mask = route === "mask";
-      let owner = keep ? (mask ? this.hslMaskEngine : this.hslSelectionEngines.get(canvas)) : null;
-      if (owner && (owner.route !== route || !this.hslSelectionFits(owner, capacity))) {
+      let owner = keep ? this.hslMaskEngine : null;
+      if (owner && !this.hslSelectionFits(owner, capacity)) {
         this.detachHslSelection(owner);
         owner = null;
       }
       if (!owner || owner.inUse) {
         const engine = this.hslSelectionTemplate.fork();
-        owner = { engine, canvas, route, capacity, byteSize: 0, allocatorEntry: null,
-          attached: keep && !owner, foreground: keep && !mask && canvas !== this.clarityTierCanvas };
-        if (owner.attached) {
-          if (mask) this.hslMaskEngine = owner;
-          else this.hslSelectionEngines.set(canvas, owner);
-        }
+        owner = { engine, capacity, byteSize: 0, allocatorEntry: null, attached: keep && !owner };
+        if (owner.attached) this.hslMaskEngine = owner;
         owner.updateMemory = () => {
-          const bytes = engine.bytes() + engine.retiredBytes + (owner.coverage?.bytes || 0);
+          const bytes = engine.bytes() + engine.retiredBytes;
           if (owner.byteSize === bytes) return;
           owner.byteSize = bytes;
           if (!bytes) {
@@ -2377,7 +2360,6 @@
       if (owner.attached) {
         owner.attached = false;
         if (this.hslMaskEngine === owner) this.hslMaskEngine = null;
-        if (this.hslSelectionEngines.get(owner.canvas) === owner) this.hslSelectionEngines.delete(owner.canvas);
       }
       if (!owner.inUse) this.retireHslSelection(owner);
     }
@@ -2385,10 +2367,10 @@
     finishHslSelection(owner) {
       if (!owner) return;
       owner.inUse = false;
-      if (owner.attached && (owner.engine.capacity || owner.coverage?.key)) {
+      if (owner.attached && owner.engine.capacity) {
         // This lease's encoder has either submitted or been abandoned.
         const retired = owner.engine.takeRetired();
-        if (retired.bytes) this.retireHslResource(retired.bytes, retired.destroy);
+        if (retired.bytes) this.retireGpuResource(retired.bytes, retired.destroy, true);
         this.gpuAllocator?.unpin(owner.allocatorEntry);
       } else {
         this.detachHslSelection(owner);
@@ -2404,54 +2386,14 @@
       this.gpuCacheRelease(owner);
       // This lease has no unsubmitted encoder. The allocator keeps the
       // detached bytes charged until the GPU queue has finished with them.
-      this.retireHslResource(byteSize, () => {
-        engine.destroy();
-        owner.coverage?.texture.destroy();
-      }, owner.foreground);
-    }
-
-    retireHslResource(bytes, destroy, foreground = false) {
-      let releaseFence = null;
-      if (bytes && foreground) {
-        // A new foreground region cannot allocate on top of the one the GPU
-        // is still reading, including the prior Fit or per-tile scratch.
-        const fence = new Promise(resolve => { releaseFence = resolve; });
-        this.hslSelectionReleaseFence = fence;
-        void fence.then(() => {
-          if (this.hslSelectionReleaseFence === fence) this.hslSelectionReleaseFence = null;
-        });
-      }
-      this.hslRetiringBytes += bytes;
-      this.retireGpuResource(bytes, destroy, true, () => {
-        this.hslRetiringBytes -= bytes;
-        releaseFence?.();
-      });
-    }
-
-    hslAllocatedBytes() {
-      return [...this.hslSelectionResources.values()].reduce((bytes, owner) => bytes + owner.byteSize,
-        this.hslRetiringBytes + (this.hslFrameMap?.byteSize || 0) + (this.hslFrameMap?.base?.byteSize || 0));
-    }
-
-    tiledHslSwapRefusal(viewBytes, scratchBytes = 0) {
-      if (this.hslAllocatedBytes() - scratchBytes + viewBytes > HSL_VIEW_MAX_BYTES) return "fits-cap";
-      const allocator = this.gpuAllocator;
-      if (allocator && allocator.usedBytes() + Math.max(0, viewBytes - scratchBytes) > allocator.budgetBytes) {
-        return "admit-allocator";
-      }
-      return null;
-    }
-
-    releaseGlobalHslSelection() {
-      for (const owner of this.hslSelectionEngines?.values() || []) this.detachHslSelection(owner);
+      this.retireGpuResource(byteSize, () => engine.destroy(), true);
     }
 
     releaseHslSelection() {
-      this.releaseGlobalHslSelection();
       if (this.hslMaskEngine) this.detachHslSelection(this.hslMaskEngine);
     }
 
-    startHslOverlay(request, width, height, mapCaptures = 0) {
+    startHslOverlay(request, width, height, maxCaptures = 1) {
       if (!request || this.hslOverlayReadback) return null;
       const r = request.region || { x: 0, y: 0, width: 1, height: 1 };
       const x = Math.max(0, Math.floor(r.x * width) - 1);
@@ -2466,11 +2408,8 @@
       while (Math.ceil(w / step) * Math.ceil(h / step) > maxPixels) step += 1;
       const columns = Math.ceil(w / step), rows = Math.ceil(h / step), size = 4 * columns * rows;
       const allocator = this.gpuAllocator;
-      // The compact map's capture-only engine has no scratch lease. Reserve
-      // its parameters with the atlas before any tile can encode a capture.
-      const byteSize = size * 2 + mapCaptures * HSL_OVERLAY_CAPTURE_BYTES;
+      const byteSize = size * 2 + maxCaptures * HSL_OVERLAY_CAPTURE_BYTES;
       if (!size || (allocator && allocator.usedBytes() + byteSize > allocator.budgetBytes)) return null;
-      const mapEngine = mapCaptures ? this.hslSelectionTemplate.fork() : null;
       let buffer, read;
       try {
         buffer = this.device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
@@ -2481,17 +2420,48 @@
       }
       const entry = allocator?.register({ kind: "hsl-overlay-readback", bytes: byteSize, pinned: true });
       const atlas = { rect: { x, y, width: w, height: h }, step, width: columns, height: rows,
-        size, byteSize, buffer, read, mapEngine, request, written: 0,
+        size, byteSize, buffer, read, request, params: [], maxCaptures, written: 0,
         region: { x: x / width, y: y / height, width: w / width, height: h / height } };
       atlas.release = (possiblySubmitted = false) => {
         allocator?.unregister(entry);
         if (this.hslOverlayReadback === atlas) this.hslOverlayReadback = null;
-        const destroy = () => { buffer.destroy(); read.destroy(); atlas.mapEngine?.destroy(); };
+        const destroy = () => { buffer.destroy(); read.destroy(); atlas.params?.forEach(p => p.destroy()); };
         if (possiblySubmitted) this.retireGpuResource(byteSize, destroy, true);
         else destroy();
       };
       this.hslOverlayReadback = atlas;
       return atlas;
+    }
+
+    encodeHslOverlay(encoder, pipeline, atlas, source, parameter, rect, origin, map) {
+      const { rect: region, step, width, height } = atlas;
+      const x0 = Math.max(0, Math.ceil((rect.x - region.x) / step));
+      const y0 = Math.max(0, Math.ceil((rect.y - region.y) / step));
+      const x1 = Math.min(width, Math.ceil((rect.x + rect.width - region.x) / step));
+      const y1 = Math.min(height, Math.ceil((rect.y + rect.height - region.y) / step));
+      const w = x1 - x0, h = y1 - y0;
+      if (w <= 0 || h <= 0) return;
+      if (atlas.params.length >= atlas.maxCaptures) return;
+      const slots = new Uint32Array([w, h, x0, y0, region.x, region.y, step, origin.x, origin.y, width, atlas.request.index]);
+      const metadata = this.device.createBuffer({
+        size: slots.byteLength, usage: GPUBufferUsage.STORAGE, mappedAtCreation: true,
+      });
+      new Uint32Array(metadata.getMappedRange()).set(slots);
+      metadata.unmap();
+      // Keep the metadata until submission of this optional readout.
+      atlas.params.push(metadata);
+      const pass = encoder.beginComputePass({ label: "HSL visible weight readout" });
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, this.device.createBindGroup({ layout: this.hslReadoutSourceLayout, entries: [
+        { binding: 0, resource: source }, { binding: 1, resource: parameter },
+        { binding: 7, resource: map?.view || this.hslSelectionPlaceholderView },
+      ] }));
+      pass.setBindGroup(1, this.device.createBindGroup({ layout: this.hslReadoutLayout, entries: [
+        { binding: 5, resource: { buffer: metadata } }, { binding: 6, resource: { buffer: atlas.buffer } },
+      ] }));
+      pass.dispatchWorkgroups(Math.ceil(w / 8), Math.ceil(h / 8));
+      pass.end();
+      atlas.written += w * h;
     }
 
     encodeHslOverlayCopy(encoder, atlas) {
@@ -2510,7 +2480,6 @@
 
     /** Global HSL channels as the selection reads them, from the packed slots. */
     hslSelectionChannels(params) {
-      if (!(params[GPU_PARAMS.HSL_SHARED_SELECTION] > 0.5)) return [];
       const HSL = globalThis.HDRHSL, channels = [];
       const count = Math.round(params[GPU_PARAMS.HSL_CHANNEL_COUNT] || 0);
       for (let k = 0; k < count; k += 1) {
@@ -2519,7 +2488,7 @@
           const r = at + 8 + 4 * j;
           ranges.push({ center: params[r], width: params[r + 1], feather: params[r + 2], subtract: params[r + 3] > 0.5 });
         }
-        channels.push({ ranges, floor: 0.02, edge: params[at+6], edge_feather: params[at+7], edge_detail: params[at+136] });
+        channels.push({ ranges, edge_feather: params[at+7] });
       }
       return channels;
     }
@@ -2543,87 +2512,15 @@
       return HSL_PREPARE_FIELDS.map(index => params.at(index)).join(",");
     }
 
-    tiledHslKey(proxy, params, options, denoise, controls, corePrefix) {
-      // Cache-only native reads and a new upload of the same source epoch are
-      // identical. Other routes must retain the actual source texture identity.
-      const source = options.fineGrainReduced
-        ? [this.nativeDenoiseCoreFrame(proxy), this.hslPrefixKey(params)]
-        : (proxy.coreOnly || proxy.regionTransport) && Number.isSafeInteger(proxy.sourceEpoch)
-          ? [...this.nativeDenoiseCoreFrame(proxy), this.hslPrefixKey(params)]
-        : this.hslPrepareKey(proxy.texture, params, proxy.width, proxy.height, proxy.sourceEpoch);
-      if (source == null) return null;
-      const reconstruction = options.fineGrainReduced
-        ? this.sourceTextureKey(options.fineGrainReduced)
-        : denoise ? [corePrefix, this.denoiseInputKey(denoise, controls, options)] : null;
-      return JSON.stringify([source, reconstruction]);
-    }
-
-    // Cover the foreground halos and the complete Clarity footprint, even
-    // when a warm Clarity map doesn't need its chunks on this particular edit.
-    tiledHslBounds(proxy, params, tiles, work, alignment, consumerHalo, clarity, clarityTiles = tiles) {
-      const contract = graphScaleContract();
-      const union = (regions) => {
-        const x = Math.min(...regions.map(r => r.x)), y = Math.min(...regions.map(r => r.y));
-        return { x, y, width: Math.max(...regions.map(r => r.x + r.width)) - x,
-          height: Math.max(...regions.map(r => r.y + r.height)) - y };
-      };
-      const halos = tiles.map(tile => tile.haloRect);
-      const whole = { x: 0, y: 0, width: proxy.width, height: proxy.height };
-      const available = proxy.region || whole;
-      const reach = contract.blackAndWhiteGuideReach(params) + contract.hslSelectionReach(params);
-      const stack = [...halos];
-      if (clarity) {
-        const bounds = union(clarityTiles.map(tile => tile.rect));
-        const { plan, map } = this.clarityFrameReach(proxy, params, consumerHalo, alignment);
-        const left = Math.floor(Math.max(0, bounds.x - map) / plan.scale) * plan.scale;
-        const top = Math.floor(Math.max(0, bounds.y - map) / plan.scale) * plan.scale;
-        const right = Math.min(proxy.width, Math.ceil((bounds.x + bounds.width + map) / plan.scale) * plan.scale);
-        const bottom = Math.min(proxy.height, Math.ceil((bounds.y + bounds.height + map) / plan.scale) * plan.scale);
-        stack.push({ x: left, y: top, width: right - left, height: bottom - top });
-      }
-      const rect = union(stack);
-      const x = Math.floor((rect.x - reach) / alignment) * alignment;
-      const y = Math.floor((rect.y - reach) / alignment) * alignment;
-      const source = contract.intersectPassRect(available, {
-        x, y, width: Math.ceil((rect.x + rect.width + reach) / alignment) * alignment - x,
-        height: Math.ceil((rect.y + rect.height + reach) / alignment) * alignment - y,
-      });
-      if (!globalThis.HDRViewportRequest.covers(source, rect)) return null;
-      return { rect, source, reach, alignment, width: work.width, height: work.height };
-    }
-
-    retainedTiledHslLanes(owner, key, channelKeys, required) {
-      const kept = owner?.coverage;
-      if (!kept || kept.key !== key || owner.inUse || !kept.channels
-          || !globalThis.HDRViewportRequest.covers(kept.rect, required)) return null;
-      const lanes = channelKeys.map(channel => kept.channels.indexOf(channel));
-      return lanes.every(lane => lane >= 0) ? lanes : null;
-    }
-
-    allocateTiledHslCoverage(owner, plan) {
-      const texture = this.device.createTexture({
-        label: "HSL retained view coverage",
-        size: [plan.rect.width, plan.rect.height, plan.capacity.layers],
-        format: plan.format,
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-      });
-      owner.coverage = { texture, view: texture.createView({ dimension: "2d-array" }),
-        bytes: plan.bytes, rect: plan.rect, key: null };
-      owner.updateMemory();
-      this.recordAllocation("hsl-view-coverage", plan.bytes, { ...plan.rect, format: plan.format });
-      return owner.coverage;
-    }
-
     /**
-     * Encode the selection for one region (the whole frame, a tile or a Clarity
-     * chunk) before its base pass. The fields pass reads only the source and
+     * Encode the original guided Local Hue mask selection for one region. The fields pass reads only the source and
      * parameters, not the graph's Curves or filterable spatial views. Returns the view to
      * bind in slot 7 and the token to commit after submission, or null.
      */
     encodeHslSelection(engine, encoder, pipelines, sourceView, parameterBinding, {
       width, height, originX = 0, originY = 0, params, prepareKey = null, channels = null,
     }) {
-      channels = engine ? channels || this.hslSelectionChannels(params) : [];
+      channels = engine ? channels : [];
       if (!channels.length) return null;
       const scale = params[GPU_PARAMS.SOURCE_PIXEL_SCALE] || 1;
       const cell = globalThis.HDRHslSelectionGpu.geometry(scale).cell;
@@ -2665,8 +2562,7 @@
     }
 
     /**
-     * A Local hue-mask leaf from the shared selection (Global HSL's engine and
-     * maths), over the source `hue.proxy` or `sourceOverride` (a region). The
+     * A guided Local hue-mask leaf over the source `hue.proxy` or `sourceOverride` (a region). The
      * frame is processed in bands with the selection's reach as overlap, so a
      * large frame never holds the selection scratch for all of it; the bands
      * together equal the whole-frame result. Unsampled leaves stay empty, even
@@ -2712,7 +2608,7 @@
             format: source.texture.format, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
           });
           const bandHeight = single ? height : Math.min(height, bandRows + 2 * reach);
-          const owner = this.acquireHslSelection(null, "mask", this.hslSelectionCapacity(width, bandHeight, hue.params, 1), single);
+          const owner = this.acquireHslSelection(this.hslSelectionCapacity(width, bandHeight, hue.params, 1), single);
           const engine = owner.engine;
           const encoder = this.device.createCommandEncoder(), tokens = [], buffers = [];
           const buffer = (values) => {
@@ -3300,10 +3196,6 @@
       const tileOptions = params[GPU_PARAMS.HIGHLIGHT_MODE] === 1
         ? { ...sourceOptions, frameHighlightAnchor: params[GPU_PARAMS.HIGHLIGHT_ANCHOR] }
         : sourceOptions;
-      if (usesBoundedGradeTilePath(params, tileOptions, micro)
-          && contract.hslSelectionReach(haloParams) > 0) {
-        halo = contract.bucketTileHalo(halo, alignment);
-      }
       // Adaptive Denoise reconstructs a tile from the source around it, so the
       // region has to reach that far past every tile's halo.
       const denoiseMargin = adaptive && !omitDenoiseMargin
@@ -3342,8 +3234,7 @@
         // Match settled tile work: peak and selection consumers can still
         // require the padded ROI even during an otherwise stationary edit.
         const overlayIndex = maskOverlay?.localId ? activeLocals.findIndex(local => local.id === maskOverlay.localId) : -1;
-        const hslOverlay = this.hslOverlayRequest && this.hslSelectionTemplate
-          && (sourceOptions.hslPreparedMap || this.hslSelectionChannels(params).length)
+        const hslOverlay = this.hslOverlayRequest && params[GPU_PARAMS.HSL_CHANNEL_COUNT] > 0
           && this.hslOverlayRequest(lane, adjustments, frame.longEdge);
         visibleSource = usesBoundedGradeTilePath(params, { ...tileOptions, overlayIndex, hslOverlay }, micro);
       }
@@ -4042,7 +3933,6 @@
 
     releaseGradeGrainSurface(canvas) {
       if (!isObjectKey(canvas)) return;
-      this.releaseHslSelectionCanvas(canvas);
       const swap = this.gradeCanvasSwaps.get(canvas);
       this.gradeCanvasSwaps.delete(canvas);
       this.scopeSources.delete(canvas);
@@ -5210,7 +5100,6 @@
         || (typeof window !== "undefined" ? window.HDRTileScheduler : null);
       if (!Scheduler) return { rendered: false, refusals: ["tile scheduler is unavailable"] };
       let analysisTileParams = null;
-      let hslTileOwner = null;
       let hslOverlayAtlas = null;
       let filmSpatialInput = null;
       let filmFinishInput = null;
@@ -5329,10 +5218,9 @@
         const detail = local[`${lane}_grade`]?.detail;
         return Math.abs(detail?.texture_amount || 0) > 0.000001 || detail?.sharpen_amount > 0.000001;
       }));
-      const bucketHalo = boundedGrade && scaleContract.hslSelectionReach(haloParams) > 0;
       // Bucket the request and capacity, not the scheduler's exact tile reach.
       // This keeps a live edit and its final draw on the same source lattice.
-      const allocationHalo = bucketHalo ? scaleContract.bucketTileHalo(halo, denoiseAlignment) : halo;
+      const allocationHalo = halo;
       const viewportRequest = this.tileViewportRequest(
         options.sessionId, lane, proxy, options.sourceSize,
         { ...options, editRevision, visibleOnly: options.visibleOnly && (options.tier === "interactive" || boundedGrade) },
@@ -5393,7 +5281,6 @@
       // them has to be correct over the tile plus whatever the stages after it
       // will read. Detail runs first, so its own reach is the largest.
       if (graphScaleContract().blackAndWhiteGuideReach(params) > 0) nodes.push({ id: "black-and-white", halo });
-      if (graphScaleContract().hslSelectionReach(params) > 0) nodes.push({ id: "hsl-selection", halo });
       if (detailActive || localDetailActive) nodes.push({ id: "detail", halo });
       if (activeLocals.length) nodes.push({ id: "mask-feather", halo });
       if (params[GPU_PARAMS.HALATION_ENABLED] > 0.5) nodes.push({ id: "halation", halo });
@@ -5420,12 +5307,7 @@
         plan.visibleCount = plan.tiles.length;
         plan.visibleKeys = plan.tiles.map(tile => tile.key);
       }
-      const keepHsl = (canvas === this.canvas || options.boundedPresentation) && !measureOnly
-        && !options.delivery && !options.underlayerOnly && !options.backgroundUnderlayer;
-      if (keepHsl) this.useHslSelectionCanvas(canvas, "tiled");
       const hslFrameMap = options.hslFrameMap;
-      const hslChannels = this.hslSelectionTemplate && !noiseView && !hslFrameMap ? this.hslSelectionChannels(params) : [];
-      const hslTileChannels = hslChannels.length;
       // Foreground selection. With a viewport and an accepted frame of
       // this exact size and identity already on the canvas, only the tiles that
       // intersect the viewport are processed and the rest of the accepted
@@ -5495,7 +5377,7 @@
         : null;
       // Previously rendered tiles do not retain HSL coverage. Revisit them
       // when Show selection needs a fresh readout, without adding a mask cache.
-      const hslOverlay = (hslFrameMap || hslTileChannels) && keepHsl && !options.roiCatchUp ? options.hslOverlay : null;
+      const hslOverlay = !options.roiCatchUp ? options.hslOverlay : null;
       const foregroundTiles = panCache && !hslOverlay ? panCache.pending : candidateTiles || plan.tiles;
       const reusedTiles = panCache && !hslOverlay ? panCache.cached : [];
       // A region source only carries the viewport's corner of
@@ -5524,9 +5406,9 @@
         && !this.disableFilmCheckpoint;
       if (cropPasses && !options.singlePhaseFilm && (spatialHalo > 0 || pointwiseCheckpoint)) {
         const upstreamHalo = scaleContract.upstreamTileHalo(detailHalo,
-          scaleContract.blackAndWhiteGuideReach(haloParams) + scaleContract.hslSelectionReach(haloParams), denoiseAlignment);
+          scaleContract.blackAndWhiteGuideReach(haloParams), denoiseAlignment);
         const candidate = scaleContract.filmSpatialTilePlan(proxy, foregroundTiles, tileSize, spatialHalo,
-          upstreamHalo, denoiseAlignment, bucketHalo ? allocationHalo : 0, pointwiseCheckpoint, pictureRegion, filmSupport);
+          upstreamHalo, denoiseAlignment, 0, pointwiseCheckpoint, pictureRegion, filmSupport);
         if (candidate) {
           const { width, height } = candidate.region;
           const bytes = width * height * 8;
@@ -5613,7 +5495,6 @@
       // upstream-sized tiles within that same scratch allowance.
       const coreAllowance = corePrefix && (cacheGrainEndpoints || preparedCores)
         ? baseUpstreamWork.width * baseUpstreamWork.height * 16 * 3 : 0;
-      const hslCapacity = this.hslSelectionCapacity(upstreamWidth, upstreamHeight, params, hslTileChannels);
       // A split input covers the whole valid downstream halo, not just the
       // visible crop. Pin it before admission so reclaim cannot retire the
       // input while this generation plans or starts to encode it.
@@ -5625,8 +5506,7 @@
           [surround?.key, corePrefix, !corePrefix && !options.fineGrainReduced && proxy.region,
             denoiseActive && [denoiseSelector.generation,
             this.denoiseInputKey(denoiseSelector, denoiseControls, options)],
-            options.fineGrainReduced && this.sourceTextureKey(options.fineGrainReduced)],
-          Boolean(hslCapacity))
+            options.fineGrainReduced && this.sourceTextureKey(options.fineGrainReduced)])
         : null;
       filmSpatialInput = this.acquireFilmCheckpoint("tiled", checkpointKey, filmSpatialPlan?.region);
       const checkpointHit = Boolean(filmSpatialInput);
@@ -5642,71 +5522,10 @@
       // downstream reads sample at fractional offsets relative to the tile.
       const tiledFinishKey = finishKey && JSON.stringify([finishKey, pictureRegion,
         filmTiles.map(({ rect, haloRect }) => [rect, haloRect])]);
-      if (keepHsl && !hslCapacity && (noiseView || options.tier !== "interactive")) this.releaseHslSelectionCanvas(canvas);
-      let hslViewPlan = null, hslViewKey = null, hslViewHit = null, admitHslView = false;
-      let hslViewLanes = null, hslViewChannelKeys = null, hslViewRefusal = null;
-      if (!checkpointHit && keepHsl && hslCapacity && foregroundTiles.length && !micro) {
-        if (options.roiCatchUp) hslViewRefusal = "roi-catch-up";
-        else if (!pictureRegion) hslViewRefusal = "no-picture-region";
-        else if (denoiseActive && !corePrefix && !options.fineGrainReduced) hslViewRefusal = "native-cores";
-      }
-      if (!checkpointHit && keepHsl && hslCapacity && foregroundTiles.length && !micro && !hslViewRefusal) {
-        // The larger admitted native batches can also prepare the atlas in
-        // fewer bands using that same source texture. The atlas still uses
-        // its normal byte cap, and every band keeps the same HSL support.
-        const hslWork = nativeGlobalTextureBatch && batchedTiles ? upstreamWork : baseUpstreamWork;
-        const bounds = this.tiledHslBounds(proxy, params, upstreamTiles, hslWork,
-          denoiseAlignment, detailHalo + spatialHalo, !surround?.global && scaleContract.clarityActive(params), foregroundTiles);
-        if (bounds) {
-          hslViewKey = this.tiledHslKey(proxy, params, options, denoiseActive ? denoiseSelector : null, denoiseControls, corePrefix);
-          hslViewChannelKeys = hslChannels.map(channel => JSON.stringify(channel));
-          const owner = this.hslSelectionEngines.get(canvas);
-          const lanes = hslViewKey != null && this.retainedTiledHslLanes(owner, hslViewKey, hslViewChannelKeys, bounds.rect);
-          if (lanes) {
-            hslViewHit = owner;
-            hslViewLanes = lanes;
-          } else {
-            if (owner?.coverage) this.detachHslSelection(owner);
-            const HSL = globalThis.HDRHslSelectionGpu;
-            hslViewPlan = hslViewKey == null ? null : HSL.planCoverage(bounds.rect, bounds.source, {
-              ...bounds, channels: hslTileChannels, cell: HSL.geometry(params[GPU_PARAMS.SOURCE_PIXEL_SCALE] || 1).cell,
-              limit: HSL_VIEW_MAX_BYTES, maxDimension: this.device.limits.maxTextureDimension2D,
-            });
-          }
-        }
-        if (!hslViewHit && !hslViewPlan) hslViewRefusal = "plan-null";
-        // Exposure changes invalidate the coverage key, not the need for
-        // coverage. Evaluate the replacement after the old foreground view's
-        // fence, so retiring bytes do not trigger a detour via per-tile scratch.
-        while (hslViewPlan && this.hslSelectionReleaseFence) {
-          await this.hslSelectionReleaseFence;
-          if (this.deviceLost || options.isCurrent?.() === false) {
-            return { rendered: false, refusals: ["superseded before admitting HSL coverage"] };
-          }
-        }
-      }
-      const admitCoverage = (otherGrowth, tileGrowth, appMemory = false) => {
-        const allocator = this.gpuAllocator;
-        const extra = hslViewPlan ? hslViewPlan.bytes + globalThis.HDRHslSelectionGpu.capacityBytes(hslViewPlan.capacity) : 0;
-        const owner = keepHsl ? this.hslSelectionEngines.get(canvas) : null;
-        const replaces = owner && !owner.inUse && !owner.coverage ? owner.byteSize : 0;
-        const growth = otherGrowth + Math.max(tileGrowth, Math.max(0, extra - replaces));
-        if (hslViewPlan) {
-          hslViewRefusal = allocator && allocator.usedBytes() + growth > allocator.budgetBytes ? "admit-allocator"
-            : appMemory && growth > (this.grainMemorySnapshot().app_headroom_bytes ?? Infinity) ? "admit-app-headroom" : null;
-          admitHslView = !hslViewRefusal;
-        }
-        return admitHslView ? growth : otherGrowth + tileGrowth;
-      };
-      if (hslViewPlan && (!options.gradeMemory || !(this.grainMemorySample?.unifiedMemory ?? this.unifiedGrainMemory))) {
-        admitCoverage(0, 0);
-      }
       let legacyGrainScratch = 0, admittedGrainScratch = 0, pendingPostGraphGrowth = 0;
       if ((options.gradeMemory || filmSpatialPlan || batchedTiles) && !measureOnly) {
         const graph = this.tileGraph;
-        // Crossing zero on HSL can change the halo. The old graph is not
-        // the presented picture, so fence and retire it before funding the
-        // replacement, without evicting the source cores or reduced views.
+        // Fence and retire the old graph before funding a larger workspace.
         if ((corePrefix || filmSpatialPlan || batchedTiles || graph?.filmSpatialUpstream) && graph && this.resourceRenderCount === 1 && !this.activeScopeCount
             && !this.tileGraphMatches(graph, workWidth, workHeight, surface.format, proxy.pixelFormat,
               spatialActive, denoiseActive, spatialGrid, detailScratch, detailLogLuma, detailPyramid)) {
@@ -5777,16 +5596,11 @@
           if (checkpointHit) grainScratch = admittedGrainScratch = 0;
           const clarityGrowth = !checkpointHit && !noiseView && foregroundTiles.length && !surround?.global && graphScaleContract().clarityActive(params)
             ? this.gradeClarityMapGrowth("frame", proxy.width, proxy.height, [params[GPU_PARAMS.CLARITY_RADIUS]]) : 0;
-          const hslGrowth = checkpointHit || !foregroundTiles.length ? 0 : hslViewHit
-            // If pressure evicts the idle atlas before encoding, budget for
-            // the regular work shape too. The two are never actively leased.
-            ? globalThis.HDRHslSelectionGpu.capacityBytes(hslCapacity)
-            : hslCapacity ? this.hslSelectionGrowth(keepHsl ? this.hslSelectionEngines.get(canvas) : null, hslCapacity) : 0;
           const swapGrowth = this.gradeCanvasSwapGrowth(canvas, pictureWidth, pictureHeight, surface.format);
-          pendingPostGraphGrowth = clarityGrowth + hslGrowth + swapGrowth;
+          pendingPostGraphGrowth = clarityGrowth + swapGrowth;
           const otherGrowth = targetGrowth + graphGrowth + grainScratch + clarityGrowth + swapGrowth
             + (checkpointHit ? 0 : filmSpatialBytes);
-          return admitCoverage(otherGrowth, hslGrowth, Boolean(this.grainMemorySample?.unifiedMemory ?? this.unifiedGrainMemory));
+          return otherGrowth;
         };
         const fits = await this.admitGradeMemory("tiled-preview", requestedBytes, options.isCurrent, options.action);
         if (options.isCurrent?.() === false) return { rendered: false, refusals: ["superseded-before-presentation"] };
@@ -5999,7 +5813,7 @@
         : !adaptiveDenoise ? ["resolved", this.highlightSourceToken(proxy)]
         : ["region", workWidth, workHeight, proxy.region, denoiseSelector.cache.model, denoiseSelector.cache.settings,
           denoiseSelector.cache.grain?.token, this.denoiseInputKey(denoiseSelector, denoiseControls, options)];
-      const gradeIdentity = reconstruction => this.tiledBaseGradeIdentity(proxy, params, options, reconstruction, Boolean(hslCapacity));
+      const gradeIdentity = reconstruction => this.tiledBaseGradeIdentity(proxy, params, options, reconstruction);
       const coreIdentity = corePrefix && !options.fineGrainReduced
         ? ["native", corePrefix, this.denoiseInputKey(denoiseSelector, denoiseControls, options)] : null;
       let baseIdentity = gradeIdentity(coreIdentity || legacyReconstruction);
@@ -6035,7 +5849,7 @@
         if (packedPlan) {
           const growth = [...packedPlan.cores].reduce((total, [key, { width, height }]) =>
             total + (this.denoiseTiles.get(key)?.ready ? 0 : width * height * 16), 0);
-          const requested = growth + pendingPostGraphGrowth + (hslViewPlan?.bytes || 0);
+          const requested = growth + pendingPostGraphGrowth;
           const warmBlended = growth && [...packedPlan.cores.values()].every(core =>
             this.denoiseTiles.get(nativeDenoiseCoreKey(corePrefix, core))?.ready);
           // Count old textures until their GPU fences retire. A packed view
@@ -6353,14 +6167,7 @@
           return { rendered: false, refusals: ["superseded-before-presentation"] };
         }
       }
-      let hslTileEngine = null, hslView = null, hslViewBuilt = false;
-      let hslSelectionPixels = 0;
-      const claritySelectionRect = (texels, region) => {
-        const r = scaleContract.clarityBasePassRect(texels, clarityFrame.plan.baseScale, region);
-        const pad = scaleContract.blackAndWhiteGuideReach(params);
-        return scaleContract.intersectPassRect(region, { x: region.x + r.x - pad, y: region.y + r.y - pad,
-          width: r.width + 2 * pad, height: r.height + 2 * pad });
-      };
+
       let encodeError = null;
       const viewerTiles = (canvas === this.canvas || pictureRegion)
         && !measureOnly && !options.auxiliaryFrame && !options.delivery && !options.underlayerOnly && !options.backgroundUnderlayer;
@@ -6424,116 +6231,13 @@
         for (const key of nativePlan.evict) this.evictGpuCacheEntry("denoise-tile", key);
       }
       if (!measureOnly && !checkpointHit) this.nativeCoreViewBytes = nativePlan?.reserved || 0;
-      const canUseHslView = Boolean((hslViewHit || admitHslView)
-        && (!denoiseActive || options.fineGrainReduced || useNativeCores));
-      let keptHsl = keepHsl ? this.hslSelectionEngines.get(canvas) : null;
-      if (!checkpointHit && foregroundTiles.length && hslCapacity && keptHsl?.coverage
-          && (keptHsl !== hslViewHit || !canUseHslView)) this.detachHslSelection(keptHsl);
-      if (!checkpointHit && foregroundTiles.length && hslCapacity && keptHsl?.attached
-          && !keptHsl.coverage && !this.hslSelectionFits(keptHsl, hslCapacity)) {
-        this.detachHslSelection(keptHsl);
-      }
-      const encodeDevice = this.device;
-      const currentHslRender = () => this.device === encodeDevice && !this.deviceLost && isCurrent()
-        && (!presentation || presentation.current());
-      const abandonBeforeEncode = () => {
-        cancelled = true;
-        floatPeakRead?.destroy();
-        discardClarityFrame();
-        return { rendered: false, refusals: ["superseded before encoding HSL coverage"] };
-      };
-      while (!checkpointHit && keepHsl && hslCapacity && this.hslSelectionReleaseFence) {
-        await this.hslSelectionReleaseFence;
-        if (!currentHslRender()) return abandonBeforeEncode();
-      }
-      keptHsl = keepHsl ? this.hslSelectionEngines.get(canvas) : null;
-      const viewBytes = admitHslView
-        ? hslViewPlan.bytes + globalThis.HDRHslSelectionGpu.capacityBytes(hslViewPlan.capacity) : 0;
-      const coverageInUse = () => Boolean(this.hslSelectionReleaseFence)
-        || [...this.hslSelectionResources.values()].some(owner => owner.coverage);
-      // Locals and the Clarity map were loaded after initial admission.
-      // Do not evict other active work to build an optional view cache.
-      if ((hslViewHit || hslViewPlan) && denoiseActive && !options.fineGrainReduced && !useNativeCores) {
-        hslViewRefusal = "native-cores";
-      }
-      const viewBuildRefusal = (scratchBytes) => coverageInUse() ? "coverage-in-use"
-        : useNativeCores && !hslViewPlan.bands.every(({ read }) => nativeDenoiseCores(read, proxy)
-          .every(core => nativeCores.has(coreKey(core)))) ? "native-cores" : this.tiledHslSwapRefusal(viewBytes, scratchBytes);
-      if (admitHslView && canUseHslView) {
-        hslViewRefusal = viewBuildRefusal(keptHsl && !keptHsl.inUse && !keptHsl.coverage
-          && this.hslSelectionFits(keptHsl, hslCapacity) ? keptHsl.engine.bytes() : 0);
-      }
-      let canBuildHslView = admitHslView && canUseHslView && !hslViewRefusal;
-      if (!checkpointHit && foregroundTiles.length) {
-        const capacity = canUseHslView && keptHsl === hslViewHit && hslViewHit ? hslViewHit.capacity : hslCapacity;
-        hslTileOwner = this.acquireHslSelection(canvas, "tiled", capacity, keepHsl);
-      }
-      hslTileEngine = hslTileOwner?.engine;
-      // The old tile scratch must not overlap the larger working set. Take its
-      // lease before waiting, and don't hold an error scope across this await.
-      if (hslTileOwner?.attached && canBuildHslView && hslTileEngine.capacity) {
-        await this.waitForSubmittedWork(options);
-        if (!currentHslRender()) return abandonBeforeEncode();
-        hslViewRefusal = hslTileOwner.attached ? viewBuildRefusal(hslTileEngine.bytes()) : "coverage-in-use";
-        canBuildHslView = !hslViewRefusal;
-        if (canBuildHslView) hslTileEngine.release();
-      }
       const scopeCanvas = pictureRegion ? this.canvas : canvas;
       if (!measureOnly && isObjectKey(scopeCanvas)) this.scopeSources.delete(scopeCanvas);
       this.device.pushErrorScope("validation");
       validationScopeOpen = true;
       let encoder = this.device.createCommandEncoder();
-      if (hslTileOwner && hslViewHit === hslTileOwner && canUseHslView) {
-        hslView = hslTileOwner.coverage;
-      } else if (hslTileOwner?.attached && canBuildHslView) {
-        hslView = this.allocateTiledHslCoverage(hslTileOwner, hslViewPlan);
-        hslViewBuilt = true;
-        const cap = hslViewPlan.capacity;
-        hslTileEngine.ensure(cap.width, cap.height, cap.layers,
-          globalThis.HDRHslSelectionGpu.geometry(params[GPU_PARAMS.SOURCE_PIXEL_SCALE] || 1).cell);
-      } else if (hslTileEngine) {
-        hslTileEngine.ensure(upstreamWidth, upstreamHeight, hslCapacity.layers,
-          globalThis.HDRHslSelectionGpu.geometry(params[GPU_PARAMS.SOURCE_PIXEL_SCALE] || 1).cell);
-      }
-      if (keepHsl && hslTileEngine) {
-        if (!hslView && !hslViewRefusal) hslViewRefusal = "coverage-in-use";
-        const route = hslView ? "view" : "per-tile";
-        const from = this.tiledHslRoutes.get(canvas);
-        if (from !== route) {
-          this.tiledHslRoutes.set(canvas, route);
-          if (from) this.gestureCounters.hslRouteSwitches++;
-          this.recordStage("hsl-view-route", { from, route, hslViewRefusal, hslRetiringBytes: this.hslRetiringBytes,
-            hslAllocatedBytes: this.hslAllocatedBytes(), hslViewPlanBytes: viewBytes,
-            lane, tier: options.tier, generation: options.applicationGeneration, action: options.action });
-        }
-      }
-      if (hslView) {
-        const writeOffset = (offset, region) => {
-          slots[offset + GPU_PARAMS.HSL_COVERAGE_OFFSET_X] = region.x - hslView.rect.x;
-          slots[offset + GPU_PARAMS.HSL_COVERAGE_OFFSET_Y] = region.y - hslView.rect.y;
-          // Zero-valued adjustments are not packed. The remaining channels
-          // still read their own lanes, and the removed lane is warm on return.
-          if (hslViewLanes) {
-            const HSL = globalThis.HDRHSL;
-            hslViewLanes.forEach((lane, i) => {
-              slots[offset + HSL.CHANNEL_BASE + i * HSL.CHANNEL_STRIDE + HSL.SELECTION_LANE_OFFSET] = lane + 1;
-            });
-          }
-        };
-        upstreamTiles.forEach(tile => writeOffset(planIndexOf.get(tile) * stride / 4, tile.haloRect));
-        clarityFrame?.chunks.forEach(({ texels, region }, index) => {
-          const slot = (clarityStart + index) * stride / 4;
-          const read = claritySelectionRect(texels, region);
-          writeOffset(slot, read);
-          slots[slot + GPU_PARAMS.TILE_ORIGIN_X] = read.x;
-          slots[slot + GPU_PARAMS.TILE_ORIGIN_Y] = read.y;
-          slots[slot + GPU_PARAMS.TILE_VALID_WIDTH] = read.width;
-          slots[slot + GPU_PARAMS.TILE_VALID_HEIGHT] = read.height;
-        });
-      }
       this.device.queue.writeBuffer(tileParams, 0, slots);
-      if (hslOverlay) hslOverlayAtlas = this.startHslOverlay(hslOverlay, proxy.width, proxy.height,
-        hslFrameMap ? (filmSpatialInput ? upstreamTiles : filmTiles).length : 0);
+      if (hslOverlay) hslOverlayAtlas = this.startHslOverlay(hslOverlay, proxy.width, proxy.height, upstreamTiles.length);
       const flushTiles = () => {
         if (batchTiles === 0) return;
         if (options.gradePreview && !measureOnly && !isCurrent()) {
@@ -6826,42 +6530,12 @@
           );
         }
       };
-      if (hslViewBuilt) {
-        for (const band of hslViewPlan.bands) {
-          if (!isCurrent()) { cancelled = true; break; }
-          const { read } = band;
-          const values = params.slice();
-          values[GPU_PARAMS.TILE_ORIGIN_X] = read.x;
-          values[GPU_PARAMS.TILE_ORIGIN_Y] = read.y;
-          values[GPU_PARAMS.TILE_VALID_WIDTH] = read.width;
-          values[GPU_PARAMS.TILE_VALID_HEIGHT] = read.height;
-          values[GPU_PARAMS.FRAME_WIDTH] = proxy.width;
-          values[GPU_PARAMS.FRAME_HEIGHT] = proxy.height;
-          if (denoiseActive) await denoiseInto(read);
-          else copySource(read);
-          const buffer = hslTileEngine.paramBuffer(values);
-          this.encodeHslSelection(hslTileEngine, encoder, pipelines,
-            sourceView, { buffer }, {
-              width: read.width, height: read.height, originX: read.x, originY: read.y, params, channels: hslChannels,
-            });
-          hslTileEngine.copyCoverage(encoder, hslView, band);
-          hslSelectionPixels += read.width * read.height;
-          batchTiles += 1;
-          if (batchTiles >= tileBatchSize) {
-            const grainSubmitted = flushTiles();
-            if (grainSubmitted) await grainSubmitted;
-          }
-        }
-      }
-      // The Clarity pre-pass: fill whatever the frame map is missing for these
-      // tiles, then re-blur it if anything changed. Only the base grade runs
-      // over each region, and every tile below reads the finished map.
       let clarityMapView = detailResultView || baseView;
       if (clarityFrame && !cancelled) {
         const [reduced] = clarityFrame.textures;
         const bindWith = (view, binding) => this.bindGraphResources(view, view, binding, view);
         for (const [chunkIndex, { texels, region: padded }] of clarityFrame.chunks.entries()) {
-          const region = hslView ? claritySelectionRect(texels, padded) : padded;
+          const region = padded;
           if (isCurrent() === false) {
             cancelled = true;
             break;
@@ -6871,14 +6545,9 @@
           };
           if (denoiseActive) await denoiseInto(region);
           else copySource(region);
-          const chunkSelection = hslFrameMap || hslView || this.encodeHslSelection(hslTileEngine, encoder, pipelines, sourceView, binding, {
-            width: region.width, height: region.height, originX: region.x, originY: region.y, params, channels: hslChannels,
-          });
-          if (chunkSelection && !hslView && !hslFrameMap) hslSelectionPixels += region.width * region.height;
-          pass(baseView, pipelines.base, chunkSelection
-            ? this.bindGraphResources(sourceView, sourceView, binding, sourceView, chunkSelection.view)
-            : bindWith(sourceView, binding), region.width, region.height, 1,
-          cropPasses || hslView ? scaleContract.clarityBasePassRect(texels, clarityFrame.plan.baseScale, region) : null);
+          pass(baseView, pipelines.base, this.bindGraphResources(sourceView, sourceView, binding, sourceView, hslFrameMap?.view),
+            region.width, region.height, 1,
+          cropPasses ? scaleContract.clarityBasePassRect(texels, clarityFrame.plan.baseScale, region) : null);
           this.encodeClarityPass(encoder, reduced.createView(), pipelines.clarityReduce, bindWith(baseView, binding), texels, true);
           batchTiles += 1;
           if (batchTiles >= tileBatchSize) {
@@ -6993,24 +6662,14 @@
             baseRect = need;
           }
         }
-        // Each tile selects over its halo rectangle; the halo covers the
-        // selection's reach, so the kept interior matches the whole frame.
-        const tileSelection = hslFrameMap || hslView || (noiseView ? null : this.encodeHslSelection(hslTileEngine, encoder, pipelines, sourceView, parameterBinding, {
-          width, height, originX: tile.haloRect.x, originY: tile.haloRect.y, params, channels: hslChannels,
-        }));
-        if (tileSelection && !hslView && !hslFrameMap) hslSelectionPixels += width * height;
-        if (hslOverlayAtlas && tileSelection) {
-          const overlayEngine = hslOverlayAtlas.mapEngine || hslTileEngine;
-          hslOverlayAtlas.written += overlayEngine.captureOverlay(encoder, hslOverlayAtlas, tile.rect,
-            hslFrameMap ? { x: 0, y: 0 } : hslView?.rect || tile.haloRect,
-            (hslView && hslViewLanes?.[hslOverlay.index]) ?? hslOverlay.index,
-            hslOverlay.opacity, tileSelection.view, hslFrameMap ? proxy : null);
+        if (hslOverlayAtlas) {
+          this.encodeHslOverlay(encoder, pipelines.hslReadout, hslOverlayAtlas,
+            sourceView, parameterBinding, tile.rect, tile.haloRect, hslFrameMap);
         }
         pass(baseView, pipelines.base, noiseView && denoiseActive
           ? bind(sourceView, sourceView, graph.denoiseResolvedTexture.createView())
-          : (tileSelection
-            ? this.bindGraphResources(sourceView, sourceView, parameterBinding, sourceView, tileSelection.view)
-            : bind(sourceView)), width, height, 1, baseRect);
+          : this.bindGraphResources(sourceView, sourceView, parameterBinding, sourceView, hslFrameMap?.view),
+          width, height, 1, baseRect);
         // Show noise presents the base pass itself; the grade never runs.
         if (!noiseView) {
           let localSource = graph.baseTexture;
@@ -7493,13 +7152,6 @@
       if (tiledGrainCache && !tiledGrainCacheHit && isCurrent()) {
         this.publishFilmCheckpoint("tiled-grain", tiledGrainKey, tiledGrainCache);
       }
-      if (hslViewBuilt) {
-        // Only validated/submitted coverage can be read by another generation.
-        hslView.key = hslViewKey;
-        hslView.channels = hslViewChannelKeys;
-        const scratch = hslTileEngine.takeScratch();
-        this.retireHslResource(scratch.bytes, scratch.destroy, hslTileOwner.foreground);
-      }
       if (hslOverlayAtlas && presentationTarget) this.publishHslOverlay(hslOverlayAtlas, isCurrent);
       if (useNativeCores) {
         for (const key of denoiseTilesCreated) {
@@ -7676,14 +7328,7 @@
         clarityMapChunks: clarityChunks,
         clarityTierScale: surround?.tier?.step || null,
         clarityWholeLocalMaps: deliveryClarityMaps.size + (surround?.tier ? surround.locals.size : 0),
-        hslSelectionPixels,
         hslFrameMapBytes: hslFrameMap?.byteSize || 0,
-        hslCoverageBytes: hslView?.bytes || 0,
-        hslCoveragePeakBytes: hslViewBuilt ? hslView.bytes + globalThis.HDRHslSelectionGpu.capacityBytes(hslViewPlan.capacity)
-          : hslView?.bytes || 0,
-        hslCoverageHit: Boolean(hslView && !hslViewBuilt),
-        hslViewHit: Boolean(hslView && !hslViewBuilt),
-        hslViewRefusal,
         // Denoise reconstructions this generation ran: one per tile, plus one
         // per Clarity map region when Denoise feeds the map.
         denoiseTileResolves,
@@ -7721,8 +7366,6 @@
         this.releaseFilmInput(filmSpatialInput, filmInputSubmitted);
         this.releaseFilmInput(filmFinishInput, filmInputSubmitted);
         this.releaseFilmInput(tiledGrainCache, tiledGrainCacheSubmitted);
-        if (hslTileOwner?.coverage && !hslTileOwner.coverage.key) this.detachHslSelection(hslTileOwner);
-        this.finishHslSelection(hslTileOwner);
         if (hslOverlayAtlas && !hslOverlayAtlas.submitted) hslOverlayAtlas.release(true);
         analysisTileParams?.destroy();
         for (const pin of maskPins) this.gpuAllocator.unpin(pin);
@@ -7852,7 +7495,6 @@
       let fitDenoiseScratch = null;
       let fitDenoisePin = null;
       let draftReturned = false;
-      let hslDirectOwner = null;
       let hslOverlayAtlas = null;
       let directFilmInput = null;
       let directFilmSubmitted = false;
@@ -7881,15 +7523,9 @@
       }
       if (resourceGeneration !== this.resourceGeneration || serial !== this.renderSerials.get(canvas)
         || sourceOptions?.isCurrent?.() === false) return refuse("superseded-before-stock");
-      const keepHsl = (canvas === this.canvas || sourceOptions?.boundedPresentation)
+      const foregroundGrade = (canvas === this.canvas || sourceOptions?.boundedPresentation)
         && !sourceOptions?.measureOnly && !sourceOptions?.scopeAnalysis && !sourceOptions?.delivery
         && !sourceOptions?.underlayerOnly && !backgroundUnderlayer;
-      // Discard an old canvas's scratch before even fetching the new source.
-      if (keepHsl) {
-        for (const other of this.hslSelectionEngines.keys()) {
-          if (other !== canvas && other !== this.clarityTierCanvas) this.releaseHslSelectionCanvas(other);
-        }
-      }
       const geometrySignature = JSON.stringify(adjustments.shared?.geometry || {});
       const sourceIdentity = sourceOptions?.identity || "source";
       const context = canvas.getContext("webgpu");
@@ -7908,8 +7544,6 @@
       const reduceCleanZoom = Boolean(sourceOptions?.reducedCleanGrainZoom);
       // The reduction is defined on the complete processing grid (the same
       // path as Fit). Grade only the portion visible through that grid.
-      // The compact maps must exist before the input ROI is sized. Falling
-      // back here keeps the exact native route's halo and source in agreement.
       if (gradeMemory && sourceOptions?.gradePreview && !backgroundUnderlayer
           && !sourceOptions.noiseView
           && (sourceOptions.viewport || sourceOptions.roiCatchUp)) {
@@ -7917,20 +7551,6 @@
           editRevision, referenceWhiteNits, sourceSize, sourceOptions, currentRender);
         if (!currentRender()) return refuse("superseded-before-clarity-tier");
         if (tier) sourceOptions = { ...sourceOptions, claritySurround: tier };
-      }
-      if (!backgroundUnderlayer && sourceOptions?.viewport && sourceOptions?.frameSize && !reduceCleanZoom) {
-        const known = [this.lastPresentedFrame, ...this.proxies.values()].find(frame =>
-          frame?.sessionId === sessionId && frame.lane === lane && frame.geometrySignature === geometrySignature
-          && frame.sourceIdentity === sourceIdentity && Number.isSafeInteger(frame.sourceEpoch) && frame.workingSpace);
-        if (known) {
-          const frame = { ...known, ...sourceOptions.frameSize, longEdge };
-          const prefix = buildParams(lane, adjustments, frame.workingSpace, lane === "hdr", referenceWhiteNits,
-            this.sourcePixelScaleFor(frame, sourceSize));
-          const map = await this.prepareHslFrameMap({ proxy: frame, lane, adjustments, params: prefix,
-            editRevision, referenceWhiteNits, sourceSize, options: sourceOptions, current: currentRender });
-          if (!currentRender()) return refuse("superseded-before-hsl-map");
-          if (map) sourceOptions = { ...sourceOptions, hslPreparedMap: map };
-        }
       }
       const region = denoiseAtScale || backgroundUnderlayer || reduceCleanZoom ? null : this.roiRegionFor(
         canvas, context, sessionId, lane, adjustments, sourceSize, referenceWhiteNits, sourceOptions, activeLocals, longEdge, maskOverlay,
@@ -7975,15 +7595,6 @@
         () => this.gradeSourceGrowth(sessionId, sourceLane, longEdge, geometrySignature, sourceIdentity,
           requestedRegion, sourceOptions?.frameSize, sourceSize), currentRender, sourceOptions?.action);
       if (gradeMemory && !coreSource && !reductionFrame) {
-        const coldMapViewport = sourceOptions?.hslPreparedMap && region
-          && this.lastPresentedFrame?.longEdge !== longEdge
-          && this.gradeSourceGrowth(sessionId, sourceLane, longEdge, geometrySignature, sourceIdentity,
-            region, sourceOptions?.frameSize, sourceSize) > 0;
-        if (coldMapViewport && (this.grainMemorySample?.unifiedMemory ?? this.unifiedGrainMemory)) {
-          await this.waitForSubmittedWork();
-          if (!currentRender()) return refuse("superseded-before-proxy");
-          await this.refreshGrainMemorySample();
-        }
         const fits = await gateSource(region);
         if (!currentRender()) return refuse("superseded-before-proxy");
         if (!fits) return refuse("app-memory-ceiling");
@@ -8127,9 +7738,8 @@
       const microNative = useMicro && proxy.width === cleanGrain.width && proxy.height === cleanGrain.height;
       const microQuick = useMicro && !microNative && (sourceOptions?.microQuick || sourceOptions?.fineGrainUnderlayer
         || sourceOptions?.tier === "interactive" || sourceOptions?.measureOnly || sourceOptions?.scopeAnalysis);
-      const hslChannels = this.hslSelectionTemplate && !sourceOptions?.noiseView && !hslFrameMap ? this.hslSelectionChannels(params).length : 0;
-      const hslOverlay = (hslFrameMap || hslChannels) && keepHsl && sourceOptions?.gradePreview
-        ? this.hslOverlayRequest?.(lane, adjustments, proxy.longEdge) : null;
+      const hslOverlay = params[GPU_PARAMS.HSL_CHANNEL_COUNT] > 0 && foregroundGrade && sourceOptions?.gradePreview
+        && !sourceOptions.noiseView ? this.hslOverlayRequest?.(lane, adjustments, proxy.longEdge) : null;
       const plan = this.planRender(proxy.width, proxy.height, {
         executionOverride: sourceOptions?.captureClarity?.tier || sourceOptions?.captureBloomPrefix ? "direct"
           : liveScopeProxy ? null : microNative ? "tiled" : this.executionOverrideFor(sourceOptions),
@@ -8148,15 +7758,10 @@
         halo: this.composedTileHalo(proxy.width, proxy.height, params, activeLocals, lane).halo,
         sourceBytesPerPixel: proxy.pixelFormat === "rgba16float" ? 8 : 16,
         tier: sourceOptions?.tier ?? null,
-        hslSelectionChannels: hslChannels,
-        hslSelectionCell: hslChannels ? globalThis.HDRHslSelectionGpu.geometry(sourcePixelScale).cell : null,
         tileSize: sourceOptions?.tileSize,
         backgroundUnderlayer,
       });
       if ((backgroundUnderlayer || liveScopeProxy || sourceOptions?.captureClarity?.tier) && plan.decision.mode !== "direct") return null;
-      if (keepHsl) this.useHslSelectionCanvas(canvas, plan.decision.mode);
-      const directHslCapacity = this.hslSelectionCapacity(proxy.width, proxy.height, params, hslChannels);
-      if (keepHsl && !directHslCapacity) this.releaseHslSelectionCanvas(canvas);
       // A region source belongs to the tiled route. When admission chooses
       // Direct for a viewport request, Direct executes every active node over
       // the whole frame, so it needs the whole-frame source: load it here.
@@ -8188,8 +7793,7 @@
             .map(local => Number(local[`${lane}_grade`].detail.clarity_radius_percent) || 1.2);
           if (graphScaleContract().clarityActive(params)) clarityRadii.push(params[GPU_PARAMS.CLARITY_RADIUS]);
           const clarityGrowth = sourceOptions?.noiseView ? 0 : this.gradeClarityMapGrowth("work", width, height, clarityRadii);
-          const hslGrowth = this.hslSelectionGrowth(keepHsl ? this.hslSelectionEngines.get(canvas) : null, directHslCapacity);
-          return this.gradeCanvasSwapGrowth(canvas, width, height, surface.format) + clarityGrowth + hslGrowth
+          return this.gradeCanvasSwapGrowth(canvas, width, height, surface.format) + clarityGrowth
             + (fitModel ? pixels * 8 : 0)
             + (resident ? 0 : pixels * 8 * 4)
             + (detailScratch && !resident?.detailATexture ? pixels * 8 * 2 : 0)
@@ -8400,14 +8004,6 @@
       params[GPU_PARAMS.FRAME_WIDTH] = proxy.width;
       params[GPU_PARAMS.FRAME_HEIGHT] = proxy.height;
       writeGrainVarianceGains(params, proxy.width, proxy.height);
-      if (keepHsl && directHslCapacity && plan.decision.mode === "direct") {
-        const owner = this.hslSelectionEngines.get(canvas);
-        if (owner && !this.hslSelectionFits(owner, directHslCapacity)) this.detachHslSelection(owner);
-        while (this.hslSelectionReleaseFence) {
-          await this.hslSelectionReleaseFence;
-          if (!currentRender() || this.deviceLost) return refuse("superseded-while-retiring-hsl-coverage");
-        }
-      }
       this.uploadParamsAndCurves(lane, adjustments, curveSampler, params, activeLocals);
       if (stocks?.required(filmBranch) && params[GPU_PARAMS.FILM_STOCK_SLOT] === 0) return refuse("film-stock-unavailable");
       if (plan.decision.mode === "tiled") {
@@ -8599,12 +8195,11 @@
       );
       let encoder = this.device.createCommandEncoder();
       const checkpointRegion = { x: 0, y: 0, width: proxy.width, height: proxy.height };
-      const checkpointKey = gradeMemory && keepHsl && sourceOptions?.gradePreview
+      const checkpointKey = gradeMemory && foregroundGrade && sourceOptions?.gradePreview
         && !noiseView && !hslOverlay && !sourceOptions?.captureClarity
         && !sourceOptions?.underlayerOnly && !liveScopeProxy && !finishedSdrAnchor && !fitDenoiseScratch
         ? this.filmCheckpointKey(cleanGrainBlend ? reducedGrain : sourceProxy, lane, adjustments, activeLocals, params, checkpointRegion,
-          [this.sourceTextureKey(sourceProxy), this.maskTextureKey(masks)],
-          Boolean(directHslCapacity))
+          [this.sourceTextureKey(sourceProxy), this.maskTextureKey(masks)])
         : null;
       directFilmInput = this.acquireFilmCheckpoint("direct", checkpointKey);
       const checkpointHit = Boolean(directFilmInput);
@@ -8615,7 +8210,7 @@
         && (sourceOptions?.tier !== "interactive" || sourceOptions?.seedFilmCheckpoint)
         && !this.filmCheckpoints.get("direct")?.allocatorEntry?.pins;
       const pendingDirectPreFilm = seedCheckpoint ? checkpointRegion.width * checkpointRegion.height * 8 : 0;
-      const directGrainKey = gradeMemory && keepHsl && sourceOptions?.gradePreview
+      const directGrainKey = gradeMemory && foregroundGrade && sourceOptions?.gradePreview
         && !noiseView && !hslOverlay && !sourceOptions?.captureClarity && !sourceOptions?.delivery
         && !sourceOptions?.measureOnly && !sourceOptions?.underlayerOnly && !liveScopeProxy
         && !backgroundUnderlayer && !finishHit
@@ -8636,7 +8231,6 @@
         directFilmValidationDevice.pushErrorScope("validation");
       }
       let localSource = directFilmInput?.texture || intermediate.baseTexture;
-      let hslSelection = null, hslEngine = null;
       const matrixSpan = globalThis.HDRGradeMatrixSpan;
       const markDirect = matrixSpan ? kind => matrixSpan(kind, sourceOptions?.applicationGeneration, sourceOptions?.action) : null;
       const endUpstream = checkpointHit ? null : markDirect?.("upstream recompute (encode / prepare)");
@@ -8644,32 +8238,18 @@
         ? this.createGpuTimingResources()
         : null;
       if (!checkpointHit) {
-      // Global HSL's selection reads the HSL stage input over the whole frame,
-      // and is reused while nothing above HSL changes.
-      // The ordinary global Grade path can retain the Tier F selection
-      // scratch between ticks. Film and locals keep the transient lease.
-      if (tierCapture && !directHslCapacity) this.releaseHslSelectionCanvas(canvas);
-      hslDirectOwner = this.acquireHslSelection(canvas, "direct", directHslCapacity,
-        keepHsl || sourceOptions?.keepClarityTierHsl === true);
-      hslEngine = hslDirectOwner?.engine;
-      hslSelection = this.encodeHslSelection(hslEngine, encoder, pipelines, sourceProxy.texture.createView(), { buffer: this.paramBuffer }, {
-        width: proxy.width, height: proxy.height, params,
-        prepareKey: this.hslPrepareKey(sourceProxy.texture, params, proxy.width, proxy.height, sourceProxy.sourceEpoch),
-      });
-      const overlaySelection = hslFrameMap || hslSelection;
-      if (hslOverlay && overlaySelection) {
-        hslOverlayAtlas = this.startHslOverlay(hslOverlay, proxy.width, proxy.height, hslFrameMap ? 1 : 0);
+      if (hslOverlay) {
+        hslOverlayAtlas = this.startHslOverlay(hslOverlay, proxy.width, proxy.height);
         if (hslOverlayAtlas) {
-          const overlayEngine = hslOverlayAtlas.mapEngine || hslEngine;
-          hslOverlayAtlas.written = overlayEngine.captureOverlay(encoder, hslOverlayAtlas,
-            { x: 0, y: 0, width: proxy.width, height: proxy.height }, { x: 0, y: 0 },
-            hslOverlay.index, hslOverlay.opacity, overlaySelection.view, hslFrameMap ? proxy : null);
+          this.encodeHslOverlay(encoder, pipelines.hslReadout, hslOverlayAtlas, sourceProxy.texture.createView(),
+            { buffer: this.paramBuffer }, { x: 0, y: 0, width: proxy.width, height: proxy.height },
+            { x: 0, y: 0 }, hslFrameMap);
           this.encodeHslOverlayCopy(encoder, hslOverlayAtlas);
         }
       }
-      if (overlaySelection) {
+      if (hslFrameMap) {
         baseBindGroup = this.bindGraphResources(sourceProxy.texture.createView(), spatialAView,
-          { buffer: this.paramBuffer }, spatialAView, overlaySelection.view);
+          { buffer: this.paramBuffer }, spatialAView, hslFrameMap.view);
       }
       if (sourceOptions?.captureClarity) {
         sourceOptions.captureClarity.frameWidth = proxy.width;
@@ -8693,7 +8273,6 @@
       const captureTierDone = () => {
         if (!currentRender()) return false;
         this.device.queue.submit([encoder.finish()]);
-        if (hslSelection) hslEngine.commit(hslSelection.token);
         return {width: proxy.width, height: proxy.height};
       };
       if (!noiseView) {
@@ -9016,9 +8595,6 @@
         sourceOptions?.onFrameSubmitted?.(null, presentationSurface.hdr);
       }
       if (hslOverlayAtlas && !draftPresentation) this.publishHslOverlay(hslOverlayAtlas, currentRender);
-      if (hslSelection) {
-        hslEngine.commit(hslSelection.token);
-      }
       } finally {
         presentation.release();
       }
@@ -9129,7 +8705,6 @@
         directTransientBuffers.forEach((buffer) => buffer.destroy());
         this.releaseFilmInput(directFilmInput, directFilmSubmitted);
         this.releaseFilmInput(directGrainCache, directGrainCacheSubmitted);
-        this.finishHslSelection(hslDirectOwner);
         if (hslOverlayAtlas && !hslOverlayAtlas.submitted) hslOverlayAtlas.release(true);
         if (!draftReturned) draftPresentation?.destroy();
         this.gpuAllocator?.releaseReservation(cleanGrainBlendReservation);
@@ -12948,7 +12523,7 @@
       });
     }
 
-    filmCheckpointKey(proxy, lane, adjustments, locals, params, shape, reconstruction, sharedHsl) {
+    filmCheckpointKey(proxy, lane, adjustments, locals, params, shape, reconstruction) {
       // Only self-contained analytic masks are stable without fetching a
       // backend mask generation. Their full authored geometry, opacity and
       // order are part of the Local recipe below.
@@ -12965,7 +12540,7 @@
       // exclude the late controls. Peak compression also feeds Tone, so keep
       // the packed Tone values even when the output-only recipe changes.
       const base = this.tiledBaseGradeIdentity(proxy, params, { lane, detailCurveSignatures: curves },
-        reconstruction, sharedHsl);
+        reconstruction);
       return JSON.stringify([
         this.resourceGeneration, proxy.longEdge, adjustments.shared?.geometry, linked,
         params[GPU_PARAMS.PROJECT_REFERENCE_WHITE_NITS], base,
@@ -13218,45 +12793,62 @@
     }
 
     compactHslWorkingBytes(width, height, params, layers) {
-      const capacity = this.hslSelectionCapacity(width, height, params, layers);
-      // Bound the packed grade parameters, guide/kernel uniforms and the
-      // per-layer range (up to 32 vec4s), selection and feather uniforms.
-      const parameters = (params.byteLength || 0) + 256 + 1024 * layers;
-      return globalThis.HDRHslSelectionGpu.capacityBytes(capacity) + width * height * layers * 4 + parameters;
+      return width * height * layers * 4 * 3 + params.byteLength;
     }
 
     async encodeCompactHslMap(pipelines, source, params, entry, current, beforeSubmit) {
       const { width, height } = source;
       if (width < 1 || height < 1 || Math.max(width, height) > HSL_MAP_EDGE) return false;
-      const capacity = this.hslSelectionCapacity(width, height, params, entry.layers);
-      const byteSize = width * height * entry.layers * 4;
-      if (!this.bloomHasRoom(this.compactHslWorkingBytes(width, height, params, entry.layers))) return false;
-      const owner = this.acquireHslSelection(null, "frame-map", capacity);
-      if (!owner) return false;
-      const { engine } = owner;
+      const bytes = this.compactHslWorkingBytes(width, height, params, entry.layers);
+      if (!this.bloomHasRoom(bytes)) return false;
       const device = this.device;
+      const size = { width, height, depthOrArrayLayers: entry.layers };
+      const byteSize = width * height * entry.layers * 4;
+      const scratch = [], parameter = this.createStorageBuffer(params);
+      const scratchEntry = this.gpuAllocator?.register({
+        kind: "hsl-feather-scratch", bytes: 2 * byteSize + params.byteLength, pinned: true,
+      });
+      let submitted = false;
       try {
-        const size = { width, height, depthOrArrayLayers: entry.layers };
-        const parameter = engine.paramBuffer(params);
-        const encoder = device.createCommandEncoder({ label: "HSL frame coverage" });
-        const selection = this.encodeHslSelection(engine, encoder, pipelines,
-          source.texture.createView(), { buffer: parameter }, { width, height, params });
-        if (!selection) return false;
+        this.device.queue.writeBuffer(parameter, 0, params);
+        const make = label => device.createTexture({ size, label,
+          format: "r32float", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING });
+        scratch.push(make("HSL coarse colour weights"), make("HSL horizontal Feather"));
         entry.byteSize = byteSize;
-        entry.texture = device.createTexture({ size, label: "HSL frame coverage",
-          format: "r32float", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+        entry.texture = make("HSL whole-photo Feather");
         entry.view = entry.texture.createView({ dimension: "2d-array" });
         entry.allocatorEntry = this.gpuAllocator?.register({ kind: "hsl-frame-map", bytes: byteSize, pinned: true });
-        encoder.copyTextureToTexture({ texture: engine.textures.output }, { texture: entry.texture }, size);
-        // Both the result and the scratch are pinned during the asynchronous
-        // delivery permit; a revoked or obsolete job never submits.
+        const encoder = device.createCommandEncoder({ label: "HSL whole-photo Feather" });
+        const param = { binding: 1, resource: { buffer: parameter } };
+        const seed = device.createBindGroup({ layout: this.hslSourceLayout, entries: [
+          { binding: 0, resource: source.texture.createView() }, param,
+        ] });
+        const blur = device.createBindGroup({ layout: this.hslFeatherParamLayout, entries: [param] });
+        const run = (pipeline, from, target, input) => {
+          const entries = [{ binding: 3, resource: target.createView({ dimension: "2d-array" }) }];
+          if (input) entries.push({ binding: 4, resource: input.createView({ dimension: "2d-array" }) });
+          const pass = encoder.beginComputePass();
+          pass.setPipeline(pipeline);
+          pass.setBindGroup(0, from);
+          pass.setBindGroup(1, device.createBindGroup({
+            layout: input ? this.hslFeatherBlurLayout : this.hslFeatherSeedLayout, entries,
+          }));
+          pass.dispatchWorkgroups(Math.ceil(width / 8), Math.ceil(height / 8), entry.layers);
+          pass.end();
+        };
+        run(pipelines.hslFeatherSeed, seed, scratch[0]);
+        run(pipelines.hslFeatherHorizontal, blur, scratch[1], scratch[0]);
+        run(pipelines.hslFeatherVertical, blur, entry.texture, scratch[1]);
         if (beforeSubmit) await beforeSubmit();
         if (!current() || device !== this.device) return false;
         device.queue.submit([encoder.finish()]);
-        engine.commit(selection.token);
+        submitted = true;
         return true;
       } finally {
-        this.finishHslSelection(owner);
+        this.gpuAllocator?.unregister(scratchEntry);
+        const destroy = () => { parameter.destroy(); scratch.forEach(texture => texture.destroy()); };
+        if (submitted) this.retireGpuResource(2 * byteSize + params.byteLength, destroy, true);
+        else destroy();
       }
     }
 
@@ -13274,11 +12866,9 @@
     }
 
     hslFrameMapChannels(proxy, params, sourceSize, options) {
-      if (options?.noiseView || !this.hslSelectionTemplate) return null;
+      if (options?.noiseView || !params[GPU_PARAMS.HSL_CHANNEL_COUNT]) return null;
       const channels = this.hslSelectionChannels(params);
-      if (!channels.length || channels.some(channel => channel.edge_feather < HSL_MAP_MIN_FEATHER)) return null;
-      const native = this.hslFrameMapSize(proxy, sourceSize, options);
-      return native && Math.max(native.width, native.height) > HSL_MAP_EDGE ? channels : null;
+      return this.hslFrameMapSize(proxy, sourceSize, options) && channels.some(channel => channel.edge_feather > 0) ? channels : null;
     }
 
     async prepareHslFrameMap({ proxy, lane, adjustments, params, editRevision, referenceWhiteNits,
@@ -13302,7 +12892,7 @@
       ]);
       const native = this.hslFrameMapSize(proxy, sourceSize, options);
       const nativeEdge = Math.max(native.width, native.height);
-      const scale = HSL_MAP_EDGE / nativeEdge;
+      const scale = Math.min(1, HSL_MAP_EDGE / nativeEdge);
       const prefix = buildParams(creative, adjustments, creative === "hdr" ? "acescg" : proxy.workingSpace,
         false, referenceWhiteNits, scale);
       const baseKey = JSON.stringify([proxy.sessionId, creative, sourceLane, identity, proxy.sourceEpoch, geometry,
@@ -13341,7 +12931,7 @@
             editRevision, identity, { hslFrameSource: true, signal: options?.signal, isCurrent: valid,
               beforeSubmit: options?.beforeDeliverySubmit });
           if (!valid() || !source || source.sourceEpoch !== proxy.sourceEpoch
-              || Math.max(source.width, source.height) !== HSL_MAP_EDGE) return null;
+              || Math.max(source.width, source.height) !== Math.min(HSL_MAP_EDGE, nativeEdge)) return null;
           pin = this.gpuAllocator?.pin(source.allocatorEntry);
           let mapSource = source;
           if (grain?.gpu && !reusable) {
@@ -13797,6 +13387,14 @@
         layout: this.hslFieldsLayout,
         compute: { module: this.module, entryPoint: "hslFieldsComputeMain" },
       });
+      const hslCompute = (entryPoint, ...bindGroupLayouts) => create({
+        layout: this.device.createPipelineLayout({ bindGroupLayouts }),
+        compute: { module: this.module, entryPoint },
+      }, true);
+      const hslFeatherSeed = hslCompute("hslFeatherSeed", this.hslSourceLayout, this.hslFeatherSeedLayout);
+      const hslFeatherHorizontal = hslCompute("hslFeatherHorizontal", this.hslFeatherParamLayout, this.hslFeatherBlurLayout);
+      const hslFeatherVertical = hslCompute("hslFeatherVertical", this.hslFeatherParamLayout, this.hslFeatherBlurLayout);
+      const hslReadout = hslCompute("hslOverlayCompute", this.hslReadoutSourceLayout, this.hslReadoutLayout);
       const hslMask = create({
         layout: this.pipelineLayout,
         vertex: { module: this.module, entryPoint: "vertexMain" },
@@ -13967,6 +13565,7 @@
         base,
         hslFields,
         hslMask,
+        hslFeatherSeed, hslFeatherHorizontal, hslFeatherVertical, hslReadout,
         finish,
         scopePeakTile,
         local,
@@ -15372,7 +14971,7 @@
     clarityFrameReach(frame, params, consumerHalo, alignment) {
       const contract = graphScaleContract();
       const plan = writeClarityPlan(new Float32Array(PARAM_COUNT), frame.width, frame.height, params[GPU_PARAMS.CLARITY_RADIUS]);
-      const prefix = contract.blackAndWhiteGuideReach(params) + contract.hslSelectionReach(params);
+      const prefix = contract.blackAndWhiteGuideReach(params);
       const map = consumerHalo + plan.reach;
       return { plan, map, prefix, source: map + plan.scale - 1 + prefix + alignment - 1 };
     }
@@ -15576,7 +15175,6 @@
     releaseAnalysisIntermediate(canvas = this.editingAnalysisCanvas) {
       const intermediate = canvas && this.intermediates.get(canvas);
       if (!intermediate) return;
-      this.releaseHslSelectionCanvas(canvas);
       this.scopeSources.delete(canvas);
       this.intermediates.delete(canvas);
       this.retireIntermediate(intermediate);
@@ -15634,8 +15232,6 @@
       const tier = { width: frame.width, height: frame.height, step: 8 };
       const branch = lane === "sdr" && adjustments.sdr.linked_to_hdr ? "hdr" : lane;
       const grade = adjustments[branch];
-      const keepHsl = !grade.film_look_section_enabled && !locals.length;
-      if (!keepHsl && this.clarityTierCanvas) this.releaseHslSelectionCanvas(this.clarityTierCanvas);
       const global = grade.detail_section_enabled && grade.detail?.clarity_amount
         && this.tierClarityPlan(tier, grade.detail.clarity_radius_percent);
       const last = locals.findLastIndex(local => {
@@ -15702,14 +15298,14 @@
       const generation = this.clarityTierGeneration;
       const valid = () => current() && generation === this.clarityTierGeneration && !options.signal?.aborted;
       const flight = this.buildGradeClarityTier({ sessionId, lane, reduced, curveSampler, prefixLocals, revision,
-        white, sourceSize, options, valid, tier, input, width, height, longEdge, sourceKey, key, keepHsl, hslMap });
+        white, sourceSize, options, valid, tier, input, width, height, longEdge, sourceKey, key, hslMap });
       this.clarityTierFlight = flight;
       try { return await flight; }
       finally { if (this.clarityTierFlight === flight) this.clarityTierFlight = null; }
     }
 
     async buildGradeClarityTier({sessionId, lane, reduced, curveSampler, prefixLocals, revision, white, sourceSize,
-      options, valid, tier, input, width, height, longEdge, sourceKey, key, keepHsl, hslMap}) {
+      options, valid, tier, input, width, height, longEdge, sourceKey, key, hslMap}) {
       const pin = this.gpuAllocator?.pin(input.allocatorEntry);
       const canvas = this.clarityTierCanvas ||= document.createElement("canvas");
       const surround = { key, tier, sourceKey, frameWidth: width, frameHeight: height, global: null, locals: new Map() };
@@ -15755,7 +15351,7 @@
         }
         const result = await this.renderToFrame(canvas, sessionId, lane, reduced, curveSampler, longEdge, prefixLocals,
           revision, null, white, sourceSize, { isCurrent: valid, measureOnly: true, captureClarity: surround,
-            clarityTierSource: prepared, keepClarityTierHsl: keepHsl, hslPreparedMap: hslMap,
+            clarityTierSource: prepared, hslPreparedMap: hslMap,
             identity: options.identity, keepProxies: true,
             originalSource: true, signal: options.signal, cancelCoarseFetches: true });
         if (!result?.width || !valid() || (!surround.global && !surround.locals.size)) return null;

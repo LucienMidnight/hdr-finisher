@@ -522,8 +522,8 @@ test("global Clarity and packed Detail only key on their pixel inputs", () => {
   const params = new Float32Array(count);
   params[P.CURVES_ENABLED] = 15;
   params[P.HSL_CHANNEL_COUNT] = 1;
-  params[P.HSL_SHARED_SELECTION] = 1;
-  const { CHANNEL_BASE: hsl, SELECTION_LANE_OFFSET: mapping } = require("../frontend/hsl-engine.js");
+  params[P.HSL_SHARED_SELECTION] = 3;
+  const { CHANNEL_BASE: hsl } = require("../frontend/hsl-engine.js");
   params[hsl + 4] = 1;
   renderer.curveSampleCache = new Map([["hdr:packed", { signature: "authored", samples: Float32Array.of(0, 1) }]]);
   const options = { lane: "hdr", detailCurveSignatures: renderer.detailCurveSignatures("hdr", []) };
@@ -544,7 +544,7 @@ test("global Clarity and packed Detail only key on their pixel inputs", () => {
     P.SHADOWS_CENTER, P.SHADOWS_WIDTH, P.MIDTONES_CENTER, P.MIDTONES_WIDTH, P.HIGHLIGHTS_CENTER, P.HIGHLIGHTS_WIDTH,
     P.TONE_LIMITER, P.TONE_KNEE, P.TONE_GREY, P.TONE_PEAK, P.SATURATION, P.VIBRANCE,
     P.HIGHLIGHT_DESATURATION, P.HIGHLIGHT_DESATURATION_START, P.SHADOW_DESATURATION, P.SHADOW_DESATURATION_START,
-    P.CURVES_ENABLED, P.HSL_CHANNEL_COUNT, ...[0,1,2,3,4,5,6,7,8,9,10,11,136].map(offset => hsl + offset),
+    P.CURVES_ENABLED, P.HSL_CHANNEL_COUNT, ...[0,1,2,3,4,5,7,8,9,10,11].map(offset => hsl + offset),
     ...Object.entries(P).filter(([name]) => /^(TONE_EQUALIZER_|PRIMARIES_MATRIX_|BLACK_AND_WHITE_|COLOR_GRADING_)/.test(name)).map(([, index]) => index),
   ]) {
     const [clarity, bands] = changing([slot]);
@@ -555,7 +555,7 @@ test("global Clarity and packed Detail only key on their pixel inputs", () => {
     ...Object.entries(P).filter(([name]) => /^(FILM_|GRAIN_|HALATION_|BLOOM_|VIGNETTE_)/.test(name)).map(([, index]) => index),
     P.STRUCTURE_SOFTNESS, P.SCAN_SHARPENING, P.OUTPUT_EXPOSURE_GAIN, P.HIGHLIGHT_ANCHOR,
     P.CLARITY_AMOUNT, P.CLARITY_RADIUS, P.SHARPEN_THRESHOLD,
-    P.HSL_COVERAGE_OFFSET_X, P.HSL_COVERAGE_OFFSET_Y, hsl + mapping,
+    P.RESERVED_HSL_2025, P.RESERVED_HSL_2026, hsl + 6, hsl + 136, hsl + 137,
   ]) assert.deepEqual(changing([slot]), baseline, `not a base/band input: slot ${slot}`);
   const sharpen = changing([P.SHARPEN_AMOUNT]);
   assert.equal(sharpen[0], baseline[0]);
@@ -589,39 +589,6 @@ test("global Clarity and packed Detail only key on their pixel inputs", () => {
     assert.notEqual(clarity, baseline[0]);
     assert.notEqual(bands, baseline[1]);
   }
-});
-
-test("a retained padded HSL coverage contains the complete smaller drag footprint", () => {
-  const context = loadRendererContext();
-  context.HDRViewportRequest = Request;
-  const renderer = Object.create(context.window.HDRWebGPUPreview.prototype);
-  const proxy = { sessionId: "photo", lane: "hdr", geometrySignature: "crop", sourceIdentity: "RAW",
-    sourceEpoch: 12, regionTransport: true, width: 5320, height: 7968, pixelFormat: "rgba16float", workingSpace: "acescg" };
-  const params = activeParams();
-  const { HDRGpuParamLayout: { indices: P } } = require("../frontend/gpu-param-layout.js");
-  params[P.HSL_SHARED_SELECTION] = 1;
-  params[P.HSL_CHANNEL_COUNT] = 1;
-  params[207] = 1; // Feather requests spatial samples.
-  const visible = { x: 1200, y: 2400, width: 2776, height: 1160 };
-  const work = { width: 960, height: 960 };
-  const tiles = Request.build({ output: proxy }).tiles.map(rect => ({ rect, haloRect: rect }));
-  const bounds = visibleOnly => renderer.tiledHslBounds(proxy, params,
-    Request.foregroundTiles(tiles, Request.build({ output: proxy, visible, visibleOnly, minimumRoiFraction: .18 }).workRoi),
-    work, 16, 128, true);
-  const padded = bounds(false);
-  const drag = bounds(true);
-  assert.notDeepEqual(drag.rect, padded.rect);
-  assert.ok(Request.covers(padded.rect, drag.rect), "the padded atlas already contains the drag's halos and Clarity reads");
-  const edit = params.slice();
-  edit[P.FILM_LOOK_STRENGTH] = .9;
-  const key = renderer.tiledHslKey(proxy, params, {}, null);
-  const warm = { coverage: { key, rect: padded.rect, channels: ["blue", "green"] } };
-  assert.deepEqual(Array.from(renderer.retainedTiledHslLanes(warm, renderer.tiledHslKey(proxy, edit, {}, null),
-    ["green", "blue"], drag.rect)), [1, 0]);
-  assert.equal(renderer.retainedTiledHslLanes(warm, key, ["blue"], { ...padded.rect, width: padded.rect.width + 1 }), null);
-  assert.equal(renderer.retainedTiledHslLanes(warm, key, ["new feather"], drag.rect), null);
-  edit[P.EXPOSURE] = .3;
-  assert.equal(renderer.retainedTiledHslLanes(warm, renderer.tiledHslKey(proxy, edit, {}, null), ["blue"], drag.rect), null);
 });
 
 test("a stationary drag reserves already warm Denoise padding without reconstructing new cores", () => {
@@ -676,33 +643,6 @@ test("the renderer's declared contract is the module's", () => {
   // Array prototype. Compare contents, not realms.
   const idsOf = (contract) => Array.from(contract, (entry) => entry.id).join("|");
   assert.equal(idsOf(Preview.graphScaleContract()), idsOf(Scale.MODULE_SCALE_CONTRACT));
-});
-
-test("textureless Clean Grain frames key Global HSL on the reconstructed pixels", () => {
-  const renderer = new Preview(null);
-  const grain = { gpu: true, width: 7968, height: 5320, workingSpace: "acescg",
-    sourceEpoch: 12, pixelFormat: "rgba16float" };
-  renderer.denoiseSourceSelector = {
-    controls: { method: "clean_grain" },
-    cache: { grain, preparedFrame: JSON.stringify(["photo", "hdr", "{}", "RAW"]) },
-  };
-  renderer.adaptiveDenoiseFor = () => true;
-  const frame = renderer.reducedCleanGrainFrame("photo", "hdr", 3984, "{}", "RAW", { width: 3984, height: 2660 });
-  assert.equal(frame.texture, undefined, "the raw source mip was skipped");
-  const reduced = { ...frame, texture: {} };
-  const params = activeParams();
-  const key = (source = frame, reconstruction = reduced, grade = params) =>
-    renderer.tiledHslKey(source, grade, { fineGrainReduced: reconstruction }, null);
-  assert.notEqual(key(), null);
-  assert.equal(key({ ...frame }), key(), "new source descriptors do not invalidate the same reduction");
-  assert.notEqual(key(frame, { ...reduced, texture: {} }), key(), "fresh reconstruction cannot hit old coverage");
-  const edited = params.slice();
-  edited[1] += 1;
-  assert.notEqual(key(frame, reduced, edited), key(), "an upstream grade change invalidates coverage");
-  for (const texture of [undefined, null, 42, "not a texture"]) {
-    assert.equal(renderer.hslPrepareKey(texture, params, frame.width, frame.height), null);
-    assert.equal(renderer.textureToken(texture), null);
-  }
 });
 
 test("Grade batches publish each 512 core at its original position, including short edges", () => {

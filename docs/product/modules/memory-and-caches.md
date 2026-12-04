@@ -1,14 +1,15 @@
-## December 4: Wide HSL Feather map
+## December 4: Global HSL Feather map
 
-The GPU keeps one current whole-frame Global HSL coverage map for all
-active wide-Feather channels. It is capped at a 1024-pixel long edge and
-uses one float per map pixel per channel. The map and its replacement
+The GPU keeps one current whole-frame Global HSL weight map when any active
+channel uses Feather. The sharp selection runs in the existing grade pass
+and uses no coverage texture or tile border. The optional map is capped at a
+1024-pixel long edge and uses one float per map pixel per channel. The map and its replacement
 scratch are admitted together before encoding and stay charged while awaiting
 delivery permission or GPU retirement.
 Grade may keep the one compact half-float Clean Grain guide input with
-its current map. Both textures count when sizing optional narrow-HSL viewport
-coverage and retire with the GPU work that reads them. Delivery keeps no
-additional guide input across renders.
+its current map. Both textures count against the existing budget and retire
+with the GPU work that reads them. Delivery keeps no additional guide input
+across renders.
 On unified memory, a cold guide built while editing a magnified Grade view
 uses the existing narrow Clean Grain work tiles. This avoids holding optional
 wide work planes alongside the native viewport. The guide still reduces the
@@ -23,8 +24,8 @@ defers. Large cold Grade source mips filter the same pixels in bounded,
 serial planes, including when a native GPU view is already resident.
 One compact post-geometry Micro Grain guide shares the same CPU working
 cache, keyed to the Bayer preparation and its controls. It can be built
-alongside the visible preview without another Bayer reconstruction. Native
-HSL scratch belongs to the desktop's per-launch cleanup root.
+alongside the visible preview without another Bayer reconstruction. Map
+geometry scratch belongs to the desktop's per-launch cleanup root.
 CPU delivery holds its map only for the render. No memory ceiling, allocator
 budget, or cache share changed.
 

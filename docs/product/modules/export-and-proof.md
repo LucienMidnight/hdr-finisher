@@ -1,3 +1,17 @@
+## December 4: Strict target when Guarantee HDR peak is on
+
+On the narrow Global HSL delivery test, the stock Canon JPEG decoded to
+983.793 nits. The pointwise HSL grade decoded to 1000.174 nits even though
+the finished pixels did not exceed 1000 nits. That was JPEG rounding, not
+an HSL render or Proof mismatch. With **Guarantee HDR peak** on, all HDR
+formats now use the existing local correction for any decoded overshoot
+and must meet the selected ceiling. When it is off, normal Highlight
+Compression keeps the 1% encoding allowance. The 10,000-nit codec check
+with Highlight Compression bypassed and the exact finished-pixel rule
+are unchanged. CPU and GPU delivery use the same rule for Proof and Export.
+The corrected narrow case peaked at 996.585 nits and both routes retained
+byte-for-byte Proof and Export identity.
+
 ## December 4, 2026 — Bounded opt-in Clean Grain gain-map delivery
 
 On the minimum unified-memory Mac, the existing opt-in GPU Clean Grain

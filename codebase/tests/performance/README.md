@@ -15,9 +15,12 @@ HDR_FINISHER_ELECTRON_WINDOW_SIZE=1408x794 TMPDIR=/tmp .venv/bin/python tools/gp
 Use `--unbounded` for a separate run of the previous Peak Fit route. Use
 `--matrix` to replay the standard Grade recipe with Peak Fit on, without a
 local document. Add `--grain` to replay Film Grain Amount or `--texture` to
-replay Texture as well. The driver restores the saved grade after each drag.
+replay Texture as well. Add `--hsl` for Global HSL Saturation and Hue, or
+`--hsl-feather` for Global HSL Feather.
+The driver restores the saved grade after each drag.
 The JSON records visible drag cadence and release to
-exact Ready. Compare on the same machine and viewport. Pixel parity is checked
+exact Ready. Compare on the same machine and viewport. The 90-cell matrix
+also authors the reference’s Film Grain pattern seed when using `--baseline`. Pixel parity is checked
 separately by `tests/grade-peak-fit-parity.js` (optional `--steve` for the local
 recipe).
 

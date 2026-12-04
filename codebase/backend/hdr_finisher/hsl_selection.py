@@ -1,14 +1,12 @@
-"""Shared "Light" colour selection for Global HSL and the Local hue mask.
+"""Spatial support for the Local hue mask and optional Global HSL Feather.
 
-CPU reference of ``frontend/hsl-selection-gpu.js``; the GPU is the primary
-route and this is its fallback. Both read the HSL stage input (the picture
-after exposure, white balance and colour edits, in D65 linear sRGB) and never
-change RGB.
+Local hue masks retain the guided selection in ``frontend/hsl-selection-gpu.js``.
+The coarse grids are anchored to the frame origin so a padded Local tile can
+reproduce the whole-frame result.
 
-Every distance is authored in source pixels and converted by the processing
-scale, so a reduced preview, a zoomed tile and an export select the same
-area of the photograph. The coarse grid is anchored to the frame origin, so a
-tile with enough halo reproduces the whole-frame result.
+Global HSL uses independent colour weights from ``hsl.py``. Here we only
+build and sample its optional blurred whole-photo weights. Preview and export
+use the same post-geometry coordinates and source-pixel Feather distance.
 """
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -309,18 +307,17 @@ def select_hue(prepared, leaf):
                   edge_feather=leaf.edge_feather, edge_detail=leaf.edge_detail)
 
 
-# At large Feather, the guided reconstruction is entirely its low-frequency
-# coverage (shape_mix=feather_mix=1 and detail_gain=0 on the native grid).
-# Keep precise native guides for smaller feather and mixed-channel grades.
+# Feather extends only the low-frequency weight; the native weight stays exact.
+# The fixed whole-photo edge is independent of the current zoom or delivery tile.
 FRAME_MAP_EDGE = 1024
-FRAME_MAP_MIN_FEATHER = 32
 
 
 def frame_map_recipes(branch):
     from .hsl import recipe_active
+
     active = [channel.recipe for channel in branch.hsl.channels
               if branch.hsl_section_enabled and recipe_active(channel.recipe)]
-    return active if active and all(r.edge_feather >= FRAME_MAP_MIN_FEATHER for r in active) else []
+    return active if any(r.edge_feather > 0 for r in active) else []
 
 
 @contextmanager
@@ -391,8 +388,6 @@ def build_frame_maps(source, reference, adjustments, kind, color_context, source
     pixels = reference if authored else source
     height, width = pixels.shape[:2]
     edge = max(width, height) if geometry is None else max(geometry_output_dimensions(width, height, geometry))
-    if edge / source_pixel_scale <= FRAME_MAP_EDGE:
-        return None
     small = compact_frame_source(pixels, geometry, is_current=is_current)
     if source_filter is not None:
         small = source_filter(small, authored)
@@ -407,9 +402,30 @@ def maps_from_stage(stage, recipes, creative, scale):
     from .models import PreviewKind
 
     pixels = acescg_to_linear_srgb(stage) if creative == PreviewKind.HDR else stage
-    prepared = prepare(pixels, scale)
-    return tuple(select(prepared, recipe.ranges, edge=recipe.edge, edge_feather=recipe.edge_feather,
-                        edge_detail=recipe.edge_detail) for recipe in recipes)
+    from .hsl import _selection_from_lab, to_lab
+
+    lab = to_lab(pixels[..., :3])
+    return tuple(blur_feather(_selection_from_lab(lab, recipe.ranges, True)[0], recipe.edge_feather * scale)
+                 if recipe.edge_feather > 0 else None for recipe in recipes)
+
+
+def blur_feather(weight, radius):
+    """Separable fractional box, with a gentle onset below one map pixel."""
+    field = weight.astype(np.float32)
+    whole = math.floor(radius)
+    fraction = np.float32(radius - whole)
+    count = np.float32(1 + 2 * radius)
+    for axis in (1, 0):
+        offsets = np.arange(field.shape[axis], dtype=np.intp)
+        total = field.copy()
+        for distance in range(1, whole + 2):
+            w = fraction if distance > whole else np.float32(1)
+            if w == 0:
+                break
+            total += (np.take(field, (offsets - distance).clip(0, len(offsets) - 1), axis=axis)
+                      + np.take(field, (offsets + distance).clip(0, len(offsets) - 1), axis=axis)) * w
+        field = total / count
+    return field * np.float32(min(1, radius))
 
 
 def sample_frame_map(field, shape, frame_shape, origin):

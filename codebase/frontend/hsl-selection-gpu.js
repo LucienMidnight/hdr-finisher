@@ -1,4 +1,4 @@
-/* Shared Global HSL and Local hue coverage. The renderer writes one native
+/* Guided Local Hue coverage. The renderer writes one native
  * f32 guide and frame-cell chroma. All selection work before reconstruction is
  * on frame-aligned work grids. CPU reference: hdr_finisher/hsl_selection.py. */
 (function () {

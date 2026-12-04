@@ -147,7 +147,7 @@ function installObserver() {
             viewport: m.viewport, roi: m.roi, encodeMs: m.encodeMs, grainCacheHit: m.grainCacheHit,
             nativeGrainCores: m.nativeDenoiseCores, denoiseTileResolves: m.denoiseTileResolves,
             denoiseTileHits: m.denoiseTileHits } : {}),
-          hslFrameMapBytes: m.hslFrameMapBytes || 0, hslSelectionPixels: m.hslSelectionPixels, halo: m.halo }; })()
+          hslFrameMapBytes: m.hslFrameMapBytes || 0, halo: m.halo }; })()
         : a.execution === 'direct' ? { filmCheckpointHit: renderer.lastPresentedFrame?.filmCheckpointHit,
           filmFinishHit: renderer.lastPresentedFrame?.filmFinishHit } : null,
       coverage: shown.coverage, grain: a.grainRoute, grainSplit: !!a.grainRoute

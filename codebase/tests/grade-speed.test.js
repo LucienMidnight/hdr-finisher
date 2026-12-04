@@ -15,23 +15,6 @@ vm.runInContext(frontendSource('webgpu-preview.js'), context);
 const Preview = context.window.HDRWebGPUPreview;
 const indices = HDRGpuParamLayout.indices;
 
-test('a smaller HSL view can replace an over-cap tile engine after its fence', () => {
-  const preview = new Preview(null);
-  const scratch = 221_100_000;
-  const view = 191_100_000;
-  preview.hslSelectionResources.set({}, { byteSize: scratch });
-  preview.gpuAllocator = { usedBytes: () => 999_000_000, budgetBytes: 1_000_000_000 };
-  assert.equal(preview.tiledHslSwapRefusal(view, scratch), null);
-  assert.equal(preview.tiledHslSwapRefusal(view), 'fits-cap');
-  preview.hslRetiringBytes = 10_000_000;
-  assert.equal(preview.tiledHslSwapRefusal(view, scratch), 'fits-cap');
-  preview.hslRetiringBytes = 0;
-  assert.equal(preview.tiledHslSwapRefusal(view, 180_000_000), 'fits-cap');
-  preview.hslSelectionResources.clear();
-  preview.hslSelectionResources.set({}, { byteSize: 12_000_000 });
-  assert.equal(preview.tiledHslSwapRefusal(16_000_000, 12_000_000), 'admit-allocator');
-});
-
 test('scheduled coarse requests reach the renderer without downgrading settled requests', async () => {
   const requests = [];
   const state = { currentView: 'hdr', session: { session_id: 'grain-test', source: { width: 7968, height: 5320 } },
@@ -426,115 +409,6 @@ test('a warm Detail core with a missing neighbour computes scratch without recop
   assert.equal(metrics.detailAnalysisPasses, 4);
   assert.equal(existingWrites, 0);
   assert.equal(preview.detailBandTiles.size, 2);
-});
-
-test('bounded HSL coverage survives adjustment edits but not upstream changes or cancelled writes', async () => {
-  const HSL = require('../frontend/hsl-engine.js');
-  vm.runInContext(frontendSource('hsl-selection-gpu.js'), context);
-  const HslSelectionGpu = context.HDRHslSelectionGpu;
-  Object.assign(context, { HDRHSL: HSL, HDRHslSelectionGpu: HslSelectionGpu });
-  const { preview, detail, context: surfaceContext, Scheduler, proxy, params } = tiledFixture(256);
-  preview.device.limits = { maxTextureDimension2D: 8192 };
-  preview.device.queue.onSubmittedWorkDone = async () => {};
-  preview.device.createTexture = descriptor => ({
-    ...descriptor, depthOrArrayLayers: descriptor.size?.[2] || 1,
-    createView: () => ({}), destroy() {},
-  });
-  preview.device.createBuffer = ({ size }) => ({ size, getMappedRange: () => new ArrayBuffer(size), unmap() {}, destroy() {} });
-  preview.hslSelectionTemplate = new HslSelectionGpu(preview.device);
-  const viewport = { x: 64, y: 0, width: 73, height: 64 };
-  preview.composedTileHalo = () => ({ halo: 40, detailHalo: 0, spatialHalo: 0 });
-  preview.planClarityFrameMap = () => null;
-  const settings = HSL.defaultSettings();
-  settings.channels[5].recipe.luminance = 0.6;
-  settings.channels[6].recipe.saturation = 12;
-  let uploadedSlots;
-  preview.device.queue.writeBuffer = (_buffer, _offset, value) => { if (value.length > params.length) uploadedSlots = value; };
-  let current = true, cancel = false;
-  const dispatch = HslSelectionGpu.prototype.dispatch;
-  HslSelectionGpu.prototype.dispatch = () => {};
-  preview.encodeHslSelection = (engine) => {
-    if (cancel) current = false;
-    return engine ? { view: engine.outputView() } : null;
-  };
-  let gen = 0;
-  const render = async () => {
-    HSL.pack(params, settings);
-    params[indices.HSL_SHARED_SELECTION] = 1;
-    return preview.encodeTiledGeneration(detail, surfaceContext, proxy, { format: 'rgba16float' }, {}, params, {
-      Scheduler, gradePreview: true, tileSize: 64, boundedPresentation: true, tier: 'interactive', viewport,
-      applicationGeneration: ++gen, isCurrent: () => current,
-    });
-  };
-  try {
-    const built = await render();
-    assert.equal(built.rendered, true);
-    assert.ok(built.metrics.hslCoverageBytes > 0 && built.metrics.hslSelectionPixels > 0);
-    assert.equal(built.metrics.hslCoverageHit, false);
-    assert.ok(built.metrics.hslCoveragePeakBytes <= 200_000_000);
-    settings.channels[5].recipe.luminance = 1.2;
-    settings.channels[6].recipe.opacity = 0.5;
-    params[indices.CURVES_ENABLED] = 1;
-    const same = await render();
-    assert.equal(same.metrics.hslCoverageHit, true);
-    assert.equal(same.metrics.hslSelectionPixels, 0);
-    settings.channels[5].recipe.luminance = 0;
-    const crossed = await render();
-    assert.equal(crossed.metrics.hslCoverageHit, true, 'a dropped first lane does not evict the second');
-    settings.channels[5].recipe.luminance = -0.05;
-    assert.equal((await render()).metrics.hslCoverageHit, true, 'crossing zero preserves both coverage lanes');
-    const [first, second] = [settings.channels[5], settings.channels[6]];
-    const otherChannels = settings.channels.filter(c => c !== first && c !== second).slice(0, 4);
-    otherChannels.forEach(c => { c.recipe.luminance = 0.3; });
-    assert.equal((await render()).metrics.hslCoverageHit, false, 'a new selection recipe requires new coverage');
-    const originalOrder = settings.channels;
-    settings.channels = [second, first, ...otherChannels.reverse()];
-    assert.equal((await render()).metrics.hslCoverageHit, true, 'reordering reads through to the original layers');
-    assert.deepEqual(Array.from({ length: 6 }, (_, i) =>
-      uploadedSlots[HSL.CHANNEL_BASE + i * HSL.CHANNEL_STRIDE + HSL.SELECTION_LANE_OFFSET]), [6, 5, 4, 3, 2, 1]);
-    settings.channels = originalOrder;
-    params[indices.EXPOSURE] = 1;
-    cancel = true;
-    assert.equal((await render()).rendered, false);
-    assert.equal(preview.hslSelectionEngines.has(detail), false);
-    current = true;
-    cancel = false;
-    assert.equal((await render()).metrics.hslCoverageHit, false, 'a cancelled atlas never counts as complete');
-    settings.channels[5].recipe.edge_feather = 2;
-    assert.equal((await render()).metrics.hslCoverageHit, false, 'a feather change invalidates selection');
-    let queueDone;
-    preview.device.queue.onSubmittedWorkDone = () => new Promise(resolve => { queueDone = resolve; });
-    preview.releaseHslSelectionCanvas(detail);
-    let scopes = 0;
-    preview.device.pushErrorScope = () => { scopes++; };
-    const superseded = render();
-    await new Promise(resolve => setImmediate(resolve));
-    current = false;
-    queueDone();
-    assert.equal((await superseded).rendered, false);
-    assert.equal(scopes, 0, 'a request superseded at the fence never opens a GPU validation scope');
-    assert.equal(preview.hslSelectionEngines.has(detail), false, 'the superseded render never takes a selection lease');
-    current = true;
-    preview.device.queue.onSubmittedWorkDone = async () => {};
-    preview.device.limits.maxTextureDimension2D = 64;
-    const fallback = await render();
-    assert.equal(fallback.rendered, true);
-    assert.equal(fallback.metrics.hslCoverageBytes, 0, 'oversize coverage keeps the regular tiled selection');
-    assert.ok(fallback.metrics.hslSelectionPixels > 0);
-    preview.device.limits.maxTextureDimension2D = 8192;
-    preview.device.queue.onSubmittedWorkDone = () => new Promise(resolve => { queueDone = resolve; });
-    preview.retireHslResource(200_000_000, () => {});
-    const overlap = await render();
-    assert.equal(overlap.rendered, true);
-    assert.equal(overlap.metrics.hslCoverageBytes, 0, 'scratch still on the queue counts against view admission');
-    assert.ok(overlap.metrics.hslSelectionPixels > 0);
-    queueDone();
-    await Promise.resolve();
-    preview.device.queue.onSubmittedWorkDone = async () => {};
-    assert.ok((await render()).metrics.hslCoverageBytes > 0, 'the view can build when that scratch has retired');
-  } finally {
-    HslSelectionGpu.prototype.dispatch = dispatch;
-  }
 });
 
 test('Clarity-only tiled Grade skips global bands until Texture or Sharpen is enabled', async () => {

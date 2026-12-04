@@ -707,7 +707,7 @@
       "test_count": 10,
       "seconds": {
         "windows": 0.1846,
-        "mac": null
+        "mac": 0.2848
       },
       "markers": [],
       "requirements": [],
@@ -857,11 +857,11 @@
       "file": "tests/grade-speed.test.js",
       "suite": "node",
       "area": "grade",
-      "purpose": "scheduled requests preserve settled quality and bounded Peak Fit requires a prepared frame anchor",
-      "test_count": 28,
+      "purpose": "scheduled coarse requests reach the renderer without downgrading settled requests",
+      "test_count": 26,
       "seconds": {
         "windows": 0.1095,
-        "mac": null
+        "mac": 0.2729
       },
       "markers": [],
       "requirements": [],
@@ -928,10 +928,10 @@
       "suite": "node",
       "area": "graph",
       "purpose": "the declared contract names every module the sprint asks about",
-      "test_count": 34,
+      "test_count": 32,
       "seconds": {
         "windows": 0.0075,
-        "mac": null
+        "mac": 0.1063
       },
       "markers": [],
       "requirements": [],
@@ -970,10 +970,10 @@
       "suite": "node",
       "area": "hsl",
       "purpose": "HSL packs every bounded channel and range without touching existing slots",
-      "test_count": 6,
+      "test_count": 5,
       "seconds": {
         "windows": 0.007,
-        "mac": null
+        "mac": 0.0078
       },
       "markers": [],
       "requirements": [],
@@ -1026,10 +1026,10 @@
       "suite": "node",
       "area": "hsl",
       "purpose": "HSL parameter buffers survive encoding and are destroyed with retired submission resources",
-      "test_count": 11,
+      "test_count": 9,
       "seconds": {
         "windows": 0.0017,
-        "mac": 0.1697
+        "mac": 0.1378
       },
       "markers": [],
       "requirements": [],
@@ -1057,7 +1057,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0547,
-        "mac": null
+        "mac": 0.4749
       },
       "markers": [],
       "requirements": [],
@@ -2415,11 +2415,11 @@
       "file": "tests/source-transport.test.js",
       "suite": "node",
       "area": "source",
-      "purpose": "Frame-aligned Grain calibration and exact fit reuse, reservations and scratch retirement, plus native transport",
-      "test_count": 65,
+      "purpose": "in-place repair refresh retains native textures with their new source epoch",
+      "test_count": 67,
       "seconds": {
         "windows": 1.238,
-        "mac": null
+        "mac": 0.9037
       },
       "markers": [],
       "requirements": [],
@@ -2775,7 +2775,7 @@
       "test_count": 189,
       "seconds": {
         "windows": 26.6312,
-        "mac": null
+        "mac": 4.2888
       },
       "markers": [
         "parametrize",
@@ -3471,7 +3471,7 @@
       "test_count": 106,
       "seconds": {
         "windows": 76.1988,
-        "mac": null
+        "mac": 32.8549
       },
       "markers": [
         "needs_native_helper",
@@ -4170,10 +4170,10 @@
       "suite": "python",
       "area": "hdr",
       "purpose": "Decoded HDR target enforcement and local correction.",
-      "test_count": 94,
+      "test_count": 97,
       "seconds": {
         "windows": 502.9115,
-        "mac": null
+        "mac": 7.7096
       },
       "markers": [
         "needs_native_helper",
@@ -4346,7 +4346,7 @@
       "test_count": 52,
       "seconds": {
         "windows": 1.9528,
-        "mac": null
+        "mac": 1.0814
       },
       "markers": [
         "parametrize"
@@ -4358,11 +4358,11 @@
       "file": "tests/test_hsl_selection.py",
       "suite": "python",
       "area": "hsl",
-      "purpose": "Behaviour of the shared colour selection CPU reference and its use by HSL.",
+      "purpose": "Global pointwise/Feather behaviour and unchanged Local Hue masks.",
       "test_count": 24,
       "seconds": {
         "windows": 0.0395,
-        "mac": null
+        "mac": 5.3512
       },
       "markers": [],
       "requirements": [],
@@ -6974,7 +6974,7 @@
       "test_count": 24,
       "seconds": {
         "windows": 0.2667,
-        "mac": null
+        "mac": 0.37
       },
       "markers": [],
       "requirements": [],

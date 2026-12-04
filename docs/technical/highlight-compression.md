@@ -192,9 +192,11 @@ encode is checked again; a final peak above target + 1% refuses delivery and
 preserves any existing destination. Refusal is a last resort, not a substitute
 for accurate files. Full-size Proof uses the export pipeline; reduced Proof
 checks its own encoded pixels. Library pictures are not decoded/checked by
-this rule. Disabling the optional codec-limit checkbox never disables an
-active Highlight Compression target. With Highlights off, the optional strict
-10,000-nit codec-limit check is unchanged.
+this rule. With **Guarantee HDR peak** on, correction starts at any overshoot
+and the decoded file must meet the target exactly. With Highlights off the
+same option still checks the strict 10,000-nit codec limit. Turning this
+option off never disables an active Highlight Compression target or its
+normal encoder-rounding allowance.
 
 The finished float itself is exact (Steve, 2026-11-16): before encoding, no
 finished pixel exceeds the authored target, so only encoding may use the

@@ -8,7 +8,7 @@ import pytest
 from PIL import Image
 
 from hdr_finisher import adjustments, detail, finishing, hsl, pixel_rows, tone
-from hdr_finisher.color import acescg_to_linear_srgb, linear_srgb_to_acescg
+from hdr_finisher.color import acescg_to_linear_srgb
 from hdr_finisher.delivery_frames import DeliveryFrame
 from hdr_finisher.export_timing import export_clock
 from hdr_finisher.hsl import HSLRange, HSLRecipe
@@ -273,24 +273,30 @@ def test_staged_image_validation_accepts_only_the_expected_large_output(tmp_path
 
 
 @pytest.mark.parametrize("scale", [None, 1.0, 0.46, 0.01])
-def test_global_hsl_matches_whole_frame_with_mask_and_edge_controls(image, scale, monkeypatch):
+def test_hsl_row_bands_match_whole_frame_with_a_local_mask_or_global_feather(image, scale, monkeypatch):
+    from hdr_finisher.hsl_selection import maps_from_stage
+    from hdr_finisher.preview import downsample_image
+
     recipes = [
         hsl.HSLRecipe(ranges=[hsl.HSLRange(center=25, width=36, feather=45)], hue=19,
-                      saturation=27, luminance=0.42, edge=-7, edge_feather=16, edge_detail=70),
+                      saturation=27, luminance=0.42, edge_feather=16),
         hsl.HSLRecipe(ranges=[hsl.HSLRange(center=238, width=37, feather=29),
                               hsl.HSLRange(center=265, width=11, feather=13, subtract=True)],
-                      luminance=-0.21, uniformity=30, opacity=0.7, edge=5, edge_feather=9, edge_detail=15),
+                      luminance=-0.21, uniformity=30, opacity=0.7, edge_feather=9),
     ]
     mask = np.linspace(-0.1, 1.1, image.shape[0] * image.shape[1], dtype=np.float32).reshape(image.shape[:2])
     untouched = image.copy()
-    masked = hsl.apply_recipes(image, recipes, mask=mask, shared_selection=scale)
-    sdr = hsl.apply_stage(image, recipes, PreviewKind.SDR, shared_selection=scale)
-    hdr = hsl.apply_stage(image, recipes, PreviewKind.HDR, shared_selection=scale)
+    masked = hsl.apply_recipes(image, recipes, mask=mask)
+    lanes = (PreviewKind.SDR, PreviewKind.HDR)
+    maps = dict.fromkeys(lanes)
+    if scale is not None:
+        small = downsample_image(image, max(1, round(max(image.shape[:2]) * scale)), bounded=True)
+        maps = {lane: maps_from_stage(small, recipes, lane, scale) for lane in lanes}
+    banded = {lane: hsl.apply_stage(image, recipes, lane, selection_map=maps[lane]) for lane in lanes}
     monkeypatch.setattr(hsl, "_RECIPE_ROWS", len(image))
-    np.testing.assert_array_equal(masked, hsl.apply_recipes(image, recipes, mask=mask, shared_selection=scale))
-    np.testing.assert_array_equal(sdr, hsl.apply_recipes(image, recipes, shared_selection=scale))
-    np.testing.assert_array_equal(hdr, linear_srgb_to_acescg(
-        hsl.apply_recipes(acescg_to_linear_srgb(image), recipes, shared_selection=scale)))
+    np.testing.assert_array_equal(masked, hsl.apply_recipes(image, recipes, mask=mask))
+    for lane in lanes:
+        np.testing.assert_array_equal(banded[lane], hsl.apply_stage(image, recipes, lane, selection_map=maps[lane]))
     np.testing.assert_array_equal(image, untouched)
 
 

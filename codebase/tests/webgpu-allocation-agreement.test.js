@@ -421,7 +421,7 @@ test("evicted textures stay charged through the active encoder and the owning qu
   assert.equal(destroys, 1);
 });
 
-test("committed bypass retires Detail, Clarity, Film and global HSL scratch but keeps accepted pixels and hue masks", () => {
+test("committed bypass retires Detail, Clarity, Film and Global Feather but keeps accepted pixels and hue masks", () => {
   const { preview, ledger, Hsl } = createPreview();
   const canvas = {};
   const direct = preview.ensureIntermediate(canvas, 320, 160, true, true, true);
@@ -431,22 +431,23 @@ test("committed bypass retires Detail, Clarity, Film and global HSL scratch but 
   const accepted = preview.lastPresentedFrame = { completion: "accepted" };
   preview.scopeSources.set(canvas, { spatialTexture: direct.finishTexture });
   preview.hslSelectionTemplate = new Hsl(preview.device);
-  const global = preview.acquireHslSelection(canvas, "direct", Hsl.capacity(16, 16, 1, 4), true);
-  const hueMask = preview.acquireHslSelection(null, "mask", Hsl.capacity(32, 32, 2, 4), true);
-  global.engine.ensure(16, 16, 1, 4);
+  const map = preview.hslFrameMap = {
+    texture: preview.device.createTexture({ size: [16, 16], format: "r32float" }), byteSize: 16 * 16 * 4,
+  };
+  map.allocatorEntry = preview.gpuAllocator.register({ kind: "hsl-frame-map", bytes: map.byteSize });
+  const hueMask = preview.acquireHslSelection(Hsl.capacity(32, 32, 2, 4), true);
   hueMask.engine.ensure(32, 32, 2, 4);
-  preview.finishHslSelection(global);
   preview.finishHslSelection(hueMask);
   const bytesBefore = ledger.liveBytes;
   assert.equal(preview.resourceMemorySnapshot().resident.totalBytes, bytesBefore);
-  assert.equal(preview.gpuAllocator.snapshot().byKind["hsl-selection"].bytes, global.engine.bytes() + hueMask.engine.bytes());
+  assert.equal(preview.gpuAllocator.snapshot().byKind["hsl-selection"].bytes, hueMask.engine.bytes());
 
   preview.activeRenderCount = 1;
   preview.retireInactiveGradeScratch({ detail: false, clarity: false, spatial: false, hsl: true }, () => true);
   assert.equal(ledger.liveBytes, bytesBefore);
   preview.finishActiveRender();
   assert.equal(preview.hslMaskEngine, hueMask);
-  assert.equal(preview.hslSelectionEngines.size, 0);
+  assert.equal(preview.hslFrameMap, null);
   assert.ok(direct.detailATexture, "local Detail is still using the pair");
   assert.equal(preview.clarityMaps.get("frame"), maps);
 
@@ -609,7 +610,6 @@ test("idle cleanup starts after live scope readback and reset or rebuild invalid
     clearTimeout: id => timers.delete(id),
   });
   preview.sessionId = "photo";
-  preview.hslSelectionEngines = new Map();
   preview.initialize = async () => true;
   preview.liveScopeSource = () => ({});
   const start = read => preview.renderLiveScopeProxy("photo", "hdr", {}, null, 384, [], 0, 203, null,
@@ -627,14 +627,12 @@ test("idle cleanup starts after live scope readback and reset or rebuild invalid
   const isCurrent = await readStarted.promise;
   assert.equal(timers.size, 0, "no timeout during readback");
   assert.equal(await start(() => assert.fail("live work must not overlap")), null);
-  const oldCanvas = preview.liveScopeAnalysisCanvas;
   const originalKey = "photo:hdr:384:source";
   const liveKey = originalKey + ":analysis:live-scope";
   preview.proxies.set(originalKey, { texture: { destroy() {} } });
   preview.proxies.set(liveKey, { texture: { destroy() {} } });
   let retired = 0;
-  const engine = { destroy: () => retired++ };
-  preview.hslSelectionEngines.set(oldCanvas, { canvas: oldCanvas, attached: true, engine });
+  preview.hslMaskEngine = { attached: true, engine: { destroy: () => retired++ } };
 
   preview.resetSession("photo");
   assert.equal(preview.liveScopeAnalysisCanvas, null);

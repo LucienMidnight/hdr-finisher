@@ -30,7 +30,7 @@ const RECIPE = {
     hsl_section_enabled: true, detail_section_enabled: true, film_look_section_enabled: true,
     color_grading_section_enabled: true, vignette_section_enabled: true },
   hsl: { ranges: [{ center: 110, width: 155, feather: 24, subtract: false }],
-    hue: 12, saturation: 40, luminance: .25, edge_feather: 48, edge_detail: 55 },
+    hue: 12, saturation: 40, luminance: .25, edge_feather: 48 },
   detail: { texture_amount: 25, clarity_amount: 28, clarity_radius_percent: .75,
     sharpen_amount: 35, sharpen_radius_px: .8 },
   local: { exposure: .30, clarity: 18, fan: .18 },
@@ -118,7 +118,7 @@ async function ready(page, timeout = 20_000) {
   });
 }
 
-async function openAndAuthor(page, photo, pass1, peakFit = false) {
+async function openAndAuthor(page, photo, pass1, peakFit = false, grainSeed = null) {
   await page.evaluate(async photo => {
     state.appPreferences.gradeAutosave = false;
     await openDesktopSelection({ kind: 'source', ...await desktop.grantSourcePath(photo) });
@@ -129,9 +129,10 @@ async function openAndAuthor(page, photo, pass1, peakFit = false) {
   await page.evaluate(installObserver);
   const localId = await selectLocalDraft(page, 'linear_gradient');
   await commitLocalDraft(page, 'linear_gradient', localId);
-  const recipe = await page.evaluate(async ({ recipe, pass1, peakFit }) => {
+  const recipe = await page.evaluate(async ({ recipe, pass1, peakFit, grainSeed }) => {
     const adjustments = structuredClone(state.adjustments), g = adjustments.hdr;
     Object.assign(g, recipe.grade);
+    if (Number.isInteger(grainSeed)) adjustments.shared.film_grain_seed = grainSeed;
     if (peakFit) Object.assign(g, {
       highlight_section_enabled: true, highlight_compression_mode: 'peak_fit',
       highlight_compression_target_nits: 1000,
@@ -169,7 +170,7 @@ async function openAndAuthor(page, photo, pass1, peakFit = false) {
     hsl.range = 0;
     hslSync(hsl);
     return { adjustments: structuredClone(state.adjustments), local: structuredClone(selectedLocal()), clean: structuredClone(state.denoise.hdr.controls) };
-  }, { recipe: RECIPE, pass1, peakFit });
+  }, { recipe: RECIPE, pass1, peakFit, grainSeed });
   await ready(page, 90_000);
   return recipe;
 }
@@ -440,7 +441,8 @@ async function main() {
     await page.addInitScript(installOpenMemoryObserver);
     if (passProbePath) await page.addInitScript(require('./gpu-pass-probe.cjs').installGpuPassProbe);
     await page.goto(process.env.HDR_FINISHER_URL, { waitUntil: 'networkidle' });
-    const recipe = await openAndAuthor(page, copy, values.pass1);
+    // Match an explicitly compared receipt's Grain pattern as well as its controls.
+    const recipe = await openAndAuthor(page, copy, values.pass1, false, before?.authored?.adjustments?.shared?.film_grain_seed);
     report.authored = recipe;
     if (before) assert.deepEqual(comparableRecipe(recipe), comparableRecipe(before.authored), 'Incompatible applied grade recipe');
     Object.assign(report.machine, await page.evaluate(() => ({ window: [outerWidth,outerHeight], dpr: devicePixelRatio,

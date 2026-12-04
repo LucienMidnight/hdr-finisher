@@ -46,7 +46,7 @@ def _parameter_positions() -> dict[str, int]:
     assert fields[-7:] == [
         ("LINKED_SDR", "2020"), ("OUTPUT_EXPOSURE_GAIN", "2021"),
         ("GRAIN_GAMMA_R", "2022"), ("GRAIN_GAMMA_G", "2023"), ("GRAIN_GAMMA_B", "2024"),
-        ("HSL_COVERAGE_OFFSET_X", "2025"), ("HSL_COVERAGE_OFFSET_Y", "2026"),
+        ("RESERVED_HSL_2025", "2025"), ("RESERVED_HSL_2026", "2026"),
     ]
     return {name: int(index) for name, index in fields}
 

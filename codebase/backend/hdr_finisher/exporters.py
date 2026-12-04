@@ -1451,7 +1451,7 @@ class AVIFGainMapExportBackend(ExportBackend):
                     getattr(session, "hdr_reference_white_nits", 203),
                     gainmaputil=gainmaputil, timings_ms=timings_ms,
                     ceiling_nits=_peak_ceiling(settings, finishing_adjustments),
-                    encoding_allowance=_peak_allowance(finishing_adjustments), notes=notes)
+                    encoding_allowance=_peak_allowance(settings, finishing_adjustments), notes=notes)
 
             def validate(staged_output: Path) -> str | None:
                 started = perf_counter()
@@ -1523,7 +1523,7 @@ class JPEGUltraHDRExportBackend(ExportBackend):
                     getattr(session, "hdr_reference_white_nits", 203), ultrahdr_app=ultrahdr_app,
                     exif_payload=None,
                     ceiling_nits=_peak_ceiling(settings, finishing_adjustments),
-                    encoding_allowance=_peak_allowance(finishing_adjustments), notes=notes, photo_rect=photo_rect)
+                    encoding_allowance=_peak_allowance(settings, finishing_adjustments), notes=notes, photo_rect=photo_rect)
                 if proof_directory is not None:
                     object.__setattr__(settings, "_proof_endpoints", (hdr_image, sdr_image))
 
@@ -1574,13 +1574,13 @@ class JPEGXLHDRExportBackend(ExportBackend):
                         verify_lossless_jpegxl(payload, pixels, hdr=True,
                             reference_white_nits=reference_white_nits,
                             ceiling_nits=_peak_ceiling(settings, finishing_adjustments),
-                            encoding_allowance=_peak_allowance(finishing_adjustments))
+                            encoding_allowance=_peak_allowance(settings, finishing_adjustments))
                     return payload
                 return encode_within_ceiling(
                     hdr_image, reference_white_nits,
                     lambda hdr: encode_samples(hdr, int(settings.quality), settings.jpegxl_precision),
                     _decoded_jpegxl_channel_nits, _peak_ceiling(settings, finishing_adjustments), notes,
-                    encoding_allowance=_peak_allowance(finishing_adjustments))
+                    encoding_allowance=_peak_allowance(settings, finishing_adjustments))
 
             directory = proof_directory or Path(scratch.enter_context(TemporaryDirectory(prefix="jxl-delivery-")))
             lanes = (PreviewKind.HDR,) if proof_directory is None else (PreviewKind.HDR, PreviewKind.SDR)
@@ -1616,8 +1616,13 @@ class ExportProcessError(RuntimeError):
     """Raised when an external export command fails."""
 
 
-def _peak_allowance(adjustments: AdjustmentState) -> float:
-    return ENCODING_ALLOWANCE if adjustments.hdr.highlight_section_enabled else 0.0
+def _peak_allowance(settings: ExportSettings, adjustments: AdjustmentState) -> float:
+    # A requested guarantee applies to the actual checked ceiling, including
+    # an active Highlight Compression target. Normal delivery keeps the
+    # agreed allowance for encoder rounding.
+    if settings.guarantee_hdr_peak or not adjustments.hdr.highlight_section_enabled:
+        return 0.0
+    return ENCODING_ALLOWANCE
 
 
 def _peak_ceiling(settings: ExportSettings, adjustments: AdjustmentState) -> float | None:

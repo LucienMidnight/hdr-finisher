@@ -6,7 +6,7 @@ const {HDRGpuParamLayout:layout}=require('../frontend/gpu-param-layout.js');
 test('HSL packs every bounded channel and range without touching existing slots',()=>{
  const settings=h.defaultSettings();
  for(let i=0;i<4;i++)settings.channels.push({id:`custom-${i}`,kind:'custom',recipe:h.newRecipe()});
- for(const c of settings.channels){c.recipe.hue=25;c.recipe.edge_detail=100;c.recipe.ranges=Array.from({length:32},(_,i)=>({center:i*10,width:5,feather:2,subtract:i%2===1}));}
+ for(const c of settings.channels){c.recipe.hue=25;c.recipe.ranges=Array.from({length:32},(_,i)=>({center:i*10,width:5,feather:2,subtract:i%2===1}));}
  const values=new Float32Array(layout.count).fill(-7);
  assert.equal(h.pack(values,settings),13);
  assert.ok(values.slice(0,198).every(v=>v===-7));
@@ -14,8 +14,7 @@ test('HSL packs every bounded channel and range without touching existing slots'
  for(let i=0;i<13;i++){
   const at=200+i*140;assert.deepEqual(Array.from(values.slice(at,at+6)),[25,0,0,0,32,1]);
   assert.deepEqual(Array.from(values.slice(at+8+31*4,at+8+32*4)),[310,5,2,1]);
-  assert.equal(values[at+136],100);
-  assert.equal(values[at+h.SELECTION_LANE_OFFSET],0,'packing clears a stale mapped lane');
+  assert.equal(values[at+136],-7);
  }
  assert.equal(207+13*140,values.length);
  assert.deepEqual(Array.from(values.slice(2020)),[-7,-7,-7,-7,-7,-7,-7]);
@@ -23,13 +22,11 @@ test('HSL packs every bounded channel and range without touching existing slots'
  assert.equal(h.pack(values,h.defaultSettings()),0);
 });
 
-test('repacking a Local HSL recipe cannot read the previous Global HSL lane',()=>{
- const recipe=h.defaultSettings().channels[2].recipe;recipe.luminance=.4;
+test('Local HSL stays pointwise even when a recipe carries a Global Feather setting',()=>{
+ const recipe=h.defaultSettings().channels[2].recipe;recipe.luminance=.4;recipe.edge_feather=40;
  const values=new Float32Array(layout.count);
- const lane=h.CHANNEL_BASE+h.SELECTION_LANE_OFFSET;
- values[lane]=9;
  assert.equal(h.pack(values,recipe,true,true),1);
- assert.equal(values[lane],0);
+ assert.equal(values[h.CHANNEL_BASE + 7],0);
 });
 
 test('global channels combine deltas from one input, independently of order',()=>{
@@ -43,28 +40,24 @@ test('global channels combine deltas from one input, independently of order',()=
 });
 
 
-test('HSL edge controls survive validation and reach every packed channel',()=>{
- const settings=h.defaultSettings();
- for(const [i,c] of settings.channels.entries())Object.assign(c.recipe,{luminance:.8,edge:i-4,edge_feather:i*2,edge_detail:i*12});
- const values=new Float32Array(layout.count);h.pack(values,settings);
- for(const [i,c] of settings.channels.entries()){
-  const saved=h.validateRecipe(JSON.parse(JSON.stringify(c.recipe))),at=h.CHANNEL_BASE+i*h.CHANNEL_STRIDE;
-  assert.equal(saved.edge,c.recipe.edge);assert.equal(values[at+6],saved.edge);
-  assert.equal(saved.edge_feather,c.recipe.edge_feather);assert.equal(values[at+7],saved.edge_feather);
-  assert.equal(saved.edge_detail,c.recipe.edge_detail);assert.equal(values[at+136],saved.edge_detail);
- }
-});
-
-
-test('edge reach expands the planned halo in processing pixels',()=>{
+test('Global Feather stays in its saved packed slot without adding a tile border',()=>{
  const {HDRGraphScale:scale}=require('../frontend/graph-scale.js');
- const {geometry}=require('../frontend/hsl-selection-gpu.js');
- const settings=h.defaultSettings();const r=settings.channels[2].recipe;
- Object.assign(r,{luminance:.8,edge:-8,edge_feather:16});
- for(const s of [1,.5,.3]){
-  const params=new Float32Array(layout.count);h.pack(params,settings);
-  params[layout.indices.HSL_SHARED_SELECTION]=1;params[layout.indices.SOURCE_PIXEL_SCALE]=s;
-  assert.equal(scale.hslSelectionReach(params),geometry(s,{edge:8,edge_feather:16}).reach);
+ const settings=h.defaultSettings();
+ const params=new Float32Array(layout.count);
+ for(const sourceScale of [1,.5,.3]){
+  params[layout.indices.SOURCE_PIXEL_SCALE]=sourceScale;
+  const baseline=scale.composedReach(7968,5320,params);
+  for(const feather of [0,6,64]){
+   const recipe=settings.channels[2].recipe;
+   Object.assign(recipe,{luminance:.8,edge:8,edge_feather:feather,edge_detail:75});
+   const saved=h.validateRecipe(recipe);
+   assert.equal(saved.edge_feather,feather);
+   assert.ok(!('edge' in saved) && !('edge_detail' in saved));
+   h.pack(params,settings);
+   assert.equal(params[h.CHANNEL_BASE+7],feather);
+   params[layout.indices.HSL_SHARED_SELECTION]=feather ? 3 : 0;
+   assert.deepEqual(scale.composedReach(7968,5320,params),baseline);
+  }
  }
 });
 

@@ -1,3 +1,34 @@
+## December 4, 2026 — Pointwise Global HSL (MacBook Neo)
+
+Steve's DSC05622.ARW saved grade, 1408 × 794 points at 2× DPR, HDR with
+scopes collapsed, two repeats per control and zoom. Compared stock
+`60aa4876` with `feat/hsl-lightroom`. All 32 main gestures and all 16
+Exposure/Feather follow-up gestures returned to exact GPU Ready on each
+build. Fit uses the existing reduced route on both builds.
+
+| Drag (fps) | Fit | 74% | 100% | 124.1% |
+| --- | ---: | ---: | ---: | ---: |
+| Exposure | 20.2 → 27.9 | 5.6 → 9.1 | 8.4 → 14.3 | 11.0 → 19.7 |
+| HSL Saturation | 18.5 → 19.7 | 8.4 → 9.7 | 12.0 → 13.8 | 14.0 → 19.3 |
+| HSL Hue | 19.1 → 20.0 | 8.3 → 9.6 | 11.7 → 13.7 | 14.6 → 19.2 |
+| HSL Feather | 19.8 → 20.0 | 5.7 → 9.9 | 8.2 → 14.1 | 10.1 → 20.0 |
+| Texture | 20.0 → 20.2 | 10.0 → 10.0 | 17.2 → 16.6 | 20.1 → 20.2 |
+
+Exposure and HSL Feather clear both 15% and 30 ms per picture at all
+three native zooms. No other listed change clears both. The native tile
+border falls from 148 to 72 px, and the area scheduled at 74 / 100 / 124.1%
+falls from 15.17 / 8.32 / 5.50 MP to 11.71 / 6.84 / 4.41 MP. Main replay
+peaks were 3.395 → 3.574 GB app and 1.209 → 1.479 GiB GPU. The Feather
+follow-up peaked at 3.449 → 3.291 GB and 1.210 → 1.156 GiB.
+
+The compact Texture matrix reference and this build matched all 90 cells.
+All reached their intended exact tier, in 332.6 → 341.5 s. Above both noise
+thresholds, faster/slower counts were 0/0 steady interval, 5/11 first draw,
+8/8 longest gap and 0/19 release to Ready. The biggest slower release was
+Fit Clean Grain Small (7.04 → 9.47 s), a single gesture. Matrix peaks were
+3.610 → 3.638 GB whole app and 1.397 → 1.395 GiB GPU. Receipts:
+`codebase/output/hsl-lightroom/`.
+
 ## December 4, 2026 — Compact Texture on top of Film Grain (MacBook Neo)
 
 Steve's saved DSC05622.ARW grade, 1408×794 points at 2× DPR, HDR with
