@@ -102,9 +102,21 @@ in place. Validation changed no app or test code. Receipts are in
 
 ## Next, in order (update as we go)
 
-1. ~~Commit the Film Grain hybrid~~ done `307861a5`.
-2. Texture compact band: Steve's crop review → parity work → commit.
-3. Measure the **unknowns** on the current route in one profiling pass:
-   Halation alone, Clarity map, Locals, Bloom, and the Fit breakdown.
-4. Native HSL selection (46 ms at 74%): the biggest known item.
-5. Re-measure the combined build and refill the tables above.
+Agreed with Steve, December 4 (after the per-module profile,
+`codebase/output/module-costs/report.md`):
+
+1. ~~Film Grain hybrid~~ done `307861a5`.
+2. Texture compact band: accepted by Steve; being finished on
+   `feat/compact-texture` (`/tmp/texture-proto`). Then merge and push.
+3. **HSL** (42 ms at 74%, and 77 px of the 216 px tile border). Cheaper
+   selection plus a smaller border; a smaller border speeds every module.
+4. **Clarity map** (~6 ms every zoom, rebuilt on most Exposure moves):
+   skip rebuilds when the dragged slider cannot change it; then its apply
+   share inside Detail.
+5. **Film finish** without grain/Halation (~18 ms at 74%).
+6. Rough projection at 74%: 174 → ~160 (Texture) → ~110–120 (HSL) →
+   ~90–100 ms (Clarity, Finish). 20–30 fps (33–50 ms) at 74% will need a
+   bigger change in how much of the photo a drag processes, with preview
+   still equal to export (half-res and display-res drafts failed the HDR
+   look check). Design that after step 3.
+7. App overhead quick wins (0–8 ms each) once GPU items shrink.
