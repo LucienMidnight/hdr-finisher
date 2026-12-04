@@ -144,27 +144,11 @@ test("the Detail halo covers the shader's reach at maximum radii", () => {
     hdr_grade: { detail: { clarity_amount: 40, clarity_radius_percent: 3, sharpen_radius_px: 3 } },
   };
 
-  // The shader's own expressions, re-derived: `detailRadii()` and
-  // `localDetailRadii()` from webgpu-preview.js.
   const diagonal = Math.hypot(width, height);
-  const shaderRadii = [
-    Math.max(0.35, diagonal * 0.0003),
-    Math.max(0.70, diagonal * 0.0012),
-    Math.max(0.30, 3 * 1),
-  ];
-  // Enumerate bilinear positions across both cell phases. Each fetched
-  // level texel can read four sigma further and pools a whole source cell.
-  const support = (sigma, step) => {
-    const r = Math.floor(Math.max(3, Math.round(Math.sqrt(4 * sigma * sigma + 1))) / 2);
-    const dense = Math.sqrt(Math.max(.01, r * (r + 1) - (step * step - 1) / 12 - step * step / 6)) / step;
-    const taps = Math.ceil(4 * dense);
-    return Math.max(...Array.from({ length: step }, (_, p) => {
-      const first = Math.floor((p + .5) / step - .5);
-      return Math.max(p - (first - taps) * step, (first + 2 + taps) * step - 1 - p);
-    }));
-  };
-  const gate = Math.round(2 * shaderRadii[1]);
-  const bandReach = Math.max(support(shaderRadii[0], 2), support(shaderRadii[1], 4)) + gate;
+  // The compact band reads four half-grid neighbors, including one
+  // interpolation cell and a 2x2 source pool. One conservative extra pixel
+  // covers odd alignment without an allocation cap.
+  const bandReach = 11;
   // A local's Clarity map is built inside the tile: the B-spline spans two
   // coarse texels either side, each blurred texel reads `taps` texels either
   // side, and each texel averages a whole block.
@@ -779,7 +763,7 @@ test("Sharpen and Clarity without Texture do not reserve Texture's halo", () => 
   const params = activeParams({ [P.TEXTURE_AMOUNT]: 0, [P.SHARPEN_RADIUS]: 3 });
   assert.equal(Scale.detailReach(width, height, params), 9);
   assert.deepEqual(Scale.detailPassSupport(width, height, params), { bandReach: 0, textureReach: 0, blur: 9, sharpen: true });
-  assert.ok(Scale.detailReach(width, height, activeParams({ [P.SHARPEN_RADIUS]: 3 })) > 50);
+  assert.equal(Scale.detailReach(width, height, activeParams({ [P.SHARPEN_RADIUS]: 3 })), 11);
   params[P.SHARPEN_AMOUNT] = 0;
   assert.equal(Scale.detailReach(width, height, params), 0);
 });
@@ -830,9 +814,8 @@ test("Clarity reduction keeps the base block phase and clips only to stored pixe
 test("Texture writes the exact sampled pyramid cells for an unaligned tile crop", () => {
   const region = { x: 101, y: 202, width: 63, height: 67 };
   const packed = { x: 15, y: 19, width: 19, height: 28 };
-  const { half, quarter } = Scale.detailPyramidPassRects(region, packed, [3, 5]);
-  assert.deepEqual(half.vertical, { x: 7, y: 9, width: 11, height: 15 });
-  assert.deepEqual(quarter.vertical, { x: 3, y: 4, width: 7, height: 9 });
-  assert.deepEqual(quarter.pool, { x: 0, y: 0, width: 15, height: 18 });
-  assert.deepEqual(half.pool, { x: 0, y: 0, width: 30, height: 34 });
+  const {vertical, horizontal, pool} = Scale.detailPyramidPassRects(region, packed);
+  assert.deepEqual(vertical, { x: 7, y: 9, width: 11, height: 15 });
+  assert.deepEqual(horizontal, { x: 7, y: 5, width: 11, height: 23 });
+  assert.deepEqual(pool, { x: 3, y: 5, width: 19, height: 23 });
 });

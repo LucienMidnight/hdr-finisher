@@ -246,8 +246,11 @@ def test_odd_frame_texture_and_tier_f_are_independent_of_delivery_strip_origin(t
         grade = DetailAdjustments(texture_amount=amount, clarity_amount=50, clarity_radius_percent=percent,
                                   sharpen_amount=80, sharpen_radius_px=.8)
         exact = apply_detail(image, grade, PreviewKind.HDR)
-        prototype = resolve(image, (0, 0, width, height), (height, width), grade, layer)
-        np.testing.assert_array_equal(exact, prototype)
+        # The historical Phase 1 oracle is still a Clarity check, not an
+        # oracle for today's intentionally different Texture band.
+        no_texture = grade.model_copy(update={"texture_amount": 0})
+        prototype = resolve(image, (0, 0, width, height), (height, width), no_texture, layer)
+        np.testing.assert_array_equal(apply_detail(image, no_texture, PreviewKind.HDR), prototype)
         for rows in (65, 127, 211):
             apply_detail_to_frame(src, dst, grade, PreviewKind.HDR, rows=rows)
             with dst.map("r") as delivered:
