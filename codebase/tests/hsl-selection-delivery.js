@@ -38,6 +38,7 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
  }
  const browser=await chromium.launch(),page=await browser.newPage(),base=process.env.HDR_FINISHER_URL||'http://127.0.0.1:8765';
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ if(bloomCases||bloomReview)page.on('console',m=>{if(['error','warning'].includes(m.type()))console.log('[page]',m.type(),m.text().slice(0,300));});
  await page.addInitScript(()=>{
   window.deliveryFootprint=[];
   window.addEventListener('message',event=>{
@@ -82,6 +83,9 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
      if(!fs.readFileSync(file).equals(proofBytes)){fs.writeFileSync(file.replace(/\.jpg$/,'-proof.jpg'),proofBytes);
       assert.fail('Proof equals delivered bytes');}
     }
+    // A tiny crop can finish between the desktop's periodic samples; then
+    // take the next sample, still against the same app footprint limit.
+    await page.waitForFunction(from=>deliveryFootprint.length>from,memoryStart,{timeout:15000}).catch(()=>null);
     const memory=await page.evaluate(from=>{const samples=deliveryFootprint.slice(from);return {peakBytes:Math.max(0,...samples),samples:samples.length};},memoryStart);
     console.log(JSON.stringify({tag,renderer:exported.renderer,proofByteIdentical:proofSupported?true:null,...memory}));
     timings[forced?'cpu_memory':'gpu_memory']=memory;

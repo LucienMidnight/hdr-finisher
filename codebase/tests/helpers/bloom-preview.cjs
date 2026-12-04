@@ -63,7 +63,22 @@ module.exports = async function checkBloomPreview(page) {
 };
 
 module.exports.readBloomGrade = async function readBloomGrade(page, { edge, before = false, timeDrag = false }) {
-  await waitForFilmParityIdle(page);
+  // This probe draws its own Direct picture, so it needs the exact current
+  // Grade accepted and no work in flight, not the viewer's "ready" label. That
+  // label stays "updating" after a tight crop at Fit with a tiled picture (an
+  // existing display issue, reproduced without the Bloom change).
+  await page.waitForFunction(() => {
+    const scheduler = state.previewScheduler, accepted = state.acceptedPresentation;
+    return accepted?.exact && accepted.lane === state.currentView
+      && accepted.generation === state.previewGeneration[state.currentView]
+      && accepted.geometrySignature === geometrySignature()
+      && !state.gpuDraftInFlight && !scheduler?.frameInFlight && !scheduler?.framePending && !scheduler?.settleInFlight
+      && pendingHighlightAnchors.size === 0 && exactHighlightAnchorInflight.size === 0;
+  }, null, { timeout: 180000 });
+  await page.evaluate(() => {
+    state.previewScheduler?.cancel();
+    state.renderCoordinator?.cancelFollowUps(state.currentView);
+  });
   return page.evaluate(async ({ edge, before, timeDrag }) => {
     const renderer = state.gpuPreview;
     const render = renderer.renderToFrame.bind(renderer);
