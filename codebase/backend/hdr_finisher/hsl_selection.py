@@ -361,13 +361,13 @@ def native_frame_source(source, geometry, *, is_current=None):
             yield pixels
 
 
-def compact_frame_source(source, geometry=None, *, is_current=None):
+def compact_frame_source(source, geometry=None, *, long_edge=FRAME_MAP_EDGE, is_current=None):
     """Resize the native, post-geometry picture without copying a native RGB frame."""
     from .finishing import geometry_resample_stage
     from .preview import downsample_image
 
     with native_frame_source(source, geometry, is_current=is_current) as pixels:
-        result = downsample_image(pixels, FRAME_MAP_EDGE, is_current=is_current, bounded=True)
+        result = downsample_image(pixels, long_edge, is_current=is_current, bounded=True)
         if result is pixels and geometry is not None and geometry_resample_stage(geometry) != "index":
             return result.copy()  # The temporary mapped frame closes here.
         return result

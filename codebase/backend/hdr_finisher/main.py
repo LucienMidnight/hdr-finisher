@@ -1062,7 +1062,7 @@ def _render_selected_execution(
             local_adjustments=local_adjustments,
         )
         return processed, report
-    kwargs = {"denoise_controls": denoise.controls} if denoise is not None else {}
+    kwargs = {"denoise_controls": denoise.controls, "bloom_frame": session} if denoise is not None else {}
     if micro is not None and navigation:
         from .denoise_micro_grain import unavailable_reason
 
@@ -1649,6 +1649,8 @@ def webgpu_proxy(
     geometry_signature: str | None = Query(default=None),
     perspective_draft_base: bool = Query(default=False),
     hsl_frame_source: bool = False,
+    bloom_frame_source: bool = False,
+    bloom_denoise_controls: str | None = Query(default=None, max_length=2048),
 ) -> Response:
     try:
         session = store.get(session_id)
@@ -1663,7 +1665,19 @@ def webgpu_proxy(
     _guard_preview_resources(session, long_edge)
     try:
         current = lambda: session.edit_revision == revision and session.render_cache.source_epoch == epoch
-        if hsl_frame_source:
+        if bloom_frame_source:
+            from .models import DenoiseLiveControls
+
+            controls = None
+            if bloom_denoise_controls is not None:
+                try:
+                    controls = DenoiseLiveControls.model_validate_json(bloom_denoise_controls)
+                except ValueError as exc:
+                    raise HTTPException(status_code=422, detail="Invalid Bloom Denoise controls.") from exc
+            proxy, working_space, authoritative_geometry_signature = session.render_cache.compact_bloom_source(
+                kind, adjustments, current, frame=session, controls=controls,
+            )
+        elif hsl_frame_source:
             proxy, working_space, authoritative_geometry_signature = session.render_cache.compact_hsl_source(
                 kind, adjustments, current,
             )
@@ -1689,7 +1703,7 @@ def webgpu_proxy(
         return JSONResponse(status_code=409, content={"detail": "Stale source mip request dropped."})
     height, width = proxy.shape[:2]
     native_width, native_height = session.render_cache.native_geometry_size(kind, adjustments)
-    source_state = None if hsl_frame_source else session.render_cache.source_level_state(long_edge)
+    source_state = None if hsl_frame_source or bloom_frame_source else session.render_cache.source_level_state(long_edge)
     # ASGI sends the complete picture body before running these tasks. They
     # carry only store + identity/epoch metadata, never session/image owners.
     background = BackgroundTasks()

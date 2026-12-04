@@ -2624,7 +2624,7 @@
       "suite": "python",
       "area": "bloom",
       "purpose": "Bloom map determinism, frame-relative sampling, and CPU delivery identity.",
-      "test_count": 7,
+      "test_count": 10,
       "seconds": {
         "windows": null,
         "mac": null

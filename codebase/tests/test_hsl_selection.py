@@ -583,9 +583,10 @@ def test_cropped_micro_grain_uses_the_native_delivery_guide_in_preview_and_show_
     np.testing.assert_array_equal(edited, delivered)
 
 
-def test_bloom_preview_uses_the_shared_wide_feather_coverage():
-    from hdr_finisher.adjustments import apply_adjustments
+def test_bloom_preview_uses_the_shared_wide_feather_coverage(monkeypatch):
+    from hdr_finisher.adjustments import apply_adjustments, apply_fixed_source_adjustments
     from hdr_finisher.bloom import BLOOM_SOURCE_LONG_EDGE, bloom_prefix_adjustments, build_bloom_map
+    from hdr_finisher.finishing import apply_geometry
     from hdr_finisher.hsl_selection import build_frame_maps
     from hdr_finisher.models import PreviewKind
     from hdr_finisher.preview import downsample_image
@@ -600,12 +601,18 @@ def test_bloom_preview_uses_the_shared_wide_feather_coverage():
     settings.hdr.bloom.radius = 25
     cache = SessionRenderCache(pixels, None)
     field = build_frame_maps(pixels, None, settings, lane, cache.color_context, 1, geometry_fixed=False)
-    prefix = bloom_prefix_adjustments(settings, lane).model_copy(update={"shared": settings.shared})
-    proxy = downsample_image(pixels, BLOOM_SOURCE_LONG_EDGE)
+    # A fresh selection rebuilt on the canonical prefix now happens to match
+    # the shared selection in this fixture. Supply distinguishable coverage
+    # to prove both preview paths actually consume the provided field.
+    field = tuple(layer * np.float32(.45) for layer in field)
+    monkeypatch.setattr(SessionRenderCache, "_preview_hsl_map", lambda *args, **kwargs: field)
+    prefix = bloom_prefix_adjustments(settings, lane)
+    cropped = apply_geometry(pixels, settings.shared.geometry)
+    proxy = downsample_image(cropped, BLOOM_SOURCE_LONG_EDGE)
 
     def bloom_from(field):
-        prefix_pixels = apply_adjustments(proxy, prefix, lane, color_context=cache.color_context,
-            source_pixel_scale=BLOOM_SOURCE_LONG_EDGE / pixels.shape[1], hsl_map=field,
+        prefix_pixels = apply_fixed_source_adjustments(proxy, prefix, lane, color_context=cache.color_context,
+            source_pixel_scale=BLOOM_SOURCE_LONG_EDGE / cropped.shape[1], hsl_map=field,
             include_grain=False, include_output_highlight_compression=False, apply_output_clamp=False)
         return build_bloom_map(prefix_pixels, settings.hdr.bloom, lane)
 

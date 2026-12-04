@@ -675,27 +675,17 @@ def render_in_strips(
     halo = _grade_halo(branch) + scan_halo
 
     from .bloom import (
-        BLOOM_SOURCE_LONG_EDGE, bloom_is_active, bloom_prefix_adjustments, build_bloom_map,
+        bloom_is_active, bloom_prefix_adjustments, build_bloom_map, compact_bloom_source,
     )
     from .adjustments import _film_diagnostic_map_active
-    from .preview import downsample_image
 
     strip_bloom_map = bloom_map
     if strip_bloom_map is None and bloom_is_active(branch) and not _film_diagnostic_map_active(branch):
         lane_bloom = PreviewKind.HDR if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr else PreviewKind.SDR
-        if geometry_fixed or geometry_resample_stage(geometry) is None:
-            small_source = downsample_image(image, BLOOM_SOURCE_LONG_EDGE)
-            small_ref = (
-                downsample_image(sdr_reference_image, BLOOM_SOURCE_LONG_EDGE)
-                if authored_reference and sdr_reference_image is not None else None
-            )
-        else:
-            from .finishing import apply_geometry
-            small_source = downsample_image(apply_geometry(image, geometry), BLOOM_SOURCE_LONG_EDGE)
-            small_ref = (
-                downsample_image(apply_geometry(sdr_reference_image, geometry), BLOOM_SOURCE_LONG_EDGE)
-                if authored_reference and sdr_reference_image is not None else None
-            )
+        prefix_geometry = None if geometry_fixed else geometry
+        small_source = compact_bloom_source(image, prefix_geometry, is_current=is_current)
+        small_ref = (compact_bloom_source(sdr_reference_image, prefix_geometry, is_current=is_current)
+                     if authored_reference else None)
         small_h, small_w = small_source.shape[:2]
         small_scale = min(1.0, (max(small_w, small_h) / max(1, max(output_width, output_height))) * source_pixel_scale)
         pre_bloom = apply_fixed_source_adjustments(

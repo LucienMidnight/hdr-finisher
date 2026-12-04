@@ -89,3 +89,69 @@ def test_cpu_preview_builds_the_map_at_one_size(monkeypatch):
     cache.adjusted_frame_in_strips(grade, PreviewKind.HDR, 1379)
     assert len(maps) == 2
     np.testing.assert_array_equal(*maps)
+
+
+@pytest.mark.parametrize("crop_left", [0.0, 0.5], ids=["inside-light", "outside-light"])
+def test_tight_crop_bloom_keeps_only_lights_in_the_native_crop(tmp_path, crop_left):
+    from hdr_finisher.cpu_strips import render_staged_grade
+    from hdr_finisher.delivery_frames import DeliveryFrame
+    from hdr_finisher.finishing import apply_geometry
+    from hdr_finisher.models import CropRectangle
+    from hdr_finisher.render_cache import SessionRenderCache
+
+    source = np.full((320, 1800, 3), .025, np.float32)
+    source[106:109, 274:277] = 1.8
+    source[106:109, 453:456] = 1.8   # Just beyond the first crop's right edge.
+    grade = AdjustmentState()
+    grade.shared.geometry.crop = CropRectangle(x=crop_left, y=.125, width=.25, height=.28)
+    grade.hdr.bloom = BloomAdjustments(amount=100, threshold=20, radius=42)
+    fixed = apply_geometry(source, grade.shared.geometry)
+    raw = DeliveryFrame.spill(tmp_path / "source.rgb", fixed)
+    delivery = render_staged_grade(raw, None, grade, PreviewKind.HDR, tmp_path)
+    map_ = SessionRenderCache(source, None)._preview_bloom_map(grade, PreviewKind.HDR, [], 0, None)
+    # Main preview resampling is a separate operation. Put both maps over
+    # the same native-sized picture to isolate the finished Bloom difference.
+    preview = apply_adjustments(source, grade, PreviewKind.HDR, bloom_map=map_,
+                                include_output_highlight_compression=False)
+    with delivery.map("r") as pixels:
+        np.testing.assert_array_equal(preview, pixels)
+    if crop_left == 0:
+        assert preview[68, 282, 0] > fixed[68, 282, 0] + .002  # Beside, not on, the lamp.
+        assert preview[68, 282, 0] > preview[68, 425, 0] + .001
+    else:
+        np.testing.assert_array_equal(preview, fixed)
+
+
+def test_noisy_bloom_uses_the_prepared_delivery_source(monkeypatch):
+    from types import SimpleNamespace
+
+    from hdr_finisher import app_memory
+    from hdr_finisher.bloom import bloom_threshold_linear
+    from hdr_finisher.exporters import _prepared_delivery_source
+    from hdr_finisher.models import DenoiseDocumentSettings
+    from hdr_finisher.render_cache import SessionRenderCache
+
+    # Test the pixels, not unrelated processes in the test runner's census.
+    monkeypatch.setattr(app_memory, "_sample", (0, None))
+    monkeypatch.setattr(app_memory, "process_tree", lambda _: [])
+    lane = PreviewKind.HDR
+    grade = AdjustmentState()
+    grade.hdr.bloom = BloomAdjustments(amount=100, threshold=42, radius=43)
+    threshold = bloom_threshold_linear(grade.hdr.bloom.threshold, lane)
+    rng = np.random.default_rng(179)
+    signal = np.full((128, 1291, 3), threshold * .89, np.float32)
+    signal[:, 215:1115] += rng.normal(0, threshold * .36, (128, 900, 1)).astype(np.float32)
+    settings = DenoiseDocumentSettings()
+    settings.hdr.enabled = True
+    controls = settings.hdr.controls
+    controls.amount, controls.luminance, controls.color_noise = 1, 1, 1
+    cache = SessionRenderCache(signal, None)
+    frame = SimpleNamespace(image=signal, render_cache=cache, denoise=settings, adjustments=grade)
+    prepared, _, fixed_grade = _prepared_delivery_source(frame, grade, lane)
+    expected = apply_adjustments(prepared, fixed_grade, lane, include_output_highlight_compression=False)
+    prepared_map = cache._preview_bloom_map(grade, lane, [], 0, None, denoise_controls=controls, frame=frame)
+    untreated_map = cache._preview_bloom_map(grade, lane, [], 0, None)
+    actual = apply_adjustments(prepared, fixed_grade, lane, bloom_map=prepared_map, include_output_highlight_compression=False)
+    wrong = apply_adjustments(prepared, fixed_grade, lane, bloom_map=untreated_map, include_output_highlight_compression=False)
+    np.testing.assert_allclose(actual, expected, rtol=0, atol=2e-7)
+    assert np.mean(np.abs(actual[:, 300:1000] - wrong[:, 300:1000])) > .001

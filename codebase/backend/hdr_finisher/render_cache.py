@@ -876,6 +876,8 @@ class SessionRenderCache:
         self._hsl_grain_lock = Lock()
         self._clarity_fields: OrderedDict = OrderedDict()
         self._clarity_field_lock = Lock()
+        self._bloom_sources: OrderedDict = OrderedDict()
+        self._bloom_source_lock = Lock()
         self._ram_lru = OrderedDict()
         self._ram_key = 'grade-session-' + str(id(self))
         app_memory.register(self._ram_key, 'working', self.trim_memory, trim_moderate=self.trim_moderate_memory)
@@ -981,11 +983,13 @@ class SessionRenderCache:
         return epoch, source, (lens, geometry.model_dump_json()), controls, FRAME_MAP_EDGE
 
     def _micro_hsl_geometry(self, adjustments, kind):
+        from .bloom import bloom_is_active
         from .hsl_selection import frame_map_recipes
 
         lane = PreviewKind.HDR if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr else PreviewKind.SDR
         geometry = adjustments.shared.geometry
-        if frame_map_recipes(getattr(adjustments, lane.value)):
+        branch = getattr(adjustments, lane.value)
+        if bloom_is_active(branch) or frame_map_recipes(branch):
             return geometry
 
     def cached_micro_preview_source(self, frame, controls, edge):
@@ -1499,6 +1503,7 @@ class SessionRenderCache:
             self._hsl_maps.clear()
             self._hsl_grain_bases.clear()
             self._clarity_fields.clear()
+            self._bloom_sources.clear()
             self.sdr_reference_image = sdr_reference_image
             self.source_identity = identity
             self.sdr_identity = sdr_identity
@@ -1561,6 +1566,73 @@ class SessionRenderCache:
         except ResizeCancelled as exc:
             raise StaleRender("A newer source replaced this HSL map.") from exc
         return pixels, space, adjustments.shared.geometry.model_dump_json()
+
+    def compact_bloom_source(self, kind, adjustments, is_current, *, frame=None, controls=None):
+        """One native, geometry-fixed source for Bloom, independent of viewer zoom."""
+        from .bloom import BLOOM_SOURCE_LONG_EDGE, compact_bloom_source
+        from .finishing import geometry_is_identity
+
+        geometry = adjustments.shared.geometry
+        signature = geometry.model_dump_json()
+        authored = kind == PreviewKind.SDR and adjustments.sdr.use_authored_base and self.sdr_reference_image is not None
+        space = "linear-srgb" if authored else "acescg"
+        epoch = self.source_epoch
+        if controls is not None and frame is None:
+            raise ValueError("A Denoise Bloom source needs its native photo.")
+        if controls is None and geometry_is_identity(geometry):
+            # Keep today's uncropped, untreated source (and its warm mip).
+            with self._lock:
+                return self._one_proxy_locked(BLOOM_SOURCE_LONG_EDGE, authored, is_current=is_current, persist=False), space, signature
+
+        if controls is not None and controls.method == "clean_grain" and controls.amount > 0 and (controls.luminance or controls.color_noise):
+            from .denoise_measurement import cpu_delivery_model
+
+            source = self.sdr_reference_image if authored else self.image
+            key = (epoch, "bloom", authored, signature, controls.model_dump_json())
+            pixels, _ = self._compact_grain_base(source, geometry, controls, authored, key, is_current,
+                long_edge=BLOOM_SOURCE_LONG_EDGE,
+                model_for=lambda fixed: cpu_delivery_model(frame, authored_image=fixed if authored else None, geometry=geometry))
+            return pixels, space, signature
+
+        if controls is not None and controls.method == "micro_grain" and not authored:
+            from .denoise_micro_grain import MicroGrainControls
+
+            pixels, _ = self.micro_preview_source(frame, MicroGrainControls.from_settings(controls), BLOOM_SOURCE_LONG_EDGE,
+                is_current, geometry_for_hsl=geometry, hsl_only=True)
+            return pixels, space, signature
+
+        def current():
+            return epoch == self.source_epoch and (is_current is None or is_current())
+
+        key = (epoch, signature, authored, None if controls is None else controls.model_dump_json())
+        while not self._bloom_source_lock.acquire(timeout=.05):
+            if not current():
+                raise StaleRender("A newer source replaced this Bloom guide.")
+        try:
+            with self._lock:
+                result = self._bloom_sources.get(key)
+                if result is not None and current():
+                    self._bloom_sources.move_to_end(key)
+                    self._touch_ram_locked('_bloom_sources', key)
+                    return result, space, signature
+            source = self.sdr_reference_image if authored else self.image
+            result = compact_bloom_source(source, geometry, is_current=current)
+            # The bounded resizer can return its input for a small crop.
+            result = np.array(result, dtype=np.float32, copy=True, order="C")
+            with self._lock:
+                if not current():
+                    raise StaleRender("A newer source replaced this Bloom guide.")
+                result.setflags(write=False)
+                self._bloom_sources[key] = result
+                while len(self._bloom_sources) > 2:
+                    self._bloom_sources.popitem(last=False)
+                self._touch_ram_locked('_bloom_sources', key)
+                self._rebalance_locked()
+            return result, space, signature
+        except ResizeCancelled as exc:
+            raise StaleRender("A newer source replaced this Bloom guide.") from exc
+        finally:
+            self._bloom_source_lock.release()
 
     def clarity_field(self, kind, adjustments, *, radius=None, authored=None, is_current=None):
         from .global_clarity import build_clarity_guide, clarity_structure_from_guide
@@ -2229,12 +2301,12 @@ class SessionRenderCache:
             # completion to notice cancellation. The owner remains shared.
             flight.wait(0.05)
 
-    def _compact_hsl_grain_base(self, source, geometry, controls, authored, key, is_current):
-        """Denoise native, post-geometry pixels just as CPU delivery does."""
+    def _compact_grain_base(self, source, geometry, controls, authored, key, is_current, *, long_edge, model_for=None):
+        """Denoise native, post-geometry pixels then reduce for a creative guide."""
         from .denoise_adaptive import AdaptiveControls, estimate_adaptive_model, serial_estimation_scratch_bytes
         from .denoise_grain import resolve_grain_bands, serial_grain_scratch_bytes
         from .grain_work import render_work
-        from .hsl_selection import FRAME_MAP_EDGE, compact_frame_source, native_frame_source
+        from .hsl_selection import compact_frame_source, native_frame_source
 
         epoch = key[0]
 
@@ -2243,7 +2315,7 @@ class SessionRenderCache:
 
         def check():
             if not current():
-                raise StaleRender("A newer source replaced this HSL map.")
+                raise StaleRender("A newer source replaced this creative guide.")
 
         while not self._hsl_grain_lock.acquire(timeout=.05):
             check()
@@ -2259,7 +2331,7 @@ class SessionRenderCache:
             channels = source.shape[2]
             recipe = AdaptiveControls(**controls.model_dump())
             calibration_shape = (height, width) if authored else source.shape[:2]
-            target_width, target_height = downsample_target_dimensions(width, height, FRAME_MAP_EDGE)
+            target_width, target_height = downsample_target_dimensions(width, height, long_edge)
             # Separable resize keeps one horizontal intermediate and one
             # local-range reduction at a time, plus compact output planes.
             resize_bytes = 8 * height * target_width + 8 * max(height, width) * 128 + 32 * target_height * target_width
@@ -2271,7 +2343,7 @@ class SessionRenderCache:
             )
             lease = (self._ram_key, "hsl-native-grain")
             if not app_memory.admit(lease, scratch_bytes, refresh=True, scoped=True)["granted"]:
-                raise StaleRender("Waiting for memory to prepare the full-picture HSL selection.")
+                raise StaleRender("Waiting for memory to prepare the full-picture creative guide.")
             try:
                 # The app never owns a dirty full-frame output mapping.
                 # Only the compact reduction survives this operation or a grade edit.
@@ -2279,7 +2351,7 @@ class SessionRenderCache:
                       render_work(current),
                       native_frame_source(source, geometry, is_current=current) as pixels):
                     measurement = pixels if authored else source
-                    model = self.cpu_denoise_model(
+                    model = model_for(pixels) if model_for is not None else self.cpu_denoise_model(
                         epoch=epoch, authored=authored, geometry=geometry if authored else GeometryAdjustments(),
                         size=measurement.shape[:2], processing_size="native", usage="CPU HSL map",
                         measure=lambda: estimate_adaptive_model(measurement, workers=1),
@@ -2289,7 +2361,7 @@ class SessionRenderCache:
                     output = DeliveryFrame(Path(scratch) / "grain.rgb", pixels.shape)
                     output.write(resolve_grain_bands(pixels, model, recipe, check=check))
                     with output.map("r") as mapped:
-                        reduced = compact_frame_source(mapped, is_current=current)
+                        reduced = compact_frame_source(mapped, long_edge=long_edge, is_current=current)
                         # A small picture needs no resize, so own its pixels before closing the map.
                         if reduced is mapped:
                             reduced = np.array(mapped, copy=True)
@@ -2365,8 +2437,8 @@ class SessionRenderCache:
                     raise MicroScopeSourceUnavailable()
         try:
             if clean_grain:
-                reduced, scale = self._compact_hsl_grain_base(base, geometry, denoise_controls, authored,
-                                                              grain_key, is_current)
+                reduced, scale = self._compact_grain_base(base, geometry, denoise_controls, authored,
+                                                          grain_key, is_current, long_edge=edge)
                 maps = build_frame_maps(reduced, reduced if authored else None, adjustments, lane, context, scale,
                                         is_current=is_current)
             elif micro:
@@ -2389,33 +2461,50 @@ class SessionRenderCache:
         return maps
 
     def _preview_bloom_map(self, adjustments, kind, local_adjustments, epoch, is_current,
-                           *, denoise_controls=None, micro_preview=None, cached_micro=None, hsl_map=None):
-        from .adjustments import _film_diagnostic_map_active
-        from .bloom import BLOOM_SOURCE_LONG_EDGE, bloom_is_active, bloom_prefix_adjustments, build_bloom_map
+                           *, denoise_controls=None, micro_preview=None, cached_micro=None, hsl_map=None, frame=None):
+        from .adjustments import _film_diagnostic_map_active, apply_fixed_source_adjustments
+        from .bloom import (BLOOM_SOURCE_LONG_EDGE, bloom_is_active, bloom_prefix_adjustments, build_bloom_map,
+                            compact_bloom_source, downsample_local_masks)
 
         lane = PreviewKind.HDR if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr else PreviewKind.SDR
         branch = getattr(adjustments, lane.value)
         if not bloom_is_active(branch) or _film_diagnostic_map_active(branch):
             return None
         edge = BLOOM_SOURCE_LONG_EDGE
-        source, reference = self._proxies(edge, is_current=is_current)
+        geometry = adjustments.shared.geometry
         if micro_preview is not None:
             from .denoise_micro_grain import MicroGrainControls
+            from .models import DenoiseLiveControls
 
             frame, controls = micro_preview
             if not isinstance(controls, MicroGrainControls):
                 controls = MicroGrainControls.from_settings(controls)
-            source, _ = self.micro_preview_source(frame, controls, edge, is_current)
-        elif cached_micro is not None:
-            source = downsample_image(cached_micro[0], edge, is_current=is_current, bounded=True)
-        masks = self._compiled_masks(source, adjustments, local_adjustments, edge, source_epoch=epoch)
-        prefix = bloom_prefix_adjustments(adjustments, lane).model_copy(update={"shared": adjustments.shared})
-        source_filter = (self.proxy_denoise_filter(adjustments, edge, denoise_controls, epoch=epoch,
-            usage="CPU Bloom", is_current=is_current) if denoise_controls is not None else None)
-        pixels = apply_adjustments(
-            source, prefix, lane, sdr_reference_image=reference, local_adjustments=local_adjustments,
+            denoise_controls = DenoiseLiveControls(method="micro_grain", micro_luminance=controls.luminance,
+                                                   micro_color=controls.color, micro_detail=controls.detail)
+        if cached_micro is not None and frame is None:
+            # Background Navigate only has the held Micro Grain level and
+            # must not start a native Bayer reconstruction.
+            key = self._micro_hsl_base_key(cached_micro[1], geometry)
+            with self._lock:
+                source = self._micro_hsl_bases.get(key)
+            if source is None:
+                source = compact_bloom_source(cached_micro[0], geometry, is_current=is_current)
+            space = "acescg"
+        else:
+            source, space, _ = self.compact_bloom_source(lane, adjustments, is_current, frame=frame,
+                                                         controls=denoise_controls)
+        if local_adjustments:
+            mask_source, _ = self._proxies(edge, is_current=is_current)
+            masks = self._compiled_masks(mask_source, adjustments, local_adjustments, edge, source_epoch=epoch)
+            masks = downsample_local_masks(masks, source.shape[1], source.shape[0])
+        else:
+            masks = None
+        native = self.native_geometry_size(lane, adjustments)
+        pixels = apply_fixed_source_adjustments(
+            source, bloom_prefix_adjustments(adjustments, lane), lane,
+            fixed_sdr_reference=source if space == "linear-srgb" else None, local_adjustments=local_adjustments,
             compiled_local_masks=masks, color_context=self.color_context,
-            source_pixel_scale=min(1.0, edge / max(self.image.shape[:2])), source_filter=source_filter,
+            source_pixel_scale=min(1.0, max(source.shape[:2]) / max(native)),
             include_grain=False, include_output_highlight_compression=False, apply_output_clamp=False,
             hsl_map=hsl_map,
         )
@@ -2430,6 +2519,7 @@ class SessionRenderCache:
         local_adjustments: list[LocalAdjustment] | None = None,
         _record_diagnostics: bool = True,
         *, denoise_controls=None, micro_preview=None, scope_source=False, cached_micro=None, prioritize_micro=True,
+        bloom_frame=None,
     ) -> np.ndarray:
         edge = max(256, int(long_edge))
         with self._lock:
@@ -2496,7 +2586,7 @@ class SessionRenderCache:
                 bloom_map = self._preview_bloom_map(
                     adjustments, kind, local_adjustments, source_epoch, is_current,
                     denoise_controls=denoise_controls, micro_preview=micro_preview, cached_micro=cached_micro,
-                    hsl_map=hsl_map,
+                    hsl_map=hsl_map, frame=bloom_frame,
                 )
                 # Reuse the reduced Micro source, but keep SDR finishing
                 # intermediates in strips when the grade supports exact strips.
@@ -3099,7 +3189,7 @@ class SessionRenderCache:
     def _ram_collections():
         return ('_source_proxies', '_sdr_proxies', '_frames', '_scopes',
                 '_masks', '_geometry_maps', '_hue_stages', '_hsl_inputs', '_hsl_maps', '_hsl_grain_bases',
-                '_peak_candidates', '_source_ranges', '_clarity_fields',
+                '_peak_candidates', '_source_ranges', '_clarity_fields', '_bloom_sources',
                 '_micro_prepared', '_micro_previews', '_micro_hsl_bases')
 
     def _rebalance_locked(self, target=None, *, preserve_micro=False):
