@@ -58,6 +58,9 @@ function requiredProcessingLongEdge() {
     const edge = gradeFit ? gradeFitProcessingEdge()
       : state.zoomMode !== "custom" ? displayedLongEdge()
       : state.zoomPercent >= 100 ? nativeEdge
+      // A custom Grade zoom is in physical display pixels. The frame
+      // uses that same lattice, and the viewport only shades what is visible.
+      : state.activeWorkflow === "grade" ? displayedLongEdge()
       : reducedGrainZoomEdge(nativeEdge, steppedProcessingLongEdge(nativeEdge, displayedLongEdge()));
     return Math.round(Math.max(256, Math.min(nativeEdge, edge)));
   }
@@ -448,7 +451,9 @@ function dragLatencyPreference() {
 function interactiveScaleDecision(lane = state.currentView, { interacting = true } = {}) {
   const exactEdge = refinementProxyLongEdge();
   const denoise = state.denoise[lane];
-  if (denoise?.enabled && denoise.controls.method !== "standard") {
+  const displayGrade = state.activeWorkflow === "grade" && !state.previewResolutionOverride
+    && exactEdge < previewTargetLongEdge("full");
+  if (displayGrade || (denoise?.enabled && denoise.controls.method !== "standard")) {
     return { edge: exactEdge, coarse: false, scale: 1 };
   }
   const visibleEdge = Math.min(exactEdge, Math.max(1, displayedLongEdge()));

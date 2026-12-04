@@ -190,11 +190,11 @@ test("native geometry routing follows the zoom processing step and the clipped p
   ), context);
   for (const percent of [99, 90, 75]) {
     state.zoomPercent = percent;
-    assert.equal(context.requiredProcessingLongEdge(), source.width);
-    assert.equal(context.nativeGeometryViewportActive("hdr"), true, `${percent}% must use native geometry tiles`);
+    assert.equal(context.requiredProcessingLongEdge(), Math.round(source.width * percent / 100));
+    assert.equal(context.nativeGeometryViewportActive("hdr"), false, `${percent}% is not a native geometry pass`);
   }
   state.zoomPercent = 65;
-  assert.equal(context.requiredProcessingLongEdge(), Math.round(source.width / Math.sqrt(2)));
+  assert.equal(context.requiredProcessingLongEdge(), Math.round(source.width * .65));
   assert.equal(context.nativeGeometryViewportActive("hdr"), false);
   state.zoomPercent = 100;
   assert.equal(context.nativeGeometryViewportActive("hdr", 1600), false);

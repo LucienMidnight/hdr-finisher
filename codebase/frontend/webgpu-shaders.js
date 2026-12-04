@@ -1716,7 +1716,8 @@ fn fineGrainResizeVertical(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u32(resize.block.w) || id.y >= u32(resize.strip.w)) { return; }
   let destination = vec2i(i32(id.x), i32(resize.strip.z) + i32(id.y));
   let value = resizeVertical(destination);
-  let outputPoint = destination + vec2i(i32(resize.block.z), 0);
+  // The taps are always in frame coordinates, even for a bounded output.
+  let outputPoint = destination + vec2i(i32(resize.block.z), 0) - vec2i(resize.source.yz);
   ${clean ? `let base = textureLoad(baseStrip, vec2i(id.xy), 0).rgb;
   textureStore(resizedFields, outputPoint, vec4u(pack2x16float(base.rg),
     pack2x16float(vec2f(base.b,value.z)),pack2x16float(value.xy),0u));`
