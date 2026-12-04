@@ -643,3 +643,129 @@ Verification for this research commit: Node 1,821 passed / 1 skip and
 Python 5,385 passed / 126 skips / 1 non-failing unexpected pass. The
 saved-grade and stock matrix replays passed under the shared GPU lock.
 The two joined traces peaked at 3.124 GB whole app and 1.118 GiB GPU.
+
+### Screen-resolution Grade below 100%, December 4
+
+Local feature branch `feat/screen-res-preview`, starting at `535cd56d`.
+Steve will judge the below-100% comparisons by eye. Their perceptual
+numbers are still reported. Export and Proof, native zoom, the HDR ceiling,
+the app and GPU memory ceilings, the 96 MiB Film allowance and the
+Canon/Sony Clean Grain gates do not change.
+
+Matched MacBook Neo baseline, 1408 × 794 points, 2× DPR, scopes collapsed.
+The two saved-grade takes are shown as pairs. The generated matrix has
+one take per cell. These are milliseconds between changed app pictures,
+not a physical display measurement.
+
+| Baseline grade · control | Fit | 74% | 100% | 124.1% |
+| --- | ---: | ---: | ---: | ---: |
+| Saved · Exposure | 37.9 / 41.9 | 82.1 / 82.7 | 50.2 / 50.0 | 49.7 / 50.2 |
+| Saved · Clarity | 34.0 / 35.0 | 83.2 / 78.0 | 50.1 / 57.4 | 49.7 / 48.2 |
+| Saved · Texture | 46.2 / 38.8 | 78.0 / 81.6 | 56.1 / 50.0 | 49.6 / 49.8 |
+| Saved · Grain Amount | 42.5 / 41.4 | 51.3 / 51.6 | 44.5 / 39.7 | 38.4 / 33.2 |
+| Saved · Halation | 35.2 / 48.8 | 51.1 / 51.0 | 34.8 / 47.7 | 35.0 / 39.3 |
+| Matrix · Exposure | 48.9 | 132.5 | 86.0 | 49.2 |
+| Matrix · Clarity | 56.0 | 133.6 | 79.9 | 42.6 |
+| Matrix · Texture | 43.3 | 139.8 | 78.6 | 46.2 |
+| Matrix · Grain Amount | 49.9 | 117.8 | 51.6 | 39.3 |
+| Matrix · Halation | 49.5 | 106.8 | 64.4 | 37.7 |
+
+Saved-grade baseline peak was 3.160 GB whole app and 1.119 GiB allocator.
+At 74% the physical Grade viewport reads 2777 × 1733 native pixels,
+roughly 4.81 MP. The same visible rectangle on the display lattice is
+about 2055 × 1282, roughly 2.63 MP, before effect support. Fit already
+renders at the display-required scale on this machine. No timing gain is
+credited without both >15% and >30 ms per picture.
+
+| Attempt | Measured cost or finding | Evidence |
+| --- | --- | --- |
+| Match the unmodified saved-grade and matrix timing runs | Both passed. Baselines above. | `codebase/output/screen-res-preview/{steve-before.json,matrix-before/matrix.json}` |
+| Read the existing preview from the actual Direct and Tiled surfaces | Capture-only retries fixed a wrong hook argument, an HDR-only timing observer in SDR, and original-size Export request settings. No timed Grade change. | `codebase/output/screen-res-preview/review-old*.log` |
+
+Candidate `15d964a7` uses the physical display grid for custom Grade zoom
+below 100%. The visible tile and its sampling border use the reduced
+grid, while Clean Grain reconstruction still reads the original source
+lattice. Publication uses the same grid with the slider held and after
+release. The 96 MiB Film limit was not changed.
+
+The timings below are displayed app pictures per second. The saved-grade
+values average two scripted gestures, and the generated grade uses one.
+An asterisk marks a difference greater than both 15% and 30 ms per picture.
+
+| Grade · control | Fit | 74% | 100% | 124.1% |
+| --- | ---: | ---: | ---: | ---: |
+| Saved · Exposure | 25.1 → 22.4 | 12.1 → 19.5* | 19.9 → 18.0 | 20.0 → 20.3 |
+| Saved · Clarity | 29.0 → 25.5 | 12.4 → 20.0* | 18.7 → 19.9 | 20.5 → 23.6 |
+| Saved · Texture | 23.7 → 22.7 | 12.6 → 20.0 | 18.9 → 19.9 | 20.1 → 20.9 |
+| Saved · Grain Amount | 23.9 → 26.0 | 19.4 → 26.6 | 23.9 → 24.5 | 28.1 → 29.0 |
+| Saved · Halation | 24.4 → 22.3 | 19.6 → 28.5 | 24.9 → 26.6 | 27.1 → 26.5 |
+| Matrix · Exposure | 20.4 → 29.2 | 7.5 → 19.1* | 11.6 → 15.6 | 20.3 → 20.9 |
+| Matrix · Clarity | 17.9 → 19.5 | 7.5 → 16.9* | 12.5 → 16.3 | 23.4 → 23.9 |
+| Matrix · Texture | 23.1 → 25.5 | 7.2 → 19.8* | 12.7 → 19.9 | 21.7 → 20.3 |
+| Matrix · Grain Amount | 20.0 → 19.9 | 8.5 → 23.8* | 19.4 → 23.6 | 25.4 → 27.4 |
+| Matrix · Halation | 20.2 → 20.2 | 9.4 → 26.7* | 15.5 → 24.9 | 26.5 → 25.5 |
+
+Saved Texture's 29.8 ms improvement falls just short of the joint noise
+rule. No Fit or native-zoom result cleared that rule. All 60 after gestures
+settled exactly. Whole-app / GPU allocator high water was 3.073 GB /
+1.010 GiB saved and 3.109 GB / 1.088 GiB generated. Full timing receipts
+are `steve-after.json` and `matrix-after/matrix.json` under the same output
+folder as the baseline.
+
+On the Canon sunlit rock at 74% HDR, 95.3% of the largest 0.1% new-vs-old
+differences land in the strongest tenth of local luminance edges. The
+median change away from those edges is ΔE ITP 0.361. Processing sharp
+detail on the screen grid, rather than sharpening fine source pixels
+and then shrinking them, changes the contrast and sometimes the colour
+of a narrow rim at a hard edge. The decoded Export comparison's
+mean/p99/p99.9 is 5.219/21.853/34.421 (old 5.047/21.622/40.731, see the
+gallery for the final tables). The tail improved; the mean did not.
+
+Validation on the feature branch: Node 1,821 pass / one skip, Python
+5,385 pass / 126 skips / one non-failing unexpected pass. The frozen
+Clean Grain mark test passed at Canon 0.9977× and Sony 1.0451× flat
+brightness grain RMS, cleared 11/11 and 5/5 fixed spots, and kept the
+existing scene-Y and non-negative checks. A separate older artifact
+gallery could not load the saved Sony Film Look sidecar without falling
+back. That gallery was not used to certify the marked gate.
+
+The GPU delivery smoke passed its seven settings with both rendering
+routes. Its worst HDR ΔE ITP mean/p99/p99.9 across those settings was
+0.0251/0.0643/0.0833. Worst SDR ΔE 2000 was 0.0109/0.0356/0.0490.
+Fourteen GPU/CPU watermarked Export and Proof pairs agreed byte for byte.
+The full-size Canon fire-scene Ultra HDR Export and full-size GPU Proof
+also shared SHA-256 `1468a04db6c77f3f9a4c6098814290bcad4002f41eb63b35314eb4a8447f4140`.
+
+On the saved grade at 74%, the held and released frames used the same
+viewport, exact render tier, and Exposure value (+0.95). Fixed-peak
+compression gave a byte-identical pair (ΔE ITP 0/0/0). With automatic
+Peak Fit, the held frame still had a pending highlight measurement.
+The shoulder anchor changed from 0.23425 to 0.36157 after release and
+the same-frame comparison was ΔE ITP 0.641/4.995/5.095. Steve will
+judge the transition in the app. This is not a byte-identity gate for
+the live preview, and no Peak Fit algorithm change was made.
+
+The unmodified `535cd56d` checkout reproduced the same transition with
+the same old/new anchor values. Its ΔE ITP was 0.642/4.995/5.095, versus
+0.641/4.995/5.095 on the candidate. The fixed-peak control ties the
+observed change to existing Peak Fit measurement rather than a switch
+of render scale.
+
+Matched fresh app captures at 100% and 124.1% were byte-identical across
+branches in HDR and SDR. One earlier candidate SDR capture differed
+from the matched result and is recorded separately in the identity
+receipt. The Canon fire scene's full-size SDR JPEG and Ultra HDR
+Export also matched byte for byte between the actual two checkouts.
+The HDR Proof matched Export on both. The identity receipt is
+`codebase/output/screen-res-preview/native-and-delivery-identity.json`.
+
+The four-photo visual review is
+`codebase/output/screen-res-preview/review/index.html`. It has 16
+views and 192 assets, with the HDR assets verified as 10-bit PQ AVIF.
+The new HDR surfaces and decoded HDR Exports reached at most 999.990
+and 999.582 nits respectively in these comparisons. All eight Fit
+comparisons had zero old-versus-new ΔE ITP. At 74%, inspect the Canon
+fire scene in SDR as well as the rocks in HDR. Fire-scene new-vs-old
+ΔE ITP was 7.757/59.832/101.206, concentrated perceptually in
+fine flame, reds, and dark detail. The gallery's `measurements.json`
+has every comparison, including separate SDR ΔE 2000 results.

@@ -420,10 +420,8 @@ function cleanGrainZoomPolicy(lane) {
     || state.zoomPercent <= (state.fitZoomPercent || 0) + 0.001 || !denoise?.enabled
     || state.denoiseRuntime?.[lane]?.showOriginal || denoise.controls.method !== "clean_grain"
     || !gpuPreviewEligible(lane) || !gradeGrainGpuEnabled(lane)) return null;
-  // 50% is four times the displayed area before padding. At 60% the
-  // measured padded native ROI was still 5.1 times the screen area.
-  // At 70% that same padding is about 3.8 times the display area.
-  return state.zoomPercent >= 70 ? "native" : "reduced";
+  // A percentage just below 100 can round to the native integer lattice.
+  return Math.round(displayedLongEdge("custom")) >= previewTargetLongEdge("full") ? "native" : "reduced";
 }
 
 function nativeDenoiseViewport(lane) {

@@ -1,3 +1,26 @@
+## December 4, 2026 — Screen-resolution Grade at 74% (MacBook Neo)
+
+Stock `535cd56d` → local candidate `15d964a7`, 1408 × 794 points at 2×
+DPR, HDR with scopes collapsed. Cadence is the time between completed
+app pictures while dragging. Saved DSC05622.ARW grade averages two
+takes. The generated heavy grade used one take per cell.
+
+| 74% control | Saved grade, milliseconds | Generated grade, milliseconds |
+| --- | ---: | ---: |
+| Exposure | 82.4 → 51.1 | 132.5 → 52.4 |
+| Clarity | 80.6 → 50.0 | 133.6 → 59.1 |
+| Texture | 79.8 → 50.0 | 139.8 → 50.6 |
+| Grain Amount | 51.5 → 37.7 | 117.8 → 42.1 |
+| Halation | 51.0 → 35.0 | 106.8 → 37.4 |
+
+Both >15% and >30 ms are required to count. Exposure and Clarity on
+the saved grade and all five generated-grade controls cleared that
+rule at 74%. No Fit, 100% or 124.1% cell moved by both thresholds.
+All 60 gestures reached an exact settle. Candidate peaks were 3.073 GB
+app / 1.010 GiB allocator for the saved grade and 3.109 GB / 1.088 GiB
+for the generated grade. See the
+[drag ledger](briefs/realtime-drag-ledger-2026-12-04.md#screen-resolution-grade-below-100-december-4).
+
 ## December 4, 2026 — Halation tile-border feasibility (MacBook Neo)
 
 Steve's saved DSC05622.ARW grade, `9612b9cd`, 1408 × 794 points at 2× DPR.
