@@ -335,6 +335,20 @@ async function runGpuScopeRequest(request) {
     if (!applied && !scopePresentationMatches(state.scopeUnavailable, lane)) reschedule();
     return applied;
   };
+  // The settled peak estimate needs neither the scope sample nor its bins.
+  // Start it beside the graph's read so the two arrive close together. The
+  // estimate is single-flight and cached per recipe; it checks its own
+  // currency and yields to any newer foreground picture.
+  const settledPeak = tier === "settled" && !scopeRegion && !liveProxy;
+  let peakRun = null;
+  const startPeak = () => {
+    if (!settledPeak || peakRun || cachedExactScopePeak(lane) || !isCurrent()) return;
+    peakRun = { done: false, value: null };
+    peakRun.promise = measureExactScopePeak({ lane, signal }).then(
+      value => Object.assign(peakRun, { done: true, value }),
+      error => Object.assign(peakRun, { done: true, error }),
+    );
+  };
   let scopeCanvas = els.previewCanvas;
   let sourceSerial = accepted?.sourceSerial;
   let analysis;
@@ -388,6 +402,7 @@ async function runGpuScopeRequest(request) {
           await new Promise((resolve) => window.setTimeout(resolve, 16));
         }
         if (!isCurrent() || revision !== state.editRevision) return null;
+        startPeak();
         return state.gpuPreview.renderScopeProxy(
           request.sessionId, lane, state.adjustments, sampleCurvePoints,
           request.longEdge, request.include_locals ? localAdjustments() : [],
@@ -417,7 +432,11 @@ async function runGpuScopeRequest(request) {
       scopeCanvas = rendered.canvas;
       sourceSerial = rendered.sourceSerial;
     }
-    if (!liveProxy) analysis = await readScope(scopeCanvas);
+    if (!liveProxy) {
+      const reading = readScope(scopeCanvas);
+      startPeak();
+      analysis = await reading;
+    }
   } catch (error) {
     if (analysisRevision !== undefined && analysisRevision !== state.editRevision) return false;
     if (auxiliaryGpuCancelled(error)) return reschedule();
@@ -458,6 +477,7 @@ async function runGpuScopeRequest(request) {
   let graph = null;
   if (tier === "settled" && !scopeRegion) {
     exactPeak = cachedExactScopePeak(lane);
+    // An estimate that already landed for this recipe is in the cache.
     if (!exactPeak) {
       // The native peak patches take far longer than the settled graph.
       // Show the finished graph now, with its peak still labelled as the
@@ -466,7 +486,10 @@ async function runGpuScopeRequest(request) {
       graph = { ...build(null), peak_pending: true };
       presentScopePayload(graph, { generation, tier, lane, mode, source: "gpu", presentation, metric, peakPending: true });
       const peakRevision = state.editRevision;
-      exactPeak = await measureExactScopePeak({ lane, signal });
+      exactPeak = peakRun ? await peakRun.promise.then(run => {
+        if (run.error) throw run.error;
+        return run.value;
+      }) : await measureExactScopePeak({ lane, signal });
       // The measurement is a render of its own and takes time. Anything that
       // moved underneath it invalidates this payload exactly as it would have
       // above, so the same question is asked again rather than presenting a

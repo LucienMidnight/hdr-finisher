@@ -185,8 +185,18 @@ test("native Maximum reads each exact neutral-paper patch value in one mapping",
   } };
   preview.rankEditingPeakCandidates = async () => ({ ...size, working_space: "acescg", patches, anchor });
   preview.roiSourceHalo = () => 0;
+  // One shared probe, then every region requested before the first render.
+  const loads = [];
+  preview.loadProxyRegion = async (...args) => {
+    const [, , , , , , key, region, options] = args;
+    loads.push(options.probeOnly ? "probe" : region.x);
+    options.regionMetadata.value ||= { probed: true };
+    return options.probeOnly ? { width: 512, height: 128 } : { key };
+  };
   preview.renderTiledTo = async (...args) => {
-    const { analysisPatch, peakReadback } = args[11];
+    const { analysisPatch, analysisSource, peakReadback } = args[11];
+    assert.deepEqual(loads, ["probe", 0, 128, 256, 384]);
+    assert.equal((await analysisSource).key.endsWith(`"x":${analysisPatch.x},"y":0,"width":128,"height":128}`), true);
     peakReadback.buffer.storage[peakReadback.offset / 4] = values[analysisPatch.x / 128];
     return { rendered: true, metrics: { exactPeak: null } };
   };
@@ -217,6 +227,7 @@ test("a wide Denoise and Detail margin measures the brightest patches that fit i
   const anchor = preview.highlightAnchorRequest("hdr", ADJUSTMENTS, original, peakFitParams());
   preview.rankEditingPeakCandidates = async () => ({ ...size, working_space: "acescg", patches: [...patches], anchor });
   preview.measurementClaritySurround = async () => null;
+  preview.loadProxyRegion = async () => ({});
   preview.roiSourceHalo = () => 226;
   const drawn = [];
   preview.renderTiledTo = async (...args) => {

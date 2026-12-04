@@ -555,7 +555,9 @@
       + (options.displayWindow ? "&display_window=true" : "")
       + (epoch === undefined ? "" : `&source_epoch=${epoch}`);
 
-    let metadata = strip?.metadata;
+    // A caller loading several regions of one source can probe once and
+    // share the frame metadata; every chunk still carries the source epoch.
+    let metadata = strip?.metadata || options.regionMetadata?.value;
     if (!metadata) {
       const probe = await fetch(query({ x: region.x, y: region.y, width: 1, height: 1 }), { signal, headers: options.headers });
       if (!probe.ok) {
@@ -575,6 +577,7 @@
       };
       await probe.arrayBuffer().catch(() => null);
       if (strip) strip.metadata = metadata;
+      if (options.regionMetadata) options.regionMetadata.value = metadata;
     }
     const { outputWidth, outputHeight, pixelFormat, workingSpace, acceptedGeometry, sourceEpoch } = metadata;
     assertCurrent("ROI source region probe was superseded");

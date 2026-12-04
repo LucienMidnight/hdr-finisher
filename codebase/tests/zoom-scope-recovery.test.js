@@ -858,6 +858,8 @@ for (const phase of ["CPU fallback fetch", "CPU fallback peak", "GPU scope peak"
     const obsolete = c.refreshScopes();
     const signal = await entered.promise;
     assert.ok(signal);
+    // The peak estimate starts beside the graph read; let the graph land.
+    await new Promise(setImmediate);
     assert.equal(freshness.textContent, "Updating");
     assert.deepEqual(graphs, phase === "GPU scope peak" ? [1] : []);
     c.noteViewerPan();
@@ -998,7 +1000,8 @@ test("a settled GPU scope shows its graph before the peak estimate and records o
     events.push(`${peakPending ? "graph" : "final"} ${payload.stats[0].label} ${payload.peak_pending ?? "-"}`);
   };
   assert.equal(await c.refreshScopes(960, { tier: "settled" }), true);
-  assert.deepEqual(events, ["bins", "graph Peak (preview) true", "measure", "record 2", "final Peak (estimate) false"]);
+  // The estimate starts beside the graph's read, but the graph is not held for it.
+  assert.deepEqual(events, ["measure", "bins", "graph Peak (preview) true", "record 2", "final Peak (estimate) false"]);
   // A completed estimate for this recipe is reused without a provisional graph.
   events.length = 0;
   cached = { peak: 3 };

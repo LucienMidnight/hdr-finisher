@@ -1987,23 +1987,53 @@
       // Max over the combined grid is identical to max over individual grids.
       let scopePeakTarget = !options.highlightAnchorOnly && ranked.patches.length
         ? this.ensureScopePeakTarget() : null;
+      // Fetch every patch's source region side by side, with one shared
+      // probe, rather than two round trips per patch in series. The renders
+      // still run one at a time in rank order. The patch budget above bounds
+      // what is resident at once.
+      const nativeEdge = Math.max(sourceSize.width, sourceSize.height);
+      const identity = options.identity || "source";
+      const sourceSignal = options.signal ? AbortSignal.any([options.signal, this.sourceAbortSignal()]) : undefined;
+      const sources = ranked.patches.map(patch => {
+        const x = Math.max(0, patch.x - halo), y = Math.max(0, patch.y - halo);
+        const region = {x, y, width: Math.min(frame.width, patch.x + patch.width + halo)-x, height: Math.min(frame.height, patch.y + patch.height + halo)-y};
+        return {patch, region, key: `${sessionId}:${lane}:${nativeEdge}:${signature}:${identity}:analysis:${JSON.stringify(region)}`, load: null};
+      });
+      const regionMetadata = {value: null};
+      const loadSource = (source, extra = {}) => this.loadProxyRegion(sessionId, lane, nativeEdge, signature, revision, identity,
+        source.key, source.region, {isCurrent: current, signal: sourceSignal, peakPatchUpload: options.highlightAnchorOnly,
+          regionMetadata, ...extra});
       try {
-        for (const patch of ranked.patches) {
+        if (sources.length > 1) {
+          await loadSource(sources[0], {probeOnly: true});
           if (!current()) return null;
-          const x = Math.max(0, patch.x - halo), y = Math.max(0, patch.y - halo);
-          const region = {x, y, width: Math.min(frame.width, patch.x + patch.width + halo)-x, height: Math.min(frame.height, patch.y + patch.height + halo)-y};
+          for (const source of sources) {
+            // Hold each region against budget eviction until its own render
+            // has pinned it, as a region loaded just in time would be.
+            source.load = loadSource(source).then(proxy => {
+              source.proxy = proxy;
+              if (proxy?.allocatorEntry && this.gpuAllocator) source.pin = this.gpuAllocator.pin(proxy.allocatorEntry);
+              return proxy;
+            });
+            source.load.catch(() => null);
+          }
+        }
+        for (const source of sources) {
+          const {patch, region} = source;
+          if (!current()) return null;
           let result;
           try {
-            result = await this.renderTiledTo(canvas, sessionId, lane, adjustments, curveSampler, Math.max(sourceSize.width,sourceSize.height), locals, revision, null, white, sourceSize, {
+            result = await this.renderTiledTo(canvas, sessionId, lane, adjustments, curveSampler, nativeEdge, locals, revision, null, white, sourceSize, {
               ...options, isCurrent: current, measureOnly: true, tileSize: 128,
-              analysisPatch: patch, analysisRegion: region, analysisMasks: true,
+              analysisPatch: patch, analysisRegion: region, analysisMasks: true, analysisSource: source.load,
               peakReadback: peakReadback ? { buffer: peakReadback, offset: rendered * 4 } : null,
               scopePeakBatch: scopePeakTarget ? { target: scopePeakTarget, first: rendered === 0 } : null,
               ...analysis,
             });
           } finally {
-            const key = `${sessionId}:${lane}:${Math.max(sourceSize.width,sourceSize.height)}:${signature}:${options.identity || "source"}:analysis:${JSON.stringify(region)}`;
-            this.evictGpuCacheEntry("source-proxy", key);
+            if (source.pin) this.gpuAllocator.unpin(source.pin);
+            source.pin = null;
+            this.evictGpuCacheEntry("source-proxy", source.key);
           }
           if (!current()) return null;
           if (!result?.rendered) return result;
@@ -2043,6 +2073,18 @@
         if (scopePeakTarget) scopePeakTarget.busy = false;
         if (peakReadback?.mapState === "mapped") peakReadback.unmap();
         peakReadback?.destroy();
+        // An abandoned measurement still owns the regions it started.
+        const pending = sources.filter(source => source.load);
+        if (pending.length) {
+          void Promise.allSettled(pending.map(source => source.load)).then(() => {
+            for (const source of pending) {
+              if (source.pin) this.gpuAllocator.unpin(source.pin);
+              source.pin = null;
+              // A later measurement may already hold a region under this key.
+              if (source.proxy && this.proxies.get(source.key) === source.proxy) this.evictGpuCacheEntry("source-proxy", source.key);
+            }
+          });
+        }
       }
     }
 
@@ -3403,9 +3445,9 @@
       const requestSignal = sourceOptions?.signal
         ? AbortSignal.any([sourceOptions.signal, this.sourceAbortSignal()]) : undefined;
       let proxy = sourceOptions?.analysisPatch
-        ? await this.loadProxyRegion(sessionId, lane, longEdge, geometrySignature, editRevision, sourceIdentity,
+        ? await (sourceOptions.analysisSource || this.loadProxyRegion(sessionId, lane, longEdge, geometrySignature, editRevision, sourceIdentity,
           `${sessionId}:${lane}:${longEdge}:${geometrySignature}:${sourceIdentity}:analysis:${JSON.stringify(region)}`, region,
-          {isCurrent: sourceOptions?.isCurrent, signal: requestSignal, peakPatchUpload: sourceOptions?.highlightAnchorOnly})
+          {isCurrent: sourceOptions?.isCurrent, signal: requestSignal, peakPatchUpload: sourceOptions?.highlightAnchorOnly}))
         : await this.loadProxy(
         sessionId, lane, longEdge, geometrySignature, editRevision, sourceIdentity,
         { isCurrent: sourceOptions?.isCurrent, onProgress: sourceOptions?.onSourceProgress, region },

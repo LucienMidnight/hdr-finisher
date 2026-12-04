@@ -310,6 +310,9 @@ function installObserver() {
   };
   lab.settledScopeOnFrame = () => lab.row.scopePublishes.some(scope =>
     scope.tier === 'settled' && scope.generation === lab.row.settled?.generation && scope.onFrameAt != null);
+  // The settled graph may be shown before its bounded peak estimate.
+  lab.settledPeakOnFrame = () => lab.row.scopePublishes.some(scope => scope.tier === 'settled'
+    && scope.generation === lab.row.settled?.generation && scope.onFrameAt != null && !scope.peakPending);
   lab.finish = () => {
     const row = lab.row;
     const { at: end, ...last } = evidence();

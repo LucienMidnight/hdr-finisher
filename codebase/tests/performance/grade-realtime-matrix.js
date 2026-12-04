@@ -506,6 +506,7 @@ async function main() {
         await page.waitForFunction(() => __realtimeMatrix.done(), null, { timeout: CELL_LIMIT });
         if (values['scope-study'] && c.scopes !== 'collapsed') {
           await page.waitForFunction(() => __realtimeMatrix.settledScopeOnFrame(), null, { timeout: CELL_LIMIT });
+          await page.waitForFunction(() => __realtimeMatrix.settledPeakOnFrame(), null, { timeout: CELL_LIMIT });
         }
       } catch (error) { failure = error.message.split('\n')[0]; }
       const raw = await page.evaluate(() => __realtimeMatrix.finish());
