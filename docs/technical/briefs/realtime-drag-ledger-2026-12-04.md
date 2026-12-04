@@ -907,3 +907,21 @@ final map. Keep that measurement intact for now. Further work should
 separate the repeated native patch preparation from its renders and take
 the remaining live waveform bin/paint work off the picture's main thread
 before paying for another GPU path.
+
+### Settled scope: graph before peak estimate (Dec 5, `9c25759e`)
+
+Release time was the settled graph read (about 66 ms) followed in series by
+the bounded native peak estimate: 16 ranked 128 px patches, each a
+full-stack `renderTiledTo` with halo, 390–585 ms in total. The graph does
+not depend on the peak. The settled request now presents the graph at once
+(badge Updating, peak labelled preview, no delivery evidence), then applies
+the estimate to the same bins and presents again. A cached estimate for the
+same recipe skips the provisional step. Release to graph fell from
+548–1,223 ms to 50–542 ms (17/18 ≤ 300 ms). Release to peak estimate was
+405–888 ms. All graph fingerprints matched; Exact Scope (16 patches, 109 ms on
+its pattern, 16 → 1 maps, disclosure labels) and the Peak Fit speed matrix
+(8 exposure cells, all exact) passed; Node 1824 pass/1 skip; Python 5337
+pass/126 skip. **Look change for Steve:** the peak number updates once more
+about 0.3–0.6 s after the graph. Next: batch the 16 patch preparations and
+renders into one pass to bring the estimate itself near 300 ms.
+
