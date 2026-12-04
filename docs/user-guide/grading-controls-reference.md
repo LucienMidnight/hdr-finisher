@@ -229,8 +229,9 @@ Softness and Microcontrast moved to the Detail section:
 ## Bloom
 
 Bloom spreads light from a photo's highlights. It runs after Film Look and
-before Vignette, including in Proof and Export. Use the panel switch to
-compare with and without the glow.
+before Vignette, including in Proof and Export. It reads the prepared crop,
+so light outside the crop and noise removed by Denoise do not feed the glow.
+Use the panel switch to compare with and without the glow.
 
 | Control | Purpose | Range |
 |---|---|---|

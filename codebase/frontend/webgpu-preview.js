@@ -3446,7 +3446,7 @@
       }
       const bloomMap = bloomActive(params) ? await this.prepareBloom({
         proxy, lane, adjustments, curveSampler, localAdjustments, editRevision, referenceWhiteNits,
-        sourceSize, options: sourceOptions, current,
+        sourceSize, hslFrameMap, options: sourceOptions, current,
       }) : null;
       if (!current() || (bloomActive(params) && !bloomMap)) return { rendered: false, refusals: ["bloom-map-unavailable"] };
       const { spatialActive, detailActive } = this.graphActivity(params);
@@ -7593,7 +7593,7 @@
       );
       // The transport can fall through from a regional miss to a whole
       // upload. Do not fund that bigger allocation with the region estimate.
-      let proxy = sourceOptions?.clarityTierSource ?? reductionFrame ?? coreSource?.proxy ?? (liveScopeProxy ? sourceOptions.residentSource
+      let proxy = sourceOptions?.bloomSource ?? sourceOptions?.clarityTierSource ?? reductionFrame ?? coreSource?.proxy ?? (liveScopeProxy ? sourceOptions.residentSource
         : await loadSource(region, requireRegion || Boolean(gradeMemory && region)));
       if (!proxy && gradeMemory && region && !requireRegion && currentRender()) {
         const fits = await gateSource(null);
@@ -7675,7 +7675,7 @@
       const needsBloom = !sourceOptions?.noiseView && bloomActive(params);
       const bloomMap = needsBloom ? await this.prepareBloom({
         proxy, lane, adjustments, curveSampler, localAdjustments, editRevision, referenceWhiteNits,
-        sourceSize, options: sourceOptions, current: currentRender,
+        sourceSize, hslFrameMap, options: sourceOptions, current: currentRender,
       }) : null;
       if (!currentRender() || (needsBloom && !bloomMap)) return refuse("bloom-map-unavailable");
       const { spatialActive, detailActive } = this.graphActivity(params);
@@ -13102,7 +13102,7 @@
     }
 
     async prepareBloom({ proxy, lane, adjustments, curveSampler, localAdjustments, editRevision, referenceWhiteNits,
-      sourceSize, options, current }) {
+      sourceSize, hslFrameMap, options, current }) {
       const linked = lane === "sdr" && adjustments.sdr.linked_to_hdr;
       const creative = linked ? "hdr" : lane;
       const branch = adjustments[creative];
@@ -13118,8 +13118,13 @@
       const identity = options?.identity || "source";
       const sourceLane = linked ? "hdr" : options?.sourceLane || lane;
       const originalSource = Boolean(options?.originalSource || options?.frameAnchor);
-      const selector = this.denoiseSourceSelector;
-      const denoise = !originalSource && selector?.selected === "resolved" ? selector.controls : null;
+      const geometry = JSON.stringify(adjustments.shared?.geometry || {});
+      const candidate = this.denoiseSourceSelector;
+      const selector = !originalSource && this.adaptiveDenoiseSelected()
+        && candidate.cache.preparedFrame === JSON.stringify([proxy.sessionId, lane, geometry, identity]) ? candidate : null;
+      const controls = selector?.controls;
+      const grain = selector?.cache.grain;
+      const denoise = controls ? [lane, controls, grain?.fitKey || grain?.token || null] : null;
       const locals = linked ? localAdjustments.map(local => ({ ...local, hdr_grade: local.sdr_grade })) : localAdjustments;
       const { film_grain_seed, ...sharedPrefix } = adjustments.shared || {};
       const key = JSON.stringify([proxy.sessionId, creative, sourceLane, identity, proxy.sourceEpoch,
@@ -13135,9 +13140,12 @@
         if (this.bloomMap?.key === mapKey) return this.bloomMap;
       }
       const generation = this.resourceGeneration;
-      const valid = () => current() && generation === this.resourceGeneration && !options?.signal?.aborted;
+      const valid = () => current() && generation === this.resourceGeneration && !options?.signal?.aborted
+        && (!selector || (selector === this.denoiseSourceSelector && selector.controls === controls
+          && selector.selected === "resolved" && selector.cache.grain === grain));
+      const plan = { geometry, identity, sourceLane, rendition: lane, selector, controls, grain, hslFrameMap };
       const flight = this.buildBloom(key, mapKey, proxy, creative, recipe, bloom, curveSampler, locals,
-        editRevision, referenceWhiteNits, sourceSize, options, sourceLane, originalSource, valid);
+        editRevision, referenceWhiteNits, sourceSize, options, plan, valid);
       this.bloomFlight = flight;
       try {
         return await flight;
@@ -13150,19 +13158,53 @@
     }
 
     async buildBloom(key, mapKey, proxy, lane, recipe, bloom, curveSampler, locals, revision, white, sourceSize,
-      options, sourceLane, originalSource, current) {
+      options, plan, current) {
       const canvas = this.bloomCanvas ||= document.createElement("canvas");
       if (this.bloomPrefix?.key !== key) {
         // Keep the existing presented picture until the new generation has
         // both its prefix and its map. The small Direct graph is disposable.
         if (!await this.admitGradeMemory("bloom-prefix", () => BLOOM_EDGE ** 2 * 96, current, options?.action)) return null;
         if (!current()) return null;
-        let prefix;
+        let prefix, rawPin, reducedPin, reduced, blended;
         try {
+          const { geometry, identity, sourceLane, rendition, selector, controls, grain, hslFrameMap } = plan;
+          const nativeSize = this.hslFrameMapSize(proxy, sourceSize, options);
+          const nativeEdge = nativeSize ? Math.max(nativeSize.width, nativeSize.height) : 0;
+          const useGpuGrain = grain?.gpu && nativeEdge > BLOOM_EDGE && grain.width === nativeSize.width
+            && grain.height === nativeSize.height;
+          const denoise = controls && !useGpuGrain ? Object.fromEntries(Object.entries(controls).map(([name, value]) =>
+            [name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`), value])) : null;
+          const geometryFixed = !window.HDRGeometryMath.geometryTransformIsNeutral(recipe.shared?.geometry);
+          const compact = geometryFixed || denoise ? { controls: denoise } : undefined;
+          const source = await this.loadProxy(proxy.sessionId, sourceLane, BLOOM_EDGE, geometry, revision, identity, {
+            bloomFrameSource: compact, signal: options?.signal,
+            isCurrent: current, beforeSubmit: options?.beforeDeliverySubmit,
+          });
+          if (!source || !current() || (proxy.sourceEpoch != null && source.sourceEpoch !== proxy.sourceEpoch)) return null;
+          rawPin = this.gpuAllocator?.pin(source.allocatorEntry);
+          let prepared = source;
+          if (useGpuGrain) {
+            reduced = await this.ensureFineGrainReduced({ ...source, lane: rendition }, revision, current, false,
+              options?.signal, options?.action, undefined, undefined, undefined, selector,
+              { beforeSubmit: options?.beforeDeliverySubmit, allowWideTile: !options?.viewport });
+            if (!reduced || !current()) return null;
+            reducedPin = this.gpuAllocator?.pin(reduced.allocatorEntry);
+            prepared = { ...source, ...reduced };
+            if (reduced.cleanGrainDelta) {
+              const bytes = reduced.width * reduced.height * 8;
+              if (!this.bloomHasRoom(bytes)) return null;
+              if (options?.beforeDeliverySubmit) await options.beforeDeliverySubmit();
+              if (!current()) return null;
+              blended = this.blendReducedCleanGrain(reduced, controls);
+              blended.allocatorEntry = this.gpuAllocator?.register({ kind: "bloom-source-blend", bytes, pinned: true });
+              prepared = { ...prepared, ...blended, bindGroups: new Map() };
+            }
+          }
           const result = await this.renderToFrame(canvas, proxy.sessionId, lane, recipe, curveSampler,
-            BLOOM_EDGE, locals, revision, null, white, sourceSize, {
-              captureBloomPrefix: true, measureOnly: true, keepProxies: true, sourceLane, originalSource,
-              identity: options?.identity, signal: options?.signal, isCurrent: current,
+            BLOOM_EDGE, locals, revision, null, white, nativeSize || sourceSize, {
+              captureBloomPrefix: true, measureOnly: true, keepProxies: true, sourceLane, originalSource: true,
+              bloomSource: prepared, hslPreparedMap: hslFrameMap,
+              identity, signal: options?.signal, isCurrent: current,
               beforeDeliverySubmit: options?.beforeDeliverySubmit,
             });
           if (!result?.texture || !current()) return null;
@@ -13182,6 +13224,10 @@
           this.recordAllocation("bloom-prefix", byteSize, { width, height });
           this.recordStage("bloom-prefix", { width, height });
         } finally {
+          this.gpuAllocator?.unpin(rawPin);
+          this.gpuAllocator?.unpin(reducedPin);
+          reduced?.releaseAfterRender?.();
+          this.releaseBloomEntry(blended);
           if (this.bloomPrefix !== prefix) this.releaseBloomEntry(prefix, true);
           this.releaseAnalysisIntermediate(canvas);
         }
