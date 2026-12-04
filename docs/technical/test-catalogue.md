@@ -98,7 +98,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0078 | unknown |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.004 | unknown |  |
 | tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 5 | 0.007 | 0.0078 |  |
-| tests/hsl-picker.test.js | HSL picks visible CSS coordinates and repaints selection without stale CPU or clear frames | 13 | 0.0257 | unknown |  |
+| tests/hsl-picker.test.js | HSL picks visible CSS coordinates, cancels hidden or bypassed picking, and repaints selection without stale CPU or clear frames | 16 | 0.0257 | unknown |  |
 | tests/hsl-preview-pacing.test.js | Global HSL exact drag frames finish across newer slider inputs, only while enabled | 4 | 0.1416 | unknown |  |
 | tests/hsl-prototype.test.js | picker unions separated colors, subtracts, wraps red and rejects neutral samples | 9 | 0.0091 | unknown |  |
 | tests/hsl-resource-lifetime.test.js | HSL parameter buffers survive encoding and are destroyed with retired submission resources | 9 | 0.0017 | 0.1378 |  |
@@ -159,7 +159,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/mask-raster.test.js | only geometry and feather forms with an exact tile contract are admitted | 4 | 0.003 | unknown |  |
 | tests/mask-request-coordinator.test.js | mask requests never exceed the configured concurrency | 10 | 0.0154 | unknown |  |
 | tests/mask-resample.test.js | only straighten and perspective leaves get a resampling plan | 14 | 0.4368 | unknown |  |
-| tests/mask-sampling.test.js | range sampling waits for saved upstream edits and reacquires the acknowledged mask | 8 | 0.0181 | unknown |  |
+| tests/mask-sampling.test.js | range sampling waits for saved upstream edits, reacquires the acknowledged mask and rejects stale or bypassed results | 10 | 0.0181 | unknown |  |
 | tests/match-preview-recovery.test.js | Match retries a peak handoff on GPU without CPU fallback | 15 | 0.2756 | unknown |  |
 | tests/micro-grain-transport.test.js | Micro Grain cancels an unread superseded response | 5 | 0.0069 | unknown |  |
 | tests/native-anchor-scheduling.test.js | Native anchors coalesce latest inputs and wait for foreground presentation | 9 | 0.5857 | unknown |  |
@@ -2332,7 +2332,7 @@ Real-photo selection containment, zoom alignment, disclosure cleanup and Library
 
 #### `tests/hsl-picking.js`
 
-Actual HSL photo picking and wheel gestures, Local hue sampling/gizmo pixels, pending upstream-save and cancelled-sample results in both lanes on a shared RAW. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Checks both lanes on a shared RAW, then opens a small bundled image to check photo replacement. HSL collapse and bypass release the photo cursor and stop photo clicks, a pending sample cannot edit the collapsed module, and workflow and Escape cancel picking. Local Hue sampling still follows its gizmo and respects bypass. Runs in an isolated Electron app.
 
 - Expected minutes: Windows unknown; Mac 0.292.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4734,7 +4734,7 @@ Real-photo selection containment, zoom alignment, disclosure cleanup and Library
 
 #### `tests/hsl-picking.js`
 
-Actual HSL photo picking and wheel gestures, Local hue sampling/gizmo pixels, pending upstream-save and cancelled-sample results in both lanes on a shared RAW. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Checks both lanes on a shared RAW, then opens a small bundled image to check photo replacement. HSL collapse and bypass release the photo cursor and stop photo clicks, a pending sample cannot edit the collapsed module, and workflow and Escape cancel picking. Local Hue sampling still follows its gizmo and respects bypass. Runs in an isolated Electron app.
 
 - Expected minutes: Windows unknown; Mac 0.292.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

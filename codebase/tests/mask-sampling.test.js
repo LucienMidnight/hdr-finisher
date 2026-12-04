@@ -99,7 +99,7 @@ test('range sampling waits for saved upstream edits and reacquires the acknowled
   assert.equal(calls[1], 'commit');
 });
 
-for (const changed of ['lane', 'mask', 'local', 'workflow', 'hidden gizmo']) test(`range sampling discards an in-flight result after changing ${changed}`, async () => {
+for (const changed of ['lane', 'mask', 'local', 'workflow', 'hidden gizmo', 'mask bypass', 'Local bypass']) test(`range sampling discards an in-flight result after changing ${changed}`, async () => {
   const fixture = setup();
   const { context, calls, gesture } = fixture;
   let finish;
@@ -111,6 +111,8 @@ for (const changed of ['lane', 'mask', 'local', 'workflow', 'hidden gizmo']) tes
   if (changed === 'local') fixture.local().id = 'different-local';
   if (changed === 'workflow') context.state.activeWorkflow = 'proof';
   if (changed === 'hidden gizmo') context.state.localHiddenGizmoIds.add('local');
+  if (changed === 'mask bypass') fixture.local().enabled = false;
+  if (changed === 'Local bypass') context.state.adjustments = { shared: { local_adjustments_enabled: false } };
   finish();
   await pending;
   assert.equal(fixture.local().mask.leaf.hue_center, null);

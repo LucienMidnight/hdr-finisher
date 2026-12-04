@@ -983,8 +983,8 @@
       "file": "tests/hsl-picker.test.js",
       "suite": "node",
       "area": "hsl",
-      "purpose": "HSL picks visible CSS coordinates and repaints selection without stale CPU or clear frames",
-      "test_count": 13,
+      "purpose": "HSL picks visible CSS coordinates, cancels hidden or bypassed picking, and repaints selection without stale CPU or clear frames",
+      "test_count": 16,
       "seconds": {
         "windows": 0.0257,
         "mac": null
@@ -1837,8 +1837,8 @@
       "file": "tests/mask-sampling.test.js",
       "suite": "node",
       "area": "mask",
-      "purpose": "range sampling waits for saved upstream edits and reacquires the acknowledged mask",
-      "test_count": 8,
+      "purpose": "range sampling waits for saved upstream edits, reacquires the acknowledged mask and rejects stale or bypassed results",
+      "test_count": 10,
       "seconds": {
         "windows": 0.0181,
         "mac": null

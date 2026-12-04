@@ -11,6 +11,24 @@ async function ready(page) {
     && !state.globalEditDirty && !state.globalEditSyncPending, null, { timeout: 120000 });
 }
 
+async function photoCursor(page, point) {
+  return page.evaluate(({ x, y }) => {
+    const hit = document.elementFromPoint(x, y);
+    if (!hit || !els.previewPrimaryPane.contains(hit)) throw Error('Test point is not on the photo');
+    return getComputedStyle(hit).cursor;
+  }, point);
+}
+
+async function assertNotPicking(page, point, reason) {
+  await page.waitForFunction(() => !hslUI.picker && !els.previewPrimaryPane.classList.contains('photo-pick-armed'));
+  assert.doesNotMatch(await photoCursor(page, point), /data:image\/svg\+xml/, reason);
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  try {
+    assert.equal(await page.evaluate(() => Boolean(hslUI.stroke || state.localPointerGesture?.type === 'luminance_sample')), false, reason);
+  } finally { await page.mouse.up(); }
+}
+
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();
@@ -87,10 +105,34 @@ async function ready(page) {
       });
       await page.mouse.click(probe.x, probe.y);
       await page.waitForFunction(() => globalThis.h1SampleReceived);
-      await globalPanel.getByRole('button', { name: 'Stop picking', exact: true }).click();
+      assert.match(await photoCursor(page, probe), /data:image\/svg\+xml/, 'Armed HSL puts the pipette on the photo');
+      const globalFold = page.locator('[data-group="hsl"] .group-toggle');
+      await globalFold.click();
+      assert.equal(await globalFold.getAttribute('aria-expanded'), 'false');
       await page.evaluate(() => { window.fetch = globalThis.h1Fetch; globalThis.h1ReleaseSample(); });
       await page.waitForFunction(() => !hslUI.panels[0].sampling);
-      assert.equal(await page.evaluate(() => JSON.stringify(hslChannel(hslUI.panels[0]).recipe)), beforeCancel, 'Stop discards the delayed sample');
+      assert.equal(await page.evaluate(() => JSON.stringify(hslChannel(hslUI.panels[0]).recipe)), beforeCancel, 'Collapse discards the delayed sample');
+      await assertNotPicking(page, probe, 'Collapsed HSL cannot sample');
+      await globalFold.click();
+      await assertNotPicking(page, probe, 'Reopening HSL does not rearm the picker');
+      const globalPick = globalPanel.getByRole('button', { name: 'Pick', exact: true });
+      await globalPick.click();
+      const globalBypass = page.getByRole('button', { name: 'Toggle HSL preview', exact: true });
+      await globalBypass.click();
+      assert.equal(await globalPick.isDisabled(), true);
+      await assertNotPicking(page, probe, 'Bypassed Global HSL cannot sample');
+      await globalBypass.click();
+      await assertNotPicking(page, probe, 'Re-enabling Global HSL does not rearm the picker');
+      if (lane === 'hdr') {
+        await globalPick.click();
+        await page.locator('[data-workflow-tab="proof"]').click();
+        await page.locator('[data-workflow-tab="grade"]').click();
+        await ready(page);
+        await assertNotPicking(page, probe, 'Returning to Grade does not rearm Global HSL');
+      }
+      await globalPick.click();
+      await page.keyboard.press('Escape');
+      await assertNotPicking(page, probe, 'Escape cancels Global HSL');
       await page.locator('#grade-mode-local').click();
       await page.locator('[data-local-tool="hue_range"]').click();
       await page.waitForFunction(() => selectedMaskLeaf()?.type === 'hue_range');
@@ -135,22 +177,56 @@ async function ready(page) {
       await page.evaluate(() => { window.fetch = globalThis.h1Fetch; });
       await ready(page);
       assert.notEqual(await page.evaluate(() => selectedMaskLeaf().hue_center), oldCenter, 'Picking waits for the current upstream edit instead of losing the selection');
+      const localBypass = page.getByRole('button', { name: 'Toggle Local Adjustments', exact: true });
+      await localBypass.click();
+      await assertNotPicking(page, probe, 'Bypassed Local masks cannot sample');
+      await localBypass.click();
+      assert.match(await photoCursor(page, probe), /data:image\/svg\+xml/, 'The enabled range gizmo still owns its picker');
+      await page.keyboard.press('Escape');
+      await assertNotPicking(page, probe, 'Escape cancels the Local range gizmo');
       const localPanel = page.locator('#hsl-local-panel');
-      if (!await localPanel.isVisible()) await page.locator('[data-local-grade-section="hsl"] summary').click();
-      await localPanel.getByRole('button', { name: 'Pick', exact: true }).click();
+      const localFold = page.locator('[data-local-grade-section="hsl"] summary');
+      if (!await localPanel.isVisible()) await localFold.click();
+      const localPick = localPanel.getByRole('button', { name: 'Pick', exact: true });
+      await localPick.click();
       const localResponse = page.waitForResponse(response => response.url().endsWith('/hsl-sample'));
       await page.mouse.click(probe.x, probe.y);
       const localColor = await (await localResponse).json();
       await page.waitForFunction(() => !hslUI.panels[1].sampling);
       assert.ok(Math.abs(await page.evaluate(() => selectedLocal()[`${state.currentView}_grade`].hsl.ranges[0].center)
         - require('../frontend/hsl-engine.js').describe(localColor.samples[0]).hue) < 1e-6);
-      await page.keyboard.press('Escape');
-      await page.waitForFunction(() => !hslUI.picker);
+      await localFold.click();
+      await assertNotPicking(page, probe, 'Collapsed Local HSL cannot sample');
+      await localFold.click();
+      await assertNotPicking(page, probe, 'Reopening Local HSL does not rearm the picker');
+      await localPick.click();
+      const localHslBypass = page.getByRole('button', { name: 'Toggle local HSL', exact: true });
+      await localHslBypass.click();
+      assert.equal(await localPick.isDisabled(), true);
+      await assertNotPicking(page, probe, 'Bypassed Local HSL cannot sample');
+      await localHslBypass.click();
+      await assertNotPicking(page, probe, 'Re-enabling Local HSL does not rearm the picker');
       await ready(page);
       results.push({ lane, expectedHue, pickedHue: picked.recipe.ranges[0].center, gizmo,
         sampledHue: await page.evaluate(() => selectedMaskLeaf().hue_center) });
-      console.log(`${lane}: photo hue, wheel drag, cancelled sample, Local hue drag/gizmo, save race and Local HSL passed`);
+      console.log(`${lane}: Global and Local sampling, cursor cancellation, bypass and range gizmo passed`);
     }
+    await page.locator('#grade-mode-global').click();
+    await page.locator('#hsl-global-panel').getByRole('button', { name: 'Pick', exact: true }).click();
+    await page.evaluate(async replacement => {
+      const choose = window.HDRDialogs.choose;
+      window.HDRDialogs.choose = (message, choices, options) => options?.title === 'Unsaved changes'
+        ? Promise.resolve('discard') : choose(message, choices, options);
+      try { await openDesktopSelection({ kind: 'source', ...await desktop.grantSourcePath(replacement) }); }
+      finally { window.HDRDialogs.choose = choose; }
+    }, path.resolve('tests/fixtures/library_photo.png'));
+    await ready(page);
+    assert.match(await page.evaluate(() => sourcePathForClipboard()), /library_photo\.png$/);
+    await assertNotPicking(page, await page.evaluate(() => {
+      const box = activePreviewElement().getBoundingClientRect();
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    }), 'Switching photos does not carry over the picker');
+    console.log('Photo replacement clears the picker and cursor');
     assert.deepEqual(errors, []);
     assert.ok(samples.every(sample => sample.status === 200), 'Every colour sampling request succeeds');
     fs.mkdirSync('output/hsl-h1', { recursive: true });

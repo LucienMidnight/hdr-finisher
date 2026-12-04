@@ -859,6 +859,11 @@ December 2: the pipette stays visible over the photo at magnified zoom,
 including regional Clean Grain and Micro Grain previews. The surrounding
 mat and Navigator keep their own cursors and interactions.
 
+December 4: closing or bypassing Global or Local HSL ends its picker, drops
+any pending sample, and restores the normal photo cursor unless a separate
+Local Hue or Luma gizmo is still armed. Reopening or re-enabling HSL does not
+resume picking. Bypassed Local masks cannot sample or apply a pending result.
+
 ## November 16: Start HDR from SDR (N5 / X2) not enabled
 
 An unexposed research fitter copies known SDR creative settings into ordinary

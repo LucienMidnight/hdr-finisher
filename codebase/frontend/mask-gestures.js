@@ -1,6 +1,18 @@
-// Status bar keys for the Local mask tool under the pointer.
+// Range samples can outlive their pointer gesture while the backend responds.
 let localRangeSampleGeneration = 0;
 
+function localRangePickerActive(local = selectedLocal()) {
+  return Boolean(state.session && state.activeWorkflow === "grade" && state.gradeMode === "local"
+    && local && local.enabled !== false && state.adjustments?.shared?.local_adjustments_enabled !== false
+    && localGizmoVisible(local) && ["hue_range", "luminance_range"].includes(selectedMaskLeaf(local)?.type));
+}
+
+function cancelLocalRangeSampling() {
+  localRangeSampleGeneration++;
+  if (state.localPointerGesture?.type === "luminance_sample") state.localPointerGesture = null;
+}
+
+// Status bar keys for the Local mask tool under the pointer.
 function localKeyHints() {
   if (state.activeWorkflow !== "grade" || state.gradeMode !== "local") return null;
   const local = selectedLocal();
@@ -8,7 +20,9 @@ function localKeyHints() {
   const type = selectedMaskLeaf(local)?.type;
   if (type === "brush") return [["Drag", "paint"], ["Alt-drag", "erase"], ["[ ]", "size"]];
   if (type === "linear_gradient") return [["Drag", "draw"], ["Drag handle", "move"]];
-  if (type === "luminance_range" || type === "hue_range") return [["Click", "sample"], ["Alt-click", "remove"]];
+  if (type === "luminance_range" || type === "hue_range") {
+    return localRangePickerActive(local) ? [["Click", "sample"], ["Alt-click", "remove"]] : null;
+  }
   if (type === "path") {
     if (state.localPathDraft) return [["Click", "add point"], ["Enter", "finish"], ["Esc", "cancel"]];
     return [["[ ]", "select point"], ["S / M", "sharp / smooth"], ["Enter", "add point"], ["Del", "remove point"]];
@@ -21,12 +35,11 @@ function bindLocalMaskCanvas() {
   if (!canvas) return;
   if (typeof keyHints !== "undefined") keyHints.register(localKeyHints);
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented || state.activeWorkflow !== "grade"
-        || state.gradeMode !== "local" || event.target.closest('input, textarea, select, [contenteditable], dialog')) return;
+    if (event.key !== "Escape" || event.defaultPrevented
+        || event.target.closest('input, textarea, select, [contenteditable], dialog')) return;
     const local = selectedLocal();
-    if (!localGizmoVisible(local) || !["hue_range", "luminance_range"].includes(selectedMaskLeaf(local)?.type)) return;
-    localRangeSampleGeneration++;
-    state.localPointerGesture = null;
+    if (!localRangePickerActive(local)) return;
+    cancelLocalRangeSampling();
     state.localHiddenGizmoIds.add(local.id);
     renderLocalAdjustments();
   });
@@ -37,10 +50,10 @@ function bindLocalMaskCanvas() {
     if (!localGizmoVisible(local)) return;
     const leaf = selectedMaskLeaf(local);
     if (!leaf) return;
+    const range = ["luminance_range", "hue_range"].includes(leaf.type);
+    if (range && !localRangePickerActive(local)) return;
     const displayPoint = localDisplayPointerPoint(event);
-    const point = ["luminance_range", "hue_range"].includes(leaf.type)
-      ? displayPoint
-      : localPointerPoint(event, displayPoint);
+    const point = range ? displayPoint : localPointerPoint(event, displayPoint);
     if (!point) return;
     if (!["brush", "linear_gradient", "luminance_range", "hue_range", "path"].includes(leaf.type)) return;
     // A new structural gesture supersedes any settled preview queued by the
@@ -307,22 +320,20 @@ function appendLuminanceSamplePoint(gesture, point) {
 
 async function finishLuminanceSampleGesture(gesture) {
   let local = selectedLocal();
-  if (!state.session || !local || local.id !== gesture.localId || !gesture.points.length) return;
+  if (!localRangePickerActive(local) || local.id !== gesture.localId || !gesture.points.length) return;
   // An asynchronous preview/edit refresh can replace the selected local while
   // a pointer gesture is active. Always mutate the leaf that will actually be
   // serialized, rather than the pointerdown snapshot retained by the gesture.
   let leaf = selectedMaskLeaf(local);
-  if (!["luminance_range", "hue_range"].includes(leaf?.type)) return;
-  if (!leaf) return;
   const sessionId = state.session.session_id;
   const lane = gesture.lane || state.currentView;
   const expressionId = gesture.expressionId || selectedMaskExpression(local)?.id;
   const type = leaf.type;
   const generation = ++localRangeSampleGeneration;
   const current = () => generation === localRangeSampleGeneration
-    && state.activeWorkflow === "grade" && localGizmoVisible(selectedLocal())
+    && localRangePickerActive()
     && state.session?.session_id === sessionId && state.currentView === lane
-    && selectedLocal()?.id === gesture.localId && state.gradeMode === "local"
+    && selectedLocal()?.id === gesture.localId
     && selectedMaskExpression(selectedLocal())?.id === expressionId
     && selectedMaskLeaf(selectedLocal())?.type === type;
   try {

@@ -168,6 +168,9 @@ and **Subtract** excludes them. **Show selection** follows the wheel as you
 drag. When the graphics card draws the adjustment, the overlay uses the same
 selection as the picture, even when zoomed in.
 
+Close or bypass HSL, press **Escape**, leave Grade, or open another photo to
+stop picking. Reopening HSL won't restart the picker.
+
 - **Range** widens the band that gets the full adjustment. **Hue softness**
   fades the adjustment into neighbouring hues beyond that band.
 - **Edge feather** softens the selection across nearby pixels, including
