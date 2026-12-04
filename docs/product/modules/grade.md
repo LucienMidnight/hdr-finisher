@@ -3,7 +3,7 @@
 **Decision (Steve, December 4).** Use Lightroom's fast colour selection as
 the starting point, but retain a simple Feather where a hard colour cut
 looks rough. More expensive cleanup can wait until the photos demonstrate
-a need for it. Pending Steve's crop review on `feat/hsl-lightroom`.
+a need for it. Steve approved the crops on December 4; merged in `c4eac57e`.
 
 **What changed.** Each pixel is selected independently in Oklab. Range is
 the full-strength hue band and Hue softness is a smooth cubic falloff into

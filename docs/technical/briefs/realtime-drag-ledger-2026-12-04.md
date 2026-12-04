@@ -88,7 +88,7 @@ the joined Chromium trace and confidence.
 | Dec 4 | HSL: 1536, 2048 and 3072 px size screen | Isolated native SDR Feather 6 worst crop p99.9 on Canon: 3.232 / 2.392 / 1.069. On a large Sony: 3.644 / 3.114 / 2.355. This screens the HSL operator only, not finished pipeline HDR or delivery. | 1536 dropped; 2048 and 3072 need finished tests | `codebase/output/hsl-speed/map-edge-screen*.log` |
 | Dec 4 | HSL: 2048 px map, CPU and GPU set to the same size | Canon narrow native GPU SDR 0.161/2.430 and HDR 0.217/8.112 mean/p99.9. Sony SDR 1.198/19.646 and HDR 6.798/70.804. At 74%, Exposure took 540.6 and 132.2 ms in two exact settles. The first drag briefly lacked split Film. Peak 3.435 GB app / 1.561 GiB GPU. | Rejected for look and cadence | `codebase/output/hsl-speed/look-2048.log`, `map-2048-74.log` |
 | Dec 4 | HSL: 3072 px map, CPU and GPU set to the same size | Canon narrow native GPU SDR 0.068/1.168 and HDR 0.089/3.858 mean/p99.9. Sony SDR 0.607/10.374 and HDR 3.547/42.076. Worst measured HDR crop on that Sony reached 6.291/59.300. | Rejected for look before performance sweep | `codebase/output/hsl-speed/look-3072.log` |
-| Dec 4 | HSL: native per-pixel colour with optional whole-frame weight Feather | Saved-grade Exposure improves beyond both timing thresholds at all three native zooms. This changes the look on purpose rather than trying to approximate the old guided selection. | Built on `feat/hsl-lightroom`, awaiting Steve’s crop review | `codebase/output/hsl-lightroom/` |
+| Dec 4 | HSL: native per-pixel colour with optional whole-frame weight Feather | Saved-grade Exposure improves beyond both timing thresholds at all three native zooms. This changes the look on purpose rather than trying to approximate the old guided selection. | Kept `c4eac57e`; Steve approved the crops December 4 | `codebase/output/hsl-lightroom/` |
 | Dec 4 | Removing Denoise during drag | No repeatable gain at 100% | Dropped | halo-measure notes |
 | Dec 4 | **Peak Fit on bounded tile route** | 74% 1.7→4.6, 100% 2.0→7.5, 124% 3.4→8.7 fps | Kept `ac1ab079` | `codebase/output/peakfit-bounded/` |
 | Dec 4 | Texture: compact half-grid band (11 px support vs 76) | Texture cost ≈ Texture off; finer band | Steve accepted the crops | `codebase/output/texture-redesign/` |
@@ -241,3 +241,11 @@ Agreed with Steve, December 4 (after the per-module profile,
    Fit grades a smaller source instead of reducing the finished native
    result. Native-first Fit passes the picture gate but took 1.29 s vs
    88 ms. Needs a fast route that keeps Fit = export.
+
+### December 4 afternoon — Steve's next instructions
+
+- Investigate the extra 70–100 ms from release to the final picture at Fit
+  after the HSL rebuild (19 matrix cells, e.g. Fit Exposure 364 → 435 ms,
+  Vignette 284 → 467 ms, Print/histogram 353 → 518 ms).
+- Next speed item: **Clarity**. Start from what Lightroom and other apps do,
+  then find a performant way to get the effect.
