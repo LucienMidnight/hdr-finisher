@@ -46,7 +46,13 @@ the joined Chromium trace and confidence.
 
 | Module / step | Fit | 74% | 100% | 124.1% | How we know | Status |
 | --- | ---: | ---: | ---: | ---: | --- | --- |
-| **Native HSL selection** | 5 | **42** | **26–28** | **17–18** | Split and normal command timestamps, main picture only | Largest at native zoom. 11 MP of tiled selection at 74%. Exact shared native coverage was refused there and at 100%. |
+| **Native HSL selection, compact Texture baseline** | 6.03 | **42.14** | **24.77** | **18.58** | Main picture GPU timestamp advance, Exposure on `7365d964`, MacBook Neo | 10.23 / 6.11 / 4.64 MP of selection at native zoom. Shared native coverage now admits stock Exposure on the sampled frames. Its missing-core refusal still affects Feather drags. |
+| 1024 HSL frame map trial, whole Exposure drag | 49.7 → 48.6 | 184.1 → 109.8 | 127.9 → 74.5 | 102.4 → 50.7 | Matched stock → trial picture intervals, two gestures per zoom, MacBook Neo `7365d964` | Removes the 77 px HSL tile border. Map rebuild cost not isolated. Rejected for edge look on the test photos. |
+| HSL pre-grade guide, chroma and qualification | 2.75 | 11.73 | 7.08 | 5.21 | Same Exposure profile | Exposure changes relative Oklab fields or the brightness guide, depending on the grade. |
+| HSL edge-guided fit and Shift | 1.97 | 17.04 | 10.35 | 7.86 | Same Exposure profile | Largest part of the native selection work at 74%. |
+| HSL Feather pool/blur | 0.39 | 6.23 | 3.67 | 2.88 | Same Exposure profile | Does not include guided reconstruction. |
+| HSL coverage reconstruction | 0.66 | 6.88 | 3.93 | 2.88 | Same Exposure profile | Writes one coverage layer per active channel. |
+| Base grade including HSL apply | 1.05 | 6.49 | 3.28 | 2.23 | Same Exposure profile | Upper bound on apply. This pass also includes the pre-grade, Curves and wheels. |
 | Halation alone | ~2.6 | ~4.7 | ~2.2 | ~1.4 | Extract and blur timestamps plus same-Finish-shader blend subtraction | Halation-off also disables split Film, so whole-picture ablation does not isolate it. |
 | **Other Film / Finish**, without Halation or Grain | ~4 | **~18** | **~9** | **~6** | Same compute shape with Halation blend and Grain math bypassed, plus Scan | Includes print/finish. Combined Finish + Scan with both enabled is ~33 ms at 74%, excluding the separate Halation map passes. |
 | Film Grain | ~1 | ~11–12 | ~5–7 | ~2 | Same-Finish-shader subtraction and Grain-off control | Hybrid shipped in this branch. Warm calculation only. |
@@ -74,6 +80,12 @@ the joined Chromium trace and confidence.
 | Dec 4 | Faster Dragging toggle / forced 768–1024 px drafts | No live picture at all on this grade | Dropped | halo-measure notes |
 | Dec 4 | 32 px tile halo cap (allocation only) | 5.6→5.9 fps, within noise; risks seams | Dropped | halo-measure notes |
 | Dec 4 | Strict per-stage caps (HSL 30, Texture 24, Halation 28) | Halo still 84 px; different picture | Dropped | halo-measure notes |
+| Dec 4 | HSL: reuse a pre-Exposure or source-referred selection | Not the current look. HSL selects immediately after Exposure, contrast, scene colour, B&W, Tone Equalizer and primaries; even Steve's nonzero Shadows changes the local guide as Exposure moves. A uniform scale can cancel in relative chroma in special cases, not in the full nonlinear pipeline. | Rejected by design. Keep the post-Exposure key. | Grade PRD Oct 27 and `codebase/output/hsl-speed/profile-summary.jsonl` |
+| Dec 4 | HSL: exact shared atlas limited to downstream consumer bounds | 74% HSL reads 10.23 → 9.19 MP and costs 42 → 35–37 ms. Replayed 171–172 ms at 74%, 114–116 at 100% and 85–86 at 124%, none saving both 15% and 30 ms. Does not remove the 77 px per-tile planning reach. | Not kept | `codebase/output/hsl-speed/tight-atlas.json` |
+| Dec 4 | HSL: 1024 px whole-image coverage for mixed and narrow Feather | MacBook Neo saved-grade replay 9.8 / 14.2 / 19.7 fps at 74 / 100 / 124%; map lookup replaces 77 px of tile reach. Native GPU Feather 6 whole-frame mean/p99.9 HDR drift is 0.458/14.224 on Canon and 9.954/94.443 on Sony. Wide controls are exact. | Rejected for narrow Feather | `codebase/output/hsl-speed/map-1024.json`, `look-1024.log` |
+| Dec 4 | HSL: 1536, 2048 and 3072 px size screen | Isolated native SDR Feather 6 worst crop p99.9 on Canon: 3.232 / 2.392 / 1.069. On a large Sony: 3.644 / 3.114 / 2.355. This screens the HSL operator only, not finished pipeline HDR or delivery. | 1536 dropped; 2048 and 3072 need finished tests | `codebase/output/hsl-speed/map-edge-screen*.log` |
+| Dec 4 | HSL: 2048 px map, CPU and GPU set to the same size | Canon narrow native GPU SDR 0.161/2.430 and HDR 0.217/8.112 mean/p99.9. Sony SDR 1.198/19.646 and HDR 6.798/70.804. At 74%, Exposure took 540.6 and 132.2 ms in two exact settles. The first drag briefly lacked split Film. Peak 3.435 GB app / 1.561 GiB GPU. | Rejected for look and cadence | `codebase/output/hsl-speed/look-2048.log`, `map-2048-74.log` |
+| Dec 4 | HSL: 3072 px map, CPU and GPU set to the same size | Canon narrow native GPU SDR 0.068/1.168 and HDR 0.089/3.858 mean/p99.9. Sony SDR 0.607/10.374 and HDR 3.547/42.076. Worst measured HDR crop on that Sony reached 6.291/59.300. | Rejected for look before performance sweep | `codebase/output/hsl-speed/look-3072.log` |
 | Dec 4 | Removing Denoise during drag | No repeatable gain at 100% | Dropped | halo-measure notes |
 | Dec 4 | **Peak Fit on bounded tile route** | 74% 1.7→4.6, 100% 2.0→7.5, 124% 3.4→8.7 fps | Kept `ac1ab079` | `codebase/output/peakfit-bounded/` |
 | Dec 4 | Texture: compact half-grid band (11 px support vs 76) | Texture cost ≈ Texture off; finer band | Steve accepted the crops | `codebase/output/texture-redesign/` |
@@ -132,6 +144,44 @@ gestures, not confirmed regressions. The matrix peaked at 3.610 GB app
 and 1.397 GiB GPU versus 3.488 GB and 1.394 GiB. Evidence:
 `codebase/output/texture-redesign/production/matrix-keyed.json`.
 
+### Narrow HSL picture check, December 4
+
+Current vs trial came from the same renderer and settings, measured before
+delivery encoding on Canon IMG_0114.CR2 and Sony DSC00512.ARW. Feather 6
+used native selection in the current app. Feather 48 on the same photos
+already uses the 1024 map and matched exactly in the 1024 trial. Requested
+reference for slight drift: mean below 1 and p99.9 at most 3, independently
+in HDR ΔE ITP and SDR ΔE 2000. Even 3072 failed on narrow HDR. No
+selection rule, tolerance, budget or app implementation changed.
+
+On the MacBook Neo (1408 × 794 points, 2× DPR, HDR, collapsed scopes),
+both the stock and diagnostic 1024 replays settled exactly in 32/32
+gestures. Each cell used two gestures. Exposure at Fit / 74 / 100 / 124.1%
+went from 20.1 / 5.4 / 7.8 / 9.8 to 20.6 / 9.1 / 13.4 / 19.7 fps.
+Exposure and HSL Feather improved beyond both noise limits at all three
+native zooms. Fit, Saturation and Texture did not clear both thresholds.
+Peaks were 3.461 → 3.274 GB whole app and 1.210 → 1.149 GiB GPU.
+Receipts: `codebase/output/hsl-speed/timing-summary.json`. These are
+diagnostic speed readings, not gains in the unchanged app.
+
+Steve's saved grade was a more forgiving case. With 1024, HDR Grade Fit
+measured 0.023/1.418 and the centred 100% native viewport 0.064/0.351.
+These are captures of the real Grade picture, not a delivery claim. The
+native saved-grade GPU export was refused at the unchanged app-memory
+gate, and the bounded CPU fallback did not finish within the first
+five-minute look-capture timeout. This does not qualify preview-to-export
+agreement. Steve's saved SDR has no active Global HSL and the Fit and
+100% SDR captures matched exactly. The local review at
+`codebase/output/hsl-speed/review/index.html` puts these images beside
+full native Canon and Sony exports and links both finer trials.
+
+On restored stock, the Node suite passed 1,829 with one skip, the Python
+suite passed 5,382 across both phases with 126 skips and one non-failing
+unexpected pass, and the test catalogue check passed. The 90-cell
+comparison, GPU and forced-CPU Proof/Export identity, HSL delivery gates
+and Clean Grain gates were not rerun on a rejected candidate. No branch
+commit, merge or push was made.
+
 ## Next, in order (update as we go)
 
 Agreed with Steve, December 4 (after the per-module profile,
@@ -144,8 +194,13 @@ Agreed with Steve, December 4 (after the per-module profile,
    `codebase/output/texture-redesign/production/fit-baseline-old/run.log`),
    so it is a pre-existing reduced-Fit limitation, not caused by Texture.
    Tracked as its own item below.
-3. **HSL** (42 ms at 74%, and 77 px of the 216 px tile border). Cheaper
-   selection plus a smaller border; a smaller border speeds every module.
+3. **HSL** (42 ms at 74%, and 77 px of the current 148 px tile border).
+   Removing the border pays most, but using the existing map for narrow
+   channels failed the finished HDR look check even at 3072 px. Keep native
+   selection for narrow Feather. Next try retaining the native chroma-cell
+   guide and refining edges from the native pixel, or share more exact
+   coverage without repeating that border. Require enough saving, the crops,
+   and both delivery routes before shipping.
 4. **Clarity map** (~6 ms every zoom, rebuilt on most Exposure moves):
    skip rebuilds when the dragged slider cannot change it; then its apply
    share inside Detail.
