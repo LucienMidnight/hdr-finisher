@@ -1,0 +1,65 @@
+# Waiting on the other machine
+
+The [handover rule](../../AGENTS.md#waiting-on-the-other-machine) is in AGENTS.md. These are its working lists.
+
+**On the PC, after the first pull of the Mac work (November 14):**
+
+Checked November 14 on the PC; setup and the 50 test photos, lock, file commands, drawing gap, Library
+GPU recovery, HDR ceiling and film/lens parity passed and are removed.
+Do not rebuild `library-mixed-v1` or switch its defaults until the Library
+speed comparison is finished. Still open:
+
+1. Edge colour with real RAWs on the PC GPU: `edge-colour-raw.js` fails twice
+   with 55 and 54 invalid GPU pixels in Library development; the safety check
+   rejects them and uses the CPU. Matches Steve's November 13 decision 7 (PC
+   card suspected); keep until he decides.
+2. HSL picker timing on the PC: `tests/performance/hsl-picker-speed.js`
+   cannot run because its same-volume hardlinks fail on the exFAT D: drive
+   (`EISDIR` on `link`). Needs a tooling fix that still avoids per-run RAW
+   copies.
+
+**Test photos added on the Mac (November 18):** copy `DSC00512.ARW`,
+`DSC00786.ARW`, `DSC05293.ARW`, `DSC05622.ARW`, `DSC08360.ARW`, `_DSC7970.ARW`,
+`P7310446.ORF`, `P7310465.ORF`, `PA310516.ORF` and `PC131157.ORF` (noisy RAWs
+for Denoise research) into the PC's `HDR Test Images`; setup checks them against
+the manifest.
+
+**PC confirmation from the 0.9.3 focused Mac release check (November 14):**
+
+0.9.3 was released after the three Mac memory regressions in item 4 were fixed
+(`703e7e58`); the rest are follow-ups, not waivers. Full inventory,
+same-Mac v0.9.2 comparisons and exact errors: [`docs/known-limitations.md`](../known-limitations.md),
+“Focused 0.9.3 release check on the minimum Mac”. Do not loosen guards.
+
+3. Confirm generated-SDR peak reduction and the extreme HDR Film case.
+   Both reproduce on v0.9.2 on this Mac. (Adaptive Denoise readback was a test
+   transport bug, fixed November 25; it now passes on the Mac.)
+4. Confirm zoomed Denoise, Film/Lens 4K-to-Full, repeated GPU delivery and live
+   Export tiles on the PC. On the Mac these were fixed by `703e7e58` and pass.
+5. Confirm Library Stage A real-format drawing, Stage C filter-clear drawing,
+   native RAW Single, temporary recovery, live native detail and
+   precision-source preparation. Same-Mac tag comparisons
+   reproduce these failures; see the separate DNG comparison qualification.
+6. November 26 PC follow-up: the noise-free EXR requirement and lab case are
+   retired at Steve's request. DSC00950 review drivers explicitly relink their
+   disposable session to the curated RAW (matching source hash), without
+   rewriting the protected project. DSC07060.ARW.hdrf remains a separate
+   missing private fixture, not the source selected by these two drivers.
+7. Confirm ISO AVIF disk-plane reference lookup, Grade DNG's standalone browser
+   launch and JPEG XL colour metadata helper on PC. Mac ISO fails its reference
+   `.npz` lookup on both versions; Grade DNG requires absent Microsoft Edge;
+   the native JPEG XL oracle remains Windows-only. DNG warp GPU preparation
+   also needs confirmation at the unchanged app memory limit.
+8. Check the two UI fixes (compact Metadata first click and shared status bar
+   over an iframe modal), Mac physical-footprint overlay sampling, and the
+   portable test harness changes, including exited-child memory census handling.
+   The final 90-second Library viewport smoke passes. Framing passes; grade paste passes only the
+   runner retry (stale metadata on the first post-fix attempt). Local adjustment
+   overlay and codec-source checks also have explicit flaky results.
+
+**Cleanup and performance sprint (Mac, November 28–29), Phase 6 on the PC, after Steve's OK:**
+9. Pull the sprint branch, run setup, and run the focused release check and the
+   Grade module audit ([`docs/technical/audits/README.md`](audits/README.md)) on the PC as its own baseline.
+10. Grain is settled (Steve, November 29: the developed Grain in `film-look.md`). Still to do
+    on the PC: Mist on the large screen, and the Film delivery checks in
+    [`docs/technical/briefs/film-fast-look-2026-11-28.md`](briefs/film-fast-look-2026-11-28.md). On the Mac: time the new Grain at Fit and 100%.
