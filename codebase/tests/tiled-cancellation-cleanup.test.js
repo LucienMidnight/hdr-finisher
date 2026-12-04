@@ -7,7 +7,7 @@ const begin = source.indexOf('      let encodeError = null;', source.indexOf('as
 const end = source.indexOf('      if (validationError) {', source.indexOf('      if (encodeError) {', begin));
 
 function encoding({ cancelled = false, throws = false, patchCoversViewport = null, microBand = false,
-  swap = false, keepMountedRegion = false } = {}) {
+  swap = false, keepMountedRegion = false, sharedPeak = false } = {}) {
   let scopes = 0, released = 0, freed = 0, submissions = 0, current = true, releaseCopy;
   const dropped = [], display = [];
   const previousRegion = { processingEdge: 7968 };
@@ -35,6 +35,7 @@ function encoding({ cancelled = false, throws = false, patchCoversViewport = nul
   };
   const peakTarget = swap ? null : { busy: true };
   const context = vm.createContext({ renderer, cancelled, peakTarget,
+    sharedScopePeak: sharedPeak ? { target: peakTarget, first: true } : null,
     floatPeak:false, floatPeakRead:null, hslTileOwner:null, hslTileEngine:null, hslOverlay:null, hslOverlayAtlas:null,
     hslViewHit:null, hslViewPlan:null, admitHslView:false, hslCapacity:null, keepHsl:false, hslViewBuilt:false, hslView:null,
     tileParams:{}, slots:new Float32Array(0),
@@ -73,6 +74,10 @@ test('Cancellation closes validation scope, releases peak target and temporary b
   assert.deepEqual(f.counts(), { scopes: 0, released: 1, freed: 3, submissions: 0 });
   assert.equal(f.peakTarget.busy, false);
   assert.deepEqual(f.dropped, ['unwritten']);
+  const batched = encoding({ cancelled: true, sharedPeak: true });
+  assert.equal((await batched.run).rendered, false);
+  assert.equal(batched.peakTarget.busy, true, 'the batch still owns the shared grid');
+  assert.equal(batched.counts().submissions, 0);
 });
 
 test('An encoder exception receives the same cleanup and still propagates', async () => {

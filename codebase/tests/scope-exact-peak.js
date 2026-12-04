@@ -26,6 +26,7 @@
  *      proxy's on a real photograph. Without it the built-in pattern is flat
  *      enough in its highlights that downsampling costs nothing, so that one
  *      claim is skipped rather than asserted vacuously.
+ *   6. One GPU readback yields the same estimate as reading each patch.
  *
  * Usage: node tests/scope-exact-peak.js --url http://127.0.0.1:8000
  *        node tests/scope-exact-peak.js --input local-test-media/inputs/<file>.exr
@@ -131,7 +132,14 @@ function assert(condition, message) {
       // bound. Return the original promise unchanged and restore the method.
       const renderer = state.gpuPreview;
       const originalMeasure = renderer.measureEditingPeak;
+      const originalRead = renderer.readScopePeak;
+      const originalTarget = renderer.ensureScopePeakTarget;
       const measurements = [];
+      let reads = 0;
+      renderer.readScopePeak = function (...args) {
+        reads++;
+        return originalRead.apply(this, args);
+      };
       renderer.measureEditingPeak = function (...args) {
         const pending = originalMeasure.apply(this, args);
         pending.then((value) => measurements.push(value?.metrics || null), () => {});
@@ -143,12 +151,29 @@ function assert(condition, message) {
       } finally {
         renderer.measureEditingPeak = originalMeasure;
       }
+      const batchedReads = reads;
       const after = {
         width: els.previewCanvas.width,
         height: els.previewCanvas.height,
         scopeSource: state.gpuPreview.scopeSources.has(els.previewCanvas),
         metrics: JSON.stringify(state.gpuPreview.tiledExecutionMetrics || null),
       };
+
+      // Force contention on the batch's first allocation only. The same
+      // patches then reduce into separate grids via the normal fallback.
+      let skipBatch = true;
+      renderer.ensureScopePeakTarget = function (...args) {
+        if (skipBatch) { skipBatch = false; return null; }
+        return originalTarget.apply(this, args);
+      };
+      let individual;
+      try {
+        individual = await window.HDRFinisherPerformance.measureExactPeak({ force: true });
+      } finally {
+        renderer.ensureScopePeakTarget = originalTarget;
+        renderer.readScopePeak = originalRead;
+      }
+      const individualReads = reads - batchedReads;
 
       // 4 -- automatic estimate disclosure, including a reachable refusal.
       const readPanel = async () => {
@@ -180,6 +205,7 @@ function assert(condition, message) {
 
       return {
         longEdge, nativeEdge, directPeak, tiled, measured, measurements, before, after, panelOn, panelRefused,
+        individual, batchedReads, individualReads,
       };
     }, Boolean(input));
 
@@ -221,9 +247,14 @@ function assert(condition, message) {
       `Editing Peak did not exercise the unchanged patch budget: ${JSON.stringify(result.measurements)}`);
     assert(result.measured.longEdge === result.nativeEdge,
       `The measurement ran at ${result.measured.longEdge}, not native ${result.nativeEdge}`);
+    assert(result.measured.peak === result.individual?.peak, "Batch must preserve the exact same peak estimate");
+    assert(result.measured.tiles === result.individual?.tiles, "Batch must measure every patch");
+    assert(result.batchedReads === 1, "Batch must map once");
+    assert(result.individualReads === result.individual.tiles, "Fallback must read each patch separately");
     console.log(`bounded measurement ${result.measured.longEdge} native long edge, ${result.measured.tiles} patches, `
       + `${result.measurements[0].processedBound}/4194304 pixels, `
       + `${Math.round(result.measured.durationMs)} ms  PASS`);
+    console.log(`batched readback    ${result.individualReads} → ${result.batchedReads} maps, identical peak  PASS`);
 
     assert(result.panelOn.applied && result.panelOn.exact === false && result.panelOn.label === "Peak (estimate)"
       && result.panelOn.measuredLongEdge === result.nativeEdge,

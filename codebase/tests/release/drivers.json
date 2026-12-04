@@ -11675,7 +11675,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "scope exact peak. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Compare the exact Direct and tiled scope maxima and the bounded editing estimate. Verify that the shared peak grid maps once and reports exactly the same value as per-patch readbacks, without disturbing the Grade picture.",
       "expectedMinutes": {
         "win": null,
         "mac": null

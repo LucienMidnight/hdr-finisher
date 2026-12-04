@@ -46,6 +46,8 @@ function attribute(start, end, spans, generation, generationAtEnd) {
 function summarize(raw) {
   const { start, first, release, settled, draws, spans, memory, type } = raw;
   const settleAt = settled?.at ?? null;
+  const finalDrawAt = settled == null ? null : draws.find(f => f.generation === settled.generation
+    && f.key === settled.key && f.edge === settled.edge && f.exact)?.at ?? null;
   const live = release == null ? [] : draws.filter(f => f.at <= release);
   const intervals = live.slice(1).map((f,i) => f.at - live[i].at);
   const identified = first != null && release != null;
@@ -70,7 +72,12 @@ function summarize(raw) {
   }
   const app = memory.map(s => s.bytes);
   const spanTotals = {};
+  const releaseSpanTotals = {};
   for (const s of spans) spanTotals[s.kind] = (spanTotals[s.kind] || 0) + s.end - s.start;
+  if (release != null && settleAt != null) for (const s of spans) {
+    const overlap = Math.min(s.end, settleAt) - Math.max(s.start, release);
+    if (overlap > 0) releaseSpanTotals[s.kind] = (releaseSpanTotals[s.kind] || 0) + overlap;
+  }
   const drawRoutes = [...new Set(draws.map(f => [f.transport, f.execution, f.grain?.route, f.grainSplit ? 'split Clean Grain' : null, f.route?.source,
     f.route?.filmSplit ? 'split Film' : null, f.route?.clarityScale ? 'multiscale Clarity ×'+f.route.clarityScale : null,
     f.route?.splitGrainCores ? 'split Grain cores' : null, f.edge + ' px', f.coverage].filter(Boolean).join(' / ')))];
@@ -84,6 +91,7 @@ function summarize(raw) {
     worstMs: drag && identified ? round(Math.max(0,...intervals,live.length ? live[0].at-first : noDraw ?? 0,tail ?? 0)) : null,
     firstMs: round(firstDelay), firstLiveMs: live.length ? round(live[0].at-first) : null, tailMs: round(tail),
     settleMs: settleAt != null ? round(settleAt-release) : null,
+    finalPictureMs: finalDrawAt != null ? round(Math.max(0, finalDrawAt-release)) : null,
     appGB: app.length ? round(Math.max(...app)/1e9,3) : null, appSamples: app.length,
     appSampleTimesMs: memory.map(s => round(s.at-start)),
     appCeilingGB: raw.latestMemory ? raw.latestMemory.ceiling/1e9 : null,
@@ -91,6 +99,7 @@ function summarize(raw) {
     exact: settled ?? null, last: settled ? undefined : raw.last,
     draws: draws.map(({at, key, ...f}) => ({ ...f, atMs: round(at-first) })),
     spanTotalsMs: Object.fromEntries(Object.entries(spanTotals).map(([k,v]) => [k,round(v)])),
+    releaseSpanTotalsMs: Object.fromEntries(Object.entries(releaseSpanTotals).map(([k,v]) => [k,round(v)])),
     droppedSpans: raw.droppedSpans, hitches: windows, elapsedMs: round(raw.end-start) };
 }
 const esc = value => String(value ?? '—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');

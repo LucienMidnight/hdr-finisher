@@ -1984,6 +1984,11 @@
         && ranked.patches.length ? device.createBuffer({
           size: ranked.patches.length * 4, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
         }) : null;
+      // A scope's patches all reduce the same finished luminance into the
+      // half-float max grid. Keep that grid across the patches and map it once.
+      // Max over the combined grid is identical to max over individual grids.
+      let scopePeakTarget = !options.highlightAnchorOnly && ranked.patches.length
+        ? this.ensureScopePeakTarget() : null;
       try {
         for (const patch of ranked.patches) {
           if (!current()) return null;
@@ -1995,6 +2000,7 @@
               ...options, isCurrent: current, measureOnly: true, tileSize: 128,
               analysisPatch: patch, analysisRegion: region, analysisMasks: true,
               peakReadback: peakReadback ? { buffer: peakReadback, offset: rendered * 4 } : null,
+              scopePeakBatch: scopePeakTarget ? { target: scopePeakTarget, first: rendered === 0 } : null,
               ...analysis,
             });
           } finally {
@@ -2003,7 +2009,7 @@
           }
           if (!current()) return null;
           if (!result?.rendered) return result;
-          if (!peakReadback) {
+          if (!peakReadback && !scopePeakTarget) {
             if (!Number.isFinite(result.metrics?.exactPeak)) return result;
             peak = Math.max(peak, result.metrics.exactPeak);
           }
@@ -2018,6 +2024,15 @@
             peak = Math.max(peak, measured);
           }
         }
+        if (scopePeakTarget) {
+          const target = scopePeakTarget;
+          const encoder = device.createCommandEncoder({ label: "bounded scope peak readback" });
+          this.copyScopePeakGrid(encoder, target);
+          device.queue.submit([encoder.finish()]);
+          scopePeakTarget = null; // readScopePeak now owns the pool lease.
+          peak = await this.readScopePeak(target);
+          if (!current() || !Number.isFinite(peak)) return null;
+        }
         const result = {rendered:true, metrics:{exactPeak:peak, exactPeakLongEdge:Math.max(frame.width,frame.height), tileCount:rendered, processedBound, bounded:true,
           claritySurround: Boolean(analysis.claritySurround), nativeLumaMasks: analysis.analysisNativeLuma}};
         if (options.highlightAnchorOnly && ranked.anchor) {
@@ -2027,6 +2042,7 @@
         }
         return result;
       } finally {
+        if (scopePeakTarget) scopePeakTarget.busy = false;
         if (peakReadback?.mapState === "mapped") peakReadback.unmap();
         peakReadback?.destroy();
       }
@@ -2760,6 +2776,14 @@
       return scopeReadback().readPeak(target, halfToFloat);
     }
 
+    copyScopePeakGrid(encoder, target) {
+      encoder.copyTextureToBuffer(
+        { texture: target.texture },
+        { buffer: target.readBuffer, bytesPerRow: target.bytesPerRow, rowsPerImage: target.size },
+        { width: target.size, height: target.size },
+      );
+    }
+
     /**
      * One reusable tile-sized working set.
      *
@@ -3475,6 +3499,7 @@
         tileBatchSize: sourceOptions?.tileBatchSize,
         analysisPatch: sourceOptions?.analysisPatch,
         peakReadback: sourceOptions?.peakReadback,
+        scopePeakBatch: sourceOptions?.scopePeakBatch,
         bloomMap,
         hslFrameMap,
         filmCheckpointRecipe: adjustments,
@@ -6130,7 +6155,8 @@
         this.device.queue.writeBuffer(floatPeakResult,0,new Uint32Array(1+PEAK_HISTOGRAM_BINS));
         localBuffers.push({buffer:floatPeakResult});
       }
-      const peakTarget = noiseView || floatPeak || skipTilePeak ? null : this.ensureScopePeakTarget();
+      const sharedScopePeak = options.scopePeakBatch;
+      const peakTarget = noiseView || floatPeak || skipTilePeak ? null : sharedScopePeak?.target || this.ensureScopePeakTarget();
       const peakView = peakTarget?.texture.createView() || null;
       const globalPrefix = !noiseView && (globalBandReads || warmGlobal)
         ? `global|${globalPackedDetailIdentity(params, baseIdentity)}` : null;
@@ -6162,7 +6188,7 @@
           : { current: () => true, release: () => {} };
         if (!presentation) {
           localBuffers.forEach((entry) => entry.buffer.destroy());
-          if (peakTarget) peakTarget.busy = false;
+          if (peakTarget && !sharedScopePeak) peakTarget.busy = false;
           this.recordStage("tiled-refused", { lane, longEdge, refusals: ["superseded-before-presentation"] });
           return { rendered: false, refusals: ["superseded-before-presentation"] };
         }
@@ -6943,7 +6969,7 @@
           const peakPass = encoder.beginRenderPass({
             colorAttachments: [{
               view: peakView,
-              loadOp: position === 0 ? "clear" : "load",
+              loadOp: position === 0 && (!sharedScopePeak || sharedScopePeak.first) ? "clear" : "load",
               clearValue: { r: 0, g: 0, b: 0, a: 0 },
               storeOp: "store",
             }],
@@ -7066,13 +7092,7 @@
         );
         presentationTarget.valid = true;
       }
-      if (peakTarget && processedTiles > 0) {
-        encoder.copyTextureToBuffer(
-          { texture: peakTarget.texture },
-          { buffer: peakTarget.readBuffer, bytesPerRow: peakTarget.bytesPerRow, rowsPerImage: peakTarget.size },
-          { width: peakTarget.size, height: peakTarget.size },
-        );
-      }
+      if (peakTarget && !sharedScopePeak && processedTiles > 0) this.copyScopePeakGrid(encoder, peakTarget);
       if (floatPeak) encoder.copyBufferToBuffer(floatPeakResult, 0,
         sharedPeakReadback?.buffer || floatPeakRead, sharedPeakReadback?.offset ?? 0, 4);
       if (hslOverlayAtlas) this.encodeHslOverlayCopy(encoder, hslOverlayAtlas);
@@ -7111,7 +7131,7 @@
         if (useNativeCores && (cancelled || encodeError)) this.dropDenoiseTiles(denoiseTilesCreated);
         discardDetailBands(unsubmittedDetailBands);
         if (cancelled || encodeError) {
-          if (peakTarget) peakTarget.busy = false;
+          if (peakTarget && !sharedScopePeak) peakTarget.busy = false;
         }
         if (validationScopeOpen) validationError = await this.device.popErrorScope();
         if (cancelled) {
@@ -7136,7 +7156,7 @@
         floatPeakRead?.destroy();
         discardClarityFrame();
         this.dropDenoiseTiles(denoiseTilesCreated);
-        if (peakTarget) peakTarget.busy = false;
+        if (peakTarget && !sharedScopePeak) peakTarget.busy = false;
         this.recordStage("tiled-validation-error", { message: validationError.message });
         return { rendered: false, refusals: [`validation: ${validationError.message}`] };
       }
@@ -7227,8 +7247,10 @@
         } finally { if(floatPeakRead.mapState === "mapped") floatPeakRead.unmap(); floatPeakRead.destroy(); }
       }
       if (peakTarget) {
-        if (processedTiles > 0) measuredPeak = await this.readScopePeak(peakTarget);
-        else peakTarget.busy = false;
+        if (!sharedScopePeak) {
+          if (processedTiles > 0) measuredPeak = await this.readScopePeak(peakTarget);
+          else peakTarget.busy = false;
+        }
       } else if (skipTilePeak && !noiseView && processedTiles > 0) {
         // Keep one Grade generation in flight through GPU completion, even
         // on release. Do not copy or map a peak with no consumer.

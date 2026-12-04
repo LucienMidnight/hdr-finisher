@@ -249,3 +249,26 @@ Agreed with Steve, December 4 (after the per-module profile,
   Vignette 284 → 467 ms, Print/histogram 353 → 518 ms).
 - Next speed item: **Clarity**. Start from what Lightroom and other apps do,
   then find a performant way to get the effect.
+
+#### Fit release follow-up
+
+The archived before/after HSL receipts already had the final Fit picture
+on screen within 0–32 ms of release in the investigated cells. The later
+Ready reading includes the settled scope, even when the dock is collapsed
+because the collapsed dock still shows peak and display-threshold stats.
+For instance, scope time on release rose from 339 to 407 ms for Fit Exposure,
+261 to 444 for Vignette, and 332 to 467 for Print with Histogram open.
+On a fresh filtered replay, the scope's ordinary sample and readback took
+4–30 ms and its entire request took 352–439 ms at Fit. No release rebuilt
+the HSL Feather map. The expensive auxiliary pass ranks and grades native
+highlight patches under the existing 4 MP budget. It waited on a separate
+GPU readback after each patch. The HSL change also removed the native
+selection border, so the unchanged patch budget can admit additional
+patches. The archived data does not record patch counts.
+
+All selected patches now max-blend into the same peak grid and map it once.
+The patch budget, scope signal and picture are unchanged. The direct scope
+test exercised 16 patches and confirmed the identical peak with one readback
+instead of 16. The largest matched Fit Ready gain was 106 ms (Print with
+Histogram); the 74% Curve result did not improve. See the [performance
+table](../performance-table.md) and `codebase/output/clarity-speed/release-{before,after}/`.

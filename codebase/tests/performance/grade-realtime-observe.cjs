@@ -57,6 +57,10 @@ function installObserver() {
     generation: request.presentation?.generation
   }));
   runGpuScopeRequest = scopes.runGpuScopeRequest;
+  wrap(renderer, 'renderScopeProxy', 'separate whole-picture scope render');
+  wrap(renderer, 'analyzeScope', 'scope sample/readback');
+  wrap(renderer, 'prepareHslFrameMap', 'whole-picture HSL Feather preparation');
+  wrap(renderer, 'encodeCompactHslMap', 'HSL Feather map encode/submit');
   lab.profile = Boolean(window.__gpuPassProbe);
   if (lab.profile) {
     wrap(state.previewScheduler.callbacks, 'onFrame', 'scheduled frame');

@@ -1,3 +1,26 @@
+## December 4, 2026 — Read the settled scope peak once (MacBook Neo)
+
+Matched eight filtered matrix cells at 1408 × 794 points and 2× DPR, on
+`a220af00` before and after batching native peak-patch readbacks. All eight
+reached exact Ready on both runs. One gesture per cell, so the existing
+15% and 30 ms noise guard applies. Release to Ready, in milliseconds:
+
+| Control | Before | After |
+| --- | ---: | ---: |
+| Fit Exposure | 431 | 378 |
+| Fit Exposure, Histogram | 379 | 363 |
+| Fit HSL Feather | 423 | 361 |
+| Fit Texture | 383 | 350 |
+| Fit Print | 463 | 378 |
+| Fit Print, Histogram | 450 | 344 |
+| Fit Vignette | 422 | 393 |
+| 74% Luma Curve | 964 | 964 |
+
+The photo was already exact within 0–28 ms of release at Fit in both runs.
+The Finish-to-Ready gain is the scope work, not a faster photo draw. Peaks
+were 3.240 → 3.173 GB whole app and 1.129 → 1.129 GiB GPU allocator. See
+the [drag ledger](briefs/realtime-drag-ledger-2026-12-04.md#fit-release-follow-up).
+
 ## December 4, 2026 — Pointwise Global HSL (MacBook Neo)
 
 Steve's DSC05622.ARW saved grade, 1408 × 794 points at 2× DPR, HDR with
