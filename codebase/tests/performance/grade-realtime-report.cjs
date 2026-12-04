@@ -97,6 +97,9 @@ function summarize(raw) {
   };
   const settledScope = raw.scopes !== 'collapsed' && (raw.scopePublishes || []).find(s => s.tier === 'settled'
     && s.generation === settled?.generation && s.onFrameAt != null);
+  // The settled graph can be shown before its peak estimate; both count.
+  const peakScope = settledScope && (raw.scopePublishes || []).find(s => s.tier === 'settled'
+    && s.generation === settled.generation && s.onFrameAt != null && !s.peakPending);
   return { key: raw.key, control: raw.id, name: raw.name, zoom: raw.zoom, scopes: raw.scopes, type,
     inputs: raw.inputs, dragMs: identified ? round(release-first) : null, liveDraws: live.length,
     liveScopes, liveScopesPerSecond: identified && release > first ? round(liveScopes * 1000 / (release - first), 2) : null,
@@ -104,7 +107,9 @@ function summarize(raw) {
     ...(raw.scopeStudy ? { shownPicturesPerSecond: identified && release > first ? round(live.length * 1000 / (release - first), 2) : null,
       onFrameScopesPerSecond: identified && release > first ? round(liveScopeFrames.length * 1000 / (release - first), 2) : null,
       scopeAttempts: raw.scopeAttempts, liveScopeFrames: liveScopeFrames.map(scopeMeasurement),
-      scopeSettle: settledScope ? { ...scopeMeasurement(settledScope), releaseToScopeMs: round(settledScope.onFrameAt - release) } : null } : {}),
+      scopeSettle: settledScope ? { ...scopeMeasurement(settledScope), releaseToScopeMs: round(settledScope.onFrameAt - release),
+        graphFirst: Boolean(settledScope.peakPending), releaseToPeakMs: peakScope ? round(peakScope.onFrameAt - release) : null,
+        peakFingerprintMatches: peakScope ? peakScope.fingerprint === settledScope.fingerprint : null } : null } : {}),
     medianMs: round(median), fps: median > 0 ? round(1000/median) : null,
     p95Ms: round(percentile(intervals,.95)), worstFrameMs: intervals.length ? round(Math.max(...intervals)) : null,
     worstMs: drag && identified ? round(Math.max(0,...intervals,live.length ? live[0].at-first : noDraw ?? 0,tail ?? 0)) : null,

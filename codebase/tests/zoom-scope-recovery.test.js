@@ -409,9 +409,11 @@ test("completed saves do not make the visible GPU frame ineligible for its histo
   c.localAdjustments = () => [];
   c.projectReferenceWhiteNits = () => 203;
   c.measureExactScopePeak = async () => null;
+  c.cachedExactScopePeak = () => null;
   c.buildGpuScopePayload = () => ({});
   c.applyEditingScopePeak = c.recordDisplayedScopePeak = () => {};
-  c.presentScopePayload = (_payload, { source }) => {
+  c.presentScopePayload = (_payload, { source, peakPending }) => {
+    if (peakPending) return;
     scopes.push(source);
     freshness.textContent = "Settled";
   };
@@ -569,9 +571,11 @@ function useRealGpuScopes({ c: context, state, scopes, freshness }) {
   state.previewScheduler.recordStaleResult = () => {};
   context.enqueueGpuScopeRequest = request => context.runGpuScopeRequest(request);
   context.measureExactScopePeak = async () => null;
+  context.cachedExactScopePeak = () => null;
   context.buildGpuScopePayload = () => ({});
   context.applyEditingScopePeak = context.recordDisplayedScopePeak = () => {};
-  context.presentScopePayload = (_payload, { mode, source }) => {
+  context.presentScopePayload = (_payload, { mode, source, peakPending }) => {
+    if (peakPending) return;
     scopes.push({ mode, source });
     freshness.textContent = "Settled";
   };
@@ -747,10 +751,11 @@ test("a settled scope request cancels a live fill before waiting for shared rend
     localAdjustments: () => [],
     projectReferenceWhiteNits: () => 203,
     measureExactScopePeak: async () => null,
+    cachedExactScopePeak: () => null,
     buildGpuScopePayload: () => ({}),
     applyEditingScopePeak() {},
     recordDisplayedScopePeak() {},
-    presentScopePayload: () => events.push("scope-presented"),
+    presentScopePayload: (_payload, { peakPending }) => { if (!peakPending) events.push("scope-presented"); },
   });
   vm.runInContext(declarations("enqueueGpuScopeRequest", "runGpuScopeRequest"), c);
   const result = c.refreshScopes();
@@ -789,9 +794,9 @@ test("panning aborts the histogram proxy fetch and only the replacement histogra
   Object.assign(c, {
     performance: { now: () => 0 }, liveGradeGrainSelected: () => false,
     sampleCurvePoints() {}, localAdjustments: () => [], projectReferenceWhiteNits: () => 203,
-    measureExactScopePeak: async () => null, buildGpuScopePayload: () => ({}),
+    measureExactScopePeak: async () => null, cachedExactScopePeak: () => null, buildGpuScopePayload: () => ({}),
     applyEditingScopePeak() {}, recordDisplayedScopePeak() {},
-    presentScopePayload: (_payload, { generation }) => presented.push(generation),
+    presentScopePayload: (_payload, { generation, peakPending }) => { if (!peakPending) presented.push(generation); },
   });
   vm.runInContext(declarations("enqueueGpuScopeRequest", "runGpuScopeRequest", "noteViewerPan"), c);
   state.renderCoordinator.notePan = () => {};
@@ -813,6 +818,7 @@ for (const phase of ["CPU fallback fetch", "CPU fallback peak", "GPU scope peak"
   test(`panning cancels the ${phase} and settles the replacement histogram`, async () => {
     const { c, state, tick, errors, freshness, updating } = fixture();
     const presented = [];
+    const graphs = [];
     const entered = Promise.withResolvers();
     const hang = (signal) => {
       entered.resolve(signal);
@@ -837,8 +843,11 @@ for (const phase of ["CPU fallback fetch", "CPU fallback peak", "GPU scope peak"
       fetch: async (_url, { signal }) => phase === "CPU fallback fetch" ? hang(signal)
         : { ok: true, json: async () => ({ generation: null }) },
       measureExactScopePeak: async ({ signal }) => state.scopeGeneration === 1 ? hang(signal) : null,
+      cachedExactScopePeak: () => null,
       buildGpuScopePayload: () => ({}), applyEditingScopePeak() {}, recordDisplayedScopePeak() {},
-      presentScopePayload: (_payload, { generation }) => {
+      presentScopePayload: (_payload, { generation, peakPending }) => {
+        // The graph is shown before its peak lands, with the badge still Updating.
+        if (peakPending) { graphs.push(generation); return; }
         presented.push(generation);
         freshness.textContent = "Settled";
         updating.delete("updating");
@@ -850,6 +859,7 @@ for (const phase of ["CPU fallback fetch", "CPU fallback peak", "GPU scope peak"
     const signal = await entered.promise;
     assert.ok(signal);
     assert.equal(freshness.textContent, "Updating");
+    assert.deepEqual(graphs, phase === "GPU scope peak" ? [1] : []);
     c.noteViewerPan();
     assert.equal(signal.aborted, true);
     assert.equal(await obsolete, false);
@@ -971,6 +981,32 @@ test("the Grade Histogram updates during a drag but measures the exact peak only
   assert.equal(peakCalls, 1);
 });
 
+test("a settled GPU scope shows its graph before the peak estimate and records only the estimate", async () => {
+  const f = fixture();
+  const { c, state } = f;
+  useRealGpuScopes(f);
+  const events = [];
+  let cached = null;
+  c.cachedExactScopePeak = () => cached;
+  c.measureExactScopePeak = async () => { events.push("measure"); return { peak: 2 }; };
+  c.buildGpuScopePayload = () => { events.push("bins"); return { stats: [{ label: "Peak (preview)", value: "1" }] }; };
+  c.applyEditingScopePeak = (payload, measured) => {
+    payload.stats[0] = { label: "Peak (estimate)", value: String(measured?.peak) };
+  };
+  c.recordDisplayedScopePeak = payload => events.push(`record ${payload.stats[0].value}`);
+  c.presentScopePayload = (payload, { peakPending }) => {
+    events.push(`${peakPending ? "graph" : "final"} ${payload.stats[0].label} ${payload.peak_pending ?? "-"}`);
+  };
+  assert.equal(await c.refreshScopes(960, { tier: "settled" }), true);
+  assert.deepEqual(events, ["bins", "graph Peak (preview) true", "measure", "record 2", "final Peak (estimate) false"]);
+  // A completed estimate for this recipe is reused without a provisional graph.
+  events.length = 0;
+  cached = { peak: 3 };
+  state.scopeGeneration++;
+  assert.equal(await c.refreshScopes(960, { tier: "settled" }), true);
+  assert.deepEqual(events, ["bins", "record 3", "final Peak (estimate) -"]);
+});
+
 for (const change of ["next edit", "expired", "release", "new geometry"]) {
   test(`a live scope snapshot handles ${change} before readback`, async () => {
     const fixtureState = fixture();
@@ -1052,6 +1088,7 @@ function tiledDragFixture() {
     syncGlobalEditState() { assert.fail("live scope must not wait for a save"); },
     enqueueScopeRequest() { assert.fail("live scope must not start a CPU grade"); },
     measureExactScopePeak() { assert.fail("live scope must not measure delivery peak"); },
+    cachedExactScopePeak() { assert.fail("live scope must not read delivery peak"); },
     buildGpuScopePayload: (_analysis, { tier }) => ({ tier }),
     applyEditingScopePeak() {},
     recordDisplayedScopePeak() {},

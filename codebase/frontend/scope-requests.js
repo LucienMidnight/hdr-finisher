@@ -437,27 +437,9 @@ async function runGpuScopeRequest(request) {
     state.previewScheduler?.recordStaleResult();
     return false;
   }
-  // The peak is the one scope number a delivery decision is made on, so on a
-  // settled read it uses bounded peak evidence rather than just the proxy
-  // the rest of the scope is drawn from. Only settled: during a drag the
-  // proxy peak is the right trade, and it is labelled as such.
-  let exactPeak = null;
-  if (tier === "settled" && !scopeRegion) {
-    const peakRevision = state.editRevision;
-    exactPeak = await measureExactScopePeak({ lane, signal });
-    // The measurement is a render of its own and takes time. Anything that
-    // moved underneath it invalidates this payload exactly as it would have
-    // above, so the same question is asked again rather than presenting a
-    // number against a generation that is no longer on screen.
-    if (generation !== state.scopeGeneration
-      || lane !== state.currentView
-      || !isCurrent()) {
-      state.previewScheduler?.recordStaleResult();
-      return false;
-    }
-    if (peakRevision !== state.editRevision) exactPeak = null;
-  }
-  const payload = buildGpuScopePayload(analysis, {
+  const presentation = liveProxy ? request.presentation : accepted;
+  const metric = liveProxy ? { ...analysis.metric, proxyMs, applicationGeneration } : analysis.metric;
+  const build = (exactPeak) => buildGpuScopePayload(analysis, {
     lane,
     mode,
     tier,
@@ -468,6 +450,39 @@ async function runGpuScopeRequest(request) {
     scopeRegion,
     exactPeak,
   });
+  // The peak is the one scope number a delivery decision is made on, so on a
+  // settled read it uses bounded peak evidence rather than just the proxy
+  // the rest of the scope is drawn from. Only settled: during a drag the
+  // proxy peak is the right trade, and it is labelled as such.
+  let exactPeak = null;
+  let graph = null;
+  if (tier === "settled" && !scopeRegion) {
+    exactPeak = cachedExactScopePeak(lane);
+    if (!exactPeak) {
+      // The native peak patches take far longer than the settled graph.
+      // Show the finished graph now, with its peak still labelled as the
+      // preview's, and replace only that number when the estimate lands.
+      // Delivery evidence is recorded once, from the final number.
+      graph = { ...build(null), peak_pending: true };
+      presentScopePayload(graph, { generation, tier, lane, mode, source: "gpu", presentation, metric, peakPending: true });
+      const peakRevision = state.editRevision;
+      exactPeak = await measureExactScopePeak({ lane, signal });
+      // The measurement is a render of its own and takes time. Anything that
+      // moved underneath it invalidates this payload exactly as it would have
+      // above, so the same question is asked again rather than presenting a
+      // number against a generation that is no longer on screen.
+      if (generation !== state.scopeGeneration
+        || lane !== state.currentView
+        || !isCurrent()) {
+        state.previewScheduler?.recordStaleResult();
+        return false;
+      }
+      if (peakRevision !== state.editRevision) exactPeak = null;
+    }
+  }
+  // Only the peak differs between a payload built with and without the
+  // estimate once applyEditingScopePeak below has run, so reuse the bins.
+  const payload = graph ? { ...graph, peak_pending: false, stats: graph.stats?.map(stat => ({ ...stat })) } : build(exactPeak);
   if (live && !isCurrent()) return false;
   if (liveProxy) {
     payload.live_whole_picture = true;
@@ -475,8 +490,6 @@ async function runGpuScopeRequest(request) {
   }
   applyEditingScopePeak(payload, exactPeak, lane);
   recordDisplayedScopePeak(payload, request);
-  const presentation = liveProxy ? request.presentation : accepted;
-  const metric = liveProxy ? { ...analysis.metric, proxyMs, applicationGeneration } : analysis.metric;
   presentScopePayload(payload, { generation, tier, lane, mode, source: "gpu", presentation, metric });
   return true;
 }
@@ -586,7 +599,8 @@ function restoreScopeFreshnessIfIdle() {
     els.scopeFreshness.textContent = "Unavailable";
   } else {
     const current = !state.scopeResultPresentation || scopePresentationMatches(state.scopeResultPresentation, state.currentView);
-    els.scopeFreshness.textContent = state.lastScope && current ? scopeFreshnessLabel(state.lastScope.tier) : "Waiting";
+    els.scopeFreshness.textContent = !state.lastScope || !current ? "Waiting"
+      : state.lastScope.peak_pending ? scopeFreshnessLabel("interactive") : scopeFreshnessLabel(state.lastScope.tier);
   }
 }
 
@@ -812,12 +826,15 @@ function scopeQualityProfile() {
   return scopeUi.qualityProfile(SCOPE_QUALITY_PROFILES, state.scopeQuality, DEFAULT_SCOPE_QUALITY);
 }
 
-function presentScopePayload(payload, { generation, tier, lane, mode, source, metric = null, presentation }) {
+function presentScopePayload(payload, { generation, tier, lane, mode, source, metric = null, presentation, peakPending = false }) {
   state.scopeUnavailable = null;
   state.scopeResultPresentation = presentation ?? scopePresentationIdentity(lane);
   state.lastScope = payload;
   els.scopeFreshness.textContent = scopeFreshnessLabel(tier);
   els.scopeFreshness.classList.remove("updating");
+  // The graph is final but its peak is still being measured. "Settled"
+  // promises the delivery number too, so it waits for that.
+  if (peakPending) markScopeUpdating();
   drawHistogram(payload);
   renderDockSummary();
   if (tier !== "interactive") updateExportAvailability();
@@ -845,6 +862,7 @@ function presentScopePayload(payload, { generation, tier, lane, mode, source, me
       source,
       metric,
       peakValue: payload.peak_value,
+      peakPending,
       fingerprint: scopeFingerprint,
       presentedAt: performance.now(),
     },
