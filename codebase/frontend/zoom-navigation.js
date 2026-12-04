@@ -291,9 +291,18 @@ function setZoomMode(mode, { replay = false, continuous = false } = {}) {
 }
 
 function holdingNativeDenoisePictureForFit() {
+  const canvas = els.previewCanvas, region = canvas.hdrFrameRegion;
   return pendingCustomZoom()?.intent.mode === "fit"
-    || (state.zoomMode === "fit" && Boolean(els.previewCanvas.hdrFrameRegion)
-      && !els.previewCanvas.hdrCpuMicroRegion && !hasValidWholeBase(els.previewCanvas, state.currentView));
+    || (state.zoomMode === "fit" && Boolean(region) && !canvas.hdrCpuMicroRegion
+      && !hasValidWholeBase(canvas, state.currentView) && !fitGeometryRegionIsWholePicture(region));
+}
+
+// A magnified crop or rotation at Fit is drawn as one bounded region over the
+// whole frame, with the display canvas retired and no whole-picture catch-up.
+// That region is the Fit picture itself, not a zoomed picture waiting for one.
+function fitGeometryRegionIsWholePicture(region) {
+  return Boolean(region?.nativeGeometryViewport && regionCoversWholeFrame(region)
+    && region.lane === state.currentView && nativeGeometryViewportActive(state.currentView, region.processingEdge));
 }
 
 const navigationThumbnail = { timer: 0, controller: null, key: "", url: "", inflightKey: "", waitingForMicro: null };

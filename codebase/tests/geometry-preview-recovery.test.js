@@ -45,7 +45,7 @@ function fixture() {
   vm.runInContext('let previewCapacityRecovery = null; const PREVIEW_RESOLUTION_OPTIONS = new Set(["full", "auto"]);\n' + declarations(
     "nativeGeometryViewportActive", "geometryViewportLayout", "nativeGeometryOutputRect", "previewIsVisible",
     "activePreviewElement", "visibleOutputRect", "clearPreviewCapacityRecovery", "schedulePreviewCapacityRecovery",
-    "refineZoomView", "holdingNativeDenoisePictureForFit", "regionCoversWholeFrame", "hasValidWholeBase", "currentWholeFrameKey", "applyZoomGeometry", "acceptPreviewGeometry",
+    "refineZoomView", "holdingNativeDenoisePictureForFit", "fitGeometryRegionIsWholePicture", "regionCoversWholeFrame", "hasValidWholeBase", "currentWholeFrameKey", "applyZoomGeometry", "acceptPreviewGeometry",
     "markPreviewUnavailable", "previewStatusText", "finishFailedGeometryHandoff", "viewerState", "deriveViewerState",
     "presentationCoversView", "installPreviewWatchdog", "stopPreviewWatchdog",
   ), context);
