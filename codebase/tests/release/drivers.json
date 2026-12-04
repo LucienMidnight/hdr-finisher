@@ -5214,9 +5214,11 @@
       "tier": "area",
       "protects": "One frame-relative map at Fit and native, byte-exact Direct/Tiled preview and Proof/export, finished GPU/CPU agreement and the existing HDR ceiling.",
       "launch": {
-        "method": "electron"
+        "method": "electron",
+        "followupArgs": [["--crop-denoise"]],
+        "env": { "HDR_FINISHER_GPU_GRAIN_DELIVERY": "1" }
       },
-      "brief": "On a synthetic odd-size frame, verify the Bloom controls, prefix and map reuse, exact Direct/Tiled pixels, CPU/GPU finished pixel agreement, exact Proof/export bytes, the HDR ceiling and the minimum Mac app footprint. Includes Halation and Vignette.",
+      "brief": "On a synthetic odd-size frame, verify the Bloom controls, prefix and map reuse, exact Direct/Tiled pixels, CPU/GPU finished pixel agreement, exact Proof/export bytes, the HDR ceiling and the minimum Mac app footprint. Includes Halation and Vignette. The --crop-denoise follow-up places a crop near and away from small lamps and adds Clean Grain over threshold-level noise. The Grain delivery trial is enabled for this check.",
       "expectedMinutes": {
         "win": null,
         "mac": null

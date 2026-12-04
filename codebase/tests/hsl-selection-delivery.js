@@ -11,6 +11,8 @@ const local=process.argv.includes('--local'),all=process.argv.includes('--all'),
 const detail=process.argv.includes('--detail'),neutralOnly=process.argv.includes('--neutral-only');
 const wideFeather=process.argv.includes('--wide-feather');
 const bloom=process.argv.includes('--bloom');
+const bloomCases=bloom&&process.argv.includes('--crop-denoise');
+const bloomReview=bloom&&process.argv.includes('--review');
 const developedGrain=process.argv.includes('--developed-grain');
 const filmSpatial=process.argv.includes('--film-spatial')||bloom||developedGrain;
 const cleanSdrOnly=process.argv.includes('--clean-grain-sdr-only');
@@ -24,9 +26,11 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
 (async()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'hsl-selection-delivery-'));
  let photo;
- if(filmSpatial){
+ if(bloomReview){
+  photo=path.resolve(process.argv[process.argv.indexOf('--review')+1]);
+ }else if(filmSpatial){
   photo=path.join(root,'odd-film-spatial.tiff');
-  execFileSync(python,[path.join(__dirname,'helpers/gpu_delivery_fixture.py'),'make',photo,'film-spatial'],{env});
+  execFileSync(python,[path.join(__dirname,'helpers/gpu_delivery_fixture.py'),'make',photo,bloomCases?'bloom':'film-spatial'],{env});
  }else{
   const original=photosPath('D:/Photos/HDR Test Images/IMG_0114.CR2');
   const photos=path.resolve('output/test-photos');fs.mkdirSync(photos,{recursive:true});
@@ -50,7 +54,7 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
   await page.waitForFunction(settled,null,{timeout:300000});
   // The RAW route's GPU/CPU gap exists with HSL neutral on this photo, so HSL is
   // judged by what it adds: active agreement within neutral + (0.15 mean, 0.5 p99).
-  const deliver=async(tag,format='jpeg_ultrahdr',wideBaseline)=>{
+ const deliver=async(tag,format='jpeg_ultrahdr',wideBaseline, options={})=>{
    // Use the Export workflow's normal hand-off. Grade may still be preparing
    // Denoise after a settled first picture and correctly preempts delivery.
    await page.locator('[data-workflow-tab="export"]').click();
@@ -60,7 +64,7 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
    const existingCaptures=new Set(captures());
    try{
    const proofSupported=format==='jpeg_ultrahdr';
-   for(const forced of [false,true]){
+   for(const forced of options.cpuOnly?[true]:[false,true]){
     await api('/api/delivery/preferences',{force_cpu:forced});const file=path.join(dir,forced?'cpu.jpg':'gpu.jpg');
     await global.HDRFinisherElectronTestHarness.selectExportPath(file);
     const grant=await page.evaluate(()=>window.hdrFinisherDesktop.chooseExportPath({extension:'jpg',suggestedName:'hsl.jpg'}));
@@ -82,7 +86,9 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     console.log(JSON.stringify({tag,renderer:exported.renderer,proofByteIdentical:proofSupported?true:null,...memory}));
     timings[forced?'cpu_memory':'gpu_memory']=memory;
    }
-   const mode=filmSpatial?'compare-film-spatial':format==='sdr_jpeg'?'compare-sdr':'compare';
+   if(options.consume)await options.consume(dir);
+   if(options.cpuOnly)return timings;
+   const mode=filmSpatial&&!bloomCases?'compare-film-spatial':format==='sdr_jpeg'?'compare-sdr':'compare';
    const args=[path.join(__dirname,'helpers/gpu_delivery_fixture.py'),mode,dir];
    if(wideBaseline)args.push(path.join(root,wideBaseline));
    const result=JSON.parse(execFileSync(python,args,{env,encoding:'utf8'}));
@@ -166,6 +172,54 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
    },session);
    assert.ok(cold.rendered&&cold.mapBytes>0&&cold.uploaded===1&&cold.mode===3&&!cold.error,JSON.stringify(cold));
    console.log('Cold rgba32float wide-Feather job passed');
+  }
+  if(bloomCases||bloomReview){
+   const {readBloomGrade}=require('./helpers/bloom-preview.cjs');
+   const cases=bloomReview?[JSON.parse(fs.readFileSync(photo.replace(/\.tiff$/,'.json'),'utf8'))]:[
+    {tag:'crop-light',crop:{x:0,y:.125,width:.25,height:.28}},
+    {tag:'crop-no-light',crop:{x:.28,y:.125,width:.18,height:.28}},
+    {tag:'denoise',denoise:true,threshold:42},
+   ];
+   for(const scenario of cases){
+    await page.evaluate(async ({crop,threshold,denoise,exposure})=>{
+     activateWorkflowTab('grade');
+     if(state.currentView!=='hdr')await switchLane('hdr');
+     const document=structuredClone(state.editDocument);
+     document.global_adjustments.sdr.linked_to_hdr=false;
+     Object.assign(document.global_adjustments.shared.geometry.crop,crop??{x:0,y:0,width:1,height:1});
+     for(const lane of ['hdr','sdr']){
+      const grade=document.global_adjustments[lane];
+      grade.bloom={amount:100,threshold:threshold??20,radius:42};
+      grade.exposure=exposure??0;
+      if(lane==='hdr')grade.highlight_compression_target_nits=1000;
+      document.denoise[lane].enabled=Boolean(denoise);
+      if(denoise)Object.assign(document.denoise[lane].controls,{method:'clean_grain',amount:1,luminance:1,color_noise:1,
+       grain_evenness:.8,clean_splotches:true,clean_fringes:true,splotch_size:'large'});
+     }
+     if(!await queueEditCommand('replace_document',{document}))throw Error('Bloom test grade rejected');
+    },scenario);
+    const edge=Math.max(session.source.width,session.source.height);
+    const shots={};
+    for(const key of ['before','after']){
+     const {data,...shot}=await readBloomGrade(page,{edge,before:key==='before',timeDrag:bloomReview});
+     shots[key]={...shot,data:Buffer.from(data,'base64')};
+     console.log(scenario.tag,key,JSON.stringify(shot));
+    }
+    await deliver(scenario.tag,'jpeg_ultrahdr',undefined,{
+     cpuOnly:bloomReview,
+     consume:dir=>{
+      for(const key of ['before','after'])fs.writeFileSync(path.join(dir,`${key}.rgba16`),shots[key].data);
+      const helper=path.join(__dirname,'helpers/gpu_delivery_fixture.py');
+      if(bloomReview){
+       console.log(execFileSync(python,[helper,'bloom-review',dir,photo,JSON.stringify(scenario),
+        path.resolve('output/bloom-parity/review')],{env,encoding:'utf8'}));
+      }else{
+       console.log(execFileSync(python,[helper,'compare-bloom-grade',dir],{env,encoding:'utf8'}));
+      }
+     },
+    });
+   }
+   assert.deepEqual(errors,[]);console.log('PASS');return;
   }
   if(filmSpatial){
    await configure(false);
