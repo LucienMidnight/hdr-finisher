@@ -895,7 +895,11 @@ for all three zooms and modes.
 **Review only.** The proposed lag bound held for matching picture/scope
 generations. There were only six cadence passes out of 18 open cells, and
 some open scopes still cost more than 10% of picture rate against the
-collapsed dock, especially Fit Waveform. All 18 final scope graphs had the
+collapsed dock, especially Fit Waveform. At 124.1% the collapsed dock itself
+ran at 9–10 pictures/s in the baseline and 16–17/s in the candidate take,
+despite skipping live scopes in both. Compare picture cost against the
+same take, and don't infer a picture speedup from the before/after rates.
+All 18 final scope graphs had the
 same fingerprints as before. Release still took 548–1,223 ms. Ranking
 native peak candidates took 15–31 ms, while ranking plus native patch work
 took 390–585 ms, including source retrieval, patch renders and the one

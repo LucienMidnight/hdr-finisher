@@ -192,8 +192,9 @@ On supported WebGPU paths, histogram, waveform, and vectorscope are generated fr
 
 The freshness badge can show **Updating**, **Preview**, **Settled**, or
 **Refined**. Preview scopes use fewer samples during live edits. At a
-magnified GPU view, the live estimate covers the whole photo, including
-offscreen areas, but omits Denoise. During zoom or when a fresh sample isn't
+magnified GPU view, the live estimate omits Denoise. It covers the whole
+photo, including offscreen areas, unless a scope region is selected.
+During zoom or when a fresh sample isn't
 ready, the scope can hold the previous result until the picture settles.
 With CPU Fine Grain, a missing matching whole-photo preview
 can leave the Histogram **Unavailable**. Return to Fit to let Grade build the
