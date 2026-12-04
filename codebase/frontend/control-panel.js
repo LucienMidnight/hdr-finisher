@@ -108,12 +108,15 @@ function initializeControlPanel() {
   });
 }
 
+function setControlGroupCollapsed(group, collapsed) {
+  group.classList.toggle("collapsed", collapsed);
+  group.querySelector(":scope > .control-group-header > .group-toggle")?.setAttribute("aria-expanded", String(!collapsed));
+  if (collapsed) syncPhotoPickCursor();
+}
+
 // A newly opened photo starts with every Grade module and the RAW settings closed.
 function collapseGradeModules() {
-  document.querySelectorAll(".control-group:not(.collapsed)").forEach(group => {
-    group.classList.add("collapsed");
-    group.querySelector(":scope > .control-group-header > .group-toggle")?.setAttribute("aria-expanded", "false");
-  });
+  document.querySelectorAll(".control-group:not(.collapsed)").forEach(group => setControlGroupCollapsed(group, true));
   state.rawSettingsOpen = false;
 }
 

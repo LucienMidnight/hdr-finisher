@@ -2222,11 +2222,11 @@
         "ui"
       ],
       "tier": "area",
-      "protects": "Actual HSL photo picking and wheel gestures, Local hue sampling/gizmo pixels, pending upstream-save and cancelled-sample results in both lanes on a shared RAW.",
+      "protects": "HSL photo picking and wheel gestures, Local hue sampling/gizmo pixels, pending upstream saves and picker/cursor cancellation across collapse, bypass, workflow, Escape and photo replacement.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Actual HSL photo picking and wheel gestures, Local hue sampling/gizmo pixels, pending upstream-save and cancelled-sample results in both lanes on a shared RAW. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Checks both lanes on a shared RAW, then opens a small bundled image to check photo replacement. HSL collapse and bypass release the photo cursor and stop photo clicks, a pending sample cannot edit the collapsed module, and workflow and Escape cancel picking. Local Hue sampling still follows its gizmo and respects bypass. Runs in an isolated Electron app.",
       "expectedMinutes": {
         "win": null,
         "mac": null

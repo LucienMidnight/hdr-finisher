@@ -469,8 +469,7 @@ function setGradeMode(mode) {
     state.localCreationTool = null;
     state.localTool = null;
     hideBrushSettingsPreview();
-    hslUI.picker = null;
-    hslUI.stroke = null;
+    stopHslPicking();
     hslClearSelection();
     retouchUI.active = false;
     retouchUI.points = null;

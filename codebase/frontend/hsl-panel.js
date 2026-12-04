@@ -1,16 +1,28 @@
 /* HSL authoring uses the existing grade history, presets and slider controls. */
 const hslUI = { panels: [], picker: null, stroke: null, overlayRevision: 0, nativePaints: 0 };
 
+function hslCanPick(ui) {
+  return Boolean(state.session && state.activeWorkflow === 'grade' && state.gradeMode === ui.scope
+    && hslOwner(ui) && !hslBypassed(ui)
+    && !ui.host.closest('.control-group.collapsed, details:not([open])'));
+}
+
+function stopHslPicking() {
+  const ui = hslUI.picker;
+  hslUI.picker = null;
+  hslUI.stroke = null;
+  if (!ui) return;
+  ui.host.querySelector('[data-hsl-action="stop"]').hidden = true;
+  hslNotice(ui);
+}
+
 // Derive the photo cursor from the tools that already own sampling. SVG keeps
 // the tip sharp on Retina; opposing theme inks keep it visible on any photo.
 function syncPhotoPickCursor() {
+  if (hslUI.picker && !hslCanPick(hslUI.picker)) stopHslPicking();
   const pane = els.previewPrimaryPane;
   if (!pane) return;
-  const local = selectedLocal();
-  const rangePick = state.gradeMode === 'local' && local?.enabled !== false
-    && state.adjustments?.shared?.local_adjustments_enabled !== false
-    && localGizmoVisible(local) && ['hue_range', 'luminance_range'].includes(selectedMaskLeaf(local)?.type);
-  const armed = Boolean(state.session && state.activeWorkflow === 'grade' && (hslUI.picker || rangePick));
+  const armed = Boolean(hslUI.picker || localRangePickerActive());
   pane.classList.toggle('photo-pick-armed', armed);
   if (!armed) return;
   const style = getComputedStyle(pane);
@@ -70,9 +82,11 @@ function initializeHslPanels() {
     }
     bindSliderReadouts(host);
     host.querySelectorAll('[data-hsl-mode]').forEach(button=>button.addEventListener('click',()=>{
+      if(!hslCanPick(ui))return;
+      stopHslPicking();
       ui.mode=button.dataset.hslMode;ui.pickGeneration=(ui.pickGeneration||0)+1;hslUI.picker=ui;hslNotice(ui,'Click or drag on the main preview. Escape stops picking.');hslSync(ui);
     }));
-    host.querySelector('[data-hsl-action="stop"]').onclick=()=>{hslUI.picker=null;hslSync(ui);};
+    host.querySelector('[data-hsl-action="stop"]').onclick=()=>{stopHslPicking();syncPhotoPickCursor();};
     host.querySelector('[data-hsl-action="reset"]').onclick=()=>hslEdit(ui,()=>{
       const c=hslChannel(ui),defaults=HDRHSL.defaultSettings().channels.find(v=>v.id===c.id);
       c.recipe=defaults?defaults.recipe:HDRHSL.newRecipe();
@@ -93,14 +107,16 @@ function initializeHslPanels() {
   document.addEventListener('pointermove',hslPickMove,true);
   document.addEventListener('pointerup',hslPickEnd,true);
   document.addEventListener('pointercancel',()=>{hslUI.stroke=null;},true);
-  document.addEventListener('keydown',event=>{if(event.key==='Escape'){hslUI.picker=null;hslUI.stroke=null;hslClearSelection();renderHslPanels();}});
-  window.addEventListener('hdrfinisher:workflowchange',()=>{hslUI.picker=null;hslUI.stroke=null;hslClearSelection();syncPhotoPickCursor();});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'){stopHslPicking();hslClearSelection();renderHslPanels();}});
+  window.addEventListener('hdrfinisher:workflowchange',()=>{stopHslPicking();hslClearSelection();syncPhotoPickCursor();});
   // Disclosure changes also invalidate in-flight selection requests.
   document.addEventListener('click',event=>{
     if(event.target.closest('.group-toggle, .disclosure-trigger, summary'))hslClearSelection();
   },true);
   document.addEventListener('toggle',event=>{
-    if(event.target.matches('details')&&!event.target.open&&event.target.contains(document.getElementById('hsl-local-panel')))hslClearSelection();
+    if(!event.target.matches('details')||event.target.open)return;
+    syncPhotoPickCursor();
+    if(event.target.contains(document.getElementById('hsl-local-panel')))hslClearSelection();
   },true);
   window.addEventListener('resize',()=>hslPlaceOverlay());
   window.addEventListener('scroll',()=>hslPlaceOverlay(),true);
@@ -173,10 +189,10 @@ function hslGlobalSelectionKey(ui){
 function renderHslPanels(){
   if(!hslUI.panels.length)return;
   const identity=`${state.session?.session_id}:${state.currentView}:${state.gradeMode}:${selectedLocal()?.id}`;
-  if(hslUI.identity!==identity){hslUI.identity=identity;hslUI.picker=null;hslUI.stroke=null;hslClearSelection();}
+  if(hslUI.identity!==identity){hslUI.identity=identity;stopHslPicking();hslClearSelection();}
   syncPhotoPickCursor();
   for(const ui of hslUI.panels){
-    const signature=JSON.stringify([hslOwner(ui)?.hsl,hslOwner(ui)?.hsl_section_enabled,ui.channel,ui.range,Boolean(state.session)]);
+    const signature=JSON.stringify([hslOwner(ui)?.hsl,hslOwner(ui)?.hsl_section_enabled,ui.channel,ui.range,Boolean(state.session),hslBypassed(ui)]);
     if(signature!==ui.signature){ui.signature=signature;hslSync(ui);}
   }
   refreshHslSelection();
@@ -233,7 +249,10 @@ function hslSync(ui){
   ui.host.querySelector('.hsl-title strong').textContent=c.name;
   ui.host.querySelector('.hsl-title span').textContent=`${c.recipe.ranges.filter(r=>!r.subtract).length} in · ${c.recipe.ranges.filter(r=>r.subtract).length} out`;
   ui.host.querySelector('[data-hsl-action="delete"]').hidden=!(global&&c.kind==='custom');
-  ui.host.querySelectorAll('[data-hsl-mode]').forEach(b=>b.setAttribute('aria-pressed',String(ui.mode===b.dataset.hslMode)));
+  ui.host.querySelectorAll('[data-hsl-mode]').forEach(b=>{
+    b.disabled=!state.session||hslBypassed(ui);
+    b.setAttribute('aria-pressed',String(ui.mode===b.dataset.hslMode));
+  });
   ui.host.querySelector('[data-hsl-action="stop"]').hidden=hslUI.picker!==ui;
   for(const input of ui.host.querySelectorAll('[data-hsl-key]')){
     const k=input.dataset.hslKey,range=['width','feather'].includes(k),r=c.recipe.ranges[ui.range];
@@ -316,9 +335,15 @@ function hslPoint(event){
   if(!(r.width>0&&r.height>0)||event.clientX<Math.max(r.left,pane.left,viewport.left)||event.clientX>=Math.min(r.right,pane.right,viewport.right)||event.clientY<Math.max(r.top,pane.top,viewport.top)||event.clientY>=Math.min(r.bottom,pane.bottom,viewport.bottom))return null;
   return{x:HDRHSL.clamp((event.clientX-r.left)/r.width),y:HDRHSL.clamp((event.clientY-r.top)/r.height)};
 }
-function hslPickStart(event){if(!hslUI.picker||event.button!==0||!state.session||!els.previewPrimaryPane.contains(event.target)||event.target.closest('button,input,select,textarea,a,[role="button"]'))return;const point=hslPoint(event);if(!point)return;event.preventDefault();event.stopImmediatePropagation();hslUI.stroke={ui:hslUI.picker,points:[point],lane:state.currentView,session:state.session.session_id,localId:hslUI.picker.scope==='local'?selectedLocal()?.id:null};}
-function hslPickMove(event){const s=hslUI.stroke;if(!s)return;event.preventDefault();event.stopImmediatePropagation();const p=hslPoint(event),last=s.points.at(-1);if(p&&s.points.length<512&&Math.hypot(p.x-last.x,p.y-last.y)>.003)s.points.push(p);}
-function hslPickEnd(event){if(!hslUI.stroke)return;event.preventDefault();event.stopImmediatePropagation();const s=hslUI.stroke;hslUI.stroke=null;void hslPickSamples(s);}
+function hslPickStart(event){
+  const ui=hslUI.picker;
+  if(!ui||event.button!==0||!els.previewPrimaryPane.contains(event.target)||event.target.closest('button,input,select,textarea,a,[role="button"]')||!hslCanPick(ui))return;
+  const point=hslPoint(event);if(!point)return;
+  event.preventDefault();event.stopImmediatePropagation();
+  hslUI.stroke={ui,points:[point],lane:state.currentView,session:state.session.session_id,localId:ui.scope==='local'?selectedLocal()?.id:null};
+}
+function hslPickMove(event){const s=hslUI.stroke;if(!s||!hslCanPick(s.ui))return;event.preventDefault();event.stopImmediatePropagation();const p=hslPoint(event),last=s.points.at(-1);if(p&&s.points.length<512&&Math.hypot(p.x-last.x,p.y-last.y)>.003)s.points.push(p);}
+function hslPickEnd(event){const s=hslUI.stroke;hslUI.stroke=null;if(!s||!hslCanPick(s.ui))return;event.preventDefault();event.stopImmediatePropagation();void hslPickSamples(s);}
 async function hslFetchStage(ui,points,extra={}, {draft=false, isCurrent=()=>true, saveError="The current edit could not be saved."}={}){
   // Selection requests already carry the in-memory recipe and stage settings.
   // Do not turn every pointer move into a history/save round trip.
@@ -342,7 +367,7 @@ async function hslFetchStage(ui,points,extra={}, {draft=false, isCurrent=()=>tru
 }
 async function hslPickSamples(stroke){
   const {ui}=stroke,identity=hslUI.identity,channel=ui.channel,mode=ui.mode,generation=ui.pickGeneration;
-  const current=()=>hslUI.picker===ui&&generation===ui.pickGeneration&&channel===ui.channel&&mode===ui.mode&&identity===hslUI.identity&&stroke.lane===state.currentView&&stroke.session===state.session?.session_id&&(ui.scope!=='local'||stroke.localId===selectedLocal()?.id);
+  const current=()=>hslUI.picker===ui&&hslCanPick(ui)&&generation===ui.pickGeneration&&channel===ui.channel&&mode===ui.mode&&identity===hslUI.identity&&stroke.lane===state.currentView&&stroke.session===state.session?.session_id&&(ui.scope!=='local'||stroke.localId===selectedLocal()?.id);
   if(ui.sampling){hslNotice(ui,"Wait for the current colour sample to finish.");return;}ui.sampling=true;
   try{
     hslNotice(ui,'Sampling colours…');

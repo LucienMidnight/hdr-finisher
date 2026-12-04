@@ -10,13 +10,24 @@ function setup(dpr = 2) {
   const surface = { closest: () => null };
   const control = { closest: () => ({}) };
   const pane = { contains: target => target === surface, getBoundingClientRect: () => rect(300, 100, 800, 600) };
-  const context = vm.createContext({ HDRHSL, devicePixelRatio: dpr, state: { session: { session_id: 'photo' }, currentView: 'hdr' },
+  let armed = false, cursor = '';
+  pane.classList = { toggle(_name, value) { armed = value; } };
+  pane.style = { setProperty(_name, value) { cursor = value; } };
+  let collapsed = false;
+  const stop = { hidden: false }, notice = { textContent: 'Picking' };
+  const group = { classList: { toggle(_name, value) { collapsed = value; } }, querySelector: () => null };
+  const host = { closest: () => collapsed ? group : null, querySelector: selector => selector === '.hsl-notice' ? notice : stop };
+  const context = vm.createContext({ HDRHSL, devicePixelRatio: dpr,
+    state: { session: { session_id: 'photo' }, currentView: 'hdr', activeWorkflow: 'grade', gradeMode: 'global', adjustments: { hdr: {} } },
+    selectedLocal: () => null, selectedMaskLeaf: owner => owner?.leaf, localGizmoVisible: owner => Boolean(owner?.gizmo),
+    getComputedStyle: () => ({ getPropertyValue: name => ({ '--compact-action-size': '26px', '--text': '#f2f2f2', '--inverse': '#0c0c0c' })[name] }),
     activePreviewElement: () => photo, els: { previewPrimaryPane: pane, dropzone: pane } });
-  vm.runInContext(frontendSource('hsl-panel.js') + '\nglobalThis.ui = hslUI;', context);
-  context.ui.picker = { scope: 'global' };
+  vm.runInContext(frontendSource('control-panel.js') + '\n' + frontendSource('mask-gestures.js') + '\n'
+    + frontendSource('hsl-panel.js') + '\nglobalThis.ui = hslUI;', context);
+  context.ui.picker = { scope: 'global', host };
   const event = (x, y, target = surface) => ({ clientX: x, clientY: y, button: 0, target,
     preventDefault() { this.prevented = true; }, stopImmediatePropagation() { this.stopped = true; } });
-  return { context, event, control };
+  return { context, event, control, group, stop, cursor: () => armed ? cursor : null };
 }
 
 for (const dpr of [1, 2]) test(`HSL picks visible image coordinates in CSS points at ${dpr}x, including pan`, () => {
@@ -63,7 +74,6 @@ test('2x picker sends normalized coordinates and applies the returned colour to 
   const channel = { id: 'red', kind: 'band', recipe };
   const ui = context.ui.picker;
   Object.assign(ui, { channel: 'red', mode: 'pick' });
-  context.state.adjustments = {};
   context.state.editRevision = 7;
   let saves = 0;
   let acknowledge;
@@ -95,8 +105,8 @@ test('2x picker sends normalized coordinates and applies the returned colour to 
   assert.match(ui.notice, /Colours selected/);
 });
 
-for (const cancellation of ['stop', 'rearm', 'local']) test(`HSL discards a delayed colour sample after ${cancellation}`, async () => {
-  const { context, event } = setup();
+for (const cancellation of ['stop', 'rearm', 'local', 'collapse', 'bypass']) test(`HSL discards a delayed colour sample after ${cancellation}`, async () => {
+  const { context, event, group } = setup();
   const recipe = HDRHSL.newRecipe();
   const ui = context.ui.picker;
   Object.assign(ui, { channel: 'red', mode: 'pick', pickGeneration: 1 });
@@ -109,39 +119,56 @@ for (const cancellation of ['stop', 'rearm', 'local']) test(`HSL discards a dela
   context.hslPickStart(event(900, 600));
   const pending = context.hslPickSamples(context.ui.stroke);
   await new Promise(setImmediate);
-  if (cancellation === 'stop') context.ui.picker = null;
+  if (cancellation === 'stop') context.stopHslPicking();
   if (cancellation === 'rearm') ui.pickGeneration += 1;
   if (cancellation === 'local') {
     ui.scope = 'local';
     context.selectedLocal = () => ({ id: 'another-local' });
   }
+  if (cancellation === 'collapse') context.setControlGroupCollapsed(group, true);
+  if (cancellation === 'bypass') context.state.adjustments.hdr.hsl_section_enabled = false;
   finish({ samples: [[.8, .1, .02]] });
   await pending;
   assert.equal(recipe.ranges.length, 0);
   assert.equal(ui.sampling, false);
 });
 
+test('collapsing HSL releases the photo cursor, cancels the stroke and does not rearm on reopening', () => {
+  const { context, event, group, stop, cursor } = setup();
+  context.syncPhotoPickCursor();
+  assert.match(cursor(), /data:image\/svg\+xml/);
+  context.hslPickStart(event(900, 600));
+  assert.ok(context.ui.stroke);
+  context.setControlGroupCollapsed(group, true);
+  assert.equal(context.ui.picker, null);
+  assert.equal(context.ui.stroke, null);
+  assert.equal(stop.hidden, true);
+  assert.equal(cursor(), null);
+  for (const collapsed of [true, false]) {
+    context.setControlGroupCollapsed(group, collapsed);
+    const pointer = event(900, 600);
+    context.hslPickStart(pointer);
+    assert.equal(pointer.stopped, undefined);
+    assert.equal(cursor(), null);
+  }
+});
+
 test('photo cursor follows HSL and local range owners and clears on exit', () => {
-  const { context } = setup();
-  let armed = false, cursor = '', local = null;
-  const pane = context.els.previewPrimaryPane;
-  pane.classList = { toggle(_name, value) { armed = value; } };
-  pane.style = { setProperty(_name, value) { cursor = value; } };
-  context.getComputedStyle = () => ({getPropertyValue: name => ({'--compact-action-size':'26px','--text':'#f2f2f2','--inverse':'#0c0c0c'})[name]});
+  const { context, cursor } = setup();
+  let local = null;
   context.selectedLocal = () => local;
-  context.selectedMaskLeaf = () => local?.leaf;
-  context.localGizmoVisible = () => Boolean(local?.gizmo);
-  context.state.activeWorkflow = 'grade';context.state.gradeMode = 'global';
-  context.syncPhotoPickCursor();assert.equal(armed, true);
-  assert.match(cursor, /data:image\/svg\+xml/);assert.match(cursor, /4 22, crosshair$/);
-  context.ui.picker = null;context.syncPhotoPickCursor();assert.equal(armed, false);
+  context.syncPhotoPickCursor();assert.match(cursor(), /4 22, crosshair$/);
+  context.stopHslPicking();context.syncPhotoPickCursor();assert.equal(cursor(), null);
   local = {gizmo:true,leaf:{type:'hue_range'}};context.state.gradeMode = 'local';
-  context.syncPhotoPickCursor();assert.equal(armed, true);
-  local.gizmo = false;context.syncPhotoPickCursor();assert.equal(armed, false);
-  local.gizmo = true;local.leaf.type = 'luminance_range';context.syncPhotoPickCursor();assert.equal(armed, true);
-  local.leaf.type = 'brush';context.syncPhotoPickCursor();assert.equal(armed, false);
-  context.ui.picker = {};context.state.activeWorkflow = 'proof';context.syncPhotoPickCursor();assert.equal(armed, false);
-  context.state.activeWorkflow = 'grade';context.state.session = null;context.syncPhotoPickCursor();assert.equal(armed, false);
+  context.syncPhotoPickCursor();assert.match(cursor(), /crosshair$/);
+  local.gizmo = false;context.syncPhotoPickCursor();assert.equal(cursor(), null);
+  local.gizmo = true;local.leaf.type = 'luminance_range';context.syncPhotoPickCursor();assert.match(cursor(), /crosshair$/);
+  local.enabled = false;context.syncPhotoPickCursor();assert.equal(cursor(), null);
+  local.enabled = true;
+  context.state.adjustments.shared = {local_adjustments_enabled:false};context.syncPhotoPickCursor();assert.equal(cursor(), null);
+  context.state.adjustments.shared.local_adjustments_enabled = true;
+  context.state.activeWorkflow = 'proof';context.syncPhotoPickCursor();assert.equal(cursor(), null);
+  context.state.activeWorkflow = 'grade';context.state.session = null;context.syncPhotoPickCursor();assert.equal(cursor(), null);
 });
 
 test("Global HSL sends the active lane Denoise and rejects a result after bypass", async () => {

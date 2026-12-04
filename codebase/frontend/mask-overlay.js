@@ -133,6 +133,8 @@ function failPathMaskProgress(localId) {
 
 function renderLocalMaskOverlay() {
   syncPhotoPickCursor();
+  // A pending range sample must not survive a brief bypass or workflow exit.
+  if (!localRangePickerActive()) cancelLocalRangeSampling();
   const canvas = els.localMaskOverlay;
   if (!canvas) return;
   if (typeof retouchUI !== "undefined" && retouchUI.active && state.gradeMode === "retouch"

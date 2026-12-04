@@ -1048,8 +1048,8 @@ function bindEvents() {
     button.addEventListener("click", () => {
       const group = button.closest(".control-group");
       if (!group) return;
-      const collapsed = group.classList.toggle("collapsed");
-      button.setAttribute("aria-expanded", String(!collapsed));
+      const collapsed = !group.classList.contains("collapsed");
+      setControlGroupCollapsed(group, collapsed);
       if (group.dataset.group === "perspective" && collapsed) abandonPerspectiveDraft();
       else if (group.dataset.group === "perspective" && state.perspectiveFailedDraft) {
         openPerspectiveMode();

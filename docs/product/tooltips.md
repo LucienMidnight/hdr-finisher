@@ -593,22 +593,22 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| Reset channel | Restore this channel’s starting settings. | fixed | codebase/frontend/hsl-panel.js:41 · [source](../../codebase/frontend/hsl-panel.js#L41) |
-| Delete | Delete this custom channel and its adjustment. | fixed | codebase/frontend/hsl-panel.js:42 · [source](../../codebase/frontend/hsl-panel.js#L42) |
-| Pick | Click or drag on the photo to replace the colour selection. | fixed | codebase/frontend/hsl-panel.js:45 · [source](../../codebase/frontend/hsl-panel.js#L45) |
-| Add | Click or drag on the photo to include more colours. | fixed | codebase/frontend/hsl-panel.js:46 · [source](../../codebase/frontend/hsl-panel.js#L46) |
-| Subtract | Click or drag on the photo to exclude colours from the selection. | fixed | codebase/frontend/hsl-panel.js:47 · [source](../../codebase/frontend/hsl-panel.js#L47) |
-| Stop picking | Stop sampling colours from the photo. | fixed | codebase/frontend/hsl-panel.js:48 · [source](../../codebase/frontend/hsl-panel.js#L48) |
-| Show selection | Show where the active selection applies. Stronger overlay means more coverage. | fixed | codebase/frontend/hsl-panel.js:49 · [source](../../codebase/frontend/hsl-panel.js#L49) |
-| input.dataset.tooltip | hslSliderTips[key] | dynamic expression | codebase/frontend/hsl-panel.js:57 · [source](../../codebase/frontend/hsl-panel.js#L57) |
-| hslSliderTips — text used by dynamic tooltips | { width: 'Widen the band of colours that get the full adjustment.', feather: 'Higher values blend the adjustment into more neighbouring hues.', edge_feather: 'Soften the selection across nearby pixels without removing fine colour edges.', hue: 'Shift selected colours around the wheel. Positive and negative values turn in opposite directions.', saturation: 'Raise to make selected colours richer. Lower to mute them.', luminance: 'Raise to brighten selected colours. Lower to darken them.', uniformity: 'Raise to pull selected colours closer to the middle of their hue range.', opacity: 'Raise to apply more of the adjustment. Zero turns its effect off.', } | dynamic supporting definition | codebase/frontend/hsl-panel.js:24 · [source](../../codebase/frontend/hsl-panel.js#L24) |
-| button aria-label | global?&#96;${ch.name} channel&#96;:&#96;${ch.name} quick start&#96; | dynamic expression | codebase/frontend/hsl-panel.js:214 · [source](../../codebase/frontend/hsl-panel.js#L214) |
-| button.dataset.tooltip | global ? ch.kind==='all' ? 'Adjust all colours together.' : &#96;Adjust the ${ch.name.toLowerCase()} colour band.&#96; : &#96;Use ${ch.name.toLowerCase()} as a starting colour for Pick, Add or Subtract.&#96; | dynamic expression | codebase/frontend/hsl-panel.js:218 · [source](../../codebase/frontend/hsl-panel.js#L218) |
-| b.dataset.tooltip | Edit this custom colour selection. | fixed | codebase/frontend/hsl-panel.js:229 · [source](../../codebase/frontend/hsl-panel.js#L229) |
-| add.dataset.tooltip | add.disabled?'All four Custom channels are in use.':'Create a separate channel for colours you pick.' | dynamic expression | codebase/frontend/hsl-panel.js:231 · [source](../../codebase/frontend/hsl-panel.js#L231) |
-| group.dataset.tooltip | handleTips[kind.replace(/-?1$/, '')] | dynamic expression | codebase/frontend/hsl-panel.js:272 · [source](../../codebase/frontend/hsl-panel.js#L272) |
-| handleTips — text used by dynamic tooltips | { move: 'Drag to move the whole band to another colour.', edge: 'Drag to widen or narrow the band of fully selected colours.', feather: 'Drag to change how far the selection fades into nearby hues.', target: 'Drag to shift the selected colours toward this hue.', } | dynamic supporting definition | codebase/frontend/hsl-panel.js:265 · [source](../../codebase/frontend/hsl-panel.js#L265) |
-| target — text used by dynamic tooltips | event.target.closest('[data-hsl-handle]') | dynamic supporting definition | codebase/frontend/hsl-panel.js:304 · [source](../../codebase/frontend/hsl-panel.js#L304) |
+| Reset channel | Restore this channel’s starting settings. | fixed | codebase/frontend/hsl-panel.js:53 · [source](../../codebase/frontend/hsl-panel.js#L53) |
+| Delete | Delete this custom channel and its adjustment. | fixed | codebase/frontend/hsl-panel.js:54 · [source](../../codebase/frontend/hsl-panel.js#L54) |
+| Pick | Click or drag on the photo to replace the colour selection. | fixed | codebase/frontend/hsl-panel.js:57 · [source](../../codebase/frontend/hsl-panel.js#L57) |
+| Add | Click or drag on the photo to include more colours. | fixed | codebase/frontend/hsl-panel.js:58 · [source](../../codebase/frontend/hsl-panel.js#L58) |
+| Subtract | Click or drag on the photo to exclude colours from the selection. | fixed | codebase/frontend/hsl-panel.js:59 · [source](../../codebase/frontend/hsl-panel.js#L59) |
+| Stop picking | Stop sampling colours from the photo. | fixed | codebase/frontend/hsl-panel.js:60 · [source](../../codebase/frontend/hsl-panel.js#L60) |
+| Show selection | Show where the active selection applies. Stronger overlay means more coverage. | fixed | codebase/frontend/hsl-panel.js:61 · [source](../../codebase/frontend/hsl-panel.js#L61) |
+| input.dataset.tooltip | hslSliderTips[key] | dynamic expression | codebase/frontend/hsl-panel.js:69 · [source](../../codebase/frontend/hsl-panel.js#L69) |
+| hslSliderTips — text used by dynamic tooltips | { width: 'Widen the band of colours that get the full adjustment.', feather: 'Higher values blend the adjustment into more neighbouring hues.', edge_feather: 'Soften the selection across nearby pixels without removing fine colour edges.', hue: 'Shift selected colours around the wheel. Positive and negative values turn in opposite directions.', saturation: 'Raise to make selected colours richer. Lower to mute them.', luminance: 'Raise to brighten selected colours. Lower to darken them.', uniformity: 'Raise to pull selected colours closer to the middle of their hue range.', opacity: 'Raise to apply more of the adjustment. Zero turns its effect off.', } | dynamic supporting definition | codebase/frontend/hsl-panel.js:36 · [source](../../codebase/frontend/hsl-panel.js#L36) |
+| button aria-label | global?&#96;${ch.name} channel&#96;:&#96;${ch.name} quick start&#96; | dynamic expression | codebase/frontend/hsl-panel.js:230 · [source](../../codebase/frontend/hsl-panel.js#L230) |
+| button.dataset.tooltip | global ? ch.kind==='all' ? 'Adjust all colours together.' : &#96;Adjust the ${ch.name.toLowerCase()} colour band.&#96; : &#96;Use ${ch.name.toLowerCase()} as a starting colour for Pick, Add or Subtract.&#96; | dynamic expression | codebase/frontend/hsl-panel.js:234 · [source](../../codebase/frontend/hsl-panel.js#L234) |
+| b.dataset.tooltip | Edit this custom colour selection. | fixed | codebase/frontend/hsl-panel.js:245 · [source](../../codebase/frontend/hsl-panel.js#L245) |
+| add.dataset.tooltip | add.disabled?'All four Custom channels are in use.':'Create a separate channel for colours you pick.' | dynamic expression | codebase/frontend/hsl-panel.js:247 · [source](../../codebase/frontend/hsl-panel.js#L247) |
+| group.dataset.tooltip | handleTips[kind.replace(/-?1$/, '')] | dynamic expression | codebase/frontend/hsl-panel.js:291 · [source](../../codebase/frontend/hsl-panel.js#L291) |
+| handleTips — text used by dynamic tooltips | { move: 'Drag to move the whole band to another colour.', edge: 'Drag to widen or narrow the band of fully selected colours.', feather: 'Drag to change how far the selection fades into nearby hues.', target: 'Drag to shift the selected colours toward this hue.', } | dynamic supporting definition | codebase/frontend/hsl-panel.js:284 · [source](../../codebase/frontend/hsl-panel.js#L284) |
+| target — text used by dynamic tooltips | event.target.closest('[data-hsl-handle]') | dynamic supporting definition | codebase/frontend/hsl-panel.js:323 · [source](../../codebase/frontend/hsl-panel.js#L323) |
 
 ### sdr match ui
 
@@ -678,16 +678,16 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| button.title | button.dataset.creationTitle | dynamic expression | codebase/frontend/local-adjustments-ui.js:519 · [source](../../codebase/frontend/local-adjustments-ui.js#L519) |
-| input aria-label | Local adjustment name | name only (fallback candidate) | codebase/frontend/local-adjustments-ui.js:649 · [source](../../codebase/frontend/local-adjustments-ui.js#L649) |
-| bypassButton aria-label | &#96;${enabled ? "Bypass" : "Show"} ${title}&#96; | dynamic expression | codebase/frontend/local-adjustments-ui.js:725 · [source](../../codebase/frontend/local-adjustments-ui.js#L725) |
-| title — text used by dynamic tooltips | pending?.name &#124;&#124; (subMask ? &#96;Sub-mask ${subMaskRows(local.mask).findIndex((entry) =&gt; entry.id === subMask.id) + 1}&#96; : local.name) | dynamic supporting definition | codebase/frontend/local-adjustments-ui.js:709 · [source](../../codebase/frontend/local-adjustments-ui.js#L709) |
-| bypassButton.title | &#96;${enabled ? "Bypass" : "Show"} ${title}&#96; | dynamic expression | codebase/frontend/local-adjustments-ui.js:727 · [source](../../codebase/frontend/local-adjustments-ui.js#L727) |
-| menuButton aria-label | &#96;More actions for ${title}&#96; | dynamic expression | codebase/frontend/local-adjustments-ui.js:733 · [source](../../codebase/frontend/local-adjustments-ui.js#L733) |
-| menuButton.title | &#96;More actions for ${title}&#96; | dynamic expression | codebase/frontend/local-adjustments-ui.js:737 · [source](../../codebase/frontend/local-adjustments-ui.js#L737) |
-| menu aria-label | &#96;Actions for ${title}&#96; | dynamic expression | codebase/frontend/local-adjustments-ui.js:745 · [source](../../codebase/frontend/local-adjustments-ui.js#L745) |
-| summary.title | count ? &#96;${count} modified controls&#96; : "Default" | dynamic expression | codebase/frontend/local-adjustments-ui.js:1112 · [source](../../codebase/frontend/local-adjustments-ui.js#L1112) |
-| summary aria-label | summary.title | dynamic expression | codebase/frontend/local-adjustments-ui.js:1112::2 · [source](../../codebase/frontend/local-adjustments-ui.js#L1112) |
+| button.title | button.dataset.creationTitle | dynamic expression | codebase/frontend/local-adjustments-ui.js:518 · [source](../../codebase/frontend/local-adjustments-ui.js#L518) |
+| input aria-label | Local adjustment name | name only (fallback candidate) | codebase/frontend/local-adjustments-ui.js:648 · [source](../../codebase/frontend/local-adjustments-ui.js#L648) |
+| bypassButton aria-label | &#96;${enabled ? "Bypass" : "Show"} ${title}&#96; | dynamic expression | codebase/frontend/local-adjustments-ui.js:724 · [source](../../codebase/frontend/local-adjustments-ui.js#L724) |
+| title — text used by dynamic tooltips | pending?.name &#124;&#124; (subMask ? &#96;Sub-mask ${subMaskRows(local.mask).findIndex((entry) =&gt; entry.id === subMask.id) + 1}&#96; : local.name) | dynamic supporting definition | codebase/frontend/local-adjustments-ui.js:708 · [source](../../codebase/frontend/local-adjustments-ui.js#L708) |
+| bypassButton.title | &#96;${enabled ? "Bypass" : "Show"} ${title}&#96; | dynamic expression | codebase/frontend/local-adjustments-ui.js:726 · [source](../../codebase/frontend/local-adjustments-ui.js#L726) |
+| menuButton aria-label | &#96;More actions for ${title}&#96; | dynamic expression | codebase/frontend/local-adjustments-ui.js:732 · [source](../../codebase/frontend/local-adjustments-ui.js#L732) |
+| menuButton.title | &#96;More actions for ${title}&#96; | dynamic expression | codebase/frontend/local-adjustments-ui.js:736 · [source](../../codebase/frontend/local-adjustments-ui.js#L736) |
+| menu aria-label | &#96;Actions for ${title}&#96; | dynamic expression | codebase/frontend/local-adjustments-ui.js:744 · [source](../../codebase/frontend/local-adjustments-ui.js#L744) |
+| summary.title | count ? &#96;${count} modified controls&#96; : "Default" | dynamic expression | codebase/frontend/local-adjustments-ui.js:1111 · [source](../../codebase/frontend/local-adjustments-ui.js#L1111) |
+| summary aria-label | summary.title | dynamic expression | codebase/frontend/local-adjustments-ui.js:1111::2 · [source](../../codebase/frontend/local-adjustments-ui.js#L1111) |
 
 ### mask controls
 
@@ -1201,9 +1201,9 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
 | actions aria-label | Mask actions | name only (fallback candidate) | codebase/frontend/control-panel.js:40 · [source](../../codebase/frontend/control-panel.js#L40) |
-| note.title | hint | dynamic expression | codebase/frontend/control-panel.js:137 · [source](../../codebase/frontend/control-panel.js#L137) |
+| note.title | hint | dynamic expression | codebase/frontend/control-panel.js:140 · [source](../../codebase/frontend/control-panel.js#L140) |
 | Foldout title | Default | fixed | codebase/frontend/control-panel.js:56 · [source](../../codebase/frontend/control-panel.js#L56) |
-| Foldout title | hint | dynamic expression | codebase/frontend/control-panel.js:127 · [source](../../codebase/frontend/control-panel.js#L127) |
+| Foldout title | hint | dynamic expression | codebase/frontend/control-panel.js:130 · [source](../../codebase/frontend/control-panel.js#L130) |
 
 ### group presets
 
