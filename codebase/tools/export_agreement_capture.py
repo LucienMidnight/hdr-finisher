@@ -14,6 +14,8 @@ def capture_render(session,settings,kind,adjustments):
     np.save(out/(context.stem+'-'+kind.value+'-preencode.npy'),result)
     return result
 exporters._render_export_branch=capture_render
+# This capture reproduces the historical before/after-smoothing experiment.
+exporters._write_jpeg_gainmap_once=exporters._encode_legacy_ultrahdr_probe
 filter_gain=exporters._denoise_ultrahdr_gain_map
 def capture_filter(source,target,*args,**kwargs):
     stem=getattr(context,'stem','proof')

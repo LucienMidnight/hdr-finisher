@@ -71,8 +71,7 @@ ULTRAHDR_CHROMATIC_LATITUDE_STOPS = 4.0
 # detail at any gain. Two codes sit below the visible threshold in the SDR base
 # and keep the shadow recoverable.
 ULTRAHDR_BASE_FLOOR_CODE = 2
-# A small guided filter removes pixel-scale HDR/SDR ratio noise before Safari
-# and other viewers multiply it back into the SDR primary. The encoded SDR
+# Historical research filter for the old two-encode path. The encoded SDR
 # remains untouched, and the SDR image itself guides the filter so real edges
 # are retained. These defaults were visually accepted on the DSC01286 Sony RAW
 # fixture in both Safari and Chrome.
@@ -1319,7 +1318,7 @@ def write_jpeg_gainmap_renditions(staged_output, hdr_image, sdr_image, settings,
 
         def encode(hdr):
             _write_jpeg_gainmap_once(staged_output, hdr, sdr_image, settings, reference_white_nits,
-                inputs=inputs, ultrahdr_app=ultrahdr_app, exif_payload=exif_payload, photo_rect=photo_rect)
+                inputs=inputs, ultrahdr_app=ultrahdr_app, exif_payload=exif_payload)
             return Path(staged_output)
 
         encode_within_ceiling(hdr_image, reference_white_nits, encode,
@@ -1354,12 +1353,10 @@ def _ultrahdr_positive_mask(hdr_band: np.ndarray) -> np.ndarray:
     return np.packbits(hdr_band[..., :3] > 0.0, axis=1)
 
 
-def _write_jpeg_gainmap_once(staged_output, hdr_image, sdr_image, settings, reference_white_nits=203, *, inputs: _JpegGainMapInputs, ultrahdr_app=None, exif_payload=None, photo_rect=None):
-    ultrahdr_app = ultrahdr_app or resolve_binary("ultrahdr_app")
+def _stage_jpeg_gainmap_inputs(hdr_image, sdr_image, settings, reference_white_nits, inputs,
+                              exif_payload, *, capture_sdr_codes=None):
     hdr_raw_path = inputs.directory / "hdr_bt2020_linear_rgba_f16.raw"
-    sdr_raw_path = inputs.directory / "sdr_srgb_rgba8888.raw"
     sdr_jpeg_path = inputs.directory / "sdr_primary.jpg"
-    unfiltered_path = inputs.directory / "unfiltered_ultrahdr.jpg"
     height, width = hdr_image.shape[:2]
     target_peak_nits = 203.0
     sdr_rgb = None
@@ -1391,36 +1388,37 @@ def _write_jpeg_gainmap_once(staged_output, hdr_image, sdr_image, settings, refe
             chroma_subsampling=settings.jpeg_chroma_subsampling,
             exif_payload=exif_payload,
         )
-        if photo_rect is not None:
-            # Compensate the pixels a decoder actually sees, including JPEG's
-            # ringing at the photo/mat boundary, rather than the pre-JPEG base.
-            from PIL import Image
-            with Image.open(sdr_jpeg_path) as primary:
-                sdr_rgb = np.asarray(primary.convert("RGB"))
-        _write_sdr_rgba8888_pixels(sdr_raw_path, sdr_rgb)
-        del sdr_rgb
+        if capture_sdr_codes is not None:
+            capture_sdr_codes(sdr_rgb)
+    return hdr_raw_path, sdr_jpeg_path, target_peak_nits
+
+
+def _write_jpeg_gainmap_once(staged_output, hdr_image, sdr_image, settings, reference_white_nits=203, *,
+                            inputs: _JpegGainMapInputs, ultrahdr_app=None, exif_payload=None):
+    ultrahdr_app = ultrahdr_app or resolve_binary("ultrahdr_app")
+    hdr_raw_path, sdr_jpeg_path, target_peak_nits = _stage_jpeg_gainmap_inputs(
+        hdr_image, sdr_image, settings, reference_white_nits, inputs, exif_payload
+    )
+    height, width = hdr_image.shape[:2]
+    # Supply only the compressed SDR intent. libultrahdr decodes the exact
+    # embedded base, derives the gain from those pixels and encodes it once.
+    # A tiny positive capacity range also keeps below-white files decodable
+    # by libultrahdr, which rejects equal minimum and maximum capacities.
     command = _build_ultrahdr_encode_command(
         ultrahdr_app,
         hdr_raw_path,
-        sdr_raw_path,
-        unfiltered_path,
+        None,
+        staged_output,
         sdr_jpeg_path=sdr_jpeg_path,
         exif_path=inputs.exif_path,
         width=int(width),
         height=int(height),
         quality=int(settings.quality),
-        gain_map_quality=100,
+        gain_map_quality=int(settings.jpeg_gain_map_quality),
         gain_map_scale=settings.jpeg_gain_map_scale,
-        target_peak_nits=target_peak_nits,
+        target_peak_nits=max(target_peak_nits, SDR_WHITE_NITS * 1.00001),
     )
     _run_command(command)
-    _denoise_ultrahdr_gain_map(
-        unfiltered_path,
-        staged_output,
-        ultrahdr_app,
-        gain_map_quality=int(settings.jpeg_gain_map_quality),
-        photo_rect=photo_rect,
-    )
 
 
 class AVIFGainMapExportBackend(ExportBackend):
@@ -2146,10 +2144,29 @@ def _denoise_ultrahdr_gain_map(
         )
 
 
+def _encode_legacy_ultrahdr_probe(output, hdr, sdr, settings, reference_white_nits=203, *,
+                                  inputs, ultrahdr_app=None, exif_payload=None):
+    """Opt-in historical encoder for offline stage-ablation tools only."""
+    app = ultrahdr_app or resolve_binary("ultrahdr_app")
+    sdr_raw = inputs.directory / "sdr_srgb_rgba8888.raw"
+    intermediate = inputs.directory / "unfiltered_ultrahdr.jpg"
+    hdr_raw, primary, peak = _stage_jpeg_gainmap_inputs(
+        hdr, sdr, settings, reference_white_nits, inputs, exif_payload,
+        capture_sdr_codes=lambda rgb: _write_sdr_rgba8888_pixels(sdr_raw, rgb),
+    )
+    height, width = hdr.shape[:2]
+    _run_command(_build_ultrahdr_encode_command(
+        app, hdr_raw, sdr_raw, intermediate, sdr_jpeg_path=primary, exif_path=inputs.exif_path,
+        width=width, height=height, quality=settings.quality, gain_map_quality=100,
+        gain_map_scale=settings.jpeg_gain_map_scale, target_peak_nits=peak,
+    ))
+    _denoise_ultrahdr_gain_map(intermediate, output, app, gain_map_quality=settings.jpeg_gain_map_quality)
+
+
 def _build_ultrahdr_encode_command(
     ultrahdr_app: Path,
     hdr_raw_path: Path,
-    sdr_raw_path: Path,
+    sdr_raw_path: Path | None,
     output_path: Path,
     *,
     sdr_jpeg_path: Path | None = None,
@@ -2169,6 +2186,8 @@ def _build_ultrahdr_encode_command(
         raise ValueError("Ultra HDR gain-map quality must be between 1 and 100.")
     if gain_map_scale not in {"full", "half"}:
         raise ValueError("Ultra HDR gain-map scale must be 'full' or 'half'.")
+    if sdr_raw_path is None and sdr_jpeg_path is None:
+        raise ValueError("Ultra HDR requires an SDR intent.")
     min_content_boost, max_content_boost = _ultrahdr_content_boost_bounds(target_peak_nits)
     command = [
         str(ultrahdr_app),
@@ -2176,8 +2195,6 @@ def _build_ultrahdr_encode_command(
         "0",
         "-p",
         str(hdr_raw_path),
-        "-y",
-        str(sdr_raw_path),
         "-w",
         str(width),
         "-h",
@@ -2213,6 +2230,8 @@ def _build_ultrahdr_encode_command(
     ]
     if sdr_jpeg_path is not None:
         command.extend(["-i", str(sdr_jpeg_path)])
+    if sdr_raw_path is not None:
+        command.extend(["-y", str(sdr_raw_path)])
     if exif_path is not None:
         command.extend(["-x", str(exif_path)])
     command.extend(["-z", str(output_path)])

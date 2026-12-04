@@ -14,7 +14,7 @@ const exportPresetMappings = {
     maximum_fidelity: { quality: 100, avifBitDepth: "12", avifChromaSubsampling: "444", avifGainMapQuality: 100, avifGainMapScale: "full", exportDithering: "off", exportMetadataPolicy: "none" },
   },
   jpeg_ultrahdr: {
-    web_default: { quality: 85, jpegGainMapQuality: 90, jpegGainMapScale: "full", jpegUltrahdrChromaSubsampling: "420", exportDithering: "auto", exportMetadataPolicy: "copyright" },
+    web_default: { quality: 85, jpegGainMapQuality: 88, jpegGainMapScale: "full", jpegUltrahdrChromaSubsampling: "420", exportDithering: "auto", exportMetadataPolicy: "copyright" },
     web_optimized: { quality: 75, jpegGainMapQuality: 80, jpegGainMapScale: "half", jpegUltrahdrChromaSubsampling: "420", exportDithering: "auto", exportMetadataPolicy: "none" },
     maximum_fidelity: { quality: 100, jpegGainMapQuality: 100, jpegGainMapScale: "full", jpegUltrahdrChromaSubsampling: "444", exportDithering: "off", exportMetadataPolicy: "all_except_location" },
   },

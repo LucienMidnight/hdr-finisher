@@ -68,6 +68,7 @@ def instrument_avif(source):
 def jpeg_options(decoded_fit=False, smoothing="guided"):
     original_write = exporters._write_sdr_rgba8888_pixels
     original_filter = exporters._denoise_ultrahdr_gain_map
+    original_encode = exporters._write_jpeg_gainmap_once
 
     def write_base(path, pixels):
         if decoded_fit:
@@ -77,6 +78,7 @@ def jpeg_options(decoded_fit=False, smoothing="guided"):
         return original_write(path, pixels)
 
     exporters._write_sdr_rgba8888_pixels = write_base
+    exporters._write_jpeg_gainmap_once = exporters._encode_legacy_ultrahdr_probe
     if smoothing == "none":
         exporters._denoise_ultrahdr_gain_map = lambda source, destination, *args, **kwargs: shutil.copyfile(source, destination)
     try:
@@ -84,6 +86,7 @@ def jpeg_options(decoded_fit=False, smoothing="guided"):
     finally:
         exporters._write_sdr_rgba8888_pixels = original_write
         exporters._denoise_ultrahdr_gain_map = original_filter
+        exporters._write_jpeg_gainmap_once = original_encode
 
 
 def jpeg_write(path, hdr, sdr, quality, fit=False, smoothing="guided"):

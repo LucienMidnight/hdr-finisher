@@ -648,6 +648,14 @@ Proof was byte-identical to its own Export.
 | Large Clean Grain, Ultra HDR JPEG trial | 17.027 / 31.221 | 2.685 / 2.087 |
 | Large Clean Grain, standalone SDR JPEG trial (no Proof) | 5.990 / 23.618 | 1.886 / 2.025 |
 
+December 4, `535cd56d` plus the single-encode Ultra HDR fix in this commit.
+Same MacBook Neo, neutral RAW and Q95/4:4:4 test settings, with the full Python
+suite and offline encoding trials also active. The one GPU / forced-CPU
+export measured 23.21 / 28.72 s, with 2.664 / 2.618 GB app footprint across
+Export and Proof. These timings are not comparable to the isolated baseline.
+Same-renderer Proof bytes and pre-encode renderer agreement passed. The
+highest decoded peak was 997.91 nits.
+
 On the same Neo, the heavy Grade zoom and drag driver on `DSC00264.ARW`
 peaked at 3.536 GB. First sharp frames at 30/45/60/80/100% took
 163/314/176/1,775/187 ms. There were no blank, stale or lone-patch

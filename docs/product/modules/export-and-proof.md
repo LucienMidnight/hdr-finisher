@@ -1060,7 +1060,7 @@ although they are made by the same delivery renderer.
 | Format | Role |
 | --- | --- |
 | AVIF with ISO 21496-1 gain map | Available. Default: 10-bit 4:2:0 primary, half-resolution 10-bit 4:4:4 gain map. |
-| JPEG Ultra HDR | Current HDR delivery format (Steve, October 27). Widest compatibility. Default 4:2:0. A gentle, SDR-guided denoise is applied to the gain map automatically. |
+| JPEG Ultra HDR | Current HDR delivery format (Steve, October 27). Widest compatibility. Web Default uses a Q85 4:2:0 SDR base and a full-resolution Q88 gain map. |
 | JPEG XL HDR | Direct Rec.2020 PQ. 12-bit integer by default. |
 | SDR JPEG, SDR PNG (8 or 16-bit), SDR JPEG XL | Utility outputs. |
 
@@ -1070,6 +1070,17 @@ Settings rules (from v1.2 section 5, still in force):
 - Colour encoding is automatic: sRGB for SDR, Rec.2020 PQ for HDR.
 - Built-in presets per format: Web Default, Web Optimized, Maximum Fidelity.
   Any manual change shows Custom. Users can save their own presets.
+
+Ultra HDR JPEG computes gain from the actual decoded SDR base, not the
+pixels before JPEG compression. The bundled encoder writes the gain map once
+at the requested quality. This avoids baking SDR block errors into HDR and
+then blurring or recompressing the correction. On the portrait, Sony stars
+and Canon sandstone from the same finished pixels, full Q88 improved the
+macOS ImageIO crops and kept growth to 2–15%. Half- and quarter-resolution
+maps did worse on sharp highlights. Full Q100 with a 4:4:4 base produced a
+much larger portrait JPEG and made its Apple decode worse. Some color error
+remains around the brightest stars. Export and Proof share the new writer.
+The highlight ceiling, framed map rule and delivery budgets are unchanged.
 - Dithering (Auto / Off / Subtle) only where 8-bit output needs it.
 - Source metadata: None, Copyright only, All except location, All
   including location. Colour and gain-map metadata is never removed.

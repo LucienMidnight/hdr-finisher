@@ -346,6 +346,13 @@ def test_cpu_delivery_preserves_measurements_before_file_delivery(
     capability = CapabilityInfo(name=format_name, status=CapabilityStatus.AVAILABLE, detail="")
     measurements = {"hdr": {"peak": .3, "anchor": .4}, "sdr": {"peak": .5, "anchor": .3}}
 
+    if format_name == "jpeg_ultrahdr":
+        # This is a render/handoff byte-identity check. Encode both versions
+        # with the same writer so the deliberate codec change cannot hide a
+        # difference in the pixels, measurements or settings they hand off.
+        monkeypatch.setattr(pre_file_delivery_exporters, "write_jpeg_gainmap_renditions",
+                            exporters.write_jpeg_gainmap_renditions)
+
     def export(module, label):
         path = tmp_path / f"{label}{suffix}"
         settings = ExportSettings(format=format_name, output_path=str(path), editing_measurements=measurements)

@@ -6721,7 +6721,7 @@
       "suite": "python",
       "area": "ultrahdr",
       "purpose": "Checks ultrahdr export behavior and regression contracts.",
-      "test_count": 40,
+      "test_count": 41,
       "seconds": {
         "windows": 86.1709,
         "mac": null

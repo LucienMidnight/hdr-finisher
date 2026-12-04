@@ -207,11 +207,6 @@ def test_export_uses_independent_hdr_and_sdr_branches_and_forces_jpg(monkeypatch
     monkeypatch.setattr(exporter_module, "_run_command", fake_run)
     # Fake codecs write placeholders that cannot be decoded; test_hdr_ceiling covers the peak check.
     monkeypatch.setattr(exporter_module, "encode_within_ceiling", lambda image, white, encode, decode, ceiling=None, notes=None, **kwargs: encode(image))
-    def fake_denoise(source: Path, output: Path, _binary: Path, *, gain_map_quality: int, photo_rect=None) -> None:
-        observed["final_gain_map_quality"] = gain_map_quality
-        output.write_bytes(source.read_bytes())
-
-    monkeypatch.setattr(exporter_module, "_denoise_ultrahdr_gain_map", fake_denoise)
     monkeypatch.setattr(exporter_module, "_validate_ultrahdr_output", lambda *_args: "validated")
 
     requested = tmp_path / "custom-name.jpeg"
@@ -235,44 +230,55 @@ def test_export_uses_independent_hdr_and_sdr_branches_and_forces_jpg(monkeypatch
     command = observed["command"]
     assert command[command.index("-q") + 1] == "73"
     assert command[command.index("-Q") + 1] == "100"
-    assert observed["final_gain_map_quality"] == 100
     assert command[command.index("-s") + 1] == "1"
 
 
-def test_ultrahdr_export_honors_explicit_half_resolution_gain_map(monkeypatch, tmp_path: Path) -> None:
-    binary = tmp_path / "ultrahdr_app.exe"
-    binary.write_bytes(b"test")
-    observed: dict[str, list[str]] = {}
+@pytest.mark.needs_native_helper
+def test_ultrahdr_export_honors_explicit_half_resolution_gain_map(tmp_path: Path) -> None:
+    binary = exporter_module.resolve_binary("ultrahdr_app")
+    if binary is None:
+        pytest.skip("libultrahdr is not installed")
+    hdr = np.full((32, 48, 3), .5, dtype=np.float32)
+    sdr = np.full_like(hdr, .12)
+    output = tmp_path / "half.jpg"
+    exporter_module.write_jpeg_gainmap_renditions(output, hdr, sdr,
+        ExportSettings(jpeg_gain_map_quality=93, jpeg_gain_map_scale="half"), ultrahdr_app=binary)
+    _, embedded = exporter_module._split_ultrahdr_jpegs(output.read_bytes())
+    with Image.open(io.BytesIO(embedded)) as gain_map:
+        assert gain_map.size == (24, 16)
 
-    def fake_run(command: list[str]):
-        observed["command"] = command
-        Path(command[command.index("-z") + 1]).write_bytes(b"encoded")
-        return subprocess.CompletedProcess(command, 0, "", "")
 
-    monkeypatch.setattr(exporter_module, "resolve_binary", lambda _name: binary)
-    monkeypatch.setattr(exporter_module, "_run_command", fake_run)
-    # Fake codecs write placeholders that cannot be decoded; test_hdr_ceiling covers the peak check.
-    monkeypatch.setattr(exporter_module, "encode_within_ceiling", lambda image, white, encode, decode, ceiling=None, notes=None, **kwargs: encode(image))
-    def fake_denoise(source: Path, output: Path, _binary: Path, *, gain_map_quality: int, photo_rect=None) -> None:
-        observed["final_gain_map_quality"] = [str(gain_map_quality)]
-        output.write_bytes(source.read_bytes())
+@pytest.mark.needs_native_helper
+def test_ultrahdr_restores_hdr_detail_lost_by_base_jpeg(tmp_path: Path) -> None:
+    from hdr_finisher.delivery_colour import compare_finished_pixels
+    from hdr_finisher.gainmap_decoders import decode_ultrahdr_jpeg
 
-    monkeypatch.setattr(exporter_module, "_denoise_ultrahdr_gain_map", fake_denoise)
-    monkeypatch.setattr(exporter_module, "_validate_ultrahdr_output", lambda *_args: "validated")
-    result = JPEGUltraHDRExportBackend(_available_capability()).export(
-        _session(),
-        ExportSettings(
-            format="jpeg_ultrahdr",
-            quality=85,
-            jpeg_gain_map_quality=93,
-            jpeg_gain_map_scale="half",
-            output_path=str(tmp_path / "half.jpg"),
-        ),
-    )
-    assert result.accepted
-    assert observed["command"][observed["command"].index("-Q") + 1] == "100"
-    assert observed["final_gain_map_quality"] == ["93"]
-    assert observed["command"][observed["command"].index("-s") + 1] == "2"
+    binary = exporter_module.resolve_binary("ultrahdr_app")
+    if binary is None:
+        pytest.skip("libultrahdr is not installed")
+    y, x = np.mgrid[:144, :192].astype(np.float32)
+    # Separate grades of a smooth bright region and isolated point highlights.
+    # The fine color pattern is not preserved by the Q85 base JPEG.
+    star = np.exp(-((x - 79.4) ** 2 + (y - 65.7) ** 2) / 6)
+    fine = np.sin(x * 2) * np.cos(y * 2)
+    sdr = np.stack((.22 + .02 * fine, .24 - .02 * fine, .25 + .02 * fine), -1)
+    sdr += .14 * star[..., None]
+    hdr = np.stack((.29 + .0002 * x, .30 + .0002 * x, .31 + .0002 * x), -1)
+    hdr += .30 * star[..., None]
+    output = tmp_path / "detail.jpg"
+    exporter_module.write_jpeg_gainmap_renditions(output, hdr, sdr,
+        ExportSettings(quality=85, jpeg_chroma_subsampling="444", dithering="off"),
+        ultrahdr_app=binary, ceiling_nits=1000)
+    reconstructed, _, _ = decode_ultrahdr_jpeg(output)
+    difference = compare_finished_pixels(hdr, reconstructed, "hdr")
+    assert difference.passed, difference
+
+    # The HDR correction must not change the SDR codestream the user authored.
+    primary = tmp_path / "primary.jpg"
+    exporter_module._write_sdr_jpeg_pixels(
+        primary, _linear_to_srgb8(sdr), quality=85, chroma_subsampling="444")
+    with Image.open(output) as embedded, Image.open(primary) as standalone:
+        np.testing.assert_array_equal(np.asarray(embedded), np.asarray(standalone))
 
 
 def test_ultrahdr_gain_map_denoise_reduces_smooth_region_noise_and_preserves_edges() -> None:
@@ -744,7 +750,7 @@ def test_frame_boundary_protection_rejects_downsampled_map():
 def test_framed_jpeg_resolves_full_gain_map_without_mutating_version(monkeypatch, tmp_path):
     calls = []
     def encode(path, hdr, sdr, settings, *args, **kwargs):
-        calls.append((settings.jpeg_gain_map_scale, settings.jpeg_gain_map_quality, kwargs["photo_rect"]))
+        calls.append((settings.jpeg_gain_map_scale, settings.jpeg_gain_map_quality))
         Path(path).write_bytes(b"encoded")
     monkeypatch.setattr(exporter_module, "_write_jpeg_gainmap_once", encode)
     settings = ExportSettings(jpeg_gain_map_scale="half", jpeg_gain_map_quality=95)
@@ -753,7 +759,7 @@ def test_framed_jpeg_resolves_full_gain_map_without_mutating_version(monkeypatch
     exporter_module.write_jpeg_gainmap_renditions(tmp_path/"frame.jpg", pixels, pixels,
         settings, photo_rect=(2, 2, 20, 12), notes=notes)
     exporter_module.write_jpeg_gainmap_renditions(tmp_path/"plain.jpg", pixels, pixels, settings)
-    assert calls == [("full", 100, (2, 2, 20, 12)), ("half", 95, None)]
+    assert calls == [("full", 100), ("half", 95)]
     assert settings.jpeg_gain_map_scale == "half"
     assert any("full-resolution" in note for note in notes)
 
@@ -765,17 +771,16 @@ def test_ultrahdr_reuses_the_sdr_inputs_only_while_the_floor_is_unchanged(
     paths = []
     sdr_inputs = []
     staged_writes = []
-    write_raw = exporter_module._write_sdr_rgba8888_pixels
+    write_sdr = exporter_module._write_sdr_jpeg_pixels
 
-    def stage_raw(path, rgb):
+    def stage_primary(path, rgb, **kwargs):
         staged_writes.append(path)
-        write_raw(path, rgb)
+        write_sdr(path, rgb, **kwargs)
 
     def run_helper(command):
         primary = Path(command[command.index("-i") + 1])
-        raw = Path(command[command.index("-y") + 1])
-        paths.append((primary, raw))
-        sdr_inputs.append((primary.read_bytes(), raw.read_bytes()))
+        paths.append(primary)
+        sdr_inputs.append(primary.read_bytes())
 
     def retry(hdr, white, encode, decode, ceiling, notes, **kwargs):
         encode(hdr)
@@ -788,8 +793,7 @@ def test_ultrahdr_reuses_the_sdr_inputs_only_while_the_floor_is_unchanged(
     sdr = np.zeros_like(hdr)
     monkeypatch.setattr(exporter_module, "encode_within_ceiling", retry)
     monkeypatch.setattr(exporter_module, "_run_command", run_helper)
-    monkeypatch.setattr(exporter_module, "_write_sdr_rgba8888_pixels", stage_raw)
-    monkeypatch.setattr(exporter_module, "_denoise_ultrahdr_gain_map", lambda *args, **kwargs: None)
+    monkeypatch.setattr(exporter_module, "_write_sdr_jpeg_pixels", stage_primary)
     exporter_module.write_jpeg_gainmap_renditions(
         tmp_path / "out.jpg", hdr, sdr, ExportSettings(dithering="off"),
         ultrahdr_app=Path("ultrahdr_app"), ceiling_nits=1000,
@@ -798,4 +802,4 @@ def test_ultrahdr_reuses_the_sdr_inputs_only_while_the_floor_is_unchanged(
     assert len(staged_writes) == 1 + changes_positive_mask
     assert len(sdr_inputs) == 2
     assert (sdr_inputs[0] != sdr_inputs[1]) == changes_positive_mask
-    assert all(not path.exists() for pair in paths for path in pair)
+    assert all(not path.exists() for path in paths)

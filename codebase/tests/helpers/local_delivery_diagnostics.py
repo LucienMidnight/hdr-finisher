@@ -41,10 +41,12 @@ def codec_bisect(array_path):
             'different_channels': int(np.count_nonzero(pair[0][0] != pair[1][0])),
             'total_channels': int(pair[0][0].size)}
     original_filter, original_writer = e._denoise_ultrahdr_gain_map, e._write_sdr_rgba8888_pixels
+    original_encode = e._write_jpeg_gainmap_once
     def decoded_base(path, rgb):
         with Image.open(path.parent / 'sdr_primary.jpg') as jpeg:
             original_writer(path, np.asarray(jpeg.convert('RGB')))
     try:
+        e._write_jpeg_gainmap_once = e._encode_legacy_ultrahdr_probe
         for scenario in ('normal', 'same_sdr', 'same_hdr', 'same_both', 'unfiltered', 'quality100', 'gain100', 'decoded_base'):
             e._denoise_ultrahdr_gain_map = (lambda source, destination, *a, **k: shutil.copyfile(source, destination)) if scenario == 'unfiltered' else original_filter
             e._write_sdr_rgba8888_pixels = decoded_base if scenario == 'decoded_base' else original_writer
@@ -66,6 +68,7 @@ def codec_bisect(array_path):
                 results['encodes'][scenario]['decoded_peaks_nits'] = peaks
     finally:
         e._denoise_ultrahdr_gain_map, e._write_sdr_rgba8888_pixels = original_filter, original_writer
+        e._write_jpeg_gainmap_once = original_encode
     print(json.dumps(results, indent=2))
 
 
