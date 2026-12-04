@@ -8,6 +8,7 @@ from dataclasses import InitVar, dataclass, field
 import hashlib
 import json
 import logging
+from math import lcm
 import os
 from pathlib import Path
 import shutil
@@ -1249,6 +1250,8 @@ class SessionRenderCache:
 
     def micro_preview_region(self, frame, controls, adjustments, kind, viewport, local_adjustments, is_current):
         from .adjustments import FrameWindow, apply_fixed_source_adjustments
+        from .cpu_strips import _grade_halo
+        from .detail import TEXTURE_COMPACT_REACH
         from .denoise_micro_grain import (
             MicroPreviewTiles, MicroRegionRefused, MicroSourceUnavailable, _lens_region, _vignette_region,
             preparation_key, unavailable_reason,
@@ -1264,7 +1267,11 @@ class SessionRenderCache:
             raise MicroRegionRefused("micro_unsupported_source")
         if geometry_resample_stage(geometry) != "index":
             raise MicroRegionRefused("micro_resampled_geometry")
-        if strip_execution_refusals(adjustments, kind, local_adjustments=local_adjustments):
+        branch = (adjustments.hdr if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr
+                  else adjustments.sdr)
+        compact_texture = branch.detail_section_enabled and bool(branch.detail.texture_amount)
+        if strip_execution_refusals(adjustments, kind, local_adjustments=local_adjustments,
+                                    compact_texture_halo=compact_texture):
             raise MicroRegionRefused("micro_spatial_grade")
         if (adjustments.hdr if kind == PreviewKind.HDR else adjustments.sdr).highlight_section_enabled:
             # Global peak measurement and the HDR ceiling's frame-wide branch
@@ -1286,14 +1293,18 @@ class SessionRenderCache:
         end_y = min(height, int(np.ceil((viewport.y + viewport.height) * height)) + 8)
         if (end_x - x) * (end_y - y) >= width * height:
             raise MicroRegionRefused("micro_whole_frame_viewport")
-        # Scan Sharpening reads up to three neighbouring pixels. Grade a band
-        # that wide around the region, then trim it, so the edges match the
-        # whole-frame result.
-        branch = (adjustments.hdr if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr
-                  else adjustments.sdr)
+        # Pad sequential stages by their combined reach. Texture pools on
+        # even coordinates of the cropped, oriented frame, not the viewport.
+        # Preserve the requested (possibly odd) origin in the returned patch.
         halo = scan_sharpening_halo(branch, 1.0)
+        alignment = 1
+        if compact_texture:
+            prefix_halo, prefix_alignment = _grade_halo(branch, 1.0)
+            halo += prefix_halo + TEXTURE_COMPACT_REACH
+            alignment = lcm(2, prefix_alignment)
         out_x, out_y, out_end_x, out_end_y = x, y, end_x, end_y
         x, y = max(0, x - halo), max(0, y - halo)
+        x, y = x // alignment * alignment, y // alignment * alignment
         end_x, end_y = min(width, end_x + halo), min(height, end_y + halo)
 
         l, t, r, b = x + left, y + top, end_x + left, end_y + top

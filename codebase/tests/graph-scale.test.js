@@ -119,18 +119,16 @@ test("a radius authored in source pixels converts by the processing scale", () =
   const native = Scale.detailRadii(NATIVE.width, NATIVE.height, activeParams({ 153: 3 }), [], "hdr");
   const display = Scale.detailRadii(DISPLAY.width, DISPLAY.height, activeParams({ 153: 3, 155: 0.25 }), [], "hdr");
   // Sharpen: 3 source pixels is 3 processing pixels at native, 0.75 at 0.25.
-  assert.equal(native.global[3], 3);
-  assert.equal(display.global[3], 0.75);
-  // Texture and clarity are frame-relative, so they follow the frame, not the
-  // scale: the display frame is a quarter of the size and its radii are too.
+  assert.equal(native.global[1], 3);
+  assert.equal(display.global[1], 0.75);
+  // Clarity follows the frame diagonal, not the source-pixel scale.
   assert.equal(native.global[0] / display.global[0], 4);
-  assert.equal(native.global[2] / display.global[2], 4);
   // The local Detail radius converts through the same scale.
   const local = { id: "l1", enabled: true, opacity: 1, hdr_grade: { detail: { sharpen_radius_px: 3 } } };
   const localNative = Scale.detailRadii(NATIVE.width, NATIVE.height, activeParams(), [local], "hdr");
   const localDisplay = Scale.detailRadii(DISPLAY.width, DISPLAY.height, activeParams({ 155: 0.25 }), [local], "hdr");
-  assert.equal(localNative.locals[0][3], 3);
-  assert.equal(localDisplay.locals[0][3], 0.75);
+  assert.equal(localNative.locals[0][1], 3);
+  assert.equal(localDisplay.locals[0][1], 0.75);
 });
 
 test("the Detail halo covers the shader's reach at maximum radii", () => {
@@ -762,7 +760,7 @@ test("Sharpen and Clarity without Texture do not reserve Texture's halo", () => 
   const width = 7968, height = 5320;
   const params = activeParams({ [P.TEXTURE_AMOUNT]: 0, [P.SHARPEN_RADIUS]: 3 });
   assert.equal(Scale.detailReach(width, height, params), 9);
-  assert.deepEqual(Scale.detailPassSupport(width, height, params), { bandReach: 0, textureReach: 0, blur: 9, sharpen: true });
+  assert.deepEqual(Scale.detailPassSupport(params), { textureReach: 0, blur: 9, sharpen: true });
   assert.equal(Scale.detailReach(width, height, activeParams({ [P.SHARPEN_RADIUS]: 3 })), 11);
   params[P.SHARPEN_AMOUNT] = 0;
   assert.equal(Scale.detailReach(width, height, params), 0);
@@ -786,13 +784,13 @@ test("tiled film only writes the support actually read by the next pass", () => 
   assert.deepEqual(writes.input, area(15, 0, 50, 49));
 });
 
-test("Detail grows vertical bands for Texture, then the horizontal pass only down its read axis", () => {
+test("Detail packs only requested pixels and pads Texture and Sharpen inputs independently", () => {
   const area = (x, y, width, height) => ({ x, y, width, height });
   const bounds = area(0, 0, 100, 90);
   const composite = area(0, 16, 8, 10);
-  const support = { bandReach: 4, textureReach: 11, blur: 9, sharpen: true };
+  const support = { textureReach: 11, blur: 9, sharpen: true };
   assert.deepEqual(Scale.detailTilePassRects(composite, bounds, support), {
-    composite, vertical: area(0, 12, 12, 18), horizontal: area(0, 3, 12, 36), logLuma: area(0, 3, 21, 36), input: area(0, 1, 23, 40),
+    composite, vertical: composite, horizontal: area(0, 7, 8, 28), logLuma: area(0, 7, 17, 28), input: area(0, 5, 19, 32),
   });
   assert.deepEqual(Scale.detailTilePassRects(composite, bounds, support, area(0, 0, 32, 32)), {
     composite, vertical: area(0, 0, 32, 32), horizontal: area(0, 0, 32, 41), logLuma: area(0, 0, 41, 41), input: area(0, 0, 43, 43),

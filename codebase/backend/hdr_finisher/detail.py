@@ -24,6 +24,10 @@ _DETAIL_LUMA_FLOOR = np.float32(1e-4)
 # this cap engages at high-contrast edges.
 _SHARPEN_HALO_ALLOWANCE_EV = np.float32(0.25)
 
+# Four half-grid taps, the paired luma sample and the interpolating read.
+# Keep in sync with TEXTURE_COMPACT_REACH in frontend/graph-scale.js.
+TEXTURE_COMPACT_REACH = 11
+
 
 def detail_is_neutral(detail: DetailAdjustments) -> bool:
     return (

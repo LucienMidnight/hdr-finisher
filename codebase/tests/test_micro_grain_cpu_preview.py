@@ -469,10 +469,11 @@ def test_parallel_measurement_reads_each_window_once():
     assert reads == [(0, 0), (0, 2)]
 
 
-@pytest.mark.parametrize("rotation,flip,scan", [
-    (0, False, 0), (90, True, 0), (180, False, 0), (270, True, 0), (0, False, 60), (90, True, 60),
+@pytest.mark.parametrize("rotation,flip,scan,texture", [
+    (0, False, 0, 0), (90, True, 0, 0), (180, False, 0, 0), (270, True, 0, 0),
+    (0, False, 60, 0), (90, True, 60, 0), (0, False, 0, 65), (90, True, 60, -65),
 ])
-def test_lens_corrected_micro_viewport_matches_full_grade(micro_frame, monkeypatch, rotation, flip, scan):
+def test_lens_corrected_micro_viewport_matches_full_grade(micro_frame, monkeypatch, rotation, flip, scan, texture):
     from hdr_finisher.adjustments import apply_adjustments
     from hdr_finisher.models import CropRectangle, ScopeRegion
     import lensfunpy
@@ -512,6 +513,9 @@ def test_lens_corrected_micro_viewport_matches_full_grade(micro_frame, monkeypat
     grade.shared.geometry.rotation = rotation
     grade.shared.geometry.flip_horizontal = flip
     grade.shared.geometry.crop = CropRectangle(x=.13, y=.14, width=.7, height=.7)
+    if texture:
+        grade.hdr.detail_section_enabled = True
+        grade.hdr.detail.texture_amount = texture
     if scan:
         grade.hdr.film_look_section_enabled = True
         grade.hdr.film_look.scan_sharpening = scan
@@ -519,13 +523,17 @@ def test_lens_corrected_micro_viewport_matches_full_grade(micro_frame, monkeypat
     raw_import._apply_signed_vignetting(modifier, vignetted)
     corrected = numpy_keys_bicubic(vignetted, modifier.apply_subpixel_geometry_distortion())
     full = apply_adjustments(corrected * Sensor.gain, grade, PreviewKind.HDR)
+    has_odd_origin = False
     for viewport in (ScopeRegion(x=.07, y=.13, width=.39, height=.36),
                      ScopeRegion(x=.61, y=.53, width=.38, height=.46)):
         visible, (x, y, width, height) = frame.render_cache.micro_preview_region(
             frame, MicroGrainControls.from_settings(controls), grade, PreviewKind.HDR, viewport, [], lambda: True,
         )
         assert (height, width) == full.shape[:2]
+        has_odd_origin |= bool(x % 2 or y % 2)
         np.testing.assert_array_equal(visible, full[y:y + visible.shape[0], x:x + visible.shape[1]])
+    if texture:
+        assert has_odd_origin, "Exercise Texture on a viewport not aligned to its half grid"
 
 
 def test_micro_fit_consumes_cached_tiles_and_memory_gate_blocks_background(monkeypatch):

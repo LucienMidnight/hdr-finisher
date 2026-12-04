@@ -3853,11 +3853,11 @@
         "export-proof"
       ],
       "tier": "area",
-      "protects": "SDR local Detail headroom through Film Look agrees with CPU export.",
+      "protects": "SDR local Detail headroom through Film Look agrees with CPU export. Global and Local Texture tiles equal Direct on an odd frame.",
       "launch": {
         "method": "electron"
       },
-      "brief": "SDR local Detail headroom through Film Look agrees with CPU export. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "SDR local Detail headroom through Portra and Velvia agrees with CPU export. On an odd-sized frame with positive Global Texture and negative Local Texture, compare Direct and 255-, 256- and 512-pixel tiles at GPU submission, before browser compositing. The GPU surface must match exactly.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -15482,10 +15482,11 @@
       "path": "tests/performance/grade-peak-fit-speed.js",
       "areas": [
         "preview",
-        "film"
+        "film",
+        "detail"
       ],
       "tier": "diagnostic",
-      "protects": "Warm Exposure drag cadence and exact Ready for a real saved Peak Fit grade at Fit and native zooms.",
+      "protects": "Warm Exposure, optional Texture or Film Grain drag cadence and exact Ready for a real saved Peak Fit grade at Fit and native zooms.",
       "launch": {
         "method": "electron",
         "args": [
@@ -15493,7 +15494,7 @@
           "{output}/grade-peak-fit-speed.json"
         ]
       },
-      "brief": "Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain to include Film Grain Amount in the saved-grade replay. No local recipe or sidecar is saved by the driver.",
+      "brief": "Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain to include Film Grain Amount and --texture to include Texture. No local recipe or sidecar is saved by the driver.",
       "expectedMinutes": {
         "win": null,
         "mac": 1.4

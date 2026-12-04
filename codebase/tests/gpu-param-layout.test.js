@@ -22,7 +22,7 @@ test('the global parameter list pins Tone endpoint allocations without moving ex
  // Positions 92, 93 and 95 now belong to Bloom.
  // Position 199 became HSL_SHARED_SELECTION (shared colour selection, Oct 27 2026).
  assert.deepEqual(layout.fields.filter(f=>f.reserved).map(f=>f.index),[14]);
- assert.deepEqual(layout.fields.filter(f=>f.hostOnly).map(f=>f.name),['DETAIL_ENABLED']);
+ assert.deepEqual(layout.fields.filter(f=>f.hostOnly).map(f=>f.name),['DETAIL_ENABLED','CLARITY_RADIUS']);
  assert.ok(Object.isFrozen(layout)&&Object.isFrozen(layout.indices)&&Object.isFrozen(layout.fields));
  assert.ok(layout.fields.every(Object.isFrozen));
  assert.equal(shaders.BLACK_AND_WHITE_PARAM,layout.indices.BLACK_AND_WHITE_ENABLED);

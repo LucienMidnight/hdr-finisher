@@ -3700,15 +3700,8 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       return log2(max(y, DETAIL_LUMA_FLOOR));
     }
 
-    fn detailRadii() -> vec4f {
-      let dimensions = frameDimensions();
-      let diagonal = length(dimensions);
-      return vec4f(
-        max(0.35, diagonal * 0.0003),
-        max(0.70, diagonal * 0.0012),
-        max(0.50, diagonal * p[${GPU_PARAMS.CLARITY_RADIUS}] / 100.0),
-        max(0.30, p[${GPU_PARAMS.SHARPEN_RADIUS}] * p[${GPU_PARAMS.SOURCE_PIXEL_SCALE}])
-      );
+    fn detailSharpenRadius() -> f32 {
+      return max(0.30, p[${GPU_PARAMS.SHARPEN_RADIUS}] * p[${GPU_PARAMS.SOURCE_PIXEL_SCALE}]);
     }
 
     // Sharpen follows detail.py's three box passes, rather than a sparse
@@ -4151,13 +4144,13 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
 
     @fragment fn detailHorizontalFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let coordinate = vec2i(input.position.xy);
-      return packSharpenBand(0.0, 0.0, sharpenBlur(coordinate, detailRadii().w, false));
+      return packSharpenBand(0.0, 0.0, sharpenBlur(coordinate, detailSharpenRadius(), false));
     }
 
     @fragment fn detailVerticalFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let coordinate = vec2i(input.position.xy);
       var sharpen = 0.0;
-      if (p[${GPU_PARAMS.SHARPEN_AMOUNT}] > 0.000001) { sharpen = sharpenBlur(coordinate, detailRadii().w, true); }
+      if (p[${GPU_PARAMS.SHARPEN_AMOUNT}] > 0.000001) { sharpen = sharpenBlur(coordinate, detailSharpenRadius(), true); }
       return detailPacked(coordinate, sharpen);
     }
 
@@ -4189,26 +4182,19 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       return vec4f(result, 1.0);
     }
 
-    fn localDetailRadii() -> vec4f {
-      let dimensions = frameDimensions();
-      let diagonal = length(dimensions);
-      return vec4f(
-        max(0.35, diagonal * 0.0003),
-        max(0.70, diagonal * 0.0012),
-        max(0.50, diagonal * p[${MASK_PARAMS.LOCAL.CLARITY_RADIUS}] / 100.0),
-        max(0.30, p[${MASK_PARAMS.LOCAL.SHARPEN_RADIUS}] * p[${MASK_PARAMS.LOCAL.SOURCE_PIXEL_SCALE}])
-      );
+    fn localSharpenRadius() -> f32 {
+      return max(0.30, p[${MASK_PARAMS.LOCAL.SHARPEN_RADIUS}] * p[${MASK_PARAMS.LOCAL.SOURCE_PIXEL_SCALE}]);
     }
 
     @fragment fn localDetailHorizontalFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let coordinate = vec2i(input.position.xy);
-      return packSharpenBand(0.0, 0.0, sharpenBlur(coordinate, localDetailRadii().w, false));
+      return packSharpenBand(0.0, 0.0, sharpenBlur(coordinate, localSharpenRadius(), false));
     }
 
     @fragment fn localDetailVerticalFragmentMain(input: VertexOut) -> @location(0) vec4f {
       let coordinate = vec2i(input.position.xy);
       var sharpen = 0.0;
-      if (p[${MASK_PARAMS.LOCAL.SHARPEN_AMOUNT}] > 0.000001) { sharpen = sharpenBlur(coordinate, localDetailRadii().w, true); }
+      if (p[${MASK_PARAMS.LOCAL.SHARPEN_AMOUNT}] > 0.000001) { sharpen = sharpenBlur(coordinate, localSharpenRadius(), true); }
       return detailPacked(coordinate, sharpen);
     }
 

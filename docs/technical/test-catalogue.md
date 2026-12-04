@@ -247,7 +247,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_rawnind.py | Optional result tests: local verified weights only, no download. | 15 | 0.164 | unknown | Conditional skip: candidate.kind != 'bayer'; Conditional skip: not (MODEL_ROOT / f'model_{request.param}.onnx').is_file(); pytest.skip('Bayer camera-RGB gain only'); pytest.skip('Bayer downstream scene-linear colour tail only'); pytest.skip('Bayer sensor convention only'); pytest.skip('Research-only RawNIND model not installed') |
 | tests/test_denoise_speck_cleanup.py | Result-based research tests; no photographs or network weights needed. | 12 | 1.0249 | unknown |  |
 | tests/test_desktop_security.py | Checks desktop security behavior and regression contracts. | 6 | 0.1755 | unknown |  |
-| tests/test_detail_processing.py | Checks detail processing behavior and regression contracts. | 12 | 4.8365 | unknown |  |
+| tests/test_detail_processing.py | Checks detail processing behavior and regression contracts. | 13 | 4.8365 | 4.6484 |  |
 | tests/test_detail_softness_microcontrast.py | Softness and Microcontrast moved from Film Look to Detail (NEXT-01 #2). | 6 | 0.0249 | unknown |  |
 | tests/test_diagnostics.py | Checks diagnostics behavior and regression contracts. | 2 | 0.0357 | unknown |  |
 | tests/test_dng_color.py | Checks dng color behavior and regression contracts. | 16 | 0.0233 | unknown | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
@@ -401,7 +401,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_media_browser_peek.py | Checks media browser peek behavior and regression contracts. | 6 | 0.2906 | unknown |  |
 | tests/test_metadata_helper_lifecycle.py | Metadata helper shutdown releases pipes as well as the child process. | 1 | 1.3408 | unknown |  |
 | tests/test_metadata.py | Checks metadata behavior and regression contracts. | 16 | 0.0163 | unknown |  |
-| tests/test_micro_grain_cpu_preview.py | Checks micro grain cpu preview behavior and regression contracts. | 52 | 7.1704 | unknown |  |
+| tests/test_micro_grain_cpu_preview.py | Checks micro grain cpu preview behavior and regression contracts. | 54 | 7.1704 | 2.6783 |  |
 | tests/test_model_declaration_contracts.py | Checks model declaration contracts behavior and regression contracts. | 2 | 0.0072 | unknown |  |
 | tests/test_native_source_stream.py | Checks native source stream behavior and regression contracts. | 16 | 0.2046 | unknown |  |
 | tests/test_negative_source_gamut.py | Import-boundary gamut projection: signed conversion, shared routes and cache identity. | 11 | 0.0294 | unknown |  |
@@ -758,7 +758,7 @@ Sampled fixed-source hue mask GPU preview and GPU/CPU Proof/export agreement and
 
 #### `tests/local-detail-film-parity.js`
 
-SDR local Detail headroom through Film Look agrees with CPU export. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+SDR local Detail headroom through Portra and Velvia agrees with CPU export. On an odd-sized frame with positive Global Texture and negative Local Texture, compare Direct and 255-, 256- and 512-pixel tiles at GPU submission, before browser compositing. The GPU surface must match exactly.
 
 - Expected minutes: Windows unknown; Mac 0.097.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -971,7 +971,7 @@ GPU and CPU agree on packed grain integers. Reduced GPU grain retains the RMS of
 
 #### `tests/local-detail-film-parity.js`
 
-SDR local Detail headroom through Film Look agrees with CPU export. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+SDR local Detail headroom through Portra and Velvia agrees with CPU export. On an odd-sized frame with positive Global Texture and negative Local Texture, compare Direct and 255-, 256- and 512-pixel tiles at GPU submission, before browser compositing. The GPU surface must match exactly.
 
 - Expected minutes: Windows unknown; Mac 0.097.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -1101,7 +1101,7 @@ Scan reference and CPU fallback for the Fit grain acceptance matrix. Runs the Py
 
 #### `tests/performance/grade-peak-fit-speed.js`
 
-Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain to include Film Grain Amount in the saved-grade replay. No local recipe or sidecar is saved by the driver.
+Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain to include Film Grain Amount and --texture to include Texture. No local recipe or sidecar is saved by the driver.
 
 - Expected minutes: Windows unknown; Mac 1.400.
 - Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2851,7 +2851,7 @@ Compares all visible RGBA16F bytes in bounded Grade at top-left and bottom-right
 
 #### `tests/local-detail-film-parity.js`
 
-SDR local Detail headroom through Film Look agrees with CPU export. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+SDR local Detail headroom through Portra and Velvia agrees with CPU export. On an odd-sized frame with positive Global Texture and negative Local Texture, compare Direct and 255-, 256- and 512-pixel tiles at GPU submission, before browser compositing. The GPU surface must match exactly.
 
 - Expected minutes: Windows unknown; Mac 0.097.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3122,6 +3122,15 @@ Builds the Denoise proxy corpus for subsequent diagnostic comparisons. Runs the 
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): denoise-{args.width}x{args.height}.exr. Read the script usage and provide its explicit input/corpus arguments; this diagnostic is never automatic.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.
+
+#### `tests/performance/grade-peak-fit-speed.js`
+
+Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain to include Film Grain Amount and --texture to include Texture. No local recipe or sidecar is saved by the driver.
+
+- Expected minutes: Windows unknown; Mac 1.400.
+- Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup, Electron/Playwright, WebGPU, backend virtual environment, shared GPU-run lock and disposable test profile. Read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW; resolve through machine settings and verify SHA-256. Optional git-ignored local-test-media/recipes/steve-DSC05622.json.
+- Platforms: win, mac, linux. Same machine, window and device pixel ratio for before/after comparisons.
 
 #### `tests/performance/grade-realtime-matrix.js`
 
@@ -4181,7 +4190,7 @@ Shared local recipe loading, old-route override and memory checks. Never a stand
 
 #### `tests/performance/grade-peak-fit-speed.js`
 
-Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain to include Film Grain Amount in the saved-grade replay. No local recipe or sidecar is saved by the driver.
+Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain to include Film Grain Amount and --texture to include Texture. No local recipe or sidecar is saved by the driver.
 
 - Expected minutes: Windows unknown; Mac 1.400.
 - Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

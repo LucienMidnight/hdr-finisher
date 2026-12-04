@@ -6256,9 +6256,9 @@
       const localBandReads = tiledLocalState.map(({ params }) => graphScaleContract().localDetailReadsPackedBands(params));
       const detailRectsActive = cropPasses || deliveryClarityPlans.size > 0;
       const globalDetailSupport = detailRectsActive && globalBandReads
-        ? scaleContract.detailPassSupport(proxy.width, proxy.height, params) : null;
+        ? scaleContract.detailPassSupport(params) : null;
       const localDetailSupports = detailRectsActive ? tiledLocalState.map(({ params: values }, index) => localBandReads[index]
-        ? scaleContract.detailPassSupport(proxy.width, proxy.height, values, true) : null) : null;
+        ? scaleContract.detailPassSupport(values, true) : null) : null;
       const localBuffers = activeLocals.map((local, localIndex) => {
         const localStride = Math.ceil(PARAM_COUNT * 4 / alignment) * alignment;
         const buffer = this.device.createBuffer({

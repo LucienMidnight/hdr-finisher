@@ -143,11 +143,8 @@
   }
 
   /**
-   * The four separable analysis radii the Detail stage runs at, in processing
-   * pixels: fine texture, coarse texture, clarity, sharpen. The shader's
-   * `detailRadii()` and `localDetailRadii()` are the same four expressions;
-   * this is the JS side of that mirror, which is why the halo below can be
-   * derived from the same numbers the shader will use.
+   * Clarity and Sharpen radii in processing pixels. Texture has fixed
+   * support on the half grid and does not use either radius.
    *
    * The local sharpen radius converts through the *same* scale as the global
    * one: the local shader reads its own parameter buffer, where slot 20 holds
@@ -161,16 +158,12 @@
     const rawScale = finiteNumber(params?.[155], 0) || 1;
     const localScale = Math.min(1, Math.max(0.05, rawScale));
     const global = [
-      Math.max(0.35, diagonal * 0.0003),
-      Math.max(0.70, diagonal * 0.0012),
       Math.max(0.50, diagonal * finiteNumber(params?.[151], 0) / 100),
       Math.max(0.30, finiteNumber(params?.[153], 0) * rawScale),
     ];
     const locals = (Array.isArray(localAdjustments) ? localAdjustments : []).map((local) => {
       const detail = localDetailGrade(local, lane);
       return [
-        Math.max(0.35, diagonal * 0.0003),
-        Math.max(0.70, diagonal * 0.0012),
         Math.max(0.50, diagonal * Math.min(3, Math.max(0.2, finiteNumber(detail.clarity_radius_percent, 1.2))) / 100),
         Math.max(
           0.30,
@@ -257,7 +250,7 @@
   /** The local stages consume their predecessors, so their reaches add. */
   function detailReach(width, height, params, localAdjustments = [], lane = "hdr") {
     const { global, locals } = detailRadii(width, height, params, localAdjustments, lane);
-    const packedReach = ([, , , sharp], texture, sharpen) => Math.max(
+    const packedReach = ([, sharp], texture, sharpen) => Math.max(
       texture ? TEXTURE_COMPACT_REACH : 0,
       sharpen ? Math.max(1, sharpenBlurReach(sharp + 0.0001)) : 0,
     );
@@ -269,7 +262,7 @@
       const texture = Math.abs(finiteNumber(grade?.detail?.texture_amount, 0)) > 0.000001;
       const sharpen = finiteNumber(grade?.detail?.sharpen_amount, 0) > 0.000001;
       result += Math.max(packedReach(radii, texture, sharpen),
-        localClarityActive(grade) ? clarityMapPlan(radii[2]).reach + 2 : 0);
+        localClarityActive(grade) ? clarityMapPlan(radii[0]).reach + 2 : 0);
     });
     return result;
   }
@@ -501,18 +494,17 @@
     return { output, scan, finish, scatter: film, halation, input };
   }
 
-  function detailPassSupport(width, height, params, local = false) {
+  function detailPassSupport(params, local = false) {
     const keys = local ? MASK_PARAMS.LOCAL : GPU_PARAMS;
     const texture = Math.abs(params[keys.TEXTURE_AMOUNT]) > Math.fround(0.000001);
     const sharpen = params[keys.SHARPEN_AMOUNT] > Math.fround(0.000001);
     const sharp = Math.max(0.30, params[keys.SHARPEN_RADIUS] * params[keys.SOURCE_PIXEL_SCALE]);
-    return { bandReach: 0, textureReach: texture ? TEXTURE_COMPACT_REACH : 0,
+    return { textureReach: texture ? TEXTURE_COMPACT_REACH : 0,
       blur: sharpen ? sharpenBlurReach(sharp + .0001) : 0, sharpen };
   }
 
   function detailTilePassRects(composite, bounds, support, publishCore = null) {
-    const vertical = expandPassRect(composite, support.bandReach, support.bandReach, bounds);
-    const packed = publishCore ? unionPassRect(vertical, publishCore) : vertical;
+    const packed = publishCore ? unionPassRect(composite, publishCore) : composite;
     const horizontal = expandPassRect(packed, 0, support.blur, bounds);
     const logLuma = expandPassRect(horizontal, support.blur, 0, bounds);
     const texture = expandPassRect(packed, support.textureReach, support.textureReach, bounds);
@@ -732,7 +724,7 @@
       id: "detail",
       label: "Detail (global)",
       unit: "frame-diagonal + source-pixels",
-      radius: "texture uses a fixed native half-grid; clarity is a fraction of the processing frame's diagonal; "
+      radius: "texture uses a fixed half-grid on the processing frame; clarity is a fraction of its diagonal; "
         + "the sharpen radius converts from source pixels by the processing scale (p[155])",
       halo: "detail (texture and sharpen only; clarity reads a frame-level brightness map built "
         + "by its own pre-pass over clarityMapReach, so it adds nothing to the tile halo)",
