@@ -8429,8 +8429,8 @@
       }
       endUpstream?.();
       if (sourceOptions?.captureBloomPrefix) {
+        if (sourceOptions.beforeDeliverySubmit) await sourceOptions.beforeDeliverySubmit();
         if (!currentRender()) return false;
-        sourceOptions?.beforeDeliverySubmit?.();
         this.device.queue.submit([encoder.finish()]);
         return { texture: intermediate.finishTexture, params };
       }
@@ -13162,6 +13162,8 @@
               beforeDeliverySubmit: options?.beforeDeliverySubmit,
             });
           if (!result?.texture || !current()) return null;
+          if (options?.beforeDeliverySubmit) await options.beforeDeliverySubmit();
+          if (!current()) return null;
           const { width, height } = result.texture;
           const byteSize = width * height * 8;
           if (!this.bloomHasRoom(byteSize)) return null;
@@ -13170,7 +13172,6 @@
           prefix.allocatorEntry = this.gpuAllocator.register({ kind: "bloom-prefix", bytes: byteSize, pinned: true });
           const encoder = this.device.createCommandEncoder();
           encoder.copyTextureToTexture({ texture: result.texture }, { texture }, [width, height]);
-          options?.beforeDeliverySubmit?.();
           this.device.queue.submit([encoder.finish()]);
           this.releaseBloomEntry(this.bloomPrefix);
           this.bloomPrefix = prefix;
@@ -13235,7 +13236,6 @@
           values[offset + GPU_PARAMS.BLOOM_RADIUS] = weight / sum;
           values[offset + GPU_PARAMS.BLOOM_AMOUNT] = i + 1 < BLOOM_LEVELS ? 1 : 0;
         });
-        this.device.queue.writeBuffer(scratch, 0, values);
         if (!this.bloomPipelines) this.bloomPipelines = Object.fromEntries(
           ["Prefilter", "Across", "Down", "Fold"].map(name => [name, this.device.createRenderPipeline({
             layout: this.pipelineLayout, vertex: { module: this.module, entryPoint: "vertexMain" },
@@ -13265,7 +13265,9 @@
           run("Fold", down[i], next, accumulated || down[i], i + 1);
           accumulated = next;
         }
-        options?.beforeDeliverySubmit?.();
+        if (options?.beforeDeliverySubmit) await options.beforeDeliverySubmit();
+        if (!current()) return null;
+        this.device.queue.writeBuffer(scratch, 0, values);
         this.device.queue.submit([encoder.finish()]);
         mapBytes = accumulated.width * accumulated.height * 8;
         allocator.releaseReservation(reservation);

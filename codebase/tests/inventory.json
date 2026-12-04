@@ -112,6 +112,20 @@
       "platform_notes": []
     },
     {
+      "file": "tests/bloom-delivery-permit.test.js",
+      "suite": "node",
+      "area": "bloom",
+      "purpose": "Bloom waits for the delivery permit and drops outdated GPU work.",
+      "test_count": 2,
+      "seconds": {
+        "windows": null,
+        "mac": null
+      },
+      "markers": [],
+      "requirements": [],
+      "platform_notes": []
+    },
+    {
       "file": "tests/brush-native-feather.test.js",
       "suite": "node",
       "area": "brush",
