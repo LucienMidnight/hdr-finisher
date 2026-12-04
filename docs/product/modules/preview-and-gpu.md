@@ -1,3 +1,19 @@
+## December 4, 2026 — Screen-resolution Grade preview (review branch)
+
+Automatic Grade preview renders to the physical display grid in custom
+views below 100%. Native pixel mapping still starts at 100%. Fit's
+processing size and manual resolution overrides stay in place. The new
+middle zooms use the same picture scale during a drag and after release.
+To keep this bounded, Clean Grain prepares just the visible tile's input
+and sampling margin on the display grid, using native reconstruction as
+the source. It does not allocate a full reduced photo for the viewport.
+
+Steve will judge the changed below-100% preview by eye. Its color
+difference numbers are still recorded in the review. Nothing in this
+decision relaxes native zoom, Export, Proof, HDR ceiling, memory or Clean
+Grain requirements. This implementation is on the local feature branch
+and is not merged.
+
 ## December 4, 2026 — Bounded Grade scheduling
 
 A bounded GPU picture that has cleared its final presentation fence tells
@@ -11,10 +27,11 @@ without fetching the padded pan box. The composition guard and previously
 accepted picture stay in place. New views, pans and settled work that
 needs the larger area still fetch the padding.
 
-The proposed half-resolution middle tier was faster, but the HDR crop at
-74% did not meet the existing perceptual agreement limits. The view keeps
-the previous processing levels. Clean Grain's first wide native repack
-and Film Grain's finishing cost above Fit remain open.
+The earlier fixed half-resolution middle tier was faster, but the HDR
+crop at 74% did not meet the original perceptual agreement limits. It
+was rejected. The later display-resolution trial has a separate visual
+review at those zooms. Clean Grain's first wide native repack and Film
+Grain's finishing cost above Fit remain open.
 
 Native Clean Grain now includes the incoming sharp canvas when choosing
 whether to cache the optional packed colour endpoints. If those would not
