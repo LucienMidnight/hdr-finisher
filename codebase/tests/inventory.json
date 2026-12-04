@@ -4359,7 +4359,7 @@
       "suite": "python",
       "area": "hsl",
       "purpose": "Global pointwise/Feather behaviour and unchanged Local Hue masks.",
-      "test_count": 24,
+      "test_count": 26,
       "seconds": {
         "windows": 0.0395,
         "mac": 5.3512

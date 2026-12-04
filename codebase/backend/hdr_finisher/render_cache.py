@@ -2289,6 +2289,9 @@ class SessionRenderCache:
                     output.write(resolve_grain_bands(pixels, model, recipe, check=check))
                     with output.map("r") as mapped:
                         reduced = compact_frame_source(mapped, is_current=current)
+                        # A small picture needs no resize, so own its pixels before closing the map.
+                        if reduced is mapped:
+                            reduced = np.array(mapped, copy=True)
                         scale = max(reduced.shape[:2]) / max(pixels.shape[:2])
             finally:
                 app_memory.admit(lease, 0, release=True)
