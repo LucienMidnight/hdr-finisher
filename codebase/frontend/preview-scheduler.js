@@ -257,7 +257,7 @@
 
     startInteractiveScope(task) {
       if (this.settleStarted === task || this.settleAfterFrame === task
-        || this.scopeInFlight || performance.now() - this.lastScopeStartedAt < this.timings.interactiveScopeMs) return;
+        || this.scopeInFlight || performance.now() - this.lastScopeStartedAt < this.interactiveScopeInterval()) return;
       if (this.frameInFlight) {
         this.scopeAfterFrame = true;
         return;
@@ -269,7 +269,7 @@
     armInteractiveScope(task) {
       window.clearTimeout(this.scopeTimer);
       const elapsed = performance.now() - this.lastScopeStartedAt;
-      const delay = Math.max(0, this.timings.interactiveScopeMs - elapsed);
+      const delay = Math.max(0, this.interactiveScopeInterval() - elapsed);
       this.scopeTimer = window.setTimeout(() => {
         if (this.current !== task) return;
         // Keep the first picture ahead of its scope. After it completes the
@@ -277,6 +277,11 @@
         if (this.frame !== null) this.scopeAfterFrame = true;
         else this.startInteractiveScope(task);
       }, Math.ceil(delay));
+    }
+
+    interactiveScopeInterval() {
+      const base = this.timings.interactiveScopeMs;
+      return this.callbacks.interactiveScopeInterval?.(base) ?? base;
     }
 
     get settleInFlight() {

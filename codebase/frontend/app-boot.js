@@ -241,6 +241,7 @@ function initializePreviewScheduler() {
   if (!window.HDRPreviewScheduler) return;
   state.previewScheduler = new window.HDRPreviewScheduler({
     highQuality: () => previewNeedsRefinement(),
+    interactiveScopeInterval: gradeLiveScopeInterval,
     onInteractionStart: control => {
       cancelGeometryUnderlayer();
       const path = (control || "").replace(/^(?:current|hdr|sdr)\./, "");

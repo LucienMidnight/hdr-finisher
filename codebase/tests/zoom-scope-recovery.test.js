@@ -83,7 +83,7 @@ function fixture() {
     "CONTINUOUS_ZOOM_SETTLE_MS", "scheduleZoomRefinement", "refineZoomView", "holdingNativeDenoisePictureForFit", "scheduleZoomScopeRefresh",
     "clearZoomScopeRefresh", "refreshScopes", "refreshScopesAfterPresentation", "suspendGradeInstruments",
     "LIVE_SCOPE_MAX_AGE_MS", "scopeFrameTimes", "LIVE_TILED_SCOPE_EDGE", "liveTiledScopePacing",
-    "liveScopeVisible", "liveTiledScopeSlot", "recordLiveTiledScopeCost", "vectorscopeRequestResolution",
+    "liveScopeVisible", "liveTiledScopeSlot", "gradeLiveScopeInterval", "recordLiveTiledScopeCost", "vectorscopeRequestResolution",
     "cancelCpuScopeRequests", "cancelGpuScopeRequests", "rescheduleGpuScopeAfterPan",
     "scopePresentationIdentity", "scopePresentationMatches", "wholeScopePresentation", "scopeWaitingForWholePicture",
     "auxiliaryGpuCancelled", "auxiliaryGpuRefusalCancelled", "showUnavailableMicroScope", "microGrainPreviewKey",
@@ -955,19 +955,19 @@ test("failed auxiliary scope fallback is rescheduled once and then stops", async
   assert.equal(state.zoomScopeTimer, undefined);
 });
 
-test("the Grade Histogram waits for release and then requests the exact peak", async () => {
+test("the Grade Histogram updates during a drag but measures the exact peak only on release", async () => {
   const f = fixture();
   const { c, state, scopes } = f;
   useRealGpuScopes(f);
   let peakCalls = 0;
   c.measureExactScopePeak = async () => { peakCalls++; return 1000; };
   state.previewScheduler.interacting = true;
-  assert.equal(await c.refreshScopes(960, { tier: "interactive", generation: 1 }), false);
-  assert.deepEqual(scopes, []);
+  assert.equal(await c.refreshScopes(960, { tier: "interactive", generation: 1 }), true);
+  assert.deepEqual(scopes, [{ mode: "histogram", source: "gpu" }]);
   assert.equal(peakCalls, 0);
   state.previewScheduler.interacting = false;
   assert.equal(await c.refreshScopes(960, { tier: "settled" }), true);
-  assert.deepEqual(scopes, [{ mode: "histogram", source: "gpu" }]);
+  assert.deepEqual(scopes, [{ mode: "histogram", source: "gpu" }, { mode: "histogram", source: "gpu" }]);
   assert.equal(peakCalls, 1);
 });
 
@@ -1030,7 +1030,7 @@ function tiledDragFixture() {
   state.zoomMode = "custom";
   state.zoomPercent = 100;
   state.globalEditDirty = true;
-  state.adjustments = { sdr: { exposure: 1 } };
+  state.adjustments = { shared: { overlay_mode: "off" }, sdr: { exposure: 1 } };
   state.denoise = { sdr: { enabled: true, controls: { method: "clean_grain" } } };
   Object.assign(state.acceptedPresentation, c.scopePresentationIdentity("sdr"));
   const submitted = [];
@@ -1039,8 +1039,10 @@ function tiledDragFixture() {
       submitted.push({ recipe, edge, locals, options });
       return readScope({ canvas: {}, sourceSerial: 9 }, options.isCurrent);
     },
-    async analyzeScope() {
-      const { options } = submitted.at(-1);
+    async analyzeScope(_canvas, sample) {
+      const request = submitted.at(-1);
+      request.sample = sample;
+      const { options } = request;
       return { sessionId: "photo", sourceSerial: 9, applicationGeneration: options.applicationGeneration,
         geometrySignature: "crop", metric: { totalMs: 3 } };
     },
@@ -1087,21 +1089,34 @@ test("a live tiled scope grades the optimistic whole picture without waiting for
   assert.equal(scopes[0].payload.live_denoise_omitted, true);
 });
 
-test("a live tiled scope yields to a busy GPU and waits longer after a slow readback", async () => {
-  const { state, refresh, tick, submitted } = tiledDragFixture();
+test("live Grade histograms sample the whole tiled picture during the drag", async () => {
+  const { state, refresh, scopes, submitted } = tiledDragFixture();
+  state.scopeMode = "histogram";
+  assert.equal(await refresh(), true);
+  assert.equal(scopes[0].detail.mode, "histogram");
+  assert.equal(scopes[0].payload.live_whole_picture, true);
+  assert.equal(submitted[0].sample.width, 192);
+  assert.equal(submitted[0].sample.height, 96);
+});
+
+test("a live tiled scope yields to a busy GPU and adapts the scheduler to a slow readback", async () => {
+  const { c, state, refresh, tick, submitted } = tiledDragFixture();
+  const baseCadence = 100;
+  const initialInterval = c.gradeLiveScopeInterval(baseCadence);
+  assert.ok(initialInterval < baseCadence);
   state.gpuPreview.activeRenderCount = 1;
   assert.equal(await refresh(), false);
   assert.equal(submitted.length, 0);
   state.gpuPreview.activeRenderCount = 0;
   const analyze = state.gpuPreview.analyzeScope;
-  state.gpuPreview.analyzeScope = async () => { await tick(28); return analyze(); };
+  state.gpuPreview.analyzeScope = async (...args) => { await tick(71); return analyze(...args); };
   assert.equal(await refresh(), true);
-  await tick(100);
+  assert.equal(submitted.length, 1);
+  assert.ok(c.gradeLiveScopeInterval(baseCadence) > baseCadence);
+  state.dockCollapsed = true;
+  assert.equal(c.gradeLiveScopeInterval(baseCadence), baseCadence);
   assert.equal(await refresh(), false);
   assert.equal(submitted.length, 1);
-  await tick(96);
-  assert.equal(await refresh(), true);
-  assert.equal(submitted.length, 2);
 });
 
 test("a live tiled scope miss does not start CPU or wait for a save", async () => {

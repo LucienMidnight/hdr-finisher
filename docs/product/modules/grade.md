@@ -1,3 +1,13 @@
+## December 4, 2026 — Live scopes during drags (review branch)
+
+Histogram, Waveform and Vectorscope can update during a slider drag. Live
+Grade scopes use a smaller whole-picture sample while the picture keeps
+priority. A magnified GPU view still uses the compact whole-picture estimate
+without Denoise rather than substituting a crop of the viewport. The
+settled distribution, native peak estimate and delivery checks keep the
+existing precision. See the [drag ledger](../../technical/briefs/realtime-drag-ledger-2026-12-04.md#live-scope-follow-up--proposed-acceptance)
+for measured limits and open timing work.
+
 ## December 4, 2026 — Faster Global Clarity
 
 **Decision (Steve, December 4):** the new Clarity looks better; merged

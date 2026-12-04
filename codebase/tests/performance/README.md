@@ -42,6 +42,17 @@ also authors the reference’s Film Grain pattern seed when using `--baseline`. 
 separately by `tests/grade-peak-fit-parity.js` (optional `--steve` for the local
 recipe).
 
+## Grade live-scope replay
+
+On the MacBook Neo, `grade-realtime-matrix.js --scope-study` replays Exposure
+and Halation at Fit, 74%, and 124.1% with scopes collapsed and with each scope
+mode open. Run it through the shared lock and the Electron runner shown above.
+Use separate `--output` directories and point the second take's `--baseline`
+at the first take's `matrix.json`. Do not run CPU suites during the measurement.
+The report separates scope cadence, input-to-scope paint opportunity, matched
+picture-to-scope lag, and release-to-settled scope. The JSON also carries
+sample/readback, binning and canvas times and both memory peaks.
+
 ## Controlled grain revision comparison and stage profiling
 
 From `codebase`, use the shared lock and the reusable DSC01287 test copy:

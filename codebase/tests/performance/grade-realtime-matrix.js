@@ -563,6 +563,8 @@ async function main() {
     }
     if (values.pass1) assert.deepEqual(report.cells.filter(c => c.failure).map(c => [c.key, c.failure]), [],
       'Focused Film and medium-zoom Grade gestures must reach exact settle');
+    if (values['scope-study']) assert.deepEqual(report.cells.filter(c => c.failure || !c.exact).map(c => [c.key, c.failure]), [],
+      'Every Scope study gesture must reach a matching settled picture and, when open, scope');
     if (report.complete) {
       const { samples, peakBytes, peakAllocatorBytes } = report.memoryObserver;
       assert.ok(samples > 0 && peakBytes <= 4e9, `Whole session app footprint: ${peakBytes} bytes`);

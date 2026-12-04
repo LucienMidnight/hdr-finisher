@@ -104,6 +104,10 @@ function installObserver() {
   };
   wrap(renderer, 'renderScopeProxy', 'separate whole-picture scope render');
   wrap(renderer, 'analyzeScope', 'scope sample/readback');
+  if (window.__matrixOpenMemory) {
+    wrap(renderer, 'measureEditingPeak', 'settled peak (rank and native patches)');
+    wrap(renderer, 'rankEditingPeakCandidates', 'peak candidates (transport and rank)');
+  }
   wrap(renderer, 'prepareHslFrameMap', 'whole-picture HSL Feather preparation');
   wrap(renderer, 'encodeCompactHslMap', 'HSL Feather map encode/submit');
   lab.profile = Boolean(window.__gpuPassProbe);

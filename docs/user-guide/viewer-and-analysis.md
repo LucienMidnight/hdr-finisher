@@ -191,9 +191,11 @@ Use full-size output/Proof for final delivery judgement.
 On supported WebGPU paths, histogram, waveform, and vectorscope are generated from a compact render of the same current GPU output used by the visible preview. Unsupported geometry, proof/comparison states, and WebGPU fallback use the CPU scope path. Both routes describe the processed authored rendition; they are deterministic numerical diagnostics, not instruments measuring the screen. For the settled whole-picture peak, the GPU and bounded CPU routes can measure a more detailed frame independently of the compact distributions used to draw the scopes. If that measurement is unavailable, the panel labels the peak as coming from the preview.
 
 The freshness badge can show **Updating**, **Preview**, **Settled**, or
-**Refined**. Preview scopes use fewer samples during live edits. During zoom
-and tiled live edits, the scope can hold the previous result until the
-picture settles. With CPU Fine Grain, a missing matching whole-photo preview
+**Refined**. Preview scopes use fewer samples during live edits. At a
+magnified GPU view, the live estimate covers the whole photo, including
+offscreen areas, but omits Denoise. During zoom or when a fresh sample isn't
+ready, the scope can hold the previous result until the picture settles.
+With CPU Fine Grain, a missing matching whole-photo preview
 can leave the Histogram **Unavailable**. Return to Fit to let Grade build the
 whole-photo preview. The peak readout and clipping flag are calculated
 separately from drawing normalization so a tiny highlight cannot be hidden

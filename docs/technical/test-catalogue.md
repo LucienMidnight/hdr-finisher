@@ -174,7 +174,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/presentation-gate.test.js | presentations to one canvas never overlap | 7 | 0.0071 | unknown |  |
 | tests/preview-coarse-scale.test.js | Faster dragging uses a stable 2K coarse source before exact refinement | 1 | 0.0006 | unknown |  |
 | tests/preview-latency-controller.test.js | Precise always starts exact and interaction ends at exact scale | 5 | 0.0019 | unknown |  |
-| tests/preview-scheduler-pacing.test.js | drag frames are capped at 60 fps on a 164 Hz display | 7 | 0.0211 | unknown |  |
+| tests/preview-scheduler-pacing.test.js | drag frames are capped at 60 fps on a 164 Hz display | 8 | 0.0211 | unknown |  |
 | tests/preview-scheduler-settle.test.js | release after a completed drag frame settles without the 110 ms wait | 10 | 0.0402 | unknown |  |
 | tests/preview-source-memory.test.js | a 507 single-response proxy refusal reports Unavailable instead of preparing | 5 | 0.0492 | unknown |  |
 | tests/preview-watchdog.test.js | watchdog waits for real scheduler work {"frameInFlight":true} | 5 | 0.0592 | unknown |  |
@@ -476,7 +476,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/webgpu-memory-diagnostics.test.js | direct model reproduces the approved two-level 24MP logical baseline | 12 | 0.0222 | unknown |  |
 | tests/webgpu-shaders.test.js | the peak and Denoise WGSL sources retain the audited byte identities | 4 | 0.0118 | unknown |  |
 | tests/whole-image-preview-pipe.test.js | whole-image purposes cannot inherit a native Full edge | 3 | 0.0016 | unknown |  |
-| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 94 | 16.9201 | unknown |  |
+| tests/zoom-scope-recovery.test.js | single-action zoom finishes ahead of one settled scope refresh | 95 | 16.9201 | unknown |  |
 
 ## Driver briefs
 
@@ -1119,7 +1119,7 @@ Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, --evenness-study for Clean Grain and Film Grain controls, or --scope-study for matched scope and picture timing at Fit, 74%, and 124.1%. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2696,7 +2696,7 @@ GPU admission decomposition. Read-only fixture, disposable session. Runs asserti
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, --evenness-study for Clean Grain and Film Grain controls, or --scope-study for matched scope and picture timing at Fit, 74%, and 124.1%. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3152,7 +3152,7 @@ Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, --evenness-study for Clean Grain and Film Grain controls, or --scope-study for matched scope and picture timing at Fit, 74%, and 124.1%. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4217,7 +4217,7 @@ Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, --evenness-study for Clean Grain and Film Grain controls, or --scope-study for matched scope and picture timing at Fit, 74%, and 124.1%. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5116,7 +5116,7 @@ Isolated HSL prototype float GPU/CPU agreement, multi-range selection and basic 
 
 #### `tests/performance/grade-realtime-matrix.js`
 
-MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
+MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, --evenness-study for Clean Grain and Film Grain controls, or --scope-study for matched scope and picture timing at Fit, 74%, and 124.1%. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac 7.695.
 - Unmeasured default deadline: 19 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

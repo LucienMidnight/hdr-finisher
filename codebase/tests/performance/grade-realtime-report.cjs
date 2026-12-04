@@ -95,7 +95,7 @@ function summarize(raw) {
       canvasToFrameMs: round(s.onFrameAt - s.presentedAt), metric: s.metric,
       binMs: round(s.binMs), canvasMs: round(s.canvasMs) };
   };
-  const settledScope = (raw.scopePublishes || []).find(s => s.tier === 'settled'
+  const settledScope = raw.scopes !== 'collapsed' && (raw.scopePublishes || []).find(s => s.tier === 'settled'
     && s.generation === settled?.generation && s.onFrameAt != null);
   return { key: raw.key, control: raw.id, name: raw.name, zoom: raw.zoom, scopes: raw.scopes, type,
     inputs: raw.inputs, dragMs: identified ? round(release-first) : null, liveDraws: live.length,
@@ -153,6 +153,18 @@ function render(report, before) {
       <td>${fmt(b?.worstMs)} → ${fmt(c.worstMs)} (${delta(c.worstMs,b?.worstMs)})</td>
       <td>${fmt(b?.settleMs)} → ${fmt(c.settleMs)} (${delta(c.settleMs,b?.settleMs)})</td></tr>`;
   }).join('');
+  const scopeStudy = report.protocol?.scopeTiming && cells.filter(c => c.scopes !== 'collapsed').map(c => {
+    const b = closed.find(x => x.zoom === c.zoom && x.control === c.control);
+    const old = prior.get(c.key);
+    const lag = c.liveScopeFrames.map(s => s.pictureToScopeMs).filter(Number.isFinite);
+    const target = c.shownPicturesPerSecond == null ? null : round(Math.min(10, .8 * c.shownPicturesPerSecond));
+    return `<tr><th><a href="#${esc(c.key)}">${esc(c.zoom)} · ${esc(c.name)} · ${esc(c.scopes)}</a></th>
+      <td>${old ? fmt(old.onFrameScopesPerSecond) + ' → ' : ''}${fmt(c.onFrameScopesPerSecond)} / ${fmt(target)}</td>
+      <td>${fmt(b?.shownPicturesPerSecond)} → ${fmt(c.shownPicturesPerSecond)}</td>
+      <td>${fmt(c.liveScopeFrames[0]?.firstInputToScopeMs)}</td>
+      <td>${lag.length ? Math.max(...lag) + ' (' + lag.length + ')' : '—'}</td>
+      <td>${fmt(c.scopeSettle?.releaseToScopeMs)}</td></tr>`;
+  }).join('');
   const list = ranking(cells);
   const rankings = list.map(([kind, ms]) => `<li>${esc(kind)} <strong>${Math.round(ms).toLocaleString('en-US')} ms</strong></li>`).join('');
   const hot = [...cells].filter(c => c.worstMs != null).sort((a,b) => b.worstMs-a.worstMs).slice(0,8)
@@ -205,6 +217,11 @@ Green meets the lab's reading guide (≥20 FPS, ≤100 ms gap, or ≤350 ms sett
 <div class="scroll"><table><thead><tr><th>Control</th><th>Fit</th><th>74%</th><th>100%</th><th>124.1%</th></tr></thead><tbody>${table}</tbody></table></div>
 <h2>Histogram effect</h2><p>Collapsed → open (delta). Opening Scopes changes the available viewport. Processing edges are in the cell evidence.</p>
 <div class="scroll"><table><thead><tr><th>Control</th><th>FPS</th><th>Worst gap ms</th><th>Exact settle ms</th></tr></thead><tbody>${scopes}</tbody></table></div>
+${scopeStudy ? `<h2>Live scope timing</h2><p>Scope timing uses the first animation frame after the graph draw, not hardware scanout.
+At zoom an optimistic whole-picture scope can show a generation before the viewport does. Lag compares only matching visible picture generations.</p>
+<div class="scroll"><table><thead><tr><th>Zoom · control · scope</th><th>Scope updates/s vs target</th>
+<th>Pictures/s collapsed → open</th><th>First scope ms</th><th>Max matched lag ms (pairs)</th><th>Settled scope ms after release</th>
+</tr></thead><tbody>${scopeStudy}</tbody></table></div>` : ''}
 <h2>Where the waits landed</h2><div class="columns"><section><h3>Largest live gaps</h3><ol>${hot}</ol></section>
 <section><h3>Overlap within hitches</h3><ol>${rankings}</ol></section></div>
 <p>Overlap is not proof of causation. Queue waits may include older or cancelled work. Encode spans are CPU-side, not GPU pass timings. Uncovered time is unattributed. No extra GPU fences or readbacks were added.</p>
