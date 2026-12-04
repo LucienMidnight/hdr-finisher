@@ -13,6 +13,8 @@ that are easy to mistake for current app or release entry points.
 | [Library scroll analyser](analyze-library-scroll.py) | Manual | Summarises retained grid pictures and Windows process-memory ownership from an existing measurement folder. It does not launch the app. |
 | [Local media probe](local_media_probe.py) | Manual | Reads private HEIC, EXR and HDR samples and records import/preview behaviour, with an optional AVIF gain-map export. Keep inputs and receipts local. |
 | [Scope pipeline profiler](profile_scope_pipeline.py) | Manual | Times the backend scope phases independently on supplied inputs. It does not measure the whole app wait. |
+| [Halation field crop review](perf_prototypes/halation_field_review.py) | Research only | Offline CPU prototype for a compact whole-photo pre-negative field. From `codebase`, run `PYTHONPATH=backend .venv/bin/python -m tools.perf_prototypes.halation_field_review "/path/to/HDR Test Images"` to rebuild the local SDR/HDR review. |
+| [Halation zero-cost diagnostic](perf_prototypes/halation-zero-cost.cjs) | Research only | Removes GPU Halation and its tile reach inside a disposable saved-grade Exposure replay. Run as the driver for `tests/run-in-electron.js` under the shared GPU lock. Set `HALATION_KEEP_SPLIT=1` to keep the two-phase Film graph. Deliberately altered pixels, not a product route. |
 | [Round 4 Denoise reproduction](denoise_eval/round4/reproduce.sh) | History / manual | Rebuilds the [research study](../../docs/technical/research/denoise-v1-2026-11-16/predemosaic-round4.md) from locally retained Round 3 source and staging. Results stay in output. |
 
 ## Library JPEG investigation tools

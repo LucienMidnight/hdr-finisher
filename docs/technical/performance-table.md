@@ -1,3 +1,23 @@
+## December 4, 2026 — Halation tile-border feasibility (MacBook Neo)
+
+Steve's saved DSC05622.ARW grade, `9612b9cd`, 1408 × 794 points at 2× DPR.
+Removing GPU Halation completely was a timing diagnostic, not a candidate
+picture or a change to the editor. The 74% Exposure drag took 82.8 ms per
+picture in both stock gestures, 78.9 and 69.3 ms with normal planning and
+Halation omitted, and 79.1 and 79.6 ms with the split Film route retained.
+That last variant removed the 60 px Film reach, dropping the total
+aligned border from 72 to 12 px and scheduled work from 11.712 to 9.969 MP.
+No result met both the 15% and 30 ms thresholds. The
+[drag ledger](briefs/realtime-drag-ledger-2026-12-04.md#tile-cost-and-halation-feasibility)
+has the other zooms and failed exact tile trials.
+
+An instrumented stock picture at 74% took 79.0 ms. Timed GPU passes
+accounted for 56.6 ms, including Film Finish 25.4 ms at 4.829 MP and
+Base Grade 10.0 ms at 5.589 MP. The app's publish tail after the GPU's last
+write was 10.1 ms. Comparable examples were 64.8 ms at 100% and 44.0 ms
+GPU-complete at Fit (36.1 ms between app observer callbacks, which can
+precede completion at Fit). See the [exclusive frame budget](briefs/realtime-drag-ledger-2026-12-04.md#one-live-picture-with-gpu-and-waiting-time-on-one-clock).
+
 ## December 4, 2026 — Late Film edits with Local masks (MacBook Neo)
 
 Steve's DSC05622.ARW, 1408 × 794 points at 2× DPR, HDR with scopes

@@ -428,3 +428,218 @@ The unchanged Canon and Sony Clean Grain marked-site and grain-shape gates
 passed. The catalogue and fast suites also passed (Node 1,821 passed and
 one skip, Python 5,385 passed with 126 skips and one non-failing unexpected
 pass). See `codebase/output/film-finish-speed/` for local receipts.
+
+#### Tile cost and Halation feasibility
+
+MacBook Neo, 1408 × 794 points at 2× DPR, Steve's saved grade on
+`9612b9cd`. In the 74% Exposure timestamp replay, 24 nominal tiles already
+batch into six upstream and six Film batches. The graph schedules 11.712 MP
+for 4.811 MP of visible output. Only 0.923 MP repeats within the same phase.
+Finish writes 4.829 MP and takes 25.69 ms. That bill is mostly for visible
+pixels and will not vanish with a smaller border. See
+`codebase/output/native-tile-speed/profile-summary.jsonl`.
+
+| 74% Exposure trial, two gestures | Steady ms per picture | Decision |
+| --- | ---: | --- |
+| Stock | 83.3 / 82.8 | Reference |
+| No batching | 98.6 / 84.9 | Drop |
+| Row-first batching | 89.0 / 84.8 | Drop |
+| Bigger batches | 86.5 / 92.8 | Drop |
+| Cropped presentation copy | 86.7 / 84.3 | Drop |
+| Tight Film read rectangle | 101.2 / 84.6 | Drop |
+| Resolved Grain source view | 98.3 / 85.5 | Drop |
+| Three copy shortcuts combined | 84.3 / 83.0 | Drop |
+
+All seven settled on the requested GPU route, but none beat stock. That
+settlement does not prove byte identity. No exact tile edit was retained,
+so no new per-module exactness claim was made on the research branch.
+
+Spektrafilm and Kodak both place reflected light at negative exposure.
+Our Bloom map is already after Print and Scan and its finest level is
+512 px, too coarse for a tight edge on this photo. Do not feed it into
+Halation or make Print and Bloom control negative re-exposure. For a future
+design, share the small scene-linear prefix, not Bloom's thresholded map.
+Spektrafilm models red-dominant, progressively wider reflections in
+linear exposure before the negative density curve. The layer nearest the
+base is generally red-sensitive and the anti-halation backing or undercoat
+absorbs reflected light. Its estimated 50/65 µm first-bounce widths are
+not measurements of Kodak's current undercoat. See [Spektrafilm's model
+at `3bb2c2d`](https://github.com/andreavolpato/spektrafilm/blob/3bb2c2d2801ff68b92019cf1dbcbb133d60832bc/src/spektrafilm/model/diffusion.py#L24-L79),
+[Kodak's negative layer order](https://www.kodak.com/content/products-brochures/Film/Processing-KODAK-Motion-Picture-Films-Module-13.pdf#page=4)
+and [current 500T technical data](https://www.kodak.com/content/products-brochures/motion-picture/KODAK-VISION3-5219-7219-technical-information.pdf).
+
+To test the best case before building a new render route, a local-only
+diagnostic removed GPU Halation and all its tile reach while leaving the
+other authored modules alone. One pass let normal planning drop the split
+Film boundary. One kept the same split Film path with only Detail's 11 px
+reach (12 px after Clean Grain alignment), down from 72 px. The latter
+scheduled 9.969 MP at 74%, down from 11.712 MP. Neither diagnostic rendered
+Halation or paid for any field. The same-filter stock run is the control.
+
+| Exposure zoom | Stock ms | No Halation, regular planner ms | No Halation, split retained ms |
+| --- | ---: | ---: | ---: |
+| Fit | 48.3 / 47.8 | 49.0 / 48.5 | 36.6 / 47.6 |
+| 74% | 82.8 / 82.8 | 78.9 / 69.3 | 79.1 / 79.6 |
+| 100% | 51.5 / 50.1 | 50.0 / 49.9 | 50.0 / 50.0 |
+| 124.1% | 49.8 / 48.2 | 49.7 / 49.6 | 49.1 / 35.8 |
+
+Best 74% result was 14.4 fps, still short of 20 fps and only 13.5 ms
+faster than matched stock. No pair at any zoom cleared both the 15% and
+30 ms thresholds. A real field needs a build and lookup, so no production
+GPU/CPU route was changed. The 1024 px pre-negative field is an offline
+look prototype on `feat/halation-speed` only. It uses the old highlight
+and edge gates on a reduced frame, then reads one shared scalar field per
+pixel and applies the existing tint and film response. Compare the
+identically framed SDR and HDR bright edges at default and strong Halation
+in `codebase/output/halation-redesign/review/index.html`. The look and
+timing diagnostic are separate and do not qualify a new Preview/Export
+route. Local receipts and source review are in
+`codebase/output/halation-redesign/`.
+
+The second timing diagnostic replayed the unchanged split layout at 74%
+in 78.1 / 80.5 ms. The stock Exposure matrix, a different generated grade,
+settled exactly at all four zooms (49.9 / 129.9 / 67.9 / 49.5 ms steady,
+Fit / 74 / 100 / 124.1%). The offline map took 35–66 ms to build on the
+CPU on the reduced review photos. That is an isolated prototype cost, not
+a Grade cadence result. All eight crop pairs sampled the same field at
+tile sizes 255, 256 and 512 byte for byte at the corners and an interior
+position. Peak HDR crop readings were 799.051 nits before encoding and
+853.856 nits decoded. Neither the crop comparison nor the diagnostic
+qualifies a new Preview/Export route.
+
+#### One live picture, with GPU and waiting time on one clock
+
+Same saved grade and machine at `9612b9cd`, no render changes. Two
+instrumented passes gave Fit / 74 / 100% observer medians of
+49.6 / 84.7 / 64.1 and 49.8 / 84.3 / 67.2 ms. The normal matched
+driver gave 47.8–48.3 / 82.8 / 50.1–51.5 ms. Below are **single full-work
+steady examples** from the second capture, not medians or matched A/B
+gains. 74% uses generation 66, 100% generation 113 and Fit generation 14.
+
+The frame boundary is the later of the last GPU timestamp and the app's
+frame observer. Native zooms reached the app observer after the GPU;
+Fit did not. Fit's selected observer interval was **36.1 ms**, but its
+completed GPU pictures were **44.0 ms** apart. Fit queued work ahead and
+the app notified about this generation 19.8 ms before its final GPU pass
+ended. The App observer is a scheduled callback, not physical display
+feedback. Chromium also traced compositor presentation events, but did
+not tie them to the app's picture generations, so their times are not
+included or represented as time to the screen.
+
+**Per pass.** Each cell is attributed queue milliseconds / MP written or
+dispatched, summed over that pass's tile batches or levels. The timestamps
+overlap, so each clock slice is assigned to the covering pass that ended
+first. Zero means no separately attributable time, not no cost. The
+GPU/renderer clock offset was bounded to 0.8 ms or less using submit and
+readback times. Direct Fit uses a reduced 1.103 MP main picture.
+
+| Pass | Fit ms / MP | 74% ms / MP | 100% ms / MP |
+| --- | ---: | ---: | ---: |
+| HSL Feather seed | 0.524 / 1.409 | 0.524 / 1.409 | 0.655 / 1.409 |
+| HSL Feather horizontal | 0.197 / 1.409 | 0.262 / 1.409 | 0.197 / 1.409 |
+| HSL Feather vertical | 0.197 / 1.409 | 0.131 / 1.409 | 0.197 / 1.409 |
+| Bloom prefix grade | 1.114 / 0.700 | 0.852 / 0.700 | 1.049 / 0.700 |
+| Bloom prefix local | 0.328 / 0.700 | 0.262 / 0.700 | 0.328 / 0.700 |
+| Bloom prefix Film Finish | 3.473 / 0.700 | 2.097 / 0.700 | 2.556 / 0.700 |
+| Bloom prefix Scan | 0.524 / 0.700 | 0.524 / 0.700 | 0.393 / 0.700 |
+| Bloom prefilter | 0.131 / 0.175 | 0.066 / 0.175 | 0.066 / 0.175 |
+| Bloom pyramid horizontal | 0.000 / 0.117 | 0.000 / 0.117 | 0.131 / 0.117 |
+| Bloom pyramid down | 0.000 / 0.058 | 0.197 / 0.058 | 0.000 / 0.058 |
+| Bloom pyramid fold | 0.131 / 0.234 | 0.066 / 0.234 | 0.000 / 0.234 |
+| Clean Grain Fit apply | 0.393 / 1.113 | — | — |
+| Clean Grain cached tile mix | — | 0.524 / 5.636 | 0.590 / 3.255 |
+| Base Grade and HSL colour | 1.901 / 1.103 | 9.961 / 5.589 | 5.636 / 3.217 |
+| Texture pool | 0.066 / 0.276 | 0.393 / 1.391 | 0.524 / 0.800 |
+| Texture horizontal | 0.066 / 0.276 | 0.262 / 1.369 | 0.852 / 0.783 |
+| Texture vertical | 0.131 / 0.276 | 0.262 / 1.346 | 0.197 / 0.765 |
+| Detail log luminance | — | 0.393 / 5.405 | 0.393 / 3.078 |
+| Detail horizontal | 0.131 / 1.103 | 0.983 / 5.372 | 0.721 / 3.053 |
+| Detail vertical | 0.262 / 1.103 | 1.376 / 5.337 | 1.311 / 3.027 |
+| Detail composite | 0.328 / 1.103 | 1.638 / 5.337 | 1.180 / 3.027 |
+| Local adjustment | 0.852 / 1.103 | 2.228 / 5.337 | 1.704 / 3.027 |
+| Halation extraction | 2.032 / 1.103 | 0.852 / 0.363 | 0.918 / 0.212 |
+| Halation horizontal | 0.721 / 1.103 | 0.328 / 0.335 | 0.262 / 0.190 |
+| Halation vertical | 0.786 / 1.103 | 0.393 / 0.307 | 0.197 / 0.169 |
+| Film Finish with Grain | 8.520 / 1.103 | 25.428 / 4.829 | 15.663 / 2.647 |
+| Scan and Bloom blend | 1.638 / 1.103 | 3.867 / 4.829 | 2.753 / 2.647 |
+| Ceiling and display composite | 0.786 / 1.103 | 2.425 / 4.829 | 1.507 / 2.647 |
+| Probe markers | 0.000 / — | 0.262 / — | 0.328 / — |
+
+**Elapsed budget.** CPU rows count traced renderer task wall spans only
+where no timed GPU pass overlaps. They are not total CPU usage. The
+unassigned queue slice is the honest limit of these counters, rather
+than an estimate of pure idle or CPU time. It includes untimed copy or
+driver activity and possible bubbles. All rows below are exclusive.
+
+| Where the elapsed time went | Fit ms | 74% ms | 100% ms |
+| --- | ---: | ---: | ---: |
+| Timed GPU passes above | 25.167 | 56.556 | 40.308 |
+| Timestamped copy time outside other pass stamps | 0.328 | 1.245 | 1.376 |
+| Renderer work before first submit | 7.017 | 0.926 | 3.566 |
+| Scheduler gap before render entry | 1.689 | 0.000 | 0.000 |
+| No renderer task before first submit | 3.173 | 2.561 | 2.734 |
+| Submit call outside timed GPU | 0.065 | 0.044 | 0.047 |
+| Renderer work between GPU timestamps | 2.443 | 1.385 | 1.266 |
+| Queued but not covered by pass stamps | 4.094 | 6.135 | 4.121 |
+| GPU end to queue fence notification, not on renderer | — | 3.881 | 2.895 |
+| Renderer work after last GPU stamp | — | 2.952 | 0.631 |
+| Fence to app canvas-ready, not on renderer | — | 2.200 | 1.800 |
+| App canvas-ready to app observer, not on renderer | — | 1.113 | 6.059 |
+| **Frame total (shown rows round within 0.003 ms)** | **43.975** | **79.000** | **64.800** |
+
+At 74% there were eight submits; the calls themselves took 0.101 ms
+including time overlapping GPU work. Times relative to the previous
+picture were 3.5 ms first submit, 15.8 last submit, 68.85 GPU end,
+72.8 fence, 75.0 canvas-ready, and 79.0 app observer. The retained
+canvas copy was 8.900 MP with a 0.983 ms non-overlapping bracket.
+The 0.700 MP Bloom copy added 0.262 ms. Internal Denoise assembly/swap and
+Film writes/reads moved 5.612 / 5.612 / 5.337 / 6.100 MP. Their markers
+were largely overlapped with other GPU stamps, so their positive bracket
+readings (2.95 / 0 / 1.77 / 0.13 ms) are not additive and zero does not mean
+free. At 100%, the retained copy was 4.873 MP / 0.524 ms. Fit composites
+directly, without this canvas blit. Fencing the copy alone in the older
+copy diagnostic took about 3.6 ms above an empty fence at 74%. That's an
+isolated completion cost, not a second on-frame copy charge.
+
+**Cheapest next tests, in order.** These are estimates to validate, not
+measured savings or claims about Lightroom internals. Use the same
+full-quality recipe in Preview and Export. There is no single 30 ms lever
+in the measured list.
+
+1. **Film Finish, 25.4 ms / 4.829 MP.** The full-strength pixels already
+   cover just the visible area. Calculate stock calibration (middle-grey
+   gain and the optional print black floor) once per changed stock/print
+   recipe with the unchanged GPU math, and read the result as constants
+   rather than recomputing it for every pixel. Exposure doesn't change
+   those constants. A tiny separate job avoids the per-workgroup barrier
+   that already failed and needn't change Grain, film-density math or
+   the HDR extension. Budget **2–5 ms** at 74%, bounded by prior station
+   timings, before trying any approximate LUT.
+2. **Base Grade, 10.0 ms / 5.589 MP.** Specialize the existing full-quality
+   grade for its enabled tools and pack exposure gain, curve coefficients
+   and other invariant scalars once when controls change. Leave post-Exposure
+   HSL, signed colour and operation order alone. Budget **0.5–2 ms**,
+   since per-pixel work still runs and the driver may already hoist some
+   uniform operations. Check byte identity before comparing cadence.
+3. **Global Detail family, 5.3 ms / 5.337 MP final writes (25.557 MP over
+   all planes).** Try writing the separate log-luminance plane next to the
+   rounded base result, eliminating its 5.405 MP reread without changing
+   sharpen taps or compact Texture. Keep the exact half-float boundary.
+   Budget **0.3–1 ms**. The dedicated pass itself was only 0.393 ms.
+
+The biggest non-shader block at 74% was the **10.15 ms publish tail** after
+the final write. Time a latest-input task after the existing fence,
+independent of nonessential readouts, with at most one pending exact
+picture. It could save **2–5 ms** if actual view updates advance, none if
+only the JavaScript clock moves. Do not relax the gate or shrink the
+canvas copy again without a trace proving a critical-path win.
+
+Raw compressed Chromium traces, per-submission WebGPU rows, extent and
+copy counters, and the exclusive arithmetic are under
+`codebase/output/halation-redesign/frame-{budget,copies}*`.
+No shader, app route, copy, limiter, memory policy or tolerance changed.
+
+Verification for this research commit: Node 1,821 passed / 1 skip and
+Python 5,385 passed / 126 skips / 1 non-failing unexpected pass. The
+saved-grade and stock matrix replays passed under the shared GPU lock.
+The two joined traces peaked at 3.124 GB whole app and 1.118 GiB GPU.
