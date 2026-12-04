@@ -75,7 +75,7 @@ const matrix = ZOOMS.flatMap(zoom => [
     .map(c => ({ ...c, zoom, scopes: 'histogram' })) : [])
 ]).sort((a,b) => Number(b.id === 'clean-enable-cold') - Number(a.id === 'clean-enable-cold')).map(c => ({ ...c, key: `${c.zoom}/${c.id}/${c.scopes}` }));
 const scopeStudyMatrix = ['Fit', '74', '124.1'].flatMap(zoom =>
-  ['histogram', 'waveform'].flatMap(scopes =>
+  ['collapsed', 'histogram', 'waveform', 'vectorscope'].flatMap(scopes =>
     CONTROLS.filter(c => ['exposure', 'halation'].includes(c.id))
       .map(c => ({ ...c, zoom, scopes, key: `${zoom}/${c.id}/${scopes}` }))));
 const pass1Matrix = [
@@ -423,6 +423,7 @@ async function main() {
   assert.ok(global.HDRFinisherElectronTestHarness, 'Run through tests/run-in-electron.js');
   const { copy, photoHash } = matrixSource();
   const protocol = { recipe: RECIPE, controls: cells, ...(values.pass1 ? { detailHslLocal: false } : {}),
+    ...(values['scope-study'] ? { scopeTiming: 'Input generation, picture publication, scope bins/draw and next animation frame' } : {}),
     ...(displayTransport ? { denoise: false, displayTransport: true } : {}), tickMs: TICK_MS, ticks: TICKS, settleTimeoutMs: CELL_LIMIT,
     warmPolicy: 'One fresh source session, authored stack, exact-idle before each gesture. Restore the same values between rows, retain app caches. Cold Fit Enable is first use of Clean Grain in a fresh profile after RAW and the non-Denoise grade settle. Warm Fit Enable re-enables after an off settle without clearing caches.',
     viewport: 'Centered scroll position after every zoom/scope block', appMemoryNominalSampleMs: 500,
@@ -496,12 +497,15 @@ async function main() {
         hits: state.gpuPreview.denoiseTileCounters.hits + (state.gpuPreview.gestureCounters?.reducedHits || 0),
         resolves: state.gpuPreview.denoiseCounters.resolveCalls,
       }));
-      await page.evaluate(c => __realtimeMatrix.start(c), c);
+      await page.evaluate(c => __realtimeMatrix.start(c), { ...c, scopeStudy: Boolean(values['scope-study']) });
       if (passProbePath) await page.evaluate(() => __gpuPassProbe.start());
       let failure = null;
       try {
         await gesture(page, locator, c);
         await page.waitForFunction(() => __realtimeMatrix.done(), null, { timeout: CELL_LIMIT });
+        if (values['scope-study'] && c.scopes !== 'collapsed') {
+          await page.waitForFunction(() => __realtimeMatrix.settledScopeOnFrame(), null, { timeout: CELL_LIMIT });
+        }
       } catch (error) { failure = error.message.split('\n')[0]; }
       const raw = await page.evaluate(() => __realtimeMatrix.finish());
       if (passProbePath) {

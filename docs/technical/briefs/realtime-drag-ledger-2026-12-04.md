@@ -852,3 +852,30 @@ and ceiling checks. All 24 old/new HDR and authored-SDR Clarity fields
 were byte-identical across radius, crop and roll. No delivery or Clean
 Grain processing rule changed. The separate frozen Canon/Sony marked-site
 gate was not repeated in this follow-up.
+
+### Live Scope follow-up — proposed acceptance
+
+On the MacBook Neo at Fit, 74%, and 124.1%, replay Exposure and Halation on
+the authored DSC05622.ARW heavy stack. For each visible scope mode, aim for
+at least 10 updates/s or 80% of the shown picture rate, whichever is lower.
+Set a 150 ms maximum lag behind the picture and 300 ms from slider release
+to the matching exact settled scope. Allow at most a 10% picture-rate loss
+against the same gestures with scopes collapsed. Keep the 4.0 GB app and
+2 GiB GPU ceilings and all exact-scope assertions unchanged. These bounds
+allow a couple of missed pictures while keeping the instruments useful
+during the gesture and the final measurement reliable.
+
+The instrumented `7bac5f27` replay publishes no live Histogram at any
+zoom. Its scheduler wakes for scopes up to every 100 ms, but zoomed
+whole-picture scope work has a separate 200 ms minimum between starts.
+At Fit, reading the finished picture for Waveform takes about 5–6 ms on
+the GPU queue and 4 ms to unpack. Binning takes 30 ms and drawing another
+8–9 ms. At zoom, borrowing a resident whole-picture source and submitting
+its compact grade takes about 1–2 ms. The map callback then takes 18–34 ms,
+including time behind the next picture. Waveform bins and draw take another
+30–35 and 9–11 ms. Vectorscope bins and draw together take about 6–8 ms.
+No backend scope IPC is used by these live takes. The inexpensive first
+change is to size the live read and waveform grid for motion and remove
+the two cadence restrictions, while keeping the whole-picture source.
+Neither adding new GPU binning nor changing to viewport-only scopes would
+remove the explicit pacing or fix the measured settled peak wait.

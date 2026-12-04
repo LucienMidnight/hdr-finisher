@@ -1,3 +1,21 @@
+## December 4, 2026 — Live scope action-to-paint follow-up (MacBook Neo)
+
+MacBook Neo, 1408 × 794 points at 2× DPR, same generated heavy HDR
+DSC05622.ARW stack and trusted Exposure/Halation slider gestures. Baseline
+app `7bac5f27`; the matrix records the animation frame following the
+scope canvas draw as the first opportunity to see it. Read both gestures
+as a range, not a run-to-run confidence interval.
+
+| Zoom | Baseline scope updates/s (histogram / waveform / vectorscope) | Baseline release to settled scope, across modes |
+| --- | --- | --- |
+| Fit | 0 / 6.00–7.18 / 6.82–7.75 | 596–1,332 ms |
+| 74% | 0 / 2.83–3.05 / 2.98–3.63 | 823–2,198 ms |
+| 124.1% | 0 / 2.73–3.79 / 2.91–3.63 | 823–2,081 ms |
+
+Baseline memory peaked at 3.182 GB app and 1.093 GiB GPU allocator.
+Scope/Picture attribution and the proposed targets are in the [ledger](briefs/realtime-drag-ledger-2026-12-04.md#live-scope-follow-up--proposed-acceptance).
+Evidence: `codebase/output/scopes-live-speed/before/matrix.json`.
+
 ## December 4, 2026 — Steve-test scope and display-window follow-up (MacBook Neo)
 
 Matched waveform replays on `5f2b5c0c` and the fix branch with the same
