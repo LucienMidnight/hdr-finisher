@@ -111,28 +111,59 @@ function buildGpuScopePayload(analysis, { lane, mode, tier, generation, bins, co
   };
 }
 
+// k-th smallest of values[from, to) by three-way quickselect, in place. Equal
+// runs (clipped or black regions) collapse in one pass instead of degrading.
+function selectInPlace(values, k, from = 0, to = values.length) {
+  let low = from, high = to - 1;
+  while (low < high) {
+    const a = values[low], b = values[(low + high) >>> 1], c = values[high];
+    const pivot = a < b ? (b < c ? b : a < c ? c : a) : (a < c ? a : b < c ? c : b);
+    let lt = low, i = low, gt = high;
+    while (i <= gt) {
+      const value = values[i];
+      if (value < pivot) { values[i] = values[lt]; values[lt] = value; lt += 1; i += 1; }
+      else if (value > pivot) { values[i] = values[gt]; values[gt] = value; gt -= 1; }
+      else i += 1;
+    }
+    if (k < lt) high = lt - 1;
+    else if (k > gt) low = gt + 1;
+    else return values[k];
+  }
+  return values[k];
+}
+
 function buildScopeStats(luma, { hdr, peak, peakLabel = "Peak (preview)", referenceWhite, displayPeakNits }) {
-  // TypedArray#sort is numeric and in-place.
-  luma.sort();
-  const percentile = (amount) => luma[Math.round((luma.length - 1) * amount)] || 0;
+  // The same order statistics a full numeric sort gives (NaN last), without
+  // sorting: NaN moves to the end, then two selections and two counts.
+  let finite = luma.length;
+  for (let index = 0; index < finite; index += 1) {
+    if (Number.isNaN(luma[index])) {
+      finite -= 1;
+      luma[index] = luma[finite];
+      luma[finite] = NaN;
+      index -= 1;
+    }
+  }
+  const high = Math.round((luma.length - 1) * 0.99);
+  const middle = Math.round((luma.length - 1) * 0.5);
+  const brightest = high < finite ? selectInPlace(luma, high, 0, finite) : NaN;
+  // Selection leaves everything below index `high` no larger than it.
+  const median = middle < finite ? selectInPlace(luma, middle, 0, Math.min(finite, high + 1)) : NaN;
   const format = (value) => hdr
     ? `${value.toFixed(value >= 1000 ? 0 : value >= 99.995 ? 1 : 2)} nit`
     : value.toFixed(3);
   const stats = [
     { label: peakLabel, value: format(peak) },
-    { label: "Brightest 1%", value: format(percentile(0.99)) },
-    { label: "Median brightness", value: format(percentile(0.5)) },
+    { label: "Brightest 1%", value: format(brightest || 0) },
+    { label: "Median brightness", value: format(median || 0) },
   ];
   if (hdr) {
-    // Find the first sample strictly above each threshold in the sorted data.
+    // Samples not at or below the threshold, NaN included, as the sorted
+    // binary search counted them.
     const above = (threshold) => {
-      let low = 0, high = luma.length;
-      while (low < high) {
-        const mid = (low + high) >>> 1;
-        if (luma[mid] <= threshold) low = mid + 1;
-        else high = mid;
-      }
-      return `${((luma.length - low) / Math.max(1, luma.length) * 100).toFixed(2)}%`;
+      let count = luma.length - finite;
+      for (let index = 0; index < finite; index += 1) if (luma[index] > threshold) count += 1;
+      return `${(count / Math.max(1, luma.length) * 100).toFixed(2)}%`;
     };
     stats.push(
       { label: "Above reference white", value: above(referenceWhite) },
@@ -143,13 +174,15 @@ function buildScopeStats(luma, { hdr, peak, peakLabel = "Peak (preview)", refere
 }
 
 function robustScopePopulationPeak(counts, percentile = 0.995) {
-  const positive = [];
-  counts.forEach((channel) => channel.forEach((value) => {
-    if (value > 0) positive.push(value);
-  }));
-  if (!positive.length) return 1;
-  positive.sort((left, right) => left - right);
-  return Math.max(1, positive[Math.floor((positive.length - 1) * percentile)]);
+  let total = 0;
+  for (const channel of counts) for (let index = 0; index < channel.length; index += 1) if (channel[index] > 0) total += 1;
+  if (!total) return 1;
+  const positive = new Float64Array(total);
+  let next = 0;
+  for (const channel of counts) {
+    for (let index = 0; index < channel.length; index += 1) if (channel[index] > 0) positive[next++] = channel[index];
+  }
+  return Math.max(1, selectInPlace(positive, Math.floor((total - 1) * percentile)));
 }
 
 function scopeAnalysisBounds(analysis, region = null) {

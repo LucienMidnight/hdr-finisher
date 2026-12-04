@@ -164,3 +164,28 @@ test("display peak follows physical monitor position and falls back for a missin
   assert.equal(peak(main, telemetry.concat({ physical_bounds: main, max_luminance_nits: 650 })), 1000);
   assert.equal(peak(null), 1000);
 });
+
+test("scope statistics match a full sort, with duplicates and NaN", () => {
+  let seed = 11;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let trial = 0; trial < 60; trial++) {
+    const width = 1 + Math.floor(random() * 70), height = 1 + Math.floor(random() * 40);
+    const pixels = new Float32Array(width * height * 3).map(() => {
+      const value = random();
+      return trial % 3 === 0 ? Math.round(value * 3) : trial % 3 === 1 && value < 0.03 ? NaN : value ** 3 * 40;
+    });
+    const payload = HDRScopeAnalysis.buildGpuScopePayload({ width, height, pixels },
+      { lane: "hdr", mode: "histogram", tier: "settled", generation: 1, bins: 64, columns: 64, maxNits: 4000 });
+    // Reference: the luma each sample contributes, sorted (NaN last).
+    const luma = new Float32Array(width * height), rec = [];
+    for (let pixel = 0; pixel < luma.length; pixel++) {
+      HDRScopeAnalysis.hdrWaveformRec2020(Math.max(0, pixels[pixel * 3]), Math.max(0, pixels[pixel * 3 + 1]), Math.max(0, pixels[pixel * 3 + 2]), rec);
+      luma[pixel] = (0.2627 * rec[0] + 0.6780 * rec[1] + 0.0593 * rec[2]) / 0.18 * 203;
+    }
+    luma.sort();
+    const nit = value => `${value.toFixed(value >= 1000 ? 0 : value >= 99.995 ? 1 : 2)} nit`;
+    const at = amount => nit(luma[Math.round((luma.length - 1) * amount)] || 0);
+    const above = threshold => `${(luma.filter(value => !(value <= threshold)).length / luma.length * 100).toFixed(2)}%`;
+    assert.deepEqual(payload.stats.slice(1).map(stat => stat.value), [at(0.99), at(0.5), above(203), above(1000)]);
+  }
+});
