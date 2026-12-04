@@ -15,6 +15,11 @@ function exactScopePeakKey(lane = state.currentView) {
   ].join("|");
 }
 
+// A completed estimate for the current recipe, without starting one.
+function cachedExactScopePeak(lane = state.currentView) {
+  return exactScopePeakCache.get(exactScopePeakKey(lane)) ?? null;
+}
+
 /**
  * Estimate the finished peak from bounded source evidence and native patches.
  * A downsample alone can erase isolated speculars. Real source candidates

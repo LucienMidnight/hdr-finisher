@@ -1,3 +1,58 @@
+## December 5, 2026 — Settled scope graph before its peak estimate (MacBook Neo)
+
+MacBook Neo, 1408 × 794 points at 2× DPR, same DSC05622 heavy stack and
+Exposure/Halation gestures, `5637ca9f` → `9c25759e`, separate takes under the
+shared lock (`grade-realtime-matrix.js --scope-study`). The settled graph now
+appears as soon as its own read finishes. Its peak stays labelled
+"Peak (preview)" and the badge says Updating until the native peak estimate
+lands, then only that number changes.
+
+| Zoom | Release to settled scope, before | Release to settled graph, after | Release to peak estimate, after |
+| --- | --- | --- | --- |
+| Fit | 586–783 ms | 50–188 ms | 405–606 ms |
+| 74% | 654–1,223 ms | 154–542 ms | 494–888 ms |
+| 124.1% | 548–766 ms | 134–274 ms | 477–707 ms |
+
+17 of 18 graphs arrived within 300 ms; 74% Exposure Vectorscope took 542 ms.
+All 18 graph fingerprints matched the previous take, and the provisional and
+final graphs were identical. All 24 pictures settled exactly. Live code was
+unchanged; this take measured 11/18 cadence passes (misses 8.9–9.9/s) and
+15/18 picture-rate passes (Fit Waveform ×2 and Fit Halation Vectorscope lost
+16–23%), so read live cadence differences against the previous take as run
+variance. Peak memory 3.079 GB app, 1.090 GiB allocator. Evidence:
+`codebase/output/scopes-live-speed/graphfirst/matrix.json`.
+
+## December 4, 2026 — Live scope action-to-paint follow-up (MacBook Neo)
+
+MacBook Neo, 1408 × 794 points at 2× DPR, same generated heavy HDR
+DSC05622.ARW stack and trusted Exposure/Halation slider gestures.
+`7bac5f27` → review candidate `5637ca9f`, run separately under the shared
+lock. The matrix records the animation frame following the scope canvas
+draw as the first opportunity to see it. Read both gestures as a range,
+not a run-to-run confidence interval.
+
+| Zoom | Histogram updates/s | Waveform updates/s | Vectorscope updates/s | Release to settled scope |
+| --- | --- | --- | --- | --- |
+| Fit | 0 → 10.22–10.37 | 6.00–7.18 → 9.36–9.40 | 6.82–7.75 → 8.58–10.75 | 596–1,332 → 586–783 ms |
+| 74% | 0 → 8.51–9.55 | 2.83–3.05 → 6.99–8.12 | 2.98–3.63 → 8.36–10.11 | 823–2,198 → 654–1,223 ms |
+| 124.1% | 0 → 8.93–9.77 | 2.73–3.79 → 7.00–8.94 | 2.91–3.63 → 7.87–9.63 | 823–2,081 → 548–766 ms |
+
+Candidate first-scope feedback was 43–130 ms at Fit, 90–189 ms at 74%,
+and 85–132 ms at 124.1%. Max lag among matching picture/scope generations
+was 144, 76, and 48 ms respectively. Six of 18 scope-open cells met the
+cadence target. Seven missed the picture-rate guard. The biggest loss was
+Fit Exposure with Waveform, 21.2 pictures/s collapsed versus 11.8/s open.
+All six 74% cells stayed within the picture-rate guard on this take.
+No cell reached settled scope in 300 ms. The native peak step alone took
+390–585 ms on the candidate.
+
+All 24 pictures settled and all 18 settled scope graph fingerprints
+matched. Peak memory was 3.182 → 3.196 GB app and 1.093 → 1.090 GiB GPU
+allocator. The 4.0 GB and 2 GiB caps stayed unchanged. No whole-picture
+scope was replaced by viewport pixels. Scope/picture attribution and the
+proposed targets are in the [ledger](briefs/realtime-drag-ledger-2026-12-04.md#live-scope-follow-up--proposed-acceptance).
+Evidence: `codebase/output/scopes-live-speed/{before,after}/matrix.json`.
+
 ## December 4, 2026 — Steve-test scope and display-window follow-up (MacBook Neo)
 
 Matched waveform replays on `5f2b5c0c` and the fix branch with the same

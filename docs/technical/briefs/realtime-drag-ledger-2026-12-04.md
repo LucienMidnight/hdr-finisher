@@ -852,3 +852,76 @@ and ceiling checks. All 24 old/new HDR and authored-SDR Clarity fields
 were byte-identical across radius, crop and roll. No delivery or Clean
 Grain processing rule changed. The separate frozen Canon/Sony marked-site
 gate was not repeated in this follow-up.
+
+### Live Scope follow-up — proposed acceptance
+
+On the MacBook Neo at Fit, 74%, and 124.1%, replay Exposure and Halation on
+the authored DSC05622.ARW heavy stack. For each visible scope mode, aim for
+at least 10 updates/s or 80% of the shown picture rate, whichever is lower.
+Set a 150 ms maximum lag behind the picture and 300 ms from slider release
+to the matching exact settled scope. Allow at most a 10% picture-rate loss
+against the same gestures with scopes collapsed. Keep the 4.0 GB app and
+2 GiB GPU ceilings and all exact-scope assertions unchanged. These bounds
+allow a couple of missed pictures while keeping the instruments useful
+during the gesture and the final measurement reliable.
+
+The instrumented `7bac5f27` replay publishes no live Histogram at any
+zoom. Its scheduler wakes for scopes up to every 100 ms, but zoomed
+whole-picture scope work has a separate 200 ms minimum between starts.
+At Fit, reading the finished picture for Waveform takes about 5–6 ms on
+the GPU queue and 4 ms to unpack. Binning takes 30 ms and drawing another
+8–9 ms. At zoom, borrowing a resident whole-picture source and submitting
+its compact grade takes about 1–2 ms. The map callback then takes 18–34 ms,
+including time behind the next picture. Waveform bins and draw take another
+30–35 and 9–11 ms. Vectorscope bins and draw together take about 6–8 ms.
+No backend scope IPC is used by these live takes. The inexpensive first
+change is to size the live read and waveform grid for motion and remove
+the two cadence restrictions, while keeping the whole-picture source.
+Neither adding new GPU binning nor changing to viewport-only scopes would
+remove the explicit pacing or fix the measured settled peak wait.
+
+Review candidate `5637ca9f` uses that smaller interactive sample, enables
+Histogram, and lets the scheduler use one adaptive interval instead of
+combining the 100 and 200 ms throttles. It still submits at most one live
+scope in a gap between pictures, does not follow a zoom into viewport-only
+pixels, and leaves release work unchanged. GPU map waits on the candidate
+were still about 6 ms at Fit and 18–37 ms at zoom, with the latter including
+the next picture in the queue. Waveform binning fell to 10–13 ms and the
+draw to 4–5 ms. Moving those remaining bins to the GPU would not halve
+the whole wait. The zoomed waveform's first feedback
+moved from 185–243 ms to 90–106 ms. See the [matched comparison](../performance-table.md#december-4-2026--live-scope-action-to-paint-follow-up-macbook-neo)
+for all three zooms and modes.
+
+**Review only.** The proposed lag bound held for matching picture/scope
+generations. There were only six cadence passes out of 18 open cells, and
+some open scopes still cost more than 10% of picture rate against the
+collapsed dock, especially Fit Waveform. At 124.1% the collapsed dock itself
+ran at 9–10 pictures/s in the baseline and 16–17/s in the candidate take,
+despite skipping live scopes in both. Compare picture cost against the
+same take, and don't infer a picture speedup from the before/after rates.
+All 18 final scope graphs had the
+same fingerprints as before. Release still took 548–1,223 ms. Ranking
+native peak candidates took 15–31 ms, while ranking plus native patch work
+took 390–585 ms, including source retrieval, patch renders and the one
+final map. Keep that measurement intact for now. Further work should
+separate the repeated native patch preparation from its renders and take
+the remaining live waveform bin/paint work off the picture's main thread
+before paying for another GPU path.
+
+### Settled scope: graph before peak estimate (Dec 5, `9c25759e`)
+
+Release time was the settled graph read (about 66 ms) followed in series by
+the bounded native peak estimate: 16 ranked 128 px patches, each a
+full-stack `renderTiledTo` with halo, 390–585 ms in total. The graph does
+not depend on the peak. The settled request now presents the graph at once
+(badge Updating, peak labelled preview, no delivery evidence), then applies
+the estimate to the same bins and presents again. A cached estimate for the
+same recipe skips the provisional step. Release to graph fell from
+548–1,223 ms to 50–542 ms (17/18 ≤ 300 ms). Release to peak estimate was
+405–888 ms. All graph fingerprints matched; Exact Scope (16 patches, 109 ms on
+its pattern, 16 → 1 maps, disclosure labels) and the Peak Fit speed matrix
+(8 exposure cells, all exact) passed; Node 1824 pass/1 skip; Python 5337
+pass/126 skip. **Look change for Steve:** the peak number updates once more
+about 0.3–0.6 s after the graph. Next: batch the 16 patch preparations and
+renders into one pass to bring the estimate itself near 300 ms.
+

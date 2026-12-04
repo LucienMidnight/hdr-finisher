@@ -42,14 +42,22 @@ function liveTiledScopeSlot(renderer) {
     && !renderer.deliveryWaitingCount;
 }
 
-function recordLiveTiledScopeCost(renderer, cost, completedAt) {
+function gradeLiveScopeInterval(base) {
+  if (state.activeWorkflow !== "grade" || !liveScopeVisible()) return base;
+  // Aim for 10 visible updates/s despite frame-boundary quantization.
+  // Don't increase the shared overlay cadence while it is in use.
+  const target = state.adjustments?.shared?.overlay_mode === "off" ? 65 : base;
+  const costInterval = state.acceptedPresentation?.execution === "tiled"
+    ? liveTiledScopePacing.get(state.gpuPreview)?.interval ?? 0 : 0;
+  return Math.max(target, costInterval);
+}
+
+function recordLiveTiledScopeCost(renderer, cost) {
   const previous = liveTiledScopePacing.get(renderer);
   const recent = previous?.cost == null ? cost : previous.cost * 0.75 + cost * 0.25;
-  // Aim for up to five updates a second on the private tiled proxy. Its
-  // round trip includes readback behind normal picture work, not just GPU
-  // work spent on the scope. Still back off on a slow read or single spike.
-  const interval = Math.max(200, Math.max(recent, cost) * 4);
-  liveTiledScopePacing.set(renderer, { cost: recent, next: completedAt + Math.max(0, interval - cost) });
+  // Readback sometimes queues behind the next picture. Back off according
+  // to the measured round trip without multiplying every single queue spike.
+  liveTiledScopePacing.set(renderer, { cost: recent, interval: Math.max(recent * 2, cost) });
 }
 
 function scopeLongEdge(tier) {
@@ -82,18 +90,13 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
   // Live scopes use the optimistic edit or the presented pixels. Neither
   // waits for the save, and neither falls back to a parallel CPU grade.
   const live = tier === "interactive" && generation !== null;
-  // Keep the last histogram during a Grade drag. The existing release
-  // scheduler refreshes the exact settled scope from the current picture.
-  if (live && state.scopeMode === "histogram" && state.activeWorkflow === "grade"
-      && state.previewScheduler?.interacting) return Promise.resolve(false);
   const useGpu = gpuScopeEligible(lane, live && Boolean(state.previewScheduler?.interacting));
   if (live && (!useGpu || !liveScopeVisible())) return Promise.resolve(false);
   const liveProxy = live && state.acceptedPresentation?.execution === "tiled";
   const interactionSignal = live ? state.previewScheduler?.interactionScope?.signal : null;
   if (liveProxy && (!interactionSignal || interactionSignal.aborted
     || !state.gpuPreview.renderLiveScopeProxy || state.denoiseNoiseView
-    || !liveTiledScopeSlot(state.gpuPreview)
-    || performance.now() < (liveTiledScopePacing.get(state.gpuPreview)?.next ?? 0))) return Promise.resolve(false);
+    || !liveTiledScopeSlot(state.gpuPreview))) return Promise.resolve(false);
   if ((state.globalEditDirty || state.globalEditSyncPending) && !(tier === "interactive" && useGpu)) {
     // A deferred or rejected sync can leave edits dirty. Retrying it in a
     // resolved-Promise loop starves input and grows the heap until V8 OOMs.
@@ -113,6 +116,13 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
     ? waveformRequestResolution(tier)
     : mode === "vectorscope" ? vectorscopeRequestResolution(tier)
       : { bins: 256, columns: 256 };
+  // During a Grade drag, keep the full tonal axis but sample a smaller
+  // grid. Every live waveform column has a sample. Settled settings and
+  // user-selected scope regions are independent of the viewer zoom.
+  const compact = live && state.activeWorkflow === "grade" && state.previewScheduler?.interacting;
+  const liveSample = !compact ? null : state.scopeQuality === "performance" ? [128, 72]
+    : state.scopeQuality === "reference" ? [256, 128] : [192, 96];
+  if (liveSample && mode === "waveform") resolution.columns = Math.min(resolution.columns, liveSample[0]);
   const effectiveLongEdge = window.HDRWholeImagePreviewPipe.edgeFor("scopes",
     mode === "waveform" ? waveformScopeLongEdge(tier, longEdge) : longEdge);
   const includeLocals = !localsBypassed();
@@ -137,6 +147,7 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
     zoomMode: state.zoomMode,
     zoomPercent: state.zoomPercent,
     resolution,
+    liveSample,
     maxNits: state.scopeMaxNits,
     edit_revision: state.editRevision,
     include_locals: includeLocals,
@@ -264,13 +275,13 @@ async function runGpuScopeRequest(request) {
   const signal = request.interactionSignal
     ? AbortSignal.any([request.controller.signal, request.interactionSignal])
     : request.controller?.signal;
-  const widthLimit = tier === "interactive"
+  const widthLimit = request.liveSample?.[0] ?? (tier === "interactive"
     ? state.scopeQuality === "performance" ? 192 : state.scopeQuality === "reference" ? 384 : 320
-    : state.scopeQuality === "performance" ? 384 : state.scopeQuality === "reference" ? 768 : 640;
+    : state.scopeQuality === "performance" ? 384 : state.scopeQuality === "reference" ? 768 : 640);
   const sampleWidth = Math.max(64, Math.min(widthLimit, resolution.columns));
-  const sampleHeight = tier === "interactive"
+  const sampleHeight = request.liveSample?.[1] ?? (tier === "interactive"
     ? state.scopeQuality === "performance" ? 128 : state.scopeQuality === "reference" ? 256 : 192
-    : state.scopeQuality === "performance" ? 256 : state.scopeQuality === "reference" ? 512 : 384;
+    : state.scopeQuality === "performance" ? 256 : state.scopeQuality === "reference" ? 512 : 384);
   // The scheduler finds a gap on the GPU. A queued request may only get
   // here after another frame started, so leave that picture alone.
   if (tier === "interactive" && state.previewScheduler?.frameInFlight) {
@@ -412,11 +423,6 @@ async function runGpuScopeRequest(request) {
     if (auxiliaryGpuCancelled(error)) return reschedule();
     if (error?.status === 409) return false;
     return fallback();
-  } finally {
-    if (liveStarted !== undefined) {
-      const completedAt = performance.now();
-      recordLiveTiledScopeCost(renderer, completedAt - liveStarted, completedAt);
-    }
   }
   if (!analysis) return analysisRevision === state.editRevision ? fallback() : reschedule();
   if (analysis.sessionId !== request.sessionId
@@ -431,27 +437,9 @@ async function runGpuScopeRequest(request) {
     state.previewScheduler?.recordStaleResult();
     return false;
   }
-  // The peak is the one scope number a delivery decision is made on, so on a
-  // settled read it uses bounded peak evidence rather than just the proxy
-  // the rest of the scope is drawn from. Only settled: during a drag the
-  // proxy peak is the right trade, and it is labelled as such.
-  let exactPeak = null;
-  if (tier === "settled" && !scopeRegion) {
-    const peakRevision = state.editRevision;
-    exactPeak = await measureExactScopePeak({ lane, signal });
-    // The measurement is a render of its own and takes time. Anything that
-    // moved underneath it invalidates this payload exactly as it would have
-    // above, so the same question is asked again rather than presenting a
-    // number against a generation that is no longer on screen.
-    if (generation !== state.scopeGeneration
-      || lane !== state.currentView
-      || !isCurrent()) {
-      state.previewScheduler?.recordStaleResult();
-      return false;
-    }
-    if (peakRevision !== state.editRevision) exactPeak = null;
-  }
-  const payload = buildGpuScopePayload(analysis, {
+  const presentation = liveProxy ? request.presentation : accepted;
+  const metric = liveProxy ? { ...analysis.metric, proxyMs, applicationGeneration } : analysis.metric;
+  const build = (exactPeak) => buildGpuScopePayload(analysis, {
     lane,
     mode,
     tier,
@@ -462,14 +450,46 @@ async function runGpuScopeRequest(request) {
     scopeRegion,
     exactPeak,
   });
+  // The peak is the one scope number a delivery decision is made on, so on a
+  // settled read it uses bounded peak evidence rather than just the proxy
+  // the rest of the scope is drawn from. Only settled: during a drag the
+  // proxy peak is the right trade, and it is labelled as such.
+  let exactPeak = null;
+  let graph = null;
+  if (tier === "settled" && !scopeRegion) {
+    exactPeak = cachedExactScopePeak(lane);
+    if (!exactPeak) {
+      // The native peak patches take far longer than the settled graph.
+      // Show the finished graph now, with its peak still labelled as the
+      // preview's, and replace only that number when the estimate lands.
+      // Delivery evidence is recorded once, from the final number.
+      graph = { ...build(null), peak_pending: true };
+      presentScopePayload(graph, { generation, tier, lane, mode, source: "gpu", presentation, metric, peakPending: true });
+      const peakRevision = state.editRevision;
+      exactPeak = await measureExactScopePeak({ lane, signal });
+      // The measurement is a render of its own and takes time. Anything that
+      // moved underneath it invalidates this payload exactly as it would have
+      // above, so the same question is asked again rather than presenting a
+      // number against a generation that is no longer on screen.
+      if (generation !== state.scopeGeneration
+        || lane !== state.currentView
+        || !isCurrent()) {
+        state.previewScheduler?.recordStaleResult();
+        return false;
+      }
+      if (peakRevision !== state.editRevision) exactPeak = null;
+    }
+  }
+  // Only the peak differs between a payload built with and without the
+  // estimate once applyEditingScopePeak below has run, so reuse the bins.
+  const payload = graph ? { ...graph, peak_pending: false, stats: graph.stats?.map(stat => ({ ...stat })) } : build(exactPeak);
+  if (live && !isCurrent()) return false;
   if (liveProxy) {
     payload.live_whole_picture = true;
     payload.live_denoise_omitted = request.presentation.denoiseEnabled && !request.presentation.denoiseOriginal;
   }
   applyEditingScopePeak(payload, exactPeak, lane);
   recordDisplayedScopePeak(payload, request);
-  const presentation = liveProxy ? request.presentation : accepted;
-  const metric = liveProxy ? { ...analysis.metric, proxyMs, applicationGeneration } : analysis.metric;
   presentScopePayload(payload, { generation, tier, lane, mode, source: "gpu", presentation, metric });
   return true;
 }
@@ -523,12 +543,18 @@ function enqueueGpuScopeRequest(request) {
 async function runQueuedGpuScopeRequest(request) {
   request.controller = new AbortController();
   state.gpuScopeRequestInFlight = request;
+  const liveRenderer = request.liveProxy ? state.gpuPreview : null;
+  const started = liveRenderer ? performance.now() : 0;
   let applied = false;
   try {
     applied = await runGpuScopeRequest(request);
   } catch (error) {
     if (!request.controller.signal.aborted) console.error("GPU scope refresh failed", error);
   } finally {
+    if (liveRenderer && liveRenderer === state.gpuPreview
+      && !request.controller.signal.aborted && !request.interactionSignal?.aborted) {
+      recordLiveTiledScopeCost(liveRenderer, performance.now() - started);
+    }
     request.resolve(applied);
     if (state.gpuScopeRequestInFlight !== request) return;
     state.gpuScopeRequestInFlight = null;
@@ -573,7 +599,8 @@ function restoreScopeFreshnessIfIdle() {
     els.scopeFreshness.textContent = "Unavailable";
   } else {
     const current = !state.scopeResultPresentation || scopePresentationMatches(state.scopeResultPresentation, state.currentView);
-    els.scopeFreshness.textContent = state.lastScope && current ? scopeFreshnessLabel(state.lastScope.tier) : "Waiting";
+    els.scopeFreshness.textContent = !state.lastScope || !current ? "Waiting"
+      : state.lastScope.peak_pending ? scopeFreshnessLabel("interactive") : scopeFreshnessLabel(state.lastScope.tier);
   }
 }
 
@@ -799,12 +826,15 @@ function scopeQualityProfile() {
   return scopeUi.qualityProfile(SCOPE_QUALITY_PROFILES, state.scopeQuality, DEFAULT_SCOPE_QUALITY);
 }
 
-function presentScopePayload(payload, { generation, tier, lane, mode, source, metric = null, presentation }) {
+function presentScopePayload(payload, { generation, tier, lane, mode, source, metric = null, presentation, peakPending = false }) {
   state.scopeUnavailable = null;
   state.scopeResultPresentation = presentation ?? scopePresentationIdentity(lane);
   state.lastScope = payload;
   els.scopeFreshness.textContent = scopeFreshnessLabel(tier);
   els.scopeFreshness.classList.remove("updating");
+  // The graph is final but its peak is still being measured. "Settled"
+  // promises the delivery number too, so it waits for that.
+  if (peakPending) markScopeUpdating();
   drawHistogram(payload);
   renderDockSummary();
   if (tier !== "interactive") updateExportAvailability();
@@ -832,6 +862,7 @@ function presentScopePayload(payload, { generation, tier, lane, mode, source, me
       source,
       metric,
       peakValue: payload.peak_value,
+      peakPending,
       fingerprint: scopeFingerprint,
       presentedAt: performance.now(),
     },

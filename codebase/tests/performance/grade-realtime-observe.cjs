@@ -57,9 +57,44 @@ function installObserver() {
     generation: request.presentation?.generation
   }));
   runGpuScopeRequest = scopes.runGpuScopeRequest;
+  const schedule = state.previewScheduler.schedule;
+  state.previewScheduler.schedule = function (...args) {
+    const task = schedule.apply(this, args);
+    if (lab.row?.scopeStudy) lab.row.scopeInputs.set(task.applicationGeneration, task.inputAt);
+    return task;
+  };
+  const latestScopeStage = {};
+  for (const [name, original, install] of [
+    ['binMs', buildGpuScopePayload, fn => { buildGpuScopePayload = fn; }],
+    ['canvasMs', drawHistogram, fn => { drawHistogram = fn; }],
+  ]) install(function (...args) {
+    if (!lab.row?.scopeStudy) return original.apply(this, args);
+    const started = performance.now();
+    const result = original.apply(this, args);
+    latestScopeStage[name] = performance.now() - started;
+    return result;
+  });
+  const onScope = state.previewScheduler.callbacks.onScope;
+  state.previewScheduler.callbacks.onScope = task => {
+    const row = lab.row;
+    if (row?.scopeStudy) row.scopeAttempts[task.tier] = (row.scopeAttempts[task.tier] || 0) + 1;
+    return onScope(task);
+  };
   window.addEventListener('hdrfinisher:scope-presented', ({ detail }) => {
     const row = lab.row;
-    if (row && detail.tier === 'interactive') row.liveScopeTimes.push(detail.presentedAt);
+    if (!row) return;
+    if (detail.tier === 'interactive') row.liveScopeTimes.push(detail.presentedAt);
+    if (!row.scopeStudy) return;
+    const generation = state.scopeResultPresentation?.generation;
+    const scope = { ...detail, generation, inputAt: row.scopeInputs.get(generation),
+      currentPictureGeneration: state.acceptedPresentation?.generation,
+      ...latestScopeStage };
+    for (const key of Object.keys(latestScopeStage)) delete latestScopeStage[key];
+    row.scopePublishes.push(scope);
+    requestAnimationFrame(() => {
+      // First compositor opportunity after issuing the 2D canvas commands.
+      scope.onFrameAt = performance.now();
+    });
   });
   const refuseRender = renderer.refuseRender;
   renderer.refuseRender = function (reason, quiet) {
@@ -69,6 +104,10 @@ function installObserver() {
   };
   wrap(renderer, 'renderScopeProxy', 'separate whole-picture scope render');
   wrap(renderer, 'analyzeScope', 'scope sample/readback');
+  if (window.__matrixOpenMemory) {
+    wrap(renderer, 'measureEditingPeak', 'settled peak (rank and native patches)');
+    wrap(renderer, 'rankEditingPeakCandidates', 'peak candidates (transport and rank)');
+  }
   wrap(renderer, 'prepareHslFrameMap', 'whole-picture HSL Feather preparation');
   wrap(renderer, 'encodeCompactHslMap', 'HSL Feather map encode/submit');
   lab.profile = Boolean(window.__gpuPassProbe);
@@ -219,7 +258,8 @@ function installObserver() {
     const a = state.acceptedPresentation;
     const row = lab.row = { ...descriptor, start: performance.now(), first: null, release: null, inputs: 0,
       allocatorBytes: allocator.usedBytes(), before: a, beforeKey: currentWholeFrameKey(lane), draws: [],
-      memory: [], spans: [], liveScopeTimes: [], liveScopeRefusals: {}, droppedSpans: 0, refusalsBefore: { ...state.gpuDraftRefusals } };
+      memory: [], spans: [], liveScopeTimes: [], liveScopeRefusals: {}, droppedSpans: 0, refusalsBefore: { ...state.gpuDraftRefusals },
+      scopeInputs: new Map(), scopeAttempts: {}, scopePublishes: [] };
     return row.start;
   };
   const pending = (background) => {
@@ -268,6 +308,8 @@ function installObserver() {
     r.settled ??= e;
     return true;
   };
+  lab.settledScopeOnFrame = () => lab.row.scopePublishes.some(scope =>
+    scope.tier === 'settled' && scope.generation === lab.row.settled?.generation && scope.onFrameAt != null);
   lab.finish = () => {
     const row = lab.row;
     const { at: end, ...last } = evidence();
@@ -278,7 +320,8 @@ function installObserver() {
     const refusals = Object.fromEntries(Object.entries(state.gpuDraftRefusals || {})
       .map(([k, v]) => [k, v - (row.refusalsBefore[k] || 0)]).filter(([, v]) => v > 0));
     lab.row = null;
-    return { ...row, before: undefined, refusalsBefore: undefined, end, last, refusals, latestMemory: lab.latestMemory };
+    return { ...row, before: undefined, refusalsBefore: undefined, scopeInputs: undefined,
+      end, last, refusals, latestMemory: lab.latestMemory };
   };
 }
 

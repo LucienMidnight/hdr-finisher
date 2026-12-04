@@ -112,6 +112,24 @@ test("interactive scopes run at most every 100 ms", () => {
   assert.ok(scheduler.timings.interactiveScopeMs >= 100);
 });
 
+test("the due check uses Grade's live cadence without starting extra scope work", () => {
+  const task = {};
+  let calls = 0;
+  let interval = 140;
+  const scheduler = new global.HDRPreviewScheduler({
+    interactiveScopeInterval: () => interval,
+    onScope: () => { calls++; },
+  });
+  scheduler.current = task;
+  scheduler.lastScopeStartedAt = performance.now() - 105;
+  scheduler.startInteractiveScope(task);
+  assert.equal(calls, 0);
+  interval = 65;
+  scheduler.startInteractiveScope(task);
+  scheduler.startInteractiveScope(task);
+  assert.equal(calls, 1);
+});
+
 test("release and cancel each abort the current gesture's live scope", () => {
   const scheduler = new global.HDRPreviewScheduler({});
   scheduler.beginInteraction();

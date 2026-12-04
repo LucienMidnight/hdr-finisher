@@ -15665,7 +15665,7 @@
           "{output}/grade-realtime-matrix"
         ]
       },
-      "brief": "MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, or --evenness-study for Clean Grain and Film Grain Amount and Size together. A finished collection is eligible to write a baseline only when every cell reaches an observed exact picture and memory checks pass. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.",
+      "brief": "MacBook Neo baseline on the curated 42 MP Sony RAW with authored Clean Grain, HSL, Detail, Local and Portra Film. Measures visible changes, exact settle, viewport coverage and hitch spans. Use --pass1 for Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed, --pass2 for the cold Clean Grain wheel-to-Fit handoff, --evenness-study for Clean Grain and Film Grain controls, or --scope-study for matched scope and picture timing at Fit, 74%, and 124.1%. A finished collection is eligible to write a baseline only when every cell reaches an observed exact picture and memory checks pass. The Mac timings in the performance table for those subsets do not estimate the full matrix. This is diagnostic, not a release gate.",
       "expectedMinutes": {
         "win": null,
         "mac": null
