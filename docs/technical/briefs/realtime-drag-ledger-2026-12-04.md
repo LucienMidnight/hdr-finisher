@@ -879,3 +879,27 @@ change is to size the live read and waveform grid for motion and remove
 the two cadence restrictions, while keeping the whole-picture source.
 Neither adding new GPU binning nor changing to viewport-only scopes would
 remove the explicit pacing or fix the measured settled peak wait.
+
+Review candidate `5637ca9f` uses that smaller interactive sample, enables
+Histogram, and lets the scheduler use one adaptive interval instead of
+combining the 100 and 200 ms throttles. It still submits at most one live
+scope in a gap between pictures, does not follow a zoom into viewport-only
+pixels, and leaves release work unchanged. GPU map waits on the candidate
+were still about 6 ms at Fit and 18–37 ms at zoom, with the latter including
+the next picture in the queue. Waveform binning fell to 10–13 ms and the
+draw to 4–5 ms. Moving those remaining bins to the GPU would not halve
+the whole wait. The zoomed waveform's first feedback
+moved from 185–243 ms to 90–106 ms. See the [matched comparison](../performance-table.md#december-4-2026--live-scope-action-to-paint-follow-up-macbook-neo)
+for all three zooms and modes.
+
+**Review only.** The proposed lag bound held for matching picture/scope
+generations. There were only six cadence passes out of 18 open cells, and
+some open scopes still cost more than 10% of picture rate against the
+collapsed dock, especially Fit Waveform. All 18 final scope graphs had the
+same fingerprints as before. Release still took 548–1,223 ms. Ranking
+native peak candidates took 15–31 ms, while ranking plus native patch work
+took 390–585 ms, including source retrieval, patch renders and the one
+final map. Keep that measurement intact for now. Further work should
+separate the repeated native patch preparation from its renders and take
+the remaining live waveform bin/paint work off the picture's main thread
+before paying for another GPU path.
