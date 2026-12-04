@@ -14,6 +14,8 @@ from .library_grades import grade_key
 from .library_documents import atomic_json
 from .raw_import import RAW_EXTENSIONS
 
+GRAIN_PATTERN = 'global_adjustments.shared.film_grain_seed'
+
 
 def value(document, path):
     for part in path.split('.'):
@@ -252,7 +254,8 @@ class LibraryPaste:
         groups={}
         def add(group,label,section,lane,paths):
             rows=[{'id':p,'label':setting_label(p),
-                   'modified':value(grade,p)!=value(start,p)} for p in paths]
+                   'modified':value(grade,p)!=value(start,p),
+                   **({'explicit_only':True} if p == GRAIN_PATTERN else {})} for p in paths]
             groups[group]={'id':group,'label':label,'section':section,'lane':lane,'settings':rows,'modified':any(r['modified'] for r in rows)}
         for lane in ('hdr','sdr'):
             fields={}
@@ -262,7 +265,7 @@ class LibraryPaste:
                 group=setting_group(field)
                 fields.setdefault(group,[]).extend(leaves(data,'global_adjustments.'+lane+'.'+field))
             for group,paths in fields.items():
-                if group=='film-look': paths=paths+['global_adjustments.shared.film_grain_seed']
+                if group=='film-look': paths=paths+[GRAIN_PATTERN]
                 add(lane+'-'+group,LABELS[group],'Rendition settings',lane,paths)
             add(lane+'-denoise','Denoise','Rendition settings',lane,['denoise.'+lane+'.enabled']+leaves(grade['denoise'][lane]['controls'],'denoise.'+lane+'.controls'))
         raw=grade['source']['raw_import_settings']
@@ -282,7 +285,8 @@ class LibraryPaste:
     def selection(self, groups, selection=None):
         allowed={r['id'] for g in groups for r in g['settings']}
         if selection is None:
-            default={'lanes':['hdr','sdr'],'settings':[r['id'] for g in groups if g['id'] not in SAFE_EXCLUSIONS for r in g['settings']]}
+            default={'lanes':['hdr','sdr'],'settings':[r['id'] for g in groups if g['id'] not in SAFE_EXCLUSIONS
+                                                       for r in g['settings'] if not r.get('explicit_only')]}
             try: saved=json.loads(self.preferences.read_text(encoding='utf-8'))
             except (OSError,ValueError): return default
             # Preferences are optional; only explicit requests require strict IDs.
@@ -291,7 +295,8 @@ class LibraryPaste:
                                for key in ('lanes','settings'))):
                 return default
             selection={'lanes':[lane for lane in saved['lanes'] if lane in ('hdr','sdr')],
-                       'settings':[setting for setting in saved['settings'] if setting in allowed]}
+                       'settings':[setting for setting in saved['settings']
+                                   if setting in allowed and setting != GRAIN_PATTERN]}
         if not isinstance(selection,dict) or set(selection)-{'lanes','settings'}: raise ValueError('Choose the settings to paste.')
         lanes=selection.get('lanes',[]); settings=selection.get('settings',[])
         if not isinstance(lanes,list) or not isinstance(settings,list) or not all(isinstance(item,str) for item in lanes+settings) or set(lanes)-{'hdr','sdr'} or set(settings)-allowed:
@@ -369,7 +374,8 @@ class LibraryPaste:
                 if grade_key(current)!=grade_key(target): targets[path]=target
             if preview: return {'count':len(targets),'unchecked':unchecked,'warnings':warnings}
             result=self.grades.history.rewrite(list(targets),targets=targets,save_open=True)
-            atomic_json(self.preferences,selection)
+            # A pattern paste is a one-time choice, not a new Quick Paste default.
+            atomic_json(self.preferences,{**selection, 'settings':[key for key in selection['settings'] if key != GRAIN_PATTERN]})
             result['warnings']=warnings
             return result
 

@@ -11,8 +11,11 @@
 // pixel) and grain several pixels across.
 //
 //   node tests/run-in-electron.js tests/grain-parity.js
+//   node tests/run-in-electron.js tests/grain-parity.js --seed
 //   HDR_FINISHER_URL=http://127.0.0.1:8000 node tests/grain-parity.js
 
+const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
 const { chromium } = require("playwright");
 const fs = require("fs");
 const os = require("os");
@@ -20,7 +23,8 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 
 const baseUrl = process.env.HDR_FINISHER_URL || "http://127.0.0.1:8765";
-const LONG_EDGE = 1200;
+const seedCheck = process.argv.includes("--seed");
+const LONG_EDGE = seedCheck ? 384 : 1200;
 // In 0..1 of an 8-bit channel. Grain at Amount 100 moves pixels by tens of
 // levels. Measured 2026-09-26: 0.02-0.07 levels mean and at most 1 level
 // anywhere, across both film types and lanes.
@@ -49,7 +53,8 @@ function writeFixture() {
   // so each dye layer develops differently.
   const script = `
 import numpy as np, tifffile, sys
-h, w = 800, 1200
+w = ${LONG_EDGE}
+h = w * 2 // 3
 y, x = np.mgrid[:h, :w].astype(np.float32)
 luma = 0.002 * np.power(1500.0, x / w)
 rgb = np.stack([luma, luma, luma], axis=-1)
@@ -59,6 +64,58 @@ tifffile.imwrite(sys.argv[1], rgb.astype(np.float32), photometric="rgb")
 `;
   execFileSync(python, ["-c", script, target]);
   return target;
+}
+
+async function checkPatternControl(page, session) {
+  const initial = parseInt(session.edit_document.source.fingerprint_sha256.slice(0, 8), 16) & 0x7fffffff;
+  const group = page.locator('[data-group="film-look"]');
+  const header = group.locator(':scope > .control-group-header .group-toggle');
+  if (await header.getAttribute("aria-expanded") !== "true") await header.click();
+  const field = group.getByRole("textbox", { name: "Grain pattern" });
+  assert.equal(await field.inputValue(), String(initial));
+  await field.fill("a12");
+  assert.equal(await field.inputValue(), "12");
+  await field.press("Escape");
+  assert.equal(await field.inputValue(), String(initial));
+  assert.equal(await page.evaluate(() => state.editRevision), session.edit_revision);
+
+  // Commit one edit, then one undo must return all the way to the starting pattern.
+  await field.fill("99999999999999");
+  await field.press("Enter");
+  await page.waitForFunction(() => state.editDocument.global_adjustments.shared.film_grain_seed === 0x7fffffff);
+  assert.equal(await field.inputValue(), "2147483647");
+  assert.equal(await page.evaluate(() => queueEditCommand("undo")), true);
+  assert.equal(await field.inputValue(), String(initial));
+
+  await group.getByRole("button", { name: "New pattern" }).click();
+  await page.waitForFunction(seed => state.editDocument.global_adjustments.shared.film_grain_seed !== seed, initial);
+  assert.equal(await page.evaluate(() => queueEditCommand("undo")), true);
+  assert.equal(await field.inputValue(), String(initial));
+  const output = path.resolve(__dirname, "../output/review/grain-pattern");
+  await field.locator("xpath=../..").screenshot({ path: path.join(output, "grain-pattern.png") });
+  return { initial, field };
+}
+
+async function cpuDelivery(page, session, folder, label) {
+  const prefs = await page.request.post(`${baseUrl}/api/delivery/preferences`, { data: { force_cpu: true } });
+  assert.ok(prefs.ok(), await prefs.text());
+  const harness = global.HDRFinisherElectronTestHarness;
+  assert.ok(harness, "--seed requires the Electron test runner");
+  const file = path.join(folder, `${label}.jpg`);
+  await harness.selectExportPath(file);
+  const grant = await page.evaluate(() => window.hdrFinisherDesktop.chooseExportPath({ extension: "jpg", suggestedName: "grain.jpg" }));
+  const settings = { format: "jpeg_ultrahdr", quality: 95, dithering: "off" };
+  const endpoint = `${baseUrl}/api/session/${session.session_id}`;
+  const exported = await page.request.post(endpoint + "/export", { data: { ...settings, output_path: file, path_grant: grant.grant } });
+  assert.ok(exported.ok(), await exported.text());
+  assert.equal((await exported.json()).renderer, "cpu");
+  const sha = createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  const proof = await page.request.post(endpoint + "/proof/artifact", { data: { ...settings, full_size: true } });
+  assert.ok(proof.ok(), await proof.text());
+  const artifact = await proof.json();
+  assert.equal(artifact.renderer, "cpu");
+  assert.equal(artifact.sha256, sha, "CPU Proof must preserve the same pattern as Export");
+  return sha;
 }
 
 (async () => {
@@ -94,13 +151,15 @@ tifffile.imwrite(sys.argv[1], rgb.astype(np.float32), photometric="rgb")
     if (!sessionResponse.ok()) throw new Error(`Fixture session failed with HTTP ${sessionResponse.status()}.`);
     const { session } = await sessionResponse.json();
     await page.evaluate((loadedSession) => activateDesktopSession(loadedSession, ""), session);
+    const pattern = seedCheck ? await checkPatternControl(page, session) : null;
+    const cases = seedCheck ? [{ lane: "sdr", film_type: "color_negative", format: "super8", size: 60, chroma: 40 }] : CASES;
 
     // The app's own startup and settle passes can repaint the canvas at its
     // own preview size between this render and the capture; they are stood
     // down first, and a size mismatch is taken again rather than failed.
     await page.evaluate(async (ids) => {
       await Promise.all(ids.map(id => window.HDRFilmStocks.request(id)));
-    }, [...new Set(CASES.map(item => item.stock).filter(Boolean))]);
+    }, [...new Set(cases.map(item => item.stock).filter(Boolean))]);
     const compare = async (...args) => {
       for (let attempt = 0; attempt < 3; attempt += 1) {
         const result = await compareOnce(...args);
@@ -108,7 +167,7 @@ tifffile.imwrite(sys.argv[1], rgb.astype(np.float32), photometric="rgb")
       }
       return compareOnce(...args);
     };
-    const compareOnce = async (testCase, amount) => page.evaluate(async ({ testCase, amount, longEdge }) => {
+    const compareOnce = async (testCase, amount) => page.evaluate(async ({ testCase, amount, longEdge, checkSeed }) => {
       state.previewScheduler?.cancel();
       while (state.gpuDraftInFlight) await state.gpuDraftInFlight.catch(() => null);
       const lane = testCase.lane;
@@ -125,7 +184,7 @@ tifffile.imwrite(sys.argv[1], rgb.astype(np.float32), photometric="rgb")
         grain_film_type: testCase.film_type,
         grain_view_map: testCase.map && amount > 0,
       });
-      if (!await renderGpuDraft(lane, { longEdge })) return { error: "GPU render failed" };
+      if (!await renderGpuDraft(lane, { longEdge })) return { error: `GPU render failed: ${JSON.stringify(state.lastGpuDraftRefusal)}` };
       await state.gpuPreview.device.queue.onSubmittedWorkDone();
       const image = await new Promise((resolve, reject) => {
         const element = new Image();
@@ -151,15 +210,13 @@ tifffile.imwrite(sys.argv[1], rgb.astype(np.float32), photometric="rgb")
       for (let index = 0; index < cpu.length; index += 4) {
         for (let channel = 0; channel < 3; channel += 1) differences.push(Math.abs(gpu[index + channel] - cpu[index + channel]));
       }
-      return { size, differences };
-    }, { testCase, amount, longEdge: LONG_EDGE });
+      const digest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))).join(",");
+      const patterns = checkSeed ? { gpu: await digest(gpu), cpu: await digest(cpu) } : undefined;
+      return { size, differences, patterns };
+    }, { testCase, amount, longEdge: LONG_EDGE, checkSeed: seedCheck });
 
     const failures = [];
-    for (const testCase of CASES) {
-      await page.evaluate((lane) => switchLane(lane), testCase.lane);
-      const neutral = await compare(testCase, 0);
-      if (neutral.error) throw new Error(neutral.error);
-      const grained = await compare(testCase, 100);
+    function checkDifference(testCase, neutral, grained, seedLabel = "") {
       if (grained.error) throw new Error(`${JSON.stringify(testCase)}: ${grained.error}`);
       // A map replaces the picture, so the neutral picture is no baseline for it.
       const added = grained.differences.map((value, index) => (
@@ -173,13 +230,36 @@ tifffile.imwrite(sys.argv[1], rgb.astype(np.float32), photometric="rgb")
       if (!passed) failures.push({ ...testCase, mean, p999 });
       const label = `${testCase.lane} ${testCase.film_type} ${testCase.format} size ${testCase.size}${testCase.stock ? ` ${testCase.stock}` : ""}${testCase.strength ? ` mix ${testCase.strength}` : ""}${testCase.map ? " map" : ""}`;
       console.log(
-        `${label.padEnd(48)} ${grained.size[0]}x${grained.size[1]}  `
+        `${label.padEnd(48)}${seedLabel} ${grained.size[0]}x${grained.size[1]}  `
         + `added GPU/CPU difference: mean ${(mean * 255).toFixed(3)} levels, p99.9 ${(p999 * 255).toFixed(1)}, max ${(max * 255).toFixed(0)}  `
         + `${passed ? "PASS" : "FAIL"}`,
       );
     }
-    if (failures.length) throw new Error(`Grain preview and export disagree: ${JSON.stringify(failures)}`);
-    console.log("Film grain matches between the WebGPU preview and the CPU export.");
+    for (const testCase of cases) {
+      await page.evaluate((lane) => switchLane(lane), testCase.lane);
+      const neutral = await compare(testCase, 0);
+      if (neutral.error) throw new Error(neutral.error);
+      const grained = await compare(testCase, 100);
+      checkDifference(testCase, neutral, grained, pattern ? " source seed" : "");
+      if (pattern) {
+        const folder = path.dirname(fixturePath);
+        const initialExport = await cpuDelivery(page, session, folder, "source-pattern");
+        // Same lower 16 bits. Dropping the upper bits would give identical tiles.
+        const edited = pattern.initial ^ (1 << 20);
+        await pattern.field.fill(String(edited));
+        await pattern.field.press("Tab");
+        await page.waitForFunction(seed => state.editDocument.global_adjustments.shared.film_grain_seed === seed
+          && !state.globalEditDirty && !state.globalEditSyncPending && previewIdleNow(), edited);
+        const changed = await compare(testCase, 100);
+        checkDifference(testCase, neutral, changed, " edited seed");
+        for (const renderer of ["gpu", "cpu"]) assert.notEqual(changed.patterns[renderer], grained.patterns[renderer]);
+        assert.notEqual(await cpuDelivery(page, session, folder, "edited-pattern"), initialExport,
+          "CPU export ignored the edited pattern");
+        console.log("Pattern edit changes the GPU photo and the CPU export. CPU Proof and Export agree byte for byte.");
+      }
+    }
+    if (failures.length) throw new Error(`Grain GPU and CPU preview disagree: ${JSON.stringify(failures)}`);
+    console.log("Film grain matches between the WebGPU and CPU previews.");
   } finally {
     await browser.close();
     fs.rmSync(path.dirname(fixturePath), { recursive: true, force: true });

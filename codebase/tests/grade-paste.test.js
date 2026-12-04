@@ -21,6 +21,28 @@ test('quick paste choices select results from per-setting modifications', () => 
   model.choose('all'); assert.equal(model.value().settings.length,4);
 });
 
+test('only the Grain pattern checkbox opts into a pattern paste', () => {
+  const seed = {id:'global_adjustments.shared.film_grain_seed', label:'Grain pattern', modified:true, explicit_only:true};
+  const film = ['hdr', 'sdr'].map(lane => ({id:lane+'-film-look', lane, settings:[
+    {id:`global_adjustments.${lane}.film_look.grain_amount`, modified:true}, seed,
+  ]}));
+  for (const saved of [null, {lanes:['hdr','sdr'], settings:[seed.id]}]) {
+    const model = selectionModel(film, saved);
+    assert.equal(model.has(seed.id), false);
+    for (const choice of ['all', 'modified']) {
+      model.choose(choice);
+      assert.equal(model.has(seed.id), false);
+      assert.equal(model.value().settings.length, 2);
+    }
+    model.toggleGroup(film[0].settings, true);
+    assert.equal(model.has(seed.id), false);
+    model.toggle(seed.id, true);
+    assert.equal(model.value().settings.filter(key => key === seed.id).length, 1);
+    model.toggleGroup(film[0].settings, false);
+    assert.equal(model.has(seed.id), false);
+  }
+});
+
 test('copy failure is reported through the Library status message', async () => {
   const {create} = require('../frontend/grade-paste.js');
   const messages = [];

@@ -85,3 +85,20 @@ test('packed Color matrix stays exact across unrelated edits and follows changed
  branch.tint_hue=45;
  assert.deepEqual(pack(),initial);
 });
+
+test('both preview lanes pack the exact shared grain seed, including upper bits', () => {
+ const vm = require('node:vm');
+ const {HDRGpuPassLayouts} = require('../frontend/gpu-param-layout.js');
+ const context = vm.createContext({HDRGpuParamLayout:layout,HDRGpuPassLayouts,HDRWebGPUShaders:shaders,
+  HDRHSL:require('../frontend/hsl-engine.js'),HDRTone:require('../frontend/tone-engine.js')});
+ context.window = context;
+ for (const name of ['gpu-render-plan.js','gpu-params.js']) vm.runInContext(read(name),context);
+ const {GRAIN_SEED_LOW:lo,GRAIN_SEED_HIGH:hi} = layout.indices;
+ for (const seed of [undefined, 0, 0x12345678, 0x72345678, 0x7fffffff]) {
+  const adjustments = {hdr:{},sdr:{linked_to_hdr:true},shared:{film_grain_seed:seed}};
+  for (const lane of ['hdr','sdr']) {
+   const params = context.buildParams(lane,adjustments,'acescg',false);
+   assert.equal(params[hi]*65536 + params[lo], seed ?? 0);
+  }
+ }
+});

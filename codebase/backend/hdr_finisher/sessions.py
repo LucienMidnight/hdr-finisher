@@ -165,6 +165,7 @@ class LoadedSession:
             )
         self.source_fingerprint_sha256 = prepared_fingerprint if prepared_fingerprint is not None else _sha256_file(self.source_path)
         self.source_byte_size = self.source_path.stat().st_size
+        self.adjustments = self.adjustments.with_source_grain(self.source_fingerprint_sha256)
         # Resolve once at open/relink, not on every edit or preview snapshot.
         if self.durable_source_path is not None or not self.owns_source_path:
             self.durable_source_path = (self.durable_source_path or self.source_path).resolve()
@@ -197,7 +198,9 @@ class LoadedSession:
 
     def starting_adjustments(self) -> AdjustmentState:
         """The neutral grade before any edit, shared with Library pictures."""
-        return starting_adjustments(self.analysis, self.sdr_reference_image, self.hdr_reference_white_nits)
+        return starting_adjustments(
+            self.analysis, self.sdr_reference_image, self.hdr_reference_white_nits
+        ).with_source_grain(self.source_fingerprint_sha256)
 
     def _sync_highlight_source_peaks(self, adjustments: AdjustmentState | None = None) -> None:
         sync_highlight_source_peaks(
@@ -1121,7 +1124,7 @@ class SessionStore:
         if command_type == "set_global_adjustments":
             previous = session.adjustments
             updated = AdjustmentState.model_validate(payload.get("adjustments"))
-            session.adjustments = updated
+            session.adjustments = updated.with_source_grain(session.source_fingerprint_sha256)
             session.render_cache.clear_adjusted()
             return EditCommand(
                 expected_revision=current_revision,

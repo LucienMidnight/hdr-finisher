@@ -395,7 +395,7 @@
     params[GPU_PARAMS.FILM_RESOLUTION] = (film.film_resolution ?? 100) / 100;
     // f32 holds integers exactly only to 2^24, so the seed travels in two
     // 16-bit halves (109 low, 176 high) and the shader reassembles it.
-    const grainSeed = (adjustments.shared?.film_grain_seed ?? 271828) >>> 0;
+    const grainSeed = (adjustments.shared?.film_grain_seed ?? 0) >>> 0;
     params[GPU_PARAMS.GRAIN_SEED_LOW] = grainSeed & 0xffff;
     params[GRAIN_SEED_HIGH_INDEX] = grainSeed >>> 16;
     params[GRAIN_FILM_TYPE_INDEX] = film.grain_film_type === "black_and_white" ? 1 : 0;

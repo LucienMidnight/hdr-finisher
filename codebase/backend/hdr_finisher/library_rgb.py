@@ -381,7 +381,7 @@ def developed(cache, path, header, payload):
     if _identity(path) != header["identity"]:
         raise ValueError("Photo changed during RGB preparation.")
     metadata = {"route": "library-live", "renderer": "gpu", "rgb_adapter": VERSION,
-        "starting_look": look.model_dump(mode="json"), "default_document": document.model_dump(mode="json"),
+        "starting_look": document.global_adjustments.model_dump(mode="json"), "default_document": document.model_dump(mode="json"),
         "source_width": source.width, "source_height": source.height,
         "source_fingerprint_sha256": fingerprint, "gpu_memory_peak_bytes": header["memory_peak_bytes"],
         "source_analysis": analysis.model_dump(mode="json"), "rgb_contract": {"colour": header["colour"], "layout": header.get("layout"), "orientation": header.get("orientation")},

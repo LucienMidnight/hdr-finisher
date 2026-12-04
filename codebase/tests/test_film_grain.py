@@ -18,6 +18,9 @@ def _grain_log(level: float, film_type: str = "color_negative", *, chroma: float
     look.grain_amount = 60.0
     look.grain_chroma = chroma
     look.grain_film_type = film_type
+    # Texture statistics are measured on the long-standing fixture pattern;
+    # unsaved grades now default to seed 0, a slightly less skewed draw.
+    state.shared.film_grain_seed = 271828
     card = np.full((size, size, 3), level, dtype=np.float32)
     grained = _apply_film_look(card, state, PreviewKind.SDR, frame_window=FrameWindow(1500, 2500, *FRAME))
     return np.log2(grained / np.float32(level))

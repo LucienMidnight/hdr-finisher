@@ -189,7 +189,8 @@ def _open_document(store, document, source_path, reuse_session_id, prepared_sess
     session.grade_notice = getattr(document, "_saved_grade_notice", None)
     session.grade_original = getattr(document, "_saved_grade_original", None)
     from .saved_grades import whole_grade_fallback
-    session.adjustments = session.starting_adjustments() if whole_grade_fallback(session.grade_notice) else document.global_adjustments
+    session.adjustments = (session.starting_adjustments() if whole_grade_fallback(session.grade_notice)
+                           else document.global_adjustments.with_source_grain(fingerprint))
     session.local_adjustments = document.local_adjustments
     session.repairs = document.repairs
     session._repair_routes = candidate_session._repair_routes

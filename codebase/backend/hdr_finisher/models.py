@@ -618,6 +618,9 @@ class SDRAdjustments(_BranchAdjustments):
     highlight_compression_manual_peak_percent: float = Field(default=100.0, ge=1.0, le=1_000_000.0)
 
 
+MAX_FILM_GRAIN_SEED = 2_147_483_647
+
+
 class SharedAdjustments(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -626,7 +629,7 @@ class SharedAdjustments(BaseModel):
     false_color_ceiling_nits: Literal[100, 1000, 4000] = 1000
     overlay_opacity: float = 0.5
     overlay_threshold: float = Field(default=100.0, ge=1.0, le=10000.0)
-    film_grain_seed: int = Field(default=271828, ge=0, le=2_147_483_647)
+    film_grain_seed: int = Field(default=0, ge=0, le=MAX_FILM_GRAIN_SEED, strict=True)
     # The Local Adjustments module's on/off. Off skips every local adjustment
     # in preview, Proof and export, like the other modules' section switches.
     local_adjustments_enabled: bool = True
@@ -637,6 +640,13 @@ class AdjustmentState(BaseModel):
     hdr: HDRAdjustments = Field(default_factory=HDRAdjustments)
     sdr: SDRAdjustments = Field(default_factory=SDRAdjustments)
     shared: SharedAdjustments = Field(default_factory=SharedAdjustments)
+
+    def with_source_grain(self, fingerprint_sha256: str | None) -> AdjustmentState:
+        """Bind an unspecified pattern to the photo, without replacing an authored seed."""
+        if not fingerprint_sha256 or "film_grain_seed" in self.shared.model_fields_set:
+            return self
+        seed = int(fingerprint_sha256[:8], 16) & MAX_FILM_GRAIN_SEED
+        return self.model_copy(update={"shared": self.shared.model_copy(update={"film_grain_seed": seed})})
 
     def enabled_locals(self, local_adjustments):
         """The local adjustments a render should apply: none when the module is off."""
@@ -1159,6 +1169,13 @@ class EditDocument(BaseModel):
                 "Unsupported project schema v1/v2/v3. HDR Finisher v4 projects must be created again; migration is not supported."
             )
         return value
+
+    @model_validator(mode="after")
+    def set_source_grain(self) -> EditDocument:
+        adjustments = self.global_adjustments.with_source_grain(self.source.fingerprint_sha256)
+        if adjustments is not self.global_adjustments:
+            self.global_adjustments = adjustments
+        return self
 
     @field_validator("hdr_reference_white_nits", mode="before")
     @classmethod

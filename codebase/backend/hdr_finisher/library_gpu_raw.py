@@ -496,23 +496,23 @@ def developed(cache, path: str, header: dict, payload) -> dict:
         badge_message="")
     from .sessions import _sha256_file
     from .library_source_jobs import shared_fingerprint
-    look = starting_adjustments(analysis)
     source_info = SourceImageDescriptor(filename=source.name, suffix=source.suffix,
         width=int(header["source_width"]), height=int(header["source_height"]),
         channels=3, dtype="float32", transfer_function="linear")
     # Every size of one source preparation shares the one read of the RAW.
     fingerprint = shared_fingerprint(header.get("source_job"), source, header["identity"],
         lambda: _sha256_file(source))
-    document = EditDocument(hdr_reference_white_nits=203, global_adjustments=look,
+    document = EditDocument(hdr_reference_white_nits=203, global_adjustments=starting_adjustments(analysis),
         source=SourceReference(filename=source.name, durable_path=str(source),
             byte_size=source.stat().st_size, fingerprint_sha256=fingerprint,
             raw_import_settings=RawImportSettings.model_validate(header.get("raw_import_settings", {})),
             luminance=describe_source_luminance(source_info, {}, has_authored_sdr=False)))
     if _identity(source) != list(header["identity"]):
         raise ValueError("Photo changed while its Library picture was being developed.")
+    starting_look = document.global_adjustments.model_dump(mode="json")
     metadata = {
         "route": ROUTE, "raw_input": True, "renderer": "gpu",
-        "starting_look": look.model_dump(mode="json"),
+        "starting_look": starting_look,
         "default_document": document.model_dump(mode="json"),
         "raw_start_brightness": header.get("raw_start_brightness"),
         "lens_correction_applied": bool(header.get("lens_corrected")),
@@ -530,6 +530,6 @@ def developed(cache, path: str, header: dict, payload) -> dict:
             raise ValueError("The native GPU development is not full size.")
         cache.keep_default_document(source, metadata.pop("default_document"))
         metadata.pop("starting_look")
-        cache.retain_gpu_native(source, pixels, metadata, look.model_dump(mode="json"))
+        cache.retain_gpu_native(source, pixels, metadata, starting_look)
         return {"native_ready": True, "renderer": "gpu"}
     return cache.build(source, edge, "grade-thumbnail", decoded=(pixels, None, metadata))

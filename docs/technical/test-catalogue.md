@@ -66,7 +66,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/film-character-data.test.js | bootstrap exactly matches source metadata and every default has confidence and source | 1 | 0.0027 | unknown |  |
 | tests/film-character.test.js | stock defaults update only inherited controls, including equal-value deliberate edits | 6 | 0.0036 | unknown |  |
 | tests/film-parity-limits.test.js | strict byte cases fail mean drift and keep the existing p99.9 gate | 5 | 1.0525 | unknown |  |
-| tests/film-presets.test.js | all approved Looks replace previous choices and survive sparse save/reopen and stock changes | 6 | 0.0164 | unknown |  |
+| tests/film-presets.test.js | all approved Looks replace previous choices and survive sparse save/reopen and stock changes | 7 | 0.0164 | unknown |  |
 | tests/film-select-preview.test.js | arrows are temporary; a changed commit makes exactly one undo to the opening value | 8 | 0.0024 | unknown |  |
 | tests/fit-filtering-compare.test.js | Fit-filtering screenshot metrics, crop extraction and Lanczos resampling | 14 | unknown | 0.0032 |  |
 | tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.0938 | unknown |  |
@@ -78,7 +78,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/gpu-budget.test.js | with nothing verified, Auto is the stated policy and says it is the fallback | 12 | 0.0158 | unknown |  |
 | tests/gpu-delivery-finishing.test.js | finish: job cleanup releases every allocation after failure at any setup or submission step | 10 | 0.4849 | unknown |  |
 | tests/gpu-delivery-lifetime.test.js | completed delivery buffers are unreachable before the next job, on success, failure, cancellation and hand-over | 2 | 2.8878 | unknown |  |
-| tests/gpu-param-layout.test.js | the global parameter list pins Tone endpoint allocations without moving existing positions | 9 | 0.1846 | unknown |  |
+| tests/gpu-param-layout.test.js | the global parameter list pins Tone endpoint allocations without moving existing positions | 10 | 0.1846 | unknown |  |
 | tests/gpu-pass-layout.test.js | local and mask pass slots have one frozen position list | 7 | 0.1265 | unknown |  |
 | tests/gpu-pass-probe.test.js | GPU pass probe leaves disabled encoders untouched | 3 | 0.0072 | unknown |  |
 | tests/grade-background-pause.test.js | Grade resumes when a canvas tool consumes pointerup | 18 | 0.019 | unknown |  |
@@ -87,7 +87,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 18 | 0.3822 | unknown |  |
 | tests/grade-opening.test.js | a failed http presentation POST retries without another picture and success is idempotent | 6 | 0.0094 | unknown |  |
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 3 | 0.0093 | unknown |  |
-| tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 18 | 0.036 | unknown |  |
+| tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.036 | unknown |  |
 | tests/grade-preview-settle.test.js | a zoomed tiled edit settles exactly once after edit sync and requests one scope | 14 | 2.0596 | unknown |  |
 | tests/grade-speed.test.js | scheduled requests preserve settled quality and bounded Peak Fit requires a prepared frame anchor | 28 | 0.1095 | unknown |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.0636 | unknown |  |
@@ -348,7 +348,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_folder_stream.py | Folder streaming reads the index first and bounds discovery/reconciliation. | 12 | 2.3324 | unknown |  |
 | tests/test_library_gpu_raw.py | Camera RAW Library thumbnails developed on the GPU: the backend half. | 32 | 0.7311 | unknown | Conditional skip: profile is None; pytest.skip("Lensfun profile unavailable") |
 | tests/test_library_grade_pictures.py | Saved-grade hand-offs: identity, persistent pixels, and no development. | 18 | 6.9316 | unknown |  |
-| tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 50 | 47.6083 | unknown | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip(f"{capability} is not available") |
+| tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 51 | 47.6083 | unknown | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip(f"{capability} is not available") |
 | tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 7 | 0.0415 | unknown |  |
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 24.733 | unknown |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 10 | 6.2582 | unknown |  |
@@ -362,7 +362,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_os_junk.py | Checks library os junk behavior and regression contracts. | 3 | 0.0682 | unknown |  |
 | tests/test_library_overlay_identity.py | Checks library overlay identity behavior and regression contracts. | 2 | 1.0242 | unknown |  |
 | tests/test_library_overlays.py | Checks library overlays behavior and regression contracts. | 54 | 1.6462 | unknown |  |
-| tests/test_library_paste.py | Selective bulk paste exercises saved documents, virtual items and durable work. | 31 | 14.6014 | unknown |  |
+| tests/test_library_paste.py | Selective bulk paste exercises saved documents, virtual items and durable work. | 32 | 14.6014 | unknown |  |
 | tests/test_library_picture_errors.py | Failed pictures are durable cache results, never repeated decoder jobs. | 42 | 19.1195 | unknown |  |
 | tests/test_library_pictures.py | Checks library pictures behavior and regression contracts. | 24 | 3.5113 | unknown |  |
 | tests/test_library_pins.py | Checks library pins behavior and regression contracts. | 2 | 13.8804 | unknown |  |
@@ -953,11 +953,11 @@ Authors the heavy Grade matrix recipe with Peak Fit enabled and compares every v
 
 #### `tests/grain-parity.js`
 
-Film grain: the WebGPU preview matches the CPU export. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Compares GPU and CPU Film Grain previews on synthetic tones. The --seed follow-up checks the Grain pattern field, clamping, Escape, Enter and blur, randomization and Undo. It checks preview parity before and after a high-bit-only pattern edit, then verifies that real forced-CPU Ultra HDR exports change with the edit and match their full-size Proof artifacts byte for byte.
 
 - Expected minutes: Windows unknown; Mac 3.142.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies. The --seed follow-up also needs the bundled Ultra HDR JPEG encoder.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/grain-sampling.js`

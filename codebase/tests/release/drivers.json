@@ -5022,11 +5022,16 @@
         "film"
       ],
       "tier": "area",
-      "protects": "Film grain: the WebGPU preview matches the CPU export.",
+      "protects": "Film grain agrees between GPU and CPU. An authored pattern follows the grade into Proof and Export.",
       "launch": {
-        "method": "electron"
+        "method": "electron",
+        "followupArgs": [
+          [
+            "--seed"
+          ]
+        ]
       },
-      "brief": "Film grain: the WebGPU preview matches the CPU export. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Compares GPU and CPU Film Grain previews on synthetic tones. The --seed follow-up checks the Grain pattern field, clamping, Escape, Enter and blur, randomization and Undo. It checks preview parity before and after a high-bit-only pattern edit, then verifies that real forced-CPU Ultra HDR exports change with the edit and match their full-size Proof artifacts byte for byte.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -5039,7 +5044,7 @@
         "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
         "Shared GPU-run lock; real-app checks must not overlap.",
         "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.",
-        "Python virtual environment and pinned backend dependencies."
+        "Python virtual environment and pinned backend dependencies. The --seed follow-up also needs the bundled Ultra HDR JPEG encoder."
       ],
       "platforms": {
         "os": [
