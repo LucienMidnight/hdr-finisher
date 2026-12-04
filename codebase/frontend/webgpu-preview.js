@@ -251,6 +251,7 @@
       this.adapter = null;
       this.device = null;
       this.module = null;
+      this.emptyGrainAtlas = null;
       this.bloomPipelines = null;
       this.maskModule = null;
       this.pipelines = new Map();
@@ -1019,6 +1020,8 @@
       this.resetSession(sessionId);
       this.gradeCanvasSwaps.clear();
       this._grainFailures = grainFailures;
+      this.emptyGrainAtlas?.destroy();
+      this.emptyGrainAtlas = null;
       this.device = null;
       this.adapter = null;
       this.adapterInfo = null;
@@ -6204,7 +6207,12 @@
           }
         }
       }
-      const pendingPreFilmBytes = (filmSpatialInput && !checkpointHit ? filmSpatialInput.byteSize : 0)
+      const interactive = options.tier === "interactive";
+      // Only retained rectangles compete for the checkpoint allowance.
+      // Split Film still charges its temporary upstream scratch to the
+      // allocator and the whole-app admission check.
+      const pendingCheckpointBytes = (checkpointKey && (!interactive || options.seedFilmCheckpoint)
+        && filmSpatialInput && !checkpointHit ? filmSpatialInput.byteSize : 0)
         + (filmFinishInput && !finishHit ? filmFinishInput.byteSize : 0);
       const tiledGrainKey = options.gradeMemory && options.gradePreview && !options.delivery
         && !options.measureOnly && !options.scopeAnalysis && !noiseView
@@ -6212,18 +6220,36 @@
         ? this.grainCacheKey(proxy, params) : null;
       let tiledGrainCacheHit = false;
       if (tiledGrainKey) {
-        if (pendingPreFilmBytes && this.filmCheckpointBytes("tiled") + pendingPreFilmBytes > FILM_SPATIAL_INPUT_MAX_BYTES) {
+        if (pendingCheckpointBytes && this.filmCheckpointBytes("tiled") + pendingCheckpointBytes > FILM_SPATIAL_INPUT_MAX_BYTES) {
           for (const idleSlot of ["tiled-finish", "tiled-grain", "direct-grain"]) {
             const idle = this.filmCheckpoints.get(idleSlot);
             if (idle && !idle.allocatorEntry?.pins) this.evictGpuCacheEntry("film-checkpoint", idleSlot, true);
-            if (this.filmCheckpointBytes("tiled") + pendingPreFilmBytes <= FILM_SPATIAL_INPUT_MAX_BYTES) break;
+            if (this.filmCheckpointBytes("tiled") + pendingCheckpointBytes <= FILM_SPATIAL_INPUT_MAX_BYTES) break;
           }
         }
-        tiledGrainCache = this.acquireGrainCache("tiled-grain", tiledGrainKey, finishUnionRegion);
+        // Padded refinement may paint offscreen pixels. Warm the visible
+        // rectangle (and the scanner's actual read apron) for the next drag.
+        const reach = (filmSupport?.scanRadius ?? 0) + (filmSupport?.structureRadius ?? 0);
+        const region = !interactive && viewport
+          ? scaleContract.expandPassRect(viewport, reach, reach, { x: 0, y: 0, width: proxy.width, height: proxy.height })
+          : finishUnionRegion;
+        const silver = params[GPU_PARAMS.GRAIN_FILM_TYPE] > 0.5;
+        const atlasBytes = region.width * region.height * (silver ? 8 : 24);
+        const capacity = this.grainCacheCapacity("tiled-grain", pendingCheckpointBytes);
+        const preferAtlas = !interactive && atlasBytes <= capacity.maxBytes;
+        const retained = this.filmCheckpoints.get("tiled-grain");
+        tiledGrainCache = this.acquireGrainCache("tiled-grain", tiledGrainKey, region, !preferAtlas && !interactive,
+          preferAtlas ? false : null);
         tiledGrainCacheHit = Boolean(tiledGrainCache);
         if (!tiledGrainCache) {
-          tiledGrainCache = this.allocateGrainCache("tiled-grain", tiledGrainKey, finishUnionRegion,
-            pendingPostGraphGrowth, pendingPreFilmBytes);
+          // Zooms fill a small memo as each exact pixel is rendered. A new
+          // live viewport can seed it without queueing a separate atlas bake.
+          tiledGrainCache = this.allocateGrainCache("tiled-grain", tiledGrainKey, region,
+            pendingPostGraphGrowth, pendingCheckpointBytes, silver, !preferAtlas);
+          if (!tiledGrainCache && retained?.memo) {
+            tiledGrainCache = this.acquireGrainCache("tiled-grain", tiledGrainKey, region, true);
+            tiledGrainCacheHit = Boolean(tiledGrainCache);
+          }
         }
       }
       // The reconstruction route below decides which coverage offsets to write.
@@ -8610,10 +8636,10 @@
       if (directGrainKey) {
         directGrainCache = this.acquireGrainCache("direct-grain", directGrainKey, checkpointRegion);
         directGrainCacheHit = Boolean(directGrainCache);
-        if (!directGrainCache) {
+        if (!directGrainCache && sourceOptions?.tier !== "interactive") {
           const swap = this.gradeCanvasSwapGrowth(canvas, proxy.width, proxy.height, surface.format);
           directGrainCache = this.allocateGrainCache("direct-grain", directGrainKey, checkpointRegion,
-            swap, pendingDirectPreFilm);
+            swap, pendingDirectPreFilm, params[GPU_PARAMS.GRAIN_FILM_TYPE] > 0.5);
         }
       }
       const seedGrainCache = Boolean(directGrainCache && !directGrainCacheHit);
@@ -13028,28 +13054,25 @@
         params[GPU_PARAMS.GRAIN_FILM_TYPE], params[GPU_PARAMS.GRAIN_SEED_LOW],
         params[GPU_PARAMS.GRAIN_SEED_HIGH], params[GPU_PARAMS.GRAIN_GAMMA_R],
         params[GPU_PARAMS.GRAIN_GAMMA_G], params[GPU_PARAMS.GRAIN_GAMMA_B],
-        params[GPU_PARAMS.HDR_LANE] > 0.5,
       ]);
     }
 
-    acquireGrainCache(slot, key, region) {
+    acquireGrainCache(slot, key, region, allowPartial = false, memo = null) {
       const entry = this.filmCheckpoints.get(slot);
-      if (!key || entry?.key !== key || !entry.buffer) return null;
+      if (!key || entry?.key !== key || !entry.buffer || (memo !== null && entry.memo !== memo)) return null;
       if (region) {
-        const covered = globalThis.HDRViewportRequest.covers(entry.region, region)
-          || (entry.partial && entry.region.x === region.x && entry.region.width === region.width
-            && entry.region.y >= region.y && entry.region.y + entry.region.height <= region.y + region.height);
-        if (!covered) return null;
+        const covered = graphScaleContract().intersectPassRect(entry.region, region);
+        const sameRequest = globalThis.HDRViewportRequest.sameRect(entry.requestedRegion, region);
+        const reusable = covered && (allowPartial || sameRequest || covered.width * covered.height
+          >= 0.75 * region.width * region.height);
+        if (!reusable) return null;
       }
       this.gpuAllocator.pin(entry.allocatorEntry);
       this.touchGpuCache(entry);
       return entry;
     }
 
-    allocateGrainCache(slot, key, region, otherGrowth = 0, reservedCheckpointBytes = 0) {
-      const allocator = this.gpuAllocator;
-      if (!allocator || !key || !region || !(region.width > 0 && region.height > 0)) return null;
-      if (this.filmCheckpoints.get(slot)?.allocatorEntry?.pins) return null;
+    grainCacheCapacity(slot, reservedCheckpointBytes) {
       const otherGrainSlot = slot === "direct-grain" ? "tiled-grain" : "direct-grain";
       const otherGrain = this.filmCheckpoints.get(otherGrainSlot);
       const evictableOther = otherGrain && !otherGrain.allocatorEntry?.pins ? otherGrain.byteSize : 0;
@@ -13059,7 +13082,16 @@
         this.device?.limits?.maxBufferSize || 256 * 1024 * 1024,
       );
       const maxBytes = Math.min(FILM_SPATIAL_INPUT_MAX_BYTES - keptBytes - reservedCheckpointBytes, maxBinding);
-      const rowBytes = region.width * 24;
+      return { maxBytes, otherGrainSlot, evictableOther };
+    }
+
+    allocateGrainCache(slot, key, region, otherGrowth = 0, reservedCheckpointBytes = 0, silver = false, memo = false) {
+      const allocator = this.gpuAllocator;
+      if (!allocator || !key || !region || !(region.width > 0 && region.height > 0)) return null;
+      if (this.filmCheckpoints.get(slot)?.allocatorEntry?.pins) return null;
+      const { maxBytes, otherGrainSlot, evictableOther } = this.grainCacheCapacity(slot, reservedCheckpointBytes);
+      const layers = silver ? 1 : 3;
+      const rowBytes = region.width * layers * (memo ? 4 : 8);
       if (maxBytes < rowBytes * 64) return null;
       let cacheRegion = { x: region.x, y: region.y, width: region.width, height: region.height };
       let partial = false;
@@ -13074,7 +13106,7 @@
         };
         partial = true;
       }
-      const bytes = cacheRegion.width * cacheRegion.height * 24;
+      const bytes = cacheRegion.height * rowBytes;
       const limits = this.grainMemorySnapshot(bytes + otherGrowth);
       if (bytes + otherGrowth + Math.max(limits.allocator_bytes, limits.resident_bytes) > allocator.budgetBytes
         || bytes + otherGrowth > (limits.app_headroom_bytes ?? Infinity)) return null;
@@ -13086,9 +13118,10 @@
         const buffer = this.device.createBuffer({
           label: `film-grain-cache:${slot}`,
           size: bytes,
-          usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+          usage: GPUBufferUsage.STORAGE,
         });
-        const entry = { buffer, byteSize: bytes, region: cacheRegion, partial, cleared: false, queue: this.device.queue };
+        const entry = { buffer, byteSize: bytes, region: cacheRegion, requestedRegion: region,
+          partial, memo, baked: false, queue: this.device.queue };
         this.filmSpatialInputs.add(entry);
         allocator.releaseReservation(reservation);
         entry.allocatorEntry = allocator.register({ kind: "film-input", bytes, pinned: true });
@@ -13690,42 +13723,43 @@
       }
       if (halation) spatial();
       const finishPass = (targetView, filmSourceView, spatialView) => {
+        if (!active || params[GPU_PARAMS.FILM_LOOK_ENABLED] <= 0.5 || params[GPU_PARAMS.FILM_FINISH_STRENGTH] <= 0
+          || params[GPU_PARAMS.GRAIN_ENABLED] < 0.5 || params[GPU_PARAMS.GRAIN_AMOUNT] <= 0) {
+          pass(targetView, finish, bind(filmSourceView, spatialView, originalView), width, height, writes?.finish);
+          return;
+        }
         const cache = options.grainCache;
-        if (cache?.buffer && pipelines.finishGrainCache && !map && active
-          && params[GPU_PARAMS.GRAIN_ENABLED] > 0.5 && params[GPU_PARAMS.GRAIN_AMOUNT] > 0) {
-          if (!cache.cleared) {
-            encoder.clearBuffer(cache.buffer);
-            cache.cleared = true;
-          }
-          const rect = writes?.finish || { x: 0, y: 0, width, height };
-          const paramBuf = this.device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-          options.transientBuffers?.push(paramBuf);
-          this.device.queue.writeBuffer(paramBuf, 0, new Int32Array([
-            rect.x, rect.y, rect.width, rect.height,
-            cache.region.x, cache.region.y, cache.region.width, cache.region.height,
-          ]));
-          const param = options.parameterBinding ?? { buffer: this.paramBuffer };
-          const group = this.device.createBindGroup({
-            layout: pipelines.finishGrainCache.getBindGroupLayout(0),
-            entries: [
-              { binding: 0, resource: filmSourceView },
-              { binding: 1, resource: param },
-              { binding: 3, resource: spatialView },
-              { binding: 4, resource: this.spatialSampler },
-              { binding: 6, resource: this.filmStockBinding() },
-              { binding: 8, resource: targetView },
-              { binding: 9, resource: { buffer: cache.buffer } },
-              { binding: 10, resource: { buffer: paramBuf, size: 32 } },
-            ],
-          });
-          const compute = encoder.beginComputePass({ label: "film-finish-grain-cache" });
-          compute.setPipeline(pipelines.finishGrainCache);
+        const param = options.parameterBinding ?? { buffer: this.paramBuffer };
+        const atlas = cache?.buffer || (this.emptyGrainAtlas ??= this.device.createBuffer({ size: 4,
+          label: "empty-film-grain-atlas", usage: GPUBufferUsage.STORAGE }));
+        const region = cache?.region || { x: 0, y: 0, width: 0, height: 0 };
+        const pipeline = pipelines.grainFinish;
+        const dispatch = (rect, mode) => {
+          const address = this.device.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+          options.transientBuffers.push(address);
+          this.device.queue.writeBuffer(address, 0, new Int32Array([region.x, region.y, region.width, region.height,
+            rect.x, rect.y, rect.width, rect.height, mode, 0, 0, 0]));
+          const group = this.device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
+            { binding: 0, resource: filmSourceView },
+            { binding: 1, resource: param },
+            { binding: 3, resource: spatialView },
+            { binding: 4, resource: this.spatialSampler },
+            { binding: 6, resource: this.filmStockBinding() },
+            { binding: 8, resource: targetView },
+            { binding: 9, resource: { buffer: atlas } },
+            { binding: 10, resource: { buffer: address } },
+          ] });
+          const compute = encoder.beginComputePass({ label: mode === 1 ? "build-film-grain-atlas" : "film-finish-grain" });
+          compute.setPipeline(pipeline);
           compute.setBindGroup(0, group);
           compute.dispatchWorkgroups(Math.ceil(rect.width / 8), Math.ceil(rect.height / 8));
           compute.end();
-          return;
+        };
+        if (cache && !cache.memo && !cache.baked) {
+          dispatch({ x: 0, y: 0, width: region.width, height: region.height }, 1);
+          cache.baked = true;
         }
-        pass(targetView, finish, bind(filmSourceView, spatialView, originalView), width, height, writes?.finish);
+        dispatch(writes?.finish || { x: 0, y: 0, width, height }, cache?.memo ? 2 : 0);
       };
       if (filmInput === originalView && !(structure && !map)) {
         // When no scatter occupies filmView, scan can store directly in
@@ -13943,9 +13977,9 @@
           layout: "auto",
           compute: { module: this.module, entryPoint: `${name}ComputeMain` },
         })])),
-        finishGrainCache: create({
+        grainFinish: create({
           layout: "auto",
-          compute: { module: this.module, entryPoint: "finishGrainCacheComputeMain" },
+          compute: { module: this.module, entryPoint: "grainFinishComputeMain" },
         }),
         base,
         hslFields,

@@ -63,7 +63,8 @@ tifffile.imwrite(sys.argv[1], rgb.astype(np.float32), photometric="rgb")
 
 (async () => {
   const fixturePath = writeFixture();
-  const browser = await chromium.launch({ headless: true, channel: "msedge" });
+  const browser = await chromium.launch({ headless: true,
+    ...(process.platform === "win32" ? { channel: "msedge" } : {}) });
   const [width, height] = require("../tools/lib/platform.cjs").machineSettings().windowSize.split("x").map(Number);
   const page = await browser.newPage({ viewport: { width, height } });
   // preview-raw is an SDR byte surface; pin the canvas to standard range so

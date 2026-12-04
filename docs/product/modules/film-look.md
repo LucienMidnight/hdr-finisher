@@ -1,3 +1,15 @@
+## December 4, 2026 — Grain looked up by exposure
+
+Developed Film Grain is now worked out once at eight exposure levels and, while
+dragging, read back and blended by each pixel's current exposure (Steve's
+idea). Large native views keep a smaller on-demand store so zooming in does
+not slow down. Proof, Export and preview share one evaluation, byte for byte.
+Grain strength stays within 0.24% across 12 tone bands on Sony and Canon;
+frame-wide HDR p99.9 difference is at most 2.44 ΔE ITP. No repeating tile:
+grain keeps absolute picture coordinates. Steve's crop review:
+`codebase/output/film-grain-fast/review/index.html`. Timings and every
+approach tried: `docs/technical/briefs/realtime-drag-ledger-2026-12-04.md`.
+
 ## December 3, 2026 — Bloom replaces Lens Filters
 
 Lens Filters are removed from Film Look, including their saved settings.

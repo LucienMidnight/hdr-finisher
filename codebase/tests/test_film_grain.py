@@ -60,6 +60,31 @@ def test_grain_has_no_repeating_pattern(level: float) -> None:
     assert _spectral_spike(_grain_log(level, size=512)[..., 1]) < 25.0
 
 
+@pytest.mark.parametrize("scale", [0.16, 1.0])
+def test_lookup_preserves_tonal_texture_without_a_spatial_period(scale: float) -> None:
+    kind = film_grain.film_type("color_negative")
+    layer = kind.layers[1]
+    edge = film_grain.edge_start(kind, 0.25)
+    mid_std = np.float32(film_grain.coverage_statistics(film_grain.develop_level(np.float32(0.5)), kind, edge)[1])
+    pitch = np.float32(2.93 * scale)
+    scale = np.float32(scale)
+    gamma = film_grain.variance_gain(float(pitch), float(scale), float(edge), False)
+    # Three exposures with sharp boundaries exercise interpolation without
+    # allowing neighbouring picture pixels to bleed into the grain response.
+    signal = np.broadcast_to(np.repeat(np.float32([0.07, 0.42, 0.85]), 96), (224, 288))
+    direct = film_grain.layer_coverage(signal, 871, 432, pitch, 271828, layer, kind, edge, scale=scale)
+    mean, std = film_grain.coverage_statistics(film_grain.develop_level(signal), kind, edge)
+    direct = gamma * (direct - mean) / np.sqrt(std * mid_std)
+    lookup = film_grain._lookup_layer(signal, 871, 432, pitch, 271828, layer, kind, edge, scale, mid_std)
+    distant = film_grain._lookup_layer(signal, 871 + 448, 432, pitch, 271828, layer, kind, edge, scale, mid_std)
+    for start in (0, 96, 192):
+        x = slice(start, start + 96)
+        a, b, c = (image[:, x].ravel() for image in (direct, lookup, distant))
+        assert float(np.sqrt(np.mean(b**2))) == pytest.approx(float(np.sqrt(np.mean(a**2))), rel=0.05)
+        assert float(np.corrcoef(a, b)[0, 1]) > 0.95
+        assert abs(float(np.corrcoef(b, c)[0, 1])) < 0.05
+
+
 def test_amount_keeps_the_first_grains_strength_at_mid_grey() -> None:
     # Amount 60 put 0.040 stops RMS on mid grey before the rework.
     assert float(_grain_log(0.18)[..., 1].std()) == pytest.approx(0.040, rel=0.2)

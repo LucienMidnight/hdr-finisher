@@ -392,7 +392,10 @@ test("Film Grain cache key survives non-grain edits and invalidates on grain geo
   params[idx.FILM_STOCK_SLOT] = 3;
   params[idx.VIGNETTE_AMOUNT] = -0.5;
   assert.equal(preview.grainCacheKey(proxy, params), base);
-  // Grain geometry or lane changes invalidate the key.
+  // The table is independent of the editing lane, which selects the dose.
+  params[idx.HDR_LANE] = 0;
+  assert.equal(preview.grainCacheKey(proxy, params), base);
+  // Grain geometry changes invalidate the table.
   params[idx.GRAIN_SIZE] = 0.45;
   assert.notEqual(preview.grainCacheKey(proxy, params), base);
   params[idx.GRAIN_SIZE] = 0.3;
@@ -405,7 +408,7 @@ test("Film Grain cache key survives non-grain edits and invalidates on grain geo
 
 test("Film Grain cache shares the 96 MiB Film checkpoint allowance and yields to pre-Film checkpoints", () => {
   context.GPUBufferUsage = { STORAGE: 0x80, COPY_DST: 0x08, UNIFORM: 0x40 };
-  context.HDRViewportRequest = require("../frontend/viewport-request.js");
+  context.HDRViewportRequest = require("../frontend/viewport-request.js").HDRViewportRequest;
   const preview = new Preview(null);
   const allocator = preview.gpuAllocator;
   allocator.setBudget(512 * 1024 * 1024);
@@ -420,21 +423,26 @@ test("Film Grain cache shares the 96 MiB Film checkpoint allowance and yields to
     allocator_bytes: allocator.usedBytes(), resident_bytes: 0, app_headroom_bytes: 512 * 1024 * 1024,
   });
   const cap = 96 * 1024 * 1024;
-  // Allocate a Fit grain cache (25.2 MiB) and publish it.
+  // Allocate a full Fit atlas (three dyes, eight byte-packed levels per pixel).
   const fitRegion = { x: 0, y: 0, width: 1285, height: 858 };
   const fitGrain = preview.allocateGrainCache("direct-grain", "fit-key", fitRegion, 0, 8 * 1024 * 1024);
   assert.ok(fitGrain);
   assert.equal(fitGrain.partial, false);
+  assert.equal(fitGrain.byteSize, fitRegion.width * fitRegion.height * 24);
   assert.ok(preview.publishFilmCheckpoint("direct-grain", "fit-key", fitGrain));
   preview.releaseFilmInput(fitGrain, false);
-  // An oversized region (2817x1792 = 121 MiB > 96 MiB) clamps vertically to stay within the remaining 96 MiB allowance.
-  const midRegion = { x: 0, y: 64, width: 2817, height: 1792 };
-  const midGrain = preview.allocateGrainCache("tiled-grain", "mid-key", midRegion, 0, 32 * 1024 * 1024);
+  // A 12 B/pixel zoom memo fits the live view even with 32 MiB reserved.
+  const midRegion = { x: 121, y: 64, width: 2817, height: 1792 };
+  const midGrain = preview.allocateGrainCache("tiled-grain", "mid-key", midRegion, 0, 32 * 1024 * 1024, false, true);
   assert.ok(midGrain);
-  assert.equal(midGrain.partial, true);
+  assert.equal(midGrain.partial, false);
+  assert.equal(midGrain.byteSize, midRegion.width * midRegion.height * 12);
   assert.ok(midGrain.byteSize <= cap - 32 * 1024 * 1024);
   assert.ok(preview.publishFilmCheckpoint("tiled-grain", "mid-key", midGrain));
   preview.releaseFilmInput(midGrain, false);
+  const live = preview.acquireGrainCache("tiled-grain", "mid-key", midRegion);
+  assert.equal(live, midGrain);
+  preview.releaseFilmInput(live, false);
   assert.ok(preview.filmCheckpointBytes() <= cap);
   // A large pre-Film input checkpoint (80 MiB) can evict idle grain caches to publish inside 96 MiB.
   const preFilm = preview.allocateFilmInput({ x: 0, y: 0, width: 4096, height: 2560 });

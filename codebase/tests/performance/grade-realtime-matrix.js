@@ -534,5 +534,6 @@ async function main() {
 }
 
 module.exports = { ZOOMS, matrixSource, openAndAuthor, position, prepare, gesture, ready,
-  exposure: CONTROLS.find(control => control.id === 'exposure') };
+  exposure: CONTROLS.find(control => control.id === 'exposure'),
+  filmGrain: CONTROLS.find(control => control.id === 'film-grain') };
 if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

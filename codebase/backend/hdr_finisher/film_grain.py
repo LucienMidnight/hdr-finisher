@@ -283,8 +283,8 @@ def _splat_sample(develop, left, top, cell_pitch, offset_x, offset_y, grains, op
     return np.exp(log_transmit.astype(F32)).reshape(height, width)
 
 
-def layer_coverage(signal, left, top, pitch, seed, layer, kind, edge, *, scale=1.0):
-    """Coverage on the full-frame grid, in bounded NumPy bands."""
+def _layer_coverage(signals, left, top, pitch, seed, layer, kind, edge, *, scale=1.0):
+    """Coverage for one or two sparse knot planes with shared geometry."""
     pitch, scale = F32(pitch), F32(scale)
     cell_pitch = F32(CELL_SCALE) * pitch
     shift = F32(0.5) * (F32(1) - scale)
@@ -295,8 +295,8 @@ def layer_coverage(signal, left, top, pitch, seed, layer, kind, edge, *, scale=1
     seeded = seed_hash(seed, layer.salt)
     mottle_seed = seed_hash(seed, layer.salt + MOTTLE_SALT)
     mottle_pitch = F32(MOTTLE_CELLS) * pitch
-    height, width = signal.shape
-    result = np.empty(signal.shape, dtype=F32)
+    height, width = signals[0].shape
+    results = [np.empty((height, width), dtype=F32) for _ in signals]
     # Fixed-size scratch even in a one-row panorama or at minimum pitch.
     # At less than one cell per pixel the sparse grid can have six cells
     # per axis per pixel. Use smaller bands where that density is possible.
@@ -311,18 +311,71 @@ def layer_coverage(signal, left, top, pitch, seed, layer, kind, edge, *, scale=1
             y1 = min(y0 + band_rows, height)
             rows = (np.arange(top + y0, top + y1, dtype=F32) + shift) / mottle_pitch
             mottle = _value_noise(cols, rows, mottle_seed)
-            develop = develop_level(signal[y0:y1, x0:x1] + F32(kind.clumping) * mottle)
+            mottle *= F32(kind.clumping)
+            doses = [develop_level(signal[y0:y1, x0:x1] + mottle) for signal in signals]
+            split = len(doses) == 2 and not np.array_equal(doses[0], doses[1])
             y_cells = _axis_cells(top + y0, y1 - y0, cell_pitch, offsets)
-            grains = _band_grains(x_cells, y_cells, seeded, develop.max())
-            transmit = np.zeros_like(develop)
-            for oy in offsets:
-                for ox in offsets:
-                    checkpoint()
-                    transmit += _splat_sample(develop, left + x0, top + y0, cell_pitch,
-                                              ox, oy, grains, kind.opacity, edge)
-            result[y0:y1, x0:x1] = F32(1) - transmit * F32(1 / offsets.size**2)
+            grains = _band_grains(x_cells, y_cells, seeded, (doses[-1] if split else doses[0]).max())
+            for k, develop in enumerate(doses if split else doses[:1]):
+                transmit = np.zeros_like(develop)
+                for oy in offsets:
+                    for ox in offsets:
+                        checkpoint()
+                        transmit += _splat_sample(develop, left + x0, top + y0, cell_pitch,
+                                                  ox, oy, grains, kind.opacity, edge)
+                results[k][y0:y1, x0:x1] = F32(1) - transmit * F32(1 / offsets.size**2)
+            if len(results) == 2 and not split:
+                results[1][y0:y1, x0:x1] = results[0][y0:y1, x0:x1]
+
     checkpoint()
-    return result
+    return results
+
+
+def layer_coverage(signal, left, top, pitch, seed, layer, kind, edge, *, scale=1.0):
+    """Direct Poisson coverage, also used as the grain-field oracle in tests."""
+    return _layer_coverage((signal,), left, top, pitch, seed, layer, kind, edge, scale=scale)[0]
+
+
+_GRAIN_KNOTS = np.square(np.arange(8, dtype=F32) / F32(7))
+
+
+def _grain_interval(signal):
+    i = np.minimum((np.sqrt(signal) * F32(7)).astype(np.uint8), 6)
+    low = _GRAIN_KNOTS[i]
+    high = _GRAIN_KNOTS[i + 1]
+    t = np.clip((signal - low) / (high - low), F32(0), F32(1))
+    rho = np.sqrt(develop_level(low) / develop_level(high))
+    correction = F32(1) / np.sqrt(F32(1) - F32(2) * t * (F32(1) - t) * (F32(1) - rho))
+    # Only one knot for exact endpoint pixels (notably the bright plateau).
+    low = np.where(t >= F32(1), high, low)
+    high = np.where(t <= F32(0), low, high)
+    return low, high, t, correction
+
+
+def _quantize_grain_knot(values):
+    """The atlas's byte encoding, with finer spacing near zero."""
+    # The two implementations round ties away from zero. The offset comes
+    # afterwards in the middle range to keep both signs symmetric.
+    middle = np.copysign(np.floor(np.abs(values) * F32(64) + F32(0.5)), values) * F32(1 / 64)
+    low = np.floor(np.maximum(F32(0), (values + F32(3.5)) * F32(8)) + F32(0.5)) * F32(0.125) - F32(3.5)
+    high = np.floor(np.minimum(F32(47), (values - F32(1.5)) * F32(8)) + F32(0.5)) * F32(0.125) + F32(1.5)
+    return np.where(values < F32(-1.5), low, np.where(values > F32(1.5), high, middle))
+
+
+def _lookup_layer(signal, left, top, pitch, seed, layer, kind, edge, scale, mid_std):
+    """Realise the two requested atlas knots in this bounded CPU region.
+
+    An export visits each region once. Hash absolute coordinates like WebGPU,
+    but bake only the requested knots and retain no full-frame table. Round
+    each knot before interpolation just like the GPU's packed byte planes.
+    """
+    low, high, t, correction = _grain_interval(signal)
+    gamma = variance_gain(float(pitch), float(scale), float(edge), layer.channel is None)
+    a, b = _layer_coverage((low, high), left, top, pitch, seed, layer, kind, edge, scale=scale)
+    for coverage, knot in ((a, low), (b, high)):
+        mean, std = coverage_statistics(develop_level(knot), kind, edge)
+        coverage[...] = _quantize_grain_knot(gamma * ((coverage - mean) / np.sqrt(np.maximum(std, F32(1e-4)) * mid_std)))
+    return (a * (F32(1) - t) + b * t) * correction
 
 
 def preview_grain_noise(signals, luma_signal, luma_weights, left, top, physical_pitch,
@@ -337,11 +390,7 @@ def preview_grain_noise(signals, luma_signal, luma_weights, left, top, physical_
         signal = luma_signal if layer.channel is None else signals[..., layer.channel]
         signal = signal.astype(F32, copy=False)
         pitch = max(scale, F32(physical_pitch) * F32(layer.size))
-        coverage = layer_coverage(signal, left, top, pitch, seed, layer, kind, edge, scale=scale)
-        mean, std = coverage_statistics(develop_level(signal), kind, edge)
-        # Halfway between the film's natural contrast and a flat response.
-        gamma = variance_gain(float(pitch), float(scale), float(edge), layer.channel is None)
-        noises.append(gamma * ((coverage - mean) / np.sqrt(np.maximum(std, F32(1e-4)) * mid_std)))
+        noises.append(_lookup_layer(signal, left, top, pitch, seed, layer, kind, edge, scale, mid_std))
     if len(noises) == 1:
         return np.repeat((noises[0] * F32(UNIT_RMS))[..., None], 3, axis=-1)
     stacked = np.stack(noises, axis=-1)

@@ -1,3 +1,19 @@
+## December 4, 2026 — Film Grain exposure lookup (MacBook Neo)
+
+Steve's DSC05622.ARW saved grade, `tests/performance/grade-peak-fit-speed.js`,
+two repeats per cell, baseline `ac1ab079`, 1408×794 window, all 16 gestures
+settled exact. Peaks 3.556 GB app / 1.421 GiB GPU (before 3.308 / 1.201).
+
+| Drag | Fit | 74% | 100% | 124.1% |
+| --- | --- | --- | --- | --- |
+| Exposure | 12.3 → 20.2 fps | 4.6 → 5.3 | 7.5 → 8.4 | 8.7 → 10.0 |
+| Film Grain Amount | 19.9 → 19.9 | 5.3 → 6.0 | 9.6 → 9.7 | 19.9 → 19.2 |
+
+Only the Fit Exposure change clears the >15% and >30 ms rule. 90-cell matrix:
+all exact, 376.9 → 324.3 s total; steady interval 30 faster / 1 slower.
+Single-gesture outliers: Clean Grain Size at 124.1% settle 1.23 → 6.18 s;
+one 100% Exposure first update 165 → 557 ms.
+
 ## December 4, 2026 — Stable 74% Grade drags (MacBook Neo)
 
 MacBook Neo, A18 Pro / 8 GB, 1408 × 794 points at 2× DPR,

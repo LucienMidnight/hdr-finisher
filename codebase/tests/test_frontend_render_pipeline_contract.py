@@ -66,12 +66,8 @@ def test_webgpu_pipeline_preserves_cpu_section_order_and_lane_specific_exposure_
     assert "let equalized = toneEqualizer(balanced)" in shader
     # The base draw and the HSL selection read the same pre-HSL grade.
     assert "return hdrPrimaries(equalized);" in shader
-    # Film Look resolves into its own target so the output limiter can anchor on
-    # the finished picture instead of predicting it from the source, and so the
-    # composite and scope passes agree by construction rather than by mirroring.
-    assert "fn finishFragmentMain(" in shader
-    assert "return storeFilm(applyFilmLook(coordinate));" in shader
-    assert shader.count("applyFilmLook(coordinate)") == 1
+    # Film Look ordering and finished-pixel limiting are exercised by the
+    # Grade spatial parity driver and hsl-selection-delivery --developed-grain.
     assert "applyOutputHighlights(finishedAt(coordinate))" in shader
     # N1 order/shoulder behaviour is covered by the real-device Highlight
     # Compression/finishing drivers and CPU pixel tests, not copied shader text.
@@ -104,7 +100,6 @@ def test_webgpu_pipeline_preserves_cpu_section_order_and_lane_specific_exposure_
     assert "(mappedRgb - vec3f(targetValue)) * (1.0 - progress)" in shader
     assert "let requiredRatio = clamp(" in shader
     assert "let targetValue = exp2(effectiveStartStop + stopSpan * mapped)" in shader
-    assert "rgb = filmStockStage(rgb, -0.3010299956639812 * stops)" in shader
     assert "rgb = mix(original, rgb, p[79])" in shader
     assert "spatialExtractFragmentMain" in shader
     assert "fn applyColorGrading" in shader
@@ -153,11 +148,9 @@ def test_advanced_finishing_controls_are_wired_to_the_editor_and_export_contract
     assert "total += (loadSpatialTexel(base + step * index) + loadSpatialTexel(base - step * index)) * weight" in shader
     assert "let edgeProtection = smoothRange(0.025, 0.20, relativeDetail)" in shader
     assert "(1.0 - edgeProtection)" in shader
-    assert "chroma = p[104] * (1.0 - 0.8 * smoothRange(0.88, 1.0, signal))" in shader
-    assert "return grain * amount" in shader
-    assert "rgb *= exp2(stops)" in shader
+    # Film Grain strength, colour, and the diagnostic map are checked with
+    # real pixels in test_film_grain.py, grain-parity.js and tiled-film-parity.js.
     assert "stockPrintScan(base, density + delta, p[80])" in shader
-    assert "return vec3f(filmLumaFromSignal(0.5)) * exp2(filmGrainStops(rgb, coordinate, p[79]))" in shader
 
 
 def test_film_look_panel_exposes_cinema_controls_and_branch_matching() -> None:

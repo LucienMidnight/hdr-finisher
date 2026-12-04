@@ -3,7 +3,7 @@
 // The finished pre-encode GPU/CPU gap is measured with HSL neutral first; the active edit may add at
 // most 0.15 mean / 0.5 p99 to it. Wide Feather must visibly change each renderer's
 // own pixels. Also check the 1000-nit HDR ceiling and Proof/export byte identity.
-// node tests/run-in-electron.js tests/hsl-selection-delivery.js [--local | --all | --detail | --neutral-only | --clean-grain | --film-spatial | --wide-feather]
+// node tests/run-in-electron.js tests/hsl-selection-delivery.js [--local | --all | --detail | --neutral-only | --clean-grain | --film-spatial | --developed-grain | --wide-feather]
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {chromium}=require('playwright');const {execFileSync}=require('node:child_process');
 const {photosPath}=require('./helpers/photos-root.cjs');
@@ -11,10 +11,11 @@ const local=process.argv.includes('--local'),all=process.argv.includes('--all'),
 const detail=process.argv.includes('--detail'),neutralOnly=process.argv.includes('--neutral-only');
 const wideFeather=process.argv.includes('--wide-feather');
 const bloom=process.argv.includes('--bloom');
-const filmSpatial=process.argv.includes('--film-spatial')||bloom;
+const developedGrain=process.argv.includes('--developed-grain');
+const filmSpatial=process.argv.includes('--film-spatial')||bloom||developedGrain;
 const cleanSdrOnly=process.argv.includes('--clean-grain-sdr-only');
 const cleanGrain=process.argv.includes('--clean-grain')||cleanSdrOnly;
-const strictFootprint=process.platform==='darwin'&&process.arch==='arm64'&&(cleanGrain||os.totalmem()<=8*1024**3);
+const strictFootprint=process.platform==='darwin'&&process.arch==='arm64'&&(cleanGrain||developedGrain||os.totalmem()<=8*1024**3);
 assert.ok([local,all,detail,neutralOnly,cleanGrain,filmSpatial].filter(Boolean).length<2
  && !(wideFeather&&(local||all||detail||neutralOnly||filmSpatial)),'Choose one delivery case selector');
 const python=require('../tools/lib/platform.cjs').pythonExecutable(),env={...process.env,PYTHONPATH:path.resolve(__dirname,'../backend')};
@@ -168,13 +169,13 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
   }
   if(filmSpatial){
    await configure(false);
-   await page.evaluate(async bloom=>{
+   await page.evaluate(async ({bloom,developedGrain})=>{
     const document=structuredClone(state.editDocument);
     document.global_adjustments.sdr.linked_to_hdr=false;
     for(const lane of ['hdr','sdr']){
      const grade=document.global_adjustments[lane];
      grade.film_look_section_enabled=true;
-     Object.assign(grade.film_look,{film_stock:'none',look_strength:100,grain_enabled:false,
+     Object.assign(grade.film_look,{film_stock:'none',look_strength:100,grain_enabled:developedGrain,grain_amount:28,grain_chroma:35,
       halation_enabled:true,halation_amount:25,halation_radius:.7});
      if(bloom){
       grade.bloom={amount:42,threshold:25,radius:63};
@@ -183,9 +184,9 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
     }
     if(!await queueEditCommand('replace_document',{document}))throw Error('Film spatial grade rejected');
     state.previewScheduler?.cancel();while(state.gpuDraftInFlight)await state.gpuDraftInFlight.catch(()=>null);
-   },bloom);
+   },{bloom,developedGrain});
    if(bloom) await require('./helpers/bloom-preview.cjs')(page);
-   await deliver(bloom?'bloom-halation-odd-ultra-hdr':'halation-odd-ultra-hdr');
+   await deliver(bloom?'bloom-halation-odd-ultra-hdr':developedGrain?'developed-grain-ultra-hdr':'halation-odd-ultra-hdr');
    assert.deepEqual(errors,[]);console.log('PASS');return;
   }
   if(cleanGrain){

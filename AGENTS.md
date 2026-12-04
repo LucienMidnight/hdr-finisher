@@ -648,6 +648,10 @@ Completed UI polish round 4 (pending visual sign-off):
 menu wording, size label and Library toolbar; workflow tab font only).
 
 ### Briefs (current work)
+- `docs/technical/briefs/realtime-drag-ledger-2026-12-04.md`: running
+  record of the 20–30 fps Grade drag work: estimated ms per module, every
+  idea tried and its outcome, next steps. Update it whenever anything is
+  tried or measured.
 - `docs/technical/briefs/sprint-cleanup-audit-2026-11-28.md`: the current
   sprint. Cleanup, bug review and per-Grade-module performance audit (no new
   features); work packages, audit plan, tolerances and data formats.

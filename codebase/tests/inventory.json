@@ -3749,7 +3749,7 @@
       "suite": "python",
       "area": "film",
       "purpose": "The film grain field: statistics, texture, film types and strip exactness.",
-      "test_count": 21,
+      "test_count": 23,
       "seconds": {
         "windows": 8.1235,
         "mac": null

@@ -104,6 +104,12 @@ const ready = page => page.waitForFunction(() => {
           const p = HDRGpuParamLayout.indices;
           const phaseMetrics = [];
           let capture, route, splitGraph, splitAssembly;
+          const chain = renderer.encodeFilmChain;
+          renderer.encodeFilmChain = function (...args) {
+            // The unfused reference needs the intermediate Finish texture.
+            if (route?.pointwise && route.reference) args[8] = { ...args[8], retainFinish: true };
+            return chain.apply(this, args);
+          };
           const take = async (target, viewport) => {
             if (!target?.valid || target.format !== "rgba16float"
                 || !HDRViewportRequest.covers(target.region, viewport)) {
@@ -153,6 +159,15 @@ const ready = page => page.waitForFunction(() => {
             // guarded viewer draws, without relying on retained tiles.
             this.tileScheduler?.accepted.clear();
             if (route.edited) params[p.HALATION_AMOUNT] *= 1.7;
+            if (route.grainEdit) {
+              params[p.EXPOSURE] += 0.8;
+              params[p.GRAIN_AMOUNT] *= 1.8;
+            }
+            if (route.pointwise) {
+              params[p.FILM_RESOLUTION] = 1;
+              params[p.STRUCTURE_ENABLED] = 0;
+              params[p.SCAN_SHARPENING] = 0;
+            }
             if (route.finish) {
               // Keep the same source, scanner and grade. Structure needs a
               // different scratch route, so bypass it for post-Film reuse.
@@ -172,7 +187,14 @@ const ready = page => page.waitForFunction(() => {
                 capture = take(this.presentationTarget, viewport);
               } };
             const globalHits = this.detailCacheCounters.globalHits;
-            const outcome = await encode.apply(this, args);
+            const grainKey = this.grainCacheKey;
+            let outcome;
+            if (route.reference) this.grainCacheKey = () => null;
+            try {
+              outcome = await encode.apply(this, args);
+            } finally {
+              this.grainCacheKey = grainKey;
+            }
             const metrics = outcome?.metrics;
             if (["settled", "refinement"].includes(route.name) && !metrics?.filmCheckpointHit
                 && this.detailCacheCounters.globalHits <= globalHits) {
@@ -186,7 +208,7 @@ const ready = page => page.waitForFunction(() => {
                   : metrics.filmSpatialTiles <= 0 || metrics.exactPeak !== null)) {
               throw Error(`Wrong route for ${route.name}: ${JSON.stringify(outcome)}`);
             }
-            if (!route.reference && !route.finish) {
+            if (!route.reference && !route.finish && !route.grainEdit && !route.pointwise) {
               const graph = this.tileGraph;
               if (splitGraph && (graph !== splitGraph || graph.denoiseCoreAssembly !== splitAssembly)) {
                 throw Error(`Bounded Film replaced its graph or Denoise assembly for ${route.name}`);
@@ -196,7 +218,8 @@ const ready = page => page.waitForFunction(() => {
             }
             phaseMetrics.push({ route: route.name, tiles: metrics.foregroundTiles, graph: metrics.tileWidth,
               split: metrics.filmSpatialTiles, peak: metrics.exactPeak, hslHit: metrics.hslViewHit,
-              filmCheckpointHit: metrics.filmCheckpointHit, filmFinishHit: metrics.filmFinishHit });
+              filmCheckpointHit: metrics.filmCheckpointHit, filmFinishHit: metrics.filmFinishHit,
+              grainCacheHit: metrics.grainCacheHit });
             return outcome;
           };
           const draw = async next => {
@@ -242,7 +265,11 @@ const ready = page => page.waitForFunction(() => {
               if (!phaseMetrics.at(-1).filmCheckpointHit) throw Error("A Halation amount change missed the warm checkpoint");
             }
             const reusedFinish = {};
+            let grainEdit = null, pointwise = null;
             if (editedReference) {
+              const grainRef = await draw({ name: "uncached Exposure and Amount", tier: "settled", reference: true, grainEdit: true });
+              grainEdit = compare(grainRef, await draw({ name: "memoized Exposure and Amount", tier: "interactive", grainEdit: true }));
+              if (!phaseMetrics.at(-1).grainCacheHit) throw Error("The Exposure and Amount edit did not exercise the warm Grain memo");
               const strengthRef = await draw({ name: "uncropped Look Strength", tier: "settled", reference: true, finish: "strength" });
               const vignetteRef = await draw({ name: "uncropped Vignette", tier: "settled", reference: true, finish: "vignette" });
               await draw({ name: "seed Film Finish", tier: "refinement", finish: "seed" });
@@ -251,12 +278,19 @@ const ready = page => page.waitForFunction(() => {
                 if (!phaseMetrics.at(-1).filmFinishHit) throw Error(`No Film Finish hit for ${finish}: ${JSON.stringify(phaseMetrics)}`);
                 reusedFinish[finish] = compare(expected, got);
               }
+              const splitScan = await draw({ name: "separate Grain and Scan passes", tier: "settled", reference: true, pointwise: true });
+              pointwise = compare(splitScan, await draw({ name: "folded pointwise Scan", tier: "interactive", pointwise: true }));
             }
-            return { zoom, edge, pixels: ref.length / 8, live, settled, refinement, edited, reusedFinish, phaseMetrics };
-          } finally { renderer.encodeTiledGeneration = encode; }
+            return { zoom, edge, pixels: ref.length / 8, live, settled, refinement, edited, grainEdit, pointwise, reusedFinish, phaseMetrics };
+          } finally {
+            renderer.encodeTiledGeneration = encode;
+            renderer.encodeFilmChain = chain;
+          }
         }, { zoom, edge });
         for (const tier of ["live", "settled", "refinement"]) assert.equal(result[tier].differing, 0, JSON.stringify(result));
         if (result.edited) assert.equal(result.edited.differing, 0, JSON.stringify(result));
+        if (result.grainEdit) assert.equal(result.grainEdit.differing, 0, JSON.stringify(result));
+        if (result.pointwise) assert.equal(result.pointwise.differing, 0, JSON.stringify(result));
         for (const compare of Object.values(result.reusedFinish)) assert.equal(compare.differing, 0, JSON.stringify(result));
         checkpointHits += result.phaseMetrics.filter(row => row.filmCheckpointHit).length;
         console.log(JSON.stringify(result));
