@@ -53,6 +53,12 @@ macOS exFAT, the exporter reserves a new name and copies the checked file into
 it. The name can be visible during that final copy. Explicit overwrite is
 unchanged.
 
+## November 27 — GPU delivery stalls and finishing admission
+
+The isolated delivery worker has a 60-second inactivity watchdog, not a total-duration deadline. Completed stages, permit responses and incoming response bytes count as progress, but renderer-liveness polls do not. Queued jobs have no render deadline. On a stall the worker is reloaded, job resources are released and delivery takes the existing one-attempt CPU fallback with a diagnostic reason (`6424423d`).
+
+GPU admission sizes resize and sharpening from the photo output and charges the live canvas separately for composition and padded readback. Existing budgets, minimum creative room and the 32 MiB safety allowance stay the same (`46b52d62`). The locked Windows framing run passed on GPU and CPU across six formats, including Proof, HDR ceiling and Library checks. See the [completed export and TIFF brief](../../technical/archive/briefs/export-approved-followups-2026-11-27.md).
+
 ## November 26 - Repeated delivery cleanup
 
 The hidden delivery renderer now acknowledges collection of dead JavaScript

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Applies to every agent and task in the `ai` repository, including from briefs and PRDs.
+Applies to every agent and task in `ai`, (including briefs/PRDs).
 
 ## Who you are working for
 
@@ -16,13 +16,13 @@ Scale checks to change size and risk ([October 6, 2026](docs/technical/agent-ref
 
 ### Every change
 
-From `codebase`, run `node --test tests/*.test.js` and `.venv/Scripts/python.exe tools/test-python.py` (macOS/Linux: `.venv/bin/python`). Iterate on targeted tests and run complete suites for grouped verification. For Python timing use `--durations=50`. Use the pinned pytest-xdist setup and its automatic memory policy, not a higher explicit `-n N` or bare `-n auto`. The runner processes parallel-safe tests first and serial native process/deadline checks one at a time. Tests use disposable profiles, caches, exports, Proof scratch and locks. Native encoders and test photos stay read-only.
+From `codebase`, run `node --test tests/*.test.js` and `.venv/Scripts/python.exe tools/test-python.py` (macOS/Linux: `.venv/bin/python`). Iterate on targeted tests and run complete suites for grouped verification. For Python timing use `--durations=50`. Use pinned pytest-xdist and its automatic memory policy, not a higher explicit `-n N` or bare `-n auto`. The runner processes parallel-safe tests first and serial native process/deadline checks one at a time. Tests use disposable profiles, caches, exports, Proof scratch and locks. Native encoders and test photos stay read-only.
 
 Run one or two directly relevant GPU checks per change group. If none covers the change, say so and skip broad substitutes. Use `tests/run-in-electron.js` or `tests/run-native-electron.js`, with `HDR_FINISHER_ELECTRON_WINDOW_SIZE` at 2560x1440 (PC) or 1408x794 (MacBook). Never overlap real-app/GPU runs. Always use `tools/gpu-run-lock.py`, including for quick Library and release. The release runner's lock doesn't cover standalone runs. The [90-second quick Library check](docs/technical/agent-reference.md#fast-and-real-app-test-commands) launches plain Electron without a wrapper launcher or DevTools. Add `--single` for ten Single steps.
 
 Coordinator: check waiting tests and subagents every 5 minutes for work estimated at ≤30 minutes, every 10 minutes otherwise. Look for real progress (output, commits or CPU use) and investigate stalls then.
 
-Refresh test inventory with `codebase/tools/test-inventory.py`, its pytest plugin and Node reporter. The fast test rejects missing files. `slow` means a measured case over five seconds. Only `serial` controls execution phases. GPU protocol simulations don't need a GPU.
+Refresh test inventory with `codebase/tools/test-inventory.py`, its pytest plugin and Node reporter. The fast test rejects missing tests. `slow` means a measured case over five seconds. Only `serial` controls execution phases. GPU protocol simulations don't need a GPU.
 
 ### Release points only
 
@@ -51,7 +51,7 @@ Steve's November 2, 2026 decision (master PRD, philosophy 3) replaces "GPU first
 
 - Measure the whole wait from action to on-screen result and where it goes before proposing speed work. Report the expected gain on that wait. Choose the cheapest change that removes a large part of it. Propose a new GPU route only if the whole wait should be about 50% faster or more, or the CPU cannot do the job acceptably. Stop and report if the gain is small.
 - Keep existing GPU routes for preview, Library development and drawing, export and Proof, with the CPU fallback. Speed up the CPU when cheaper. CPU and GPU output need perceptual agreement within tolerance, not pixel identity. Proof and export must also agree within tolerance.
-- **One GPU try, then the CPU** (Steve, November 6, 2026). Retry GPU only for an external temporary failure (preemption, memory held by other work, lost/restarting device, contention timeout). Invalid or out-of-range results, compile/validation errors, jobs too big for the card and missing GPU go straight to CPU. If fallback is too slow, speed up the CPU instead of adding retries. Master PRD philosophy 3 has the full lists.
+- **One GPU try, then the CPU** (Steve, November 6, 2026). Allow a second GPU try only for an external temporary failure (preemption, memory held by other work, lost/restarting device, contention timeout). Invalid or out-of-range results, compile/validation errors, jobs too big for the card and missing GPU go straight to CPU. If fallback is too slow, speed up the CPU instead of adding retries. Master PRD philosophy 3 has the full lists.
 
 ### Old projects and old code
 
@@ -144,7 +144,7 @@ Steve set these rules October 28, 2026 after [test output filled drive D](docs/t
 **Start here for any task:** `docs/product/PRD.md` (master PRD), then the
 module PRD for the area you touch, then `docs/technical/code-map.md`.
 
-Use the [documentation map](docs/technical/doc-map.md) to find context (paths from the `ai` Git root). Update it in the same change when adding, moving, renaming or retiring a Markdown file. AGENTS.md has been tracked since November 13, 2026.
+See the [documentation map](docs/technical/doc-map.md) (paths from Git root). Update it whenever you add, move, rename or retire Markdown, in the same change. AGENTS.md has been tracked since November 13, 2026.
 
 ## Standing rules
 

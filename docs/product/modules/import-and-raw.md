@@ -351,6 +351,10 @@ without Steve's separate approval. Existing format/camera bridge group: 153
 passes / 16 skips, with unchanged exact source/remap checks. The final combined
 focused W2 Python checks and full fast-suite limits are in the Library record.
 
+### November 27: TIFF orientation and RGB ICC
+
+Reduced and full TIFF loads now apply the orientation to samples and dimensions. Integer TIFF with a valid embedded RGB ICC profile converts to float linear sRGB via libvips/LittleCMS in cancellable 128-row bands, with 16-bit device-sample precision. Malformed or non-RGB profiles and float/HDR ICC encoding remain unresolved instead of being guessed from the display name. Explicit user transfer choices still take precedence. Library recognises ICC-converted SDR, and its cached inputs and renders rebuild for the new interpretation (`d7443be9`, `70206ff3`). Focused Windows checks covered all eight orientations and real and malformed profiles. See the [completed export and TIFF brief](../../technical/archive/briefs/export-approved-followups-2026-11-27.md).
+
 ### November 13: bounded JPEG XL metadata helper (P1-D)
 
 The metadata helper has a five-second subprocess deadline. Missing,

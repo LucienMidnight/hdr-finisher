@@ -60,7 +60,7 @@ This touches pinned shader code and render output: run every check covering curv
 
 ## Constraints
 - Repository `D:\AI\AI Projects\HDR Finisher Tool\ai`. Create branch `feat/shared-curves` from `feat/sdr-match-tone-fit` (current HEAD). Small local commits; never push. Don't kill or restart Steve's app. Leave untracked `AGENTS.local.md` and `docs/design/grade-notice-wireframes/` alone. D:\Photos read-only.
-- Keep each file's line endings. Update `docs/technical/image-processing-pipeline.md`, `docs/concepts/color-pipeline.md`, the Grade module PRD (dated decision 2026-11-27), `docs/user-guide/grading-controls-reference.md` and `docs/technical/sdr-match.md`. Save this brief as `docs/technical/briefs/shared-curves-2026-11-27.md` and add it to the AGENTS.md documentation map.
+- Keep each file's line endings. Update `docs/technical/image-processing-pipeline.md`, `docs/concepts/color-pipeline.md`, the Grade module PRD (dated decision 2026-11-27), `docs/user-guide/grading-controls-reference.md` and `docs/technical/sdr-match.md`. List this brief in the documentation map.
 - If the code contradicts this spec in a way that matters, stop and report rather than inventing a different design.
 
 ## Report

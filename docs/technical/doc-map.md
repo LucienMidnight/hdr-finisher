@@ -175,8 +175,6 @@ See [the active brief folder](briefs/) and [the archived brief folder](archive/b
 - [`docs/technical/research/film-speed-2026-11-28/`](research/film-speed-2026-11-28/): Film Look speed research
   (Sol measured pass costs, Neon design survey, Mist PSF scripts) behind the
   approved fast Film plan.
-- [`docs/technical/briefs/shared-curves-2026-11-27.md`](briefs/shared-curves-2026-11-27.md): shared HDR and SDR
-  curve math, editing, Match and parity qualification.
 
 - [`docs/technical/briefs/sdr-match-tone-fit-2026-11-27.md`](briefs/sdr-match-tone-fit-2026-11-27.md): picture-based
   SDR Tone/Highlight Compression fit and per-module HDR Match actions.
@@ -184,8 +182,6 @@ See [the active brief folder](briefs/) and [the archived brief folder](archive/b
   and Clean Grain GPU feasibility and bounded zoom design.
 - [`docs/technical/briefs/denoise-mac-open-items-2026-11-20.md`](briefs/denoise-mac-open-items-2026-11-20.md): Mac Denoise
   and Match checks, findings and remaining work.
-- [`docs/technical/briefs/export-approved-followups-2026-11-27.md`](briefs/export-approved-followups-2026-11-27.md): approved
-  delivery inactivity watchdog and TIFF follow-ups.
 - [`docs/technical/briefs/export-speed-plan-2026-11-20.md`](briefs/export-speed-plan-2026-11-20.md): CPU export
   speed proposals and expected whole-export gains.
 - [`docs/technical/briefs/gpu-export-memory-2026-11-20.md`](briefs/gpu-export-memory-2026-11-20.md): MacBook Neo GPU
@@ -315,9 +311,6 @@ See [the active brief folder](briefs/) and [the archived brief folder](archive/b
   speed round 1: bounded zoom and JPEG delivery, Fine-to-Clean Grain reuse,
   and a GPU estimate that missed the go threshold. Full-size Proof memory
   and the remaining delivery checks are open.
-- [`docs/technical/briefs/denoise-speck-rnd-prompt-2026-11-18.md`](briefs/denoise-speck-rnd-prompt-2026-11-18.md): prompt for the
-  next Denoise speck R&D proposal (whole-workflow stage map, what was tried,
-  earlier research limitations, constraints); proposal only, no app changes.
 - [`docs/technical/briefs/tone-endpoints-design-2026-11-15.md`](briefs/tone-endpoints-design-2026-11-15.md): proposed
   five-control Tone block (Blacks/Whites endpoints, broad zones, fixed
   Highlight Compression cap) with open decisions T1-b to T1-f.
@@ -330,6 +323,16 @@ graph frames/marks; review in `codebase/output/review/component-pass/`).
 Completed UI polish round 5 (pending visual sign-off):
 [`docs/technical/archive/briefs/codex-brief-ui-polish-round-5-2026-11-06.md`](archive/briefs/codex-brief-ui-polish-round-5-2026-11-06.md)
 (November 6: numbered workflow plate badges and neutral connectors).
+
+## Finished briefs
+
+- [`docs/technical/archive/briefs/shared-curves-2026-11-27.md`](archive/briefs/shared-curves-2026-11-27.md): shared HDR and SDR
+  curve math, editing, Match and parity qualification.
+- [`docs/technical/archive/briefs/export-approved-followups-2026-11-27.md`](archive/briefs/export-approved-followups-2026-11-27.md): approved
+  delivery inactivity watchdog and TIFF follow-ups.
+- [`docs/technical/archive/briefs/denoise-speck-rnd-prompt-2026-11-18.md`](archive/briefs/denoise-speck-rnd-prompt-2026-11-18.md): prompt for the
+  next Denoise speck R&D proposal (whole-workflow stage map, what was tried,
+  earlier research limitations, constraints); proposal only, no app changes.
 
 ## Testing and release
 

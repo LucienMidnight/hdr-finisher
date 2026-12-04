@@ -280,7 +280,7 @@ S-luma curve and teal–orange RGB curves, plus WCFA0332's existing HDR Luma
 curve. All 17 fits copied the points exactly. Sixteen stayed at or below the
 body mean ΔE 2000 target of 2. P1011900 with S-luma measured 2.52 and stayed
 Needs review. The acceptance gates are unchanged. The small local review is
-at `codebase/output/review/shared-curves/index.html`.
+at `codebase/output/review/shared-curves/index.html`. See the [completed Curves brief](../../technical/archive/briefs/shared-curves-2026-11-27.md).
 
 ## November 27: SDR exposure comp and Match
 
