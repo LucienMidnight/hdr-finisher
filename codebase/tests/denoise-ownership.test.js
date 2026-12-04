@@ -750,7 +750,7 @@ test("packed Color Splotches refusal keeps a warm blended view within the same b
   gpu.evictGpuCacheEntry = () => { evicted += 1; };
   const viewport = [{ haloRect: { x: 0, y: 0, width: 512, height: 512 } }];
   gpu.nativeDenoiseBudget = () => 512 ** 2 * 16 - 1;
-  const plan = bpp => gpu.planTiledNativeInputs(proxy, viewport, [], null,
+  const plan = bpp => gpu.planTiledNativeInputs(proxy, viewport, [],
     bpp === 16 ? "packed" : "blended", bpp, 0, 0, false, false, null, bpp === 16);
   const half = plan(8);
   const [key] = half.cores.keys();

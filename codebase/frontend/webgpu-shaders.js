@@ -4165,9 +4165,10 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
         adjusted += select(blurred.y, blurred.x, amount > 0.0) * amount;
       }
       if (abs(p[${GPU_PARAMS.CLARITY_AMOUNT}]) > 0.000001) {
-        let band = logY - clarityBase(coordinate);
-        let edgeWeight = exp(-(band / 0.75) * (band / 0.75));
-        adjusted += band * edgeWeight * p[${GPU_PARAMS.CLARITY_AMOUNT}];
+        let uv = (vec2f(frameCoordinate(coordinate)) + vec2f(0.5)) / frameDimensions();
+        let band = textureSampleLevel(overlayMaskTexture, spatialSampler, uv, 0.0).r;
+        let midtone = smoothstep(-9.0, -4.5, logY) * (1.0 - smoothstep(-1.5, 2.0, logY));
+        adjusted += band * midtone * p[${GPU_PARAMS.CLARITY_AMOUNT}];
       }
       if (p[${GPU_PARAMS.SHARPEN_AMOUNT}] > 0.000001) {
         let edge = logY - (blurred.w + blurred.z);

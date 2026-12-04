@@ -1,3 +1,13 @@
+## December 4: Global Clarity source field (review branch)
+
+One whole-frame half-float field replaces the Global Clarity pre-pass in
+the candidate. It is at most 768 pixels on its long edge (1.125 MiB at
+768 × 768). The session's CPU copy is counted in the existing working cache
+and its GPU copy is admitted and charged in the existing renderer allocator.
+Replacements retire with the GPU work that used them. Exposure, Amount and
+zoom reuse the field rather than keeping a field at each zoom. Budget and
+pressure thresholds are unchanged. Local Clarity maps are separate.
+
 ## December 4: Global HSL Feather map
 
 The GPU keeps one current whole-frame Global HSL weight map when any active

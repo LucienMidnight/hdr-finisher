@@ -60,7 +60,7 @@ async function checkClarityBands(page, edge) {
         const draw = async (before, clarity, exposure) => {
           grade.hdr.detail.clarity_amount = clarity;
           grade.hdr.exposure = exposure;
-          renderer.clarityFrameMap = null;
+          renderer.releaseGlobalClarityField();
           renderer.executionOverride = route;
           window.HDRGraphScale = before ? { ...scale, globalDetailReadsPackedBands: p => scale.graphActivity(p).detailActive } : scale;
           const start = performance.now();
@@ -76,7 +76,7 @@ async function checkClarityBands(page, edge) {
           });
         };
         for (let i = -1; i < 5; i += 1) {
-          // Paired, alternating order. Reset Clarity coverage for both paths.
+          // Paired, alternating order. Rebuild the same field for both paths.
           const first = i % 2 === 0;
           const amount = 30 + i;
           const exposure = .25 + i / 100;

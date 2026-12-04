@@ -248,6 +248,7 @@ def test_odd_frame_texture_and_tier_f_are_independent_of_delivery_strip_origin(t
     """Odd right/bottom cells, then three different unaligned delivery cuts."""
     import math
     from backend.hdr_finisher.detail import clarity_map_plan
+    from backend.hdr_finisher.global_clarity import build_clarity_structure
     from tools.perf_prototypes.detail_multiscale import clarity_layer, resolve, tier_f
 
     y, x = np.mgrid[:517, :2591].astype(np.float32)
@@ -260,6 +261,7 @@ def test_odd_frame_texture_and_tier_f_are_independent_of_delivery_strip_origin(t
     percent = 1.9
     assert clarity_map_plan(diagonal * percent / 100)["scale"] == 16
     layer = clarity_layer(tier_f(image), diagonal, percent)
+    structure = build_clarity_structure(image, percent)
     for amount in (-50, 50):
         grade = DetailAdjustments(texture_amount=amount, clarity_amount=50, clarity_radius_percent=percent,
                                   sharpen_amount=80, sharpen_radius_px=.8)
@@ -273,6 +275,12 @@ def test_odd_frame_texture_and_tier_f_are_independent_of_delivery_strip_origin(t
             apply_detail_to_frame(src, dst, grade, PreviewKind.HDR, rows=rows)
             with dst.map("r") as delivered:
                 np.testing.assert_array_equal(delivered, exact)
+        # Global Clarity interpolates one field in whole-frame coordinates,
+        # including the odd final row and a strip cut between map texels.
+        global_exact = apply_detail(image, grade, PreviewKind.HDR, clarity_field=structure)
+        apply_detail_to_frame(src, dst, grade, PreviewKind.HDR, rows=65, clarity_field=structure)
+        with dst.map("r") as delivered:
+            np.testing.assert_array_equal(delivered, global_exact)
 
 
 def test_local_tier_f_uses_the_ordered_unmasked_candidate(tmp_path):

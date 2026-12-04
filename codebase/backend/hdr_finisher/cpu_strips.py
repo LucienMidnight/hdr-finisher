@@ -413,7 +413,7 @@ def apply_film_to_frame(source, scratch, state, kind, *, rows=128, source_pixel_
 
 
 def render_staged_grade(source, reference, adjustments, kind, directory, *, local_adjustments=(),
-                        compiled_masks=None, color_context=None, rows=None, apply_output_clamp=True):
+                        compiled_masks=None, color_context=None, rows=None, apply_output_clamp=True, clarity_field=None):
     from .local_adjustments import apply_local_stack_to_frame, has_hue_mask
     from .models import GeometryAdjustments
     from .detail import apply_detail_to_frame
@@ -442,6 +442,9 @@ def render_staged_grade(source, reference, adjustments, kind, directory, *, loca
         pixels = stack.enter_context(source.map("r"))
         authored = None if reference is None or linked else stack.enter_context(reference.map("r"))
         hue_output = None if hue is None else stack.enter_context(hue.map("w+"))
+        if clarity_field is None:
+            from .global_clarity import global_clarity_field
+            clarity_field = global_clarity_field(pixels, authored, adjustments, kind)
         hsl_map = build_frame_maps(pixels, authored, prefix, lane, color_context, 1.0)
         render_in_strips(pixels, prefix, lane, sdr_reference_image=authored, color_context=color_context,
                          budget_bytes=budget, delivery_frame_path=stage_a.path, pre_hsl_output=hue_output,
@@ -451,7 +454,7 @@ def render_staged_grade(source, reference, adjustments, kind, directory, *, loca
     if branch.detail_section_enabled and not detail_is_neutral(branch.detail):
         # Finish the full graded prefix before building Detail's frame-aligned
         # planes. They must never restart at the delivery strip boundaries.
-        result = apply_detail_to_frame(result, stage_b, branch.detail, lane, rows=rows)
+        result = apply_detail_to_frame(result, stage_b, branch.detail, lane, rows=rows, clarity_field=clarity_field)
     if local_adjustments:
         grade_options = (dict(reference_white_nits=color_context.hdr_reference_white_nits,
                               target_peak_nits=adjustments.hdr.highlight_compression_target_nits)
@@ -597,6 +600,7 @@ def render_in_strips(
     geometry_fixed: bool = False,
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
+    clarity_field: np.ndarray | None = None,
 ) -> tuple[np.ndarray | DeliveryFrame, StripReport]:
     """Render the selected lane strip by strip and return the whole frame.
 
@@ -663,6 +667,10 @@ def render_in_strips(
     if hsl_map is None:
         hsl_map = build_frame_maps(image, sdr_reference_image if authored_reference else None, adjustments, kind,
                                    color_context, source_pixel_scale, geometry_fixed=geometry_fixed)
+    if clarity_field is None:
+        from .global_clarity import global_clarity_field
+        clarity_field = global_clarity_field(image, sdr_reference_image, adjustments, kind,
+            geometry_fixed=geometry_fixed, is_current=is_current)
     # Scan Sharpening follows the B&W guide. Global HSL adds no strip reach.
     halo = _grade_halo(branch) + scan_halo
 
@@ -721,7 +729,7 @@ def render_in_strips(
                 frame_window=FrameWindow(left=0, top=first, width=output_width, height=output_height),
                 selection_origin=(0, first),
                 bloom_map=strip_bloom_map,
-                hsl_map=hsl_map,
+                hsl_map=hsl_map, clarity_field=clarity_field,
             )
         if delivery_frame_path is not None:
             from .export_timing import tick

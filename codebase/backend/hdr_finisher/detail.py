@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
+from .global_clarity import clarity_midtone_weight, sample_clarity_structure
 from .models import DetailAdjustments, PreviewKind
 from .pixel_rows import render_rows
 
@@ -44,6 +45,8 @@ def apply_detail(
     kind: PreviewKind,
     *,
     source_pixel_scale: float = 1.0,
+    clarity_field=None,
+    frame_window=None,
 ) -> np.ndarray:
     """Apply band-limited luminance detail while preserving RGB hue ratios."""
     if detail_is_neutral(detail):
@@ -53,14 +56,14 @@ def apply_detail(
     texture = _texture_compact(log_luma, float(detail.texture_amount) > 0) if detail.texture_amount else None
     sharp_sigma = max(.3, float(detail.sharpen_radius_px) * max(.05, float(source_pixel_scale)))
     sharpen = _gaussian_blur(log_luma, sharp_sigma) if detail.sharpen_amount else None
-    plan = clarity_map_plan(diagonal * detail.clarity_radius_percent / 100.0) if detail.clarity_amount else None
+    plan = clarity_map_plan(diagonal * detail.clarity_radius_percent / 100.0) if detail.clarity_amount and clarity_field is None else None
     clarity = _clarity_field(log_luma, plan) if plan else None
 
     result = np.empty_like(image, dtype=np.float32)
     for top in range(0, len(image), 128):
         bottom = min(len(image), top + 128)
         result[top:bottom] = _detail_band(image, log_luma, detail, diagonal, source_pixel_scale,
-                                          texture, sharpen, clarity, plan, top, bottom)
+                                          texture, sharpen, clarity, plan, top, bottom, clarity_field, frame_window)
     return result
 
 
@@ -75,7 +78,7 @@ def _detail_log_luma(image, kind):
     return np.log2(original_luma)
 
 
-def _finish_detail(image, log_luma, detail, diagonal, source_pixel_scale, read_base):
+def _finish_detail(image, log_luma, detail, diagonal, source_pixel_scale, read_base, structure=None):
     adjusted = log_luma.copy()
 
     if detail.texture_amount:
@@ -83,13 +86,13 @@ def _finish_detail(image, log_luma, detail, diagonal, source_pixel_scale, read_b
         adjusted += band * np.float32(float(detail.texture_amount) / 100.0)
 
     if detail.clarity_amount:
-        radius = max(0.5, diagonal * float(detail.clarity_radius_percent) / 100.0)
-        base = read_base("clarity", radius)
-        band = log_luma - base
-        # Suppress cross-edge bleeding while keeping texture inside surfaces.
-        edge_weight = np.exp(-np.square(band / np.float32(0.75))).astype(np.float32)
-        adjusted += band * edge_weight * np.float32(float(detail.clarity_amount) / 125.0)
-        del base, band, edge_weight
+        if structure is None:
+            radius = max(0.5, diagonal * float(detail.clarity_radius_percent) / 100.0)
+            band = log_luma - read_base("clarity", radius)
+            band *= np.exp(-np.square(band / np.float32(.75)))
+        else:
+            band = structure * clarity_midtone_weight(log_luma)
+        adjusted += band * np.float32(float(detail.clarity_amount) / 125.0)
 
     if detail.sharpen_amount:
         radius = max(0.3, float(detail.sharpen_radius_px) * max(0.05, float(source_pixel_scale)))
@@ -131,7 +134,7 @@ def _finish_detail(image, log_luma, detail, diagonal, source_pixel_scale, read_b
 
 
 @_timed_stage("detail")
-def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale=1.0, *, rows=128, finish_band=None):
+def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale=1.0, *, rows=128, finish_band=None, clarity_field=None):
     from .delivery_frames import DeliveryFrame, transform_lines
     from .export_timing import tick
 
@@ -146,7 +149,7 @@ def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale
             return DeliveryFrame(Path(directory) / name, shape)
 
         sharpen_sigma = max(.3, float(detail.sharpen_radius_px) * max(.05, float(source_pixel_scale)))
-        clarity_plan = clarity_map_plan(diagonal * float(detail.clarity_radius_percent) / 100.0) if detail.clarity_amount else None
+        clarity_plan = clarity_map_plan(diagonal * float(detail.clarity_radius_percent) / 100.0) if detail.clarity_amount and clarity_field is None else None
         total_steps = 2 + (6 if detail.sharpen_amount and sharpen_sigma >= .35 else 0) + (
             0 if clarity_plan is None else 2 if clarity_plan["scale"] == 1 else 1
         )
@@ -202,7 +205,7 @@ def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale
             for top in range(0, height, rows):
                 bottom = min(height, top + rows)
                 interior = _detail_band(source, log_luma, detail, diagonal, source_pixel_scale,
-                                        texture, sharpen, clarity, clarity_plan, top, bottom)
+                                        texture, sharpen, clarity, clarity_plan, top, bottom, clarity_field)
                 yield interior if finish_band is None else finish_band(interior, top)
                 report_step(bottom)
 
@@ -211,7 +214,7 @@ def apply_detail_to_frame(src_frame, dst_frame, detail, kind, source_pixel_scale
 
 
 def _detail_band(source, log_luma, detail, diagonal, source_pixel_scale,
-                 texture, sharpen, clarity, clarity_plan, top, bottom):
+                 texture, sharpen, clarity, clarity_plan, top, bottom, clarity_field=None, frame_window=None):
     # The Texture mask was qualified on the compact plane already. Only
     # Sharpen's native extrema need an extra source row in this stage.
     height, width = log_luma.shape
@@ -233,7 +236,11 @@ def _detail_band(source, log_luma, detail, diagonal, source_pixel_scale,
         return _bspline_upsample_axis(horizontal, scale, halo_end - halo_top, 0,
                                      start=halo_top - first * scale)
 
-    result = _finish_detail(source[region], log_luma[region], detail, diagonal, source_pixel_scale, read_base)
+    structure = (sample_clarity_structure(clarity_field, (halo_end - halo_top, width),
+        left=frame_window.left if frame_window else 0, top=halo_top + (frame_window.top if frame_window else 0),
+        width=frame_window.width if frame_window else width,
+        height=frame_window.height if frame_window else height) if clarity_field is not None else None)
+    result = _finish_detail(source[region], log_luma[region], detail, diagonal, source_pixel_scale, read_base, structure)
     return result[top - halo_top:bottom - halo_top]
 
 

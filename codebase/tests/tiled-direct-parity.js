@@ -463,13 +463,13 @@ const MAX_DIFFERING_FRACTION = 0.0005;
     // frame on the canvas would not match Direct. Global Clarity's map
     // pre-pass fills its regions in the same batches as the tiles, so they
     // count towards the batches too; they never reach the canvas.
-    const batchedUnits = (metrics) => metrics.tileCount + (metrics.clarityMapChunks || 0);
+    const batchedUnits = (metrics) => metrics.tileCount;
     const atomic = results.every((entry) => entry.metrics.submissions >= 1
       && entry.metrics.submissions <= Math.ceil(batchedUnits(entry.metrics) / entry.metrics.tileBatchSize) + 1);
     if (!atomic) {
       throw new Error(`A tiled generation submitted more than its batches plus one presentation copy: ${JSON.stringify(results.map((entry) => ({
         label: entry.label, tileSize: entry.tileSize, submissions: entry.metrics.submissions,
-        tileCount: entry.metrics.tileCount, clarityMapChunks: entry.metrics.clarityMapChunks,
+        tileCount: entry.metrics.tileCount, clarityFieldBytes: entry.metrics.clarityFieldBytes,
         tileBatchSize: entry.metrics.tileBatchSize,
       })))}`);
     }
@@ -563,16 +563,17 @@ const MAX_DIFFERING_FRACTION = 0.0005;
     expect("global amount/threshold drag, downstream local bands reused",
       metrics.globalDrag.detailLocalCacheHits, 0);
 
-    // Neither drag touches the picture entering Detail, so the Clarity map's
-    // pre-pass has nothing to fill; only the radius re-blurs it.
-    expect("global amount/threshold drag, clarity map regions filled", metrics.globalDrag.clarityMapChunks, 0);
-    expect("global amount/threshold drag, clarity map re-blurred", metrics.globalDrag.clarityMapReblurred, false);
+    // The field is independent of the Clarity amount and the sharpening bands.
+    expect("global amount/threshold drag, same Clarity field",
+      metrics.globalDrag.clarityFieldKey, metrics.warmUp.clarityFieldKey);
+    if (!(metrics.warmUp.clarityFieldBytes > 0)) throw new Error("Global Clarity did not use a compact source field");
     expect("radius change, global bands reused", metrics.radius.detailGlobalCacheHits, tiles);
     expect("radius change, global bands analysed", metrics.radius.detailGlobalCacheMisses, 0);
     expect("radius change, downstream local bands rebuilt", metrics.radius.detailLocalCacheMisses, tiles * (stacks - 1));
     expect("radius change analysis passes", metrics.radius.detailAnalysisPasses, tiles * (stacks - 1) * 2);
-    expect("radius change, clarity map regions filled", metrics.radius.clarityMapChunks, 0);
-    expect("radius change, clarity map re-blurred", metrics.radius.clarityMapReblurred, true);
+    if (metrics.radius.clarityFieldKey === metrics.globalDrag.clarityFieldKey) {
+      throw new Error("Clarity radius did not obtain a different source field");
+    }
 
     console.log(
       `Detail cache (${tiles} tiles x ${stacks} band stacks):
@@ -586,7 +587,7 @@ const MAX_DIFFERING_FRACTION = 0.0005;
       + `  global amount drag global ${metrics.globalDrag.detailGlobalCacheHits} hits, local ${metrics.globalDrag.detailLocalCacheMisses} rebuilt  PASS
 `
       + `  global radius      global ${metrics.radius.detailGlobalCacheHits} hits, local ${metrics.radius.detailLocalCacheMisses} rebuilt, `
-      + `clarity map re-blurred with ${metrics.radius.clarityMapChunks} regions refilled  PASS`,
+      + `Clarity field replaced  PASS`,
     );
 
     const failures = results.filter((entry) => !entry.passed);

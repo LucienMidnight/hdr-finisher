@@ -3,8 +3,8 @@
 // Renders a 24 MP frame tiled at the Full tier with global Clarity on and
 // reports, per radius: the work each generation does relative to the picture
 // (processed pixels / output pixels, which is the halo's overdraw), and the
-// wall time to a finished frame for an upstream edit (Exposure, which rebuilds
-// Clarity's map) and for a Radius tick (which only re-blurs it).
+// wall time to a finished frame for an Exposure edit (which reuses the source
+// field) and for a Radius tick (which builds a new one).
 //
 //   node tests/run-in-electron.js tests/performance/clarity-radius-load.js
 
@@ -90,8 +90,8 @@ const REPEATS = 4;
           overdraw: last.processedPixels / last.outputPixels,
           upstreamMs: median(upstream.map((entry) => entry.ms)),
           radiusTickMs: median(radiusTicks.map((entry) => entry.ms)),
-          upstreamMapRegions: last.clarityMapChunks ?? null,
-          radiusTickMapRegions: radiusTicks.at(-1).metrics.clarityMapChunks ?? null,
+          clarityFieldBytes: last.clarityFieldBytes ?? null,
+          radiusTickFieldChanged: radiusTicks.at(-1).metrics.clarityFieldKey !== last.clarityFieldKey,
           upstreamDenoiseResolves: last.denoiseTileResolves ?? null,
           radiusTickDenoiseResolves: radiusTicks.at(-1).metrics.denoiseTileResolves ?? null,
           tiles: last.tileCount,
@@ -102,7 +102,7 @@ const REPEATS = 4;
         `radius ${String(row.radius).padEnd(4)}%  ${row.size}  halo ${String(row.halo).padStart(4)}  `
         + `work ${row.overdraw.toFixed(2)}x picture  exposure edit ${row.upstreamMs.toFixed(0)} ms  `
         + `radius tick ${row.radiusTickMs.toFixed(0)} ms`
-        + (row.upstreamMapRegions === null ? "" : `  map regions filled: edit ${row.upstreamMapRegions}, tick ${row.radiusTickMapRegions}`)
+        + (row.clarityFieldBytes === null ? "" : `  source field ${row.clarityFieldBytes} B, radius replaced ${row.radiusTickFieldChanged}`)
         + (row.upstreamDenoiseResolves ? `  denoise passes (${row.tiles} tiles): edit ${row.upstreamDenoiseResolves}, tick ${row.radiusTickDenoiseResolves}` : ""),
       );
     }

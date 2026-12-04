@@ -260,55 +260,44 @@ function tiledFixture(width = 64) {
   return { preview, detail, context, Scheduler, proxy, params, used };
 }
 
-test('a Clarity ROI covers downstream readers and pads the base chunks for B&W', () => {
+test('Global Clarity uploads one map across exposure, amount, and zoom; radius changes it', async () => {
   const preview = new Preview(null);
-  const proxy = { width: 5120, height: 3900 };
-  const params = new Float32Array(HDRGpuParamLayout.count);
-  params[indices.CLARITY_RADIUS] = 1.1;
-  params[indices.BLACK_AND_WHITE_ENABLED] = 1;
-  params[indices.BLACK_AND_WHITE_REDS] = 0.5;
-  const entry = { textures: [] };
-  preview.clarityMapTextures = () => entry;
-  const rect = { x: 1700, y: 900, width: 512, height: 512 };
-  const consumerHalo = 264;
-  const alignment = 8;
-  const args = {
-    proxy, params, identity: 'same source', tiles: [{ rect }], workWidth: 768, workHeight: 768,
-    consumerHalo, alignment,
+  let requests = 0, uploads = 0;
+  context.URLSearchParams = URLSearchParams;
+  context.fetch = async () => {
+    requests++;
+    return { ok: true, headers: new Map([
+      ['X-Source-Epoch', '1'], ['X-Image-Width', '5'], ['X-Image-Height', '3'],
+    ]), arrayBuffer: async () => new ArrayBuffer(30) };
   };
-  const reach = preview.clarityFrameReach(proxy, params, consumerHalo, alignment);
-  const map = preview.planClarityFrameMap(args);
-  const scale = map.plan.baseScale;
-  const leftmost = Math.min(...map.chunks.map(({ texels }) => texels.x * scale));
-  const rightmost = Math.max(...map.chunks.map(({ texels }) => (texels.x + texels.width) * scale));
-  assert.ok(leftmost <= rect.x - consumerHalo - map.plan.reach);
-  assert.ok(rightmost >= rect.x + rect.width + consumerHalo + map.plan.reach);
-  assert.ok(map.chunks.length > 1);
-  for (const { texels, region } of map.chunks) {
-    assert.equal(region.x % alignment, 0);
-    assert.equal(region.y % alignment, 0);
-    assert.ok(region.width <= args.workWidth && region.height <= args.workHeight);
-    assert.ok(region.x >= rect.x - reach.source);
-    assert.ok(region.x + region.width <= rect.x + rect.width + reach.source);
-    for (const [x, w, t, n] of [[region.x, region.width, texels.x, texels.width],
-      [region.y, region.height, texels.y, texels.height]]) {
-      assert.ok(x <= t * scale - 4);
-      assert.ok(x + w >= (t + n) * scale + 4);
-    }
+  try {
+    preview.bloomHasRoom = () => true;
+    preview.admitGradeMemory = async () => true;
+    preview.releaseBloomEntry = entry => entry?.texture.destroy();
+    preview.recordAllocation = () => {};
+    preview.device = {
+      queue: { writeTexture: (_, bytes) => { assert.equal(bytes.byteLength, 30); uploads++; } },
+      createTexture: () => ({ createView: () => ({}), destroy() {} }),
+    };
+    const source = { sessionId: 'scene', sourceEpoch: 1, workingSpace: 'acescg', width: 512 };
+    const grade = { shared: { geometry: {} }, hdr: { exposure: 0, detail: { clarity_amount: 42, clarity_radius_percent: .75 } } };
+    const read = () => preview.prepareGlobalClarityField(source, 'hdr', grade, {}, () => true);
+    const field = await read();
+    assert.ok(field?.view);
+    grade.hdr.exposure = 2;
+    grade.hdr.detail.clarity_amount = -25;
+    source.width = 4096;
+    assert.equal(await read(), field);
+    assert.equal(requests, 1);
+    assert.equal(uploads, 1);
+    grade.hdr.detail.clarity_radius_percent = 1.2;
+    assert.notEqual(await read(), field);
+    assert.equal(requests, 2);
+    assert.equal(uploads, 2);
+  } finally {
+    delete context.fetch;
+    delete context.URLSearchParams;
   }
-  map.commit();
-  assert.equal(preview.planClarityFrameMap(args).chunks.length, 0, 'a covered ROI needs no additional base work');
-
-  // Holes outside this ROI, even on the same rows, must not widen the plan.
-  // Separated holes inside it still produce precisely their bounding rectangle.
-  const x = leftmost / scale + 3;
-  const y = map.chunks[0].texels.y + 2;
-  map.state.covered[y * map.columns + x] = 0;
-  map.state.covered[(y + 2) * map.columns + x + 4] = 0;
-  const repair = preview.planClarityFrameMap(args);
-  assert.deepEqual(Array.from(repair.chunks, ({ texels }) => ({ ...texels })), [{ x, y, width: 5, height: 3 }]);
-  repair.commit();
-  assert.equal(preview.planClarityFrameMap(args).chunks.length, 0);
 });
 
 test('tiled global Detail bands follow the curve LUT and source epoch', async () => {
@@ -420,7 +409,6 @@ test('Clarity-only tiled Grade skips global bands until Texture or Sharpen is en
     return allocate(...args);
   };
   // The GPU parity driver checks the finished map and pixels separately.
-  preview.planClarityFrameMap = () => null;
   params[indices.DETAIL_ENABLED] = 1;
   params[indices.CLARITY_AMOUNT] = 0.3;
   const render = async () => {
@@ -445,7 +433,6 @@ test('one bounded Grade batch publishes only its completely drawn pan cores and 
   preview.available = true;
   preview.device.limits = { maxTextureDimension2D: 8192 };
   preview.device.queue.onSubmittedWorkDone = async () => {};
-  preview.planClarityFrameMap = () => null;
   params[indices.DETAIL_ENABLED] = 1;
   params[indices.SHARPEN_AMOUNT] = .35;
   params[indices.SHARPEN_RADIUS] = 1.6;

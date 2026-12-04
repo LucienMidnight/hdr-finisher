@@ -708,14 +708,13 @@
       unit: "frame-diagonal + source-pixels",
       radius: "texture uses a fixed half-grid on the processing frame; clarity is a fraction of its diagonal; "
         + "the sharpen radius converts from source pixels by the processing scale (p[155])",
-      halo: "detail (texture and sharpen only; clarity reads a frame-level brightness map built "
-        + "by its own pre-pass over clarityMapReach, so it adds nothing to the tile halo)",
+      halo: "texture and sharpen only; Clarity samples a fixed whole-frame source field",
       coarse: "yes",
       cache: "detail band tiles, keyed by upstream identity and the full parameter set; "
         + "amounts, sharpen threshold and the clarity radius are excluded because they consume "
-        + "bands, not create them. The clarity map is keyed by the same upstream identity, and "
-        + "a radius change only re-blurs it",
-      cpuFallback: "apply_detail(..., source_pixel_scale)",
+        + "bands, not create them. The Clarity field depends only on the developed source, geometry, "
+        + "authored base and radius, not on the grade or current zoom",
+      cpuFallback: "apply_detail(..., source_pixel_scale, clarity_field)",
     }),
     Object.freeze({
       id: "detail-local",

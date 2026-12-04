@@ -1,12 +1,12 @@
 // Clarity's brightness map: the WebGPU preview matches the CPU export.
 //
-// Clarity's blurred base is built on a brightness pyramid in both renderers
-// (graph-scale.js `clarityMapPlan`, detail.py `clarity_base`). This renders
+// Global Clarity samples the same compact, signed source field on CPU and GPU.
+// This renders
 // one picture with the same grade through both and asks how much Clarity adds
 // to their disagreement: the difference with Clarity at +100, less the
 // difference with Clarity off, which is the rest of the graph's own GPU/CPU
 // gap. It runs at the slider's minimum, default and maximum radius, so the
-// full-resolution map, the base map and the averaged-up map are all covered.
+// source-field strength and pixel interpolation are covered at three radii.
 //
 // The picture is generated here: a smooth sky gradient crossed by a hard
 // dark roof line, with fine texture below it -- the case where the old

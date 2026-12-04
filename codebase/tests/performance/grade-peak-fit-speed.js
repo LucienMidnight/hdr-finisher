@@ -16,6 +16,7 @@ async function main() {
     recipe: { type: 'string', default: LOCAL_RECIPE }, matrix: { type: 'boolean' },
     repeat: { type: 'string', default: '2' }, unbounded: { type: 'boolean' }, grain: { type: 'boolean' },
     hsl: { type: 'boolean' }, 'hsl-feather': { type: 'boolean' }, texture: { type: 'boolean' },
+    clarity: { type: 'boolean' }, 'clarity-probe': { type: 'boolean' }, 'clarity-off': { type: 'boolean' },
     output: { type: 'string', default: 'output/peakfit-speed.json' },
   } });
   const recipe = values.matrix ? null : readSteveRecipe(values.recipe);
@@ -38,6 +39,7 @@ async function main() {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(installOpenMemoryObserver);
+    if (values['clarity-probe']) await page.addInitScript(require('./gpu-pass-probe.cjs').installGpuPassProbe);
     await page.goto(process.env.HDR_FINISHER_URL, { waitUntil: 'networkidle' });
     if (values.unbounded) await page.evaluate(setUnboundedPeakFit, true);
     if (recipe) await openSteve(page, copy, photoHash, recipe);
@@ -46,12 +48,26 @@ async function main() {
       await page.evaluate(() => setDenoiseEnabled(true));
       await ready(page, 95_000);
     }
+    if (values['clarity-off']) {
+      await page.evaluate(async () => {
+        const adjustments = structuredClone(state.adjustments);
+        adjustments.hdr.detail.clarity_amount = 0;
+        if (!await queueEditCommand('set_global_adjustments', { adjustments })) throw Error('Clarity ablation rejected');
+        syncControlsFromState();
+      });
+      await ready(page, 95_000);
+    }
     const start = await page.evaluate(() => ({ hsl: structuredClone(state.adjustments.hdr.hsl), exposure: state.adjustments.hdr.exposure,
-      grainAmount: state.adjustments.hdr.film_look.grain_amount, textureAmount: state.adjustments.hdr.detail.texture_amount }));
+      grainAmount: state.adjustments.hdr.film_look.grain_amount, textureAmount: state.adjustments.hdr.detail.texture_amount,
+      clarityAmount: state.adjustments.hdr.detail.clarity_amount }));
     const controls = [exposure];
     if (values.grain) controls.push(filmGrain);
     if (values.texture) controls.push({ id: 'texture', name: 'Texture', selector: '#detail-texture',
       target: 48, group: 'global', type: 'range' });
+    if (values.clarity) controls.push({ id: 'clarity', name: 'Clarity', selector: '#detail-clarity',
+      // The stored grade is +42. A run to +48 only emits six input events,
+      // which caps the measured rate before the renderer even starts work.
+      target: start.clarityAmount > 0 ? -48 : 48, group: 'global', type: 'range' });
     if (values.hsl) for (const [key, name, target] of [['saturation', 'Saturation', 68], ['hue', 'Hue', 64]]) {
       controls.push({ id: 'hsl-' + key, name: 'HSL ' + name,
         selector: '#hsl-global-panel [data-hsl-key="' + key + '"]', target, group: 'global', type: 'range' });
@@ -65,12 +81,17 @@ async function main() {
         const locator = await prepare(page, control);
         await locator.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
         await page.evaluate(control => __realtimeMatrix.start(control), control);
+        if (values['clarity-probe']) await page.evaluate(() => __gpuPassProbe.start());
         await gesture(page, locator, control);
         let failure;
         await page.waitForFunction(() => __realtimeMatrix.done(), null, { timeout: 35_000 })
           .catch(error => { failure = error.message.split('\n')[0]; });
         const raw = await page.evaluate(() => __realtimeMatrix.finish());
         const cell = { ...summarize(raw), viewport, failure };
+        if (values['clarity-probe']) cell.probe = await page.evaluate(async () => {
+          await __gpuPassProbe.stop();
+          return { rows: __gpuPassProbe.rows.splice(0), errors: __gpuPassProbe.errors.splice(0) };
+        });
         report.cells.push(cell);
         save();
         console.log(JSON.stringify({ key: cell.key, fps: cell.fps, first: cell.firstLiveMs,
@@ -82,12 +103,13 @@ async function main() {
           assert.equal(cell.drawRoutes.some(route => route.includes('split Film')), !values.unbounded,
             `Wrong Film route at ${zoom}%`);
         }
-        await page.evaluate(async ({ exposure, grainAmount, textureAmount, hsl }) => {
+        await page.evaluate(async ({ exposure, grainAmount, textureAmount, clarityAmount, hsl }) => {
           const adjustments = structuredClone(state.adjustments);
           adjustments.hdr.exposure = exposure;
           if (hsl) adjustments.hdr.hsl = hsl;
           adjustments.hdr.film_look.grain_amount = grainAmount;
           adjustments.hdr.detail.texture_amount = textureAmount;
+          adjustments.hdr.detail.clarity_amount = clarityAmount;
           if (!await queueEditCommand('set_global_adjustments', { adjustments })) throw Error('Restore grade rejected');
           syncControlsFromState();
         }, start);

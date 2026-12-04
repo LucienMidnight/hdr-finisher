@@ -3372,7 +3372,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Clarity's brightness map: the WebGPU preview matches the CPU export. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Checks that WebGPU and CPU agree on the Global Clarity source field and its interpolation at narrow, default and wide radii, plus the existing Detail finishing controls.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -7405,7 +7405,7 @@
           "{output}/clarity-radius-load.js.json"
         ]
       },
-      "brief": "How much work a Clarity Radius costs the tiled preview. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.",
+      "brief": "Times a tiled Exposure edit that reuses the Global Clarity source field and a Radius edit that replaces it. Reports the field size and tile overdraw. This is a diagnostic, not a release gate.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -15499,7 +15499,7 @@
           "{output}/grade-peak-fit-speed.json"
         ]
       },
-      "brief": "Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain for Film Grain Amount, --texture for Texture, --hsl for HSL Saturation and Hue, and --hsl-feather for HSL Feather. No local recipe or sidecar is saved by the driver.",
+      "brief": "Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Optional Film Grain, Texture, Clarity and HSL gestures use --grain, --texture, --clarity, --hsl and --hsl-feather. Use --clarity-probe and --clarity-off for separate GPU pass measurements, not cadence. Use --unbounded for the previous Peak Fit preview route and --matrix for its generated recipe. Never saves the local recipe or sidecar.",
       "expectedMinutes": {
         "win": null,
         "mac": 1.4

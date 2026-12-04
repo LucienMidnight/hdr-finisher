@@ -1,3 +1,20 @@
+## December 4, 2026 — Faster Global Clarity candidate
+
+Candidate on `feat/clarity-speed`. Global Clarity reads a small, whole-frame
+contrast field from the developed picture before Denoise, Exposure and colour
+grading. Source, crop and orientation, the authored SDR base, or Radius can
+replace it. Exposure, Amount and zoom reuse it. The field's edge-aware
+surround avoids rims around strong boundaries and the live graded brightness
+determines which midtones receive the effect. All preview and delivery routes
+sample the same signed half-float field in whole-frame coordinates. Texture,
+Sharpen and ordered Local Clarity keep their own behaviour. Existing grades
+with nonzero Global Clarity can render differently without migration. The
+reduced Fit pipeline as a whole is not asserted to match native delivery.
+
+Do not merge before Steve judges the positive and negative Clarity crops at
+`codebase/output/clarity-speed/review/index.html`. Research and measurements
+are in the [drag ledger](../../technical/briefs/realtime-drag-ledger-2026-12-04.md#clarity-candidate).
+
 ## December 4, 2026 — Fast Global HSL with optional Edge Feather
 
 **Decision (Steve, December 4).** Use Lightroom's fast colour selection as

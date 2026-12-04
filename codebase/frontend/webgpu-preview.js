@@ -313,7 +313,6 @@
       this.denoiseResolveVersion = 0;
       this.bindGroupLayout = null;
       this.clarityMaps = null;
-      this.clarityFrameMap = null;
       this.clarityFrameMapVersion = 0;
       this.pipelineLayout = null;
       this.hslSeedLayout = null;
@@ -1055,7 +1054,6 @@
       this.adaptiveDenoiseCompilation = null;
       this.bindGroupLayout = null;
       this.clarityMaps = null;
-      this.clarityFrameMap = null;
       this.pipelineLayout = null;
       this.hslSeedLayout = null;
       this.hslFieldsLayout = null;
@@ -1111,7 +1109,6 @@
       this.lastNativeHighlightPeak = null;
       this.editingAnalysisCanvas = null;
       this.highlightAnchorCanvas = null;
-      this.analysisClarityFrameMap = null;
       this.releaseClaritySurround(this.claritySurround);
       this.claritySurround = null;
       // Source fetches for the session being replaced have nowhere to land.
@@ -1123,6 +1120,7 @@
       // A different session has no accepted frame to retain.
       this.releaseBloom();
       this.releaseHslFrameMap();
+      this.releaseGlobalClarityField();
       this.lastPresentedFrame = null;
       this.frameMaskRecord = null;
       this.softMasks.clear();
@@ -1440,7 +1438,7 @@
       const hslMapBytes = (this.hslFrameMap?.byteSize || 0) + (this.hslFrameMap?.base?.byteSize || 0);
       const hslSelectionBytes = [...this.hslSelectionResources.values()].reduce((sum, entry) => sum + entry.byteSize, hslMapBytes);
       const clarityMapBytes = [...(this.clarityMaps?.values() || []), ...this.claritySurroundEntries, ...(this.clarityTierSource ? [this.clarityTierSource] : [])]
-        .reduce((sum, entry) => sum + entry.byteSize, 0);
+        .reduce((sum, entry) => sum + entry.byteSize, this.globalClarityField?.byteSize || 0);
       const scopeBytes = [...this.scopeResources.values()].reduce(
         (sum, pool) => sum + pool.reduce((poolSum, resource) => poolSum + (resource.byteSize || 0), 0),
         0,
@@ -1954,8 +1952,8 @@
         return processedBound <= budget;
       };
       if (!bound()) {
-        const clarity = graphScaleContract().clarityActive(buildParams(lane, adjustments, frame.workingSpace, lane === "hdr", white, 1))
-          || activeLocals.some(local => gpuLocalDetailActive(local[`${lane}_grade`]) && graphScaleContract().localClarityActive(local[`${lane}_grade`]));
+        const clarity = activeLocals.some(local => gpuLocalDetailActive(local[`${lane}_grade`])
+          && graphScaleContract().localClarityActive(local[`${lane}_grade`]));
         const surround = clarity
           ? await this.measurementClaritySurround(sessionId, lane, adjustments, curveSampler, locals, revision, white, sourceSize, options)
           : null;
@@ -3226,17 +3224,10 @@
         ? Math.ceil((grainSourceMargin(selector.cache.grain, selector.controls)) / alignment) * alignment
         : 0;
       halo += denoiseMargin;
-      // Global Clarity's map pre-pass reads the picture around the tiles, not
-      // just their halos: its reach, rounded out to whole blocks and to the
-      // denoise grid. The source region has to cover that too.
       if (!sourceOptions?.analysisMasks && activeLocals.some(local => maskHasHueLeaf(local.mask))) {
         const grid = window.HDRHslSelectionGpu?.geometry(params[GPU_PARAMS.SOURCE_PIXEL_SCALE] || 1,
           { edge: 8, edge_feather: 16 });
         if (grid) halo += grid.reach + grid.cell + contract.blackAndWhiteGuideReach(params);
-      }
-      if (contract.clarityActive(params) && !surround?.global) {
-        const clarity = this.clarityFrameReach(frame, params, detailHalo + spatialHalo, alignment);
-        halo = Math.max(halo, clarity.source + denoiseMargin);
       }
       const referenceScale = this.featherReferenceScale?.(JSON.stringify(adjustments.shared?.geometry || {})) || 1;
       if (!sourceOptions?.analysisMasks && lumaSceneSource(lane, sourceOptions?.identity, frame.workingSpace)) {
@@ -3447,6 +3438,12 @@
         return { rendered: false, refusals: ["hsl-frame-map-unavailable"] };
       }
       if (hslFrameMap) params[GPU_PARAMS.HSL_SHARED_SELECTION] = HSL_FRAME_MAP_MODE;
+      const needsClarity = !sourceOptions?.noiseView && graphScaleContract().clarityActive(params);
+      const globalClarityField = needsClarity
+        ? await this.prepareGlobalClarityField(proxy, lane, adjustments, sourceOptions, current) : null;
+      if (!current() || (needsClarity && !globalClarityField)) {
+        return { rendered: false, refusals: ["clarity-field-unavailable"] };
+      }
       const bloomMap = bloomActive(params) ? await this.prepareBloom({
         proxy, lane, adjustments, curveSampler, localAdjustments, editRevision, referenceWhiteNits,
         sourceSize, options: sourceOptions, current,
@@ -3502,6 +3499,7 @@
         scopePeakBatch: sourceOptions?.scopePeakBatch,
         bloomMap,
         hslFrameMap,
+        globalClarityField,
         filmCheckpointRecipe: adjustments,
         detailCurveSignatures: detailActive || activeLocals.some(local => gpuLocalDetailActive(local[`${lane}_grade`]))
           ? this.detailCurveSignatures(lane, activeLocals) : null,
@@ -3655,12 +3653,11 @@
         ? this.nativeDenoiseCorePrefix(proxy, selector, false, "gpu") : null;
     }
 
-    planTiledNativeInputs(proxy, foreground, reused, clarity, prefix, bpp, allowance, sourceMargin, retainPadding, prepared = false,
+    planTiledNativeInputs(proxy, foreground, reused, prefix, bpp, allowance, sourceMargin, retainPadding, prepared = false,
       outcome = null, strictBudget = false, pendingSharpSwapBytes = 0) {
       // Accepted tiles don't read their source again. Keep their already
       // cached cores opportunistically as padding, never as new work.
-      const regions = foreground.map(tile => tile.haloRect)
-        .concat((clarity?.chunks || []).map(chunk => chunk.region));
+      const regions = foreground.map(tile => tile.haloRect);
       const cores = nativeDenoiseCoreUnion(proxy, regions, prefix);
       const coreBytes = ({ width, height }) => width * height * bpp;
       const total = [...cores.values()].reduce((sum, core) => sum + coreBytes(core), 0);
@@ -3675,7 +3672,7 @@
         if (outcome) outcome.reason = reason;
         this.recordStage("denoise-native-plan-refused", { reason, total, budget, missing: missing.length, pending,
           covered, coreOnly: Boolean(proxy.coreOnly), foreground: foreground.length, reused: reused.length,
-          clarity: clarity?.chunks?.length ?? 0, region: proxy.region, route: prepared ? "cpu" : "gpu" });
+          region: proxy.region, route: prepared ? "cpu" : "gpu" });
         return null;
       };
       const warmLimit = strictBudget ? budget : Math.max(budget, this.nativeCoreViewBytes || 0);
@@ -5524,11 +5521,11 @@
       // visible crop. Pin it before admission so reclaim cannot retire the
       // input while this generation plans or starts to encode it.
       const checkpointKey = filmSpatialPlan && options.gradeMemory && !hslOverlay && !noiseView
-        && (surround?.global || !scaleContract.clarityActive(params))
+        && (options.globalClarityField || !scaleContract.clarityActive(params))
         ? this.filmCheckpointKey(proxy, lane, options.filmCheckpointRecipe, activeLocals, params,
           [denoiseAlignment, denoiseActive && !corePrefix && upstreamTiles.map(({ rect, haloRect }) => [rect, haloRect]),
             options.backendLumaMasks, options.nativeGeometryViewport],
-          [surround?.key, corePrefix, !corePrefix && !options.fineGrainReduced && proxy.region,
+          [surround?.key, options.globalClarityField?.key, corePrefix, !corePrefix && !options.fineGrainReduced && proxy.region,
             denoiseActive && [denoiseSelector.generation,
             this.denoiseInputKey(denoiseSelector, denoiseControls, options)],
             options.fineGrainReduced && this.sourceTextureKey(options.fineGrainReduced)])
@@ -5576,17 +5573,8 @@
           legacyGrainScratch = grainScratch;
           if (corePrefix) {
             // Charge one assembly surface and any newly held cores, not one
-            // halo per consumer. Clarity's map can refill after any grade edit,
-            // so include its full source bound at this gate, before it allocates.
+            // halo per consumer. Global Clarity has its separate source field.
             const regions = upstreamTiles.map(tile => tile.haloRect);
-            if (foregroundTiles.length && !surround?.global && scaleContract.clarityActive(params)) {
-              const { source } = this.clarityFrameReach(proxy, params, detailHalo + spatialHalo, denoiseAlignment);
-              const left = Math.max(0, Math.min(...foregroundTiles.map(({ rect }) => rect.x)) - source);
-              const top = Math.max(0, Math.min(...foregroundTiles.map(({ rect }) => rect.y)) - source);
-              const right = Math.min(proxy.width, Math.max(...foregroundTiles.map(({ rect }) => rect.x + rect.width)) + source);
-              const bottom = Math.min(proxy.height, Math.max(...foregroundTiles.map(({ rect }) => rect.y + rect.height)) + source);
-              regions.push({ x: left, y: top, width: right - left, height: bottom - top });
-            }
             const packedReady = Boolean(packedCorePrefix && foregroundTiles.length
               && [...nativeDenoiseCoreUnion(proxy, regions, packedCorePrefix).keys()]
                 .every(key => this.denoiseTiles.get(key)?.ready));
@@ -5619,11 +5607,9 @@
           }
           admittedGrainScratch = grainScratch;
           if (checkpointHit) grainScratch = admittedGrainScratch = 0;
-          const clarityGrowth = !checkpointHit && !noiseView && foregroundTiles.length && !surround?.global && graphScaleContract().clarityActive(params)
-            ? this.gradeClarityMapGrowth("frame", proxy.width, proxy.height, [params[GPU_PARAMS.CLARITY_RADIUS]]) : 0;
           const swapGrowth = this.gradeCanvasSwapGrowth(canvas, pictureWidth, pictureHeight, surface.format);
-          pendingPostGraphGrowth = clarityGrowth + swapGrowth;
-          const otherGrowth = targetGrowth + graphGrowth + grainScratch + clarityGrowth + swapGrowth
+          pendingPostGraphGrowth = swapGrowth;
+          const otherGrowth = targetGrowth + graphGrowth + grainScratch + swapGrowth
             + (checkpointHit ? 0 : filmSpatialBytes);
           return otherGrowth;
         };
@@ -5827,12 +5813,6 @@
       ))) {
         return { rendered: false, refusals: ["mask tile unavailable"] };
       }
-      // Global Clarity reads one brightness map of the whole frame, filled by a
-      // pre-pass that runs only the base grade, so it adds nothing to the
-      // tile halo. The map is keyed by the picture entering Detail, and by
-      // Denoise's live controls when Denoise reconstructs that picture.
-      const wantClarityFrame = !checkpointHit && !noiseView && foregroundTiles.length && scaleContract.clarityActive(params)
-        && !surround?.global;
       const legacyReconstruction = !denoiseActive ? null
         : options.fineGrainReduced ? ["reduced", this.sourceTextureKey(options.fineGrainReduced)]
         : !adaptiveDenoise ? ["resolved", this.highlightSourceToken(proxy)]
@@ -5842,22 +5822,6 @@
       const coreIdentity = corePrefix && !options.fineGrainReduced
         ? ["native", corePrefix, this.denoiseInputKey(denoiseSelector, denoiseControls, options)] : null;
       let baseIdentity = gradeIdentity(coreIdentity || legacyReconstruction);
-      const mapSlot = options.analysisMasks ? "analysisClarityFrameMap" : "clarityFrameMap";
-      const previousClarity = this[mapSlot];
-      const planClarity = () => wantClarityFrame
-        ? this.planClarityFrameMap({
-          proxy,
-          params,
-          identity: baseIdentity,
-          tiles: foregroundTiles,
-          workWidth: baseUpstreamWork.width,
-          workHeight: baseUpstreamWork.height,
-          consumerHalo: detailHalo + spatialHalo,
-          alignment: denoiseAlignment,
-          analysis: Boolean(options.analysisMasks),
-        })
-        : null;
-      let clarityFrame = planClarity();
       // Native cores and regional reconstruction are different pixel inputs.
       // Choose the route before publishing or reading either cached analysis.
       const nativeOutcome = { reason: null };
@@ -5869,7 +5833,7 @@
         const pendingSharpSwapBytes = canvas.hdrGrainLayer
           ? this.gradeCanvasSwapGrowth(canvas, pictureWidth, pictureHeight, surface.format) : 0;
         const packedPlan = this.planTiledNativeInputs(proxy, upstreamTiles, reusedTiles,
-          clarityFrame, packedCorePrefix, 16, coreAllowance, sourceMargin, Boolean(croppedPicture || reusedTiles.length),
+          packedCorePrefix, 16, coreAllowance, sourceMargin, Boolean(croppedPicture || reusedTiles.length),
           false, null, true, pendingSharpSwapBytes);
         if (packedPlan) {
           const growth = [...packedPlan.cores].reduce((total, [key, { width, height }]) =>
@@ -5889,10 +5853,9 @@
         }
       }
       if (!checkpointHit && !nativePlan && corePrefix) nativePlan = this.planTiledNativeInputs(proxy, upstreamTiles, reusedTiles,
-        clarityFrame, corePrefix, coreBpp, coreAllowance, sourceMargin, Boolean(croppedPicture || reusedTiles.length), preparedCores, nativeOutcome);
+        corePrefix, coreBpp, coreAllowance, sourceMargin, Boolean(croppedPicture || reusedTiles.length), preparedCores, nativeOutcome);
       const useNativeCores = checkpointHit ? Boolean(corePrefix) : Boolean(nativePlan);
       if (coreIdentity && !useNativeCores) {
-        this[mapSlot] = previousClarity;
         if (proxy.coreOnly) return { rendered: false, needsDenoiseSource: true };
         const memoryRefusal = nativeOutcome.reason === "budget-or-cache-only" || nativeOutcome.reason === "pinned";
         // Non-memory planner refusals (in-flight cores or unaligned source crop)
@@ -5911,32 +5874,12 @@
           if (!legacyFits) return { rendered: false, appMemoryRefused: true };
         }
         baseIdentity = gradeIdentity(legacyReconstruction);
-        clarityFrame = planClarity();
       }
-      const discardClarityFrame = () => {
-        // Reusing a finished map encodes no writes, even if a frame is dropped.
-        if (clarityFrame?.reblur && this[mapSlot] === clarityFrame.state) this[mapSlot] = null;
-      };
-      if (clarityFrame && proxy.region) {
-        const region = proxy.region;
-        const uncovered = clarityFrame.chunks.some(({ region: chunk }) => (
-          chunk.x < region.x || chunk.y < region.y
-          || chunk.x + chunk.width > region.x + region.width
-          || chunk.y + chunk.height > region.y + region.height
-        ));
-        if (uncovered) {
-          this.recordStage("roi-region-refused", { lane, longEdge, region: { ...region }, reason: "clarity-map" });
-          return { rendered: false, refusals: ["roi source region does not cover the clarity map's reach"] };
-        }
-      }
-      const clarityChunks = clarityFrame ? clarityFrame.chunks.length : 0;
-
       const alignment = 256;
       const filmDetailBytes = filmSupport && (filmSupport.scatter || filmSupport.structure)
         ? window.HDRWebGPUShaders.FILM_DETAIL_REGION_FLOATS * 4 : 0;
       const stride = Math.ceil((params.byteLength + filmDetailBytes) / alignment) * alignment;
-      const clarityStart = gradeTiles.length;
-      const compositeStart = clarityStart + clarityChunks;
+      const compositeStart = gradeTiles.length;
       const required = stride * (compositeStart + (pictureRegion ? filmTiles.length : 0));
       const tileParamsDescriptor = {
         size: required, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
@@ -5951,17 +5894,6 @@
       }
       const tileParams = analysisTileParams || this.tileCompositeParamBuffer;
       const slots = new Float32Array(required / 4);
-      // The Clarity pre-pass's regions take the slots after the tiles'.
-      (clarityFrame?.chunks || []).forEach(({ region }, index) => {
-        const base = (clarityStart + index) * (stride / 4);
-        slots.set(params, base);
-        slots[base + GPU_PARAMS.TILE_ORIGIN_X] = region.x;
-        slots[base + GPU_PARAMS.TILE_ORIGIN_Y] = region.y;
-        slots[base + GPU_PARAMS.TILE_VALID_WIDTH] = region.width;
-        slots[base + GPU_PARAMS.TILE_VALID_HEIGHT] = region.height;
-        slots[base + GPU_PARAMS.FRAME_WIDTH] = proxy.width;
-        slots[base + GPU_PARAMS.FRAME_HEIGHT] = proxy.height;
-      });
       const tileWrites = new Map();
       gradeTiles.forEach((tile, index) => {
         const base = index * (stride / 4);
@@ -5972,11 +5904,6 @@
         slots[base + GPU_PARAMS.TILE_VALID_HEIGHT] = tile.haloRect.height;
         slots[base + GPU_PARAMS.FRAME_WIDTH] = proxy.width;
         slots[base + GPU_PARAMS.FRAME_HEIGHT] = proxy.height;
-        if (surround?.global && !surround.tier) {
-          const origin = surroundMapRect(tile.haloRect, params[CLARITY_MAP_SCALE_INDEX]);
-          slots[base + CLARITY_MAP_ORIGIN_X_INDEX] = origin.x;
-          slots[base + CLARITY_MAP_ORIGIN_Y_INDEX] = origin.y;
-        }
         writeMaskRect(
           slots, base, options.overlayIndex >= 0 ? maskMatrix[index][options.overlayIndex] : null,
           proxy.width, proxy.height,
@@ -6088,7 +6015,7 @@
 
       const tiledLocalState = buildTiledLocalState(
         JSON.stringify([detailInputIdentity, useNativeCores ? coreIdentity : legacyReconstruction,
-          surround?.tier ? [surround.sourceKey, Boolean(surround.global), [...surround.locals.keys()]] : null]),
+          surround?.tier ? [surround.sourceKey, [...surround.locals.keys()]] : null]),
         params, activeLocals, lane, options.sourcePixelScale || 1, this.localCurveOffsets,
         options.detailCurveSignatures?.locals, warmLocalIds,
       );
@@ -6540,13 +6467,6 @@
         return true;
       };
 
-      const copySource = (region) => {
-        const sourceOrigin = proxy.region || { x: 0, y: 0 };
-        encoder.copyTextureToTexture(
-          { texture: proxy.texture, origin: [region.x - sourceOrigin.x, region.y - sourceOrigin.y] },
-          { texture: graph.sourceTexture }, [region.width, region.height],
-        );
-      };
       const writePackedCores = (bands, halo) => {
         for (const { member: { rect }, band } of bands) {
           if (!band || band.hit) continue;
@@ -6556,49 +6476,6 @@
           );
         }
       };
-      let clarityMapView = detailResultView || baseView;
-      if (clarityFrame && !cancelled) {
-        const [reduced] = clarityFrame.textures;
-        const bindWith = (view, binding) => this.bindGraphResources(view, view, binding, view);
-        for (const [chunkIndex, { texels, region: padded }] of clarityFrame.chunks.entries()) {
-          const region = padded;
-          if (isCurrent() === false) {
-            cancelled = true;
-            break;
-          }
-          const binding = {
-            buffer: tileParams, offset: (clarityStart + chunkIndex) * stride, size: params.byteLength,
-          };
-          if (denoiseActive) await denoiseInto(region);
-          else copySource(region);
-          pass(baseView, pipelines.base, this.bindGraphResources(sourceView, sourceView, binding, sourceView, hslFrameMap?.view),
-            region.width, region.height, 1,
-          cropPasses ? scaleContract.clarityBasePassRect(texels, clarityFrame.plan.baseScale, region) : null);
-          this.encodeClarityPass(encoder, reduced.createView(), pipelines.clarityReduce, bindWith(baseView, binding), texels, true);
-          batchTiles += 1;
-          if (batchTiles >= tileBatchSize) {
-          const grainSubmitted = flushTiles();
-          if (grainSubmitted) await grainSubmitted;
-          if (options.beforeDeliverySubmit) {
-            await this.waitForSubmittedWork(options);
-            await options.beforeDeliverySubmit();
-          }
-        }
-        }
-        if (!cancelled) {
-          // Any slot carries the frame size and the map's plan, which is all
-          // the level and blur passes read from it.
-          const binding = { buffer: tileParams, offset: 0, size: params.byteLength };
-          const finished = clarityFrame.textures[1];
-          if (clarityFrame.reblur) {
-            this.encodeClarityLevels(encoder, pipelines, (view) => bindWith(view, binding),
-              clarityFrame.textures, clarityFrame.extents);
-          }
-          clarityFrame.commit();
-          clarityMapView = finished.createView();
-        }
-      }
-
       const bindingForTile = (tile) => {
         const parameterBinding = { buffer: tileParams, offset: planIndexOf.get(tile) * stride, size: params.byteLength };
         const bind = (source, spatial = source, overlay = spatial, binding = parameterBinding) =>
@@ -6714,13 +6591,9 @@
                 writePackedCores(packed, haloRect);
               }
             }
-            const globalClarityView = surround?.global && graphScaleContract().clarityActive(params)
-              ? (surround.tier ? surround.global.texture : this.encodeSurroundClarityMap(
-                encoder, pipelines, surround, surround.global, params[GPU_PARAMS.CLARITY_RADIUS], proxy, tile.haloRect)).createView()
-              : clarityMapView;
             const bands = globalBandReads ? detailResultView : baseView;
             pass(localView, packedLog ? pipelines.detailCompositeLog : pipelines.detailComposite,
-              this.bindGraphResources(baseView, bands, parameterBinding, globalClarityView,
+              this.bindGraphResources(baseView, bands, parameterBinding, options.globalClarityField?.view || baseView,
                 packedLog ? detailExtremaLogView : undefined), width, height, 1, detailRects?.composite);
             localSource = graph.localTexture;
           }
@@ -7045,7 +6918,6 @@
         cancelled = !presentation.current() || !isCurrent()
           || options.coversViewport?.(pictureRegion, proxy.width, proxy.height) === false;
         if (validationError) {
-          discardClarityFrame();
           discardDetailBands(createdDetailBands);
           floatPeakRead?.destroy();
           this.dropDenoiseTiles(denoiseTilesCreated);
@@ -7068,7 +6940,6 @@
         floatPeakRead?.destroy();
         // Some of the map's pre-pass may never be submitted, so its record of
         // what it holds cannot be trusted.
-        discardClarityFrame();
         this.recordStage("tiled-cancelled", {
           lane, processedTiles, foregroundTiles: foregroundTiles.length, submissions, processedUpstream,
         });
@@ -7148,13 +7019,11 @@
       if (encodeError) {
         discardDetailBands(createdDetailBands);
         floatPeakRead?.destroy();
-        discardClarityFrame();
         throw encodeError;
       }
       if (validationError) {
         discardDetailBands(createdDetailBands);
         floatPeakRead?.destroy();
-        discardClarityFrame();
         this.dropDenoiseTiles(denoiseTilesCreated);
         if (peakTarget && !sharedScopePeak) peakTarget.busy = false;
         this.recordStage("tiled-validation-error", { message: validationError.message });
@@ -7347,7 +7216,8 @@
         detailLocalCacheMisses: this.detailCacheCounters.localMisses - cacheBefore.localMisses,
         // The Clarity frame map: how many regions its pre-pass had to fill, and
         // whether it was re-blurred. A Radius or Amount change fills none.
-        clarityMapChunks: clarityChunks,
+        clarityFieldKey: options.globalClarityField?.key ?? null,
+        clarityFieldBytes: options.globalClarityField?.byteSize ?? 0,
         clarityTierScale: surround?.tier?.step || null,
         clarityWholeLocalMaps: deliveryClarityMaps.size + (surround?.tier ? surround.locals.size : 0),
         hslFrameMapBytes: hslFrameMap?.byteSize || 0,
@@ -7361,8 +7231,6 @@
         nativePackedDenoiseCores: packedGpuCores ? nativeCores.size : 0,
         coreReconstructedPixels,
         coreReuses,
-        clarityMapReblurred: Boolean(clarityFrame?.reblur),
-        clarityMapScale: clarityFrame ? clarityFrame.plan.scale : null,
         detailBandStacks: (globalBandReads ? 1 : 0) + localBandReads.filter(Boolean).length,
         presentableGeneration: scheduler.presentableGeneration(plan), durationMs,
       };
@@ -7717,6 +7585,10 @@
         return refuse("hsl-frame-map-unavailable");
       }
       if (hslFrameMap) params[GPU_PARAMS.HSL_SHARED_SELECTION] = HSL_FRAME_MAP_MODE;
+      const needsClarity = !sourceOptions?.noiseView && graphScaleContract().clarityActive(params);
+      const globalClarityField = needsClarity
+        ? await this.prepareGlobalClarityField(proxy, lane, adjustments, sourceOptions, currentRender) : null;
+      if (!currentRender() || (needsClarity && !globalClarityField)) return refuse("clarity-field-unavailable");
       const needsBloom = !sourceOptions?.noiseView && bloomActive(params);
       const bloomMap = needsBloom ? await this.prepareBloom({
         proxy, lane, adjustments, curveSampler, localAdjustments, editRevision, referenceWhiteNits,
@@ -7813,7 +7685,6 @@
           const spatialBytes = Math.ceil(width / spatialGrid) * Math.ceil(height / spatialGrid) * 8;
           const clarityRadii = activeLocals.filter(local => graphScaleContract().localClarityActive(local[`${lane}_grade`]))
             .map(local => Number(local[`${lane}_grade`].detail.clarity_radius_percent) || 1.2);
-          if (graphScaleContract().clarityActive(params)) clarityRadii.push(params[GPU_PARAMS.CLARITY_RADIUS]);
           const clarityGrowth = sourceOptions?.noiseView ? 0 : this.gradeClarityMapGrowth("work", width, height, clarityRadii);
           return this.gradeCanvasSwapGrowth(canvas, width, height, surface.format) + clarityGrowth
             + (fitModel ? pixels * 8 : 0)
@@ -8018,8 +7889,6 @@
       params[NOISE_VIEW_INDEX] = noiseView ? (sourceProxy !== proxy ? 1 : 2) : 0;
       writeMaskRect(params, 0, overlayIndex >= 0 ? masks[overlayIndex] : null, proxy.width, proxy.height);
       const tierCapture = sourceOptions?.captureClarity?.tier;
-      const globalTierScale = this.writeDirectClarityPlan(params, proxy.width, proxy.height,
-        params[GPU_PARAMS.CLARITY_RADIUS], tierCapture);
       // Direct's frame is every intermediate's size, which is what the shader
       // falls back to. The Clarity map passes read map-sized textures, so the
       // frame is stated rather than inferred.
@@ -8079,6 +7948,7 @@
           detailCurveSignatures: detailActive || localDetailActive ? this.detailCurveSignatures(lane, activeLocals) : null,
           bloomMap,
           hslFrameMap,
+          globalClarityField,
           filmCheckpointRecipe: sourceOptions?.gradePreview ? adjustments : null,
           requestSignal: coarseFetchSignal,
           delivery: sourceOptions?.delivery,
@@ -8310,24 +8180,9 @@
           }
 
           let compositeBindGroup = detailCompositeBindGroup;
-          if (graphScaleContract().clarityActive(params)) {
-            const extents = clarityMapExtents({
-              scale: params[CLARITY_MAP_SCALE_INDEX], baseScale: params[CLARITY_BASE_SCALE_INDEX],
-            }, 0, 0, proxy.width, proxy.height);
-            const maps = this.clarityMapTextures(tierCapture ? "tier-work" : "work", extents.baseWidth, extents.baseHeight);
-            const map = this.encodeClarityMap(
-              encoder, pipelines, (view) => makeBindGroup(view, view, this.paramBuffer, view),
-              intermediate.baseTexture.createView(), maps.textures, extents,
-            );
-            if (sourceOptions?.captureClarity) {
-              if (!tierCapture || globalTierScale) {
-                sourceOptions.captureClarity.global = this.captureClarityMap(encoder, map, extents, globalTierScale);
-              }
-              if (tierCapture && !activeLocals.length) return captureTierDone();
-            }
-            compositeBindGroup = makeBindGroup(
-              intermediate.baseTexture.createView(), detailBandsView || intermediate.baseTexture.createView(), this.paramBuffer, map.createView(),
-            );
+          if (globalClarityField) {
+            compositeBindGroup = makeBindGroup(intermediate.baseTexture.createView(),
+              detailBandsView || intermediate.baseTexture.createView(), this.paramBuffer, globalClarityField.view);
           }
           const detailCompositePass = encoder.beginRenderPass({
             colorAttachments: [{
@@ -12881,6 +12736,61 @@
       this.releaseBloomEntry(entry?.base);
     }
 
+    releaseGlobalClarityField() {
+      const entry = this.globalClarityField;
+      this.globalClarityField = null;
+      this.releaseBloomEntry(entry);
+    }
+
+    async prepareGlobalClarityField(proxy, lane, adjustments, options, current) {
+      const creative = lane === "sdr" && adjustments.sdr.linked_to_hdr ? "hdr" : lane;
+      const authored = creative === "sdr" && proxy.workingSpace === "linear-srgb";
+      const radius = Number(adjustments[creative].detail.clarity_radius_percent) || 1.2;
+      const geometry = JSON.stringify(adjustments.shared?.geometry || {});
+      const key = JSON.stringify([proxy.sessionId, proxy.sourceEpoch, geometry, authored, radius]);
+      if (this.globalClarityField?.key === key) return this.globalClarityField;
+      if (options?.backgroundUnderlayer || options?.liveScopeProxy) return null;
+
+      while (this.globalClarityFlight) {
+        await this.globalClarityFlight.catch(() => null);
+        if (!current()) return null;
+        if (this.globalClarityField?.key === key) return this.globalClarityField;
+      }
+      const generation = this.resourceGeneration;
+      const signal = options?.signal;
+      const valid = () => current() && generation === this.resourceGeneration && !signal?.aborted;
+      const flight = (async () => {
+        const query = new URLSearchParams({ radius, geometry_signature: geometry, authored });
+        const response = await fetch(`/api/session/${proxy.sessionId}/clarity-field/${creative}?${query}`, { signal });
+        if (!response.ok || !valid() || Number(response.headers.get("X-Source-Epoch")) !== proxy.sourceEpoch) return null;
+        const width = Number(response.headers.get("X-Image-Width"));
+        const height = Number(response.headers.get("X-Image-Height"));
+        if (![width, height].every(value => Number.isInteger(value) && value > 0 && value <= 768)) return null;
+        const byteSize = width * height * 2;
+        if (!this.bloomHasRoom(byteSize) || !await this.admitGradeMemory("global-clarity-field", () => byteSize, valid, options?.action)) return null;
+        const bytes = await response.arrayBuffer();
+        if (options?.beforeDeliverySubmit) await options.beforeDeliverySubmit();
+        if (!valid() || bytes.byteLength !== byteSize) return null;
+        const texture = this.device.createTexture({ label: "Global Clarity structure", size: { width, height },
+          format: "r16float", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+        try {
+          this.device.queue.writeTexture({ texture }, bytes, { bytesPerRow: width * 2 }, { width, height });
+          const entry = { key, texture, byteSize, view: texture.createView(),
+            allocatorEntry: this.gpuAllocator?.register({ kind: "global-clarity-field", bytes: byteSize, pinned: true }) };
+          this.releaseGlobalClarityField();
+          this.globalClarityField = entry;
+          this.recordAllocation("global-clarity-field", byteSize, { width, height });
+          return entry;
+        } catch (error) {
+          texture.destroy();
+          throw error;
+        }
+      })();
+      this.globalClarityFlight = flight;
+      try { return await flight; }
+      finally { if (this.globalClarityFlight === flight) this.globalClarityFlight = null; }
+    }
+
     hslFrameMapSize(proxy, sourceSize, options) {
       return proxy.nativeFrameSize || options?.nativeFrameSize || (
         proxy.longEdge >= Math.max(sourceSize?.width || 0, sourceSize?.height || 0) ? proxy : null
@@ -14984,117 +14894,7 @@
     releaseClarityMaps() {
       const maps = this.clarityMaps;
       this.clarityMaps = new Map();
-      this.clarityFrameMap = null;
-      this.analysisClarityFrameMap = null;
       maps?.forEach(entry => this.retireClarityTextures(entry));
-    }
-
-    /** The same bound is used for chunk reads and the earlier ROI fetch. */
-    clarityFrameReach(frame, params, consumerHalo, alignment) {
-      const contract = graphScaleContract();
-      const plan = writeClarityPlan(new Float32Array(PARAM_COUNT), frame.width, frame.height, params[GPU_PARAMS.CLARITY_RADIUS]);
-      const prefix = contract.blackAndWhiteGuideReach(params);
-      const map = consumerHalo + plan.reach;
-      return { plan, map, prefix, source: map + plan.scale - 1 + prefix + alignment - 1 };
-    }
-
-    /**
-     * Decide what the tiled path's whole-frame Clarity map still needs.
-     *
-     * The map belongs to the picture as it enters Detail, so it is kept for as
-     * long as that picture's identity holds; Clarity's own controls never
-     * invalidate it. It remembers which of its texels have been filled, so a
-     * viewport pass fills only the part its tiles read -- their rectangles
-     * plus the map's reach -- and a later pass fills the rest as it needs it.
-     * Missing texels are filled in chunks that fit the tile graph's textures,
-     * each a region of the picture that only the base grade runs over.
-     * `alignment` is Denoise's wavelet grid, which a reconstructed region
-     * has to start on.
-     */
-    planClarityFrameMap({ proxy, params, identity, tiles, workWidth, workHeight,
-      consumerHalo = 0, alignment = 1, analysis = false }) {
-      const { plan, map, prefix } = this.clarityFrameReach(proxy, params, consumerHalo, alignment);
-      const extents = clarityMapExtents(plan, 0, 0, proxy.width, proxy.height);
-      // The frame keeps its base map, which every radius shares; only the
-      // finished map depends on the radius.
-      const scale = plan.baseScale;
-      const columns = extents.baseWidth;
-      const rows = extents.baseHeight;
-      const entry = this.clarityMapTextures(analysis ? "analysis-frame" : "frame", columns, rows);
-      const reducedKey = `${identity}|s${scale}|${proxy.width}x${proxy.height}`;
-      let state = analysis ? this.analysisClarityFrameMap : this.clarityFrameMap;
-      if (!state || state.reducedKey !== reducedKey || state.entry !== entry) {
-        state = { reducedKey, entry, blurKey: null, covered: new Uint8Array(columns * rows) };
-        if (analysis) this.analysisClarityFrameMap = state;
-        else this.clarityFrameMap = state;
-      }
-      const bounds = tiles.reduce((box, tile) => ({
-        x0: Math.min(box.x0, tile.rect.x),
-        y0: Math.min(box.y0, tile.rect.y),
-        x1: Math.max(box.x1, tile.rect.x + tile.rect.width),
-        y1: Math.max(box.y1, tile.rect.y + tile.rect.height),
-      }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
-      // Whole blocks of the finished map, in base texels.
-      const ratio = plan.scale / scale;
-      const needed = {
-        x0: Math.floor(Math.max(0, bounds.x0 - map) / plan.scale) * ratio,
-        y0: Math.floor(Math.max(0, bounds.y0 - map) / plan.scale) * ratio,
-        x1: Math.min(columns, Math.ceil(Math.min(proxy.width, bounds.x1 + map) / plan.scale) * ratio),
-        y1: Math.min(rows, Math.ceil(Math.min(proxy.height, bounds.y1 + map) / plan.scale) * ratio),
-      };
-      const missing = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-      for (let y = needed.y0; y < needed.y1; y += 1) {
-        // Only the missing bounds matter. Skip covered runs with native
-        // typed-array searches, without copying or inspecting each texel in JS.
-        const offset = y * columns;
-        const row = state.covered.subarray(offset + needed.x0, offset + needed.x1);
-        const first = row.indexOf(0);
-        if (first === -1) continue;
-        missing.x0 = Math.min(missing.x0, needed.x0 + first);
-        missing.y0 = Math.min(missing.y0, y);
-        missing.x1 = Math.max(missing.x1, needed.x0 + row.lastIndexOf(0) + 1);
-        missing.y1 = y + 1;
-      }
-      const chunks = [];
-      if (missing.x1 > missing.x0) {
-        // Widen the source by the B&W and HSL neighborhoods, then snap out
-        // to the Denoise grid. Only the original texel blocks are written.
-        const pad = 2 * (prefix + alignment - 1);
-        const stepX = Math.max(1, Math.floor((workWidth - pad) / scale));
-        const stepY = Math.max(1, Math.floor((workHeight - pad) / scale));
-        for (let ty = missing.y0; ty < missing.y1; ty += stepY) {
-          for (let tx = missing.x0; tx < missing.x1; tx += stepX) {
-            const texels = {
-              x: tx, y: ty,
-              width: Math.min(stepX, missing.x1 - tx),
-              height: Math.min(stepY, missing.y1 - ty),
-            };
-            const x0 = Math.floor(Math.max(0, texels.x * scale - prefix) / alignment) * alignment;
-            const y0 = Math.floor(Math.max(0, texels.y * scale - prefix) / alignment) * alignment;
-            const x1 = Math.min(proxy.width, Math.ceil(Math.min(proxy.width, (texels.x + texels.width) * scale + prefix) / alignment) * alignment);
-            const y1 = Math.min(proxy.height, Math.ceil(Math.min(proxy.height, (texels.y + texels.height) * scale + prefix) / alignment) * alignment);
-            chunks.push({ texels, region: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } });
-          }
-        }
-      }
-      const blurKey = `${reducedKey}|${plan.scale}|${plan.denseSigma}|${plan.taps}`;
-      const reblur = chunks.length > 0 || state.blurKey !== blurKey;
-      return {
-        plan, extents, state, chunks, columns, rows, blurKey,
-        textures: entry.textures,
-        reblur,
-        // Recorded as filled only once the work that fills them is encoded;
-        // a generation that stops early discards the whole map instead.
-        commit: () => {
-          chunks.forEach(({ texels }) => {
-            for (let y = texels.y; y < texels.y + texels.height; y += 1) {
-              state.covered.fill(1, y * columns + texels.x, y * columns + texels.x + texels.width);
-            }
-          });
-          state.blurKey = blurKey;
-          if (reblur) state.version = ++this.clarityFrameMapVersion;
-        },
-      };
     }
 
     /**
@@ -15210,7 +15010,7 @@
 
     releaseClaritySurround(surround) {
       if (!surround) return;
-      for (const entry of [surround.global, ...surround.locals.values()]) {
+      for (const entry of surround.locals.values()) {
         if (this.claritySurroundEntries.delete(entry)) this.retireClarityTextures(entry);
       }
     }
@@ -15254,13 +15054,11 @@
       const tier = { width: frame.width, height: frame.height, step: 8 };
       const branch = lane === "sdr" && adjustments.sdr.linked_to_hdr ? "hdr" : lane;
       const grade = adjustments[branch];
-      const global = grade.detail_section_enabled && grade.detail?.clarity_amount
-        && this.tierClarityPlan(tier, grade.detail.clarity_radius_percent);
       const last = locals.findLastIndex(local => {
         const detail = local[`${lane}_grade`]?.detail;
         return detail?.clarity_amount && this.tierClarityPlan(tier, detail.clarity_radius_percent);
       });
-      if (!global && last < 0) return null;
+      if (last < 0) return null;
 
       const width = Math.ceil(tier.width / tier.step), height = Math.ceil(tier.height / tier.step);
       const longEdge = Math.max(width, height);
@@ -15294,10 +15092,6 @@
         highlight_section_enabled: false, bloom_section_enabled: false, film_look_section_enabled: false, frame_section_enabled: false } };
       // Later Detail amounts and Film never change the prefix of the last
       // map. Earlier stages must still run before a later Local candidate.
-      if (last < 0) {
-        reduced[branch].detail = { ...grade.detail, texture_amount: 0, sharpen_amount: 0,
-          clarity_amount: 1, softness: 0, microcontrast: 0 };
-      }
       locals = locals.slice(0, last + 1);
       const prefixLocals = locals.map((local, i) => i !== last ? local : {
         ...local, [`${lane}_grade`]: { ...local[`${lane}_grade`], detail: {
@@ -15376,7 +15170,7 @@
             clarityTierSource: prepared, hslPreparedMap: hslMap,
             identity: options.identity, keepProxies: true,
             originalSource: true, signal: options.signal, cancelCoarseFetches: true });
-        if (!result?.width || !valid() || (!surround.global && !surround.locals.size)) return null;
+        if (!result?.width || !valid() || !surround.locals.size) return null;
         this.releaseClaritySurround(this.clarityTierMap);
         surround.version = ++this.clarityFrameMapVersion;
         this.clarityTierMap = surround;

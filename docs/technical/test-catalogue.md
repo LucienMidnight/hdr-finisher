@@ -1101,7 +1101,7 @@ Scan reference and CPU fallback for the Fit grain acceptance matrix. Runs the Py
 
 #### `tests/performance/grade-peak-fit-speed.js`
 
-Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain for Film Grain Amount, --texture for Texture, --hsl for HSL Saturation and Hue, and --hsl-feather for HSL Feather. No local recipe or sidecar is saved by the driver.
+Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Optional Film Grain, Texture, Clarity and HSL gestures use --grain, --texture, --clarity, --hsl and --hsl-feather. Use --clarity-probe and --clarity-off for separate GPU pass measurements, not cadence. Use --unbounded for the previous Peak Fit preview route and --matrix for its generated recipe. Never saves the local recipe or sidecar.
 
 - Expected minutes: Windows unknown; Mac 1.400.
 - Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2797,7 +2797,7 @@ Balanced Rock copy at 423%: non-default selection edges and a review page for bo
 
 #### `tests/clarity-map-parity.js`
 
-Clarity's brightness map: the WebGPU preview matches the CPU export. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Checks that WebGPU and CPU agree on the Global Clarity source field and its interpolation at narrow, default and wide radii, plus the existing Detail finishing controls.
 
 - Expected minutes: Windows unknown; Mac 1.666.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3044,7 +3044,7 @@ Exact Library Denoise setup reuse, identical redraw pixels and control-only reco
 
 #### `tests/performance/clarity-radius-load.js`
 
-How much work a Clarity Radius costs the tiled preview. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
+Times a tiled Exposure edit that reuses the Global Clarity source field and a Radius edit that replaces it. Reports the field size and tile overdraw. This is a diagnostic, not a release gate.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3125,7 +3125,7 @@ Builds the Denoise proxy corpus for subsequent diagnostic comparisons. Runs the 
 
 #### `tests/performance/grade-peak-fit-speed.js`
 
-Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain for Film Grain Amount, --texture for Texture, --hsl for HSL Saturation and Hue, and --hsl-feather for HSL Feather. No local recipe or sidecar is saved by the driver.
+Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Optional Film Grain, Texture, Clarity and HSL gestures use --grain, --texture, --clarity, --hsl and --hsl-feather. Use --clarity-probe and --clarity-off for separate GPU pass measurements, not cadence. Use --unbounded for the previous Peak Fit preview route and --matrix for its generated recipe. Never saves the local recipe or sidecar.
 
 - Expected minutes: Windows unknown; Mac 1.400.
 - Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4190,7 +4190,7 @@ Shared local recipe loading, old-route override and memory checks. Never a stand
 
 #### `tests/performance/grade-peak-fit-speed.js`
 
-Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Use --unbounded for the previous preview route and --matrix to measure the authored matrix with Peak Fit enabled instead. Use --grain for Film Grain Amount, --texture for Texture, --hsl for HSL Saturation and Hue, and --hsl-feather for HSL Feather. No local recipe or sidecar is saved by the driver.
+Drags Exposure twice at Fit, 74%, 100% and 124.1% using the local DSC05622 saved recipe. Skips when the recipe is absent. Optional Film Grain, Texture, Clarity and HSL gestures use --grain, --texture, --clarity, --hsl and --hsl-feather. Use --clarity-probe and --clarity-off for separate GPU pass measurements, not cadence. Use --unbounded for the previous Peak Fit preview route and --matrix for its generated recipe. Never saves the local recipe or sidecar.
 
 - Expected minutes: Windows unknown; Mac 1.400.
 - Unmeasured default deadline: 10 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

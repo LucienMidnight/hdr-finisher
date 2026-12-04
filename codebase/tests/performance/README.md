@@ -15,7 +15,10 @@ HDR_FINISHER_ELECTRON_WINDOW_SIZE=1408x794 TMPDIR=/tmp .venv/bin/python tools/gp
 Use `--unbounded` for a separate run of the previous Peak Fit route. Use
 `--matrix` to replay the standard Grade recipe with Peak Fit on, without a
 local document. Add `--grain` to replay Film Grain Amount or `--texture` to
-replay Texture as well. Add `--hsl` for Global HSL Saturation and Hue, or
+replay Texture as well, and `--clarity` to replay Clarity across zero.
+Use `--clarity-probe` in separate GPU-timestamp runs with and without
+`--clarity-off` to estimate the Clarity build and apply shares during Exposure.
+The probe adds work and is not used for cadence comparisons. Add `--hsl` for Global HSL Saturation and Hue, or
 `--hsl-feather` for Global HSL Feather.
 The driver restores the saved grade after each drag.
 The JSON records visible drag cadence and release to

@@ -872,6 +872,8 @@ class SessionRenderCache:
         self._hsl_maps: OrderedDict = OrderedDict()
         self._hsl_grain_bases: OrderedDict = OrderedDict()
         self._hsl_grain_lock = Lock()
+        self._clarity_fields: OrderedDict = OrderedDict()
+        self._clarity_field_lock = Lock()
         self._ram_lru = OrderedDict()
         self._ram_key = 'grade-session-' + str(id(self))
         app_memory.register(self._ram_key, 'working', self.trim_memory, trim_moderate=self.trim_moderate_memory)
@@ -1375,6 +1377,7 @@ class SessionRenderCache:
             fixed, adjustments, kind, color_context=self.color_context,
             frame_window=FrameWindow(left=x, top=y, width=width, height=height),
             bloom_map=bloom_map, hsl_map=hsl_map,
+            clarity_field=self.clarity_field(kind, adjustments, is_current=is_current),
         )
         if halo:
             result = np.ascontiguousarray(result[out_y - y:out_end_y - y, out_x - x:out_end_x - x])
@@ -1493,6 +1496,7 @@ class SessionRenderCache:
             self._hsl_inputs.clear()
             self._hsl_maps.clear()
             self._hsl_grain_bases.clear()
+            self._clarity_fields.clear()
             self.sdr_reference_image = sdr_reference_image
             self.source_identity = identity
             self.sdr_identity = sdr_identity
@@ -1555,6 +1559,52 @@ class SessionRenderCache:
         except ResizeCancelled as exc:
             raise StaleRender("A newer source replaced this HSL map.") from exc
         return pixels, space, adjustments.shared.geometry.model_dump_json()
+
+    def clarity_field(self, kind, adjustments, *, radius=None, authored=None, is_current=None):
+        from .global_clarity import build_clarity_structure
+
+        lane = PreviewKind.HDR if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr else PreviewKind.SDR
+        branch = getattr(adjustments, lane.value)
+        if radius is None:
+            if not branch.detail_section_enabled or not branch.detail.clarity_amount:
+                return None
+            radius = branch.detail.clarity_radius_percent
+        geometry = adjustments.shared.geometry
+        with self._lock:
+            if authored is None:
+                source, space = self._native_geometry_source(lane, adjustments)
+            elif authored and self.sdr_reference_image is not None:
+                source, space = self.sdr_reference_image, "linear-srgb"
+            else:
+                source, space = self.image, "acescg"
+            epoch = self._source_epoch
+        key = (epoch, space, geometry.model_dump_json(), float(radius))
+
+        def current():
+            return self._source_epoch == epoch and (is_current is None or is_current())
+
+        with self._clarity_field_lock:
+            with self._lock:
+                if not current():
+                    raise StaleRender("A newer source replaced this Clarity field.")
+                result = self._clarity_fields.get(key)
+                if result is not None:
+                    self._touch_ram_locked('_clarity_fields', key)
+                    return result
+            try:
+                result = build_clarity_structure(source, radius, authored=space == "linear-srgb",
+                                                 geometry=geometry, is_current=current)
+            except ResizeCancelled as exc:
+                raise StaleRender("A newer source replaced this Clarity field.") from exc
+            with self._lock:
+                if not current():
+                    raise StaleRender("A newer source replaced this Clarity field.")
+                self._clarity_fields.clear()
+                self._clarity_fields[key] = result
+                self._touch_ram_locked('_clarity_fields', key)
+                self._rebalance_locked()
+            result.setflags(write=False)
+            return result
 
     def geometry_source_proxy(
         self,
@@ -2381,6 +2431,7 @@ class SessionRenderCache:
 
             scale = min(1.0, edge / max(self.image.shape[:2]))
             with render_work(is_current):
+                clarity_field = self.clarity_field(kind, adjustments, is_current=is_current)
                 hsl_map = self._preview_hsl_map(
                     adjustments, kind, source_epoch, is_current, denoise_controls=denoise_controls,
                     micro_preview=micro_preview, cached_micro=cached_micro,
@@ -2408,6 +2459,7 @@ class SessionRenderCache:
                             source, adjustments, kind, sdr_reference_image=sdr_reference,
                             color_context=self.color_context, source_pixel_scale=scale,
                             long_edge=edge, is_current=is_current, bloom_map=bloom_map, hsl_map=hsl_map,
+                            clarity_field=clarity_field,
                         )
                     except StripCancelled as exc:
                         with self._lock:
@@ -2423,7 +2475,7 @@ class SessionRenderCache:
                         compiled_local_masks=compiled_masks,
                         color_context=self.color_context,
                         source_pixel_scale=scale,
-                        source_filter=source_filter, bloom_map=bloom_map, hsl_map=hsl_map,
+                        source_filter=source_filter, bloom_map=bloom_map, hsl_map=hsl_map, clarity_field=clarity_field,
                     )
             processed = downsample_image(processed, edge)
             if is_current is not None and not is_current():
@@ -2532,6 +2584,7 @@ class SessionRenderCache:
                 denoise_active=denoise_active,
                 budget_bytes=budget_bytes,
                 is_current=is_current, bloom_map=bloom_map, hsl_map=hsl_map,
+                clarity_field=self.clarity_field(kind, adjustments, is_current=is_current),
             )
             with self._lock:
                 self._frames[key] = processed
@@ -2989,7 +3042,7 @@ class SessionRenderCache:
     def _ram_collections():
         return ('_source_proxies', '_sdr_proxies', '_frames', '_scopes',
                 '_masks', '_geometry_maps', '_hue_stages', '_hsl_inputs', '_hsl_maps', '_hsl_grain_bases',
-                '_peak_candidates', '_source_ranges',
+                '_peak_candidates', '_source_ranges', '_clarity_fields',
                 '_micro_prepared', '_micro_previews', '_micro_hsl_bases')
 
     def _rebalance_locked(self, target=None, *, preserve_micro=False):

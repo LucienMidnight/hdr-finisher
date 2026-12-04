@@ -323,7 +323,7 @@ test("Grain cannot reclaim a mask collected while another render batch is loadin
   renderer.maskRequestCoordinator = new context.window.HDRMaskRequestCoordinator(2);
   const source = frontendSource("webgpu-preview.js");
   const start = source.indexOf("      const sceneMaskSource = options.analysisMasks");
-  const end = source.indexOf("      // Global Clarity", start);
+  const end = source.indexOf("      const legacyReconstruction", start);
   const cleanup = source.match(/^        for \(const pin of maskPins\).*$/m)[0];
   Object.assign(context, { renderer, early, maskPins: new Set(), isCurrent: () => true, proxy: {}, params: {},
     activeLocals: [{}, {}], foregroundTiles: [{ key: "tile" }], maskIndices: [[0], [1]],
@@ -774,7 +774,7 @@ test("the new sharp canvas is counted before funding optional packed native core
   renderer.denoiseTileBudget = () => 5 * bytes;
   const frame = { width: 1536, height: 512 };
   const plan = (width, packed, swap = 0) => renderer.planTiledNativeInputs(frame,
-    [{ haloRect: { x: 0, y: 0, width, height: 512 } }], [], null,
+    [{ haloRect: { x: 0, y: 0, width, height: 512 } }], [],
     packed ? "packed" : "compact", packed ? 16 : 8, 0, 0, true, false, null, packed, swap);
   assert.equal(plan(1024, true).cores.size, 2);
   assert.equal(plan(1024, true, 2 * bytes), null, "do not allocate packed cores that will not fit once the canvas mounts");

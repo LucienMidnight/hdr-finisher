@@ -1719,6 +1719,39 @@ def webgpu_proxy(
     )
 
 
+@app.get("/api/session/{session_id}/clarity-field/{kind}")
+def webgpu_clarity_field(
+    session_id: str, kind: PreviewKind, geometry_signature: str,
+    radius: float = Query(ge=.2, le=3.0), authored: bool = False,
+) -> Response:
+    try:
+        session = store.get(session_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    try:
+        geometry = json.loads(geometry_signature)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=400, detail="Invalid geometry signature.") from exc
+    adjustments = session.adjustments
+    cache = session.render_cache
+    epoch = cache.source_epoch
+
+    def current():
+        return cache.source_epoch == epoch and session.adjustments.shared.geometry.model_dump(mode="json") == geometry
+
+    if not current():
+        raise HTTPException(status_code=409, detail="Clarity source changed.")
+    _guard_preview_resources(session, 768)
+    try:
+        field = cache.clarity_field(kind, adjustments, radius=radius, authored=authored, is_current=current)
+    except StaleRender as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    height, width = field.shape
+    return Response(content=field.tobytes(), media_type="application/octet-stream", headers={
+        "X-Image-Width": str(width), "X-Image-Height": str(height), "X-Source-Epoch": str(epoch),
+    })
+
+
 @app.get("/api/session/{session_id}/denoise-model/{kind}")
 def adaptive_denoise_model(
     session_id: str,

@@ -1,3 +1,30 @@
+## December 4, 2026 — Global Clarity candidate (MacBook Neo)
+
+Steve's DSC05622.ARW saved grade, 1408 × 794 points at 2× DPR, HDR with
+scopes collapsed, two gestures per control and zoom. Baseline `118e3629`
+and the Clarity candidate each reached exact GPU Ready in all 24 gestures.
+Values are the two gesture fps readings, before → candidate. Fit uses the
+existing reduced route on both builds.
+
+| Drag | Fit | 74% | 100% | 124.1% |
+| --- | ---: | ---: | ---: | ---: |
+| Exposure | 27.6/24.0 → 21.4/28.0 | 9.4/8.1 → 10.2/10.3 | 14.1/14.4 → 16.3/15.7 | 19.8/20.0 → 20.4/20.5 |
+| Clarity | 25.6/27.0 → 29.1/26.1 | 9.9/10.0 → 11.7/11.7 | 15.0/15.4 → 19.8/17.4 | 20.2/20.0 → 20.7/20.9 |
+| Texture | 20.1/20.1 → 20.3/20.2 | 10.0/9.6 → 11.7/11.9 | 16.0/16.2 → 19.3/19.8 | 20.1/20.0 → 20.0/22.5 |
+
+Native Exposure still grades 11.71/6.84/4.41 MP at 74/100/124.1%, with a
+72 px composed tile halo in both runs. Global Clarity adds no separate
+tile border. Peak app memory was 3.236 → 3.222 GB and allocator memory
+1.156 → 1.118 GiB. Timing moves at native zoom do not clear the joint
+15% and 30 ms noise guard. See the [drag ledger](briefs/realtime-drag-ledger-2026-12-04.md#clarity-candidate).
+
+The matched synthetic matrix, compared with the HSL receipt (which does
+not include the scope readback fix above), reached 90/90 exact in 341.5 →
+336.0 s. Its peak app memory was 3.638 → 3.595 GB and allocator memory
+1.395 → 1.392 GiB. Above both noise thresholds the faster/slower counts
+were 1/1 steady cadence, 14/4 first draw, 9/11 longest gap and 2/4 release to
+Ready. No steady-cadence delta on the saved grade cleared both thresholds.
+
 ## December 4, 2026 — Read the settled scope peak once (MacBook Neo)
 
 Matched eight filtered matrix cells at 1408 × 794 points and 2× DPR, on

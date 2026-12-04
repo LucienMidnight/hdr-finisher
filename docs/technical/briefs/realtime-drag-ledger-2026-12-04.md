@@ -272,3 +272,59 @@ test exercised 16 patches and confirmed the identical peak with one readback
 instead of 16. The largest matched Fit Ready gain was 106 ms (Print with
 Histogram); the 74% Curve result did not improve. See the [performance
 table](../performance-table.md) and `codebase/output/clarity-speed/release-{before,after}/`.
+
+#### Clarity candidate
+
+- **Start from Lightroom.** Adobe describes Clarity as local contrast, strongest
+  in the midtones and like a large-radius unsharp mask. Lightroom's manual
+  recommends judging it at 100% and backing off when a halo appears. Adobe
+  does not disclose its current filter coefficients or code. [Camera Raw](https://helpx.adobe.com/camera-raw/desktop/using/make-color-tonal-adjustments-camera.html) · [Lightroom Classic](https://helpx.adobe.com/lightroom-classic/desktop/process-and-develop-photos/image-tone-color.html)
+- **Other editors.** Capture One separates broader Clarity from finer
+  Structure, with multiple Clarity methods. DxO separates global Contrast,
+  Microcontrast and Fine Contrast. These are examples of keeping structure
+  scale distinct from the amount of contrast, not evidence of their internal
+  math. Darktable does disclose the implementation of its Lab L-only Local
+  Contrast, offering a halo-resistant Local Laplacian (default) or a bilateral
+  grid. [Capture One tool intro](https://youtu.be/bQK0E5XJF5g) · [Clarity and Structure demonstration](https://youtu.be/eZv7aUZWjT8) · [DxO PhotoLab contrast demonstration](https://youtu.be/Vsq5sKfq6-U) · [darktable manual](https://docs.darktable.org/usermanual/development/en/module-reference/processing-modules/local-contrast/)
+- **Real-time techniques.** A bilateral grid reduces edge-aware work to a
+  compact spatial/range grid. Fast guided filtering estimates a local linear
+  model on a small grid and reconstructs using the guide. Joint bilateral
+  upsampling uses the high-resolution guide directly. Gaussian/Laplacian
+  pyramids separate scale inexpensively and the Local Laplacian method uses
+  local intensity remapping within that pyramid. We tested a compact surround
+  first. On a synthetic 4.32-stop step the plain Gaussian with the existing
+  edge rolloff left a 0.322-stop secondary rim. A self-guided box surround
+  reduced it to 0.030 stops on the same grid, with comparable cold CPU map
+  cost (33 vs 30 ms, excluding source resize). No expensive per-pixel
+  guide or multilevel cleanup was added. [Bilateral grid](https://people.csail.mit.edu/sparis/publi/2007/siggraph/) · [Fast guided filter](https://arxiv.org/abs/1505.00996) · [Joint bilateral upsampling](https://johanneskopf.de/publications/jbu/) · [Local Laplacian](https://people.csail.mit.edu/sparis/publi/2011/siggraph/)
+
+On the MacBook Neo and Steve's saved grade, two instrumented Exposure drags
+per zoom saw the old map passes in 45/45, 20/22, 24/28 and 31/38 live-picture
+intervals at Fit/74/100/124.1%. Median forward GPU time for just the map
+passes was 0.85/1.90/2.29/2.62 ms. This excludes the graded prefix in the
+earlier roughly 6 ms native estimate. The Detail composite on/off
+subtraction points to roughly 3/12/7/4 ms spent applying Clarity, with the
+same packed Texture and Sharpen enabled. This is a pass-timing estimate,
+not additive to wall time. The old surround had to follow nonlinear tone,
+colour and HSL, so it was not safe to simply drop Exposure from the old key.
+
+The candidate deliberately changes where Global Clarity looks for structure.
+It computes a signed band on the canonical pre-grade source at up to 768
+pixels. The existing edge rolloff is baked into the field and each finished
+Detail pixel reads it bilinearly with live midtone weighting. This removes
+the repeat surround build and the old 16-tap reconstruction. Local Clarity
+continues to use the unmasked candidate after the earlier Locals. Scope,
+CPU and GPU delivery use the same source field. The Grade module records
+the look change and keeps the branch separate for crop review.
+
+The 90-cell matrix reached exact Ready in every cell, compared with the
+pointwise-HSL matrix using the same recipe and machine. Whole-app and GPU
+peaks were 3.595 GB and 1.392 GiB. At the existing noise guard, one steady
+interval improved and one got slower (100% Color Splotches 98 → 133 ms).
+Fit Shadows was already exact at release but spent 1.16 s in its scope
+request. Fit Bloom's largest gap was late photo feedback, not a Clarity
+rebuild. These are one-gesture outliers, not confirmed regressions. The
+separate saved-grade replay has two gestures per cell. The old screenshot
+Direct/Tiled driver again hit an automatic Grade redraw, as documented on
+the compact-Texture base and feature builds. The GPU-fenced Clarity and
+Detail parity checks ran without that redraw.

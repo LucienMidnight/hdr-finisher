@@ -18,6 +18,7 @@ from .color_context import RenderColorContext, nits_to_scene_linear, scene_linea
 from .finishing import apply_geometry
 from .models import AdjustmentState, LocalAdjustment, PreviewKind
 from .detail import apply_detail
+from .global_clarity import global_clarity_field
 from . import film_grain
 from .film_stock import controlled_film_stock, measured_push_stock, render_film_stock, render_film_stock_with_grey, stock_parameters
 from .sdr_gamut import compress_to_srgb_gamut
@@ -137,9 +138,12 @@ def apply_adjustments(
     source_filter: Callable[[np.ndarray, bool], np.ndarray] | None = None,
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
+    clarity_field: np.ndarray | None = None,
 ) -> np.ndarray:
     color_context = color_context or RenderColorContext()
     geometry = adjustments.shared.geometry
+    if clarity_field is None:
+        clarity_field = global_clarity_field(image, sdr_reference_image, adjustments, kind, geometry_fixed=False)
     fixed_reference = (
         apply_geometry(sdr_reference_image, geometry)
         if kind == PreviewKind.SDR
@@ -184,7 +188,7 @@ def apply_adjustments(
         source_pixel_scale=source_pixel_scale,
         highlight_anchor=highlight_anchor,
         apply_output_clamp=apply_output_clamp,
-        bloom_map=bloom_map, hsl_map=hsl_map,
+        bloom_map=bloom_map, hsl_map=hsl_map, clarity_field=clarity_field,
     )
 
 
@@ -207,6 +211,7 @@ def apply_fixed_source_adjustments(
     selection_origin: tuple[int, int] = (0, 0),
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
+    clarity_field: np.ndarray | None = None,
 ) -> np.ndarray:
     """Grade an already geometry-fixed frame, or one bounded region of one.
 
@@ -223,6 +228,8 @@ def apply_fixed_source_adjustments(
         resolved_bloom = None
     else:
         from .hsl_selection import build_frame_maps
+        if clarity_field is None and frame_window is None:
+            clarity_field = global_clarity_field(fixed_source, fixed_sdr_reference, adjustments, kind)
         if hsl_map is None and frame_window is None:
             hsl_map = build_frame_maps(fixed_source, fixed_sdr_reference, adjustments, kind,
                                        color_context, source_pixel_scale)
@@ -245,7 +252,7 @@ def apply_fixed_source_adjustments(
             apply_output_clamp=apply_output_clamp,
             frame_window=frame_window,
             selection_origin=selection_origin,
-            bloom_map=resolved_bloom, hsl_map=hsl_map,
+            bloom_map=resolved_bloom, hsl_map=hsl_map, clarity_field=clarity_field,
         )
     if adjustments.sdr.linked_to_hdr:
         # HDR creatives, source-anchored locals and Film run once; never apply
@@ -256,7 +263,7 @@ def apply_fixed_source_adjustments(
             local_adjustments=local_adjustments, fixed_source=fixed_source,
             compiled_local_masks=compiled_local_masks, color_context=color_context,
             source_pixel_scale=source_pixel_scale, frame_window=frame_window,
-            selection_origin=selection_origin, bloom_map=resolved_bloom, hsl_map=hsl_map,
+            selection_origin=selection_origin, bloom_map=resolved_bloom, hsl_map=hsl_map, clarity_field=clarity_field,
         )
         result = acescg_to_linear_srgb(common) * SDR_SCENE_TO_DISPLAY_SCALE
         result = apply_sdr_output_exposure(result, adjustments.sdr.output_exposure, out=result)
@@ -276,7 +283,7 @@ def apply_fixed_source_adjustments(
             highlight_anchor=highlight_anchor,
             frame_window=frame_window,
             selection_origin=selection_origin,
-            bloom_map=resolved_bloom, hsl_map=hsl_map,
+            bloom_map=resolved_bloom, hsl_map=hsl_map, clarity_field=clarity_field,
         )
     return _apply_sdr_adjustments(
         fixed_source,
@@ -290,7 +297,7 @@ def apply_fixed_source_adjustments(
         highlight_anchor=highlight_anchor,
         frame_window=frame_window,
         selection_origin=selection_origin,
-        bloom_map=resolved_bloom, hsl_map=hsl_map,
+        bloom_map=resolved_bloom, hsl_map=hsl_map, clarity_field=clarity_field,
     )
 
 
@@ -369,6 +376,7 @@ def _apply_hdr_adjustments(
     selection_origin: tuple[int, int] = (0, 0),
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
+    clarity_field: np.ndarray | None = None,
 ) -> np.ndarray:
     color_context = color_context or RenderColorContext()
     hdr = adjustments.hdr
@@ -396,7 +404,8 @@ def _apply_hdr_adjustments(
     if hdr.color_grading_section_enabled:
         result = _apply_color_grading(result, hdr.color_grading, PreviewKind.HDR)
     if hdr.detail_section_enabled:
-        result = apply_detail(result, hdr.detail, PreviewKind.HDR, source_pixel_scale=source_pixel_scale)
+        result = apply_detail(result, hdr.detail, PreviewKind.HDR, source_pixel_scale=source_pixel_scale,
+                              clarity_field=clarity_field, frame_window=frame_window)
     if local_adjustments:
         from .hue_mask import stage
         from .local_adjustments import apply_local_stack
@@ -928,6 +937,7 @@ def _apply_sdr_adjustments(
     selection_origin: tuple[int, int] = (0, 0),
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
+    clarity_field: np.ndarray | None = None,
 ) -> np.ndarray:
     sdr = adjustments.sdr
     result = _sdr_pre_highlight(image, adjustments)
@@ -945,7 +955,7 @@ def _apply_sdr_adjustments(
         color_after_tone_controls=False,
         highlight_anchor=highlight_anchor,
         selection_origin=selection_origin,
-        bloom_map=bloom_map, hsl_map=hsl_map,
+        bloom_map=bloom_map, hsl_map=hsl_map, clarity_field=clarity_field,
     )
 
 
@@ -978,6 +988,7 @@ def _apply_sdr_post_highlight_tail(
     selection_origin: tuple[int, int] = (0, 0),
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
+    clarity_field: np.ndarray | None = None,
 ) -> np.ndarray:
     """The shared display-linear SDR creative and final-output tail.
 
@@ -1010,7 +1021,8 @@ def _apply_sdr_post_highlight_tail(
     if sdr.color_grading_section_enabled:
         result = _apply_color_grading(result, sdr.color_grading, PreviewKind.SDR)
     if sdr.detail_section_enabled:
-        result = apply_detail(result, sdr.detail, PreviewKind.SDR, source_pixel_scale=source_pixel_scale)
+        result = apply_detail(result, sdr.detail, PreviewKind.SDR, source_pixel_scale=source_pixel_scale,
+                              clarity_field=clarity_field, frame_window=frame_window)
     if local_adjustments:
         from .hue_mask import stage
         from .local_adjustments import apply_local_stack
@@ -1115,6 +1127,7 @@ def _apply_sdr_adjustments_to_reference(
     selection_origin: tuple[int, int] = (0, 0),
     bloom_map: np.ndarray | None = None,
     hsl_map: tuple[np.ndarray, ...] | None = None,
+    clarity_field: np.ndarray | None = None,
 ) -> np.ndarray:
     sdr = adjustments.sdr
     result = _sdr_reference_pre_highlight(image, adjustments)
@@ -1132,7 +1145,7 @@ def _apply_sdr_adjustments_to_reference(
         color_after_tone_controls=True,
         highlight_anchor=highlight_anchor,
         selection_origin=selection_origin,
-        bloom_map=bloom_map, hsl_map=hsl_map,
+        bloom_map=bloom_map, hsl_map=hsl_map, clarity_field=clarity_field,
     )
 
 

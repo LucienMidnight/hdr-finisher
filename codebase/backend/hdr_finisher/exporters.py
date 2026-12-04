@@ -33,6 +33,7 @@ from .color import acescg_to_linear_bt2020
 from .color_context import RenderColorContext, scene_linear_to_nits
 from . import denoise_adaptive, gainmap_filter
 from .delivery_frames import DeliveryFrame, row_bands
+from .global_clarity import global_clarity_field
 from .config import EXPORTS_DIR, SAMPLES_DIR
 from .finishing import apply_output_finishing
 from .peak_accuracy import measurement_warnings
@@ -409,6 +410,8 @@ def _render_branch_pixels(
         measure_delivery = avif_denoise and kind.value in settings.editing_measurements
         image, report = render_in_strips(source, strip_adjustments, kind,
             sdr_reference_image=reference, color_context=color_context,
+            clarity_field=global_clarity_field(session.image, getattr(session, "sdr_reference_image", None),
+                                              adjustments, kind, geometry_fixed=False),
             allocate_output=allocate_output,
             parallel_sdr_output=True, measure_delivery=measure_delivery)
         if kind.value in settings.editing_measurements:
@@ -446,6 +449,8 @@ def _render_branch_pixels(
         local_adjustments=adjustments.enabled_locals(getattr(session, "local_adjustments", None)),
         color_context=color_context,
         source_filter=source_filter,
+        clarity_field=global_clarity_field(session.image, getattr(session, "sdr_reference_image", None),
+                                          adjustments, kind, geometry_fixed=False),
     )
     del source, reference, source_filter
     # Grain now develops inside the negative, before print and scan. Delivery
@@ -704,7 +709,9 @@ class _StagedDelivery:
         retain = kind == PreviewKind.HDR and self.share_hdr
         frame = render_staged_grade(source, reference, adjustments, kind, directory,
             local_adjustments=locals_, compiled_masks=masks, color_context=color_context,
-            apply_output_clamp=not retain)
+            apply_output_clamp=not retain, clarity_field=global_clarity_field(
+                self.session.image, getattr(self.session, "sdr_reference_image", None),
+                adjustments, kind, geometry_fixed=False))
         if not retain:
             return frame
         retained_path = self.directory / "hdr_scene.rgb"
