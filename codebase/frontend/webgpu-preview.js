@@ -3738,7 +3738,7 @@
     }
 
     planTiledNativeInputs(proxy, foreground, reused, clarity, prefix, bpp, allowance, sourceMargin, retainPadding, prepared = false,
-      outcome = null, strictBudget = false) {
+      outcome = null, strictBudget = false, pendingSharpSwapBytes = 0) {
       // Accepted tiles don't read their source again. Keep their already
       // cached cores opportunistically as padding, never as new work.
       const regions = foreground.map(tile => tile.haloRect)
@@ -3746,7 +3746,7 @@
       const cores = nativeDenoiseCoreUnion(proxy, regions, prefix);
       const coreBytes = ({ width, height }) => width * height * bpp;
       const total = [...cores.values()].reduce((sum, core) => sum + coreBytes(core), 0);
-      const budget = this.nativeDenoiseBudget(allowance);
+      const budget = this.nativeDenoiseBudget(allowance, pendingSharpSwapBytes);
       const missing = [...cores].filter(([key]) => !this.denoiseTiles.has(key));
       const pending = [...cores.keys()].some(key => this.denoiseTiles.get(key)?.ready === false);
       const held = proxy.region || { x: 0, y: 0, width: proxy.width, height: proxy.height };
@@ -3770,17 +3770,18 @@
       // this submission cannot afford the native route.
       let bytes = [...this.denoiseTiles.values()].reduce((sum, entry) => sum + entry.byteSize, 0)
         + missing.reduce((sum, [, core]) => sum + coreBytes(core), 0);
-      // A stationary drag must not make release reconstruct its warm padded
-      // inputs. Keep only existing cores of this same view and source, under
-      // its existing reservation (or the ordinary native allowance).
+      // A stationary drag can keep existing padding within the current
+      // allowance. The prior reservation permits reuse of required cores,
+      // not extra padding after the share has shrunk.
       const limit = missing.length ? budget : warmLimit;
+      const paddingLimit = Math.max(budget, total);
       let reserved = total;
       const padding = new Set();
       if (retainPadding) {
         for (const key of this.presentedDenoiseTileKeys || []) {
           const entry = this.denoiseTiles.get(key);
           if (cores.has(key) || !entry?.ready || !key.startsWith(prefix + "|")
-              || reserved + entry.byteSize > limit) continue;
+              || reserved + entry.byteSize > paddingLimit) continue;
           padding.add(key);
           reserved += entry.byteSize;
         }
@@ -4096,13 +4097,13 @@
      * share the real graphics and app limits. A full tile cache alone must
      * never evict an exact reduction that took a whole native pass to build.
      */
-    nativeDenoiseBudget(allowance = 0) {
+    nativeDenoiseBudget(allowance = 0, pendingSharpSwapBytes = 0) {
       const resources = this.resourceMemorySnapshot();
       const snapshot = this.grainMemorySnapshot(null, resources);
       const resident = Math.max(snapshot.resident_bytes, snapshot.allocator_bytes);
       const tiles = snapshot.resident_by_kind.denoiseTileBytes || 0;
-      const graphicsRoom = Math.max(0, snapshot.reservation_limit_bytes - resident);
-      return Math.min(this.denoiseTileBudget(resources) + allowance, tiles + graphicsRoom);
+      const graphicsRoom = Math.max(0, snapshot.reservation_limit_bytes - resident - pendingSharpSwapBytes);
+      return Math.min(Math.max(0, this.denoiseTileBudget(resources) + allowance - pendingSharpSwapBytes), tiles + graphicsRoom);
     }
 
     canRetainDenoiseTile(byteSize) {
@@ -6021,9 +6022,14 @@
       const nativeOutcome = { reason: null };
       let nativePlan, packedGpuCores = false, storagePrefix = corePrefix;
       if (!checkpointHit && packedCorePrefix && foregroundTiles.length) {
+        // Packed endpoints are optional. Include the sharp canvas in the
+        // cache share before it is mounted, or the first grade edit can
+        // refuse those very cores and reconstruct every overlapping halo.
+        const pendingSharpSwapBytes = canvas.hdrGrainLayer
+          ? this.gradeCanvasSwapGrowth(canvas, pictureWidth, pictureHeight, surface.format) : 0;
         const packedPlan = this.planTiledNativeInputs(proxy, upstreamTiles, reusedTiles,
           clarityFrame, packedCorePrefix, 16, coreAllowance, sourceMargin, Boolean(croppedPicture || reusedTiles.length),
-          false, null, true);
+          false, null, true, pendingSharpSwapBytes);
         if (packedPlan) {
           const growth = [...packedPlan.cores].reduce((total, [key, { width, height }]) =>
             total + (this.denoiseTiles.get(key)?.ready ? 0 : width * height * 16), 0);
@@ -9688,7 +9694,7 @@
     }
 
     async ensureFineGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint, zoomLevels, zoomMoving,
-      mapSelector, beforeSubmit) {
+      mapSelector, { beforeSubmit, allowWideTile = true } = {}) {
       const selector = mapSelector || (this.adaptiveDenoiseFor(proxy) ? this.denoiseSourceSelector : null);
       if (!selector) return null;
       const grain = selector.cache.grain;
@@ -9738,7 +9744,8 @@
       if (warming) {
         await warming;
         if (!current()) return null;
-        return this.ensureFineGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint, zoomLevels, zoomMoving, mapSelector, beforeSubmit);
+        return this.ensureFineGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint,
+          zoomLevels, zoomMoving, mapSelector, { beforeSubmit, allowWideTile });
       }
       this.recordStage("fine-grain-reduced-miss", { lane: proxy.lane, width: proxy.width, height: proxy.height });
       if (this.gestureCounters) this.gestureCounters.reducedMisses++;
@@ -9747,7 +9754,7 @@
         const levels = clean && zoomLevels ? await zoomLevels(proxy.longEdge).catch(() => []) : [];
         if (cacheOnly() || !current()) return null;
         return this.resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action,
-          { checkpointKey, canCheckpoint, controls, device, resourceGeneration, levels, beforeSubmit });
+          { checkpointKey, canCheckpoint, controls, device, resourceGeneration, levels, beforeSubmit, allowWideTile });
       })();
       flights.set(key, work);
       try { return await work; }
@@ -13322,8 +13329,15 @@
               fit?.releaseAfterRender?.();
               if (!valid()) return null;
             }
+            // With a native Grade picture still mounted on unified memory,
+            // a cold guide shares its budget with the sharp canvas and its
+            // inputs. Use the existing narrow, exact reconstruction rather
+            // than reserving a second wide set of Clean Grain work planes.
+            const mountedNativeGuide = options?.gradePreview && options.viewport
+              && (this.grainMemorySample?.unifiedMemory ?? this.unifiedGrainMemory);
             reduced = await this.ensureFineGrainReduced(source, editRevision, valid, false, options?.signal,
-              options?.action, undefined, undefined, undefined, selector, options?.beforeDeliverySubmit);
+              options?.action, undefined, undefined, undefined, selector,
+              { beforeSubmit: options?.beforeDeliverySubmit, allowWideTile: !mountedNativeGuide });
             if (!valid() || !reduced) return null;
             reducedPin = this.gpuAllocator?.pin(reduced.allocatorEntry);
             mapSource = reduced;

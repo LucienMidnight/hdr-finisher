@@ -9,6 +9,10 @@ Grade may keep the one compact half-float Clean Grain guide input with
 its current map. Both textures count when sizing optional narrow-HSL viewport
 coverage and retire with the GPU work that reads them. Delivery keeps no
 additional guide input across renders.
+On unified memory, a cold guide built while editing a magnified Grade view
+uses the existing narrow Clean Grain work tiles. This avoids holding optional
+wide work planes alongside the native viewport. The guide still reduces the
+same native reconstruction. Fit and delivery keep their existing plans.
 CPU preview keeps one matching map and at most two compact Clean Grain
 bases under the existing working-cache share. Grade edits reuse the reduced
 base until its source, geometry or Denoise changes. A cold Clean Grain map

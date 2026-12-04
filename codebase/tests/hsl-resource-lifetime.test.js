@@ -293,6 +293,7 @@ test("wide HSL reuses a reduced native Clean Grain base across zooms and grade-o
   const original = { width: 1024, height: 683, longEdge: 1024, sourceEpoch: 4, workingSpace: "acescg", texture: {} };
   const captureInputs = [], reduces = [];
   const companionRequests = [];
+  const wideTileAllowed = [];
   renderer.fineGrainReduced = new Map();
   let compact;
 
@@ -305,14 +306,17 @@ test("wide HSL reuses a reduced native Clean Grain base across zooms and grade-o
     return original;
   };
   renderer.ensureFineGrainReduced = async (source, _revision, _current, _interactive, _signal,
-    _action, _checkpoint, levels, _moving, selector) => {
+    _action, _checkpoint, levels, _moving, selector, { allowWideTile = true } = {}) => {
     if (source.width > 1024) {
       companionRequests.push(...await levels(source.width));
       compact = [selector.cache.grain.fitKey, selector.controls.amount];
     } else if (!compact) {
       compact = [selector.cache.grain.fitKey, selector.controls.amount];
     }
-    if (source.width === 1024) reduces.push(compact);
+    if (source.width === 1024) {
+      reduces.push(compact);
+      wideTileAllowed.push(allowWideTile);
+    }
     return { ...source, cleanGrainDelta: true, calibration: compact };
   };
   renderer.blendReducedCleanGrain = source => ({ ...source, byteSize: 1024 * 683 * 8,
@@ -343,7 +347,9 @@ test("wide HSL reuses a reduced native Clean Grain base across zooms and grade-o
   assert.notEqual(await map(6000), fit, "Exposure replaces coverage but reuses the Denoise base");
   compact = null;
   selector.controls = { ...selector.controls, amount: .4 };
-  assert.notEqual(await map(6000), fit);
+  renderer.grainMemorySample = { unifiedMemory: true, totalBytes: 0, ceilingBytes: 4e9, reservedBytes: 0,
+    gpuBytes: 0, receivedAt: performance.now() };
+  assert.notEqual(await map(6000, { gradePreview: true, viewport: { x: 0, y: 0, width: 1024, height: 683 } }), fit);
   compact = null;
   selector.cache.grain = { ...selector.cache.grain, fitKey: "calibration-2" };
   const recalibrated = await map(6000);
@@ -353,5 +359,6 @@ test("wide HSL reuses a reduced native Clean Grain base across zooms and grade-o
     ["calibration-1", .6], ["calibration-1", .6], ["calibration-1", .4], ["calibration-2", .4], undefined,
   ]);
   assert.deepEqual(reduces, [["calibration-1", .6], ["calibration-1", .4], ["calibration-2", .4]]);
+  assert.deepEqual(wideTileAllowed, [true, false, true], "only the magnified Grade guide uses smaller scratch");
   await settle();
 });

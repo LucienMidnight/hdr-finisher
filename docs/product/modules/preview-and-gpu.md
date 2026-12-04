@@ -16,6 +16,13 @@ The proposed half-resolution middle tier was faster, but the HDR crop at
 the previous processing levels. Clean Grain's first wide native repack
 and Film Grain's finishing cost above Fit remain open.
 
+Native Clean Grain now includes the incoming sharp canvas when choosing
+whether to cache the optional packed colour endpoints. If those would not
+fit alongside the canvas, the first zoom builds the existing compact exact
+cores instead. Stationary Grade edits reuse the cores already built for that
+view and trim excess padding as the cache share shrinks. No preview level,
+pixel processing or budget changed.
+
 ## December 4, 2026 — Wide HSL Feather coverage map
 
 Large-Feather Global HSL uses one low-resolution whole-frame coverage

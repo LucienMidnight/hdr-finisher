@@ -900,7 +900,7 @@
       "suite": "node",
       "area": "grain",
       "purpose": "the help line appears only when the slower CPU route is used or the method cannot run",
-      "test_count": 33,
+      "test_count": 34,
       "seconds": {
         "windows": 0.7219,
         "mac": null

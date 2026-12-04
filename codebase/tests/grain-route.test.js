@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const HDRGrainRoute = require("../frontend/grain-route");
+const { HDRViewportRequest } = require("../frontend/viewport-request");
 const { Failures, failureReason, describe, headroom } = HDRGrainRoute;
 
 const vm = require("node:vm");
@@ -762,6 +763,31 @@ test("one view's native cores may use the scratch they replace, and no more", ()
   assert.equal(renderer.nativeCoreViewBytes, 0, "leaving the view gives its extra back");
   renderer.trimDenoiseTiles();
   assert.equal(destroyed.length, 2);
+});
+
+test("the new sharp canvas is counted before funding optional packed native cores", () => {
+  const context = vm.createContext({ window: {}, performance, HDRViewportRequest });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  const bytes = 512 ** 2 * 8;
+  renderer.memoryBudgetBytes = () => 100 * bytes;
+  renderer.denoiseTileBudget = () => 5 * bytes;
+  const frame = { width: 1536, height: 512 };
+  const plan = (width, packed, swap = 0) => renderer.planTiledNativeInputs(frame,
+    [{ haloRect: { x: 0, y: 0, width, height: 512 } }], [], null,
+    packed ? "packed" : "compact", packed ? 16 : 8, 0, 0, true, false, null, packed, swap);
+  assert.equal(plan(1024, true).cores.size, 2);
+  assert.equal(plan(1024, true, 2 * bytes), null, "do not allocate packed cores that will not fit once the canvas mounts");
+
+  const cold = plan(1536, false);
+  assert.equal(cold.reserved, 3 * bytes);
+  for (const key of cold.cores.keys()) renderer.denoiseTiles.set(key, { nativeCore: true, ready: true, byteSize: bytes });
+  renderer.retainPresentedTiles([], [...cold.cores.keys()]);
+  renderer.nativeCoreViewBytes = cold.reserved;
+  renderer.denoiseTileBudget = () => bytes;
+  const warm = plan(1024, false);
+  assert.equal(warm.cores.size, 2, "the smaller ready viewport still needs no new bytes");
+  assert.equal(warm.reserved, 2 * bytes, "padding cannot keep the oversized reservation alive");
 });
 
 test("memory retired by an admission estimate is free before the render it admits", async () => {

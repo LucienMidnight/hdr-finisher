@@ -1,3 +1,26 @@
+## December 4, 2026 — Stable 74% Grade drags (MacBook Neo)
+
+MacBook Neo, A18 Pro / 8 GB, 1408 × 794 points at 2× DPR,
+DSC05622.ARW with Clean Grain, wide HSL, Detail, Local and Film. The
+`5c70fa7b` trace at 74% Exposure drew twice at 1.1 fps. The initial view
+cached 226.5 MB of packed Clean Grain cores before charging the canvas.
+The next edit refused those already-built cores and repacked 12 overlapping
+regions per frame. The matched focused replay built the existing 113.2 MB
+compact cache, reused the 35 visible cores without reconstruction and drew
+11 times at 6.1 fps.
+
+| Action | Two consecutive full replays | Conditions |
+| --- | --- | --- |
+| 74% early Grade edits | 5.8–6.6 fps, 7–14 live draws | 12 controls per run, including Exposure at 6.0 fps / 11 draws in both |
+| Entire 90-cell matrix | 90/90 exact in 319.8 / 321.9 s | 3.582 / 3.527 GB whole-app peak, both below 3.983 GB on the prior full run |
+| GPU allocator high-water | 1.390 GiB in both | Unchanged 2 GiB budget |
+
+The cold guide for a changed Clean Grain setting uses the existing smaller
+work tiles while a native Grade view holds memory. Neither preview density
+nor the delivery route changes. Evidence is in
+`codebase/output/collapse74-trace-fit74/`, `collapse74-candidate-fit74/`,
+`collapse74-final-a/` and `collapse74-final-b/` below the same output root.
+
 ## December 4, 2026 — Cold Grade mip footprint (MacBook Neo)
 
 MacBook Neo, A18 Pro / 8 GB, 1408 × 794 points at 2× DPR,
