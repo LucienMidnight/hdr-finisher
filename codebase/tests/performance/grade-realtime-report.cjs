@@ -84,8 +84,11 @@ function summarize(raw) {
   const fallbacks = [...new Set(draws.flatMap(f => [f.fallback,f.grain?.reason]).concat(raw.last.fallback).filter(Boolean))];
   const drag = type === 'range' || type === 'canvas';
   const median = percentile(intervals,.5);
+  const liveScopes = (raw.liveScopeTimes || []).filter(at => identified && at >= first && at < release).length;
   return { key: raw.key, control: raw.id, name: raw.name, zoom: raw.zoom, scopes: raw.scopes, type,
     inputs: raw.inputs, dragMs: identified ? round(release-first) : null, liveDraws: live.length,
+    liveScopes, liveScopesPerSecond: identified && release > first ? round(liveScopes * 1000 / (release - first), 2) : null,
+    liveScopeRefusals: raw.liveScopeRefusals,
     medianMs: round(median), fps: median > 0 ? round(1000/median) : null,
     p95Ms: round(percentile(intervals,.95)), worstFrameMs: intervals.length ? round(Math.max(...intervals)) : null,
     worstMs: drag && identified ? round(Math.max(0,...intervals,live.length ? live[0].at-first : noDraw ?? 0,tail ?? 0)) : null,

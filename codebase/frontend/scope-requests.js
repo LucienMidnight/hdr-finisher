@@ -45,9 +45,10 @@ function liveTiledScopeSlot(renderer) {
 function recordLiveTiledScopeCost(renderer, cost, completedAt) {
   const previous = liveTiledScopePacing.get(renderer);
   const recent = previous?.cost == null ? cost : previous.cost * 0.75 + cost * 0.25;
-  // Keep the existing 100 ms cadence on fast hardware. Use at most about
-  // an eighth of wall time at higher costs, and yield after a single spike.
-  const interval = Math.max(100, Math.max(recent, cost) * 8);
+  // Aim for up to five updates a second on the private tiled proxy. Its
+  // round trip includes readback behind normal picture work, not just GPU
+  // work spent on the scope. Still back off on a slow read or single spike.
+  const interval = Math.max(200, Math.max(recent, cost) * 4);
   liveTiledScopePacing.set(renderer, { cost: recent, next: completedAt + Math.max(0, interval - cost) });
 }
 
@@ -358,8 +359,8 @@ async function runGpuScopeRequest(request) {
           canRender: () => !state.previewScheduler?.frameInFlight && !state.gpuDraftInFlight },
         (rendered, current) => {
           proxyMs = performance.now() - liveStarted;
-          // A picture may have started while proxy preparation yielded.
-          if (!liveTiledScopeSlot(renderer)) return null;
+          // The private pixels have already been submitted. Sample them
+          // even if the next foreground picture has started scheduling.
           sourceSerial = rendered.sourceSerial;
           return readScope(rendered.canvas, current);
         },

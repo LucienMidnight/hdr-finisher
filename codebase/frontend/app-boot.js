@@ -376,7 +376,10 @@ function initializePreviewScheduler() {
       // route exists to remove; the pan pass draws what the view reaches.
       // Native Denoise can reconstruct or read the next visible region as
       // the view reaches it. Avoid a whole native source and follow-up draw.
-      canCatchUp: (lane, longEdge) => !nativeDenoiseViewport(lane) && !nativeGeometryViewportActive(lane) && (
+      // An automatic display-grid frame only owes the visible pixels. The
+      // rest would build a new whole-photo mip at most custom zoom stops.
+      canCatchUp: (lane, longEdge) => !gradeDisplayViewportActive(longEdge)
+        && !nativeDenoiseViewport(lane) && !nativeGeometryViewportActive(lane) && (
         state.roiPreviewMode === "refinement" || Boolean(
           state.session && state.gpuPreview?.catchUpNeedsNoBackendMasks?.(
             state.session.session_id, lane, longEdge, geometrySignature(),

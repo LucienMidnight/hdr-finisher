@@ -31,6 +31,23 @@ def _step(width: int = 2600) -> tuple[np.ndarray, int]:
     return np.repeat(row[None, :], 8, axis=0), edge
 
 
+def test_clarity_radius_reuses_source_preparation_without_changing_pixels(monkeypatch):
+    from hdr_finisher import global_clarity
+    from hdr_finisher.models import AdjustmentState, PreviewKind
+    from hdr_finisher.render_cache import SessionRenderCache
+
+    source = np.random.default_rng(42).random((578, 894, 3), dtype=np.float32)
+    adjustments = AdjustmentState()
+    cache = SessionRenderCache(source, None)
+    first = cache.clarity_field(PreviewKind.HDR, adjustments, radius=.4)
+    expected = global_clarity.build_clarity_structure(source, 2.2)
+    monkeypatch.setattr(global_clarity, "build_clarity_guide",
+                        lambda *_, **__: pytest.fail("A radius change rebuilt the source guide."))
+    second = cache.clarity_field(PreviewKind.HDR, adjustments, radius=2.2)
+    assert not np.array_equal(first, second)
+    np.testing.assert_array_equal(second, expected)
+
+
 def _dense_gaussian(row: np.ndarray, sigma: float) -> np.ndarray:
     radius = int(math.ceil(4 * sigma))
     x = np.arange(-radius, radius + 1, dtype=np.float64)

@@ -57,6 +57,16 @@ function installObserver() {
     generation: request.presentation?.generation
   }));
   runGpuScopeRequest = scopes.runGpuScopeRequest;
+  window.addEventListener('hdrfinisher:scope-presented', ({ detail }) => {
+    const row = lab.row;
+    if (row && detail.tier === 'interactive') row.liveScopeTimes.push(detail.presentedAt);
+  });
+  const refuseRender = renderer.refuseRender;
+  renderer.refuseRender = function (reason, quiet) {
+    const row = lab.row;
+    if (row && quiet && this.liveScopeFlight) row.liveScopeRefusals[reason] = (row.liveScopeRefusals[reason] || 0) + 1;
+    return refuseRender.call(this, reason, quiet);
+  };
   wrap(renderer, 'renderScopeProxy', 'separate whole-picture scope render');
   wrap(renderer, 'analyzeScope', 'scope sample/readback');
   wrap(renderer, 'prepareHslFrameMap', 'whole-picture HSL Feather preparation');
@@ -123,6 +133,10 @@ function installObserver() {
     }
     if (canvas.style.display !== 'none' && canvas.width > 1 && canvas.hdrWholeFrame) {
       return { key: canvas.hdrWholeFrame.key, coverage: 'whole GPU base' };
+    }
+    if (canvas.style.display !== 'none' && canvas.width > 1 && canvas.hdrMissingPreviewTiles
+        && presentationCoversView(a.lane, a)) {
+      return { key: a.gradeKey, coverage: 'tiled GPU viewport' };
     }
     return null;
   }
@@ -205,7 +219,7 @@ function installObserver() {
     const a = state.acceptedPresentation;
     const row = lab.row = { ...descriptor, start: performance.now(), first: null, release: null, inputs: 0,
       allocatorBytes: allocator.usedBytes(), before: a, beforeKey: currentWholeFrameKey(lane), draws: [],
-      memory: [], spans: [], droppedSpans: 0, refusalsBefore: { ...state.gpuDraftRefusals } };
+      memory: [], spans: [], liveScopeTimes: [], liveScopeRefusals: {}, droppedSpans: 0, refusalsBefore: { ...state.gpuDraftRefusals } };
     return row.start;
   };
   const pending = (background) => {

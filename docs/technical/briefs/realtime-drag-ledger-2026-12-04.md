@@ -769,3 +769,86 @@ fire scene in SDR as well as the rocks in HDR. Fire-scene new-vs-old
 ΔE ITP was 7.757/59.832/101.206, concentrated perceptually in
 fine flame, reds, and dark detail. The gallery's `measurements.json`
 has every comparison, including separate SDR ΔE 2000 results.
+
+### Steve's December 4 test session
+
+The test build was `5f2b5c0c`, including the screen-resolution preview
+and the JPEG gain fix. On the MacBook Neo the mixed session showed 0.55
+scope updates/s, down from 1.95/s in the older rotated logs, while shown
+frames rose from 4.8 to 10.8/s. The mixed logs do not record scope mode or
+whether the dock was visible. The histogram hold predates `09184f2b`.
+`118e3629` batches peak readbacks only after release. It does not change
+the live scope scheduler. `7b8f8337` makes a live tiled scope decline when
+the exact Global Clarity radius field is missing. The live tiled proxy
+was also already backing off based on the entire readback turnaround, and
+could discard an already-submitted private scope when the next photo render
+started. Aim for at least the old 1.95/s in the matched zoomed waveform
+replay, with roughly 4–5/s where the current GPU cost permits. Preserve the
+exact settle and pace the private proxy at no more than one start per 200 ms.
+
+On the 7968-edge Sony DSC01286.ARW, the first 74.1% zoom submitted its
+sharp picture after 5,573 ms of rendering (7,051 ms for the gesture). The
+follow-up 5905-edge requests tried to complete the rest of the photo rather
+than fetching what was visible. The host refused an estimated 2.13 GB
+against 1.37–1.80 GB of headroom. There were 32 such host refusals in the
+test session and one in the two rotated logs. This keeps the previously mounted picture
+and can show the capacity status while waiting for a later valid view. The
+new below-native display scale in `15d964a7` exposed the whole-frame
+catch-up route at this zoom. Skip whole-frame catch-up and preloading for
+automatic display-resolution custom zoom. For untransformed, cropped, flipped and
+quarter-turn, filter the incoming display windows directly from the decoded
+native source. The perspective/straighten source level still uses the
+existing geometry path. The fixed chunk bounds and memory budgets are intact.
+
+Film drags at that zoom took 131–178 ms per shown picture in several
+gestures, and one Halation Saturation drag had a 1,148 ms median alongside
+four Library jobs. These logs cannot attribute that outlier to Film's
+checkpoint. An older Stock Color drag near this zoom took 226 ms per picture,
+and another older Stock Color gesture paused for 1,623 ms. The 74% Clarity
+Radius drag took 905 ms per picture (up to
+2,251 ms), while Clarity Amount usually showed a picture about every 50 ms.
+Radius charged for resampling the entire original to the Clarity guide
+again. Only the short filter depends on radius, so the existing working
+cache now holds one guide and reruns the same filter from it. A radius
+change returns the same field bytes as a fresh computation.
+
+At 183.6%, Sharpen Amount's median was 33 ms and its longest live gap was
+1,122 ms. Its next sharp publication reused the prepared Denoise source
+(0 ms to source ready, 37 ms to the visible frame). This is not evidence
+that Sharpen rebuilt Denoise. Grain enable was 2,896 ms separately, and ten
+Grain control release actions ranged up to 910 ms (494 ms median). Both
+kinds of Grain preparation and much longer zoom delays exist in the older
+logs. The single 5832-edge tile encode refusal came 157 ms after that zoom
+had already been recorded as superseded. A later request at the same edge
+succeeded in 386 ms. This reason also has older counterparts, and the log
+doesn't retain the underlying encoder error. It is not assigned to the
+screen-resolution change.
+
+Older native Sharpen Amount gestures had an 83 ms median across three
+gestures and a gap up to 1,339 ms. There is no matched same-photo Sharpen
+replay in the rotated logs.
+
+The matched MacBook Neo waveform replay reached 4.10–4.15 updates/s at
+74% (before 0–1.27) and 3.83–3.97/s at 124.1% (before 1.31–1.95). The 74%
+picture medians were 17.9 and 22.9 ms slower with scopes visible on the
+candidate takes. Both are within the run's 30 ms absolute comparison threshold,
+but are worth surfacing because work was traded between picture and scope
+and the candidate overlapped CPU tests. All six gestures reached exact
+settle, with memory peaks of 2.970 GB app and 1.090 GiB GPU. See the
+[performance table](../performance-table.md#december-4-2026--steve-test-scope-and-display-window-follow-up-macbook-neo).
+
+The separate Denoise-off 74% replay reached an exact viewport after zoom,
+pan and Exposure. It used four successful display-window responses on the
+5896-pixel lattice, and zero whole-source requests or 507s. The native
+peak analysis still made its own bounded requests. This uses curated
+DSC05622, not Steve's DSC01286. All nine focused Peak Fit cells and the
+exact scope test passed. The latter compared 16 separate maps with the
+single batched map and got the same peak.
+
+Node passed 1,821 cases (one skip), plus a focused rerun of the changed
+checks. Python passed 5,388 cases with 126 skips and its existing
+non-failing unexpected pass. The suite includes Proof/Export identity
+and ceiling checks. All 24 old/new HDR and authored-SDR Clarity fields
+were byte-identical across radius, crop and roll. No delivery or Clean
+Grain processing rule changed. The separate frozen Canon/Sony marked-site
+gate was not repeated in this follow-up.

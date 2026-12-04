@@ -1,3 +1,50 @@
+## December 4, 2026 — Steve-test scope and display-window follow-up (MacBook Neo)
+
+Matched waveform replays on `5f2b5c0c` and the fix branch with the same
+DSC05622 Grade, 1408 × 794 points, 2× DPR, scopes open and Clean Grain on.
+Steve's app was closed. The fix run overlapped the fast CPU test suite.
+Read the scope counts as a cadence check and the picture timing as a
+trade-off, not as an isolated GPU benchmark.
+
+| Action | Live scope updates/s, before → after | Median picture ms, before → after |
+| --- | ---: | ---: |
+| Fit Exposure | 8.44 → 7.07 | 63.7 → 70.4 |
+| Fit Halation | 8.27 → 8.09 | 52.1 → 64.8 |
+| 74% Exposure | 0 → 4.15 | 49.9 → 67.8 |
+| 74% Halation | 1.27 → 4.10 | 42.9 → 65.8 |
+| 124.1% Exposure | 1.31 → 3.83 | 50.0 → 50.3 |
+| 124.1% Halation | 1.95 → 3.97 | 42.2 → 61.7 |
+
+All six candidate gestures settled exactly. The candidate reached 2.970 GB
+whole app and 1.090 GiB GPU allocator versus 3.166 GB and 1.072 GiB before.
+At 74% Exposure the longest live wait including startup and tail fell
+from 252 to 118 ms on these takes despite the slower median interval.
+Evidence: `codebase/output/steve-dec4-{before,after}/matrix.json` in this test
+worktree. The [ledger](briefs/realtime-drag-ledger-2026-12-04.md#steves-december-4-test-session)
+records Steve's longer waits and the scope-mode caveat.
+
+In a separate CPU-only comparison on a generated 3976 × 2660 source
+(three takes, same MacBook Neo with background CPU tests), the cold
+1028 × 642 display-window request with a 64-pixel halo went from 318 to
+122 ms median. A warmed Clarity Radius change went from 408 to 29 ms
+median for constructing the field, with identical result bytes. These
+exclude backend transport and the GPU picture, and are not a replay of
+Steve's 7968-pixel RAW or the whole zoom/action wait.
+
+The locked DSC05622 Peak Fit replay settled all nine Exposure, Halation
+and Clarity Radius gestures exactly at Fit, 74% and 124.1%, with scopes
+collapsed. Clarity Radius's median picture interval was 105, 138 and
+104 ms respectively, with 1,484, 1,728 and 1,739 ms to final Ready.
+The run reached 3.181 GB app and 1.093 GiB GPU allocator. The editing
+Peak check sampled 16 native patches in 241 ms and still returned the
+same peak from one batched map as from 16 separate maps.
+
+The locked Denoise-off DSC05622 waveform replay at 74% used four display
+windows and no 507 or whole-source request. During Exposure it showed a
+changed picture at 287 ms, then took 143 ms per picture (median), with
+2.91 scope updates/s and 825 ms to exact Ready after release. Peak memory
+was 2.717 GB app and 0.535 GiB GPU allocator.
+
 ## December 4, 2026 — Screen-resolution Grade at 74% (MacBook Neo)
 
 Stock `535cd56d` → local candidate `15d964a7`, 1408 × 794 points at 2×

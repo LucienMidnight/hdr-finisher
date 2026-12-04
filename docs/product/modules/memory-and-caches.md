@@ -8,6 +8,10 @@ Replacements retire with the GPU work that used them. Exposure, Amount and
 zoom reuse the field rather than keeping a field at each zoom. Budget and
 pressure thresholds are unchanged. Local Clarity maps are separate.
 
+The CPU also keeps the field's one radius-independent float32 guide (at most
+2.25 MiB) under the same working-cache share. Radius changes refilter that
+guide, not the original photo. A source or geometry change replaces it.
+
 ## December 4: Global HSL Feather map
 
 The GPU keeps one current whole-frame Global HSL weight map when any active

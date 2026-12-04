@@ -7537,9 +7537,10 @@
       const selector = this.denoiseSourceSelector;
       const nativeCpuViewport = sourceOptions?.boundedPresentation && selector?.selected === "resolved"
         && this.nativePreparedGrain(sourceOptions.frameSize || {}, selector.cache?.grain, selector.controls);
-      const requireRegion = region?.requireRegion || ((sourceOptions?.nativeGeometryViewport || nativeCpuViewport)
+      const requireRegion = region?.requireRegion || ((sourceOptions?.nativeGeometryViewport || nativeCpuViewport
+          || sourceOptions?.displayViewport)
         && (Boolean(region) || !this.wholeSourceResident(sessionId, sourceLane, longEdge, geometrySignature, sourceIdentity)));
-      if (requireRegion && !region) return refuse("required-source-region-unavailable");
+      if (requireRegion && !region && !reductionFrame) return refuse("required-source-region-unavailable");
       // Source-colour masks and the original/noise view still need the raw
       // ROI. Geometry-only masks (e.g. linear gradients) do not read it.
       const coreSourceEligible = activeLocals.every(local => !maskUsesLuminance(local.mask))
@@ -7580,6 +7581,7 @@
           onProgress: sourceOptions?.onSourceProgress,
           region,
           requireRegion,
+          displayWindow: Boolean(sourceOptions?.displayViewport),
           reuseRegionOverlap: this.adaptiveDenoiseSelected()
             && this.denoiseSourceSelector.cache.grain?.gpu
             && this.denoiseSourceSelector.controls.method === "clean_grain",
@@ -7659,7 +7661,13 @@
       const needsClarity = !sourceOptions?.noiseView && graphScaleContract().clarityActive(params);
       const globalClarityField = needsClarity
         ? await this.prepareGlobalClarityField(proxy, lane, adjustments, sourceOptions, currentRender) : null;
-      if (!currentRender() || (needsClarity && !globalClarityField)) return refuse("clarity-field-unavailable");
+      if (!currentRender()) return refuse("superseded-before-clarity-field");
+      if (needsClarity && !globalClarityField) {
+        if (!liveScopeProxy) return refuse("clarity-field-unavailable");
+        // A different radius can be in flight. The moving whole-picture
+        // estimate must neither wait for it nor borrow the wrong radius.
+        params[GPU_PARAMS.CLARITY_AMOUNT] = 0;
+      }
       const needsBloom = !sourceOptions?.noiseView && bloomActive(params);
       const bloomMap = needsBloom ? await this.prepareBloom({
         proxy, lane, adjustments, curveSampler, localAdjustments, editRevision, referenceWhiteNits,

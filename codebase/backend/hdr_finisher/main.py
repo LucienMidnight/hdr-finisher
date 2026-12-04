@@ -2003,6 +2003,7 @@ def webgpu_source_tile(
     edit_revision: int | None = Query(default=None, ge=0),
     geometry_signature: str | None = Query(default=None),
     source_epoch: int | None = Query(default=None, ge=0),
+    display_window: bool = Query(default=False),
 ) -> Response:
     """Serve one bounded post-geometry source tile.
 
@@ -2028,6 +2029,10 @@ def webgpu_source_tile(
             raise HTTPException(status_code=409, detail="Stale geometry tile request dropped.")
 
     revision = session.edit_revision
+    # Bound a display-window request by the existing upload chunk, including
+    # the caller's halo. The normal tile API retains its existing contract.
+    if display_window and (width + 2 * halo) * (height + 2 * halo) * 8 > PROXY_STREAM_CHUNK_BYTES:
+        raise HTTPException(status_code=422, detail="The display source window exceeds one upload chunk.")
     try:
         tile, working_space, authoritative_signature, placement = session.render_cache.geometry_source_tile(
             kind,
@@ -2036,6 +2041,7 @@ def webgpu_source_tile(
             (x, y, x + width, y + height),
             halo,
             is_current=lambda: session.edit_revision == revision,
+            display_window=display_window,
         )
     except StaleRender:
         raise HTTPException(status_code=409, detail="Stale source tile request dropped.")
@@ -2050,7 +2056,7 @@ def webgpu_source_tile(
     body, bytes_per_row, pixel_format = encode_rgba_proxy(tile, prefer_half=format == "rgba16f")
     delivered = placement["delivered"]
     core = placement["core"]
-    source_state = session.render_cache.source_level_state(long_edge)
+    source_state = "display-window" if placement["display_window"] else session.render_cache.source_level_state(long_edge)
     native_width, native_height = session.render_cache.native_geometry_size(kind, session.adjustments)
     return Response(
         content=body,

@@ -35,6 +35,7 @@ from .cpu_strips import (
     strip_execution_refusals,
 )
 from .finishing import (
+    _crop_bounds,
     _oriented_view,
     apply_geometry,
     apply_geometry_region,
@@ -59,7 +60,7 @@ from .mask_work import (
     shared_work as mask_shared_work,
 )
 from .models import AdjustmentState, FilmLookAdjustments, GeometryAdjustments, LocalAdjustment, MaskExpression, MaskPoint, PreviewKind
-from .preview import ResizeCancelled, downsample_image
+from .preview import ResizeCancelled, downsample_image, downsample_image_window
 from .preview_geometry import limit_geometry_overshoot
 
 
@@ -1561,7 +1562,7 @@ class SessionRenderCache:
         return pixels, space, adjustments.shared.geometry.model_dump_json()
 
     def clarity_field(self, kind, adjustments, *, radius=None, authored=None, is_current=None):
-        from .global_clarity import build_clarity_structure
+        from .global_clarity import build_clarity_guide, clarity_structure_from_guide
 
         lane = PreviewKind.HDR if kind == PreviewKind.HDR or adjustments.sdr.linked_to_hdr else PreviewKind.SDR
         branch = getattr(adjustments, lane.value)
@@ -1578,7 +1579,8 @@ class SessionRenderCache:
             else:
                 source, space = self.image, "acescg"
             epoch = self._source_epoch
-        key = (epoch, space, geometry.model_dump_json(), float(radius))
+        guide_key = (epoch, space, geometry.model_dump_json())
+        key = (*guide_key, float(radius))
 
         def current():
             return self._source_epoch == epoch and (is_current is None or is_current())
@@ -1591,19 +1593,27 @@ class SessionRenderCache:
                 if result is not None:
                     self._touch_ram_locked('_clarity_fields', key)
                     return result
+                guide = self._clarity_fields.get(guide_key)
             try:
-                result = build_clarity_structure(source, radius, authored=space == "linear-srgb",
-                                                 geometry=geometry, is_current=current)
+                if guide is None:
+                    guide = build_clarity_guide(source, authored=space == "linear-srgb",
+                                                geometry=geometry, is_current=current)
+                if not current():
+                    raise StaleRender("A newer source replaced this Clarity field.")
+                result = clarity_structure_from_guide(guide, radius)
             except ResizeCancelled as exc:
                 raise StaleRender("A newer source replaced this Clarity field.") from exc
             with self._lock:
                 if not current():
                     raise StaleRender("A newer source replaced this Clarity field.")
                 self._clarity_fields.clear()
+                guide.setflags(write=False)
+                result.setflags(write=False)
+                self._clarity_fields[guide_key] = guide
+                self._touch_ram_locked('_clarity_fields', guide_key)
                 self._clarity_fields[key] = result
                 self._touch_ram_locked('_clarity_fields', key)
                 self._rebalance_locked()
-            result.setflags(write=False)
             return result
 
     def geometry_source_proxy(
@@ -1734,6 +1744,8 @@ class SessionRenderCache:
         rect: tuple[int, int, int, int],
         halo: int = 0,
         is_current: Callable[[], bool] | None = None,
+        *,
+        display_window: bool = False,
     ) -> tuple[np.ndarray, str, str, dict[str, Any]]:
         """Return one bounded post-geometry source tile and its placement.
 
@@ -1750,9 +1762,22 @@ class SessionRenderCache:
         signature = geometry.model_dump_json()
         halo = max(0, int(halo))
 
-        base, working_space, native, source_epoch = self._geometry_input(kind, edge, adjustments, is_current)
+        # Automatic editing zooms can stop at hundreds of distinct scales.
+        # For index-only geometry, resize just the source window instead of
+        # developing and persisting a new full-photo mip at each stop.
+        bounded_resize = False
+        if display_window and geometry_resample_stage(geometry) == "index":
+            with self._lock:
+                native, working_space = self._native_geometry_source(kind, adjustments)
+                source_epoch = self._source_epoch
+            bounded_resize = edge < max(native.shape[:2])
+        if bounded_resize:
+            base_width, base_height = downsample_target_dimensions(native.shape[1], native.shape[0], edge)
+        else:
+            base, working_space, native, source_epoch = self._geometry_input(kind, edge, adjustments, is_current)
+            base_height, base_width = base.shape[:2]
 
-        output_width, output_height = geometry_output_dimensions(base.shape[1], base.shape[0], geometry)
+        output_width, output_height = geometry_output_dimensions(base_width, base_height, geometry)
         if max(output_width, output_height) > edge:
             # The whole-frame path would downsample here, and a per-tile
             # downsample does not reproduce a whole-frame one at the edges.
@@ -1768,16 +1793,43 @@ class SessionRenderCache:
             min(output_width, core[2] + halo),
             min(output_height, core[3] + halo),
         )
-        tile = apply_geometry_region(
-            base,
-            geometry,
-            haloed,
-            range_cache=self._source_ranges,
-            range_cache_key=(source_epoch, edge, working_space),
-            parallel=True,
-        )
-        if edge < max(native.shape[:2]):
-            tile = limit_geometry_overshoot(base, geometry, tile, haloed[:2])
+        if bounded_resize:
+            # The oriented coordinate ramps are views. Only the two opposing
+            # corners are sampled to map the display rect to the raw mip grid.
+            def bounds(axis):
+                count = (base_width, base_height)[axis]
+                ramp = np.arange(count)
+                if axis == 1:
+                    ramp = ramp[:, None]
+                oriented = _oriented_view(np.broadcast_to(ramp, (base_height, base_width)), geometry)
+                x, y, _, _ = _crop_bounds(oriented.shape[1], oriented.shape[0], geometry)
+                a = oriented[y + haloed[1], x + haloed[0]]
+                b = oriented[y + haloed[3] - 1, x + haloed[2] - 1]
+                return min(a, b), max(a, b) + 1
+
+            left, right = bounds(0)
+            top, bottom = bounds(1)
+            def current():
+                return self._source_epoch == source_epoch and (is_current is None or is_current())
+            try:
+                window = downsample_image_window(native, (base_width, base_height), (left, top, right, bottom),
+                                                 is_current=current)
+            except ResizeCancelled as exc:
+                raise StaleRender("A newer source replaced this display window.") from exc
+            if not current():
+                raise StaleRender("A newer source replaced this display window.")
+            tile = np.ascontiguousarray(_oriented_view(window, geometry))
+        else:
+            tile = apply_geometry_region(
+                base,
+                geometry,
+                haloed,
+                range_cache=self._source_ranges,
+                range_cache_key=(source_epoch, edge, working_space),
+                parallel=True,
+            )
+            if edge < max(native.shape[:2]):
+                tile = limit_geometry_overshoot(base, geometry, tile, haloed[:2])
         placement = {
             "source_epoch": source_epoch,
             "geometry_signature": signature,
@@ -1789,6 +1841,7 @@ class SessionRenderCache:
             "delivered": haloed,
             "halo": halo,
             "long_edge": edge,
+            "display_window": bounded_resize,
         }
         return tile, working_space, signature, placement
 

@@ -14,6 +14,20 @@ decision relaxes native zoom, Export, Proof, HDR ceiling, memory or Clean
 Grain requirements. This implementation is on the local feature branch
 and is not merged.
 
+On the local Steve-test fix, automatic custom zooms from above Fit to below
+100% no longer fill in the offscreen photo or upload a whole source just to
+prepare for panning. Panning requests the uncovered view. For resize,
+quarter-turn, crop and flip, the source server reads and filters only the
+requested display-grid strip. Straighten and perspective still use the
+existing source-level geometry path. Fit, native zoom and manual resolution
+overrides keep their existing policy.
+
+Live waveform and vectorscope in tiled views use up to five small whole-photo
+samples per second, and back off when the GPU is busy. A live scope can omit
+Global Clarity until the current radius is ready, like the existing live
+estimate before Denoise. The histogram still holds while dragging. Release
+still requests the settled scope and its bounded Peak measurement.
+
 ## December 4, 2026 — Bounded Grade scheduling
 
 A bounded GPU picture that has cleared its final presentation fence tells

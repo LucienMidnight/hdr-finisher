@@ -114,6 +114,34 @@ def test_map_sized_viewports_match_whole_geometry_at_crop_and_warp_edges():
             np.testing.assert_allclose(tile, whole[top:bottom, left:right], atol=1e-6, rtol=1e-6)
 
 
+def test_display_tiles_resize_only_windows_with_the_same_source_lattice(monkeypatch):
+    image = np.random.default_rng(12).uniform(-.15, 2, (607, 953, 3)).astype(np.float32)
+    for geometry in (
+        GeometryAdjustments(),
+        GeometryAdjustments(rotation=90, flip_vertical=True,
+                            crop={"x": .1, "y": .05, "width": .8, "height": .8}),
+    ):
+        adjustments = AdjustmentState()
+        adjustments.shared.geometry = geometry
+        edge = 689
+        whole, _, _ = SessionRenderCache(image, None).geometry_source_proxy(PreviewKind.HDR, edge, adjustments)
+        height, width = whole.shape[:2]
+        cache = SessionRenderCache(image, None)
+        with monkeypatch.context() as patch:
+            patch.setattr(cache, "_one_proxy_locked", lambda *_, **__: pytest.fail("Built a whole display mip."))
+            for rect in ((0, 0, 138, 259), (width - 180, height - 160, width, height)):
+                tile, _, _, placement = cache.geometry_source_tile(
+                    PreviewKind.HDR, edge, adjustments, rect, halo=4, display_window=True,
+                )
+                assert placement["display_window"]
+                assert (placement["output_width"], placement["output_height"]) == (width, height)
+                left, top, right, bottom = placement["delivered"]
+                # Pillow accepts an offset box in float32. Bound phase
+                # roundoff well below the display proxy's half-float step.
+                np.testing.assert_allclose(tile, whole[top:bottom, left:right], atol=1e-4, rtol=0)
+                assert np.any(tile < 0), "The resample must preserve real negative source values."
+
+
 def test_reduced_geometry_preserves_real_negative_source_colours():
     source = np.full((120, 180, 3), [.3, .2, -.08], dtype=np.float32)
     geometry = GeometryAdjustments(straighten_angle=-.9, perspective_horizontal=1.4)

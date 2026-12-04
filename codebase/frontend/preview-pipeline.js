@@ -1621,6 +1621,7 @@ async function renderGpuDraftForView(lane, request) {
     seedFilmFinish: tier === "interactive" && state.previewScheduler?.interacting && state.lateGradeDrag === "scan",
     applicationGeneration: generation,
     viewport: viewport || null,
+    displayViewport: Boolean(viewport && state.previewResolutionOverride === false && gradeDisplayViewportActive(longEdge)),
     // The frame this pass will produce, so that the first magnified pass can
     // fetch only the region it draws.
     frameSize,
@@ -2432,7 +2433,8 @@ function prepareInactivePreview({ immediate = false } = {}) {
 async function holdSourceForPanning(lane, longEdge) {
   // The view may have left this size since the catch-up was armed.
   if (!state.session || lane !== state.currentView || !gpuPreviewEligible(lane)
-    || nativeDenoiseViewport(lane) || nativeGeometryViewportActive(lane) || requiredProcessingLongEdge() !== longEdge
+    || gradeDisplayViewportActive(longEdge) || nativeDenoiseViewport(lane)
+    || nativeGeometryViewportActive(lane) || requiredProcessingLongEdge() !== longEdge
     || !state.gpuPreview?.holdSourceForPanning) return;
   const sessionId = state.session.session_id;
   const sourceIdentity = gradeSourceIdentity(lane);

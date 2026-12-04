@@ -214,7 +214,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_camera_linear_raw_bridge.py | Checks camera linear raw bridge behavior and regression contracts. | 41 | 0.0736 | unknown |  |
 | tests/test_camera_linear_raw_corpus.py | Checks camera linear raw corpus behavior and regression contracts. | 1 | 0.0003 | unknown | needs_test_photos; windows_only; pytest.mark.skipif(     sys.platform != 'win32' or not CORPUS_ROOT,     reason="PC-only historical qualification: dropped 1.7 GB line-scan DNG and clipped Canon sample; set HDR_FINISHER_RAW_TEST_SUITE on PC", ) |
 | tests/test_capability_gates.py | Checks capability gates behavior and regression contracts. | 1 | 0.0006 | unknown |  |
-| tests/test_clarity_map.py | Clarity's blurred base: a smooth pyramid, not a staircase. | 9 | 0.0642 | unknown | pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed") |
+| tests/test_clarity_map.py | Clarity's blurred base: a smooth pyramid, not a staircase. | 10 | 0.0642 | unknown | pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed") |
 | tests/test_color_desaturation.py | Checks color desaturation behavior and regression contracts. | 2 | 0.0062 | unknown |  |
 | tests/test_color_wheels_headroom.py | W3: grading ranges are edits, never an implicit output limiter. | 15 | 0.109 | unknown |  |
 | tests/test_coordinate_map_bounded.py | Checks coordinate map bounded behavior and regression contracts. | 24 | 0.3306 | unknown |  |
@@ -412,7 +412,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_preview_display.py | Checks preview display behavior and regression contracts. | 7 | 1.6042 | unknown | needs_native_helper; Conditional skip: resolve_binary('avifenc') is None; pytest.skip("AVIF preview encoder unavailable") |
 | tests/test_preview_export_compare.py | The comparison tool's own arithmetic (Viewport-Bounded GPU Preview PRD, 4.6). | 19 | 0.0444 | unknown |  |
 | tests/test_preview_export_parity.py | Preview and export must be the same graph, differing only where they say so. | 16 | 2.3913 | unknown |  |
-| tests/test_preview_geometry.py | Checks preview geometry behavior and regression contracts. | 14 | 2.968 | unknown |  |
+| tests/test_preview_geometry.py | Checks preview geometry behavior and regression contracts. | 15 | 2.968 | unknown |  |
 | tests/test_preview_resolution_contract.py | Checks preview resolution contract behavior and regression contracts. | 4 | 0.366 | unknown |  |
 | tests/test_project_manifest.py | Malformed project manifests fail as project errors, without opening a source. | 5 | 0.0446 | unknown |  |
 | tests/test_project_open_tolerance.py | A saved project outlives the settings it was saved with. | 4 | 0.0098 | unknown |  |

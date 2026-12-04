@@ -149,6 +149,56 @@ def _neighbour_reduce(reduce: np.ufunc, values: np.ndarray, axis: int) -> np.nda
     return result
 
 
+def downsample_image_window(image, target_size, rect, *, is_current=None):
+    """Read a display-lattice rectangle without building the source mip.
+
+    Stay anchored to the whole frame both for Lanczos and for the local
+    anti-ringing envelope. Pillow rounds an offset box to float32, so this
+    helper is for the below-native editing display, not native or delivery.
+    """
+    from PIL import Image
+
+    height, width = image.shape[:2]
+    target_w, target_h = target_size
+    left, top, right, bottom = rect
+    scale_x, scale_y = width / target_w, height / target_h
+    block = max(1, int(np.ceil(max(scale_x, scale_y))))
+    result = np.empty((bottom - top, right - left, image.shape[2]), dtype=np.float32)
+
+    def axis(start, end, size, target):
+        # Include one complete neighbouring block on each side, plus every
+        # pixel touched by Lanczos. Align to the same blocks as the full mip.
+        cells = np.minimum(
+            ((np.arange(start, end) + .5) * size / target).astype(np.intp) // block,
+            -(-size // block) - 1,
+        )
+        scale = size / target
+        lo = max(0, int(np.floor(start * scale - 3 * scale)) // block - 1) * block
+        hi = min(size, (int(np.ceil(end * scale + 3 * scale)) // block + 2) * block)
+        return lo, hi, cells - lo // block
+
+    src_left, src_right, cols = axis(left, right, width, target_w)
+    for y in range(top, bottom, 128):
+        if is_current is not None and not is_current():
+            raise ResizeCancelled("A newer source replaced this display window.")
+        end = min(y + 128, bottom)
+        src_top, src_bottom, rows = axis(y, end, height, target_h)
+        box = (left * scale_x - src_left, y * scale_y - src_top,
+               right * scale_x - src_left, end * scale_y - src_top)
+        for c in range(image.shape[2]):
+            pixels = image[src_top:src_bottom, src_left:src_right, c].astype(np.float32, copy=False)
+            band = np.asarray(Image.fromarray(pixels).resize(
+                (right - left, end - y), Image.Resampling.LANCZOS, box=box,
+            ))
+            limits = []
+            for reduce in (np.minimum, np.maximum):
+                coarse = _block_reduce(reduce, _block_reduce(reduce, pixels, block, 0), block, 1)
+                coarse = _neighbour_reduce(reduce, _neighbour_reduce(reduce, coarse, 0), 1)
+                limits.append(coarse[rows[:, None], cols])
+            np.clip(band, *limits, out=result[y - top:end - top, :, c])
+    return result
+
+
 def downsample_image(
     image: np.ndarray,
     max_long_edge: int,

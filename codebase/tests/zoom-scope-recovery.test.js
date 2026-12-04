@@ -1062,6 +1062,16 @@ function tiledDragFixture() {
 
 test("a live tiled scope grades the optimistic whole picture without waiting for its save", async () => {
   const { state, refresh, scopes, submitted } = tiledDragFixture();
+  const render = state.gpuPreview.renderLiveScopeProxy;
+  state.gpuPreview.renderLiveScopeProxy = (...args) => {
+    const read = args.pop();
+    return render(...args, (...result) => {
+      // The private scope picture is submitted, but the next foreground
+      // picture starts before the readback callback is scheduled.
+      state.previewScheduler.frameInFlight = true;
+      return read(...result);
+    });
+  };
   state.previewGeneration.sdr++;
   const result = refresh();
   state.adjustments.sdr.exposure = 2;

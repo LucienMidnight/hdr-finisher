@@ -12,9 +12,10 @@ function scaleFixture(width, height, geometry = {}, zoomMode = "fit", zoomPercen
     els: { dropzone: { getBoundingClientRect: () => view } },
     gpuPreviewEligible: () => true, gradeGrainGpuEnabled: lane => Boolean(state.denoise[lane]?.enabled),
     previewTargetLongEdge: () => Math.max(width, height) });
-  vm.runInContext(declarations("requiredProcessingLongEdge", "gradeFitProcessingEdge",
+  vm.runInContext(declarations("requiredProcessingLongEdge", "gradeFitProcessingEdge", "gradeDisplayViewportActive",
     "steppedProcessingLongEdge", "reducedGrainZoomEdge", "grainZoomEdgeFits", "displayedLongEdge", "cleanGrainZoomPolicy"), context);
-  return { edge: () => context.requiredProcessingLongEdge(), state, view, window: context.window };
+  return { edge: () => context.requiredProcessingLongEdge(),
+    displayViewport: () => context.gradeDisplayViewportActive(), state, view, window: context.window };
 }
 
 function scaleFor(...args) {
@@ -63,10 +64,17 @@ test("custom Grade sizing tracks physical zoom, even on a high-DPI monitor", () 
   const f = scaleFixture(7968, 5320, {}, "custom", 74);
   f.window.devicePixelRatio = 2;
   assert.equal(f.edge(), 5896);
+  assert.equal(f.displayViewport(), true);
+  f.state.previewResolutionOverride = true;
+  assert.equal(f.displayViewport(), false, "manual resolution retains its whole-picture policy");
+  f.state.previewResolutionOverride = false;
+  f.state.zoomPercent = 100;
+  assert.equal(f.displayViewport(), false, "native zoom retains its source policy");
   f.state.zoomPercent = 78.878;
   assert.equal(f.edge(), Math.round(7968 * .78878));
   f.state.zoomPercent = 5;
   assert.equal(f.edge(), 2396, "zooming out to Fit keeps the resident Fit picture");
+  assert.equal(f.displayViewport(), false);
 });
 
 test("the storage budget does not silently lower the Grade display scale", () => {

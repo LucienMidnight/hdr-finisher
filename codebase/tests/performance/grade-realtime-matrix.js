@@ -3,6 +3,8 @@
  * --evenness-study runs Clean Grain and Film Grain on the same heavy grade.
  * --pass2 runs the two Clean Grain controls and a cold 400%-to-Fit handoff.
  * --pass1 selects Film, Curves and Tone Equalizer with Detail, HSL and Local bypassed.
+ * --scope-study measures published live Scopes at Fit, 74%, and native zoom.
+ * --display-transport checks the 74% viewport without Denoise or a whole source.
  * --pass-probe <file> runs a separate, instrumented subset only.
  * A complete first run freezes baseline.json. Every run writes matrix.json.
  */
@@ -72,6 +74,10 @@ const matrix = ZOOMS.flatMap(zoom => [
   ...(['Fit','124.1'].includes(zoom) ? CONTROLS.filter(c => ['exposure','print'].includes(c.id))
     .map(c => ({ ...c, zoom, scopes: 'histogram' })) : [])
 ]).sort((a,b) => Number(b.id === 'clean-enable-cold') - Number(a.id === 'clean-enable-cold')).map(c => ({ ...c, key: `${c.zoom}/${c.id}/${c.scopes}` }));
+const scopeStudyMatrix = ['Fit', '74', '124.1'].flatMap(zoom =>
+  ['histogram', 'waveform'].flatMap(scopes =>
+    CONTROLS.filter(c => ['exposure', 'halation'].includes(c.id))
+      .map(c => ({ ...c, zoom, scopes, key: `${zoom}/${c.id}/${scopes}` }))));
 const pass1Matrix = [
   ...['Fit', '100'].flatMap(zoom => [
     ...CONTROLS.filter(c => ['print', 'bloom', 'halation', 'vignette'].includes(c.id)),
@@ -176,10 +182,10 @@ async function openAndAuthor(page, photo, pass1, peakFit = false, grainSeed = nu
 }
 
 async function position(page, zoom, scopes) {
-  if (await page.evaluate(() => !state.dockCollapsed) !== (scopes === 'histogram')) {
+  if (await page.evaluate(() => !state.dockCollapsed) !== (scopes !== 'collapsed')) {
     await page.locator('#dock-collapse').click();
   }
-  if (scopes === 'histogram') await page.locator('#scope-mode').selectOption('histogram');
+  if (scopes !== 'collapsed') await page.locator('#scope-mode').selectOption(scopes);
   await page.evaluate(zoom => {
     if (zoom === 'Fit') setZoomMode('fit'); else setCustomZoom(Number(zoom));
   }, zoom);
@@ -395,9 +401,10 @@ async function main() {
   const { values } = parseArgs({ options: {
     output: { type: 'string', default: 'output/review-realtime-matrix' },
     baseline: { type: 'string' }, filter: { type: 'string' }, 'pass-probe': { type: 'string' },
-    pass1: { type: 'boolean' }, pass2: { type: 'boolean' }, 'evenness-study': { type: 'boolean' }
+    pass1: { type: 'boolean' }, pass2: { type: 'boolean' }, 'evenness-study': { type: 'boolean' },
+    'scope-study': { type: 'boolean' }, 'display-transport': { type: 'boolean' }
   } });
-  assert.ok([values.pass1, values.pass2, values['evenness-study']].filter(Boolean).length <= 1, 'Choose one focused replay');
+  assert.ok([values.pass1, values.pass2, values['evenness-study'], values['scope-study']].filter(Boolean).length <= 1, 'Choose one focused replay');
   const passProbePath = values['pass-probe'];
   if (passProbePath) assert.ok(values.filter && !values.baseline, 'Pass probe needs its own filtered run and cannot compare with the baseline');
   const passProbeCells = [];
@@ -406,12 +413,17 @@ async function main() {
   const before = comparison ? JSON.parse(fs.readFileSync(comparison)) : null;
   const filter = values.filter ? new RegExp(values.filter, 'i') : null;
   const study = values['evenness-study'];
-  const cells = study ? evennessStudyMatrix : values.pass2 ? pass2Matrix : values.pass1 ? pass1Matrix : matrix;
+  const cells = study ? evennessStudyMatrix : values['scope-study'] ? scopeStudyMatrix
+    : values.pass2 ? pass2Matrix : values.pass1 ? pass1Matrix : matrix;
   const selected = cells.filter(c => !filter || filter.test(c.key));
   assert.ok(selected.length, 'No matching matrix cells');
+  const displayTransport = values['display-transport'];
+  if (displayTransport) assert.ok(selected.every(c => c.zoom === '74' && c.group !== 'clean'),
+    'Display transport requires a 74% non-Denoise filter');
   assert.ok(global.HDRFinisherElectronTestHarness, 'Run through tests/run-in-electron.js');
   const { copy, photoHash } = matrixSource();
-  const protocol = { recipe: RECIPE, controls: cells, ...(values.pass1 ? { detailHslLocal: false } : {}), tickMs: TICK_MS, ticks: TICKS, settleTimeoutMs: CELL_LIMIT,
+  const protocol = { recipe: RECIPE, controls: cells, ...(values.pass1 ? { detailHslLocal: false } : {}),
+    ...(displayTransport ? { denoise: false, displayTransport: true } : {}), tickMs: TICK_MS, ticks: TICKS, settleTimeoutMs: CELL_LIMIT,
     warmPolicy: 'One fresh source session, authored stack, exact-idle before each gesture. Restore the same values between rows, retain app caches. Cold Fit Enable is first use of Clean Grain in a fresh profile after RAW and the non-Denoise grade settle. Warm Fit Enable re-enables after an off settle without clearing caches.',
     viewport: 'Centered scroll position after every zoom/scope block', appMemoryNominalSampleMs: 500,
     comparisonNoise: 'With one gesture per cell, recheck nontrivial changes larger than 15% and 30 ms before attributing a timing delta.' };
@@ -440,6 +452,16 @@ async function main() {
   try {
     const page = await browser.newPage();
     page.on('pageerror', e => report.errors.push(e.message));
+    if (displayTransport) {
+      const requests = report.displaySourceRequests = [];
+      page.on('response', response => {
+        const url = new URL(response.url());
+        const type = url.pathname.match(/\/(source-tile|proxy|proxy-stream)\/hdr$/)?.[1];
+        const edge = Number(url.searchParams.get('long_edge'));
+        if (type && edge > 4096) requests.push({ type, edge, status: response.status(),
+          sourceLevel: response.headers()['x-source-level-state'] });
+      });
+    }
     await page.addInitScript(installOpenMemoryObserver);
     if (passProbePath) await page.addInitScript(require('./gpu-pass-probe.cjs').installGpuPassProbe);
     await page.goto(process.env.HDR_FINISHER_URL, { waitUntil: 'networkidle' });
@@ -456,7 +478,7 @@ async function main() {
     if (before) for (const field of ['platform','chip','ramGiB','window','dpr','gpuBudgetBytes','source']) {
       assert.deepEqual(report.machine[field], before.machine[field], `Incompatible comparison machine field: ${field}`);
     }
-    if (selected[0].id !== 'clean-enable-cold') {
+    if (!displayTransport && selected[0].id !== 'clean-enable-cold') {
       await page.evaluate(() => setDenoiseEnabled(true));
       await ready(page, 60_000);
     }
@@ -526,6 +548,15 @@ async function main() {
     report.memoryObserver = await page.evaluate(() => __realtimeMatrix.memoryObserver);
     save();
     assert.deepEqual(report.errors, [], 'Grade renderer errors');
+    if (displayTransport) {
+      const { peakBytes, peakAllocatorBytes } = report.memoryObserver;
+      assert.ok(peakBytes > 0 && peakBytes <= 4e9 && peakAllocatorBytes <= 2 ** 31);
+      assert.ok(report.cells.every(c => c.exact && !c.failure && !c.fallbacks.length), 'Expected exact GPU viewport');
+      const windows = report.displaySourceRequests.filter(r => r.sourceLevel === 'display-window' && r.status === 200);
+      assert.ok(windows.length > 1, 'Expected a bounded display probe and at least one source strip');
+      assert.ok(report.displaySourceRequests.every(r => r.type === 'source-tile' && r.status !== 507),
+        'A display-grid viewport must not request a full source or hit its memory guard');
+    }
     if (values.pass1) assert.deepEqual(report.cells.filter(c => c.failure).map(c => [c.key, c.failure]), [],
       'Focused Film and medium-zoom Grade gestures must reach exact settle');
     if (report.complete) {

@@ -18,7 +18,7 @@ async function main() {
     repeat: { type: 'string', default: '2' }, unbounded: { type: 'boolean' }, grain: { type: 'boolean' },
     hsl: { type: 'boolean' }, 'hsl-feather': { type: 'boolean' }, texture: { type: 'boolean' },
     clarity: { type: 'boolean' }, 'clarity-probe': { type: 'boolean' }, 'clarity-off': { type: 'boolean' },
-    'film-finish': { type: 'boolean' }, 'film-probe': { type: 'boolean' },
+    'film-finish': { type: 'boolean' }, 'film-probe': { type: 'boolean' }, 'clarity-radius': { type: 'boolean' },
     filter: { type: 'string' }, 'film-ablation': { type: 'string' },
     'matrix-mask': { type: 'string' }, 'matrix-photo': { type: 'string' }, 'no-film-checkpoint': { type: 'boolean' },
     output: { type: 'string', default: 'output/peakfit-speed.json' },
@@ -98,6 +98,9 @@ async function main() {
       // The stored grade is +42. A run to +48 only emits six input events,
       // which caps the measured rate before the renderer even starts work.
       target: start.hdr.detail.clarity_amount > 0 ? -48 : 48, group: 'global', type: 'range' });
+    if (values['clarity-radius']) controls.push({ id: 'clarity-radius', name: 'Clarity Radius',
+      selector: '#detail-clarity-radius', target: start.hdr.detail.clarity_radius_percent < 1.6 ? 2.8 : .3,
+      group: 'global', type: 'range' });
     if (values.hsl) for (const [key, name, target] of [['saturation', 'Saturation', 68], ['hue', 'Hue', 64]]) {
       controls.push({ id: 'hsl-' + key, name: 'HSL ' + name,
         selector: '#hsl-global-panel [data-hsl-key="' + key + '"]', target, group: 'global', type: 'range' });

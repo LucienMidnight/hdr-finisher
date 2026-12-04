@@ -2677,7 +2677,7 @@
       "suite": "python",
       "area": "clarity",
       "purpose": "Clarity's blurred base: a smooth pyramid, not a staircase.",
-      "test_count": 9,
+      "test_count": 10,
       "seconds": {
         "windows": 0.0642,
         "mac": null
@@ -6001,7 +6001,7 @@
       "suite": "python",
       "area": "preview",
       "purpose": "Checks preview geometry behavior and regression contracts.",
-      "test_count": 14,
+      "test_count": 15,
       "seconds": {
         "windows": 2.968,
         "mac": null

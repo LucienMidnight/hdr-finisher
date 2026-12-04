@@ -13,8 +13,12 @@ _SRGB_LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 
 
 def build_clarity_structure(source, radius_percent, *, authored=False, geometry=None, is_current=None):
+    guide = build_clarity_guide(source, authored=authored, geometry=geometry, is_current=is_current)
+    return clarity_structure_from_guide(guide, radius_percent)
+
+
+def build_clarity_guide(source, *, authored=False, geometry=None, is_current=None):
     """Reduce native source structure before any grading or working Denoise."""
-    from .detail import _box_blur_axis
     from .hsl_selection import native_frame_source
     from .preview import downsample_image
 
@@ -22,7 +26,12 @@ def build_clarity_structure(source, radius_percent, *, authored=False, geometry=
         small = downsample_image(fixed, CLARITY_EDGE, is_current=is_current, bounded=True)
         luma = np.einsum("...c,c->...", small[..., :3], _SRGB_LUMA if authored else _ACESCG_LUMA,
                          optimize=False)
-    guide = np.log2(np.maximum(luma, np.float32(1e-4)))
+    return np.log2(np.maximum(luma, np.float32(1e-4)))
+
+
+def clarity_structure_from_guide(guide, radius_percent):
+    from .detail import _box_blur_axis
+
     sigma = math.hypot(*guide.shape) * min(3.0, max(.2, radius_percent)) / 100.0
     radius = max(1, round(sigma * math.sqrt(3)))
 

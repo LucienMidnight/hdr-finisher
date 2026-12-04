@@ -552,6 +552,7 @@
       + `?long_edge=${Math.max(256, longEdge)}&format=rgba16f&edit_revision=${editRevision}`
       + `&geometry_signature=${encodeURIComponent(geometrySignature)}`
       + `&x=${rect.x}&y=${rect.y}&width=${rect.width}&height=${rect.height}&halo=0`
+      + (options.displayWindow ? "&display_window=true" : "")
       + (epoch === undefined ? "" : `&source_epoch=${epoch}`);
 
     let metadata = strip?.metadata;
@@ -961,7 +962,8 @@
         try {
           const regional = await withCapacityBackoff(refusals, `${key}:${editRevision}`, () => renderer.loadProxyRegion(
             sessionId, lane, longEdge, geometrySignature, editRevision, sourceIdentity, key, region,
-            { signal, isCurrent, requireRegion: options.requireRegion, reuseRegionOverlap: options.reuseRegionOverlap },
+            { signal, isCurrent, requireRegion: options.requireRegion, reuseRegionOverlap: options.reuseRegionOverlap,
+              displayWindow: options.displayWindow },
           ));
           if (regional) return regional;
         } catch (error) {
