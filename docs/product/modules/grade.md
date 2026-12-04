@@ -1,6 +1,7 @@
-## December 4, 2026 — Faster Global Clarity candidate
+## December 4, 2026 — Faster Global Clarity
 
-Candidate on `feat/clarity-speed`. Global Clarity reads a small, whole-frame
+**Decision (Steve, December 4):** the new Clarity looks better; merged
+(`7b8f8337`). Global Clarity reads a small, whole-frame
 contrast field from the developed picture before Denoise, Exposure and colour
 grading. Source, crop and orientation, the authored SDR base, or Radius can
 replace it. Exposure, Amount and zoom reuse it. The field's edge-aware

@@ -328,3 +328,5 @@ separate saved-grade replay has two gestures per cell. The old screenshot
 Direct/Tiled driver again hit an automatic Grade redraw, as documented on
 the compact-Texture base and feature builds. The GPU-fenced Clarity and
 Detail parity checks ran without that redraw.
+
+- Clarity whole-frame field (`7b8f8337`): Steve approved the crops ("looks better"), merged December 4. Next: Film finish.
