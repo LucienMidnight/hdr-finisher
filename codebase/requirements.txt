@@ -17,3 +17,5 @@ rawpy>=0.27,<0.28
 lensfunpy>=1.18,<1.19
 opencv-python-headless==5.0.0.93
 setuptools>=75,<82
+# 1.46.0 breaks FastAPI 0.165's request telemetry (get_logger() signature): every request returns 500.
+opentelemetry-api>=1.45,<1.46

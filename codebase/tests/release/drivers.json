@@ -3406,6 +3406,43 @@
       }
     },
     {
+      "path": "tests/crop-fit-ready.js",
+      "areas": [
+        "geometry",
+        "preview"
+      ],
+      "tier": "area",
+      "protects": "tight crop and rotation at Fit reach Ready",
+      "launch": {
+        "method": "electron"
+      },
+      "brief": "Tight crops, a 90-degree rotation and a straighten at Fit, Tiled and Direct: the viewer must reach Ready with the exact current cropped picture covering the whole frame. A STUCK line means the viewer kept saying Updating over a finished picture.",
+      "expectedMinutes": {
+        "win": null,
+        "mac": null
+      },
+      "deadlineMinutes": 15,
+      "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",
+      "requirements": [
+        "Repository setup completed; Node/npm dependencies installed.",
+        "Electron/Playwright and backend virtual environment with native tools from setup.",
+        "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
+        "Shared GPU-run lock; real-app checks must not overlap.",
+        "Python virtual environment and pinned backend dependencies."
+      ],
+      "platforms": {
+        "os": [
+          "win",
+          "mac",
+          "linux"
+        ],
+        "notes": [
+          "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
+          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock."
+        ]
+      }
+    },
+    {
       "path": "tests/crop-apply-handoff.js",
       "areas": [
         "geometry"

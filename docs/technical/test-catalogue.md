@@ -11,15 +11,15 @@ The selection depends on changed areas since the last tag. Core is the smallest 
 | Selection | Drivers | Windows minutes + retry | Windows unknown | Mac minutes + retry | Mac unknown |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Core | 34 | 0.00 + 0.00 | 34 | 21.19 + 0.00 | 2 |
-| All areas | 129 | 17.30 + 0.00 | 127 | 68.20 + 2.87 | 6 |
+| All areas | 130 | 17.30 + 0.00 | 128 | 68.20 + 2.87 | 7 |
 | export-proof | 55 | 13.74 + 0.00 | 54 | 36.52 + 0.00 | 3 |
 | film | 46 | 3.56 + 0.00 | 45 | 30.81 + 2.80 | 3 |
 | bloom | 38 | 0.00 + 0.00 | 38 | 22.52 + 0.00 | 4 |
 | library | 69 | 0.00 + 0.00 | 69 | 36.66 + 0.07 | 3 |
 | masks | 53 | 13.74 + 0.00 | 52 | 32.17 + 0.00 | 3 |
 | detail | 45 | 0.00 + 0.00 | 45 | 28.77 + 2.20 | 5 |
-| geometry | 37 | 0.00 + 0.00 | 37 | 21.71 + 0.00 | 2 |
-| preview | 65 | 13.74 + 0.00 | 64 | 43.19 + 2.87 | 3 |
+| geometry | 38 | 0.00 + 0.00 | 38 | 21.71 + 0.00 | 3 |
+| preview | 66 | 13.74 + 0.00 | 65 | 43.19 + 2.87 | 4 |
 | ui | 69 | 0.00 + 0.00 | 69 | 30.00 + 0.00 | 3 |
 
 ## Everyday tests
@@ -3208,6 +3208,15 @@ Measures experimental hot-pixel GPU output against the reference. Runs assertion
 
 ### geometry / area
 
+#### `tests/crop-fit-ready.js`
+
+Tight crops, a 90-degree rotation and a straighten at Fit, Tiled and Direct: the viewer must reach Ready with the exact current cropped picture covering the whole frame. A STUCK line means the viewer kept saying Updating over a finished picture.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
 #### `tests/geometry-transactions.js`
 
 geometry transactions. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
@@ -3464,6 +3473,15 @@ Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agr
 - Expected minutes: Windows unknown; Mac 0.084.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/crop-fit-ready.js`
+
+Tight crops, a 90-degree rotation and a straighten at Fit, Tiled and Direct: the viewer must reach Ready with the exact current cropped picture covering the whole frame. A STUCK line means the viewer kept saying Updating over a finished picture.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/denoise-display-range-masks.js`
