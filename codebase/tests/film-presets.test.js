@@ -64,6 +64,23 @@ test('measured push inherits pushed grain without pinning it into the Look',()=>
  assert.equal(C.sparse(f).grain_amount,undefined);
 });
 
+test('Film Look preset save and apply do not transfer the shared grain pattern', async () => {
+ const {frontendSource} = require('./frontend-source.js');
+ const adjustment = {hdr:{film_look:defaultFilmLook()},shared:{film_grain_seed:0x12345678}};
+ const c = vm.createContext({
+  HDRFilmCharacter:C, controlGroups:{}, state:{currentView:'hdr',adjustments:adjustment}, GROUP_PRESET_LABELS:{},
+  getValueByPath:(root,path)=>path.split('.').reduce((value,key)=>value[key],root),
+ });
+ vm.runInContext(frontendSource('group-presets.js'), c);
+ const group = c.groupPresetContextForElement({dataset:{group:'film-look'}});
+ assert.ok(c.presetPathAllowed(group, 'hdr.film_look'));
+ assert.ok(!c.presetPathAllowed(group, 'shared.film_grain_seed'));
+ assert.deepEqual(Object.keys(c.currentGroupPresetValues(group)), ['hdr.film_look']);
+ c.state.groupPresetContext = group;
+ await assert.rejects(c.applyGroupPreset({groupId:group.groupId,values:{'shared.film_grain_seed':1}}), /another group/);
+ assert.equal(adjustment.shared.film_grain_seed, 0x12345678);
+});
+
 test('Portra leads the list while a new Film Look remains Neutral',()=>{
  assert.equal(looks[0].id,'portra-400-natural');
  assert.equal(defaultFilmLook().film_stock,'none');

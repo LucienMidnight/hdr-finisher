@@ -988,6 +988,7 @@ function bindEvents() {
     renderDenoiseAdvancedVisibility();
   });
   bindRangeResetControls();
+  bindFilmGrainPattern();
 
   els.curveChannelButtons.forEach((button) => {
     button.addEventListener("click", () => {

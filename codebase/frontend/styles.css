@@ -8261,6 +8261,8 @@ body[data-workflow="import"] #viewer-status-dock { display: none; }
 .raw-edge-colour-controls [data-edge-expand][aria-pressed="true"] { border-color: var(--accent-strong); color: var(--accent-strong); }
 .film-effect-tile { display: grid; gap: var(--space-8); background: var(--raised); }
 .film-effect-tile .film-module-header { margin: 0; padding: 0; border: 0; font-family: var(--font-body); }
+.film-grain-pattern-row { display: flex; align-items: end; gap: var(--space-8); flex-wrap: wrap; }
+.film-grain-pattern-row input { font-variant-numeric: tabular-nums; }
 .film-look-group .film-response-grid { padding: 0; background: transparent; border: 0; }
 .film-print-controls { display: grid; gap: var(--space-10); padding: 0; margin: 0; border: 0; min-width: 0; }
 .film-panel-note, [data-film-slide-note] { margin: var(--space-4) 0; font-size: var(--font-size-xs); line-height: var(--line-height-normal); color: var(--muted); }

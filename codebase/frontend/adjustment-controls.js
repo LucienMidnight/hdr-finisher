@@ -122,6 +122,10 @@ function commitAdjustmentValue(path, value, { manual = false, deferToneUi = fals
     invalidatePreview("hdr");
     invalidatePreview("sdr");
     debouncePreview(state.currentView);
+  } else if (resolvedPath === "shared.film_grain_seed") {
+    invalidatePreview("hdr");
+    if (!state.adjustments.sdr.linked_to_hdr) invalidatePreview("sdr", { markDirty: false });
+    debouncePreview(state.currentView);
   } else {
     const lane = resolvedPath.startsWith("sdr.") ? "sdr" : "hdr";
     invalidatePreview(lane);
@@ -239,6 +243,7 @@ function renderControlState({ highlightLanes = null } = {}) {
   const defaults = defaultAdjustments();
   const filmLook = state.adjustments[state.currentView]?.film_look;
   document.querySelector("[data-film-grain-custom]")?.toggleAttribute("hidden", filmLook?.grain_film_format !== "custom");
+  syncFilmGrainPatternControl();
   renderFilmGrainChroma();
   renderFilmStockControls();
   renderFilmStockDots();
@@ -507,6 +512,58 @@ function resetFilmStockControl(key) {
   invalidatePreview(state.currentView);
   renderControlState();
   debouncePreview(state.currentView);
+}
+
+const MAX_FILM_GRAIN_SEED = 2_147_483_647;
+
+function syncFilmGrainPatternControl() {
+  const control = els.filmGrainPattern;
+  if (!control) return;
+  const session = state.session?.session_id || "";
+  const value = session ? String(state.adjustments.shared.film_grain_seed) : "";
+  control.disabled = els.filmGrainNewPattern.disabled = !session;
+  // An unrelated acknowledgement must not overwrite digits being typed.
+  if (control !== document.activeElement || control.dataset.seedSession !== session || control.dataset.seedValue !== value) {
+    control.value = value;
+    control.dataset.seedSession = session;
+    control.dataset.seedValue = value;
+  }
+}
+
+function bindFilmGrainPattern() {
+  const control = els.filmGrainPattern;
+  if (!control) return;
+  const commit = value => {
+    if (!state.session || state.gradeOpen || value === state.adjustments.shared.film_grain_seed) return;
+    beginGlobalEditGesture(control);
+    commitAdjustmentValue("shared.film_grain_seed", value);
+    endGlobalEditGesture(control);
+  };
+  control.addEventListener("input", () => {
+    window.HDRTooltips?.hide();
+    const digits = control.value.replace(/[^0-9]/g, "");
+    if (digits === control.value) return;
+    const cursor = control.value.slice(0, control.selectionStart).replace(/[^0-9]/g, "").length;
+    control.value = digits;
+    control.setSelectionRange(cursor, cursor);
+  });
+  control.addEventListener("blur", () => {
+    if (control.dataset.seedSession === state.session?.session_id && /^[0-9]+$/.test(control.value)) {
+      commit(Math.min(Number(control.value), MAX_FILM_GRAIN_SEED));
+    }
+    syncFilmGrainPatternControl();
+  });
+  control.addEventListener("keydown", event => {
+    if (event.key !== "Enter" && event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Escape") control.value = control.dataset.seedValue;
+    control.blur();
+  });
+  els.filmGrainNewPattern.addEventListener("click", () => {
+    const next = crypto.getRandomValues(new Uint32Array(1))[0] & MAX_FILM_GRAIN_SEED;
+    commit(next !== state.adjustments.shared.film_grain_seed ? next : (next + 1) & MAX_FILM_GRAIN_SEED);
+  });
 }
 
 function renderFilmStockDots() {

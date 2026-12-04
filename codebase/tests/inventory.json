@@ -536,7 +536,7 @@
       "suite": "node",
       "area": "film",
       "purpose": "all approved Looks replace previous choices and survive sparse save/reopen and stock changes",
-      "test_count": 6,
+      "test_count": 7,
       "seconds": {
         "windows": 0.0164,
         "mac": null
@@ -704,7 +704,7 @@
       "suite": "node",
       "area": "gpu",
       "purpose": "the global parameter list pins Tone endpoint allocations without moving existing positions",
-      "test_count": 9,
+      "test_count": 10,
       "seconds": {
         "windows": 0.1846,
         "mac": null
@@ -830,7 +830,7 @@
       "suite": "node",
       "area": "grade",
       "purpose": "paste selection preserves partial choices and inactive lane values",
-      "test_count": 18,
+      "test_count": 19,
       "seconds": {
         "windows": 0.036,
         "mac": null
@@ -4935,7 +4935,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries.",
-      "test_count": 50,
+      "test_count": 51,
       "seconds": {
         "windows": 47.6083,
         "mac": null
@@ -5162,7 +5162,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Selective bulk paste exercises saved documents, virtual items and durable work.",
-      "test_count": 31,
+      "test_count": 32,
       "seconds": {
         "windows": 14.6014,
         "mac": null

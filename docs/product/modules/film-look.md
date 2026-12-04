@@ -10,6 +10,20 @@ grain keeps absolute picture coordinates. Steve's crop review:
 `codebase/output/film-grain-fast/review/index.html`. Timings and every
 approach tried: `docs/technical/briefs/realtime-drag-ledger-2026-12-04.md`.
 
+## December 4, 2026 — Per-photo Grain pattern
+
+A photo defaults to a repeatable grain pattern drawn from its source SHA-256
+fingerprint. The first eight hex digits supply 31 bits after masking out the
+high bit. The shared seed stays the same in HDR and SDR, after reopening or
+relinking, and in Grade, Proof and Export. A seed already saved in a grade or
+test project is kept as written.
+
+In Film Look → Negative → Grain, edit **Grain pattern** with digits
+(0–2,147,483,647), commit with Enter or by leaving the field, or cancel with
+Escape. **New pattern** rolls another value. Each change can be undone. Film
+presets leave the pattern alone. To transfer it to other photos, tick
+**Grain pattern** explicitly in Paste grade each time.
+
 ## December 3, 2026 — Bloom replaces Lens Filters
 
 Lens Filters are removed from Film Look, including their saved settings.

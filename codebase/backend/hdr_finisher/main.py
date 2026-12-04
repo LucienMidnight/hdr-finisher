@@ -541,6 +541,7 @@ def _resolve_edit_request(
     session = store.get(session_id)
     _check_revision(session.edit_revision, edit_revision)
     if adjustments is not None:
+        adjustments = adjustments.with_source_grain(session.source_fingerprint_sha256)
         if transient_adjustments:
             return session, adjustments
         # Compatibility bridge while global controls migrate to edit commands.

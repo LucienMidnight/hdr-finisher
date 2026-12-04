@@ -211,7 +211,6 @@ def test_film_look_panel_exposes_cinema_controls_and_branch_matching() -> None:
         assert f'data-path="current.film_look.{removed}"' not in html
     assert 'data-film-grain-custom hidden' in html
     assert 'id="film-look-match-hdr"' in html
-    assert "film_grain_seed: 271828" in javascript
 
 
 def test_rgb_primary_purity_slider_zeroes_align_with_hue_centers() -> None:

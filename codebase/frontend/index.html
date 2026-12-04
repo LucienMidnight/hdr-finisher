@@ -1564,6 +1564,13 @@
             <div class="control-row" data-control-path="current.film_look.grain_softness"><div class="control-heading"><label for="film-grain-softness">Softness</label><output data-value-path="current.film_look.grain_softness">25%</output></div><input id="film-grain-softness" type="range" min="0" max="100" step="1" value="25" data-path="current.film_look.grain_softness"></div>
             <div class="control-row" data-control-path="current.film_look.grain_chroma"><div class="control-heading"><label for="film-grain-chroma">Chroma</label><output data-value-path="current.film_look.grain_chroma">0%</output></div><input id="film-grain-chroma" type="range" min="0" max="100" step="1" value="0" data-path="current.film_look.grain_chroma"></div>
           </div>
+<div class="film-grain-pattern-row">
+  <label class="numeric-control tooltip-trigger" for="film-grain-pattern" data-tooltip="Changes where the grains appear without changing their strength. HDR and SDR share this pattern.">
+    <span>Grain pattern</span>
+    <input id="film-grain-pattern" type="text" inputmode="numeric" pattern="[0-9]*" size="10" autocomplete="off" spellcheck="false" disabled>
+  </label>
+  <button id="film-grain-new-pattern" class="button-secondary" type="button" disabled>New pattern</button>
+</div>
 <div class="slider-group-relationship">Tone response</div><div class="film-response-grid compact-subrails">
             <div class="control-row" data-control-path="current.film_look.grain_shadow_response"><div class="control-heading"><label for="film-grain-shadow">Shadows</label><output data-value-path="current.film_look.grain_shadow_response">100%</output></div><input id="film-grain-shadow" type="range" min="0" max="150" step="1" value="100" data-path="current.film_look.grain_shadow_response"></div>
             <div class="control-row" data-control-path="current.film_look.grain_midtone_response"><div class="control-heading"><label for="film-grain-mid">Midtones</label><output data-value-path="current.film_look.grain_midtone_response">100%</output></div><input id="film-grain-mid" type="range" min="0" max="150" step="1" value="100" data-path="current.film_look.grain_midtone_response"></div>

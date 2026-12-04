@@ -57,6 +57,37 @@ def saved(setup):
     return doc
 
 
+def test_grain_pattern_starts_from_source_and_survives_project_reopen(setup):
+    from hashlib import sha256
+    from hdr_finisher.models import AdjustmentState, SharedAdjustments
+
+    photo, store, session, _, _ = setup
+    seed = int(sha256(photo.read_bytes()).hexdigest()[:8], 16) & 0x7fffffff
+    assert session.adjustments.shared.film_grain_seed == seed
+    assert session.starting_adjustments().shared.film_grain_seed == seed
+    document = session.edit_document().model_dump(mode="json")
+    del document["global_adjustments"]["shared"]["film_grain_seed"]
+    document["source"]["filename"] = "relocated.png"
+    assert EditDocument.model_validate(document).global_adjustments.shared.film_grain_seed == seed
+
+    for override in (0, 271828, 2_147_483_647):
+        document["global_adjustments"]["shared"]["film_grain_seed"] = override
+        assert EditDocument.model_validate(document).global_adjustments.shared.film_grain_seed == override
+    for invalid in (-1, 2_147_483_648, 1.5, True, "12"):
+        with pytest.raises(ValueError, match="film_grain_seed"):
+            SharedAdjustments(film_grain_seed=invalid)
+    assert AdjustmentState().with_source_grain("ffffffff" + "0" * 56).shared.film_grain_seed == 2_147_483_647
+
+    path = photo.with_suffix(".hdrfinisher")
+    session.adjustments.shared.film_grain_seed = 271828
+    save_project(session, path)
+    renamed = photo.with_name("renamed.png")
+    photo.rename(renamed)
+    reopened = open_project(store, path, renamed)
+    assert reopened.adjustments.shared.film_grain_seed == 271828
+    assert reopened.starting_adjustments().shared.film_grain_seed == seed
+
+
 def test_browsing_and_attaching_write_no_settings(setup):
     photo, store, session, marks, grades = setup
     grades.check(str(session.session_id))

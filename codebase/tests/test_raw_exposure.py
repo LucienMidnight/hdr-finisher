@@ -109,7 +109,9 @@ def test_loaded_raw_session_starts_at_zero_in_both_renditions(tmp_path: Path) ->
     assert session.adjustments.sdr.exposure == 0
     assert session.starting_adjustments() == session.adjustments
     from hdr_finisher.library_pictures import default_look
-    assert default_look(image, None, True, ".arw") == session.starting_adjustments()
+    library_start = default_look(image, None, True, ".arw")
+    assert library_start.hdr == session.starting_adjustments().hdr
+    assert library_start.sdr == session.starting_adjustments().sdr
     session.adjustments.hdr.exposure = 2.5
     session._apply_import_defaults(session.adjustments)
     assert session.adjustments.hdr.exposure == 2.5

@@ -8,6 +8,7 @@ from hdr_finisher.library_paste import LibraryPaste
 from hdr_finisher.sessions import SessionStore
 
 HDR='global_adjustments.hdr.exposure'
+GRAIN='global_adjustments.shared.film_grain_seed'
 
 
 def test_schema_order_authored_labels_and_safe_defaults(setup):
@@ -39,7 +40,10 @@ def test_schema_order_authored_labels_and_safe_defaults(setup):
     selected=set(paste.selection(groups)['settings'])
     for group in groups:
         assert all(row['label'] and 'Â' not in row['label'] and '_' not in row['label'] for row in group['settings'])
-        assert all((row['id'] in selected) == (group['id'] not in ('lens-corrections','geometry','perspective','local-adjustments')) for row in group['settings'])
+        assert all((row['id'] in selected) == (group['id'] not in ('lens-corrections','geometry','perspective','local-adjustments') and row['id'] != GRAIN) for row in group['settings'])
+        for row in group['settings']:
+            if row['id'] == GRAIN:
+                assert row['label'] == 'Grain pattern' and row['explicit_only'] and not row['modified']
     assert setting_label('global_adjustments.hdr.color_grading.shadows.luminance_ev') == 'Shadows · Luminance (EV)'
 
 
@@ -65,6 +69,35 @@ def test_three_targets_virtual_item_selective_paste_and_one_undo(setup):
     restored=marks.undo();marks.writer.drain()
     assert restored["grade_changed"]
     for p in paths: assert paste.document(p)[0]==before[p]
+
+
+def test_bulk_paste_preserves_each_pattern_unless_explicitly_selected(setup):
+    from PIL import Image
+
+    photo, store, session, marks, grades = setup
+    copied = saved(setup)
+    seed = session.adjustments.shared.film_grain_seed
+    paste = LibraryPaste(grades)
+    paste.copy(str(photo))
+    store.clear()
+    targets = []
+    for index in (61, 137):
+        target = photo.with_name(f"target-{index}.png")
+        Image.new("RGB", (96, 64), (index, 69, 117)).save(target)
+        targets.append(str(target))
+    before = [paste.document(target)[0]["global_adjustments"]["shared"]["film_grain_seed"] for target in targets]
+    assert len({seed, *before}) == 3
+    assert paste.paste(targets)["count"] == 2
+    marks.writer.drain()
+    for target, original in zip(targets, before):
+        actual = paste.document(target)[0]["global_adjustments"]
+        assert actual["hdr"]["exposure"] == copied["global_adjustments"]["hdr"]["exposure"]
+        assert actual["shared"]["film_grain_seed"] == original
+
+    assert paste.paste(targets, {"lanes": ["sdr"], "settings": [GRAIN]})["count"] == 2
+    marks.writer.drain()
+    assert all(paste.document(target)[0]["global_adjustments"]["shared"]["film_grain_seed"] == seed for target in targets)
+    assert GRAIN not in paste.describe()["selection"]["settings"]
 
 
 def test_never_pasted_fields_and_preferences(setup):

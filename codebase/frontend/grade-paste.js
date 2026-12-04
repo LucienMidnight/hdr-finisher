@@ -2,8 +2,11 @@
 (function (root) {
   'use strict';
   function selectionModel(groups, saved, sameSides = true) {
-    const ids = groups.flatMap(group => group.settings.map(setting => setting.id));
-    const settings = new Set((saved?.settings || ids.filter(id => !groups.some(group => ['geometry', 'perspective', 'lens-corrections', 'local-adjustments'].includes(group.id) && group.settings.some(setting => setting.id === id)))) .filter(id => ids.includes(id)));
+    const ids = [...new Set(groups.flatMap(group => group.settings.map(setting => setting.id)))];
+    const explicit = new Set(groups.flatMap(group => group.settings.filter(setting => setting.explicit_only).map(setting => setting.id)));
+    const defaults = () => groups.filter(group => !['geometry', 'perspective', 'lens-corrections', 'local-adjustments'].includes(group.id))
+      .flatMap(group => group.settings.map(setting => setting.id));
+    const settings = new Set((saved?.settings || defaults()).filter(id => ids.includes(id) && !explicit.has(id)));
     const lanes = new Set(saved?.lanes || ['hdr', 'sdr']);
     let linked = sameSides;
     const peer = id => {
@@ -28,11 +31,16 @@
       has: id => settings.has(id), lane: id => lanes.has(id),
       peer,
       toggle,
+      toggleGroup(rows, checked) {
+        for (const setting of rows) if (!checked || !setting.explicit_only) toggle(setting.id, checked);
+      },
       toggleLane(id, checked) { for (const lane of linked ? ['hdr','sdr'] : [id]) checked ? lanes.add(lane) : lanes.delete(lane); },
       choose(choice, lane) {
         const scope = groups.filter(group => lane === undefined || (lane === 'shared' ? !group.lane : linked ? !!group.lane : group.lane === lane));
         for (const group of scope) for (const setting of group.settings) settings.delete(setting.id);
-        for (const group of scope) for (const setting of group.settings) if (choice === 'all' || choice === 'modified' && setting.modified) toggle(setting.id, true);
+        if (choice !== 'none') for (const group of scope) {
+          for (const setting of group.settings) if (!setting.explicit_only && (choice === 'all' || setting.modified)) toggle(setting.id, true);
+        }
       },
       value: () => ({lanes: [...lanes], settings: ids.filter(id => settings.has(id))}),
       active: () => groups.filter(group => (!group.lane || lanes.has(group.lane)) && group.settings.some(setting => settings.has(setting.id))),
@@ -179,7 +187,7 @@
           const details = make('details', 'grade-paste-cell'), label = make('summary');
           details.dataset.group = group.id;
           const tick = checkbox(group.label, false, checked => {
-            for (const setting of model.linked() && partner ? [...group.settings, ...partner.settings] : group.settings) model.toggle(setting.id, checked);
+            model.toggleGroup(model.linked() && partner ? [...group.settings, ...partner.settings] : group.settings, checked);
           });
           tick.input.setAttribute('aria-label', `${group.lane || ''} ${group.label}`.trim());
           tick.row.addEventListener('click', event => event.stopPropagation());
@@ -200,7 +208,7 @@
           const container = make('section', 'grade-paste-section');
           const heading = make('h3', 'group-preset-subheading');
           const tick = checkbox(title, false, checked => {
-            for (const group of groups) for (const setting of group.settings) model.toggle(setting.id, checked);
+            model.toggleGroup(groups.flatMap(group => group.settings), checked);
           });
           tick.input.setAttribute('aria-label', `${lane ? lane.toUpperCase() + ' ' : ''}${title}`);
           heading.append(tick.row); container.append(heading);
@@ -261,14 +269,14 @@
             cells[1].hidden = model.linked();
           }
           for (const row of sections) {
-            const settings = row.groups.flatMap(group => group.settings), count = settings.filter(setting => model.has(setting.id)).length;
+            const settings = row.groups.flatMap(group => group.settings).filter(setting => !setting.explicit_only), count = settings.filter(setting => model.has(setting.id)).length;
             row.input.checked = count === settings.length;
             row.input.indeterminate = count > 0 && count < settings.length;
             row.input.disabled = !!row.lane && !model.lane(row.lane);
           }
           for (const bar of laneTools) bar.hidden = model.linked();
           for (const master of masters) {
-            const settings = clipboard.groups.filter(g => g.lane === master.lane).flatMap(g => g.settings);
+            const settings = clipboard.groups.filter(g => g.lane === master.lane).flatMap(g => g.settings).filter(setting => !setting.explicit_only);
             const count = settings.filter(s => model.has(s.id)).length;
             master.input.checked = model.lane(master.lane);
             master.input.indeterminate = model.lane(master.lane) && count > 0 && count < settings.length;
@@ -277,7 +285,7 @@
             if (row.linkedOnly) row.row.hidden = !model.linked();
             row.marker.hidden = !(row.setting ? row.setting.modified || model.linked() && row.partner?.settings.some(setting => setting.id === model.peer(row.setting.id) && setting.modified) : row.group.modified || model.linked() && row.partner?.modified);
             if (row.setting) { row.input.checked = model.has(row.setting.id); row.input.disabled = !!row.group.lane && !model.lane(row.group.lane); }
-            else { const settings = model.linked() && row.partner ? [...row.group.settings, ...row.partner.settings] : row.group.settings; const count = settings.filter(setting => model.has(setting.id)).length; row.input.checked = count === settings.length; row.input.indeterminate = count > 0 && count < settings.length; row.input.disabled = !!row.group.lane && !model.lane(row.group.lane); }
+            else { const settings = (model.linked() && row.partner ? [...row.group.settings, ...row.partner.settings] : row.group.settings).filter(setting => !setting.explicit_only); const count = settings.filter(setting => model.has(setting.id)).length; row.input.checked = count === settings.length; row.input.indeterminate = count > 0 && count < settings.length; row.input.disabled = !!row.group.lane && !model.lane(row.group.lane); }
           }
           const active = model.active(), modules = new Set(active.map(group => group.id.replace(/^(hdr|sdr)-/, '')));
           const sides = ['hdr','sdr'].filter(lane => active.some(g => g.lane === lane)).map(lane => lane.toUpperCase());
