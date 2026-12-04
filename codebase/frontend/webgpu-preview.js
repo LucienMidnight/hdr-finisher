@@ -3041,7 +3041,7 @@
       const nativeCores = this.nativeDenoiseCoreMode(sourceOptions, previousFrame, selector, longEdge);
       const { halo, visibleSource } = this.roiSourcePlan(
         lane, adjustments, previousFrame, sourceSize, surface, referenceWhiteNits, sourceOptions, activeLocals,
-        pictureLumaLocals, nativeCores, maskOverlay,
+        pictureLumaLocals, nativeCores || sourceOptions?.reducedCleanGrainZoom, maskOverlay,
       );
       const request = this.tileViewportRequest(
         sessionId, lane, previousFrame, sourceSize, sourceOptions, geometrySignature, tileSize, halo,
@@ -7510,7 +7510,13 @@
         if (!currentRender()) return refuse("superseded-before-clarity-tier");
         if (tier) sourceOptions = { ...sourceOptions, claritySurround: tier };
       }
-      const region = denoiseAtScale || backgroundUnderlayer || reduceCleanZoom ? null : this.roiRegionFor(
+      const displayGrainViewport = reduceCleanZoom && sourceOptions?.viewport && !sourceOptions.noiseView
+        && !sourceOptions.originalSource && !sourceOptions.scopeAnalysis && !sourceOptions.frameAnchor;
+      const masksNeedSource = activeLocals.some(({ mask }) => maskUsesLuminance(mask) || maskHasHueLeaf(mask));
+      // The Grain reconstruction comes from native runs, but Local colour
+      // masks still read the unfiltered picture on the display grid.
+      const displayGrainMaskSource = displayGrainViewport && sourceOptions.displayViewport && masksNeedSource;
+      const region = denoiseAtScale || backgroundUnderlayer || (reduceCleanZoom && !displayGrainMaskSource) ? null : this.roiRegionFor(
         canvas, context, sessionId, lane, adjustments, sourceSize, referenceWhiteNits, sourceOptions, activeLocals, longEdge, maskOverlay,
       );
       // Native background measurement used to warm these preview bitmaps.
@@ -7524,14 +7530,12 @@
       // The reduced Clean Grain picture is made from native strips, never
       // this level's unfiltered RGB. Local mask paths may bind the original
       // texture. Show Noise, Scopes, Before and fallback still own their sources.
-      const displayGrainViewport = reduceCleanZoom && sourceOptions?.viewport && !sourceOptions.noiseView
-        && !sourceOptions.originalSource && !sourceOptions.scopeAnalysis && !sourceOptions.frameAnchor;
       const exactFit = sourceOptions?.gradeFitBase && sourceOptions.tier !== "interactive"
         && !sourceOptions.underlayerOnly && !backgroundUnderlayer;
       const reductionFrame = (exactFit || displayGrainViewport)
         && sourceLane === lane && !sourceOptions.originalSource && !sourceOptions.noiseView
         && !sourceOptions.frameAnchor && !sourceOptions.scopeAnalysis
-        && (displayGrainViewport ? activeLocals.every(({ mask }) => !maskUsesLuminance(mask) && !maskHasHueLeaf(mask)) : !activeLocals.length)
+        && (displayGrainViewport ? !masksNeedSource : !activeLocals.length)
         ? this.reducedCleanGrainFrame(sessionId, lane, longEdge, geometrySignature, sourceIdentity, sourceOptions.frameSize)
         : null;
       const selector = this.denoiseSourceSelector;
@@ -7543,7 +7547,7 @@
       if (requireRegion && !region && !reductionFrame) return refuse("required-source-region-unavailable");
       // Source-colour masks and the original/noise view still need the raw
       // ROI. Geometry-only masks (e.g. linear gradients) do not read it.
-      const coreSourceEligible = activeLocals.every(local => !maskUsesLuminance(local.mask))
+      const coreSourceEligible = !displayGrainMaskSource && activeLocals.every(local => !maskUsesLuminance(local.mask))
         && !backgroundUnderlayer && !liveScopeProxy && sourceLane === lane
         && sourceOptions?.gradePreview && !sourceOptions.frameAnchor && !sourceOptions.scopeAnalysis
         && !sourceOptions.fineGrainUnderlayer;

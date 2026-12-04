@@ -3816,6 +3816,40 @@
       }
     },
     {
+      "path": "tests/denoise-display-range-masks.js",
+      "areas": [
+        "preview",
+        "detail",
+        "masks"
+      ],
+      "tier": "area",
+      "protects": "Cold, automatic below-native zoom reaches an exact GPU Clean Grain picture with Local Hue and Luminance Range masks without a whole display-level source upload.",
+      "launch": {
+        "method": "electron"
+      },
+      "brief": "Uses the curated realtime-matrix Sony RAW with a clean disposable profile and no project writes. Authored HDR Local Hue and Luminance Range are both on at Fit, then a cold move to 74% must show the exact tiled GPU image using bounded display-window transport.",
+      "expectedMinutes": {
+        "win": null,
+        "mac": null
+      },
+      "deadlineMinutes": 7,
+      "deadlinePolicy": "Seven-minute cap for cold RAW opening and one bounded zoom.",
+      "requirements": [
+        "Repository setup, Electron/Playwright, backend virtual environment and shared GPU-run lock.",
+        "WebGPU and read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW."
+      ],
+      "platforms": {
+        "os": [
+          "win",
+          "mac",
+          "linux"
+        ],
+        "notes": [
+          "No platform timing baseline."
+        ]
+      }
+    },
+    {
       "path": "tests/denoise-zoomed-region.js",
       "areas": [
         "detail"

@@ -11,15 +11,15 @@ The selection depends on changed areas since the last tag. Core is the smallest 
 | Selection | Drivers | Windows minutes + retry | Windows unknown | Mac minutes + retry | Mac unknown |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Core | 34 | 0.00 + 0.00 | 34 | 21.19 + 0.00 | 2 |
-| All areas | 128 | 17.30 + 0.00 | 126 | 68.20 + 2.87 | 5 |
+| All areas | 129 | 17.30 + 0.00 | 127 | 68.20 + 2.87 | 6 |
 | export-proof | 55 | 13.74 + 0.00 | 54 | 36.52 + 0.00 | 3 |
 | film | 46 | 3.56 + 0.00 | 45 | 30.81 + 2.80 | 3 |
 | bloom | 38 | 0.00 + 0.00 | 38 | 22.52 + 0.00 | 4 |
 | library | 69 | 0.00 + 0.00 | 69 | 36.66 + 0.07 | 3 |
-| masks | 52 | 13.74 + 0.00 | 51 | 32.17 + 0.00 | 2 |
-| detail | 44 | 0.00 + 0.00 | 44 | 28.77 + 2.20 | 4 |
+| masks | 53 | 13.74 + 0.00 | 52 | 32.17 + 0.00 | 3 |
+| detail | 45 | 0.00 + 0.00 | 45 | 28.77 + 2.20 | 5 |
 | geometry | 37 | 0.00 + 0.00 | 37 | 21.71 + 0.00 | 2 |
-| preview | 64 | 13.74 + 0.00 | 63 | 43.19 + 2.87 | 2 |
+| preview | 65 | 13.74 + 0.00 | 64 | 43.19 + 2.87 | 3 |
 | ui | 69 | 0.00 + 0.00 | 69 | 30.00 + 0.00 | 3 |
 
 ## Everyday tests
@@ -466,7 +466,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/tile-scheduler.test.js | tiles are anchored to global output coordinates, not to an index | 17 | 0.1731 | unknown |  |
 | tests/tiled-cancellation-cleanup.test.js | Cancellation closes validation scope, releases peak target and temporary buffers | 12 | 0.0096 | unknown |  |
 | tests/tiled-local-state.test.js | Local Detail prefixes preserve the original cache identity exactly | 4 | 0.0948 | unknown |  |
-| tests/tiled-render-lifetime.test.js | direct renderTiledTo calls retain resources until their async lifetime ends | 3 | 0.0517 | unknown |  |
+| tests/tiled-render-lifetime.test.js | direct renderTiledTo calls retain resources until their async lifetime ends | 4 | 0.0517 | unknown |  |
 | tests/tone-preview.test.js | darwin endpoint tooltips name the platform's drag modifier | 10 | 0.0796 | unknown |  |
 | tests/tone-zones.test.js | CPU and GPU parameter-only interval bounds agree across lanes, references, endpoints and extreme ranges | 2 | 2.4653 | unknown |  |
 | tests/tooltip-catalogue.test.js | tooltip catalogue matches source (preserve pending edits before regenerating) | 3 | 1.1398 | unknown |  |
@@ -2323,6 +2323,15 @@ Control Panel title tokens, full-bleed outer rail and unchanged boxed lists, sta
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Source inputs/fixtures referenced by driver (originals read-only): tests/fixtures/sdr_gradient.png.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
+#### `tests/denoise-display-range-masks.js`
+
+Uses the curated realtime-matrix Sony RAW with a clean disposable profile and no project writes. Authored HDR Local Hue and Luminance Range are both on at Fit, then a cold move to 74% must show the exact tiled GPU image using bounded display-window transport.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 7 minutes. Seven-minute cap for cold RAW opening and one bounded zoom.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and shared GPU-run lock. WebGPU and read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW.
+- Platforms: win, mac, linux. No platform timing baseline.
+
 #### `tests/hsl-integration.js`
 
 HSL real-device preview and retained lane mapping, stage picker, wheel, channel/preset/local authoring and finished GPU/CPU Proof/export perceptual agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
@@ -2841,6 +2850,15 @@ Clean Grain preview against the split CPU reference, exact fused versus separate
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+
+#### `tests/denoise-display-range-masks.js`
+
+Uses the curated realtime-matrix Sony RAW with a clean disposable profile and no project writes. Authored HDR Local Hue and Luminance Range are both on at Fit, then a cold move to 74% must show the exact tiled GPU image using bounded display-window transport.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 7 minutes. Seven-minute cap for cold RAW opening and one bounded zoom.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and shared GPU-run lock. WebGPU and read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW.
+- Platforms: win, mac, linux. No platform timing baseline.
 
 #### `tests/denoise-zoomed-region.js`
 
@@ -3447,6 +3465,15 @@ Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agr
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/denoise-display-range-masks.js`
+
+Uses the curated realtime-matrix Sony RAW with a clean disposable profile and no project writes. Authored HDR Local Hue and Luminance Range are both on at Fit, then a cold move to 74% must show the exact tiled GPU image using bounded display-window transport.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 7 minutes. Seven-minute cap for cold RAW opening and one bounded zoom.
+- Requirements: Repository setup, Electron/Playwright, backend virtual environment and shared GPU-run lock. WebGPU and read-only curated <photosRoot>/HDR Test Images/DSC05622.ARW.
+- Platforms: win, mac, linux. No platform timing baseline.
 
 #### `tests/device-loss-fallback.js`
 

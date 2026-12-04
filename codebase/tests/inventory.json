@@ -6887,7 +6887,7 @@
       "suite": "node",
       "area": "tiled",
       "purpose": "direct renderTiledTo calls retain resources until their async lifetime ends",
-      "test_count": 3,
+      "test_count": 4,
       "seconds": {
         "windows": 0.0517,
         "mac": null
