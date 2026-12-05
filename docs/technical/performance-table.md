@@ -167,6 +167,16 @@ as the export. Its sampled app footprint reached 5.49 GB, above the brief
 these default-recipe runs. No new portrait run.
 [Verified reports](../../codebase/output/open-export-baseline/resume-verified/summary.md).
 
+**Integration check at `53828da5`, same Mac and default formats.** One
+new locked launch per recipe: Sony and Canon opened to exact Fit in 4.9
+and 3.4 s. AVIF took 19.6 and 20.7 s and Ultra HDR JPEG took 8.1 and 7.1 s
+(all GPU, no HDR ceiling check). Full-size Sony AVIF Proof reached the
+decoded picture in 52.2 s and matched the export byte for byte. It again
+exceeded the 4.4 GB brief peak allowance (5.15 GB app footprint). The
+Canon AVIF sample also reached 4.42 GB. This was one diagnostic pair, not
+a speed win. No portrait rerun. Evidence:
+`codebase/output/open-export-baseline/2026-12-05T04-11-35-39082/`.
+
 Evidence: the retained December 5 `open-export-baseline/dec5` and
 `chunk3/exp1` diagnostics from the two measurement worktrees.
 
