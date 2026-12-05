@@ -43,7 +43,7 @@ def main():
     if args.project:
         session = open_project(SessionStore(), args.project)
         image, adjustments, cache = session.image, session.adjustments.model_copy(deep=True), session.render_cache
-        lane = session.denoise.hdr
+        lane = session.denoise
         c = lane.controls
         controls = da.AdaptiveControls(amount=c.amount, luminance=c.luminance, color_noise=c.color_noise,
             detail_recovery=c.detail_recovery, finest_noise=c.finest_noise, fine_noise=c.fine_noise,

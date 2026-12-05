@@ -2263,6 +2263,7 @@ function clearPreviewCache({ preservePicture = false } = {}) {
   state.straightenPreviewBaseAngle = null;
   state.globalEditDirty = false;
   state.globalEditSyncPending = null;
+  state.denoiseSyncPending = null;
   for (const overlay of [els.cropEditorOverlay, els.perspectiveEditorOverlay, els.straightenGridOverlay]) {
     overlay?.classList.add("hidden");
     overlay?.setAttribute("aria-hidden", "true");

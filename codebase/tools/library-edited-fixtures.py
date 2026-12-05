@@ -25,7 +25,7 @@ for index, name in enumerate(['four-masks', 'fifty-locals', 'film-denoise', 'ret
     if index == 2:
         for lane in ['hdr', 'sdr']:
             document['global_adjustments'][lane]['film_look']['film_stock'] = 'kodak_portra_400'
-            document['denoise'][lane]['enabled'] = True
+        document['denoise']['enabled'] = True
     if index == 3:
         # Native 7952 x 5304 Sony source; small central dust repair.
         document['repairs'] = [dict(id='baseline-dust', name='Baseline dust', enabled=True,

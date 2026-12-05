@@ -22,10 +22,8 @@ s.adjustments.sdr.exposure += .2
 s.adjustments.shared.geometry.rotation=90
 s.adjustments.shared.geometry.crop.x=.08
 s.adjustments.shared.geometry.crop.width=.82
-s.denoise.hdr.enabled=True
-s.denoise.sdr.enabled=True
-s.denoise.hdr.controls.amount=40
-s.denoise.sdr.controls.amount=40
+s.denoise.enabled=True
+s.denoise.controls.amount=0.4
 settings=ExportSettings(quality=75,jpeg_gain_map_quality=75,jpeg_gain_map_scale="half",avif_bit_depth=8,avif_gain_map_quality=75,avif_gain_map_scale="half",dithering="off")
 print(json.dumps({"source":str(source),"shape":list(s.image.shape),"load_ms":load_ms,"lens":s.metadata.get("lens_correction")}),flush=True)
 for edge in (512,1024,1920):

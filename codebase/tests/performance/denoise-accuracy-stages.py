@@ -26,7 +26,7 @@ def main():
     project_digest = hashlib.sha256(args.project.read_bytes()).digest()
     session = open_project(SessionStore(), args.project)
     adjustments = session.adjustments.model_copy(deep=True)
-    lane = session.denoise.hdr
+    lane = session.denoise
     controls = da.AdaptiveControls(**lane.controls.model_dump())
     lane.enabled = True
     lane.analysis.algorithm_version = da.ALGORITHM_VERSION

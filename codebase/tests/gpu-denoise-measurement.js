@@ -71,7 +71,7 @@ p=Path(sys.argv[2]);original=json.loads(Path(sys.argv[1]+'.hdrf').read_text())
 grade=validate_saved_document(original['grade']).model_dump(mode='json')
 grade['source']['durable_path']=str(p)
 data={'format':'HDR Finisher Photo','schema_version':1,'photo_id':'denoise-timing','marks':{},'albums':[],'grade':grade}
-for lane in ('hdr','sdr'): data['grade']['denoise'][lane]['enabled']=True
+data['grade']['denoise']['enabled']=True
 p.with_name(p.name+'.hdrf').write_text(json.dumps(data))`,reusePhoto.source(original+".hdrf").slice(0,-5),copy],{env});
       const result=await page.locator('#library-frame').evaluate(async(element,photo)=>{
         const w=element.contentWindow,gpu=await w.HDRLibraryPictures.initialize(),rows=[];

@@ -17,7 +17,7 @@ from .library_live import (finished_clean_grain_suffix, finished_micro_grain_suf
 from .library_pictures import PICTURE_VERSION
 from .sdr_gamut import SDR_GAMUT_CACHE_SUFFIX
 
-VERSION = "finished-thumbnail-clarity-v10:" + PICTURE_VERSION
+VERSION = "finished-thumbnail-shared-denoise-v11:" + PICTURE_VERSION
 
 
 class FinishedThumbnails:

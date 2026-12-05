@@ -373,6 +373,7 @@ const state = {
   globalEditDirty: false,
   globalEditGeneration: 0,
   globalEditSyncPending: null,
+  denoiseSyncPending: null,
   globalEditHistoryGroup: null,
   globalEditHistorySequence: 0,
   documentDirty: false,

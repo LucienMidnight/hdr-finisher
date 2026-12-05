@@ -168,8 +168,8 @@ def test_library_cpu_micro_grain_uses_the_reduced_scene_controls(tmp_path, monke
 
     monkeypatch.setattr(denoise_adaptive, "resolve_adaptive", resolve)
     fallback_picture(tmp_path / "cache", path, saved, 640)
-    # Both renditions use the one shared Denoise.
-    assert len(seen) == 2 and seen[0] == seen[1]
+    # Authored SDR keeps its Fine Grain bypass; HDR gets the reduced approximation.
+    assert len(seen) == 1
     controls = seen[0]
     assert (controls.amount, controls.luminance) == (.75, .2)
     assert controls.grain_evenness == 0
@@ -177,6 +177,12 @@ def test_library_cpu_micro_grain_uses_the_reduced_scene_controls(tmp_path, monke
     assert abs(controls.color_noise - .6) < 1e-9
     assert controls.detail_recovery == .7
     assert saved["denoise"]["controls"]["method"] == "micro_grain"
+
+    # Linked SDR has no authored SDR base, so both renditions use the shared approximation.
+    seen.clear()
+    saved["global_adjustments"]["sdr"]["linked_to_hdr"] = True
+    fallback_picture(tmp_path / "cache-linked", path, saved, 640)
+    assert len(seen) == 2 and seen[0] == seen[1]
 
 
 def test_save_revert_and_copy_do_not_launch_finished_picture_work(tmp_path):
@@ -851,3 +857,44 @@ def test_live_plan_rules_out_hdr_tiff_before_requesting_quick_ram(tmp_path, monk
         result = client.post('/api/library/live-plan', json={'path': str(path), 'edge': 640})
     assert result.status_code == 200
     assert result.json()['original_file'] is original
+
+
+def test_fallback_picture_fine_grain_skips_authored_sdr_base(tmp_path, monkeypatch):
+    from hdr_finisher import library_live
+    from hdr_finisher.library_live import fallback_picture
+    from hdr_finisher.sessions import SessionStore
+
+    path = photo(tmp_path)
+    base_doc = SessionStore().prepare_session(path, owns_source_path=False).edit_document().model_dump(mode="json")
+    rng = np.random.default_rng(20261205)
+    noisy_hdr = np.clip(0.35 + rng.normal(0.0, 0.08, (320, 640, 3)), 0.0, 1.0).astype(np.float32)
+    authored_sdr = np.clip(0.35 + rng.normal(0.0, 0.08, (320, 640, 3)), 0.0, 1.0).astype(np.float32)
+    captured = {}
+
+    original_frame = library_live.LivePictures.frame
+
+    def fake_frame(self, described):
+        frame = original_frame(self, described)
+        frame.image = noisy_hdr.copy()
+        frame.sdr_reference_image = authored_sdr.copy()
+        return frame
+
+    monkeypatch.setattr(library_live.LivePictures, "frame", fake_frame)
+    monkeypatch.setattr("hdr_finisher.library_thumbnail_codec.encode",
+                        lambda hdr, sdr, white: (captured.update(hdr=hdr.copy(), sdr=sdr.copy()) or b"ok"))
+
+    def run(denoise_enabled):
+        doc = deepcopy(base_doc)
+        doc["global_adjustments"]["sdr"]["linked_to_hdr"] = False
+        doc["global_adjustments"]["sdr"]["use_authored_base"] = True
+        doc["denoise"]["enabled"] = denoise_enabled
+        doc["denoise"]["controls"]["method"] = "micro_grain"
+        captured.clear()
+        fallback_picture(tmp_path / f"profile-{denoise_enabled}", path, doc, 640)
+        return captured["hdr"], captured["sdr"]
+
+    hdr_off, sdr_off = run(False)
+    hdr_on, sdr_on = run(True)
+    # HDR still gets the wavelet approximation without Bayer data; authored SDR stays unfiltered.
+    assert not np.allclose(hdr_on, hdr_off)
+    assert np.array_equal(sdr_on, sdr_off)

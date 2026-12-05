@@ -706,17 +706,23 @@ def fallback_picture(root, path, document, edge, cancelled=None, progress=None):
     service.document = lambda _: document
     frame = service.frame(service.describe(path, metadata))
     adjustments = frame.adjustments
-    settings = frame.denoise
-    controls = settings.controls
-    if settings.enabled and controls.method == "micro_grain":
-        settings.controls = controls.model_copy(update={
-            # Without Bayer samples, retain Fine Grain's wavelet-only approximation.
-            "method": "standard", "grain_evenness": 0., "clean_splotches": False, "clean_fringes": False,
-            "amount": .75, "luminance": .4 * controls.micro_luminance,
-            "color_noise": .8 * controls.micro_color, "detail_recovery": controls.micro_detail,
+    original_denoise = frame.denoise
+    approx_denoise = None
+    if original_denoise.enabled and original_denoise.controls.method == "micro_grain":
+        controls = original_denoise.controls
+        approx_denoise = original_denoise.model_copy(update={
+            "controls": controls.model_copy(update={
+                # Without Bayer samples, retain Fine Grain's wavelet-only approximation.
+                "method": "standard", "grain_evenness": 0., "clean_splotches": False, "clean_fringes": False,
+                "amount": .75, "luminance": .4 * controls.micro_luminance,
+                "color_noise": .8 * controls.micro_color, "detail_recovery": controls.micro_detail,
+            })
         })
     def render(kind):
         check_cancelled(cancelled)
+        authored_sdr = (kind == PreviewKind.SDR and frame.sdr_reference_image is not None
+                        and adjustments.sdr.use_authored_base and not adjustments.sdr.linked_to_hdr)
+        frame.denoise = original_denoise if authored_sdr or approx_denoise is None else approx_denoise
         source, reference, source_filter = delivery_denoise_inputs(frame, kind, adjustments)
         image = apply_adjustments(source, adjustments, kind,
             sdr_reference_image=reference, include_grain=True,
@@ -726,7 +732,10 @@ def fallback_picture(root, path, document, edge, cancelled=None, progress=None):
         check_cancelled(cancelled)
         return (apply_hdr_output_highlight_compression(image, adjustments, color_context=frame.color_context)
             if kind == PreviewKind.HDR else apply_sdr_output_highlight_compression(image, adjustments))
-    body = encode(render(PreviewKind.HDR), render(PreviewKind.SDR), frame.hdr_reference_white_nits)
+    try:
+        body = encode(render(PreviewKind.HDR), render(PreviewKind.SDR), frame.hdr_reference_white_nits)
+    finally:
+        frame.denoise = original_denoise
     check_cancelled(cancelled)
     return {"url":"data:image/jpeg;base64," + base64.b64encode(body).decode(),
         "repair_fallback_reason": metadata.get("repair_fallback_reason")}

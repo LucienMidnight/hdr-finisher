@@ -754,3 +754,101 @@ test("packed Color Splotches refusal keeps a warm blended view within the same b
   assert.equal(evicted, 0, "warm blended cores stay intact when packed view exceeds budget");
   assert.equal(waited, 0, "budget refusal avoids waiting on a queue fence");
 });
+
+test("shared Denoise save refreshes the visible comparison pane after commit", async () => {
+  const h = harness();
+  const { state, context } = h;
+  state.compareLayout = "split-vertical";
+  state.compareMode = "renditions";
+  state.editRevision = 1;
+  state.laneSwitchGeneration = 0;
+  const comparisons = [];
+  let finishSave;
+  context.queueEditCommand = async () => {
+    await new Promise(resolve => { finishSave = resolve; });
+    state.editRevision = 2;
+    return true;
+  };
+  context.renderComparisonPreview = async (lane, options) => {
+    comparisons.push({ lane, force: options?.force, revision: state.editRevision });
+    return true;
+  };
+  const saving = context.persistDenoiseSettings();
+  assert.deepEqual(comparisons, [], "comparison pane waits for the saved revision");
+  finishSave();
+  assert.equal(await saving, true);
+  assert.deepEqual(comparisons, [{ lane: "sdr", force: true, revision: 2 }]);
+});
+
+test("quick lane switch flushes deferred and pending shared Denoise saves before rendering", async () => {
+  const h = harness();
+  const { state, context } = h;
+  vm.runInContext(declarations("switchLane"), h.context);
+  state.compareLayout = "single";
+  state.editRevision = 1;
+  state.laneSwitchGeneration = 0;
+  state.previewGeneration = { hdr: 1, sdr: 1 };
+  state.adjustments = { hdr: { luma_curve: [] }, sdr: { luma_curve: [] } };
+  state.denoise.enabled = true;
+  state.denoiseRuntime.sdr = { generation: 0, status: "ready", dirty: false };
+  const events = [];
+  let finishSave;
+  context.queueEditCommand = async () => {
+    events.push("save:start");
+    await new Promise(resolve => { finishSave = resolve; });
+    state.editRevision += 1;
+    events.push(`save:done:rev${state.editRevision}`);
+    return true;
+  };
+  let deferredRun = 0;
+  state.deferredDenoisePersist = {
+    run() {
+      deferredRun += 1;
+      return context.persistDenoiseSettings();
+    },
+  };
+  Object.assign(context, {
+    cancelGeometryUnderlayer() {},
+    endBeforePeek() {},
+    abandonPerspectiveDraft() {},
+    syncGlobalEditState: async () => true,
+    cacheReady: () => false,
+    suspendGradeInstruments() {},
+    retainDenoisedComparison: async () => {},
+    currentCurveValues: () => [],
+    renderLocalAdjustments() {},
+    syncCurveControlsFromState() {},
+    renderCurveChannelTabs() {},
+    drawCurveEditor() {},
+    renderReadouts() {},
+    gpuPreviewEligible: () => false,
+    transientGpuRefusal: () => false,
+    previewSourceCapacityRefused: () => false,
+    settledProxyLongEdge: () => 1200,
+    scopeLongEdge: () => 640,
+    refreshOverlay: async () => {},
+    refreshScopes: async () => {},
+    prepareInactivePreview() {},
+    renderPreviewForLane: async (lane) => {
+      events.push(`render:${lane}:rev${state.editRevision}`);
+      return true;
+    },
+  });
+  const switching = context.switchLane("sdr");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(deferredRun, 1);
+  assert.deepEqual(events, ["save:start"], "incoming lane does not render before deferred Denoise save commits");
+  finishSave();
+  await switching;
+  assert.deepEqual(events, ["save:start", "save:done:rev2", "render:sdr:rev2"]);
+
+  // Also cover an already-in-flight shared Denoise save when switching back.
+  events.length = 0;
+  const inFlight = context.persistDenoiseSettings();
+  const switchingBack = context.switchLane("hdr");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ["save:start"], "incoming lane waits for in-flight shared Denoise save");
+  finishSave();
+  await Promise.all([inFlight, switchingBack]);
+  assert.deepEqual(events, ["save:start", "save:done:rev3", "render:hdr:rev3"]);
+});

@@ -63,7 +63,7 @@ b['global_adjustments']['sdr']['exposure']=.3
 b['global_adjustments']['shared']['geometry']['rotation']=90
 local=LocalAdjustment();local.hdr_grade.exposure=.25;local.sdr_grade.exposure=.15
 b['local_adjustments']=[local.model_dump(mode='json')]
-b['denoise']['hdr']['enabled']=True
+b['denoise']['enabled']=True
 p.with_name(p.name+'.hdrf').write_text(json.dumps({'format':'HDR Finisher Photo','schema_version':1,'photo_id':'live-test','marks':{},'albums':[],'grade':b,'grade_default':a}),encoding='utf8')
 `,target],{cwd:root});
 const only=process.argv.includes('--only')?process.argv[process.argv.indexOf('--only')+1]:null;

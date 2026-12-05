@@ -313,11 +313,36 @@ function followSharedDenoise(lane) {
 
 async function persistDenoiseSettings() {
   if (!state.session) return false;
+  const sessionId = state.session.session_id;
+  const laneSwitchGeneration = state.laneSwitchGeneration;
   followSharedDenoise(state.currentView === "hdr" ? "sdr" : "hdr");
   const draft = state.denoise;
-  const applied = await queueEditCommand("set_denoise_settings", { denoise: structuredClone(draft) }, null, { refreshPreview: false });
-  if (applied && state.denoise === draft) renderLaneChrome();
+  const pending = queueEditCommand("set_denoise_settings", { denoise: structuredClone(draft) }, null, { refreshPreview: false });
+  state.denoiseSyncPending = pending;
+  const applied = await pending;
+  const isLatest = state.denoiseSyncPending === pending;
+  if (isLatest) state.denoiseSyncPending = null;
+  if (applied && state.session?.session_id === sessionId && state.denoise === draft) {
+    renderLaneChrome();
+    if (isLatest && state.laneSwitchGeneration === laneSwitchGeneration
+      && state.compareLayout && state.compareLayout !== "single" && state.compareMode !== "before"
+      && typeof renderComparisonPreview === "function") {
+      renderComparisonPreview(state.currentView === "hdr" ? "sdr" : "hdr", { force: true }).catch(() => null);
+    }
+  }
   return applied;
+}
+
+async function syncDenoiseEditState() {
+  if (!state.session) return true;
+  const sessionId = state.session.session_id;
+  const flushed = flushDeferredDenoisePersist();
+  const pending = flushed || state.denoiseSyncPending;
+  if (!pending) return true;
+  const applied = await pending;
+  if (state.session?.session_id !== sessionId) return false;
+  if (!applied) return false;
+  return state.deferredDenoisePersist || state.denoiseSyncPending ? syncDenoiseEditState() : true;
 }
 
 async function setDenoiseEnabled(enabled, { action } = {}) {

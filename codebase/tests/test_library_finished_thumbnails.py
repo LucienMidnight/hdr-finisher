@@ -251,3 +251,30 @@ def test_pre_shadow_fix_thumbnail_rebuilds_without_redeveloping_source(tmp_path,
     # The same developed source description can publish the corrected finish.
     assert cache.write(str(source), 'sdr', 'bgra8unorm', meta, bytes([17])*512, 2, 2, 256)
     assert cache.read(str(source), 'sdr', 'bgra8unorm')[1] == bytes([17])*512
+
+
+def test_v1_dng_fine_grain_thumbnail_rebuilds_after_shared_denoise(tmp_path, monkeypatch):
+    from hdr_finisher import library_finished_thumbnails as module
+    from hdr_finisher.library_pictures import PICTURE_VERSION
+
+    source, marks, cache, meta = setup_cache(tmp_path, 'photo.dng')
+    v1_grade = {'denoise': {'schema_version': 1, 'hdr': {'enabled': True, 'controls': {'method': 'micro_grain'}},
+                            'sdr': {'enabled': False, 'controls': {'method': 'clean_grain'}}}}
+    db = marks._connect()
+    db.execute('INSERT INTO photo_grades VALUES (?,?)', (str(source), json.dumps(dict(indexed_grade=v1_grade))))
+    db.commit()
+    db.close()
+    with monkeypatch.context() as patch:
+        patch.setattr(module, 'VERSION', 'finished-thumbnail-clarity-v10:' + PICTURE_VERSION)
+        old_value, _ = cache.current(str(source), 'hdr', 'bgra8unorm')
+    new_value, _ = cache.current(str(source), 'hdr', 'bgra8unorm')
+    assert new_value['key'] != old_value['key']
+    cache.cache.prepare()
+    import zlib
+    compressor = zlib.compressobj(level=1, wbits=-zlib.MAX_WBITS)
+    packed = compressor.compress(bytes(512)) + compressor.flush(zlib.Z_SYNC_FLUSH)
+    header = (json.dumps({'identity': old_value, 'width': 2, 'height': 2, 'stride': 256, 'format': 'bgra8unorm'}) + '\n').encode()
+    target = cache.file(old_value['key'])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(header + packed)
+    assert cache.read(str(source), 'hdr', 'bgra8unorm') is None

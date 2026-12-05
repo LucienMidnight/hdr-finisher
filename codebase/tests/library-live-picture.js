@@ -21,7 +21,7 @@ b['global_adjustments']['sdr']['exposure']=.3
 b['global_adjustments']['shared']['geometry']['rotation']=90
 local=LocalAdjustment();local.hdr_grade.exposure=.25;local.sdr_grade.exposure=.15
 b['local_adjustments']=[local.model_dump(mode='json')]
-b['denoise']['hdr']['enabled']=True
+b['denoise']['enabled']=True
 # Permanent saved Film Look fixture: no dependence on an owner's sidecar edits.
 for lane in ('hdr','sdr'):
  b['global_adjustments'][lane]['film_look'].update(film_stock='kodak_portra_400',grain_amount=24,grain_size=30,halation_amount=4,halation_enabled=True,grain_enabled=True)

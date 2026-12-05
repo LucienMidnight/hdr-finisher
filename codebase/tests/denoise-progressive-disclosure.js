@@ -52,8 +52,8 @@ save_project(session, project)
 with ZipFile(project) as archive:
     entries = {name: archive.read(name) for name in archive.namelist()}
 data = json.loads(entries[PROJECT_STATE_NAME])
-data["denoise"]["hdr"]["enabled"] = True
-data["denoise"]["hdr"]["controls"].update(method="standard", amount=.63)
+data["denoise"]["enabled"] = True
+data["denoise"]["controls"].update(method="standard", amount=.63)
 data["global_adjustments"]["hdr"]["exposure"] = .41
 entries[PROJECT_STATE_NAME] = json.dumps(data)
 with ZipFile(project, "w") as archive:

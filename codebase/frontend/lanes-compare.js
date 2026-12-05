@@ -152,9 +152,11 @@ async function switchLane(lane) {
   abandonPerspectiveDraft();
   if (state.rotateDraftGeometry) closeRotateMode(false);
   // A lane change is a presentation boundary. Commit the newest optimistic
-  // global state before either lane renders so a round trip cannot replace a
-  // settled draft with an older authoritative revision.
-  if (await syncGlobalEditState() === false || switchGeneration !== state.laneSwitchGeneration) return;
+  // global state and any pending shared Denoise save before either lane renders
+  // so a round trip cannot replace a settled draft with an older revision.
+  if (await syncGlobalEditState() === false
+    || (typeof syncDenoiseEditState === "function" && await syncDenoiseEditState() === false)
+    || switchGeneration !== state.laneSwitchGeneration) return;
   if (state.currentView === lane && cacheReady(lane)) {
     renderLaneChrome();
     renderLocalAdjustments();
