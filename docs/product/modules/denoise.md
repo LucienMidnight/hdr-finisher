@@ -1,10 +1,17 @@
-## December 5 ? Windows exact Micro Grain viewports
+## December 5 — Windows exact Micro Grain viewports
 
 For a lens-corrected Micro Grain viewport with Texture, the compact CPU
 filter uses the parent frame's column layout. This fixes a rounding drift
 from OpenCV's vector and scalar filter loops; no lens arithmetic or whole-frame
 Texture pixels changed. All eight crop, turn, flip, Texture and scan cases
 still pin exact visible pixels against the full grade.
+
+**Clean Grain open work.** Windows CPU tiles and strips can round differently
+from the whole image in the short luma contraction and OpenCV B3 and magnitude
+operators. A fixed-order experiment made all four exact checks pass, but
+changed existing normal CPU pixels by up to 4.47e-8 scene-linear. It was not
+adopted. Keep these checks exact and ask Steve before changing the normal
+render. [Windows measurements](../../technical/audits/2026-12-05-pc-phase6-triage.md#windows-fast-suite-exactness-follow-up)
 
 ### December 5 - One Denoise for HDR and SDR (Steve's decision)
 

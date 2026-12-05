@@ -1,4 +1,4 @@
-## December 5 ? GPU delivery spool recovery check
+## December 5 — GPU delivery spool recovery check
 
 The Windows spool-deletion simulation restores the heartbeat before the lost
 job resumes, verifies the uncached CPU fallback, and then completes a new

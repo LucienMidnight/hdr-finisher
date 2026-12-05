@@ -1,6 +1,6 @@
 # Windows PC Phase 6 triage — December 5, 2026
 
-The original focused check at `db495b73` was **NOT READY**. All 131 drivers finished in 179.7 active runner minutes: 108 first-attempt passes, two retry passes, 20 non-timeout failures and one timeout. That receipt is unchanged by individual rechecks. The release runner's exact-message registry classified none as registered known failures. The product classifications below use stronger contextual evidence where available. No result was demonstrated to originate in `33e1f92a..db495b73`. Twelve individual checks later passed with test-only or fixture corrections, and nine original failures remain unresolved. These rechecks are not a new focused release verdict.
+The original focused check at `db495b73` was **NOT READY**. All 131 drivers finished in 179.7 active runner minutes: 108 first-attempt passes, two retry passes, 20 non-timeout failures and one timeout. That receipt is unchanged by individual rechecks. The release runner's exact-message registry classified none as registered known failures. The product classifications below use stronger contextual evidence where available. No result was demonstrated to originate in `33e1f92a..db495b73`. Twelve individual checks later passed with test-only or fixture corrections, and nine original failures remained unresolved at that point. These rechecks are not a new focused release verdict.
 
 Windows PC, AMD Ryzen 5 7600, RTX 4070 Ti with intermittent invalid GPU results, 2560×1440 window and the same 6.0 GB setting. All real-app tests held the shared lock. The three protected project hashes stayed unchanged. See the [Phase 6 module baseline](2026-12-05-pc-phase6/summary.md). Receipts are in `codebase/output/release-checks/2026-12-05T08-24-32-785Z-e66f6b35786b123e8a53/` and `codebase/output/audits/2026-12-05-pc-phase6/`.
 
@@ -14,7 +14,7 @@ Windows PC, AMD Ryzen 5 7600, RTX 4070 Ti with intermittent invalid GPU results,
 | SDR Linked Render (c) | **Unresolved timeout and startup.** `0-0` preview, direct and tiled all met agreement. Next scheduled was `0-1 preview` (fixed cap, local adjustments and Film/detail effects). There is no per-step log until after the browser result and CPU comparator, so the 900 s cutoff cannot yet be localized further. Retry closed at `firstWindow`, before parity. The first hang is not proven to be bad VRAM or a mismatch. | Keep strict. Add named per-case/fence breadcrumbs on a future labeled diagnostic and isolate the renderer wait. A startup-only failure cannot certify agreement. Test instrumentation only, product fix TBD. |
 | JPEG XL High Fidelity (c) | Both original startup receipts stall at Python runtime (45.441 and 45.395 s), before the first program phase or a codec assertion. The test capture hook eagerly loaded NumPy and the exporter stack in sitecustomize, outside startup phase reporting. The exact cause of the original slow import is unproven. | The unpackaged sidecar now installs instrumentation after monitored backend imports; only the batch worker installs it at interpreter boot. A helper-process regression checks no numerical backend loads and no capture is created at ordinary Python startup. Isolated before and after rechecks passed in 52.4 s and 57.4 s, including Quick and batch captures, fidelity, ceiling and Proof checks. No deadline or codec change. |
 | Grade Panel Order (b) | **Stale test.** Line 19 pins the Mac's 1408×794 viewport on every platform. The PC correctly opened at 2560×1440. Since the original Grade order check, standalone Bloom was intentionally added after Film and before Vignette (`319e380f`). | Assert the configured exact-size viewport and the complete approved module order including Bloom. Keep the before/after SHA-256 checks. Test only. |
-| HSL Selection Engine (b) | **Product exactness defect / known Windows CPU mismatch.** `hsl_selection_fixture.py:68` rejects independently prepared tile interiors before Electron. Both attempts differed at 158/1800 weights, max 1.49e-8. This was the alternate-origin CPU filter mismatch, not a GPU failure. | Regional filters now keep the whole frame?s column positions in bounded compact rows. The locked GPU/CPU driver passes with zero tile or band seams. Whole-frame arithmetic is unchanged. |
+| HSL Selection Engine (b) | **Product exactness defect / known Windows CPU mismatch.** `hsl_selection_fixture.py:68` rejects independently prepared tile interiors before Electron. Both attempts differed at 158/1800 weights, max 1.49e-8. This was the alternate-origin CPU filter mismatch, not a GPU failure. | Regional filters now keep the whole frame's column positions in bounded compact rows. The locked GPU/CPU driver passes with zero tile or band seams. Whole-frame arithmetic is unchanged. |
 | Control Panel Polish (c) | **Windows layout defect.** Opening Tone Range made all tested main rails 15 px narrower on both attempts (304→289). That pattern is consistent with the vertical scrollbar consuming layout width. No pixel-rendering failure. | Confirm the scrollbar width against the actual rail and reserve the existing gutter without moving the controls when Range opens. Test compact and normal rails. Approval for the layout change. |
 | Overlay Backlog (b) | **Conflicting coverage expectation.** Latest-only overlays and cancellation progressed. A cold Library `/api/library/picture` never returned pixels during the continuous Grade drag. `48d5ffad` and the December 1 Library PRD deliberately move cold background work behind a renewable Grade foreground ticket. This is not evidence that a retained picture disappears. | Decide whether the old simultaneous cold-picture promise should remain. If the foreground policy stands, check retained visibility, bounded yield and exact recovery after release, without changing the memory/deadline gates. Approval for changing the old concurrency contract. |
 | Desktop Electron Smoke (b) | **Stale and racing test.** Attempt 1 counted zero built-ins immediately after opening an asynchronously loaded popup; retry loaded them and then rejected the old Clean Cinema description. `319e380f` intentionally changed the text with removal of Lens Filter. The actual stock and paper assertions remain the useful result checks. | Wait for the popup's rows, still require exact built-in count, no Delete controls, and the same applied stock/paper/full recipe shape. Assert the current intended description. Test only. |
@@ -139,7 +139,7 @@ or agreement. The known-good Windows GPU qualification is still separate.
 
 ## Windows fast-suite exactness follow-up
 
-- **HSL alternate origin and lens-corrected Micro Grain ? fixed (`dcb4d089`).**
+- **HSL alternate origin and lens-corrected Micro Grain — fixed (`dcb4d089`).**
   Shape-sensitive rounding in `cv2.sepFilter2D`, not a missing halo or a lens
   mapping error. Disabling OpenCV optimized dispatch passed both checks but
   changed normal output. Instead, the window uses the whole-frame column
@@ -148,7 +148,7 @@ or agreement. The known-good Windows GPU qualification is still separate.
   HSL engine passed with exact CPU and GPU tile interiors and exact GPU
   band joins. A seven-shape comparison against `f3284e76` found zero changed
   whole-frame HSL weights (3,044,655) or Detail values (2,029,770).
-- **GPU spool simulation ? fixed (`89b05727`).** The original test could
+- **GPU spool simulation — fixed (`89b05727`).** The original test could
   drop the exception from a failed delete and continue heartbeats for an
   unclaimed job (which intentionally has no render-idle deadline). Holding
   `request.json` open reproduced WinError 32, a surviving job and a blocked
@@ -156,7 +156,7 @@ or agreement. The known-good Windows GPU qualification is still separate.
   handle. The replacement orders deletion and restoration with events,
   verifies uncached CPU fallback, then claims a new job and checks both exact
   result lanes. No app timeout or broker logic changed.
-- **Four Clean Grain cases ? awaiting approval.** The first independent
+- **Four Clean Grain cases — awaiting approval.** The first independent
   drifts are `rgb @ LUMA` / `adaptive @ LUMA` in `denoise_clean_split.py`
   and OpenCV's split B3 filter and `cv2.magnitude` dispatch (`denoise_grain.py`).
   The luma dot disagrees with the same input columns at a different array

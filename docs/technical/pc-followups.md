@@ -125,6 +125,7 @@ serial had 51 passes and one skip. No limits or deadlines were changed.
 lens-corrected Micro Grain viewports now use the parent frame's filter columns
 and pass their original exact comparisons. A reference replay against
 `f3284e76` found zero changed whole-frame writes across 3,044,655 HSL weights
-and 2,029,770 Detail colour samples. The four Clean Grain cases remain open;
+and 2,029,770 Detail colour samples. The locked HSL GPU/CPU driver also
+passed with exact tile and band seams. The four Clean Grain cases remain open;
 see the [Phase 6 exactness follow-up](audits/2026-12-05-pc-phase6-triage.md#windows-fast-suite-exactness-follow-up)
 for the measured change to the normal CPU result that needs Steve's decision.

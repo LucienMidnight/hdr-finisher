@@ -1,4 +1,4 @@
-## December 5 ? Windows exact CPU hue selection and Texture windows
+## December 5 — Windows exact CPU hue selection and Texture windows
 
 Local hue-mask regions and CPU Texture previews keep the original frame's
 filter columns on each compact grid. OpenCV's vector and scalar loops can
