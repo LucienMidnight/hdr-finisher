@@ -1,3 +1,25 @@
+## December 5, 2026 — Mac AVIF ceiling checker trial (not enabled)
+
+MacBook Neo (A18 Pro, 8 GB), `d51e3e38` plus the unlanded macOS native
+transport candidate. Paired full-size CPU AVIF exports from already open RAW
+pixels, Q85, 1000-nit Highlights target, ordinary 1% encoding allowance. One
+ordered pair per photo with mode order reversed on Canon. The control uses
+the existing intermediate PNG. The trial passes the same reconstructed
+samples as raw RGB16. Neither uses different encoder settings.
+
+| Photo | CPU export, PNG → raw | All decoded ceiling checks, PNG → raw | Attempts |
+| --- | ---: | ---: | ---: |
+| DSC08360.ARW | 86.5 → 63.7 s | 44.2 → 23.5 s | 3 |
+| IMG_0114.CR2 | 23.9 → 19.2 s | 10.1 → 5.5 s | 1 |
+
+The AVIFs matched byte for byte, and every decoded peak and correction grid
+matched. This saves work only on AVIF deliveries that run a ceiling check,
+not the default Canon and Sony exports measured below or Proof tile builds.
+The macOS build, 110 targeted Python tests, and the locked all-codec
+CPU/GPU ceiling and Proof identity check passed. The candidate is not on
+this branch. Full candidate suites and the one final portrait rerun were
+not completed.
+
 ## December 5, 2026 — Open and export baseline (MacBook Neo)
 
 MacBook Neo (A18 Pro, 8 GB), 1408 × 794 window, `192c7721`
