@@ -5,13 +5,24 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const reusePhoto=require('./helpers/reuse-test-photo.cjs');
 const {execFileSync,spawn}=require('node:child_process'),{chromium}=require('playwright');
 const {createInterface}=require('node:readline'),{once}=require('node:events');
+const {Readable}=require('node:stream'),{pipeline}=require('node:stream/promises');
 const {photosPath}=require('./helpers/photos-root.cjs');
 const pixelCleanup=process.argv.includes('--pixel-cleanup');
 const sampleMemory=process.argv.includes('--sample-memory');
+const forceRecovery=process.argv.includes('--force-library-edge-recovery');
 const {machineSettings,pythonExecutable}=require('../tools/lib/platform.cjs');
 const safety=require('./release/gpu-safety-fallback.cjs');
 const allowGpuFallback=safety.enabled(machineSettings());
 const root=path.resolve(__dirname,'..'),python=pythonExecutable();
+assert.ok(!forceRecovery || allowGpuFallback,'Synthetic recovery requires the Windows verified-CPU setting');
+async function saveResponse(url,file) {
+ const response=await global.HDRFinisherElectronTestHarness.fetch(url);
+ assert.ok(response.ok, 'Could not read '+url+' (HTTP '+response.status+'): '+(response.ok?'':await response.text()));
+ // Pixel buffers can be tens of MiB. Do not hold each entire response in the
+ // Playwright API context and serialize it back over the driver connection.
+ await pipeline(Readable.fromWeb(response.body),fs.createWriteStream(file));
+ return Object.fromEntries(response.headers);
+}
 const folder=path.join(root,'output/edge-colour-raw',String(Date.now()));fs.mkdirSync(folder,{recursive:true});
 const samples=[require('./helpers/photos-root.cjs').photosPath('D:/Photos/HDR Test Images/DSC00264.ARW'),require('./helpers/photos-root.cjs').photosPath('D:/Photos/HDR Test Images/IMG_3129.CR2')].map(file=>photosPath(file));
 // Reuse the RAW bytes, but hide any grade left by an earlier delivery run.
@@ -65,11 +76,9 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
     }
     await page.waitForFunction(()=>__edgeFrames.some(e=>e.generation===state.previewGeneration[state.currentView]&&e.lane===state.currentView)&&state.acceptedPresentation?.exact&&viewerState().status==='ready',null,{timeout:180000});
     const timing=await page.evaluate(start=>({firstFrameMs:__edgeFrames.find(e=>e.generation===state.previewGeneration[state.currentView]&&e.lane===state.currentView).at-start,exactMs:performance.now()-start}),result.start);
-    const proxy=await page.request.get(new URL(`/api/session/${result.session.session_id}/proxy/hdr?long_edge=2560&format=rgba32f`,process.env.HDR_FINISHER_URL).href);
-    assert.ok(proxy.ok(),await proxy.text().catch(()=>''));
     const name=path.basename(photo)+(cpu?'.cpu':'.gpu');
-    fs.writeFileSync(path.join(folder,name+'.bin'),await proxy.body());
-    const record={...timing,backendMs:result.job.elapsed_ms,phaseHistory:result.job.phase_history,session:result.session,proxy:proxy.headers(),file:name+'.bin'};
+    const proxy=await saveResponse(`/api/session/${result.session.session_id}/proxy/hdr?long_edge=2560&format=rgba32f`,path.join(folder,name+'.bin'));
+    const record={...timing,backendMs:result.job.elapsed_ms,phaseHistory:result.job.phase_history,session:result.session,proxy,file:name+'.bin'};
     row[cpu?'cpu':'gpu']=record;
     fs.writeFileSync(path.join(folder,'results.json'),JSON.stringify({folder,rows:[...rows,row]},null,2));
     if(cpu)continue;
@@ -83,9 +92,19 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
     await page.evaluate(()=>activateWorkflowTab('import'));
     const library=page.frame({url:/\/library(?:\?|$)/});assert.ok(library);
     const libraryStarted=Date.now();
-    row.library=await library.evaluate(async({photo,folder})=>{
+    const inject=forceRecovery&&photo===photos[0];
+    row.library=await library.evaluate(async({photo,folder,inject})=>{
      await HDRLibrary.browse(folder);const start=performance.now(),events=[];
-     const originalLog=window.HDRLibraryStopwatch;
+     const originalLog=window.HDRLibraryStopwatch,edgeColour=window.HDREdgeColour;
+     let injected=false;
+     if(inject)window.HDREdgeColour={async reconstruct(args){
+      await edgeColour.reconstruct(args);
+      injected=true;
+      // Exercise recovery after the real GPU allocations have been live.
+      // The original numerical guards are tested separately with bad samples.
+      throw Object.assign(Error('GPU edge colour produced 1 invalid pixels; using the CPU.'),
+       {gpuInvalidPixels:true,gpuUnavailable:true});
+     }};
      window.HDRLibraryStopwatch=(stage,fields)=>{
       if(fields?.path===photo)events.push({stage,...fields});
       return originalLog?.(stage,fields);
@@ -97,9 +116,9 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
       const ms=performance.now()-start;
       // Retained GPU scenes publish the identical prepared pixels on demand.
       await meta?.directScene?.store();
-      return {ms,meta,events,location:(await(await fetch('/api/library/cache-settings')).json()).location};
-     }finally{window.HDRLibraryStopwatch=originalLog;}
-    },{photo,folder});
+      return {ms,meta,events,injected,location:(await(await fetch('/api/library/cache-settings')).json()).location};
+     }finally{window.HDRLibraryStopwatch=originalLog;if(inject)window.HDREdgeColour=edgeColour;}
+    },{photo,folder,inject});
     if(observer){
      const sampled=samples.filter(s=>s.at>=libraryStarted&&s.at<=Date.now());
      assert.ok(sampled.length>0,'Independent memory census must cover Library development');
@@ -109,6 +128,7 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
     }
     const libraryMeta=row.library.meta;
     assert.ok(libraryMeta?.key&&libraryMeta.edge===2560,'Library must complete the requested source tier');
+    if(inject)assert.equal(libraryMeta.renderer,'cpu','Requested recovery must complete on the CPU');
     if(libraryMeta.renderer==='gpu'){
      assert.ok(libraryMeta.edge_colour?.applied,'Library must actually apply GPU Edge Colour');
     }else{
@@ -116,10 +136,8 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
      row.library.safetyFallback=safety.libraryEdgeFallback(allowGpuFallback,row.library.events,photo,2560);
      assert.ok(row.library.safetyFallback,'Library did not complete GPU Edge Colour or a verified, opted-in CPU recovery: '+JSON.stringify(row.library.events));
     }
-    const libraryProxy=await page.request.get(new URL('/api/library/live-pixels/'+row.library.meta.key,process.env.HDR_FINISHER_URL).href);
-    assert.ok(libraryProxy.ok(),'Library prepared-pixel response: '+libraryProxy.status());
-    row.library.proxy=libraryProxy.headers();row.library.file=path.basename(photo)+'.library.bin';
-    fs.writeFileSync(path.join(folder,row.library.file),await libraryProxy.body());
+    row.library.file=path.basename(photo)+'.library.bin';
+    row.library.proxy=await saveResponse('/api/library/live-pixels/'+row.library.meta.key,path.join(folder,row.library.file));
     fs.writeFileSync(path.join(folder,'results.json'),JSON.stringify({folder,rows:[...rows,row]},null,2));
     await page.evaluate(()=>activateWorkflowTab('grade'));
     const deliveryDoc=structuredClone(result.session.edit_document);
@@ -147,10 +165,11 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
        &&row.proof.fallback_reason===row.export.fallback_reason,'CPU Proof must reuse the verified recovery or have its own rejection');
     }
     row.deliveryFallbacks=[exportFallback,proofFallback].filter(Boolean);
-    const encoded=await page.request.get(new URL(row.proof.url,process.env.HDR_FINISHER_URL).href);
-    fs.writeFileSync(target+'.proof.jpg',await encoded.body());
+    await saveResponse(row.proof.url,target+'.proof.jpg');
     assert.equal(row.proof.renderer,row.export.renderer);
-    assert.deepEqual(fs.readFileSync(target),fs.readFileSync(target+'.proof.jpg'),'Proof and export use the same encoded picture');
+    // Check the same exact bytes after both photos and the independent
+    // comparison. Do not build a formatted diff of two binary JPEGs.
+    row.deliveryIdentity=fs.readFileSync(target).equals(fs.readFileSync(target+'.proof.jpg'));
    }
    rows.push(row);fs.writeFileSync(path.join(folder,'results.json'),JSON.stringify({folder,rows},null,2));
    console.log(JSON.stringify({photo:path.basename(photo),cpuFirstFrameMs:row.cpu.firstFrameMs,gpuFirstFrameMs:row.gpu.firstFrameMs,libraryMs:row.library.ms,delivery:row.export.renderer}));
@@ -183,10 +202,13 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
    console.log('Pixel cleanup UI: draft changes and one combined source re-development passed.');
   }
   for(const row of rows){
-   if(row.library.safetyFallback)safety.printFallback(row.library.safetyFallback);
+   if(row.library.injected)console.log('Synthetic Library rejection, with exact recovery checks: '+path.basename(row.photo));
+   else if(row.library.safetyFallback)safety.printFallback(row.library.safetyFallback);
    for(const note of row.deliveryFallbacks)safety.printFallback(note);
   }
   console.log('Results: '+folder);
+  assert.deepEqual(rows.filter(row=>!row.deliveryIdentity).map(row=>path.basename(row.photo)),[],
+   'Proof and export must use the same encoded bytes');
   if(observer){
    assert.deepEqual(censusErrors,[],'Independent app memory census must succeed');
    for(const row of rows)assert.ok(row.library.memory.peak.totalBytes<=row.library.memory.ceilingBytes,

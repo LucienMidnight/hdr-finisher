@@ -213,6 +213,12 @@
         } finally {
           await device.queue.onSubmittedWorkDone().catch(()=>{});for(const b of owned)release(b);
           const validation=await device.popErrorScope(),oom=await device.popErrorScope();
+          // The hidden RAW scratch device is separate from the creative
+          // device. Windows can leave its now-empty heaps privately committed
+          // after the buffers are destroyed. Retire this turn before handing
+          // its reservation back to Library or the CPU.
+          if (/^Win/.test(navigator.userAgentData?.platform || navigator.platform))
+            await HDRLibraryGpuRaw.shared.retireIdleDevice(device);
           if(validation||oom)throw Error((validation||oom).message);
         }
         diagnostics={...diagnostics,algorithm_version:"hdr-finisher-edge-colour-v1",

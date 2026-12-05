@@ -84,10 +84,11 @@ def _box_strip(values: np.ndarray, radius: int, axis: int) -> np.ndarray:
     return ((total[tuple(upper)] - total[tuple(lower)]) / (2 * radius + 1)).astype(np.float32)
 
 
-def _box(values: np.ndarray, radius: int, axis: int) -> np.ndarray:
+def _box(values: np.ndarray, radius: int, axis: int, *, out=None) -> np.ndarray:
     if radius <= 0:
         return values
-    out = np.empty(values.shape, dtype=np.float32)
+    if out is None:
+        out = np.empty(values.shape, dtype=np.float32)
     across = 1 - axis  # each strip runs the whole length of the blurred axis
 
     def strip(part):
@@ -117,12 +118,13 @@ def _rows_of(values):
     return values if callable(values) else (lambda rows: values[rows])
 
 
-def _shrink(values, factor: int, height: int, width: int, channels: tuple) -> np.ndarray:
+def _shrink(values, factor: int, height: int, width: int, channels: tuple, *, out=None) -> np.ndarray:
     """Block means on the reduced grid; the last row and column are edge padded."""
     read = _rows_of(values)
     rows, columns = -(-height // factor), -(-width // factor)
     pad_w = columns * factor - width
-    out = np.empty((rows, columns) + channels, dtype=np.float32)
+    if out is None:
+        out = np.empty((rows, columns) + channels, dtype=np.float32)
 
     def strip(part):
         source = read(slice(part.start * factor, min(part.stop * factor, height)))
@@ -149,7 +151,8 @@ class _Blurred:
         return _upsample(_upsample(self.small, self.factor, self.height, 0, part), self.factor, self.width, 1)
 
 
-def _blurred(values, sigma: float, height: int, width: int, channels: tuple = (), cancelled=None) -> _Blurred:
+def _blurred(values, sigma: float, height: int, width: int, channels: tuple = (), cancelled=None,
+             *, allocate_plane=None) -> _Blurred:
     if sigma < 0.5:
         full = np.empty((height, width) + channels, dtype=np.float32)
         read = _rows_of(values)
@@ -160,12 +163,17 @@ def _blurred(values, sigma: float, height: int, width: int, channels: tuple = ()
         _each(copy, height)
         return _Blurred(full, 1, height, width)
     factor = max(1, int(sigma // 4.0))
-    small = _shrink(values, factor, height, width, channels)
+    # A native blur alternates two same-size planes. Recovery can keep
+    # both in its job scratch instead of overlapping two private allocations.
+    native = allocate_plane if factor == 1 else None
+    shape = (height, width) + channels
+    small = _shrink(values, factor, height, width, channels, out=native(shape) if native else None)
+    scratch = native(shape) if native else None
     grid_sigma = sigma / factor
     radius = max(1, int(round((np.sqrt(4.0 * grid_sigma * grid_sigma + 1.0) - 1.0) / 2.0)))
     for _ in range(3):
         if cancelled and cancelled(): raise CancelledError("CPU edge colour cancelled.")
-        small = _box(_box(small, radius, 0), radius, 1)
+        small = _box(_box(small, radius, 0, out=scratch), radius, 1, out=small if scratch is not None else None)
     return _Blurred(small, factor, height, width)
 
 
@@ -199,7 +207,7 @@ def reconstruct_edge_colour(
         if cancelled and cancelled(): raise CancelledError("CPU edge colour cancelled.")
     def smooth(values, sigma, channels=()):
         checkpoint()
-        result = _blurred(values, sigma, height, width, channels, cancelled)
+        result = _blurred(values, sigma, height, width, channels, cancelled, allocate_plane=allocate_plane)
         checkpoint()
         return result
     def plane(channels=0):
@@ -253,7 +261,8 @@ def reconstruct_edge_colour(
         )
 
     _each(source_strip, height)
-    del near_clip
+    if allocate_plane is None:
+        del near_clip
 
     def seed(rows):
         return chroma[rows] * source[rows][..., None]
@@ -292,7 +301,7 @@ def reconstruct_edge_colour(
     del source, found
 
     # Colour: the clipped area softened, feathered outward by Expand.
-    zone = smooth(clipped, 2.0)
+    zone = smooth(clipped, 2.0) if allocate_plane is None else near_clip
     wide = smooth(clipped, expand_px) if expand_px >= 0.5 else None
 
     def chroma_strip(part):

@@ -671,6 +671,15 @@
     try { return await shared; } catch (error) { shared = null; throw error; }
   }
 
+  async function retireIdleDevice(device) {
+    const owner = shared;
+    if (!owner || activeGpuWorks.size || (await owner).device !== device) return;
+    await device.queue.onSubmittedWorkDone().catch(() => {});
+    if (shared !== owner || activeGpuWorks.size) return;
+    device.destroy();
+    await device.lost;
+  }
+
   async function preparePipelines(context, beforeNext = async () => {}, names = null) {
     const {device,pipelines,compilation}=context;
     const codes={ NORMALIZE, NORMALIZE_CLEAN, DILATE, RESIDUAL, REPAIR, GREEN, HOMOGENEITY, COMBINE, EDGE_FINISH, REMAP, REDUCE };
@@ -1848,7 +1857,7 @@
     if(!response.ok)throw Error('GPU scheduling unavailable.');
     return {bytes:Math.max(0,(await response.json()).budget-(640*640*64+64*1024**2)),unified};
   }
-  const exported = Object.freeze({ reclaimDecoded:async(needed)=>{let released=0;for(const [key,value] of decodedSources){if(released>=needed)break;released+=value.body.byteLength;await dropDecoded(key);}for(const [key,entry] of directScenes){if(released>=needed)break;released+=entry.bytes;entry.dispose();directScenes.delete(key);}return released;}, checkNativePlanes, nativeBytes:()=>[...directScenes.values()].reduce((n,e)=>n+(e.native?e.bytes:0),0), preflight, cachedDirect, forgetDirect, selectDirect, releaseNative, releaseSource, directBytes, rawBudget, handoffBody, shared:Object.freeze({gpu,preparePipelines,COMMON,TURN,FINISHING,reducedSize,dngFootprint,uploadBuffer,yieldToWindow}), developRaw, thumbnail:(path,edge,signal,options)=>root.HDRLibraryForeground?.retry(()=>thumbnail(path,edge,signal,options),signal) ?? thumbnail(path,edge,signal,options), enabled, quantile, reducedSize, warmup, liveScene:(path, edge, signal, importance, sceneIdentity, grant, edges) => thumbnail(path, edge, signal, {liveScene:true,nativeMode:edge===100000,importance,sceneIdentity,grant,edges}) });
+  const exported = Object.freeze({ reclaimDecoded:async(needed)=>{let released=0;for(const [key,value] of decodedSources){if(released>=needed)break;released+=value.body.byteLength;await dropDecoded(key);}for(const [key,entry] of directScenes){if(released>=needed)break;released+=entry.bytes;entry.dispose();directScenes.delete(key);}return released;}, checkNativePlanes, nativeBytes:()=>[...directScenes.values()].reduce((n,e)=>n+(e.native?e.bytes:0),0), preflight, cachedDirect, forgetDirect, selectDirect, releaseNative, releaseSource, directBytes, rawBudget, handoffBody, shared:Object.freeze({gpu,retireIdleDevice,preparePipelines,COMMON,TURN,FINISHING,reducedSize,dngFootprint,uploadBuffer,yieldToWindow}), developRaw, thumbnail:(path,edge,signal,options)=>root.HDRLibraryForeground?.retry(()=>thumbnail(path,edge,signal,options),signal) ?? thumbnail(path,edge,signal,options), enabled, quantile, reducedSize, warmup, liveScene:(path, edge, signal, importance, sceneIdentity, grant, edges) => thumbnail(path, edge, signal, {liveScene:true,nativeMode:edge===100000,importance,sceneIdentity,grant,edges}) });
   root.HDRLibraryGpuRaw = exported;
   root.HDRMicroGrainAhdSources = microAhdSources;
   root.developRaw = developRaw;

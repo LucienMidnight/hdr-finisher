@@ -4,11 +4,15 @@ On the dedicated-GPU Windows profile, a Library Edge Colour development
 checks fresh whole-app headroom before allocating GPU work. It uses the
 existing RAW working estimate for the host-side private commit check, holds
 it through the GPU fence, and releases it when development yields or ends.
-The separate VRAM reservation and existing sizes are unchanged. The method
-also drops full-size inputs at their last use and avoids an identity blur
-copy. After a verified GPU rejection, the CPU recovery puts its existing
-full-size guide planes in job-owned scratch and writes final disjoint
-stripes over its now-consumable input. The same arithmetic and guard apply.
+The preceding isolated delivery Edge Colour turn fences and retires its
+Windows scratch device before returning its reservation, allowing privately
+committed GPU heaps to go away. The separate VRAM reservation and existing
+sizes are unchanged. The method also drops full-size inputs at their last
+use and avoids an identity blur copy. After a GPU rejection, CPU recovery
+keeps its native guides and two native blur work planes in job-owned scratch.
+It reuses the unchanged first blur for the same later consumer and writes the
+final disjoint stripes over its now-consumable input. The same arithmetic
+and guards apply.
 
 ## December 5: CPU Micro Grain assembly
 
