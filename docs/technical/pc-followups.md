@@ -61,8 +61,8 @@ same-Mac v0.9.2 comparisons and exact errors: [`docs/known-limitations.md`](../k
 9. Focused release complete, not ready. The [Windows module baseline](audits/2026-12-05-pc-phase6/summary.md) is partial: the same Tone cold Denoise probe, HSL range and Local brush steps remain open at both Fit sizes. See the [full triage and individual rechecks](audits/2026-12-05-pc-phase6-triage.md).
 
 The targeted Windows rechecks now pass for JPEG XL High Fidelity, SDR Linked
-Render, Local Adjustments Interaction, Tone Preview Overlay and GPU Delivery
-Smoke. The original release verdict is unchanged. For Control Panel Polish,
+Render, Local Adjustments Interaction, Tone Preview Overlay, GPU Delivery
+Smoke and Library Live Picture. The original release verdict is unchanged. For Control Panel Polish,
 the width-stability check and the approved overflow-only scrollbar layout need
 a design decision. Tiled Direct Parity still needs exact shader fusion rather
 than a higher pass limit. The 6.347 GB release sample belongs to Edge Colour

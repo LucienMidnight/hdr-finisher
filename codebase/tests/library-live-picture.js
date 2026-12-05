@@ -8,6 +8,10 @@ fs.mkdirSync(folder,{recursive:true});
 const sources=[reusePhoto.source('DSC06615.ARW'),path.join(root,'tests/fixtures/sdr_gradient.png')];
 const photos=sources.map(source=>{const p=path.join(folder,path.basename(source));return reusePhoto(source,p);});
 const edited=path.join(folder,'edited.png');fs.copyFileSync(sources[1],edited);photos.push(edited);
+const stageVariants=process.argv.includes('--stages')
+ ? ['exposure','geometry','local','denoise','halation','grain'].map(stage=>path.join(folder,stage+'.png')) : [];
+for(const photo of stageVariants)fs.copyFileSync(sources[1],photo);
+photos.push(...stageVariants);
 execFileSync(require('../tools/lib/platform.cjs').pythonExecutable(),['-c',`
 import sys,json
 from pathlib import Path
@@ -25,23 +29,55 @@ b['denoise']['enabled']=True
 # Permanent saved Film Look fixture: no dependence on an owner's sidecar edits.
 for lane in ('hdr','sdr'):
  b['global_adjustments'][lane]['film_look'].update(film_stock='kodak_portra_400',grain_amount=24,grain_size=30,halation_amount=4,halation_enabled=True,grain_enabled=True)
-p.with_name(p.name+'.hdrf').write_text(json.dumps({'format':'HDR Finisher Photo','schema_version':1,'photo_id':'live-test','marks':{},'albums':[],'grade':b,'grade_default':a}),encoding='utf8')
-`,edited],{cwd:root});
+def sidecar(path, grade):
+ path.with_name(path.name+'.hdrf').write_text(json.dumps({'format':'HDR Finisher Photo','schema_version':1,'photo_id':path.stem,'marks':{},'albums':[],'grade':grade,'grade_default':a}),encoding='utf8')
+sidecar(p,b)
+steps=('exposure','geometry','local','denoise','halation','grain')
+for variant in map(Path,sys.argv[2:]):
+ grade=json.loads(json.dumps(b))
+ step=steps.index(variant.stem)
+ if step<1: grade['global_adjustments']['shared']['geometry']=a['global_adjustments']['shared']['geometry']
+ if step<2: grade['local_adjustments']=[]
+ if step<3: grade['denoise']['enabled']=False
+ for lane in ('hdr','sdr'):
+  film=grade['global_adjustments'][lane]['film_look']
+  if step<4: grade['global_adjustments'][lane]['film_look']=a['global_adjustments'][lane]['film_look']
+  elif step<5: film['grain_enabled']=False
+ sidecar(variant,grade)
+`,edited,...stageVariants],{cwd:root});
 (async()=>{const browser=await chromium.launch();try{
  const page=await browser.newPage();await page.goto(process.env.HDR_FINISHER_URL);await page.evaluate(()=>activateWorkflowTab('import'));
  const result=await page.locator('#library-frame').evaluate(async(element,photos)=>{
   const w=element.contentWindow,gpu=await w.HDRLibraryPictures.initialize(),original=gpu.renderTo,rows=[];
-  let captured;
-  gpu.renderTo=async function(canvas,...args){const result=await original.call(this,canvas,...args);captured=await this.analyzeScope(canvas,{width:args[9].width,height:args[9].height,tier:'picture',raw:true});return result;};
+  const captures = new Map();
+  gpu.renderTo=async function(canvas,key,lane,...args){
+   const expected=captures.get(canvas);
+   if(!expected)return original.call(this,canvas,key,lane,...args);
+   if(expected.key!==key || expected.lane!==lane)throw Error('Unexpected live picture draw');
+   const result=await original.call(this,canvas,key,lane,...args);
+   if(result?.rendered || result?.execution==='direct'){
+    const source=this.scopeSources.get(canvas);
+    if(!source || expected.pixels)throw Error('Missing or duplicate live picture surface');
+    const raw=await this.analyzeScope(canvas,{width:expected.width,height:expected.height,tier:'picture',raw:true});
+    if(!raw?.halves || source!==this.scopeSources.get(canvas))throw Error('Live picture surface changed during readback');
+    expected.pixels=raw.halves;
+   }
+   return result;
+  };
   const location=(await(await w.fetch('/api/library/cache-settings')).json()).location;
   for(const photo of photos){
    const meta=await w.HDRLibraryScenes.load(photo,640,undefined,10,null,{develop:true}),lanes={};
    for(const lane of ['hdr','sdr']){
     const canvas=w.document.createElement('canvas');w.document.body.append(canvas);
-    await w.HDRLibraryPictures.show(meta,canvas,new w.AbortController().signal,()=>true,lane==='hdr');
-    if(!captured)throw Error('No live pixel capture');
-    const bytes=new Uint8Array(captured.halves.buffer);let binary='';for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
-    lanes[lane]=w.btoa(binary);canvas.remove();
+    const expected={key:meta.key,lane:meta.unedited_raw?'sdr':lane,width:meta.width,height:meta.height};
+    captures.set(canvas,expected);
+    try {
+     await w.HDRLibraryPictures.show(meta,canvas,new w.AbortController().signal,()=>true,lane==='hdr');
+     if(!expected.pixels || canvas.dataset.rendition!==expected.lane)throw Error('No current live pixel capture for '+photo+'/'+lane);
+     const bytes=new Uint8Array(expected.pixels.buffer,expected.pixels.byteOffset,expected.pixels.byteLength);
+     let binary='';for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+     lanes[lane]=w.btoa(binary);
+    } finally {captures.delete(canvas);canvas.remove();}
    }
    rows.push({photo,meta,lanes});
   }

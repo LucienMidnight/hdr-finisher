@@ -7,7 +7,7 @@ from hdr_finisher.adjustments import apply_adjustments,apply_hdr_output_highligh
 from hdr_finisher.color_context import RenderColorContext
 from hdr_finisher.delivery_colour import compare_finished_pixels
 from hdr_finisher.models import AdjustmentState,PreviewKind,LocalAdjustment,DenoiseDocumentSettings
-from hdr_finisher.exporters import _denoised_export_source
+from hdr_finisher.exporters import delivery_denoise_inputs
 from types import SimpleNamespace
 
 data=json.loads(Path(sys.argv[1]).read_text());root=Path(data["location"]);results=[]
@@ -18,11 +18,19 @@ for row in data["rows"]:
         reference=source["reference"].astype(np.float32) if "reference" in source else None
     grade=AdjustmentState.model_validate(meta["adjustments"]);grade.hdr.highlight_compression_target_nits=1000
     context=RenderColorContext(meta["white"]);checks=[]
+    denoise=DenoiseDocumentSettings.model_validate(meta.get("denoise",{}))
+    if Path(row["photo"]).name == "edited.png":
+        assert denoise.enabled and grade.sdr.use_authored_base and reference is not None
+    frame=SimpleNamespace(image=image,sdr_reference_image=reference,denoise=denoise)
     for requested_lane in ("hdr","sdr"):
         # fab7a178 / Library PRD Nov 6: developed unedited RAW stays SDR.
         lane = "sdr" if meta.get("unedited_raw") else requested_lane
-        frame=SimpleNamespace(image=image,denoise=DenoiseDocumentSettings.model_validate(meta.get("denoise",{})))
-        expected=apply_adjustments(_denoised_export_source(frame,PreviewKind(lane)),grade,PreviewKind(lane),sdr_reference_image=reference,
+        kind = PreviewKind(lane)
+        # Denoising the ACES source alone leaves an authored SDR reference
+        # untouched. Match Grade/Library CPU rendering, including the filter
+        # after geometry on the actual source for this rendition.
+        scene, authored, source_filter = delivery_denoise_inputs(frame, kind, grade)
+        expected=apply_adjustments(scene,grade,kind,sdr_reference_image=authored,source_filter=source_filter,
             include_grain=True,include_output_highlight_compression=False,color_context=context,
             local_adjustments=grade.enabled_locals([LocalAdjustment.model_validate(item) for item in meta.get("locals",[])]))
         expected=apply_hdr_output_highlight_compression(expected,grade,color_context=context) if lane=="hdr" else apply_sdr_output_highlight_compression(expected,grade)
