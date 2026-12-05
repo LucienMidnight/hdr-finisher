@@ -1198,6 +1198,7 @@ input[type="text"] {
   -webkit-user-drag: none;
 }
 
+#chrome-proof-image.proof-force-sdr { dynamic-range-limit: standard; }
 #chrome-proof-image {
   z-index: 3;
   display: none;

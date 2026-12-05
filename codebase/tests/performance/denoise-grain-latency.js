@@ -779,12 +779,19 @@ async function measureDelivery(page, harness, name, method, record, proofOnly = 
     return { pictureMs: end - start, timeStart: start, timeEnd: end,
       status: els.chromeProofStatus.textContent,
       renderer: state.proofArtifact.renderer, width: state.proofArtifact.width, height: state.proofArtifact.height,
-      artifactSha256: state.proofArtifact.sha256,
-      hdrTile: state.proofReconstruction?.tile, sdrTile: state.proofSdrReconstruction?.tile };
+      artifactSha256: state.proofArtifact.sha256, artifactId: state.proofArtifact.artifact_id };
   }, proofStart);
   if (fullProofMethod) proof.exportSha256 = exportSha256;
   if (fullProofMethod && format === "jpeg_ultrahdr") {
-    for (const [key, tile] of [["hdrTileSha256", proof.hdrTile], ["sdrTileSha256", proof.sdrTile]]) {
+    // Check both reference tiles explicitly after measuring the visible
+    // Delivered file. Normal Proof no longer waits for these diagnostics.
+    for (const [key, peak] of [["hdrTileSha256", 1000], ["sdrTileSha256", 100]]) {
+      const reference = await harness.fetch("/api/proof/reconstruction", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({artifact_id: proof.artifactId, target: {mode: "fixed", peak_nits: peak}}),
+      });
+      assert.ok(reference.ok, "The requested reference tile failed");
+      const {tile} = await reference.json();
       const response = await harness.fetch(tile.url);
       assert.ok(response.ok, tile.url);
       proof[key] = createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("hex");

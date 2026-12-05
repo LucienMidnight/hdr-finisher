@@ -1,6 +1,10 @@
 (() => {
   let requestGeneration = 0;
   let artifactDirty = true;
+  let referenceGeneration = 0;
+  let referenceLoading = false;
+  let referenceError = "";
+  const canForceSdr = globalThis.CSS?.supports("dynamic-range-limit", "standard") === true;
   let phase = "idle";
   let errorMessage = "";
   let reviewSuggestion = "";
@@ -53,24 +57,23 @@
     for (const control of document.querySelectorAll("[id^=export-watermark-]")) control.addEventListener("input", () => { artifactDirty = true; markProofDirty(); });
     els.chromeProofTarget.addEventListener("change", () => {
       state.proofTarget = els.chromeProofTarget.value;
-      markProofDirty();
-      renderProofUi();
+      if (state.proofPreview !== "sdr") invalidateReference();
     });
     els.chromeProofCustomNits.addEventListener("change", () => {
       const value = Math.round(clamp(Number(els.chromeProofCustomNits.value) || 1000, 100, 10000));
       els.chromeProofCustomNits.value = String(value);
       state.proofCustomNits = value;
-      markProofDirty();
+      if (state.proofPreview !== "sdr") invalidateReference();
     });
     els.chromeProofDisplay.addEventListener("change", () => {
       state.proofDisplayId = els.chromeProofDisplay.value;
-      markProofDirty();
-      renderProofUi();
+      invalidateReference();
     });
     els.proofPreviewButtons.forEach((button) => button.addEventListener("click", () => {
       state.proofPreview = button.dataset.proofPreview;
-      syncProofPresentation();
+      cancelPendingReference();
       renderProofUi();
+      void refreshReference();
     }));
     els.chromeProofImage.addEventListener("dragstart", (event) => event.preventDefault());
     window.addEventListener("focus", refreshAutoProofOnFocus);
@@ -98,7 +101,8 @@
     phase = state.proofDirty ? "updating" : "idle";
     syncProofPresentation();
     renderProofUi();
-    if (state.proofDirty || !state.proofReconstruction) await refreshProof().catch(() => null);
+    if (state.proofDirty || !state.proofArtifact) await refreshProof().catch(() => null);
+    else void refreshReference();
   }
 
   async function buildProofOnDemand() {
@@ -141,7 +145,8 @@
 
   function markProofDirty() {
     state.proofDirty = true;
-    phase = state.proofReconstruction ? "stale" : "idle";
+    if (phase === "updating") cancelPendingProof();
+    phase = state.proofArtifact ? "stale" : "idle";
     errorMessage = "";
     renderProofUi();
   }
@@ -169,6 +174,7 @@
 
   function cancelPendingProof() {
     requestGeneration += 1;
+    cancelPendingReference();
     buildStage = null;
   }
 
@@ -183,10 +189,7 @@
       showProofFailure(capability?.detail || "The selected proof encoder is unavailable.");
       return;
     }
-    if (state.proofTarget === "auto" && !selectedDisplay()?.nominal_headroom && selectedDisplay()?.nominal_headroom !== 0) {
-      fallbackFromUnavailableAuto();
-    }
-
+    cancelPendingReference();
     const generation = ++requestGeneration;
     phase = "updating";
     errorMessage = "";
@@ -195,6 +198,7 @@
     buildStage = PROOF_BUILD_STAGES[mustEncode ? "encoding" : "reusing"];
     renderProofUi();
     const grainDelivery = state.gpuPreview?.beginFineGrainDelivery?.();
+    let outcome = "error";
     try {
       if (grainDelivery?.ready) await grainDelivery.ready;
       if (generation !== requestGeneration) return;
@@ -234,53 +238,102 @@
         if (generation !== requestGeneration) return;
         artifact = payload;
       }
-      reportProofStage("reconstructing");
-
-      const reconstructionRequest = (target) => fetch("/api/proof/reconstruction", {
-        method: "POST",
-        headers: diagnostics?.headers(action, { "Content-Type": "application/json" }) ?? { "Content-Type": "application/json" },
-        body: JSON.stringify({ artifact_id: artifact.artifact_id, target }),
-      });
-      const [reconstructionResponse, sdrResponse] = await Promise.all([
-        reconstructionRequest(proofTargetRequest()),
-        reconstructionRequest({ mode: "fixed", peak_nits: 100, display_id: state.proofDisplayId || null }),
-      ]);
-      const [reconstruction, sdrReconstruction] = await Promise.all([
-        parseProofResponse(reconstructionResponse, "Chromium proof reconstruction failed."),
-        parseProofResponse(sdrResponse, "SDR proof endpoint failed."),
-      ]);
-      if (generation !== requestGeneration) return;
       reportProofStage("decoding");
-
-      const [deliveryAvailable] = await Promise.all([
-        preloadImage(artifact.url).then(() => true, () => false),
-        preloadImage(reconstruction.tile.url),
-        preloadImage(sdrReconstruction.tile.url),
-      ]);
+      const deliveryAvailable = await preloadImage(artifact.url).then(() => true, () => false);
       if (generation !== requestGeneration) return;
+
+      // Native Auto and Force SDR show one encoded artifact. Only a requested
+      // simulation or an unavailable native decoder needs a reference image.
+      let reference = null;
+      const preview = state.proofPreview;
+      if (needsReference(preview, deliveryAvailable)) {
+        reportProofStage("reconstructing");
+        reference = await loadReference(artifact, preview, action);
+        if (generation !== requestGeneration) return;
+      }
       reportProofStage("presenting");
 
       state.proofArtifact = artifact;
-      state.proofReconstruction = reconstruction;
-      state.proofSdrReconstruction = sdrReconstruction;
+      state.proofReconstruction = preview !== "sdr" ? reference : null;
+      state.proofSdrReconstruction = preview === "sdr" ? reference : null;
       state.proofDeliveryAvailable = deliveryAvailable;
-      if (!deliveryAvailable && state.proofPreview === "delivered") state.proofPreview = "hdr";
       state.proofDirty = false;
       artifactDirty = false;
       phase = "idle";
       buildStage = null;
       window.HDRStatus.post({ id: "proof", severity: "success", message: "Proof is ready." });
-      syncProofPresentation();
+      outcome = "success";
       renderProofUi();
+      if (preview !== state.proofPreview) void refreshReference();
     } catch (error) {
       if (generation !== requestGeneration) return;
       buildStage = null;
-      action?.finish("error", { level: "error", route: "refused", reason: "proof_failed" });
       showProofFailure(error?.message || "Chromium proof failed.");
     } finally {
       grainDelivery?.release();
       if (generation !== requestGeneration) action?.finish("cancelled", { route: "refused", reason: "superseded" });
+      else if (outcome === "error") action?.finish("error", { level: "error", route: "refused", reason: "proof_failed" });
       else action?.finish("success", { delivery_available: state.proofDeliveryAvailable });
+    }
+  }
+
+  function needsReference(preview, deliveryAvailable = state.proofDeliveryAvailable) {
+    return !deliveryAvailable || preview === "hdr" || (preview === "sdr" && !canForceSdr);
+  }
+
+  function referenceFor(preview = state.proofPreview) {
+    return preview === "sdr" ? state.proofSdrReconstruction : state.proofReconstruction;
+  }
+
+  function cancelPendingReference() {
+    referenceGeneration += 1;
+    referenceLoading = false;
+    referenceError = "";
+  }
+
+  function invalidateReference() {
+    cancelPendingReference();
+    state.proofReconstruction = null;
+    state.proofSdrReconstruction = null;
+    renderProofUi();
+    void refreshReference();
+  }
+
+  async function loadReference(artifact, preview, action) {
+    const target = preview === "sdr"
+      ? { mode: "fixed", peak_nits: 100, display_id: state.proofDisplayId || null }
+      : proofTargetRequest();
+    const response = await fetch("/api/proof/reconstruction", {
+      method: "POST",
+      headers: globalThis.HDRDiagnostics?.headers(action, { "Content-Type": "application/json" }) ?? { "Content-Type": "application/json" },
+      body: JSON.stringify({ artifact_id: artifact.artifact_id, target }),
+    });
+    const reference = await parseProofResponse(response, "Chromium proof reconstruction failed.");
+    await preloadImage(reference.tile.url);
+    return reference;
+  }
+
+  async function refreshReference() {
+    const artifact = state.proofArtifact;
+    const preview = state.proofPreview;
+    if (!artifact || !state.proofEnabled || phase === "updating" || !needsReference(preview) || referenceFor(preview)) return;
+    const generation = ++referenceGeneration;
+    const current = () => generation === referenceGeneration && artifact === state.proofArtifact
+      && preview === state.proofPreview;
+    referenceLoading = true;
+    renderProofUi();
+    try {
+      const reference = await loadReference(artifact, preview);
+      if (!current()) return;
+      if (preview === "sdr") state.proofSdrReconstruction = reference;
+      else state.proofReconstruction = reference;
+    } catch (error) {
+      if (current()) referenceError = error?.message || "The reference preview could not be displayed.";
+    } finally {
+      if (current()) {
+        referenceLoading = false;
+        renderProofUi();
+      }
     }
   }
 
@@ -305,7 +358,10 @@
 
   function proofTargetRequest() {
     if (state.proofTarget === "auto") {
-      return { mode: "auto", display_id: state.proofDisplayId || null };
+      if (Number.isFinite(selectedDisplay()?.nominal_headroom)) {
+        return { mode: "auto", display_id: state.proofDisplayId || null };
+      }
+      return { mode: "fixed", peak_nits: 1000, display_id: state.proofDisplayId || null };
     }
     if (state.proofTarget === "full") return { mode: "full", display_id: state.proofDisplayId || null };
     const peakNits = state.proofTarget === "custom" ? state.proofCustomNits : Number(state.proofTarget);
@@ -322,8 +378,10 @@
 
   function syncProofPresentation() {
     const suspended = state.activeWorkflow !== "proof" || state.currentView !== "hdr" || state.comparePeekActive;
-    const activeResult = state.proofPreview === "sdr" ? state.proofSdrReconstruction : state.proofReconstruction;
-    const activeUrl = state.proofPreview === "delivered" ? state.proofArtifact?.url : activeResult?.tile?.url;
+    const activeResult = needsReference(state.proofPreview) ? referenceFor() : null;
+    const activeUrl = activeResult?.tile?.url || (state.proofDeliveryAvailable ? state.proofArtifact?.url : null);
+    const forcedSdr = Boolean(canForceSdr && !activeResult && activeUrl && state.proofPreview === "sdr");
+    els.chromeProofImage.classList.toggle("proof-force-sdr", forcedSdr);
     if (activeUrl && els.chromeProofImage.getAttribute("src") !== activeUrl) {
       els.chromeProofImage.src = activeUrl;
     }
@@ -352,7 +410,7 @@
     els.chromeProofRefresh.disabled = !hasSession || !encoderReady || phase === "updating";
     els.chromeProofRefresh.textContent = phase === "updating"
       ? "Building proof…"
-      : state.proofReconstruction ? "Refresh proof" : "Build proof";
+      : state.proofArtifact ? "Refresh proof" : "Build proof";
     if (els.openProofExternal) {
       els.openProofExternal.classList.toggle("hidden", !desktop);
       els.openProofExternal.disabled = !desktop || !state.proofArtifact || state.proofDirty || phase === "updating";
@@ -363,9 +421,11 @@
       ? "PROOF · REDUCED"
       : "PROOF";
     els.chromeProofTarget.value = state.proofTarget;
+    els.chromeProofTarget.disabled = phase === "updating";
     els.chromeProofCustomNits.value = String(state.proofCustomNits);
+    els.chromeProofCustomNits.disabled = phase === "updating";
     els.chromeProofCustomField.classList.toggle("hidden", state.proofTarget !== "custom");
-    els.chromeProofDisplay.disabled = !(state.displayTelemetry?.displays || []).length;
+    els.chromeProofDisplay.disabled = phase === "updating" || !(state.displayTelemetry?.displays || []).length;
     for (const option of els.chromeProofFormat.options) {
       const key = capabilityForFormat[option.value];
       option.disabled = state.capabilities[key]?.status !== "available";
@@ -373,15 +433,15 @@
     syncProofBuildStatus();
     els.chromeProofStatus.textContent = proofStatusMessage(encoderReady);
     els.chromeProofStatus.dataset.state = phase;
-    els.proofPreviewSwitch.classList.toggle("hidden", !state.proofReconstruction);
+    els.proofPreviewSwitch.classList.toggle("hidden", !state.proofArtifact);
     els.proofPreviewButtons.forEach((button) => {
       const active = button.dataset.proofPreview === state.proofPreview;
-      button.disabled = button.dataset.proofPreview === "delivered"
-        && Boolean(state.proofArtifact)
-        && !state.proofDeliveryAvailable;
+      button.disabled = !hasSession || phase === "updating" || (!state.proofArtifact && button.dataset.proofPreview !== "hdr");
       button.classList.toggle("active", active);
       button.setAttribute("aria-pressed", String(active));
-      button.tabIndex = active ? 0 : -1;
+      if (button.dataset.proofPreview !== "hdr") {
+        button.tabIndex = active || (state.proofPreview === "hdr" && button.dataset.proofPreview === "delivered") ? 0 : -1;
+      }
     });
     syncProofPresentation();
     renderWorkflowContext();
@@ -399,7 +459,7 @@
       if (window.HDRStatus.get("proof")?.severity === "progress") window.HDRStatus.clear("proof");
       return;
     }
-    const prefix = state.proofReconstruction ? "Rebuilding proof" : "Building proof";
+    const prefix = state.proofArtifact ? "Rebuilding proof" : "Building proof";
     window.HDRStatus.post({
       id: "proof",
       nodeId: "proof-build-status",
@@ -413,28 +473,28 @@
   function proofStatusMessage(encoderReady) {
     if (!state.session) return "Import an image to begin proofing.";
     if (!encoderReady) return state.capabilities[capabilityForFormat[state.proofFormat]]?.detail || "The selected encoder is unavailable.";
-    if (phase === "error") return `${errorMessage} The last valid proof remains available.`;
-    if (phase === "updating") return state.proofReconstruction
-      ? "Updating from delivered bytes. The previous proof remains visible until the new one is ready."
-      : "Encoding and reconstructing the first Chromium proof…";
-    if (state.proofEnabled && state.currentView === "sdr") return "Chromium Proof pauses on the SDR fallback. Switch to HDR above to resume it.";
-    if (state.proofReconstruction && state.proofDirty) return `STALE PROOF · ${proofFormatLabel()} · ${proofTargetLabel()}. Refresh to include the latest adjustments or delivery settings.`;
-    if (!state.proofReconstruction) {
-      const fallback = autoFallbackNotice ? " Auto is unavailable, so 1,000 nits was selected." : "";
-      return `${proofFormatLabel()} · ${proofTargetLabel()}. Build the proof when you are ready to review.${fallback}`;
-    }
-    const result = state.proofReconstruction;
+    if (phase === "error") return state.proofArtifact ? `${errorMessage} The last valid proof remains available.` : errorMessage;
+    if (phase === "updating") return state.proofArtifact
+      ? "Building from the delivery settings. The previous proof remains visible until the new one is ready."
+      : "Encoding the first Chromium proof…";
+    if (state.proofEnabled && state.currentView === "sdr") return "Chromium Proof pauses on the authored SDR grade. Switch to HDR above to resume it, then use Force SDR to check the file.";
+    if (state.proofArtifact && state.proofDirty) return `STALE PROOF · ${proofFormatLabel()}. Refresh to include the latest adjustments or delivery settings.`;
+    if (!state.proofArtifact) return `${proofFormatLabel()}. Build the proof when you are ready to review.`;
+    const result = needsReference(state.proofPreview) ? referenceFor() : null;
     const details = [proofSizeLabel(), `${proofFormatLabel()} · ${proofPreviewLabel()}`];
     details.push(...(state.proofArtifact?.measurement_warnings || []));
     details.push(...(state.proofArtifact?.delivery_notes || []));
     if (state.proofArtifact?.fallback_reason) details.push(state.proofArtifact.fallback_reason);
-    if (state.proofPreview !== "hdr") details.push(`reference ${result.target_label}`);
-    details.push(`${result.resolved_headroom.toFixed(2)} stops`);
-    if (result.display_label) details.push(result.display_label);
-    if (result.capped_by_encoded_headroom) details.push(`capped by encoded ${result.encoded_headroom.toFixed(2)} stops`);
-    if (result.display_can_represent === false) details.push("selected reference exceeds this display's reported headroom");
-    if (!state.proofDeliveryAvailable) details.push("Chromium cannot decode this delivery; showing the reference target");
-    if (autoFallbackNotice) details.push("Auto unavailable; using the 1,000-nit default");
+    if (result) {
+      details.push(`${result.target_label} · ${result.resolved_headroom.toFixed(2)} stops`);
+      if (result.display_label) details.push(result.display_label);
+      if (result.capped_by_encoded_headroom) details.push(`capped by encoded ${result.encoded_headroom.toFixed(2)} stops`);
+      if (result.display_can_represent === false) details.push("selected reference exceeds this display's reported headroom");
+      if (!state.proofDeliveryAvailable) details.push("Chromium cannot decode this delivery. Showing a reconstructed preview.");
+      if (autoFallbackNotice && state.proofPreview !== "sdr") details.push("Display headroom unavailable. Using the 1,000-nit simulation.");
+    }
+    if (referenceLoading) details.push("Preparing the requested preview…");
+    if (referenceError) details.push(referenceError);
     if (reviewSuggestion) details.push(reviewSuggestion);
     return details.join(" · ");
   }
@@ -457,9 +517,6 @@
       void refreshScopes(scopeLongEdge("settled")).catch(() => null);
     }
     const changed = previous !== JSON.stringify(state.displayTelemetry?.displays || []);
-    if (changed && state.proofTarget === "auto" && state.proofReconstruction) {
-      state.proofDirty = true;
-    }
     return changed;
   }
 
@@ -497,16 +554,13 @@
   function fallbackFromUnavailableAuto() {
     state.proofTarget = "1000";
     els.chromeProofTarget.value = "1000";
-    state.proofDirty = true;
-    errorMessage = "Auto is unavailable; using the 1,000-nit default. Choose another fixed target if needed.";
-    phase = "idle";
     autoFallbackNotice = true;
   }
 
   async function refreshAutoProofOnFocus() {
     if (state.activeWorkflow !== "proof" || state.proofTarget !== "auto") return;
     const changed = await refreshDisplayTelemetry().catch(() => false);
-    if (changed) markProofDirty();
+    if (changed && needsReference(state.proofPreview)) invalidateReference();
   }
 
   function selectedDisplay() {
@@ -546,12 +600,12 @@
     if (!artifact) return state.proofSize === "full" ? "Full size" : "Reduced";
     const size = `${Number(artifact.width).toLocaleString()} × ${Number(artifact.height).toLocaleString()} px`;
     if (!artifact.full_size) return `REDUCED PROOF ${size} · not the export's pixels`;
-    return `Full size ${size} · same pixels as export`;
+    return `Full size ${size} · delivery settings`;
   }
 
   function proofPreviewLabel() {
-    if (state.proofPreview === "delivered") return "browser delivery";
-    if (state.proofPreview === "sdr") return "SDR base";
+    if (state.proofPreview === "delivered") return "Auto";
+    if (state.proofPreview === "sdr") return "Force SDR";
     return `reference ${proofTargetLabel()}`;
   }
 
@@ -576,7 +630,7 @@
     return new Promise((resolve, reject) => {
       const image = new Image();
       image.onload = resolve;
-      image.onerror = () => reject(new Error("The reconstructed proof image could not be displayed."));
+      image.onerror = () => reject(new Error("The proof image could not be displayed."));
       image.src = url;
     });
   }

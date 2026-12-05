@@ -1,6 +1,6 @@
 # Chrome Proof and Display Adaptation
 
-Chrome Proof answers a practical question: “Given the HDR and SDR renditions I am about to encode, what should the gain-map reconstruction look like at this amount of display headroom?”
+Chrome Proof shows the actual encoded delivery in the app's Chromium viewer. Use **Auto** for your current display or **Force SDR** to check the same file as an SDR viewer would see it.
 
 It does not alter the grade or export.
 
@@ -22,33 +22,32 @@ Therefore, a 1,000-nit-authored result may appear closer to SDR on a 400-nit dis
 ## Build a proof
 
 1. Open **Proof**.
-2. Enable **Show Chrome proof**.
-3. Select JPEG Ultra HDR or AVIF + gain map.
-4. Select a proof size (see below).
-5. Select a target display peak.
-6. Choose the active display when Windows telemetry is available.
-7. Click **Build proof**.
+2. Select a delivery format and proof size.
+3. Click **Build proof**.
+4. Use **Auto** or **Force SDR** in the Delivered preview switches.
 
 The proof is generated from encoded media, not merely from the live working image. That catches encoder metadata, quantization, gamut, and endpoint behavior that an unencoded simulation could miss.
 
-After the proof is built, use **HDR adaptation** to inspect the reconstruction at the selected display target and **SDR base** to inspect the exact encoded fallback without leaving the Proof page. Switching these previews does not rebuild the artifact or change export settings.
+With a gain-map AVIF or Ultra HDR JPEG, **Force SDR** shows the file's encoded SDR base. A format without an SDR base, such as HDR JPEG XL, can only be shown with SDR display limits. Switching between Auto and Force SDR does not re-encode the file or change the grade.
+
+To check a hypothetical display, open **Simulate a display**, select the peak and click **Show simulation**. Proof only builds that view when requested. If Chromium cannot decode the delivery format, Proof can use a reconstructed preview and labels it as such.
 
 ## Proof size
 
 | Size | What it is | When to use it |
 |---|---|---|
 | Reduced · 1,200 px | The export pipeline run on a downscaled copy of the source. Builds in seconds. | Checking tone, colour and gain-map behaviour while grading. |
-| Full size · export pixels | The export itself: the same source, the same pipeline, the same encoder settings. The file is byte-for-byte what Export writes with the same format settings. Takes about twice as long as an export (measured once: 229 s against 118 s on a 21 MP crop). | The final check before delivery, and whenever detail, sharpening, grain, mask edges or the measured peak matter. |
+| Full size · export resolution | Uses the full source, the delivery pipeline, and the selected encoding and finishing settings. It builds a temporary file for review without saving a user export. | The final check before delivery, and whenever detail, sharpening, grain, mask edges or the measured peak matter. |
 
 A reduced proof is labelled **REDUCED PROOF** in the status line and the viewer note, and its watermark reads **PROOF · REDUCED**. It is not the export's pixels: fine detail, grain and small highlights are averaged by the downscale, so its measured peak and encoded headroom can be lower than the export's.
 
-A full-size proof does not include the export's **Resize** or **Output Sharpening**. When either is set, the label says so; the proof then shows the picture before that finishing.
+Full-size Proof includes the export's **Resize** and **Output Sharpening** settings. Changing either makes the existing proof stale.
 
 Changing the size marks the proof stale. Rebuild to see the new size.
 
 With Highlight Compression on, reduced and full-size encoded Proof receive the same decoded peak check as export, on CPU and GPU. Initial encoding peaks up to 1% above the compression target are accepted unchanged; larger overshoots are corrected locally toward the target. A file still above that allowance after all rounds is refused. The target below simulates a display and does not replace your Highlight Compression target.
 
-## Target display peak
+## Optional display simulation
 
 | Target | Good use |
 |---|---|
@@ -75,9 +74,9 @@ Rebuild after:
 
 - Any relevant HDR or SDR grade change
 - Changing export format or gain-map settings
-- Changing the target display
 - Changing source interpretation
-- Moving to a materially different system/display configuration
+
+Moving the window to a different display in Auto changes how Chromium presents the existing file. Changing a simulated target builds only the requested view, not a new delivery file.
 
 Proofing is optional and stays in the dedicated Proof workflow. Export does not warn about an unreviewed or stale proof; rebuild it whenever the delivery needs that additional confidence.
 
@@ -85,8 +84,8 @@ Proofing is optional and stays in the dedicated Proof workflow. Export does not 
 
 These are different authorities:
 
-- **Chrome Proof** is authoritative for HDR Finisher’s deterministic reconstruction of the encoded endpoints at a chosen headroom.
-- **Native Chrome rendering** is authoritative for what that Chrome build, operating system, GPU, and display actually present.
+- **Auto and Force SDR** use Chromium's native rendering of the delivered file.
+- **Show simulation** uses HDR Finisher's reconstruction at a chosen headroom.
 
 They should agree in structure, highlight hierarchy, gradients, and broad color. They need not be brightness-identical. A consistent modest brightness difference can result from browser/display tone mapping without indicating an export failure.
 
@@ -105,9 +104,9 @@ The proof stage:
 
 1. Processes the current HDR and SDR branches.
 2. Encodes a content-hashed JPEG Ultra HDR or AVIF proof artifact.
-3. Reads encoded gain-map metadata/headroom.
-4. Reconstructs the encoded endpoints with the gain-map formula at the chosen display capacity.
-5. Encodes a PQ proof tile for the main viewer.
+3. Shows the actual temporary file in the Chromium viewer.
+4. Applies SDR display limits in Force SDR, without changing the file.
+5. Reconstructs a separate target only if asked to simulate one or if native decoding is unavailable.
 
 The implementation follows the logarithmic gain-map model used by Ultra HDR/ISO-style gain maps. The Android [Ultra HDR specification](https://developer.android.com/media/platform/hdr-image-format) explains the SDR base, gain map, content boost, and display boost concepts.
 
@@ -115,14 +114,10 @@ The implementation follows the logarithmic gain-map model used by Ultra HDR/ISO-
 
 For web delivery:
 
-1. Review HDR authoring view.
-2. Review the SDR branch alone.
-3. Build 400-nit proof.
-4. Build 1,000-nit proof.
-5. Build Full encoded range.
-6. Export.
-7. Open the exact exported file natively in current Chrome/Edge/Brave.
-8. Test the hosted URL or service-transformed result.
+1. Review the HDR and SDR grades.
+2. Build a full-size proof in Auto and switch to Force SDR to check the fallback.
+3. If a particular display matters, simulate its brightness from the same file.
+4. Export and check the saved or hosted file in the target browser or service.
 
 ## Limits
 

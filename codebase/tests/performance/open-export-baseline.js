@@ -3,7 +3,7 @@
 //
 //   .venv/bin/python tools/gpu-run-lock.py --label perf-open-export -- \
 //     node tests/run-in-electron.js tests/performance/open-export-baseline.js \
-//     --photo sony|canon|steve [--formats avif_gain_map,jpeg_ultrahdr] [--proof avif_gain_map] \
+//     --photo sony|canon|steve [--formats avif_gain_map,jpeg_ultrahdr] [--proof avif_gain_map,jpeg_ultrahdr] \
 //     [--zooms 50,100] [--output output/open-export-baseline/<photo>-<n>.json]
 //
 // One app launch = one cold open, the zooms, each export in turn and an
@@ -35,7 +35,7 @@ const PHOTOS = {
 const spec = PHOTOS[which];
 assert.ok(Object.hasOwn(PHOTOS, which), `Unknown --photo ${which}`);
 const formats = option('--formats', 'avif_gain_map,jpeg_ultrahdr').split(',').filter(Boolean);
-const proofFormat = option('--proof', '');
+const proofFormats = option('--proof', '').split(',').filter(Boolean);
 const zooms = option('--zooms', '50,100').split(',').filter(Boolean).map(Number);
 const folder = path.join(root, 'output/open-export-baseline');
 let exportsDir;
@@ -355,6 +355,7 @@ async function exportOnce(page, format, log, memory, photo) {
 async function proofOnce(page, format, log, memory) {
   const source = await page.evaluate(format => {
     activateWorkflowTab('proof');
+    document.querySelector('[data-proof-preview="delivered"]').click();
     for (const [id, value] of [['chrome-proof-format', format], ['chrome-proof-size', 'full']]) {
       const select = document.getElementById(id); select.value = value; select.dispatchEvent(new Event('change', {bubbles: true}));
     }
@@ -362,6 +363,11 @@ async function proofOnce(page, format, log, memory) {
   }, format);
   log.mark();
   const responses = [];
+  const requests = [];
+  const collectRequest = request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.includes('/proof/')) requests.push(request);
+  };
+  page.on('request', collectRequest);
   const collect = response => {
     const endpoint = new URL(response.url()).pathname;
     if (response.request().method() === 'POST' &&
@@ -378,20 +384,15 @@ async function proofOnce(page, format, log, memory) {
       const final = window.HDRStatus?.get('proof');
       if (final?.severity === 'error') return {error: final.message};
       if (final?.severity !== 'success' || state.proofDirty || !state.proofArtifact) return null;
-      const selected = state.proofPreview === 'sdr' ? state.proofSdrReconstruction : state.proofReconstruction;
-      const url = state.proofPreview === 'delivered' ? state.proofArtifact.url : selected?.tile?.url;
+      const url = state.proofDeliveryAvailable ? state.proofArtifact.url : state.proofReconstruction?.tile?.url;
       const img = els.chromeProofImage;
       if (!url || !img.complete || !img.naturalWidth || !img.checkVisibility() ||
           img.currentSrc !== new URL(url, location.href).href) return null;
       const {artifact_id: id, width, height, full_size: full, format, renderer, sha256} = state.proofArtifact;
-      const display_id = state.proofDisplayId || null;
-      const mode = ['auto', 'full'].includes(state.proofTarget) ? state.proofTarget : 'fixed';
-      const peak_nits = state.proofTarget === 'custom' ? state.proofCustomNits : Number(state.proofTarget);
-      const target = mode === 'fixed' ? {mode, peak_nits, display_id} : {mode, display_id};
       return {from: performance.timeOrigin + window.__proofStart, to: performance.timeOrigin + performance.now(),
-        target, display_id, view: state.proofPreview, url, artifact: {id, width, height, full, format, renderer, sha256}};
+        view: state.proofPreview, url, direct: state.proofDeliveryAvailable, artifact: {id, width, height, full, format, renderer, sha256}};
     }, null, {timeout: EXPORT_TIMEOUT_MS});
-    const {from, to, error, target, display_id, view, url, artifact} = await result.jsonValue();
+    const {from, to, error, view, url, direct, artifact} = await result.jsonValue();
     if (error) throw Error(`Full-size Proof failed: ${error}`);
     const builds = responses.filter(r => new URL(r.url()).pathname.endsWith('/proof/artifact'));
     assert.equal(builds.length, 1, 'Expected one Proof artifact response');
@@ -403,25 +404,24 @@ async function proofOnce(page, format, log, memory) {
     assert.deepEqual([payload.width, payload.height], [source.width, source.height], 'Proof did not match source dimensions');
     const action = await builds[0].request().headerValue(ACTION_HEADER);
     assert.ok(action, 'No diagnostic action ID for Proof request');
-    const tiles = responses.filter(r => new URL(r.url()).pathname === '/api/proof/reconstruction');
-    assert.equal(tiles.length, 2, 'Expected two Proof reconstruction responses');
-    const reconstructions = [];
-    for (const response of tiles) {
-      assert.ok(response.ok(), 'Proof reconstruction request failed');
-      const request = response.request();
-      assert.equal(await request.headerValue(ACTION_HEADER), action, 'Proof reconstruction used a different action');
-      const body = request.postDataJSON(), tile = await response.json();
-      assert.equal(body.artifact_id, artifact.id, 'Proof reconstruction requested a different artifact');
-      assert.equal(tile.artifact_id, artifact.id, 'Proof reconstruction returned a different artifact');
-      assert.equal(body.target.mode, tile.target_mode, 'Proof reconstruction returned a different target mode');
-      reconstructions.push({requested: body.target, label: tile.target_label, resolvedNits: tile.resolved_reference_peak_nits, tile: tile.tile?.url});
-    }
-    const expected = [target, {mode: 'fixed', peak_nits: 100, display_id}];
-    for (const {requested} of reconstructions) {
-      const match = expected.findIndex(row => row.mode === requested.mode && row.peak_nits === requested.peak_nits
-        && row.display_id === requested.display_id);
-      assert.notEqual(match, -1, `Unexpected or duplicate Proof target: ${JSON.stringify(requested)}`);
-      expected.splice(match, 1);
+    assert.equal(view, 'delivered');
+    let toggle = null;
+    if (['avif_gain_map', 'jpeg_ultrahdr'].includes(format)) {
+      assert.ok(direct, 'Expected Chromium to show the actual gain-map artifact');
+      assert.equal(requests.length, 1, 'Auto should only request the encoded artifact');
+      const read = () => page.evaluate(() => ({
+        range: getComputedStyle(els.chromeProofImage).getPropertyValue('dynamic-range-limit'),
+        url: els.chromeProofImage.currentSrc, id: state.proofArtifact?.artifact_id,
+        dirty: state.proofDirty,
+      }));
+      const auto = await read();
+      await page.getByRole('button', {name: 'Force SDR', exact: true}).click();
+      const forced = await read();
+      assert.deepEqual(forced, {...auto, range: 'standard'}, 'Force SDR must change only the rendered range');
+      await page.getByRole('button', {name: 'Auto', exact: true}).click();
+      assert.deepEqual(await read(), auto, 'Auto must restore the same delivered image');
+      assert.equal(requests.length, 1, 'Toggling must not rebuild or reconstruct Proof');
+      toggle = {auto: auto.range, forced: forced.range, sameArtifact: true};
     }
     const resources = await page.evaluate(start => performance.getEntriesByType('resource')
       .filter(e => e.startTime >= start && e.name.includes('/proof/'))
@@ -429,12 +429,15 @@ async function proofOnce(page, format, log, memory) {
         durationS: e.duration / 1000, status: e.responseStatus})), await page.evaluate(() => window.__proofStart));
     const logged = log.since();
     const records = actionRecords(logged, action);
-    return {format, wallSeconds: (to - from) / 1000, artifact, view, url, reconstructions, resources,
+    return {format, wallSeconds: (to - from) / 1000, artifact, view, url, direct, action, toggle, resources,
       gpu: gpuEvents(records), processPressure: processPressure(logged, from, to),
       appFootprint: await appFootprint(page, from, to),
       ceilingRetries: records.filter(r => r.event === 'ceiling_retry').length,
       memory: memory.peak(from, to)};
-  } finally { page.off('response', collect); }
+  } finally {
+    page.off('response', collect);
+    page.off('request', collectRequest);
+  }
 }
 
 (async () => {
@@ -516,9 +519,16 @@ async function proofOnce(page, format, log, memory) {
       console.log(JSON.stringify({export: {format, wall: row.wallSeconds, route: row.route, retries: row.ceilingRetries.length, status: row.finalStatus, memory: row.memory}}));
       await page.waitForTimeout(3000);
     }
-    if (proofFormat) {
-      report.proof = await proofOnce(page, proofFormat, log, memory);
-      console.log(JSON.stringify({proof: report.proof}));
+    if (proofFormats.length) {
+      report.proofs = [];
+      for (const format of proofFormats) {
+        const proof = await proofOnce(page, format, log, memory);
+        proof.matchingExports = report.exports.filter(exported => exported.format === format)
+          .map(exported => ({action: exported.action, hashMatches: exported.sha256 === proof.artifact.sha256}));
+        report.proofs.push(proof);
+        console.log(JSON.stringify({proof}));
+      }
+      report.proof = report.proofs[0];
     }
     report.wholeRunPeak = memory.peak(0, Date.now());
     if (report.errors.length) throw Error('Renderer errors made this launch invalid');

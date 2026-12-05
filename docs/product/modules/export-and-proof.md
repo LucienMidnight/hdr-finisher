@@ -1,3 +1,26 @@
+## December 5 — One Delivered Proof viewer
+
+Proof's default **Auto** and **Force SDR** modes show the same temporary
+encoded artifact. The browser's standard dynamic-range limit applies only
+to that image in Force SDR. This changes neither the encoded delivery nor
+the selected HDR ceiling. HDR-enabled Windows validation compared the
+gain-map AVIF and Ultra HDR JPEG against their isolated SDR primaries and
+found a maximum difference of one on-screen 8-bit code step. Auto visibly
+used the gain map in both cases.
+
+The normal view does not request an alternate reconstruction. **Simulate
+a display** remains available as an explicit diagnostic and requests only
+the selected target. If Chromium cannot show an artifact natively,
+reconstruction remains an available fallback. A direct HDR JPEG XL file
+has no embedded SDR base to preview.
+
+The Windows Proof/export agreement issue remains open. In one Sony run,
+two GPU exports and full-size Proof used the same AVIF settings but passed
+different HDR and SDR Y4M samples to libavif. The disagreement was present
+before encoding and across two exports, not just between the Proof and
+Export workflows. The single-view change does not relax the agreement
+requirement or propose a delivery-rendering fix.
+
 ## December 5 — Highlight-only retry remains a trial
 
 The archived MacBook Neo trial (`6ec4e0e5`) combined shared Denoise with

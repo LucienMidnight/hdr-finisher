@@ -369,6 +369,7 @@ function pythonExecutable() {
       if (!targetOption) throw new Error(`proof target ${target} is not a preset option`);
       targetSelect.value = target;
       targetSelect.dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelector('[data-proof-preview="hdr"]').click();
       const watermark = document.querySelector("#chrome-proof-watermark-toggle");
       if (watermark.checked) {
         watermark.checked = false;

@@ -290,7 +290,7 @@ function renderWorkflowContext() {
     sdr_jpeg: "JPEG (SDR)",
     sdr_png: "PNG (SDR)",
   }[els.exportFormat?.value] || "Not selected";
-  const proofStatus = !state.proofReconstruction
+  const proofStatus = !state.proofArtifact
     ? "Not built"
     : state.proofDirty ? "Stale" : "Current";
   const entriesByWorkflow = {

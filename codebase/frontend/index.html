@@ -388,12 +388,20 @@
                   <option value="jpegxl_hdr">JPEG XL HDR</option>
                 </select>
               </label>
-              <label class="tooltip-trigger" data-tooltip="Reduced builds quickly from a downscaled source. Full size encodes the same pixels the export writes and takes about twice as long as an export.">Proof size
+              <label class="tooltip-trigger" data-tooltip="Reduced builds from a downscaled source. Full size uses the export resolution and finishing settings.">Proof size
                 <select id="chrome-proof-size">
                   <option value="reduced">Reduced · 1,200 px</option>
-                  <option value="full">Full size · export pixels</option>
+                  <option value="full">Full size · export resolution</option>
                 </select>
               </label>
+            </div>
+            <div id="proof-preview-switch" class="proof-preview-switch hidden" role="group" aria-label="Delivered preview">
+              <button type="button" class="active tooltip-trigger" data-proof-preview="delivered" data-tooltip="Show the encoded file as Chromium adapts it to this display." aria-pressed="true">Auto</button>
+              <button type="button" class="tooltip-trigger" data-proof-preview="sdr" data-tooltip="Show the same file at SDR brightness. Gain-map files show their embedded SDR base." aria-pressed="false">Force SDR</button>
+            </div>
+            <details class="proof-reference-settings">
+              <summary>Simulate a display</summary>
+              <div class="proof-settings-grid">
               <label>Target display peak
                 <select id="chrome-proof-target">
                   <option value="auto">Auto · current display</option>
@@ -413,11 +421,8 @@
                 <select id="chrome-proof-display"><option value="">Detecting…</option></select>
               </label>
             </div>
-            <div id="proof-preview-switch" class="proof-preview-switch hidden" role="group" aria-label="Proof preview rendition">
-              <button type="button" class="active tooltip-trigger" data-proof-preview="delivered" data-tooltip="Renders the encoded artifact through Chromium's adaptive HDR decoder." aria-pressed="true">Browser delivery</button>
-              <button type="button" class="tooltip-trigger" data-proof-preview="hdr" data-tooltip="Reconstructs the encoded gain-map endpoints at the selected headroom for a deterministic comparison with the authored HDR grade." aria-pressed="false">Reference target</button>
-              <button type="button" class="tooltip-trigger" data-proof-preview="sdr" data-tooltip="Shows the exact SDR fallback encoded into the proof artifact." aria-pressed="false">SDR base</button>
-            </div>
+              <button type="button" class="button-secondary rail-primary-action tooltip-trigger" data-proof-preview="hdr" data-tooltip="Reconstructs the encoded file at the selected headroom only when requested." aria-pressed="false">Show simulation</button>
+            </details>
             <button id="chrome-proof-refresh" class="button-primary rail-primary-action tooltip-trigger" type="button" data-tooltip="Proofs refresh on demand. Grading changes mark the result stale without interrupting editing.">Build proof</button>
             <button id="open-proof-external" class="button-secondary rail-primary-action" type="button">Open proof in browser</button>
             <div id="chrome-proof-status" class="chrome-proof-status" aria-live="polite">Import an image to begin proofing.</div>

@@ -23,9 +23,13 @@ function assert(condition, message) {
 
 (async () => {
   const browser = await chromium.launch({ headless: true, channel: "msedge", args: ["--enable-unsafe-webgpu"] });
-  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+  const page = await browser.newPage();
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  const proofPosts = [];
+  page.on("request", request => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.includes("/proof/")) proofPosts.push(request.url());
+  });
 
   const proofReady = () => page.waitForFunction(() => Boolean(state.proofArtifact)
     && state.proofDirty === false
@@ -66,6 +70,31 @@ function assert(condition, message) {
     await page.click("#chrome-proof-refresh");
     await proofReady();
     const reduced = await read();
+    assert(proofPosts.length === 1 && proofPosts[0].endsWith("/proof/artifact"),
+      "Opening Auto must not render any reference target");
+    const visible = () => page.evaluate(() => ({src: els.chromeProofImage.currentSrc, id: state.proofArtifact.artifact_id,
+      range: getComputedStyle(els.chromeProofImage).getPropertyValue("dynamic-range-limit")}));
+    const auto = await visible();
+    await page.getByRole("button", { name: "Force SDR", exact: true }).click();
+    const forced = await visible();
+    assert(forced.range === "standard" && forced.src === auto.src && forced.id === auto.id,
+      "Force SDR must keep the delivered file");
+    await page.getByRole("button", { name: "Auto", exact: true }).click();
+    assert(proofPosts.length === 1, "Auto/Force SDR switching must not build an image");
+    await page.getByText("Simulate a display", { exact: true }).click();
+    const requestedReference = page.waitForResponse(response =>
+      new URL(response.url()).pathname === "/api/proof/reconstruction" && response.request().method() === "POST");
+    await page.getByRole("button", { name: "Show simulation", exact: true }).click();
+    const reference = await requestedReference;
+    assert(reference.ok() && reference.request().postDataJSON().artifact_id === auto.id,
+      "Simulation must reconstruct that artifact only on request");
+    await page.waitForFunction(() => {
+      const tile = state.proofReconstruction?.tile?.url;
+      return tile && els.chromeProofImage.currentSrc === new URL(tile, location.href).href
+        && els.chromeProofImage.complete && els.chromeProofImage.naturalWidth > 0;
+    }, null, { timeout: 120000 });
+    assert(proofPosts.length === 2, "Show simulation must request one target and not re-encode the artifact");
+    await page.getByRole("button", { name: "Auto", exact: true }).click();
     assert(reduced.fullSize === false, `A reduced proof must not report full size: ${JSON.stringify(reduced)}`);
     assert(Math.max(reduced.width, reduced.height) === 1200, `Reduced proof long edge: ${JSON.stringify(reduced)}`);
     assert(/REDUCED PROOF/.test(reduced.status) && /not the export's pixels/.test(reduced.status),
@@ -84,7 +113,7 @@ function assert(condition, message) {
     const full = await read();
     assert(full.width === full.source[0] && full.height === full.source[1],
       `A full-size proof must be the source's size: ${JSON.stringify(full)}`);
-    assert(/Full size/.test(full.status) && /same pixels as export/.test(full.status),
+    assert(/Full size/.test(full.status) && /delivery settings/.test(full.status),
       `The status must say what a full-size proof is: ${full.status}`);
     assert(full.watermark === "PROOF", `A full-size proof carries the plain watermark: ${full.watermark}`);
 
