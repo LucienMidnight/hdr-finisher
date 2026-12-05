@@ -73,7 +73,7 @@ function grade({ tiled = true, cpu = false, faster = false, blockDrag = false, c
       execution: tiled ? "tiled" : "direct", processedLongEdge: target, exact: true, width: target, height: 1000,
       transport: cpu ? "PNG" : "WebGPU", sourceSerial: 1 },
     gpuDraftRefusals: {},
-    denoise: denoiseMethod ? { hdr: { enabled: true } } : {},
+    denoise: denoiseMethod ? { enabled: true } : {},
     localMaskCommitDepth: 0,
   };
   const draw = async (_lane, { tier, longEdge, coarse, reason }) => {

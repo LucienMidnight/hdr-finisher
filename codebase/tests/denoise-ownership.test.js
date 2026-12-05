@@ -852,3 +852,123 @@ test("quick lane switch flushes deferred and pending shared Denoise saves before
   await Promise.all([inFlight, switchingBack]);
   assert.deepEqual(events, ["save:start", "save:done:rev3", "render:hdr:rev3"]);
 });
+
+test("opening split Compare during a pending shared Denoise save waits and renders the saved revision", async () => {
+  const h = harness();
+  const { state, context } = h;
+  vm.runInContext(declarations("renderComparisonPreview", "comparisonNeedsDenoise", "clearComparisonPreview"), h.context);
+  state.compareLayout = "split-vertical";
+  state.compareMode = "renditions";
+  state.editRevision = 1;
+  state.laneSwitchGeneration = 0;
+  state.previewGeneration = { hdr: 1, sdr: 1 };
+  state.previewCache = { hdr: null, sdr: null };
+  state.denoise.enabled = true;
+  state.denoiseRuntime.sdr = { generation: 0, status: "ready", dirty: false, showOriginal: false };
+  const drawnRevisions = [];
+  let finishSave;
+  context.els = {
+    previewSecondaryPane: { dataset: {} },
+    comparisonCanvas: { style: { display: "none" } },
+    comparisonImage: { style: { display: "none" }, removeAttribute() {} },
+  };
+  context.invalidatePreview = (lane) => {
+    state.previewGeneration[lane] = (state.previewGeneration[lane] || 0) + 1;
+  };
+  context.gradeSourceIdentity = () => "source";
+  context.settledProxyLongEdge = () => 1200;
+  context.applyZoomGeometry = () => {};
+  context.renderCompareStatus = () => {};
+  context.applyComparisonUrl = async () => true;
+  context.queueEditCommand = async () => {
+    await new Promise(resolve => { finishSave = resolve; });
+    state.editRevision = 2;
+    return true;
+  };
+  context.renderPreviewForLane = async (lane) => {
+    drawnRevisions.push({ lane, rev: state.editRevision, gen: state.previewGeneration[lane] });
+    state.previewCache[lane] = {
+      generation: state.previewGeneration[lane],
+      geometrySignature: "",
+      url: `blob:rev${state.editRevision}`,
+    };
+    return true;
+  };
+
+  const saving = context.persistDenoiseSettings();
+  const comparing = context.renderComparisonPreview("sdr", { force: true });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(drawnRevisions, [], "comparison preview does not fetch or cache pre-save pixels");
+  finishSave();
+  await Promise.all([saving, comparing]);
+  assert.ok(drawnRevisions.length >= 1 && drawnRevisions.every(r => r.rev === 2),
+    `expected only rev 2 comparison draws, got ${JSON.stringify(drawnRevisions)}`);
+  assert.equal(state.comparisonRenderedLane, "sdr");
+  assert.equal(state.comparisonRenderedGeneration, state.previewGeneration.sdr);
+});
+
+test("HDR -> SDR -> HDR round-trip during a pending shared Denoise save still refreshes split Compare", async () => {
+  const h = harness();
+  const { state, context } = h;
+  vm.runInContext(declarations("switchLane", "renderComparisonPreview", "comparisonNeedsDenoise", "clearComparisonPreview"), h.context);
+  state.compareLayout = "split-vertical";
+  state.compareMode = "renditions";
+  state.editRevision = 1;
+  state.laneSwitchGeneration = 0;
+  state.previewGeneration = { hdr: 1, sdr: 1 };
+  state.previewCache = { hdr: null, sdr: null };
+  state.comparisonRenderedLane = "sdr";
+  state.comparisonRenderedGeneration = 1;
+  state.comparisonRenderedGeometry = "";
+  state.adjustments = { hdr: { luma_curve: [] }, sdr: { luma_curve: [] } };
+  state.denoise.enabled = true;
+  state.denoiseRuntime.sdr = { generation: 0, status: "ready", dirty: false, showOriginal: false };
+  const drawn = [];
+  let finishSave;
+  context.els = {
+    previewSecondaryPane: { dataset: {} },
+    comparisonCanvas: { style: { display: "none" } },
+    comparisonImage: { style: { display: "block" }, removeAttribute() {} },
+  };
+  context.invalidatePreview = (lane) => {
+    state.previewGeneration[lane] = (state.previewGeneration[lane] || 0) + 1;
+  };
+  Object.assign(context, {
+    cancelGeometryUnderlayer() {},
+    endBeforePeek() {},
+    abandonPerspectiveDraft() {},
+    syncGlobalEditState: async () => true,
+    cacheReady: (lane) => lane === "hdr",
+    renderLocalAdjustments() {},
+    gradeSourceIdentity: () => "source",
+    settledProxyLongEdge: () => 1200,
+    applyZoomGeometry() {},
+    renderCompareStatus() {},
+    applyComparisonUrl: async () => true,
+    queueEditCommand: async () => {
+      await new Promise(resolve => { finishSave = resolve; });
+      state.editRevision = 2;
+      return true;
+    },
+    renderPreviewForLane: async (lane) => {
+      drawn.push({ lane, rev: state.editRevision });
+      state.previewCache[lane] = {
+        generation: state.previewGeneration[lane],
+        geometrySignature: "",
+        url: `blob:rev${state.editRevision}`,
+      };
+      return true;
+    },
+  });
+
+  const saving = context.persistDenoiseSettings();
+  const toSdr = context.switchLane("sdr");
+  const backToHdr = context.switchLane("hdr");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(drawn, [], "comparison does not redraw before save commits");
+  finishSave();
+  await Promise.all([saving, toSdr, backToHdr]);
+  assert.deepEqual(drawn, [{ lane: "sdr", rev: 2 }]);
+  assert.equal(state.comparisonRenderedLane, "sdr");
+  assert.equal(state.comparisonRenderedGeneration, state.previewGeneration.sdr);
+});

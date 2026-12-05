@@ -160,6 +160,9 @@ async function switchLane(lane) {
   if (state.currentView === lane && cacheReady(lane)) {
     renderLaneChrome();
     renderLocalAdjustments();
+    if (state.compareLayout && state.compareLayout !== "single" && state.compareMode !== "before") {
+      await renderComparisonPreview(lane === "hdr" ? "sdr" : "hdr");
+    }
     return;
   }
   suspendGradeInstruments();
@@ -522,6 +525,10 @@ async function renderComparisonPreview(lane, { force = false } = {}) {
     return state.compareLayout === "single" ? false : renderBeforePreview({ force });
   }
   if (!state.session || state.compareLayout === "single" || lane === state.currentView) return false;
+  if (typeof syncDenoiseEditState === "function" && (state.deferredDenoisePersist || state.denoiseSyncPending)) {
+    if (await syncDenoiseEditState() === false) return false;
+    if (!state.session || state.compareLayout === "single" || state.compareMode === "before" || lane === state.currentView) return false;
+  }
   const sessionId = state.session.session_id;
   const layout = state.compareLayout;
   const generation = state.previewGeneration[lane];

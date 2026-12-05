@@ -324,10 +324,14 @@ async function persistDenoiseSettings() {
   if (isLatest) state.denoiseSyncPending = null;
   if (applied && state.session?.session_id === sessionId && state.denoise === draft) {
     renderLaneChrome();
-    if (isLatest && state.laneSwitchGeneration === laneSwitchGeneration
-      && state.compareLayout && state.compareLayout !== "single" && state.compareMode !== "before"
-      && typeof renderComparisonPreview === "function") {
-      renderComparisonPreview(state.currentView === "hdr" ? "sdr" : "hdr", { force: true }).catch(() => null);
+    if (isLatest) {
+      const other = state.currentView === "hdr" ? "sdr" : "hdr";
+      if (state.previewCache?.[other]) invalidatePreview(other, { local: true, markDirty: false });
+      if (state.laneSwitchGeneration === laneSwitchGeneration
+        && state.compareLayout && state.compareLayout !== "single" && state.compareMode !== "before"
+        && typeof renderComparisonPreview === "function") {
+        renderComparisonPreview(other, { force: true }).catch(() => null);
+      }
     }
   }
   return applied;
