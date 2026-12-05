@@ -7003,9 +7003,9 @@
       "suite": "node",
       "area": "webgpu",
       "purpose": "grading residency reports the four core textures the device actually created",
-      "test_count": 24,
+      "test_count": 25,
       "seconds": {
-        "windows": 0.2667,
+        "windows": 0.2513,
         "mac": 0.37
       },
       "markers": [],

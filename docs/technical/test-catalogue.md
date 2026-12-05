@@ -474,7 +474,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/viewer-state-transitions.test.js | an exact result at the current generation is Ready | 17 | 0.0028 | unknown |  |
 | tests/viewport-request.test.js | Fit produces a whole-output request with no padding to amplify | 15 | 0.0062 | unknown |  |
 | tests/vignette-midpoint.test.js | typed midpoint rule accepts 200 and preserves migrated half steps | 2 | 0.0058 | unknown |  |
-| tests/webgpu-allocation-agreement.test.js | grading residency reports the four core textures the device actually created | 24 | 0.2667 | 0.37 |  |
+| tests/webgpu-allocation-agreement.test.js | grading residency reports the four core textures the device actually created | 25 | 0.2513 | 0.37 |  |
 | tests/webgpu-memory-diagnostics.test.js | direct model reproduces the approved two-level 24MP logical baseline | 12 | 0.0222 | unknown |  |
 | tests/webgpu-shaders.test.js | the peak and Denoise WGSL sources retain the audited byte identities | 4 | 0.0118 | unknown |  |
 | tests/whole-image-preview-pipe.test.js | whole-image purposes cannot inherit a native Full edge | 3 | 0.0016 | unknown |  |

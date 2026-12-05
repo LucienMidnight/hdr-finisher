@@ -1,3 +1,11 @@
+## December 5: Shared GPU delivery source
+
+On Windows, the generated SDR source proxy can look up the
+HDR upload under its own lane key. Both keys pin the original allocation.
+Dropping the SDR key leaves the texture and its charge in place. Evicting
+the HDR owner removes both lookups and retires the texture once. No limit
+or budget changed.
+
 ## December 4: Global Clarity source field (review branch)
 
 One whole-frame half-float field replaces the Global Clarity pre-pass in

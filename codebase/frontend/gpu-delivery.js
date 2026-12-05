@@ -281,7 +281,7 @@
           if(lane==="sdr"&&sharedSource&&hdrSource&&gpu.proxies.get(hdrSource.identity)===hdrSource){
             const prefix=`${job.id}:hdr:`,identity=`${job.id}:sdr:`+hdrSource.identity.slice(prefix.length);
             if(hdrSource.identity.startsWith(prefix)&&!gpu.proxies.has(identity))
-              gpu.proxies.set(identity,{...hdrSource,lane,identity,byteSize:0,bindGroups:new Map()});
+              gpu.aliasSourceProxy(hdrSource,lane,identity);
           }
           const proxy=await gpu.loadProxy(job.id,lane,edge,signature,0,sourceIdentity);
           if(lane==="hdr")hdrSource=proxy;

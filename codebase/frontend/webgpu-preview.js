@@ -625,8 +625,18 @@
       });
     }
 
+    // A delivery-only second lookup for the same texture, not a second
+    // allocation. SDR still needs its own lane metadata and bind groups.
+    aliasSourceProxy(owner, lane, identity) {
+      const alias = { ...owner, lane, identity, byteSize: 0, bindGroups: new Map(),
+        sourceProxyOwner: owner, get allocatorEntry() { return owner.allocatorEntry; } };
+      (owner.sourceProxyAliases ??= new Set()).add(identity);
+      this.proxies.set(identity, alias);
+      return alias;
+    }
+
     gpuCacheEntry(kind, key, entry) {
-      if (!this.gpuAllocator || !entry) return entry;
+      if (!this.gpuAllocator || !entry || entry.sourceProxyOwner) return entry;
       if (entry.allocatorEntry) this.gpuAllocator.unregister(entry.allocatorEntry);
       entry.allocatorEntry = this.gpuAllocator.register({
         kind,
@@ -638,7 +648,15 @@
     }
 
     gpuCacheRelease(entry) {
-      if (!this.gpuAllocator || !entry) return entry;
+      if (!entry) return entry;
+      if (entry.sourceProxyOwner) {
+        entry.sourceProxyOwner.sourceProxyAliases.delete(entry.identity);
+        return entry;
+      }
+      // Remove every non-owning key before the texture can be retired. A
+      // render using either key pins the same allocator entry.
+      for (const key of entry.sourceProxyAliases || []) this.proxies.delete(key);
+      if (!this.gpuAllocator) return entry;
       if (entry.allocatorEntry) {
         this.gpuAllocator.unregister(entry.allocatorEntry);
         entry.allocatorEntry = null;
@@ -648,7 +666,7 @@
 
     /** Destroy one cache value by kind, without touching its map key. */
     releaseGpuCacheValue(kind, entry, unreferenced = false) {
-      if (!entry) return;
+      if (!entry || entry.sourceProxyOwner) return;
       if (kind === "oriented-luminance") entry.destroyed = true;
       this.retireGpuResource(entry.byteSize || 0, () => {
         if (kind === "local-mask") this.destroyLocalMaskEntry(entry);

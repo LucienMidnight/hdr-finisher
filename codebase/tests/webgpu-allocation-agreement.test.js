@@ -141,6 +141,39 @@ function createPreview(overrides) {
   return { preview, ledger, Hsl };
 }
 
+test("delivery source alias shares the charge and pin, not texture ownership", () => {
+  for (const removeAliasFirst of [true, false]) {
+    const { preview } = createPreview();
+    const allocator = preview.gpuAllocator;
+    allocator.setBudget(1024);
+    let destroyed = 0;
+    const texture = { destroy() { destroyed += 1; } };
+    const hdr = { identity: "job:hdr:source", lane: "hdr", texture, byteSize: 256 };
+    preview.proxies.set(hdr.identity, hdr);
+    const sdr = preview.aliasSourceProxy(hdr, "sdr", "job:sdr:source");
+    assert.equal(preview.proxies.get(sdr.identity).texture, texture);
+    assert.equal(allocator.usedBytes(), 256);
+    assert.equal(sdr.allocatorEntry, hdr.allocatorEntry);
+
+    const pin = allocator.pin(sdr.allocatorEntry);
+    allocator.setBudget(0);
+    assert.equal(allocator.usedBytes(), 256);
+    assert.equal(destroyed, 0);
+    allocator.unpin(pin);
+
+    if (removeAliasFirst) {
+      preview.evictGpuCacheEntry("source-proxy", sdr.identity);
+      assert.equal(allocator.usedBytes(), 256);
+      assert.equal(preview.proxies.get(hdr.identity).texture, texture);
+      assert.equal(destroyed, 0);
+    }
+    allocator.enforceBudget();
+    assert.equal(preview.proxies.size, 0);
+    assert.equal(allocator.usedBytes(), 0);
+    assert.equal(destroyed, 1);
+  }
+});
+
 test("grading residency reports the four core textures the device actually created", () => {
   const { preview, ledger } = createPreview();
   const canvas = {};
