@@ -1,0 +1,2 @@
+# Optional, only to replay the old failure control. Use the app venv for a–e.
+onnxruntime==1.32.0

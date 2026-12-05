@@ -1,0 +1,83 @@
+{
+  "contract": {
+    "locked_before_candidate_outputs": true,
+    "coordinate_rule": "center is native pixels if integers and normalized if fractional; brushes/clicks/donor offsets are in the 512-wide chart for the native square ROI",
+    "outside_coverage": "byte-exact float32 RGB and unchanged alpha, including side samples and lossless tiled replay",
+    "screen_exposures_ev": [-2, 0, 2],
+    "screen": "no detectable external seam at any exposure; reject leftover shadow, visible ring, missed target, duplicate or broken kept structure",
+    "primary_preference": "Steve blindly prefers LaMa in 3 of these same 4 primary medium cases, tied or refused does not win",
+    "headroom": "gain 1, reject any padded linear-sRGB channel above 1.0 or below -0.04, do not clip it into the model",
+    "baseline_selection": "choose the least broken of the existing three CPU methods from the same held footprint; ties favor Inpaint",
+    "blind_assignment": "SHA-256 of the case id, independent of the image or method performance"
+  },
+  "cases": [
+    {
+      "id": "insect", "source_id": "retouch", "file": "DSC04375.ARW", "center": [3730, 3062], "side": 512,
+      "saved_raw": true, "primary": true, "donor": [112, -25],
+      "label": "Insect and antennae on the red petal. Preserve diagonal petal ridges and color.",
+      "mask": {"kind": "brush", "feather": 6, "polygons": [[[183,424],[188,386],[200,364],[197,346],[207,324],[215,307],[228,297],[247,296],[256,309],[253,323],[262,347],[268,372],[249,371],[221,416],[211,431]]], "lines": [[[[235,302],[247,281],[259,240],[262,228]], 10], [[[244,310],[269,290],[290,277]], 8], [[[224,343],[181,363],[154,386],[120,413]], 8], [[[214,403],[206,438],[202,470],[210,496]], 7], [[[215,369],[168,383],[142,403]], 7], [[[217,333],[202,301],[187,261],[180,242]],9], [[[247,357],[247,399],[258,443],[256,473]],9]]}
+    },
+    {
+      "id": "saved-spot", "source_id": "retouch", "file": "DSC04375.ARW", "center": [3730, 3062], "side": 512,
+      "saved_raw": true, "donor": [-106,0],
+      "label": "Replay the original saved Spot footprint, which is above the insect in this develop.",
+      "mask": {"kind": "saved-spot", "point": [256.09164, 256.83309]}
+    },
+    {
+      "id": "temple", "source_id": "temple2", "file": "DSC06615.ARW", "center": [0.718, 0.70], "side": 1920,
+      "primary": true, "donor": [137, 15],
+      "label": "Child crosses grass, sharp sloping curb and paving. Keep adult; include feet and their shadow.",
+      "mask": {"kind": "brush", "feather": 10, "polygons": [[[232,221],[259,223],[269,211],[265,178],[255,167],[261,145],[277,130],[301,131],[312,147],[316,181],[330,189],[337,220],[330,239],[338,268],[335,293],[344,329],[366,375],[372,407],[336,416],[298,413],[258,415],[242,407],[248,393],[259,380],[253,344],[257,313],[269,275],[267,245],[239,245],[229,239]]], "ellipses": [[302,408,62,11]]}
+    },
+    {
+      "id": "zebra", "file": "DSC_3931_01.jpg", "center": [0.21, 0.59], "side": 512,
+      "primary": true, "donor": [171, 17],
+      "label": "Remove the foreground grazing zebra only. Do not duplicate or deform the zebras on either side.",
+      "mask": {"kind": "sam", "points": [[264,203,1],[220,317,1],[65,190,0],[475,242,0]], "proxy_gain": 2, "clip_rect": [138,114,348,420], "dilate": 7, "feather": 6, "ellipses": [[192,390,28,15],[214,402,32,11],[258,381,23,19]]}
+    },
+    {
+      "id": "buoy", "file": "IMG_3129.CR2", "center": [4057, 1862], "side": 512,
+      "primary": true, "donor": [87, 0],
+      "label": "Remove the buoy, thin mast, reflection and darkest water disturbance. Retain the horizontal ripple pattern.",
+      "mask": {"kind": "brush", "feather": 7, "lines": [[[[254,167],[254,248]], 11]], "polygons": [[[239,243],[272,243],[282,289],[277,313],[259,326],[241,314],[224,296],[231,268]]]}
+    },
+    {
+      "id": "wire", "file": "DSC00636.ARW", "center": [0.165, 0.865], "side": 1024,
+      "donor": [21, 35],
+      "label": "Remove two diagonal mooring ropes across the cabin hull and horizontal white strake between x=72 and the cleats. Leave the left stubs outside coverage by design.",
+      "mask": {"kind": "brush", "feather": 4, "lines": [[[[72,227],[127,216],[189,200],[260,182]],10], [[[72,278],[133,258],[195,232],[253,210],[315,190],[356,178]],10]]}
+    },
+    {
+      "id": "swimmer", "file": "_DSC6328.jpg", "center": [0.902, 0.297], "side": 768,
+      "donor": [7, -230],
+      "label": "Stress case: swimmer, arms, shirt and local wake occupy most of the tight crop.",
+      "mask": {"kind": "brush", "feather": 8, "polygons": [[[116,238],[148,227],[147,155],[154,100],[181,82],[226,71],[255,85],[294,120],[320,153],[340,145],[366,126],[366,103],[380,77],[416,69],[447,89],[453,126],[447,181],[445,235],[451,282],[456,337],[432,373],[367,394],[302,412],[245,423],[190,429],[160,402],[122,400],[91,363],[95,312],[104,268]]]}
+    },
+    {
+      "id": "bark", "file": "VKNS0418.JPEG", "center": [0.52, 0.64], "side": 512,
+      "donor": [97, -66],
+      "label": "Repeated bark with one controlled dark blemish. Original-photo ground truth, no fabric.",
+      "inject": [{"kind": "ink", "x": 254, "y": 252, "radius": 21}],
+      "mask": {"kind": "brush", "feather": 5, "ellipses": [[254,252,23,24]]}
+    },
+    {
+      "id": "dust", "source_id": "retouch", "file": "DSC04375.ARW", "center": [3730, 3062], "side": 512,
+      "saved_raw": true, "donor": [-35, 24],
+      "label": "Small controlled sensor-spot proxy on the RAW petal, with exact clean reference.",
+      "inject": [{"kind": "dust", "x": 146, "y": 181, "radius": 6}],
+      "mask": {"kind": "brush", "feather": 3, "ellipses": [[146,181,8,8]]}
+    },
+    {
+      "id": "bright", "file": "IMG_3129.CR2", "center": [0.76, 0.49], "side": 1024,
+      "donor": [78, 3],
+      "label": "Highlight refusal control. Same buoy as the tight case, with bright sunset included in the wider padding.",
+      "mask": {"kind": "brush", "feather": 8, "lines": [[[[305,288],[305,333]],8]], "polygons": [[[293,330],[315,329],[322,354],[319,365],[308,373],[293,366],[288,351]]]}
+    },
+    {
+      "id": "wire-aligned", "source_id": "wire", "file": "DSC00636.ARW", "center": [0.165, 0.865], "side": 1024,
+      "post_inspection": true, "donor": [9, -117],
+      "label": "Follow-up only. Realigned rope segments across the white hull stripe. Preserve left stubs outside coverage.",
+      "mask": {"kind": "brush", "feather": 4, "lines": [[[[72,251],[120,234],[180,212],[234,193],[264,181]],12], [[[72,287],[133,263],[195,239],[253,216],[315,192],[356,176]],12]]}
+    }
+  ]
+}

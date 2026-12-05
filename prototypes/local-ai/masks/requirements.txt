@@ -1,0 +1,9 @@
+numpy==2.5.3
+onnxruntime==1.32.0
+Pillow==11.3.0
+pillow-heif==1.8.0
+scipy==1.18.1
+opencv-python-headless==5.0.0.93
+rawpy==0.27.1
+psutil==7.2.2
+threadpoolctl==3.6.0

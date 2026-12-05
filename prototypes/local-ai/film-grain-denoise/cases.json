@@ -1,0 +1,75 @@
+{
+  "base": "d84e5ac1",
+  "note": "Frozen before candidate render. All rectangles are x0,y0,x1,y1 at native resolution. Crop sources are the December artifact review and Steve's November 18 Canon ladder. Canon seam rules match the November Opposed 32 px control.",
+  "arms": {
+    "a": "Default RAW development, no Denoise or Film Grain",
+    "b": "Current Clean Grain",
+    "c": "Current Clean Grain plus December Color Specks and Background Mottling",
+    "d": "Current Clean Grain plus developed Film Grain",
+    "e": "Targeted chroma cleanup plus the same developed Film Grain"
+  },
+  "cleanup": {"color": 1.0, "mottle": 1.0, "light": 0.0, "dark": 0.0},
+  "cleanup_core": 768,
+  "grain": {
+    "grain_amount": 25, "grain_size": 50, "grain_softness": 25, "grain_chroma": 0,
+    "grain_film_format": "35mm", "grain_capture_geometry": "frame", "grain_film_type": "color_negative",
+    "grain_shadow_response": 100, "grain_midtone_response": 100, "grain_highlight_response": 100,
+    "grain_view_map": false, "seed": "production per-source SHA-256"
+  },
+  "gates": {
+    "flat_chroma_max_ratio": 0.30,
+    "calibrated_color_mean_and_p99_no_worse_than": "b",
+    "flame_outside_mean_lt": 1.0, "flame_outside_p99_lt": 3.0,
+    "flame_highpass_ratio_inclusive": [0.8, 1.25],
+    "grain_tile_max_abs": 0.000002,
+    "visual_vetoes": ["lost lashes", "lost red lettering", "changed lit-skin hue", "removed real warm light", "visible flame or tile join"],
+    "blind_prefer_same_finish_at_least": [2, 3],
+    "timing_tolerance_fraction_for_later_repeat": 0.10
+  },
+  "flame": {
+    "source": "IMG_0790.CR2", "reference": "unfiltered normal Opposed",
+    "feather": 32, "crop_width": 512, "exposures": [0, -3],
+    "selection": "Historical 8-pixel-grid maximum absolute neural-normal scene RGB change where historical weight is strictly between 0.35 and 0.65; select from failure control only, never from a–e. Take same bounded 512x512 origin and use same outside half of the 17x17 dilation straddling weight 0.5."
+  },
+  "chart": {
+    "kind": "Known-neutral dark patch on synthetic colour-patches chart, existing Bayer shot/read generator, matched clean transport reference",
+    "camera": "_DSC7970.ARW", "size": 512, "isos": [6400, 25600],
+    "noise_seeds": [861794, 813226], "rect": [405, 340, 485, 460],
+    "noise_metric": "RMS normalized opponent chroma about clean reference in fixed flat interior; includes mean residual",
+    "neutral_policy": "Known-neutral synthetic truth only. Do not assume gray backdrop, skin or warm scene is a color standard. No cast correction without a demonstrated cast; no whole-frame correction."
+  },
+  "blind": {"seed": 383042, "pairs": [["d", "e"], ["d", "b"], ["e", "b"]], "lanes": ["sdr", "hdr"]},
+  "photos": {
+    "IMG_0790.CR2": {"id": "01-canon", "primary": true, "regions": {
+      "flame-ref": [600, 1500, 1112, 2012],
+      "shadow": [4058, 220, 4266, 372],
+      "skirt": [2678, 2828, 3190, 3340],
+      "fire-lit-skin": [2270, 970, 2782, 1482]
+    }},
+    "_DSC7970.ARW": {"id": "02-sony-side", "primary": true, "saved": true, "regions": {
+      "backdrop": [6576, 3032, 6784, 3184],
+      "mottle": [6288, 3032, 6528, 3224],
+      "lashes": [4818, 1204, 5026, 1356]
+    }},
+    "P7310446.ORF": {"id": "03-olympus", "primary": true, "saved": true, "regions": {
+      "sky-specks": [702, 394, 910, 546],
+      "sky-mottle": [734, 330, 974, 522]
+    }},
+    "DSC05622.ARW": {"id": "04-sony-close", "primary": false, "saved": true, "regions": {
+      "dark-backdrop": [1166, 2968, 1374, 3120],
+      "mottle": [1166, 3064, 1406, 3256],
+      "lips-and-skin": [4496, 2904, 4704, 3056]
+    }},
+    "DSC00786.ARW": {"id": "05-lettering", "primary": false, "saved": true, "regions": {
+      "red-lettering": [5544, 399, 5752, 551]
+    }},
+    "P7310465.ORF": {"id": "06-orange-light", "primary": false, "regions": {
+      "orange-light": [4098, 2260, 4306, 2412],
+      "blue-dusk": [138, 604, 378, 796]
+    }},
+    "PA310516.ORF": {"id": "07-wall", "primary": false, "regions": {
+      "wall": [3150, 2648, 3390, 2840],
+      "red-green-edges": [2396, 674, 2604, 826]
+    }}
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "gates": {"object_median_iou":0.85,"max_clicks":3,"first_ms":3000,"next_ms":200,"subject_min_hits":9,"subject_positive_fraction":0.8,"subject_negative_fraction":0.2,"water_spill_percent":1,"no_sky_percent":1},
+  "objects": [
+    {"id":"zebra","source":"DSC_3931.NEF","proxy":[1024,682],"intent":"The nearest zebra on the left, not the clustered herd; include visible legs and muzzle.",
+     "clicks":[[209,329,1],[355,328,0],[171,401,1]],"box":[140,273,263,443],
+     "outline":[[156,361],[159,357],[165,365],[168,344],[176,320],[188,302],[204,291],[217,289],[230,290],[236,295],[240,306],[243,323],[241,346],[236,357],[229,368],[223,386],[223,404],[220,415],[221,420],[215,422],[211,414],[212,402],[209,383],[205,382],[203,394],[201,402],[201,410],[196,410],[196,403],[191,391],[191,407],[194,419],[190,425],[185,423],[179,425],[176,426],[168,426],[166,420],[165,406],[162,399],[165,387],[162,379]],
+     "crops":{"legs":[194,395],"muzzle":[171,405]}},
+    {"id":"backlit-boy","source":"_DSC7970.ARW","proxy":[1024,684],"intent":"The boy's window-rimmed hair, face, neck and shirt; not the bright window or unidentifiable sliver at lower right.",
+     "clicks":[[491,307,1],[769,341,0],[280,84,1]],"box":[0,0,805,684],
+     "outline":[[18,0],[786,0],[785,39],[775,65],[764,93],[746,120],[729,136],[712,156],[689,185],[677,200],[672,219],[677,236],[685,255],[691,274],[688,285],[680,299],[657,307],[635,328],[629,344],[628,359],[624,372],[618,382],[606,388],[608,397],[604,409],[594,421],[579,429],[559,455],[541,470],[520,480],[494,484],[469,484],[448,477],[417,470],[384,458],[380,478],[372,501],[372,518],[402,525],[421,532],[440,551],[462,564],[480,585],[500,610],[514,635],[528,656],[547,683],[0,683],[0,609],[22,577],[40,546],[57,513],[67,477],[87,431],[98,397],[109,364],[118,334],[123,302],[120,267],[108,230],[91,194],[75,159],[55,124],[33,79],[24,45]],
+     "crops":{"lashes":[659,182],"hair":[752,114]}},
+    {"id":"tree","source":"A7R00619.ARW","proxy":[1024,684],"intent":"The large tree crown above the stone roof, not the house or mountain. Sparse branch holes make the envelope IoU approximate.",
+     "clicks":[[356,269,1],[409,480,0],[579,270,1]],"box":[49,66,628,453],
+     "outline":[[72,353],[60,341],[74,328],[83,309],[117,291],[115,274],[131,254],[169,231],[202,205],[211,173],[222,141],[243,120],[278,101],[302,102],[313,93],[349,107],[368,92],[379,78],[420,86],[444,109],[458,120],[472,151],[480,177],[478,200],[457,215],[419,205],[413,221],[438,236],[477,232],[511,235],[541,226],[545,220],[568,218],[591,233],[606,247],[608,274],[596,284],[610,294],[601,313],[574,314],[548,293],[526,305],[510,325],[486,340],[465,352],[476,373],[486,400],[484,431],[471,445],[285,443],[203,435],[172,435],[168,448],[137,444],[110,438],[94,426],[73,419],[85,400],[94,382],[117,360],[94,358]],
+     "source_dark_cut":{"until_y":332,"luma_max":78},
+     "crops":{"crown-holes":[269,152],"thin-twigs":[573,251]}},
+    {"id":"glass","source":"DSC00264.ARW","proxy":[684,1024],"intent":"The backlit drink glass plus both straws; do not include window or table reflections. The label is a silhouette, not physical opacity.",
+     "clicks":[[468,581,1],[642,639,0],[284,179,1]],"box":[238,127,613,955],
+     "outline":[[297,385],[289,349],[277,302],[267,254],[257,209],[256,180],[257,145],[266,138],[284,135],[294,139],[299,160],[307,207],[316,255],[328,303],[339,354],[347,381],[354,382],[348,351],[340,315],[333,279],[331,262],[341,257],[350,260],[359,298],[365,333],[376,379],[491,377],[514,375],[570,375],[589,377],[599,386],[596,416],[592,456],[587,512],[581,583],[576,659],[571,733],[568,791],[564,840],[566,881],[562,899],[546,912],[512,924],[474,936],[445,935],[416,929],[382,911],[353,902],[342,887],[340,851],[336,818],[333,773],[326,729],[321,691],[316,639],[311,599],[305,556],[301,510],[299,480],[293,422],[294,399]],
+     "crops":{"clear-straw":[346,273],"rim":[302,390],"foot":[369,900]}}
+  ],
+  "subjects": [
+    {"id":"backlit-boy","source":"_DSC7970.ARW","intent":"Single boy in profile","positive":[[0.33,0.22],[0.53,0.40],[0.29,0.69],[0.24,0.92],[0.50,0.65]],"negative":[[0.92,0.2],[0.78,0.55],[0.66,0.92],[0.96,0.89],[0.045,0.46]]},
+    {"id":"pink-portrait","source":"DSC05622.ARW","intent":"Single girl in pink, face and shoulders","positive":[[0.67,0.15],[0.79,0.4],[0.76,0.54],[0.5,0.83],[0.92,0.88]],"negative":[[0.13,0.17],[0.28,0.27],[0.15,0.58],[0.07,0.85],[0.40,0.08]]},
+    {"id":"drink","source":"DSC00264.ARW","intent":"Tall glass and two straws, not light reflected on table","positive":[[0.64,0.47],[0.80,0.52],[0.65,0.74],[0.72,0.86],[0.43,0.21]],"negative":[[0.13,0.44],[0.94,0.67],[0.49,0.27],[0.32,0.67],[0.72,0.26]]},
+    {"id":"hibiscus","source":"DSC04375.ARW","intent":"Red hibiscus and its hanging stamen","positive":[[0.42,0.35],[0.45,0.42],[0.65,0.30],[0.69,0.37],[0.612,0.656]],"negative":[[0.29,0.54],[0.15,0.25],[0.81,0.64],[0.62,0.16],[0.41,0.76]],"radius":0.004},
+    {"id":"dog","source":"PC131157.ORF","intent":"Foreground dog's visible head and body","positive":[[0.56,0.43],[0.59,0.33],[0.46,0.49],[0.73,0.43],[0.60,0.68]],"negative":[[0.21,0.63],[0.29,0.22],[0.44,0.83],[0.94,0.16],[0.24,0.93]]},
+    {"id":"power-supply","source":"P1150601.RW2","intent":"The power supply box, not its surroundings","positive":[[0.25,0.3],[0.39,0.64],[0.60,0.42],[0.82,0.58],[0.82,0.2]],"negative":[[0.04,0.83],[0.12,0.97],[0.38,0.93],[0.56,0.05],[0.96,0.90]]},
+    {"id":"tissue-box","source":"P1010004.ORF","intent":"The white tissue box including the tissue","positive":[[0.69,0.24],[0.68,0.42],[0.73,0.58],[0.82,0.61],[0.62,0.56]],"negative":[[0.18,0.69],[0.29,0.22],[0.37,0.61],[0.35,0.48],[0.71,0.86]]},
+    {"id":"balanced-rock","source":"IMG_0114.CR2","intent":"Main balanced-rock formation and attached pedestal, not neighboring boulders or foreground.","positive":[[0.34,0.24],[0.34,0.30],[0.36,0.37],[0.37,0.43],[0.41,0.463]],"negative":[[0.78,0.24],[0.16,0.33],[0.67,0.41],[0.49,0.77],[0.33,0.92]]},
+    {"id":"mini","source":"5M071612_finished.avif","intent":"The red foreground Mini, not cars in the background.","positive":[[0.47,0.48],[0.45,0.6],[0.22,0.73],[0.77,0.79],[0.54,0.89]],"negative":[[0.15,0.21],[0.46,0.31],[0.21,0.42],[0.82,0.28],[0.07,0.47]]},
+    {"id":"lighthouse","source":"P7310465.ORF","intent":"The lighthouse tower and attached building, not the sky, light beam or foreground terrain.","positive":[[0.360,0.414],[0.360,0.467],[0.361,0.525],[0.362,0.569],[0.423,0.584]],"negative":[[0.31,0.29],[0.6,0.34],[0.61,0.59],[0.3,0.82],[0.71,0.76]],"radius":0.003}
+  ],
+  "sky": [
+    {"id":"no-sky-tissue","source":"P1010004.ORF","no_sky":true,"intent":"Interior tissue box with cool luminous surfaces but no sky."},
+    {"id":"no-sky-palace","source":"DSCF6495.RAF","no_sky":true,"intent":"Indoor ornate room with pale ceiling and bright artificial light."},
+    {"id":"branches","source":"A7R00619.ARW","intent":"Detached sky holes around branches above the roof; distant water is not sky.","sky_edge_box":[213,107,478,215],"water_regions":[[935,515,1018,568],[728,528,781,563]],"crop":[266,149]},
+    {"id":"fog-reflection","source":"IMG_7723.CR3","intent":"Foggy sky and similar-looking water beneath the shore; ignore ambiguous sky-to-haze transition.","water_regions":[[0,402,145,682],[160,431,1024,681]],"open_sky_box":[35,22,245,147],"crop":[176,386]}
+  ],
+  "annotation": "Reviewed before current outputs. Object outlines traced on indexed oriented SDR, rasterized on the native image grid; no model-based segmentation was used for labels. Branch crown simplifies individual disconnected twigs and grades visibility by independent native luminance; mark ±2 proxy pixels around any hard trace separately. Subject hit uses pre-fixed interior and decoy discs, with fit-size and native review; this is a small intent screen, not pixel-accurate subject IoU."
+}

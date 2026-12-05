@@ -1,0 +1,13 @@
+{
+  "insect": {"best": "heal", "verdict": "Heal is the least distracting. LaMa keeps the diagonal petal texture better than Inpaint, but leaves or invents a dark insect-like fleck."},
+  "saved-spot": {"best": "inpaint", "verdict": "Near tie on the saved spot at Fit. No reason to load a model to change this one antenna-sized area."},
+  "temple": {"best": "clone", "verdict": "LaMa safely refuses. Clone supplies real texture but adds a step in the curb, and Inpaint makes a flat person-shaped smear."},
+  "zebra": {"best": "inpaint", "verdict": "Clear LaMa preference. Only LaMa plausibly reconnects the dark grass line and hillside over the erased zebra without a body-shaped smear."},
+  "buoy": {"best": "heal", "verdict": "Both remove the marker. Heal keeps more continuous ripples. LaMa leaves a soft cool stripe and the lower dark reflection still shows."},
+  "wire": {"best": "inpaint", "verdict": "Fail. LaMa disturbs the white hull stripe less than Inpaint, but the brush misses portions of both ropes and they remain visible."},
+  "swimmer": {"best": "inpaint", "verdict": "Worst case. LaMa paints plausible ripples but leaves a head-like ghost and dark wake. Inpaint fills as a flat pool-blue cutout."},
+  "bark": {"best": "heal", "verdict": "LaMa is a slight preference over Heal and gets marginally closer to the clean reference than NS. Neither recovers the real fine bark pattern."},
+  "dust": {"best": "inpaint", "verdict": "LaMa and native Inpaint are hard to separate at Fit. Very small marks do not justify a model. NS has the lowest error to the injected spot's clean reference."},
+  "bright": {"best": "heal", "verdict": "LaMa correctly refuses the brighter padded view. Heal runs normally but leaves a visible interruption where the narrow mast reaches the distant shore."},
+  "wire-aligned": {"best": "inpaint", "verdict": "LaMa largely clears the rope spans and reconnects both edges of the white stripe better than Inpaint. A thin diagonal trace and a new rusty fleck in the rope opening are visible at +2 EV. Non-scoring follow-up."}
+}

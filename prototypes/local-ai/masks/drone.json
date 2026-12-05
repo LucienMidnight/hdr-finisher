@@ -1,0 +1,46 @@
+{
+  "source": "DJI_0071-2.JPG",
+  "sha256": "53fa914ced7e504badbeedbf9980c401f9f3f8f6755d26a741491e4ff6cfc884",
+  "source_size": [8000, 6000],
+  "proxy_size": [1024, 768],
+  "clicks": [[512,45,1],[512,350,0]],
+  "grabcut_box": [0,0,1024,287],
+  "band_y": [1450,2050],
+  "border_width": 128,
+  "b3_crop": [3760,1680,4240,1920],
+  "native_crops": {
+    "left-rim": [0,1340,440,1740],
+    "top-rim": [3680,0,4320,240],
+    "right-rim": [7560,1370,8000,1740],
+    "horizon-left": [1420,1550,1900,1790],
+    "bridge": [4550,1580,5030,1820],
+    "right-hill": [5800,1560,6280,1800]
+  },
+  "skyline_x_step": 100,
+  "skyline_y": [
+    1649,1650,1650,1651,1646,1637,1638,1640,1630,1629,
+    1643,1644,1645,1646,1646,1657,1651,1654,1664,1670,
+    1675,1672,1667,1674,1676,1681,1681,1684,1686,1681,
+    1680,1684,1684,1684,1684,1680,1683,1682,1686,1687,
+    1692,1697,1698,1700,1700,1698,1695,1696,1703,1705,
+    1705,1704,1707,1720,1718,1692,1689,1690,1689,1689,
+    1682,1654,1638,1620,1608,1609,1615,1624,1614,1609,
+    1640,1647,1657,1648,1622,1625,1635,1646,1651,1654,1661
+  ],
+  "shoreline_x_step": 100,
+  "shoreline_y": [
+    1978,1968,1960,1949,1942,1938,1926,1922,1917,1911,
+    1906,1905,1904,1903,1899,1899,1893,1891,1883,1875,
+    1871,1865,1857,1851,1844,1835,1826,1820,1818,1811,
+    1807,1804,1801,1799,1796,1793,1786,1783,1778,1774,
+    1770,1768,1770,1766,1766,1769,1764,1765,1769,1765,
+    1765,1766,1761,1764,1766,1769,1771,1770,1771,1780,
+    1857,1858,1858,1859,1860,1861,1861,1864,1869,1882,
+    1890,1894,1902,1903,1907,1910,1917,1920,1927,1930,1936
+  ],
+  "foreground_top": [[4150,2050],[4230,2000],[4320,2020],[4430,1998],[4550,1982],[4675,1950],[4810,1953],[4940,1946],[5000,1942],[5070,1946],[5120,1980],[5180,2050]],
+  "border_trials": {"depth_px": 96, "strong_run_px": 8, "max_rgb_delta_8bit": 20},
+  "gates": {"water_spill_percent": 1, "no_sky_coverage_percent": 1, "first_ms": 3000, "next_ms": 200},
+  "annotation": "Source-only native horizontal strips at 100%. Every pixel in band gets sky/non-sky, with a separate conservative water class (shore plus 12 natural-edge uncertainty pixels, and above near-foreground branches). Every pixel in all four 128px borders gets sky/non-sky. Ridge estimates are manual; source-only positive-to-negative luma edge snaps within 15 native pixels. The right headland enters at x~5940; its rising water edge is hand-traced separately. Ambiguous bridge piers and haze are not reliable individual water labels.",
+  "headland_shore": [[5870,1774],[5890,1774],[5900,1830],[5930,1839],[5960,1847],[6000,1857],[6040,1858]]
+}

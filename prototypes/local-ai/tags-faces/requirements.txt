@@ -1,0 +1,13 @@
+# First install CPU-only torch==2.8.0+cpu and torchvision==0.23.0+cpu from
+# https://download.pytorch.org/whl/cpu on Windows. See README for commands.
+numpy==2.2.6
+Pillow==11.3.0
+pillow-heif==1.8.0
+rawpy==0.27.1
+opencv-python-headless==4.12.0.88
+onnxruntime==1.32.0
+tokenizers==0.22.2
+open-clip-torch==3.3.0
+timm==1.0.31
+safetensors==0.7.0
+# EfficientDet optional: mediapipe==0.10.32, see README.

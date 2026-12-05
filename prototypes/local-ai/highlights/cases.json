@@ -1,0 +1,57 @@
+{
+  "revision": "2026-12-05-source-survey-v1",
+  "locked_before": "Any repaired or holdout output. Boxes are from the unrepaired sensor grid survey only.",
+  "coordinates": "Unrotated visible sensor x, y, width, height. Even Bayer origins. Fit views and crop panels rotate together after analysis.",
+  "classifier": {
+    "scene_headroom_level": 1.0,
+    "display_level": 1.0,
+    "compact_cells": 256,
+    "compact_radius_cells": 8,
+    "perimeter_cells": 4,
+    "donor_signal_floor": 0.45,
+    "donor_coverage_min": 0.30,
+    "donor_min_count": 12,
+    "donor_colour_dispersion_max": 0.15,
+    "partial_edge_cells": 8
+  },
+  "methods": {
+    "edge_expand_percent": 1.0,
+    "edge_footprint_pixels": 16,
+    "ratio_axis_offsets_cells": [1, 2, 3, 4],
+    "ratio_axis_edge_fraction": 0.38,
+    "ratio_donor_min": 0.12,
+    "ratio_signal_fraction": 0.38,
+    "ratio_min_donors": 3,
+    "ratio_dispersion_fraction": 0.22,
+    "ratio_max_sample": 2.5,
+    "neutral_feather_pixels": 7,
+    "gradient_pixels": 16,
+    "gradient_relative_cap": 0.15,
+    "rolloff_knee": 0.72,
+    "rolloff_shoulder": 0.50
+  },
+  "measurement": {
+    "ev": [0, -3],
+    "historical_feather_pixels": 32,
+    "historical_ahd_radius_pixels": 8,
+    "band_half_width_pixels": 8,
+    "footprint_fade_pixels": 8,
+    "footprint_support_epsilon": 0.000001,
+    "delta_e_mean_lt": 1.0,
+    "delta_e_p99_lt": 3.0,
+    "highpass_ratio_closed": [0.8, 1.25],
+    "heldback_limits": [0.76, 0.88],
+    "holdout_near_real_clip_pixels": 16,
+    "holdout_context_pixels": 64,
+    "minimum_holdout_rgb_sites_for_comparison": 30,
+    "blind_seed": 20261205
+  },
+  "regions": [
+    {"id": "ferry-sun", "file": "IMG_3129.CR2", "box": [3070, 1434, 512, 512], "subject": "Sun disc, sky edge and bright reflection", "holdout": true},
+    {"id": "ferry-wall", "file": "IMG_3129.CR2", "box": [590, 1392, 512, 512], "subject": "Warm reflection beside valid ferry-wall texture", "holdout": true},
+    {"id": "flame", "file": "IMG_0790.CR2", "box": [3010, 1578, 512, 512], "subject": "Largest flame beside the dancer, fixed independently of November AI output", "holdout": true},
+    {"id": "neon", "file": "2025_0730_1331_3.arw", "box": [4016, 4096, 512, 512], "subject": "Neon lettering and black dividers", "holdout": true},
+    {"id": "compact-lamp", "file": "2025_0730_1331_3.arw", "box": [6786, 2450, 256, 256], "subject": "Compact lamp on the pipe, candidate small-core control", "holdout": true},
+    {"id": "rock-control", "file": "IMG_0114.CR2", "box": [1890, 724, 512, 512], "subject": "Mostly unclipped rock/sky photo including its tiny clipped points", "holdout": false}
+  ]
+}
