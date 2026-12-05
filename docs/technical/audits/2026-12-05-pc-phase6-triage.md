@@ -125,6 +125,17 @@ passed 51 with one skip, including the Library helper and simulated spool
 resource/deadline coverage. The current fast run found no additional
 Python failure. Logs are under `codebase/output/pc-phase6-fast/`.
 
+## Final implementation recheck
+
+Node passed 1,846 tests (one skip). Python parallel passed 5,404 (65 skips)
+with only the four known Clean Grain exactness failures listed below. The
+serial phase passed 51 (one skip), including delivery spool recovery. These
+are results from the combined worktree after the individual rechecks. The
+three protected project SHA-256 hashes still match the original release
+receipt. Logs are in codebase/output/pc-phase6-round-a and the two Fit audit
+folders are codebase/output/audits/2026-12-05-pc-round-a and
+codebase/output/audits/2026-12-05-pc-round-a-focused.
+
 ## Decisions for Steve
 
 - **Overlay Backlog.** Choose whether the old driver must still require a

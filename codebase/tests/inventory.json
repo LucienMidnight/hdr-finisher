@@ -87,10 +87,10 @@
       "file": "tests/backend-startup.test.js",
       "suite": "node",
       "area": "backend",
-      "purpose": "startup extends the idle deadline for genuine progress",
-      "test_count": 7,
+      "purpose": "delivery capture does not preload the backend in ordinary Python startup",
+      "test_count": 8,
       "seconds": {
-        "windows": 10.7715,
+        "windows": 9.9878,
         "mac": null
       },
       "markers": [],
@@ -2444,9 +2444,9 @@
       "suite": "node",
       "area": "source",
       "purpose": "in-place repair refresh retains native textures with their new source epoch",
-      "test_count": 67,
+      "test_count": 68,
       "seconds": {
-        "windows": 1.238,
+        "windows": 1.2584,
         "mac": 0.9037
       },
       "markers": [],
