@@ -1,3 +1,12 @@
+## December 5: CPU Micro Grain assembly
+
+Grade checks fresh app headroom before the full native RGB allocation and
+reserves the existing per-tile workspace for each admitted worker. A tight
+reduced Lensfun request can assemble into job-owned file-backed scratch, then
+perform the same remap and reduction. Cancellation joins the submitted work
+before releasing the scratch claim. No tile dimensions, cache shares, or
+memory setting changed.
+
 ## December 5: Shared GPU delivery source
 
 On Windows, the generated SDR source proxy can look up the

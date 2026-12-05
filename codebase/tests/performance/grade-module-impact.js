@@ -118,7 +118,7 @@ function options(args) {
     zoom: { type: 'string', default: 'fit' }, lane: { type: 'string' },
     samples: { type: 'string', default: '5' }, warmup: { type: 'string', default: '2' },
     out: { type: 'string', default: 'output/audits/module-impact' }, resume: { type: 'boolean' },
-    help: { type: 'boolean' },
+    'denoise-method': { type: 'string' }, help: { type: 'boolean' },
   }});
   if (v.help) return null;
   if (v.all && v.module) throw Error('Use --module <id>[,<id>...] or --all');
@@ -128,6 +128,10 @@ function options(args) {
   if (v.lane === 'hdr' && ids.includes('sdr_match')) throw Error('sdr_match must run on the SDR lane');
   if (!/^\d+$/.test(v.samples) || +v.samples < 1 || !/^\d+$/.test(v.warmup)
     || ![v.samples, v.warmup].every(x => Number.isSafeInteger(+x))) throw Error('Samples must be positive and warm-ups nonnegative');
+  if (v['denoise-method'] && (ids.length !== 1 || ids[0] !== 'denoise'
+    || !Object.hasOwn(DENOISE, v['denoise-method']) || v.resume)) {
+    throw Error('Use --denoise-method with --module denoise in a fresh run.');
+  }
   const over = ids.filter(id => id !== 'baseline');
   const plan = !ids.includes('baseline') ? ids : [
     'baseline:start', ...over.slice(0, v.all ? over.indexOf('color') : Math.ceil(over.length / 2)),
@@ -533,6 +537,8 @@ function measureWith(page, memory) {
     const locator = await reveal(page, descriptor.selector);
     if (!await locator.isEnabled()) throw Error(`Disabled control: ${descriptor.selector}`);
     if (!descriptor.draft) await stable(page);
+    const notice = await page.locator('#app-dialog[open]').allTextContents();
+    if (notice.length) throw Error('Unexpected app dialog: ' + notice[0].trim().replace(/\s+/g, ' '));
     const roles = (await global.HDRFinisherElectronTestHarness.memory()).roles;
     const baseline = await memory.baseline(), errorAt = memory.errors.length;
     let visible, outcome;
@@ -1282,7 +1288,9 @@ async function auditModule(page, measure, row, cfg, defaults) {
 
   if (id === 'denoise') {
     row.methods = {};
+    const methodFilter = cfg['denoise-method'];
     for (const [method, controls] of Object.entries(recipe.methods)) {
+      if (methodFilter && method !== methodFilter) continue;
       const reason = await denoiseUnavailable(page, method);
       const evidence = row.methods[method] = { recipeHash: recipeHash(controls), skipped: reason };
       const warmOn = timedStep(row, `own.denoise.${method}.toggle_on`, 'own', 'on', reason);
@@ -1314,6 +1322,15 @@ async function auditModule(page, measure, row, cfg, defaults) {
       }
     }
     await restoreGrade(page, defaults, rendition, zoom);
+    if (methodFilter) {
+      const measured = row.methods[methodFilter];
+      if (measured.skipped) throw Error(`Requested Denoise method was not measured: ${measured.skipped}`);
+      row.offSignature = measured.offSignature;
+      row.onSignature = measured.onSignature;
+      row.pixelsChanged = Boolean(measured.pixelsChanged);
+      row.status = 'complete';
+      return;
+    }
     await seedDenoise(page, recipe.methods.clean_grain);
   } else {
     for (const d of await ownControls(page, id, rendition, zoom)) {
@@ -1442,7 +1459,7 @@ function saveBaseline(run, row, phase) {
 async function audit() {
   const cfg = options(process.argv);
   if (!cfg) {
-    console.log('Usage: grade-module-impact.js [--module <id>[,<id>...] | --all] [--photo typical|large|noisy|<path>] [--zoom fit|100] [--lane hdr|sdr] [--samples N] [--warmup N] [--out <folder>] [--resume]');
+    console.log('Usage: grade-module-impact.js [--module <id>[,<id>...] | --all] [--photo typical|large|noisy|<path>] [--zoom fit|100] [--lane hdr|sdr] [--samples N] [--warmup N] [--denoise-method <method>] [--out <folder>] [--resume]');
     return null;
   }
   const photo = await findPhoto(cfg.photo);
@@ -1547,7 +1564,7 @@ async function audit() {
       finalizeSteps(row);
       const overCeiling = row.steps.filter(s => s.memory_mb.footprint_peak > run.appMemoryCeilingMb);
       if (overCeiling.length) row.errors.push(`App memory ceiling exceeded (${run.appMemoryCeilingMb} MB) in ${overCeiling.map(s => s.step + '/' + s.state).join(', ')}.`);
-      if (row.steps.some(s => s.errors.length)) {
+      if (overCeiling.length || row.steps.some(s => s.errors.length)) {
         row.status = 'error';
         failed = interrupted = true;
       }

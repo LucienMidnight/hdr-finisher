@@ -41,6 +41,7 @@ def micro_frame(tmp_path, monkeypatch):
     built, rendered = [], []
 
     class Sensor:
+        shape = image.shape[:2]
         gain = np.float32(1.25)
         prepared_nbytes = 320 * 272 * 2
 
@@ -50,11 +51,11 @@ def micro_frame(tmp_path, monkeypatch):
         def clear_bayer_cache(self):
             pass
 
-        def render(self, controls, *, cancelled):
+        def render(self, controls, *, cancelled, output=None, workers=None):
             assert not cancelled()
             checkpoint()
             rendered.append(controls)
-            return image * np.float32(1 - controls.luminance / 4)
+            return np.multiply(image, np.float32(1 - controls.luminance / 4), out=output)
 
     def lens(pixels, settings, **kwargs):
         assert pixels.shape == image.shape
@@ -68,6 +69,37 @@ def micro_frame(tmp_path, monkeypatch):
     monkeypatch.setattr(raw_import, "apply_lens_correction", lens)
     yield frame, controls, built, rendered
     frame.render_cache.close_micro_preview()
+
+
+def test_micro_fit_uses_exact_file_backed_assembly_when_private_rgb_will_not_fit(micro_frame, monkeypatch, tmp_path):
+    frame, controls, _, _ = micro_frame
+    cache = frame.render_cache
+    micro = MicroGrainControls.from_settings(controls)
+    expected = cache.micro_preview_source(frame, micro, 256, None)[0].copy()
+    cache.close_micro_preview()
+    frame.render_cache = cache = SessionRenderCache(frame.image, None, eager_peak_candidates=False)
+    import hdr_finisher.render_cache as render_cache
+    monkeypatch.setattr(render_cache, "proof_scratch_root", lambda: tmp_path)
+    reserve = denoise_micro_grain.TILE_SCRATCH_BYTES
+    before = app_memory.CEILING - reserve
+    monkeypatch.setattr(app_memory, "snapshot", lambda **options: {
+        "totalBytes": before, "caches": {"working": {"bytes": 0}}, "pressure": "none",
+    })
+    lens = raw_import.apply_lens_correction
+    seen = []
+
+    def inspect(pixels, settings, **kwargs):
+        assert isinstance(pixels, np.memmap)
+        seen.append(pixels.filename)
+        assert app_memory._reservations[(cache._ram_key, "micro-preview-assembly")][0] == reserve
+        return lens(pixels, settings, **kwargs)
+
+    monkeypatch.setattr(raw_import, "apply_lens_correction", inspect)
+    actual, _ = cache.micro_preview_source(frame, micro, 256, None)
+    np.testing.assert_array_equal(expected, actual)
+    assert len(seen) == 1
+    assert not list(tmp_path.glob("micro-lens-*"))
+    assert (cache._ram_key, "micro-preview-assembly") not in app_memory._reservations
 
 
 def preview(frame, controls, *, edge=256, exposure=0.0, kind=PreviewKind.HDR, current=lambda: True):
@@ -333,11 +365,11 @@ def test_superseding_micro_preview_joins_the_running_render(micro_frame, monkeyp
     original = denoise_micro_grain.MicroGrainSource.render
     started, superseded = Event(), Event()
 
-    def slow_render(source, controls, *, cancelled):
+    def slow_render(source, controls, *, cancelled, **assembly):
         started.set()
         assert superseded.wait(5)
         assert not cancelled()
-        return original(source, controls, cancelled=cancelled)
+        return original(source, controls, cancelled=cancelled, **assembly)
 
     monkeypatch.setattr(denoise_micro_grain.MicroGrainSource, "render", slow_render)
 
@@ -360,7 +392,7 @@ def test_abandoned_micro_preview_stops_without_publishing_pixels(micro_frame, mo
     frame, controls, built, rendered = micro_frame
     started, abandoned = Event(), Event()
 
-    def slow_render(source, controls, *, cancelled):
+    def slow_render(source, controls, *, cancelled, **assembly):
         started.set()
         assert abandoned.wait(5)
         assert cancelled()

@@ -1171,7 +1171,7 @@ class SessionRenderCache:
 
     def _build_micro_preview(self, frame, controls, edge, epoch, source_key, needed, timings, *,
                              geometry_for_hsl=None, hsl_only=False):
-        from .denoise_micro_grain import render_prepared_source
+        from .denoise_micro_grain import TILE_SCRATCH_BYTES, _TILE_WORK, render_prepared_source
         from .grain_work import render_work
         from .hsl_selection import compact_frame_source
 
@@ -1188,19 +1188,43 @@ class SessionRenderCache:
                 source = self._micro_source(frame, epoch, source_key, cancelled)
                 timings["micro_prepare_ms"] = round((time.perf_counter() - started) * 1000, 2)
                 tiles = self._micro_tiles
-                render = None
+                height, width = source.shape
+                shape = (height, width, 3)
+                rgb_bytes = height * width * 12
+                tile_bytes = _TILE_WORK.workers * TILE_SCRATCH_BYTES
+                lease = (self._ram_key, "micro-preview-assembly")
+                reduced_lens = frame.metadata.get("lens_correction", {}).get("applied") and max(frame.image.shape[:2]) > edge
+
+                def map_scratch(name, shape):
+                    # The desktop's per-launch scratch root is swept after a crash.
+                    directory = scratch.enter_context(TemporaryDirectory(
+                        prefix="micro-lens-", dir=proof_scratch_root(), ignore_cleanup_errors=True,
+                    ))
+                    return scratch.enter_context(DeliveryFrame(Path(directory) / name, shape).map("w+"))
+
+                grant = app_memory.admit(lease, rgb_bytes + tile_bytes, refresh=True,
+                                         minimum=rgb_bytes + TILE_SCRATCH_BYTES, scoped=True)
+                # Keep the same native lattice when a private RGB plane would
+                # overlap too much live work. The reduced lens route already
+                # uses file-backed scratch for the remapped plane.
+                mapped = not grant["granted"] and reduced_lens
+                if mapped:
+                    grant = app_memory.admit(lease, tile_bytes, refresh=True,
+                                             minimum=TILE_SCRATCH_BYTES, scoped=True)
+                if not grant["granted"]:
+                    raise StaleRender("Waiting for memory to assemble the CPU Micro Grain preview.")
+                scratch.callback(app_memory.admit, lease, 0, release=True)
+                workers = (grant["grantedBytes"] - (0 if mapped else rgb_bytes)) // TILE_SCRATCH_BYTES
+                timings.update(micro_workers=workers, micro_assembly_mapped=mapped,
+                               micro_admission_bytes=grant["grantedBytes"],
+                               micro_admission_app_bytes=grant.get("totalBytes"))
+                output = map_scratch("assembled.rgb", shape) if mapped else None
                 if tiles is not None and tiles.source() is source and tiles.controls == controls:
-                    height, width = source.shape
-                    render = lambda stop: tiles.read(source, (0, 0, width, height), cancelled=stop, consume=True)
-                allocate_lens_output = None
-                if frame.metadata.get("lens_correction", {}).get("applied") and max(frame.image.shape[:2]) > edge:
-                    def allocate_lens_output(shape):
-                        # The desktop's per-launch scratch root is swept after a crash.
-                        directory = scratch.enter_context(TemporaryDirectory(
-                            prefix="micro-lens-", dir=proof_scratch_root(),
-                            ignore_cleanup_errors=True,
-                        ))
-                        return scratch.enter_context(DeliveryFrame(Path(directory) / "remapped.rgb", shape).map("w+"))
+                    render = lambda stop: tiles.read(source, (0, 0, width, height), cancelled=stop,
+                                                     consume=True, output=output, workers=workers)
+                else:
+                    render = lambda stop: source.render(controls, cancelled=stop, output=output, workers=workers)
+                allocate_lens_output = (lambda shape: map_scratch("remapped.rgb", shape)) if reduced_lens else None
                 result = render_prepared_source(
                     frame, source, controls, cancelled=cancelled, render=render,
                     allocate_lens_output=allocate_lens_output, timings=timings,

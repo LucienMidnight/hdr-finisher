@@ -7,6 +7,7 @@ full sensor or an even-aligned window with the required halo.
 from collections import OrderedDict
 from contextvars import Context
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
 from stat import S_ISREG
 from threading import RLock
@@ -26,7 +27,8 @@ SCENE_MARGIN = 112
 VIEWPORT_BAYER_CACHE_BYTES = 256 * 1024**2
 # A full core and its halos use up to about 160 MB of live working arrays.
 # Model windows are smaller and run in a separate stage of each source build.
-_TILE_WORK = CpuWorkLimit(min(logical_cpus(), max(1, app_memory.WORKING // 160_000_000)))
+TILE_SCRATCH_BYTES = 160_000_000
+_TILE_WORK = CpuWorkLimit(min(logical_cpus(), max(1, app_memory.WORKING // TILE_SCRATCH_BYTES)))
 _STRIDES = (1, 2, 4, 8, 16)
 _BRIGHTNESS_WEIGHTS = (0.16, 1.35, 4.5, 7.0, 8.0)
 _OPPONENT = np.array(((.25, .25, .25, .25), (1, -.5, -.5, 0),
@@ -473,9 +475,9 @@ class MicroGrainSource:
                 for y in range(top // 512 * 512, bottom, 512)
                 for x in range(left // 768 * 768, right, 768))
 
-    def render(self, controls, *, cancelled=None):
+    def render(self, controls, *, cancelled=None, output=None, workers=None):
         height, width = self.shape
-        result = np.empty((height, width, 3), np.float32)
+        result = np.empty((height, width, 3), np.float32) if output is None else output
 
         def render_core(rect):
             left, top, right, bottom = rect
@@ -483,9 +485,15 @@ class MicroGrainSource:
 
         # Each job owns its scratch and writes a distinct rectangle. Keep all
         # futures until completion so cancellation joins every running writer.
+        cores = self.cores((0, 0, width, height))
         with CpuExecutor(work_limit=_TILE_WORK) as pool:
-            for _ in pool.map(render_core, self.cores((0, 0, width, height))):
-                pass
+            if workers is None or workers == _TILE_WORK.workers:
+                for _ in pool.map(render_core, cores):
+                    pass
+            else:
+                while batch := list(islice(cores, workers)):
+                    for _ in pool.map(render_core, batch):
+                        pass
         return result
 
 
@@ -754,12 +762,13 @@ class MicroPreviewTiles:
                 self.fill = iter(source.cores((0, 0, width, height)))
             self._fill_next()
 
-    def read(self, source, rect, *, cancelled, consume=False):
+    def read(self, source, rect, *, cancelled, consume=False, output=None, workers=None):
         from concurrent.futures import wait
         from .render_cache import StaleRender
 
         left, top, right, bottom = rect
-        output = np.empty((bottom - top, right - left, 3), dtype=np.float32)
+        if output is None:
+            output = np.empty((bottom - top, right - left, 3), dtype=np.float32)
         cores = tuple(source.cores(rect))
         with self.lock:
             if self.closed:
@@ -770,12 +779,12 @@ class MicroPreviewTiles:
                 self.fill = None
             else:
                 self.visible_cores = set(cores)
+        pending = []
         try:
             # Submit only a worker batch at a time. Completed futures cannot
             # hold an unaccounted whole frame alongside the destination.
-            from itertools import islice
             pending_cores = iter(cores)
-            while batch := list(islice(pending_cores, _TILE_WORK.workers)):
+            while batch := list(islice(pending_cores, workers or _TILE_WORK.workers)):
                 if cancelled():
                     raise StaleRender("The CPU Micro Grain preview was replaced.")
                 with self.lock:
@@ -805,6 +814,10 @@ class MicroPreviewTiles:
                     output[y0-top:y1-top, x0-left:x1-left] = tile[y0-y:y1-y, x0-x:x1-x]
             return output
         finally:
+            if consume:
+                # On cancellation the assembly owner must not release its
+                # scratch lease while a submitted core is still using it.
+                wait([future for _, _, future in pending if future is not None])
             with self.lock:
                 self.foreground -= 1
                 if consume:

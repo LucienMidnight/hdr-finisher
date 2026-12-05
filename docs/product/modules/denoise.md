@@ -1,3 +1,13 @@
+## December 5 — Whole-picture CPU Micro Grain admission
+
+The preview checks fresh app headroom for its native RGB assembly and its
+existing tile workspaces. It submits fewer unchanged tiles at once when less
+scratch fits. If private RGB plus one workspace cannot fit for a reduced
+lens-corrected view, it assembles the same native pixels in job-owned scratch
+and keeps the existing Lensfun and reduction order. The scratch lease remains
+held until submitted tiles finish, even if a new adjustment supersedes them.
+The full reconstruction still dominates a cold lens-corrected Fit result.
+
 ## December 5 — Windows exact Micro Grain viewports
 
 For a lens-corrected Micro Grain viewport with Texture, the compact CPU
