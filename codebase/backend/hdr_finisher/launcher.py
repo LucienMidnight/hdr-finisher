@@ -151,11 +151,14 @@ def _parent_is_alive(parent_pid: int) -> bool:
     return True
 
 
-def run_desktop_sidecar(parent_pid: int) -> None:
+def run_desktop_sidecar(parent_pid: int, *, instrument: Callable[[], None] | None = None) -> None:
     """Run the authenticated backend on an atomically selected loopback port."""
     from .library_diagnostics import startup_imports, startup_phase
     with startup_phase("backend_imports"), startup_imports():
         from .main import app
+    if instrument is not None:
+        with startup_phase("delivery_test_instrumentation"):
+            instrument()
 
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

@@ -4,6 +4,20 @@ const { spawn } = require('node:child_process');
 const { waitForBackend } = require('../desktop/lib/backend-readiness.cjs');
 const { installTestDialogs } = require('../desktop/lib/test-mode.cjs');
 
+test('delivery capture does not preload the backend in ordinary Python startup', async () => {
+  const path = require('node:path'), fs = require('node:fs'), os = require('node:os');
+  const { execFile } = require('node:child_process'), { promisify } = require('node:util');
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'hdr-capture-startup-test-'));
+  try {
+    const root = path.resolve(__dirname, '..'), capture = path.join(scratch, 'captures');
+    const { stdout } = await promisify(execFile)(require('../tools/lib/platform.cjs').pythonExecutable(), ['-c',
+      'import sys,json,sitecustomize; print(json.dumps({"hook":callable(sitecustomize.install_delivery_instrumentation),"exporters":"hdr_finisher.exporters" in sys.modules,"numpy":"numpy" in sys.modules}))'],
+      { cwd: root, env: { ...process.env, HDR_FINISHER_TEST_MODE: '1', HDR_FINISHER_TEST_CAPTURE_DIR: capture,
+        PYTHONPATH: [path.join(__dirname, 'helpers', 'delivery_capture'), path.join(root, 'backend')].join(path.delimiter) } });
+    assert.deepEqual(JSON.parse(stdout), { hook: true, exporters: false, numpy: false });
+    assert.ok(!fs.existsSync(capture), 'helper startup should not write capture files');
+  } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
+});
 test('startup extends the idle deadline for genuine progress', async () => {
   const child = spawn(process.execPath, ['-e', `
     console.log('HDR_FINISHER_PROGRESS {"phase":"importing"}');

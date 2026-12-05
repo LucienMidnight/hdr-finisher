@@ -63,6 +63,11 @@ if __name__ == "__main__":
     if args.desktop_sidecar:
         if args.parent_pid <= 0:
             parser.error("--parent-pid is required for the desktop sidecar")
-        run_desktop_sidecar(args.parent_pid)
+        import os
+
+        instrument = None
+        if os.environ.get("HDR_FINISHER_TEST_MODE") == "1":
+            instrument = getattr(sys.modules.get("sitecustomize"), "install_delivery_instrumentation", None)
+        run_desktop_sidecar(args.parent_pid, instrument=instrument)
     else:
         run()

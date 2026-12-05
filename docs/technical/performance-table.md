@@ -13,6 +13,11 @@ PC module-audit rows, not a matched replay against November 29.
 
 [Full PC baseline and measurement gaps](audits/2026-12-05-pc-phase6/summary.md).
 
+JPEG XL High Fidelity isolated runner: 52.4 s before and 57.4 s after
+scoping the capture hook, one run each on this PC at 2560x1440. Both full
+drivers passed. These are end-to-end receipts, not evidence of a speedup.
+The original 45.4 s failures were before the first Python program phase.
+
 ## December 5, 2026 ? Finished delivery rejection (Windows PC)
 
 Windows PC (Ryzen 5 7600, RTX 4070 Ti, 64 GB RAM, HDR, 2560 ? 1440,
