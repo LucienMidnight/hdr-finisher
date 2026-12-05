@@ -1,0 +1,193 @@
+{
+  "note": "Locked from source-only CPU SDR scouting, before rendering B, C, D or E. Rectangles are [x0,y0,x1,y1) on the oriented native app grid, with lens correction off. Sidecars are not used.",
+  "base": "5a3be7f644a6b878d4c32e33c203245bff08a902",
+  "blind_seed": 92638651,
+  "preference_gate": "At least two-thirds of the fixed five cases (4 of 5), counted separately for each comparison, ties not wins. Any lost lashes or hair, new lit-skin hue, or removed real coloured light vetoes promotion.",
+  "timing_repeat_tolerance_fraction": 0.1,
+  "photos": [
+    {
+      "id": "01-pale-wall",
+      "source": "2025/20250818 ISO test/DSC02477.ARW",
+      "sha256": "05c47238606263d69c49570215ec0d2356863fba5c398d81e2069fe50b74a4d9",
+      "iso": 12800,
+      "size": [
+        7968,
+        5320
+      ],
+      "exposure_ev": 0,
+      "note": "Indoor head-on portrait, pale blurred backdrop, fine fringe and eyelashes.",
+      "regions": {
+        "Backdrop": [
+          5578,
+          2660,
+          6016,
+          3059
+        ],
+        "Lit skin": [
+          3872,
+          2532,
+          4343,
+          2926
+        ],
+        "Lashes": [
+          2653,
+          1825,
+          3139,
+          2181
+        ],
+        "Hair": [
+          3108,
+          426,
+          3546,
+          793
+        ]
+      }
+    },
+    {
+      "id": "02-dark-green",
+      "source": "2022/11/_DSC7979.ARW",
+      "sha256": "b011453609ba787f1c7b4d23d914fb093ea441a7ad4c87dfdff853e3fe2052cf",
+      "iso": 12800,
+      "size": [
+        7968,
+        5320
+      ],
+      "exposure_ev": 0,
+      "note": "Close face against an out-of-focus dark green field. A different exposure and subject from the round-one Sony side portrait.",
+      "regions": {
+        "Backdrop": [
+          6295,
+          1596,
+          6781,
+          2011
+        ],
+        "Lit skin": [
+          4988,
+          2048,
+          5466,
+          2437
+        ],
+        "Lashes": [
+          4853,
+          1569,
+          5339,
+          1931
+        ],
+        "Hair edge": [
+          2343,
+          1218,
+          2789,
+          1623
+        ]
+      }
+    },
+    {
+      "id": "03-blue-light",
+      "source": "2022/11/_DSC7996.ARW",
+      "sha256": "f6696ef0bbd1452bfc7788212070d5fef30ea2c1af529457cfd5074efbd044c8",
+      "iso": 4000,
+      "size": [
+        7968,
+        5320
+      ],
+      "exposure_ev": 0,
+      "note": "Blue-violet illumination in and around the eyes is part of the scene. Background sample is on the right, clear of face and hand.",
+      "regions": {
+        "Backdrop": [
+          7354,
+          2144,
+          7801,
+          2516
+        ],
+        "Blue light on skin": [
+          6414,
+          1314,
+          6892,
+          1708
+        ],
+        "Lashes and blue reflection": [
+          3705,
+          819,
+          4191,
+          1208
+        ],
+        "Hair strands": [
+          1904,
+          1718,
+          2374,
+          2107
+        ]
+      }
+    },
+    {
+      "id": "04-rose-booth",
+      "source": "2022/04/DSC05684.ARW",
+      "sha256": "e74bf4614998924fa35816054bc45b7ab1added82016d88bd61a8bf8f4d1d310",
+      "iso": 6400,
+      "size": [
+        7968,
+        5320
+      ],
+      "exposure_ev": 0,
+      "note": "Restaurant portrait. Dusty rose backdrop is intentional and sampled away from the seat seam. Protect lit skin and patterned headband.",
+      "regions": {
+        "Backdrop": [
+          861,
+          2165,
+          1347,
+          2538
+        ],
+        "Lit skin": [
+          5992,
+          2335,
+          6470,
+          2729
+        ],
+        "Lashes": [
+          5793,
+          1846,
+          6279,
+          2240
+        ],
+        "Hairline and headband": [
+          4900,
+          484,
+          5386,
+          857
+        ]
+      }
+    },
+    {
+      "id": "05-warm-window",
+      "source": "2026/20261114 Lucas 8 bday/DSC07573.ARW",
+      "sha256": "e99b020124d53468c707c2e384b54e8028d68d768e1ddd4197ed0a1bdefdf0b8",
+      "iso": 1600,
+      "size": [
+        7968,
+        5320
+      ],
+      "exposure_ev": 0,
+      "note": "Moderate-ISO comparison with low light in the face shadows. Preserve amber light on skin and blue window light at hair edge.",
+      "regions": {
+        "Backdrop": [
+          6972,
+          1287,
+          7410,
+          1660
+        ],
+        "Amber light on skin": [
+          3115,
+          1271,
+          3602,
+          1670
+        ],
+        "Hair against blue window": [
+          4486,
+          2522,
+          4980,
+          2926
+        ]
+      }
+    }
+  ]
+}
