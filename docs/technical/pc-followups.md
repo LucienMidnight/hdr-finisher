@@ -64,10 +64,13 @@ The targeted Windows rechecks now pass for JPEG XL High Fidelity, SDR Linked
 Render, Local Adjustments Interaction, Tone Preview Overlay, GPU Delivery
 Smoke and Library Live Picture. The original release verdict is unchanged. For Control Panel Polish,
 the width-stability check and the approved overflow-only scrollbar layout need
-a design decision. Tiled Direct Parity still needs exact shader fusion rather
-than a higher pass limit. The 6.347 GB release sample belongs to Edge Colour
-RAW Library GPU development. The separate 6.195 GB Micro Grain Amount peak
-and the cold CPU reconstruction still need measured memory/performance work.
+a design decision. Tiled Direct Parity matches the rendered bytes, but still
+needs exact batching or fusion to bring the 60 passes down to 24. The focused
+Micro Grain drag and Edge Colour Library subphases now sampled below 6 GB.
+Micro Grain cold Fit throughput remains open. Edge Colour RAW still fails
+the Sony Proof/Export encoded identity check, and separate Grade-import
+samples reached 6.101 GB (Sony) and 6.508 GB (Canon). Keep the original release failure open. See the
+[round B evidence and next steps](audits/2026-12-05-pc-phase6-triage.md#round-b-exactness-and-working-room).
 
 Item 10 is complete. Mist was removed, and both [Windows Film delivery
 checks](audits/2026-12-05-pc-phase6/summary.md) passed. The minimum Mac's Film

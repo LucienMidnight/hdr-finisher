@@ -1,3 +1,20 @@
+## December 5, 2026 — Phase 6 round B (Windows PC)
+
+Ryzen 5 7600, RTX 4070 Ti, 2560 x 1440, 6.0 GB app setting. The focused
+Micro Grain replay used the same DSC00636 RAW bytes and recipe with fewer
+preceding modules. These differences are measured observations, not
+isolated speed gains. Cold cells are single samples.
+
+| Action | Earlier | Round B | Tested code and conditions |
+| --- | --- | --- | --- |
+| Micro Grain cold Fit settle | 39.37 s | 33.45 s | 7a166a5d, RAW-only copy, CPU with Lensfun. Native work 30.234 to 25.715 s; no throughput fix claimed. |
+| Micro Grain Fit Amount | 0.895 s settle, 6.195 GB peak | 0.723 s, 5.712 GB | 7a166a5d. Process baseline 5.290 to 4.980 GB; all matching compositor fingerprints unchanged. |
+| Micro Grain cold settle at 100% | 10.95 s, 4.738 GB | 8.94 s, 3.419 GB | 7a166a5d. Native Amount peaked at 3.984 GB; all four prior fingerprints matched. |
+| Tiled stacked Detail, Global Clarity radius | 60 analysis passes | 60 passes, 20.2 ms instrumented render | 179e9afc. Six byte-exact Direct/Tiled comparisons; 24-pass gate still fails. This is not device-only timing. |
+| Edge Colour, Library phase | 6.347 GB before release rejection | 5.977 GB Sony, 5.405 GB Canon | 78dd7f2c and ddc4de8a. Sony forced typed recovery 18.40 s; Canon GPU 8.13 s. Separate Grade import samples reached 6.101 GB (Sony) and 6.508 GB (Canon). |
+
+[Comparability, recovery, and outstanding checks](audits/2026-12-05-pc-phase6-triage.md#round-b-exactness-and-working-room).
+
 ## December 5, 2026 — Phase 6 module timing (Windows PC)
 
 Ryzen 5 7600 and RTX 4070 Ti, 2560×1440, mains, 6.0 GB app ceiling,

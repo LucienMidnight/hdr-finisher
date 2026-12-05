@@ -6,6 +6,9 @@ before CPU recovery begins. The CPU recovery uses the same native guide
 planes in job-owned file-backed scratch and reuses its input only after
 the last neighbourhood step. The successful and recovery routes keep the
 same pixel and output checks, with no new retry or changed limit.
+The isolated Windows delivery device retires its Edge Colour scratch before
+the next Library turn. Discarding a GPU buffer was not enough to release the
+process's privately committed heap promptly.
 [Memory and caches](memory-and-caches.md#december-5-windows-library-edge-colour)
 
 ### December 5, 2026 — Windows test qualification for verified CPU recovery

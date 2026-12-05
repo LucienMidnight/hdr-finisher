@@ -203,3 +203,77 @@ The [MacBook Neo audit](2026-12-02-mac-interactivity-audit.md#phase-2--multiscal
 records exact HSL seams and clean Python runs. The [December Mac ledger](../briefs/realtime-drag-ledger-2026-12-04.md)
 also records passing fast suites without these failures. These are historical
 Mac records, not a new run of the Windows worktree on the Mac.
+
+
+## Round B exactness and working room
+
+Ryzen 5 7600 / RTX 4070 Ti at 2560 x 1440 with the same 6.0 GB setting.
+Independent census sampled Windows private commit at 200 ms for the RAW
+Library replay. These are focused rechecks, not a new release verdict.
+
+- **Tiled Direct Parity remains red (179e9afc, test only).** Draining
+  live Grade work removed a competing presentation from the test.
+  Standard, maximum-radius and Denoise scenes compared byte-exact at
+  both tile sizes. The repeat and final-Local Amount drag did not
+  re-analyse bands. The Global Clarity edit hit all six Global entries
+  and rebuilt 12 downstream Local entries, at five real passes per
+  entry. The 24-pass gate still reports 60. Radius change took 20.2 ms
+  for the instrumented render, not just Detail on the device. The
+  [drag ledger](../briefs/realtime-drag-ledger-2026-12-04.md#december-5-exact-downstream-local-detail-budget-windows-pc)
+  sizes a 20-pass three-tile batch and a 24-pass fusion. Neither has a
+  verified product implementation. No pixels, shader, or pass gate changed.
+- **Micro Grain memory bounded in the focused replay (7a166a5d).** The
+  CPU owns the lens-corrected route. Fit Amount peaked at 5.712 GB
+  (earlier 6.195 GB), including a lower idle baseline (4.980 instead of
+  5.290 GB). At 100% it peaked at 3.984 GB. All matching compositor
+  fingerprints remained identical at Fit and at 100%. The tight-memory
+  fixture exercised the alternate file-backed assembly, checked exact
+  values and checked scratch and reservation release. Fit cold settle
+  was 33.45 s (earlier 39.37), including 4.76 s prepare, 25.72 s native
+  work, 0.82 s Lensfun, 0.12 s gain and 1.24 s reduction. Native cold at
+  100% was 8.94 s (earlier 10.95). The focused run had less resident
+  work, so the difference is not a speed fix. A CPU probe of 12 native
+  core regions matched hashes at one to six workers. Three workers took 2.36 s;
+  six took 1.70 s but would call for 960 MB of concurrent tile scratch
+  rather than 480 MB and would not halve the whole wait. There is no new
+  GPU route. Cold throughput remains open.
+- **Edge Colour Library memory below 6 GB in the focused checks
+  (78dd7f2c, ddc4de8a).** The first candidate sampled 5.692 GB while the
+  GPU was working before rejection, but 7.150 GB later as the CPU helper
+  overlapped a resident GPU process. A subsequent run stalled admission
+  because freeing buffers did not promptly retire the prior hidden RAW
+  device's private memory. The hidden worker now retires its dedicated
+  scratch device before handing back the turn. The CPU recovery maps its
+  guides and two native blur work planes, and reuses the identical blur
+  and its last input. The final forced Sony recovery sampled 5.573 GB
+  before rejection and 5.977 GB over the Library phase, with one
+  successful CPU completion (18.40 s). Canon used the GPU and peaked at
+  5.405 GB (8.13 s). The separate Grade import samples, not charges from
+  the Library stage, reached 6.101 GB on Sony and 6.508 GB on Canon and
+  remain open. The Canon trace still showed Sony proxy work around the
+  handoff, with 3.036 GB in the GPU process and 1.511 GB in the main
+  backend at the nearby census. The trace does not identify a single
+  unreleased allocation. Synthetic GPU comparisons at three Expand values plus
+  non-finite/out-of-range guards passed. Real RAW comparisons all passed,
+  including Sony recovered Library HDR mean/p99.9 of 0.01995/0.06029
+  Delta E ITP. The independent Library memory gates passed for both photos.
+- **Edge Colour RAW still fails Sony delivered identity.** The renderer
+  did separate GPU turns for Proof and Export. Both files had the same
+  decoded 993.724-nit peak after the existing ceiling correction, but
+  1,978 pixels differed in maximum decoded HDR channel nits (p99.9
+  difference 13.26 nits). The decoded SDR base was identical. Canon's
+  delivered files matched byte for byte and both peaked at 997.204 nits.
+  The earlier generic ArrayBuffer error was the test attempting to
+  report a binary diff. The test now states the exact mismatch and retains
+  the same assertion. This was not a typed invalid-delivery rejection and
+  is not covered by the PC allowance. The separate GPU turns and actual
+  HDR difference are verified. A GPU fault is not proven. Reproduce on a
+  known-good GPU before choosing a product change to delivery pairing.
+
+
+Final fast suites after the fixture and lifetime checks at 3612d57a:
+Node 1,846 passed and one skipped. Python parallel 5,408 passed, 65
+skipped, and only the four known Clean Grain exactness failures. Python
+serial 51 passed and one skipped. The inventory and test catalogue were
+regenerated. All three protected project hashes match the release
+receipt. The original Phase 6 verdict did not change.

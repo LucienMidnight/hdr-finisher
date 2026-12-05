@@ -20,7 +20,7 @@
       "purpose": "live gradient eligibility retains content and resampling fallbacks",
       "test_count": 8,
       "seconds": {
-        "windows": 0.1636,
+        "windows": 0.1917,
         "mac": null
       },
       "markers": [],
@@ -34,7 +34,7 @@
       "purpose": "Escape in the open app dialog allows native cancel without reaching page controls",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0049,
+        "windows": 0.0044,
         "mac": null
       },
       "markers": [],
@@ -48,7 +48,7 @@
       "purpose": "accent choices survive preference sanitization and match browser normalization",
       "test_count": 9,
       "seconds": {
-        "windows": 0.0253,
+        "windows": 0.0203,
         "mac": null
       },
       "markers": [],
@@ -59,10 +59,10 @@
       "file": "tests/audit-summary.test.js",
       "suite": "node",
       "area": "audit",
-      "purpose": "Audit validation, findings merge, impact thresholds and same-machine comparisons",
+      "purpose": "calculates paired deltas and applies strict thresholds without flagging drain time",
       "test_count": 5,
       "seconds": {
-        "windows": null,
+        "windows": 0.5269,
         "mac": null
       },
       "markers": [],
@@ -76,7 +76,7 @@
       "purpose": "slow diagnostic disk has bounded buffers and reports omitted records",
       "test_count": 1,
       "seconds": {
-        "windows": 0.011,
+        "windows": 0.0093,
         "mac": null
       },
       "markers": [],
@@ -90,7 +90,7 @@
       "purpose": "delivery capture does not preload the backend in ordinary Python startup",
       "test_count": 8,
       "seconds": {
-        "windows": 9.9878,
+        "windows": 9.1293,
         "mac": null
       },
       "markers": [],
@@ -104,7 +104,7 @@
       "purpose": "batch progress groups each photo without changing badge precedence or retained rows",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0065,
+        "windows": 0.013,
         "mac": null
       },
       "markers": [],
@@ -115,10 +115,10 @@
       "file": "tests/bloom-delivery-permit.test.js",
       "suite": "node",
       "area": "bloom",
-      "purpose": "Bloom waits for the delivery permit and drops outdated GPU work.",
+      "purpose": "Bloom prefix-copy waits for delivery permission and never submits outdated work",
       "test_count": 2,
       "seconds": {
-        "windows": null,
+        "windows": 0.1465,
         "mac": null
       },
       "markers": [],
@@ -132,7 +132,7 @@
       "purpose": "native Feather plans the export reduction grid and needs no viewport halo",
       "test_count": 18,
       "seconds": {
-        "windows": 0.9929,
+        "windows": 0.6046,
         "mac": null
       },
       "markers": [],
@@ -146,7 +146,7 @@
       "purpose": "native Shift plan uses native sigma and the complete summed finite halo",
       "test_count": 8,
       "seconds": {
-        "windows": 0.2699,
+        "windows": 0.318,
         "mac": null
       },
       "markers": [],
@@ -160,7 +160,7 @@
       "purpose": "paint qualification excludes erasers; native attenuation retains repaint and frame placement",
       "test_count": 4,
       "seconds": {
-        "windows": 0.1596,
+        "windows": 0.1859,
         "mac": null
       },
       "markers": [],
@@ -174,7 +174,7 @@
       "purpose": "hdr: stationary puck is exact; pad input and drawing share radius",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0056,
+        "windows": 0.01,
         "mac": null
       },
       "markers": [],
@@ -185,10 +185,10 @@
       "file": "tests/control-panel-values.test.js",
       "suite": "node",
       "area": "control",
-      "purpose": "edited status ignores object key order and default roundoff but preserves real changes and array order",
+      "purpose": "fine slider markings use the latest value once and cannot reappear after pointer leave",
       "test_count": 7,
       "seconds": {
-        "windows": 0.0156,
+        "windows": 0.042,
         "mac": null
       },
       "markers": [],
@@ -202,7 +202,7 @@
       "purpose": "Concurrent identical CPU preview requests share one computation",
       "test_count": 6,
       "seconds": {
-        "windows": 0.126,
+        "windows": 0.1439,
         "mac": null
       },
       "markers": [],
@@ -216,7 +216,7 @@
       "purpose": "index.html samples the same bounded monotone curves",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0249,
+        "windows": 0.0454,
         "mac": null
       },
       "markers": [],
@@ -230,7 +230,7 @@
       "purpose": "active exports can exceed 60 seconds indefinitely",
       "test_count": 3,
       "seconds": {
-        "windows": 0.006,
+        "windows": 0.0069,
         "mac": null
       },
       "markers": [],
@@ -244,7 +244,7 @@
       "purpose": "delivery idle reports await the main process collection acknowledgement",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0025,
+        "windows": 0.002,
         "mac": null
       },
       "markers": [],
@@ -258,7 +258,7 @@
       "purpose": "delivery setting saves a CPU override and can turn it off",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0025,
+        "windows": 0.0023,
         "mac": null
       },
       "markers": [],
@@ -272,7 +272,7 @@
       "purpose": "Denoise method controls recover after a rejected save, missing GPU, or expired preparation",
       "test_count": 8,
       "seconds": {
-        "windows": 0.9084,
+        "windows": 1.0003,
         "mac": 1.2189
       },
       "markers": [],
@@ -286,7 +286,7 @@
       "purpose": "hdr clean_grain split-vertical waits for and presents its denoised comparison",
       "test_count": 26,
       "seconds": {
-        "windows": 0.8207,
+        "windows": 0.6188,
         "mac": 0.8465
       },
       "markers": [],
@@ -300,7 +300,7 @@
       "purpose": "CPU and GPU host fit sparse or repeated brightness observations alike",
       "test_count": 12,
       "seconds": {
-        "windows": 0.0069,
+        "windows": 0.0072,
         "mac": null
       },
       "markers": [],
@@ -314,7 +314,7 @@
       "purpose": "Denoise off starts saving its own photo alongside a delayed redraw",
       "test_count": 36,
       "seconds": {
-        "windows": 1.2629,
+        "windows": 1.2548,
         "mac": 1.117
       },
       "markers": [],
@@ -328,7 +328,7 @@
       "purpose": "zoom diagnostics find the actual new picture even if animation callbacks did not run",
       "test_count": 56,
       "seconds": {
-        "windows": 2.4151,
+        "windows": 2.7265,
         "mac": 3.8099
       },
       "markers": [],
@@ -342,7 +342,7 @@
       "purpose": "adaptive source loading survives a grading supersession while its source stays current",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0016,
+        "windows": 0.0012,
         "mac": null
       },
       "markers": [],
@@ -356,7 +356,7 @@
       "purpose": "trims once per level rise, never at none",
       "test_count": 15,
       "seconds": {
-        "windows": 0.0711,
+        "windows": 0.0746,
         "mac": null
       },
       "markers": [],
@@ -384,7 +384,7 @@
       "purpose": "concurrent actions carry separate ids and preserve request headers",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0232,
+        "windows": 0.0252,
         "mac": null
       },
       "markers": [],
@@ -398,7 +398,7 @@
       "purpose": "Direct masks use the foreground coordinator and preserve local order",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0448,
+        "windows": 0.0601,
         "mac": null
       },
       "markers": [],
@@ -412,7 +412,7 @@
       "purpose": "Fit uses the source scale needed by the displayed aspect and crop",
       "test_count": 9,
       "seconds": {
-        "windows": 6.9058,
+        "windows": 2.0326,
         "mac": 3.3418
       },
       "markers": [],
@@ -426,7 +426,7 @@
       "purpose": "non-finite input goes straight to CPU before reconstruction",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0033,
+        "windows": 0.0028,
         "mac": null
       },
       "markers": [],
@@ -437,10 +437,10 @@
       "file": "tests/edit-sync-retry.test.js",
       "suite": "node",
       "area": "edit",
-      "purpose": "refreshScopes() stops retrying with perspective draft",
+      "purpose": "a Retouch acknowledgement cannot overwrite a slider edit made during source refresh",
       "test_count": 17,
       "seconds": {
-        "windows": 0.4122,
+        "windows": 0.5172,
         "mac": null
       },
       "markers": [],
@@ -454,7 +454,7 @@
       "purpose": "measurement and magnified masks cannot evict unchanged Fit bitmaps",
       "test_count": 7,
       "seconds": {
-        "windows": 0.0034,
+        "windows": 0.0048,
         "mac": null
       },
       "markers": [],
@@ -468,7 +468,7 @@
       "purpose": "initial load completes when finish-load has passed but stop-loading is pending",
       "test_count": 8,
       "seconds": {
-        "windows": 0.1987,
+        "windows": 0.1954,
         "mac": null
       },
       "markers": [],
@@ -482,7 +482,7 @@
       "purpose": "Repeated robust highlight anchor measurements retain one dedicated set of intermediates",
       "test_count": 19,
       "seconds": {
-        "windows": 0.4769,
+        "windows": 0.4294,
         "mac": null
       },
       "markers": [],
@@ -510,7 +510,7 @@
       "purpose": "bootstrap exactly matches source metadata and every default has confidence and source",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0027,
+        "windows": 0.0129,
         "mac": null
       },
       "markers": [],
@@ -524,7 +524,7 @@
       "purpose": "stock defaults update only inherited controls, including equal-value deliberate edits",
       "test_count": 6,
       "seconds": {
-        "windows": 0.0036,
+        "windows": 0.0034,
         "mac": null
       },
       "markers": [],
@@ -538,7 +538,7 @@
       "purpose": "strict byte cases fail mean drift and keep the existing p99.9 gate",
       "test_count": 5,
       "seconds": {
-        "windows": 1.0525,
+        "windows": 1.2109,
         "mac": null
       },
       "markers": [],
@@ -549,10 +549,10 @@
       "file": "tests/film-presets.test.js",
       "suite": "node",
       "area": "film",
-      "purpose": "all approved Looks replace previous choices and survive sparse save/reopen and stock changes",
+      "purpose": "Film stock fact chips remain in place until the displayed stock facts change",
       "test_count": 7,
       "seconds": {
-        "windows": 0.0164,
+        "windows": 0.0203,
         "mac": null
       },
       "markers": [],
@@ -566,7 +566,7 @@
       "purpose": "arrows are temporary; a changed commit makes exactly one undo to the opening value",
       "test_count": 8,
       "seconds": {
-        "windows": 0.0024,
+        "windows": 0.0032,
         "mac": null
       },
       "markers": [],
@@ -576,11 +576,11 @@
     {
       "file": "tests/fit-filtering-compare.test.js",
       "suite": "node",
-      "area": "preview",
-      "purpose": "Fit-filtering screenshot metrics, crop extraction and Lanczos resampling",
+      "area": "fit",
+      "purpose": "rgbaImage rejects wrong dimensions and byte counts",
       "test_count": 14,
       "seconds": {
-        "windows": null,
+        "windows": 0.0066,
         "mac": 0.0032
       },
       "markers": [],
@@ -594,7 +594,7 @@
       "purpose": "size tokens never go below the minimum",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0938,
+        "windows": 0.2127,
         "mac": null
       },
       "markers": [],
@@ -608,7 +608,7 @@
       "purpose": "neutral geometry is decided from geometry alone",
       "test_count": 9,
       "seconds": {
-        "windows": 0.0447,
+        "windows": 0.0502,
         "mac": null
       },
       "markers": [],
@@ -622,7 +622,7 @@
       "purpose": "capacity recovery requests the bounded route at the same reduced edge",
       "test_count": 31,
       "seconds": {
-        "windows": 1.0211,
+        "windows": 6.814,
         "mac": 11.9333
       },
       "markers": [],
@@ -636,7 +636,7 @@
       "purpose": "the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel",
       "test_count": 3,
       "seconds": {
-        "windows": 0.227,
+        "windows": 0.1779,
         "mac": null
       },
       "markers": [],
@@ -650,7 +650,7 @@
       "purpose": "the least recently used registered entry is evicted first",
       "test_count": 8,
       "seconds": {
-        "windows": 0.008,
+        "windows": 0.0384,
         "mac": null
       },
       "markers": [],
@@ -664,7 +664,7 @@
       "purpose": "qualified brush bitmap reuses cache without a CPU mask request",
       "test_count": 7,
       "seconds": {
-        "windows": 0.2529,
+        "windows": 0.3452,
         "mac": null
       },
       "markers": [],
@@ -678,7 +678,7 @@
       "purpose": "with nothing verified, Auto is the stated policy and says it is the fallback",
       "test_count": 12,
       "seconds": {
-        "windows": 0.0158,
+        "windows": 0.0164,
         "mac": null
       },
       "markers": [],
@@ -692,7 +692,7 @@
       "purpose": "finish: job cleanup releases every allocation after failure at any setup or submission step",
       "test_count": 11,
       "seconds": {
-        "windows": 0.2824,
+        "windows": 0.5426,
         "mac": null
       },
       "markers": [],
@@ -706,7 +706,7 @@
       "purpose": "completed delivery buffers are unreachable before the next job, on success, failure, cancellation and hand-over",
       "test_count": 2,
       "seconds": {
-        "windows": 2.8878,
+        "windows": 2.0084,
         "mac": null
       },
       "markers": [],
@@ -720,7 +720,7 @@
       "purpose": "the global parameter list pins Tone endpoint allocations without moving existing positions",
       "test_count": 10,
       "seconds": {
-        "windows": 0.1846,
+        "windows": 0.1646,
         "mac": 0.2848
       },
       "markers": [],
@@ -734,7 +734,7 @@
       "purpose": "local and mask pass slots have one frozen position list",
       "test_count": 7,
       "seconds": {
-        "windows": 0.1265,
+        "windows": 0.1389,
         "mac": null
       },
       "markers": [],
@@ -745,10 +745,10 @@
       "file": "tests/gpu-pass-probe.test.js",
       "suite": "node",
       "area": "gpu",
-      "purpose": "GPU pass probe preserves draws, records pass timings, extents, copies and fences, and cleans up failed readbacks",
+      "purpose": "GPU pass probe leaves disabled encoders untouched",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0072,
+        "windows": 0.0063,
         "mac": null
       },
       "markers": [],
@@ -759,10 +759,10 @@
       "file": "tests/grade-background-pause.test.js",
       "suite": "node",
       "area": "grade",
-      "purpose": "Grade resumes when a canvas tool consumes pointerup",
+      "purpose": "Grade does not reload an external edit over a slider change made while checking",
       "test_count": 18,
       "seconds": {
-        "windows": 0.019,
+        "windows": 0.0333,
         "mac": null
       },
       "markers": [],
@@ -776,7 +776,7 @@
       "purpose": "publication starts after saving, defers capture, and preserves release timing",
       "test_count": 13,
       "seconds": {
-        "windows": 0.035,
+        "windows": 0.0339,
         "mac": null
       },
       "markers": [],
@@ -804,7 +804,7 @@
       "purpose": "Grade loads immediately with an empty preview and locked controls, then returns to Library on failure",
       "test_count": 18,
       "seconds": {
-        "windows": 0.3822,
+        "windows": 0.8738,
         "mac": 1.297
       },
       "markers": [],
@@ -818,7 +818,7 @@
       "purpose": "a failed http presentation POST retries without another picture and success is idempotent",
       "test_count": 6,
       "seconds": {
-        "windows": 0.0094,
+        "windows": 0.0084,
         "mac": null
       },
       "markers": [],
@@ -832,7 +832,7 @@
       "purpose": "both lanes interleave the same live sections without losing their identity or fold state",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0093,
+        "windows": 0.0088,
         "mac": null
       },
       "markers": [],
@@ -846,7 +846,7 @@
       "purpose": "paste selection preserves partial choices and inactive lane values",
       "test_count": 19,
       "seconds": {
-        "windows": 0.036,
+        "windows": 0.0349,
         "mac": 0.0389
       },
       "markers": [],
@@ -860,7 +860,7 @@
       "purpose": "a zoomed tiled edit settles exactly once after edit sync and requests one scope",
       "test_count": 14,
       "seconds": {
-        "windows": 2.0596,
+        "windows": 3.6295,
         "mac": 5.8606
       },
       "markers": [],
@@ -871,10 +871,10 @@
       "file": "tests/grade-realtime-report.test.js",
       "suite": "node",
       "area": "grade",
-      "purpose": "A visited realtime cell must have a verified exact picture to qualify a baseline.",
+      "purpose": "a visited realtime cell must have a verified exact picture to qualify a baseline",
       "test_count": 1,
       "seconds": {
-        "windows": null,
+        "windows": 0.0013,
         "mac": null
       },
       "markers": [],
@@ -888,7 +888,7 @@
       "purpose": "scheduled coarse requests reach the renderer without downgrading settled requests",
       "test_count": 26,
       "seconds": {
-        "windows": 0.1095,
+        "windows": 0.1871,
         "mac": 0.2284
       },
       "markers": [],
@@ -902,7 +902,7 @@
       "purpose": "catch-up reuses tiles when the saved revision is the only change",
       "test_count": 6,
       "seconds": {
-        "windows": 0.0636,
+        "windows": 0.1235,
         "mac": null
       },
       "markers": [],
@@ -916,7 +916,7 @@
       "purpose": "saved grading presets round trip without changing settings",
       "test_count": 7,
       "seconds": {
-        "windows": 0.0106,
+        "windows": 0.019,
         "mac": null
       },
       "markers": [],
@@ -930,7 +930,7 @@
       "purpose": "the help line appears only when the slower CPU route is used or the method cannot run",
       "test_count": 34,
       "seconds": {
-        "windows": 0.7219,
+        "windows": 0.4553,
         "mac": 0.4982
       },
       "markers": [],
@@ -944,7 +944,7 @@
       "purpose": "CPU reason distinguishes eligibility and actual renderer refusal",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0249,
+        "windows": 0.0134,
         "mac": 0.0099
       },
       "markers": [],
@@ -958,7 +958,7 @@
       "purpose": "the declared contract names every module the sprint asks about",
       "test_count": 32,
       "seconds": {
-        "windows": 0.0075,
+        "windows": 0.0947,
         "mac": 0.1063
       },
       "markers": [],
@@ -972,7 +972,7 @@
       "purpose": "a measurement on the denoised source is not reused for the original, or for another reconstruction",
       "test_count": 18,
       "seconds": {
-        "windows": 0.0289,
+        "windows": 0.0153,
         "mac": null
       },
       "markers": [],
@@ -1000,7 +1000,7 @@
       "purpose": "HSL packs every bounded channel and range without touching existing slots",
       "test_count": 5,
       "seconds": {
-        "windows": 0.007,
+        "windows": 0.0062,
         "mac": 0.0078
       },
       "markers": [],
@@ -1014,7 +1014,7 @@
       "purpose": "HSL picks visible image coordinates in CSS points at 1x, including pan",
       "test_count": 16,
       "seconds": {
-        "windows": 0.0257,
+        "windows": 0.0379,
         "mac": 0.0392
       },
       "markers": [],
@@ -1028,7 +1028,7 @@
       "purpose": "Global HSL exact drag frames finish across newer slider inputs, only while enabled",
       "test_count": 5,
       "seconds": {
-        "windows": 0.1416,
+        "windows": 0.1545,
         "mac": 0.2224
       },
       "markers": [],
@@ -1042,7 +1042,7 @@
       "purpose": "picker unions separated colors, subtracts, wraps red and rejects neutral samples",
       "test_count": 9,
       "seconds": {
-        "windows": 0.0091,
+        "windows": 0.0083,
         "mac": null
       },
       "markers": [],
@@ -1056,7 +1056,7 @@
       "purpose": "HSL parameter buffers survive encoding and are destroyed with retired submission resources",
       "test_count": 9,
       "seconds": {
-        "windows": 0.0017,
+        "windows": 0.1272,
         "mac": 0.1378
       },
       "markers": [],
@@ -1070,7 +1070,7 @@
       "purpose": "combined HSL mode delivers neutral once and checks narrow and wide global and isolated local edits in full",
       "test_count": 5,
       "seconds": {
-        "windows": 0.2202,
+        "windows": 0.3645,
         "mac": null
       },
       "markers": [],
@@ -1084,7 +1084,7 @@
       "purpose": "2x selection requests the clipped viewport and places its cropped overlay in full-photo coordinates",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0547,
+        "windows": 0.2408,
         "mac": 0.4749
       },
       "markers": [],
@@ -1098,7 +1098,7 @@
       "purpose": "late interpretation success cannot reinstall a replaced photo",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0061,
+        "windows": 0.0066,
         "mac": null
       },
       "markers": [],
@@ -1112,7 +1112,7 @@
       "purpose": "rapid submits collapse to one in-flight run plus the latest pending",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0022,
+        "windows": 0.002,
         "mac": null
       },
       "markers": [],
@@ -1126,7 +1126,7 @@
       "purpose": "remembered errors stay in Activity after workers finish; ignored errors stay quiet",
       "test_count": 12,
       "seconds": {
-        "windows": 0.0231,
+        "windows": 0.0211,
         "mac": null
       },
       "markers": [],
@@ -1140,7 +1140,7 @@
       "purpose": "copy names are editable proposals, unique across album kinds and capitals",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0007,
+        "windows": 0.0006,
         "mac": null
       },
       "markers": [],
@@ -1154,7 +1154,7 @@
       "purpose": "preview completion retains success when refreshing disk usage fails",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0036,
+        "windows": 0.0035,
         "mac": null
       },
       "markers": [],
@@ -1168,7 +1168,7 @@
       "purpose": "manual: newest list wins",
       "test_count": 22,
       "seconds": {
-        "windows": 0.0662,
+        "windows": 0.0644,
         "mac": null
       },
       "markers": [],
@@ -1182,7 +1182,7 @@
       "purpose": "ratings appear before saving, keep their captured photo and survive older replies; errors roll back",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0199,
+        "windows": 0.0224,
         "mac": null
       },
       "markers": [],
@@ -1196,7 +1196,7 @@
       "purpose": "identical Library source/lane/scale/geometry/model keeps scratch and selector; controls update",
       "test_count": 9,
       "seconds": {
-        "windows": 0.0063,
+        "windows": 0.0064,
         "mac": null
       },
       "markers": [],
@@ -1210,7 +1210,7 @@
       "purpose": "full-size detail planes leave the GPU in bands of at most 64 MB, every byte in order",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0933,
+        "windows": 0.0886,
         "mac": null
       },
       "markers": [],
@@ -1224,7 +1224,7 @@
       "purpose": "paste asks the leave gate for the exact open virtual copy and respects Cancel",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0077,
+        "windows": 0.0075,
         "mac": null
       },
       "markers": [],
@@ -1238,7 +1238,7 @@
       "purpose": "Delete uses the backend's Recycle Bin destination without changing its confirmation route",
       "test_count": 7,
       "seconds": {
-        "windows": 0.0138,
+        "windows": 0.0127,
         "mac": null
       },
       "markers": [],
@@ -1252,7 +1252,7 @@
       "purpose": "visible stored surfaces share one request and upload the original exact bytes",
       "test_count": 9,
       "seconds": {
-        "windows": 0.0371,
+        "windows": 0.0368,
         "mac": null
       },
       "markers": [],
@@ -1266,7 +1266,7 @@
       "purpose": "a previous folder stream cannot cancel the current folder paint timer",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0092,
+        "windows": 0.0095,
         "mac": null
       },
       "markers": [],
@@ -1280,7 +1280,7 @@
       "purpose": "fullscreen keeps a multi-photo selection for when it closes",
       "test_count": 6,
       "seconds": {
-        "windows": 0.0149,
+        "windows": 0.0137,
         "mac": null
       },
       "markers": [],
@@ -1294,7 +1294,7 @@
       "purpose": "Library releases finished cache memory before accepting a RAW budget refusal",
       "test_count": 32,
       "seconds": {
-        "windows": 0.5859,
+        "windows": 0.1104,
         "mac": null
       },
       "markers": [],
@@ -1308,7 +1308,7 @@
       "purpose": "Library session change keeps owned scenes while releasing ordinary proxies",
       "test_count": 7,
       "seconds": {
-        "windows": 0.0112,
+        "windows": 0.1335,
         "mac": null
       },
       "markers": [],
@@ -1322,7 +1322,7 @@
       "purpose": "one ask waits without HTTP retries, is promoted and cancels immediately",
       "test_count": 27,
       "seconds": {
-        "windows": 0.493,
+        "windows": 0.0306,
         "mac": null
       },
       "markers": [],
@@ -1336,7 +1336,7 @@
       "purpose": "Library prepares every render and compute pipeline asynchronously when no names are given",
       "test_count": 7,
       "seconds": {
-        "windows": 0.5761,
+        "windows": 0.0947,
         "mac": null
       },
       "markers": [],
@@ -1350,7 +1350,7 @@
       "purpose": "an invalid result goes to the CPU at once and releases its reservation",
       "test_count": 12,
       "seconds": {
-        "windows": 0.4991,
+        "windows": 0.0246,
         "mac": null
       },
       "markers": [],
@@ -1361,10 +1361,10 @@
       "file": "tests/library-layout.test.js",
       "suite": "node",
       "area": "library",
-      "purpose": "virtual grid draws only visible rows and stabilizes when the scrollbar appears",
+      "purpose": "large folders keep only intersecting rows in the virtual grid",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0012,
+        "windows": 0.0014,
         "mac": null
       },
       "markers": [],
@@ -1378,7 +1378,7 @@
       "purpose": "folder discovery replaces the observed screen instead of waiting on rows that moved offscreen",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0024,
+        "windows": 0.0017,
         "mac": null
       },
       "markers": [],
@@ -1392,7 +1392,7 @@
       "purpose": "whole library includes kept photos, selected and unpinned folder rules do not",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0009,
+        "windows": 0.0006,
         "mac": null
       },
       "markers": [],
@@ -1406,7 +1406,7 @@
       "purpose": "brief overrun passes and records peak, active type, duration and settling",
       "test_count": 6,
       "seconds": {
-        "windows": 0.0023,
+        "windows": 0.0022,
         "mac": null
       },
       "markers": [],
@@ -1420,7 +1420,7 @@
       "purpose": "pin drag previews before/after insertion, persists that order and ignores photo drops",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0032,
+        "windows": 0.0029,
         "mac": null
       },
       "markers": [],
@@ -1431,10 +1431,10 @@
       "file": "tests/library-overlays.test.js",
       "suite": "node",
       "area": "library",
-      "purpose": "switching Exposure preserves Focus request and switching Focus preserves Exposure",
+      "purpose": "temporary map pixels release the bitmap and canvas after readback or a draw failure",
       "test_count": 28,
       "seconds": {
-        "windows": 0.0672,
+        "windows": 0.0688,
         "mac": null
       },
       "markers": [],
@@ -1448,7 +1448,7 @@
       "purpose": "interpretation refusal stays blocked through folder rechecks, until explicitly cleared or source changes",
       "test_count": 7,
       "seconds": {
-        "windows": 0.0098,
+        "windows": 0.0086,
         "mac": null
       },
       "markers": [],
@@ -1462,7 +1462,7 @@
       "purpose": "Library camera-raw-gpu keeps old shape during loading",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0108,
+        "windows": 0.0104,
         "mac": null
       },
       "markers": [],
@@ -1476,7 +1476,7 @@
       "purpose": "a saved-thumbnail flight cannot publish after Undo",
       "test_count": 9,
       "seconds": {
-        "windows": 0.0095,
+        "windows": 0.0178,
         "mac": null
       },
       "markers": [],
@@ -1490,7 +1490,7 @@
       "purpose": "Capture dates sort with unknown dates last in both directions",
       "test_count": 8,
       "seconds": {
-        "windows": 0.005,
+        "windows": 0.0054,
         "mac": null
       },
       "markers": [],
@@ -1504,7 +1504,7 @@
       "purpose": "quick work runs independently and selected sharp follows only the in-flight neighbour",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0146,
+        "windows": 0.0147,
         "mac": 0.0138
       },
       "markers": [],
@@ -1518,7 +1518,7 @@
       "purpose": "ready surfaces and direct scenes share one byte ceiling",
       "test_count": 4,
       "seconds": {
-        "windows": 0.003,
+        "windows": 0.0111,
         "mac": null
       },
       "markers": [],
@@ -1532,7 +1532,7 @@
       "purpose": "ready pictures reuse only their exact photo, grade, source and display identity",
       "test_count": 8,
       "seconds": {
-        "windows": 0.0072,
+        "windows": 0.0061,
         "mac": null
       },
       "markers": [],
@@ -1546,7 +1546,7 @@
       "purpose": "Refresh acknowledges before the backend answers and rejects old front-end work at both boundaries",
       "test_count": 9,
       "seconds": {
-        "windows": 0.0145,
+        "windows": 0.0168,
         "mac": null
       },
       "markers": [],
@@ -1560,7 +1560,7 @@
       "purpose": "picture decoding leaves two browser connections available for pixels",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0081,
+        "windows": 0.0084,
         "mac": null
       },
       "markers": [],
@@ -1588,7 +1588,7 @@
       "purpose": "Offered values come from the photos on screen, with counts and honest gaps",
       "test_count": 7,
       "seconds": {
-        "windows": 0.0161,
+        "windows": 0.0134,
         "mac": null
       },
       "markers": [],
@@ -1602,7 +1602,7 @@
       "purpose": "source demand merges, promotes selected work and stops only after its last user leaves",
       "test_count": 25,
       "seconds": {
-        "windows": 0.139,
+        "windows": 0.1343,
         "mac": null
       },
       "markers": [],
@@ -1616,7 +1616,7 @@
       "purpose": "quick stored-scene misses never start a source; a stopped request may prepare it",
       "test_count": 64,
       "seconds": {
-        "windows": 1.6844,
+        "windows": 2.1734,
         "mac": null
       },
       "markers": [],
@@ -1630,7 +1630,7 @@
       "purpose": "Ctrl toggles independently and Shift keeps its anchor in both directions",
       "test_count": 3,
       "seconds": {
-        "windows": 0.003,
+        "windows": 0.0029,
         "mac": null
       },
       "markers": [],
@@ -1641,10 +1641,10 @@
       "file": "tests/library-single-ready.test.js",
       "suite": "node",
       "area": "library",
-      "purpose": "Single swaps the correct finished canvas and hides the previous grade while a replacement waits",
+      "purpose": "releasing the last ready picture still reports pooled thumbnail bytes",
       "test_count": 11,
       "seconds": {
-        "windows": 0.0547,
+        "windows": 0.055,
         "mac": null
       },
       "markers": [],
@@ -1658,7 +1658,7 @@
       "purpose": "every filter field is available to the smart album and handles is not",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0328,
+        "windows": 0.0292,
         "mac": null
       },
       "markers": [],
@@ -1672,7 +1672,7 @@
       "purpose": "worker caches counts and choices, checks versions, and invalidates on index change",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0042,
+        "windows": 0.0035,
         "mac": null
       },
       "markers": [],
@@ -1686,7 +1686,7 @@
       "purpose": "filtering tags after selecting the last row makes Shift-click safe",
       "test_count": 2,
       "seconds": {
-        "windows": 0.024,
+        "windows": 0.0178,
         "mac": null
       },
       "markers": [],
@@ -1714,7 +1714,7 @@
       "purpose": "streamed detail bands transfer once, upload bounded pieces and release ownership",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0349,
+        "windows": 0.0367,
         "mac": null
       },
       "markers": [],
@@ -1742,7 +1742,7 @@
       "purpose": "tool clicks create selected unused drafts; another type converts and the lit tool creates anew",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0098,
+        "windows": 0.0083,
         "mac": null
       },
       "markers": [],
@@ -1753,10 +1753,10 @@
       "file": "tests/local-detail-passes.test.js",
       "suite": "node",
       "area": "local",
-      "purpose": "Local Clarity defaults, stored radius and demand for packed Detail bands.",
+      "purpose": "local Clarity starts at 1.20% but rendering honors a stored 0.75% radius",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0086,
+        "windows": 0.0277,
         "mac": null
       },
       "markers": [],
@@ -1770,7 +1770,7 @@
       "purpose": "local acknowledgements refresh stale markers without replacing newer strokes",
       "test_count": 6,
       "seconds": {
-        "windows": 0.0086,
+        "windows": 0.0076,
         "mac": null
       },
       "markers": [],
@@ -1784,7 +1784,7 @@
       "purpose": "locals with shared range stops retain independent immutable feather results",
       "test_count": 9,
       "seconds": {
-        "windows": 0.2176,
+        "windows": 0.2293,
         "mac": null
       },
       "markers": [],
@@ -1798,7 +1798,7 @@
       "purpose": "mask leaf defaults remain complete for every authoring tool",
       "test_count": 6,
       "seconds": {
-        "windows": 0.0026,
+        "windows": 0.0021,
         "mac": null
       },
       "markers": [],
@@ -1812,7 +1812,7 @@
       "purpose": "a stale mask response is cancelled without an upload",
       "test_count": 9,
       "seconds": {
-        "windows": 0.0066,
+        "windows": 0.0068,
         "mac": null
       },
       "markers": [],
@@ -1826,7 +1826,7 @@
       "purpose": "only geometry and feather forms with an exact tile contract are admitted",
       "test_count": 4,
       "seconds": {
-        "windows": 0.003,
+        "windows": 0.0028,
         "mac": null
       },
       "markers": [],
@@ -1840,7 +1840,7 @@
       "purpose": "mask requests never exceed the configured concurrency",
       "test_count": 10,
       "seconds": {
-        "windows": 0.0154,
+        "windows": 0.0114,
         "mac": null
       },
       "markers": [],
@@ -1854,7 +1854,7 @@
       "purpose": "only straighten and perspective leaves get a resampling plan",
       "test_count": 14,
       "seconds": {
-        "windows": 0.4368,
+        "windows": 0.4373,
         "mac": null
       },
       "markers": [],
@@ -1865,10 +1865,10 @@
       "file": "tests/mask-sampling.test.js",
       "suite": "node",
       "area": "mask",
-      "purpose": "range sampling waits for saved upstream edits, reacquires the acknowledged mask and rejects stale or bypassed results",
+      "purpose": "projective brush fallback replays paint and erase in order and reuses the finished mask",
       "test_count": 10,
       "seconds": {
-        "windows": 0.0181,
+        "windows": 0.023,
         "mac": null
       },
       "markers": [],
@@ -1882,7 +1882,7 @@
       "purpose": "Match retries a peak handoff on GPU without CPU fallback",
       "test_count": 15,
       "seconds": {
-        "windows": 0.2756,
+        "windows": 0.3017,
         "mac": null
       },
       "markers": [],
@@ -1896,7 +1896,7 @@
       "purpose": "Micro Grain cancels an unread superseded response",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0069,
+        "windows": 0.0073,
         "mac": null
       },
       "markers": [],
@@ -1910,7 +1910,7 @@
       "purpose": "Native anchors coalesce latest inputs and wait for foreground presentation",
       "test_count": 9,
       "seconds": {
-        "windows": 0.5857,
+        "windows": 0.783,
         "mac": null
       },
       "markers": [],
@@ -1924,7 +1924,7 @@
       "purpose": "Navigate uses the retained lower picture once active zoom work settles",
       "test_count": 6,
       "seconds": {
-        "windows": 0.3183,
+        "windows": 0.3447,
         "mac": null
       },
       "markers": [],
@@ -1938,7 +1938,7 @@
       "purpose": "byte histogram preserves the former sorted full-frame parity calculation exactly",
       "test_count": 2,
       "seconds": {
-        "windows": 2.2143,
+        "windows": 1.9757,
         "mac": null
       },
       "markers": [],
@@ -1952,7 +1952,7 @@
       "purpose": "perspective draft cancellation leaves the current status alone",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0475,
+        "windows": 0.0534,
         "mac": null
       },
       "markers": [],
@@ -1966,7 +1966,7 @@
       "purpose": "viewer framing keeps photo pixels and independent per-side layers",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0047,
+        "windows": 0.005,
         "mac": null
       },
       "markers": [],
@@ -1994,7 +1994,7 @@
       "purpose": "non-photo arguments and explicit roots need no machine discovery",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0033,
+        "windows": 0.0038,
         "mac": null
       },
       "markers": [],
@@ -2008,7 +2008,7 @@
       "purpose": "picture monitor counts bodies after headers and detects five live requests",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0033,
+        "windows": 0.0037,
         "mac": null
       },
       "markers": [],
@@ -2022,7 +2022,7 @@
       "purpose": "Linux HDR warning waits for a photo and clears when it closes",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0019,
+        "windows": 0.0018,
         "mac": null
       },
       "markers": [],
@@ -2036,7 +2036,7 @@
       "purpose": "presentations to one canvas never overlap",
       "test_count": 7,
       "seconds": {
-        "windows": 0.0071,
+        "windows": 0.0068,
         "mac": null
       },
       "markers": [],
@@ -2050,7 +2050,7 @@
       "purpose": "Faster dragging uses a stable 2K coarse source before exact refinement",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0006,
+        "windows": 0.0005,
         "mac": null
       },
       "markers": [],
@@ -2078,7 +2078,7 @@
       "purpose": "drag frames are capped at 60 fps on a 164 Hz display",
       "test_count": 8,
       "seconds": {
-        "windows": 0.0211,
+        "windows": 0.02,
         "mac": null
       },
       "markers": [],
@@ -2092,7 +2092,7 @@
       "purpose": "release after a completed drag frame settles without the 110 ms wait",
       "test_count": 10,
       "seconds": {
-        "windows": 0.0402,
+        "windows": 0.0374,
         "mac": null
       },
       "markers": [],
@@ -2106,7 +2106,7 @@
       "purpose": "a 507 single-response proxy refusal reports Unavailable instead of preparing",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0492,
+        "windows": 0.0998,
         "mac": 0.1341
       },
       "markers": [],
@@ -2120,7 +2120,7 @@
       "purpose": "watchdog waits for real scheduler work {\"frameInFlight\":true}",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0592,
+        "windows": 0.0608,
         "mac": null
       },
       "markers": [],
@@ -2134,7 +2134,7 @@
       "purpose": "a stale parent ID does not pull an older unrelated process into the tree",
       "test_count": 18,
       "seconds": {
-        "windows": 0.6107,
+        "windows": 0.5083,
         "mac": null
       },
       "markers": [],
@@ -2150,7 +2150,7 @@
       "purpose": "desktop project open owns grant shape and optional relink grant",
       "test_count": 7,
       "seconds": {
-        "windows": 0.0224,
+        "windows": 0.0182,
         "mac": null
       },
       "markers": [],
@@ -2164,7 +2164,7 @@
       "purpose": "unset quick switch touches no app, page, filesystem or backend capability",
       "test_count": 20,
       "seconds": {
-        "windows": 0.0429,
+        "windows": 0.0841,
         "mac": null
       },
       "markers": [],
@@ -2175,10 +2175,10 @@
       "file": "tests/raw-pixel-cleanup.test.js",
       "suite": "node",
       "area": "raw",
-      "purpose": "RAW cleanup availability, grouped drafts, single apply and separate highlight reconstruction.",
+      "purpose": "Pixel cleanup is enabled only for supported Bayer RAW and restores saved state",
       "test_count": 7,
       "seconds": {
-        "windows": 0.0063,
+        "windows": 0.0123,
         "mac": null
       },
       "markers": [],
@@ -2192,7 +2192,7 @@
       "purpose": "recent projects survive restart, put the latest first and reject non-project entries",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0132,
+        "windows": 0.0144,
         "mac": null
       },
       "markers": [],
@@ -2206,7 +2206,7 @@
       "purpose": "every standalone JS driver is listed once and all listed files exist",
       "test_count": 33,
       "seconds": {
-        "windows": 15.5603,
+        "windows": 16.5521,
         "mac": null
       },
       "markers": [],
@@ -2222,7 +2222,7 @@
       "purpose": "queued preview keeps the action that requested it",
       "test_count": 25,
       "seconds": {
-        "windows": 0.012,
+        "windows": 0.0116,
         "mac": null
       },
       "markers": [],
@@ -2236,7 +2236,7 @@
       "purpose": "every Section 5.8 class is recognized from the error it produces",
       "test_count": 8,
       "seconds": {
-        "windows": 0.0022,
+        "windows": 0.0026,
         "mac": null
       },
       "markers": [],
@@ -2250,7 +2250,7 @@
       "purpose": "a recorded graph produces an identical plan every time",
       "test_count": 23,
       "seconds": {
-        "windows": 0.012,
+        "windows": 0.0099,
         "mac": null
       },
       "markers": [],
@@ -2261,10 +2261,10 @@
       "file": "tests/retouch-source-refresh.test.js",
       "suite": "node",
       "area": "retouch",
-      "purpose": "repair refresh changes only bounded native pixels and discards reduced evidence",
+      "purpose": "Retouch still cancels locally if the backend cancel notification cannot be sent",
       "test_count": 12,
       "seconds": {
-        "windows": 0.0373,
+        "windows": 0.2193,
         "mac": null
       },
       "markers": [],
@@ -2278,7 +2278,7 @@
       "purpose": "persistent test copies reuse pixels and restore disposable sidecars on success or failure",
       "test_count": 2,
       "seconds": {
-        "windows": 0.1993,
+        "windows": 0.2063,
         "mac": null
       },
       "markers": [],
@@ -2292,7 +2292,7 @@
       "purpose": "a magnified fetch region covers every foreground tile's halo rect",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0304,
+        "windows": 0.0329,
         "mac": null
       },
       "markers": [],
@@ -2306,7 +2306,7 @@
       "purpose": "saved Film Look reaches recovery before unknown or damaged data is discarded: {\"bloom_amount\":20}",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0066,
+        "windows": 0.0056,
         "mac": null
       },
       "markers": [],
@@ -2318,9 +2318,9 @@
       "suite": "node",
       "area": "scope",
       "purpose": "scope transport conversion retains the exact pre-cleanup double-precision results",
-      "test_count": 9,
+      "test_count": 10,
       "seconds": {
-        "windows": 0.0312,
+        "windows": 0.104,
         "mac": null
       },
       "markers": [],
@@ -2334,7 +2334,7 @@
       "purpose": "first GPU picture defers CPU scopes, while an accepted CPU picture retains fallback",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0952,
+        "windows": 0.1155,
         "mac": null
       },
       "markers": [],
@@ -2362,7 +2362,7 @@
       "purpose": "scope analysis unpacks padded half-float rows and releases its resource",
       "test_count": 8,
       "seconds": {
-        "windows": 0.0518,
+        "windows": 0.0533,
         "mac": null
       },
       "markers": [],
@@ -2376,7 +2376,7 @@
       "purpose": "scope quality and freshness policies are pure inputs",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0022,
+        "windows": 0.0023,
         "mac": null
       },
       "markers": [],
@@ -2387,10 +2387,10 @@
       "file": "tests/sdr-match-session.test.js",
       "suite": "node",
       "area": "sdr",
-      "purpose": "Match responses and candidate polling stop when their work is no longer current.",
+      "purpose": "a truncated Match candidate response stops the GPU worker without rejecting",
       "test_count": 7,
       "seconds": {
-        "windows": 0.008,
+        "windows": 0.0111,
         "mac": null
       },
       "markers": [],
@@ -2404,7 +2404,7 @@
       "purpose": "shared export progress offers pause/resume and cancel, completion removes controls",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0111,
+        "windows": 0.0113,
         "mac": null
       },
       "markers": [],
@@ -2418,7 +2418,7 @@
       "purpose": "Mac explicit bindings use Apple modifier order and distinguish Control from Command",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0049,
+        "windows": 0.0051,
         "mac": null
       },
       "markers": [],
@@ -2432,7 +2432,7 @@
       "purpose": "unresolved interpretation stays visible and export stays blocked until real resolution",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0032,
+        "windows": 0.0028,
         "mac": null
       },
       "markers": [],
@@ -2446,7 +2446,7 @@
       "purpose": "in-place repair refresh retains native textures with their new source epoch",
       "test_count": 68,
       "seconds": {
-        "windows": 1.2584,
+        "windows": 1.1854,
         "mac": 0.9037
       },
       "markers": [],
@@ -2460,7 +2460,7 @@
       "purpose": "all release drivers have usable agent briefs, requirements and platform estimates",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0528,
+        "windows": 0.0951,
         "mac": null
       },
       "markers": [],
@@ -2474,7 +2474,7 @@
       "purpose": "Checks adjustments behavior and regression contracts.",
       "test_count": 244,
       "seconds": {
-        "windows": 9.8053,
+        "windows": 2.923,
         "mac": null
       },
       "markers": [
@@ -2490,7 +2490,7 @@
       "purpose": "Checks advanced finishing behavior and regression contracts.",
       "test_count": 25,
       "seconds": {
-        "windows": 0.5381,
+        "windows": 0.4755,
         "mac": null
       },
       "markers": [
@@ -2506,7 +2506,7 @@
       "purpose": "Checks ai highlights research behavior and regression contracts.",
       "test_count": 15,
       "seconds": {
-        "windows": 0.6675,
+        "windows": 0.4199,
         "mac": null
       },
       "markers": [
@@ -2522,7 +2522,7 @@
       "purpose": "Checks api behavior and regression contracts.",
       "test_count": 70,
       "seconds": {
-        "windows": 17.1858,
+        "windows": 8.9753,
         "mac": null
       },
       "markers": [
@@ -2538,7 +2538,7 @@
       "purpose": "Checks app memory behavior and regression contracts.",
       "test_count": 36,
       "seconds": {
-        "windows": 5.8398,
+        "windows": 4.1429,
         "mac": null
       },
       "markers": [
@@ -2561,7 +2561,7 @@
       "purpose": "Checks avif info behavior and regression contracts.",
       "test_count": 3,
       "seconds": {
-        "windows": 2.7838,
+        "windows": 0.3166,
         "mac": null
       },
       "markers": [
@@ -2583,7 +2583,7 @@
       "purpose": "Result-based batch orchestration checks; tiny disposable sources only.",
       "test_count": 32,
       "seconds": {
-        "windows": 140.0879,
+        "windows": 28.1188,
         "mac": null
       },
       "markers": [
@@ -2610,7 +2610,7 @@
       "purpose": "BW-01 Black & White: a per-rendition monochrome conversion with an",
       "test_count": 19,
       "seconds": {
-        "windows": 0.095,
+        "windows": 0.0793,
         "mac": null
       },
       "markers": [
@@ -2626,7 +2626,7 @@
       "purpose": "Bloom map determinism, frame-relative sampling, and CPU delivery identity.",
       "test_count": 10,
       "seconds": {
-        "windows": null,
+        "windows": 1.9654,
         "mac": 1.5087
       },
       "markers": [
@@ -2642,7 +2642,7 @@
       "purpose": "Measured conformance vectors, plus exact-arithmetic boundary checks.",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0059,
+        "windows": 0.0211,
         "mac": null
       },
       "markers": [],
@@ -2656,7 +2656,7 @@
       "purpose": "Checks camera linear raw bridge behavior and regression contracts.",
       "test_count": 41,
       "seconds": {
-        "windows": 0.0736,
+        "windows": 0.2188,
         "mac": null
       },
       "markers": [
@@ -2672,7 +2672,7 @@
       "purpose": "Checks camera linear raw corpus behavior and regression contracts.",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0003,
+        "windows": 0.0002,
         "mac": null
       },
       "markers": [
@@ -2695,7 +2695,7 @@
       "purpose": "Checks capability gates behavior and regression contracts.",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0006,
+        "windows": 0.0005,
         "mac": null
       },
       "markers": [],
@@ -2709,7 +2709,7 @@
       "purpose": "Clarity's blurred base: a smooth pyramid, not a staircase.",
       "test_count": 10,
       "seconds": {
-        "windows": 0.0642,
+        "windows": 0.339,
         "mac": null
       },
       "markers": [
@@ -2728,7 +2728,7 @@
       "purpose": "Checks color desaturation behavior and regression contracts.",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0062,
+        "windows": 0.0052,
         "mac": null
       },
       "markers": [],
@@ -2742,7 +2742,7 @@
       "purpose": "W3: grading ranges are edits, never an implicit output limiter.",
       "test_count": 15,
       "seconds": {
-        "windows": 0.109,
+        "windows": 0.113,
         "mac": null
       },
       "markers": [
@@ -2758,7 +2758,7 @@
       "purpose": "Checks coordinate map bounded behavior and regression contracts.",
       "test_count": 24,
       "seconds": {
-        "windows": 0.3306,
+        "windows": 0.2187,
         "mac": null
       },
       "markers": [
@@ -2774,7 +2774,7 @@
       "purpose": "Checks core behavior and regression contracts.",
       "test_count": 74,
       "seconds": {
-        "windows": 1.0859,
+        "windows": 0.3669,
         "mac": null
       },
       "markers": [
@@ -2790,7 +2790,7 @@
       "purpose": "Checks cpu budget behavior and regression contracts.",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0032,
+        "windows": 0.0025,
         "mac": null
       },
       "markers": [],
@@ -2804,7 +2804,7 @@
       "purpose": "Phase 4: the bounded CPU strip path must equal the whole-frame path exactly.",
       "test_count": 189,
       "seconds": {
-        "windows": 26.6312,
+        "windows": 7.0732,
         "mac": 4.2888
       },
       "markers": [
@@ -2821,7 +2821,7 @@
       "purpose": "Phase 4: the bounded CPU path has to be reachable, and honest when it is not.",
       "test_count": 6,
       "seconds": {
-        "windows": 2.1291,
+        "windows": 1.7697,
         "mac": null
       },
       "markers": [
@@ -2837,7 +2837,7 @@
       "purpose": "Checks delivery colour behavior and regression contracts.",
       "test_count": 7,
       "seconds": {
-        "windows": 0.03,
+        "windows": 0.0188,
         "mac": null
       },
       "markers": [
@@ -2853,7 +2853,7 @@
       "purpose": "Checks delivery comparison behavior and regression contracts.",
       "test_count": 6,
       "seconds": {
-        "windows": 0.3222,
+        "windows": 0.1749,
         "mac": null
       },
       "markers": [],
@@ -2867,7 +2867,7 @@
       "purpose": "Checks delivery policy behavior and regression contracts.",
       "test_count": 8,
       "seconds": {
-        "windows": 18.3102,
+        "windows": 0.6492,
         "mac": null
       },
       "markers": [
@@ -2884,11 +2884,12 @@
       "purpose": "Adaptive denoise: the contracts the preview and export both rely on.",
       "test_count": 21,
       "seconds": {
-        "windows": 2.7968,
+        "windows": 1.8734,
         "mac": null
       },
       "markers": [
-        "needs_native_helper"
+        "needs_native_helper",
+        "parametrize"
       ],
       "requirements": [
         "needs_native_helper"
@@ -2905,7 +2906,7 @@
       "purpose": "Behaviour checks for non-shipping colour-cleanup research.",
       "test_count": 12,
       "seconds": {
-        "windows": 0.5265,
+        "windows": 0.1431,
         "mac": null
       },
       "markers": [
@@ -2921,7 +2922,7 @@
       "purpose": "Behavioural checks for non-shipping, CPU-only classical prototypes.",
       "test_count": 10,
       "seconds": {
-        "windows": 0.9187,
+        "windows": 0.5855,
         "mac": null
       },
       "markers": [
@@ -2943,7 +2944,7 @@
       "purpose": "Behavioural regression cases for the isolated dark-noise research adapters.",
       "test_count": 11,
       "seconds": {
-        "windows": 1.009,
+        "windows": 0.7131,
         "mac": null
       },
       "markers": [
@@ -2959,7 +2960,7 @@
       "purpose": "Checks denoise demosaic noise behavior and regression contracts.",
       "test_count": 20,
       "seconds": {
-        "windows": 0.7579,
+        "windows": 0.1384,
         "mac": null
       },
       "markers": [
@@ -2975,7 +2976,7 @@
       "purpose": "Checks denoise document behavior and regression contracts.",
       "test_count": 12,
       "seconds": {
-        "windows": 0.2122,
+        "windows": 0.2341,
         "mac": 0.1172
       },
       "markers": [
@@ -2991,7 +2992,7 @@
       "purpose": "Checks denoise early outlier behavior and regression contracts.",
       "test_count": 20,
       "seconds": {
-        "windows": 0.4923,
+        "windows": 0.0909,
         "mac": null
       },
       "markers": [
@@ -3007,7 +3008,7 @@
       "purpose": "Result-based checks for the CPU quality harness; no private corpus needed.",
       "test_count": 11,
       "seconds": {
-        "windows": 0.254,
+        "windows": 0.3129,
         "mac": null
       },
       "markers": [],
@@ -3021,7 +3022,7 @@
       "purpose": "Checks denoise grain behavior and regression contracts.",
       "test_count": 17,
       "seconds": {
-        "windows": 1.207,
+        "windows": 10.7799,
         "mac": 12.4845
       },
       "markers": [
@@ -3045,7 +3046,7 @@
       "purpose": "Checks denoise hot pixel behavior and regression contracts.",
       "test_count": 12,
       "seconds": {
-        "windows": 0.0208,
+        "windows": 0.0151,
         "mac": null
       },
       "markers": [
@@ -3061,7 +3062,7 @@
       "purpose": "Shipping measurement rejects censored evidence without changing reconstruction.",
       "test_count": 10,
       "seconds": {
-        "windows": 0.145,
+        "windows": 0.1187,
         "mac": null
       },
       "markers": [
@@ -3077,7 +3078,7 @@
       "purpose": "Checks denoise lmmse behavior and regression contracts.",
       "test_count": 45,
       "seconds": {
-        "windows": 0.6985,
+        "windows": 0.4885,
         "mac": null
       },
       "markers": [
@@ -3093,7 +3094,7 @@
       "purpose": "Measurements belong to source pixels, survive restart, and reject stale work.",
       "test_count": 18,
       "seconds": {
-        "windows": 7.1235,
+        "windows": 2.3684,
         "mac": null
       },
       "markers": [
@@ -3109,7 +3110,7 @@
       "purpose": "The Denoise noise model reads a few sample windows, so the preview corrects",
       "test_count": 7,
       "seconds": {
-        "windows": 3.5428,
+        "windows": 3.8233,
         "mac": null
       },
       "markers": [
@@ -3125,7 +3126,7 @@
       "purpose": "At full size the Denoise noise model is the source's own: one measurement per",
       "test_count": 17,
       "seconds": {
-        "windows": 3.5409,
+        "windows": 3.0924,
         "mac": null
       },
       "markers": [
@@ -3141,7 +3142,7 @@
       "purpose": "Behavioural coverage for the isolated noise-model/RAW-speck research.",
       "test_count": 12,
       "seconds": {
-        "windows": 0.0586,
+        "windows": 0.0456,
         "mac": null
       },
       "markers": [],
@@ -3155,7 +3156,7 @@
       "purpose": "Checks denoise pilot wiener behavior and regression contracts.",
       "test_count": 12,
       "seconds": {
-        "windows": 0.2994,
+        "windows": 0.271,
         "mac": null
       },
       "markers": [
@@ -3171,7 +3172,7 @@
       "purpose": "Deterministic pair registration, masking and loading; no network/private photos.",
       "test_count": 9,
       "seconds": {
-        "windows": 0.073,
+        "windows": 0.3533,
         "mac": null
       },
       "markers": [],
@@ -3185,7 +3186,7 @@
       "purpose": "Checks denoise quality behavior and regression contracts.",
       "test_count": 5,
       "seconds": {
-        "windows": 3.0601,
+        "windows": 0.728,
         "mac": null
       },
       "markers": [],
@@ -3201,7 +3202,7 @@
       "purpose": "Optional result tests: local verified weights only, no download.",
       "test_count": 15,
       "seconds": {
-        "windows": 0.164,
+        "windows": 0.1518,
         "mac": null
       },
       "markers": [
@@ -3224,7 +3225,7 @@
       "purpose": "Result-based research tests; no photographs or network weights needed.",
       "test_count": 12,
       "seconds": {
-        "windows": 1.0249,
+        "windows": 0.8378,
         "mac": null
       },
       "markers": [],
@@ -3238,7 +3239,7 @@
       "purpose": "Checks desktop security behavior and regression contracts.",
       "test_count": 6,
       "seconds": {
-        "windows": 0.1755,
+        "windows": 0.1168,
         "mac": null
       },
       "markers": [],
@@ -3252,7 +3253,7 @@
       "purpose": "Checks detail processing behavior and regression contracts.",
       "test_count": 13,
       "seconds": {
-        "windows": 4.8365,
+        "windows": 6.8688,
         "mac": 4.6484
       },
       "markers": [],
@@ -3266,7 +3267,7 @@
       "purpose": "Softness and Microcontrast moved from Film Look to Detail (NEXT-01 #2).",
       "test_count": 6,
       "seconds": {
-        "windows": 0.0249,
+        "windows": 0.0253,
         "mac": null
       },
       "markers": [
@@ -3282,7 +3283,7 @@
       "purpose": "Checks diagnostics behavior and regression contracts.",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0357,
+        "windows": 0.2138,
         "mac": null
       },
       "markers": [],
@@ -3296,7 +3297,7 @@
       "purpose": "Checks dng color behavior and regression contracts.",
       "test_count": 16,
       "seconds": {
-        "windows": 0.0233,
+        "windows": 0.0218,
         "mac": null
       },
       "markers": [
@@ -3315,7 +3316,7 @@
       "purpose": "Grade DNG correction hands bounded work to delivery without altering its source.",
       "test_count": 12,
       "seconds": {
-        "windows": 0.1211,
+        "windows": 0.116,
         "mac": null
       },
       "markers": [
@@ -3331,7 +3332,7 @@
       "purpose": "Checks dng opcodes behavior and regression contracts.",
       "test_count": 25,
       "seconds": {
-        "windows": 0.4994,
+        "windows": 0.3618,
         "mac": null
       },
       "markers": [
@@ -3347,7 +3348,7 @@
       "purpose": "Checks dng raw routing behavior and regression contracts.",
       "test_count": 6,
       "seconds": {
-        "windows": 0.0305,
+        "windows": 0.0301,
         "mac": null
       },
       "markers": [
@@ -3363,7 +3364,7 @@
       "purpose": "Checks dng resource preflight behavior and regression contracts.",
       "test_count": 31,
       "seconds": {
-        "windows": 0.0223,
+        "windows": 0.0163,
         "mac": null
       },
       "markers": [
@@ -3380,7 +3381,7 @@
       "purpose": "MINOR-11 -- the in-app Help documents must be the ones the app serves.",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0084,
+        "windows": 0.0059,
         "mac": null
       },
       "markers": [],
@@ -3394,7 +3395,7 @@
       "purpose": "Checks editor overlays behavior and regression contracts.",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0016,
+        "windows": 0.0011,
         "mac": null
       },
       "markers": [],
@@ -3408,7 +3409,7 @@
       "purpose": "Checks encoding fidelity options behavior and regression contracts.",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0187,
+        "windows": 0.0381,
         "mac": null
       },
       "markers": [],
@@ -3422,7 +3423,7 @@
       "purpose": "Output checks for the standalone Round 4 Denoise experiments.",
       "test_count": 7,
       "seconds": {
-        "windows": 0.1458,
+        "windows": 0.1622,
         "mac": null
       },
       "markers": [],
@@ -3436,7 +3437,7 @@
       "purpose": "The final ceiling is exact, including float32 matrix/unit roundoff.",
       "test_count": 177,
       "seconds": {
-        "windows": 0.7999,
+        "windows": 0.3068,
         "mac": null
       },
       "markers": [
@@ -3452,7 +3453,7 @@
       "purpose": "Authored denoise has to reach the export, and reach it the same way.",
       "test_count": 30,
       "seconds": {
-        "windows": 125.9985,
+        "windows": 12.5115,
         "mac": 1.7568
       },
       "markers": [
@@ -3476,7 +3477,7 @@
       "purpose": "Checks export lifecycle behavior and regression contracts.",
       "test_count": 9,
       "seconds": {
-        "windows": 0.042,
+        "windows": 0.0431,
         "mac": null
       },
       "markers": [
@@ -3500,7 +3501,7 @@
       "purpose": "Checks export memory exactness behavior and regression contracts.",
       "test_count": 106,
       "seconds": {
-        "windows": 76.1988,
+        "windows": 42.6768,
         "mac": 32.3758
       },
       "markers": [
@@ -3523,7 +3524,7 @@
       "purpose": "Metadata changes must leave delivery-owned bytes and privacy intact.",
       "test_count": 10,
       "seconds": {
-        "windows": 9.7348,
+        "windows": 6.7419,
         "mac": null
       },
       "markers": [
@@ -3545,7 +3546,7 @@
       "purpose": "Checks export parallel behavior and regression contracts.",
       "test_count": 9,
       "seconds": {
-        "windows": 1.9033,
+        "windows": 1.7579,
         "mac": null
       },
       "markers": [
@@ -3561,7 +3562,7 @@
       "purpose": "Unit and end-to-end tests for the export/reference parity file-side check.",
       "test_count": 21,
       "seconds": {
-        "windows": 4.8359,
+        "windows": 0.5989,
         "mac": null
       },
       "markers": [
@@ -3584,7 +3585,7 @@
       "purpose": "Independent API preset stores must not share a temporary filename.",
       "test_count": 2,
       "seconds": {
-        "windows": 0.01,
+        "windows": 0.0124,
         "mac": null
       },
       "markers": [],
@@ -3598,7 +3599,7 @@
       "purpose": "Checks export progress behavior and regression contracts.",
       "test_count": 14,
       "seconds": {
-        "windows": 4.9783,
+        "windows": 4.0429,
         "mac": 3.1495
       },
       "markers": [
@@ -3622,7 +3623,7 @@
       "purpose": "Export renditions share work they would otherwise repeat, with the same pixels.",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0526,
+        "windows": 0.0394,
         "mac": null
       },
       "markers": [],
@@ -3636,7 +3637,7 @@
       "purpose": "Checks export speed profile behavior and regression contracts.",
       "test_count": 6,
       "seconds": {
-        "windows": 10.0752,
+        "windows": 7.1647,
         "mac": 5.0717
       },
       "markers": [
@@ -3653,7 +3654,7 @@
       "purpose": "Checks export timing behavior and regression contracts.",
       "test_count": 7,
       "seconds": {
-        "windows": 0.1814,
+        "windows": 0.1389,
         "mac": null
       },
       "markers": [
@@ -3669,7 +3670,7 @@
       "purpose": "Checks export y4m behavior and regression contracts.",
       "test_count": 28,
       "seconds": {
-        "windows": 0.6476,
+        "windows": 0.6226,
         "mac": null
       },
       "markers": [
@@ -3685,7 +3686,7 @@
       "purpose": "Checks exposure admission behavior and regression contracts.",
       "test_count": 12,
       "seconds": {
-        "windows": 0.0763,
+        "windows": 0.0884,
         "mac": null
       },
       "markers": [
@@ -3701,7 +3702,7 @@
       "purpose": "Checks extended formats behavior and regression contracts.",
       "test_count": 98,
       "seconds": {
-        "windows": 59.5665,
+        "windows": 9.7256,
         "mac": 3.8188
       },
       "markers": [
@@ -3726,7 +3727,7 @@
       "purpose": "The Library's file gate: which files are listed and read (design section 6.9, edge cases F1-F18).",
       "test_count": 38,
       "seconds": {
-        "windows": 1.662,
+        "windows": 0.7447,
         "mac": null
       },
       "markers": [
@@ -3749,7 +3750,7 @@
       "purpose": "Stock metadata and saved ownership; rendering equations remain unchanged.",
       "test_count": 23,
       "seconds": {
-        "windows": 0.0683,
+        "windows": 0.0575,
         "mac": null
       },
       "markers": [
@@ -3765,7 +3766,7 @@
       "purpose": "Physical paper/development controls; measured source data stays immutable.",
       "test_count": 31,
       "seconds": {
-        "windows": 3.7415,
+        "windows": 3.0156,
         "mac": null
       },
       "markers": [
@@ -3781,7 +3782,7 @@
       "purpose": "The film grain field: statistics, texture, film types and strip exactness.",
       "test_count": 23,
       "seconds": {
-        "windows": 8.1235,
+        "windows": 7.5375,
         "mac": null
       },
       "markers": [
@@ -3797,7 +3798,7 @@
       "purpose": "Checks film stock behavior and regression contracts.",
       "test_count": 242,
       "seconds": {
-        "windows": 12.33,
+        "windows": 14.4338,
         "mac": null
       },
       "markers": [
@@ -3816,7 +3817,7 @@
       "purpose": "Checks focus cached map behavior and regression contracts.",
       "test_count": 3,
       "seconds": {
-        "windows": 0.7316,
+        "windows": 0.7545,
         "mac": null
       },
       "markers": [],
@@ -3830,7 +3831,7 @@
       "purpose": "Checks focus camera api behavior and regression contracts.",
       "test_count": 4,
       "seconds": {
-        "windows": 1.1004,
+        "windows": 0.2287,
         "mac": null
       },
       "markers": [],
@@ -3844,7 +3845,7 @@
       "purpose": "Synthetic camera-JPEG checks; these do not establish real-eye accuracy.",
       "test_count": 18,
       "seconds": {
-        "windows": 0.7143,
+        "windows": 0.6025,
         "mac": null
       },
       "markers": [
@@ -3860,7 +3861,7 @@
       "purpose": "Checks focus camera source behavior and regression contracts.",
       "test_count": 6,
       "seconds": {
-        "windows": 1.403,
+        "windows": 1.1175,
         "mac": null
       },
       "markers": [
@@ -3876,7 +3877,7 @@
       "purpose": "Focus source loading preserves import pixels without a Grade document.",
       "test_count": 10,
       "seconds": {
-        "windows": 0.1109,
+        "windows": 0.089,
         "mac": null
       },
       "markers": [
@@ -3892,7 +3893,7 @@
       "purpose": "Checks folder picker behavior and regression contracts.",
       "test_count": 6,
       "seconds": {
-        "windows": 0.0108,
+        "windows": 0.0078,
         "mac": null
       },
       "markers": [],
@@ -3906,7 +3907,7 @@
       "purpose": "Checks frontend controls contract behavior and regression contracts.",
       "test_count": 11,
       "seconds": {
-        "windows": 5.2374,
+        "windows": 0.8128,
         "mac": null
       },
       "markers": [],
@@ -3920,7 +3921,7 @@
       "purpose": "Checks frontend editor layout contract behavior and regression contracts.",
       "test_count": 11,
       "seconds": {
-        "windows": 0.4676,
+        "windows": 0.0743,
         "mac": null
       },
       "markers": [],
@@ -3934,7 +3935,7 @@
       "purpose": "Checks frontend inventory contract behavior and regression contracts.",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0139,
+        "windows": 0.7517,
         "mac": null
       },
       "markers": [],
@@ -3948,7 +3949,7 @@
       "purpose": "Checks frontend local scope contract behavior and regression contracts.",
       "test_count": 20,
       "seconds": {
-        "windows": 0.8337,
+        "windows": 0.0443,
         "mac": 0.0282
       },
       "markers": [],
@@ -3962,7 +3963,7 @@
       "purpose": "Checks frontend presentation contract behavior and regression contracts.",
       "test_count": 6,
       "seconds": {
-        "windows": 5.206,
+        "windows": 1.0476,
         "mac": null
       },
       "markers": [],
@@ -3976,7 +3977,7 @@
       "purpose": "Checks frontend render pipeline contract behavior and regression contracts.",
       "test_count": 15,
       "seconds": {
-        "windows": 2.9619,
+        "windows": 0.862,
         "mac": null
       },
       "markers": [],
@@ -3990,7 +3991,7 @@
       "purpose": "Checks frontend source workflow contract behavior and regression contracts.",
       "test_count": 17,
       "seconds": {
-        "windows": 1.9901,
+        "windows": 0.6338,
         "mac": null
       },
       "markers": [],
@@ -4004,7 +4005,7 @@
       "purpose": "Checks frontend status contract behavior and regression contracts.",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0038,
+        "windows": 0.0026,
         "mac": null
       },
       "markers": [],
@@ -4018,7 +4019,7 @@
       "purpose": "Checks gainmap import behavior and regression contracts.",
       "test_count": 13,
       "seconds": {
-        "windows": 33.3355,
+        "windows": 11.4872,
         "mac": null
       },
       "markers": [
@@ -4046,7 +4047,7 @@
       "purpose": "Checks geometry audit behavior and regression contracts.",
       "test_count": 94,
       "seconds": {
-        "windows": 1.2214,
+        "windows": 0.7559,
         "mac": null
       },
       "markers": [
@@ -4062,7 +4063,7 @@
       "purpose": "Phase 3: post-geometry region extraction must equal the full-frame path.",
       "test_count": 51,
       "seconds": {
-        "windows": 0.3074,
+        "windows": 0.2801,
         "mac": null
       },
       "markers": [
@@ -4078,7 +4079,7 @@
       "purpose": "Resampled source tiles are cut from the source, not from a rebuilt frame.",
       "test_count": 9,
       "seconds": {
-        "windows": 0.5065,
+        "windows": 0.3842,
         "mac": null
       },
       "markers": [],
@@ -4090,17 +4091,20 @@
       "suite": "python",
       "area": "gpu",
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
-      "test_count": 62,
+      "test_count": 64,
       "seconds": {
-        "windows": 18.1978,
+        "windows": 10.2453,
         "mac": 4.0954
       },
       "markers": [
         "parametrize",
-        "serial"
+        "serial",
+        "skipif"
       ],
       "requirements": [],
-      "platform_notes": []
+      "platform_notes": [
+        "pytest.mark.skipif(os.name != \"nt\", reason=\"Windows private-commit admission\")"
+      ]
     },
     {
       "file": "tests/test_gpu_mask_bitmap_verdict.py",
@@ -4109,7 +4113,7 @@
       "purpose": "Checks gpu mask bitmap verdict behavior and regression contracts.",
       "test_count": 2,
       "seconds": {
-        "windows": 0.066,
+        "windows": 0.1123,
         "mac": null
       },
       "markers": [],
@@ -4123,7 +4127,7 @@
       "purpose": "Result checks for damaged and future saved grades. All files are disposable.",
       "test_count": 47,
       "seconds": {
-        "windows": 3.3949,
+        "windows": 3.5799,
         "mac": 1.3467
       },
       "markers": [
@@ -4139,7 +4143,7 @@
       "purpose": "Fast source identity and single-decode checks using disposable pixels.",
       "test_count": 7,
       "seconds": {
-        "windows": 1.1631,
+        "windows": 1.4545,
         "mac": null
       },
       "markers": [
@@ -4151,16 +4155,20 @@
     {
       "file": "tests/test_grade_source_sweep.py",
       "suite": "python",
-      "area": "delivery",
-      "purpose": "Stale Grade source spills from exited backends are removed; live and fresh ones are kept.",
+      "area": "grade",
+      "purpose": "Checks grade source sweep behavior and regression contracts.",
       "test_count": 2,
       "seconds": {
-        "windows": null,
+        "windows": 0.1415,
         "mac": null
       },
-      "markers": [],
+      "markers": [
+        "skipif"
+      ],
       "requirements": [],
-      "platform_notes": []
+      "platform_notes": [
+        "pytest.mark.skipif(sys.platform == \"win32\", reason=\"Windows never removes by PID\")"
+      ]
     },
     {
       "file": "tests/test_grade_sweep_summary.py",
@@ -4169,7 +4177,7 @@
       "purpose": "Release reporting distinguishes frame noise and cancelled work from failures.",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0016,
+        "windows": 0.0009,
         "mac": null
       },
       "markers": [],
@@ -4183,7 +4191,7 @@
       "purpose": "Film Grain cancellation, priority and deterministic output.",
       "test_count": 14,
       "seconds": {
-        "windows": 6.0241,
+        "windows": 6.8583,
         "mac": null
       },
       "markers": [
@@ -4202,7 +4210,7 @@
       "purpose": "Decoded HDR target enforcement and local correction.",
       "test_count": 97,
       "seconds": {
-        "windows": 502.9115,
+        "windows": 42.7032,
         "mac": 7.7096
       },
       "markers": [
@@ -4227,7 +4235,7 @@
       "purpose": "Checks hdr delivery behavior and regression contracts.",
       "test_count": 6,
       "seconds": {
-        "windows": 24.2887,
+        "windows": 1.5813,
         "mac": null
       },
       "markers": [
@@ -4250,7 +4258,7 @@
       "purpose": "Checks hdr from sdr behavior and regression contracts.",
       "test_count": 17,
       "seconds": {
-        "windows": 0.4837,
+        "windows": 0.4393,
         "mac": null
       },
       "markers": [
@@ -4266,7 +4274,7 @@
       "purpose": "AgX-style Attenuate colour handling (prototype, October 2026): results, not wording.",
       "test_count": 8,
       "seconds": {
-        "windows": 0.0156,
+        "windows": 0.0121,
         "mac": null
       },
       "markers": [],
@@ -4280,7 +4288,7 @@
       "purpose": "Checks highlight delivery floor behavior and regression contracts.",
       "test_count": 32,
       "seconds": {
-        "windows": 151.9222,
+        "windows": 13.0185,
         "mac": null
       },
       "markers": [
@@ -4303,7 +4311,7 @@
       "purpose": "Edge-colour highlight reconstruction (prototype, October 2026): results on a synthetic clip.",
       "test_count": 4,
       "seconds": {
-        "windows": 1.6975,
+        "windows": 1.1989,
         "mac": null
       },
       "markers": [],
@@ -4317,7 +4325,7 @@
       "purpose": "Edge-colour uses the shared delivery queue without changing source identity.",
       "test_count": 17,
       "seconds": {
-        "windows": 5.2681,
+        "windows": 0.8732,
         "mac": null
       },
       "markers": [
@@ -4333,7 +4341,7 @@
       "purpose": "Checks histogram correctness behavior and regression contracts.",
       "test_count": 5,
       "seconds": {
-        "windows": 1.5715,
+        "windows": 0.0836,
         "mac": null
       },
       "markers": [],
@@ -4347,7 +4355,7 @@
       "purpose": "Checks hosting probe behavior and regression contracts.",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0199,
+        "windows": 0.0264,
         "mac": null
       },
       "markers": [],
@@ -4361,7 +4369,7 @@
       "purpose": "Behavioral contract for the production Python port of the HSL prototype.",
       "test_count": 7,
       "seconds": {
-        "windows": 0.859,
+        "windows": 0.0623,
         "mac": null
       },
       "markers": [],
@@ -4375,7 +4383,7 @@
       "purpose": "Pipeline, settings carriers, exact neutral and actual-stage sampling.",
       "test_count": 52,
       "seconds": {
-        "windows": 1.9528,
+        "windows": 1.6274,
         "mac": 1.0814
       },
       "markers": [
@@ -4391,7 +4399,7 @@
       "purpose": "Global pointwise/Feather behaviour and unchanged Local Hue masks.",
       "test_count": 26,
       "seconds": {
-        "windows": 0.0395,
+        "windows": 7.4626,
         "mac": 5.6795
       },
       "markers": [
@@ -4407,7 +4415,7 @@
       "purpose": "Local hue-mask leaves on the shared colour selection (selected before HSL).",
       "test_count": 9,
       "seconds": {
-        "windows": 0.1824,
+        "windows": 0.1815,
         "mac": null
       },
       "markers": [],
@@ -4421,7 +4429,7 @@
       "purpose": "Checks import bands behavior and regression contracts.",
       "test_count": 11,
       "seconds": {
-        "windows": 0.5436,
+        "windows": 0.4423,
         "mac": null
       },
       "markers": [
@@ -4437,7 +4445,7 @@
       "purpose": "Checks import opening behavior and regression contracts.",
       "test_count": 10,
       "seconds": {
-        "windows": 0.0375,
+        "windows": 0.0277,
         "mac": null
       },
       "markers": [
@@ -4453,7 +4461,7 @@
       "purpose": "Checks instrument work behavior and regression contracts.",
       "test_count": 2,
       "seconds": {
-        "windows": 0.2067,
+        "windows": 0.1768,
         "mac": null
       },
       "markers": [],
@@ -4467,7 +4475,7 @@
       "purpose": "Checks jpegxl helper fallback behavior and regression contracts.",
       "test_count": 13,
       "seconds": {
-        "windows": 9.7682,
+        "windows": 1.4626,
         "mac": null
       },
       "markers": [
@@ -4483,7 +4491,7 @@
       "purpose": "Bad typed marker values must be reported as a JPEG XL input error.",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0429,
+        "windows": 0.0336,
         "mac": null
       },
       "markers": [
@@ -4499,7 +4507,7 @@
       "purpose": "Checks large avif import performance behavior and regression contracts.",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0004,
+        "windows": 0.0002,
         "mac": null
       },
       "markers": [
@@ -4520,7 +4528,7 @@
       "purpose": "Checks launcher behavior and regression contracts.",
       "test_count": 7,
       "seconds": {
-        "windows": 1.8823,
+        "windows": 0.3483,
         "mac": null
       },
       "markers": [],
@@ -4534,7 +4542,7 @@
       "purpose": "Checks lens correction behavior and regression contracts.",
       "test_count": 39,
       "seconds": {
-        "windows": 16.0888,
+        "windows": 1.6967,
         "mac": null
       },
       "markers": [
@@ -4550,7 +4558,7 @@
       "purpose": "Album creation commands on disposable sources, each one undo step.",
       "test_count": 4,
       "seconds": {
-        "windows": 3.8994,
+        "windows": 0.6331,
         "mac": null
       },
       "markers": [],
@@ -4564,7 +4572,7 @@
       "purpose": "Behaviour checks for the shared Library cache and its JPEG transport.",
       "test_count": 21,
       "seconds": {
-        "windows": 37.1472,
+        "windows": 24.8514,
         "mac": null
       },
       "markers": [
@@ -4581,7 +4589,7 @@
       "purpose": "Tag management, albums and the Library index, on temporary copies only.",
       "test_count": 11,
       "seconds": {
-        "windows": 3.9018,
+        "windows": 3.4928,
         "mac": null
       },
       "markers": [
@@ -4597,7 +4605,7 @@
       "purpose": "Checks library copies behavior and regression contracts.",
       "test_count": 19,
       "seconds": {
-        "windows": 20.3429,
+        "windows": 15.3337,
         "mac": null
       },
       "markers": [
@@ -4613,7 +4621,7 @@
       "purpose": "Checks library cpu bands behavior and regression contracts.",
       "test_count": 12,
       "seconds": {
-        "windows": 0.0901,
+        "windows": 0.0768,
         "mac": null
       },
       "markers": [
@@ -4629,7 +4637,7 @@
       "purpose": "Which reduced Library scenes the page may draw from its own planes.",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0012,
+        "windows": 0.006,
         "mac": 0.0037
       },
       "markers": [],
@@ -4643,7 +4651,7 @@
       "purpose": "Checks library dng behavior and regression contracts.",
       "test_count": 33,
       "seconds": {
-        "windows": 0.2165,
+        "windows": 0.1798,
         "mac": null
       },
       "markers": [
@@ -4658,17 +4666,20 @@
       "suite": "python",
       "area": "library",
       "purpose": "Scoped reconstruction timing, cancellation and isolation after GPU rejection.",
-      "test_count": 9,
+      "test_count": 10,
       "seconds": {
-        "windows": 0.0154,
+        "windows": 0.495,
         "mac": null
       },
       "markers": [
         "parametrize",
-        "serial"
+        "serial",
+        "skipif"
       ],
       "requirements": [],
-      "platform_notes": []
+      "platform_notes": [
+        "pytest.mark.skipif(os.name != \"nt\", reason=\"Windows private-commit recovery\")"
+      ]
     },
     {
       "file": "tests/test_library_embedded_jpeg.py",
@@ -4677,7 +4688,7 @@
       "purpose": "Checks library embedded jpeg behavior and regression contracts.",
       "test_count": 11,
       "seconds": {
-        "windows": 2.015,
+        "windows": 0.037,
         "mac": null
       },
       "markers": [
@@ -4699,7 +4710,7 @@
       "purpose": "Checks library estimates behavior and regression contracts.",
       "test_count": 74,
       "seconds": {
-        "windows": 3.9534,
+        "windows": 0.8861,
         "mac": null
       },
       "markers": [
@@ -4715,7 +4726,7 @@
       "purpose": "Checks library file cache index behavior and regression contracts.",
       "test_count": 16,
       "seconds": {
-        "windows": 1.6679,
+        "windows": 1.0485,
         "mac": null
       },
       "markers": [
@@ -4731,7 +4742,7 @@
       "purpose": "Checks library file commands behavior and regression contracts.",
       "test_count": 43,
       "seconds": {
-        "windows": 5.7479,
+        "windows": 5.1532,
         "mac": null
       },
       "markers": [
@@ -4755,7 +4766,7 @@
       "purpose": "Checks library file delete behavior and regression contracts.",
       "test_count": 52,
       "seconds": {
-        "windows": 8.7961,
+        "windows": 12.4167,
         "mac": null
       },
       "markers": [
@@ -4788,7 +4799,7 @@
       "purpose": "Exercise D's actual unstable IDs only in newly made disposable folders.",
       "test_count": 43,
       "seconds": {
-        "windows": 147.7378,
+        "windows": 55.7769,
         "mac": null
       },
       "markers": [
@@ -4808,7 +4819,7 @@
       "purpose": "Checks library file folders behavior and regression contracts.",
       "test_count": 22,
       "seconds": {
-        "windows": 3.859,
+        "windows": 6.0801,
         "mac": null
       },
       "markers": [
@@ -4827,7 +4838,7 @@
       "purpose": "Disposable-file macOS coverage; real Trash checks require the shared lock.",
       "test_count": 38,
       "seconds": {
-        "windows": 0.0114,
+        "windows": 0.0087,
         "mac": null
       },
       "markers": [
@@ -4851,7 +4862,7 @@
       "purpose": "Checks library file platform behavior and regression contracts.",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0381,
+        "windows": 0.0646,
         "mac": null
       },
       "markers": [],
@@ -4865,7 +4876,7 @@
       "purpose": "Checks library finished thumbnails behavior and regression contracts.",
       "test_count": 16,
       "seconds": {
-        "windows": 1.6239,
+        "windows": 1.6598,
         "mac": 0.3782
       },
       "markers": [
@@ -4881,7 +4892,7 @@
       "purpose": "Folder checks on disposable photos, with a fake clock and no real timer waits.",
       "test_count": 14,
       "seconds": {
-        "windows": 6.4765,
+        "windows": 6.6808,
         "mac": null
       },
       "markers": [
@@ -4904,7 +4915,7 @@
       "purpose": "Checks library folder commands behavior and regression contracts.",
       "test_count": 20,
       "seconds": {
-        "windows": 0.0592,
+        "windows": 0.0819,
         "mac": null
       },
       "markers": [
@@ -4920,7 +4931,7 @@
       "purpose": "Folder streaming reads the index first and bounds discovery/reconciliation.",
       "test_count": 12,
       "seconds": {
-        "windows": 2.3324,
+        "windows": 3.8174,
         "mac": null
       },
       "markers": [],
@@ -4934,7 +4945,7 @@
       "purpose": "Camera RAW Library thumbnails developed on the GPU: the backend half.",
       "test_count": 32,
       "seconds": {
-        "windows": 0.7311,
+        "windows": 0.9693,
         "mac": null
       },
       "markers": [
@@ -4953,7 +4964,7 @@
       "purpose": "Saved-grade hand-offs: identity, persistent pixels, and no development.",
       "test_count": 18,
       "seconds": {
-        "windows": 6.9316,
+        "windows": 7.0747,
         "mac": null
       },
       "markers": [
@@ -4969,7 +4980,7 @@
       "purpose": "Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries.",
       "test_count": 51,
       "seconds": {
-        "windows": 47.6083,
+        "windows": 29.64,
         "mac": null
       },
       "markers": [
@@ -4983,6 +4994,8 @@
       ],
       "platform_notes": [
         "Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE",
+        "Conditional skip: not FILE_COMMANDS_SUPPORTED",
+        "pytest.skip(\"File commands require Windows or macOS.\")",
         "pytest.skip(f\"{capability} is not available\")"
       ]
     },
@@ -4993,7 +5006,7 @@
       "purpose": "Checks library grants behavior and regression contracts.",
       "test_count": 7,
       "seconds": {
-        "windows": 0.0415,
+        "windows": 0.1673,
         "mac": null
       },
       "markers": [],
@@ -5007,7 +5020,7 @@
       "purpose": "Stage B health, controls and diagnostics on disposable photos only.",
       "test_count": 13,
       "seconds": {
-        "windows": 24.733,
+        "windows": 20.8912,
         "mac": null
       },
       "markers": [
@@ -5025,7 +5038,7 @@
       "purpose": "Checks library history behavior and regression contracts.",
       "test_count": 10,
       "seconds": {
-        "windows": 6.2582,
+        "windows": 5.3499,
         "mac": null
       },
       "markers": [
@@ -5041,7 +5054,7 @@
       "purpose": "Exercise the real helper lanes with deterministic decode checkpoints.",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0094,
+        "windows": 0.0517,
         "mac": null
       },
       "markers": [],
@@ -5055,7 +5068,7 @@
       "purpose": "Stored source identity, read-only grades and the existing cache controls.",
       "test_count": 45,
       "seconds": {
-        "windows": 20.3831,
+        "windows": 16.0477,
         "mac": 8.2659
       },
       "markers": [
@@ -5075,7 +5088,7 @@
       "purpose": "Checks library marks behavior and regression contracts.",
       "test_count": 16,
       "seconds": {
-        "windows": 0.9415,
+        "windows": 1.6962,
         "mac": null
       },
       "markers": [
@@ -5091,7 +5104,7 @@
       "purpose": "Checks library measurement identity behavior and regression contracts.",
       "test_count": 2,
       "seconds": {
-        "windows": 0.9061,
+        "windows": 0.9453,
         "mac": null
       },
       "markers": [],
@@ -5105,10 +5118,12 @@
       "purpose": "Pins/album scope on disposable photos and app data only.",
       "test_count": 14,
       "seconds": {
-        "windows": 2.8214,
+        "windows": 4.0925,
         "mac": null
       },
-      "markers": [],
+      "markers": [
+        "parametrize"
+      ],
       "requirements": [],
       "platform_notes": []
     },
@@ -5119,7 +5134,7 @@
       "purpose": "Checks library metadata behavior and regression contracts.",
       "test_count": 8,
       "seconds": {
-        "windows": 0.0745,
+        "windows": 0.316,
         "mac": null
       },
       "markers": [
@@ -5136,7 +5151,7 @@
       "purpose": "Checks library native behavior and regression contracts.",
       "test_count": 4,
       "seconds": {
-        "windows": 0.4252,
+        "windows": 0.428,
         "mac": null
       },
       "markers": [
@@ -5152,7 +5167,7 @@
       "purpose": "Checks library os junk behavior and regression contracts.",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0682,
+        "windows": 0.1227,
         "mac": null
       },
       "markers": [],
@@ -5166,7 +5181,7 @@
       "purpose": "Checks library overlay identity behavior and regression contracts.",
       "test_count": 2,
       "seconds": {
-        "windows": 1.0242,
+        "windows": 0.8156,
         "mac": null
       },
       "markers": [],
@@ -5180,7 +5195,7 @@
       "purpose": "Checks library overlays behavior and regression contracts.",
       "test_count": 54,
       "seconds": {
-        "windows": 1.6462,
+        "windows": 1.4969,
         "mac": null
       },
       "markers": [
@@ -5196,7 +5211,7 @@
       "purpose": "Selective bulk paste exercises saved documents, virtual items and durable work.",
       "test_count": 32,
       "seconds": {
-        "windows": 14.6014,
+        "windows": 10.9551,
         "mac": 7.1022
       },
       "markers": [
@@ -5212,7 +5227,7 @@
       "purpose": "Failed pictures are durable cache results, never repeated decoder jobs.",
       "test_count": 42,
       "seconds": {
-        "windows": 19.1195,
+        "windows": 10.2764,
         "mac": null
       },
       "markers": [
@@ -5229,7 +5244,7 @@
       "purpose": "Checks library pictures behavior and regression contracts.",
       "test_count": 24,
       "seconds": {
-        "windows": 3.5113,
+        "windows": 2.5757,
         "mac": null
       },
       "markers": [
@@ -5246,7 +5261,7 @@
       "purpose": "Checks library pins behavior and regression contracts.",
       "test_count": 2,
       "seconds": {
-        "windows": 13.8804,
+        "windows": 11.9362,
         "mac": null
       },
       "markers": [
@@ -5262,7 +5277,7 @@
       "purpose": "Checks library raw behavior and regression contracts.",
       "test_count": 9,
       "seconds": {
-        "windows": 5.3226,
+        "windows": 2.4296,
         "mac": null
       },
       "markers": [],
@@ -5276,7 +5291,7 @@
       "purpose": "Checks library reduced behavior and regression contracts.",
       "test_count": 39,
       "seconds": {
-        "windows": 1.7452,
+        "windows": 1.9358,
         "mac": null
       },
       "markers": [
@@ -5292,7 +5307,7 @@
       "purpose": "Refresh thumbnail removes one photo's stored pictures and nothing else.",
       "test_count": 10,
       "seconds": {
-        "windows": 0.5127,
+        "windows": 0.6131,
         "mac": null
       },
       "markers": [],
@@ -5306,7 +5321,7 @@
       "purpose": "Foreground results and lock isolation, using disposable data only.",
       "test_count": 10,
       "seconds": {
-        "windows": 1.5673,
+        "windows": 2.1183,
         "mac": null
       },
       "markers": [],
@@ -5320,7 +5335,7 @@
       "purpose": "Checks library review behavior and regression contracts.",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0017,
+        "windows": 0.001,
         "mac": null
       },
       "markers": [],
@@ -5334,7 +5349,7 @@
       "purpose": "Checks library rgb behavior and regression contracts.",
       "test_count": 70,
       "seconds": {
-        "windows": 54.062,
+        "windows": 17.1622,
         "mac": null
       },
       "markers": [
@@ -5354,7 +5369,7 @@
       "purpose": "Execute the RAM admission rules without sampling the test runner.",
       "test_count": 59,
       "seconds": {
-        "windows": 0.0613,
+        "windows": 0.0551,
         "mac": null
       },
       "markers": [],
@@ -5368,7 +5383,7 @@
       "purpose": "Persistent finished pictures: identity, independent eviction and HDR ceiling.",
       "test_count": 6,
       "seconds": {
-        "windows": 0.9509,
+        "windows": 0.9583,
         "mac": 0.1169
       },
       "markers": [],
@@ -5382,7 +5397,7 @@
       "purpose": "Stage A recovery/Undo boundaries, using only disposable photos and settings.",
       "test_count": 36,
       "seconds": {
-        "windows": 8.0055,
+        "windows": 7.8452,
         "mac": null
       },
       "markers": [
@@ -5399,7 +5414,7 @@
       "purpose": "Checks library smart albums behavior and regression contracts.",
       "test_count": 16,
       "seconds": {
-        "windows": 2.9495,
+        "windows": 2.3322,
         "mac": null
       },
       "markers": [],
@@ -5413,7 +5428,7 @@
       "purpose": "Exercise the measurement driver against real stored scenes in a disposable profile.",
       "test_count": 3,
       "seconds": {
-        "windows": 49.998,
+        "windows": 8.1578,
         "mac": null
       },
       "markers": [
@@ -5432,7 +5447,7 @@
       "purpose": "Stage C recovery on disposable photos, folders, databases and processes.",
       "test_count": 17,
       "seconds": {
-        "windows": 4.8961,
+        "windows": 4.9068,
         "mac": null
       },
       "markers": [
@@ -5455,7 +5470,7 @@
       "purpose": "Checks library startup logging behavior and regression contracts.",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0466,
+        "windows": 0.0563,
         "mac": null
       },
       "markers": [
@@ -5477,7 +5492,7 @@
       "purpose": "Checks library stopwatch behavior and regression contracts.",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0767,
+        "windows": 0.1355,
         "mac": null
       },
       "markers": [
@@ -5493,7 +5508,7 @@
       "purpose": "Checks library test patterns behavior and regression contracts.",
       "test_count": 3,
       "seconds": {
-        "windows": 1.8925,
+        "windows": 1.1945,
         "mac": null
       },
       "markers": [],
@@ -5507,7 +5522,7 @@
       "purpose": "A blocked disk spill must not own the shared transport lock.",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0493,
+        "windows": 0.0525,
         "mac": null
       },
       "markers": [],
@@ -5521,7 +5536,7 @@
       "purpose": "Checks library worker behavior and regression contracts.",
       "test_count": 24,
       "seconds": {
-        "windows": 37.8864,
+        "windows": 37.3337,
         "mac": null
       },
       "markers": [
@@ -5539,7 +5554,7 @@
       "purpose": "Checks linear dng behavior and regression contracts.",
       "test_count": 26,
       "seconds": {
-        "windows": 0.4636,
+        "windows": 1.0541,
         "mac": null
       },
       "markers": [
@@ -5567,7 +5582,7 @@
       "purpose": "Checks linear dng probe behavior and regression contracts.",
       "test_count": 11,
       "seconds": {
-        "windows": 0.0068,
+        "windows": 0.0073,
         "mac": null
       },
       "markers": [],
@@ -5581,7 +5596,7 @@
       "purpose": "Checks linked sdr tail probe behavior and regression contracts.",
       "test_count": 8,
       "seconds": {
-        "windows": 0.0128,
+        "windows": 0.0121,
         "mac": null
       },
       "markers": [
@@ -5597,7 +5612,7 @@
       "purpose": "Checks linux launcher behavior and regression contracts.",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0003,
+        "windows": 0.0007,
         "mac": null
       },
       "markers": [
@@ -5618,7 +5633,7 @@
       "purpose": "Checks loader fixtures behavior and regression contracts.",
       "test_count": 61,
       "seconds": {
-        "windows": 1.5566,
+        "windows": 2.3363,
         "mac": null
       },
       "markers": [
@@ -5637,7 +5652,7 @@
       "purpose": "A manual interpretation resolves both fields and starts from encoded pixels.",
       "test_count": 10,
       "seconds": {
-        "windows": 1.5549,
+        "windows": 0.6106,
         "mac": null
       },
       "markers": [
@@ -5659,7 +5674,7 @@
       "purpose": "Checks local adjustments behavior and regression contracts.",
       "test_count": 117,
       "seconds": {
-        "windows": 4.3582,
+        "windows": 3.241,
         "mac": null
       },
       "markers": [
@@ -5675,7 +5690,7 @@
       "purpose": "Checks log noise behavior and regression contracts.",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0013,
+        "windows": 0.0023,
         "mac": null
       },
       "markers": [],
@@ -5689,7 +5704,7 @@
       "purpose": "Checks log timeline behavior and regression contracts.",
       "test_count": 1,
       "seconds": {
-        "windows": 3.6075,
+        "windows": 0.4036,
         "mac": null
       },
       "markers": [],
@@ -5703,7 +5718,7 @@
       "purpose": "Tooling checks use disposable locks and small child processes, never the GPU.",
       "test_count": 11,
       "seconds": {
-        "windows": 32.9884,
+        "windows": 4.6356,
         "mac": null
       },
       "markers": [
@@ -5728,7 +5743,7 @@
       "purpose": "Checks mask blur strips behavior and regression contracts.",
       "test_count": 48,
       "seconds": {
-        "windows": 0.2613,
+        "windows": 0.2264,
         "mac": null
       },
       "markers": [
@@ -5744,7 +5759,7 @@
       "purpose": "Exact masks for a region only (Viewport-Bounded GPU Preview PRD 5.1).",
       "test_count": 60,
       "seconds": {
-        "windows": 9.2243,
+        "windows": 8.0291,
         "mac": null
       },
       "markers": [
@@ -5760,7 +5775,7 @@
       "purpose": "The soft-mask rule (Viewport-Bounded GPU Preview PRD 5.1).",
       "test_count": 8,
       "seconds": {
-        "windows": 9.9213,
+        "windows": 9.3458,
         "mac": null
       },
       "markers": [
@@ -5776,7 +5791,7 @@
       "purpose": "Checks mask work behavior and regression contracts.",
       "test_count": 12,
       "seconds": {
-        "windows": 1.7629,
+        "windows": 1.3828,
         "mac": null
       },
       "markers": [],
@@ -5790,7 +5805,7 @@
       "purpose": "Saved browser locations are shortcuts only; Library pins stay separate (Steve, November 13, 2026).",
       "test_count": 1,
       "seconds": {
-        "windows": 0.9833,
+        "windows": 0.068,
         "mac": null
       },
       "markers": [],
@@ -5804,7 +5819,7 @@
       "purpose": "Checks media browser peek behavior and regression contracts.",
       "test_count": 6,
       "seconds": {
-        "windows": 0.2906,
+        "windows": 0.2823,
         "mac": null
       },
       "markers": [],
@@ -5818,7 +5833,7 @@
       "purpose": "Checks metadata behavior and regression contracts.",
       "test_count": 16,
       "seconds": {
-        "windows": 0.0163,
+        "windows": 0.0141,
         "mac": null
       },
       "markers": [
@@ -5834,7 +5849,7 @@
       "purpose": "Metadata helper shutdown releases pipes as well as the child process.",
       "test_count": 1,
       "seconds": {
-        "windows": 1.3408,
+        "windows": 0.1696,
         "mac": null
       },
       "markers": [],
@@ -5846,9 +5861,9 @@
       "suite": "python",
       "area": "micro",
       "purpose": "Checks micro grain cpu preview behavior and regression contracts.",
-      "test_count": 54,
+      "test_count": 55,
       "seconds": {
-        "windows": 7.1704,
+        "windows": 4.4754,
         "mac": 2.8059
       },
       "markers": [
@@ -5864,7 +5879,7 @@
       "purpose": "Checks model declaration contracts behavior and regression contracts.",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0072,
+        "windows": 0.0062,
         "mac": null
       },
       "markers": [],
@@ -5878,7 +5893,7 @@
       "purpose": "Checks native source stream behavior and regression contracts.",
       "test_count": 16,
       "seconds": {
-        "windows": 0.2046,
+        "windows": 0.1466,
         "mac": null
       },
       "markers": [
@@ -5894,7 +5909,7 @@
       "purpose": "Import-boundary gamut projection: signed conversion, shared routes and cache identity.",
       "test_count": 11,
       "seconds": {
-        "windows": 0.0294,
+        "windows": 0.022,
         "mac": null
       },
       "markers": [
@@ -5910,7 +5925,7 @@
       "purpose": "Checks peak accuracy behavior and regression contracts.",
       "test_count": 6,
       "seconds": {
-        "windows": 0.3004,
+        "windows": 0.2006,
         "mac": null
       },
       "markers": [
@@ -5926,7 +5941,7 @@
       "purpose": "Checks performance pipeline behavior and regression contracts.",
       "test_count": 12,
       "seconds": {
-        "windows": 0.2269,
+        "windows": 0.1587,
         "mac": null
       },
       "markers": [
@@ -5942,7 +5957,7 @@
       "purpose": "Checks photo framing behavior and regression contracts.",
       "test_count": 39,
       "seconds": {
-        "windows": 1.8038,
+        "windows": 0.8124,
         "mac": null
       },
       "markers": [
@@ -5965,7 +5980,7 @@
       "purpose": "Behaviour checks for calibration-backed Pixel cleanup, no private photos.",
       "test_count": 22,
       "seconds": {
-        "windows": 0.0838,
+        "windows": 0.1044,
         "mac": null
       },
       "markers": [
@@ -5981,7 +5996,7 @@
       "purpose": "Checks preview display behavior and regression contracts.",
       "test_count": 7,
       "seconds": {
-        "windows": 1.6042,
+        "windows": 0.3296,
         "mac": null
       },
       "markers": [
@@ -6003,7 +6018,7 @@
       "purpose": "The comparison tool's own arithmetic (Viewport-Bounded GPU Preview PRD, 4.6).",
       "test_count": 19,
       "seconds": {
-        "windows": 0.0444,
+        "windows": 0.0347,
         "mac": null
       },
       "markers": [
@@ -6019,7 +6034,7 @@
       "purpose": "Preview and export must be the same graph, differing only where they say so.",
       "test_count": 16,
       "seconds": {
-        "windows": 2.3913,
+        "windows": 0.6215,
         "mac": null
       },
       "markers": [
@@ -6035,7 +6050,7 @@
       "purpose": "Checks preview geometry behavior and regression contracts.",
       "test_count": 15,
       "seconds": {
-        "windows": 2.968,
+        "windows": 2.4412,
         "mac": null
       },
       "markers": [
@@ -6051,7 +6066,7 @@
       "purpose": "Checks preview resolution contract behavior and regression contracts.",
       "test_count": 4,
       "seconds": {
-        "windows": 0.366,
+        "windows": 0.3175,
         "mac": null
       },
       "markers": [],
@@ -6065,7 +6080,7 @@
       "purpose": "Malformed project manifests fail as project errors, without opening a source.",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0446,
+        "windows": 0.0397,
         "mac": null
       },
       "markers": [
@@ -6081,7 +6096,7 @@
       "purpose": "A saved project outlives the settings it was saved with.",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0098,
+        "windows": 0.0187,
         "mac": 0.0052
       },
       "markers": [],
@@ -6095,7 +6110,7 @@
       "purpose": "Saving a project must keep conflict detection attached to its destination.",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0859,
+        "windows": 0.069,
         "mac": null
       },
       "markers": [
@@ -6111,7 +6126,7 @@
       "purpose": "A full-size Proof is the export, byte for byte.",
       "test_count": 21,
       "seconds": {
-        "windows": 200.7816,
+        "windows": 80.5579,
         "mac": 37.6572
       },
       "markers": [
@@ -6141,7 +6156,7 @@
       "purpose": "Checks proofing behavior and regression contracts.",
       "test_count": 46,
       "seconds": {
-        "windows": 84.2827,
+        "windows": 26.0117,
         "mac": 3.0211
       },
       "markers": [
@@ -6172,7 +6187,7 @@
       "purpose": "Exercise pytest shutdown itself, including Windows' open-file restriction.",
       "test_count": 1,
       "seconds": {
-        "windows": 21.8701,
+        "windows": 3.3489,
         "mac": null
       },
       "markers": [
@@ -6188,7 +6203,7 @@
       "purpose": "Checks raw exposure behavior and regression contracts.",
       "test_count": 19,
       "seconds": {
-        "windows": 0.2048,
+        "windows": 0.1644,
         "mac": null
       },
       "markers": [
@@ -6204,7 +6219,7 @@
       "purpose": "Checks raw highlight project compatibility behavior and regression contracts.",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0009,
+        "windows": 0.0006,
         "mac": null
       },
       "markers": [],
@@ -6218,7 +6233,7 @@
       "purpose": "Checks raw pixel cleanup behavior and regression contracts.",
       "test_count": 24,
       "seconds": {
-        "windows": 0.1582,
+        "windows": 0.1167,
         "mac": null
       },
       "markers": [
@@ -6231,10 +6246,10 @@
       "file": "tests/test_raw_pixel_cleanup_state.py",
       "suite": "python",
       "area": "raw",
-      "purpose": "RAW cleanup state and one-step grouped source development, undo and redo.",
+      "purpose": "Checks raw pixel cleanup state behavior and regression contracts.",
       "test_count": 14,
       "seconds": {
-        "windows": 2.1042,
+        "windows": 2.1858,
         "mac": null
       },
       "markers": [
@@ -6250,7 +6265,7 @@
       "purpose": "Checks raw speck cleanup behavior and regression contracts.",
       "test_count": 25,
       "seconds": {
-        "windows": 0.0854,
+        "windows": 0.0777,
         "mac": null
       },
       "markers": [
@@ -6266,7 +6281,7 @@
       "purpose": "Checks render cache behavior and regression contracts.",
       "test_count": 63,
       "seconds": {
-        "windows": 7.6057,
+        "windows": 6.0835,
         "mac": null
       },
       "markers": [
@@ -6282,7 +6297,7 @@
       "purpose": "Checks retouch behavior and regression contracts.",
       "test_count": 27,
       "seconds": {
-        "windows": 4.6089,
+        "windows": 3.4555,
         "mac": null
       },
       "markers": [
@@ -6301,7 +6316,7 @@
       "purpose": "Interactive repairs publish one native source transaction for every consumer.",
       "test_count": 37,
       "seconds": {
-        "windows": 39.6381,
+        "windows": 14.3899,
         "mac": null
       },
       "markers": [
@@ -6324,7 +6339,7 @@
       "purpose": "Behavioral tests for the explicitly selectable native repair prototypes.",
       "test_count": 11,
       "seconds": {
-        "windows": 0.8049,
+        "windows": 0.7309,
         "mac": null
       },
       "markers": [
@@ -6340,7 +6355,7 @@
       "purpose": "Parallel score lanes preserve the serial candidate scores and donor ordering.",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0083,
+        "windows": 0.0075,
         "mac": null
       },
       "markers": [
@@ -6356,7 +6371,7 @@
       "purpose": "Checks retouch recipe behavior and regression contracts.",
       "test_count": 22,
       "seconds": {
-        "windows": 2.7964,
+        "windows": 2.2422,
         "mac": null
       },
       "markers": [
@@ -6372,7 +6387,7 @@
       "purpose": "Finished patch reuse and route disclosure across preview and delivery.",
       "test_count": 13,
       "seconds": {
-        "windows": 2.4298,
+        "windows": 2.2306,
         "mac": null
       },
       "markers": [
@@ -6388,7 +6403,7 @@
       "purpose": "Native clone/heal behavior, independent of UI wording or code structure.",
       "test_count": 8,
       "seconds": {
-        "windows": 0.1104,
+        "windows": 0.0934,
         "mac": null
       },
       "markers": [
@@ -6404,7 +6419,7 @@
       "purpose": "Checks revert rendition behavior and regression contracts.",
       "test_count": 9,
       "seconds": {
-        "windows": 0.1774,
+        "windows": 0.1294,
         "mac": 0.0836
       },
       "markers": [
@@ -6420,7 +6435,7 @@
       "purpose": "Checks scope correctness behavior and regression contracts.",
       "test_count": 7,
       "seconds": {
-        "windows": 0.4288,
+        "windows": 0.1151,
         "mac": null
       },
       "markers": [
@@ -6438,7 +6453,7 @@
       "purpose": "Checks sdr export behavior and regression contracts.",
       "test_count": 13,
       "seconds": {
-        "windows": 0.3853,
+        "windows": 0.5172,
         "mac": 0.3986
       },
       "markers": [
@@ -6454,7 +6469,7 @@
       "purpose": "Checks sdr gamut behavior and regression contracts.",
       "test_count": 34,
       "seconds": {
-        "windows": 0.0587,
+        "windows": 0.0498,
         "mac": null
       },
       "markers": [
@@ -6470,7 +6485,7 @@
       "purpose": "Checks sdr link behavior and regression contracts.",
       "test_count": 14,
       "seconds": {
-        "windows": 4.3346,
+        "windows": 1.4423,
         "mac": 0.6869
       },
       "markers": [
@@ -6486,7 +6501,7 @@
       "purpose": "Checks sdr local match behavior and regression contracts.",
       "test_count": 17,
       "seconds": {
-        "windows": 13.4718,
+        "windows": 3.6166,
         "mac": null
       },
       "markers": [
@@ -6502,7 +6517,7 @@
       "purpose": "Match commits one editable recipe, shared by persistence and rendering.",
       "test_count": 3,
       "seconds": {
-        "windows": 15.193,
+        "windows": 2.3224,
         "mac": null
       },
       "markers": [],
@@ -6513,10 +6528,10 @@
       "file": "tests/test_sdr_match_inputs.py",
       "suite": "python",
       "area": "sdr",
-      "purpose": "Match reuses fixed source and output-tail inputs without changing pixels.",
+      "purpose": "Checks sdr match inputs behavior and regression contracts.",
       "test_count": 10,
       "seconds": {
-        "windows": 0.5631,
+        "windows": 0.181,
         "mac": null
       },
       "markers": [
@@ -6532,12 +6547,10 @@
       "purpose": "Checks sdr match materialization behavior and regression contracts.",
       "test_count": 10,
       "seconds": {
-        "windows": 26.8237,
+        "windows": 8.5403,
         "mac": null
       },
-      "markers": [
-        "parametrize"
-      ],
+      "markers": [],
       "requirements": [],
       "platform_notes": []
     },
@@ -6545,10 +6558,10 @@
       "file": "tests/test_sdr_match_remote.py",
       "suite": "python",
       "area": "sdr",
-      "purpose": "GPU candidate bridge, CPU fallback, ordered parallel search and exact repeat reuse.",
+      "purpose": "Match candidates rendered by the page instead of the CPU.",
       "test_count": 9,
       "seconds": {
-        "windows": 14.0824,
+        "windows": 13.5413,
         "mac": null
       },
       "markers": [
@@ -6564,7 +6577,7 @@
       "purpose": "Checks sdr match state behavior and regression contracts.",
       "test_count": 15,
       "seconds": {
-        "windows": 0.5914,
+        "windows": 1.2677,
         "mac": 0.9162
       },
       "markers": [
@@ -6580,7 +6593,7 @@
       "purpose": "Checks signed ahd behavior and regression contracts.",
       "test_count": 17,
       "seconds": {
-        "windows": 0.0237,
+        "windows": 0.0173,
         "mac": null
       },
       "markers": [
@@ -6596,7 +6609,7 @@
       "purpose": "Checks signed raw development behavior and regression contracts.",
       "test_count": 37,
       "seconds": {
-        "windows": 0.047,
+        "windows": 0.1173,
         "mac": null
       },
       "markers": [
@@ -6612,7 +6625,7 @@
       "purpose": "Checks signed shadows behavior and regression contracts.",
       "test_count": 18,
       "seconds": {
-        "windows": 0.0543,
+        "windows": 0.0504,
         "mac": null
       },
       "markers": [
@@ -6628,7 +6641,7 @@
       "purpose": "Independent transfer equations and asymmetric colours catch forced BT.2020.",
       "test_count": 37,
       "seconds": {
-        "windows": 0.5288,
+        "windows": 0.2353,
         "mac": null
       },
       "markers": [
@@ -6644,7 +6657,7 @@
       "purpose": "A luminance mask under straighten or perspective is finished before the warp.",
       "test_count": 7,
       "seconds": {
-        "windows": 0.8412,
+        "windows": 0.6855,
         "mac": null
       },
       "markers": [
@@ -6660,7 +6673,7 @@
       "purpose": "Phase 3: the bounded source-tile transport contract.",
       "test_count": 16,
       "seconds": {
-        "windows": 5.9038,
+        "windows": 5.8671,
         "mac": null
       },
       "markers": [
@@ -6679,7 +6692,7 @@
       "purpose": "Checks subprocess utils behavior and regression contracts.",
       "test_count": 1,
       "seconds": {
-        "windows": 0.0008,
+        "windows": 0.0007,
         "mac": null
       },
       "markers": [],
@@ -6693,7 +6706,7 @@
       "purpose": "The everyday inventory must cover every collected source file.",
       "test_count": 1,
       "seconds": {
-        "windows": 0.4692,
+        "windows": 0.0968,
         "mac": null
       },
       "markers": [],
@@ -6707,7 +6720,7 @@
       "purpose": "Corpus validation uses tiny disposable files, never the private photos.",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0621,
+        "windows": 0.0519,
         "mac": null
       },
       "markers": [
@@ -6723,7 +6736,7 @@
       "purpose": "Generated oriented / custom-gamma TIFF fixtures, before loader changes.",
       "test_count": 23,
       "seconds": {
-        "windows": 0.2722,
+        "windows": 0.2328,
         "mac": null
       },
       "markers": [
@@ -6739,7 +6752,7 @@
       "purpose": "Checks tone zones behavior and regression contracts.",
       "test_count": 33,
       "seconds": {
-        "windows": 0.3966,
+        "windows": 0.311,
         "mac": null
       },
       "markers": [
@@ -6755,7 +6768,7 @@
       "purpose": "Checks ultrahdr export behavior and regression contracts.",
       "test_count": 41,
       "seconds": {
-        "windows": 86.1709,
+        "windows": 11.198,
         "mac": null
       },
       "markers": [
@@ -6772,6 +6785,7 @@
         "Conditional skip: native is None",
         "pytest.skip(\"Native Ultra HDR encoder unavailable\")",
         "pytest.skip(\"Optional gain-map filter build is unavailable\")",
+        "pytest.skip(\"libultrahdr is not installed\")",
         "pytest.skip(capability.detail)"
       ]
     },
@@ -6782,7 +6796,7 @@
       "purpose": "Checks vignette midpoint behavior and regression contracts.",
       "test_count": 20,
       "seconds": {
-        "windows": 0.0578,
+        "windows": 0.045,
         "mac": null
       },
       "markers": [
@@ -6798,7 +6812,7 @@
       "purpose": "Checks watermark behavior and regression contracts.",
       "test_count": 11,
       "seconds": {
-        "windows": 43.6971,
+        "windows": 2.9718,
         "mac": null
       },
       "markers": [
@@ -6821,7 +6835,7 @@
       "purpose": "Validate PRD block alignment/area integration before trusting its verdicts.",
       "test_count": 5,
       "seconds": {
-        "windows": 0.4375,
+        "windows": 0.3916,
         "mac": null
       },
       "markers": [
@@ -6837,7 +6851,7 @@
       "purpose": "the tier target still comes from the source, not from the trimmed frame",
       "test_count": 12,
       "seconds": {
-        "windows": 1.1637,
+        "windows": 1.4004,
         "mac": null
       },
       "markers": [],
@@ -6851,7 +6865,7 @@
       "purpose": "tiles are anchored to global output coordinates, not to an index",
       "test_count": 17,
       "seconds": {
-        "windows": 0.1731,
+        "windows": 0.1092,
         "mac": null
       },
       "markers": [],
@@ -6865,7 +6879,7 @@
       "purpose": "Cancellation closes validation scope, releases peak target and temporary buffers",
       "test_count": 12,
       "seconds": {
-        "windows": 0.0096,
+        "windows": 0.1027,
         "mac": null
       },
       "markers": [],
@@ -6879,7 +6893,7 @@
       "purpose": "Local Detail prefixes preserve the original cache identity exactly",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0948,
+        "windows": 0.0847,
         "mac": null
       },
       "markers": [],
@@ -6893,7 +6907,7 @@
       "purpose": "direct renderTiledTo calls retain resources until their async lifetime ends",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0517,
+        "windows": 0.0371,
         "mac": null
       },
       "markers": [],
@@ -6907,7 +6921,7 @@
       "purpose": "darwin endpoint tooltips name the platform's drag modifier",
       "test_count": 10,
       "seconds": {
-        "windows": 0.0796,
+        "windows": 0.0481,
         "mac": null
       },
       "markers": [],
@@ -6921,7 +6935,7 @@
       "purpose": "CPU and GPU parameter-only interval bounds agree across lanes, references, endpoints and extreme ranges",
       "test_count": 2,
       "seconds": {
-        "windows": 2.4653,
+        "windows": 1.767,
         "mac": null
       },
       "markers": [],
@@ -6935,7 +6949,7 @@
       "purpose": "tooltip catalogue matches source (preserve pending edits before regenerating)",
       "test_count": 3,
       "seconds": {
-        "windows": 1.1398,
+        "windows": 1.0661,
         "mac": null
       },
       "markers": [],
@@ -6949,7 +6963,7 @@
       "purpose": "Escape cancels pending help but still reaches the dialog",
       "test_count": 5,
       "seconds": {
-        "windows": 0.0077,
+        "windows": 0.0065,
         "mac": null
       },
       "markers": [],
@@ -6963,7 +6977,7 @@
       "purpose": "an exact result at the current generation is Ready",
       "test_count": 17,
       "seconds": {
-        "windows": 0.0028,
+        "windows": 0.0039,
         "mac": null
       },
       "markers": [],
@@ -6977,7 +6991,7 @@
       "purpose": "Fit produces a whole-output request with no padding to amplify",
       "test_count": 15,
       "seconds": {
-        "windows": 0.0062,
+        "windows": 0.008,
         "mac": null
       },
       "markers": [],
@@ -6991,7 +7005,7 @@
       "purpose": "typed midpoint rule accepts 200 and preserves migrated half steps",
       "test_count": 2,
       "seconds": {
-        "windows": 0.0058,
+        "windows": 0.0055,
         "mac": null
       },
       "markers": [],
@@ -7002,10 +7016,10 @@
       "file": "tests/webgpu-allocation-agreement.test.js",
       "suite": "node",
       "area": "webgpu",
-      "purpose": "grading residency reports the four core textures the device actually created",
+      "purpose": "delivery source alias shares the charge and pin, not texture ownership",
       "test_count": 25,
       "seconds": {
-        "windows": 0.2513,
+        "windows": 0.4014,
         "mac": 0.37
       },
       "markers": [],
@@ -7016,10 +7030,10 @@
       "file": "tests/webgpu-memory-diagnostics.test.js",
       "suite": "node",
       "area": "webgpu",
-      "purpose": "direct model reproduces the approved two-level 24MP logical baseline",
-      "test_count": 12,
+      "purpose": "Film input reserves before allocation and never spends pending retirement or app headroom",
+      "test_count": 15,
       "seconds": {
-        "windows": 0.0222,
+        "windows": 0.0243,
         "mac": null
       },
       "markers": [],
@@ -7033,7 +7047,7 @@
       "purpose": "the peak and Denoise WGSL sources retain the audited byte identities",
       "test_count": 4,
       "seconds": {
-        "windows": 0.0118,
+        "windows": 0.0124,
         "mac": null
       },
       "markers": [],
@@ -7047,7 +7061,7 @@
       "purpose": "whole-image purposes cannot inherit a native Full edge",
       "test_count": 3,
       "seconds": {
-        "windows": 0.0016,
+        "windows": 0.0013,
         "mac": null
       },
       "markers": [],
@@ -7061,7 +7075,7 @@
       "purpose": "single-action zoom finishes ahead of one settled scope refresh",
       "test_count": 96,
       "seconds": {
-        "windows": 16.9201,
+        "windows": 22.3308,
         "mac": 33.752
       },
       "markers": [],
