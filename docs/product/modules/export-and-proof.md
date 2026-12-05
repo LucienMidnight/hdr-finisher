@@ -21,21 +21,31 @@ not the optional simulation target. If the reference cannot be shown
 either, Proof identifies the authored HDR preview and leaves the encoded
 file available to open externally.
 
-The Windows GPU agreement issue remains open. Independent Sony and Canon
-jobs with the same post-lens pixels already disagree in the finished HDR
-float frames, before either gain-map codec. The Windows GPU returned
-finite but impossible channel values. One Canon AVIF repeat also failed
-the SDR perceptual requirement. This is consistent with the PC's known
-graphics corruption. It is not evidence that the single-view Proof
-changed the delivered picture. No authored rendering, CPU fallback
-policy, agreement limit, or HDR ceiling changed.
+**Steve, December 5, 2026.** Impossible finished GPU values go straight
+to CPU for the whole delivery. Do not try the GPU again or patch individual
+pixels. This applies to either finished lane, including streamed strips,
+and to an impossible SDR Peak Fit measurement before it can darken the
+whole view. The rejection is recorded in the backend log. An active HDR
+target is checked in BT.2020 at the project's reference white with zero
+pre-encode allowance. Valid buffers keep their bytes. Existing post-encode
+ceiling checks, temporary-preemption handling, and app limits are unchanged.
+
+The Windows GPU qualification remains open. Earlier Sony and Canon jobs
+with the same post-lens pixels disagreed in the finished HDR floats and
+one Canon AVIF repeat also failed the SDR perceptual requirement. The
+out-of-range rejection contains these failure signatures. It does not
+establish why the GPU produced them, and cannot detect all in-range
+corruption. There is no evidence that single-view Proof changed the
+encoded picture.
 
 The optional `open-export-baseline.js --check-delivery-agreement` test
 compares two independent exports and a full-size Proof, with identical
 encoding controls and descriptive metadata off. It records the source,
 finished float and codec-input hashes and the final file hashes by request,
-and checks exact finished HDR when a target is active. It does not replay
-an export or modify the production renderer. The
+and checks exact finished HDR when a target is active. It reports byte
+identity separately from perceptual agreement and decodes non-identical
+files to measure the difference. It does not replay an export or modify
+the production renderer. The
 [Windows boundary results](../../technical/performance-table.md#december-5-2026--one-delivered-proof-viewer-windows-pc)
 do not qualify this PC's GPU. Recheck on a known-good GPU before closing
 the [Windows follow-up](../../technical/pc-followups.md).

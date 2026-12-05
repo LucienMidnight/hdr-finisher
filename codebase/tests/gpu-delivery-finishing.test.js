@@ -130,3 +130,23 @@ for(const sharpening of ['off','standard'])test(`framed admission charges photo 
     canvas*(sharpening==='off'?32:96))+canvas*16+32*1024*1024;
   assert.ok(bytes<old,'canvas must not be processed as photo scratch');
 });
+
+test('delivery checks the raw and used SDR anchor without replacing healthy values', async () => {
+  const {finishing} = fixture();
+  const image = {width: 3, height: 4};
+  const job = {id: 'test', streamed: true};
+  const measure = (raw, effective, measurement) => {
+    finishing.gpu.runPeakReduction = async (_pipeline, _image, _w, _h, _p, _m, _key, _signal, validate) => {
+      validate(raw);
+      return effective;
+    };
+    return finishing.measurePeak({}, image, job, 'sdr', {}, measurement);
+  };
+  assert.equal(await measure(5.25, 5.25, 'maximum'), 5.25);
+  assert.equal(await measure(0, .0018, 'maximum'), .0018);
+  assert.equal(await measure(65504 ** 2, 2 ** 32, 'robust'), 2 ** 32);
+  for (const value of [1e38, NaN, Infinity, -1]) {
+    await assert.rejects(measure(value, .0018, 'robust'), error => Boolean(error.invalidAnchor));
+  }
+  await assert.rejects(measure(5.25, 1e38, 'maximum'), error => error.invalidAnchor.value === 1e38);
+});

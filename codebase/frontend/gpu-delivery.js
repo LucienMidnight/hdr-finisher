@@ -352,7 +352,8 @@
         level: "warn", route: "refused", reason: error.deliveryPreempted ? "gpu_preempted" : "gpu_delivery_failed",
         duration_ms: Math.round(performance.now() - started),
       }, action);
-      await complete({error:error.message,...(error.memoryRefused?{memory_refused:true}:{})}).catch(()=>{});
+      await complete({error:error.message,...(error.memoryRefused?{memory_refused:true}:{}),
+        ...(error.invalidAnchor?{invalid_anchor:error.invalidAnchor}:{})}).catch(()=>{});
       await pause(100);
     }finally{
       activity?.stop();activity=null;identity=null;finishing?.destroy();gpu?.resetSession(null);

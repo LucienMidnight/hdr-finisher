@@ -1048,7 +1048,7 @@
         "export-proof"
       ],
       "tier": "diagnostic",
-      "protects": "Real-app open-and-export baseline: click to exact Fit, 50% and 100% picture, full-size AVIF and JPEG Ultra HDR export and optional full-size Proof for Sony DSC08360, Canon IMG_0114 with its sidecar, and Steve's DSC05622 recipe; records backend stages, delivery routes, ceiling retries and memory. Optional --check-delivery-agreement checks two independent exports and a full-size Proof at the float, codec-input and file boundaries.",
+      "protects": "Real-app open-and-export baseline: click to exact Fit, 50% and 100% picture, full-size AVIF and JPEG Ultra HDR export and optional full-size Proof for Sony DSC08360, Canon IMG_0114 with its sidecar, and Steve's DSC05622 recipe; records backend stages, delivery routes, ceiling retries and memory. Optional --check-delivery-agreement checks two independent exports and a full-size Proof at the float, codec-input and file boundaries, with a separate perceptual result.",
       "launch": {
         "method": "electron",
         "args": [
@@ -1057,7 +1057,7 @@
         ],
         "requires": "Reuses output/test-photos/open-export-baseline/<RAW>; steve needs a current shared-Denoise recipe at the git-ignored local-test-media/recipes/steve-DSC05622.json (skips if absent). Run under gpu-run-lock.py; set HDR_FINISHER_EXPORT_STAGE_TRACE=1 and _FILE for retry splits."
       },
-      "brief": "Real-app open-and-export baseline in isolated Electron. Optional --check-delivery-agreement uses the test-only delivery_capture/boundaries.py hook to check two independent exports and a full-size Proof, with the same encoding settings and no descriptive metadata. It binds hashes to the actual job IDs, checks an active ceiling without changing its limits, and records the first differing boundary. Set HDR_FINISHER_FORCE_CPU_DELIVERY=1 for an independent CPU check. This is a diagnostic, not a default release gate.",
+      "brief": "Real-app open-and-export baseline in isolated Electron. Optional --check-delivery-agreement uses the test-only delivery_capture/boundaries.py hook to check two independent exports and a full-size Proof, with the same encoding settings and no descriptive metadata. It binds hashes to the actual job IDs, checks an active ceiling without changing its limits, and records the first differing boundary. Nonidentical files are compared after native decode. For Canon, --proof-only --cap-nits 1000 activates a disposable 1000-nit Clip grade before opening and checks one full-size Proof. Set HDR_FINISHER_FORCE_CPU_DELIVERY=1 for an independent CPU check. This is a diagnostic, not a default release gate.",
       "expectedMinutes": {
         "win": null,
         "mac": 1
@@ -14354,6 +14354,42 @@
         "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
         "Shared GPU-run lock; real-app checks must not overlap.",
         "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal."
+      ],
+      "platforms": {
+        "os": [
+          "win",
+          "mac",
+          "linux"
+        ],
+        "notes": [
+          "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
+          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock."
+        ]
+      }
+    },
+    {
+      "path": "tests/gpu-delivery-result-guard.js",
+      "areas": [
+        "export-proof"
+      ],
+      "tier": "area",
+      "protects": "Invalid finished HDR/SDR values and an impossible SDR Peak Fit anchor fall back once to the forced-CPU delivery bytes.",
+      "launch": {
+        "method": "electron"
+      },
+      "brief": "Injects one fault at a time into real GPU delivery readback in the isolated test app. Each invalid export must match the forced-CPU bytes, log the rejected lane, and use only one GPU turn. Two unmodified GPU jobs must have identical output.",
+      "expectedMinutes": {
+        "win": 0.35,
+        "mac": null
+      },
+      "deadlineMinutes": 15,
+      "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",
+      "requirements": [
+        "Repository setup completed; Node/npm dependencies installed.",
+        "Electron/Playwright and backend virtual environment with native tools from setup.",
+        "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
+        "Shared GPU-run lock; real-app checks must not overlap.",
+        "WebGPU-capable GPU and the Ultra HDR JPEG encoder. Uses a small synthetic TIFF; no test photo required."
       ],
       "platforms": {
         "os": [

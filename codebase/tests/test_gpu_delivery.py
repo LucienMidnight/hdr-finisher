@@ -363,14 +363,11 @@ def test_streamed_delivery_returns_encoder_rgb_without_shared_arrays(tmp_path, m
                                  + (4 * 6 * 16 * len(lanes) if file_upload else 0))]
         for lane in lanes:
             pixels = hdr_pixels if lane == "hdr" else input_pixels
-            bad_strip = pixels[:2].copy()
-            bad_strip[0, 0, 1] = np.nan
             if file_upload:
                 path = f"/api/delivery/gpu/{job['id']}/pixels/{lane}"
                 def upload(row, strip):
                     return client.post(path, params={"row": row, "rows": len(strip)}, content=strip.tobytes())
                 assert upload(2, pixels[2:]).status_code == 400
-                assert upload(0, bad_strip).status_code == 400
                 assert client.post(path, params={"row": 0, "rows": 2}, content=b"short").status_code == 400
                 for row in (0, 2):
                     assert upload(row, pixels[row:row + 2]).status_code == 204
@@ -382,10 +379,9 @@ def test_streamed_delivery_returns_encoder_rgb_without_shared_arrays(tmp_path, m
             with pytest.raises(WebSocketDisconnect), client.websocket_connect(path,
                     headers={**headers, "origin": "http://outside.invalid"}):
                 pytest.fail("Accepted a cross-origin stream")
-            for row, strip in ((2, pixels[2:]), (0, bad_strip)):
-                with client.websocket_connect(path, headers=headers) as socket:
-                    socket.send_bytes(row.to_bytes(4, "little") + strip.tobytes())
-                    assert socket.receive() == {"type": "websocket.close", "code": 1008, "reason": ""}
+            with client.websocket_connect(path, headers=headers) as socket:
+                socket.send_bytes((2).to_bytes(4, "little") + pixels[2:].tobytes())
+                assert socket.receive() == {"type": "websocket.close", "code": 1008, "reason": ""}
             with client.websocket_connect(path, headers=headers) as socket:
                 for row in (0, 2):
                     socket.send_bytes(row.to_bytes(4, "little") + pixels[row:row + 2].tobytes())
@@ -414,6 +410,140 @@ def test_streamed_delivery_returns_encoder_rgb_without_shared_arrays(tmp_path, m
                 np.testing.assert_array_equal(mapped, input_pixels[..., :3])
             del encoder_frame
             assert not output.exists()
+
+
+@pytest.mark.parametrize("transport,lane,bad_value,capped", [
+    ("shared", "hdr", 1e38, False),
+    ("shared", "sdr", 1.01, False),
+    ("http", "hdr", .91, True),
+    ("http", "sdr", np.nan, False),
+    ("websocket", "hdr", -1e-6, False),
+    ("websocket", "sdr", 1.01, False),
+])
+def test_invalid_delivery_discards_both_lanes_and_only_this_job(
+    tmp_path, monkeypatch, capsys, transport, lane, bad_value, capped,
+):
+    import json
+
+    app = _broker(tmp_path, monkeypatch)
+    frame = _frame()
+    if capped:
+        frame.adjustments.hdr.highlight_section_enabled = True
+    if transport == "websocket":
+        frame.denoise = DenoiseDocumentSettings(**{"enabled": True, "controls": {"method": "clean_grain"}})
+    monkeypatch.setattr(gpu_delivery, "streamed_delivery_enabled", lambda *args: transport != "shared")
+    monkeypatch.setattr(app_memory, "snapshot", lambda: {"totalBytes": 0, "reservedBytes": 0})
+    monkeypatch.setattr(app_memory, "admit", lambda *a, **k: {"granted": True, "grantedBytes": 1 << 30})
+
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
+        client.get("/api/delivery/gpu/permit")
+        identities = set()
+        for corrupt in (True, False):
+            settings = ExportSettings(format="jpeg_ultrahdr")
+            pending = worker.submit(gpu_delivery.render_pair, frame, settings, frame.adjustments)
+            deadline = time.monotonic() + 5
+            while (job := client.get("/api/delivery/gpu/next").json()) is None:
+                assert time.monotonic() < deadline and not pending.done()
+                time.sleep(.01)
+            assert job["id"] not in identities
+            identities.add(job["id"])
+            endpoint = f"/api/delivery/gpu/{job['id']}"
+            assert job["row_file_upload"] == (transport == "http")
+            clean = np.full((4, 6, 4), .18, dtype="<f4")
+            clean[..., 3] = np.nan  # The encoder only consumes the RGB channels.
+            for name in job["lanes"]:
+                invalid = corrupt and name == lane
+                pixels = clean.copy()
+                if invalid:
+                    pixels[3, 2, 0] = bad_value
+                    pixels[3, 3, 0] = bad_value
+                if transport == "shared":
+                    assert client.post(f"{endpoint}/pixels/{name}", content=pixels.tobytes()).status_code == 204
+                    continue
+
+                if transport == "http":
+                    for row in (0, 2):
+                        resp = client.post(f"{endpoint}/pixels/{name}", params={"row": row, "rows": 2},
+                                           content=pixels[row:row+2].tobytes())
+                        assert resp.status_code == (400 if invalid and row == 2 else 204)
+                    if invalid:
+                        assert client.post(f"{endpoint}/pixels/{name}", params={"row": 2, "rows": 2},
+                                           content=clean[2:].tobytes()).status_code == 400
+                else:
+                    with client.websocket_connect(f"{endpoint}/rows/{name}") as socket:
+                        for row in (0, 2):
+                            socket.send_bytes(row.to_bytes(4, "little") + pixels[row:row+2].tobytes())
+                            if invalid and row == 2:
+                                assert socket.receive()["code"] == 1008
+                            else:
+                                assert socket.receive_text() == ""
+                    if invalid:
+                        with pytest.raises(WebSocketDisconnect), client.websocket_connect(f"{endpoint}/rows/{name}"):
+                            pytest.fail("Reopened a lane rejected for bad pixels")
+                if invalid:
+                    break
+            # A scheduler message must not retry a frame already rejected by
+            # the streamed validator, even if it races with the worker error.
+            reply = {"error": "A higher-priority delivery needs the GPU."} if corrupt and transport != "shared" else {}
+            assert client.post(f"{endpoint}/complete", json=reply).status_code == 200
+            pair = pending.result(timeout=5)
+            if corrupt:
+                assert pair is None
+                assert frame._delivery_record["renderer"] == "cpu"
+                assert gpu_delivery.render_pair(frame, settings, frame.adjustments) is None
+                assert client.get("/api/delivery/gpu/next").json() is None
+            else:
+                assert set(pair) == {"hdr", "sdr"}
+                for image in pair.values():
+                    np.testing.assert_array_equal(image, clean[..., :3])
+                frame._delivery_cache = None
+                del image, pair, pending
+
+    events = [json.loads(line) for line in capsys.readouterr().err.splitlines() if line.startswith("{")]
+    rejected, = [event for event in events if event.get("event") == "gpu_delivery_rejected"]
+    assert (rejected["lane"], rejected["count"], rejected["first_xy"]) == (lane, 2, [2, 3])
+    assert rejected["max_value"] >= .18 - 1e-7
+    if capped:
+        assert rejected["max_nits"] > 1000
+    assert not any(event.get("event") == "delivery_retry" for event in events)
+
+
+@pytest.mark.parametrize("white", [100, 203])
+def test_gpu_ceiling_uses_exact_bt2020_peak_and_keeps_compliant_bytes(white):
+    from hdr_finisher.adjustments import _enforce_exact_hdr_output_target, hdr_output_peak_nits
+
+    job = {"id": "test", "white": white, "finishing": {"sharpening": "off"}}
+    target = 1000
+    image = np.array([[[2, .16, .078], [.15, 2.1, .09]]], dtype=np.float32)
+    valid = _enforce_exact_hdr_output_target(image, target, white)
+    assert float(hdr_output_peak_nits(valid, white).max()) <= target
+    original = valid.tobytes()
+    gpu_delivery._validate_delivery_rgb(valid, "hdr", job, ceiling=target)
+    assert valid.tobytes() == original
+
+    # A sub-millinit overshoot still fails. No encoder allowance at this gate.
+    above = valid.copy()
+    while float(hdr_output_peak_nits(above, white).max()) <= target:
+        above = np.nextafter(above, np.float32(np.inf))
+    assert float(hdr_output_peak_nits(above, white).max()) < target + .001
+    with pytest.raises(gpu_delivery.InvalidDeliveryPixels):
+        gpu_delivery._validate_delivery_rgb(above, "hdr", job, ceiling=target)
+
+
+@pytest.mark.parametrize("lane,sharpening,valid,invalid", [
+    ("sdr", "off", 1.0, np.nextafter(np.float32(1), np.float32(np.inf))),
+    ("hdr", "off", np.float32(65504.0 ** 2), np.nextafter(np.float32(65504.0 ** 2), np.float32(np.inf))),
+    ("hdr", "strong", 5e20, 6e20),
+])
+def test_gpu_finish_accepts_extreme_but_possible_pixels(lane, sharpening, valid, invalid):
+    job = {"id": "test", "white": 203, "finishing": {"sharpening": sharpening}}
+    image = np.full((131, 4, 3), valid, dtype=np.float32)
+    original = image.tobytes()
+    gpu_delivery._validate_delivery_rgb(image, lane, job)
+    assert image.tobytes() == original
+    image[-1, 2, 1] = invalid
+    with pytest.raises(gpu_delivery.InvalidDeliveryPixels):
+        gpu_delivery._validate_delivery_rgb(image, lane, job)
 
 
 def test_streamed_reservation_rechecks_memory_after_job_sizing(tmp_path, monkeypatch):

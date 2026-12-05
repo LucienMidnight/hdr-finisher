@@ -690,9 +690,9 @@
       "suite": "node",
       "area": "gpu",
       "purpose": "finish: job cleanup releases every allocation after failure at any setup or submission step",
-      "test_count": 10,
+      "test_count": 11,
       "seconds": {
-        "windows": 0.4849,
+        "windows": 0.2824,
         "mac": null
       },
       "markers": [],
@@ -4090,7 +4090,7 @@
       "suite": "python",
       "area": "gpu",
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
-      "test_count": 51,
+      "test_count": 62,
       "seconds": {
         "windows": 11.1933,
         "mac": 4.0954

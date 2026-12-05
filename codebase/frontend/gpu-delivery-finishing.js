@@ -127,6 +127,43 @@ fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
     const a=this.texture(src.width,src.height),b=this.texture(src.width,src.height);
     await this.run(3,src,a,{axis:0,radius});await this.run(3,a,b,{axis:1,radius});this.release(a);return b;
   }
+  async measurePeak(pipeline, image, job, lane, params, measurement) {
+    const P=window.HDRGpuParamLayout.indices;
+    const {width,height}=image;
+    const key=job.id+":"+lane+":delivery";
+    if(lane!=="sdr")return this.gpu.runPeakReduction(pipeline,image,width,height,params,measurement,key);
+
+    // The SDR-v2 reduction sees the captured (signed) SDR channels either
+    // directly or through positive luma weights summing to one. Unpacking
+    // two finite half floats and the resize range clamp bound each channel.
+    let maximum=65504**2;
+    if(!job.streamed && job.finishing.sharpening!=="off"){
+      // Sharpening limits the encoded signal to local high + allowance *
+      // range. The encoded signal starts nonnegative. Decode that worst
+      // case, then bound targetY/y using the same y > 1e-7 gate as the shader.
+      const allowance=job.finishing.sharpening==="strong"?.18:.12;
+      const high=1.055*(maximum*(1+2**-20))**(1/2.4)-.055;
+      const target=Math.pow(((1+allowance)*high+.055)/1.055,2.4);
+      // Outward allowance for both WGSL pow evaluations (exp2/log2) and
+      // f32 arithmetic, not a tolerance on the delivered image.
+      maximum*=target/1e-7*(1+2**-13);
+    }
+    if(params[P.HIGHLIGHT_COLOR_HANDLING]<=.5)maximum*=1+2**-20;
+    const validate=(value,limit)=>{
+      if(!Number.isFinite(value)||value<0||value>limit){
+        throw Object.assign(Error("GPU delivery returned an invalid SDR Peak Fit anchor."),{
+          invalidAnchor:{value:Number.isFinite(value)?value:String(value),limit,measurement},
+        });
+      }
+    };
+    // Check the atomic readback before the normal floor or the Robust
+    // histogram can hide a bad maximum. Validate the value actually used
+    // too: the upper histogram edge can round up, but never above 2^32.
+    const anchor=await this.gpu.runPeakReduction(pipeline,image,width,height,params,measurement,key,
+      undefined,value=>validate(value,maximum));
+    validate(anchor,measurement==="robust"?Math.max(maximum,2**32):maximum);
+    return anchor;
+  }
   async finish(capture,job,lane){
     this.device.queue.writeBuffer(this.ranges,0,new Uint32Array([0xffffffff,0xffffffff,0xffffffff,0,0,0]));
     const hdr=lane==="hdr";let image=this.texture(capture.width,capture.height);
@@ -159,8 +196,8 @@ fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
     // the shared limiter (Peak Fit must not use Grade's estimate).
     if(params[P.HIGHLIGHT_MODE]===1 && job.adjustments[lane].highlight_compression_peak_measurement!=="manual"){
       const pipeline=await gpu.ensurePeakReductionPipeline("finishedPeakReductionMain");
-      params[P.HIGHLIGHT_ANCHOR]=await gpu.runPeakReduction(pipeline,image,width,height,params,
-        job.adjustments[lane].highlight_compression_peak_measurement,`${job.id}:${lane}:delivery`);
+      params[P.HIGHLIGHT_ANCHOR]=await this.measurePeak(pipeline,image,job,lane,params,
+        job.adjustments[lane].highlight_compression_peak_measurement);
     }
     const finished=this.texture(width,height);
     const buffer=this.own(gpu.createStorageBuffer(params));this.device.queue.writeBuffer(buffer,0,params);
@@ -230,7 +267,7 @@ fn lanczos(v:f32)->f32 { if(abs(v)>=3.){return 0.;} return sinc(v)*sinc(v/3.); }
 }`});
       const pipeline=await device.createComputePipelineAsync({layout:"auto",compute:{module,entryPoint:"deliveryPeak"}});
       await this.permit();
-      params[P.HIGHLIGHT_ANCHOR]=await gpu.runPeakReduction(pipeline,capture,width,height,params,measurement,`${job.id}:${lane}:delivery`);
+      params[P.HIGHLIGHT_ANCHOR]=await this.measurePeak(pipeline,capture,job,lane,params,measurement);
     }
     const module=device.createShaderModule({code:SHADER_SOURCE+`
 @fragment fn deliveryStrip(input:VertexOut)->@location(0) vec4f {

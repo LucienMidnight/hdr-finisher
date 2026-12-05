@@ -66,14 +66,16 @@ same-Mac v0.9.2 comparisons and exact errors: [`docs/known-limitations.md`](../k
 
 **Windows delivery follow-up (December 5):** The focused HSL, shared
 Denoise split Compare and Halation/Waveform checks passed on the PC.
-The default Sony and Canon gain-map deliveries have an open GPU agreement
-issue. Independent runs with the same post-lens source already differ
-before encoding. The finished HDR buffer contains impossible finite red
-samples. Canon also has a perceptually failing SDR repeat. Check on a
-known-good GPU before qualifying Windows Proof. On this PC, **Force CPU
-for export, Proof and stored Library previews** is the available way to
-bypass suspect GPU rendering, with a speed trade-off. No production
-pixel, renderer policy, or limit was changed. The
+Earlier default Sony and Canon runs diverged before encoding, despite
+matching post-lens inputs. The app now rejects impossible finished HDR
+and SDR values and implausible SDR Peak Fit anchors, discards the GPU
+pair, and renders on CPU without a GPU retry. Generated SDR shares the
+original GPU source's byte charge and lifetime. No valid output pixels
+or limits changed. The card's intermittent corruption is not fixed and
+in-range corruption is not ruled out. Recheck GPU delivery and Proof on a
+known-good Windows card before qualifying the platform. On this PC,
+**Force CPU for export, Proof and stored Library previews** remains the
+way to bypass suspect GPU rendering entirely, with a speed trade-off. The
 [Windows delivery baseline and trial](performance-table.md#december-5-2026--raw-open-proof-and-delivery-baseline-windows-pc)
 are separate from the minimum-Mac measurements. PC Phase 6 still needs
 Steve's approval.

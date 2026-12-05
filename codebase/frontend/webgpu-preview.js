@@ -14007,7 +14007,7 @@
       });
     }
 
-    async runPeakReduction(pipeline, texture, width, height, params, measurement, cacheKey, signal) {
+    async runPeakReduction(pipeline, texture, width, height, params, measurement, cacheKey, signal, validateRawPeak) {
       signal?.throwIfAborted();
       const valueCount = 1 + PEAK_HISTOGRAM_BINS;
       const byteSize = valueCount * 4;
@@ -14043,6 +14043,7 @@
         signal?.throwIfAborted();
         const values = new Uint32Array(readBuffer.getMappedRange());
         let peak = new Float32Array(new Uint32Array([values[0]]).buffer)[0];
+        validateRawPeak?.(peak);
         if (measurement === "robust") {
           const population = width * height;
           const threshold = Math.max(1, Math.ceil(population * 0.9999));

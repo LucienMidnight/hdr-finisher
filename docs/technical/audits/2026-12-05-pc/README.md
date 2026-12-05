@@ -23,14 +23,15 @@ Locations and line numbers in the first column refer to `33e1f92a`.
 | High · `codebase/frontend/proofing-ui.js:284` | Changing the target in Force SDR left a previous simulation eligible for reuse, mislabeled as the new target. The interaction test changes to 400 nits without a request, clicks Show simulation and verifies that the new request and response are both for 400 nits. Fixed in `25b83cb8`. |
 | High · `codebase/frontend/proofing-ui.js:251,382` | Failed native decode borrowed the optional simulation target. Failed reconstruction could block publishing the new artifact altogether, and a pending or failed reconstruction could show a different picture under the selected view's label. The interaction test feeds Chromium corrupt response bytes while the server keeps the real artifact, then forces a reconstruction failure and checks what is actually shown and whether the external file is still available. Fixed in `25b83cb8`. |
 | Low · `codebase/tests/test_frontend_editor_layout_contract.py:108` | The full Python run found obsolete copy assertions for the removed Proof mode labels. Replaced them with an exact check of the Delivered controls and the separate simulation disclosure. The Electron interaction checks what those controls do. Fixed in `49e8e9e1`. |
-| High · [Windows delivery evidence](../../performance-table.md#december-5-2026--one-delivered-proof-viewer-windows-pc) | Open in audited tip. Repeat Sony AVIF exports and Proof sent distinct HDR and SDR Y4M samples to libavif with the same settings. Ultra HDR JPEG also differed. The concurrent delivery investigation owns this issue. This audit did not change output pixels, encoders, the delivery pipeline, or the disabled Mac AVIF ceiling-check trial. |
+| High · [Windows delivery evidence](../../performance-table.md#december-5-2026--one-delivered-proof-viewer-windows-pc) | Open in audited tip. Repeat Sony AVIF exports and Proof sent distinct HDR and SDR Y4M samples to libavif with the same settings. Ultra HDR JPEG also differed. The follow-up now rejects impossible HDR/SDR values and SDR Peak Fit readbacks, and fixes the SDR alias's GPU ownership. The underlying corruption and Windows qualification remain open. Encoders, valid pixels and the disabled Mac AVIF ceiling-check trial are unchanged. |
 
 The concurrent follow-up `e36b2cdb` reproduced disagreement in the finished
 GPU frames for both codecs, with the same post-lens source. It observed
 impossible finite red channel values and a perceptually failing Canon SDR
 repeat. This narrows the fault to the GPU side before either encoder, not
-to the Proof viewer. The GPU remains unqualified. The follow-up calls for a
-recheck on a known-good GPU.
+to the Proof viewer. The rejection gate is verified with injected failures
+and forced-CPU file comparisons. This is containment, not GPU qualification.
+Recheck on a known-good Windows GPU.
 
 ## Behavior checks
 

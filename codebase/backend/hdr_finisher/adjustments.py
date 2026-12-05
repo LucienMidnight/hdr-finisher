@@ -563,11 +563,16 @@ def _clip_to_output_target(
     return np.clip(linear_bt2020_to_acescg(transport), 0.0, None).astype(np.float32, copy=False)
 
 
+def hdr_output_peak_nits(image: np.ndarray, reference_white_nits: int) -> np.ndarray:
+    """Brightest BT.2020 channel per pixel, using the exact delivery-ceiling math."""
+    return scene_linear_to_nits(np.max(hdr_output_transport_signal(image), axis=-1), reference_white_nits)
+
+
 def _enforce_exact_hdr_output_target(image: np.ndarray, target_nits: float, reference_white_nits: int) -> np.ndarray:
     # A float32 target and the delivery-primary round trip can each round up.
     # Recheck the finished value in nits, changing only overshooting pixels;
     # all already-compliant images retain their exact previous bytes.
-    peak = scene_linear_to_nits(np.max(acescg_to_linear_bt2020(image), axis=-1), reference_white_nits)
+    peak = hdr_output_peak_nits(image, reference_white_nits)
     over = peak.astype(np.float64) > float(target_nits)
     if not np.any(over):
         return image
@@ -578,7 +583,7 @@ def _enforce_exact_hdr_output_target(image: np.ndarray, target_nits: float, refe
         gain = np.minimum(np.float32(1.0), (float(target_nits) / active_peak.astype(np.float64)).astype(np.float32))
         gain = np.nextafter(gain, np.float32(0.0))
         active *= gain[:, None]
-        active_peak = scene_linear_to_nits(np.max(acescg_to_linear_bt2020(active), axis=-1), reference_white_nits)
+        active_peak = hdr_output_peak_nits(active, reference_white_nits)
     image[over] = active
     return image
 

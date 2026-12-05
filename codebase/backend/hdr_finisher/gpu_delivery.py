@@ -10,6 +10,7 @@ import asyncio
 from collections import OrderedDict
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -37,6 +38,16 @@ STREAMED_HOST_BYTES = 160 * 1024**2
 STREAMED_WRITE_ROWS = 32
 ROW_FILE_MAX_BYTES = 16 * 1024**2
 ROW_FILE_MAX_ROWS = 256
+VALIDATION_ROWS = 128
+# Finish unpacks RGB * alpha from RGBA16F. The second resize pass clamps
+# each channel back to that input range. An uncapped output only floors
+# at zero, and framing uses a picker color (at most diffuse white).
+HDR_FINISH_MAX = 65504.0 ** 2
+# HDR sharpen scales the signed channels by targetY/y only for y > 1e-7.
+# targetY <= .18 * 2^16. Round the bound outward for WGSL f32: exp2 at
+# +16 allows 35 ULP, then one multiply, divide (2.5 ULP) and final multiply.
+HDR_SHARP_FINISH_MAX = HDR_FINISH_MAX * (.18 * 2**16 / 1e-7) * (1 + 2**-17)
+INVALID_ANCHOR = "GPU delivery returned an invalid SDR Peak Fit anchor."
 STREAMED_DEFAULT_MAX_PIXELS = 5202 * 3464
 _sessions = {}
 _borrowed_sources = {}
@@ -52,6 +63,7 @@ class _CachedPair(NamedTuple):
     record: dict
     memory_refused: bool
     mate_is_proof: bool | None
+    invalid_delivery: bool = False
 
 
 # One priority step per this many seconds of waiting. Visible Library pictures
@@ -253,15 +265,83 @@ def _map_delivery_output(description, release, *, lend_file=False):
     return pixels
 
 
-def _write_delivery_rows(stream, body, rows, width, ceiling, white, *, offset=0):
+class InvalidDeliveryPixels(ValueError):
+    pass
+
+
+def _log_gpu_rejection(job, lane, **fields):
+    from .diagnostics import log
+
+    log("gpu", "gpu_delivery_rejected", level="warn", action=job.get("action"),
+        job=job["id"], lane=lane, **fields)
+
+
+def _log_value(value):
+    return value if math.isfinite(value) else str(value)
+
+
+def _validate_delivery_rgb(rgb, lane, job, *, top=0, ceiling=None):
+    """Reject a finished lane without modifying it. Report frame-space coordinates."""
+    from .adjustments import hdr_output_peak_nits
+
+    limit = 1.0 if lane == "sdr" else (
+        HDR_FINISH_MAX if job["finishing"]["sharpening"] == "off" else HDR_SHARP_FINISH_MAX)
+    # NumPy compares an array to a Python scalar in the array's dtype.
+    # Use the greatest float32 <= the proven limit there, too.
+    band_limit = np.float32(limit)
+    if float(band_limit) > limit:
+        band_limit = np.nextafter(band_limit, np.float32(0))
+    count, first, maximum, peak_nits = 0, None, -math.inf, -math.inf
+    capped = lane == "hdr" and ceiling is not None
+    for start in range(0, len(rgb), VALIDATION_ROWS):
+        band = rgb[start:start + VALIDATION_ROWS]
+        high, low = float(band.max()), float(band.min())
+        range_ok = low >= 0 and math.isfinite(high) and (capped or high <= limit)
+        if capped:
+            with np.errstate(over="ignore", invalid="ignore"):
+                peak = hdr_output_peak_nits(band, job["white"])
+            nits = float(peak.max())
+            peak_nits = max(peak_nits, nits)
+            if range_ok and math.isfinite(nits) and nits <= ceiling:
+                maximum = max(maximum, high)
+                continue
+        elif range_ok:
+            maximum = max(maximum, high)
+            continue
+        invalid = ~np.isfinite(band) | (band < 0)
+        if capped:
+            bad = invalid.any(axis=-1) | ~np.isfinite(peak) | (peak.astype(np.float64) > ceiling)
+        else:
+            invalid |= band > band_limit
+            bad = invalid.any(axis=-1)
+        count += int(np.count_nonzero(bad))
+        if first is None:
+            y, x = divmod(int(bad.argmax()), band.shape[1])
+            first = [x, top + start + y]
+        if not math.isnan(high):
+            maximum = max(maximum, high)
+        elif not np.isnan(band).all():
+            maximum = max(maximum, float(np.nanmax(band)))
+    if count:
+        _log_gpu_rejection(job, lane, count=count, first_xy=first,
+            max_value=_log_value(maximum), max_nits=_log_value(peak_nits) if capped else None,
+            limit=ceiling if capped else limit, row_start=top, row_count=len(rgb))
+        raise InvalidDeliveryPixels(f"GPU delivery returned invalid {lane.upper()} pixels.")
+
+
+def _write_delivery_rows(stream, body, rows, width, lane, job, frame, *, row, offset=0):
     from .adjustments import _enforce_exact_hdr_output_target
+    from .hdr_ceiling import delivery_ceiling_nits
 
     rgba = np.frombuffer(body, dtype="<f4", offset=offset).reshape(rows, width, 4)
     rgb = np.ascontiguousarray(rgba[..., :3])
-    if not np.isfinite(rgb).all():
-        raise ValueError("GPU delivery returned invalid pixels.")
-    if ceiling is not None:
-        rgb = _enforce_exact_hdr_output_target(rgb, ceiling, white)
+    ceiling = delivery_ceiling_nits(frame.adjustments) if lane == "hdr" else None
+    active_ceiling = ceiling if frame.adjustments.hdr.highlight_section_enabled else None
+    _validate_delivery_rgb(rgb, lane, job, top=row, ceiling=active_ceiling)
+    # For an active target the preceding exact check already proved that
+    # correction is a no-op. Preserve the separate inactive codec ceiling.
+    if ceiling is not None and active_ceiling is None:
+        rgb = _enforce_exact_hdr_output_target(rgb, ceiling, job["white"])
     if stream.write(memoryview(rgb).cast("B")) != rgb.nbytes:
         raise OSError("Incomplete GPU encoder input write.")
 
@@ -334,7 +414,8 @@ def _render_pair(frame, owner, settings, adjustments):
         else:
             cached = None
     if cached and cached[0] == signature:
-        frame._delivery_cache = cached
+        if not cached.invalid_delivery:
+            frame._delivery_cache = cached
         frame._delivery_record = cached[2]
         log_delivery("delivery_route", route=cached[2]["renderer"], reason="delivery_cache_hit", format=settings.format)
         return cached[1]
@@ -344,6 +425,7 @@ def _render_pair(frame, owner, settings, adjustments):
     root = Path(os.environ[ROOT_ENV]) if os.environ.get(ROOT_ENV) else None
     directory = None
     cacheable = True
+    invalid_delivery = False
     memory_refused = False
     memory = DeliveryMemory()
     resources = []
@@ -431,7 +513,7 @@ def _render_pair(frame, owner, settings, adjustments):
         denoise = getattr(frame, "denoise", None) or DenoiseDocumentSettings()
         from .denoise_measurement import scene_noise_floor, source_identity
         floor = scene_noise_floor(frame)
-        _atomic(directory / "request.json", {
+        request = {
             "memory": {"source": source_memory, "reference": reference_memory, "raw": raw_memory, **lane_memory},
             "file_sources": file_sources, "streamed": streamed, "lanes": lanes,
             "raw": {key: value for key, value in raw.items() if key != "body"} if raw else None,
@@ -450,7 +532,8 @@ def _render_pair(frame, owner, settings, adjustments):
             "row_upload": grain_trial or resized,
             "retire_before_finish": resized and frame.image.nbytes >= SOURCE_SPILL_BYTES,
             "finishing": settings.output_finishing.model_dump(mode="json"),
-            "priority": getattr(frame, "delivery_priority", 20), "created": time.time()})
+            "priority": getattr(frame, "delivery_priority", 20), "created": time.time()}
+        _atomic(directory / "request.json", request)
         reply = _wait_for_result(directory, root, frame)
         if reply.get("error") in PREEMPTED_REASONS:
             log_delivery("delivery_retry", level="warn", route="gpu", reason="gpu_preempted", retry_count=1)
@@ -460,6 +543,8 @@ def _render_pair(frame, owner, settings, adjustments):
                 (directory / name).unlink(missing_ok=True)
             reply = _wait_for_result(directory, root, frame)
         if reply.get("error"):
+            if reply.get("invalid_delivery"):
+                raise InvalidDeliveryPixels(reply["error"])
             if reply.get("memory_refused"):
                 reason = "app_memory_ceiling"
                 memory_refused = True
@@ -474,8 +559,8 @@ def _render_pair(frame, owner, settings, adjustments):
                 resources.remove(release)
             else:
                 image = memory.attach(lane_memory[lane])[..., :3].copy()
-                if not np.isfinite(image).all():
-                    raise ValueError("GPU delivery returned invalid pixels.")
+                ceiling = delivery_ceiling_nits(adjustments) if adjustments.hdr.highlight_section_enabled else None
+                _validate_delivery_rgb(image, lane, request, ceiling=ceiling)
             images[lane] = image
         result = images
         frame._delivery_timings = reply.get("timings_ms", {})
@@ -487,6 +572,9 @@ def _render_pair(frame, owner, settings, adjustments):
             total_ms=reply.get("total_ms"), **{k: round(v, 1) for k, v in reply.get("timings_ms", {}).items()})
     except (OSError, ValueError, RuntimeError) as error:
         record = {"renderer": "cpu", "fallback_reason": str(error)}
+        if isinstance(error, InvalidDeliveryPixels):
+            reason = "gpu_delivery_invalid"
+            invalid_delivery = True
         if isinstance(error, SpoolRemovedError) or (directory is not None and not directory.exists()):
             # The spool vanished mid-request (while staging, waiting or
             # reading the result); the renderer restores it, so the next
@@ -504,14 +592,16 @@ def _render_pair(frame, owner, settings, adjustments):
         for release in resources:
             release()
         log_delivery("delivery_route", route=record["renderer"], reason=reason, format=settings.format,
-                   level="warn" if reason in {"gpu_delivery_unavailable", "gpu_delivery_failed", "gpu_preempted"} else "info",
+                   level="warn" if reason in {"gpu_delivery_unavailable", "gpu_delivery_failed", "gpu_delivery_invalid", "gpu_preempted"} else "info",
                    width_px=native_size[0], height_px=native_size[1])
         frame._delivery_record = record
         owner._delivery_record = record
-        pair = (_CachedPair(signature, result, record, memory_refused, not is_proof if memory_refused else None)
-                if cacheable else None)
-        frame._delivery_cache = owner._delivery_cache = pair
-        if pair is not None and memory_refused:
+        pair = (_CachedPair(signature, result, record, memory_refused, not is_proof if memory_refused else None,
+                            invalid_delivery) if cacheable else None)
+        # Both lanes of this export share the rejection. A separate job
+        # must make a fresh GPU attempt, not revive this failed result.
+        frame._delivery_cache = owner._delivery_cache = None if invalid_delivery else pair
+        if pair is not None and (memory_refused or invalid_delivery):
             object.__setattr__(settings, "_delivery_memory_decision", pair)
     return result
 
@@ -942,8 +1032,6 @@ def create_gpu_delivery_router():
 
     @router.websocket("/{identity}/rows/{lane}")
     async def stream_pixels(identity: str, lane: str, socket: WebSocket):
-        from .hdr_ceiling import delivery_ceiling_nits
-
         secret = os.environ.get("HDR_FINISHER_DESKTOP_SECRET")
         origin = socket.headers.get("origin")
         item = active.get(identity)
@@ -956,7 +1044,7 @@ def create_gpu_delivery_router():
             return
         _, value = item
         received = value.setdefault("received", [])
-        if value.get("uploading") or value["lanes"][len(received):len(received) + 1] != [lane]:
+        if value.get("invalid_pixels") or value.get("uploading") or value["lanes"][len(received):len(received) + 1] != [lane]:
             await socket.close(code=1008)
             return
         value["uploading"] = lane
@@ -964,7 +1052,6 @@ def create_gpu_delivery_router():
             await socket.accept()
             width, height = value["output"]
             next_row = 0
-            ceiling = delivery_ceiling_nits(frame.adjustments) if lane == "hdr" else None
             with open(value["memory"][lane]["file"], "r+b", buffering=0) as stream:
                 while next_row < height:
                     body = await asyncio.wait_for(socket.receive_bytes(), timeout=20)
@@ -973,7 +1060,7 @@ def create_gpu_delivery_router():
                     if (identity not in active or remainder or row != next_row
                             or not 1 <= rows <= STREAMED_WRITE_ROWS or row + rows > height):
                         raise ValueError("Incorrect delivery pixel rows.")
-                    _write_delivery_rows(stream, body, rows, width, ceiling, value["white"], offset=4)
+                    _write_delivery_rows(stream, body, rows, width, lane, value, frame, row=row, offset=4)
                     next_row += rows
                     if next_row == height:
                         received.append(lane)
@@ -982,6 +1069,9 @@ def create_gpu_delivery_router():
             await socket.close()
         except WebSocketDisconnect:
             pass
+        except InvalidDeliveryPixels as error:
+            value["invalid_pixels"] = str(error)
+            await socket.close(code=1008)
         except (KeyError, OSError, ValueError):
             await socket.close(code=1008)
         finally:
@@ -994,12 +1084,10 @@ def create_gpu_delivery_router():
             raise HTTPException(404, "GPU delivery job expired.")
         _, value = active[identity]
         if value.get("row_file_upload"):
-            from .hdr_ceiling import delivery_ceiling_nits
-
             frame = session(identity)
             width, height = value["output"]
             received = value.setdefault("received", [])
-            if (frame is None or value.get("uploading") or
+            if (frame is None or value.get("invalid_pixels") or value.get("uploading") or
                     value["lanes"][len(received):len(received) + 1] != [lane] or
                     row != value.get("next_file_row", 0) or rows is None or
                     not 1 <= rows <= ROW_FILE_MAX_ROWS or row + rows > height or
@@ -1016,16 +1104,17 @@ def create_gpu_delivery_router():
                     offset += len(chunk)
                 if offset != length or identity not in active:
                     raise ValueError("Incorrect delivery pixel size.")
-                ceiling = delivery_ceiling_nits(frame.adjustments) if lane == "hdr" else None
                 with open(value["memory"][lane]["file"], "r+b", buffering=0) as stream:
                     stream.seek(row * width * 12)
-                    _write_delivery_rows(stream, pixels, rows, width, ceiling, value["white"])
+                    _write_delivery_rows(stream, pixels, rows, width, lane, value, frame, row=row)
                 if row + rows == height:
                     received.append(lane)
                     value["next_file_row"] = 0
                 else:
                     value["next_file_row"] = row + rows
             except (OSError, ValueError) as error:
+                if isinstance(error, InvalidDeliveryPixels):
+                    value["invalid_pixels"] = str(error)
                 raise HTTPException(400, str(error)) from error
             finally:
                 value["uploading"] = None
@@ -1071,6 +1160,16 @@ def create_gpu_delivery_router():
                     app_memory.admit(identity, 0, release=True)
         if item:
             directory, value = item
+            if (error := value.get("invalid_pixels")) is not None:
+                reply = {**reply, "error": error, "invalid_delivery": True}
+            if reply.get("error") == INVALID_ANCHOR:
+                anchor = reply.get("invalid_anchor")
+                if not isinstance(anchor, dict):
+                    anchor = {}
+                _log_gpu_rejection(value, "sdr", count=1, first_xy=None,
+                    max_value=anchor.get("value"), limit=anchor.get("limit"),
+                    stage="peak_fit_anchor", measurement=anchor.get("measurement"))
+                reply["invalid_delivery"] = True
             if reply.get("error") and value.get("memory_refused"):
                 reply["memory_refused"] = True
             if value.get("raw") and not reply.get("error"):
