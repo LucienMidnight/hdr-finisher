@@ -69,7 +69,7 @@ Denoise split Compare and Halation/Waveform checks passed on the PC.
 The default Sony and Canon AVIF Proof and export files did not match
 byte for byte. Sony native decode confirms differing picture samples
 even without an active HDR target. Pin the cause and recheck agreement
-and memory before enabling the Delivered-first Proof trial. The
+and memory before treating Windows Proof as a delivery-agreement qualification. The
 [Windows delivery baseline and trial](performance-table.md#december-5-2026--raw-open-proof-and-delivery-baseline-windows-pc)
 are separate from the minimum-Mac measurements. PC Phase 6 still needs
 Steve's approval.
@@ -82,3 +82,8 @@ test stalled, and stopping its isolated worker accounts for the seventh
 reported failure. The serial phase passed (51 passed, one skipped).
 Evidence: `codebase/output/pc-dec5-focused/python-tests.log`. No guard
 was relaxed. This was not a Phase 6 run.
+
+**Single-view update:** Auto and Force SDR now show the same Delivered
+artifact without eager reference views. The new Windows check assigned
+the AVIF disagreement to the encoder input boundary, including between
+repeat exports. See the [single-view result](performance-table.md#december-5-2026--one-delivered-proof-viewer-windows-pc).

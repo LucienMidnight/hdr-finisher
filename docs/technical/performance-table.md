@@ -1,3 +1,42 @@
+## December 5, 2026 — One Delivered Proof viewer (Windows PC)
+
+Windows PC (Ryzen 5 7600, RTX 4070 Ti, 64 GB RAM, 2560 × 1440 at 1×),
+HDR enabled, Chromium 150 / Electron 43.4. One locked uninstrumented
+Sony DSC08360 take, same default grade and format settings as the Windows
+baseline below. Auto displayed the actual temporary full-size artifact.
+Force SDR and Auto kept that file and made no reconstruction or build
+requests. Explicit simulation still requested one reference view on demand
+in the separate Proof size/finishing interaction check.
+
+| Full-size Sony Proof to visible picture | Before | One Delivered viewer | New sampled app peak |
+| --- | ---: | ---: | ---: |
+| AVIF gain map | 57.1 s | 18.2 s | 6.12 GB |
+| Ultra HDR JPEG | Not measured | 9.8 s | 6.29 GB |
+
+Both new peaks were below the 6.6 GB brief peak allowance. The instrumented
+AVIF diagnostic take reached 6.67 GB and is not used for the normal-view
+memory comparison. No memory limit, color conversion, or highlight ceiling
+changed. These were default grades without an active peak target.
+
+**Display validity.** Against the same encoded SDR primaries with their
+gain maps removed, Force SDR differed by at most one 8-bit display code
+value in the cropped 720 px pictures for both formats. Mean absolute
+display-code differences were 0.156 for AVIF and 0.001 for JPEG. The Auto
+control differed by 7.776 and 6.200 respectively on the HDR display.
+
+**Agreement bug.** Neither Sony Proof hash matched the saved export in
+the normal run. In the diagnostic run, the two standalone GPU AVIF
+exports and the AVIF Proof used the same requested encoding settings.
+Each job's HDR Y4M hash was different, and so was each SDR Y4M hash.
+This places the observed AVIF divergence before libavif compression and
+rules out the new viewer and container metadata as the explanation for
+that divergence. The exact earlier rendering or preparation stage is
+still open. The JPEG mismatch remains unlocalized.
+
+Evidence: `codebase/output/open-export-baseline/pc-proof-native-sony.json`,
+`pc-proof-implemented-sony.json`, and the base comparison and input
+hash receipts under `codebase/output/proof-force-sdr/`.
+
 ## December 5, 2026 — Delivered-first Proof trial (Windows PC, not enabled)
 
 Same Windows PC, `9f084128` product code, Sony DSC08360 default grade,
