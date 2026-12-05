@@ -14,6 +14,11 @@ The [December 5 Windows code audit](2026-12-05-pc/README.md) reviews the
 post–December 4 Grade integration and the single-file Delivered Proof viewer.
 It is a focused code and behavior audit, not a release check.
 
+The [December 5 Windows Phase 6 module baseline](2026-12-05-pc-phase6/summary.md)
+covers both Fit sizes, the large 100% selection, and noisy Denoise. The
+[Phase 6 triage](2026-12-05-pc-phase6-triage.md) lists release and audit
+failures, rechecks, and decisions still open.
+
 ## Running an audit again
 
 1. Code review: hand each reviewer the same area split (R1–R5, M1–M6 in the

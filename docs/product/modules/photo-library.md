@@ -1,3 +1,15 @@
+### December 5, 2026 — Windows test qualification for verified CPU recovery
+
+Steve's decision in AGENTS.md (092253f7) applies to checks, not product
+routing. On the opted-in Windows PC, a logged numerical Edge Colour or RAW
+transport rejection may qualify only after the same photo/tier finishes on
+CPU and passes all original agreement and output checks. Live Export tile
+tests still require the retained drawing, completed export and existing 5%
+throughput gate. Unconfigured machines and the minimum Mac are strict.
+A timeout, validation or compilation error, or a GPU result with no
+verified CPU recovery is not covered.
+[Phase 6 triage](../../technical/audits/2026-12-05-pc-phase6-triage.md)
+
 ### December 1, 2026 — Grade foreground yielding (Batch 2, pending commit)
 
 Active Grade editing and its finishing picture get a short, renewable ticket

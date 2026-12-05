@@ -1,5 +1,28 @@
 # Known Limitations and Support Status
 
+## December 5: Windows Phase 6 and verified CPU fallback
+
+The 131-driver Windows release check was not ready. The [complete
+triage](technical/audits/2026-12-05-pc-phase6-triage.md) separates known bad
+GPU results, stale checks, missing setup inputs, and open product defects.
+The RTX 4070 Ti returned impossible Edge Colour samples, one SDR Peak Fit
+anchor and one finished HDR result. The card still needs a known-good
+replacement or another Windows card to qualify the GPU route. No evidence
+here excludes errors that happen to be inside the detector's range.
+
+Steve's December 5 decision in AGENTS.md (092253f7) lets the opted-in
+Windows PC count a safety rejection followed by a verified CPU result as a
+pass with a note. No product fallback rules changed. A present-day test
+must preserve every output, ceiling and agreement check. Timeouts,
+compilation or validation errors, and bad results without successful CPU
+recovery still fail. Mac and unconfigured machines are strict.
+
+Other open Phase 6 findings include the Windows 15 px tone-control width
+shift, the deterministic SDR Library live-picture mismatch, and the same
+three incomplete Grade audit probes at both Fit sizes. The affected probe
+timings and pixel agreement are not qualified. The triage records the
+observed stopping points separately from still-unproven causes.
+
 ## November 17: combined signed RAW, noise measurement and hot-pixel validation
 
 MacBook Neo / A18 Pro / 8 GB, unpackaged app, 1408x794, starting `949c8035`.

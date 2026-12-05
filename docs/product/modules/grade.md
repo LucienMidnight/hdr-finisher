@@ -1,3 +1,14 @@
+## December 5, 2026 — Windows Edge Colour qualification
+
+The Windows PC's intermittent RTX 4070 Ti result rejection is a hardware
+finding. For testing, Steve's decision in AGENTS.md (092253f7) permits a
+typed bad-GPU-result rejection followed by verified CPU development on
+this explicitly opted-in Windows PC. The RAW drivers still enforce the
+whole-photo and brightest-five-percent comparisons and delivery checks.
+Missing output, compilation/validation errors and timeouts do not qualify.
+Minimum Mac and unconfigured machines stay strict. Product routing and
+pixels are unchanged. [Phase 6 triage](../../technical/audits/2026-12-05-pc-phase6-triage.md)
+
 ## December 5, 2026 — Denoise is a shared adjustment (Steve's decision)
 
 Steve: "move Denoise into the global adjustment area so it's locked between

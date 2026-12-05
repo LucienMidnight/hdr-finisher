@@ -1003,3 +1003,13 @@ The late 74% exact frame was on the GPU viewport route in both dock
 states. Fit was just outside the 10% scope-cost goal in a single take,
 but still met the live picture and graph goals. No scope change based on
 this one take. [Windows evidence](../performance-table.md#december-5-2026--focused-grade-checks-windows-pc).
+
+### December 5: Windows Phase 6 module baseline
+
+2560×1440, Ryzen 5 7600, RTX 4070 Ti, db495b73 application code.
+Film added 11.2/10.5 ms to the first Exposure frame at Fit on typical/large
+RAWs, and 0/1.8 ms to settle. At 100%, large Film Grain Amount first
+drew at 98.6 ms and fed back a current frame at 301.6 ms (high noise).
+Do not convert these single-frame waits to fps or compare them directly
+to the November 29 stacked-grade replay. No optimization was attempted.
+[PC baseline and open measurement gaps](../audits/2026-12-05-pc-phase6/summary.md)

@@ -1,0 +1,2961 @@
+{
+  "schema": "module-impact-v1",
+  "audit": "2026-12-05-pc-phase6",
+  "driver": {
+    "path": "tests/performance/grade-module-impact.js",
+    "sha256": "bd85a1abfd5f291f62dee472f6c7b4b2ceec16a84727254ab5347bfd526b3aa7"
+  },
+  "machine": {
+    "name": "DESKTOP-QEEPV6H",
+    "platform": "win32",
+    "chip": "AMD Ryzen 5 7600 6-Core Processor",
+    "ramGiB": 63.17,
+    "window": "2560x1440",
+    "dpr": 1,
+    "powerSource": "ac",
+    "powerMode": "ac",
+    "gpuAdapter": "nvidia lovelace"
+  },
+  "observedWindow": "2576x1448",
+  "app": {
+    "version": "0.9.4",
+    "commit": "092253f7565e178870e8c9bca3320398a67e8af9",
+    "dirty": false
+  },
+  "photo": {
+    "role": "noisy",
+    "file": "IMG_0790.CR2",
+    "sha256": "e63a0f80fc60eb9be4cc7504982b9653414b39b0c21ed623966a4500e8d8ded5",
+    "megapixels": 18.019728
+  },
+  "zoom": "fit",
+  "previewResolution": "auto",
+  "appMemoryCeilingMb": 6000,
+  "samples": 5,
+  "warmups": 2,
+  "denoiseProbeMethod": "clean_grain",
+  "startedAt": "2026-12-05T13:24:43.922Z",
+  "durationSec": 171.465,
+  "modules": [
+    {
+      "module": "denoise",
+      "lane": "hdr",
+      "recipe": {
+        "methods": {
+          "clean_grain": {
+            "method": "clean_grain",
+            "amount": 0.9,
+            "luminance": 0.85,
+            "color_noise": 0.9,
+            "detail_recovery": 0.35,
+            "finest_noise": 0.75,
+            "fine_noise": 0.7,
+            "medium_noise": 0.65,
+            "coarse_noise": 0.6,
+            "grain_evenness": 1,
+            "color_splotches": 1,
+            "clean_splotches": true,
+            "clean_fringes": true,
+            "protect_color_edges": false,
+            "splotch_size": "small"
+          },
+          "micro_grain": {
+            "method": "micro_grain",
+            "micro_luminance": 0.85,
+            "micro_color": 0.85,
+            "micro_detail": 0.35
+          }
+        }
+      },
+      "recipeHash": "73a0bbfe7799a8eccae53f0e6acb930711439086dae42b6b3e6ee53d96b15cd7",
+      "offMethod": "eye",
+      "alternation": "interleaved",
+      "pixelsChanged": true,
+      "loadAverage": [
+        0,
+        0,
+        0
+      ],
+      "denoiseRebuilds": 7,
+      "status": "complete",
+      "errors": [],
+      "steps": [
+        {
+          "step": "own.denoise.clean_grain.toggle_on",
+          "kind": "own",
+          "state": "on",
+          "processedLongEdge": 1614,
+          "first_feedback_ms": {
+            "samples": [
+              68.19999980926514,
+              69.39999985694885,
+              62.799999952316284,
+              63,
+              68.60000014305115
+            ],
+            "min": 62.799999952316284,
+            "median": 68.19999980926514,
+            "max": 69.39999985694885,
+            "iqr": 5.6000001430511475
+          },
+          "settle_ms": {
+            "samples": [
+              68.29999995231628,
+              69.39999985694885,
+              62.799999952316284,
+              63.09999990463257,
+              68.60000014305115
+            ],
+            "min": 62.799999952316284,
+            "median": 68.29999995231628,
+            "max": 69.39999985694885,
+            "iqr": 5.500000238418579
+          },
+          "drained_ms": {
+            "samples": [
+              386.2000000476837,
+              348.7999999523163,
+              379.2999999523163,
+              373.59999990463257,
+              372.60000014305115
+            ],
+            "min": 348.7999999523163,
+            "median": 373.59999990463257,
+            "max": 386.2000000476837,
+            "iqr": 6.699999809265137
+          },
+          "first_frame_ms": {
+            "samples": [
+              62.299999952316284,
+              63.69999980926514,
+              61.59999990463257,
+              62.40000009536743,
+              66.90000009536743
+            ],
+            "min": 61.59999990463257,
+            "median": 62.40000009536743,
+            "max": 66.90000009536743,
+            "iqr": 1.3999998569488525
+          },
+          "whole_wait_ms": {
+            "samples": [
+              68.19999980926514,
+              69.39999985694885,
+              62.799999952316284,
+              63,
+              68.60000014305115
+            ],
+            "min": 62.799999952316284,
+            "median": 68.19999980926514,
+            "max": 69.39999985694885,
+            "iqr": 5.6000001430511475
+          },
+          "route": "gpu-direct",
+          "fallbacks": [],
+          "signature": "compositor:bf48f2b28d86b5df9470897f4e472954457c171ce81cdda0b878c831fa73c893",
+          "memory_mb": {
+            "footprint_baseline": 3641.38496,
+            "footprint_peak": 3641.38496,
+            "renderer_peak": 490.942464,
+            "backend_peak": 1430.310912,
+            "gpu_process_peak": 1588.891648,
+            "webgpu_allocator_peak": 300.397568
+          },
+          "skipped": null,
+          "errors": [],
+          "samplesDetail": [
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            }
+          ]
+        },
+        {
+          "step": "own.denoise.clean_grain.toggle_off",
+          "kind": "own",
+          "state": "on",
+          "processedLongEdge": 1614,
+          "first_feedback_ms": {
+            "samples": [
+              56.700000047683716,
+              49.799999952316284,
+              51.200000047683716,
+              50.40000009536743,
+              49.799999952316284
+            ],
+            "min": 49.799999952316284,
+            "median": 50.40000009536743,
+            "max": 56.700000047683716,
+            "iqr": 1.4000000953674316
+          },
+          "settle_ms": {
+            "samples": [
+              56.80000019073486,
+              49.799999952316284,
+              51.299999952316284,
+              50.5,
+              49.799999952316284
+            ],
+            "min": 49.799999952316284,
+            "median": 50.5,
+            "max": 56.80000019073486,
+            "iqr": 1.5
+          },
+          "drained_ms": {
+            "samples": [
+              289.7000000476837,
+              292.59999990463257,
+              336.59999990463257,
+              299.7999999523163,
+              292.59999990463257
+            ],
+            "min": 289.7000000476837,
+            "median": 292.59999990463257,
+            "max": 336.59999990463257,
+            "iqr": 7.200000047683716
+          },
+          "first_frame_ms": {
+            "samples": [
+              52.700000047683716,
+              44.09999990463257,
+              46.40000009536743,
+              45.59999990463257,
+              45.5
+            ],
+            "min": 44.09999990463257,
+            "median": 45.59999990463257,
+            "max": 52.700000047683716,
+            "iqr": 0.9000000953674316
+          },
+          "whole_wait_ms": {
+            "samples": [
+              56.700000047683716,
+              49.799999952316284,
+              51.200000047683716,
+              50.40000009536743,
+              49.799999952316284
+            ],
+            "min": 49.799999952316284,
+            "median": 50.40000009536743,
+            "max": 56.700000047683716,
+            "iqr": 1.4000000953674316
+          },
+          "route": "gpu-direct",
+          "fallbacks": [],
+          "signature": "compositor:30829368d9092ef2156ea04045458cf3b9fbf8a33e320e3503c27aaeb7807fd3",
+          "memory_mb": {
+            "footprint_baseline": 3610.701824,
+            "footprint_peak": 3611.111424,
+            "renderer_peak": 484.319232,
+            "backend_peak": 1430.310912,
+            "gpu_process_peak": 1565.208576,
+            "webgpu_allocator_peak": 300.52864
+          },
+          "skipped": null,
+          "errors": [],
+          "samplesDetail": [
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            }
+          ]
+        },
+        {
+          "step": "own.denoise.clean_grain.amount.drag",
+          "kind": "own",
+          "state": "on",
+          "processedLongEdge": 1614,
+          "first_feedback_ms": {
+            "samples": [
+              478.89999985694885,
+              108.79999995231628,
+              647.8000001907349,
+              630,
+              417.39999985694885
+            ],
+            "min": 108.79999995231628,
+            "median": 478.89999985694885,
+            "max": 647.8000001907349,
+            "iqr": 212.60000014305115
+          },
+          "settle_ms": {
+            "samples": [
+              223.20000004768372,
+              222.90000009536743,
+              213.70000004768372,
+              210.20000004768372,
+              219
+            ],
+            "min": 210.20000004768372,
+            "median": 219,
+            "max": 223.20000004768372,
+            "iqr": 9.200000047683716
+          },
+          "drained_ms": {
+            "samples": [
+              607.5999999046326,
+              612.7000000476837,
+              655.2000000476837,
+              598.7999999523163,
+              608.2000000476837
+            ],
+            "min": 598.7999999523163,
+            "median": 608.2000000476837,
+            "max": 655.2000000476837,
+            "iqr": 5.1000001430511475
+          },
+          "first_frame_ms": {
+            "samples": [
+              127.39999985694885,
+              77.5,
+              112,
+              128.59999990463257,
+              127.89999985694885
+            ],
+            "min": 77.5,
+            "median": 127.39999985694885,
+            "max": 128.59999990463257,
+            "iqr": 15.899999856948853
+          },
+          "whole_wait_ms": {
+            "samples": [
+              798.2999999523163,
+              775.7999999523163,
+              647.8000001907349,
+              630,
+              687.3999998569489
+            ],
+            "min": 630,
+            "median": 687.3999998569489,
+            "max": 798.2999999523163,
+            "iqr": 127.99999976158142
+          },
+          "route": "gpu-direct",
+          "fallbacks": [],
+          "signature": "compositor:7248596a51169d0321e7b92947d06c842cc83d4831ad942b7f5526518b88b6cc",
+          "memory_mb": {
+            "footprint_baseline": 3937.255424,
+            "footprint_peak": 3938.05824,
+            "renderer_peak": 588.877824,
+            "backend_peak": 1436.831744,
+            "gpu_process_peak": 1816.199168,
+            "webgpu_allocator_peak": 342.16984
+          },
+          "skipped": null,
+          "errors": [],
+          "samplesDetail": [
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 1,
+                "selectorMisses": 1,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0.9",
+                "after": "0.72"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 1,
+                "selectorMisses": 1,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0.9",
+                "after": "0.72"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 1,
+                "selectorMisses": 1,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0.9",
+                "after": "0.72"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 1,
+                "selectorMisses": 1,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0.9",
+                "after": "0.72"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 1,
+                "selectorMisses": 1,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0.9",
+                "after": "0.72"
+              }
+            }
+          ]
+        },
+        {
+          "step": "cold.denoise.clean_grain.toggle_on",
+          "kind": "cold",
+          "state": "on",
+          "processedLongEdge": 1614,
+          "first_feedback_ms": {
+            "samples": [
+              1991.1000001430511
+            ],
+            "min": 1991.1000001430511,
+            "median": 1991.1000001430511,
+            "max": 1991.1000001430511,
+            "iqr": 0
+          },
+          "settle_ms": {
+            "samples": [
+              1991.2000000476837
+            ],
+            "min": 1991.2000000476837,
+            "median": 1991.2000000476837,
+            "max": 1991.2000000476837,
+            "iqr": 0
+          },
+          "drained_ms": {
+            "samples": [
+              2325.5
+            ],
+            "min": 2325.5,
+            "median": 2325.5,
+            "max": 2325.5,
+            "iqr": 0
+          },
+          "first_frame_ms": {
+            "samples": [
+              1990.5
+            ],
+            "min": 1990.5,
+            "median": 1990.5,
+            "max": 1990.5,
+            "iqr": 0
+          },
+          "whole_wait_ms": {
+            "samples": [
+              1991.1000001430511
+            ],
+            "min": 1991.1000001430511,
+            "median": 1991.1000001430511,
+            "max": 1991.1000001430511,
+            "iqr": 0
+          },
+          "route": "gpu-direct",
+          "fallbacks": [],
+          "signature": "compositor:bf48f2b28d86b5df9470897f4e472954457c171ce81cdda0b878c831fa73c893",
+          "memory_mb": {
+            "footprint_baseline": 2986.758144,
+            "footprint_peak": 4637.184,
+            "renderer_peak": 537.464832,
+            "backend_peak": 1445.707776,
+            "gpu_process_peak": 2553.061376,
+            "webgpu_allocator_peak": 755.209936
+          },
+          "skipped": null,
+          "errors": [],
+          "samplesDetail": [
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": null,
+                "method": "clean_grain",
+                "prepared": false
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 1,
+                "selectorMisses": 1,
+                "fitMisses": 1,
+                "exactReducedMisses": 1,
+                "cpuPreparationMisses": 0
+              }
+            }
+          ]
+        },
+        {
+          "step": "own.denoise.micro_grain.toggle_on",
+          "kind": "own",
+          "state": "on",
+          "processedLongEdge": 1614,
+          "first_feedback_ms": {
+            "samples": [
+              82.20000004768372,
+              78.10000014305115,
+              76.39999985694885,
+              86.79999995231628,
+              46
+            ],
+            "min": 46,
+            "median": 78.10000014305115,
+            "max": 86.79999995231628,
+            "iqr": 5.800000190734863
+          },
+          "settle_ms": {
+            "samples": [
+              82.40000009536743,
+              78.29999995231628,
+              76.39999985694885,
+              86.79999995231628,
+              46.09999990463257
+            ],
+            "min": 46.09999990463257,
+            "median": 78.29999995231628,
+            "max": 86.79999995231628,
+            "iqr": 6.000000238418579
+          },
+          "drained_ms": {
+            "samples": [
+              482.2000000476837,
+              187.29999995231628,
+              289.2999999523163,
+              293.90000009536743,
+              282.7999999523163
+            ],
+            "min": 187.29999995231628,
+            "median": 289.2999999523163,
+            "max": 482.2000000476837,
+            "iqr": 11.100000143051147
+          },
+          "first_frame_ms": {
+            "samples": [
+              80.20000004768372,
+              74.70000004768372,
+              71.5,
+              81.79999995231628,
+              45
+            ],
+            "min": 45,
+            "median": 74.70000004768372,
+            "max": 81.79999995231628,
+            "iqr": 8.700000047683716
+          },
+          "whole_wait_ms": {
+            "samples": [
+              82.20000004768372,
+              78.10000014305115,
+              76.39999985694885,
+              86.79999995231628,
+              46
+            ],
+            "min": 46,
+            "median": 78.10000014305115,
+            "max": 86.79999995231628,
+            "iqr": 5.800000190734863
+          },
+          "route": "gpu-direct",
+          "fallbacks": [],
+          "signature": "compositor:26cee981c1d49bd6ddb3fcdd289c95152c58543f734655dac4c749290a88630d",
+          "memory_mb": {
+            "footprint_baseline": 3441.893376,
+            "footprint_peak": 3448.213504,
+            "renderer_peak": 491.728896,
+            "backend_peak": 1475.944448,
+            "gpu_process_peak": 1362.448384,
+            "webgpu_allocator_peak": 70.319504
+          },
+          "skipped": null,
+          "errors": [],
+          "samplesDetail": [
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            }
+          ]
+        },
+        {
+          "step": "own.denoise.micro_grain.toggle_off",
+          "kind": "own",
+          "state": "on",
+          "processedLongEdge": 1614,
+          "first_feedback_ms": {
+            "samples": [
+              70.79999995231628,
+              75.5,
+              75,
+              39.10000014305115,
+              69
+            ],
+            "min": 39.10000014305115,
+            "median": 70.79999995231628,
+            "max": 75.5,
+            "iqr": 6
+          },
+          "settle_ms": {
+            "samples": [
+              70.90000009536743,
+              75.5,
+              75,
+              39.200000047683716,
+              69
+            ],
+            "min": 39.200000047683716,
+            "median": 70.90000009536743,
+            "max": 75.5,
+            "iqr": 6
+          },
+          "drained_ms": {
+            "samples": [
+              186.90000009536743,
+              282.40000009536743,
+              264.90000009536743,
+              270.2000000476837,
+              263.59999990463257
+            ],
+            "min": 186.90000009536743,
+            "median": 264.90000009536743,
+            "max": 282.40000009536743,
+            "iqr": 6.6000001430511475
+          },
+          "first_frame_ms": {
+            "samples": [
+              66.59999990463257,
+              75.40000009536743,
+              70.40000009536743,
+              33.60000014305115,
+              68
+            ],
+            "min": 33.60000014305115,
+            "median": 68,
+            "max": 75.40000009536743,
+            "iqr": 3.8000001907348633
+          },
+          "whole_wait_ms": {
+            "samples": [
+              70.79999995231628,
+              75.5,
+              75,
+              39.10000014305115,
+              69
+            ],
+            "min": 39.10000014305115,
+            "median": 70.79999995231628,
+            "max": 75.5,
+            "iqr": 6
+          },
+          "route": "gpu-direct",
+          "fallbacks": [],
+          "signature": "compositor:30829368d9092ef2156ea04045458cf3b9fbf8a33e320e3503c27aaeb7807fd3",
+          "memory_mb": {
+            "footprint_baseline": 3450.892288,
+            "footprint_peak": 3452.309504,
+            "renderer_peak": 508.289024,
+            "backend_peak": 1475.948544,
+            "gpu_process_peak": 1364.135936,
+            "webgpu_allocator_peak": 70.319504
+          },
+          "skipped": null,
+          "errors": [],
+          "samplesDetail": [
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            }
+          ]
+        },
+        {
+          "step": "own.denoise.micro_grain.amount.drag",
+          "kind": "own",
+          "state": "on",
+          "processedLongEdge": 1614,
+          "first_feedback_ms": {
+            "samples": [
+              102.80000019073486,
+              286.90000009536743,
+              333.30000019073486,
+              315.2999999523163,
+              261.80000019073486
+            ],
+            "min": 102.80000019073486,
+            "median": 286.90000009536743,
+            "max": 333.30000019073486,
+            "iqr": 53.49999976158142
+          },
+          "settle_ms": {
+            "samples": [
+              36,
+              41.89999985694885,
+              41.700000047683716,
+              40,
+              44
+            ],
+            "min": 36,
+            "median": 41.700000047683716,
+            "max": 44,
+            "iqr": 1.8999998569488525
+          },
+          "drained_ms": {
+            "samples": [
+              278.7000000476837,
+              284.69999980926514,
+              279,
+              276.60000014305115,
+              159.70000004768372
+            ],
+            "min": 159.70000004768372,
+            "median": 278.7000000476837,
+            "max": 284.69999980926514,
+            "iqr": 2.3999998569488525
+          },
+          "first_frame_ms": {
+            "samples": [
+              68.20000004768372,
+              178.59999990463257,
+              302.30000019073486,
+              286.7999999523163,
+              142.30000019073486
+            ],
+            "min": 68.20000004768372,
+            "median": 178.59999990463257,
+            "max": 302.30000019073486,
+            "iqr": 144.49999976158142
+          },
+          "whole_wait_ms": {
+            "samples": [
+              357.7000000476837,
+              369.7999999523163,
+              333.30000019073486,
+              315.2999999523163,
+              380.5
+            ],
+            "min": 315.2999999523163,
+            "median": 357.7000000476837,
+            "max": 380.5,
+            "iqr": 36.49999976158142
+          },
+          "route": "gpu-direct",
+          "fallbacks": [],
+          "signature": "compositor:9261640deba8354e4a71d9bca232a66e068e76adb481d8262d868c295b2644e2",
+          "memory_mb": {
+            "footprint_baseline": 3731.238912,
+            "footprint_peak": 3731.673088,
+            "renderer_peak": 560.45568,
+            "backend_peak": 1474.752512,
+            "gpu_process_peak": 1579.380736,
+            "webgpu_allocator_peak": 84.199904
+          },
+          "skipped": null,
+          "errors": [],
+          "samplesDetail": [
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0.85",
+                "after": "0.67"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0.85",
+                "after": "0.67"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0.85",
+                "after": "0.67"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0.85",
+                "after": "0.67"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0.85",
+                "after": "0.67"
+              }
+            }
+          ]
+        },
+        {
+          "step": "cold.denoise.micro_grain.toggle_on",
+          "kind": "cold",
+          "state": "on",
+          "processedLongEdge": 1614,
+          "first_feedback_ms": {
+            "samples": [
+              19579.700000047684
+            ],
+            "min": 19579.700000047684,
+            "median": 19579.700000047684,
+            "max": 19579.700000047684,
+            "iqr": 0
+          },
+          "settle_ms": {
+            "samples": [
+              19579.799999952316
+            ],
+            "min": 19579.799999952316,
+            "median": 19579.799999952316,
+            "max": 19579.799999952316,
+            "iqr": 0
+          },
+          "drained_ms": {
+            "samples": [
+              20067
+            ],
+            "min": 20067,
+            "median": 20067,
+            "max": 20067,
+            "iqr": 0
+          },
+          "first_frame_ms": {
+            "samples": [
+              19579.200000047684
+            ],
+            "min": 19579.200000047684,
+            "median": 19579.200000047684,
+            "max": 19579.200000047684,
+            "iqr": 0
+          },
+          "whole_wait_ms": {
+            "samples": [
+              19579.700000047684
+            ],
+            "min": 19579.700000047684,
+            "median": 19579.700000047684,
+            "max": 19579.700000047684,
+            "iqr": 0
+          },
+          "route": "gpu-direct",
+          "fallbacks": [],
+          "signature": "compositor:26cee981c1d49bd6ddb3fcdd289c95152c58543f734655dac4c749290a88630d",
+          "memory_mb": {
+            "footprint_baseline": 3327.963136,
+            "footprint_peak": 3626.795008,
+            "renderer_peak": 517.083136,
+            "backend_peak": 1641.787392,
+            "gpu_process_peak": 1499.189248,
+            "webgpu_allocator_peak": 179.489312
+          },
+          "skipped": null,
+          "errors": [],
+          "samplesDetail": [
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": null,
+                "method": "micro_grain",
+                "prepared": false
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "micro_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 1,
+                "selectorMisses": 1,
+                "fitMisses": 0,
+                "exactReducedMisses": 1,
+                "cpuPreparationMisses": 28
+              }
+            }
+          ]
+        },
+        {
+          "step": "probe.tone.exposure.drag",
+          "kind": "probe",
+          "state": "on",
+          "processedLongEdge": 1614,
+          "first_feedback_ms": {
+            "samples": [
+              78.40000009536743,
+              78.60000014305115,
+              127.10000014305115,
+              79.70000004768372,
+              78.20000004768372
+            ],
+            "min": 78.20000004768372,
+            "median": 78.60000014305115,
+            "max": 127.10000014305115,
+            "iqr": 1.2999999523162842
+          },
+          "settle_ms": {
+            "samples": [
+              0,
+              0,
+              1.7999999523162842,
+              4.900000095367432,
+              0
+            ],
+            "min": 0,
+            "median": 0,
+            "max": 4.900000095367432,
+            "iqr": 1.7999999523162842
+          },
+          "drained_ms": {
+            "samples": [
+              183.40000009536743,
+              223.20000004768372,
+              226.70000004768372,
+              174.40000009536743,
+              210.10000014305115
+            ],
+            "min": 174.40000009536743,
+            "median": 210.10000014305115,
+            "max": 226.70000004768372,
+            "iqr": 39.799999952316284
+          },
+          "first_frame_ms": {
+            "samples": [
+              37.10000014305115,
+              33,
+              41.10000014305115,
+              37.30000019073486,
+              37.40000009536743
+            ],
+            "min": 33,
+            "median": 37.30000019073486,
+            "max": 41.10000014305115,
+            "iqr": 0.2999999523162842
+          },
+          "whole_wait_ms": {
+            "samples": [
+              372.40000009536743,
+              387.80000019073486,
+              375.7000000476837,
+              364.10000014305115,
+              381.2000000476837
+            ],
+            "min": 364.10000014305115,
+            "median": 375.7000000476837,
+            "max": 387.80000019073486,
+            "iqr": 8.799999952316284
+          },
+          "route": "gpu-direct",
+          "fallbacks": [],
+          "signature": "compositor:29f99d943d9e1477af2ddb783cb8d0c036af3ba04c469371b9d2078034e7fe68",
+          "memory_mb": {
+            "footprint_baseline": 3802.873856,
+            "footprint_peak": 3812.470784,
+            "renderer_peak": 583.176192,
+            "backend_peak": 1480.429568,
+            "gpu_process_peak": 1646.7968,
+            "webgpu_allocator_peak": 314.40904
+          },
+          "skipped": null,
+          "errors": [],
+          "samplesDetail": [
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "1.45"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "1.45"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "1.45"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "1.45"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "1.45"
+              }
+            }
+          ]
+        },
+        {
+          "step": "probe.tone.contrast.drag",
+          "kind": "probe",
+          "state": "on",
+          "processedLongEdge": 1614,
+          "first_feedback_ms": {
+            "samples": [
+              36.200000047683716,
+              45.40000009536743,
+              36.09999990463257,
+              72.60000014305115,
+              36.5
+            ],
+            "min": 36.09999990463257,
+            "median": 36.5,
+            "max": 72.60000014305115,
+            "iqr": 9.200000047683716
+          },
+          "settle_ms": {
+            "samples": [
+              3.200000047683716,
+              2,
+              1.5999999046325684,
+              0,
+              0
+            ],
+            "min": 0,
+            "median": 1.5999999046325684,
+            "max": 3.200000047683716,
+            "iqr": 2
+          },
+          "drained_ms": {
+            "samples": [
+              174.5,
+              189,
+              200.70000004768372,
+              247.20000004768372,
+              205.70000004768372
+            ],
+            "min": 174.5,
+            "median": 200.70000004768372,
+            "max": 247.20000004768372,
+            "iqr": 16.700000047683716
+          },
+          "first_frame_ms": {
+            "samples": [
+              33.799999952316284,
+              36.700000047683716,
+              33.700000047683716,
+              30.600000143051147,
+              36.40000009536743
+            ],
+            "min": 30.600000143051147,
+            "median": 33.799999952316284,
+            "max": 36.700000047683716,
+            "iqr": 2.700000047683716
+          },
+          "whole_wait_ms": {
+            "samples": [
+              351.7000000476837,
+              395.60000014305115,
+              377.39999985694885,
+              369.7000000476837,
+              399.90000009536743
+            ],
+            "min": 351.7000000476837,
+            "median": 377.39999985694885,
+            "max": 399.90000009536743,
+            "iqr": 25.90000009536743
+          },
+          "route": "gpu-direct",
+          "fallbacks": [],
+          "signature": "compositor:453b664f21a5db766b0480550a70d2ee37c47bce5fe16250ccfa40f418340130",
+          "memory_mb": {
+            "footprint_baseline": 3792.736256,
+            "footprint_peak": 3809.828864,
+            "renderer_peak": 598.982656,
+            "backend_peak": 1480.429568,
+            "gpu_process_peak": 1624.358912,
+            "webgpu_allocator_peak": 314.40904
+          },
+          "skipped": null,
+          "errors": [],
+          "samplesDetail": [
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "0.36"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "0.36"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "0.36"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "0.36"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "0.36"
+              }
+            }
+          ]
+        },
+        {
+          "step": "probe.denoise.toggle_on",
+          "kind": "probe",
+          "state": "on",
+          "processedLongEdge": 1614,
+          "first_feedback_ms": {
+            "samples": [
+              53.90000009536743,
+              59.5,
+              64,
+              69.5,
+              62.90000009536743
+            ],
+            "min": 53.90000009536743,
+            "median": 62.90000009536743,
+            "max": 69.5,
+            "iqr": 4.5
+          },
+          "settle_ms": {
+            "samples": [
+              54,
+              59.59999990463257,
+              64.09999990463257,
+              69.60000014305115,
+              62.90000009536743
+            ],
+            "min": 54,
+            "median": 62.90000009536743,
+            "max": 69.60000014305115,
+            "iqr": 4.5
+          },
+          "drained_ms": {
+            "samples": [
+              157,
+              345.2000000476837,
+              355.59999990463257,
+              336.90000009536743,
+              159
+            ],
+            "min": 157,
+            "median": 336.90000009536743,
+            "max": 355.59999990463257,
+            "iqr": 186.20000004768372
+          },
+          "first_frame_ms": {
+            "samples": [
+              53,
+              53.5,
+              58.90000009536743,
+              63.69999980926514,
+              56.90000009536743
+            ],
+            "min": 53,
+            "median": 56.90000009536743,
+            "max": 63.69999980926514,
+            "iqr": 5.400000095367432
+          },
+          "whole_wait_ms": {
+            "samples": [
+              53.90000009536743,
+              59.5,
+              64,
+              69.5,
+              62.90000009536743
+            ],
+            "min": 53.90000009536743,
+            "median": 62.90000009536743,
+            "max": 69.5,
+            "iqr": 4.5
+          },
+          "route": "gpu-direct",
+          "fallbacks": [],
+          "signature": "compositor:bf48f2b28d86b5df9470897f4e472954457c171ce81cdda0b878c831fa73c893",
+          "memory_mb": {
+            "footprint_baseline": 3819.35616,
+            "footprint_peak": 3819.35616,
+            "renderer_peak": 617.238528,
+            "backend_peak": 1489.01888,
+            "gpu_process_peak": 1607.70048,
+            "webgpu_allocator_peak": 314.277968
+          },
+          "skipped": null,
+          "errors": [],
+          "samplesDetail": [
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            }
+          ]
+        },
+        {
+          "step": "probe.denoise.toggle_off",
+          "kind": "probe",
+          "state": "on",
+          "processedLongEdge": 1614,
+          "first_feedback_ms": {
+            "samples": [
+              39,
+              44.700000047683716,
+              56.59999990463257,
+              49.200000047683716,
+              37.60000014305115
+            ],
+            "min": 37.60000014305115,
+            "median": 44.700000047683716,
+            "max": 56.59999990463257,
+            "iqr": 10.200000047683716
+          },
+          "settle_ms": {
+            "samples": [
+              39.09999990463257,
+              44.799999952316284,
+              56.59999990463257,
+              49.200000047683716,
+              37.60000014305115
+            ],
+            "min": 37.60000014305115,
+            "median": 44.799999952316284,
+            "max": 56.59999990463257,
+            "iqr": 10.100000143051147
+          },
+          "drained_ms": {
+            "samples": [
+              258.7999999523163,
+              284.19999980926514,
+              287.59999990463257,
+              281.40000009536743,
+              287.60000014305115
+            ],
+            "min": 258.7999999523163,
+            "median": 284.19999980926514,
+            "max": 287.60000014305115,
+            "iqr": 6.199999809265137
+          },
+          "first_frame_ms": {
+            "samples": [
+              34.299999952316284,
+              40.40000009536743,
+              53.59999990463257,
+              48.799999952316284,
+              37.200000047683716
+            ],
+            "min": 34.299999952316284,
+            "median": 40.40000009536743,
+            "max": 53.59999990463257,
+            "iqr": 11.599999904632568
+          },
+          "whole_wait_ms": {
+            "samples": [
+              39,
+              44.700000047683716,
+              56.59999990463257,
+              49.200000047683716,
+              37.60000014305115
+            ],
+            "min": 37.60000014305115,
+            "median": 44.700000047683716,
+            "max": 56.59999990463257,
+            "iqr": 10.200000047683716
+          },
+          "route": "gpu-direct",
+          "fallbacks": [],
+          "signature": "compositor:30829368d9092ef2156ea04045458cf3b9fbf8a33e320e3503c27aaeb7807fd3",
+          "memory_mb": {
+            "footprint_baseline": 3821.764608,
+            "footprint_peak": 3822.227456,
+            "renderer_peak": 612.245504,
+            "backend_peak": 1480.429568,
+            "gpu_process_peak": 1600.765952,
+            "webgpu_allocator_peak": 314.40904
+          },
+          "skipped": null,
+          "errors": [],
+          "samplesDetail": [
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              }
+            }
+          ]
+        },
+        {
+          "step": "probe.tone.exposure.drag",
+          "kind": "probe",
+          "state": "off",
+          "processedLongEdge": 1614,
+          "first_feedback_ms": {
+            "samples": [
+              36.200000047683716,
+              30.09999990463257,
+              30.200000047683716,
+              30,
+              72.70000004768372
+            ],
+            "min": 30,
+            "median": 30.200000047683716,
+            "max": 72.70000004768372,
+            "iqr": 6.1000001430511475
+          },
+          "settle_ms": {
+            "samples": [
+              0,
+              1.4000000953674316,
+              0,
+              0,
+              0
+            ],
+            "min": 0,
+            "median": 0,
+            "max": 1.4000000953674316,
+            "iqr": 0
+          },
+          "drained_ms": {
+            "samples": [
+              181.89999985694885,
+              130.40000009536743,
+              114,
+              121,
+              141.39999985694885
+            ],
+            "min": 114,
+            "median": 130.40000009536743,
+            "max": 181.89999985694885,
+            "iqr": 20.399999856948853
+          },
+          "first_frame_ms": {
+            "samples": [
+              35.40000009536743,
+              28.5,
+              27.5,
+              28.5,
+              34.5
+            ],
+            "min": 27.5,
+            "median": 28.5,
+            "max": 35.40000009536743,
+            "iqr": 6
+          },
+          "whole_wait_ms": {
+            "samples": [
+              351.40000009536743,
+              356.2000000476837,
+              333.30000019073486,
+              345.2999999523163,
+              364.10000014305115
+            ],
+            "min": 333.30000019073486,
+            "median": 351.40000009536743,
+            "max": 364.10000014305115,
+            "iqr": 10.900000095367432
+          },
+          "route": "gpu-direct",
+          "fallbacks": [],
+          "signature": "compositor:9b607ee2f95c07c932b038b3161b9a9bbbd05d5e758ad8ad4589246f96175ef5",
+          "memory_mb": {
+            "footprint_baseline": 3777.179648,
+            "footprint_peak": 3787.067392,
+            "renderer_peak": 573.087744,
+            "backend_peak": 1480.429568,
+            "gpu_process_peak": 1647.94368,
+            "webgpu_allocator_peak": 300.397568
+          },
+          "skipped": null,
+          "errors": [],
+          "samplesDetail": [
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "1.45"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "1.45"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "1.45"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "1.45"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "1.45"
+              }
+            }
+          ]
+        },
+        {
+          "step": "probe.tone.contrast.drag",
+          "kind": "probe",
+          "state": "off",
+          "processedLongEdge": 1614,
+          "first_feedback_ms": {
+            "samples": [
+              34.40000009536743,
+              41.60000014305115,
+              38.40000009536743,
+              38.60000014305115,
+              71
+            ],
+            "min": 34.40000009536743,
+            "median": 38.60000014305115,
+            "max": 71,
+            "iqr": 3.200000047683716
+          },
+          "settle_ms": {
+            "samples": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "min": 0,
+            "median": 0,
+            "max": 0,
+            "iqr": 0
+          },
+          "drained_ms": {
+            "samples": [
+              121.79999995231628,
+              169,
+              139.5,
+              121.5,
+              126.20000004768372
+            ],
+            "min": 121.5,
+            "median": 126.20000004768372,
+            "max": 169,
+            "iqr": 17.700000047683716
+          },
+          "first_frame_ms": {
+            "samples": [
+              26.700000047683716,
+              32.60000014305115,
+              31.40000009536743,
+              30.799999952316284,
+              33.39999985694885
+            ],
+            "min": 26.700000047683716,
+            "median": 31.40000009536743,
+            "max": 33.39999985694885,
+            "iqr": 1.8000001907348633
+          },
+          "whole_wait_ms": {
+            "samples": [
+              329.2000000476837,
+              376.90000009536743,
+              350.2000000476837,
+              339.2999999523163,
+              369.7999999523163
+            ],
+            "min": 329.2000000476837,
+            "median": 350.2000000476837,
+            "max": 376.90000009536743,
+            "iqr": 30.5
+          },
+          "route": "gpu-direct",
+          "fallbacks": [],
+          "signature": "compositor:0fa034d48454097857168a077c5651788942c293e32ff757e0c3e6fe889a3097",
+          "memory_mb": {
+            "footprint_baseline": 3792.498688,
+            "footprint_peak": 3792.498688,
+            "renderer_peak": 565.129216,
+            "backend_peak": 1480.429568,
+            "gpu_process_peak": 1647.898624,
+            "webgpu_allocator_peak": 300.397568
+          },
+          "skipped": null,
+          "errors": [],
+          "samplesDetail": [
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "0.36"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "0.36"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "0.36"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "0.36"
+              }
+            },
+            {
+              "route": "gpu-direct",
+              "processedLongEdge": 1614,
+              "preparationBefore": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "preparationAfter": {
+                "expected": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "identity": "fbd4b389950a4d52b8469e727e1c1bff:hdr:1614:{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"straighten_angle\":0,\"perspective_horizontal\":0,\"perspective_vertical\":0,\"perspective_rotate\":0,\"crop\":{\"x\":0,\"y\":0,\"width\":1,\"height\":1},\"ratio_mode\":\"free\",\"custom_ratio\":{\"width\":1,\"height\":1}}:source",
+                "method": "clean_grain",
+                "prepared": true
+              },
+              "denoisePreparation": {
+                "selectorSetups": 0,
+                "selectorMisses": 0,
+                "fitMisses": 0,
+                "exactReducedMisses": 0,
+                "cpuPreparationMisses": 0
+              },
+              "gestureValues": {
+                "before": "0",
+                "after": "0.36"
+              }
+            }
+          ]
+        },
+        {
+          "step": "probe.denoise.toggle_on",
+          "kind": "probe",
+          "state": "off",
+          "processedLongEdge": 0,
+          "first_feedback_ms": {
+            "samples": [],
+            "min": null,
+            "median": null,
+            "max": null,
+            "iqr": null
+          },
+          "settle_ms": {
+            "samples": [],
+            "min": null,
+            "median": null,
+            "max": null,
+            "iqr": null
+          },
+          "drained_ms": {
+            "samples": [],
+            "min": null,
+            "median": null,
+            "max": null,
+            "iqr": null
+          },
+          "first_frame_ms": {
+            "samples": [],
+            "min": null,
+            "median": null,
+            "max": null,
+            "iqr": null
+          },
+          "whole_wait_ms": {
+            "samples": [],
+            "min": null,
+            "median": null,
+            "max": null,
+            "iqr": null
+          },
+          "route": null,
+          "fallbacks": [],
+          "signature": null,
+          "memory_mb": {
+            "footprint_baseline": null,
+            "footprint_peak": null,
+            "renderer_peak": null,
+            "backend_peak": null,
+            "gpu_process_peak": null,
+            "webgpu_allocator_peak": null
+          },
+          "skipped": "Self-reference: probe belongs to the bypassed module.",
+          "errors": []
+        },
+        {
+          "step": "probe.denoise.toggle_off",
+          "kind": "probe",
+          "state": "off",
+          "processedLongEdge": 0,
+          "first_feedback_ms": {
+            "samples": [],
+            "min": null,
+            "median": null,
+            "max": null,
+            "iqr": null
+          },
+          "settle_ms": {
+            "samples": [],
+            "min": null,
+            "median": null,
+            "max": null,
+            "iqr": null
+          },
+          "drained_ms": {
+            "samples": [],
+            "min": null,
+            "median": null,
+            "max": null,
+            "iqr": null
+          },
+          "first_frame_ms": {
+            "samples": [],
+            "min": null,
+            "median": null,
+            "max": null,
+            "iqr": null
+          },
+          "whole_wait_ms": {
+            "samples": [],
+            "min": null,
+            "median": null,
+            "max": null,
+            "iqr": null
+          },
+          "route": null,
+          "fallbacks": [],
+          "signature": null,
+          "memory_mb": {
+            "footprint_baseline": null,
+            "footprint_peak": null,
+            "renderer_peak": null,
+            "backend_peak": null,
+            "gpu_process_peak": null,
+            "webgpu_allocator_peak": null
+          },
+          "skipped": "Self-reference: probe belongs to the bypassed module.",
+          "errors": []
+        }
+      ],
+      "impact": [
+        {
+          "probe": "probe.tone.exposure.drag",
+          "first_feedback_delta_ms": 48.40000009536743,
+          "first_feedback_delta_pct": 160.26490072499064,
+          "settle_delta_ms": 0,
+          "settle_delta_pct": null,
+          "footprint_delta_mb": 25.403392000000167,
+          "flags": [
+            "impact"
+          ]
+        },
+        {
+          "probe": "probe.tone.contrast.drag",
+          "first_feedback_delta_ms": -2.1000001430511475,
+          "first_feedback_delta_pct": -5.440414858208735,
+          "settle_delta_ms": 1.5999999046325684,
+          "settle_delta_pct": null,
+          "footprint_delta_mb": 17.330175999999938,
+          "flags": [
+            "noise"
+          ]
+        }
+      ],
+      "photo": {
+        "role": "noisy",
+        "file": "IMG_0790.CR2",
+        "sha256": "e63a0f80fc60eb9be4cc7504982b9653414b39b0c21ed623966a4500e8d8ded5",
+        "megapixels": 18.019728
+      },
+      "methods": {
+        "clean_grain": {
+          "recipeHash": "3bcc3e42d6dbd7e71dbf94ded7eaeb8d41108a951eac1f908deb9eee6e7e4f0a",
+          "skipped": null,
+          "offSignature": "compositor:30829368d9092ef2156ea04045458cf3b9fbf8a33e320e3503c27aaeb7807fd3",
+          "onSignature": "compositor:bf48f2b28d86b5df9470897f4e472954457c171ce81cdda0b878c831fa73c893",
+          "pixelsChanged": true,
+          "flags": []
+        },
+        "micro_grain": {
+          "recipeHash": "b132a034c9096119321366d14c67f2d803ab4995b04f8407ee6d8b9e7beac08e",
+          "skipped": null,
+          "offSignature": "compositor:30829368d9092ef2156ea04045458cf3b9fbf8a33e320e3503c27aaeb7807fd3",
+          "onSignature": "compositor:26cee981c1d49bd6ddb3fcdd289c95152c58543f734655dac4c749290a88630d",
+          "pixelsChanged": true,
+          "flags": []
+        }
+      },
+      "onSignature": "compositor:bf48f2b28d86b5df9470897f4e472954457c171ce81cdda0b878c831fa73c893",
+      "offSignature": "compositor:30829368d9092ef2156ea04045458cf3b9fbf8a33e320e3503c27aaeb7807fd3",
+      "durationSec": 171.45477549999998
+    }
+  ],
+  "noise": {
+    "baseline_start": {},
+    "baseline_middle": {},
+    "baseline_end": {},
+    "spread_pct": 0
+  }
+}

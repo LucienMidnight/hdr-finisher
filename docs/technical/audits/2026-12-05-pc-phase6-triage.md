@@ -1,0 +1,138 @@
+# Windows PC Phase 6 triage — December 5, 2026
+
+The original focused check at `db495b73` was **NOT READY**. All 131 drivers finished in 179.7 active runner minutes: 108 first-attempt passes, two retry passes, 20 non-timeout failures and one timeout. That receipt is unchanged by individual rechecks. The release runner's exact-message registry classified none as registered known failures. The product classifications below use stronger contextual evidence where available. No result was demonstrated to originate in `33e1f92a..db495b73`. Twelve individual checks later passed with test-only or fixture corrections, and nine original failures remain unresolved. These rechecks are not a new focused release verdict.
+
+Windows PC, AMD Ryzen 5 7600, RTX 4070 Ti with intermittent invalid GPU results, 2560×1440 window and the same 6.0 GB setting. All real-app tests held the shared lock. The three protected project hashes stayed unchanged. See the [Phase 6 module baseline](2026-12-05-pc-phase6/summary.md). Receipts are in `codebase/output/release-checks/2026-12-05T08-24-32-785Z-e66f6b35786b123e8a53/` and `codebase/output/audits/2026-12-05-pc-phase6/`.
+
+## 21 release failures and two retry passes
+
+**Test only** means the app, rendered pixels, output files and saved grades/presets are unchanged. **Approval** means the proposed product choice may change a picture, saved data or behavior. No numerical check, deadline, limit, budget or agreement was relaxed. When the trace stops at a symptom, the row separates that verified stopping point from the unproven underlying cause. Class **b** means a documented limitation or a failure mechanism verified to predate the tested commit range. Class **c** means the regression origin is unproven, even if the stopping point was reproduced. No class **a** failure was demonstrated. The original runner counts and exact-message categories are separate from this triage.
+
+| Check | Root cause and evidence | Proposed disposition and effect |
+| --- | --- | --- |
+| RAW Pixel Cleanup Delivery (b) | **Hardware exposed by test route.** Both attempts stopped at `HDRLibraryGpuRaw.liveScene` with 2 and 7 impossible Edge Colour pixels. This is the GPU-only entry, below `HDRLibraryScenes.load`, which owns the real CPU recovery. The test never measured that recovered scene. | Use real Library scene orchestration. On the opted-in PC only, require one typed bad-result rejection, a CPU completion for the same photo/size and the existing full-frame, bright-percentile, delivery and UI gates. Strict by default. Test only. |
+| SDR Linked Render (c) | **Unresolved timeout and startup.** `0-0` preview, direct and tiled all met agreement. Next scheduled was `0-1 preview` (fixed cap, local adjustments and Film/detail effects). There is no per-step log until after the browser result and CPU comparator, so the 900 s cutoff cannot yet be localized further. Retry closed at `firstWindow`, before parity. The first hang is not proven to be bad VRAM or a mismatch. | Keep strict. Add named per-case/fence breadcrumbs on a future labeled diagnostic and isolate the renderer wait. A startup-only failure cannot certify agreement. Test instrumentation only, product fix TBD. |
+| JPEG XL High Fidelity (c) | **Startup/setup failure.** Both isolated backend logs show idle startup timeout at `Python runtime` around 45.4 s. Neither reached a codec assertion. Unrelated PC workloads were active, but their causal role was not established. The different JPEG XL colour metadata driver passed later. | Confirm cold startup on an idle PC with a fresh profile and stage logs before any encoder change. No deadline change. If repeatable without load, repair the startup defect with lifecycle coverage. |
+| Grade Panel Order (b) | **Stale test.** Line 19 pins the Mac's 1408×794 viewport on every platform. The PC correctly opened at 2560×1440. Since the original Grade order check, standalone Bloom was intentionally added after Film and before Vignette (`319e380f`). | Assert the configured exact-size viewport and the complete approved module order including Bloom. Keep the before/after SHA-256 checks. Test only. |
+| HSL Selection Engine (b) | **Product exactness defect / known Windows CPU mismatch.** `hsl_selection_fixture.py:68` rejects independently prepared tile interiors before Electron. Both attempts differed at 158/1800 weights, max 1.49e-8. This is the known alternate-origin exactness issue, not a GPU failure. | Trace the first reduction/coordinate intermediate to identify origin-dependent arithmetic and make the tiled path reproduce the established full-field bytes. This can change currently produced tile weights/pixels, so approval before adopting it. Never substitute a tolerance. |
+| Control Panel Polish (c) | **Windows layout defect.** Opening Tone Range made all tested main rails 15 px narrower on both attempts (304→289). That pattern is consistent with the vertical scrollbar consuming layout width. No pixel-rendering failure. | Confirm the scrollbar width against the actual rail and reserve the existing gutter without moving the controls when Range opens. Test compact and normal rails. Approval for the layout change. |
+| Overlay Backlog (b) | **Conflicting coverage expectation.** Latest-only overlays and cancellation progressed. A cold Library `/api/library/picture` never returned pixels during the continuous Grade drag. `48d5ffad` and the December 1 Library PRD deliberately move cold background work behind a renewable Grade foreground ticket. This is not evidence that a retained picture disappears. | Decide whether the old simultaneous cold-picture promise should remain. If the foreground policy stands, check retained visibility, bounded yield and exact recovery after release, without changing the memory/deadline gates. Approval for changing the old concurrency contract. |
+| Desktop Electron Smoke (b) | **Stale and racing test.** Attempt 1 counted zero built-ins immediately after opening an asynchronously loaded popup; retry loaded them and then rejected the old Clean Cinema description. `319e380f` intentionally changed the text with removal of Lens Filter. The actual stock and paper assertions remain the useful result checks. | Wait for the popup's rows, still require exact built-in count, no Delete controls, and the same applied stock/paper/full recipe shape. Assert the current intended description. Test only. |
+| Proof Grade Diagnostic (b) | **Stale test.** Target peak is already nested under the closed Simulate a display disclosure at `33e1f92a`. Both attempts failed before generation. The script also waits for an eager simulation and an old `hdr` button that no longer exist. Current user guide and passing Proof Size check separate Auto/Force SDR from simulation on request. | Open disclosure explicitly, verify decoded Auto and Force SDR use the exact same delivered artifact, then request a 1000-nit simulation of that artifact and capture it. Keep both formats and protected project relink/decoding checks. Test only. |
+| Export Presets Interaction (b) | **Stale test.** `15793531` explicitly preserves the full Q88 Ultra HDR Web Default. `export-ui.js` and Export and Proof PRD agree (Q85 SDR base, 4:2:0, full Q88 gain map). The driver still asserts Q90 from the older brief. | Change only the stale exact expected value to 88. Keep other values and preset workflow checks. Changing the product back to 90 would alter delivered bytes/preset behavior and is not proposed. Test only. |
+| Grain Sampling (b) | **Stale test.** The driver calls removed WGSL `grainCount(float)`; `df61535f` replaced it with production `grainCountU` over the same 24-bit hash. Both fail shader compilation before checking packed values or reduced RMS. | Call the production integer helper. Keep exact NumPy packing comparisons and every existing RMS bound. If any genuine numeric difference remains, keep it failing and obtain approval before any image change. Test only. |
+| Library Exposure Culling (b) | **Missing setup fixture.** It originally silently browsed hard-coded `output/test-photos/badminton-42mp`, absent in this worktree, then waited 120 s for the first original canvas. The originals are available but are not a pristine substitute: on recheck the selected DSC07254 has a saved sidecar and the backend explicitly chose the edited development route, rather than the required camera picture. The old test also hardcodes two separate copied Canon paths in `--canon`. | Allow an explicit existing RAW folder, fail fast for absent inputs, and reuse the established RAW-only comparison copies for Canon, leaving the curated originals and their sidecars read-only. Restore the documented shared RAW-only cache once and never rewrite originals or grades. Setup/test only. |
+| Library Focus Camera (b) | **Missing setup fixture.** Correctly refuses the same missing badminton staging folder. The original folder is not a pristine substitute. The first recheck reached Single, then hit the same 120 s camera-only wait as Exposure after selecting the existing edited photo. | Use the restored shared RAW-only cache and keep every navigation, no-development, and delayed-refinement assertion. Setup only. |
+| Library Grade Saving (b) | **Unsynchronized test and product expectation.** The external conflict is detected and Cancel retains the dirty Grade. Failure is line 110 on actual Close, where Autosave-off code from `864e7874` now lets the owner decide Save/Don't save before the disk/durability check. It displays Unsaved changes, not Grade changed elsewhere. No overwrite was observed. | Decide which prompt should have priority for a *known* unresolved conflict when Autosave is off. Preserve cancel/retained draft and verify that Save cannot overwrite the other writer without resolution. Approval if changing the app or the stale contract. |
+| Local Adjustments Interaction (c) | **Unresolved request cancellation.** Both logs report `net::ERR_ABORTED` for a current-source, matching revision/geometry HDR `proxy-stream` tile. The test already allows a demonstrably superseded request and this one did not qualify. Different from the November gradient-gizmo flake. | Trace request owners and any replacement coverage. If no current replacement supplies the tile, fix the product's cancellation/ownership bug and prove current complete pixels. If replacement is proven, make the test recognize that causal replacement without ignoring arbitrary aborts. Approval before a pixel/presentation change. |
+| Sharpen Blur Reference (b) | **Stale shader harness.** Its vertical test pass binds the original RGBA source at binding 0; `detailBoxSample` reads the packed horizontal result from binding 0 for vertical. For sigma 0.3 it reads original alpha plus raw blue near 1 instead of expected −12 log luminance (error 13.000244). The actual packing works on separate horizontal/vertical inputs. | Bind the real horizontal result and use named current shader parameters. Keep every CPU fixture, edge case and the 0.00002 bound. Test only. |
+| Tiled Direct Parity (b) | **Unresolved performance contract, not a pixel failure.** Exact cache-trace gate reports 60 physical analysis passes versus allowed 24 after Clarity radius changes. The same 12 Clarity-radius rebuilds now submit five physical passes apiece, not two. The three added passes are the compact Texture pool and H/V stages in the packed-detail encoder, in addition to Sharpen H/V. Unchanged-region pixel checks and other cache-hit assertions do not make this limit pass. | Break down the 60 submitted passes and show which are necessary versus redundant, then remove avoidable work while retaining identical bytes. Do not raise 24 or redefine the metric just to pass. If new required work changed the intended bound, bring that decision to Steve. |
+| Library Grade Paste (b) | **Stale test.** Both attempts see 12 visible SDR groups where the old test hardcodes 11. Standalone Bloom was intentionally added before today's range. The linked layout still hides SDR groups. | Pin exact 12 groups and Bloom's presence separately in independent SDR, exact zero in linked mode, and retain the compact dimensions and actual save/undo checks. Test only. |
+| Library Live Picture (c) | **Before-codec parity failure, product cause unlocalized.** Both attempts reproduce the same `edited.png` SDR mismatch (mean 1.278 and p99.9 4.655 ΔE 2000) before thumbnail encoding. Deterministic same numbers, no safety rejection or CPU recovery. | First require a fresh readback for each exact lane and surface, since the current capture variable can retain its earlier value between draws. If the mismatch stands, compare Grade/Library stages at the same lane, recipe and scale until the first divergent intermediate. Keep the existing agreement gate. Approval before changed rendered pixels. |
+| Library Export Live Tiles (b) | **Hardware and a separate throughput contract.** The guard rejected a real SDR anchor (5.998e36) and, on the retry, 249 nonphysical finished HDR values (max 7.125e37). The job reported a completed CPU file, but the old test requires the GPU route before measuring retained tiles and its 5% paired budget. Today's intentional guard made the pre-existing hardware issue visible to that assertion. | Apply the PC allowance only to proven safety-rejection → CPU output and log it. Preserve the completed-file, retained-tile/no redraw and 5% throughput gates; compare same-renderer timing on a known-good card if the fault makes the pair incomparable. No new tolerance. |
+| Edge Colour RAW (b) | **Hardware exposed by test route.** The two attempts rejected 2 and 3 impossible Library GPU pixels. This driver shares the RAW Cleanup Delivery route and independent CPU comparisons. The synthetic Edge Colour GPU driver passed. | Same deliberate, validated CPU-recovery case as RAW Cleanup Delivery. Do not treat missing rejection, compilation, timeouts, device loss or mismatched CPU pixels as passing. Test only. |
+| Tone Preview Overlay, flaky (c) | **Unresolved transient stale diagnostic.** First attempt saw Tiled/false generation 1 twice after newer presentation activity; unchanged retry passed. No evidence tying it to hardware. | Preserve exact latest-frame gate, keep the flaky note and instrument generation changes when another natural reproduction is available. Product presentation change would need approval. |
+| GPU Delivery Smoke, flaky (c) | **Transient transport error.** A current `edit-state` GET hit a backend socket hangup on the first attempt. The unchanged retry passed the method, agreement, peak and Proof checks. Not a proven GPU safety fallback. | Preserve the retry evidence. If it recurs, correlate socket exit/startup log and request ownership. Do not retry data verification internally or weaken renderer checks. |
+
+## Grade audit, Film checks and runner recovery
+
+| Configuration / issue | Evidence and class | Proposed disposition and effect |
+| --- | --- | --- |
+| Typical Fit and large Fit: Tone (two error rows) | Both completed all five own Exposure, Contrast and Tone eye samples. The next cold Denoise probe had zero samples and timed out in a 120 s page wait. The same sequence at 100% completed. This localizes the failure to cold-probe priming on the Fit route, not Tone drag speed. The exact unresolved readiness predicate was not recorded. | Instrument that stage with the accepted frame generation, prep identity and eye state. Change the test only if the expected presentation can be shown already current. A real scheduling or presentation defect needs a result-checking fix. Keep the existing 120 s boundary. |
+| Typical Fit and large Fit: HSL (two error rows) | Both timed the Saturation drag, then the authored HSL move handle failed the pointer hit test before any range gesture. No range timing or GPU comparison was produced. | Capture the intersecting element and clip bounds. If a clipped control is merely outside the test scroll region, scroll the actual handle into view and prove the saved range moves. If a real UI control is unreachable, the layout/behavior fix needs approval. |
+| Typical Fit and large Fit: Local (two error rows) | The visible-image hit test rejected the first brush seed before any timed step. No Local Fit speed was measured there. The corresponding 100% module authored its setup brush at Fit and completed, so the basic brush route is not categorically broken. | Record the active picture and hit target before sending the gesture. Correct test focus/viewport setup if it is wrong without changing the normalized stroke. Approval for any actual viewer/mask interaction change. |
+| Large Fit: Micro Grain memory and latency | The Sony requested a lens correction that the GPU Micro path does not support. The CPU route was explicit and settled in 39.37 s. Amount drag peaked at 6.195 GB. The 100% CPU cold case took 10.95 s, and the noisy Canon took 19.58 s on GPU at Fit. These are performance findings, not invalid GPU result waivers. | Profile CPU preparation and lens correction, then reduce work without changing pixels or memory limits. Any new GPU lens implementation or different rendered result needs qualification and approval. |
+| Full-size and reduced Film Grain delivery | Both separately requested checks passed untouched, including finished CPU/GPU agreement, within-renderer exact full Proof/export bytes and the ceiling matrix. Reduced CPU JPEG XL decoded at 1009.607 nits, within the existing 1% encoder allowance. Mist is absent, so its old controls and tests are not applicable. | No change to Film output or HDR checks. Preserve the three-codec evidence. The independent Grain Sampling compile issue is triaged above. |
+| Release restart / Windows state checkpoints | The initial interrupted RAW attempt's log also contains a Node semispace allocation failure. Its trigger is not established. Two later checkpoint renames threw Windows EPERM while a monitor had the live state open. With log-only monitoring, the same worktree completed from checkpoint. Only owned test Electron trees were stopped. | Treat active checkpoints as write-only to external monitoring on this volume. Retain receipts, check ownership before resuming, and keep health monitoring on append-only logs. No deadline, heap or retry changes. |
+
+The three error rows in each Fit run caused both Fit drivers to exit 1.
+The other audit configurations and both standalone Film checks exited 0.
+November 29 has no matching module JSON. See the baseline report for the
+contextual comparison with that handover.
+
+## PC allowance implementation
+
+Steve's decision is recorded in [AGENTS.md](../../../AGENTS.md#when-a-check-fails)
+at 092253f7. The Windows machine settings use
+**allowGpuSafetyFallback = "verified-cpu"**. The explicit string works with
+older readers of the shared file, and the override used by this worktree
+sets the same option. An absent/false flag, a non-Windows platform, an
+unrecognized error, an uncorrelated or retried rejection, and a missing
+CPU completion cannot qualify. The runner logs matching typed CPU notes
+with driver, attempt, event, count and reason in both summary formats,
+without overriding the driver exit status. Application error handling is
+unchanged.
+
+
+## Independent Windows rechecks
+
+The original release receipt is unchanged. Each recheck used a separate GPU
+lock and disposable app profile. Logs and exit receipts are under
+`codebase/output/pc-phase6-rechecks/`.
+
+| Check | New observation |
+| --- | --- |
+| Export Presets Interaction | Pass (17.1 s). Exact JPEG gain-map quality was Q88 and the other preset assertions remained in force. |
+| Grain Sampling | Pass (9.1 s). The production integer count compiled. Exact packed values and reduced RMS passed. |
+| Sharpen Blur Reference | Pass (10.1 s). The vertical pass read the real packed horizontal output and met the original numeric bound. |
+| Grade Panel Order | Pass (21.1 s). Exact configured 2560×1440 viewport, full approved order, and unchanged rendered test-pattern hashes. |
+| Library Grade Paste | Pass (36.2 s). Exact independent count including Bloom and linked hidden groups. |
+| Desktop Electron Smoke | Pass (27.2 s). Exact loaded preset count and selected Clean Cinema recipe/label. |
+| Proof Grade Diagnostic | Pass (32.1 s). Both AVIF and Ultra HDR JPEG decoded the same Delivered artifact in Auto and Force SDR and requested the explicit 1000-nit simulation. |
+| Library Export Live Tiles | Pass with five verified CPU recovery notes in 226.8 s. Two invalid SDR Peak Fit anchors and three finished HDR guards (247, 124 and 122 samples) were followed by completed nonempty CPU exports. Both paired pages used the same renderer for each photo (two CPU pairs and one GPU pair). Tile retention, no redraw, and the original +5% gate passed (+3.14%, 26.582 s closed vs 27.418 s open per photo). This does not qualify three native GPU pairs on a known-good card. |
+| Library Focus Camera | Pass (31.2 s) on the restored forty RAWs, DSC07147–DSC07186 without sidecars. First Focus was 0.818 s. Nine distinct next-photo steps, delayed native refinement and no development all passed. |
+| Edge Colour RAW | Pass with one verified recovery (184.8 s). The Sony GPU guard rejected nine bad pixels. Its restored Library CPU scene passed whole and bright-region SDR and HDR comparisons (HDR whole mean 0.0200, p99.9 0.0603 ΔE ITP). Canon used GPU. Both Proof/export files matched exactly and decoded peaks stayed below 998 nits. |
+| RAW Pixel Cleanup Delivery | Pass with one verified recovery (198.8 s). Six invalid Sony GPU pixels were rejected, and the resulting Library CPU scene passed all original whole and bright-region comparisons (HDR whole mean 0.0200, p99.9 0.0603 ΔE ITP). Canon used GPU. Proof/export were byte-identical and both peaks were below 996 nits. The UI made one combined re-development after applying the stored draft. |
+| Library Exposure Culling | Pass (22.2 s) on the shared RAW-only set and established two camera-only Canon copies. First Exposure after Focus took 1.386 s, next photos 1.036–1.441 s. Both Canon registered maps and PNG reads passed. Whole app peaked at 3.812 GB under the same 6.0 GB setting. |
+
+The first new RAW check reached the genuine Library CPU recovery for one
+invalid Sony Edge Colour pixel, but the next retained GPU scene had not been
+published to the exact-pixel endpoint. Its 404 is a driver setup bug, not a
+render mismatch. Publishing the retained scene uses the existing store
+operation. The first new cleanup check rejected a Sony RAW transport sample
+at 6.208736192736864e21 (half-float limit 65504); its otherwise successful CPU
+route was not recognized by the first version of the tooling. The policy now
+recognizes that exact typed rejection and checks the same CPU completion
+and pixel comparisons. The second trial also exposed the one-attempt wrapper around the GPU rejection, which the tool now correlates exactly before accepting CPU completion. One is the count of the first offending sample
+observed, because that guard stops scanning immediately. The final two RAW reports are in `codebase/output/edge-colour-raw/1796479224354/comparison.json` and `codebase/output/edge-colour-raw/1796479409091/comparison.json`. The final cleanup run hit Edge Colour rather than the transport guard, so transport acceptance is covered by the reproduced event shape and unit test, not another natural occurrence.
+
+The RAW-only cache restored the original Exposure and Focus navigation conditions. Exposure then reached the Canon API assertion instead of timing out. Both curated Canon paths carry saved sidecars, and the API correctly returns no camera map for a graded source. The test now reuses the existing Library RAW Overlay copies without those sidecars, keeping its camera frame, PNG and app-memory checks intact. The full Exposure receipt is `codebase/output/exposure-culling.json`. Both Proof diagnostic screenshots and results are under `codebase/desktop/output/proof-grade-diagnostic/`.
+
+The original release sampled more than 6.0 GB in Edge Colour RAW (6.347),
+RAW Pixel Cleanup Delivery (6.321), HSL delivery (6.299), Library Codec
+Native (6.123), Library Export Live Tiles (6.109) and Library Temporary
+Recovery (6.034). Large Fit Micro Grain Amount sampled 6.195 GB. None
+of these Phase 6 samples exceeded the existing 6.6 GB allowance.
+
+
+## Full fast suites after the checks
+
+Node passed 1,844 tests with one skip. Python parallel passed 5,402 with
+65 skips and the same six pre-existing exactness failures. It reproduced
+one HSL alternate-origin failure, one lens-corrected Micro Grain preview
+failure and four Clean Grain tile/strip exactness failures. Python serial
+passed 51 with one skip, including the Library helper and simulated spool
+resource/deadline coverage. The current fast run found no additional
+Python failure. Logs are under `codebase/output/pc-phase6-fast/`.
+
+## Decisions for Steve
+
+- **Overlay Backlog.** Choose whether the old driver must still require a
+  brand-new cold Library picture during a continuously held Grade gesture.
+  The documented foreground policy yields cold work and keeps an existing
+  picture visible. If that policy is the contract, specify the post-release
+  recovery and retained-picture result to protect. Keep the present ceiling
+  and deadlines.
+- **Library Grade Saving.** Choose which prompt wins on Close when Autosave is
+  off and the draft already has a known external conflict. Keep the ability
+  to cancel without losing the draft, and never overwrite an external grade
+  on Save without resolving the conflict.
+- **Visible or saved changes.** Approve a verified Windows layout correction
+  for the Range rail squeeze, and review any eventual render change for HSL
+  alternate-origin arithmetic or Library's SDR live picture before adoption.
+  Local or Fit audit gesture issues need further tracing first. Fix test
+  setup without approval only if the real product gesture is reachable and
+  delivers the agreed result.
+
+None of these decisions asks to loosen a tolerance, memory limit, deadline
+or agreement. The known-good Windows GPU qualification is still separate.

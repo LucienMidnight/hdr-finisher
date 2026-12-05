@@ -1,3 +1,15 @@
+## December 5, 2026 — Test qualification after GPU result rejection
+
+Steve's decision in AGENTS.md (092253f7) permits a pass with a note on
+an explicitly opted-in Windows PC when a delivery safety check rejects
+the GPU output and the CPU file passes the same checks. The note says
+what was rejected and counts the bad values. Existing agreement, exact
+finished HDR ceiling, post-encoding allowance and Proof identity remain
+in force. Mac and unconfigured machines remain strict, and a timeout or
+GPU compile/validation error is not a numerical-result rejection. No
+production routing or output changed.
+[Phase 6 triage](../../technical/audits/2026-12-05-pc-phase6-triage.md)
+
 ## December 5 — One Delivered Proof viewer
 
 Proof's default **Auto** and **Force SDR** modes show the same temporary

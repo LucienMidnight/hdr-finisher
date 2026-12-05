@@ -57,12 +57,12 @@ same-Mac v0.9.2 comparisons and exact errors: [`docs/known-limitations.md`](../k
    runner retry (stale metadata on the first post-fix attempt). Local adjustment
    overlay and codec-source checks also have explicit flaky results.
 
-**Cleanup and performance sprint (Mac, November 28–29), Phase 6 on the PC, after Steve's OK:**
-9. Pull the sprint branch, run setup, and run the focused release check and the
-   Grade module audit ([`docs/technical/audits/README.md`](audits/README.md)) on the PC as its own baseline.
-10. Grain is settled (Steve, November 29: the developed Grain in `film-look.md`). Still to do
-    on the PC: Mist on the large screen, and the Film delivery checks in
-    [`docs/technical/briefs/film-fast-look-2026-11-28.md`](briefs/film-fast-look-2026-11-28.md). On the Mac: time the new Grain at Fit and 100%.
+**Cleanup and performance sprint (Mac, November 28–29), Phase 6 on the PC:**
+9. Focused release complete, not ready. The [Windows module baseline](audits/2026-12-05-pc-phase6/summary.md) is partial: the same Tone cold Denoise probe, HSL range and Local brush steps remain open at both Fit sizes. See the [full triage and individual rechecks](audits/2026-12-05-pc-phase6-triage.md).
+
+Item 10 is complete. Mist was removed, and both [Windows Film delivery
+checks](audits/2026-12-05-pc-phase6/summary.md) passed. The minimum Mac's Film
+and Grain Fit/100% timing is in the [December hybrid trial ledger](briefs/realtime-drag-ledger-2026-12-04.md).
 
 **Windows delivery follow-up (December 5):** The focused HSL, shared
 Denoise split Compare and Halation/Waveform checks passed on the PC.
@@ -83,7 +83,9 @@ matched both exports and full-size Proof for all four photo/format pairs.
 The independent process-tree sample of 6.810 GB on instrumented Canon
 AVIF Proof exceeded the 6.6 GB allowance even though the app census on
 that action was 6.521 GB. Memory remains open alongside the known-good
-GPU recheck. PC Phase 6 still needs Steve's approval.
+GPU recheck. Steve approved the December 5 Windows Phase 6 run. Its
+verified CPU recoveries do not close item 1, which still needs a known-good
+GPU to qualify that route.
 
 The Windows fast Node suite passed (1,839 passed, one skipped). In the
 Python suite on unchanged product code, six exactness assertions failed
