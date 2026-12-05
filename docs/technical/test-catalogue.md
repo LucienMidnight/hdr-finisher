@@ -897,6 +897,24 @@ Real read-only photo CPU export and reduced/full Proof decoded ceilings, full Pr
 - Requirements: Repository setup completed; Node/npm dependencies installed. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): photo-{index}.exr. Pass existing source photo paths; --gpu measures Electron request timing. Run under gpu-run-lock.py for isolated timings.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.
 
+#### `tests/performance/open-export-baseline-campaign.cjs`
+
+One-command rerun of the open/export baseline: one locked app launch per photo and repetition, then a summary table in the output folder. This is a diagnostic, not a release gate.
+
+- Expected minutes: Windows unknown; Mac 4.000.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Source inputs (originals read-only): DSC08360.ARW, IMG_0114.CR2 + .hdrf, DSC05622.ARW; local-test-media/recipes/steve-DSC05622.json. Acquires gpu-run-lock.py itself for each launch; do not wrap it in the lock.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+
+#### `tests/performance/open-export-baseline.js`
+
+Real-app open-and-export baseline on the MacBook Neo: click to exact Fit, 50% and 100% picture, full-size AVIF and JPEG Ultra HDR export and optional full-size Proof for Sony DSC08360, Canon IMG_0114 with its sidecar, and Steve's DSC05622 recipe; records backend open stages, export stage clock, GPU delivery timings, HDR-ceiling retries, routes and whole-app memory. Measurement only. Runs in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements before interpreting an error.
+
+- Expected minutes: Windows unknown; Mac 1.000.
+- Unmeasured default deadline: 40 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Source inputs (originals read-only): DSC08360.ARW, IMG_0114.CR2 + .hdrf, DSC05622.ARW; local-test-media/recipes/steve-DSC05622.json. Reuses output/test-photos/open-export-baseline/<RAW>; steve needs the git-ignored local-test-media/recipes/steve-DSC05622.json (skips without it). Run under gpu-run-lock.py; set HDR_FINISHER_EXPORT_STAGE_TRACE=1 and _FILE for retry splits.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+
 #### `tests/retouch-delivery.js`
 
 Checks delivered Retouch output against the finished preview. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
