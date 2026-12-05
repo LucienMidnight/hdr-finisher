@@ -167,3 +167,7 @@ brightness guards and whole-frame versus tiled agreement.
 
 The seven retained review PNGs total 19.4 MB. The numbered sheets and receipts can be
 deleted after the review. Native frame and compilation scratch are removed after every run.
+
+## Steve's decision, 5 December 2026
+
+Rung 3 is where the effect starts to make a visible difference when zoomed in, and also where real colour starts to be removed from skin tones. Start the feature at Rung 3 and let users go stronger for particularly challenging photos. If a live slider is too slow, offer fixed levels instead: Off, Level 1 (Rung 3), and stronger levels continuing the ladder (roughly "Rung 5" and "Rung 7"), named Level 1, Level 2, Level 3 in the app. Because skin colour loss already begins at Rung 3, the stronger levels need protection for real skin and scene colour before they are usable.
