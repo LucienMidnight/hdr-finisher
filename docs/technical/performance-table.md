@@ -1,3 +1,34 @@
+## December 5, 2026 — Focused Grade checks (Windows PC)
+
+Windows PC (Ryzen 5 7600, RTX 4070 Ti, 64 GB RAM, 2560 × 1440 at 1×),
+`9f084128`. Isolated real Electron runs under the shared GPU lock. HSL
+collapse released the picker cursor in both HDR and SDR, cancelled the
+pending sample and did not rearm on reopening. On DSC08360, split HDR/SDR
+Compare showed the current shared Denoise revision on both panes after
+turning it on in HDR, switching to SDR, turning it off there and returning
+to HDR. The inactive SDR pane initially used its normal CPU-rendered
+Denoise picture. This was not an invalid-GPU-pixel fallback.
+
+Single Halation drag per zoom and dock state, with the observers and
+authored heavy DSC05622 Clean Grain, HSL, Detail, Local and Portra recipe
+from the Grade matrix. Native window and content viewport both verified.
+
+| Zoom | Pictures/s, closed → Waveform | Matching Waveform updates/s | Release to graph / peak / exact picture |
+| --- | ---: | ---: | ---: |
+| Fit | 31.86 → 28.44 | 12.28 | 106 / 257 / 257 ms |
+| 74% | 25.90 → 25.27 | 11.43 | 167 / 308 / 745 ms |
+
+All four pictures settled exactly on WebGPU, and the settled graph and
+peak fingerprints matched. Live matching Waveform frames trailed the
+picture by at most 46 ms at Fit and 14 ms at 74%. The Fit picture rate
+was 10.7% lower with Waveform open, just outside the proposed 10% goal.
+The 74% drop was 2.4%. Both live picture rates met the 20–30 fps target.
+One take per condition is not an estimate of normal variance. Sampled
+whole-app peak 5.46 GB (during recipe preparation), GPU allocator peak
+1.74 GiB. No invalid GPU-pixel fallback in these takes.
+Evidence: `codebase/output/pc-dec5-focused/` (`hsl.log`, `compare.json`,
+`scope.json`, and the focused driver).
+
 ## December 5, 2026 — Integrated heavy Grade matrix (MacBook Neo)
 
 MacBook Neo (A18 Pro, 8 GB, 1408 × 794 at 2×), `53828da5`, DSC05622

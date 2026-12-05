@@ -991,3 +991,15 @@ overlap HSL preparation, so adding them would double-count time. Size still
 cost up to 10.4 s. Try the Amount control at Fit before investigating the
 extra wait. No change to the targets or Denoise look.
 [Matrix measurements](../performance-table.md#december-5-2026--integrated-heavy-grade-matrix-macbook-neo).
+
+### Windows Halation / Waveform spot check (Dec 5, `9f084128`)
+
+Same heavy Grade recipe, at the PC's 2560 × 1440 window under the
+shared lock. Fit drew 28.44 shown pictures/s with Waveform open and 31.86
+closed. At 74% it drew 25.27 open and 25.90 closed. Matching graph updates
+were 12.28/s and 11.43/s. Release to exact was 257 ms and 745 ms with
+Waveform open, and the graph settled in 106 ms and 167 ms respectively.
+The late 74% exact frame was on the GPU viewport route in both dock
+states. Fit was just outside the 10% scope-cost goal in a single take,
+but still met the live picture and graph goals. No scope change based on
+this one take. [Windows evidence](../performance-table.md#december-5-2026--focused-grade-checks-windows-pc).
