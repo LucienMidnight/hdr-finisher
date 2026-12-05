@@ -73,3 +73,12 @@ and memory before enabling the Delivered-first Proof trial. The
 [Windows delivery baseline and trial](performance-table.md#december-5-2026--raw-open-proof-and-delivery-baseline-windows-pc)
 are separate from the minimum-Mac measurements. PC Phase 6 still needs
 Steve's approval.
+
+The Windows fast Node suite passed (1,839 passed, one skipped). In the
+Python suite on unchanged product code, six exactness assertions failed
+(HSL alternate-origin masks, Micro Grain lens-corrected preview and four
+Clean Grain tile/strip cases). The simulated GPU-delivery spool deletion
+test stalled, and stopping its isolated worker accounts for the seventh
+reported failure. The serial phase passed (51 passed, one skipped).
+Evidence: `codebase/output/pc-dec5-focused/python-tests.log`. No guard
+was relaxed. This was not a Phase 6 run.
