@@ -1173,6 +1173,8 @@
     // This path schedules Library camera work, not Grade/delivery's shared kernels.
     const local=stage=>root.HDRLibraryForeground?.check(stage,meta.path);
     const id = crypto.randomUUID(), bytes = rawBudget(meta, edges.includes(100000) ? [100000] : [640,2560,...edges]);
+    const highlight = meta.raw_import_settings?.highlight_reconstruction;
+    const edgeColour = !meta.rgb && highlight?.enabled && highlight.method === "edge_colour_v1";
     const canonical=value=>Array.isArray(value) ? value.map(canonical) : value && typeof value==='object'
       ? Object.fromEntries(Object.keys(value).sort().map(name=>[name,canonical(value[name])])) : value;
     const key=JSON.stringify(canonical([meta.path,meta.identity,meta.failure_revision,meta.source_quality,
@@ -1192,7 +1194,7 @@
       local();
       if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
       const response = await fetch(url, { method: "POST", signal,
-        headers: {"Content-Type": "application/json"}, body: JSON.stringify({bytes, release, background, grant, priority:importance(),concurrent:true}) });
+        headers: {"Content-Type": "application/json"}, body: JSON.stringify({bytes, release, background, grant, edgeColour, priority:importance(),concurrent:true}) });
       if (!response.ok) throw Error("GPU memory scheduler unavailable.");
       const value=await response.json();
       if(value.foreground_yield)throw ticketYield();

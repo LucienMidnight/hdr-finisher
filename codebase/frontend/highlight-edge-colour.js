@@ -75,7 +75,7 @@
       if(sigma<.5)return op([input],"out[i]=a[i];");
       const factor=Math.max(1,Math.floor(sigma/4)),bw=Math.ceil(w/factor),bh=Math.ceil(h/factor);
       let small;
-      if(factor===1)small=await op([input],"out[i]=a[i];");
+      if(factor===1)small=input; // The first box can read the original directly.
       else {
         const mid=await op([input],`var s=0.;for(var k=0u;k<${factor}u;k++){s+=a[y*${w}u+min(x*${factor}u+k,${w-1}u)];}out[i]=s/${f(factor)};`,bw,h);
         small=await op([mid],`var s=0.;for(var k=0u;k<${factor}u;k++){s+=a[min(y*${factor}u+k,${h-1}u)*${bw}u+x];}out[i]=s/${f(factor)};`,bw,bh);drop(mid);
@@ -84,7 +84,8 @@
       for(let pass=0;pass<3;pass++)for(const axis of [0,1]){
         const next=await op([small],`var s=0.;for(var k=-${r};k<=${r};k++){
           let xx=${axis===1?`u32(clamp(i32(x)+k,0,${bw-1}))`:"x"};let yy=${axis===0?`u32(clamp(i32(y)+k,0,${bh-1}))`:"y"};s+=a[yy*${bw}u+xx];}out[i]=s/${f(2*r+1)};`,bw,bh);
-        drop(small);small=next;
+        if(small!==input)drop(small);
+        small=next;
       }
       if(gridOnly)return {buffer:small,width:bw,height:bh,factor};
       if(factor===1)return small;
@@ -109,7 +110,6 @@
       if(input.rejected>0 || !(Math.fround(bound)<Infinity))
         throw Object.assign(Error(`GPU edge colour read invalid pixels (${input.rejected} rejected, input magnitude ${input.largest}); using the CPU.`),{gpuUnavailable:true,gpuInvalidPixels:true});
       const luma=await op(transport,"out[i]=max(.2627*a[i]+.678*b[i]+.0593*c[i],0.);");
-      const total=await op(transport,"out[i]=max(a[i]+b[i]+c[i],1e-12);");
       const clip=await op([ratio],"out[i]=ss(.92,1.,a[i]);");
       release(ratio);
       const selected=await op([luma,clip],"out[i]=select(-1.,a[i],b[i]>=.5);");
@@ -120,6 +120,7 @@
       // Reduced edge grids leave room for the original colour on the GPU.
       // Narrow, native-resolution edge grids spill it once to keep the budget.
       for(const b of [...planes,ratio])release(b);
+      const total=await op(transport,"out[i]=max(a[i]+b[i]+c[i],1e-12);");
       const expandPx=Math.max(0,expand)/100*Math.max(w,h);
       const edgeSigma=Math.max(3,expandPx/2),residentOriginals=edgeSigma>=8;
       const originals=[];for(const b of transport)originals.push(residentOriginals?b:await stash(b));
@@ -189,7 +190,7 @@
       for(let k=0;k<3;k++){
         const original=originalAt(k);
         const next=await op([rebuilt[k],intensity,original],"out[i]=select(a[i]*b[i],c[i],c[i]<0.);");
-        drop(rebuilt[k]);dropOriginal(original);rebuilt[k]=next;
+        drop(rebuilt[k]);drop(original);rebuilt[k]=next;
       }
       drop(intensity);
       const result=[];for(let k=0;k<3;k++)result.push(await op(rebuilt,`out[i]=${dot(fromBT,k)};`));

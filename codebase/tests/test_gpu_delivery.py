@@ -1,5 +1,6 @@
 """Fast broker checks; the Electron driver checks real decoded GPU pixels."""
 from concurrent.futures import ThreadPoolExecutor
+import os
 from types import SimpleNamespace
 import time
 import numpy as np
@@ -614,6 +615,49 @@ def test_raw_reservation_yields_without_releasing_live_memory(tmp_path, monkeypa
         client.delete('/api/delivery/gpu/raw-budget/second')
         assert client.post('/api/delivery/gpu/raw-budget/large', json={"bytes":901}).json()["waiting"] == "memory"
         assert client.post('/api/delivery/gpu/activity', json={"bytes":100,"budget":1000}).json()["reserved"] == 0
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows private-commit admission")
+@pytest.mark.parametrize("brokered", [False, True])
+def test_edge_colour_waits_for_fresh_app_room_and_keeps_it_through_yield(tmp_path, monkeypatch, brokered):
+    from hdr_finisher.library_scheduler import Job, scheduler
+
+    app = _broker(tmp_path, monkeypatch)
+    charged = app_memory.CEILING - 399
+    readings = []
+
+    def snapshot(*, refresh=False):
+        readings.append(refresh)
+        return {"totalBytes": charged, "caches": {"working": {"bytes": 0}}, "pressure": "none"}
+
+    monkeypatch.setattr(app_memory, "snapshot", snapshot)
+    job = Job(id="edge-admission", owner="test", path="photo.raw", kind="source",
+              estimate=300, cls="now", sequence=1, asked=0, granted=1, gpu_bytes=400)
+    if brokered:
+        monkeypatch.setitem(scheduler.jobs, job.id, job)
+    payload = {"bytes": 400, "edgeColour": True}
+    if brokered:
+        payload.update(grant=job.id, background=True)
+    url = "/api/delivery/gpu/raw-budget/edge-admission"
+    activity = "/api/delivery/gpu/activity"
+    key = ("library-edge-colour", "edge-admission")
+    with TestClient(app) as client:
+        client.post(activity, json={"bytes": 0, "budget": 1000})
+        try:
+            assert client.post(url, json=payload).json()["waiting"] == "memory"
+            assert key not in app_memory._reservations
+            charged -= 1
+            assert client.post(url, json=payload).json()["granted"]
+            assert app_memory._reservations[key][0] == 400
+            charged += 400  # This attempt's GPU commit has now appeared in the census.
+            assert client.post(url, json=payload).json()["granted"]
+            assert readings == [True, True]
+            client.post(activity, json={"active": True, "bytes": 0, "budget": 1000})
+            assert client.post(url, json=payload).json()["preempt"]
+            assert app_memory._reservations[key][0] == 400
+        finally:
+            assert client.delete(url).status_code == 200
+        assert key not in app_memory._reservations
 
 
 def test_library_developments_share_memory_and_selected_draw_stays_first(tmp_path, monkeypatch):

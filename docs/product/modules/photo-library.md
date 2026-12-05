@@ -1,3 +1,13 @@
+### December 5, 2026 — Edge Colour working-room handoff
+
+Library reserves fresh Windows app room for Edge Colour development as
+well as the separate GPU room. A rejected GPU result ends that attempt
+before CPU recovery begins. The CPU recovery uses the same native guide
+planes in job-owned file-backed scratch and reuses its input only after
+the last neighbourhood step. The successful and recovery routes keep the
+same pixel and output checks, with no new retry or changed limit.
+[Memory and caches](memory-and-caches.md#december-5-windows-library-edge-colour)
+
 ### December 5, 2026 — Windows test qualification for verified CPU recovery
 
 Steve's decision in AGENTS.md (092253f7) applies to checks, not product

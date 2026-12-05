@@ -1,3 +1,15 @@
+## December 5: Windows Library Edge Colour
+
+On the dedicated-GPU Windows profile, a Library Edge Colour development
+checks fresh whole-app headroom before allocating GPU work. It uses the
+existing RAW working estimate for the host-side private commit check, holds
+it through the GPU fence, and releases it when development yields or ends.
+The separate VRAM reservation and existing sizes are unchanged. The method
+also drops full-size inputs at their last use and avoids an identity blur
+copy. After a verified GPU rejection, the CPU recovery puts its existing
+full-size guide planes in job-owned scratch and writes final disjoint
+stripes over its now-consumable input. The same arithmetic and guard apply.
+
 ## December 5: CPU Micro Grain assembly
 
 Grade checks fresh app headroom before the full native RGB allocation and

@@ -1,5 +1,6 @@
 """Scoped reconstruction timing, cancellation and isolation after GPU rejection."""
 from concurrent.futures import Future, CancelledError
+import os
 import numpy as np
 import pytest
 from hdr_finisher import library_edge_fallback as policy
@@ -47,6 +48,25 @@ def test_cpu_colour_cancels_at_safe_points_without_mutating_source():
         reconstruct_edge_colour(image, ratio, .5, cancelled=stop)
     assert len(calls) == 4
     assert np.all(image == .5) and np.all(ratio == 1)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows private-commit recovery")
+def test_recovery_work_planes_keep_exact_pixels_and_close_scratch(tmp_path, monkeypatch):
+    from test_highlight_edge_colour import scene
+
+    monkeypatch.setenv("HDR_FINISHER_PROOF_ROOT", str(tmp_path))
+    image, ratio, _, _ = scene()
+    expected, diagnostics = reconstruct_edge_colour(image, ratio, .5)
+    owned = image.copy()
+    with policy.rejected_gpu_pixels(), policy.work_planes() as allocate:
+        actual, mapped_diagnostics = reconstruct_edge_colour(
+            owned, ratio, .5, allocate_plane=allocate, consume_input=True,
+        )
+        assert actual is owned
+        assert list(tmp_path.glob("library-edge-*/*.rgb"))
+    assert not list(tmp_path.iterdir())
+    np.testing.assert_array_equal(actual, expected)
+    assert mapped_diagnostics == diagnostics
 
 
 @pytest.mark.serial  # Native helper/process startup deadlines need uncontended CPU.

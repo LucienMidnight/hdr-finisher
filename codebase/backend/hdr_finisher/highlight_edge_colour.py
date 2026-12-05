@@ -187,7 +187,8 @@ def blur(values: np.ndarray, sigma: float, cancelled=None) -> np.ndarray:
 
 
 def reconstruct_edge_colour(
-    image: np.ndarray, clip_ratio: np.ndarray, expand_percent: float, *, cancelled=None
+    image: np.ndarray, clip_ratio: np.ndarray, expand_percent: float, *, cancelled=None, allocate_plane=None,
+    consume_input=False,
 ) -> tuple[np.ndarray, dict[str, Any]]:
     """Return the ACEScg picture with clipped areas recoloured from their surroundings.
 
@@ -202,7 +203,8 @@ def reconstruct_edge_colour(
         checkpoint()
         return result
     def plane(channels=0):
-        return np.empty((height, width, channels) if channels else (height, width), dtype=np.float32)
+        shape = (height, width, channels) if channels else (height, width)
+        return np.empty(shape, dtype=np.float32) if allocate_plane is None else allocate_plane(shape)
     checkpoint()
     height, width = clip_ratio.shape
     # The soft clip mask is cheap, so it is formed from the input where it is
@@ -325,7 +327,9 @@ def reconstruct_edge_colour(
 
     _each(luma_strip, height)
     del side, bright, numerator, denominator
-    result = plane(3)
+    # The last pass only reads and replaces its own input stripe. All
+    # neighbourhood work and median selection are finished at this point.
+    result = image if consume_input and image.flags.writeable else np.empty(image.shape, dtype=np.float32)
 
     def rebuild_strip(part):
         transport = acescg_to_linear_bt2020(image[part])

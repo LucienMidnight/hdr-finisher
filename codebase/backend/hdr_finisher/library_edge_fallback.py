@@ -1,5 +1,8 @@
 """Measured allowance only for CPU edge colour after rejected GPU pixels."""
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import os
 from contextvars import ContextVar
 from concurrent.futures import CancelledError
 from math import ceil
@@ -18,6 +21,26 @@ def rejected_gpu_pixels(active=True):
         yield
     finally:
         _active.reset(token)
+
+@contextmanager
+def work_planes():
+    """Keep the recovery's native-sized guides off private commit on Windows."""
+    if not _active.get() or os.name != "nt":
+        yield None
+        return
+    from .config import proof_scratch_root
+    from .delivery_frames import DeliveryFrame
+
+    with TemporaryDirectory(prefix="library-edge-", dir=proof_scratch_root()) as folder, ExitStack() as maps:
+        index = 0
+
+        def allocate(shape):
+            nonlocal index
+            index += 1
+            return maps.enter_context(DeliveryFrame(Path(folder) / f"plane-{index}.rgb", shape).map("w+"))
+
+        yield allocate
+
 
 @contextmanager
 def reconstruction(progress=None, cancelled=None):

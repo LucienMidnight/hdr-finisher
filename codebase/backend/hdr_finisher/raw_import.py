@@ -523,10 +523,11 @@ def _apply_raw_corrections(
             )
             _raise_if_cancelled(cancelled)
             if gpu_image is None:
-                from .library_edge_fallback import reconstruction
-                with reconstruction(progress, cancelled) as checkpoint:
+                from .library_edge_fallback import reconstruction, work_planes
+                with reconstruction(progress, cancelled) as checkpoint, work_planes() as allocate_plane:
                     image, edge_diagnostics = reconstruct_edge_colour(
-                        image, clip_ratio, highlights.edge_colour_expand_percent, cancelled=checkpoint
+                        image, clip_ratio, highlights.edge_colour_expand_percent, cancelled=checkpoint,
+                        allocate_plane=allocate_plane, consume_input=allocate_plane is not None,
                     )
                 edge_diagnostics.update(gpu_diagnostics)
             else:

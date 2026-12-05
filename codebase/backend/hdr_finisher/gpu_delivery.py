@@ -681,13 +681,31 @@ def create_gpu_delivery_router():
     def raw_reserved():
         return sum(v["bytes"] for v in raw_jobs.values() if v["granted"])
 
+    def raw_app_admit(identity, payload, *, amount):
+        # On Windows the independent GPU process adds private commit during
+        # this stage. The broker's VRAM grant does not reserve that app RAM.
+        if os.name != "nt" or app_memory.unified_memory() or not payload.get("edgeColour"):
+            return True
+        key = ("library-edge-colour", identity)
+        # Renewal keeps the original lease. Run a fresh census only before
+        # the first allocation, not while the same bytes are already live.
+        if identity in raw_grants or raw_jobs.get(identity, {}).get("granted"):
+            return app_memory.admit(key, amount)["granted"]
+        return app_memory.admit(key, amount, refresh=True)["granted"]
+
+    def release_raw_app_memory(identity):
+        app_memory.admit(("library-edge-colour", identity), 0, release=True)
+
     def accounting():
         now = time.monotonic()
         for key, value in list(raw_jobs.items()):
-            if value["expires"] < now: raw_jobs.pop(key, None)
+            if value["expires"] < now:
+                raw_jobs.pop(key, None)
+                release_raw_app_memory(key)
         for key, (grant, expires) in list(raw_grants.items()):
             if expires < now:
                 raw_grants.pop(key)
+                release_raw_app_memory(key)
                 scheduler.release_decode(grant)
         for key in list(_clients):
             if _clients[key]["expires"] < now: _clients.pop(key, None)
@@ -759,10 +777,15 @@ def create_gpu_delivery_router():
                             "library_priority": 0, "concurrent": True, "draw": True, "retained": True,
                             "expires": time.monotonic() + 30}
                         job.gpu_bytes = 0
+                        release_raw_app_memory(identity)
                         if raw_grants.pop(identity, None):
                             scheduler.release_decode(grant)
                     else:
+                        if not raw_app_admit(identity, payload, amount=amount):
+                            return {"granted": False, "waiting": "memory"}
                         if not scheduler.gpu_refine(grant, amount):
+                            if not pinned:
+                                release_raw_app_memory(identity)
                             return {"granted": False, "preempt": True,
                                     "fallback": "GPU descriptor exceeded or lost its atomic reservation"}
                         if pinned or scheduler.hold_decode(grant, all_kinds=True):
@@ -782,7 +805,9 @@ def create_gpu_delivery_router():
                 background=bool(payload.get("background")),
                 library_priority=max(0, min(100, int(payload.get('priority', 15)))),
                 concurrent=bool(payload.get('concurrent') and payload.get('background')), draw=bool(payload.get("draw")))
-            if payload.get("release"): value["granted"] = False
+            if payload.get("release"):
+                value["granted"] = False
+                release_raw_app_memory(identity)
             available = max(0, _activity["budget"] - _activity["bytes"])
             if value["bytes"] > available:
                 # Resident Grade resources count even when its controls are idle.
@@ -806,7 +831,11 @@ def create_gpu_delivery_router():
                            or reserved > available)))
             sharing = value['draw'] or (value['concurrent'] and all(v['concurrent'] or v.get('draw') for v in raw_jobs.values() if v['granted']))
             if not value["granted"] and not payload.get("release") and not preempt and not active and value['bytes'] + reserved <= available and (not reserved or sharing):
+                if not raw_app_admit(identity, payload, amount=value["bytes"]):
+                    return {"granted": False, "budget": available, "waiting": "memory"}
                 value["granted"] = True
+            elif value["granted"] and payload.get("edgeColour"):
+                raw_app_admit(identity, payload, amount=value["bytes"])
             return {"granted": value["granted"], "preempt": preempt or bool(active), "budget": available,
                     "available": max(0, available - reserved + (value["bytes"] if value["granted"] else 0))}
 
@@ -814,6 +843,7 @@ def create_gpu_delivery_router():
     @budget_locked
     def raw_release(identity: str):
         raw_jobs.pop(identity, None)
+        release_raw_app_memory(identity)
         pinned = raw_grants.pop(identity, None)
         if pinned:
             scheduler.release_decode(pinned[0])

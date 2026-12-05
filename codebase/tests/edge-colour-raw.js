@@ -3,9 +3,11 @@
  */
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const reusePhoto=require('./helpers/reuse-test-photo.cjs');
-const {execFileSync}=require('node:child_process'),{chromium}=require('playwright');
+const {execFileSync,spawn}=require('node:child_process'),{chromium}=require('playwright');
+const {createInterface}=require('node:readline'),{once}=require('node:events');
 const {photosPath}=require('./helpers/photos-root.cjs');
 const pixelCleanup=process.argv.includes('--pixel-cleanup');
+const sampleMemory=process.argv.includes('--sample-memory');
 const {machineSettings,pythonExecutable}=require('../tools/lib/platform.cjs');
 const safety=require('./release/gpu-safety-fallback.cjs');
 const allowGpuFallback=safety.enabled(machineSettings());
@@ -18,10 +20,21 @@ const photos=samples.filter(p=>fs.existsSync(p)).map(p=>reusePhoto(p,path.join(f
 assert.equal(photos.length,2,'Both requested clipped-highlight photos must be available');
 (async()=>{
  const browser=await chromium.launch();const page=await browser.newPage(),rows=[];
+ const samples=[],censusErrors=[];
+ const observer=sampleMemory?spawn(python,[path.join(root,'tools/measure-library-processes.py'),
+  process.env.HDR_FINISHER_ELECTRON_MAIN_PID,'0.2'],{windowsHide:true}):null;
+ const closed=observer?once(observer,'close').catch(error=>censusErrors.push(String(error))):null;
+ if(observer){
+  createInterface({input:observer.stdout}).on('line',line=>{
+   try{samples.push(JSON.parse(line));}catch(error){censusErrors.push(String(error));}
+  });
+  observer.stderr.on('data',chunk=>censusErrors.push(String(chunk)));
+ }
  const deliveryGuards=()=>allowGpuFallback?safety.readDeliveryGuards(global.HDRFinisherElectronTestHarness.userDataDirectory):[];
  try{
   await page.goto(process.env.HDR_FINISHER_URL);
   await page.waitForFunction(()=>window.HDRFinisherPerformance?.gpuSnapshot?.()?.available,{timeout:120000});
+  const memorySetting=sampleMemory?await (await page.request.get(new URL('/api/library/memory-setting',process.env.HDR_FINISHER_URL).href)).json():null;
   await page.evaluate(()=>{window.__edgeFrames=[];window.addEventListener('hdrfinisher:preview-presented',e=>__edgeFrames.push({at:performance.now(),...e.detail}));});
   for(const photo of photos){
    const row={photo};
@@ -69,6 +82,7 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
     },id);assert.ok(saved);
     await page.evaluate(()=>activateWorkflowTab('import'));
     const library=page.frame({url:/\/library(?:\?|$)/});assert.ok(library);
+    const libraryStarted=Date.now();
     row.library=await library.evaluate(async({photo,folder})=>{
      await HDRLibrary.browse(folder);const start=performance.now(),events=[];
      const originalLog=window.HDRLibraryStopwatch;
@@ -86,6 +100,13 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
       return {ms,meta,events,location:(await(await fetch('/api/library/cache-settings')).json()).location};
      }finally{window.HDRLibraryStopwatch=originalLog;}
     },{photo,folder});
+    if(observer){
+     const sampled=samples.filter(s=>s.at>=libraryStarted&&s.at<=Date.now());
+     assert.ok(sampled.length>0,'Independent memory census must cover Library development');
+     const peak=sampled.reduce((a,b)=>a.totalBytes>=b.totalBytes?a:b);
+     row.library.memory={samples:sampled.length,ceilingBytes:memorySetting.ceilingBytes,peak};
+     console.log(JSON.stringify({libraryMemory:path.basename(photo),bytes:peak.totalBytes,ceilingBytes:memorySetting.ceilingBytes}));
+    }
     const libraryMeta=row.library.meta;
     assert.ok(libraryMeta?.key&&libraryMeta.edge===2560,'Library must complete the requested source tier');
     if(libraryMeta.renderer==='gpu'){
@@ -166,5 +187,16 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
    for(const note of row.deliveryFallbacks)safety.printFallback(note);
   }
   console.log('Results: '+folder);
- }finally{reusePhoto.cleanup();await page.request.post(new URL('/api/delivery/preferences',process.env.HDR_FINISHER_URL).href,{data:{force_cpu:false}}).catch(()=>{});await browser.close();}
+  if(observer){
+   assert.deepEqual(censusErrors,[],'Independent app memory census must succeed');
+   for(const row of rows)assert.ok(row.library.memory.peak.totalBytes<=row.library.memory.ceilingBytes,
+    path.basename(row.photo)+' exceeded the unchanged app setting during Library development');
+  }
+ }finally{
+  if(observer){
+   observer.kill();
+   await closed;
+   fs.writeFileSync(path.join(folder,'memory.jsonl'),samples.map(row=>JSON.stringify(row)).join('\n'));
+  }
+  reusePhoto.cleanup();await page.request.post(new URL('/api/delivery/preferences',process.env.HDR_FINISHER_URL).href,{data:{force_cpu:false}}).catch(()=>{});await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>reusePhoto.cleanup());
