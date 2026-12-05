@@ -63,10 +63,10 @@ def test_finished_thumbnail_rejects_pixels_from_retired_simple(tmp_path, monkeyp
     photo, marks, cache, _ = setup_cache(tmp_path)
     document = EditDocument(hdr_reference_white_nits=203, source=dict(filename=photo.name,
         luminance=dict(luminance_semantics="scene_relative", transfer_function="linear")))
-    document.denoise.hdr.enabled = True
+    document.denoise.enabled = True
     clean = document.model_dump(mode="json")
     legacy = document.model_dump(mode="json")
-    controls = legacy["denoise"]["hdr"]["controls"]
+    controls = legacy["denoise"]["controls"]
     if method is None:
         del controls["method"]
     else:
@@ -91,7 +91,7 @@ def test_finished_thumbnail_rejects_pixels_from_retired_simple(tmp_path, monkeyp
 @pytest.mark.parametrize(("effect", "changed_lanes"), [
     ("remove_hot_pixels", {"hdr", "sdr"}),
     ("even_out_specks", {"hdr", "sdr"}),
-    ("micro_grain", {"hdr"}),
+    ("micro_grain", {"hdr", "sdr"}),  # Denoise is shared by both renditions.
     ("off", set()),
 ])
 def test_bayer_fit_invalidates_affected_finished_pictures(tmp_path, monkeypatch, effect, changed_lanes):
@@ -104,8 +104,8 @@ def test_bayer_fit_invalidates_affected_finished_pictures(tmp_path, monkeypatch,
                raw_import_settings=dict(pixel_cleanup=dict(remove_hot_pixels=False, even_out_specks=False)))
     document = EditDocument(hdr_reference_white_nits=203, source=raw)
     if effect == "micro_grain":
-        document.denoise.hdr.enabled = True
-        document.denoise.hdr.controls.method = "micro_grain"
+        document.denoise.enabled = True
+        document.denoise.controls.method = "micro_grain"
     elif effect != "off":
         setattr(document.source.raw_import_settings.pixel_cleanup, effect, True)
     grade = document.model_dump(mode="json")
@@ -132,14 +132,14 @@ def test_bayer_fit_invalidates_affected_finished_pictures(tmp_path, monkeypatch,
     assert keys() == current
 
 
-def test_split_clean_grain_only_invalidates_the_finished_active_lane(tmp_path, monkeypatch):
+def test_split_clean_grain_invalidates_both_finished_renditions(tmp_path, monkeypatch):
     from hdr_finisher import library_finished_thumbnails, library_screen_previews
     from hdr_finisher.models import EditDocument
 
     photo, marks, thumbnails, _ = setup_cache(tmp_path, "photo.ARW")
     document = EditDocument(hdr_reference_white_nits=203, source=dict(filename=photo.name,
         luminance=dict(luminance_semantics="scene_relative", transfer_function="linear")))
-    document.denoise.hdr.enabled = True
+    document.denoise.enabled = True
     grade = document.model_dump(mode="json")
     db = marks._connect()
     db.execute("INSERT INTO photo_grades VALUES (?,?)", (str(photo), json.dumps(dict(indexed_grade=grade))))
@@ -156,10 +156,11 @@ def test_split_clean_grain_only_invalidates_the_finished_active_lane(tmp_path, m
         for module in (library_finished_thumbnails, library_screen_previews):
             previous.setattr(module, "finished_clean_grain_suffix", lambda *_: "")
         old_hdr, old_sdr = identities("hdr"), identities("sdr")
-    hdr = identities("hdr")
-    assert hdr[0] != old_hdr[0] and hdr[1] != old_hdr[1]
-    assert hdr[2] == old_hdr[2]
-    assert identities("sdr") == old_sdr
+    # One Denoise for both renditions: both finished pictures change, while
+    # the undenoised source pictures they are made from stay valid.
+    for new, old in ((identities("hdr"), old_hdr), (identities("sdr"), old_sdr)):
+        assert new[0] != old[0] and new[1] != old[1]
+        assert new[2] == old[2]
 
 
 def test_known_source_and_pending_grade_changes_reject_old_surfaces(tmp_path):

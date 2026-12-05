@@ -133,7 +133,7 @@ function assert(condition, message) {
     assert(!(await control()).disabled, "Show noise stays disabled with Denoise ready.");
 
     const document0 = await page.evaluate(() => JSON.stringify(state.denoise));
-    const amount0 = await page.evaluate(() => state.denoise[state.currentView].controls.amount);
+    const amount0 = await page.evaluate(() => state.denoise.controls.amount);
 
     for (const route of ["direct", "tiled"]) {
       await page.evaluate((value) => applyExecutionOverride(value), route);
@@ -195,10 +195,7 @@ function assert(condition, message) {
 
     // 4. View state only. Amount is back where it started and Denoise was
     //    switched off by step 3, so everything else must match exactly.
-    const document1 = await page.evaluate(() => JSON.stringify({
-      ...state.denoise,
-      [state.currentView]: { ...state.denoise[state.currentView], enabled: true },
-    }));
+    const document1 = await page.evaluate(() => JSON.stringify({ ...state.denoise, enabled: true }));
     assert(document1 === document0,
       "The noise view changed the denoise document: " + JSON.stringify({ document0, document1 }));
 

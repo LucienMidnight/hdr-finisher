@@ -93,7 +93,7 @@ function assert(condition, message) {
 
     const outcome = await page.evaluate(() => ({
       stats: window.HDRFinisherPerformance.denoiseInputStats(),
-      storedLuminance: state.denoise[state.currentView].controls.luminance,
+      storedLuminance: state.denoise.controls.luminance,
       viewer: viewerState(),
       transport: state.acceptedPresentation?.transport || null,
     }));

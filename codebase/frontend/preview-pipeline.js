@@ -6,7 +6,7 @@ function pacedPreviewInteraction(lane, reason) {
   if (!state.previewScheduler?.interacting) return false;
   if ((reason ?? state.renderCoordinator?.inFlight?.(lane)?.request.reason) === "drag-coarse") return true;
   if (typeof interactiveDraftGuaranteedTiled === "function" && interactiveDraftGuaranteedTiled(lane)) return true;
-  if (state.denoise?.[lane]?.enabled) return true;
+  if (state.denoise?.enabled) return true;
   const creativeLane = lane === "sdr" && state.adjustments?.sdr?.linked_to_hdr ? "hdr" : lane;
   const branch = state.adjustments?.[creativeLane];
   const film = branch?.film_look;
@@ -279,7 +279,7 @@ function schedulePreviewCapacityRecovery(error, lane, sessionId, generation, tie
 }
 
 async function settlePreview(lane = state.currentView, task = {}) {
-  if (!state.session || state.denoise?.[lane]?.enabled || task.action || state.gradeOpen?.action) {
+  if (!state.session || state.denoise?.enabled || task.action || state.gradeOpen?.action) {
     return settlePreviewInner(lane, task, task.action ?? state.gradeOpen?.action);
   }
   const action = globalThis.HDRDiagnostics?.start("grade", "settle_preview", gradeDiagnosticPhoto(), { lane });
@@ -390,7 +390,7 @@ async function settlePreviewFrame(lane, task, action) {
       if (rendered) await refreshOverlay(longEdge);
       else if (!supersededByScheduledWork(task) && !transientGpuRefusal() && !previewSourceCapacityRefused()) {
         state.cpuFallbacks.settle.push(state.lastGpuDraftRefusal?.reason || "unknown");
-        await renderPreviewForLane(lane, true, longEdge, { showProgress: false, denoiseFallback: state.denoise?.[lane]?.enabled, action });
+        await renderPreviewForLane(lane, true, longEdge, { showProgress: false, denoiseFallback: state.denoise?.enabled, action });
       }
     } else {
       await renderPreviewForLane(lane, true, longEdge, { showProgress: false, action });
@@ -423,7 +423,7 @@ async function refinePreview(lane, task = {}) {
   if (rendered || geometryDraftActive() || !previewNeedsRefinement() || lane !== state.currentView || targetLongEdge !== refinementProxyLongEdge()) return;
   if (transientGpuRefusal() || previewSourceCapacityRefused()) return;
   state.cpuFallbacks.refine.push(state.lastGpuDraftRefusal?.reason || "unknown");
-  await renderPreviewForLane(lane, true, targetLongEdge, { showProgress: false, denoiseFallback: state.denoise?.[lane]?.enabled });
+  await renderPreviewForLane(lane, true, targetLongEdge, { showProgress: false, denoiseFallback: state.denoise?.enabled });
   if (generation !== state.previewGeneration[lane] || signature !== geometrySignature() || !previewNeedsRefinement()) return;
 }
 
@@ -500,7 +500,7 @@ async function renderPreviewForLane(
     }
     return renderPreviewForLaneInner(lane, displayWhenReady, longEdge, { ...options, raw, action });
   };
-  const method = state.denoise?.[lane]?.enabled && !state.denoiseRuntime?.[lane]?.showOriginal && state.denoise[lane].controls.method;
+  const method = state.denoise?.enabled && !state.denoiseRuntime?.[lane]?.showOriginal && state.denoise.controls.method;
   record.promise = method && displayWhenReady ? trackGrainCpuWork(lane, method, render) : render();
   inflight.set(lane, record);
   try {
@@ -692,7 +692,7 @@ function cpuPreviewExecution(longEdge, wholePicture = false) {
 }
 
 function cpuMicroPreviewSelected(lane, fallback = false) {
-  const settings = state.denoise?.[lane];
+  const settings = state.denoise;
   const runtime = state.denoiseRuntime?.[lane];
   return state.activeWorkflow === "grade"
     && settings?.enabled && settings.controls.method === "micro_grain" && !runtime?.showOriginal
@@ -822,7 +822,7 @@ function releaseMicroPreviewUrls() {
 }
 
 function microGrainPreviewRequest(lane) {
-  const controls = state.denoise?.[lane]?.controls;
+  const controls = state.denoise?.controls;
   return controls?.method === "micro_grain" ? {
     micro_grain_original: Boolean(state.denoiseRuntime[lane]?.showOriginal),
     micro_grain_controls: controls,
@@ -831,7 +831,7 @@ function microGrainPreviewRequest(lane) {
 
 function grainCpuPreviewHeaders(lane, requestAction = null) {
   const runtime = state.denoiseRuntime?.[lane];
-  const action = state.denoise?.[lane]?.enabled && !runtime?.showOriginal && runtime?.microBackup
+  const action = state.denoise?.enabled && !runtime?.showOriginal && runtime?.microBackup
     ? runtime.microBackup.action : null;
   const headers = { "Content-Type": "application/json" };
   if (!action || action.photo?.id !== state.session?.session_id) {
@@ -844,7 +844,7 @@ function grainCpuPreviewHeaders(lane, requestAction = null) {
 }
 
 function microGrainPreviewKey(lane) {
-  const settings = state.denoise?.[lane];
+  const settings = state.denoise;
   const controls = settings?.controls;
   return controls?.method === "micro_grain" ? JSON.stringify([
     settings.enabled, state.denoiseRuntime?.[lane]?.showOriginal,
@@ -935,7 +935,7 @@ async function renderRawPreviewForLane(lane, displayWhenReady, longEdge, { showP
 }
 
 function backendGrainFrame(lane, reducedEdge) {
-  const settings = state.denoise?.[lane];
+  const settings = state.denoise;
   const method = settings?.controls.method;
   const runtime = state.denoiseRuntime?.[lane];
   if (!settings?.enabled || runtime?.showOriginal || method === "standard") return null;
@@ -1141,7 +1141,7 @@ function releaseCleanGrainLayer(layer) {
 
 function cleanGrainLayerIdentity(lane, longEdge, generation = state.previewGeneration[lane]) {
   return JSON.stringify([state.session?.session_id, lane, generation, geometrySignature(),
-    state.repairSourceGeneration, gradeSourceIdentity(lane), state.denoise[lane]?.controls.method,
+    state.repairSourceGeneration, gradeSourceIdentity(lane), state.denoise?.controls?.method,
     state.denoiseRuntime[lane]?.showOriginal,
     state.comparePeekActive, longEdge]);
 }
@@ -1197,7 +1197,7 @@ function parkCleanGrainLayers(base, lane) {
 }
 
 function currentWholeFrameKey(lane, generation = state.previewGeneration[lane]) {
-  const denoise = state.denoise[lane];
+  const denoise = state.denoise;
   // The edit generation names the pixels, not the serialization of the
   // mutable grade document or Denoise analysis metadata. Saving or warming
   // analysis after the first Fit must not invalidate that same picture.
@@ -1296,7 +1296,7 @@ function denoiseUnderlayerEdge() {
 }
 
 function markStripPreviewUnavailable(lane, payload, reasons) {
-  markPreviewUnavailable(state.denoise?.[lane]?.enabled
+  markPreviewUnavailable(state.denoise?.enabled
     ? "Denoise couldn’t finish this view. The last picture is still displayed."
     : `${payload.detail || "Bounded Full preview is unavailable for this graph."}${reasons}`);
 }
@@ -1333,7 +1333,7 @@ async function renderGpuDraftForView(lane, request) {
   const diagnostics = globalThis.HDRDiagnostics;
   const context = request.action ?? state.gradeOpen?.action;
   const logDecision = tier !== "interactive" && request.reason !== "drag-coarse"
-    && !panPass && !request.backgroundUnderlayer && (request.reason === "zoom-scale" || !state.denoise?.[lane]?.enabled);
+    && !panPass && !request.backgroundUnderlayer && (request.reason === "zoom-scale" || !state.denoise?.enabled);
   const diagnosticFields = () => ({ lane, tier, requested_edge_px: longEdge, photo: gradeDiagnosticPhoto() });
   // Record why a draft declined. A silent false is very hard to diagnose from
   // a failing browser test, and every one of these is a legitimate refusal.
@@ -1377,7 +1377,7 @@ async function renderGpuDraftForView(lane, request) {
     : state.previewGeneration[lane];
   const requestedGeometrySignature = geometrySignature();
   const sourceIdentity = gradeSourceIdentity(lane);
-  if (state.denoise[lane]?.controls.method === "micro_grain") {
+  if (state.denoise?.controls?.method === "micro_grain") {
     clearStaleMicroGrainBackup(lane, sessionId, requestedGeometrySignature, sourceIdentity);
   }
   const canvas = els.previewCanvas;
@@ -1414,12 +1414,12 @@ async function renderGpuDraftForView(lane, request) {
     return refuse("preview-source-capacity", error.message);
   };
   const liveGpuGrain = liveGradeGrainSelected(lane);
-  const denoiseActive = state.denoise?.[lane]?.enabled && !state.denoiseRuntime?.[lane]?.showOriginal;
-  const denoiseMethod = state.denoise[lane]?.controls.method;
+  const denoiseActive = state.denoise?.enabled && !state.denoiseRuntime?.[lane]?.showOriginal;
+  const denoiseMethod = state.denoise?.controls?.method;
   const microSelected = denoiseMethod === "micro_grain";
   const micro = denoiseActive && microSelected && state.activeWorkflow === "grade" && !microGrainUnavailable(lane);
   if (request.backgroundUnderlayer && denoiseActive && microSelected && !micro) return refuse("resident-micro-unavailable");
-  const microControls = micro ? denoiseRendererControls(state.denoise[lane].controls) : null;
+  const microControls = micro ? denoiseRendererControls(state.denoise.controls) : null;
   const microStillCurrent = () => !micro || microGrainControlsMatch(lane, microControls);
   const microRuntime = state.denoiseRuntime[lane];
   const retryMicro = micro && microRuntime.microBackup && tier !== "interactive" && microRuntime.microBackup.key
@@ -1722,7 +1722,7 @@ async function renderGpuDraftForView(lane, request) {
     // Adaptive reconstruction reads ungraded source pixels. A slider changes
     // the render, but leaves these pixels useful to its replacement. Keep the
     // load alive while the photo and geometry remain the same.
-    isSourceCurrent: !request.backgroundUnderlayer && (state.denoise?.[lane]?.enabled || boundedPresentation)
+    isSourceCurrent: !request.backgroundUnderlayer && (state.denoise?.enabled || boundedPresentation)
       ? () => !geometryDraftActive() && state.session?.session_id === sessionId
         && gradeSourceIdentity(lane) === sourceIdentity
         && requestedGeometrySignature === geometrySignature()
@@ -1745,8 +1745,8 @@ async function renderGpuDraftForView(lane, request) {
       && !geometryDraftActive()
       && state.session?.session_id === sessionId
       && gradeSourceIdentity(lane) === sourceIdentity
-      && denoiseMethod === state.denoise[lane]?.controls.method
-      && denoiseActive === (state.denoise?.[lane]?.enabled && !state.denoiseRuntime?.[lane]?.showOriginal)
+      && denoiseMethod === state.denoise?.controls?.method
+      && denoiseActive === (state.denoise?.enabled && !state.denoiseRuntime?.[lane]?.showOriginal)
       && (generation === state.previewGeneration[lane]
         || (request.interactiveSnapshot && state.previewScheduler?.interacting))
       && requestedGeometrySignature === geometrySignature()
@@ -1820,7 +1820,7 @@ async function renderGpuDraftForView(lane, request) {
     // pixels were prepared for that newer key.
     const fitDenoiseControls = sourceOptions.gradeFitBase && denoiseActive && denoiseMethod === "clean_grain"
       && renderer.denoiseSourceSelector?.controls;
-    const fitDenoiseMismatch = fitDenoiseControls && Object.entries(denoiseRendererControls(state.denoise[lane].controls))
+    const fitDenoiseMismatch = fitDenoiseControls && Object.entries(denoiseRendererControls(state.denoise.controls))
       .some(([key, value]) => fitDenoiseControls[key] !== value);
     const approximate = Boolean(result.approximate || mismatchFit || fitDenoiseMismatch
       || request.microQuick || (micro && tier === "interactive" && !boundedPresentation));

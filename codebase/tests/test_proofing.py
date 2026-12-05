@@ -572,14 +572,14 @@ def test_proof_signature_tracks_denoise_state() -> None:
     request = ProofArtifactRequest(adjustments=AdjustmentState(), format="jpeg_ultrahdr", long_edge=256)
     context = RenderColorContext()
     enabled = DenoiseDocumentSettings()
-    enabled.hdr.enabled = True
-    enabled.hdr.controls.amount = 0.8
+    enabled.enabled = True
+    enabled.controls.amount = 0.8
     disabled = DenoiseDocumentSettings()
 
     fine_grain_off = disabled.model_copy(deep=True)
-    fine_grain_off.hdr.controls.method = "micro_grain"
+    fine_grain_off.controls.method = "micro_grain"
     legacy = enabled.model_dump(mode="json")
-    legacy["hdr"]["controls"]["method"] = "standard"
+    legacy["controls"]["method"] = "standard"
     signature = lambda request, denoise: ProofArtifactStore._request_signature("session", request, context, denoise)
     assert signature(request, None) == signature(request, disabled)
     assert signature(request, disabled) == signature(request.model_copy(update={"edit_revision": 1}), fine_grain_off)

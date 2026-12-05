@@ -39,7 +39,7 @@ const REPEATS = 4;
       await page.evaluate(async () => {
         const group = document.querySelector(".denoise-group .group-toggle");
         if (group.getAttribute("aria-expanded") !== "true") group.click();
-        if (!state.denoise[state.currentView].enabled) await setDenoiseEnabled(true);
+        if (!state.denoise.enabled) await setDenoiseEnabled(true);
       });
       await page.waitForFunction(
         () => ["ready", "error"].includes(state.denoiseRuntime[state.currentView].status), null, { timeout: 900000 },
@@ -58,7 +58,7 @@ const REPEATS = 4;
         // Denoise's evidence belongs to the frame it analysed; a tiled render
         // at another size renders undenoised, so measure at that size.
         const analysed = state.gpuPreview.denoiseSourceSelector?.original;
-        const longEdge = analysed && state.denoise[state.currentView].enabled
+        const longEdge = analysed && state.denoise.enabled
           ? Math.max(analysed.width, analysed.height)
           : Math.max(frame.width, frame.height);
         state.adjustments.hdr.detail_section_enabled = true;

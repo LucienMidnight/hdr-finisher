@@ -87,9 +87,8 @@ def test_linked_sdr_plan_uses_hdr_grade_and_full_single_lane_denoise_weight(tmp_
         adjustments.hdr.film_look_section_enabled = True
         adjustments.hdr.film_look.grain_enabled = True
         adjustments.hdr.film_look.grain_amount = 40
-        for denoise in (session.denoise.hdr, session.denoise.sdr):
-            denoise.enabled = True
-            denoise.controls.method = "clean_grain"
+        session.denoise.enabled = True
+        session.denoise.controls.method = "clean_grain"
         plan = plan_export(session, settings, adjustments)
         assert ("sdr", "film_grain") in plan.items
         denoise_weight = sum(weight for (_, stage), weight in plan.items.items() if stage == "denoise")

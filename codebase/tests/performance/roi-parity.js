@@ -112,7 +112,7 @@ function assert(condition, message) {
     const snapshot = state.gpuPreview.diagnosticsSnapshot();
     return {
       status: state.denoiseRuntime[state.currentView]?.status ?? null,
-      enabled: Boolean(state.denoise?.[state.currentView]?.enabled),
+      enabled: Boolean(state.denoise?.enabled),
       selector: {
         selectedSource: snapshot.denoise.selectedSource,
         resolvedResident: snapshot.denoise.resolvedResident,
@@ -147,7 +147,7 @@ function assert(condition, message) {
       amount.value = "1";
       amount.dispatchEvent(new Event("input", { bubbles: true }));
       amount.dispatchEvent(new Event("change", { bubbles: true }));
-      if (state.denoise[state.currentView].enabled !== true) {
+      if (state.denoise.enabled !== true) {
         await setDenoiseEnabled(true);
       }
     });

@@ -89,11 +89,11 @@ async function main() {
     const toggle = page.locator('#denoise-bypass');
     const menu = page.locator('#denoise-method');
     const snapshot = () => page.evaluate(() => ({
-      time: performance.now(), menu: els.denoiseMethod.value, enabled: state.denoise.hdr.enabled,
+      time: performance.now(), menu: els.denoiseMethod.value, enabled: state.denoise.enabled,
       runtime: state.denoiseRuntime.hdr.status, microCpu: state.denoiseRuntime.hdr.microCpu,
       status: document.querySelector('#denoise-status')?.textContent,
       saved: document.querySelector('#grade-save-state').textContent,
-      acknowledged: state.editDocument?.denoise?.hdr, generation: state.previewGeneration.hdr,
+      acknowledged: state.editDocument?.denoise, generation: state.previewGeneration.hdr,
       presentation: state.acceptedPresentation, frame: window.denoiseClickProbe.frames.at(-1),
       intent: window.denoiseClickProbe.intents.at(-1), picks: window.denoiseClickProbe.picks.slice(-4),
       region: els.previewCanvas.hdrFrameRegion ?? null,
@@ -131,7 +131,7 @@ async function main() {
             || now.acknowledged.enabled !== enabled || now.saved !== 'All changes saved' || !currentPicture) return false;
           if (!frame && now.presentation.transport !== 'CPU/backend' && !now.presentation.fallbackReason) return false;
           const disk = await fs.readFile(sidecar, 'utf8').then(JSON.parse).catch(() => null);
-          if (disk?.grade?.denoise?.hdr?.controls?.method !== method || disk.grade.denoise.hdr.enabled !== enabled) return false;
+          if (disk?.grade?.denoise?.controls?.method !== method || disk.grade.denoise.enabled !== enabled) return false;
           return { ...now, disk: { method, enabled }, pictureMs: frame ? Math.round(frame.presentedAt - immediate.intent.at) : null };
         }, label);
       } catch (error) {

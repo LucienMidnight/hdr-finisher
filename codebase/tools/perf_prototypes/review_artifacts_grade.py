@@ -51,8 +51,8 @@ def open_photo(path, expected_hash, sidecars, scratch):
             raw = RawImportSettings.model_validate({"lens": {"mode": "off"}, "pixel_cleanup": {
                 "even_out_specks": True, "speck_threshold": 2.5, "remove_hot_pixels": False}})
             session = store.prepare_session(path, raw_import_settings=raw, eager_peak_candidates=False)
-            session.denoise = DenoiseDocumentSettings.model_validate({"hdr": {
-                "enabled": True, "controls": {"splotch_size": "large"}}})
+            session.denoise = DenoiseDocumentSettings.model_validate({
+                "enabled": True, "controls": {"splotch_size": "large"}})
             session.adjustments.hdr.highlight_section_enabled = False
         if session.source_fingerprint_sha256 != expected_hash:
             raise ValueError(f"Curated RAW hash does not match the manifest: {path.name}")

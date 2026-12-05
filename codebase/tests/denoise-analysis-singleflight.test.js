@@ -8,7 +8,7 @@ test('Denoise method controls recover after a rejected save, missing GPU, or exp
   for (const scenario of ['save', 'unavailable', 'failed']) {
     const runtime = { generation: 0, status: 'ready' };
     const state = { currentView: 'hdr', session: { session_id: 'photo' }, adjustments: {}, denoiseRuntime: { hdr: runtime },
-      denoise: { hdr: { enabled: true, controls: { method: 'standard' } } },
+      denoise: { enabled: true, controls: { method: 'standard' } },
       gpuPreview: { available: scenario !== 'unavailable', diagnosticsSnapshot: () => ({ denoise: {} }),
         analyzeDenoiseProxy: async () => { throw new Error('Preparation failed'); } } };
     const context = vm.createContext({ state, HDRGrainRoute, console, AbortController, structuredClone, window: { setTimeout, clearTimeout }, renderDenoiseControls: () => {}, invalidatePreview: () => {},
@@ -35,7 +35,7 @@ test(`Grade only prepares GPU Clean Grain while Denoise is enabled (clean color:
   };
   const state = {
     activeWorkflow: 'grade', currentView: 'hdr', session: { session_id: 'photo' }, adjustments: {},
-    denoise: { hdr: settings }, denoiseRuntime: { hdr: runtime }, gpuPreview,
+    denoise: settings , denoiseRuntime: { hdr: runtime }, gpuPreview,
   };
   const context = vm.createContext({
     state, HDRGrainRoute, window: { setTimeout, clearTimeout }, AbortController, structuredClone, renderDenoiseControls: () => {}, nativeDenoiseViewport: () => false, geometrySignature: () => "{}",
@@ -60,7 +60,7 @@ test(`Grade only prepares GPU Clean Grain while Denoise is enabled (clean color:
 test('Match and Undo select separate Denoise preparations at the same SDR size', async () => {
   const identities = [];
   const state = { currentView: 'sdr', session: { session_id: 'photo' }, denoiseRuntime: { sdr: { generation: 0 } },
-    denoise: { sdr: { enabled: true, controls: { method: 'standard' } } },
+    denoise: { enabled: true, controls: { method: 'standard' } },
     editDocument: { source: { luminance: { sdr_rendition: 'authored' } } },
     adjustments: { sdr: {use_authored_base: true} },
     gpuPreview: { available: true, diagnosticsSnapshot: () => ({ denoise: {} }),
@@ -80,7 +80,7 @@ function setup() {
  let resolve;
  const work = new Promise(r => {resolve=r;});
  const calls=[];const renders=[];
- const state={session:{session_id:'photo'},gpuPreview:{available:true},denoise:{hdr:{enabled:true,controls:{method:'standard'},analysis:{algorithm_version:'adaptive'}}},denoiseRuntime:{hdr:{}},currentView:'hdr'};
+ const state={session:{session_id:'photo'},gpuPreview:{available:true},denoise:{enabled:true,controls:{method:'standard'},analysis:{algorithm_version:'adaptive'}},denoiseRuntime:{hdr:{}},currentView:'hdr'};
  const context=vm.createContext({state,window:{},geometrySignature:()=> '{}',refinementProxyLongEdge:()=>7968,recalculateDenoiseAnalysis:(...args)=>{calls.push(args);return work;},renderGpuDraft:(...args)=>renders.push(args),debounceOverlayAndScopes:()=>{}});
  vm.runInContext(declarations('gradeSourceIdentity', 'recalculateDenoise', 'recalculateDenoiseForView', 'gradeGrainAction'),context);
  return {context,state,calls,renders,resolve};
@@ -96,7 +96,7 @@ test('enable, pan and drag share one setup for the same photo, scale and geometr
 });
 test('disable during shared setup does not render denoise on',async()=>{
  const f=setup();const a=f.context.recalculateDenoise('hdr');
- f.state.denoise.hdr.enabled=false;f.resolve(true);
+ f.state.denoise.enabled=false;f.resolve(true);
  assert.equal(await a,false);assert.equal(f.renders.length,0);
 });
 test('different scales do not share setup',async()=>{

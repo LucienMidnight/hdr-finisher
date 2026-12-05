@@ -300,10 +300,9 @@ def test_match_action_materializes_visible_controls_and_is_one_undo_step(tmp_pat
     store, session_id = _store_with_source(tmp_path)
     session = store.get(session_id)
     session.adjustments.sdr.exposure = 0.65
-    session.denoise.hdr.enabled = True
-    session.denoise.hdr.controls.amount = 0.82
-    session.denoise.sdr.enabled = True
-    session.denoise.sdr.controls.amount = 0.17
+    session.denoise.enabled = True
+    session.denoise.controls.amount = 0.82
+    denoise = session.denoise.model_copy(deep=True)
 
     matched = store.apply_sdr_match_action(session_id, expected_revision=0, authored_sdr_override_consent=True)
     assert matched.revision == 1
@@ -314,7 +313,8 @@ def test_match_action_materializes_visible_controls_and_is_one_undo_step(tmp_pat
     assert all(abs(x - y) < 1e-7 for x, y in matched.document.global_adjustments.sdr.luma_curve)
     assert len(matched.document.global_adjustments.sdr.tone_equalizer_nodes) == 5
     assert matched.document.global_adjustments.sdr.contrast == 0.0
-    assert matched.document.denoise.sdr == matched.document.denoise.hdr
+    # Denoise is shared by both renditions; Match leaves it as it is.
+    assert matched.document.denoise == denoise
     assert len(session.undo_history) == 1
 
     rendered = session.render_cache.adjusted_frame(
@@ -330,40 +330,37 @@ def test_match_action_materializes_visible_controls_and_is_one_undo_step(tmp_pat
     restored = store.apply_edit_commands(session_id, [EditCommand(expected_revision=1, command_type="undo")])
     assert restored.document.sdr_match == SdrMatchState()
     assert restored.document.global_adjustments.sdr.exposure == 0.65
-    assert restored.document.denoise.sdr.controls.amount == 0.17
+    assert restored.document.denoise == denoise
     repeated = store.apply_edit_commands(session_id, [EditCommand(expected_revision=2, command_type="redo")])
     assert repeated.document.sdr_match.materialized_status in {"matched", "needs_review"}
-    assert repeated.document.denoise.sdr.controls.amount == 0.82
+    assert repeated.document.denoise == denoise
 
 
-def test_repeated_materialized_match_recomputes_and_copies_current_hdr_denoise(tmp_path: Path) -> None:
+def test_denoise_edits_after_match_keep_the_match_and_rematch_leaves_denoise(tmp_path: Path) -> None:
     store, session_id = _store_with_source(tmp_path)
     session = store.get(session_id)
-    session.denoise.hdr.enabled = True
-    session.denoise.hdr.controls.amount = 0.62
-    session.denoise.sdr.enabled = True
-    session.denoise.sdr.controls.amount = 0.24
+    session.denoise.enabled = True
+    session.denoise.controls.amount = 0.62
 
     matched = store.apply_sdr_match_action(session_id, expected_revision=0, authored_sdr_override_consent=True)
-    assert matched.document.denoise.sdr.controls.amount == 0.62
+    assert matched.document.denoise.controls.amount == 0.62
 
     changed = session.denoise.model_copy(deep=True)
-    changed.hdr.controls.amount = 0.88
-    changed.hdr.controls.luminance = 0.31
+    changed.controls.amount = 0.88
+    changed.controls.luminance = 0.31
     changed_state = store.apply_edit_commands(session_id, [EditCommand(
         expected_revision=1,
         command_type="set_denoise_settings",
         payload={"denoise": changed.model_dump(mode="json")},
     )])
     assert changed_state.document.sdr_match == matched.document.sdr_match
-    assert changed_state.document.denoise.sdr.controls.amount == 0.62
+    assert changed_state.document.denoise == changed
 
     rematched = store.apply_sdr_match_action(session_id, expected_revision=2, authored_sdr_override_consent=True)
-    assert rematched.document.denoise.sdr == rematched.document.denoise.hdr
-    assert rematched.document.denoise.sdr.controls.amount == 0.88
+    assert rematched.document.denoise == changed
 
     undone = store.apply_edit_commands(session_id, [EditCommand(expected_revision=3, command_type="undo")])
-    assert undone.document.denoise.sdr.controls.amount == 0.62
+    assert undone.document.denoise == changed
 
 
 @pytest.mark.parametrize("enabled", [False, True])
@@ -384,7 +381,7 @@ def test_whole_match_certifies_the_same_denoised_source_it_will_copy(tmp_path, e
     grade = session.adjustments
     grade.shared.geometry.flip_horizontal = True
     grade.hdr.exposure = -.3
-    settings = session.denoise.hdr
+    settings = session.denoise
     settings.enabled = enabled
     settings.controls.amount = settings.controls.color_noise = settings.controls.luminance = 1
     source, _ = session.render_cache.source_pair(MATCH_ANALYSIS_EDGE)
@@ -401,7 +398,7 @@ def test_whole_match_certifies_the_same_denoised_source_it_will_copy(tmp_path, e
     if bridge is not None:
         assert bridge.closed and timing["gpu_candidates"] == 0
         assert timing["gpu_candidate_skip"] == "gpu_denoised_match_proxy_unsupported"
-    assert result.document.denoise.sdr == settings
+    assert result.document.denoise == settings
     source_filter = (lambda _source, _authored: filtered) if enabled else None
     final_grade = result.document.global_adjustments
     context = RenderColorContext(session.hdr_reference_white_nits)

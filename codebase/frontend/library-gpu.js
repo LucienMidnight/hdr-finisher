@@ -490,7 +490,7 @@ const HDRLibraryPictureFactory = (quick = false) => {
       try {
       if (!lease && !quick && meta.edge === 2560) await prepareScreen(hdr);
       if (gpu.liveMode && gpu.sessionId !== meta.key) gpu.resetSession(meta.key);
-      const lane = hdr ? "hdr" : "sdr", denoise = meta.denoise?.[lane];
+      const lane = hdr ? "hdr" : "sdr", denoise = meta.denoise;
       const identity = lane === "sdr" && adjustments.sdr?.use_authored_base && meta.has_reference ? "authored-sdr" : "source";
       if (native) {
         gpu.deliveryBudgetBytes = Math.min(gpu.memoryBudgetBytes(),lease.bytes);
@@ -652,7 +652,7 @@ const HDRLibraryPictureFactory = (quick = false) => {
     await window.HDRLibraryGrants?.waitForGrade();
     hdr = Boolean(hdr && !meta.unedited_raw);
     const lane = hdr ? "hdr" : "sdr";
-    if (!meta.denoise?.[lane]?.enabled) return;
+    if (!meta.denoise?.enabled) return;
     const started = performance.now();
     const geometry = JSON.stringify(meta.adjustments?.shared?.geometry || {});
     const url = `/api/session/${meta.key}/denoise-model/${lane}?long_edge=${Math.max(256,meta.edge)}&edit_revision=0&geometry_signature=${encodeURIComponent(geometry)}`;

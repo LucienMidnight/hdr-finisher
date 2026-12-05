@@ -151,7 +151,7 @@ async function idle(page) {
       const selector = preview.denoiseSourceSelector;
       const { width, height } = selector.original;
       const released = await preview.readDenoiseResolvedRegion(width, height, 0, 0);
-      await preview.resolveDenoiseProxy(denoiseRendererControls(state.denoise[state.currentView].controls));
+      await preview.resolveDenoiseProxy(denoiseRendererControls(state.denoise.controls));
       const fresh = await preview.readDenoiseResolvedRegion(width, height, 0, 0);
       let differing = 0;
       for (let index = 0; index < fresh.values.length; index += 1) {

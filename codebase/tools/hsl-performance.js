@@ -11,7 +11,7 @@ const navigationSettled=()=>{const a=state.acceptedPresentation,s=state.renderCo
 const save=()=>fs.writeFileSync(path.join(out,`${tag}-${local?'local':'global'}-${path.basename(source)}.json`),JSON.stringify(result,null,2));
 try{
  await page.goto(process.env.HDR_FINISHER_URL||'http://127.0.0.1:8765');await page.waitForFunction(()=>state.gpuPreview?.available,null,{timeout:30000});
- if(process.argv.includes('--baseline'))await page.evaluate(()=>{globalThis.HDRHueMaskRegionalSelection=false;pacedPreviewInteraction=lane=>Boolean(state.previewScheduler?.interacting&&state.denoise?.[lane]?.enabled);});
+ if(process.argv.includes('--baseline'))await page.evaluate(()=>{globalThis.HDRHueMaskRegionalSelection=false;pacedPreviewInteraction=lane=>Boolean(state.previewScheduler?.interacting&&state.denoise?.enabled);});
  const copies=path.join(out,`${tag}-${local?'local':'global'}-copies`);fs.mkdirSync(copies,{recursive:true});const photo=path.join(copies,path.basename(source));if(!fs.existsSync(photo))fs.copyFileSync(source,photo);
  await page.evaluate(async photo=>{const g=await desktop.grantSourcePath(photo),c=await projectIo.createImportJob(fetch,{grant:g.grant});let j=c.payload;
  while(!['ready','error','cancelled'].includes(j.state)){await new Promise(r=>setTimeout(r,150));j=(await projectIo.pollImportJob(fetch,j.job_id)).payload;}

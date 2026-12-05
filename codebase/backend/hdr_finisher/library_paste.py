@@ -41,7 +41,7 @@ def setting_label(path):
     if parts[0]=='global_adjustments':
         parts=parts[2:]
         if len(parts)>1 and parts[0] in ('film_look','color_grading','black_and_white','detail','bloom','vignette','geometry'): parts=parts[1:]
-    elif parts[0]=='denoise': parts=parts[2:]
+    elif parts[0]=='denoise': parts=parts[1:]
     elif parts[:2]==['source','raw_import_settings']: parts=parts[2:]
     if len(parts)>1 and parts[0] in ('controls','lens'): parts=parts[1:]
     return ' · '.join(SETTING_LABELS[part] for part in parts)
@@ -134,7 +134,7 @@ def setting_group(field):
     return 'color'
 
 
-MODULE_ORDER = ('denoise','tone','highlights','equalizer','color','hsl','curves',
+MODULE_ORDER = ('tone','highlights','equalizer','color','hsl','curves',
                 'color-grading','black-and-white','detail','film-look','bloom','vignette')
 LABELS = {'denoise':'Denoise','tone':'Tone','highlights':'Highlight compression',
     'equalizer':'Exposure bands','color':'Colour','hsl':'HSL','curves':'Curves',
@@ -267,7 +267,6 @@ class LibraryPaste:
             for group,paths in fields.items():
                 if group=='film-look': paths=paths+[GRAIN_PATTERN]
                 add(lane+'-'+group,LABELS[group],'Rendition settings',lane,paths)
-            add(lane+'-denoise','Denoise','Rendition settings',lane,['denoise.'+lane+'.enabled']+leaves(grade['denoise'][lane]['controls'],'denoise.'+lane+'.controls'))
         raw=grade['source']['raw_import_settings']
         add('raw-development','RAW development','RAW development, lens and reconstruction',None,
             [p for key,data in raw.items() if key not in ('lens','highlight_reconstruction') for p in leaves(data,'source.raw_import_settings.'+key)])
@@ -275,6 +274,8 @@ class LibraryPaste:
             ['source.raw_import_settings.lens.'+key for key in ('mode','distortion','chromatic_aberration','vignetting')])
         add('highlight-reconstruction','Highlight reconstruction','RAW development, lens and reconstruction',None,
             leaves(raw['highlight_reconstruction'],'source.raw_import_settings.highlight_reconstruction'))
+        # One Denoise for both renditions (Steve, December 5, 2026), placed as in Grade.
+        add('denoise','Denoise','Denoise',None,['denoise.enabled']+leaves(grade['denoise']['controls'],'denoise.controls'))
         geometry=leaves(grade['global_adjustments']['shared']['geometry'],'global_adjustments.shared.geometry')
         add('geometry','Crop & rotate','Crop & rotate / Perspective',None,[path for path in geometry if '.perspective_' not in path])
         add('perspective','Perspective','Crop & rotate / Perspective',None,[path for path in geometry if '.perspective_' in path])
@@ -365,10 +366,6 @@ class LibraryPaste:
                                      for item in parsed.local_adjustments)
                     if linked_creative_changed(before_sdr, parsed.global_adjustments.sdr) or local_edit:
                         target['global_adjustments']['sdr']['linked_to_hdr'] = False
-                    elif target['denoise']['sdr'] != current['denoise']['sdr']:
-                        target['global_adjustments']['sdr']['linked_to_hdr'] = False
-                    else:
-                        target['denoise']['sdr'] = deepcopy(target['denoise']['hdr'])
                 if skipped: warnings.append({'path':path,'message':', '.join(dict.fromkeys(skipped))+' skipped for this file type.'})
                 if not self.marks.source_path(path).parent.exists(): warnings.append({'path':path,'message':'Photo is offline; settings will be written when it reconnects.'})
                 if grade_key(current)!=grade_key(target): targets[path]=target

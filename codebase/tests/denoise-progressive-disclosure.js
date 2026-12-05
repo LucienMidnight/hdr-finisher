@@ -66,8 +66,8 @@ with ZipFile(project, "w") as archive:
     assert(await page.evaluate(() => status.get("project-open")?.severity === "success" && !state.session.grade_notice),
       "The retired Simple project did not open cleanly.");
     const document = await page.evaluate(() => state.editDocument);
-    assert(document.denoise.hdr.enabled && document.denoise.hdr.controls.method === "clean_grain"
-      && document.denoise.hdr.controls.amount === .63 && document.global_adjustments.hdr.exposure === .41,
+    assert(document.denoise.enabled && document.denoise.controls.method === "clean_grain"
+      && document.denoise.controls.amount === .63 && document.global_adjustments.hdr.exposure === .41,
       "Opening a Simple project did not retain its settings as Clean Grain.");
     await assertCleanGrainGpu(page);
     assert(fs.readFileSync(project).equals(original), "Opening the project rewrote the saved file.");
@@ -82,7 +82,7 @@ async function assertCleanGrainGpu(page) {
     const runtime = state.denoiseRuntime[state.currentView];
     if (runtime?.status === "error") throw Error(runtime.error);
     const selector = state.gpuPreview?.denoiseSourceSelector;
-    return state.denoise[state.currentView].enabled && runtime?.status === "ready"
+    return state.denoise.enabled && runtime?.status === "ready"
       && selector?.selected === "resolved" && selector.controls?.method === "clean_grain"
       && state.acceptedPresentation?.grainRoute?.route === "gpu" && state.acceptedPresentation?.exact;
   }, null, { timeout: 60000 });
@@ -220,7 +220,7 @@ async function assertCleanGrainGpu(page) {
 
     const before = await capture();
     const documentBefore = await page.evaluate(
-      () => JSON.stringify(state.denoise[state.currentView].controls),
+      () => JSON.stringify(state.denoise.controls),
     );
 
     // Opening and closing Advanced must move nothing at all.
@@ -230,7 +230,7 @@ async function assertCleanGrainGpu(page) {
     await settled();
     const afterToggle = await capture();
     const documentAfterToggle = await page.evaluate(
-      () => JSON.stringify(state.denoise[state.currentView].controls),
+      () => JSON.stringify(state.denoise.controls),
     );
 
     assert(digest(before) === digest(afterToggle),
@@ -253,7 +253,7 @@ async function assertCleanGrainGpu(page) {
     await settled();
     const afterHiddenEdit = await capture();
     const storedFinest = await page.evaluate(
-      () => state.denoise[state.currentView].controls.finest_noise,
+      () => state.denoise.controls.finest_noise,
     );
 
     assert(storedFinest === 0,
@@ -280,7 +280,7 @@ async function assertCleanGrainGpu(page) {
       return state.denoiseRuntime[state.currentView].status === "ready"
         && controls?.cleanSplotches === true && controls.colorSplotches === 0.6;
     }, null, { timeout: 300000 });
-    const raised = await page.evaluate(() => state.denoise[state.currentView].controls);
+    const raised = await page.evaluate(() => state.denoise.controls);
     assert(raised.clean_splotches === true && raised.color_splotches === 0.6,
       "Raising Color Splotches from 0% did not turn splotch cleanup back on: " + JSON.stringify(raised));
     assert(!await page.locator("#denoise-splotch-size").isDisabled(), "Splotch Size stayed disabled above 0%.");
@@ -297,14 +297,14 @@ async function assertCleanGrainGpu(page) {
         control.value = "0.1";
         control.dispatchEvent(new Event("input", { bubbles: true }));
         control.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
-        if (state.denoise[lane].controls[key] !== expected[key]) return false;
+        if (state.denoise.controls[key] !== expected[key]) return false;
       }
-      state.denoise[lane].controls.amount = 0.1;
+      state.denoise.controls.amount = 0.1;
       resetControlGroup("denoise");
-      const preset = builtInGroupPresets({ group: "denoise", lane })[0];
+      const preset = builtInGroupPresets({ group: "denoise" })[0];
       return Object.entries(expected).every(([key, value]) =>
-        state.denoise[lane].controls[key] === value
-        && preset.values[`denoise.${lane}.controls`][key] === value);
+        state.denoise.controls[key] === value
+        && preset.values["denoise.controls"][key] === value);
     });
     assert(resetDefaults, "Group reset, double-click reset and Default preset disagree with the approved defaults.");
 

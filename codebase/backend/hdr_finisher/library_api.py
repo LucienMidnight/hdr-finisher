@@ -182,7 +182,7 @@ def direct_drawable(adjustments, local_adjustments, denoise) -> bool:
         or geometry.straighten_angle or geometry.perspective_rotate
         or geometry.perspective_horizontal or geometry.perspective_vertical)
     return (not resampled and not local_adjustments and not clarity
-        and not any(v.get("enabled") for v in (denoise or {}).values() if isinstance(v, dict)))
+        and not (isinstance(denoise, dict) and denoise.get("enabled")))
 
 
 def direct_eligible(document) -> bool:

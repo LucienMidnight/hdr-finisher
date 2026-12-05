@@ -14,7 +14,7 @@ const {ensureLargeNoisySource}=require('./large-noisy-tiff.js');
       await meta.directScene?.store();
       const stored=await w.fetch('/api/library/live-store/'+meta.key,{method:'POST'});
       if(!stored.ok)throw Error('Test scene publication failed: '+stored.status);
-      meta.denoise={hdr:{enabled:false},sdr:{enabled:true,controls:{amount:.5,luminance:.5,color_noise:.5}}};
+      meta.denoise={enabled:true,controls:{amount:.5,luminance:.5,color_noise:.5}};
       const gpu=await w.HDRLibraryPictures.initialize();
       const draw=async()=>{const start=w.performance.now();await w.HDRLibraryPictures.show(meta,canvas,new AbortController().signal,()=>true,false);return w.performance.now()-start;};
       const pixels=async()=>new Uint8Array((await gpu.analyzeScope(canvas,{width:canvas.width,height:canvas.height,tier:'picture',raw:'rgba',snapshot:true,transient:true})).body);
@@ -27,7 +27,7 @@ const {ensureLargeNoisySource}=require('./large-noisy-tiff.js');
         const reused=gpu.denoiseSourceSelector===selector&&selector.cache.adaptiveScratch===scratch;
         const identical=before.length===after.length&&before.every((v,i)=>v===after[i]);
         gpu.resetSession(meta.key+'-finishing-control');
-        meta.denoise.sdr.controls.amount=.9;const controlMs=await draw(),changed=await pixels();
+        meta.denoise.controls.amount=.9;const controlMs=await draw(),changed=await pixels();
         return {firstMs,beforeRepeatMs,repeatMs,controlMs,reused,identical,controlReused:gpu.denoiseSourceSelector===selector,
           controlChanged:changed.some((v,i)=>v!==after[i])};
       } finally {canvas.getContext('webgpu')?.unconfigure();canvas.width=canvas.height=0;canvas.remove();}

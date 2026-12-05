@@ -18,7 +18,7 @@ function harness() {
   const state = {
     session: { session_id: 'first' }, currentView: 'hdr', editRevision: 0,
     adjustments: { shared: { geometry: {} } },
-    denoise: { hdr: { enabled: true, controls: {}, analysis: {} } },
+    denoise: { enabled: true, controls: {}, analysis: {} },
     denoiseRuntime: { hdr: { generation: 0, status: 'ready', dirty: true } },
     gpuPreview: { available: true, diagnosticsSnapshot: () => ({ denoise: {} }),
       cancelDenoiseProcessing() {}, analyzeDenoiseProxy: async () => true,
@@ -36,7 +36,7 @@ function harness() {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../frontend/denoise-ui.js'), 'utf8'), context);
   function replace() {
     state.session = { session_id: 'second' };
-    state.denoise = { hdr: { enabled: true, controls: {}, analysis: {} } };
+    state.denoise = { enabled: true, controls: {}, analysis: {} };
     state.denoiseRuntime = { hdr: { generation: 0, status: 'ready', dirty: true } };
   }
   return { state, context, calls, replace };
@@ -51,25 +51,20 @@ test('Denoise off starts saving its own photo alongside a delayed redraw', async
   await pending;
   assert.equal(h.calls.saves.length, 1);
   assert.equal(h.calls.saves[0].sessionId, 'first');
-  assert.equal(h.calls.saves[0].args[1].denoise.hdr.enabled, false);
+  assert.equal(h.calls.saves[0].args[1].denoise.enabled, false);
 });
 
-test('a delayed Denoise save does not mirror a newer choice into linked SDR', async () => {
-  const h = harness(), save = deferred();
-  h.state.adjustments.sdr = { linked_to_hdr: true };
-  h.state.denoise.hdr.controls.method = 'micro_grain';
-  h.state.denoise.sdr = { enabled: true, controls: { method: 'standard' } };
-  h.context.valuesEqual = (first, second) => JSON.stringify(first) === JSON.stringify(second);
-  h.context.queueEditCommand = (command, payload) => {
-    h.calls.saves.push(payload.denoise);
-    return save.promise;
-  };
-  const pending = h.context.persistDenoiseSettings();
-  h.state.denoise.hdr.controls.method = 'clean_grain';
-  save.resolve(true);
-  assert.equal(await pending, true);
-  assert.equal(h.calls.saves[0].sdr.controls.method, 'micro_grain');
-  assert.equal(h.state.denoise.sdr.controls.method, 'standard');
+test('a Denoise change restarts the other rendition, which shares the same Denoise', async () => {
+  const h = harness();
+  const invalidated = [];
+  h.context.invalidatePreview = (lane) => invalidated.push(lane);
+  h.state.denoiseRuntime.sdr = { generation: 3, status: 'ready', dirty: false, showOriginal: true, microBackup: {} };
+  assert.equal(await h.context.persistDenoiseSettings(), true);
+  assert.equal(h.calls.saves[0].args[1].denoise.enabled, true);
+  const sdr = h.state.denoiseRuntime.sdr;
+  assert.deepEqual([sdr.dirty, sdr.status, sdr.generation, sdr.showOriginal, sdr.microBackup], [true, 'dirty', 4, false, null]);
+  assert.deepEqual(invalidated, ['sdr']);
+  assert.equal(h.state.denoiseRuntime.hdr.generation, 0);
 });
 
 test('Denoise enable does not start analysis for a replacement photo after saving', async () => {
@@ -144,7 +139,7 @@ test('Recalculate retries a failed save when enabling Denoise', async () => {
 
 test('Denoise enable retains its lane when the save spans a lane switch', async () => {
   const h = harness(), save = deferred();
-  h.state.denoise.sdr = { enabled: true, controls: {}, analysis: {} };
+  h.state.denoise = { enabled: true, controls: {}, analysis: {} };
   h.state.denoiseRuntime.sdr = { generation: 0, status: 'ready', dirty: true };
   h.context.queueEditCommand = () => save.promise;
   const lanes = [];
@@ -220,7 +215,7 @@ test('cold Grade Fit prepares Grain with the native noise measurement', async ()
   const h = harness();
   const requests = [];
   h.state.session.source = { width: 5202, height: 3464 };
-  h.state.denoise.hdr.controls.method = 'clean_grain';
+  h.state.denoise.controls.method = 'clean_grain';
   const gpu = h.state.gpuPreview = renderer(async (url, options) => {
     requests.push([url, options?.method]);
     return url.includes('/denoise-measurement/')
@@ -242,8 +237,7 @@ test('cold Grade Fit prepares Grain with the native noise measurement', async ()
 
 test('Grade shares a Grain recalculation across generated renditions and isolates an authored SDR base', async () => {
   const h = harness();
-  h.state.denoise.hdr.controls.method = 'clean_grain';
-  h.state.denoise.sdr = structuredClone(h.state.denoise.hdr);
+  h.state.denoise.controls.method = 'clean_grain';
   h.state.denoiseRuntime.sdr = { generation: 0 };
   h.state.adjustments.sdr = { use_authored_base: true };
   const calls = [];
@@ -462,7 +456,7 @@ test('source invalidation clears busy status and cancels the owning preparation'
 
 test('a rapid on-off-on and two slider releases prepare only the final saved controls', async () => {
   const h = harness();
-  const settings = h.state.denoise.hdr;
+  const settings = h.state.denoise;
   settings.controls.method = 'clean_grain';
   const controls = [];
   h.state.gpuPreview.analyzeDenoiseProxy = async (...args) => { controls.push(args[6]); return true; };
@@ -475,7 +469,7 @@ test('a rapid on-off-on and two slider releases prepare only the final saved con
 
 test('retained Micro Grain CPU fallback becomes ready again immediately on enable', async () => {
   const h = harness();
-  h.state.denoise.hdr.controls.method = 'micro_grain';
+  h.state.denoise.controls.method = 'micro_grain';
   const runtime = h.state.denoiseRuntime.hdr;
   runtime.microBackup = HDRGrainRoute.microFallback(null, { grainReason: "gpu_unavailable" });
   await h.context.setDenoiseEnabled(true);
@@ -483,29 +477,28 @@ test('retained Micro Grain CPU fallback becomes ready again immediately on enabl
   assert.equal(runtime.dirty, false);
 });
 
-test('new, method-less and retired Simple Denoise lanes use Clean Grain', () => {
+test('new, method-less and retired Simple Denoise use Clean Grain', () => {
   const h = harness();
-  vm.runInContext(declarations('defaultDenoiseLane', 'defaultDenoiseDocument'), h.context);
+  vm.runInContext(declarations('defaultDenoiseDocument'), h.context);
   const settings = h.state.denoise;
-  h.context.loadDenoiseDocument({ denoise: {
-    hdr: { enabled: true, controls: { amount: 0.75 } },
-    sdr: { enabled: true, controls: { method: 'standard', detail_recovery: 0.27 } },
-  } });
-  assert.equal(h.state.denoise.hdr.controls.method, 'clean_grain');
-  assert.equal(h.state.denoise.hdr.controls.amount, 0.75);
-  assert.equal(h.state.denoise.sdr.controls.method, 'clean_grain');
-  assert.equal(h.state.denoise.sdr.controls.detail_recovery, 0.27);
-  assert.equal(h.state.denoise.sdr.enabled, true);
+  h.context.loadDenoiseDocument({ denoise: { enabled: true, controls: { amount: 0.75 } } });
+  assert.equal(h.state.denoise.controls.method, 'clean_grain');
+  assert.equal(h.state.denoise.controls.amount, 0.75);
+  h.context.loadDenoiseDocument({ denoise: { enabled: true, controls: { method: 'standard', detail_recovery: 0.27 } } });
+  assert.equal(h.state.denoise.controls.method, 'clean_grain');
+  assert.equal(h.state.denoise.controls.detail_recovery, 0.27);
+  assert.equal(h.state.denoise.enabled, true);
+  assert.deepEqual([h.state.denoiseRuntime.hdr.status, h.state.denoiseRuntime.sdr.status], ['dirty', 'dirty']);
   h.context.loadDenoiseDocument({});
-  assert.equal(h.state.denoise.hdr.controls.method, 'clean_grain');
-  assert.equal(h.state.denoise.hdr.controls.amount, 0.60);
-  assert.equal(h.state.denoise.hdr.enabled, false);
+  assert.equal(h.state.denoise.controls.method, 'clean_grain');
+  assert.equal(h.state.denoise.controls.amount, 0.60);
+  assert.equal(h.state.denoise.enabled, false);
   assert.notEqual(h.state.denoise, settings);
 });
 
 test('Denoise sliders and Splotch Size stay editable through preparation and error', () => {
   const h = harness();
-  vm.runInContext(declarations('defaultDenoiseLane', 'defaultDenoiseDocument'), h.context);
+  vm.runInContext(declarations('defaultDenoiseDocument'), h.context);
   const element = () => ({ classList: { toggle() {} }, setAttribute() {}, closest: element, querySelector: () => null });
   Object.assign(h.context.els, Object.fromEntries([
     'Bypass', 'Method', 'GrainControls', 'MicroControls', 'Amount', 'Detail', 'AdvancedToggle',
@@ -515,7 +508,7 @@ test('Denoise sliders and Splotch Size stay editable through preparation and err
   ].map(name => ['denoise' + name, element()])), { denoiseMicroSliders: [] });
   Object.assign(h.context, { valuesEqual: (a, b) => JSON.stringify(a) === JSON.stringify(b),
     updateRangeVisual() {}, renderDenoiseNoiseViewControl() {} });
-  h.state.denoise.hdr = { ...vm.runInContext("defaultDenoiseDocument().hdr", h.context), enabled: true };
+  h.state.denoise = { ...vm.runInContext("defaultDenoiseDocument()", h.context), enabled: true };
   for (const status of ['preparing', 'recalculating', 'error']) {
     h.state.denoiseRuntime.hdr.status = status;
     h.context.renderDenoiseControls();
@@ -523,7 +516,7 @@ test('Denoise sliders and Splotch Size stay editable through preparation and err
     assert.equal(h.context.els.denoiseSplotchSize.disabled, false, status);
     assert.equal(h.context.els.denoiseRecalculate.disabled, status !== 'error', status);
   }
-  h.state.denoise.hdr.controls.clean_splotches = false;
+  h.state.denoise.controls.clean_splotches = false;
   h.context.renderDenoiseControls();
   assert.equal(h.context.els.denoiseCleanFringes.checked, true);
   assert.equal(h.context.els.denoiseProtectEdges.checked, false);
@@ -536,8 +529,8 @@ test('Denoise sliders and Splotch Size stay editable through preparation and err
 
 test('Reset from Fine Grain prepares and draws the Clean Grain defaults', async () => {
   const h = harness();
-  vm.runInContext(declarations('defaultDenoiseLane', 'defaultDenoiseDocument', 'resetControlGroup'), h.context);
-  h.state.denoise.hdr.controls.method = 'micro_grain';
+  vm.runInContext(declarations('defaultDenoiseDocument', 'resetControlGroup'), h.context);
+  h.state.denoise.controls.method = 'micro_grain';
   let method;
   h.state.gpuPreview.analyzeDenoiseProxy = async (...args) => { method = args[6].method; return true; };
   const originalCommit = h.context.commitDenoiseControl;
@@ -545,8 +538,8 @@ test('Reset from Fine Grain prepares and draws the Clean Grain defaults', async 
   h.context.commitDenoiseControl = (...args) => { pending = originalCommit(...args); };
   h.context.resetControlGroup('denoise');
   await pending;
-  assert.equal(h.state.denoise.hdr.controls.method, 'clean_grain');
-  assert.equal(h.state.denoise.hdr.controls.amount, 0.60);
+  assert.equal(h.state.denoise.controls.method, 'clean_grain');
+  assert.equal(h.state.denoise.controls.amount, 0.60);
   assert.equal(method, 'clean_grain');
   assert.deepEqual(h.calls.renders, ['hdr']);
 });
@@ -557,7 +550,7 @@ test("Micro Grain stays on CPU for the rejected crop but uses GPU after Undo", a
   state.activeWorkflow = "grade";
   state.session.metadata = { extra: { micro_grain_bayer: true } };
   state.session.source = { width: 1200, height: 800 };
-  state.denoise.hdr.controls.method = "micro_grain";
+  state.denoise.controls.method = "micro_grain";
   context.nativeDenoiseViewport = () => false;
   let geometry = '{"crop":true}';
   context.geometrySignature = () => geometry;
@@ -713,9 +706,9 @@ test("paused Denoise release flushes its deferred save on photo switch without d
   const h = harness();
   const { state, context } = h;
   state.session.source = { width: 1200, height: 800 };
-  state.denoise.hdr.enabled = true;
-  state.denoise.hdr.controls.method = "clean_grain";
-  state.denoise.hdr.controls.amount = 0.8;
+  state.denoise.enabled = true;
+  state.denoise.controls.method = "clean_grain";
+  state.denoise.controls.amount = 0.8;
   state.denoiseRuntime.hdr.status = "ready";
   let finishWarm;
   const warmPromise = new Promise(resolve => { finishWarm = resolve; });

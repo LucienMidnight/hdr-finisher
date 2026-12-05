@@ -92,7 +92,7 @@ const MIN_DIFFERING_FRACTION = 0.005;
         // The button's click listener delegates to this same async action but
         // DOM dispatch cannot expose its promise. Await the action directly so
         // a screenshot can never race the GPU render it starts.
-        if (state.denoise[state.currentView].enabled !== want) {
+        if (state.denoise.enabled !== want) {
           await setDenoiseEnabled(want);
         }
       }, enabled);

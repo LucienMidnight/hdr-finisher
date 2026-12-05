@@ -288,7 +288,7 @@ function noteViewerPan() {
     return true;
   }
   cancelGeometryUnderlayer();
-  const cleanGrain = state.denoise[lane]?.controls.method === "clean_grain";
+  const cleanGrain = state.denoise?.controls?.method === "clean_grain";
   const target = requiredProcessingLongEdge();
   if ((!region || (accepted?.processedLongEdge === target && accepted?.generation === state.previewGeneration[lane]))
     && state.renderCoordinator?.notePan(lane, liveGpuGrain ? (cleanGrain ? 33 : 70) : undefined)) return true;
@@ -435,7 +435,7 @@ function previewGraphTimingKey(lane = state.currentView) {
   const film = state.adjustments?.[lane]?.film_look || {};
   const creative = lane === "sdr" && state.adjustments?.sdr?.linked_to_hdr ? "hdr" : lane;
   const branch = state.adjustments?.[creative];
-  return [lane, Boolean(state.denoise?.[lane]?.enabled), gpuDetailGraphActive(lane),
+  return [lane, Boolean(state.denoise?.enabled), gpuDetailGraphActive(lane),
     localAdjustments().filter((item) => item.enabled !== false).length,
     Number(film.grain_amount) > 0, branch?.bloom_section_enabled !== false && Number(branch?.bloom?.amount) > 0,
     Number(film.halation_amount) > 0, (film.film_stock || "none") !== "none",
@@ -457,7 +457,7 @@ function dragLatencyPreference() {
 
 function interactiveScaleDecision(lane = state.currentView, { interacting = true } = {}) {
   const exactEdge = refinementProxyLongEdge();
-  const denoise = state.denoise[lane];
+  const denoise = state.denoise;
   const displayGrade = state.activeWorkflow === "grade" && !state.previewResolutionOverride
     && exactEdge < previewTargetLongEdge("full");
   if (displayGrade || (denoise?.enabled && denoise.controls.method !== "standard")) {

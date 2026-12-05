@@ -101,23 +101,21 @@ def test_clean_grain_limits_colour_spread_from_a_bright_point():
 
 
 def test_grain_settings_round_trip_with_clean_grain_default():
-    existing_grade = DenoiseDocumentSettings.model_validate({"hdr": {"enabled": True, "controls": {"amount": .35}}})
-    assert existing_grade.hdr.controls.method == "clean_grain"
-    assert existing_grade.hdr.controls.amount == .35
-    grade = DenoiseDocumentSettings.model_validate({"hdr": {"enabled": True, "controls": {
+    existing_grade = DenoiseDocumentSettings.model_validate({"enabled": True, "controls": {"amount": .35}})
+    assert existing_grade.controls.method == "clean_grain"
+    assert existing_grade.controls.amount == .35
+    grade = DenoiseDocumentSettings.model_validate({"enabled": True, "controls": {
         "method": "clean_grain", "grain_evenness": .57, "color_splotches": .33,
         "splotch_size": "large", "clean_splotches": False, "clean_fringes": True,
-    }}, "sdr": {"controls": {"clean_splotches": True, "clean_fringes": False}}})
+    }})
     restored = DenoiseDocumentSettings.model_validate_json(grade.model_dump_json())
     assert restored == grade
-    assert restored.hdr.controls.clean_splotches is False
-    assert restored.hdr.controls.clean_fringes is True
-    assert restored.sdr.controls.clean_splotches is True
-    assert restored.sdr.controls.clean_fringes is False
+    assert restored.controls.clean_splotches is False
+    assert restored.controls.clean_fringes is True
 
-    old = DenoiseDocumentSettings.model_validate({"hdr": {"controls": {"clean_color": False}}})
-    assert old.hdr.controls.clean_splotches and old.hdr.controls.clean_fringes
-    assert "clean_color" not in old.hdr.controls.model_dump()
+    old = DenoiseDocumentSettings.model_validate({"controls": {"clean_color": False}})
+    assert old.controls.clean_splotches and old.controls.clean_fringes
+    assert "clean_color" not in old.controls.model_dump()
 
 
 def test_clean_grain_protects_a_colour_edge_while_removing_a_local_blotch():

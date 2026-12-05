@@ -1,18 +1,13 @@
 function loadDenoiseDocument(document) {
-  const fallback = defaultDenoiseDocument();
-  const loadLane = (lane) => {
-    const saved = document?.denoise?.[lane];
-    const defaults = fallback[lane];
-    if (!saved) return defaults;
-    const controls = { ...defaults.controls, ...saved.controls };
-    if (controls.method === "standard") controls.method = defaults.controls.method;
-    return {
-      ...defaults, ...saved,
-      controls,
-      analysis: { ...defaults.analysis, ...saved.analysis },
-    };
-  };
-  const next = { schema_version: 1, hdr: loadLane("hdr"), sdr: loadLane("sdr") };
+  // One Denoise for both renditions (Steve, December 5, 2026). Each lane keeps
+  // its own preparation, because an authored SDR has its own source pixels.
+  const defaults = defaultDenoiseDocument();
+  const saved = document?.denoise;
+  const controls = { ...defaults.controls, ...saved?.controls };
+  if (controls.method === "standard") controls.method = defaults.controls.method;
+  const next = saved
+    ? { ...defaults, ...saved, controls, analysis: { ...defaults.analysis, ...saved.analysis } }
+    : defaults;
   const sessionId = state.session?.session_id || null;
   const sameSession = state.denoiseDocumentSessionId === sessionId;
   const unchanged = JSON.stringify(next) === JSON.stringify(state.denoise);
@@ -26,11 +21,11 @@ function loadDenoiseDocument(document) {
     const previous = state.denoiseRuntime[lane];
     previous?.analysisController?.abort();
     state.denoiseRuntime[lane] = {
-      status: state.denoise[lane].enabled ? "dirty" : "off",
-      dirty: Boolean(state.denoise[lane].enabled),
+      status: state.denoise.enabled ? "dirty" : "off",
+      dirty: Boolean(state.denoise.enabled),
       generation: (state.denoiseRuntime[lane]?.generation || 0) + 1,
       showOriginal: false,
-      microBackup: sameSession && next[lane].controls.method === "micro_grain" ? previous?.microBackup : null,
+      microBackup: sameSession && next.controls.method === "micro_grain" ? previous?.microBackup : null,
       error: "",
     };
   }
@@ -50,7 +45,7 @@ function microGrainUnavailable(lane) {
 }
 
 function microGrainControlsMatch(lane, controls) {
-  const live = state.denoise[lane].controls;
+  const live = state.denoise.controls;
   return live.method === "micro_grain" && live.micro_luminance === controls.microLuminance
     && live.micro_color === controls.microColor && live.micro_detail === controls.microDetail;
 }
@@ -81,14 +76,14 @@ function currentGrainFrame(lane) {
   const frame = state.acceptedPresentation;
   const route = frame?.grainRoute;
   return route && frame.lane === lane && frame.geometrySignature === geometrySignature()
-    && route.sessionId === state.session?.session_id && route.method === state.denoise[lane].controls.method
+    && route.sessionId === state.session?.session_id && route.method === state.denoise.controls.method
     ? route : null;
 }
 
 function renderDenoiseRoute() {
   if (!els.denoiseStatus || !els.denoiseRouteAction) return false;
   const lane = state.currentView;
-  const settings = state.denoise[lane];
+  const settings = state.denoise;
   const runtime = state.denoiseRuntime[lane];
   const frame = currentGrainFrame(lane);
   const failure = frame?.key && state.gpuPreview?.grainFailures?.get(frame.key);
@@ -110,7 +105,7 @@ function renderDenoiseRoute() {
 async function runDenoiseRouteAction() {
   const lane = state.currentView;
   const frame = currentGrainFrame(lane);
-  if (!frame || els.denoiseRouteAction.hidden || state.denoiseRuntime[lane].showOriginal || !state.denoise[lane].enabled) return;
+  if (!frame || els.denoiseRouteAction.hidden || state.denoiseRuntime[lane].showOriginal || !state.denoise.enabled) return;
   if (els.denoiseRouteAction.textContent === "Switch to Clean Grain") {
     await commitDenoiseControl("method", "clean_grain");
     return;
@@ -148,11 +143,11 @@ function renderDenoiseControls() {
   if (!els.denoiseBypass) return;
   if (typeof refreshHslSelection === "function") refreshHslSelection();
   const lane = state.currentView;
-  const settings = state.denoise[lane];
+  const settings = state.denoise;
   const runtime = state.denoiseRuntime[lane];
   const enabled = Boolean(settings.enabled);
   const group = els.denoiseBypass.closest(".control-group");
-  const defaults = defaultDenoiseDocument()[lane];
+  const defaults = defaultDenoiseDocument();
   const modified = !valuesEqual(settings.controls, defaults.controls);
   const micro = settings.controls.method === "micro_grain";
   const unavailable = microGrainUnavailable(lane);
@@ -225,8 +220,8 @@ function denoiseNoiseViewAvailable(lane = state.currentView) {
   const runtime = state.denoiseRuntime?.[lane];
   return Boolean(
     state.gpuPreview?.available
-    && state.denoise?.[lane]?.enabled
-    && runtime && !runtime.showOriginal && !(state.denoise[lane].controls.method === "micro_grain" && runtime.microBackup)
+    && state.denoise?.enabled
+    && runtime && !runtime.showOriginal && !(state.denoise.controls.method === "micro_grain" && runtime.microBackup)
     && ["ready", "dirty", "recalculating"].includes(runtime.status),
   );
 }
@@ -261,7 +256,7 @@ function toggleDenoiseNoiseView() {
 
 function restoreDenoiseStatus(lane) {
   const runtime = state.denoiseRuntime[lane];
-  runtime.status = !state.denoise[lane].enabled ? "off" : runtime.dirty ? "dirty" : "ready";
+  runtime.status = !state.denoise.enabled ? "off" : runtime.dirty ? "dirty" : "ready";
   runtime.error = "";
   if (lane === state.currentView) renderDenoiseControls();
 }
@@ -300,27 +295,28 @@ function deferDenoisePreparation(runtime, saving) {
  * requires.
  */
 function renderDenoiseAdvancedVisibility() {
-  const open = Boolean(state.denoiseAdvancedOpen) && state.denoise[state.currentView].controls.method !== "micro_grain";
+  const open = Boolean(state.denoiseAdvancedOpen) && state.denoise.controls.method !== "micro_grain";
   els.denoiseAdvancedToggle?.setAttribute("aria-expanded", String(open));
   els.denoiseAdvancedPanel?.classList.toggle("hidden", !open);
 }
 
+// The rendition not on screen keeps its own preparation of the shared
+// Denoise (an authored SDR has its own pixels), so it starts again.
+function followSharedDenoise(lane) {
+  const runtime = state.denoiseRuntime[lane];
+  if (!runtime) return;
+  runtime.showOriginal = !state.denoise.enabled;
+  runtime.microBackup = null;
+  invalidateDenoisePreparation(lane, { dirty: true });
+  invalidatePreview(lane, { local: true, markDirty: false });
+}
+
 async function persistDenoiseSettings() {
   if (!state.session) return false;
+  followSharedDenoise(state.currentView === "hdr" ? "sdr" : "hdr");
   const draft = state.denoise;
-  const denoise = structuredClone(draft);
-  if (state.currentView === "hdr" && state.adjustments?.sdr?.linked_to_hdr) {
-    denoise.sdr = structuredClone(denoise.hdr);
-  }
-  const applied = await queueEditCommand("set_denoise_settings", { denoise }, null, { refreshPreview: false });
-  if (applied && state.denoise === draft) {
-    if (state.adjustments?.sdr?.linked_to_hdr && valuesEqual(draft.hdr, denoise.hdr)
-      && !valuesEqual(draft.sdr, draft.hdr)) {
-      draft.sdr = structuredClone(draft.hdr);
-      invalidateDenoisePreparation("sdr", { dirty: true });
-    }
-    renderLaneChrome();
-  }
+  const applied = await queueEditCommand("set_denoise_settings", { denoise: structuredClone(draft) }, null, { refreshPreview: false });
+  if (applied && state.denoise === draft) renderLaneChrome();
   return applied;
 }
 
@@ -329,8 +325,8 @@ async function setDenoiseEnabled(enabled, { action } = {}) {
   globalThis.cancelGradeDenoiseSliderWork?.();
   const sessionId = state.session.session_id;
   const lane = state.currentView;
-  const micro = state.denoise[lane].controls.method === "micro_grain";
-  state.denoise[lane].enabled = Boolean(enabled);
+  const micro = state.denoise.controls.method === "micro_grain";
+  state.denoise.enabled = Boolean(enabled);
   const runtime = state.denoiseRuntime[lane];
   runtime.showOriginal = !enabled;
   invalidateDenoisePreparation(lane);
@@ -378,7 +374,7 @@ async function setDenoiseEnabled(enabled, { action } = {}) {
     denoiseRetryError(lane, "Denoise settings could not be saved.");
     return;
   }
-  if (runtime.microBackup && state.denoise[lane].controls.method === "micro_grain") {
+  if (runtime.microBackup && state.denoise.controls.method === "micro_grain") {
     await recalculateDenoise(lane, { operation: "enable_grain", action, preservePicture: true });
     return;
   }
@@ -388,7 +384,7 @@ async function setDenoiseEnabled(enabled, { action } = {}) {
   const source = gradeSourceIdentity(lane);
   const expectedIdentity = `${sessionId}:${lane}:${longEdge}:${geometry}:${source}`;
   const cachedMethod = state.gpuPreview?.denoiseSourceSelector?.controls?.method;
-  if (!runtime.dirty && denoise?.cacheReady && cachedMethod === state.denoise[lane].controls.method
+  if (!runtime.dirty && denoise?.cacheReady && cachedMethod === state.denoise.controls.method
     && (denoise.identity === expectedIdentity || state.gpuPreview.retargetPreparedDenoise?.(sessionId, lane, longEdge, geometry, source))) {
     state.gpuPreview.selectDenoiseSelectorSource(true);
     runtime.status = "ready";
@@ -414,7 +410,7 @@ async function setDenoiseEnabled(enabled, { action } = {}) {
 }
 
 function cleanGrainZoomPolicy(lane) {
-  const denoise = state.denoise?.[lane];
+  const denoise = state.denoise;
   if (state.activeWorkflow !== "grade" || lane !== state.currentView
     || state.previewResolutionOverride !== false || state.zoomMode !== "custom"
     || state.zoomPercent <= (state.fitZoomPercent || 0) + 0.001 || !denoise?.enabled
@@ -430,24 +426,24 @@ function nativeDenoiseViewport(lane) {
   // Below 100%, display sizing can still choose the native processing step.
   // Micro computes the same native tiles, but only the visible ones need an
   // HDR presentation surface.
-  const nativeMicro = state.denoise[lane]?.controls.method === "micro_grain"
+  const nativeMicro = state.denoise?.controls?.method === "micro_grain"
     && gradeGrainGpuEnabled(lane)
     && requiredProcessingLongEdge() === previewTargetLongEdge("full");
   return state.zoomMode === "custom" && (state.zoomPercent >= 100 || nativeMicro || cleanGrainZoomPolicy(lane))
-    && (Boolean(state.denoise[lane]?.enabled) || (gradeGrainGpuPreferred(lane) && !nativeGeometryViewportActive(lane))
+    && (Boolean(state.denoise?.enabled) || (gradeGrainGpuPreferred(lane) && !nativeGeometryViewportActive(lane))
       || (state.activeWorkflow === "grade" && lane === state.currentView && Boolean(els.previewCanvas.hdrFrameRegion)
         && !els.previewCanvas.hdrFrameRegion.nativeGeometryViewport));
 }
 
 function gradeGrainGpuPreferred(lane) {
   if (state.activeWorkflow !== "grade" || !state.gpuPreview) return false;
-  const method = state.denoise[lane]?.controls.method;
+  const method = state.denoise?.controls?.method;
   if (method === "micro_grain") return HDRGrainRoute.gpuPreferred(method, state.gpuPreview, microGrainUnavailable(lane), state.denoiseRuntime[lane]?.microBackup);
   return HDRGrainRoute.gpuPreferred(method, state.gpuPreview);
 }
 
 function gradeGrainGpuEnabled(lane) {
-  return Boolean(state.denoise[lane]?.enabled) && !state.denoiseRuntime[lane]?.showOriginal
+  return Boolean(state.denoise?.enabled) && !state.denoiseRuntime[lane]?.showOriginal
     && gradeGrainGpuPreferred(lane);
 }
 
@@ -468,8 +464,8 @@ function denoiseRetryError(lane, detail) {
 
 function gradeGrainAction(lane, operation) {
   const session = state.session;
-  const method = state.denoise[lane]?.controls.method;
-  if (!session || state.activeWorkflow !== "grade" || !state.denoise[lane]?.enabled
+  const method = state.denoise?.controls?.method;
+  if (!session || state.activeWorkflow !== "grade" || !state.denoise?.enabled
     || state.denoiseRuntime[lane]?.showOriginal || !method?.endsWith("_grain")) return null;
   return globalThis.HDRDiagnostics?.start("denoise", operation, { id: session.session_id, name: session.source?.filename },
     { lane, method, zoom_percent: state.zoomPercent });
@@ -493,7 +489,7 @@ async function recalculateDenoise(lane = state.currentView, options = {}) {
 }
 
 async function recalculateDenoiseForView(lane, options) {
-  const settings = state.denoise[lane];
+  const settings = state.denoise;
   if (!state.session || !settings.enabled || state.denoiseRuntime[lane]?.showOriginal) return false;
   const runtime = state.denoiseRuntime[lane];
   const sessionId = state.session.session_id;
@@ -627,7 +623,7 @@ async function recalculateDenoiseForView(lane, options) {
 }
 
 async function recalculateDenoiseAnalysis(lane = state.currentView, options = {}) {
-  const settings = state.denoise[lane];
+  const settings = state.denoise;
   if (!state.session || !settings.enabled || state.denoiseRuntime[lane]?.showOriginal
     || !state.gpuPreview?.available) return false;
   const sessionId = state.session.session_id;
@@ -715,7 +711,7 @@ function gradeFineGrainFitRequest(lane) {
   const { width, height } = state.session.source;
   return { sessionId, lane, sourceIdentity, refresh, geometrySignature: geometrySignature(),
     native: Math.max(256, width, height), repairGeneration: state.repairSourceGeneration || 0,
-    editRevision: state.editRevision, controls: denoiseRendererControls(state.denoise[lane].controls) };
+    editRevision: state.editRevision, controls: denoiseRendererControls(state.denoise.controls) };
 }
 
 function flushDeferredDenoisePersist() {
@@ -737,7 +733,7 @@ function scheduleGradeFineGrainWarmup(key, lane) {
   const renderer = state.gpuPreview;
   if (!CLEAN_GRAIN_FIT_SLIDERS.has(key) || !state.previewScheduler?.interacting
       || !renderer?.warmGradeFineGrainFit || !state.session?.source
-      || state.denoise[lane].controls.method !== "clean_grain" || !liveGradeGrainSelected(lane)) return;
+      || state.denoise.controls.method !== "clean_grain" || !liveGradeGrainSelected(lane)) return;
   const request = gradeFineGrainFitRequest(lane);
   const { controls } = request;
   if (!(controls.amount > 0 && (controls.luminance > 0 || controls.colorNoise > 0))) return;
@@ -768,7 +764,7 @@ function cancelGradeDenoiseSliderWork() {
 
 async function updateLiveDenoiseControl(key, value) {
   const lane = state.currentView;
-  const settings = state.denoise[lane];
+  const settings = state.denoise;
   const runtime = state.denoiseRuntime[lane];
   clearGradeFineGrainWarmupTimer();
   state.gpuPreview?.cancelGradeFineGrainWarmup?.();
@@ -802,7 +798,7 @@ async function updateLiveDenoiseControl(key, value) {
 function liveGradeGrainSelected(lane) {
   const selector = state.gpuPreview?.denoiseSourceSelector;
   return gradeGrainGpuEnabled(lane) && selector?.cache?.grain?.gpu && selector.selected === "resolved"
-    && selector.controls?.method === state.denoise[lane].controls.method
+    && selector.controls?.method === state.denoise.controls.method
     && selector.cache.preparedFrame === JSON.stringify([state.session?.session_id, lane, geometrySignature(), gradeSourceIdentity(lane)]);
 }
 
@@ -811,19 +807,19 @@ function liveGrainSelector(key, lane) {
   const selector = state.gpuPreview?.denoiseSourceSelector;
   return key === "grain_evenness" && selector?.cache?.grain?.token && !selector.cache.grain.stale
     && selector.selected === "resolved"
-    && selector.controls?.method === "clean_grain" && state.denoise[lane].controls.method === "clean_grain"
+    && selector.controls?.method === "clean_grain" && state.denoise.controls.method === "clean_grain"
     && selector.cache.preparedFrame === JSON.stringify([state.session?.session_id, lane, geometrySignature(), gradeSourceIdentity(lane)]);
 }
 
 function liveGrainControl(key, lane) {
-  if (state.denoise[lane].controls.method === "micro_grain") return key.startsWith("micro_");
-  return key === "grain_evenness" || (state.denoise[lane].controls.method === "clean_grain"
+  if (state.denoise.controls.method === "micro_grain") return key.startsWith("micro_");
+  return key === "grain_evenness" || (state.denoise.controls.method === "clean_grain"
     && (key === "color_splotches" || key === "splotch_size"));
 }
 
 async function commitDenoiseControl(key, value) {
   const lane = state.currentView;
-  const settings = state.denoise[lane];
+  const settings = state.denoise;
   const runtime = state.denoiseRuntime[lane];
   const sessionId = state.session?.session_id;
   if (!sessionId) return;
@@ -1024,7 +1020,7 @@ function liveDenoiseRegion() {
 
 async function runLiveDenoise({ lane, sessionId, generation, controls, wholeFrame = false, liveGrainControl = null, provisional = false }) {
   const isCurrent = () => sessionId === state.session?.session_id
-    && generation === state.denoiseRuntime[lane]?.generation && state.denoise[lane]?.enabled
+    && generation === state.denoiseRuntime[lane]?.generation && state.denoise?.enabled
     && !state.denoiseRuntime[lane]?.showOriginal
     && (controls.method !== "micro_grain" || microGrainControlsMatch(lane, controls));
   if (!isCurrent()) return;

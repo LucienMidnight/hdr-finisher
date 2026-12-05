@@ -6,19 +6,19 @@ from hdr_finisher.models import AdjustmentState, CropRectangle, GeometryAdjustme
 def test_plain_crops_draw_directly_and_resampling_or_masks_do_not():
     crop = AdjustmentState(shared={"geometry": GeometryAdjustments(crop=CropRectangle(x=0.04, y=0.05, width=0.9, height=0.92))})
     assert direct_drawable(AdjustmentState(), [], {})
-    assert direct_drawable(crop, [], {"hdr": {"enabled": False}})
+    assert direct_drawable(crop, [], {"enabled": False})
     for geometry in (GeometryAdjustments(rotation=90), GeometryAdjustments(flip_horizontal=True),
                      GeometryAdjustments(straighten_angle=1.5), GeometryAdjustments(perspective_horizontal=13.0),
                      GeometryAdjustments(perspective_rotate=-0.6)):
         assert not direct_drawable(AdjustmentState(shared={"geometry": geometry}), [], {})
     assert not direct_drawable(crop, [{"id": "brush"}], {})
-    assert not direct_drawable(crop, [], {"sdr": {"enabled": True}})
+    assert not direct_drawable(crop, [], {"enabled": True})
 
 
 def test_prediction_follows_the_saved_grade():
     assert direct_eligible(None)
     assert not direct_eligible({"local_adjustments": [{"id": "brush"}]})
-    assert not direct_eligible({"denoise": {"hdr": {"enabled": True}}})
+    assert not direct_eligible({"denoise": {"enabled": True}})
     adjustments = AdjustmentState()
     adjustments.hdr.detail.clarity_amount = 30
     adjustments.hdr.detail_section_enabled = False

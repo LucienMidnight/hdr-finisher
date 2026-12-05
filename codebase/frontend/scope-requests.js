@@ -187,7 +187,7 @@ function refreshScopes(longEdge = 960, { tier = "settled", generation = null, la
 }
 
 function scopePresentationIdentity(lane) {
-  const settings = state.denoise?.[lane];
+  const settings = state.denoise;
   return {
     sessionId: state.session?.session_id,
     lane,

@@ -304,13 +304,13 @@ def test_clean_grain_preview_builds_wide_hsl_from_the_delivery_base(monkeypatch)
     pixels += np.random.default_rng(5).normal(0, .027, pixels.shape).astype(np.float32)
     settings.shared.geometry.crop.width = .59
     settings.shared.geometry.flip_horizontal = True
-    denoise = DenoiseDocumentSettings(hdr={"enabled": True, "controls": {"amount": .9, "splotch_size": "large"}})
+    denoise = DenoiseDocumentSettings(**{"enabled": True, "controls": {"amount": .9, "splotch_size": "large"}})
     cache = SessionRenderCache(pixels, None)
     session = SimpleNamespace(image=pixels, sdr_reference_image=None, render_cache=cache, denoise=denoise)
 
     def maps():
         preview, = cache._preview_hsl_map(settings, lane, cache.source_epoch, None,
-                                          denoise_controls=denoise.hdr.controls)
+                                          denoise_controls=denoise.controls)
         source, reference, grade = _prepared_delivery_source(session, settings, lane)
         delivered, = build_frame_maps(source, reference, grade, lane, cache.color_context, 1)
         np.testing.assert_array_equal(preview, delivered)
@@ -318,10 +318,10 @@ def test_clean_grain_preview_builds_wide_hsl_from_the_delivery_base(monkeypatch)
 
     original = maps()
     assert np.ptp(original) > .4, "wide Feather must actually select pixels"
-    on = cache.adjusted_frame(settings, lane, 640, denoise_controls=denoise.hdr.controls)
+    on = cache.adjusted_frame(settings, lane, 640, denoise_controls=denoise.controls)
     neutral = settings.model_copy(deep=True)
     neutral.hdr.hsl_section_enabled = False
-    off = cache.adjusted_frame(neutral, lane, 640, denoise_controls=denoise.hdr.controls)
+    off = cache.adjusted_frame(neutral, lane, 640, denoise_controls=denoise.controls)
     assert np.max(np.abs(on - off)) > .05, "the same CPU renderer applies the wide HSL edit"
     recipe.edge_feather = 64
     assert np.max(np.abs(maps() - original)) > .01
@@ -347,7 +347,7 @@ def test_clean_grain_feather_keeps_the_small_prepared_picture_readable(monkeypat
     else:
         pixels = pixels[:, ::6].copy()
     pixels += np.random.default_rng(5).normal(0, .027, pixels.shape).astype(np.float32)
-    denoise = DenoiseDocumentSettings(hdr={"enabled": True, "controls": {"amount": .9}})
+    denoise = DenoiseDocumentSettings(**{"enabled": True, "controls": {"amount": .9}})
     cache = SessionRenderCache(pixels, None)
 
     build_maps = hsl_selection.build_frame_maps
@@ -360,7 +360,7 @@ def test_clean_grain_feather_keeps_the_small_prepared_picture_readable(monkeypat
 
     monkeypatch.setattr(hsl_selection, "build_frame_maps", read_prepared_picture)
     preview, = cache._preview_hsl_map(settings, lane, cache.source_epoch, None,
-                                      denoise_controls=denoise.hdr.controls)
+                                      denoise_controls=denoise.controls)
     width, height = geometry_output_dimensions(pixels.shape[1], pixels.shape[0], settings.shared.geometry)
     assert max(width, height) <= hsl_selection.FRAME_MAP_EDGE
     assert preview.shape == (height, width)
@@ -368,7 +368,7 @@ def test_clean_grain_feather_keeps_the_small_prepared_picture_readable(monkeypat
     assert np.ptp(preview) > .4
     recipe.edge_feather = 64
     changed, = cache._preview_hsl_map(settings, lane, cache.source_epoch, None,
-                                      denoise_controls=denoise.hdr.controls)
+                                      denoise_controls=denoise.controls)
     assert np.max(np.abs(preview - changed)) > .01
 
 
@@ -385,7 +385,7 @@ def test_small_clean_grain_selection_reserves_native_work_and_reuses_a_warm_map(
     pixels, settings, recipe = _wide_hsl_case(PreviewKind.HDR)
     cache = SessionRenderCache(pixels, None)
     session = SimpleNamespace(edit_revision=0, image=pixels, render_cache=cache)
-    controls = DenoiseDocumentSettings(hdr={"enabled": True, "controls": {"amount": .9}}).hdr.controls
+    controls = DenoiseDocumentSettings(**{"enabled": True, "controls": {"amount": .9}}).controls
     request = HSLSampleRequest(lane="hdr", points=[{"x": .5, "y": .5}], adjustments=settings,
                                edit_revision=0, long_edge=640, selection_recipe=recipe, denoise_controls=controls)
     monkeypatch.setattr(main.store, "get", lambda identity: session)
@@ -490,7 +490,7 @@ def test_cpu_show_selection_uses_the_prepared_micro_grain_source(monkeypatch):
     pixels, settings, recipe = _wide_hsl_case(PreviewKind.SDR)
     cache = SessionRenderCache(pixels, None)
     session = SimpleNamespace(edit_revision=0, render_cache=cache, sdr_reference_image=None,
-                              denoise=DenoiseDocumentSettings(sdr={"enabled": True,
+                              denoise=DenoiseDocumentSettings(**{"enabled": True,
                                   "controls": {"method": "micro_grain"}}))
     monkeypatch.setattr(main.store, "get", lambda identity: session)
     monkeypatch.setattr(main, "_guard_preview_resources", lambda *_: None)
@@ -510,7 +510,7 @@ def test_cpu_show_selection_uses_the_prepared_micro_grain_source(monkeypatch):
             return np.asarray(Image.open(BytesIO(b64decode(response["selection_overlay"].split(",")[1]))))[..., 3]
 
         assert alpha().max() > 20
-        request.denoise_controls = session.denoise.sdr.controls
+        request.denoise_controls = session.denoise.controls
         assert not alpha().any()
 
 
@@ -533,7 +533,7 @@ def test_cropped_micro_grain_uses_the_native_delivery_guide_in_preview_and_show_
     settings.shared.geometry.crop.x = .12
     settings.shared.geometry.crop.width = .5
     settings.shared.geometry.flip_horizontal = True
-    denoise = DenoiseDocumentSettings(sdr={"enabled": True, "controls": {"method": "micro_grain"}})
+    denoise = DenoiseDocumentSettings(**{"enabled": True, "controls": {"method": "micro_grain"}})
     path = tmp_path / "photo.ARW"
     path.touch()
     cache = SessionRenderCache(original, None)
@@ -558,7 +558,7 @@ def test_cropped_micro_grain_uses_the_native_delivery_guide_in_preview_and_show_
 
     monkeypatch.setattr(denoise_micro_grain, "MicroGrainSource", Sensor)
     monkeypatch.setattr(denoise_micro_grain, "_recent_source", (None, None))
-    controls = denoise.sdr.controls
+    controls = denoise.controls
     micro = session, controls
     cache.adjusted_frame(settings, lane, 640, micro_preview=micro)
     preview, = cache._preview_hsl_map(settings, lane, cache.source_epoch, None, micro_preview=micro)

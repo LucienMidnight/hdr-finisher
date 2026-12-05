@@ -171,12 +171,12 @@ test('photo cursor follows HSL and local range owners and clears on exit', () =>
   context.state.activeWorkflow = 'grade';context.state.session = null;context.syncPhotoPickCursor();assert.equal(cursor(), null);
 });
 
-test("Global HSL sends the active lane Denoise and rejects a result after bypass", async () => {
+test("Global HSL sends the shared Denoise and rejects a result after bypass", async () => {
   const { context } = setup();
   const controls = { method: "clean_grain", color_noise: .8 };
   const state = context.state;
   state.currentView = "sdr";
-  state.denoise = { hdr: { enabled: true, controls: { method: "standard" } }, sdr: { enabled: true, controls } };
+  state.denoise = { enabled: true, controls };
   state.denoiseRuntime = { sdr: { showOriginal: false } };
   context.localAdjustments = () => [];
   context.safeJson = response => response.body;

@@ -38,7 +38,7 @@ test("CPU activity appears after two seconds and clears when the request complet
   let elapsed, finish;
   const state = {
     currentView: "hdr", session: { session_id: "photo" },
-    denoise: { hdr: { enabled: true, controls: { method: "clean_grain" } } },
+    denoise: { enabled: true, controls: { method: "clean_grain" } },
     denoiseRuntime: { hdr: {} },
   };
   const els = { denoiseRouteAction: {}, denoiseStatus: {} };
@@ -61,7 +61,7 @@ test("the offered action checks GPU recovery or selects Clean Grain", async () =
   const calls = [];
   const state = {
     currentView: "hdr", session: { session_id: "photo" },
-    denoise: { hdr: { enabled: true, controls: { method: "micro_grain" } } },
+    denoise: { enabled: true, controls: { method: "micro_grain" } },
     denoiseRuntime: { hdr: {} }, gpuPreview: { grainFailureCanRun: () => false },
     acceptedPresentation: { lane: "hdr", geometrySignature: "{}", grainRoute: {
       method: "micro_grain", sessionId: "photo", route: "cpu", key: "source", reason: "device_lost",

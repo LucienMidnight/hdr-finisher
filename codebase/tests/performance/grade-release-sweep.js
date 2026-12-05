@@ -340,7 +340,7 @@ async function main() {
     await stable(page);
     await page.evaluate(() => {
       window.__gradeValue = c => c.tagName === 'BUTTON'
-        ? c.id === 'denoise-bypass' ? state.denoise[state.currentView].enabled
+        ? c.id === 'denoise-bypass' ? state.denoise.enabled
           : getValueByPath(state.adjustments,c.dataset.path || c.dataset.sectionPath)
         : c.type === 'checkbox' ? c.checked : c.value;
       window.__gradeSignature = async () => {
@@ -591,7 +591,7 @@ async function main() {
               }
             }
             if(args.includes('--profile') && ['denoise','retouch'].includes(batch)) {
-              const enabled = await page.evaluate(() => state.denoise[state.currentView].enabled);
+              const enabled = await page.evaluate(() => state.denoise.enabled);
               const repairs = await page.evaluate(() => structuredClone(state.editDocument.repairs));
               if(batch==='denoise') await page.evaluate(() => setDenoiseEnabled(false));
               else await page.evaluate(repairs => queueEditCommand('set_repairs',{repairs:repairs.map(r=>({...r,enabled:false}))}), repairs);

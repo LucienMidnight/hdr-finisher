@@ -82,7 +82,7 @@ const ready = page => page.waitForFunction(() => {
       document.local_adjustments = [local];
       if (!await queueEditCommand("replace_document", { document })) throw Error("Film parity grade was rejected");
       // Use native bounded Grade on both zooms, not the whole-frame 74% proxy.
-      Object.assign(state.denoise.hdr.controls, {
+      Object.assign(state.denoise.controls, {
         method: "clean_grain", amount: 0.7, splotch_size: "small",
         clean_splotches: true, clean_fringes: true, grain_evenness: 0.65,
       });

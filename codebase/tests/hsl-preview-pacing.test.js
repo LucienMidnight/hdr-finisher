@@ -29,7 +29,7 @@ test('Local hue leaves, including combinations, pace without preserving bypassed
 });
 test('neutral HSL does not opt ordinary editing in; Denoise keeps its existing pacing',()=>{
  const t=setup();assert.equal(t.invalidate(),false);
- t.state.denoise.hdr={enabled:true};assert.equal(t.invalidate(),true);
+ t.state.denoise={enabled:true};assert.equal(t.invalidate(),true);
  t.state.previewScheduler.interacting=false;assert.equal(t.invalidate(),false);
 });
 test('tiled drags keep pacing even when Denoise, Film Look and HSL are off',()=>{

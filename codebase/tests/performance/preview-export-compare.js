@@ -214,7 +214,7 @@ async function main() {
       for (const lane of lanes) {
         await page.evaluate(target => switchLane(target), lane); await settled();
         await page.evaluate(async () => {
-          if (state.denoise[state.currentView].analysis.algorithm_version !== DENOISE_ADAPTIVE_ALGORITHM) {
+          if (state.denoise.analysis.algorithm_version !== DENOISE_ADAPTIVE_ALGORITHM) {
             updateDenoiseAlgorithm(DENOISE_ADAPTIVE_ALGORITHM); await persistDenoiseSettings();
           }
           await setDenoiseEnabled(true);

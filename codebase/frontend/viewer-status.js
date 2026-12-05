@@ -208,7 +208,7 @@ function applyPreviewResolution(value, { schedule = true } = {}) {
   // PRD 8: changing tiers must not reset the GPU session or clear the current
   // preview. Proxy levels are keyed by long edge and trimmed by the renderer's
   // own LRU, so the outgoing tier is retired only when the budget requires it.
-  if (state.denoise?.[state.currentView]?.enabled) {
+  if (state.denoise?.enabled) {
     invalidateDenoisePreparation(state.currentView, { dirty: true });
     if (schedule) window.setTimeout(() => recalculateDenoise(), 300);
   }

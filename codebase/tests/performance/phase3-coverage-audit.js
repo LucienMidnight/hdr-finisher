@@ -164,10 +164,10 @@ function classify(rows) {
         // Denoise has no data-path controls. Exercise it explicitly through
         // the same handlers as the UI, in the disposable session only.
         if (args.includes('--include-denoise')) {
-          const original = await page.evaluate(() => structuredClone(state.denoise[state.currentView]));
+          const original = await page.evaluate(() => structuredClone(state.denoise));
           const configure = settings => page.evaluate(async settings => {
             await setDenoiseEnabled(false);
-            state.denoise[state.currentView] = structuredClone(settings);
+            state.denoise = structuredClone(settings);
             markDenoiseAnalysisDirty();
             if (!await persistDenoiseSettings()) throw Error('Denoise settings did not persist');
             await setDenoiseEnabled(settings.enabled);

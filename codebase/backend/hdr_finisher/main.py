@@ -1046,7 +1046,7 @@ def _render_selected_execution(
     )
     denoise = denoise_settings_for_export(session, kind)
     micro = _preview_micro_controls(session, kind, request, adjustments)
-    settings = session.denoise.hdr if kind == PreviewKind.HDR else session.denoise.sdr
+    settings = session.denoise
     if settings.enabled and settings.controls.method == "micro_grain":
         denoise = None
     if require_strips and (denoise is not None or micro is not None):
@@ -1090,7 +1090,7 @@ def _preview_micro_controls(session, kind, request, adjustments):
 
 
 def _eligible_preview_micro_controls(session, kind, adjustments, controls):
-    settings = session.denoise.hdr if kind == PreviewKind.HDR else session.denoise.sdr
+    settings = session.denoise
     if not settings.enabled or settings.controls.method != "micro_grain":
         return None
     controls = controls or settings.controls

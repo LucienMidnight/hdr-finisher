@@ -329,7 +329,7 @@ function activateWorkflowTab(workflow, { focus = false, batch = false } = {}) {
     globalThis.cancelGradeDenoiseSliderWork?.();
     for (const lane of ["hdr", "sdr"]) {
       const runtime = state.denoiseRuntime[lane];
-      if (state.denoise[lane].enabled || runtime.analysisInFlight) {
+      if (state.denoise.enabled || runtime.analysisInFlight) {
         invalidateDenoisePreparation(lane);
         state.renderCoordinator?.cancelLane(lane, "left-grade-during-denoise", { detach: true });
       }
@@ -340,7 +340,7 @@ function activateWorkflowTab(workflow, { focus = false, batch = false } = {}) {
     // Drop Grade's priority immediately, even if an edit is still unwinding.
     state.gpuPreview?.reportDeliveryActivity?.(false).catch(() => {});
   }
-  if (next === "grade" && previous !== "grade" && state.session && state.denoise[state.currentView].enabled) {
+  if (next === "grade" && previous !== "grade" && state.session && state.denoise.enabled) {
     debouncePreview(state.currentView);
   }
   document.body.dataset.workflow = next;

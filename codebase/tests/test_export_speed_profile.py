@@ -69,9 +69,8 @@ def test_build_writes_valid_profiles_with_active_max_stages(tmp_path):
         assert settings.output_finishing.resize_mode == ("long_edge" if name == "A" else "original")
         assert settings.output_finishing.long_edge == (1920 if name == "A" else None)
         assert settings.export_with_frame == (name in {"A", "Max"})
-        for denoise in (doc.denoise.hdr, doc.denoise.sdr):
-            assert denoise.enabled and denoise.controls.method == "clean_grain"
-            assert denoise.controls.splotch_size == "small"
+        assert doc.denoise.enabled and doc.denoise.controls.method == "clean_grain"
+        assert doc.denoise.controls.splotch_size == "small"
     assert docs["A"] == docs["A-native"]
     assert docs["B"].global_adjustments == own.global_adjustments
 

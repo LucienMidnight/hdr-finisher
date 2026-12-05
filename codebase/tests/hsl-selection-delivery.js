@@ -196,10 +196,10 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
       grade.bloom={amount:100,threshold:threshold??20,radius:42};
       grade.exposure=exposure??0;
       if(lane==='hdr')grade.highlight_compression_target_nits=1000;
-      document.denoise[lane].enabled=Boolean(denoise);
-      if(denoise)Object.assign(document.denoise[lane].controls,{method:'clean_grain',amount:1,luminance:1,color_noise:1,
-       grain_evenness:.8,clean_splotches:true,clean_fringes:true,splotch_size:'large'});
      }
+     document.denoise.enabled=Boolean(denoise);
+     if(denoise)Object.assign(document.denoise.controls,{method:'clean_grain',amount:1,luminance:1,color_noise:1,
+      grain_evenness:.8,clean_splotches:true,clean_fringes:true,splotch_size:'large'});
      if(!await queueEditCommand('replace_document',{document}))throw Error('Bloom test grade rejected');
     },scenario);
     const edge=Math.max(session.source.width,session.source.height);
@@ -251,11 +251,10 @@ const settled=()=>state.acceptedPresentation?.exact&&state.acceptedPresentation.
    await configure(false);
    await page.evaluate(async()=>{
     const document=structuredClone(state.editDocument);
-    for(const lane of ['hdr','sdr']){
-     document.denoise[lane].enabled=true;
-     Object.assign(document.denoise[lane].controls,{method:'clean_grain',amount:.7,luminance:.8,color_noise:.8,
-      grain_evenness:.65,clean_splotches:true,clean_fringes:true,splotch_size:'large',color_splotches:.8});
-    }
+    // One Denoise for both renditions (Steve, December 5, 2026).
+    document.denoise.enabled=true;
+    Object.assign(document.denoise.controls,{method:'clean_grain',amount:.7,luminance:.8,color_noise:.8,
+     grain_evenness:.65,clean_splotches:true,clean_fringes:true,splotch_size:'large',color_splotches:.8});
     if(!await queueEditCommand('replace_document',{document}))throw Error('Clean Grain grade rejected');
    });
    if(!cleanSdrOnly){

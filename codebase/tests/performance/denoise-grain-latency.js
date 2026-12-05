@@ -15,7 +15,7 @@ const baselineControls = method => ({
   clean_splotches: method === "clean_grain", clean_fringes: method === "clean_grain",
 });
 const selectBaseline = (page, method) => page.evaluate(async controls => {
-  Object.assign(state.denoise[state.currentView].controls, controls);
+  Object.assign(state.denoise.controls, controls);
   await commitDenoiseControl("method");
 }, baselineControls(method));
 
@@ -294,7 +294,7 @@ async function measurePicture(page, button, method, { pan = false, switchMethod 
           }
         }
       } else if (switchMethod) {
-        Object.assign(state.denoise[state.currentView].controls, recipe);
+        Object.assign(state.denoise.controls, recipe);
         void commitDenoiseControl("method");
       } else if (splotchSize) {
         els.denoiseSplotchSize.value = splotchSize;
@@ -459,7 +459,7 @@ async function measurePhaseOne(page, name, record, setZoom) {
         ...options,
         onFrameSubmitted: (region, hdr) => {
           options.onFrameSubmitted?.(region, hdr);
-          if (lane !== state.currentView || (!state.denoise[lane].enabled && !window.captureGrainOriginal)
+          if (lane !== state.currentView || (!state.denoise.enabled && !window.captureGrainOriginal)
             || longEdge !== requiredProcessingLongEdge()) return;
           const source = canvas.getContext("webgpu").getCurrentTexture();
           const prior = window.fineGrainCapture?.texture;
@@ -546,7 +546,7 @@ async function measurePhaseOne(page, name, record, setZoom) {
       await page.waitForFunction(lane => state.currentView === lane && previewIdleNow(), lane);
     }
     if (phaseTwo && lane === "sdr") await page.evaluate(() => {
-      state.denoise.sdr.controls = structuredClone(state.denoise.hdr.controls);
+      state.denoise.controls = structuredClone(state.denoise.controls);
     });
     await selectMethod();
     const capture = zoom => captureFinishedGrade(page, path.join(captures, `${name}-${lane}-${zoom}-${phaseOne}`));
@@ -560,10 +560,10 @@ async function measurePhaseOne(page, name, record, setZoom) {
       if (zoom === "110%") assert.ok(result.region && result.zoom === 110, "Expected a bounded 110% picture.");
       if (process.env.HDR_FINISHER_GRAIN_NO_CAPTURE !== "1") await capture(zoom);
       if (zoom === "110%" && lane === "hdr") {
-        const originalEvenness = await page.evaluate(() => state.denoise.hdr.controls.grain_evenness);
+        const originalEvenness = await page.evaluate(() => state.denoise.controls.grain_evenness);
         const drag = await check("Evenness drag at 110%", "#denoise-evenness", { drag: true, release: true });
         if (gpuRoute) assert.ok(drag.samePreparation, "Evenness replaced the whole-photo measurement.");
-        const evenness = await page.evaluate(() => ({ value: state.denoise.hdr.controls.grain_evenness,
+        const evenness = await page.evaluate(() => ({ value: state.denoise.controls.grain_evenness,
           rendered: state.gpuPreview.denoiseSourceSelector.controls.grainEvenness,
           pending: state.denoiseInputQueue?.busy }));
         assert.equal(evenness.rendered, evenness.value);
@@ -576,7 +576,7 @@ async function measurePhaseOne(page, name, record, setZoom) {
           if (gpuRoute && process.env.HDR_FINISHER_GRAIN_NO_CAPTURE !== "1") await capture("pan-wide");
           if (process.argv.includes("--wide-pan-only")) return;
           if (cleanGrade) {
-            const strength = await page.evaluate(() => state.denoise.hdr.controls.color_splotches);
+            const strength = await page.evaluate(() => state.denoise.controls.color_splotches);
             const blend = await check("Color Splotches drag at 110%", "#denoise-splotches", { drag: true, release: true });
             assert.ok(blend.samePreparation, "Color Splotches replaced preparation.");
             const otherSize = cleanGrade === "small" ? "large" : "small";
@@ -597,7 +597,7 @@ async function measurePhaseOne(page, name, record, setZoom) {
         }
       }
       if (cleanGrade && lane === "hdr" && zoom === "Fit") {
-        const strength = await page.evaluate(() => state.denoise.hdr.controls.color_splotches);
+        const strength = await page.evaluate(() => state.denoise.controls.color_splotches);
         const blend = await check("Color Splotches drag at Fit", "#denoise-splotches", { drag: true, release: true });
         assert.ok(blend.samePreparation, "Fit blend replaced preparation.");
         if (gpuRoute) assert.ok(!blend.stages.some(event => event.stage === "fine-grain-reduced"),
@@ -623,7 +623,7 @@ async function measurePhaseOne(page, name, record, setZoom) {
       await page.waitForFunction(() => previewIdleNow());
     }
     if (cleanGrade && lane === "hdr") {
-      const originalEvenness = await page.evaluate(() => state.denoise.hdr.controls.grain_evenness);
+      const originalEvenness = await page.evaluate(() => state.denoise.controls.grain_evenness);
       await page.evaluate(async () => {
         // Use a fresh Evenness so the measurement times a first Clean
         // reconstruction with colour cleaning, with no matching old tile.
@@ -723,7 +723,7 @@ async function measureDelivery(page, harness, name, method, record, proofOnly = 
   if (!proofOnly) await harness.selectExportPath(target);
   await page.evaluate(async ({ measureFullProof, format }) => {
     if (measureFullProof) activateWorkflowTab("export");
-    state.denoise.sdr = structuredClone(state.denoise.hdr);
+    state.denoise = structuredClone(state.denoise);
     if (!await persistDenoiseSettings()) throw Error("Could not save the SDR Denoise method.");
     if (!measureFullProof) activateWorkflowTab("export");
     els.exportFormat.value = format;
@@ -794,7 +794,7 @@ async function measureDelivery(page, harness, name, method, record, proofOnly = 
   if (fullProofMethod && !proofOnly) assert.equal(proof.artifactSha256, exportSha256, "Full-size Proof differs from export");
   await page.evaluate(async () => {
     activateWorkflowTab("grade");
-    state.denoise.sdr.enabled = false;
+    state.denoise.enabled = false;
     await persistDenoiseSettings();
   });
 }
@@ -851,7 +851,7 @@ async function measureBaseline(page, harness, name, record, setZoom) {
       process.exitCode = 1;
       await page.evaluate(async () => {
         activateWorkflowTab("grade");
-        state.denoise.sdr.enabled = false;
+        state.denoise.enabled = false;
         await persistDenoiseSettings();
       });
     }
@@ -862,12 +862,12 @@ async function measureBaseline(page, harness, name, record, setZoom) {
       if (process.argv.includes("--baseline-delivery")) {
         await setZoom("#zoom-fit");
         await page.evaluate(async recipe => {
-          if (state.denoise.hdr.enabled) await setDenoiseEnabled(false);
-          Object.assign(state.denoise[state.currentView].controls, recipe);
+          if (state.denoise.enabled) await setDenoiseEnabled(false);
+          Object.assign(state.denoise.controls, recipe);
           await commitDenoiseControl("method");
           // Delivery reads the authored settings from both lanes. Grade is
           // already covered by the zoom sequence above.
-          state.denoise.hdr.enabled = true;
+          state.denoise.enabled = true;
           await persistDenoiseSettings();
         }, baselineControls(method));
         await runDelivery(method, false);
@@ -889,8 +889,8 @@ async function measureBaseline(page, harness, name, record, setZoom) {
     }
     for (const zoom of resumeFineDelivery ? ["100%", "Fit"] : ["Fit", "100%"]) {
       await page.evaluate(async recipe => {
-        if (state.denoise.hdr.enabled) await setDenoiseEnabled(false);
-        Object.assign(state.denoise[state.currentView].controls, recipe);
+        if (state.denoise.enabled) await setDenoiseEnabled(false);
+        Object.assign(state.denoise.controls, recipe);
         await commitDenoiseControl("method");
         const runtime = state.denoiseRuntime.hdr;
         runtime.refresh = (runtime.refresh || 0) + 1;
@@ -1078,7 +1078,7 @@ while True:
       await commitDenoiseControl("method", "micro_grain");
     }, { file, settings }), { zoom: "fit" });
     await run("Micro Grain at Fit, lens off", () => page.evaluate(() => {
-      state.denoise.sdr = { enabled: true, controls: structuredClone(state.denoise.hdr.controls) };
+      state.denoise = { enabled: true, controls: structuredClone(state.denoise.controls) };
       state.denoiseRuntime.sdr.showOriginal = false;
       return setDenoiseEnabled(true);
     }), { zoom: "fit", update: true });
@@ -1096,7 +1096,7 @@ while True:
         || Math.abs(els.dropzone.scrollTop - scrollTop) > 1) {
         throw Error(`Lensfun moved the viewport from ${scrollLeft},${scrollTop} to ${els.dropzone.scrollLeft},${els.dropzone.scrollTop}`);
       }
-      if (!state.denoise.hdr.enabled) throw Error("Lensfun disabled Micro Grain");
+      if (!state.denoise.enabled) throw Error("Lensfun disabled Micro Grain");
     }), { reduced: true, zoom: 78, update: true, hash: true });
     await run("Exposure +0.25 EV", () => page.evaluate(() =>
       commitAdjustmentValue("hdr.exposure", state.adjustments.hdr.exposure + 0.25, { manual: true })),
@@ -1388,8 +1388,8 @@ while True:
           activateWorkflowTab("export");
           state.denoiseRuntime.hdr.showOriginal = true;
           state.denoiseRuntime.sdr.showOriginal = true;
-          Object.assign(state.denoise.hdr.controls, recipe);
-          state.denoise.hdr.enabled = true;
+          Object.assign(state.denoise.controls, recipe);
+          state.denoise.enabled = true;
         }, baselineControls(fullProofMethod));
         await measureDelivery(page, harness, name, fullProofMethod,
           deliveryRecorder(page, harness, name, fullProofMethod), coldProofOnly);
@@ -1406,8 +1406,8 @@ while True:
         const zooms = onlyExport ? [] : (nativeOnly ? ["100%"] : ["Fit", "100%"]);
         for (const zoom of zooms) {
           await page.evaluate(async recipe => {
-            if (state.denoise[state.currentView].enabled) await setDenoiseEnabled(false);
-            Object.assign(state.denoise[state.currentView].controls, recipe);
+            if (state.denoise.enabled) await setDenoiseEnabled(false);
+            Object.assign(state.denoise.controls, recipe);
             await commitDenoiseControl("method");
             // Force a fresh preparation for this sample. Keep the loaded
             // photo and any already measured noise model, as in the editor.
@@ -1426,8 +1426,8 @@ while True:
         }
         if (!(onlyExport || process.argv.includes("--export"))) continue;
         await page.evaluate(async recipe => {
-          if (state.denoise[state.currentView].enabled) await setDenoiseEnabled(false);
-          Object.assign(state.denoise[state.currentView].controls, recipe);
+          if (state.denoise.enabled) await setDenoiseEnabled(false);
+          Object.assign(state.denoise.controls, recipe);
           await commitDenoiseControl("method");
         }, baselineControls(method));
         await setZoom("#zoom-fit");

@@ -693,9 +693,8 @@ def test_staged_local_luma_uses_the_reference_mask_source(tmp_path, image, monke
     monkeypatch.setattr(gpu_delivery, "render_pair", lambda *args: None)
     session = _finishing_session(np.resize(image, (213, 257, 3)))
     session.denoise = DenoiseDocumentSettings()
-    for lane in (session.denoise.hdr, session.denoise.sdr):
-        lane.enabled = True
-        lane.controls.amount = .5
+    session.denoise.enabled = True
+    session.denoise.controls.amount = .5
     state = session.adjustments
     state.shared.geometry = GeometryAdjustments(straighten_angle=6.3)
     state.shared.local_adjustments_enabled = True

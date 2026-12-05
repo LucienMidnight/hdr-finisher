@@ -7,10 +7,10 @@ function scaleFixture(width, height, geometry = {}, zoomMode = "fit", zoomPercen
   const view = { width: 1200, height: 800 };
   const state = { session: { source: { width, height } }, adjustments: { shared: { geometry } },
     previewResolutionOverride: false, zoomMode, zoomPercent, compareLayout: "single", fitZoomPercent: Math.min(1200 / width, 800 / height) * 100,
-    activeWorkflow: "grade", currentView: "hdr", denoise: { hdr: denoise } };
+    activeWorkflow: "grade", currentView: "hdr", denoise: denoise  };
   const context = vm.createContext({ state, window: { devicePixelRatio: 1 },
     els: { dropzone: { getBoundingClientRect: () => view } },
-    gpuPreviewEligible: () => true, gradeGrainGpuEnabled: lane => Boolean(state.denoise[lane]?.enabled),
+    gpuPreviewEligible: () => true, gradeGrainGpuEnabled: lane => Boolean(state.denoise?.enabled),
     previewTargetLongEdge: () => Math.max(width, height) });
   vm.runInContext(declarations("requiredProcessingLongEdge", "gradeFitProcessingEdge", "gradeDisplayViewportActive",
     "steppedProcessingLongEdge", "reducedGrainZoomEdge", "grainZoomEdgeFits", "displayedLongEdge", "cleanGrainZoomPolicy"), context);
@@ -104,7 +104,7 @@ test("Clean Grain prewarm uses canonical zoom edges and prioritizes 35%, 45% and
       session: { source: { width, height } }, adjustments: { shared: { geometry: {} } },
       previewResolutionOverride: false, zoomMode: "fit", zoomPercent: 100, compareLayout: "single",
       fitZoomPercent: Math.min(1200 / width, 800 / height) * 100,
-      activeWorkflow: "grade", currentView: "hdr", denoise: { hdr: clean },
+      activeWorkflow: "grade", currentView: "hdr", denoise: clean ,
       gpuPreview: { configuredGpuBudgetBytes: () => budget },
     };
     const context = vm.createContext({

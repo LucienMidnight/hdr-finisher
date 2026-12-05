@@ -52,10 +52,8 @@ def _edit_everything(store: SessionStore, session_id: str) -> None:
     session.adjustments.sdr.exposure = -0.4
     session.adjustments.sdr.film_look.grain_amount = 30.0
     session.adjustments.shared.geometry.rotation = 90
-    session.denoise.hdr.enabled = True
-    session.denoise.hdr.controls.amount = 0.9
-    session.denoise.sdr.enabled = True
-    session.denoise.sdr.controls.amount = 0.2
+    session.denoise.enabled = True
+    session.denoise.controls.amount = 0.9
     local = LocalAdjustment(name="Sky", opacity=0.6)
     local.hdr_grade.exposure = 0.5
     local.sdr_grade.exposure = -0.25
@@ -73,7 +71,6 @@ def test_revert_restores_one_rendition_and_leaves_the_rest(tmp_path: Path, lane:
     store, session_id = _store_with_source(tmp_path)
     session = store.get(session_id)
     starting = session.adjustments.model_copy(deep=True)
-    starting_denoise = session.denoise.model_copy(deep=True)
     _edit_everything(store, session_id)
     edited = session.edit_document().model_copy(deep=True)
     other = "sdr" if lane == "hdr" else "hdr"
@@ -81,12 +78,11 @@ def test_revert_restores_one_rendition_and_leaves_the_rest(tmp_path: Path, lane:
     reverted = _revert(store, session_id, lane).document
 
     assert getattr(reverted.global_adjustments, lane) == getattr(starting, lane)
-    assert getattr(reverted.denoise, lane) == getattr(starting_denoise, lane)
-    assert getattr(reverted.denoise, lane).controls.method == "clean_grain"
     assert getattr(reverted.local_adjustments[0], f"{lane}_grade") == LocalGrade()
+    # Denoise is shared by both renditions (Steve, December 5, 2026) and stays.
+    assert reverted.denoise == edited.denoise and reverted.denoise.controls.amount == 0.9
 
     assert getattr(reverted.global_adjustments, other) == getattr(edited.global_adjustments, other)
-    assert getattr(reverted.denoise, other) == getattr(edited.denoise, other)
     assert getattr(reverted.local_adjustments[0], f"{other}_grade") == getattr(edited.local_adjustments[0], f"{other}_grade")
     assert reverted.global_adjustments.shared == edited.global_adjustments.shared
     assert reverted.local_adjustments[0].mask == edited.local_adjustments[0].mask

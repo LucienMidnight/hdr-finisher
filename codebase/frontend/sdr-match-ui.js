@@ -213,7 +213,8 @@ async function setSdrMatchWithDiagnostics(action, section) {
 
 /**
  * Put one rendition back to the state it had when the file was imported: its
- * grade, its Denoise and its side of every local adjustment. One undo step.
+ * grade and its side of every local adjustment. Denoise is shared by both
+ * renditions and stays as it is. One undo step.
  */
 async function revertRendition(lane) {
   if (!state.session) return false;
@@ -421,7 +422,7 @@ async function presentMatchedSdrPreview(options) {
     }
     await renderPreviewForLane("sdr", true, options.longEdge, {
       progressSteps: [20, 60, 90],
-      denoiseFallback: state.denoise?.sdr?.enabled,
+      denoiseFallback: state.denoise?.enabled,
     });
   }
   return false;

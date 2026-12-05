@@ -327,8 +327,8 @@ function laneCurvesModified(lane, defaults = defaultAdjustments()) {
 function resetControlGroup(group) {
   if (group === "denoise") {
     const lane = state.currentView;
-    const defaults = defaultDenoiseDocument()[lane];
-    state.denoise[lane].controls = defaults.controls;
+    const defaults = defaultDenoiseDocument();
+    state.denoise.controls = defaults.controls;
     void commitDenoiseControl("method");
     return;
   }

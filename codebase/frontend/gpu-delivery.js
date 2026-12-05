@@ -286,7 +286,7 @@
           const proxy=await gpu.loadProxy(job.id,lane,edge,signature,0,sourceIdentity);
           if(lane==="hdr")hdrSource=proxy;
           stamp("source_ms",lane);
-          const denoise=job.denoise[lane];
+          const denoise=job.denoise;
           const controls=denoise?.controls;
           if(denoise?.enabled&&controls.amount>0&&(controls.luminance>0||controls.color_noise>0)){
             const grain=job.grain_reconstruction&&controls.method==="clean_grain";

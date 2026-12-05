@@ -159,14 +159,14 @@ def test_linked_hue_masks_and_picker_use_hdr_prefix_and_follow_hdr_edits():
         cache.clear_adjusted()
 
 
-def test_hdr_denoise_mirror_keeps_link_through_undo_redo(tmp_path):
+def test_shared_denoise_edit_keeps_link_through_undo_redo(tmp_path):
     from test_sdr_local_match import store_fixture
     store,sid,_=store_fixture(tmp_path);s=store.get(sid)
     s.adjustments.sdr.linked_to_hdr=True
     before=s.edit_document().model_dump()
-    desired=s.denoise.model_copy(deep=True);desired.hdr.enabled=True;desired.hdr.controls.amount=.8
+    desired=s.denoise.model_copy(deep=True);desired.enabled=True;desired.controls.amount=.8
     store.apply_edit_commands(sid,[EditCommand(expected_revision=s.edit_revision,command_type='set_denoise_settings',payload={'denoise':desired.model_dump()})])
-    assert s.adjustments.sdr.linked_to_hdr and s.denoise.sdr==s.denoise.hdr
+    assert s.adjustments.sdr.linked_to_hdr and s.denoise==desired
     after=s.edit_document().model_dump()
     store.apply_edit_commands(sid,[EditCommand(expected_revision=s.edit_revision,command_type='undo')])
     assert s.edit_document().model_dump()==before

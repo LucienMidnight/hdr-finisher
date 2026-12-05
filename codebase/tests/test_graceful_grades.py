@@ -5,7 +5,7 @@ from pathlib import Path
 import zipfile
 import pytest
 from PIL import Image
-from hdr_finisher.models import EditDocument, AdjustmentState
+from hdr_finisher.models import EditDocument, AdjustmentState, DenoiseDocumentSettings
 from hdr_finisher.projects import validate_saved, open_document, save_project, open_project, choose_saved_grade, ProjectError
 from hdr_finisher.saved_grades import notice
 from hdr_finisher.sessions import SessionStore
@@ -51,21 +51,21 @@ def test_new_and_saved_denoise_and_clarity_defaults():
 
     base = payload({"grade": {}})
     new_grade = EditDocument.model_validate(base)
-    assert new_grade.denoise.hdr.controls.amount == 0.60
+    assert new_grade.denoise.controls.amount == 0.60
     assert new_grade.global_adjustments.hdr.detail.clarity_radius_percent == 1.20
     assert new_grade.global_adjustments.sdr.detail.clarity_radius_percent == 1.20
     assert LocalAdjustment().hdr_grade.detail.clarity_radius_percent == 1.20
 
     saved = new_grade.model_dump(mode="json")
-    saved["denoise"]["hdr"]["controls"]["amount"] = 0.75
+    saved["denoise"]["controls"]["amount"] = 0.75
     saved["global_adjustments"]["hdr"]["detail"]["clarity_radius_percent"] = 0.75
     saved["local_adjustments"] = [LocalAdjustment(hdr_grade={"detail": {"clarity_radius_percent": 0.9}}).model_dump(mode="json")]
     reopened = validate_saved(EditDocument, saved)
     assert not notice(reopened)
-    assert reopened.denoise.hdr.controls.amount == 0.75
+    assert reopened.denoise.controls.amount == 0.75
     assert reopened.global_adjustments.hdr.detail.clarity_radius_percent == 0.75
     assert reopened.local_adjustments[0].hdr_grade.detail.clarity_radius_percent == 0.9
-    assert validate_saved(DenoiseDocumentSettings, saved["denoise"]).hdr.controls.amount == 0.75
+    assert validate_saved(DenoiseDocumentSettings, saved["denoise"]).controls.amount == 0.75
     assert validate_saved(AdjustmentState, saved["global_adjustments"]).hdr.detail.clarity_radius_percent == 0.75
 
 
@@ -235,12 +235,25 @@ def test_look_notice_dismissal_survives_library_reopen(library):
     assert sidecar.read_bytes()==before
 
 
-def test_damaged_denoise_keeps_other_lane():
-    raw=payload({"grade":{"denoise":{"hdr":{"controls":{"amount":99}},"sdr":{"enabled":True,"controls":{"amount":.7}}}}})
+def test_damaged_denoise_resets_only_denoise():
+    raw=payload({"grade":{"denoise":{"enabled":True,"controls":{"amount":99}},
+                          "global_adjustments":{"hdr":{"exposure":.5}}}})
     saved=validate_saved(EditDocument,raw)
-    assert saved.denoise.hdr.controls.amount == .60
-    assert saved.denoise.sdr.enabled and saved.denoise.sdr.controls.amount == .7
-    assert notice(saved)["sections"] == ["HDR Denoise"]
+    assert (saved.denoise.enabled, saved.denoise.controls.amount) == (False, .60)
+    assert saved.global_adjustments.hdr.exposure == .5
+    assert notice(saved)["sections"] == ["Denoise"]
+
+
+def test_a_grade_with_denoise_per_rendition_opens_without_it():
+    # Before December 5, 2026 each rendition saved its own Denoise. Before 1.0
+    # nothing is converted: an active one is dropped with a notice.
+    lanes={"schema_version":1,"hdr":{"enabled":True,"controls":{"amount":.4}},"sdr":{"enabled":False}}
+    saved=validate_saved(EditDocument,payload({"grade":{"denoise":lanes}}))
+    assert saved.denoise == DenoiseDocumentSettings()
+    assert [issue["path"] for issue in notice(saved)["issues"]] == ["denoise.hdr"]
+    assert "separate HDR Denoise" in notice(saved)["reason"]
+    lanes["hdr"]["enabled"]=False
+    assert not notice(validate_saved(EditDocument,payload({"grade":{"denoise":lanes}})))
 
 
 def test_broken_project_json_relinks_to_photo_and_preserves_raw_backup(tmp_path):

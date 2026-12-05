@@ -36,7 +36,7 @@ def sidecar(path, override=None, white=203, edited=False):
         grade["global_adjustments"]["hdr"]["exposure"]=.6
         grade["global_adjustments"]["sdr"]["exposure"]=.3
         local=LocalAdjustment();local.hdr_grade.exposure=.25;local.sdr_grade.exposure=.15
-        grade["local_adjustments"]=[local.model_dump(mode="json")];grade["denoise"]["hdr"]["enabled"]=True
+        grade["local_adjustments"]=[local.model_dump(mode="json")];grade["denoise"]["enabled"]=True
     path.with_name(path.name+".hdrf").write_text(json.dumps({"format":"HDR Finisher Photo","schema_version":1,
         "photo_id":"codec-test","marks":{},"albums":[],"grade":grade,"grade_default":default}),encoding="utf8")
 

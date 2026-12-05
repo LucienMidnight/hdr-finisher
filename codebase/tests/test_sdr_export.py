@@ -97,10 +97,10 @@ def test_standalone_sdr_jpeg_with_denoise_matches_the_whole_frame(
     random = np.random.default_rng(19)
     session.image = random.random((269, 151, 3), dtype=np.float32) * np.float32(1.4)
     session.denoise = DenoiseDocumentSettings()
-    session.denoise.sdr.enabled = True
-    session.denoise.sdr.controls.method = "clean_grain"
-    session.denoise.sdr.controls.clean_splotches = clean_color
-    session.denoise.sdr.controls.clean_fringes = clean_color
+    session.denoise.enabled = True
+    session.denoise.controls.method = "clean_grain"
+    session.denoise.controls.clean_splotches = clean_color
+    session.denoise.controls.clean_fringes = clean_color
     if authored:
         session.sdr_reference_image = session.image * np.float32(.65)
         session.adjustments.sdr.use_authored_base = True

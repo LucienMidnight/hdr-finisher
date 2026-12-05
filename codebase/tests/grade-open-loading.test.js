@@ -341,7 +341,7 @@ async function activateAtZoom({
   };
   Object.assign(c.state.session, { source: { width: previousSize[0], height: previousSize[1] } });
   Object.assign(c.state, { zoomMode: 'custom', zoomPercent: 78, adjustments: { shared: { geometry: {} } },
-    currentView: lane, denoise: { hdr: { enabled: true }, sdr: { enabled: true } } });
+    currentView: lane, denoise: { enabled: true } });
   c.els.dropzone = view;
   c.els.previewCanvas = { style: { display: 'block' }, hdrFrameRegion: nativeDetail ? { x: 10 } : null,
     hdrCpuMicroRegion: cpuDetail };

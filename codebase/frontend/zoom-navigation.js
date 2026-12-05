@@ -722,7 +722,7 @@ async function refineZoomView(action, target, lane, sessionId, isCurrent = () =>
   let rendered = true;
   if (!exactAtTarget()) {
     const decision = interactiveScaleDecision(lane);
-    if (decision.coarse && decision.edge < target && !state.denoise[lane]?.enabled
+    if (decision.coarse && decision.edge < target && !state.denoise?.enabled
       && !holdingNativeDenoisePictureForFit() && !pendingCustomZoom()) {
       // Zoom can require the tiled renderer even for its reduced pass.
       // Interactive tier explicitly refuses tiles; refinement tier accepts

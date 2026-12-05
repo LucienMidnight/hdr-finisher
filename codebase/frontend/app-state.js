@@ -299,7 +299,9 @@ const geometryFullOutputFrames = new Map();
 let localMaskOverlayFrame = 0;
 let pathMarchingAntFrame = 0;
 
-const defaultDenoiseLane = () => ({
+// One Denoise for both renditions (Steve, December 5, 2026).
+const defaultDenoiseDocument = () => ({
+  schema_version: 2,
   enabled: false,
   controls: {
     amount: 0.60, luminance: 0.5, color_noise: 0.75, detail_recovery: 0.5,
@@ -309,7 +311,6 @@ const defaultDenoiseLane = () => ({
   },
   analysis: { algorithm_version: "adaptive-atrous-v1" },
 });
-const defaultDenoiseDocument = () => ({ schema_version: 1, hdr: defaultDenoiseLane(), sdr: defaultDenoiseLane() });
 
 const state = {
   session: null,

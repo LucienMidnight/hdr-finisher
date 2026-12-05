@@ -180,7 +180,7 @@ function pythonExecutable() {
 
   const applyScenario = async (scenario) => {
     const resetReport = await page.evaluate(async (definition) => {
-      if (state.denoise?.[state.currentView]?.enabled) await setDenoiseEnabled(false);
+      if (state.denoise?.enabled) await setDenoiseEnabled(false);
       const report = [];
       for (const control of document.querySelectorAll(
         "[data-path^='current.film_look.'], [data-path^='current.detail.']",

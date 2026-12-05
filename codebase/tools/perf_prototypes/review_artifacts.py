@@ -419,7 +419,7 @@ def process_photo(output, directories, definitions, path, expected, sidecars, di
     with open_photo(path, expected, sidecars, scratch) as (session, photo):
         photo.update(shape=session.image.shape[:2], reference_white=session.hdr_reference_white_nits,
                      hdr_flags={k: v for k, v in session.adjustments.hdr.model_dump().items() if k.endswith("_enabled")},
-                     denoise={mode: getattr(session.denoise, mode).enabled for mode in ("hdr", "sdr")},
+                     denoise=session.denoise.enabled,
                      lane="hdr")
         grade = Grade(session, scratch)
         print("  Native Clean Grain prepared", flush=True)

@@ -14,6 +14,7 @@ SECTION_VERSIONS = {name: 1 for name in (
     *SECTION_NAMES, "geometry", "local_adjustments", "repairs", "denoise",
     "source", "interpretation_override", "framing", "sdr_match")}
 SECTION_VERSIONS.update(hsl=2, local_adjustments=2)  # Spatial feather extends beyond hue qualification.
+SECTION_VERSIONS.update(denoise=2)  # One Denoise for both renditions (Steve, December 5, 2026).
 # Removed controls' neutral values, for notices only; never converts an old grade.
 REMOVED_DEFAULTS = {
     "lift": 0, "gamma": 0, "gain": 0, "shadow_lift": 0, "shadow": 0,
@@ -167,8 +168,6 @@ def _boundary(model, data, loc):
     if name == "EditDocument" and len(loc) > 1 and loc[0] == "source":
         if loc[1] in ("raw_import_settings", "luminance"):
             return ("source",), [loc[1]], "RAW development" if loc[1] == "raw_import_settings" else "Source luminance"
-    if name == "EditDocument" and len(loc) > 1 and loc[0] == "denoise" and loc[1] in ("hdr", "sdr"):
-        return ("denoise",), [loc[1]], loc[1].upper() + " Denoise"
     key = loc[0] if loc else None
     labels = {"denoise": "Denoise", "source": "Source settings", "framing": "Framing",
               "interpretation_override": "Source interpretation", "sdr_match": "SDR Match"}
@@ -269,8 +268,9 @@ def read_saved(model, original):
                     if field in ("lift", "gamma", "gain") and isinstance(parent, dict) and parent.get("primaries_section_enabled") is False:
                         inactive = True
                     if "denoise" in loc:
-                        lane = next((key for key in loc if key in ("hdr", "sdr")), None)
-                        inactive |= _at(original, ("denoise", lane, "enabled")) is False
+                        # Only Denoise that was switched on changes the look.
+                        inactive |= (field == "schema_version" or _at(original, ("denoise", "enabled")) is False
+                                     or isinstance(old, dict) and old.get("enabled") is False)
                     if loc[:1] == ("sdr_match",) and _at(original, ("sdr_match", "active")) is not True:
                         inactive = True
                     if "film_look" in loc and isinstance(parent, dict):
@@ -291,6 +291,8 @@ def read_saved(model, original):
                                              or parent.get("halation_radius", .2) == 0))
                     if not inactive and old != neutral and old not in (None, False, 0, {}, [], ""):
                         name = "Lift/Gamma/Gain" if field.startswith(("lift", "gamma", "gain")) else field.replace("_", " ").capitalize()
+                        if loc == ("denoise", field) and field in ("hdr", "sdr"):
+                            name = f"a separate {field.upper()} Denoise"  # Denoise is shared since December 5, 2026.
                         issue(label, f"This photo used {name}, which this version replaced. It may look different.", loc, "look")
                     continue
             issue(label, "Could not read this section: " + error["msg"].removeprefix("Value error, "), loc)

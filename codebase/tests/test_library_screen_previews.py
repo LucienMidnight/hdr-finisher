@@ -73,9 +73,9 @@ def test_indexed_screen_preview_survives_offline_source_and_rejects_pending_grad
     stat = photo.stat()
     document = EditDocument(hdr_reference_white_nits=203, source=dict(filename=photo.name, durable_path=str(photo), luminance=dict(luminance_semantics='scene_relative', transfer_function='linear'))).model_dump(mode='json')
     db.execute('INSERT INTO files VALUES (?,?,?,NULL)', (str(photo),stat.st_size,stat.st_mtime_ns))
-    document['denoise']['hdr']['enabled'] = True
-    document['denoise']['hdr']['controls']['amount'] = .63
-    legacy = document['denoise']['hdr']['controls']
+    document['denoise']['enabled'] = True
+    document['denoise']['controls']['amount'] = .63
+    legacy = document['denoise']['controls']
     legacy['method'] = 'standard'
     db.execute('INSERT INTO photo_grades VALUES (?,?)', (str(photo),json.dumps({'indexed_grade':document})))
     db.commit()

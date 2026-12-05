@@ -23,7 +23,7 @@ function fixture() {
     session: { session_id: "photo", source: { width: 6000, height: 4000 } },
     activeWorkflow: "grade", currentView: "hdr", previewGeneration: { hdr: 4 },
     zoomMode: "custom", zoomPercent: 65, editRevision: 8, acceptedPresentation: accepted,
-    adjustments: { shared: { geometry } }, denoise: {}, gpuPreparedLane: { hdr: true }, previewUnavailableReason: "",
+    adjustments: { shared: { geometry } }, denoise: { enabled: false, controls: {} }, gpuPreparedLane: { hdr: true }, previewUnavailableReason: "",
   };
   let retry;
   const context = vm.createContext({
@@ -684,7 +684,7 @@ test("a refused tall crop keeps the wide picture's layout until replacement pixe
 test("Fit rebuild cannot swallow a new 100% click, zoom drag, or uncovered navigator pan", async () => {
   const { c, els, state, region, retry } = mountPartialPicture(true);
   const requested = [];
-  state.denoise.hdr = { controls: { method: "clean_grain" } };
+  state.denoise = { controls: { method: "clean_grain" } };
   let finishFit;
   c.scheduleZoomRefinement = () => requested.push([state.zoomMode, state.zoomPercent, els.dropzone.scrollLeft]);
   c.denoiseUnderlayerEdge = () => 1500;

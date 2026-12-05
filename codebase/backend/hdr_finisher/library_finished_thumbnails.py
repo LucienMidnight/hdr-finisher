@@ -51,8 +51,8 @@ class FinishedThumbnails:
             state = json.loads(states[path]) if path in states else {}
             grade = state.get("desired") if state.get("pending") else state.get("indexed_grade", state.get("baseline"))
             grade_version = (version + retired_denoise_thumbnail_suffix(grade)
-                             + finished_clean_grain_suffix(grade, lane)
-                             + finished_micro_grain_suffix(physical_path, grade, lane))
+                             + finished_clean_grain_suffix(grade)
+                             + finished_micro_grain_suffix(physical_path, grade))
             value = dict(version=grade_version, path=path, lane=lane, format=format,
                          bytes=row[0], mtime_ns=row[1], grade=grade_identity(grade),
                          cache_epoch=self.cache.publication_epoch(physical_path))

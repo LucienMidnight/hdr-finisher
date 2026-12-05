@@ -17,8 +17,9 @@ def test_schema_order_authored_labels_and_safe_defaults(setup):
     paste=LibraryPaste(grades)
     grade=session.edit_document().model_dump(mode='json')
     groups=paste.schema(grade,grade)
-    assert [group['id'] for group in groups[:6]] == [
-        'raw-development','lens-corrections','highlight-reconstruction','geometry','perspective','local-adjustments']
+    assert [group['id'] for group in groups[:7]] == [
+        'raw-development','lens-corrections','highlight-reconstruction','denoise','geometry','perspective','local-adjustments']
+    assert next(group for group in groups if group['id']=='denoise')['lane'] is None
     assert [group['id'] for group in groups if group['lane']=='hdr'] == ['hdr-'+module for module in MODULE_ORDER]
     expected={path for lane in ('hdr','sdr') for field,data in grade['global_adjustments'][lane].items()
               if field not in ('highlight_compression_source_peak_nits','highlight_compression_source_peak_percent',
@@ -28,9 +29,8 @@ def test_schema_order_authored_labels_and_safe_defaults(setup):
     expected.update(leaves({key:data for key,data in grade['source']['raw_import_settings'].items() if key!='lens'},'source.raw_import_settings'))
     expected.update('source.raw_import_settings.lens.'+key for key in ('mode','distortion','chromatic_aberration','vignetting'))
     expected.update({'local_adjustments','global_adjustments.shared.local_adjustments_enabled','global_adjustments.shared.film_grain_seed'})
-    for lane in ('hdr','sdr'):
-        expected.add('denoise.'+lane+'.enabled')
-        expected.update(leaves(grade['denoise'][lane]['controls'],'denoise.'+lane+'.controls'))
+    expected.add('denoise.enabled')
+    expected.update(leaves(grade['denoise']['controls'],'denoise.controls'))
     assert {row['id'] for group in groups for row in group['settings']} == expected
     sdr_tone=next(group for group in groups if group['id']=='sdr-tone')
     assert next(row['label'] for row in sdr_tone['settings']
@@ -385,27 +385,27 @@ def test_cancel_is_not_stuck_behind_another_request_for_the_same_photo(setup, mo
 
 
 @pytest.mark.parametrize('enabled', [True, False])
-def test_sdr_only_denoise_saved_count_and_undo(setup, enabled):
+def test_shared_denoise_pastes_without_a_rendition_side_saved_count_and_undo(setup, enabled):
     from hdr_finisher.models import EditDocument
     photo, store, session, marks, grades = setup
     saved(setup)
     before = session.edit_document().model_dump(mode='json')
-    before['denoise']['sdr']['enabled'] = not enabled
+    before['denoise']['enabled'] = not enabled
     store.replace_edit_document(str(session.session_id), EditDocument.model_validate(before), session.edit_revision)
     grades.save(str(session.session_id)); marks.writer.drain()
     paste = LibraryPaste(grades); paste.copy(str(photo))
-    paste.clipboard['grade']['denoise']['sdr']['enabled'] = enabled
-    paste.clipboard['grade']['denoise']['hdr']['enabled'] = True
+    paste.clipboard['grade']['denoise']['enabled'] = enabled
     controls = dict(method='clean_grain', grain_evenness=.7, color_splotches=.3,
                     splotch_size='large')
-    paste.clipboard['grade']['denoise']['sdr']['controls'].update(controls)
-    selection = {'lanes': ['sdr'], 'settings': ['denoise.hdr.enabled', 'denoise.sdr.enabled',
-        *('denoise.sdr.controls.' + field for field in controls)]}
+    paste.clipboard['grade']['denoise']['controls'].update(controls)
+    # Denoise is shared by both renditions, so it pastes with no side ticked.
+    selection = {'lanes': [], 'settings': ['denoise.enabled',
+        *('denoise.controls.' + field for field in controls)]}
     assert paste.paste([str(photo)], selection, preview=True)['count'] == 1
     assert paste.paste([str(photo)], selection)['count'] == 1
     marks.writer.drain()
-    expected = deepcopy(before); expected['denoise']['sdr']['enabled'] = enabled
-    expected['denoise']['sdr']['controls'].update(controls)
+    expected = deepcopy(before); expected['denoise']['enabled'] = enabled
+    expected['denoise']['controls'].update(controls)
     assert settings(photo)['grade'] == expected
     assert paste.paste([str(photo)], selection, preview=True)['count'] == 0
     marks.undo(); marks.writer.drain()

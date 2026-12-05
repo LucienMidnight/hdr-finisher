@@ -37,7 +37,7 @@ def micro_frame(tmp_path, monkeypatch):
     )
     controls = DenoiseLiveControls(method="micro_grain")
     lane = SimpleNamespace(enabled=True, controls=controls)
-    frame.denoise = SimpleNamespace(hdr=lane, sdr=lane)
+    frame.denoise = lane
     built, rendered = [], []
 
     class Sensor:

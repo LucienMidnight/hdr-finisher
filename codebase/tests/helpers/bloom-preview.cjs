@@ -88,7 +88,7 @@ module.exports.readBloomGrade = async function readBloomGrade(page, { edge, befo
     const canvas = els.previewCanvas;
     const grade = structuredClone(state.adjustments);
     const source = state.session.source;
-    if (state.denoise.hdr.enabled) {
+    if (state.denoise.enabled) {
       const selectorIdentity = `${state.session.session_id}:hdr:${edge}:${geometrySignature()}:${gradeSourceIdentity("hdr")}`;
       const selected = () => renderer.denoiseSourceSelector?.selected === "resolved"
         && renderer.denoiseSourceSelector.identity === selectorIdentity;

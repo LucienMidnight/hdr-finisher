@@ -19,7 +19,7 @@ test('scheduled coarse requests reach the renderer without downgrading settled r
   const requests = [];
   const state = { currentView: 'hdr', session: { session_id: 'grain-test', source: { width: 7968, height: 5320 } },
     previewGeneration: { hdr: 1 }, gpuDraftRefusals: {}, adjustments: {},
-    denoise: { hdr: { enabled: false, controls: {} } }, denoiseRuntime: { hdr: {} },
+    denoise: { enabled: false, controls: {} }, denoiseRuntime: { hdr: {} },
     gpuPreview: { render: async (...args) => { requests.push(args.at(-1)); return null; } } };
   const ui = vm.createContext({ state, performance, geometryDraftActive: () => false,
     gpuPreviewEligible: () => true, geometrySignature: () => '{}', localsBypassed: () => true,

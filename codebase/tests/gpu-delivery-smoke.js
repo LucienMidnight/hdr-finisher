@@ -25,8 +25,8 @@ async function authoredSdr(page, api) {
   for (const name of ["off","on"]) {
     if (name === "on") {
       await page.evaluate(async ()=>{
-        state.denoise.sdr.controls.amount = 1;
-        state.denoise.sdr.controls.luminance = 1;
+        state.denoise.controls.amount = 1;
+        state.denoise.controls.luminance = 1;
         await setDenoiseEnabled(true);
         applyExecutionOverride("tiled");
       });
@@ -143,20 +143,20 @@ async function authoredSdr(page, api) {
       const edits=await page.request.get(api(`/api/session/${session.session_id}/edit-state`));
       const editState=await edits.json();
       for (const lane of ["hdr", "sdr"]) {
-        editState.document.denoise[lane].enabled = true;
-        editState.document.denoise[lane].controls.method = method;
-        editState.document.denoise[lane].controls.splotch_size = size;
-        editState.document.denoise[lane].controls.grain_evenness = evenness;
-        editState.document.denoise[lane].controls.clean_splotches = splotches;
-        editState.document.denoise[lane].controls.clean_fringes = fringes;
-        editState.document.denoise[lane].controls.protect_color_edges = protectEdges;
+        editState.document.denoise.enabled = true;
+        editState.document.denoise.controls.method = method;
+        editState.document.denoise.controls.splotch_size = size;
+        editState.document.denoise.controls.grain_evenness = evenness;
+        editState.document.denoise.controls.clean_splotches = splotches;
+        editState.document.denoise.controls.clean_fringes = fringes;
+        editState.document.denoise.controls.protect_color_edges = protectEdges;
       }
       // The clipped calibration fixture exceeds 1000 nits without an authored cap.
       editState.document.global_adjustments.hdr.highlight_section_enabled=true;
       const changed=await page.request.put(api(`/api/session/${session.session_id}/edit-state?expected_revision=${editState.revision}`),{data:editState.document});
       if(!changed.ok())throw Error(await changed.text());
       const applied = await changed.json();
-      for (const lane of ["hdr", "sdr"]) assert.equal(applied.document.denoise[lane].controls.method, "clean_grain");
+      for (const lane of ["hdr", "sdr"]) assert.equal(applied.document.denoise.controls.method, "clean_grain");
       for(const forced of [false,true]){
         await page.request.post(api("/api/delivery/preferences"),{data:{force_cpu:forced}});
         const target=path.join(output,forced?"cpu.jpg":"gpu.jpg");

@@ -211,7 +211,7 @@ def test_adjustment_group_presets_are_scoped_persistent_and_available_in_headers
     assert ".group-reset { grid-column: 3;" in css
     assert ".section-bypass { grid-column: 4;" in css
     assert 'path.join(library, "Grading")' in main
-    assert '"hdr-denoise", "sdr-denoise"' in main
+    assert '"denoise",' in main
     assert 'schemaVersion: 1, ...preset' in main
     # Saved values and writer versions round-trip in grading-preset-files.test.js.
     assert 'listGradingPresets: (groupId)' in preload

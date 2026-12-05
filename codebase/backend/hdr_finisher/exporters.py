@@ -125,9 +125,11 @@ def denoise_settings_for_export(session: object, kind: PreviewKind) -> object | 
     if denoise is None:
         document = getattr(session, "document", None)
         denoise = getattr(document, "denoise", None) if document is not None else None
-    if denoise is None or not hasattr(denoise, "hdr"):
+    if denoise is None or not hasattr(denoise, "controls"):
         return None
-    lane = denoise.hdr if kind == PreviewKind.HDR else denoise.sdr
+    # One Denoise for both renditions (Steve, December 5, 2026); ``kind`` is
+    # kept because the authored SDR source is prepared separately.
+    lane = denoise
     if not lane.enabled:
         return None
     controls = lane.controls

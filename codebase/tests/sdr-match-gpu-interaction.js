@@ -51,9 +51,9 @@ function sameBuffer(left, right) {
       local.hdr_grade.highlights = 0.65;
       local.hdr_grade.saturation = 0.12;
       if (!await queueEditCommand("create_local", { local })) throw new Error("Could not save HDR Match fixture local: " + status.get("edit")?.message);
-      state.denoise.hdr.enabled = true;
-      state.denoise.hdr.controls.amount = 0.72;
-      state.denoise.hdr.controls.luminance = 0.81;
+      state.denoise.enabled = true;
+      state.denoise.controls.amount = 0.72;
+      state.denoise.controls.luminance = 0.81;
       if (!await persistDenoiseSettings()) throw new Error("Could not save HDR Match fixture Denoise: " + status.get("edit")?.message);
       return {
         revision: state.editRevision,
@@ -123,7 +123,7 @@ function sameBuffer(left, right) {
         localTonalMaterialized: ["exposure", "highlights", "midtones", "shadows", "blacks", "contrast"]
           .some((name) => Math.abs(Number(local.sdr_grade[name]) || 0) > 0.000001),
         localMaskPreserved: local.mask.leaf.type === "linear_gradient" && local.name === "Masked lamp control",
-        denoiseCopied: JSON.stringify(state.denoise.sdr) === JSON.stringify(state.denoise.hdr),
+        denoiseCopied: JSON.stringify(state.denoise) === JSON.stringify(state.denoise),
         grainCopied: state.adjustments.sdr.film_look.grain_amount === state.adjustments.hdr.film_look.grain_amount
           && state.adjustments.sdr.film_look.grain_size === state.adjustments.hdr.film_look.grain_size,
         gpuEligible: gpuPreviewEligible("sdr"),

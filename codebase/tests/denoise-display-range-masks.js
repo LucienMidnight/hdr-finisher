@@ -38,7 +38,7 @@ async function main() {
         if (!await queueEditCommand("create_local", { local })) throw Error("Local mask rejected: " + id);
       }
       hideLocalMaskOverlayForGradePreview();
-      Object.assign(state.denoise.hdr.controls, { method: "clean_grain", amount: .8 });
+      Object.assign(state.denoise.controls, { method: "clean_grain", amount: .8 });
       invalidateDenoisePreparation("hdr", { dirty: true });
       if (!await persistDenoiseSettings()) throw Error("Clean Grain recipe rejected");
       await setDenoiseEnabled(true);

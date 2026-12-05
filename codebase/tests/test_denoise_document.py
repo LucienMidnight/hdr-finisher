@@ -45,16 +45,16 @@ def test_denoise_settings_are_versioned_undoable_and_project_persistent(
     store = SessionStore()
     payload = store.create_session(source, owns_source_path=False)
     settings = DenoiseDocumentSettings()
-    settings.hdr.enabled = True
-    settings.hdr.controls.amount = amount
-    settings.hdr.controls.color_noise = color
-    settings.hdr.controls.detail_recovery = detail
-    settings.hdr.controls.method = "clean_grain"
-    settings.hdr.controls.clean_splotches = amount <= .5
-    settings.hdr.controls.clean_fringes = amount <= .5
-    settings.hdr.controls.grain_evenness = .77
-    settings.hdr.controls.color_splotches = .39
-    settings.hdr.controls.splotch_size = "small"
+    settings.enabled = True
+    settings.controls.amount = amount
+    settings.controls.color_noise = color
+    settings.controls.detail_recovery = detail
+    settings.controls.method = "clean_grain"
+    settings.controls.clean_splotches = amount <= .5
+    settings.controls.clean_fringes = amount <= .5
+    settings.controls.grain_evenness = .77
+    settings.controls.color_splotches = .39
+    settings.controls.splotch_size = "small"
 
     changed = store.apply_edit_commands(
         payload.session_id,
@@ -64,33 +64,33 @@ def test_denoise_settings_are_versioned_undoable_and_project_persistent(
             payload={"denoise": settings.model_dump(mode="json")},
         )],
     )
-    assert changed.document.denoise.schema_version == 1
-    assert changed.document.denoise.hdr.enabled is True
-    assert changed.document.denoise.hdr.controls.amount == amount
-    assert changed.document.denoise.hdr.controls.color_noise == color
-    assert changed.document.denoise.hdr.controls.detail_recovery == detail
+    assert changed.document.denoise.schema_version == 2
+    assert changed.document.denoise.enabled is True
+    assert changed.document.denoise.controls.amount == amount
+    assert changed.document.denoise.controls.color_noise == color
+    assert changed.document.denoise.controls.detail_recovery == detail
 
     undone = store.apply_edit_commands(
         payload.session_id,
         [EditCommand(expected_revision=1, command_type="undo")],
     )
-    assert undone.document.denoise.hdr.enabled is False
+    assert undone.document.denoise.enabled is False
 
     redone = store.apply_edit_commands(
         payload.session_id,
         [EditCommand(expected_revision=2, command_type="redo")],
     )
-    assert redone.document.denoise.hdr.enabled is True
+    assert redone.document.denoise.enabled is True
 
     project_path = tmp_path / "denoise.hdrfinisher"
     save_project(store.get(payload.session_id), project_path)
     reopened = open_project(store, project_path)
-    assert reopened.denoise.schema_version == 1
-    assert reopened.denoise.hdr.enabled is True
-    assert reopened.denoise.hdr.controls.amount == amount
-    assert reopened.denoise.hdr.controls.color_noise == color
-    assert reopened.denoise.hdr.controls.detail_recovery == detail
-    assert reopened.denoise.hdr.controls == settings.hdr.controls
+    assert reopened.denoise.schema_version == 2
+    assert reopened.denoise.enabled is True
+    assert reopened.denoise.controls.amount == amount
+    assert reopened.denoise.controls.color_noise == color
+    assert reopened.denoise.controls.detail_recovery == detail
+    assert reopened.denoise.controls == settings.controls
 
 
 def test_new_denoise_settings_use_current_product_defaults() -> None:
@@ -109,9 +109,8 @@ def test_new_denoise_settings_use_current_product_defaults() -> None:
     assert asdict(AdaptiveControls()) == {**expected, "method": "standard", "amount": 0.75}
     assert asdict(AppDefault().controls) == asdict(AdaptiveControls())
     settings = DenoiseDocumentSettings()
-    for lane in (settings.hdr, settings.sdr):
-        assert not lane.enabled
-        assert lane.controls.model_dump() == expected
+    assert not settings.enabled
+    assert settings.controls.model_dump() == expected
 
 
 def test_saved_project_and_preset_convert_simple_to_clean_grain(tmp_path: Path) -> None:
@@ -127,16 +126,16 @@ def test_saved_project_and_preset_convert_simple_to_clean_grain(tmp_path: Path) 
     store = SessionStore()
     payload = store.create_session(source, owns_source_path=False)
     session = store.get(payload.session_id)
-    assert session.denoise.hdr.controls.method == session.denoise.sdr.controls.method == "clean_grain"
+    assert session.denoise.controls.method == "clean_grain"
     path = tmp_path / "simple.hdrfinisher"
     save_project(session, path)
     with ZipFile(path) as archive:
         entries = {name: archive.read(name) for name in archive.namelist()}
     data = json.loads(entries[PROJECT_STATE_NAME])
     data["global_adjustments"]["hdr"]["exposure"] = 1.25
-    data["denoise"] = {"hdr": {"enabled": True, "controls": {
+    data["denoise"] = {"enabled": True, "controls": {
         "method": "standard", "amount": 0.65, "luminance": 0.41, "color_noise": 0.21, "detail_recovery": 0.82,
-    }}, "sdr": {"enabled": True}}
+    }}
     entries[PROJECT_STATE_NAME] = json.dumps(data)
     with ZipFile(path, "w") as archive:
         for name, body in entries.items():
@@ -153,7 +152,7 @@ def test_saved_project_and_preset_convert_simple_to_clean_grain(tmp_path: Path) 
     assert preset["value"] == saved.denoise.model_dump(mode="json")
     for lane in (PreviewKind.HDR, PreviewKind.SDR):
         assert denoise_settings_for_export(reopened, lane).controls.method == "clean_grain"
-    controls = saved.denoise.hdr.controls
+    controls = saved.denoise.controls
     assert (controls.amount, controls.luminance, controls.color_noise, controls.detail_recovery) == (0.65, 0.41, 0.21, 0.82)
     assert EditDocument.model_validate_json(saved.model_dump_json()).denoise == saved.denoise
 
@@ -161,13 +160,13 @@ def test_saved_project_and_preset_convert_simple_to_clean_grain(tmp_path: Path) 
 def test_micro_grain_controls_round_trip_without_reusing_standard_values() -> None:
     from hdr_finisher.denoise_micro_grain import MicroGrainControls
 
-    settings = DenoiseDocumentSettings(hdr={"enabled": True, "controls": {
+    settings = DenoiseDocumentSettings(**{"enabled": True, "controls": {
         "method": "micro_grain", "micro_luminance": 0.2, "micro_color": 0.9, "micro_detail": 0.7,
     }})
     restored = DenoiseDocumentSettings.model_validate_json(settings.model_dump_json())
     assert restored == settings
-    assert MicroGrainControls.from_settings(restored.hdr.controls) == MicroGrainControls(0.2, 0.9, 0.7)
-    assert restored.hdr.controls.color_noise == restored.sdr.controls.color_noise == 0.75
+    assert MicroGrainControls.from_settings(restored.controls) == MicroGrainControls(0.2, 0.9, 0.7)
+    assert restored.controls.color_noise == 0.75
 
 
 def test_micro_grain_retains_three_bayer_bands_and_evicts_by_bytes(monkeypatch) -> None:
@@ -206,5 +205,5 @@ def test_a_live_edit_refuses_the_removed_wavelet_fields() -> None:
     # Strict in a running session; a saved project drops them on open instead
     # (tests/test_project_open_tolerance.py).
     with pytest.raises(ValueError):
-        DenoiseDocumentSettings.model_validate({"hdr": {"analysis": {"preset": "photo_fine", "levels": 2}}})
+        DenoiseDocumentSettings.model_validate({"analysis": {"preset": "photo_fine", "levels": 2}})
 

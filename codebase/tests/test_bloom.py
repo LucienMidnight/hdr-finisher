@@ -142,8 +142,8 @@ def test_noisy_bloom_uses_the_prepared_delivery_source(monkeypatch):
     signal = np.full((128, 1291, 3), threshold * .89, np.float32)
     signal[:, 215:1115] += rng.normal(0, threshold * .36, (128, 900, 1)).astype(np.float32)
     settings = DenoiseDocumentSettings()
-    settings.hdr.enabled = True
-    controls = settings.hdr.controls
+    settings.enabled = True
+    controls = settings.controls
     controls.amount, controls.luminance, controls.color_noise = 1, 1, 1
     cache = SessionRenderCache(signal, None)
     frame = SimpleNamespace(image=signal, render_cache=cache, denoise=settings, adjustments=grade)

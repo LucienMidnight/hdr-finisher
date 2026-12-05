@@ -27,8 +27,8 @@ def test_paired_handoff_reuses_compatible_versions_and_proof_owner(tmp_path, mon
     frame = SimpleNamespace(image=np.full((4,6,3), .18, dtype=np.float32), local_adjustments=[],
         adjustments=AdjustmentState(), denoise=DenoiseDocumentSettings())
     if mode == "grain":
-        frame.denoise.hdr.enabled = True
-        frame.denoise.hdr.controls.method = "clean_grain"
+        frame.denoise.enabled = True
+        frame.denoise.controls.method = "clean_grain"
         monkeypatch.setenv(gpu_delivery.GRAIN_TRIAL_ENV, "1")
         monkeypatch.setattr(app_memory, "snapshot", lambda: {"totalBytes": 0, "reservedBytes": 0})
     settings=ExportSettings()
@@ -268,7 +268,7 @@ def test_streamed_delivery_default_selection(monkeypatch, format, method, size, 
     monkeypatch.delenv(gpu_delivery.STREAMED_TRIAL_ENV, raising=False)
     frame = _frame()
     frame.image = np.broadcast_to(np.float32(.18), (*dimensions, 3))
-    frame.denoise = DenoiseDocumentSettings(sdr={"enabled": True,
+    frame.denoise = DenoiseDocumentSettings(**{"enabled": True,
         "controls": {"method": method, "splotch_size": size, "amount": amount}})
     settings = ExportSettings(format=format)
     assert gpu_delivery.streamed_delivery_enabled(frame, settings, frame.adjustments) is expected
@@ -291,7 +291,7 @@ def test_denoise_off_ultrahdr_streams_on_the_minimum_unified_host(
     frame = _frame()
     frame.image = np.broadcast_to(np.float32(.18), (*dimensions, 3))
     if active_lane:
-        getattr(frame.denoise, active_lane).enabled = True
+        frame.denoise.enabled = True
     assert gpu_delivery.streamed_delivery_enabled(
         frame, ExportSettings(format="jpeg_ultrahdr"), frame.adjustments,
     ) is expected
@@ -304,13 +304,13 @@ def test_opt_in_native_clean_grain_gain_map_uses_bounded_transfer(monkeypatch):
     monkeypatch.setattr(app_memory, "machine_memory", lambda: app_memory.NEO_RAM)
     frame = _frame()
     frame.image = np.broadcast_to(np.float32(.18), (3464, 5202, 3))
-    frame.denoise = DenoiseDocumentSettings(hdr={"enabled": True, "controls": {"method": "clean_grain"}})
+    frame.denoise = DenoiseDocumentSettings(**{"enabled": True, "controls": {"method": "clean_grain"}})
     settings = ExportSettings(format="jpeg_ultrahdr")
     assert gpu_delivery.streamed_delivery_enabled(frame, settings, frame.adjustments)
     monkeypatch.delenv(gpu_delivery.GRAIN_TRIAL_ENV)
     assert not gpu_delivery.streamed_delivery_enabled(frame, settings, frame.adjustments)
     monkeypatch.setenv(gpu_delivery.GRAIN_TRIAL_ENV, "1")
-    frame.denoise.hdr.controls.method = "standard"
+    frame.denoise.controls.method = "standard"
     assert not gpu_delivery.streamed_delivery_enabled(frame, settings, frame.adjustments)
 
 
@@ -338,7 +338,7 @@ def test_streamed_delivery_returns_encoder_rgb_without_shared_arrays(tmp_path, m
     monkeypatch.setattr(gpu_delivery.DeliveryMemory, "allocate", lambda *args: pytest.fail("Allocated shared pixels"))
     frame = _frame()
     if format == "sdr_jpeg":
-        frame.denoise = DenoiseDocumentSettings(sdr={"enabled": True,
+        frame.denoise = DenoiseDocumentSettings(**{"enabled": True,
             "controls": {"method": "clean_grain", "splotch_size": "large"}})
     input_pixels = np.arange(96, dtype="<f4").reshape(4, 6, 4) / 100
     hdr_pixels = input_pixels.copy()
@@ -685,7 +685,7 @@ def test_full_size_denoise_does_not_measure_on_cpu_before_the_gpu_turn(tmp_path,
     from hdr_finisher.render_cache import SessionRenderCache
     app = _broker(tmp_path, monkeypatch)
     image = np.random.default_rng(7).uniform(.05, .6, (96, 128, 3)).astype(np.float32)
-    denoise = DenoiseDocumentSettings(hdr={"enabled": True})
+    denoise = DenoiseDocumentSettings(**{"enabled": True})
     frame = SimpleNamespace(image=image, local_adjustments=[], adjustments=AdjustmentState(),
         denoise=denoise, delivery_priority=20, render_cache=SessionRenderCache(image, None))
     with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:

@@ -211,7 +211,7 @@ function saveDataUrl(dataUrl, filePath) {
   // graph while looking like a scale result.
   const applyScenario = async (scenario) => {
     const resetReport = await page.evaluate(async (definition) => {
-      if (state.denoise?.[state.currentView]?.enabled) await setDenoiseEnabled(false);
+      if (state.denoise?.enabled) await setDenoiseEnabled(false);
       const report = [];
       for (const control of document.querySelectorAll(
         "[data-path^='current.film_look.'], [data-path^='current.detail.']",
@@ -290,7 +290,7 @@ function saveDataUrl(dataUrl, filePath) {
     executionOverride: state.executionOverride ?? null,
     exact: state.acceptedPresentation?.exact ?? null,
     roiMode: window.HDRFinisherPerformance?.roiPreviewMode?.() ?? null,
-    denoiseEnabled: Boolean(state.denoise?.[state.currentView]?.enabled),
+    denoiseEnabled: Boolean(state.denoise?.enabled),
     denoiseStatus: state.denoiseRuntime?.[state.currentView]?.status ?? null,
     denoiseSelected: state.gpuPreview?.diagnosticsSnapshot?.().denoise?.selectedSource ?? null,
     denoiseCacheReady: state.gpuPreview?.diagnosticsSnapshot?.().denoise?.cacheReady ?? null,

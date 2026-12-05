@@ -328,10 +328,10 @@ test("a whole-picture CPU Micro preview wakes the histogram when its image has b
 });
 
 for (const [name, change] of [
-  ["Micro strength", ({ state }) => { state.denoise.sdr.controls.micro_luminance = 0.8; }],
+  ["Micro strength", ({ state }) => { state.denoise.controls.micro_luminance = 0.8; }],
   ["authored SDR", ({ viewer }) => { viewer.source = "authored-sdr"; }],
-  ["Denoise enabled", ({ state }) => { state.denoise.sdr.enabled = false; }],
-  ["Denoise method", ({ state }) => { state.denoise.sdr.controls.method = "standard"; }],
+  ["Denoise enabled", ({ state }) => { state.denoise.enabled = false; }],
+  ["Denoise method", ({ state }) => { state.denoise.controls.method = "standard"; }],
   ["original view", ({ state }) => { state.denoiseRuntime.sdr.showOriginal = true; }],
   ["edit revision", ({ state }) => { state.editRevision = 2; }],
   ["repair source", ({ state }) => { state.repairSourceGeneration = 2; }],
@@ -342,7 +342,7 @@ for (const [name, change] of [
   test(`a CPU histogram response is dropped after ${name} changes with no preview generation bump`, async () => {
     const harness = fixture();
     const { c, state, scopes } = harness;
-    state.denoise = { sdr: { enabled: true, controls: { method: "micro_grain", micro_luminance: 0.55 } } };
+    state.denoise = { enabled: true, controls: { method: "micro_grain", micro_luminance: 0.55 } };
     state.denoiseRuntime = { sdr: { showOriginal: false } };
     state.editRevision = state.importGeneration = 1;
     Object.assign(state.acceptedPresentation, c.scopePresentationIdentity("sdr"));
@@ -386,7 +386,7 @@ test("framing history can clear the original flag without changing a disabled De
   const { c, state } = fixture();
   state.denoiseRuntime = { sdr: { showOriginal: true } };
   for (const method of ["standard", "clean_grain", "micro_grain"]) {
-    state.denoise = { sdr: { enabled: false, controls: { method } } };
+    state.denoise = { enabled: false, controls: { method } };
     state.denoiseRuntime.sdr.showOriginal = true;
     const frame = c.scopePresentationIdentity("sdr");
     state.denoiseRuntime.sdr.showOriginal = false;
@@ -483,7 +483,7 @@ test("Edge Colour RAW does not schedule CPU Micro preview work", () => {
   vm.runInContext(declarations("cpuMicroPreviewSelected", "microGrainUnavailable"), c);
   state.session.metadata = { extra: { micro_grain_bayer: true } };
   state.session.source = { width: 3200, height: 2000 };
-  state.denoise = { sdr: { enabled: true, controls: { method: "micro_grain", micro_luminance: 0.55 } } };
+  state.denoise = { enabled: true, controls: { method: "micro_grain", micro_luminance: 0.55 } };
   c.gpuPreviewEligible = () => false;
   assert.equal(c.cpuMicroPreviewSelected("sdr"), true);
   state.editDocument = { source: { raw_import_settings: {
@@ -647,10 +647,10 @@ for (const source of ["gpu", "cpu"]) {
 test("changing the disabled Denoise method does not invalidate the visible picture", async () => {
   const testFixture = fixture();
   const { c: context, state } = testFixture;
-  state.denoise = { sdr: { enabled: false, controls: { method: "micro_grain" } } };
+  state.denoise = { enabled: false, controls: { method: "micro_grain" } };
   Object.assign(state.acceptedPresentation, context.scopePresentationIdentity("sdr"));
   useRealGpuScopes(testFixture);
-  state.denoise.sdr.controls.method = "clean_grain";
+  state.denoise.controls.method = "clean_grain";
   assert.equal(await context.refreshScopes(), true);
 });
 
@@ -1070,7 +1070,7 @@ function tiledDragFixture() {
   state.zoomPercent = 100;
   state.globalEditDirty = true;
   state.adjustments = { shared: { overlay_mode: "off" }, sdr: { exposure: 1 } };
-  state.denoise = { sdr: { enabled: true, controls: { method: "clean_grain" } } };
+  state.denoise = { enabled: true, controls: { method: "clean_grain" } };
   Object.assign(state.acceptedPresentation, c.scopePresentationIdentity("sdr"));
   const submitted = [];
   state.gpuPreview = {

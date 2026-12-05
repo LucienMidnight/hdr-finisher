@@ -67,7 +67,7 @@ const edits = opt('--set','').split(',').filter(Boolean).map(item => {
       await page.evaluate(lane=>switchLane(lane),lane);await stable();
       if(args.includes('--denoise')) {
         await page.evaluate(async()=>{
-          if(state.denoise[state.currentView].analysis.algorithm_version!==DENOISE_ADAPTIVE_ALGORITHM) {
+          if(state.denoise.analysis.algorithm_version!==DENOISE_ADAPTIVE_ALGORITHM) {
             updateDenoiseAlgorithm(DENOISE_ADAPTIVE_ALGORITHM);await persistDenoiseSettings();
           }
           await setDenoiseEnabled(true);
@@ -100,7 +100,7 @@ const edits = opt('--set','').split(',').filter(Boolean).map(item => {
           return {rect,visible,width:target.width,height:target.height,format:target.format,
             white:projectReferenceWhiteNits(),zoom:state.zoomPercent,base64:btoa(binary),screenScale,
             laneAdjustments:structuredClone(state.adjustments[state.currentView]),
-            denoise:structuredClone(state.denoise[state.currentView]),
+            denoise:structuredClone(state.denoise),
             denoiseStatus:state.denoiseRuntime[state.currentView].status,
             denoiseSelected:renderer.diagnosticsSnapshot().denoise.selectedSource,
             denoiseModel:renderer.denoiseSourceSelector?.cache?.model || null,

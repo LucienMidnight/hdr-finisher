@@ -110,7 +110,7 @@ const originals = photos.map(photo => fs.readFileSync(photo));
     const hdrMaster=dialog.getByRole('checkbox',{name:'HDR side',exact:true});
     await hdrMaster.uncheck();
     assert.equal(await exposure.isDisabled(),true);
-    assert.equal(await dialog.locator('input[data-setting="denoise.sdr.enabled"]').isDisabled(),false);
+    assert.equal(await dialog.locator('input[data-setting="denoise.enabled"]').isDisabled(),false);
     await capture('hdr-off.png');
     await hdrMaster.check();
     await dialog.getByRole('button',{name:'Same on both sides',exact:true}).click();
@@ -125,7 +125,7 @@ const originals = photos.map(photo => fs.readFileSync(photo));
       for (const linked of [true,false]) {
         await dialog.getByRole('button',{name:linked?'Same on both sides':'Separately',exact:true}).click();
         const bounds=await dialog.boundingBox(); assert.ok(bounds.width<=size.width-80 && bounds.height<=size.height-80);
-        assert.equal(await dialog.locator('details[data-group^="sdr-"]:visible').count(),linked?0:12);
+        assert.equal(await dialog.locator('details[data-group^="sdr-"]:visible').count(),linked?0:11);
         const name=`${size.width}x${size.height}-${linked?'linked':'separate'}`;
         await capture(name+'.png');
         await page.screenshot({path:path.join(review,name+'-window.png')});

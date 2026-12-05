@@ -449,7 +449,7 @@ async function activateDesktopSession(session, projectPath, openGeneration = nul
   // A second supersession means newer scheduled work will present the frame.
   const sourceCapacityRefused = !gpuReady && previewSourceCapacityRefused();
   const useCpuPreview = !gpuReady && !transientGpuRefusal() && !sourceCapacityRefused;
-  const denoiseFallback = useCpuPreview && state.denoise[lane]?.enabled;
+  const denoiseFallback = useCpuPreview && state.denoise?.enabled;
   if (useCpuPreview) {
     const options = { progressSteps: [36, 76, 92], denoiseFallback };
     if (zoom) await renderPreviewForLane(lane, true, settledProxyLongEdge(), options);
@@ -473,7 +473,7 @@ async function activateDesktopSession(session, projectPath, openGeneration = nul
     if (state.session?.session_id === session.session_id) console.error("Photo analysis could not finish.", error);
   });
   if (openGeneration !== null && openGeneration !== state.importGeneration) return;
-  if (!denoiseFallback && !sourceCapacityRefused && state.denoise[lane]?.enabled) await recalculateDenoise(lane);
+  if (!denoiseFallback && !sourceCapacityRefused && state.denoise?.enabled) await recalculateDenoise(lane);
   if (openGeneration !== null && openGeneration !== state.importGeneration) return;
   if (!sourceCapacityRefused) hidePreviewMessage();
   prepareInactivePreview();

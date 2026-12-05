@@ -64,7 +64,7 @@ module.exports=async({page,folder})=>{
    const actual=await captureLibrary(factory,gpu,canvas),adjustments=structuredClone(meta.adjustments);
    adjustments.hdr.highlight_compression_target_nits=1000;
    reference.resetSession(meta.key);
-   const denoise=meta.denoise?.[lane];
+   const denoise=meta.denoise;
    if(denoise?.enabled&&!await reference.analyzeDenoiseProxy(meta.key,lane,adjustments,edge,0,'source',denoise.controls))throw Error('Grade Denoise failed');
    const result=await reference.renderTo(gradeCanvas,meta.key,lane,adjustments,p.sampleCurvePoints,edge,meta.locals||[],0,null,meta.white,
     {width:meta.width,height:meta.height},{scopeAnalysis:true,isCurrent:()=>true});

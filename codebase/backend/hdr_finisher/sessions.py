@@ -25,7 +25,6 @@ from .metadata import extract_metadata
 from .models import (
     AdjustmentState,
     DenoiseDocumentSettings,
-    DenoiseLaneSettings,
     EditCommand,
     PhotoFraming,
     EditDocument,
@@ -813,18 +812,17 @@ class SessionStore:
             document.global_adjustments, local, LOCAL_MATCH_EDGE, spatial_only=True, lane=lane)
             for local in document.local_adjustments} for lane in (PreviewKind.HDR, PreviewKind.SDR)}
         sdr_source = source
-        if document.denoise.hdr.enabled or document.denoise.sdr.enabled:
+        if document.denoise.enabled:
             from .denoise_adaptive import AdaptiveControls, estimate_adaptive_model, resolve_adaptive
             from .denoise_measurement import scene_noise_floor, with_noise_floor
             noise = with_noise_floor(estimate_adaptive_model(source), scene_noise_floor(session, edge=LOCAL_MATCH_EDGE))
-            if document.denoise.hdr.enabled:
-                source = resolve_adaptive(source, noise, AdaptiveControls(**document.denoise.hdr.controls.model_dump()))
-            if document.denoise.sdr.enabled:
-                controls = AdaptiveControls(**document.denoise.sdr.controls.model_dump())
-                if sdr_reference is not None and document.global_adjustments.sdr.use_authored_base:
-                    sdr_reference = resolve_adaptive(sdr_reference, estimate_adaptive_model(sdr_reference), controls)
-                else:
-                    sdr_source = resolve_adaptive(sdr_source, noise, controls)
+            # One Denoise for both renditions (Steve, December 5, 2026).
+            controls = AdaptiveControls(**document.denoise.controls.model_dump())
+            source = resolve_adaptive(source, noise, controls)
+            if sdr_reference is not None and document.global_adjustments.sdr.use_authored_base:
+                sdr_reference = resolve_adaptive(sdr_reference, estimate_adaptive_model(sdr_reference), controls)
+            else:
+                sdr_source = source
         was_linked = document.global_adjustments.sdr.linked_to_hdr
         document.global_adjustments.sdr.linked_to_hdr = False
         result = fit_local_sdr(source, document.global_adjustments, document.local_adjustments, target_id,
@@ -886,10 +884,10 @@ class SessionStore:
         if timing is not None:
             timing["source_proxy_ms"] = round((perf_counter() - source_started) * 1000.0, 3)
         source_filter = None
-        if section == "whole" and current_denoise.hdr.enabled:
+        if section == "whole" and current_denoise.enabled:
             from .denoise_micro_grain import unavailable_reason
 
-            controls = current_denoise.hdr.controls
+            controls = current_denoise.controls
             if controls.method != "micro_grain" or not unavailable_reason(session, check_source=False):
                 source_filter = session.render_cache.proxy_denoise_filter(
                     current_adjustments, MATCH_ANALYSIS_EDGE, controls, epoch=source_epoch, usage="SDR Match",
@@ -931,8 +929,6 @@ class SessionStore:
             )
             for item in current_locals
         ]
-        target_denoise = current_denoise.model_copy(deep=True)
-        target_denoise.sdr = current_denoise.hdr.model_copy(deep=True)
         target_match = SdrMatchState(
             materialized_status=materialized.status,
             materialized_metrics=materialized.quality,
@@ -946,7 +942,6 @@ class SessionStore:
                 "match_state": target_match.model_dump(mode="json"),
                 "global_adjustments": target_adjustments.model_dump(mode="json"),
                 "local_adjustments": [item.model_dump(mode="json") for item in target_locals],
-                "denoise": target_denoise.model_dump(mode="json"),
                 "authored_sdr_override_consent": authored_sdr_override_consent,
                 "replaces_authored_sdr": has_authored_sdr,
             },
@@ -1017,19 +1012,12 @@ class SessionStore:
             unlink = linked_creative_changed(previous.global_adjustments.sdr, session.adjustments.sdr)
             old = {item.id: item.sdr_grade for item in previous.local_adjustments}
             unlink |= any(item.sdr_grade != old.get(item.id, LocalGrade()) for item in session.local_adjustments)
-            if command.command_type == "set_denoise_settings":
-                mirrored_hdr_change = (previous.denoise.hdr != session.denoise.hdr
-                                       and session.denoise.sdr == session.denoise.hdr)
-                unlink |= previous.denoise.sdr != session.denoise.sdr and not mirrored_hdr_change
             unlink |= not session.adjustments.sdr.linked_to_hdr
             if unlink:
                 session.adjustments.sdr.linked_to_hdr = False
                 session.render_cache.clear_adjusted()
                 return EditCommand(expected_revision=session.edit_revision, command_type="replace_document",
                                    payload={"document": previous.model_dump(mode="json")})
-            # The common scene source includes HDR Denoise. The existing
-            # preview/delivery source selectors receive the same controls.
-            session.denoise.sdr = session.denoise.hdr.model_copy(deep=True)
         return inverse
 
     def _execute_command_impl(self, session: LoadedSession, command: EditCommand) -> EditCommand:
@@ -1136,7 +1124,6 @@ class SessionStore:
             previous_match = session.sdr_match.model_copy(deep=True)
             previous_adjustments = session.adjustments.model_copy(deep=True)
             previous_locals = [item.model_copy(deep=True) for item in session.local_adjustments]
-            previous_denoise = session.denoise.model_copy(deep=True)
             match_state = SdrMatchState.model_validate(payload.get("match_state"))
             adjustments = AdjustmentState.model_validate(payload.get("global_adjustments"))
             raw_locals = payload.get("local_adjustments")
@@ -1145,9 +1132,6 @@ class SessionStore:
             if len(raw_locals) > 256:
                 raise EditCommandError("A project may contain at most 256 local adjustments.")
             local_adjustments = [LocalAdjustment.model_validate(item) for item in raw_locals]
-            denoise = DenoiseDocumentSettings.model_validate(
-                payload.get("denoise", session.denoise.model_dump(mode="json"))
-            )
             local_ids = [item.id for item in local_adjustments]
             if len(local_ids) != len(set(local_ids)):
                 raise EditCommandError("Local adjustment UUIDs must be unique.")
@@ -1159,7 +1143,6 @@ class SessionStore:
             session.sdr_match = match_state
             session.adjustments = adjustments
             session.local_adjustments = local_adjustments
-            session.denoise = denoise
             session.render_cache.clear_adjusted()
             return EditCommand(
                 expected_revision=current_revision,
@@ -1168,7 +1151,6 @@ class SessionStore:
                     "match_state": previous_match.model_dump(mode="json"),
                     "global_adjustments": previous_adjustments.model_dump(mode="json"),
                     "local_adjustments": [item.model_dump(mode="json") for item in previous_locals],
-                    "denoise": previous_denoise.model_dump(mode="json"),
                     "authored_sdr_override_consent": True,
                 },
             )
@@ -1178,14 +1160,11 @@ class SessionStore:
             if lane not in ("hdr", "sdr"):
                 raise EditCommandError("revert_rendition requires a lane of 'hdr' or 'sdr'.")
             previous_document = session.edit_document().model_dump(mode="json")
-            # The other rendition, the shared geometry, the locals and their
-            # masks, and the source settings are left as they are.
+            # The other rendition, the shared geometry, Denoise, the locals and
+            # their masks, and the source settings are left as they are.
             adjustments = session.adjustments.model_copy(deep=True)
             setattr(adjustments, lane, getattr(session.starting_adjustments(), lane))
-            denoise = session.denoise.model_copy(deep=True)
-            setattr(denoise, lane, DenoiseLaneSettings())
             session.adjustments = adjustments
-            session.denoise = denoise
             session.local_adjustments = [
                 item.model_copy(update={f"{lane}_grade": LocalGrade()}, deep=True)
                 for item in session.local_adjustments

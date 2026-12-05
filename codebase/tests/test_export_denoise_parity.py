@@ -22,7 +22,8 @@ These are the claims:
      takes is not a different answer from the one the contract describes.
   4. Denoise that contributes nothing is skipped rather than run: disabled,
      zero amount, or neither channel weighted.
-  5. The lanes are independent. HDR denoise must not leak into an SDR export.
+  5. One Denoise serves both renditions (Steve, December 5, 2026): the SDR
+     export is denoised exactly when the HDR export is.
 """
 from __future__ import annotations
 
@@ -54,13 +55,12 @@ def test_both_shapes_that_carry_denoise_are_read() -> None:
         "DenoiseDocumentSettings", DenoiseDocumentSettings,
     )
     assert EditDocument.model_fields["denoise"].annotation is DenoiseDocumentSettings
-    for lane in ("hdr", "sdr"):
-        assert lane in DenoiseDocumentSettings.model_fields
+    assert {"enabled", "controls"} <= set(DenoiseDocumentSettings.model_fields)
 
     image = _noisy(8, 8)
     settings = DenoiseDocumentSettings()
-    settings.hdr.enabled = True
-    settings.hdr.controls.amount = 0.8
+    settings.enabled = True
+    settings.controls.amount = 0.8
 
     on_session = type("Session", (), {"image": image, "denoise": settings})()
     on_document = type(
@@ -110,7 +110,7 @@ class _Document:
 
 def _document(lane: str = "hdr", **overrides) -> _Document:
     document = _Document(DenoiseDocumentSettings())
-    settings = getattr(document.denoise, lane)
+    settings = document.denoise
     settings.enabled = overrides.pop("enabled", True)
     settings.controls.amount = overrides.pop("amount", 0.8)
     settings.controls.luminance = overrides.pop("luminance", 0.7)
@@ -150,13 +150,18 @@ def test_denoise_that_contributes_nothing_is_skipped(overrides, reason) -> None:
     assert _denoised_export_source(session, PreviewKind.HDR) is image, reason
 
 
-def test_the_lanes_are_independent() -> None:
+def test_one_denoise_serves_both_renditions() -> None:
     image = _noisy()
-    session = _session(_document("hdr"), image)
+    session = _session(_document(), image)
 
-    assert denoise_settings_for_export(session, PreviewKind.HDR) is not None
-    assert denoise_settings_for_export(session, PreviewKind.SDR) is None
+    hdr = denoise_settings_for_export(session, PreviewKind.HDR)
+    assert hdr is not None and denoise_settings_for_export(session, PreviewKind.SDR) is hdr
+    np.testing.assert_array_equal(_denoised_export_source(session, PreviewKind.SDR),
+                                  _denoised_export_source(session, PreviewKind.HDR))
+    assert not np.array_equal(_denoised_export_source(session, PreviewKind.SDR), image)
+    session.denoise.enabled = False
     assert _denoised_export_source(session, PreviewKind.SDR) is image
+    assert _denoised_export_source(session, PreviewKind.HDR) is image
 
 
 def test_a_session_without_a_document_exports_undenoised() -> None:
@@ -193,9 +198,9 @@ def test_authored_sdr_clean_grain_and_retired_simple_render_the_reference(monkey
     session = _session(_document("sdr"), _noisy())
     session.sdr_reference_image = _noisy(seed=3) * .55
     settings_payload = session.denoise.model_dump(mode="json")
-    settings_payload["sdr"]["controls"]["method"] = method
+    settings_payload["controls"]["method"] = method
     session.denoise = DenoiseDocumentSettings.model_validate(settings_payload)
-    lane = session.denoise.sdr
+    lane = session.denoise
     assert lane.controls.method == "clean_grain"
     kind = PreviewKind.SDR
     settings = ExportSettings(format="jpeg_ultrahdr")
@@ -219,7 +224,7 @@ def test_cpu_grade_fallback_renders_grain_even_when_full_strips_are_requested():
     session.sdr_reference_image = _noisy(seed=5) * .55
     session.render_cache = SessionRenderCache(session.image, session.sdr_reference_image)
     kind = PreviewKind.SDR
-    settings = session.denoise.sdr
+    settings = session.denoise
     settings.controls.method = "clean_grain"
     settings.controls.clean_splotches = False
     settings.controls.clean_fringes = False
@@ -265,7 +270,7 @@ def test_wavelet_only_clean_grain_export_is_exactly_the_split_reconstruction() -
 
     image = _noisy(96, 128)
     document = _document()
-    lane = document.denoise.hdr
+    lane = document.denoise
     lane.controls.grain_evenness = 0
     lane.controls.clean_splotches = lane.controls.clean_fringes = False
     expected, _, _ = wavelet(
@@ -281,12 +286,12 @@ def test_wavelet_only_clean_grain_export_is_exactly_the_split_reconstruction() -
 
 
 def test_adaptive_is_the_only_method() -> None:
-    assert DenoiseDocumentSettings().hdr.analysis.algorithm_version == denoise_adaptive.ALGORITHM_VERSION
+    assert DenoiseDocumentSettings().analysis.algorithm_version == denoise_adaptive.ALGORITHM_VERSION
     # The wavelet method is removed and, before 1.0, not migrated: a document
     # saved with it is refused rather than silently rendered another way.
     with pytest.raises(ValueError):
         DenoiseDocumentSettings.model_validate(
-            {"hdr": {"analysis": {"algorithm_version": "compact-haar-residual-v1"}}},
+            {"analysis": {"algorithm_version": "compact-haar-residual-v1"}},
         )
 
 
@@ -316,7 +321,7 @@ def pre_file_delivery_exporters():
 @pytest.mark.slow
 @pytest.mark.needs_native_helper
 @pytest.mark.parametrize("format_name", ["avif_gain_map", "jpeg_ultrahdr"])
-@pytest.mark.parametrize("denoise", ["off", "both", "hdr_only"])
+@pytest.mark.parametrize("denoise", ["off", "on"])
 @pytest.mark.parametrize("highlights", [False, True])
 @pytest.mark.parametrize("linked", [False, True])
 def test_cpu_delivery_preserves_measurements_before_file_delivery(
@@ -326,8 +331,7 @@ def test_cpu_delivery_preserves_measurements_before_file_delivery(
     from hdr_finisher.models import CapabilityInfo, CapabilityStatus, ExportSettings
 
     monkeypatch.setattr(gpu_delivery, "render_pair", lambda *args: None)
-    session = _session(_document(enabled=denoise != "off"), _noisy(130, 64) * .4)
-    session.denoise.sdr.enabled = denoise == "both"
+    session = _session(_document(enabled=denoise == "on"), _noisy(130, 64) * .4)
     session.sdr_reference_image = _noisy(130, 64, seed=5) * .4
     session.adjustments.sdr.use_authored_base = True
     session.adjustments.sdr.linked_to_hdr = linked
@@ -356,7 +360,14 @@ def test_cpu_delivery_preserves_measurements_before_file_delivery(
     def export(module, label):
         path = tmp_path / f"{label}{suffix}"
         settings = ExportSettings(format=format_name, output_path=str(path), editing_measurements=measurements)
-        result = getattr(module, name)(capability).export(session, settings)
+        target = session
+        if module is pre_file_delivery_exporters:
+            # That revision kept a Denoise per rendition; hand it the shared one for both.
+            from copy import copy
+            from types import SimpleNamespace
+            target = copy(session)
+            target.denoise = SimpleNamespace(hdr=session.denoise, sdr=session.denoise)
+        result = getattr(module, name)(capability).export(target, settings)
         assert result.accepted, result.message
         return settings._exact_measurements, result.measurement_warnings, path.read_bytes()
 

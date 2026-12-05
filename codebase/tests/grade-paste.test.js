@@ -153,16 +153,16 @@ test('picker disables immediately while checking and ignores stale preview respo
 });
 
 
-test('linked lane choices mirror Denoise ticks while separate choices retain inactive ticks', () => {
-  const paired = ['hdr','sdr'].map(lane => ({id:lane+'-denoise',lane,settings:[{id:'denoise.'+lane+'.enabled',modified:lane==='sdr'}]}));
+test('linked lane choices mirror Vignette ticks while separate choices retain inactive ticks', () => {
+  const paired = ['hdr','sdr'].map(lane => ({id:lane+'-vignette',lane,settings:[{id:'global_adjustments.'+lane+'.vignette_section_enabled',modified:lane==='sdr'}]}));
   const model=selectionModel(paired,{lanes:['sdr'],settings:[]});
   assert.equal(model.linked(),false);
-  model.choose('modified','sdr'); assert.deepEqual(model.value().settings,['denoise.sdr.enabled']);
+  model.choose('modified','sdr'); assert.deepEqual(model.value().settings,['global_adjustments.sdr.vignette_section_enabled']);
   model.toggleLane('sdr',false); assert.equal(model.active().length,0);
-  assert.equal(model.has('denoise.sdr.enabled'),true);
+  assert.equal(model.has('global_adjustments.sdr.vignette_section_enabled'),true);
   model.link(true); model.toggleLane('hdr',true); model.choose('modified','hdr');
-  assert.deepEqual(model.value().settings,['denoise.hdr.enabled','denoise.sdr.enabled']);
-  model.toggle('denoise.hdr.enabled',false); assert.equal(model.has('denoise.sdr.enabled'),false);
+  assert.deepEqual(model.value().settings,['global_adjustments.hdr.vignette_section_enabled','global_adjustments.sdr.vignette_section_enabled']);
+  model.toggle('global_adjustments.hdr.vignette_section_enabled',false); assert.equal(model.has('global_adjustments.sdr.vignette_section_enabled'),false);
   assert.equal(selectionModel(paired,null,true).linked(),true);
 });
 
@@ -170,7 +170,7 @@ test('linked lane choices mirror Denoise ticks while separate choices retain ina
 test('dialog summary and count requests follow the active side ticks', async () => {
   const requests=[];
   const {nodes,timers,controller}=dialogHarness(async (_,body)=>{requests.push(body);return {count:1,unchecked:0};});
-  const groups=['hdr','sdr'].map(lane=>({id:lane+'-denoise',label:'Denoise',section:'Detail',lane,settings:[{id:'denoise.'+lane+'.enabled',label:'Enabled',modified:true}]}));
+  const groups=['hdr','sdr'].map(lane=>({id:lane+'-vignette',label:'Vignette',section:'Detail',lane,settings:[{id:'global_adjustments.'+lane+'.vignette_section_enabled',label:'Enabled',modified:true}]}));
   const answer=controller.dialog({name:'source',groups,selection:{lanes:['hdr','sdr'],settings:groups.flatMap(g=>g.settings.map(s=>s.id))}},['target'],true);
   assert.ok(nodes.some(n=>String(n.textContent).includes('(HDR and SDR)')));
   nodes.find(node=>node.textContent==='Separately').fire('click');

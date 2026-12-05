@@ -1,10 +1,11 @@
 function groupPresetPaths(groupId) {
+  // Denoise is shared by both renditions (Steve, December 5, 2026).
+  if (groupId === "denoise") return ["denoise.controls"];
   if (controlGroups[groupId]) return [...controlGroups[groupId]];
   const separator = groupId.indexOf("-");
   const lane = groupId.slice(0, separator);
   const group = groupId.slice(separator + 1);
   if (!["hdr", "sdr"].includes(lane)) return [];
-  if (group === "denoise") return [`denoise.${lane}.controls`];
   if (group === "curves") return ["luma_curve", "red_curve", "green_curve", "blue_curve"].map((key) => `${lane}.${key}`);
   if (["color-grading", "detail", "film-look", "bloom", "vignette"].includes(group)) return [`${lane}.${group.replaceAll("-", "_")}`];
   return [];
@@ -13,11 +14,12 @@ function groupPresetPaths(groupId) {
 function groupPresetContextForElement(groupElement) {
   const rawGroup = groupElement?.dataset.group || "";
   if (["geometry", "perspective", "local-adjustments"].includes(rawGroup)) return null;
-  const groupId = ["hsl", "curves", "color-grading", "detail", "black-and-white", "film-look", "bloom", "vignette", "denoise"].includes(rawGroup)
+  const groupId = ["hsl", "curves", "color-grading", "detail", "black-and-white", "film-look", "bloom", "vignette"].includes(rawGroup)
     ? `${state.currentView}-${rawGroup}`
     : rawGroup;
   const paths = groupPresetPaths(groupId);
   if (!paths.length) return null;
+  if (groupId === "denoise") return { groupId, lane: null, group: groupId, label: GROUP_PRESET_LABELS[groupId] || "Denoise", paths };
   const separator = groupId.indexOf("-");
   const lane = groupId.slice(0, separator);
   const group = groupId.slice(separator + 1);
@@ -90,7 +92,7 @@ async function openGroupPresetDialog(groupElement) {
     : context.group === "black-and-white"
       ? `${context.lane.toUpperCase()} Black & White · built-ins change only the visible sliders; on/off is unchanged.`
     : context.group === "denoise"
-      ? `${context.lane.toUpperCase()} Denoise · presets update cached-analysis settings and live controls; use Recalculate Denoise to rebuild analysis.`
+      ? "Denoise for HDR and SDR · presets update cached-analysis settings and live controls; use Recalculate Denoise to rebuild analysis."
       : `${context.lane.toUpperCase()} ${context.label} · presets affect only this adjustment group.`;
   els.groupPresetName.value = "";
   els.groupPresetStatus.textContent = "";
@@ -125,14 +127,14 @@ async function removeGroupPreset(preset) {
 
 function builtInGroupPresets(context) {
   if (context?.group === "denoise") {
-    const defaults = defaultDenoiseDocument()[context.lane];
+    const defaults = defaultDenoiseDocument();
     return [{
       id: "built-in:default",
       groupId: context.groupId,
       name: "Default",
       builtIn: true,
       values: {
-        [`denoise.${context.lane}.controls`]: JSON.parse(JSON.stringify(defaults.controls)),
+        "denoise.controls": JSON.parse(JSON.stringify(defaults.controls)),
       },
     }];
   }

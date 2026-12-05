@@ -162,10 +162,10 @@ async function openAndAuthor(page, photo, pass1, peakFit = false, grainSeed = nu
     local.hdr_grade.detail.clarity_amount = recipe.local.clarity;
     local.mask.leaf.gradient_fan = recipe.local.fan;
     if (!await queueEditCommand('update_local', { local }, local.id)) throw Error('Local recipe rejected');
-    Object.assign(state.denoise.hdr.controls, recipe.clean);
+    Object.assign(state.denoise.controls, recipe.clean);
     invalidateDenoisePreparation('hdr', { dirty: true });
     if (!await persistDenoiseSettings()) throw Error('Denoise recipe rejected');
-    if (state.denoise.hdr.enabled) throw Error('Expected Clean Grain to start off for the cold row');
+    if (state.denoise.enabled) throw Error('Expected Clean Grain to start off for the cold row');
     hideLocalMaskOverlayForGradePreview();
     syncControlsFromState();
     syncCurveControlsFromState();
@@ -175,7 +175,7 @@ async function openAndAuthor(page, photo, pass1, peakFit = false, grainSeed = nu
     hsl.channel = 'red';
     hsl.range = 0;
     hslSync(hsl);
-    return { adjustments: structuredClone(state.adjustments), local: structuredClone(selectedLocal()), clean: structuredClone(state.denoise.hdr.controls) };
+    return { adjustments: structuredClone(state.adjustments), local: structuredClone(selectedLocal()), clean: structuredClone(state.denoise.controls) };
   }, { recipe: RECIPE, pass1, peakFit, grainSeed });
   await ready(page, 90_000);
   return recipe;
@@ -212,7 +212,7 @@ async function prepare(page, control) {
   const tab = page.locator(tabs[control.group]);
   if (await tab.getAttribute('aria-selected') !== 'true') await tab.click();
   if (control.id === 'clean-size-small') {
-    if (await page.evaluate(() => state.denoise.hdr.controls.splotch_size) !== 'large') {
+    if (await page.evaluate(() => state.denoise.controls.splotch_size) !== 'large') {
       await page.evaluate(() => commitDenoiseControl('splotch_size', 'large'));
     }
     await ready(page, 40_000);
@@ -298,8 +298,8 @@ async function restore(page, control, recipe) {
       if (!await queueEditCommand('update_local', { local: recipe.local }, recipe.local.id)) throw Error('Local restore failed');
       renderLocalAdjustments();
     } else if (c.group === 'clean') {
-      if (Object.entries(recipe.clean).every(([k,v]) => state.denoise.hdr.controls[k] === v)) return;
-      Object.assign(state.denoise.hdr.controls, recipe.clean);
+      if (Object.entries(recipe.clean).every(([k,v]) => state.denoise.controls[k] === v)) return;
+      Object.assign(state.denoise.controls, recipe.clean);
       invalidateDenoisePreparation('hdr', { dirty: true });
       if (!await persistDenoiseSettings()) throw Error('Denoise restore failed');
       renderDenoiseControls();

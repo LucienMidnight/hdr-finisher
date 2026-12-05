@@ -6,7 +6,7 @@ const { declarations } = require('./frontend-source');
 function fixture(lane = 'hdr', layout = 'side-horizontal', method = 'clean_grain') {
   const state = { session: { session_id: 'photo', source: {} }, currentView: lane === 'hdr' ? 'sdr' : 'hdr',
     compareMode: 'lanes', compareLayout: layout, previewGeneration: { hdr: 1, sdr: 1 },
-    denoise: { [lane]: { enabled: true, controls: { method } } }, denoiseRuntime: {},
+    denoise: { enabled: true, controls: { method } }, denoiseRuntime: {},
     previewCache: {}, adjustments: {}, gpuPreparedLane: {}, gpuPreview: {
       // The real renderer can return an original when its selector belongs to
       // the active lane. A successful GPU draw alone is not a denoised result.
@@ -71,7 +71,7 @@ for (const change of ['session', 'lane', 'generation', 'geometry', 'layout', 'mo
 
 test('Denoise off explicitly selects the original GPU source', async () => {
   const f = fixture();
-  f.state.denoise.hdr.enabled = false;
+  f.state.denoise.enabled = false;
   assert.equal(await f.context.renderComparisonPreview('hdr'), true);
   assert.equal(f.gpuOptions().originalSource, true);
   assert.equal(f.gpuOptions().isCurrent(), true);

@@ -56,8 +56,8 @@ class StoredScreenPreviews:
             source_key = picture_key(physical, 2560, quality(document))
         grade = sha256(json.dumps(document, sort_keys=True).encode()).hexdigest()
         version = VERSION + (SDR_GAMUT_CACHE_SUFFIX if lane == "sdr" else ":saved-hdr-target")
-        version += finished_clean_grain_suffix(document, lane)
-        version += finished_micro_grain_suffix(physical, document, lane)
+        version += finished_clean_grain_suffix(document)
+        version += finished_micro_grain_suffix(physical, document)
         identity = dict(version=version, path=str(path), lane=lane,
             display_width=display_width, display_height=display_height,
             source_key=source_key,

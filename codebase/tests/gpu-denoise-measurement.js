@@ -79,7 +79,7 @@ p.with_name(p.name+'.hdrf').write_text(json.dumps(data))`,reusePhoto.source(orig
         w.HDRDenoiseMeasurement.measure=async(...args)=>{calls++;return original(...args);};
         for(const edge of [640,2560]){
           const meta=await w.HDRLibraryScenes.load(photo,edge);
-          if(!meta.denoise.hdr.enabled)throw Error("Library fixture lost saved Denoise");
+          if(!meta.denoise.enabled)throw Error("Library fixture lost saved Denoise");
           const url=`/api/session/${meta.key}/denoise-model/hdr?long_edge=${edge}`;
           let start=performance.now();const cpu=await w.fetch(url);if(!cpu.ok)throw Error(await cpu.text());await cpu.json();const cpu_ms=performance.now()-start;
           start=performance.now();await w.HDRLibraryPictures.prepareDenoise(meta,true);const gpu_ms=performance.now()-start;

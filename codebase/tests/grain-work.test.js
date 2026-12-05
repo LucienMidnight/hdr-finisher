@@ -26,7 +26,7 @@ test('inactive preloads skip CPU Micro and native size but keep GPU Fit and expl
     previewResolutionOverride: false, previewGeneration: { sdr: 2 }, gpuPreparedLane: {},
     gpuPreview: { available: true, loadProxy: async (_session, lane, edge) => loaded.push([lane, edge]) },
     previewScheduler: { scheduleInactive: (...args) => queued.push(args) },
-    denoise: { sdr: { enabled: true, controls: { method: 'micro_grain', micro_luminance: 1 } } },
+    denoise: { enabled: true, controls: { method: 'micro_grain', micro_luminance: 1 } },
     denoiseRuntime: { sdr: { microBackup: {} } },
   };
   const ctx = context(state);

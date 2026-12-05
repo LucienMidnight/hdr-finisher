@@ -233,7 +233,7 @@ function installObserve() {
   };
   audit.preparation = () => {
     const lane = state.currentView, selector = renderer.denoiseSourceSelector;
-    const method = state.denoise[lane].controls.method;
+    const method = state.denoise.controls.method;
     const runtime = state.denoiseRuntime[lane];
     const expected = `${state.session?.session_id}:${lane}:${refinementProxyLongEdge()}:${geometrySignature()}:${gradeSourceIdentity(lane)}`;
     const ready = renderer.diagnosticsSnapshot().denoise?.cacheReady;
@@ -632,7 +632,7 @@ async function openPhoto(page, photo, rendition, zoom) {
 
 async function setDenoise(page, enabled, method) {
   if (method) await bounded(page.evaluate(method => commitDenoiseControl('method', method), method), 'Set Denoise method');
-  if (await page.evaluate(() => state.denoise[state.currentView].enabled) !== enabled) {
+  if (await page.evaluate(() => state.denoise.enabled) !== enabled) {
     await bounded(page.evaluate(enabled => setDenoiseEnabled(enabled), enabled), 'Set Denoise eye');
     await stable(page);
   }
@@ -647,10 +647,10 @@ async function seedDenoise(page, controls) {
   await setDenoise(page, false, controls.method);
   await bounded(page.evaluate(async controls => {
     const lane = state.currentView;
-    Object.assign(state.denoise[lane].controls, controls);
+    Object.assign(state.denoise.controls, controls);
     invalidateDenoisePreparation(lane, { dirty: true });
     if (!await persistDenoiseSettings()) throw Error('Denoise recipe was rejected.');
-    const accepted = state.editDocument.denoise[lane].controls;
+    const accepted = state.editDocument.denoise.controls;
     if (!Object.entries(controls).every(([k, v]) => accepted[k] === v)) throw Error('Denoise recipe was not acknowledged.');
     renderDenoiseControls();
   }, controls), 'Seed Denoise recipe');

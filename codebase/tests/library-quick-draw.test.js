@@ -24,7 +24,7 @@ test('repeat Library model lookups coalesce and retain 16 request identities',as
   const context=vm.createContext({window,document:{createElement:()=>({})},performance,HDRLibraryStopwatch:()=>{},fetch:async url=>({ok:true,status:200,json:async()=>({url,measurement:++requests})}),HDRWebGPUPreview:class {setDetectedVideoMemory(){} async initialize(){return true;}},HDRLibrarySceneScheduler:{create}});
  vm.runInContext(fs.readFileSync(require.resolve('../frontend/library-gpu'),'utf8'),context);
  const prepare=window.HDRLibraryPictures.prepareDenoise;
- const meta=(key='live-photo-grade1',edge=2560,geometry={})=>({key,edge,denoise:{hdr:{enabled:true},sdr:{enabled:true}},adjustments:{shared:{geometry}}});
+ const meta=(key='live-photo-grade1',edge=2560,geometry={})=>({key,edge,denoise:{enabled:true},adjustments:{shared:{geometry}}});
  const a=meta();await prepare(a,true);await prepare(meta('live-neighbour'),true);await prepare(a,true);
  assert.equal(requests,2,'Back-and-forth reuses model lookup');
  await window.HDRLibraryQuickPictures.prepareDenoise(a,true);assert.equal(requests,2,'Renderers share model results');

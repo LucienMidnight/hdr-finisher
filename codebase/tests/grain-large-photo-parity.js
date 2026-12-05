@@ -65,7 +65,7 @@ async function installCapture(page) {
         ...options,
         onFrameSubmitted: (region, hdr) => {
           options.onFrameSubmitted?.(region, hdr);
-          if (lane !== state.currentView || !state.denoise[lane].enabled
+          if (lane !== state.currentView || !state.denoise.enabled
               || state.denoiseRuntime[lane].status !== "ready" || longEdge !== requiredProcessingLongEdge()) return;
           const source = canvas.getContext("webgpu").getCurrentTexture();
           const { width, height, format } = source;
@@ -87,7 +87,7 @@ async function installCapture(page) {
 async function selectGrain(page, lane, method, useGpu) {
   await page.evaluate(async lane => {
     if (state.currentView !== lane) await switchLane(lane);
-    if (state.denoise[lane].enabled) await setDenoiseEnabled(false);
+    if (state.denoise.enabled) await setDenoiseEnabled(false);
     if (state.zoomMode !== "fit") document.querySelector("#zoom-fit").click();
   }, lane);
   // A rendition switch can carry the previous native canvas through Fit.

@@ -75,24 +75,23 @@ def uses_raw_pixel_cleanup(document):
 def retired_denoise_thumbnail_suffix(document):
     # Indexed thumbnails are keyed from the raw sidecar rather than the
     # validated recipe. Don't serve pixels made with the retired filter.
-    for lane in ("hdr", "sdr"):
-        if (_saved_setting(document, "denoise", lane, "enabled")
-                and _saved_setting(document, "denoise", lane, "controls", "method") in (None, "standard")):
-            return ":simple-retired"
+    if (_saved_setting(document, "denoise", "enabled")
+            and _saved_setting(document, "denoise", "controls", "method") in (None, "standard")):
+        return ":simple-retired"
     return ""
 
 
-def finished_clean_grain_suffix(document, lane):
+def finished_clean_grain_suffix(document):
     """Invalidate finished Clean Grain pixels without redeveloping the RAW."""
-    controls = _saved_setting(document, "denoise", lane, "controls") or {}
-    if (not _saved_setting(document, "denoise", lane, "enabled") or not isinstance(controls, dict)
+    controls = _saved_setting(document, "denoise", "controls") or {}
+    if (not _saved_setting(document, "denoise", "enabled") or not isinstance(controls, dict)
             or controls.get("method") not in (None, "standard", "clean_grain") or not controls.get("amount", 1)
             or not (controls.get("luminance", 1) or controls.get("color_noise", 1))):
         return ""
     return ":clean-grain-split-v2"
 
 
-def finished_micro_grain_suffix(path, document, lane):
+def finished_micro_grain_suffix(path, document):
     """A finished Library picture can contain the exact Micro Grain frame from Grade."""
     from .loader import BAYER_NOISE_FIT_CACHE_SUFFIX
     from .raw_import import RAW_EXTENSIONS
@@ -100,8 +99,8 @@ def finished_micro_grain_suffix(path, document, lane):
     suffix = Path(path).suffix.lower()
     if suffix == ".dng" or suffix not in RAW_EXTENSIONS:
         return ""
-    controls = _saved_setting(document, "denoise", lane, "controls")
-    if (not _saved_setting(document, "denoise", lane, "enabled")
+    controls = _saved_setting(document, "denoise", "controls")
+    if (not _saved_setting(document, "denoise", "enabled")
             or not isinstance(controls, dict) or controls.get("method") != "micro_grain"
             or not (controls.get("micro_luminance", .5) or controls.get("micro_color", .5))
             or _saved_setting(document, "repairs")):
@@ -707,18 +706,15 @@ def fallback_picture(root, path, document, edge, cancelled=None, progress=None):
     service.document = lambda _: document
     frame = service.frame(service.describe(path, metadata))
     adjustments = frame.adjustments
-    for lane, settings in ((PreviewKind.HDR, frame.denoise.hdr), (PreviewKind.SDR, frame.denoise.sdr)):
-        if (lane == PreviewKind.SDR and frame.sdr_reference_image is not None
-                and adjustments.sdr.use_authored_base and not adjustments.sdr.linked_to_hdr):
-            continue
-        controls = settings.controls
-        if settings.enabled and controls.method == "micro_grain":
-            settings.controls = controls.model_copy(update={
-                # Without Bayer samples, retain Fine Grain's wavelet-only approximation.
-                "method": "standard", "grain_evenness": 0., "clean_splotches": False, "clean_fringes": False,
-                "amount": .75, "luminance": .4 * controls.micro_luminance,
-                "color_noise": .8 * controls.micro_color, "detail_recovery": controls.micro_detail,
-            })
+    settings = frame.denoise
+    controls = settings.controls
+    if settings.enabled and controls.method == "micro_grain":
+        settings.controls = controls.model_copy(update={
+            # Without Bayer samples, retain Fine Grain's wavelet-only approximation.
+            "method": "standard", "grain_evenness": 0., "clean_splotches": False, "clean_fringes": False,
+            "amount": .75, "luminance": .4 * controls.micro_luminance,
+            "color_noise": .8 * controls.micro_color, "detail_recovery": controls.micro_detail,
+        })
     def render(kind):
         check_cancelled(cancelled)
         source, reference, source_filter = delivery_denoise_inputs(frame, kind, adjustments)

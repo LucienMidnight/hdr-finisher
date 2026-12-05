@@ -304,10 +304,9 @@ def test_filed_delivery_matches_in_memory_denoise_and_encoding(backends, tmp_pat
     session = _session(pixels)
     session.local_adjustments = []
     session.denoise = DenoiseDocumentSettings()
-    for lane in (session.denoise.hdr, session.denoise.sdr):
-        lane.enabled = True
-        lane.controls.method = "clean_grain"
-        lane.controls.splotch_size = "small"
+    session.denoise.enabled = True
+    session.denoise.controls.method = "clean_grain"
+    session.denoise.controls.splotch_size = "small"
     settings = ExportSettings(format=format_name, quality=87, dithering="off",
                               output_path=str(tmp_path / f"export{suffix}"))
     state = exporters._finishing_adjustments_for_export(session)
@@ -510,7 +509,6 @@ def test_physical_film_controls_proof_is_export(backends, tmp_path, stock, paper
 @pytest.mark.needs_native_helper
 @pytest.mark.parametrize("format_name,source_mode,export_calls,proof_calls", [
     ("avif_gain_map", "matched", 1, 1),
-    ("avif_gain_map", "different_controls", 2, 2),
     ("avif_gain_map", "authored_sdr", 2, 2),
     ("jpegxl_hdr", "matched", 1, 1),
 ])
@@ -530,14 +528,12 @@ def test_delivery_shares_grain_only_for_matched_inputs(
     rng = np.random.default_rng(20261121)
     session = _session(rng.uniform(.01, .6, (96, 128, 3)).astype(np.float32))
     session.local_adjustments = []
-    session.denoise = DenoiseDocumentSettings()
-    for lane in (session.denoise.hdr, session.denoise.sdr):
-        lane.enabled = True
-        lane.controls.method = "clean_grain"
-        lane.controls.splotch_size = "small"
+    # One Denoise for both renditions (Steve, December 5, 2026), so a generated
+    # SDR always shares the HDR Grain source; only an authored SDR cannot.
+    session.denoise = DenoiseDocumentSettings(enabled=True)
+    session.denoise.controls.method = "clean_grain"
+    session.denoise.controls.splotch_size = "small"
     session.adjustments.shared.geometry.rotation = 90
-    if source_mode == "different_controls":
-        session.denoise.sdr.controls.amount *= .5
     if source_mode == "authored_sdr":
         session.sdr_reference_image = session.image * .5
         session.adjustments.sdr.use_authored_base = True

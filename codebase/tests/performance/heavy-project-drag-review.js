@@ -61,7 +61,7 @@ async function main() {
   const requests = c.networkProbe(page); page.on('pageerror',e => report.errors.push(String(e)));
   async function row(name, action) {
     if (!only.test(name)) return;
-    const observations = []; const entry = {name, observations, recipe:await page.evaluate(()=>({lane:state.currentView,adjustments:structuredClone(state.adjustments[state.currentView]),denoise:structuredClone(state.denoise[state.currentView])}))}; report.rows.push(entry);
+    const observations = []; const entry = {name, observations, recipe:await page.evaluate(()=>({lane:state.currentView,adjustments:structuredClone(state.adjustments[state.currentView]),denoise:structuredClone(state.denoise)}))}; report.rows.push(entry);
     for (let i=0;i<count;i++) { const n=requests.length; const r=await action(i%2 ? -1 : 1); r.requests=requests.slice(n); if(name.includes('mask_shift_edge'))r.shiftRoute=await page.evaluate(()=>({leaf:localAdjustments().find(x=>x.mask?.leaf?.type==='brush')?.mask?.leaf,events:state.gpuPreview.performanceMetrics.maskEvents?.filter(e=>e.kind?.startsWith('gpu-brush-native')).slice(-6)})); observations.push(r); c.write(output,report); }
     entry.summary = Object.fromEntries(['inputToFirstFrameMs','releaseToExactMs','releaseToScopesMs','releaseToScopeCallbackCompleteMs','releaseToObservedStableMs'].map(k=>[k,{medianMs:percentile(observations.map(x=>x[k]),.5),p95Ms:percentile(observations.map(x=>x[k]),.95),maximumMs:Math.max(...observations.map(x=>x[k]).filter(Number.isFinite))}]));
     c.write(output,report); console.log(name, JSON.stringify(entry.summary));
@@ -108,7 +108,7 @@ async function main() {
       await row(`${lane}: luma reference upper rail`,d=>c.drag(page,'.luma-reference-range input[data-range-handle="1"]',d));
       await row(`${lane}: luma refined upper rail`,d=>c.drag(page,'.luma-refine-range input[data-range-handle="1"]',d));
       await page.locator('#grade-mode-local').click();
-      await page.evaluate(async()=>{ if(!state.denoise[state.currentView].enabled) await setDenoiseEnabled(true); }); await c.stable(page);
+      await page.evaluate(async()=>{ if(!state.denoise.enabled) await setDenoiseEnabled(true); }); await c.stable(page);
       await row(`${lane}: denoise amount`,d=>c.drag(page,'#denoise-amount',d));
       await page.evaluate(()=>setDenoiseEnabled(false)); await c.stable(page);
     }

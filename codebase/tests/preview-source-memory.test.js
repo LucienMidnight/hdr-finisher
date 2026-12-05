@@ -23,7 +23,7 @@ function previewFixture(streaming, {
     previewResolutionOverride: false, previewScheduler: scheduler,
     cpuFallbacks: { settle: [] }, previewControllers: {}, previewCache: {},
     displayInfo: {}, previewInfoByLane: {}, gpuSurfaceHdrByLane: {}, gpuRenderRetries: 0, gpuDraftRefusals: {},
-    denoise: { hdr: { enabled: false, controls: {} }, sdr: { enabled: false, controls: {} } },
+    denoise: { enabled: false, controls: {} },
     denoiseRuntime: { hdr: {}, sdr: {} },
   };
   const window = { setTimeout: (callback) => timers.push(callback), clearTimeout: noop };

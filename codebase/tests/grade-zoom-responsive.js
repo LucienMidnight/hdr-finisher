@@ -80,7 +80,7 @@ async function pictureHash(page) {
       await queueEditCommand('set_global_adjustments', { adjustments });
     });
     await page.evaluate(() => switchLane('hdr'));
-    await page.evaluate(async () => { if (state.denoise.hdr.enabled) await setDenoiseEnabled(false); });
+    await page.evaluate(async () => { if (state.denoise.enabled) await setDenoiseEnabled(false); });
     await settled(page, 90000);
     report.loaded = await page.evaluate(() => ({ film: state.adjustments.hdr.film_look, denoise: state.denoise, source: state.session.source }));
     if (gradePath) assert.deepEqual(report.loaded.film,
@@ -161,7 +161,7 @@ async function pictureHash(page) {
       const row = { action: 'denoise-and-exposure', zoom: 100, ms: Date.now() - started, failure, state: await snapshot(page) };
       report.rows.push(row);
       assert.equal(row.state.exposure, 0.75, 'The newest Exposure wins during Denoise');
-      assert.equal(row.state.denoise.hdr.status, 'ready', 'Denoise must finish, not silently give up');
+      assert.equal(row.state.denoise.status, 'ready', 'Denoise must finish, not silently give up');
       assert.equal(row.state.gpu.denoise.selectedSource, 'resolved');
       assert.ok(row.state.gpu.denoise.resolveTiles > 0, 'The presented route must actually reconstruct Denoise');
       console.log(JSON.stringify({ action: row.action, ms: row.ms, failure, denoise: row.state.denoise }));

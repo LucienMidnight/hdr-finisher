@@ -96,11 +96,11 @@ async function mutate(page, action, direction) {
       }
       await commitSelectedLocal({ refreshPreview: false });
     } else if (actionName === "denoise-live") {
-      if (!state.denoise[lane].enabled) await setDenoiseEnabled(true);
-      await updateLiveDenoiseControl("amount", Math.max(0, Math.min(1, state.denoise[lane].controls.amount + delta * .01)));
+      if (!state.denoise.enabled) await setDenoiseEnabled(true);
+      await updateLiveDenoiseControl("amount", Math.max(0, Math.min(1, state.denoise.controls.amount + delta * .01)));
       await persistDenoiseSettings();
     } else if (actionName === "denoise-recalculate") {
-      if (!state.denoise[lane].enabled) await setDenoiseEnabled(true);
+      if (!state.denoise.enabled) await setDenoiseEnabled(true);
       state.denoiseRuntime[lane].dirty = true;
       await recalculateDenoise(lane);
     }
@@ -178,7 +178,7 @@ async function main() {
         const localBaseline = batch === "local-grades" ? await page.evaluate(() => structuredClone(state.editDocument.local_adjustments)) : null;
         const observations = [];
         if (action.startsWith("denoise-")) {
-          await page.evaluate(async () => { if (!state.denoise[state.currentView].enabled) await setDenoiseEnabled(true); });
+          await page.evaluate(async () => { if (!state.denoise.enabled) await setDenoiseEnabled(true); });
           await waitStable(page);
         }
         const count = action === "denoise-recalculate" ? Math.min(3, samples) : samples;

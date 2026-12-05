@@ -29,7 +29,7 @@ def _state() -> dict[str, object]:
 def test_a_removed_field_is_dropped_wherever_it_sits(caplog: pytest.LogCaptureFixture) -> None:
     payload = _state()
     payload["a_removed_top_level_setting"] = 1
-    payload["denoise"] = {"hdr": {"enabled": True, "analysis": {"preset": "photo_fine", "levels": 2}}}
+    payload["denoise"] = {"enabled": True, "analysis": {"preset": "photo_fine", "levels": 2}}
     payload["global_adjustments"] = {"hdr": {"exposure": 0.5, "a_removed_grade_setting": True}}
 
     with pytest.raises(ValidationError):
@@ -37,7 +37,7 @@ def test_a_removed_field_is_dropped_wherever_it_sits(caplog: pytest.LogCaptureFi
     with caplog.at_level(logging.INFO, logger="hdr_finisher.projects"):
         document = _validate_ignoring_unknown_fields(payload)
 
-    assert document.denoise.hdr.enabled is True
+    assert document.denoise.enabled is True
     assert document.global_adjustments.hdr.exposure == 0.5
     saved = document.model_dump_json()
     for name in ("a_removed_top_level_setting", "a_removed_grade_setting", "photo_fine", "levels"):
@@ -47,12 +47,12 @@ def test_a_removed_field_is_dropped_wherever_it_sits(caplog: pytest.LogCaptureFi
 
 def test_a_removed_choice_falls_back_to_the_default() -> None:
     payload = _state()
-    payload["denoise"] = {"hdr": {"enabled": True, "analysis": {"algorithm_version": "compact-haar-residual-v1"}}}
+    payload["denoise"] = {"enabled": True, "analysis": {"algorithm_version": "compact-haar-residual-v1"}}
 
     document = _validate_ignoring_unknown_fields(payload)
 
-    assert document.denoise.hdr.enabled is True
-    assert document.denoise.hdr.analysis.algorithm_version == "adaptive-atrous-v1"
+    assert document.denoise.enabled is True
+    assert document.denoise.analysis.algorithm_version == "adaptive-atrous-v1"
 
 
 def test_a_wrong_value_resets_only_its_section() -> None:

@@ -996,20 +996,19 @@ class DenoiseAnalysisSettings(BaseModel):
     algorithm_version: Literal["adaptive-atrous-v1"] = "adaptive-atrous-v1"
 
 
-class DenoiseLaneSettings(BaseModel):
+class DenoiseDocumentSettings(BaseModel):
+    """One Denoise for the photo, applied to both the HDR and SDR renditions.
+
+    Steve, December 5, 2026: Denoise is a global adjustment, locked between
+    HDR and SDR, so the two renditions can never disagree about noise.
+    """
+
     model_config = ConfigDict(extra="forbid")
 
+    schema_version: Literal[2] = 2
     enabled: bool = False
     controls: DenoiseLiveControls = Field(default_factory=DenoiseLiveControls)
     analysis: DenoiseAnalysisSettings = Field(default_factory=DenoiseAnalysisSettings)
-
-
-class DenoiseDocumentSettings(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    schema_version: Literal[1] = 1
-    hdr: DenoiseLaneSettings = Field(default_factory=DenoiseLaneSettings)
-    sdr: DenoiseLaneSettings = Field(default_factory=DenoiseLaneSettings)
 
 
 class SDRMatchQualityMetrics(BaseModel):

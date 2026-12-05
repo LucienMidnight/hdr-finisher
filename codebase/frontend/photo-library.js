@@ -373,7 +373,7 @@
         meta.log_view = "fullscreen"; meta.log_step = edge === 640 ? "quick draw" : "sharp draw";
         // A quick draw never starts or waits for Denoise. Finished thumbnails
         // in the pool are already usable; a miss proceeds to the sharp draw.
-        if (edge === 640 && meta.denoise?.[hdr ? "hdr" : "sdr"]?.enabled) {
+        if (edge === 640 && meta.denoise?.enabled) {
           HDRLibraryTrace.mark(getTrace(),"picture_quick_draw_unavailable",performance.now(),{reason:"No finished Denoise thumbnail",route:"sharp-only"});
           return null;
         }

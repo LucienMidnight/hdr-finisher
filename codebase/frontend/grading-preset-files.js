@@ -3,7 +3,7 @@
   "use strict";
   const format = "hdr-finisher-grading-presets";
   function clean(preset) {
-    if (!preset || typeof preset.groupId !== "string" || !/^(hdr|sdr)-[a-z-]+$/.test(preset.groupId)
+    if (!preset || typeof preset.groupId !== "string" || !/^((hdr|sdr)-[a-z-]+|denoise)$/.test(preset.groupId)
       || typeof preset.name !== "string" || !preset.name.trim() || preset.name.length > 80
       || !preset.values || typeof preset.values !== "object" || Array.isArray(preset.values)
       || Object.keys(preset.values).some(key => ["__proto__", "constructor", "prototype"].includes(key))

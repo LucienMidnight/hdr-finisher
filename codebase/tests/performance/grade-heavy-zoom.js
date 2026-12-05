@@ -307,8 +307,8 @@ async function zoomedPicker(page) {
       adjustments.hdr = settings.global_adjustments.hdr;
       adjustments.sdr = { ...adjustments.sdr, ...settings.global_adjustments.sdr };
       await queueEditCommand('set_global_adjustments', { adjustments });
-      Object.assign(state.denoise.hdr.controls, settings.denoise.hdr.controls);
-      if (settings.denoise.hdr.enabled) await setDenoiseEnabled(true);
+      Object.assign(state.denoise.controls, settings.denoise.controls);
+      if (settings.denoise.enabled) await setDenoiseEnabled(true);
     }, settings);
     await settled(page, 180000);
     await page.waitForTimeout(3000);

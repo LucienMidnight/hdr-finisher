@@ -14,10 +14,10 @@ async function applyComparisonUrl(url, isCurrent = () => true) {
 }
 
 // The GPU renderer owns one lane/scale's Denoise selector. An inactive
-// rendition must use the backend's lane-specific Denoise, rather than draw
+// rendition must use the backend's Denoise for its own source, rather than draw
 // an original proxy or replace the active viewer's preparation.
 function comparisonNeedsDenoise(lane) {
-  return Boolean(state.denoise?.[lane]?.enabled && !state.denoiseRuntime?.[lane]?.showOriginal);
+  return Boolean(state.denoise?.enabled && !state.denoiseRuntime?.[lane]?.showOriginal);
 }
 
 /**
@@ -186,18 +186,18 @@ async function switchLane(lane) {
   if (switchGeneration !== state.laneSwitchGeneration || lane !== state.currentView) return;
   if (attemptedGpu && !rendered && (previewSourceCapacityRefused()
     || state.lastGpuDraftRefusal?.reason === "geometry-after-offscreen")) return;
-  const denoiseFallback = !rendered && state.denoise[lane].enabled && (!attemptedGpu || !transientGpuRefusal());
+  const denoiseFallback = !rendered && state.denoise.enabled && (!attemptedGpu || !transientGpuRefusal());
   if (!rendered && !(cacheReady(lane) && await showCachedPreview(lane, { skipGpu: denoiseFallback }))) {
     if (switchGeneration !== state.laneSwitchGeneration || lane !== state.currentView) return;
     await renderPreviewForLane(lane, true, settledProxyLongEdge(), { showProgress: false, denoiseFallback });
   }
   if (switchGeneration !== state.laneSwitchGeneration || lane !== state.currentView) return;
   const denoiseIdentity = state.gpuPreview?.diagnosticsSnapshot?.().denoise?.identity || "";
-  if (!denoiseFallback && state.denoise[lane].enabled && !denoiseIdentity.includes(`:${lane}:`)) {
+  if (!denoiseFallback && state.denoise.enabled && !denoiseIdentity.includes(`:${lane}:`)) {
     state.denoiseRuntime[lane].status = "dirty";
     await recalculateDenoise();
     if (switchGeneration !== state.laneSwitchGeneration || lane !== state.currentView) return;
-  } else if (!state.denoise[lane].enabled && denoiseIdentity && !denoiseIdentity.includes(`:${lane}:`)) {
+  } else if (!state.denoise.enabled && denoiseIdentity && !denoiseIdentity.includes(`:${lane}:`)) {
     state.gpuPreview?.evictDenoiseCache?.();
   }
   // GPU scopes read the presented canvas. Wait until this lane has replaced
