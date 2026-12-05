@@ -9,6 +9,7 @@ function bloomRenderer() {
   for (const file of ["gpu-allocator.js", "mask-request-coordinator.js", "webgpu-shaders.js", "webgpu-preview.js"]) {
     vm.runInContext(frontendSource(file), context);
   }
+  context.window.HDRGeometryMath = { geometryTransformIsNeutral: () => true };
   const renderer = new context.window.HDRWebGPUPreview(null);
   const events = [];
   const texture = (width, height) => ({ width, height, createView() {}, destroy() {} });
@@ -18,6 +19,8 @@ function bloomRenderer() {
     bloomHasRoom: () => true,
     admitGradeMemory: async () => true,
     renderToFrame: async () => ({ texture: texture(128, 96) }),
+    hslFrameMapSize: () => null,
+    loadProxy: async () => ({ width: 128, height: 96 }),
     releaseAnalysisIntermediate() {},
     bloomTexture: texture,
     retireGpuResource(_bytes, retire) { retire(); },
@@ -47,7 +50,8 @@ for (const stage of ["prefix-copy", "bloom-pyramid"]) {
       const options = { beforeDeliverySubmit: () => { entered.resolve(); return permit.promise; } };
       const work = stage === "prefix-copy"
         ? (renderer.buildBloomPyramid = () => "map ready", renderer.buildBloom("prefix", "map", {}, "hdr",
-          {}, {}, null, [], 0, 203, {}, options, "hdr", false, () => current))
+          {}, {}, null, [], 0, 203, {}, options, { identity: "source", sourceLane: "hdr", rendition: "hdr" },
+          () => current))
         : renderer.buildBloomPyramid({ texture: texture(128, 96) }, "map", {}, "hdr", options, () => current);
       await entered.promise;
       assert.deepEqual(events, []);

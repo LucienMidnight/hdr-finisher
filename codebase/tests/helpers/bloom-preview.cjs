@@ -61,3 +61,102 @@ module.exports = async function checkBloomPreview(page) {
   assert.equal(reports.maxDelta, 0, JSON.stringify(reports));
   console.log("Bloom preview", JSON.stringify(reports));
 };
+
+module.exports.readBloomGrade = async function readBloomGrade(page, { edge, before = false, timeDrag = false }) {
+  // This probe draws its own Direct picture, so it needs the exact current
+  // Grade accepted and no work in flight, not the viewer's "ready" label. That
+  // label stays "updating" after a tight crop at Fit with a tiled picture (an
+  // existing display issue, reproduced without the Bloom change).
+  await page.waitForFunction(() => {
+    const scheduler = state.previewScheduler, accepted = state.acceptedPresentation;
+    return accepted?.exact && accepted.lane === state.currentView
+      && accepted.generation === state.previewGeneration[state.currentView]
+      && accepted.geometrySignature === geometrySignature()
+      && !state.gpuDraftInFlight && !scheduler?.frameInFlight && !scheduler?.framePending && !scheduler?.settleInFlight
+      && pendingHighlightAnchors.size === 0 && exactHighlightAnchorInflight.size === 0;
+  }, null, { timeout: 180000 });
+  await page.evaluate(() => {
+    state.previewScheduler?.cancel();
+    state.renderCoordinator?.cancelFollowUps(state.currentView);
+  });
+  return page.evaluate(async ({ edge, before, timeDrag }) => {
+    const renderer = state.gpuPreview;
+    const render = renderer.renderToFrame.bind(renderer);
+    const prepareBloom = renderer.prepareBloom;
+    const loadProxy = renderer.loadProxy;
+    const previous = renderer.executionOverride;
+    const canvas = els.previewCanvas;
+    const grade = structuredClone(state.adjustments);
+    const source = state.session.source;
+    if (state.denoise.hdr.enabled) {
+      const selectorIdentity = `${state.session.session_id}:hdr:${edge}:${geometrySignature()}:${gradeSourceIdentity("hdr")}`;
+      const selected = () => renderer.denoiseSourceSelector?.selected === "resolved"
+        && renderer.denoiseSourceSelector.identity === selectorIdentity;
+      if (!selected()) await recalculateDenoiseAnalysis("hdr", { longEdge: edge });
+      if (!selected()) throw Error("Grade did not select the native Denoise reconstruction.");
+    }
+    // Reproduce the original Grade guide for the review only. The displayed
+    // picture keeps its Denoise reconstruction in both columns.
+    if (before) {
+      renderer.prepareBloom = function (args) {
+        return prepareBloom.call(this, { ...args, options: { ...args.options, originalSource: true } });
+      };
+      renderer.loadProxy = function (...args) {
+        const options = args.at(-1);
+        if (options?.bloomFrameSource) args[args.length - 1] = { ...options, bloomFrameSource: undefined };
+        return loadProxy.apply(this, args);
+      };
+    }
+    renderer.releaseBloom();
+    renderer.executionOverride = "direct";
+    let buffer;
+    try {
+      const draw = () => render(canvas, state.session.session_id, "hdr", grade, sampleCurvePoints,
+        edge, [], state.editRevision, null, projectReferenceWhiteNits(), source,
+        { identity: gradeSourceIdentity("hdr"), gradePreview: true, keepProxies: true });
+      const started = performance.now();
+      const result = await draw();
+      if (!result || renderer.lastPresentedFrame?.execution !== "direct") {
+        throw Error(`Direct Grade refused: ${JSON.stringify(renderer.lastRenderRefusal || result)}`);
+      }
+      await renderer.waitForSubmittedWork();
+      const frameMs = performance.now() - started;
+      const texture = renderer.intermediates.get(canvas)?.finishTexture;
+      const { width, height } = texture;
+      const bytesPerRow = Math.ceil(width * 8 / 256) * 256;
+      const device = renderer.device;
+      buffer = device.createBuffer({ size: bytesPerRow * height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+      const encoder = device.createCommandEncoder();
+      encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, { width, height });
+      device.queue.submit([encoder.finish()]);
+      await buffer.mapAsync(GPUMapMode.READ);
+      const bytes = new Uint8Array(buffer.getMappedRange());
+      const raw = new Uint8Array(width * height * 8);
+      for (let y = 0; y < height; y++) raw.set(bytes.subarray(y * bytesPerRow, y * bytesPerRow + width * 8), y * width * 8);
+      const guide = [renderer.bloomPrefix?.texture.width, renderer.bloomPrefix?.texture.height];
+      const warmMs = [];
+      if (timeDrag) {
+        const prefix = renderer.bloomPrefix, pyramid = renderer.bloomMap;
+        for (const amount of [80, 70, 50, 65, 75]) {
+          grade.hdr.bloom.amount = amount;
+          const t = performance.now();
+          const warm = await draw();
+          await renderer.waitForSubmittedWork();
+          if (!warm || renderer.bloomPrefix !== prefix || renderer.bloomMap !== pyramid) {
+            throw Error("Warm Bloom Amount rebuilt its guide.");
+          }
+          warmMs.push(performance.now() - t);
+        }
+      }
+      let packed = "";
+      for (let i = 0; i < raw.length; i += 16384) packed += String.fromCharCode(...raw.subarray(i, i + 16384));
+      return { width, height, data: btoa(packed), frameMs, guide, warmMs };
+    } finally {
+      buffer?.destroy();
+      renderer.prepareBloom = prepareBloom;
+      renderer.loadProxy = loadProxy;
+      renderer.executionOverride = previous;
+      renderer.releaseBloom();
+    }
+  }, { edge, before, timeDrag });
+};

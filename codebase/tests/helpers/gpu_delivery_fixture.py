@@ -49,7 +49,51 @@ if sys.argv[1] == "make":
         # and multiple GPU tiles. Odd extents exercise the last quarter cell.
         bars = ((rows + columns / 3) % 127 < 23) & ((columns % 257 < 139) | (rows > height - 32))
         image[bars] *= np.float32(3.0)
+    if len(sys.argv) > 3 and sys.argv[3] == "bloom":
+        image = np.full((320, 1800, 3), .024, np.float32)
+        image[106:109, 274:277] = .72
+        image[106:109, 453:456] = .72
+        rng = np.random.default_rng(179)
+        noise = rng.normal(0, .045, (320, 900, 1)).astype(np.float32)
+        image[:, 850:1750] = .155 + noise
     tifffile.imwrite(sys.argv[2], image, photometric="rgb")
+elif sys.argv[1] == "compare-bloom-grade":
+    root = Path(sys.argv[2])
+    expected, metadata = finished_capture(root / "cpu.jpg")
+    expected = np.load(expected / "hdr.npy")
+    reports = {}
+    for key in ("before", "after"):
+        actual = np.fromfile(root / f"{key}.rgba16", dtype="<f2").reshape(*expected.shape[:2], 4)[..., :3].astype(np.float32)
+        reports[key] = metric(actual, expected, "hdr", metadata["reference_white_nits"])
+    print(json.dumps(reports))
+    assert reports["after"]["passed"], reports
+elif sys.argv[1] == "bloom-review":
+    from PIL import Image
+    from hdr_finisher.color import acescg_to_linear_srgb
+
+    root, config, output = Path(sys.argv[2]), json.loads(sys.argv[4]), Path(sys.argv[5])
+    output.mkdir(parents=True, exist_ok=True)
+    folder, metadata = finished_capture(root / "cpu.jpg")
+    export = np.load(folder / "hdr.npy")
+    x, y, width, height = config["window"]
+    window = np.s_[y:y + height, x:x + width]
+    before = np.fromfile(root / "before.rgba16", dtype="<f2").reshape(*export.shape[:2], 4)[window][..., :3].astype(np.float32)
+    after = np.fromfile(root / "after.rgba16", dtype="<f2").reshape(*export.shape[:2], 4)[window][..., :3].astype(np.float32)
+    export = export[window]
+    tag = config["tag"]
+    white = metadata["reference_white_nits"]
+    distances = dict(grade_change=metric(before, after, "hdr", white),
+                     before_to_export=metric(before, export, "hdr", white),
+                     after_to_export=metric(after, export, "hdr", white))
+    for key, pixels in {"grade-before": before, "grade-after": after, "export-before": export, "export-after": export}.items():
+        # Common SDR viewing transform for the real HDR crops, no auto exposure.
+        linear = np.maximum(acescg_to_linear_srgb(pixels) * config.get("view_gain", 1), 0)
+        compressed = linear / (1 + linear)
+        display = np.where(compressed <= .0031308, 12.92 * compressed, 1.055 * compressed ** (1 / 2.4) - .055)
+        Image.fromarray(np.uint8(np.clip(display * 255 + .5, 0, 255))).save(output / f"{tag}-{key}.png")
+    (output / f"{tag}.json").write_text(json.dumps({**config, **distances,
+        "source": "GPU Grade capture and finished CPU Export"}, indent=2), encoding="utf-8")
+    print(json.dumps(distances))
 elif sys.argv[1] == "make-authored":
     from hdr_finisher.exporters import JPEGUltraHDRExportBackend
     from hdr_finisher.models import CapabilityInfo, CapabilityStatus, ExportSettings

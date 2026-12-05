@@ -211,7 +211,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_avif_info.py | Checks avif info behavior and regression contracts. | 3 | 2.7838 | unknown | needs_native_helper; pytest.mark.skipif(resolve_binary("avifdec") is None, reason="avifdec is not available"); pytest.mark.skipif(resolve_binary("avifenc") is None or resolve_binary("avifdec") is None, reason="AVIF tools are not available") |
 | tests/test_batch_export.py | Result-based batch orchestration checks; tiny disposable sources only. | 32 | 140.0879 | unknown | needs_native_helper; Conditional skip: encoder.status.value != 'available'; Conditional skip: format in required and caps[required[format]].status.value != 'available'; pytest.mark.skipif(os.name != "posix", reason="POSIX exclusive publication"); pytest.skip(caps[required[format]].detail); pytest.skip(encoder.detail) |
 | tests/test_black_and_white.py | BW-01 Black & White: a per-rendition monochrome conversion with an | 19 | 0.095 | unknown |  |
-| tests/test_bloom.py | Bloom map determinism, frame-relative sampling, and CPU delivery identity. | 7 | unknown | unknown |  |
+| tests/test_bloom.py | Bloom map determinism, frame-relative sampling, and CPU delivery identity. | 10 | unknown | unknown |  |
 | tests/test_bordermuse_geometry.py | Measured conformance vectors, plus exact-arithmetic boundary checks. | 5 | 0.0059 | unknown |  |
 | tests/test_camera_linear_raw_bridge.py | Checks camera linear raw bridge behavior and regression contracts. | 41 | 0.0736 | unknown |  |
 | tests/test_camera_linear_raw_corpus.py | Checks camera linear raw corpus behavior and regression contracts. | 1 | 0.0003 | unknown | needs_test_photos; windows_only; pytest.mark.skipif(     sys.platform != 'win32' or not CORPUS_ROOT,     reason="PC-only historical qualification: dropped 1.7 GB line-scan DNG and clipped Canon sample; set HDR_FINISHER_RAW_TEST_SUITE on PC", ) |
@@ -661,7 +661,7 @@ Proof size: a reduced proof says it is reduced, and a full-size proof is. Runs a
 
 #### `tests/bloom-parity.js`
 
-On a synthetic odd-size frame, verify the Bloom controls, prefix and map reuse, exact Direct/Tiled pixels, CPU/GPU finished pixel agreement, exact Proof/export bytes, the HDR ceiling and the minimum Mac app footprint. Includes Halation and Vignette.
+On a synthetic odd-size frame, verify the Bloom controls, prefix and map reuse, exact Direct/Tiled pixels, CPU/GPU finished pixel agreement, exact Proof/export bytes, the HDR ceiling and the minimum Mac app footprint. Includes Halation and Vignette. The --crop-denoise follow-up places a crop near and away from small lamps and adds Clean Grain over threshold-level noise. The Grain delivery trial is enabled for this check.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -919,7 +919,7 @@ GPU analysis overlays, Library review controls and file drops, Performance setti
 
 #### `tests/bloom-parity.js`
 
-On a synthetic odd-size frame, verify the Bloom controls, prefix and map reuse, exact Direct/Tiled pixels, CPU/GPU finished pixel agreement, exact Proof/export bytes, the HDR ceiling and the minimum Mac app footprint. Includes Halation and Vignette.
+On a synthetic odd-size frame, verify the Bloom controls, prefix and map reuse, exact Direct/Tiled pixels, CPU/GPU finished pixel agreement, exact Proof/export bytes, the HDR ceiling and the minimum Mac app footprint. Includes Halation and Vignette. The --crop-denoise follow-up places a crop near and away from small lamps and adds Clean Grain over threshold-level noise. The Grain delivery trial is enabled for this check.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -1204,7 +1204,7 @@ Opt-in frozen-backend equal-input Film colour, Match-body, character, saved-grad
 
 #### `tests/bloom-parity.js`
 
-On a synthetic odd-size frame, verify the Bloom controls, prefix and map reuse, exact Direct/Tiled pixels, CPU/GPU finished pixel agreement, exact Proof/export bytes, the HDR ceiling and the minimum Mac app footprint. Includes Halation and Vignette.
+On a synthetic odd-size frame, verify the Bloom controls, prefix and map reuse, exact Direct/Tiled pixels, CPU/GPU finished pixel agreement, exact Proof/export bytes, the HDR ceiling and the minimum Mac app footprint. Includes Halation and Vignette. The --crop-denoise follow-up places a crop near and away from small lamps and adds Clean Grain over threshold-level noise. The Grain delivery trial is enabled for this check.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

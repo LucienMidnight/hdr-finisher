@@ -823,14 +823,17 @@
     isCurrent,
     startedAt,
     hslFrameSource,
+    bloomFrameSource,
     beforeSubmit,
   }) {
     const device = renderer.device;
+    const bloom = bloomFrameSource ? "&" + new URLSearchParams({ bloom_frame_source: "true",
+      ...(bloomFrameSource.controls ? { bloom_denoise_controls: JSON.stringify(bloomFrameSource.controls) } : {}) }) : "";
     const response = await fetch(
       `/api/session/${sessionId}/proxy/${lane}?long_edge=${Math.max(256, longEdge)}&format=rgba16f&edit_revision=${editRevision}`
         + `&geometry_signature=${encodeURIComponent(geometrySignature)}`
         + (sourceIdentity === "perspective-draft" ? "&perspective_draft_base=true" : "")
-        + (hslFrameSource ? "&hsl_frame_source=true" : ""),
+        + (hslFrameSource ? "&hsl_frame_source=true" : "") + bloom,
       { signal },
     );
     if (!response.ok) throw await sourceResponseError(response, response.status === 409
@@ -918,12 +921,15 @@
     options = {},
   }) {
     const region = options.region || null;
-    const beforeSubmit = options.hslFrameSource ? options.beforeSubmit : null;
+    const compact = options.hslFrameSource || options.bloomFrameSource;
+    const beforeSubmit = options.beforeSubmit;
     const regionKey = region
       ? `:region:${region.x},${region.y},${region.width},${region.height}`
       : "";
     const frameKey = `${sessionId}:${lane}:${longEdge}:${geometrySignature}:${sourceIdentity}`;
-    const key = `${frameKey}${regionKey}${options.hslFrameSource ? ":hsl-frame-source" : ""}`;
+    const suffix = options.hslFrameSource ? ":hsl-frame-source"
+      : options.bloomFrameSource ? `:bloom-frame-source:${JSON.stringify(options.bloomFrameSource)}` : "";
+    const key = `${frameKey}${regionKey}${suffix}`;
     if (renderer.proxies.has(key)) {
       renderer.recordStage("proxy-request", { lane, longEdge, cacheHit: true });
       return renderer.proxies.get(key);
@@ -974,8 +980,8 @@
         }
       }
       if (options.regionOnly || options.requireRegion) return null;
-      return withCapacityBackoff(refusals, `${options.hslFrameSource ? key : frameKey}:${editRevision}`, async () => {
-        if (!options.hslFrameSource && longEdge * longEdge * 8 > renderer.maxSourceChunkBytes) {
+      return withCapacityBackoff(refusals, `${compact ? key : frameKey}:${editRevision}`, async () => {
+        if (!compact && longEdge * longEdge * 8 > renderer.maxSourceChunkBytes) {
           if (sourceIdentity === "perspective-draft" || renderer.sourceTransportMode !== "strips") {
             const streaming = await renderer.loadProxyStreaming(
               sessionId, lane, longEdge, geometrySignature, editRevision, sourceIdentity, key,
@@ -1006,6 +1012,7 @@
           isCurrent,
           startedAt,
           hslFrameSource: options.hslFrameSource,
+          bloomFrameSource: options.bloomFrameSource,
           beforeSubmit,
         });
       });

@@ -257,3 +257,10 @@ def downsample_frame_for_bloom(frame: object, long_edge: int = BLOOM_SOURCE_LONG
     with frame.map("r") as pixels:
         reduced = downsample_image(pixels, long_edge, bounded=True)
         return np.array(reduced, dtype=np.float32, copy=True) if isinstance(reduced, np.memmap) or np.shares_memory(reduced, pixels) else reduced
+
+
+def compact_bloom_source(source, geometry, *, is_current=None):
+    """Geometry at native size, then the bounded delivery resize; never a crop of a mip."""
+    from .hsl_selection import compact_frame_source
+
+    return compact_frame_source(source, geometry, long_edge=BLOOM_SOURCE_LONG_EDGE, is_current=is_current)
