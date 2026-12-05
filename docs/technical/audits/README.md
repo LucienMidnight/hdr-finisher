@@ -10,6 +10,10 @@ The [December 2 MacBook Neo audit](2026-12-02-mac-interactivity-audit.md)
 ranks live Grade drags with spatial HSL and Local Detail active, then breaks
 down 42 MP RAW open. It is a separate stress baseline, not a module ON/OFF sweep.
 
+The [December 5 Windows code audit](2026-12-05-pc/README.md) reviews the
+post–December 4 Grade integration and the single-file Delivered Proof viewer.
+It is a focused code and behavior audit, not a release check.
+
 ## Running an audit again
 
 1. Code review: hand each reviewer the same area split (R1–R5, M1–M6 in the

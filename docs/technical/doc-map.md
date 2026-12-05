@@ -33,6 +33,7 @@ The [start-here guidance and update rule](../../AGENTS.md#documentation-map-stev
 
 ## Technical (how it works)
 
+- [`docs/technical/audits/2026-12-05-pc/README.md`](audits/2026-12-05-pc/README.md): post–December 4 Windows code audit, Grade and single-file Proof checks, and open findings.
 - [`docs/technical/audits/2026-12-02-mac-interactivity-audit.md`](audits/2026-12-02-mac-interactivity-audit.md): ranked Grade
   and RAW-open timings, native tile findings and next steps for the MacBook Neo.
 - [`docs/technical/audits/2026-11-28-mac/repo-organisation.md`](audits/2026-11-28-mac/repo-organisation.md): what is
