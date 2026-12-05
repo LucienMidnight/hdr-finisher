@@ -53,3 +53,7 @@ I saw no obvious loss of lashes or hair or new skin hue in the paired review. Th
 All extra passes met round one's finite-pixel, no-new-negative and scene-brightness checks. All ten native grain split checks had zero difference, and both Grain arms on each photo used the same source seed. Four focused offline tests passed. All ten sheets were opened and checked, and the file key and receipts were verified against the locked cases. No full suite, GPU checks or app changes. Only the sheets, key and numeric receipts were retained (about 12.3 MB). This review output can be deleted after Steve finishes judging.
 
 </details>
+
+## Steve's blind verdict, 5 December 2026
+
+Judged before the key was opened. Without Film Grain (C vs B): pale wall C, dark green C, blue light tie, rose booth C, warm window tie. With the same Film Grain (E vs D): pale wall E, dark green E, blue light tie, rose booth E, warm window tie. Every non-tie vote (6 of 6) chose the extra colour cleanup; no vote chose current Clean Grain and no veto was raised. The ties fell on the two lowest-noise portraits (ISO 4,000 and 1,600). Steve's comment: the effect helps, most on the dark green backdrop, but is too subtle to be very useful and should be stronger. Next: test stronger cleanup settings against the same detail vetoes, and bring the ~96 s extra pass on a 42 MP portrait down to an acceptable wait.
