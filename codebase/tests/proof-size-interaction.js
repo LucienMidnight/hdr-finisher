@@ -94,7 +94,20 @@ function assert(condition, message) {
         && els.chromeProofImage.complete && els.chromeProofImage.naturalWidth > 0;
     }, null, { timeout: 120000 });
     assert(proofPosts.length === 2, "Show simulation must request one target and not re-encode the artifact");
+    await page.getByRole("button", { name: "Force SDR", exact: true }).click();
+    await page.selectOption("#chrome-proof-target", "400");
+    assert(proofPosts.length === 2, "Changing a simulation target while viewing Force SDR must not reconstruct it");
+    const newTarget = page.waitForResponse(response => new URL(response.url()).pathname === "/api/proof/reconstruction");
+    await page.getByRole("button", { name: "Show simulation", exact: true }).click();
+    const targetResponse = await newTarget;
+    const targetPayload = await targetResponse.json();
+    assert(targetResponse.request().postDataJSON().target.peak_nits === 400 && targetPayload.requested_peak_nits === 400,
+      "Showing simulation again must use the new target, not the old cached picture");
     await page.getByRole("button", { name: "Auto", exact: true }).click();
+    const toggle = page.locator("#chrome-proof-toggle");
+    await toggle.click();
+    await toggle.click();
+    assert((await visible()).id === auto.id && proofPosts.length === 3, "An unchanged proof must reopen without another encode or reference");
     assert(reduced.fullSize === false, `A reduced proof must not report full size: ${JSON.stringify(reduced)}`);
     assert(Math.max(reduced.width, reduced.height) === 1200, `Reduced proof long edge: ${JSON.stringify(reduced)}`);
     assert(/REDUCED PROOF/.test(reduced.status) && /not the export's pixels/.test(reduced.status),
@@ -139,12 +152,88 @@ function assert(condition, message) {
     const sharpened = await read();
     assert(sharpened.width === 600 && sharpened.height === 400 && sharpened.fullSize,
       `Full Proof must use the export canvas: ${JSON.stringify(sharpened)}`);
-    assert(await page.evaluate(id => state.proofArtifact.artifact_id !== id, oldArtifact),
+    const finishedArtifact = (await visible()).id;
+    assert(finishedArtifact !== oldArtifact,
       "Finishing must not reuse the old artifact");
-
     const output = path.resolve("output", "proof-size-interaction");
     fs.mkdirSync(output, { recursive: true });
     await page.screenshot({ path: path.join(output, "full-size-proof.png") });
+
+    await page.evaluate(() => activateWorkflowTab("grade", { focus: false }));
+    await page.waitForFunction(() => viewerState().status === "ready");
+    await page.evaluate(() => {
+      const original = window.fetch;
+      const release = Promise.withResolvers();
+      const pending = window.proofTestEdit = { status: null, release, original };
+      window.fetch = async (...args) => {
+        if (!String(args[0]).endsWith("/edit-commands")) return original(...args);
+        window.fetch = original;
+        const response = await original(...args);
+        pending.status = response.status;
+        await release.promise;
+        return response;
+      };
+    });
+    try {
+      await page.evaluate(() => {
+        const slider = document.querySelector('input[data-path="hdr.exposure"]');
+        slider.value = "0.65";
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+        void syncGlobalEditState();
+      });
+      const status = await page.waitForFunction(() => window.proofTestEdit.status, null, { timeout: 30000 });
+      assert(await status.jsonValue() === 200, "The changed grade must be saved by the backend");
+      await page.evaluate(() => activateWorkflowTab("proof", { focus: false }));
+      assert((await read()).dirty, "Changing a Grade control must mark the old delivery stale");
+      const pendingRevision = await page.evaluate(() => state.editRevision);
+      const postsBeforeRefresh = proofPosts.length;
+      const telemetry = page.waitForResponse(response => new URL(response.url()).pathname === "/api/display");
+      const nextBuild = page.waitForRequest(request => request.method() === "POST"
+        && /\/proof\/artifact$/.test(new URL(request.url()).pathname));
+      await page.click("#chrome-proof-refresh");
+      await telemetry;
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert(proofPosts.length === postsBeforeRefresh, "Proof must not send an old edit revision while the save is pending");
+      await page.evaluate(() => window.proofTestEdit.release.resolve());
+      const gradeRequest = (await nextBuild).postDataJSON();
+      assert(gradeRequest.edit_revision > pendingRevision && gradeRequest.adjustments.hdr.exposure === 0.65,
+        "Refresh must wait for the edit acknowledgement and send the latest grade revision");
+      await proofReady();
+      assert((await visible()).id !== finishedArtifact,
+        "The changed grade must replace the old delivery");
+    } finally {
+      await page.evaluate(() => {
+        window.proofTestEdit.release.resolve();
+        window.fetch = window.proofTestEdit.original;
+        delete window.proofTestEdit;
+      });
+    }
+
+    // Only Chromium's copy is corrupt. The actual temporary artifact still
+    // exists in the backend and can supply a reference from its encoded bytes.
+    await page.route(/\/api\/proof\/artifact\/[^/?]+$/, route => route.fulfill({
+      status: 200, contentType: "image/jpeg", body: "not a JPEG",
+    }));
+    await page.selectOption("#chrome-proof-size", "reduced");
+    const fallbackRequest = page.waitForResponse(response => new URL(response.url()).pathname === "/api/proof/reconstruction");
+    await page.click("#chrome-proof-refresh");
+    const fallbackResponse = await fallbackRequest;
+    const fallback = await fallbackResponse.json();
+    assert(fallbackResponse.ok() && fallback.requested_peak_nits !== 400, "The native Auto fallback must not borrow the optional 400-nit simulation");
+    await page.waitForFunction(tile => els.chromeProofImage.currentSrc === new URL(tile, location.href).href
+      && els.chromeProofImage.complete && els.chromeProofImage.naturalWidth > 0, fallback.tile.url);
+    assert((await visible()).id === fallback.artifact_id && /Chromium cannot decode.*reconstructed preview/.test((await read()).status),
+      "A native decode failure must show the reconstructed picture of the same file and identify it");
+    const failedReferenceUrl = /\/api\/proof\/reconstruction$/;
+    await page.route(failedReferenceUrl, route => route.fulfill({ status: 501, json: { detail: "Reference decoder unavailable" } }));
+    await page.getByRole("button", { name: "Force SDR", exact: true }).click();
+    await page.waitForFunction(() => els.chromeProofStatus.textContent.includes("Reference decoder unavailable"));
+    assert(await page.evaluate(() => els.chromeProofImage.style.display === "none" && !els.chromeProofImage.hasAttribute("src")
+      && els.viewerBranchNote.textContent.includes("Authored HDR") && !els.openProofExternal.disabled),
+      "If reconstruction also fails, show authored HDR clearly and keep the encoded file available externally");
+    await page.getByRole("button", { name: "Auto", exact: true }).click();
+    await page.waitForFunction(tile => els.chromeProofImage.currentSrc === new URL(tile, location.href).href, fallback.tile.url);
+
     assert(pageErrors.length === 0, `Page errors: ${pageErrors.join(" | ")}`);
     console.log(JSON.stringify({ reduced, full, sharpenedStatus: sharpened.status }, null, 2));
   } finally {

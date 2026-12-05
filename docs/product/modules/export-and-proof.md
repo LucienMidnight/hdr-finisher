@@ -14,6 +14,13 @@ the selected target. If Chromium cannot show an artifact natively,
 reconstruction remains an available fallback. A direct HDR JPEG XL file
 has no embedded SDR base to preview.
 
+Refresh waits for pending grade edits to be saved before building. An
+unchanged Proof can be hidden and shown again without encoding. If the
+browser cannot decode the artifact, Auto uses its own display reference,
+not the optional simulation target. If the reference cannot be shown
+either, Proof identifies the authored HDR preview and leaves the encoded
+file available to open externally.
+
 The Windows Proof/export agreement issue remains open. In one Sony run,
 two GPU exports and full-size Proof used the same AVIF settings but passed
 different HDR and SDR Y4M samples to libavif. The disagreement was present

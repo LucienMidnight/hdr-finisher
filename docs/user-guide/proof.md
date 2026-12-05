@@ -30,7 +30,7 @@ The proof is generated from encoded media, not merely from the live working imag
 
 With a gain-map AVIF or Ultra HDR JPEG, **Force SDR** shows the file's encoded SDR base. A format without an SDR base, such as HDR JPEG XL, can only be shown with SDR display limits. Switching between Auto and Force SDR does not re-encode the file or change the grade.
 
-To check a hypothetical display, open **Simulate a display**, select the peak and click **Show simulation**. Proof only builds that view when requested. If Chromium cannot decode the delivery format, Proof can use a reconstructed preview and labels it as such.
+To check a hypothetical display, open **Simulate a display**, select the peak and click **Show simulation**. Proof only builds that view when requested. If Chromium cannot decode the delivery, Proof can use a reconstructed preview and labels it as such. If reconstruction fails too, you see your authored HDR grade, clearly marked as not a proof. You can still open the encoded file in an external browser.
 
 ## Proof size
 
