@@ -273,7 +273,7 @@
       "test_count": 8,
       "seconds": {
         "windows": 0.9084,
-        "mac": null
+        "mac": 1.2189
       },
       "markers": [],
       "requirements": [],
@@ -287,7 +287,7 @@
       "test_count": 26,
       "seconds": {
         "windows": 0.8207,
-        "mac": null
+        "mac": 0.8465
       },
       "markers": [],
       "requirements": [],
@@ -311,11 +311,11 @@
       "file": "tests/denoise-ownership.test.js",
       "suite": "node",
       "area": "denoise",
-      "purpose": "Denoise ownership, bounded CPU Fit transfers and release of native upload staging",
-      "test_count": 31,
+      "purpose": "Denoise off starts saving its own photo alongside a delayed redraw",
+      "test_count": 36,
       "seconds": {
         "windows": 1.2629,
-        "mac": null
+        "mac": 1.117
       },
       "markers": [],
       "requirements": [],
@@ -325,11 +325,11 @@
       "file": "tests/denoise-preview-presentation.test.js",
       "suite": "node",
       "area": "denoise",
-      "purpose": "panning back reveals a covering Clean Grain picture immediately and skips a stale grade",
-      "test_count": 55,
+      "purpose": "zoom diagnostics find the actual new picture even if animation callbacks did not run",
+      "test_count": 56,
       "seconds": {
         "windows": 2.4151,
-        "mac": null
+        "mac": 3.8099
       },
       "markers": [],
       "requirements": [],
@@ -413,7 +413,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 6.9058,
-        "mac": null
+        "mac": 3.3418
       },
       "markers": [],
       "requirements": [],
@@ -620,10 +620,10 @@
       "suite": "node",
       "area": "geometry",
       "purpose": "capacity recovery requests the bounded route at the same reduced edge",
-      "test_count": 27,
+      "test_count": 31,
       "seconds": {
         "windows": 1.0211,
-        "mac": null
+        "mac": 11.9333
       },
       "markers": [],
       "requirements": [],
@@ -805,7 +805,7 @@
       "test_count": 18,
       "seconds": {
         "windows": 0.3822,
-        "mac": null
+        "mac": 1.297
       },
       "markers": [],
       "requirements": [],
@@ -847,7 +847,7 @@
       "test_count": 19,
       "seconds": {
         "windows": 0.036,
-        "mac": null
+        "mac": 0.0389
       },
       "markers": [],
       "requirements": [],
@@ -861,7 +861,7 @@
       "test_count": 14,
       "seconds": {
         "windows": 2.0596,
-        "mac": null
+        "mac": 5.8606
       },
       "markers": [],
       "requirements": [],
@@ -889,7 +889,7 @@
       "test_count": 26,
       "seconds": {
         "windows": 0.1095,
-        "mac": 0.2729
+        "mac": 0.2284
       },
       "markers": [],
       "requirements": [],
@@ -931,7 +931,7 @@
       "test_count": 34,
       "seconds": {
         "windows": 0.7219,
-        "mac": null
+        "mac": 0.4982
       },
       "markers": [],
       "requirements": [],
@@ -945,7 +945,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0249,
-        "mac": null
+        "mac": 0.0099
       },
       "markers": [],
       "requirements": [],
@@ -1011,11 +1011,11 @@
       "file": "tests/hsl-picker.test.js",
       "suite": "node",
       "area": "hsl",
-      "purpose": "HSL picks visible CSS coordinates, cancels hidden or bypassed picking, and repaints selection without stale CPU or clear frames",
+      "purpose": "HSL picks visible image coordinates in CSS points at 1x, including pan",
       "test_count": 16,
       "seconds": {
         "windows": 0.0257,
-        "mac": null
+        "mac": 0.0392
       },
       "markers": [],
       "requirements": [],
@@ -1026,10 +1026,10 @@
       "suite": "node",
       "area": "hsl",
       "purpose": "Global HSL exact drag frames finish across newer slider inputs, only while enabled",
-      "test_count": 4,
+      "test_count": 5,
       "seconds": {
         "windows": 0.1416,
-        "mac": null
+        "mac": 0.2224
       },
       "markers": [],
       "requirements": [],
@@ -1505,7 +1505,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0146,
-        "mac": null
+        "mac": 0.0138
       },
       "markers": [],
       "requirements": [],
@@ -2107,7 +2107,7 @@
       "test_count": 5,
       "seconds": {
         "windows": 0.0492,
-        "mac": null
+        "mac": 0.1341
       },
       "markers": [],
       "requirements": [],
@@ -2627,9 +2627,11 @@
       "test_count": 10,
       "seconds": {
         "windows": null,
-        "mac": null
+        "mac": 1.5087
       },
-      "markers": [],
+      "markers": [
+        "parametrize"
+      ],
       "requirements": [],
       "platform_notes": []
     },
@@ -2974,7 +2976,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 0.2122,
-        "mac": null
+        "mac": 0.1172
       },
       "markers": [
         "parametrize"
@@ -3016,11 +3018,11 @@
       "file": "tests/test_denoise_grain.py",
       "suite": "python",
       "area": "denoise",
-      "purpose": "Variant A Clean Grain, exact tile and strip joins, colour invariants and prepared tile reuse.",
+      "purpose": "Checks denoise grain behavior and regression contracts.",
       "test_count": 17,
       "seconds": {
         "windows": 1.207,
-        "mac": null
+        "mac": 12.4845
       },
       "markers": [
         "needs_native_helper",
@@ -3447,11 +3449,11 @@
       "file": "tests/test_export_denoise_parity.py",
       "suite": "python",
       "area": "export",
-      "purpose": "Checks that CPU export uses the exact split Clean Grain reconstruction and retains delivery measurements and bytes.",
-      "test_count": 38,
+      "purpose": "Authored denoise has to reach the export, and reach it the same way.",
+      "test_count": 30,
       "seconds": {
         "windows": 125.9985,
-        "mac": null
+        "mac": 1.7568
       },
       "markers": [
         "needs_native_helper",
@@ -3499,7 +3501,7 @@
       "test_count": 106,
       "seconds": {
         "windows": 76.1988,
-        "mac": 32.8549
+        "mac": 32.3758
       },
       "markers": [
         "needs_native_helper",
@@ -3597,7 +3599,7 @@
       "test_count": 14,
       "seconds": {
         "windows": 4.9783,
-        "mac": null
+        "mac": 3.1495
       },
       "markers": [
         "needs_native_helper",
@@ -3635,7 +3637,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 10.0752,
-        "mac": null
+        "mac": 5.0717
       },
       "markers": [
         "parametrize",
@@ -3700,7 +3702,7 @@
       "test_count": 98,
       "seconds": {
         "windows": 59.5665,
-        "mac": null
+        "mac": 3.8188
       },
       "markers": [
         "needs_native_helper",
@@ -3947,7 +3949,7 @@
       "test_count": 20,
       "seconds": {
         "windows": 0.8337,
-        "mac": null
+        "mac": 0.0282
       },
       "markers": [],
       "requirements": [],
@@ -4091,7 +4093,7 @@
       "test_count": 51,
       "seconds": {
         "windows": 11.1933,
-        "mac": null
+        "mac": 4.0954
       },
       "markers": [
         "parametrize",
@@ -4119,10 +4121,10 @@
       "suite": "python",
       "area": "graceful",
       "purpose": "Result checks for damaged and future saved grades. All files are disposable.",
-      "test_count": 46,
+      "test_count": 47,
       "seconds": {
         "windows": 3.3949,
-        "mac": null
+        "mac": 1.3467
       },
       "markers": [
         "parametrize"
@@ -4390,9 +4392,11 @@
       "test_count": 26,
       "seconds": {
         "windows": 0.0395,
-        "mac": 5.3512
+        "mac": 5.6795
       },
-      "markers": [],
+      "markers": [
+        "parametrize"
+      ],
       "requirements": [],
       "platform_notes": []
     },
@@ -4626,7 +4630,7 @@
       "test_count": 2,
       "seconds": {
         "windows": 0.0012,
-        "mac": null
+        "mac": 0.0037
       },
       "markers": [],
       "requirements": [],
@@ -4858,11 +4862,11 @@
       "file": "tests/test_library_finished_thumbnails.py",
       "suite": "python",
       "area": "library",
-      "purpose": "Finished thumbnails reject stale Clean Grain pixels without invalidating the RAW or the other lane.",
-      "test_count": 15,
+      "purpose": "Checks library finished thumbnails behavior and regression contracts.",
+      "test_count": 16,
       "seconds": {
         "windows": 1.6239,
-        "mac": null
+        "mac": 0.3782
       },
       "markers": [
         "parametrize"
@@ -5049,10 +5053,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Stored source identity, read-only grades and the existing cache controls.",
-      "test_count": 44,
+      "test_count": 45,
       "seconds": {
         "windows": 20.3831,
-        "mac": null
+        "mac": 8.2659
       },
       "markers": [
         "parametrize",
@@ -5193,7 +5197,7 @@
       "test_count": 32,
       "seconds": {
         "windows": 14.6014,
-        "mac": null
+        "mac": 7.1022
       },
       "markers": [
         "parametrize"
@@ -5365,7 +5369,7 @@
       "test_count": 6,
       "seconds": {
         "windows": 0.9509,
-        "mac": null
+        "mac": 0.1169
       },
       "markers": [],
       "requirements": [],
@@ -5845,7 +5849,7 @@
       "test_count": 54,
       "seconds": {
         "windows": 7.1704,
-        "mac": 2.6783
+        "mac": 2.8059
       },
       "markers": [
         "parametrize"
@@ -6078,7 +6082,7 @@
       "test_count": 4,
       "seconds": {
         "windows": 0.0098,
-        "mac": null
+        "mac": 0.0052
       },
       "markers": [],
       "requirements": [],
@@ -6105,10 +6109,10 @@
       "suite": "python",
       "area": "proof",
       "purpose": "A full-size Proof is the export, byte for byte.",
-      "test_count": 22,
+      "test_count": 21,
       "seconds": {
         "windows": 200.7816,
-        "mac": null
+        "mac": 37.6572
       },
       "markers": [
         "needs_native_helper",
@@ -6135,10 +6139,10 @@
       "suite": "python",
       "area": "proofing",
       "purpose": "Checks proofing behavior and regression contracts.",
-      "test_count": 45,
+      "test_count": 46,
       "seconds": {
         "windows": 84.2827,
-        "mac": null
+        "mac": 3.0211
       },
       "markers": [
         "needs_native_helper",
@@ -6401,7 +6405,7 @@
       "test_count": 9,
       "seconds": {
         "windows": 0.1774,
-        "mac": null
+        "mac": 0.0836
       },
       "markers": [
         "parametrize"
@@ -6435,7 +6439,7 @@
       "test_count": 13,
       "seconds": {
         "windows": 0.3853,
-        "mac": null
+        "mac": 0.3986
       },
       "markers": [
         "parametrize"
@@ -6467,7 +6471,7 @@
       "test_count": 14,
       "seconds": {
         "windows": 4.3346,
-        "mac": null
+        "mac": 0.6869
       },
       "markers": [
         "parametrize"
@@ -6561,7 +6565,7 @@
       "test_count": 15,
       "seconds": {
         "windows": 0.5914,
-        "mac": null
+        "mac": 0.9162
       },
       "markers": [
         "parametrize"
@@ -7055,10 +7059,10 @@
       "suite": "node",
       "area": "zoom",
       "purpose": "single-action zoom finishes ahead of one settled scope refresh",
-      "test_count": 95,
+      "test_count": 96,
       "seconds": {
         "windows": 16.9201,
-        "mac": null
+        "mac": 33.752
       },
       "markers": [],
       "requirements": [],

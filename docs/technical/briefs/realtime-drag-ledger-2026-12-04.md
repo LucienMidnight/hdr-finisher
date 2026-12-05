@@ -960,8 +960,9 @@ failures, peak 3.81 GB (limit 4.0).
 - 100%: 3.1–3.8 fps → 15–36 fps; 124.1%: 2.9–6 fps → 20–38 fps.
 - Slowest live sliders now: Exposure, Shadows, HSL Saturation/Feather and
   Local fan at 74–100% (15–16 fps).
-- Worst single frames are mostly ≤ 300–370 ms; first Bloom frame at Fit
-  1.48 s (cold guide).
+- Worst single frames are mostly ≤ 300–370 ms. The cold Bloom guide at Fit
+  showed no frame during the 1.48 s drag. The first frame came 0.39 s
+  after release.
 - **Regressed / still slow (Clean Grain only, accepted "Denoise can be
   slower"):** Amount has no live frames at any zoom (settle 4.4–5.1 s);
   Size settle at Fit 4.8 → 10.4 s, Size-small at Fit 3.4 → 7.6 s and at 100%

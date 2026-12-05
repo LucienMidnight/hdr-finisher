@@ -12,10 +12,11 @@ All 90 cells settled exactly, with 3.80 GB app and 1.39 GiB GPU peaks.
 | 100% | 15–36 fps | 711–896 ms |
 | 124.1% | 19–35 fps | 713–877 ms |
 
-Cold Bloom at Fit did not draw during the drag, with about 1.50 s to first
-feedback, matching the earlier cold guide hitch. Clean Grain Amount still
-showed no live frames. It settled in 6.7 s at Fit and 6.6 s at 74% this
-time, up from 5.0 and 5.1 s. At 100% and 124.1% it took 5.1 and 4.6 s.
+Cold Bloom at Fit did not draw during the 1.50 s drag. The first frame came
+0.66 s after release (0.39 s in the earlier take), and settled at 0.97 s.
+Clean Grain Amount still showed no live frames. It settled in 6.7 s at
+Fit and 6.6 s at 74% this time, up from 5.0 and 5.1 s. At 100% and 124.1%
+it took 5.1 and 4.6 s.
 Fit Small → Large was still the slowest Clean Grain Size operation at
 10.4 s. Timing spans point to Clean Grain solve/calibration during the
 overlapping HSL whole-picture preparation, not to the scope paint.
