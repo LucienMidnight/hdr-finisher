@@ -1013,3 +1013,30 @@ drew at 98.6 ms and fed back a current frame at 301.6 ms (high noise).
 Do not convert these single-frame waits to fps or compare them directly
 to the November 29 stacked-grade replay. No optimization was attempted.
 [PC baseline and open measurement gaps](../audits/2026-12-05-pc-phase6/summary.md)
+
+
+### December 5: Exact downstream Local Detail budget (Windows PC)
+
+The repeat, final-Local Amount drag, and Global cache reuse passed. All six
+presented Direct/Tiled comparisons matched byte for byte at tile sizes 256
+and 512, including the maximum radii and Denoise. The radius-change trace
+was 20.2 ms for the instrumented render, not a device-only Detail timing.
+All six Global bands hit. Two changed Local candidate stacks across six
+tiles rebuilt 12 bands, at five physical analysis passes each (60 vs 24).
+These are dependencies, not duplicate submissions. The driver now drains
+the two Grade request lanes before its test captures. The pass gate is
+still red and has not changed.
+
+Two routes remain to prototype. A three-tile batch could group the same
+five passes for each of two Local stacks into 20 actual render passes.
+Use separate same-size attachments so the current sampler sees the same
+dimensions, and test exact positions, old/new packed bytes and device time.
+For a 706 x 624 upper-bound working tile, two extra sets of just the
+candidate, Sharpen scratch/packed and compact textures are about 24 MB
+before upstream graph scratch. This groups work but does not cut the math.
+The lower-residency alternative fuses pooling with horizontal Texture,
+then pairs separable Texture and Sharpen work and leaves the existing
+hardware sampling for composite. Budget two analysis passes per Local
+tile (24); preserve both half-float rounding points and clamp semantics.
+The cost and exactness of either route are unmeasured. No shader change
+was adopted and no pass was relabelled.

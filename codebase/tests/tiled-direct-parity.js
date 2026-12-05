@@ -197,8 +197,17 @@ const MAX_DIFFERING_FRACTION = 0.0005;
     const parityPass = async (label, tileSize) => {
       // Start from an idle app: Ready, nothing in flight, and no settle or
       // refinement timer left to present its own frame over a capture.
-      await page.waitForFunction(() => viewerState().status === "ready" && !state.gpuDraftInFlight, null, { timeout: 180000 });
       await page.evaluate(() => state.previewScheduler?.cancel());
+      await page.waitForFunction(() => {
+        const scheduler = state.previewScheduler;
+        return viewerState().status === "ready" && !state.globalEditSyncPending && !state.gpuDraftInFlight
+          && !state.gpuPreview.activeRenderCount && !state.zoomRefinementInFlight && !state.zoomRefinementTimer
+          && !scheduler?.frameInFlight && !scheduler?.framePending && !scheduler?.settleInFlight
+          && ["hdr", "sdr"].every(lane => {
+            const request = state.renderCoordinator?.state(lane);
+            return !request?.inFlight && !request?.pending && !request?.catchUpTimerPending && !request?.panTimerPending;
+          });
+      }, null, { timeout: 180000 });
       let comparison = await page.evaluate(async (size) => {
         const canvas = els.previewCanvas;
         const longEdge = requiredProcessingLongEdge();
