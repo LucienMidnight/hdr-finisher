@@ -1,3 +1,129 @@
+## December 5, 2026 — Mac AVIF ceiling checker trial (not enabled)
+
+MacBook Neo (A18 Pro, 8 GB), `d51e3e38` plus the unlanded macOS native
+transport candidate. Paired full-size CPU AVIF exports from already open RAW
+pixels, Q85, 1000-nit Highlights target, ordinary 1% encoding allowance. One
+ordered pair per photo with mode order reversed on Canon. The control uses
+the existing intermediate PNG. The trial passes the same reconstructed
+samples as raw RGB16. Neither uses different encoder settings.
+
+| Photo | CPU export, PNG → raw | All decoded ceiling checks, PNG → raw | Attempts |
+| --- | ---: | ---: | ---: |
+| DSC08360.ARW | 86.5 → 63.7 s | 44.2 → 23.5 s | 3 |
+| IMG_0114.CR2 | 23.9 → 19.2 s | 10.1 → 5.5 s | 1 |
+
+The AVIFs matched byte for byte, and every decoded peak and correction grid
+matched. This saves work only on AVIF deliveries that run a ceiling check,
+not the default Canon and Sony exports measured below or Proof tile builds.
+The macOS build, 110 targeted Python tests, and the locked all-codec
+CPU/GPU ceiling and Proof identity check passed. The candidate is not on
+this branch. Full candidate suites and the one final portrait rerun were
+not completed.
+
+## December 5, 2026 — Open and export baseline (MacBook Neo)
+
+MacBook Neo (A18 Pro, 8 GB), 1408 × 794 window, `192c7721`
+(`research/unified-multiscale-grade`, without `fix/hdr-peak-ring`). One fresh
+app per launch: cold open → exact Fit → 50% → 100%, then full-size AVIF and
+JPEG Ultra HDR exports with app defaults (AVIF q85, half-size gain map;
+JPEG q85, gain map q88 full). Sony and Canon: two launches with the export
+order swapped. Portrait: one launch (Steve stopped the repeat). Sony
+DSC08360 used the default new-RAW look. Canon IMG_0114 used its curated
+`.hdrf` (no Denoise, no HDR target). Portrait DSC05622 used Steve's recipe
+(Clean Grain HDR Denoise; SDR Denoise off; Peak Fit 300-nit target). Other
+agents' GPU runs used the shared lock between launches.
+Rerun: `node tests/performance/open-export-baseline-campaign.cjs --reps 2`.
+Open and zoom times come from the first driver version, which timed frames by their
+animation-frame timestamp and could read up to one frame early. One portrait
+first-frame reading was −26 ms. The fixed driver times each frame inside its callback.
+
+| Photo | Open → exact Fit | 50% / 100% exact | AVIF export | JPEG Ultra HDR | Route, ceiling retries |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Sony 24 MP | 4.2–6.6 s | 0.5–0.7 / 0.1–0.2 s | 17.3–28.6 s | 7.7–10.9 s | GPU, 0 (no target) |
+| Canon 18 MP | 3.1–3.2 s | 0.4 / 0.2 s | 16.6–24.0 s | 6.3–12.7 s | GPU, 0 (no target) |
+| Portrait 42 MP | 26.3 s | 0.5 / 1.2 s | 606 s | 249 s | CPU (Clean Grain policy), AVIF 3, JPEG 2 |
+| Sony full-size Proof (AVIF, to observed Ready status) | | | 64.4 s | | GPU, 0 |
+
+AVIF was slower in the first launch, where it ran first, than in the second,
+where it ran after JPEG: Sony 28.6 vs 17.3 s (GPU render 4.4 vs 2.8 s,
+encoder 17.4 vs 10.4 s, same bytes) and Canon 24.0 vs 16.6 s. JPEG does not
+show the same pattern: Sony 7.7 s first vs 10.9 s second, Canon 6.3 s first vs
+12.7 s second. With two launches, order and launch-to-launch variation are not
+separated, so this is an AVIF-only observation and the cause is unknown.
+
+**Open stages (backend, ms).** Sony: RAW development 1,830–2,940, lens remap
+560–1,070, session indexing 490–630, analysis 450–570, colour 140–210, then
+0.5–0.9 s from backend ready to first frame. Canon: development 1,270–1,290,
+analysis 260, indexing 180–210, 0.6–0.8 s to first frame. Portrait: development 7,410, lens remap 1,530, indexing 1,350, analysis 890,
+colour 570, with the backend ready at 12.0 s and the saved grade attached at 12.8 s. The
+Clean Grain Denoise preview then took 13.4 s to the first frame at 26.2 s:
+Clean Grain fit 1.93 s, grain source preparation 1.76 s, reduction 5.20 s,
+and about 1.3 s and 2.8 s of unlogged gaps before reduction and before the frame.
+
+**Export stages.** Sony AVIF (GPU): render of both renditions 4.5–6.9 s
+(GPU turn 2.8–4.4 s, of which readback handoff to the backend 1.3–2.4 s),
+AVIF encoder 10.4–17.4 s, y4m preparation 1.4–2.6 s, validation 0.9–1.5 s.
+JPEG Ultra HDR (GPU): GPU turn 2.9–4.2 s, JPEG encode 0.9–1.1 s, metadata
+0.5–0.7 s; 4–6 s is not attributed by the export clock (gain map and
+container steps are untimed). Canon has the same shape (GPU creative 1.0–1.9 s).
+
+**Portrait AVIF, 606 s.** The CPU rendered because Clean Grain GPU export is
+still a trial (`cpu_delivery_policy`). Render 303 s: Film Grain 168 s,
+Denoise 65 s, tone/colour 21 s, Detail 10 s, Bloom 8 s, Halation 7 s, SDR
+lane 8 s. Then four encode+check attempts: 80, 88, 66 and 69 s (encode
+28–41 s, decoded ceiling check 31–43 s each). Decoded peaks were 386.6,
+301.8, 304.7 nits and then a pass, against a 300-nit target with 303
+allowed. The second attempt was already within 1% but had to retry, because
+only the first and last attempts may use the allowance. Retries cost 227 s
+(37%) and the 22.7 MB file follows from the noisy SDR base. Portrait JPEG,
+249 s: render 229 s (Film Grain 133 s, Denoise 40 s). Encoding took 4.85 s
+across all three attempts, of which 1.69 s was the first. From the first
+retry at 236.5 s to completion took 12.5 s; the JPEG decode check is untimed.
+
+**Proof.** The full-size AVIF Proof artifact took 26.2 s, the same as an
+export. The in-app reconstructions decode it again at full size. The two
+simultaneous HTTP requests took 20.1 s and 37.9 s; the driver did not record
+which target each request used. Full-size
+tiles build one at a time to bound memory, so the 37.9 s includes the first
+tile's build and is the combined wait, not an additional 37.9 s of SDR work.
+
+**Memory.** Whole Electron tree (macOS footprint, includes main process,
+renderer/GPU helpers, backend and encoders); the app's own census reads the
+same. The historical sampler could include post-action cleanup; these are
+sampled peaks, not exact maxima. Opens 1.2–2.6 GB. Every Sony and Canon AVIF export and the Sony JPEG
+exports peaked at **4.0–5.5 GB** (renderer/GPU 2.5–2.8, Electron main
+0.4–1.7, backend 0.9–1.2). Full-size Proof peaked at 5.5 GB. Some are above
+the 4.4 GB brief-peak allowance for the 4 GB app setting; each export logged
+a moderate cache-trim request.
+Portrait CPU exports peaked at 4.3 / 3.6 GB, with 2.1 GB in the AVIF
+encoder. No macOS pressure stop and no CPU fallback on Sony or Canon.
+**Repeated export order (same Mac and commit, additional trace spans).** Four
+fresh launches, Sony and Canon each with JPEG/JPEG/AVIF/AVIF and the opposite
+order. The first AVIFs were 18.3 s Sony and 16.6 s Canon. AVIFs after JPEG
+were 20.3–21.3 s and 16.4–17.1 s respectively. No consistent first-export
+penalty. All AVIF bytes matched within each photo. JPEG usually took
+7.2–8.7 s (Sony) and 5.5–6.1 s (Canon). The slow repetitions were 12.4 s
+(Sony, slower GPU turn and post-render preparation) and 16.4 s (Canon, CPU
+fallback). Do not mix the fallback with the GPU timing or hash comparison.
+In the ordinary GPU JPEG runs, render and handoff accounted for 4.3–5.1 s
+Sony and 3.1–3.6 s Canon. Encoder input preparation took 1.86–1.95 s Sony
+and 1.24–1.29 s Canon. The native JPEG helper itself took 0.72–0.75 s and
+0.48–0.54 s respectively. These trace spans nest, so they are not additional
+times on top of the render and encoder totals.
+
+**Verified on the refreshed base `5cf4328c`, same Mac and defaults.** In
+one locked launch each, Sony and Canon opened to exact Fit in 5.3 and 2.7 s,
+with exact 50%/100% zooms in 0.6/0.1 and 0.4/0.2 s. AVIF took 19.4 and
+16.0 s and Ultra HDR JPEG took 7.3 and 5.6 s (all GPU). Sony full-size AVIF
+Proof took 62.6 s to its decoded on-screen picture, with the same SHA-256
+as the export. Its sampled app footprint reached 5.49 GB, above the brief
+4.4 GB peak allowance. Neither Sony nor Canon used an HDR ceiling check in
+these default-recipe runs. No new portrait run.
+[Verified reports](../../codebase/output/open-export-baseline/resume-verified/summary.md).
+
+Evidence: the retained December 5 `open-export-baseline/dec5` and
+`chunk3/exp1` diagnostics from the two measurement worktrees.
+
 ## December 5, 2026 — Settled scope graph before its peak estimate (MacBook Neo)
 
 MacBook Neo, 1408 × 794 points at 2× DPR, same DSC05622 heavy stack and
