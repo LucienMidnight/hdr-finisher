@@ -62,7 +62,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/edit-sync-retry.test.js | refreshScopes() stops retrying with perspective draft | 17 | 0.4122 | unknown |  |
 | tests/editing-mask-cache.test.js | measurement and magnified masks cannot evict unchanged Fit bitmaps | 7 | 0.0034 | unknown |  |
 | tests/electron-initial-load.test.js | initial load completes when finish-load has passed but stop-loading is pending | 8 | 0.1987 | unknown |  |
-| tests/exact-peak-singleflight.test.js | Repeated robust highlight anchor measurements retain one dedicated set of intermediates | 18 | 0.3419 | unknown |  |
+| tests/exact-peak-singleflight.test.js | Repeated robust highlight anchor measurements retain one dedicated set of intermediates | 19 | 0.4769 | unknown |  |
 | tests/export-patterns.test.js | live exported filename expands every token and sanitizes reserved characters | 2 | 0.0016 | unknown |  |
 | tests/film-character-data.test.js | bootstrap exactly matches source metadata and every default has confidence and source | 1 | 0.0027 | unknown |  |
 | tests/film-character.test.js | stock defaults update only inherited controls, including equal-value deliberate edits | 6 | 0.0036 | unknown |  |
@@ -97,7 +97,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 34 | 0.7219 | 0.4982 |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0249 | 0.0099 |  |
 | tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 32 | 0.0075 | 0.1063 |  |
-| tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0078 | unknown |  |
+| tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0289 | unknown |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.004 | unknown |  |
 | tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 5 | 0.007 | 0.0078 |  |
 | tests/hsl-picker.test.js | HSL picks visible image coordinates in CSS points at 1x, including pan | 16 | 0.0257 | 0.0392 |  |
