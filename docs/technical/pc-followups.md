@@ -63,3 +63,13 @@ same-Mac v0.9.2 comparisons and exact errors: [`docs/known-limitations.md`](../k
 10. Grain is settled (Steve, November 29: the developed Grain in `film-look.md`). Still to do
     on the PC: Mist on the large screen, and the Film delivery checks in
     [`docs/technical/briefs/film-fast-look-2026-11-28.md`](briefs/film-fast-look-2026-11-28.md). On the Mac: time the new Grain at Fit and 100%.
+
+**Windows delivery follow-up (December 5):** The focused HSL, shared
+Denoise split Compare and Halation/Waveform checks passed on the PC.
+The default Sony and Canon AVIF Proof and export files did not match
+byte for byte. Sony native decode confirms differing picture samples
+even without an active HDR target. Pin the cause and recheck agreement
+and memory before enabling the Delivered-first Proof trial. The
+[Windows delivery baseline and trial](performance-table.md#december-5-2026--raw-open-proof-and-delivery-baseline-windows-pc)
+are separate from the minimum-Mac measurements. PC Phase 6 still needs
+Steve's approval.

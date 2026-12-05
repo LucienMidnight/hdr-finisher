@@ -1,3 +1,41 @@
+## December 5, 2026 — Delivered-first Proof trial (Windows PC, not enabled)
+
+Same Windows PC, `9f084128` product code, Sony DSC08360 default grade,
+2560 × 1440, one isolated Electron take under the shared lock. The
+test-only probe showed the decoded full-size Delivered AVIF in the normal
+Proof viewer, then let the original alternate-view requests continue
+under the unchanged serial tile lock. The early picture and the final
+view used the same verified 6024 × 4024 file. Both alternate views still
+finished. No change to the renderer, encoder, HDR ceiling or app limits.
+
+| Sony Proof milestone | Existing take | Delivered-first trial |
+| --- | ---: | ---: |
+| Artifact ready | 23.6 s | 17.8 s |
+| Delivered picture visible | 57.1 s | 18.1 s |
+| All views ready | 57.1 s | 41.8 s |
+| Sampled app peak | 6.06 GB | 6.43 GB (5.79 GB up to first picture) |
+
+The useful result is within the trial: the same picture was visible
+23.7 s sooner than Ready for all views, a 57% shorter initial wait.
+The two takes also differed in encode and tile times, so the full
+57.1-to-18.1 s difference is not attributable to sequencing. The
+6.43 GB trial peak stayed below the 6.6 GB brief allowance, but was higher
+than in the baseline take. Do not ship it on this evidence.
+
+**Existing agreement issue verified beyond file bytes.** The Windows
+default Sony Proof and export again had different hashes. Native decode
+found 1,421 different 10-bit base YUV samples of 36.36 million. The
+3-stop HDR reconstruction differed in 39.26 million of 72.72 million
+10-bit samples, with mean absolute difference 0.865 code levels. These
+are sample comparisons, not perceptual acceptance tests. Even the
+separate Sony export hashes differed between fresh takes, so the cause
+is not isolated to Proof's UI or to metadata. No proof of an HDR ceiling
+regression from these unbounded default recipes. Keep the existing
+agreement requirement. The early-publish experiment remains diagnostic.
+
+Evidence: `codebase/output/open-export-baseline/pc-dec5-delivered-first-sony.json`
+and `codebase/output/pc-dec5-focused/sony-delivered-first/decoded-comparison.json`.
+
 ## December 5, 2026 — RAW open, Proof and delivery baseline (Windows PC)
 
 Windows PC (Ryzen 5 7600, RTX 4070 Ti, 64 GB RAM, 2560 × 1440 at 1×),
