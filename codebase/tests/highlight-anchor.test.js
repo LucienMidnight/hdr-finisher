@@ -24,6 +24,7 @@ const dispatched = [];
 const context = vm.createContext({
   window: { dispatchEvent(event) { dispatched.push(event); } },
   CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
+  AbortController, AbortSignal,
   performance: { now: () => 1 },
   console,
   GPUTextureUsage: { COPY_SRC: 1, COPY_DST: 2, TEXTURE_BINDING: 4, STORAGE_BINDING: 8, RENDER_ATTACHMENT: 16 },

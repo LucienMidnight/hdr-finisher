@@ -289,3 +289,46 @@ test('A zoom or foreground render can supersede a running scope at the same grad
     assert.equal((await fresh).peak, 3);
   }
 });
+
+test('Overlapping peak measurements release only their own patch textures', async () => {
+  const renderer = peakRenderer();
+  const size = { width: 512, height: 256 };
+  const patches = [0, 128].map(x => ({ x, y: 0, width: 128, height: 128 }));
+  renderer.rankEditingPeakCandidates = async () => ({ ...size, working_space: 'acescg', patches });
+  renderer.roiSourceHalo = () => 0;
+  renderer.retireGpuResource = (_, release) => release();
+  const loaded = [];
+  renderer.loadProxyRegion = async (...args) => {
+    const key = args[6];
+    if (args[8].probeOnly) return size;
+    const source = { released: 0, texture: { destroy: () => source.released++ } };
+    loaded.push(source);
+    renderer.proxies.set(key, source);
+    return source;
+  };
+  const entered = Promise.withResolvers(), continueFirst = Promise.withResolvers();
+  renderer.renderTiledTo = async (...args) => {
+    const options = args[11];
+    const source = await options.analysisSource;
+    if (args[7] === 1 && options.analysisPatch.x === 0) {
+      entered.resolve();
+      await continueFirst.promise;
+    }
+    assert.equal(source.released, 0, 'a measurement must render only from its own live textures');
+    return { rendered: true, metrics: { exactPeak: args[7] + options.analysisPatch.x } };
+  };
+  const measure = revision => renderer.measureEditingPeak({}, 'session', 'hdr',
+    { hdr: { film_look: { film_stock: 'velvia' } }, shared: {} }, () => {}, [], revision, 203, size,
+    { highlightAnchorOnly: true });
+  const first = measure(1);
+  await Promise.race([entered.promise, first.then(() => { throw new Error('First patch did not enter rendering'); })]);
+  try {
+    assert.equal((await measure(2)).metrics.exactPeak, 130);
+  } finally {
+    continueFirst.resolve();
+    await first;
+  }
+  assert.equal((await first).metrics.exactPeak, 129);
+  assert.deepEqual(loaded.map(source => source.released), [1, 1, 1, 1]);
+  assert.equal(renderer.proxies.size, 0);
+});

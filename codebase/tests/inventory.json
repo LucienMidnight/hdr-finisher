@@ -480,9 +480,9 @@
       "suite": "node",
       "area": "exact",
       "purpose": "Repeated robust highlight anchor measurements retain one dedicated set of intermediates",
-      "test_count": 18,
+      "test_count": 19,
       "seconds": {
-        "windows": 0.3419,
+        "windows": 0.4769,
         "mac": null
       },
       "markers": [],
@@ -972,7 +972,7 @@
       "purpose": "a measurement on the denoised source is not reused for the original, or for another reconstruction",
       "test_count": 18,
       "seconds": {
-        "windows": 0.0078,
+        "windows": 0.0289,
         "mac": null
       },
       "markers": [],

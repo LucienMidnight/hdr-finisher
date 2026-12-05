@@ -1993,11 +1993,16 @@
       // what is resident at once.
       const nativeEdge = Math.max(sourceSize.width, sourceSize.height);
       const identity = options.identity || "source";
-      const sourceSignal = options.signal ? AbortSignal.any([options.signal, this.sourceAbortSignal()]) : undefined;
-      const sources = ranked.patches.map(patch => {
+      const patchAbort = new AbortController();
+      const sourceSignal = AbortSignal.any([patchAbort.signal, this.sourceAbortSignal(), ...(options.signal ? [options.signal] : [])]);
+      // A scope and a highlight anchor can request the same region at the
+      // same time. Each batch owns its uploads and must not overwrite or
+      // evict the other batch's textures.
+      const batch = this.peakPatchBatch = (this.peakPatchBatch || 0) + 1;
+      const sources = ranked.patches.map((patch, index) => {
         const x = Math.max(0, patch.x - halo), y = Math.max(0, patch.y - halo);
         const region = {x, y, width: Math.min(frame.width, patch.x + patch.width + halo)-x, height: Math.min(frame.height, patch.y + patch.height + halo)-y};
-        return {patch, region, key: `${sessionId}:${lane}:${nativeEdge}:${signature}:${identity}:analysis:${JSON.stringify(region)}`, load: null};
+        return {patch, region, key: `${sessionId}:${lane}:${nativeEdge}:${signature}:${identity}:analysis:${batch}:${index}:${JSON.stringify(region)}`, load: null};
       });
       const regionMetadata = {value: null};
       const loadSource = (source, extra = {}) => this.loadProxyRegion(sessionId, lane, nativeEdge, signature, revision, identity,
@@ -2025,7 +2030,8 @@
           try {
             result = await this.renderTiledTo(canvas, sessionId, lane, adjustments, curveSampler, nativeEdge, locals, revision, null, white, sourceSize, {
               ...options, isCurrent: current, measureOnly: true, tileSize: 128,
-              analysisPatch: patch, analysisRegion: region, analysisMasks: true, analysisSource: source.load,
+              analysisPatch: patch, analysisRegion: region, analysisMasks: true,
+              analysisSource: source.load, analysisSourceKey: source.key,
               peakReadback: peakReadback ? { buffer: peakReadback, offset: rendered * 4 } : null,
               scopePeakBatch: scopePeakTarget ? { target: scopePeakTarget, first: rendered === 0 } : null,
               ...analysis,
@@ -2070,6 +2076,7 @@
         }
         return result;
       } finally {
+        patchAbort.abort();
         if (scopePeakTarget) scopePeakTarget.busy = false;
         if (peakReadback?.mapState === "mapped") peakReadback.unmap();
         peakReadback?.destroy();
@@ -2080,7 +2087,6 @@
             for (const source of pending) {
               if (source.pin) this.gpuAllocator.unpin(source.pin);
               source.pin = null;
-              // A later measurement may already hold a region under this key.
               if (source.proxy && this.proxies.get(source.key) === source.proxy) this.evictGpuCacheEntry("source-proxy", source.key);
             }
           });
@@ -3446,7 +3452,7 @@
         ? AbortSignal.any([sourceOptions.signal, this.sourceAbortSignal()]) : undefined;
       let proxy = sourceOptions?.analysisPatch
         ? await (sourceOptions.analysisSource || this.loadProxyRegion(sessionId, lane, longEdge, geometrySignature, editRevision, sourceIdentity,
-          `${sessionId}:${lane}:${longEdge}:${geometrySignature}:${sourceIdentity}:analysis:${JSON.stringify(region)}`, region,
+          sourceOptions.analysisSourceKey || `${sessionId}:${lane}:${longEdge}:${geometrySignature}:${sourceIdentity}:analysis:${JSON.stringify(region)}`, region,
           {isCurrent: sourceOptions?.isCurrent, signal: requestSignal, peakPatchUpload: sourceOptions?.highlightAnchorOnly}))
         : await this.loadProxy(
         sessionId, lane, longEdge, geometrySignature, editRevision, sourceIdentity,
