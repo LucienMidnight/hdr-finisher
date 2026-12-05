@@ -1,5 +1,12 @@
 # HDR-to-SDR Match
 
+## December 5: one Denoise for both renditions
+
+Denoise is shared by HDR and SDR (Steve, December 5, 2026). Whole-photo
+Match, Rematch and local Match read the one Denoise and no longer copy or
+store Denoise settings; `set_sdr_match` carries only the SDR grade, locals and
+Match state. A Denoise edit no longer affects the SDR link.
+
 ## November 29: Denoise during whole-photo Match
 
 With HDR Denoise on, whole-photo Match shares one denoised 384-pixel CPU
@@ -242,9 +249,9 @@ The SDR tail converts ACEScg to linear sRGB, scales by (100/203)/.18, applies
 output exposure, then ordinary SDR finishing, HC and gamut mapping. Preview
 omits delivery resize/sharpening as before. HDR retains its existing output
 compression and exact ceiling; no HDR recipe or pixel change is introduced.
-HDR Denoise supplies the linked source; its controls are mirrored to the
-existing SDR source route. A source whose Denoise cannot be prepared uses
-independent fallback with an explanation.
+The shared Denoise supplies the linked source for both renditions. A source
+whose Denoise cannot be prepared uses independent fallback with an
+explanation.
 
 Match evaluates Film once for its common scene and derives settled HDR from
 that same array. The trial's 19 output tails are ranked by body safety, then
@@ -257,7 +264,7 @@ has Steve's approved target-relative change. A rejected proposal runs the
 incumbent independent fitter with its original input and absolute diagnostic.
 A failed independent fit remains a refusal, with the link reason also shown.
 
-`set_sdr_match` atomically stores the SDR grade, locals, Denoise and Match
+`set_sdr_match` atomically stores the SDR grade, locals and Match
 status/reason. Its exact inverse gives one Undo; expected revision rejects
 stale analysis. Explicit Unlink, SDR creative edits and actual SDR-local edits
 restore independent rendering. The edit and unlink share one history step.

@@ -202,7 +202,7 @@ grades. A decoder may need a moment to stop. Once applying begins, the paste
 finishes as one Undo step.
 
 
-To paste only some settings, press Ctrl+Shift+V or choose **Paste grade (choose settings)…**. Tick what you want. **All**, **Modified only** and **None** help you start. By default crop, lens corrections and local adjustments are not ticked.
+To paste only some settings, press Ctrl+Shift+V or choose **Paste grade (choose settings)…**. Tick what you want. **All**, **Modified only** and **None** help you start. By default crop, lens corrections and local adjustments are not ticked. **Denoise** is listed with the shared settings, not under the HDR or SDR side, because one Denoise serves both versions.
 
 The same commands are in the **Edit** menu.
 

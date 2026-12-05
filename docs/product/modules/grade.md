@@ -1,3 +1,14 @@
+## December 5, 2026 — Denoise is a shared adjustment (Steve's decision)
+
+Steve: "move Denoise into the global adjustment area so it's locked between
+SDR and HDR." Built: one Denoise per photo, shown with the other shared
+modules (RAW, Crop, Perspective) in the Global tab above the HDR grade / SDR
+grade tabs, and applied to both renditions in preview, Proof and export.
+Match, Rematch and Revert rendition leave it alone; Denoise presets and Paste
+grade treat it as one shared group. Older grades with Denoise per rendition
+open with Denoise off (no conversion before 1.0). Details:
+[Denoise module](denoise.md#december-5---one-denoise-for-hdr-and-sdr-steves-decision).
+
 ## December 4, 2026 — Live scopes during drags (review branch)
 
 Histogram, Waveform and Vectorscope can update during a slider drag. Live
@@ -2754,7 +2765,8 @@ that draws the preview belongs to [preview-and-gpu](preview-and-gpu.md).
 | Decision | Date |
 | --- | --- |
 | HDR and SDR are independent branches after source interpretation. An HDR control never changes the SDR side, and the reverse. | 2026-08 |
-| “Let's share methods between HDR and SDR for now.” Both renditions offer the same Denoise methods and use the same preparation code. Grade reuses Grain preparation for identical source pixels and preparation settings, including after Recalculate. Authored SDR has its own preparation. Denoise settings remain per rendition, with the existing Match and linked-grade behaviour. | Steve, 2026-11-20 |
+| “Let's share methods between HDR and SDR for now.” Both renditions offer the same Denoise methods and use the same preparation code. Grade reuses Grain preparation for identical source pixels and preparation settings, including after Recalculate. Authored SDR has its own preparation. Denoise settings remained per rendition until December 5. | Steve, 2026-11-20 |
+| Denoise is a global adjustment, locked between HDR and SDR: one saved Denoise for both renditions. | Steve, 2026-12-05 |
 | HDR controls stay continuous at neutral, keep luminance order and add no hidden ceiling. Values above the curve range pass through. | 2026-08 |
 | Detail (Texture, Clarity, Sharpen) is corrective and separate from Film Look's fixed-scale character. Global Detail runs after the colour grade and before local adjustments; local Detail runs inside each local grade. | 2026-09 |
 | Match entire HDR grade captures the whole HDR recipe (global, locals, Detail, Film Look, vignette, grain) and builds an SDR base from it. SDR controls stay as trims. Rematch and Revert are single history steps. | 2026-09 |

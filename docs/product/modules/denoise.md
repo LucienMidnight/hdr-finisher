@@ -1,3 +1,24 @@
+### December 5 - One Denoise for HDR and SDR (Steve's decision)
+
+Steve, December 5, 2026: "move Denoise into the global adjustment area so
+it's locked between SDR and HDR." His portrait DSC05622 had Clean Grain on in
+HDR and Denoise off in SDR, which left noisy specks in the SDR picture.
+
+Built: a photo now has one Denoise (on/off, method and every slider). It sits
+with the other shared modules in Grade's Global tab, above the HDR grade / SDR
+grade tabs, and applies to both renditions. The saved grade stores one
+`denoise` block (`schema_version` 2) instead of one per rendition. Preview,
+Proof and export of both renditions read the same settings; each rendition
+still prepares its own pixels, because an authored SDR has its own source.
+Changing Denoise while viewing one rendition marks the other one's
+preparation out of date. Match, Rematch and Revert rendition leave Denoise
+alone. Denoise presets and Paste grade treat it as one shared group.
+
+Old grades are not converted (pre-1.0 rule). A grade saved with Denoise per
+rendition opens with Denoise off; when it had Denoise on, Grade shows the
+usual "settings from an older version were replaced" notice. Saved
+"HDR Denoise"/"SDR Denoise" presets no longer appear.
+
 ### December 4 - Grain Evenness decoupling trial (crop sign-off open)
 
 The prototype measures spots and edge fringes on the pre-Evenness
@@ -139,7 +160,8 @@ draw before they can fill that cache.
 ### November 29 - Denoise in whole-photo SDR Match
 
 Whole-photo Match fits a denoised HDR target against denoised SDR
-candidates before saving the copied HDR Denoise settings. Its quality
+candidates. Since December 5 both renditions share one Denoise, so Match no
+longer copies Denoise settings. Its quality
 readout describes a bounded analysis, not native delivery.
 [SDR Match](../../technical/sdr-match.md#november-29-denoise-during-whole-photo-match)
 
@@ -261,7 +283,7 @@ Clean Grain combines the adaptive wavelet filter with a brightness-grain fit, op
 
 ### HDR, SDR and rendering routes
 
-HDR and generated SDR offer both methods and share preparation code. Each rendition saves its own settings. Match entire HDR grade copies the HDR settings into SDR. Linked SDR follows HDR. An independent SDR grade can change its copy. Grade shares Grain preparation when the source pixels and preparation settings match. Authored SDR uses its own source and preparation, and cannot use Fine Grain. [Grade decisions](grade.md#3-decisions) · [November 20 Mac checks](../../technical/briefs/denoise-mac-open-items-2026-11-20.md#3-shared-hdr-and-sdr-denoise-methods--done)
+One Denoise applies to both renditions (Steve, December 5, 2026). HDR and generated SDR share preparation code. Grade and delivery share Grain preparation when the source pixels match, which is always the case for a generated SDR. Authored SDR uses its own source and preparation with the same settings, and cannot use Fine Grain. [Grade decisions](grade.md#3-decisions) · [November 20 Mac checks](../../technical/briefs/denoise-mac-open-items-2026-11-20.md#3-shared-hdr-and-sdr-denoise-methods--done)
 
 | Where | Work done |
 | --- | --- |
@@ -272,7 +294,7 @@ HDR and generated SDR offer both methods and share preparation code. Each rendit
 | Grade, CPU Grain | The CPU returns a preparation token after the fit and scratch reservation. The first sharp native draw fetches the visible cores in bounded pairs. Once the picture is sharp, pan requests use the usual padding. Overlapping requests share work already in flight, and other tiles fill at lower priority on the same CPU pool. Fit can show a quick wavelet preview while its exact read waits for and reduces native tiles. The cache reserves 16 bytes per pixel up front. The temporary file grows one contiguous tile at a time. A matching Fine-to-Clean switch reuses the fit and neighbouring RGB before adding colour correction. |
 | Grade fallback | A permanent GPU failure gets one attempt, then a CPU denoised picture. A Full request that needs the bounded whole-preview fallback can be reduced to the existing 4096-pixel edge and is labelled reduced. Show noise uses the GPU. |
 | Library | A saved developed grade can supply its Denoise settings and cached noise model. Quick GPU draws can read Grain corrections and hold them through presentation. Small Fine Grain pictures use reduced scene-wavelet Denoise on GPU and CPU rather than reading native Bayer strips. Expiry on a current draw falls back to the CPU once. Cancelled draws stop. HDR draws use the saved highlight target. The small-picture colour mismatch is open. |
-| Export and Proof | Both use the saved rendition settings, including an authored SDR base. Native export and full-size Proof process the full delivery image. Clean Grain normally uses CPU delivery. Supported SDR JPEG jobs with Large colour cleaning can stream from the GPU, and opt-in trials cover other eligible jobs. GPU Proof and export share the reconstruction and avoid temporary CPU Grain preparation files. The GPU sends finished pixels in bands, but some finishing and encoder inputs still need full-size images. Eligible JPEG Ultra HDR CPU jobs render in strips with file-backed output. Reduced Proof has its own size and source identity. Full-size Proof follows the same delivery settings, including watermark, and is checked for byte identity with export on the same route. |
+| Export and Proof | Both use the one saved Denoise for both renditions, including an authored SDR base. Native export and full-size Proof process the full delivery image. Clean Grain normally uses CPU delivery. Supported SDR JPEG jobs with Large colour cleaning can stream from the GPU, and opt-in trials cover other eligible jobs. GPU Proof and export share the reconstruction and avoid temporary CPU Grain preparation files. The GPU sends finished pixels in bands, but some finishing and encoder inputs still need full-size images. Eligible JPEG Ultra HDR CPU jobs render in strips with file-backed output. Reduced Proof has its own size and source identity. Full-size Proof follows the same delivery settings, including watermark, and is checked for byte identity with export on the same route. |
 
 CPU filtering uses the app's worker pool and ordered float32 native filters with a NumPy fallback. The GPU queue serializes measurement per device. Downstream Grade edits can reuse prepared Denoise pixels. Keep the picture in place through zoom, pan and preparation changes. [Technical contract](../../technical/denoising.md) · [CPU worker policy](../../../codebase/backend/hdr_finisher/cpu_budget.py) · [Export and Proof](export-and-proof.md) · [November 20 audit](../../technical/briefs/denoise-mac-open-items-2026-11-20.md#5-overnight-bug-fix-report--november-20-2026)
 
@@ -415,13 +437,14 @@ With both enabled, hot-pixel removal runs first, followed by the signed clamp fo
 | 2026-11-17 | Preserve below-black Bayer readings through development and editing so the user decides where to crush shadows. Add Remove hot pixels and optional Even out harsh specks. Both start off. | [Import and RAW](import-and-raw.md) · [Hot-pixel decision](https://github.com/LucienMidnight/hdr-finisher/commit/a3adf819) · [Harsh-speck build](https://github.com/LucienMidnight/hdr-finisher/commit/bb8c9b1e) |
 | 2026-11-19 | Add Fine Grain and Clean Grain as experimental choices beside Standard. Allow whole-photo setup with visible status. After the app trial, default to Small, protect bright edges and remove Dark Specks after its detail and spot checks fell short. AI waits for v2. | [Experimental modes brief](../../technical/archive/briefs/denoise-experimental-grain-modes-2026-11-19.md) · [Clean Grain follow-up](../../technical/briefs/denoise-clean-grain-fixes-2026-11-19.md) · [Grade follow-up](grade.md#november-19-2026-clean-grain-app-test-follow-up) |
 | 2026-11-19 | Fix the railing-light colour shift first, retain the two-similar-neighbours rule, then capture the reference. Approve bounded zoom/delivery, Fine-to-Clean reuse and a GPU preparation estimate before a port. | [Railing-light brief](../../technical/archive/briefs/denoise-harsh-specks-baseline-speed-2026-11-19.md) · [Speed brief](../../technical/briefs/denoise-speed-memory-gpu-prep-2026-11-19.md) |
-| 2026-11-20 | Share methods and preparation between HDR and SDR for now. Reuse identical prepared pixels but keep the saved settings per rendition. | [Grade decisions](grade.md#3-decisions) · [User guide](../../user-guide/denoise.md#hdr-and-sdr) · [Mac report, commit `50945dfa`](../../technical/briefs/denoise-mac-open-items-2026-11-20.md#commits-and-checks) |
+| 2026-11-20 | Share methods and preparation between HDR and SDR for now. Reuse identical prepared pixels but keep the saved settings per rendition (settings per rendition replaced on December 5). | [Grade decisions](grade.md#3-decisions) · [User guide](../../user-guide/denoise.md#hdr-and-sdr) · [Mac report, commit `50945dfa`](../../technical/briefs/denoise-mac-open-items-2026-11-20.md#commits-and-checks) |
 | 2026-11-20 | Move the current Grain methods to the graphics card. Enable Fine Grain in Grade. Enable Clean Grain there only after its colour, HDR ceiling, memory, speed and fallback checks pass. Export and Proof follow in the next phase. | Steve’s November 20 decision · [GPU study](../../technical/briefs/denoise-grain-gpu-design-2026-11-20.md) |
 | 2026-11-20 | Targets for pre-demosaic Denoise research, after comparing DxO PhotoLab on the Canon fire-dancer. **Grain size:** aim for DxO Standard's fine grain (about 3 px). **Colour rendition:** keep ours. Clean Grain's skin tones are the best by far; DxO pushed skin towards an unnatural red, and Denoise must not shift hue or saturation. **Colour smoothing:** at least as smooth as Clean Grain. **Detail:** keep more than DxO Standard's default, which gives up too much; do not use DxO's detail retention as the target. **Tone:** no automatic shadow darkening or strong default curve. DxO darkened the shadows a lot even with corrections off; in HDR Finisher, users set tone themselves, so Denoise must keep shadow brightness. | Steve, November 20 · [DxO comparison](../../technical/research/denoise-v1-2026-11-16/dxo-comparison.md) |
 | 2026-11-20 | Put round 3 pre-demosaic Denoise (`balance-0.7-L0.2-C0.7`) into the app as a fourth experimental method beside Standard, Fine Grain and Clean Grain, with **Luminance, Color and Detail** sliders. Keep Fine Grain for now so all four can be compared in the app; keep Clean Grain as an option because its larger, softer grain can suit some photos. **Reject round 4's approach:** cleaning flat areas much harder than edges left the edges noisy and mottled, and the very clean flat areas made them stand out more. Don't separate flat and edge strength strongly. After this method is in the app, pause pre-demosaic research. | Steve, November 20 · [Round 3](../../technical/research/denoise-v1-2026-11-16/predemosaic-round3.md) · [Round 4](../../technical/research/denoise-v1-2026-11-16/predemosaic-round4.md) |
 | 2026-11-20 | Build Micro Grain on the graphics card in Grade now, even though each slider update takes about 0.25–0.3 s at native zoom, about twice Clean Grain's wait. Keep the previous picture visible while updates arrive. At Fit, show a quick approximate picture first, then the exact one. Speed up the later passes afterwards. Sliders that only apply on release are not wanted. | Steve, November 20 · [Feasibility](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md) |
 | 2026-11-22 | Adopt the weighted Bayer noise fit for RAW Pixel cleanup and Micro Grain after reviewing the QUAL-1 crops. | Steve, November 22 · [R2-4](../../technical/briefs/sprint-denoise-gpu-logging-2026-11-21.md#round-2-decisions-for-steve) |
 | 2026-12-01 | New and reset Clean Grain settings start at Amount 60%. Color Noise stays at 75%. Saved grades and presets keep their stored Amount. | Steve, December 1 |
+| 2026-12-05 | Move Denoise into the global (shared) adjustments so it is locked between HDR and SDR. One saved Denoise applies to both renditions in Grade, Proof and export. Replaces the November 20 "settings per rendition" decision. No conversion of older grades before 1.0. | Steve, December 5 · [Section above](#december-5---one-denoise-for-hdr-and-sdr-steves-decision) |
 
 ## 4. Quality and performance requirements
 

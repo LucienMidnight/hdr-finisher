@@ -2,7 +2,7 @@
 
 Denoise removes noise from a photo while keeping real texture. It measures how noisy your photo is, then cleans each area only as much as its noise needs. You do not choose a "noise profile" or enter an ISO.
 
-Find it in **Grade**, in the **Denoise** group. It works the same way for camera RAWs, HDR files and renders.
+Find it in **Grade**, in the **Denoise** group, with the other settings shared by both versions of the photo (RAW, Crop & Rotate, Perspective), above the **HDR grade** and **SDR grade** tabs. It works the same way for camera RAWs, HDR files and renders.
 
 ## What it does
 
@@ -98,9 +98,13 @@ The status line also shows **Recalculating**, or **Error** if the measurement fa
 
 ## HDR and SDR
 
-HDR and generated SDR offer both Denoise methods. In Grade, the two renditions reuse Grain preparation when they use the same source pixels and preparation settings. An authored SDR base has its own preparation and cannot use Fine Grain because it has no sensor data.
+A photo has one Denoise, used by both the HDR and the SDR version. Turning it on, choosing a method or moving a slider changes both, whichever grade tab is open, so the SDR picture can never be left noisy while HDR is clean. Proof and export use the same settings for both versions.
 
-Set Denoise separately for each rendition you want cleaned. **Match entire HDR grade** copies the HDR settings to SDR. While SDR is linked to HDR, it follows the HDR settings. An independent SDR grade keeps the copied settings as its starting point and can be adjusted separately.
+The two versions share Denoise preparation when they come from the same pixels. An authored SDR base (an SDR picture that came with the file) is cleaned with the same settings but prepared from its own pixels, and cannot use Fine Grain because it has no sensor data.
+
+**Match entire HDR grade**, **Rematch** and **Revert** for one version leave Denoise as it is. Denoise presets and **Paste grade** treat Denoise as one setting for both versions.
+
+Photos graded before December 5, 2026 saved a Denoise for each version. They now open with Denoise off; if Denoise was on, Grade says some settings were replaced. Turn it on again to clean both versions.
 
 ## Where it fits in your workflow
 
