@@ -1,3 +1,11 @@
+## December 5 ? Windows exact Micro Grain viewports
+
+For a lens-corrected Micro Grain viewport with Texture, the compact CPU
+filter uses the parent frame's column layout. This fixes a rounding drift
+from OpenCV's vector and scalar filter loops; no lens arithmetic or whole-frame
+Texture pixels changed. All eight crop, turn, flip, Texture and scan cases
+still pin exact visible pixels against the full grade.
+
 ### December 5 - One Denoise for HDR and SDR (Steve's decision)
 
 Steve, December 5, 2026: "move Denoise into the global adjustment area so

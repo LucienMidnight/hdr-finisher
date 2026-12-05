@@ -10,7 +10,7 @@ import numpy as np
 
 from .global_clarity import clarity_midtone_weight, sample_clarity_structure
 from .models import DetailAdjustments, PreviewKind
-from .pixel_rows import render_rows
+from .pixel_rows import render_rows, sep_filter_frame_columns
 
 
 _ACESCG_LUMA = np.array([0.2722287, 0.6740818, 0.0536895], dtype=np.float32)
@@ -53,7 +53,8 @@ def apply_detail(
         return image
     log_luma = _detail_log_luma(image, kind)
     diagonal = math.hypot(*image.shape[:2])
-    texture = _texture_compact(log_luma, float(detail.texture_amount) > 0) if detail.texture_amount else None
+    texture = (_texture_compact(log_luma, float(detail.texture_amount) > 0, frame_window=frame_window)
+               if detail.texture_amount else None)
     sharp_sigma = max(.3, float(detail.sharpen_radius_px) * max(.05, float(source_pixel_scale)))
     sharpen = _gaussian_blur(log_luma, sharp_sigma) if detail.sharpen_amount else None
     plan = clarity_map_plan(diagonal * detail.clarity_radius_percent / 100.0) if detail.clarity_amount and clarity_field is None else None
@@ -312,11 +313,13 @@ _TEXTURE_BLUR = np.array([.02763055, .06628225, .12383154, .18017382, .20416369,
 _TEXTURE_FINE = np.array([.25, .5, .25], np.float32)
 
 
-def _texture_compact(log_luma, positive):
+def _texture_compact(log_luma, positive, *, frame_window=None):
     import cv2
 
     level = _pool_rows(log_luma, 2)
     result = np.empty_like(level)
+    left = frame_window.left // 2 if frame_window else 0
+    width = -(-frame_window.width // 2) if frame_window else level.shape[1]
     kernel = np.ones((9, 9), np.uint8)  # rectangular: separable extrema
     # Bound scratch to 128 compact rows plus four taps at either end.
     for top in range(0, len(level), 128):
@@ -326,7 +329,7 @@ def _texture_compact(log_luma, positive):
         part = level[start:stop]
 
         def filt(x, y):
-            return cv2.sepFilter2D(part, -1, x, y, borderType=cv2.BORDER_REPLICATE)[rows]
+            return sep_filter_frame_columns(part, x, y, cv2.BORDER_REPLICATE, left, width)[rows]
 
         fine = filt(_TEXTURE_FINE, _TEXTURE_FINE)
         band = np.clip(fine - filt(_TEXTURE_BLUR, _TEXTURE_BLUR), -.12, .12)

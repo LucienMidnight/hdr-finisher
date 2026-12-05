@@ -62,7 +62,7 @@ def test_a_tile_with_the_declared_halo_matches_the_whole_frame():
         reach = geometry(scale).reach
         x, y, w, h = 47, 31, 40, 25
         x0, y0 = x - reach, max(0, y - reach)
-        tile = select(prepare(rgb[y0:y + h + reach, x0:x + w + reach], scale, (x0, y0)), ranges)
+        tile = select(prepare(rgb[y0:y + h + reach, x0:x + w + reach], scale, (x0, y0), frame_width=rgb.shape[1]), ranges)
         np.testing.assert_allclose(tile[y - y0:y - y0 + h, x - x0:x - x0 + w], whole[y:y + h, x:x + w], atol=1e-6)
 
 
@@ -126,10 +126,10 @@ def test_multiscale_hsl_odd_frames_and_alternate_origins_are_exact():
             assert (geo.fit_scale, geo.feather_scale) == (2, level)
             assert geo.feather_taps <= 16
             whole = select(prepared, ranges, **controls)
-            for x, y in ((140, 140), (141, 143)):
+            for x, y in ((140, 140), (141, 143), (ab.shape[1] - 15, ab.shape[0] - 11)):
                 x0, y0 = x - geo.reach, y - geo.reach
-                x1, y1 = x + 15 + geo.reach, y + 11 + geo.reach
-                tile = prepare_fields(ab[y0:y1, x0:x1], guide[y0:y1, x0:x1], scale, (x0, y0))
+                x1, y1 = min(ab.shape[1], x + 15 + geo.reach), min(ab.shape[0], y + 11 + geo.reach)
+                tile = prepare_fields(ab[y0:y1, x0:x1], guide[y0:y1, x0:x1], scale, (x0, y0), frame_width=ab.shape[1])
                 cropped = select(tile, ranges, **controls)
                 np.testing.assert_array_equal(cropped[y-y0:y-y0+11, x-x0:x-x0+15], whole[y:y+11, x:x+15])
 

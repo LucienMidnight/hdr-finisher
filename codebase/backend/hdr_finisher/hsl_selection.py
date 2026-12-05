@@ -14,6 +14,7 @@ import math
 import cv2
 import numpy as np
 from .hsl import to_lab, _smooth, _delta
+from .pixel_rows import sep_filter_frame_columns
 
 # Same spatial contract as hsl-selection-gpu.js. All work planes are f32.
 CELL_SOURCE_PIXELS = 4
@@ -95,6 +96,7 @@ class PreparedSelection:
     geometry: SelectionGeometry
     origin: tuple
     scale: float
+    frame_width: int | None
 
     @property
     def shape(self):
@@ -142,27 +144,34 @@ def _interpolate(coarse, shape, origin, cell):
                    (origin[0] // cell, origin[1] // cell))
 
 
-def prepare(rgb, scale=1.0, origin=(0, 0)):
+def prepare(rgb, scale=1.0, origin=(0, 0), *, frame_width=None):
     """Selection data that depends only on the stage input, not the controls."""
     origin = (int(origin[0]), int(origin[1]))
     lab = to_lab(np.asarray(rgb, dtype=np.float32)[..., :3]).astype(np.float32)
     light = np.maximum(np.abs(lab[..., 0]), 1e-6)
     ab = (lab[..., 1:3] / light[..., None]).astype(np.float32)
     guide = np.log2(np.maximum(light, 1e-4)).astype(np.float32)
-    return prepare_fields(ab, guide, scale, origin)
+    return prepare_fields(ab, guide, scale, origin, frame_width=frame_width)
 
 
-def prepare_fields(ab, guide, scale=1.0, origin=(0, 0)):
+def prepare_fields(ab, guide, scale=1.0, origin=(0, 0), *, frame_width=None):
     """``prepare`` from relative chroma (a/L, b/L) and log2 lightness."""
     geo = geometry(scale)
     origin = (int(origin[0]), int(origin[1]))
     coarse = _coarse_mean(ab, origin, geo.cell)
     kernel = np.exp(-.5 * (np.arange(-geo.taps, geo.taps + 1) / geo.sigma) ** 2)
     kernel = (kernel / kernel.sum()).astype(np.float32)
-    coarse = cv2.sepFilter2D(coarse, -1, kernel, kernel, borderType=cv2.BORDER_REFLECT)
+    coarse = _filter_columns(coarse, kernel, origin[0], frame_width, geo.cell)
     # No bright-spot protection: small bright spots follow their surroundings
     # (Steve, 2026-10-27; excluding them left harsh dots when darkening).
-    return PreparedSelection(coarse, guide, geo, origin, min(1, max(MIN_SCALE, float(scale))))
+    return PreparedSelection(coarse, guide, geo, origin, min(1, max(MIN_SCALE, float(scale))), frame_width)
+
+
+def _filter_columns(field, kernel, left, width, step):
+    if width is None:
+        return cv2.sepFilter2D(field, -1, kernel, kernel, borderType=cv2.BORDER_REFLECT)
+    return sep_filter_frame_columns(field, kernel, kernel, cv2.BORDER_REFLECT,
+                                    left // step, -(-width // step))
 
 
 def _qualify(chroma, ranges, floor):
@@ -198,7 +207,7 @@ def _fit(prepared, qualified, edge_detail):
     ip *= .25
 
     def average(field, kernel):
-        return cv2.sepFilter2D(field, -1, kernel, kernel, borderType=cv2.BORDER_REFLECT)
+        return _filter_columns(field, kernel, ox, prepared.frame_width, FIT_SCALE)
 
     mean_i, mean_p = average(i, _MOMENT), average(p, _MOMENT)
     variance = np.maximum(average(ii, _MOMENT) - mean_i * mean_i, 0)
@@ -235,7 +244,7 @@ def _gate(chroma, ranges, floor):
     return permitted
 
 
-def _feather(field, gx, gy, geo):
+def _feather(field, gx, gy, geo, frame_width):
     ratio = geo.feather_scale // FIT_SCALE
     xf = _grid_indices(len(gx), gx[0], ratio) * ratio
     yf = _grid_indices(len(gy), gy[0], ratio) * ratio
@@ -249,7 +258,7 @@ def _feather(field, gx, gy, geo):
     x = np.arange(-geo.feather_taps, geo.feather_taps + 1)
     kernel = np.exp(-.5 * (x / geo.feather_sigma)**2)
     kernel = (kernel / kernel.sum()).astype(np.float32)
-    return cv2.sepFilter2D(pooled, -1, kernel, kernel, borderType=cv2.BORDER_REFLECT)
+    return _filter_columns(pooled, kernel, gx[0] * FIT_SCALE, frame_width, geo.feather_scale)
 
 
 def select(prepared, ranges, floor=.02, *, edge=0, edge_feather=0, edge_detail=50):
@@ -274,7 +283,7 @@ def select(prepared, ranges, floor=.02, *, edge=0, edge_feather=0, edge_detail=5
         a = a * (1 - t) + shaped_a * t
         b = b * (1 - t) + (gated - shaped_a * i) * t
         if geo.feather_scale:
-            blurred = _feather(gated, gx, gy, geo)
+            blurred = _feather(gated, gx, gy, geo, prepared.frame_width)
 
     # Bounded row bands avoid several native-sized temporary arrays.
     out = np.empty_like(guide)

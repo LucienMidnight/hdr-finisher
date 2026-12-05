@@ -599,7 +599,7 @@ def compile_hue_mask_region(source, expression, adjustments, color_context, scal
     pixels = apply_geometry_region(source, adjustments.shared.geometry, (start_x, start_y, end_x, end_y))
     fixed = adjustments.model_copy(update={"shared": adjustments.shared.model_copy(update={"geometry": GeometryAdjustments()})})
     stage = capture_stage_input(pixels, fixed, PreviewKind.HDR, color_context=color_context, source_pixel_scale=scale)
-    prepared = prepare(acescg_to_linear_srgb(stage), scale, origin=(start_x, start_y))
+    prepared = prepare(acescg_to_linear_srgb(stage), scale, origin=(start_x, start_y), frame_width=size[0])
     if standalone:
         mask = select_hue(prepared, leaf)
         if expression.inverted:

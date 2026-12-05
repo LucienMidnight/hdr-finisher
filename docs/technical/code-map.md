@@ -64,6 +64,7 @@ Open the file named for the thing you are changing. Most files are focused.
 | Global adjustments (the exact reference) | `adjustments.py`, `detail.py`, `finishing.py` (geometry and output finishing), `film_grain.py`, `denoise_adaptive.py` (shared wavelet filter), `denoise_clean_split.py` (split-resolution Clean Grain), `denoise_grain.py` (native preparation and shared grain primitives), `denoise_micro_grain.py` (experimental Fine Grain) |
 | Film Mist point spread | `lens_filter.py` (CPU), `lens-filters.js` (GPU coefficients and tile reach), and `webgpu-shaders.js` (convolution). Reproduce the eight-lobe RGB fit with [f2-fit-mist.py](research/film-speed-2026-11-28/f2-fit-mist.py). |
 | Local adjustments and masks | `local_adjustments.py`, `mask_softness.py`, `mask_work.py` |
+| Frame-aligned CPU filter windows | `pixel_rows.py` supplies bounded full-width rows to the existing OpenCV separable filters in Local hue selection and compact Texture, preserving full-frame rounding without a full-frame buffer. |
 | Shared float32 box pass | `box_blur.py`; detail, Film Look and local masks retain their own strip scheduling |
 | SDR Match | `sdr_match.py`, `sdr_match_inputs.py`, `sdr_match_remote.py` |
 | CPU preview, caches | `render_cache.py`, `cpu_strips.py`, `preview.py` |

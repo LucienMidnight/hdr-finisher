@@ -36,7 +36,7 @@ reach = geometry(1).reach
 tx, ty, tw, th = 61, 37, 120, 60
 x0, y0 = tx - reach, max(0, ty - reach)
 x1, y1 = tx + tw + reach, min(h, ty + th + reach)
-tile = prepare(rgb[y0:y1, x0:x1], 1, (x0, y0))
+tile = prepare(rgb[y0:y1, x0:x1], 1, (x0, y0), frame_width=w)
 cases.append(dict(name='tile', x=x0, y=y0, width=x1 - x0, height=y1 - y0, scale=1,
                   interior=[tx - x0, ty - y0, tw, th],
                   weights=[select(tile, yellow).tolist(), select(tile, wide, .04).tolist()]))
@@ -62,7 +62,7 @@ for edge, feather, detail in [(-3,0,50),(3,0,50),(4,4,75),(4,48,75),(0,6,50),(0,
         cx, cw = (186, 30) if feather == 64 else (tx, tw)
         x0,y0=max(0,cx-halo),max(0,ty-halo)
         x1,y1=min(w,cx+cw+halo),min(h,ty+th+halo)
-        prepared=prepare(rgb[y0:y1,x0:x1],scale,(x0,y0))
+        prepared=prepare(rgb[y0:y1,x0:x1],scale,(x0,y0),frame_width=w)
         cropped=[select(prepared,yellow,**controls),select(prepared,wide,.04,**controls)]
         for full_weights,tile_weights in zip(weights,cropped):
             np.testing.assert_array_equal(tile_weights[ty-y0:ty-y0+th,cx-x0:cx-x0+cw],full_weights[ty:ty+th,cx:cx+cw])

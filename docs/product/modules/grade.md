@@ -1,3 +1,12 @@
+## December 5 ? Windows exact CPU hue selection and Texture windows
+
+Local hue-mask regions and CPU Texture previews keep the original frame's
+filter columns on each compact grid. OpenCV's vector and scalar loops can
+round differently when a window ends at a different column. Only haloed
+windows use bounded full-width filter rows; whole-frame filtering and the
+shader paths are unchanged. Exact mask tests cover odd origins and physical
+corners, and lens-corrected Micro Grain viewports match the full Texture grade.
+
 ## December 5, 2026 — Windows Edge Colour qualification
 
 The Windows PC's intermittent RTX 4070 Ti result rejection is a hardware
