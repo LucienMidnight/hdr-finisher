@@ -941,3 +941,29 @@ draw. All graph fingerprints matched; memory 3.20 GB / 1.09 GiB. Exact
 Scope, GPU scope parity, Node 1834 pass and Python 5339 pass (coordinator
 run). Fit Waveform/vectorscope picture cost (16–23% vs collapsed) was not
 re-measured cleanly (noisy); still open.
+
+### Full matrix re-run after the Dec 4→5 night (Dec 5, `79afa9b1`)
+
+MacBook Neo, DSC05622 heavy stack (Clean Grain, HSL, Detail, Local, Portra
+Film), scopes collapsed, `grade-realtime-matrix.js` full run, compared with
+the Dec 3 baseline (`output/review-realtime-matrix/baseline.json`; the old
+file is no longer baseline-eligible after audit fix `fd582c1e`, so the run
+used no `--baseline`). The export-speed thread was profiling in parallel
+under the same lock, so expect some noise. Output:
+`codebase/output/review-realtime-matrix-dec5/`. All 90 cells exact, no
+failures, peak 3.81 GB (limit 4.0).
+
+- Fit, every non-Denoise slider: 8–12 fps → 20–30 fps; settle 375–546 ms →
+  240–365 ms.
+- 74%: 2.5–2.9 fps → 15–30 fps; settle 1.06–1.40 s → 0.70–0.91 s.
+- 100%: 3.1–3.8 fps → 15–36 fps; 124.1%: 2.9–6 fps → 20–38 fps.
+- Slowest live sliders now: Exposure, Shadows, HSL Saturation/Feather and
+  Local fan at 74–100% (15–16 fps).
+- Worst single frames are mostly ≤ 300–370 ms; first Bloom frame at Fit
+  1.48 s (cold guide).
+- **Regressed / still slow (Clean Grain only, accepted "Denoise can be
+  slower"):** Amount has no live frames at any zoom (settle 4.4–5.1 s);
+  Size settle at Fit 4.8 → 10.4 s, Size-small at Fit 3.4 → 7.6 s and at 100%
+  1.8 → 5.3 s; cold enable at Fit 4.3 → 5.2 s. Splotches improved
+  (74%: 2.7 → 0.83 s settle). Next speed target: Clean Grain Size/Amount
+  settle.
