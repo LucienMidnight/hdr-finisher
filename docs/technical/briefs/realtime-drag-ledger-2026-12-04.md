@@ -925,3 +925,19 @@ pass/126 skip. **Look change for Steve:** the peak number updates once more
 about 0.3–0.6 s after the graph. Next: batch the 16 patch preparations and
 renders into one pass to bring the estimate itself near 300 ms.
 
+
+### Settled scope: parallel peak patches (Dec 5, `ada2eb06`, `c881f8d7`)
+
+Idle profile: the 10–16 peak patches cost 170–220 ms, of which region
+fetches were 100–125 ms in series and renders ~50–60 ms. Patch regions are
+now fetched side by side with one shared probe, and the peak estimate
+starts beside the graph read. Scope statistics no longer sort every sample
+(identical payloads; about 40% less waveform binning). Release to peak
+estimate fell from 374–617 ms to 286–428 ms (17/18 cells ≤ 300 ms of the
+graph). The slow 74% Exposure waveform graph (529 ms) is the exact picture
+arriving late (picture settle 1,037 ms vs ~750 ms elsewhere), not scope
+work. Settled waveform work: ~55–78 ms read, 77–88 ms binning, 21–24 ms
+draw. All graph fingerprints matched; memory 3.20 GB / 1.09 GiB. Exact
+Scope, GPU scope parity, Node 1834 pass and Python 5339 pass (coordinator
+run). Fit Waveform/vectorscope picture cost (16–23% vs collapsed) was not
+re-measured cleanly (noisy); still open.
