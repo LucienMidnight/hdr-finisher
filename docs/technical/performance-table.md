@@ -48,14 +48,49 @@ GPU handoff checks finiteness, so such values can reach the encoder
 without being rejected. This matches the PC's prior GPU-corruption
 symptoms. It does not identify a deterministic grade or encoder defect.
 
+The second Sony take moved the HDR outliers to different coordinates
+despite the same source. A targeted SDR texture probe found identical
+bytes in its sampled region through tile rendering and both float
+copies. The region first differed in the output-mapped texture, before
+readback. In two jobs its maximum red fell from 0.917 to about 1.6×10⁻¹¹.
+That further localizes the SDR failure to GPU finishing. It does not
+establish which GPU operation first corrupts the HDR lane.
+
+Native decode confirms the Canon AVIF difference is visible in delivery,
+not merely a byte mismatch. The two exports scored mean / P99.9
+5.038 / 36.753 ΔE ITP for HDR and 40.723 / 96.726 ΔE 2000 for SDR.
+Against the first export, the full-size Proof also missed both limits.
+The repeat Sony AVIF take also failed both measures after native decode
+(mean 6.055 HDR and 13.357 SDR between the two ordinary exports).
+Canon Ultra HDR JPEG's first two GPU exports differed before encoding.
+A fresh, full-texture-probed take had no HDR outliers and both exports
+and full-size Proof matched byte for byte at every recorded boundary.
+This is a clean diagnostic take of an intermittent issue, not a fix.
+Its sampled app peak was 5.653 GB.
+
+In a separate Canon run with a 1,000-nit Clip target and +3 EV, the GPU
+AVIF input reached exactly 1,000.000 nits and did not go over in any
+attempt. The first encode reconstructed to 2,511.849 nits and was not
+published. The existing local correction finished at 997.904 nits.
+The later Proofs in that take fell back to CPU after Grade preemption
+and did not have the authored cap enabled. They are not capped GPU
+Proof checks. The run's sampled app peak was 5.339 GB. There was no
+change to either limit or the retry policy.
+
 The instrumented Sony run peaked at 6.629 GB during its second JPEG
 export and at 6.433 GB during Proof. This diagnostic crossed the 6 GB
 setting and the export sample also crossed the 6.6 GB brief allowance.
 It is not a normal-view memory comparison or a limit waiver.
 
+Forced CPU on Sony used the same post-lens source hash as the GPU runs.
+Two ordinary exports and a full-size Proof matched at every recorded
+boundary in both formats, including the finished float frames and file
+bytes. The sampled CPU app peak was 4.413 GB.
+
 Evidence: `codebase/output/open-export-baseline/pc-proof-native-sony.json`,
 `pc-proof-implemented-sony.json`, and the base comparison and input
-hash receipts under `codebase/output/proof-force-sdr/`.
+hash receipts under `codebase/output/proof-force-sdr/`. The boundary
+follow-up is in `codebase/output/open-export-baseline/pc-dec5-proof-export-boundaries.json`.
 
 ## December 5, 2026 — Delivered-first Proof trial (Windows PC, not enabled)
 

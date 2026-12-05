@@ -87,7 +87,16 @@ reported failure. The serial phase passed (51 passed, one skipped).
 Evidence: `codebase/output/pc-dec5-focused/python-tests.log`. No guard
 was relaxed. This was not a Phase 6 run.
 
+The delivery boundary follow-up reran the fast suites. Node passed
+1,840 with one skip. Python reported the same six exactness failures.
+The three other parallel-phase failures (legacy lock timeout, Library
+source helper timeout and the concurrently updated Proof layout
+contract) all passed on an isolated recheck. The serial phase passed
+51 with one skip, and the simulated spool deletion did not stall.
+
 **Single-view update:** Auto and Force SDR now show the same Delivered
-artifact without eager reference views. The new Windows check assigned
-the AVIF disagreement to the encoder input boundary, including between
-repeat exports. See the [single-view result](performance-table.md#december-5-2026--one-delivered-proof-viewer-windows-pc).
+artifact without eager reference views. The boundary investigation above
+did not change that behavior. In the forced-CPU Sony check, AVIF and Ultra
+HDR JPEG each matched at the finished-pixel, codec-input and file
+boundaries across two exports and full-size Proof. See the
+[single-view and boundary results](performance-table.md#december-5-2026--one-delivered-proof-viewer-windows-pc).
