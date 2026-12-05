@@ -55,14 +55,16 @@ async function canvasVariationCount(locator) {
   page.on("requestfailed", (request) => {
     const failure = request.failure()?.errorText || "unknown failure";
     if (failure === "net::ERR_ABORTED" && /\/(preview|scopes)(\/|\?)/.test(request.url())) return;
-    // Both source routes are keyed by session, edit revision, and geometry. Keep
-    // aborted GETs pending until the final state lets us verify they went stale.
+    // Source requests may be superseded by a newer state or a different
+    // draw of the same pixels (for example, viewport tiles replaced by Fit).
+    // Keep aborts pending until we can verify state or replacement coverage.
     if (failure === "net::ERR_ABORTED" && request.method() === "GET") {
       const url = new URL(request.url());
-      const match = url.pathname.match(/^\/api\/session\/([^/]+)\/(?:proxy|source-tile)\/(hdr|sdr)$/);
+      const match = url.pathname.match(/^\/api\/session\/([^/]+)\/(?:proxy(?:-stream)?|source-tile)\/(hdr|sdr)$/);
       if (match && url.searchParams.has("edit_revision") && url.searchParams.has("geometry_signature")) {
         supersededSourceCancellations.push({
           sessionId: match[1],
+          lane: match[2],
           editRevision: Number(url.searchParams.get("edit_revision")),
           geometrySignature: url.searchParams.get("geometry_signature"),
           url: request.url(),
@@ -536,7 +538,21 @@ async function canvasVariationCount(locator) {
         const isSuperseded = cancelled.sessionId !== activeSource.sessionId
           || cancelled.editRevision !== activeSource.editRevision
           || cancelled.geometrySignature !== activeSource.geometrySignature;
-        if (!isSuperseded) requestFailures.push(`GET ${cancelled.url}: net::ERR_ABORTED for current source`);
+        if (!isSuperseded) {
+          // Wait for the existing live render to finish. Do not force a new
+          // render: that could conceal the loss of the original replacement.
+          // An off-lane transport is not proof for the lane it requested.
+          const complete = await page.waitForFunction(source => {
+            const a = state.acceptedPresentation;
+            return source.sessionId === state.session?.session_id && source.lane === state.currentView
+              && source.editRevision === state.editRevision && source.geometrySignature === geometrySignature()
+              && scopePresentationMatches(a, source.lane) && wholeScopePresentation(a) && a.exact
+              && a.processedLongEdge === requiredProcessingLongEdge() && viewerState().status === 'ready'
+              && !els.previewCanvas.hdrMissingPreviewTiles
+              && activePreviewElement()?.getBoundingClientRect().width > 0;
+          }, cancelled, { timeout: 30000 }).then(async handle => { await handle.dispose(); return true; }, () => false);
+          if (!complete) requestFailures.push('GET '+cancelled.url+': net::ERR_ABORTED without a complete current picture');
+        }
       }
     }
     if (requestFailures.length) throw new Error(`Request failures: ${requestFailures.join(" | ")}`);

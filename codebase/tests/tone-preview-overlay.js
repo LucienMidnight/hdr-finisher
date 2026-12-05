@@ -131,9 +131,21 @@ tifffile.imwrite(sys.argv[1],rgb,photometric='rgb')`, path.join(temporary, "tone
       } finally { engine.destroy(); texture.destroy(); }
       return results;
     });
+    // The synthetic accepted frames below share the viewer. Let the real
+    // import/Grade coordinator publish and drain first; cancelling the drag
+    // scheduler alone does not stop their queued main-canvas presentation.
+    await page.waitForFunction(() => {
+      const coordinator = state.renderCoordinator, scheduler = state.previewScheduler;
+      return !state.importInProgress && !state.gradeOpen && !state.globalEditSyncPending
+        && !state.gpuDraftInFlight && !state.gpuPreview.activeRenderCount
+        && !state.zoomRefinementInFlight && !state.zoomRefinementTimer
+        && !scheduler?.frameInFlight && !scheduler?.framePending && !scheduler?.settleInFlight
+        && ['hdr', 'sdr'].every(lane => {
+          const c = coordinator?.state(lane);
+          return !c?.inFlight && !c?.pending && !c?.catchUpTimerPending && !c?.panTimerPending;
+        });
+    }, null, { timeout: 15000 });
     result.frameMatching = await page.evaluate(async () => {
-      state.previewScheduler?.cancel();
-      while (state.gpuDraftInFlight) await state.gpuDraftInFlight.catch(() => null);
       const group = document.querySelector('[data-group="hdr-tone"]');
       if (group.classList.contains("collapsed")) group.querySelector(".group-toggle").click();
       const renderer = state.gpuPreview;
@@ -186,9 +198,11 @@ tifffile.imwrite(sys.argv[1],rgb,photometric='rgb')`, path.join(temporary, "tone
           input.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, altKey: true }));
           await wait(() => Boolean(prepared));
           await prepared;
-          state.acceptedPresentation = { ...state.acceptedPresentation, sourceSerial: 701, generation: 501 };
+          if (state.acceptedPresentation?.generation !== 500) throw Error("Live Grade write interrupted the synthetic 500 frame");
+          const newer = state.acceptedPresentation = { ...state.acceptedPresentation, sourceSerial: 701, generation: 501 };
           if (release) release();
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          if (state.acceptedPresentation !== newer) throw Error("Live Grade write interrupted the synthetic 501 frame");
           if (!hidden()) throw Error(`Stale diagnostic remained visible: ${execution}/${cold}, generation ${overlay().dataset.generation}, draws ${draws}`);
           renderer.scopeSources.set(els.previewCanvas, changed);
           renderer.scopeSources.set(renderer.scopeAnalysisCanvas, changed);

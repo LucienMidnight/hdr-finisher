@@ -960,9 +960,14 @@
     // outlive its job. A fully resident texture can still be reused above.
     const requestKey = options.backgroundUnderlayer || options.scopeRequest || beforeSubmit ? Symbol(key)
       : `${key}:${editRevision}:${Boolean(options.regionOnly)}:${Boolean(options.requireRegion)}`;
-    if (renderer.proxyInflight.has(requestKey)) return renderer.proxyInflight.get(requestKey);
     const signal = options.signal || renderer.sourceAbortSignal();
     const isCurrent = typeof options.isCurrent === "function" ? options.isCurrent : null;
+    if (signal?.aborted || isCurrent?.() === false) throw supersededError("Source request was superseded before transfer");
+    const current = renderer.proxyInflight.get(requestKey);
+    // The key describes the pixels, not the render that owns the transfer.
+    // A new render can request identical pixels before the aborted owner has
+    // unwound its reader and staging fence. It must not inherit that abort.
+    if (current && !current.signal?.aborted && current.isCurrent?.() !== false) return current.pending;
     let refusals = options.backgroundUnderlayer ? new Map() : capacityRefusalsByRenderer.get(renderer);
     if (!refusals) capacityRefusalsByRenderer.set(renderer, refusals = new Map());
     const pending = (async () => {
@@ -1017,7 +1022,8 @@
         });
       });
     })();
-    renderer.proxyInflight.set(requestKey, pending);
+    const flight = { pending, signal, isCurrent };
+    renderer.proxyInflight.set(requestKey, flight);
     let progressTimer = null;
     let finished = false;
     if (typeof options.onProgress === "function") {
@@ -1045,7 +1051,7 @@
       finished = true;
       if (progressTimer !== null) clearTimeout(progressTimer);
       options.onProgress?.({ state: "done", long_edge: longEdge });
-      if (renderer.proxyInflight.get(requestKey) === pending) renderer.proxyInflight.delete(requestKey);
+      if (renderer.proxyInflight.get(requestKey) === flight) renderer.proxyInflight.delete(requestKey);
     }
   }
 

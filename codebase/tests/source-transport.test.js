@@ -1399,6 +1399,40 @@ test("a near-full Hue source accepts whole-frame fallback when geometry tiles ca
   }
 });
 
+test("a replacement can receive the same source tiles while an obsolete owner unwinds", async () => {
+  const Preview = loadPreview(async () => assert.fail("unexpected whole-source request"));
+  for (const reason of ["abort", "superseded"]) {
+    const preview = new Preview(null);
+    const old = new AbortController(), fresh = new AbortController();
+    let releaseOld, finishFresh, stillCurrent = true, transfers = 0;
+    const proxy = { texture: new Uint16Array([0x3800, 0x3400, 0x3c00, 0x3c00]) };
+    preview.loadProxyRegion = (...args) => {
+      transfers++;
+      return new Promise((resolve, reject) => {
+        if (args.at(-1).signal === old.signal)
+          releaseOld = () => reject(new DOMException("Obsolete source", "AbortError"));
+        else finishFresh = () => resolve(proxy);
+      });
+    };
+    const load = (signal, isCurrent) => preview.loadProxy("session", "sdr", 1280, "{}", 16, "source", {
+      signal, isCurrent, region: { x: 0, y: 0, width: 128, height: 128 }, regionOnly: true,
+    });
+    const obsolete = assert.rejects(load(old.signal, () => stillCurrent), { name: "AbortError" });
+    if (reason === "abort") old.abort();
+    else stillCurrent = false;
+    const replacement = load(fresh.signal, () => true);
+    assert.equal(transfers, 2, "current render cannot join a doomed transport");
+    releaseOld();
+    await obsolete;
+    const same = load(fresh.signal, () => true);
+    assert.equal(transfers, 2, "obsolete cleanup cannot remove a live transfer");
+    finishFresh();
+    for (const result of await Promise.all([replacement, same]))
+      assert.deepEqual(result.texture, proxy.texture);
+    assert.equal(preview.proxyInflight.size, 0);
+  }
+});
+
 test("a region-only refusal does not start a whole-source fallback", async () => {
   const Preview = loadPreview(async()=>{throw new Error('unexpected whole-source request');});
   const preview = new Preview(null);
