@@ -12,6 +12,15 @@ inside, or delete Steve's originals. Keep
 the file names below (sidecars such as `.hdrf` must keep matching their
 photo's name). The folder is flat except `Projects/`.
 
+The Windows Exposure Culling and Focus Camera drivers share the existing
+RAW-only `codebase/output/test-photos/badminton-42mp` cache (forty Sony ARWs).
+Reuse it between runs. The source folder itself is not equivalent because it
+contains saved grades that correctly bypass the no-development camera route.
+If restoring the cache once, copy RAW bytes only and leave the originals and
+all sidecars untouched. Either driver can point to the same shared clean cache
+with its `LIBRARY_EXPOSURE_CULLING_FOLDER` or `LIBRARY_FOCUS_CAMERA_FOLDER`
+override. Do not stage another copy for each run.
+
 ## Files
 
 Sizes are approximate. "PC source" records the pre-curation provenance, not

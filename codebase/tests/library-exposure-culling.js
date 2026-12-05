@@ -1,7 +1,10 @@
 // Reuse shared RAWs in a fresh Electron profile; never copy or alter originals.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 if(process.platform!=='win32'){console.log('Skipped: PC-only badminton RAW culling check.');process.exit(0);}
-const root=path.resolve(__dirname,'..'),folder=path.join(root,'output','test-photos','badminton-42mp');
+const root=path.resolve(__dirname,'..');
+const folder=process.env.LIBRARY_EXPOSURE_CULLING_FOLDER||path.join(root,'output','test-photos','badminton-42mp');
+assert.ok(fs.existsSync(folder)&&fs.statSync(folder).isDirectory(),'Reuse badminton-42mp, or set LIBRARY_EXPOSURE_CULLING_FOLDER to an existing RAW folder.');
+const reusePhoto=require('./helpers/reuse-test-photo.cjs');
 const pace=process.argv.includes('--paced')?1000:0;
 const focus=process.argv.includes('--focus'),label=process.env.EXPOSURE_CULLING_LABEL||'exposure-culling';
 assert.match(label,/^[a-z0-9-]+$/i);
@@ -27,8 +30,11 @@ assert.match(label,/^[a-z0-9-]+$/i);
  }else for(let i=0;i<3;i++){if(pace)await page.waitForTimeout(pace);t=Date.now();await page.keyboard.press('ArrowRight');await ready('exposure');observations.push({action:'next',ms:Date.now()-t});}
  assert.equal(await frame.locator('.is-developed').count(),0);assert.deepEqual(errors,[]);
  if(process.argv.includes('--canon'))for(const name of ['IMG_0114.CR2','IMG_3129.CR2']){
-  const response=await harness.fetch('/api/library/overlay-map',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:path.join(root,'output','test-photos',name),kind:'exposure',quality:'half',priority:30})});
-  assert.equal(response.status,200);const map=await response.json();assert.ok(map.camera_frame&&map.key);assert.ok(map.width<=512&&map.height<=512);
+  // Both curated originals have owner grades. Reuse the overlay driver's
+  // established RAW-only copies so this diagnostic still tests camera registration.
+  const photo=reusePhoto(name,path.join(root,'output','library-raw-overlays',name));
+  const response=await harness.fetch('/api/library/overlay-map',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:photo,kind:'exposure',quality:'half',priority:30})});
+  assert.equal(response.status,200);const map=await response.json();assert.ok(map.camera_frame&&map.key,name+': '+JSON.stringify(map));assert.ok(map.width<=512&&map.height<=512);
   const png=await harness.fetch('/api/library/overlay-pixels/'+map.key);assert.equal(png.status,200);assert.equal(png.headers.get('content-type'),'image/png');
  }
  clearInterval(memoryTimer);
@@ -43,4 +49,4 @@ assert.match(label,/^[a-z0-9-]+$/i);
  const result={focus,pace,observations,memory:{peak,ceiling,samples:memorySamples.length},requests,log};fs.writeFileSync(path.join(root,'output',label+'.json'),JSON.stringify(result,null,2));
  console.log('EXPOSURE_CULLING '+JSON.stringify({focus,pace,observations,memory:{peak,ceiling}}));
  console.log('PASS: cold RAW Exposure, Single/filmstrip navigation, no development or page errors.');
-}finally{clearInterval(memoryTimer);await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+}finally{clearInterval(memoryTimer);await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>reusePhoto.cleanup());
