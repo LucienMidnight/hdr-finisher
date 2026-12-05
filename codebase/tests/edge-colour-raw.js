@@ -6,7 +6,10 @@ const reusePhoto=require('./helpers/reuse-test-photo.cjs');
 const {execFileSync}=require('node:child_process'),{chromium}=require('playwright');
 const {photosPath}=require('./helpers/photos-root.cjs');
 const pixelCleanup=process.argv.includes('--pixel-cleanup');
-const root=path.resolve(__dirname,'..'),python=require('../tools/lib/platform.cjs').pythonExecutable();
+const {machineSettings,pythonExecutable}=require('../tools/lib/platform.cjs');
+const safety=require('./release/gpu-safety-fallback.cjs');
+const allowGpuFallback=safety.enabled(machineSettings());
+const root=path.resolve(__dirname,'..'),python=pythonExecutable();
 const folder=path.join(root,'output/edge-colour-raw',String(Date.now()));fs.mkdirSync(folder,{recursive:true});
 const samples=[require('./helpers/photos-root.cjs').photosPath('D:/Photos/HDR Test Images/DSC00264.ARW'),require('./helpers/photos-root.cjs').photosPath('D:/Photos/HDR Test Images/IMG_3129.CR2')].map(file=>photosPath(file));
 // Reuse the RAW bytes, but hide any grade left by an earlier delivery run.
@@ -15,6 +18,7 @@ const photos=samples.filter(p=>fs.existsSync(p)).map(p=>reusePhoto(p,path.join(f
 assert.equal(photos.length,2,'Both requested clipped-highlight photos must be available');
 (async()=>{
  const browser=await chromium.launch();const page=await browser.newPage(),rows=[];
+ const deliveryGuards=()=>allowGpuFallback?safety.readDeliveryGuards(global.HDRFinisherElectronTestHarness.userDataDirectory):[];
  try{
   await page.goto(process.env.HDR_FINISHER_URL);
   await page.waitForFunction(()=>window.HDRFinisherPerformance?.gpuSnapshot?.()?.available,{timeout:120000});
@@ -66,13 +70,33 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
     await page.evaluate(()=>activateWorkflowTab('import'));
     const library=page.frame({url:/\/library(?:\?|$)/});assert.ok(library);
     row.library=await library.evaluate(async({photo,folder})=>{
-     await HDRLibrary.browse(folder);const start=performance.now();
-     const meta=await HDRLibraryGpuRaw.liveScene(photo,2560);
-     if(!meta||meta.renderer!=='gpu'||!meta.edge_colour?.applied)throw Error('Library silently used CPU: '+JSON.stringify(meta));
-     return {ms:performance.now()-start,meta,location:(await(await fetch('/api/library/cache-settings')).json()).location};
+     await HDRLibrary.browse(folder);const start=performance.now(),events=[];
+     const originalLog=window.HDRLibraryStopwatch;
+     window.HDRLibraryStopwatch=(stage,fields)=>{
+      if(fields?.path===photo)events.push({stage,...fields});
+      return originalLog?.(stage,fields);
+     };
+     try{
+      // Use the same GPU attempt and automatic CPU recovery as Library,
+      // not the lower-level GPU-only operation that throws on rejection.
+      const meta=await HDRLibraryScenes.load(photo,2560,undefined,10,null,{develop:true});
+      const ms=performance.now()-start;
+      // Retained GPU scenes publish the identical prepared pixels on demand.
+      await meta?.directScene?.store();
+      return {ms,meta,events,location:(await(await fetch('/api/library/cache-settings')).json()).location};
+     }finally{window.HDRLibraryStopwatch=originalLog;}
     },{photo,folder});
+    const libraryMeta=row.library.meta;
+    assert.ok(libraryMeta?.key&&libraryMeta.edge===2560,'Library must complete the requested source tier');
+    if(libraryMeta.renderer==='gpu'){
+     assert.ok(libraryMeta.edge_colour?.applied,'Library must actually apply GPU Edge Colour');
+    }else{
+     assert.equal(libraryMeta.renderer,'cpu','A safety recovery must return the CPU-prepared scene');
+     row.library.safetyFallback=safety.libraryEdgeFallback(allowGpuFallback,row.library.events,photo,2560);
+     assert.ok(row.library.safetyFallback,'Library did not complete GPU Edge Colour or a verified, opted-in CPU recovery: '+JSON.stringify(row.library.events));
+    }
     const libraryProxy=await page.request.get(new URL('/api/library/live-pixels/'+row.library.meta.key,process.env.HDR_FINISHER_URL).href);
-    assert.ok(libraryProxy.ok());
+    assert.ok(libraryProxy.ok(),'Library prepared-pixel response: '+libraryProxy.status());
     row.library.proxy=libraryProxy.headers();row.library.file=path.basename(photo)+'.library.bin';
     fs.writeFileSync(path.join(folder,row.library.file),await libraryProxy.body());
     fs.writeFileSync(path.join(folder,'results.json'),JSON.stringify({folder,rows:[...rows,row]},null,2));
@@ -87,10 +111,21 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
     await global.HDRFinisherElectronTestHarness.selectExportPath(target);
     const grant=await page.evaluate(()=>hdrFinisherDesktop.chooseExportPath({extension:'jpg',suggestedName:'edge.jpg'}));
     const settings={format:'jpeg_ultrahdr',quality:95,jpeg_chroma_subsampling:'444',jpeg_gain_map_quality:95,jpeg_gain_map_scale:'full',dithering:'off',guarantee_hdr_peak:true,output_finishing:{resize_mode:'long_edge',long_edge:1024,sharpening:'off'}};
+    const beforeExport=deliveryGuards();
     const exported=await page.request.post(new URL(`/api/session/${id}/export`,process.env.HDR_FINISHER_URL).href,{data:{...settings,output_path:target,path_grant:grant.grant},timeout:240000});
     row.export=await exported.json();assert.ok(exported.ok()&&row.export.accepted,JSON.stringify(row.export));
+    const afterExport=deliveryGuards();
+    const exportFallback=safety.finishedDeliveryFallback(allowGpuFallback,beforeExport,afterExport,row.export,photo,'RAW check Export');
+    if(!exportFallback)assert.equal(row.export.renderer,'gpu',JSON.stringify(row.export));
     const proof=await page.request.post(new URL(`/api/session/${id}/proof/artifact`,process.env.HDR_FINISHER_URL).href,{data:{...settings,full_size:true},timeout:240000});
     row.proof=await proof.json();assert.ok(proof.ok(),JSON.stringify(row.proof));
+    const afterProof=deliveryGuards();
+    const proofFallback=safety.finishedDeliveryFallback(allowGpuFallback,afterExport,afterProof,row.proof,photo,'RAW check Proof');
+    if(row.proof.renderer==='cpu'&&!proofFallback){
+     assert.ok(exportFallback&&afterProof.length===afterExport.length
+       &&row.proof.fallback_reason===row.export.fallback_reason,'CPU Proof must reuse the verified recovery or have its own rejection');
+    }
+    row.deliveryFallbacks=[exportFallback,proofFallback].filter(Boolean);
     const encoded=await page.request.get(new URL(row.proof.url,process.env.HDR_FINISHER_URL).href);
     fs.writeFileSync(target+'.proof.jpg',await encoded.body());
     assert.equal(row.proof.renderer,row.export.renderer);
@@ -125,6 +160,10 @@ assert.equal(photos.length,2,'Both requested clipped-highlight photos must be av
    assert.equal(await page.evaluate(()=>__speckRequests),1);
    await page.evaluate(()=>{window.fetch=__speckFetch;delete window.__speckFetch;delete window.__speckRequests;});
    console.log('Pixel cleanup UI: draft changes and one combined source re-development passed.');
+  }
+  for(const row of rows){
+   if(row.library.safetyFallback)safety.printFallback(row.library.safetyFallback);
+   for(const note of row.deliveryFallbacks)safety.printFallback(note);
   }
   console.log('Results: '+folder);
  }finally{reusePhoto.cleanup();await page.request.post(new URL('/api/delivery/preferences',process.env.HDR_FINISHER_URL).href,{data:{force_cpu:false}}).catch(()=>{});await browser.close();}

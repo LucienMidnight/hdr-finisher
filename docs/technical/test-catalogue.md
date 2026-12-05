@@ -185,7 +185,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/quick-library-check.test.js | unset quick switch touches no app, page, filesystem or backend capability | 20 | 0.0429 | unknown |  |
 | tests/raw-pixel-cleanup.test.js | RAW cleanup availability, grouped drafts, single apply and separate highlight reconstruction. | 7 | 0.0063 | unknown |  |
 | tests/recent-projects.test.js | recent projects survive restart, put the latest first and reject non-project entries | 1 | 0.0132 | unknown |  |
-| tests/release-runner.test.js | every standalone JS driver is listed once and all listed files exist | 31 | 19.7425 | unknown | test('failed-start status stops the run without a retry or later drivers', {skip:process.platform!=='win32'}, t => { |
+| tests/release-runner.test.js | every standalone JS driver is listed once and all listed files exist | 33 | 15.5603 | unknown | test('failed-start status stops the run without a retry or later drivers', {skip:process.platform!=='win32'}, t => { |
 | tests/render-coordinator.test.js | queued preview keeps the action that requested it | 25 | 0.012 | unknown |  |
 | tests/render-failure.test.js | every Section 5.8 class is recognized from the error it produces | 8 | 0.0022 | unknown |  |
 | tests/render-plan-admission.test.js | a recorded graph produces an identical plan every time | 23 | 0.012 | unknown |  |
@@ -684,7 +684,7 @@ Clipped real RAWs use GPU in Grade and Library, preserve perceptual appearance, 
 - Expected minutes: Windows unknown; Mac 2.039.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/DSC00264.ARW; D:/Photos/HDR Test Images/IMG_3129.CR2.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. An explicitly opted-in Windows machine can record a numerical GPU safety rejection followed by CPU completion. Every result check stays strict. All other machines require the original renderer.
 
 #### `tests/export-progress-single.js`
 
@@ -801,7 +801,7 @@ Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored chec
 - Expected minutes: Windows unknown; Mac 2.368.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. An explicitly opted-in Windows machine can record a numerical GPU safety rejection followed by CPU completion. Every result check stays strict. All other machines require the original renderer.
 
 #### `tests/raw-pixel-cleanup.js`
 
@@ -1323,7 +1323,7 @@ Visible Export tiles draw once, retain through progress and keep three-photo exp
 - Expected minutes: Windows unknown; Mac 2.448.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): DSC00264.ARW, DSC04375.ARW, DSC00512.ARW.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. An explicitly opted-in Windows machine can record a numerical GPU safety rejection followed by CPU completion. Every result check stays strict. All other machines require the original renderer.
 
 #### `tests/library-export-menu.js`
 
@@ -1451,7 +1451,7 @@ Clipped real RAWs use GPU in Grade and Library, preserve perceptual appearance, 
 - Expected minutes: Windows unknown; Mac 2.039.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Curated <photosRoot>/HDR Test Images corpus; verify codebase/tests/test-photos.manifest.json; resolve through machine settings. Source inputs/fixtures referenced by driver (originals read-only): D:/Photos/HDR Test Images/DSC00264.ARW; D:/Photos/HDR Test Images/IMG_3129.CR2.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. An explicitly opted-in Windows machine can record a numerical GPU safety rejection followed by CPU completion. Every result check stays strict. All other machines require the original renderer.
 
 #### `tests/gpu-denoise-measurement.js`
 
@@ -1531,8 +1531,8 @@ Cold source Exposure and next-photo navigation on shared unmodified RAWs, option
 
 - Expected minutes: Windows unknown; Mac 0.045.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): IMG_0114.CR2; IMG_3129.CR2.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): IMG_0114.CR2; IMG_3129.CR2. Windows PC fixture: reuse the RAW-only badminton-42mp folder under output/test-photos (no saved grade sidecars), or set LIBRARY_EXPOSURE_CULLING_FOLDER to that shared fixture.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. The driver exercises its private read-only RAW corpus on Windows and skips on other platforms.
 
 #### `tests/library-focus-camera.js`
 
@@ -1540,8 +1540,8 @@ Cold camera-JPEG Focus, rapid filmstrip/fullscreen navigation, cancellation and 
 
 - Expected minutes: Windows unknown; Mac 0.047.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Contains platform branches: inspect source skip/setup messages before treating the result as coverage.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Windows PC fixture: reuse the RAW-only badminton-42mp folder under output/test-photos (no saved grade sidecars), or set LIBRARY_FOCUS_CAMERA_FOLDER to that shared fixture.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. The driver exercises its private read-only RAW corpus on Windows and skips on other platforms.
 
 #### `tests/library-gpu-raw.js`
 
@@ -1712,7 +1712,7 @@ Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored chec
 - Expected minutes: Windows unknown; Mac 2.368.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. An explicitly opted-in Windows machine can record a numerical GPU safety rejection followed by CPU completion. Every result check stays strict. All other machines require the original renderer.
 
 #### `tests/raw-pixel-cleanup.js`
 
@@ -3662,7 +3662,7 @@ Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored chec
 - Expected minutes: Windows unknown; Mac 2.368.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. An explicitly opted-in Windows machine can record a numerical GPU safety rejection followed by CPU completion. Every result check stays strict. All other machines require the original renderer.
 
 #### `tests/raw-pixel-cleanup.js`
 
@@ -4939,7 +4939,7 @@ Real Bayer RAW hot-pixel and harsh-speck cleanup enabled in Grade, restored chec
 - Expected minutes: Windows unknown; Mac 2.368.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
-- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. An explicitly opted-in Windows machine can record a numerical GPU safety rejection followed by CPU completion. Every result check stays strict. All other machines require the original renderer.
 
 #### `tests/retouch-gpu-kernels.js`
 

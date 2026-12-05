@@ -32,7 +32,7 @@ def settings(codebase=CODEBASE):
     for key in result:
         if key in overrides and os.environ.get(overrides[key]):
             result[key] = os.environ[overrides[key]]
-        if key != 'windowSize':
+        if key not in ('windowSize', 'allowGpuSafetyFallback'):
             value = Path(result[key]).expanduser()
             result[key] = str(value if value.is_absolute() else base / value)
     if not re.fullmatch(r'[1-9]\d*x[1-9]\d*', result['windowSize']):

@@ -2204,9 +2204,9 @@
       "suite": "node",
       "area": "release",
       "purpose": "every standalone JS driver is listed once and all listed files exist",
-      "test_count": 31,
+      "test_count": 33,
       "seconds": {
-        "windows": 19.7425,
+        "windows": 15.5603,
         "mac": null
       },
       "markers": [],

@@ -3,6 +3,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn, execFileSync } = require('node:child_process');
 const { stopProcessTree, describe } = require('./process-tree.cjs');
+const { fallbackNotes } = require('./gpu-safety-fallback.cjs');
 const { photosPath } = require('../helpers/photos-root.cjs');
 const ROOT = path.resolve(__dirname, '../..');
 const OUTPUT = path.join(ROOT, 'output/release-checks');
@@ -269,14 +270,16 @@ async function execute(row, state, out, list, hooks, deadline, known) {
     const result = results.find(result => result.timedOut) || results.find(result => result.exitCode !== 0) || results.at(-1) || { exitCode: null };
     checkProjects(state.fixtures);
     if (git('rev-parse', 'HEAD') !== state.revision) throw Error('STOP: HEAD moved during the run; results cover different revisions.');
-    const record = { ...result, deadlineMs:policy.deadlineMs, typicalSeconds:policy.typicalSeconds, deadlineSource:policy.source, recordedAt: new Date().toISOString(), platform: process.platform, log, durationSeconds: (Date.now() - started) / 1000, interrupted: hooks.stopped(), command: invocation.args };
+    const driverLog = cleanLog(fs.readFileSync(log, 'utf8'));
+    const gpuSafetyFallbacks = fallbackNotes(driverLog);
+    const record = { ...result, ...(gpuSafetyFallbacks.length ? { gpuSafetyFallbacks } : {}), deadlineMs:policy.deadlineMs, typicalSeconds:policy.typicalSeconds, deadlineSource:policy.source, recordedAt: new Date().toISOString(), platform: process.platform, log, durationSeconds: (Date.now() - started) / 1000, interrupted: hooks.stopped(), command: invocation.args };
     fs.appendFileSync(path.join(OUTPUT, 'history.jsonl'), JSON.stringify({ driver: row.path, revision: state.revision, run: out, ...record }) + '\n');
     delete state.activeAttempt;
     if (hooks.stopped()) { state.interruptedAttempt = { driver: row.path, ...record }; return false; }
     attempts.push(record);
     write(path.join(out, 'state.json'), state);
     // The driver's own result is recorded above; shutdown is checked separately.
-    const report = verifyElectronGone(fs.readFileSync(log, 'utf8'));
+    const report = verifyElectronGone(driverLog);
     if (report) {
       const lines = [...report.notes.map(note => `[runner] shutdown note: ${note}`),
         ...(report.survivors.length ? [`[runner] SHUTDOWN CHECK: still running after the driver exited: ${describe(report.survivors)}`] : [])];
@@ -290,7 +293,7 @@ async function execute(row, state, out, list, hooks, deadline, known) {
         : 'STOP: Electron shutdown could not be verified (the launch returned no process handle); no further GPU work is safe.');
     }
     if (results.some(r => launchFailed(r.exitCode))) throw Error('STOP: driver launch failed with STATUS_DLL_INIT_FAILED (3221225794); the parent console/session may have ended. Restore the session before resuming.');
-    if (!record.timedOut && record.exitCode !== 0 && knownMessage(cleanLog(fs.readFileSync(log, 'utf8')), known, row.path)) break;
+    if (!record.timedOut && record.exitCode !== 0 && knownMessage(driverLog, known, row.path)) break;
   }
   return true;
 }
@@ -438,9 +441,17 @@ async function main(args = process.argv.slice(2)) {
     const detail = timeouts.map(a=>`timeout attempt ${a.attempt}: deadline ${a.deadlineSeconds}s, measured typical ${a.typicalSeconds ?? 'unknown'}s (${a.source})`).join('; ');
     lines.push(`${result.classification || 'unfinished'}: ${file}${detail ? `: ${detail}` : message ? `: ${message.slice(0, 320)}` : ''}`);
   }
+  const gpuSafetyFallbacks = Object.entries(state.results).flatMap(([driver, entry]) =>
+    entry.attempts.flatMap((attempt, index) => (attempt.gpuSafetyFallbacks || []).map(note =>
+      ({ ...note, driver, attempt: index + 1, classification: entry.classification || 'unfinished' }))));
+  for (const note of gpuSafetyFallbacks) {
+    lines.push('GPU safety fallback [' + note.classification + ']: ' + note.driver + ' attempt ' +
+      note.attempt + ', ' + note.photo + ' (' + note.operation + '), ' + note.event +
+      ' count ' + note.count + ': ' + note.reason + ' Verified CPU output.');
+  }
   if (fatal) lines.push(fatal);
   fs.writeFileSync(path.join(out, 'summary.txt'), lines.join('\n') + '\n');
-  write(path.join(out, 'summary.json'), { verdict, counts, revision, elapsedMs: state.elapsedMs, fixtures: state.fixtures, fatal, timeouts: Object.fromEntries(Object.entries(state.results).filter(([,r])=>timeoutDetails(r.attempts).length).map(([file,r])=>[file,timeoutDetails(r.attempts)])) });
+  write(path.join(out, 'summary.json'), { verdict, counts, revision, elapsedMs: state.elapsedMs, fixtures: state.fixtures, fatal, gpuSafetyFallbacks, timeouts: Object.fromEntries(Object.entries(state.results).filter(([,r])=>timeoutDetails(r.attempts).length).map(([file,r])=>[file,timeoutDetails(r.attempts)])) });
   console.log(lines.join('\n'));
   process.exitCode = fatal || counts.new || counts.known || counts.timeout ? 1 : counts.unfinished ? 130 : 0;
   return { out, state, counts };

@@ -19,7 +19,7 @@ function machineSettings(codebase = CODEBASE) {
   };
   if (process.env.HDR_FINISHER_ELECTRON_WINDOW_SIZE) result.windowSize = process.env.HDR_FINISHER_ELECTRON_WINDOW_SIZE;
   if (process.env.HDR_FINISHER_PHOTOS_ROOT) result.photosRoot = process.env.HDR_FINISHER_PHOTOS_ROOT;
-  for (const key of Object.keys(result)) if (key !== 'windowSize') {
+  for (const key of Object.keys(result)) if (!['windowSize', 'allowGpuSafetyFallback'].includes(key)) {
     const value = result[key].replace(/^~(?=[/\\]|$)/, os.homedir());
     result[key] = path.resolve(base, value);
   }

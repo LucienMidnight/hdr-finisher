@@ -43,7 +43,7 @@ for row in data["rows"]:
     grade.hdr.highlight_section_enabled = True
     checks = []
     for lane in ("sdr", "hdr"):
-        for name, reference, image in (("Grade GPU", cpu, gpu), ("Library GPU", library_cpu, library)):
+        for name, reference, image in (("Grade GPU", cpu, gpu), ("Library CPU fallback" if row["library"].get("safetyFallback") else "Library GPU", library_cpu, library)):
             first, second = [apply_adjustments(pixels, grade, PreviewKind(lane), color_context=RenderColorContext(203)) for pixels in (reference, image)]
             bright = np.max(reference, axis=-1) >= np.quantile(np.max(reference, axis=-1), .95)
             for region, mask in (("whole", None), ("brightest 5 percent", bright)):

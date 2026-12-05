@@ -2,6 +2,8 @@ const reusePhoto=require('./helpers/reuse-test-photo.cjs');
 /* Same three photos and settings, Export page open versus closed. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
+const safety=require('./release/gpu-safety-fallback.cjs');
+const allowGpuFallback=safety.enabled(require('../tools/lib/platform.cjs').machineSettings());
 const root=path.resolve(__dirname,'..'),folder=path.join(root,'output/library-export-live-tiles',String(Date.now()));fs.mkdirSync(folder,{recursive:true});
 // Two 42 MP Sony RAWs exercise native CPU strips at 4 GB. Use the curated
 // 10.5 MP Sony RAW for the GPU case without resizing output or raising memory.
@@ -38,6 +40,7 @@ function removeExports(){for(const file of exported)fs.rmSync(file,{force:true})
  const cpuExpected=dimensions.map(([w,h])=>1_300_000_000+88*w*h+288*1024**2>memory.ceilingBytes);
  assert.ok(cpuExpected.some(value=>!value),'Retain a within-budget GPU coverage photo');
  const measurements=[];
+ const currentGuards=()=>allowGpuFallback?safety.readDeliveryGuards(global.HDRFinisherElectronTestHarness.userDataDirectory):[];
  async function run(photo,open,label){
   await page.evaluate(photo=>batchExport.open([photo],{fromLibrary:true}),photo);
   await page.waitForFunction(()=>document.querySelectorAll('.batch-photo canvas[data-live-tile]').length===1,null,{timeout:60000});
@@ -45,6 +48,7 @@ function removeExports(){for(const file of exported)fs.rmSync(file,{force:true})
   await page.evaluate(()=>document.getElementById('batch-directory').value='');
   if(!open)await page.evaluate(()=>activateWorkflowTab('grade'));
   const previousJob=await page.evaluate(()=>batchExport.activity()?.id||null);
+  const guardsBefore=currentGuards();
   const before=await page.locator('#library-frame').evaluate(e=>e.contentWindow.__tileDraws),started=Date.now();
   await page.evaluate(()=>document.getElementById('batch-run').click());
   await page.waitForFunction(previous=>batchExport.activity()?.id!==previous&&['finished','failed','cancelled'].includes(batchExport.activity()?.state),previousJob,{timeout:240000,polling:50});
@@ -52,11 +56,16 @@ function removeExports(){for(const file of exported)fs.rmSync(file,{force:true})
   for(const result of job.results||[])if(result.output_path)exported.add(result.output_path);
   assert.equal(job.state,'finished',JSON.stringify(job));assert.equal(job.results.length,1);
   const expectedCpu=cpuExpected[photos.indexOf(photo)];
-  assert.equal(job.results[0].renderer,expectedCpu?'cpu':'gpu',JSON.stringify(job.results));
-  if(expectedCpu)assert.equal(job.results[0].fallback_reason,'GPU delivery working set does not fit the existing app memory ceiling; using bounded CPU strips.');assert.ok(['exported','renamed'].includes(job.results[0].outcome),JSON.stringify(job.results));
+  const result=job.results[0];
+  const fallback=expectedCpu?null:safety.finishedDeliveryFallback(allowGpuFallback,guardsBefore,currentGuards(),result,photo,'Export tiles '+label);
+  if(!fallback)assert.equal(result.renderer,expectedCpu?'cpu':'gpu',JSON.stringify(job.results));
+  if(expectedCpu)assert.equal(result.fallback_reason,'GPU delivery working set does not fit the existing app memory ceiling; using bounded CPU strips.');
+  assert.ok(['exported','renamed'].includes(result.outcome),JSON.stringify(job.results));
+  assert.ok(fs.statSync(result.output_path).size>0,'A completed export must be a nonempty file');
   const after=await page.locator('#library-frame').evaluate(e=>e.contentWindow.__tileDraws);
   assert.equal(after,before,'Progress never redraws a completed tile');
-  measurements.push({photo:path.basename(photo),page:label,seconds});console.log(JSON.stringify(measurements.at(-1)));
+  if(fallback)safety.printFallback(fallback);
+  measurements.push({photo:path.basename(photo),page:label,seconds,renderer:result.renderer});console.log(JSON.stringify(measurements.at(-1)));
  }
  await run(photos[0],false,'warmup');
  for(const photo of photos)await run(photo,false,'closed');

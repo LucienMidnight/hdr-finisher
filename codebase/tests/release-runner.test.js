@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const runner = require('./release/runner.cjs');
+const safety = require('./release/gpu-safety-fallback.cjs');
 const list = require('./release/drivers.json');
 function scratch(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hdr-release-unit-'));
@@ -67,6 +68,49 @@ test('known failures require the same driver and message on both attempts', t =>
   assert.equal(runner.classify([attempts[0],{...attempts[1],exitCode:0}],known,'a.js'),'flaky');
   assert.equal(runner.classify([{exitCode:0}],known,'a.js'),'passed');
 });
+test('GPU bad-result recovery is a Windows-only opt-in and needs the matching CPU completion', () => {
+  const settings = { allowGpuSafetyFallback: 'verified-cpu' };
+  assert.equal(safety.enabled(settings, 'win32'), true);
+  assert.equal(safety.enabled({}, 'win32'), false);
+  assert.equal(safety.enabled({allowGpuSafetyFallback:false}, 'win32'), false);
+  assert.equal(safety.enabled(settings, 'darwin'), false);
+  const photo = 'chart.ARW', edge = 2560;
+  const reason = 'GPU edge colour produced 7 invalid pixels; using the CPU.';
+  const reject = { stage:'picture_development_gpu_rejected', path:photo, attempt:1, reason };
+  const complete = { stage:'picture_source_cpu_completed', path:photo, edge };
+  const routeReason = reason => 'Development stopped after 1 attempt: ' + reason;
+  const routed = {stage:'picture_source_gpu_fallback',path:photo,reason:routeReason(reason)};
+  const recovered = [reject,routed,complete];
+  const note = safety.libraryEdgeFallback(true, recovered, photo, edge);
+  assert.deepEqual(note, {event:reject.stage,operation:'Library Edge Colour',photo,renderer:'cpu',count:7,reason});
+  const transportReason = 'GPU RAW source exceeds finite half-float transport (sample 17936: 6.208736192736864e+21).';
+  const recoveredWith = reason => [{...reject,reason},{...routed,reason:routeReason(reason)},complete];
+  assert.deepEqual(safety.libraryEdgeFallback(true, recoveredWith(transportReason), photo, edge),
+    {...note,operation:'Library RAW transport',count:1,reason:transportReason});
+  for (const events of [
+    [reject], [reject,complete], [complete,reject,routed], [reject,routed,{...complete,edge:640}],
+    [reject,routed,{...complete,path:'other.ARW'}], [reject,{...routed,reason:'Another request'},complete],
+    recoveredWith(transportReason.replace('6.208736192736864e+21','65504')),
+    recoveredWith('GPU RAW source exceeds finite half-float transport.'),
+    recoveredWith('WebGPU validation failed'), recoveredWith('GPU device lost.'),
+    [...recovered,{stage:'picture_development_gpu_retry',path:photo}],
+    [...recovered,{stage:'picture_preparation_retry',path:photo}],
+  ]) assert.equal(safety.libraryEdgeFallback(true,events,photo,edge),null);
+  assert.equal(safety.libraryEdgeFallback(false,recovered,photo,edge),null);
+});
+test('finished CPU delivery needs one fresh numerical rejection, not a timeout or old rejection', () => {
+  const guard = {event:'gpu_delivery_rejected',job:'trial-2',lane:'hdr',count:249};
+  const old = {...guard,job:'trial-1'};
+  const result = {renderer:'cpu',fallback_reason:'GPU delivery returned invalid HDR pixels.'};
+  const note = safety.finishedDeliveryFallback(true,[old],[old,guard],result,'chart.ARW','Export');
+  assert.equal(note.count,249);
+  assert.equal(note.job,'trial-2');
+  assert.equal(safety.finishedDeliveryFallback(true,[old],[old],result,'chart.ARW','Export'),null);
+  assert.equal(safety.finishedDeliveryFallback(true,[],[guard],{...result,fallback_reason:'GPU timed out'},'chart.ARW','Export'),null);
+  assert.equal(safety.finishedDeliveryFallback(true,[],[guard],{...result,renderer:'gpu'},'chart.ARW','Export'),null);
+  assert.equal(safety.finishedDeliveryFallback(false,[],[guard],result,'chart.ARW','Export'),null);
+  assert.deepEqual(safety.fallbackNotes('ordinary stdout\n[gpu-safety-fallback] '+JSON.stringify(note)+'\n[gpu-safety-fallback] {}'),[note]);
+});
 test('estimates use actual latest durations, reserve one failed retry and expose missing history', () => {
   const actual=runner.estimate([{path:'a'},{path:'b'},{path:'c'}],[{driver:'a',durationSeconds:4,exitCode:0},{driver:'a',durationSeconds:8,exitCode:1},{driver:'b',durationSeconds:3,exitCode:0},{driver:'b',durationSeconds:999,exitCode:null,interrupted:true}]);
   assert.equal(actual.seconds,11);assert.equal(actual.retrySeconds,8);assert.deepEqual(actual.unknown,['c']);
@@ -108,7 +152,7 @@ function isolatedRunner(t) {
   for (const dir of ['tests/release','tests/performance','desktop/tests','output']) fs.mkdirSync(path.join(root,dir),{recursive:true});
   fs.copyFileSync(path.join(__dirname,'release/runner.cjs'),path.join(root,'tests/release/runner.cjs'));
   fs.copyFileSync(path.join(__dirname,'release/timings.cjs'),path.join(root,'tests/release/timings.cjs'));
-  fs.copyFileSync(path.join(__dirname,'release/process-tree.cjs'),path.join(root,'tests/release/process-tree.cjs'));
+  for(const name of ['process-tree.cjs','gpu-safety-fallback.cjs']) fs.copyFileSync(path.join(__dirname,'release',name),path.join(root,'tests/release',name));
   fs.mkdirSync(path.join(root,'tests/helpers'),{recursive:true});
   fs.copyFileSync(path.join(__dirname,'helpers/photos-root.cjs'),path.join(root,'tests/helpers/photos-root.cjs'));
   fs.mkdirSync(path.join(root,'tools/lib'),{recursive:true});
@@ -121,10 +165,12 @@ function isolatedRunner(t) {
     const file=`tests/${name}.js`;fs.writeFileSync(path.join(root,file),body);
     rows.push({path:file,areas:['preview'],tier,launch:{method:'node'}});
   }
-  driver('pass',`console.log('PASS');`);
+  const note = {event:'gpu_delivery_rejected', operation:'Export', photo:'chart.ARW', renderer:'cpu', count:2, reason:'GPU delivery returned invalid HDR pixels.'};
+  const logNote = 'console.log('+JSON.stringify('[gpu-safety-fallback] '+JSON.stringify(note))+');';
+  driver('pass',logNote);
   driver('flaky',`const fs=require('fs');const f='output/retry';if(!fs.existsSync(f)){fs.writeFileSync(f,'1');console.error('Error: transient');process.exitCode=1;}`);
   driver('known',`console.error('Error: recorded failure');process.exitCode=1;`);
-  driver('new',`console.error('Error: different failure');process.exitCode=1;`);
+  driver('new',logNote+"console.error('Error: different failure');process.exitCode=1;");
   driver('mutate',`require('fs').writeFileSync(${JSON.stringify(projects[0])},'changed');`,'diagnostic');
   driver('head',`require('child_process').execFileSync('git',['commit','--allow-empty','-qm','moved']);`,'diagnostic');
   fs.writeFileSync(path.join(root,'tests/release/drivers.json'),JSON.stringify({areas:['preview'],sourceAreas:[],protectedProjects:projects,drivers:rows}));
@@ -142,6 +188,13 @@ test('real subprocess run resumes completed work, retries once, classifies failu
   const second=fixture.run('--tier','core');
   assert.equal(second.status,1,second.stderr+second.stdout);
   const state=fixture.states()[0];assert.equal(state.completed,true);
+  assert.match(second.stdout,/GPU safety fallback \[passed\]: tests\/pass\.js.*count 2:/);
+  assert.match(second.stdout,/GPU safety fallback \[new\]: tests\/new\.js.*count 2:/);
+  const runDirectory=fs.readdirSync(path.join(fixture.root,'output/release-checks'),{withFileTypes:true}).find(item=>item.isDirectory());
+  const summary=JSON.parse(fs.readFileSync(path.join(fixture.root,'output/release-checks',runDirectory.name,'summary.json'),'utf8'));
+  assert.deepEqual(summary.gpuSafetyFallbacks.map(row=>[row.driver,row.classification,row.count]),
+    [['tests/pass.js','passed',2],['tests/new.js','new',2],['tests/new.js','new',2]]);
+
   assert.deepEqual(Object.fromEntries(Object.entries(state.results).map(([key,value])=>[key,value.classification])),{'tests/pass.js':'passed','tests/flaky.js':'flaky','tests/known.js':'known','tests/new.js':'new'});
   const history=fs.readFileSync(path.join(fixture.root,'output/release-checks/history.jsonl'),'utf8').trim().split('\n');assert.equal(history.length,6);
   const third=fixture.run('--tier','core');assert.equal(third.status,1);assert.equal(fixture.states().length,1);

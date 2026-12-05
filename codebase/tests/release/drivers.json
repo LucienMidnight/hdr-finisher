@@ -477,7 +477,8 @@
         ],
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
-          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock."
+          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.",
+          "An explicitly opted-in Windows machine can record a numerical GPU safety rejection followed by CPU completion. Every result check stays strict. All other machines require the original renderer."
         ]
       }
     },
@@ -5760,7 +5761,8 @@
         "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
         "Shared GPU-run lock; real-app checks must not overlap.",
         "Python virtual environment and pinned backend dependencies.",
-        "Source inputs/fixtures referenced by driver (originals read-only): IMG_0114.CR2; IMG_3129.CR2."
+        "Source inputs/fixtures referenced by driver (originals read-only): IMG_0114.CR2; IMG_3129.CR2.",
+        "Windows PC fixture: reuse the RAW-only badminton-42mp folder under output/test-photos (no saved grade sidecars), or set LIBRARY_EXPOSURE_CULLING_FOLDER to that shared fixture."
       ],
       "platforms": {
         "os": [
@@ -5771,7 +5773,7 @@
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
           "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.",
-          "Contains platform branches: inspect source skip/setup messages before treating the result as coverage."
+          "The driver exercises its private read-only RAW corpus on Windows and skips on other platforms."
         ]
       }
     },
@@ -5867,7 +5869,8 @@
         "Repository setup completed; Node/npm dependencies installed.",
         "Electron/Playwright and backend virtual environment with native tools from setup.",
         "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
-        "Shared GPU-run lock; real-app checks must not overlap."
+        "Shared GPU-run lock; real-app checks must not overlap.",
+        "Windows PC fixture: reuse the RAW-only badminton-42mp folder under output/test-photos (no saved grade sidecars), or set LIBRARY_FOCUS_CAMERA_FOLDER to that shared fixture."
       ],
       "platforms": {
         "os": [
@@ -5878,7 +5881,7 @@
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
           "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.",
-          "Contains platform branches: inspect source skip/setup messages before treating the result as coverage."
+          "The driver exercises its private read-only RAW corpus on Windows and skips on other platforms."
         ]
       }
     },
@@ -14955,7 +14958,8 @@
         ],
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
-          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock."
+          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.",
+          "An explicitly opted-in Windows machine can record a numerical GPU safety rejection followed by CPU completion. Every result check stays strict. All other machines require the original renderer."
         ]
       }
     },
@@ -15471,7 +15475,8 @@
         ],
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
-          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock."
+          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.",
+          "An explicitly opted-in Windows machine can record a numerical GPU safety rejection followed by CPU completion. Every result check stays strict. All other machines require the original renderer."
         ]
       }
     },

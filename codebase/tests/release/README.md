@@ -93,6 +93,14 @@ log paths from every attempt, including interrupted attempts. Unfamiliar failure
 A committed exact-message known failure stops after its first reproduction;
 an additional error in the combined log remains new and still gets a retry.
 
+An affected check on the specific Windows PC may accept a numerical GPU safety
+rejection only when the shared machine settings opt in with
+"allowGpuSafetyFallback": "verified-cpu" and the recovered CPU result passes
+the same checks. Missing or false settings and all non-Windows machines remain
+strict. The driver's typed event, count, reason and CPU completion appear in
+both summary formats. Such a note never overrides a nonzero driver exit or
+waives a timeout, compile error, validation error or device loss.
+
 The runner also reads the ignored 0.9.0 and 0.9.1 results when present, as timing
 evidence only. A fresh checkout without that output honestly reports no history.
 The inventory never contains hand-entered durations. Preserve output/history
