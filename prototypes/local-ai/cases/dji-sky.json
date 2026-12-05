@@ -1,0 +1,103 @@
+{
+  "source_sha256": "53fa914ced7e504badbeedbf9980c401f9f3f8f6755d26a741491e4ff6cfc884",
+  "proxy_size": [
+    1024,
+    768
+  ],
+  "methods": [
+    "sam",
+    "sky"
+  ],
+  "points": [
+    [
+      512,
+      45,
+      1
+    ],
+    [
+      512,
+      350,
+      0
+    ]
+  ],
+  "regions": [
+    {
+      "name": "open sky",
+      "box": [
+        40,
+        20,
+        980,
+        195
+      ],
+      "accepted_fraction": [
+        0.95,
+        1
+      ]
+    },
+    {
+      "name": "foreground water",
+      "box": [
+        40,
+        620,
+        620,
+        748
+      ],
+      "accepted_fraction": [
+        0,
+        0.01
+      ]
+    },
+    {
+      "name": "distant water",
+      "box": [
+        690,
+        250,
+        970,
+        285
+      ],
+      "accepted_fraction": [
+        0,
+        0.01
+      ]
+    },
+    {
+      "name": "land",
+      "box": [
+        55,
+        306,
+        249,
+        336
+      ],
+      "accepted_fraction": [
+        0,
+        0.01
+      ]
+    },
+    {
+      "name": "B3 horizon crop, wooded shore interior",
+      "box": [
+        486,
+        220,
+        537,
+        224
+      ],
+      "accepted_fraction": [
+        0,
+        0.01
+      ]
+    },
+    {
+      "name": "B3 horizon crop, water interior",
+      "box": [
+        486,
+        232,
+        537,
+        242
+      ],
+      "accepted_fraction": [
+        0,
+        0.01
+      ]
+    }
+  ]
+}

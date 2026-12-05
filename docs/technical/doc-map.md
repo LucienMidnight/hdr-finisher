@@ -163,6 +163,7 @@ See [the active brief folder](briefs/) and [the archived brief folder](archive/b
   Look (consistent Grain and compact Mist, same in preview and export) on
   branch `film-fast-look`; Steve reviews crops before merge.
 - [Experimental local AI decision brief](research/experimental-local-ai-2026-12-05.md) covers darktable releases, small local models, RAW/HDR placement and the photo tests for eleven proposed features.
+- [Headless local AI mask prototypes](../../prototypes/local-ai/README.md) describes the standalone click-to-select and automatic sky experiments, their pinned weights and the replayable photo cases.
 - [`docs/technical/research/unified-multiscale-phase1-2026-12-02.md`](research/unified-multiscale-phase1-2026-12-02.md):
   offline Grade crop screens and standalone MacBook Neo WebGPU timings.
   No shipping changes or quality approval.

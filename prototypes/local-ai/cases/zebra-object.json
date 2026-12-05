@@ -1,0 +1,63 @@
+{
+  "source_sha256": "25eb72beb39548c70aa1f071167292d7d851c611e6c35b8977f80874eb255155",
+  "proxy_size": [
+    1024,
+    598
+  ],
+  "methods": [
+    "sam"
+  ],
+  "points": [
+    [
+      214,
+      339,
+      1
+    ],
+    [
+      379,
+      326,
+      0
+    ]
+  ],
+  "regions": [
+    {
+      "name": "near zebra torso",
+      "box": [
+        204,
+        320,
+        224,
+        345
+      ],
+      "accepted_fraction": [
+        0.95,
+        1
+      ]
+    },
+    {
+      "name": "different zebra torso",
+      "box": [
+        369,
+        318,
+        382,
+        339
+      ],
+      "accepted_fraction": [
+        0,
+        0.01
+      ]
+    },
+    {
+      "name": "foreground earth",
+      "box": [
+        330,
+        458,
+        660,
+        530
+      ],
+      "accepted_fraction": [
+        0,
+        0.01
+      ]
+    }
+  ]
+}

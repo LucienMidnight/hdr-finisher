@@ -1,5 +1,20 @@
 # Third-party notices
 
+The standalone research adapter `prototypes/local-ai/sam_mask.py` adapts inference and
+prompt-refinement behavior from darktable `src/common/ai/segmentation.c` and
+`src/develop/masks/object.c`, Copyright (C) 2026 darktable developers, at
+revision `20891f6c6fa7be995e5bf9dff9d1ee5062051773`. Both references are
+GPL-3.0-or-later. The Python adapter retains this grant and the repository
+includes the GPL text. It uses NumPy/SciPy with the released two-output ONNX
+decoder, without darktable's UI, DenseCRF pass or vector tracing.
+[Segmentation source](https://github.com/darktable-org/darktable/blob/20891f6c6fa7be995e5bf9dff9d1ee5062051773/src/common/ai/segmentation.c)
+and [object tool](https://github.com/darktable-org/darktable/blob/20891f6c6fa7be995e5bf9dff9d1ee5062051773/src/develop/masks/object.c).
+Meta's SAM 2.1 Tiny weights are Apache-2.0. Realcat's separate SkyWater-Seg
+model card identifies its weights as MIT. Both graphs are user-prepared
+research downloads, kept outside Git and application packages. Artifact
+sources, digests and research limitations accompany the
+[standalone prototypes](prototypes/local-ai/README.md).
+
 The non-shipping classical Denoise research adapter in
 `codebase/tools/denoise_eval/candidates/darktable_profiled.py` ports core maths
 from darktable `src/iop/denoiseprofile.c` and `src/common/eaw.c`, revision
