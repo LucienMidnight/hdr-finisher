@@ -1,3 +1,27 @@
+## December 5, 2026 — Integrated heavy Grade matrix (MacBook Neo)
+
+MacBook Neo (A18 Pro, 8 GB, 1408 × 794 at 2×), `53828da5`, DSC05622
+42 MP with Clean Grain, HSL, Detail, Local and Portra Film. Same gesture
+protocol and RAW as the qualified `79afa9b1` baseline. One locked take.
+All 90 cells settled exactly, with 3.80 GB app and 1.39 GiB GPU peaks.
+
+| Zoom | Regular live control cadence, scopes collapsed | Release to exact picture |
+| --- | ---: | ---: |
+| Fit | 15–30 fps | 255–423 ms, excluding cold Bloom |
+| 74% | 14–35 fps | 714–917 ms |
+| 100% | 15–36 fps | 711–896 ms |
+| 124.1% | 19–35 fps | 713–877 ms |
+
+Cold Bloom at Fit did not draw during the drag, with about 1.50 s to first
+feedback, matching the earlier cold guide hitch. Clean Grain Amount still
+showed no live frames. It settled in 6.7 s at Fit and 6.6 s at 74% this
+time, up from 5.0 and 5.1 s. At 100% and 124.1% it took 5.1 and 4.6 s.
+Fit Small → Large was still the slowest Clean Grain Size operation at
+10.4 s. Timing spans point to Clean Grain solve/calibration during the
+overlapping HSL whole-picture preparation, not to the scope paint.
+The single before/after take does not establish the cause of the timing
+increase. Evidence: `codebase/output/review-realtime-matrix-integration-dec5/matrix.json`.
+
 ## December 5, 2026 — Integrated Grade scopes (MacBook Neo)
 
 MacBook Neo (A18 Pro, 8 GB, 1408 × 794 at 2×), `8a2c3056`, DSC05622 heavy

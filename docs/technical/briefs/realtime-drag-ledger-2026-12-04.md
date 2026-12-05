@@ -979,3 +979,14 @@ cost, while all 24 cases settled exactly. Try Halation with the Waveform
 open at Fit and around 74% before pursuing the remaining cost. More GPU
 or worker code is not justified by this single take. See the
 [performance table](../performance-table.md#december-5-2026--integrated-grade-scopes-macbook-neo).
+
+### Heavy matrix after shared Denoise integration (Dec 5, `53828da5`)
+
+All 90 cells on the MacBook Neo again reached the exact picture. The
+ordinary live controls ran at 14–36 fps across the four zooms (apart from
+the cold Fit Bloom guide). Fit and 74% Clean Grain Amount settled about
+1.5–1.8 s later than the earlier run, with no live frames. Its solve spans
+overlap HSL preparation, so adding them would double-count time. Size still
+cost up to 10.4 s. Try the Amount control at Fit before investigating the
+extra wait. No change to the targets or Denoise look.
+[Matrix measurements](../performance-table.md#december-5-2026--integrated-heavy-grade-matrix-macbook-neo).

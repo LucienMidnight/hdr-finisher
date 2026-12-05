@@ -1,3 +1,15 @@
+## December 5 — Highlight-only retry remains a trial
+
+The archived MacBook Neo trial (`6ec4e0e5`) combined shared Denoise with
+the experimental highlight-only peak correction. Across six noisy RAWs
+and both AVIF and Ultra HDR JPEG, all 12 files met their targets. Six files
+needed the first corrective encode and none needed the old block-correction
+fallback. The portrait AVIF did not retry (267.3 nits, about 180 s). This
+compares different Denoise and correction setups, not an isolated exporter
+speedup. It does not establish that the fallback is unnecessary on other
+photos. Neither the trial retry nor the faster Mac AVIF ceiling checker
+is enabled on the integration branch.
+
 ## December 4: Strict target when Guarantee HDR peak is on
 
 On the narrow Global HSL delivery test, the stock Canon JPEG decoded to
