@@ -21,12 +21,24 @@ not the optional simulation target. If the reference cannot be shown
 either, Proof identifies the authored HDR preview and leaves the encoded
 file available to open externally.
 
-The Windows Proof/export agreement issue remains open. In one Sony run,
-two GPU exports and full-size Proof used the same AVIF settings but passed
-different HDR and SDR Y4M samples to libavif. The disagreement was present
-before encoding and across two exports, not just between the Proof and
-Export workflows. The single-view change does not relax the agreement
-requirement or propose a delivery-rendering fix.
+The Windows GPU agreement issue remains open. Independent Sony and Canon
+jobs with the same post-lens pixels already disagree in the finished HDR
+float frames, before either gain-map codec. The Windows GPU returned
+finite but impossible channel values. One Canon AVIF repeat also failed
+the SDR perceptual requirement. This is consistent with the PC's known
+graphics corruption. It is not evidence that the single-view Proof
+changed the delivered picture. No authored rendering, CPU fallback
+policy, agreement limit, or HDR ceiling changed.
+
+The optional `open-export-baseline.js --check-delivery-agreement` test
+compares two independent exports and a full-size Proof, with identical
+encoding controls and descriptive metadata off. It records the source,
+finished float and codec-input hashes and the final file hashes by request,
+and checks exact finished HDR when a target is active. It does not replay
+an export or modify the production renderer. The
+[Windows boundary results](../../technical/performance-table.md#december-5-2026--one-delivered-proof-viewer-windows-pc)
+do not qualify this PC's GPU. Recheck on a known-good GPU before closing
+the [Windows follow-up](../../technical/pc-followups.md).
 
 ## December 5 — Highlight-only retry remains a trial
 

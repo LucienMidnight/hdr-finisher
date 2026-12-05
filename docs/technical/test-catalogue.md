@@ -908,7 +908,7 @@ One-command rerun of the open/export baseline: one locked app launch per photo a
 
 #### `tests/performance/open-export-baseline.js`
 
-Real-app open-and-export baseline on the MacBook Neo: click to exact Fit, 50% and 100% picture, full-size AVIF and JPEG Ultra HDR export and optional full-size Proof for Sony DSC08360, Canon IMG_0114 with its sidecar, and Steve's DSC05622 recipe; records backend open stages, export stage clock, GPU delivery timings, HDR-ceiling retries, routes and whole-app memory. Measurement only. Runs in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements before interpreting an error.
+Real-app open-and-export baseline in isolated Electron. Optional --check-delivery-agreement uses the test-only delivery_capture/boundaries.py hook to check two independent exports and a full-size Proof, with the same encoding settings and no descriptive metadata. It binds hashes to the actual job IDs, checks an active ceiling without changing its limits, and records the first differing boundary. Set HDR_FINISHER_FORCE_CPU_DELIVERY=1 for an independent CPU check. This is a diagnostic, not a default release gate.
 
 - Expected minutes: Windows unknown; Mac 1.000.
 - Unmeasured default deadline: 40 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

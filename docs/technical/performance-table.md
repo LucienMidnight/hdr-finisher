@@ -24,14 +24,34 @@ value in the cropped 720 px pictures for both formats. Mean absolute
 display-code differences were 0.156 for AVIF and 0.001 for JPEG. The Auto
 control differed by 7.776 and 6.200 respectively on the HDR display.
 
-**Agreement bug.** Neither Sony Proof hash matched the saved export in
+**Initial agreement bug.** Neither Sony Proof hash matched the saved export in
 the normal run. In the diagnostic run, the two standalone GPU AVIF
 exports and the AVIF Proof used the same requested encoding settings.
 Each job's HDR Y4M hash was different, and so was each SDR Y4M hash.
 This places the observed AVIF divergence before libavif compression and
 rules out the new viewer and container metadata as the explanation for
-that divergence. The exact earlier rendering or preparation stage is
-still open. The JPEG mismatch remains unlocalized.
+that divergence. The third diagnostic row is full-size Proof by action
+ID and artifact SHA-256. Its `proof:false` flag was wrong because the
+name check saw the dot-prefixed encoder staging file.
+
+**Boundary follow-up, same Windows PC.** The post-lens source bytes
+matched within each group. Both formats already differed in the finished
+GPU HDR floats, upstream of AVIF Y4M or JPEG linear HDR/SDR JPEG staging.
+Two Sony GPU export takes differed at 36 HDR samples for AVIF and 21 for
+Ultra HDR JPEG. The six captured Sony SDR frames were byte-identical.
+Canon also returned impossible HDR values, and one pair of its AVIF
+exports differed in SDR by ΔE 2000 mean 40.83 (limit below 1). Some HDR
+values were large enough to overflow the standard HDR perceptual metric.
+These are not perceptual passes. The bad HDR values were concentrated in
+red samples and reached about 10³⁸ in scene-linear RGB. The nonstreamed
+GPU handoff checks finiteness, so such values can reach the encoder
+without being rejected. This matches the PC's prior GPU-corruption
+symptoms. It does not identify a deterministic grade or encoder defect.
+
+The instrumented Sony run peaked at 6.629 GB during its second JPEG
+export and at 6.433 GB during Proof. This diagnostic crossed the 6 GB
+setting and the export sample also crossed the 6.6 GB brief allowance.
+It is not a normal-view memory comparison or a limit waiver.
 
 Evidence: `codebase/output/open-export-baseline/pc-proof-native-sony.json`,
 `pc-proof-implemented-sony.json`, and the base comparison and input

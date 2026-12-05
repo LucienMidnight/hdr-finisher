@@ -66,10 +66,14 @@ same-Mac v0.9.2 comparisons and exact errors: [`docs/known-limitations.md`](../k
 
 **Windows delivery follow-up (December 5):** The focused HSL, shared
 Denoise split Compare and Halation/Waveform checks passed on the PC.
-The default Sony and Canon AVIF Proof and export files did not match
-byte for byte. Sony native decode confirms differing picture samples
-even without an active HDR target. Pin the cause and recheck agreement
-and memory before treating Windows Proof as a delivery-agreement qualification. The
+The default Sony and Canon gain-map deliveries have an open GPU agreement
+issue. Independent runs with the same post-lens source already differ
+before encoding. The finished HDR buffer contains impossible finite red
+samples. Canon also has a perceptually failing SDR repeat. Check on a
+known-good GPU before qualifying Windows Proof. On this PC, **Force CPU
+for export, Proof and stored Library previews** is the available way to
+bypass suspect GPU rendering, with a speed trade-off. No production
+pixel, renderer policy, or limit was changed. The
 [Windows delivery baseline and trial](performance-table.md#december-5-2026--raw-open-proof-and-delivery-baseline-windows-pc)
 are separate from the minimum-Mac measurements. PC Phase 6 still needs
 Steve's approval.

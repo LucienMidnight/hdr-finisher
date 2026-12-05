@@ -1048,7 +1048,7 @@
         "export-proof"
       ],
       "tier": "diagnostic",
-      "protects": "Real-app open-and-export baseline on the MacBook Neo: click to exact Fit, 50% and 100% picture, full-size AVIF and JPEG Ultra HDR export and optional full-size Proof for Sony DSC08360, Canon IMG_0114 with its sidecar, and Steve's DSC05622 recipe; records backend open stages, export stage clock, GPU delivery timings, HDR-ceiling retries, routes and whole-app memory. Measurement only.",
+      "protects": "Real-app open-and-export baseline: click to exact Fit, 50% and 100% picture, full-size AVIF and JPEG Ultra HDR export and optional full-size Proof for Sony DSC08360, Canon IMG_0114 with its sidecar, and Steve's DSC05622 recipe; records backend stages, delivery routes, ceiling retries and memory. Optional --check-delivery-agreement checks two independent exports and a full-size Proof at the float, codec-input and file boundaries.",
       "launch": {
         "method": "electron",
         "args": [
@@ -1057,7 +1057,7 @@
         ],
         "requires": "Reuses output/test-photos/open-export-baseline/<RAW>; steve needs a current shared-Denoise recipe at the git-ignored local-test-media/recipes/steve-DSC05622.json (skips if absent). Run under gpu-run-lock.py; set HDR_FINISHER_EXPORT_STAGE_TRACE=1 and _FILE for retry splits."
       },
-      "brief": "Real-app open-and-export baseline on the MacBook Neo: click to exact Fit, 50% and 100% picture, full-size AVIF and JPEG Ultra HDR export and optional full-size Proof for Sony DSC08360, Canon IMG_0114 with its sidecar, and Steve's DSC05622 recipe; records backend open stages, export stage clock, GPU delivery timings, HDR-ceiling retries, routes and whole-app memory. Measurement only. Runs in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements before interpreting an error.",
+      "brief": "Real-app open-and-export baseline in isolated Electron. Optional --check-delivery-agreement uses the test-only delivery_capture/boundaries.py hook to check two independent exports and a full-size Proof, with the same encoding settings and no descriptive metadata. It binds hashes to the actual job IDs, checks an active ceiling without changing its limits, and records the first differing boundary. Set HDR_FINISHER_FORCE_CPU_DELIVERY=1 for an independent CPU check. This is a diagnostic, not a default release gate.",
       "expectedMinutes": {
         "win": null,
         "mac": 1

@@ -117,9 +117,18 @@ let startupTimer;
   const captureDrivers = ["bloom-parity.js", "gpu-delivery-smoke.js", "hsl-selection-delivery.js", "hsl-integration.js",
     "color-desat-delivery.js", "tone-zones-delivery.js", "hue-mask-delivery.js",
     "jpegxl-high-fidelity.js", "photo-framing-delivery.js", "local-sdr-match.js", "gpu-delivery-repeat.js", "export-parity.js"];
-  if (!packaged && captureDrivers.includes(path.basename(testPath))) {
-    process.env.HDR_FINISHER_TEST_CAPTURE_DIR = path.join(userDataDirectory, "finished-delivery");
-    launchEnvironment.HDR_FINISHER_TEST_CAPTURE_DIR = process.env.HDR_FINISHER_TEST_CAPTURE_DIR;
+  const captureFinished = captureDrivers.includes(path.basename(testPath));
+  const captureBoundaries = path.basename(testPath) === "open-export-baseline.js" && testArguments.includes("--check-delivery-agreement");
+  if (packaged && captureBoundaries) throw Error("Delivery boundary capture needs the unpackaged test backend");
+  if (!packaged && (captureFinished || captureBoundaries)) {
+    if (captureFinished) {
+      process.env.HDR_FINISHER_TEST_CAPTURE_DIR = path.join(userDataDirectory, "finished-delivery");
+      launchEnvironment.HDR_FINISHER_TEST_CAPTURE_DIR = process.env.HDR_FINISHER_TEST_CAPTURE_DIR;
+    }
+    if (captureBoundaries) {
+      process.env.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES = path.join(userDataDirectory, "delivery-boundaries.jsonl");
+      launchEnvironment.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES = process.env.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES;
+    }
     launchEnvironment.PYTHONPATH = [path.join(__dirname, "helpers", "delivery_capture"),
       path.resolve(__dirname, "../backend"), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter);
   }

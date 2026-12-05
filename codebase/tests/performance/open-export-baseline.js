@@ -8,6 +8,8 @@
 //
 // One app launch = one cold open, the zooms, each export in turn and an
 // optional full-size Proof. Repeat by relaunching (open-export-baseline-campaign.cjs).
+// --check-delivery-agreement instead makes two independent exports and a
+// full-size Proof per format, checking actual encoder inputs and file bytes.
 //   sony   DSC08360.ARW, no sidecar: the default new-RAW look.
 //   canon  IMG_0114.CR2 with its curated .hdrf sidecar, loaded by Grade's normal attach.
 //   steve  DSC05622.ARW with a current shared-Denoise recipe in local-test-media/recipes/steve-DSC05622.json.
@@ -34,9 +36,12 @@ const PHOTOS = {
 };
 const spec = PHOTOS[which];
 assert.ok(Object.hasOwn(PHOTOS, which), `Unknown --photo ${which}`);
+const checkDelivery = process.argv.includes('--check-delivery-agreement');
 const formats = option('--formats', 'avif_gain_map,jpeg_ultrahdr').split(',').filter(Boolean);
-const proofFormats = option('--proof', '').split(',').filter(Boolean);
-const zooms = option('--zooms', '50,100').split(',').filter(Boolean).map(Number);
+const proofFormats = checkDelivery ? [...new Set(formats)] : option('--proof', '').split(',').filter(Boolean);
+const exportFormats = checkDelivery ? proofFormats.flatMap(format => [format, format]) : formats;
+const zooms = option('--zooms', checkDelivery ? ',' : '50,100').split(',').filter(Boolean).map(Number);
+if (checkDelivery) assert.ok(formats.length && formats.every(format => ['avif_gain_map', 'jpeg_ultrahdr'].includes(format)));
 const folder = path.join(root, 'output/open-export-baseline');
 let exportsDir;
 // Reports are written only inside output/open-export-baseline, as new .json files.
@@ -112,6 +117,60 @@ function backendLog() {
 const traceLines = file => file && fs.existsSync(file)
   ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)) : [];
 const round1 = value => Math.round(value * 10) / 10;
+
+function checkAgreement(report) {
+  const rows = traceLines(process.env.HDR_FINISHER_TEST_DELIVERY_BOUNDARIES);
+  const issues = [];
+  const renderer = /^(1|true|yes|on)$/i.test(process.env.HDR_FINISHER_FORCE_CPU_DELIVERY?.trim() || '') ? 'cpu' : 'gpu';
+  const gpuJobs = new Set();
+  const pairs = [];
+  for (const format of proofFormats) {
+    const proof = report.proofs.find(row => row.format === format);
+    const exports = report.exports.filter(row => row.format === format);
+    const expected = [...exports.map(row => ({...row, kind: 'export'})),
+      {action: proof.action, sha256: proof.artifact.sha256, kind: 'proof'}];
+    const jobs = expected.map(({action, sha256, kind}) => {
+      const matches = rows.filter(row => row.action === action && row.kind === kind && row.format === format);
+      assert.equal(matches.length, 1, `Expected one fresh ${format} ${kind} for ${action}`);
+      const job = matches[0];
+      if (!job.accepted || job.renderer !== renderer || !job.attempts.length || job.file_sha256 !== sha256)
+        issues.push(`${format} ${kind} did not produce the expected ${renderer} file`);
+      if (job.gpu_jobs.length !== (renderer === 'gpu' ? 1 : 0) || job.gpu_jobs.some(id => gpuJobs.has(id)))
+        issues.push(`${format} ${kind} did not submit an independent ${renderer} job`);
+      job.gpu_jobs.forEach(id => gpuJobs.add(id));
+      for (const {hdr} of job.attempts) {
+        if (job.ceiling_nits != null && (!Number.isFinite(hdr.peak_nits) || hdr.peak_nits > job.ceiling_nits))
+          issues.push(`${format} ${kind} exceeded its exact pre-encode HDR ceiling`);
+      }
+      if (job.ceiling_nits != null) {
+        const decoded = job.attempts.at(-1)?.decoded_peak_nits;
+        if (!Number.isFinite(decoded) || decoded > job.ceiling_nits * (1 + job.encoding_allowance))
+          issues.push(`${format} ${kind} exceeded its existing decoded HDR ceiling`);
+      }
+      return job;
+    });
+    assert.equal(jobs.length, 3, `Expected two ${format} exports and a full-size Proof`);
+    const [a, b, c] = jobs;
+    for (const [first, second, comparison] of [[a,b,'repeat'], [a,c,'export 1 vs Proof'], [b,c,'export 2 vs Proof']]) {
+      const fields = format === 'avif_gain_map' ? ['hdr_y4m','sdr_y4m'] : ['hdr_f16','sdr_jpeg','jpeg_target_nits'];
+      const stages = [
+        ['delivery source', first.source, second.source],
+        ['SDR source', first.sdr_reference, second.sdr_reference],
+        ['finished HDR', first.attempts.map(row => row.hdr), second.attempts.map(row => row.hdr)],
+        ['finished SDR', first.attempts.map(row => row.sdr), second.attempts.map(row => row.sdr)],
+        ...fields.map(key => [key, first.attempts.map(row => row[key]), second.attempts.map(row => row[key])]),
+        ['encoded bytes', first.attempts.map(row => row.encoded_sha256), second.attempts.map(row => row.encoded_sha256)],
+        ['file bytes', first.file_sha256, second.file_sha256],
+      ];
+      const differences = stages.filter(([, before, after]) => !isDeepStrictEqual(before, after)).map(([stage]) => stage);
+      pairs.push({format, comparison, first: first.action, second: second.action, differences});
+      if (differences.length) issues.push(`${format} ${comparison} diverged at ${differences[0]}`);
+    }
+  }
+  report.deliveryAgreement = {renderer, jobs: rows, pairs, issues};
+  assert.equal(issues.length, 0, issues.join('; '));
+}
+
 const top = (stages, n = 12) => Object.entries(stages).sort((a, b) => b[1] - a[1]).slice(0, n)
   .map(([name, ms]) => ({name, ms: Math.round(ms)}));
 
@@ -248,11 +307,16 @@ async function zoomTo(page, percent, memory) {
 
 async function exportOnce(page, format, log, memory, photo) {
   const file = path.join(exportsDir, `${which}-${Date.now()}.${format === 'avif_gain_map' ? 'avif' : 'jpg'}`);
-  await page.evaluate(format => {
+  await page.evaluate(({format, checkDelivery}) => {
     activateWorkflowTab('export');
     els.exportFormat.value = format;
     els.exportFormat.dispatchEvent(new Event('change', {bubbles: true}));
-  }, format);
+    if (checkDelivery) {
+      // Proof checks the encoded picture and doesn't apply descriptive export metadata.
+      els.exportMetadataPolicy.value = 'none';
+      els.exportDithering.value = 'off';
+    }
+  }, {format, checkDelivery});
   const {settings, source, sessionId} = await page.evaluate(() => ({settings: currentExportSettings(),
     source: {width: state.session.source.width, height: state.session.source.height}, sessionId: state.session.session_id}));
   await harness.selectExportPath(file);
@@ -353,14 +417,15 @@ async function exportOnce(page, format, log, memory, photo) {
 }
 
 async function proofOnce(page, format, log, memory) {
-  const source = await page.evaluate(format => {
+  const source = await page.evaluate(({format, checkDelivery}) => {
     activateWorkflowTab('proof');
     document.querySelector('[data-proof-preview="delivered"]').click();
     for (const [id, value] of [['chrome-proof-format', format], ['chrome-proof-size', 'full']]) {
       const select = document.getElementById(id); select.value = value; select.dispatchEvent(new Event('change', {bubbles: true}));
     }
+    if (checkDelivery) els.exportDithering.value = 'off';
     return {id: state.session.session_id, width: state.session.source.width, height: state.session.source.height};
-  }, format);
+  }, {format, checkDelivery});
   log.mark();
   const responses = [];
   const requests = [];
@@ -409,6 +474,8 @@ async function proofOnce(page, format, log, memory) {
     if (['avif_gain_map', 'jpeg_ultrahdr'].includes(format)) {
       assert.ok(direct, 'Expected Chromium to show the actual gain-map artifact');
       assert.equal(requests.length, 1, 'Auto should only request the encoded artifact');
+    }
+    if (!checkDelivery && ['avif_gain_map', 'jpeg_ultrahdr'].includes(format)) {
       const read = () => page.evaluate(() => ({
         range: getComputedStyle(els.chromeProofImage).getPropertyValue('dynamic-range-limit'),
         url: els.chromeProofImage.currentSrc, id: state.proofArtifact?.artifact_id,
@@ -513,7 +580,7 @@ async function proofOnce(page, format, log, memory) {
     await page.evaluate(() => activateWorkflowTab('grade'));
     await page.waitForTimeout(2000);
     report.exports = [];
-    for (const format of formats) {
+    for (const format of exportFormats) {
       const row = await exportOnce(page, format, log, memory, photo);
       report.exports.push(row);
       console.log(JSON.stringify({export: {format, wall: row.wallSeconds, route: row.route, retries: row.ceilingRetries.length, status: row.finalStatus, memory: row.memory}}));
@@ -531,6 +598,7 @@ async function proofOnce(page, format, log, memory) {
       report.proof = report.proofs[0];
     }
     report.wholeRunPeak = memory.peak(0, Date.now());
+    if (checkDelivery) checkAgreement(report);
     if (report.errors.length) throw Error('Renderer errors made this launch invalid');
     report.completed = true;
   } catch (error) {
