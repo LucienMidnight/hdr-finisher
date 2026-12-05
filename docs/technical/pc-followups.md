@@ -58,7 +58,7 @@ same-Mac v0.9.2 comparisons and exact errors: [`docs/known-limitations.md`](../k
    overlay and codec-source checks also have explicit flaky results.
 
 **Cleanup and performance sprint (Mac, November 28–29), Phase 6 on the PC:**
-9. Focused release complete, not ready. The [Windows module baseline](audits/2026-12-05-pc-phase6/summary.md) is partial: the same Tone cold Denoise probe, HSL range and Local brush steps remain open at both Fit sizes. See the [full triage and individual rechecks](audits/2026-12-05-pc-phase6-triage.md).
+9. Focused release complete, not ready. The [Windows module baseline](audits/2026-12-05-pc-phase6/summary.md) remains a historical record. Targeted rechecks closed the Tone, HSL and Local gaps at both Fit sizes. See the [full triage and individual rechecks](audits/2026-12-05-pc-phase6-triage.md).
 
 The targeted Windows rechecks now pass for JPEG XL High Fidelity, SDR Linked
 Render, Local Adjustments Interaction, Tone Preview Overlay, GPU Delivery

@@ -12,7 +12,10 @@ PC module-audit rows, not a matched replay against November 29.
 | Micro Grain at Fit and 100% | 39.37 s and 10.95 s cold settle | Large Sony, CPU for unsupported GPU lens correction. Cold Fit backend: 5.994 s preparation, 30.234 s native reconstruction, 0.836 s Lensfun, 1.262 s reduction. Fit Amount drag sampled 6.195 GB (5.290 GB baseline). |
 | Edge Colour RAW release peak | 6.347 GB private commit | Second attempt, Sony DSC00264 Library GPU development, before rejection. GPU process 3.926 GB; main Python 0.958 GB. Below existing 6.6 GB brief peak allowance, above 6 GB setting. |
 
-[Full PC baseline and measurement gaps](audits/2026-12-05-pc-phase6/summary.md).
+[Full PC baseline and targeted rechecks](audits/2026-12-05-pc-phase6/summary.md).
+On the same Windows PC at Fit, the fresh Tone-first rechecks measured
+cold Denoise settle of 2.12 s (typical Canon) and 4.25 s (large Sony).
+These fill two missing measurements, not a paired speed comparison.
 
 JPEG XL High Fidelity isolated runner: 52.4 s before and 57.4 s after
 scoping the capture hook, one run each on this PC at 2560x1440. Both full

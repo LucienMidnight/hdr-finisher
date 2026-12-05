@@ -374,8 +374,31 @@ function bounded(work, label, timeout = LIMIT) {
   return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
 }
 
+async function auditWait(page, label, predicate) {
+  try { return await page.waitForFunction(predicate, null, { timeout: LIMIT }); }
+  catch (cause) {
+    const evidence = await page.evaluate(() => {
+      const r = __moduleAudit.step, a = state.acceptedPresentation, lane = state.currentView;
+      const { inFlight, pending } = state.renderCoordinator?.state(lane) || {};
+      return { lane, stable: __moduleAudit.stable(false), drained: __moduleAudit.stable(true),
+        accepted: a && { generation: a.generation, revision: a.editRevision, tier: a.tier,
+          edge: a.processedLongEdge, exact: a.exact, execution: a.execution, route: a.grainRoute },
+        matching: scopePresentationMatches(a, lane), expectedEdge: requiredProcessingLongEdge(),
+        input: r?.firstAt, release: r?.releaseAt, frames: r?.frames?.map(f => ({
+          generation: f.accepted.generation, currentAtCompletion: f.currentAtCompletion,
+          accepted: f.accepted === a, fenced: f.fenced,
+        })).slice(-8), denoiseEnabled: state.denoise.enabled,
+        denoiseStatus: state.denoiseRuntime[lane]?.status, preparation: __moduleAudit.preparation(),
+        renderPending: pending?.priority, renderInFlight: inFlight?.priority,
+        drafts: Boolean(state.gpuDraftInFlight), background: __moduleAudit.background };
+    }).catch(e => ({ unavailable: e.message }));
+    throw Error(label + ': ' + cause.message + ' ' + JSON.stringify(evidence), { cause });
+  }
+}
+
 async function stable(page) {
-  await page.waitForFunction(() => __moduleAudit.stable(true), null, { timeout: LIMIT });
+  const ready = await auditWait(page, 'Grade ready and drained', () => __moduleAudit.stable(true));
+  await ready.dispose();
   await bounded(page.evaluate(async () => {
     await state.gpuPreview.device.queue.onSubmittedWorkDone();
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -398,6 +421,14 @@ async function reveal(page, selector) {
   }, selector);
   const locator = page.locator(selector).first();
   await locator.scrollIntoViewIfNeeded();
+  // Chromium considers a scrolled control visible even if Grade's sticky
+  // rendition header paints across it. Center obstructed controls before
+  // the timed action. The actual pointer start is still checked separately.
+  await locator.evaluate(control => {
+    const box = control.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    if (!control.contains(hit)) control.scrollIntoView({ block: 'center', inline: 'nearest' });
+  });
   return locator;
 }
 
@@ -439,8 +470,11 @@ async function pointerDrag(page, locator, target) {
   // outside the input's hit box, even though it's inside the viewport.
   const xAt = fraction => box.x + Math.max(1, Math.min(box.width - 1, inset + span * fraction));
   const x = xAt(start), y = box.y + box.height / 2;
-  const hit = await locator.evaluate((el, point) => document.elementFromPoint(...point) === el, [x, y]);
-  if (!hit) throw Error('Cannot hit the native slider at its current position.');
+  const obstruction = await locator.evaluate((el, point) => {
+    const hit = document.elementFromPoint(...point);
+    return hit !== el ? { point, target: hit?.outerHTML.split('>')[0].slice(0, 240) ?? null } : null;
+  }, [x, y]);
+  if (obstruction) throw Error('Cannot hit the native slider at its current position: ' + JSON.stringify(obstruction));
   await dragPoints(page, dragPath(x, y, xAt(end) - x, 0, 10), 20);
 }
 
@@ -519,9 +553,9 @@ function measureWith(page, memory) {
       // a duration fabricated from the boot or preceding step's frame.
       const input = await page.evaluate(() => __moduleAudit.step.firstAt);
       if (input === null) throw Error('Native action did not produce a timing input');
-      visible = await page.waitForFunction(() => __moduleAudit.finished(false), null, { timeout: LIMIT });
+      visible = await auditWait(page, 'New current picture visible', () => __moduleAudit.finished(false));
       await visible.dispose();
-      const drained = await page.waitForFunction(() => __moduleAudit.finished(true), null, { timeout: LIMIT });
+      const drained = await auditWait(page, 'New current picture drained', () => __moduleAudit.finished(true));
       const { drainedAt } = await drained.jsonValue();
       await drained.dispose();
       outcome = await page.evaluate(drainedAt => {
@@ -839,7 +873,12 @@ async function seed(page, id, recipe, rendition, zoom) {
         if (brush) Object.assign(selectedMaskLeaf(), brush);
         await ensureGeometryCoordinateMap();
       }, local.brush);
-      const points = await page.evaluate(imagePoints, dragPath(...from, to[0] - from[0], to[1] - from[1], samples));
+      const normalized = dragPath(...from, to[0] - from[0], to[1] - from[1], samples);
+      // Clicking a tool creates the draft before the overlay's animation-frame
+      // update. Wait for the real hit target, not just the saved draft identity.
+      await page.waitForFunction(() => els.localMaskOverlay.classList.contains('editing')
+        && els.localMaskOverlay.clientWidth > 0 && state.zoomMode === 'fit', null, { timeout: LIMIT });
+      const points = await page.evaluate(imagePoints, normalized);
       if (!points) throw Error(`Local ${local.type}: gesture must hit the visible picture at Fit.`);
       await dragPoints(page, points, 20);
       await page.waitForFunction(id => !state.localMaskCommitDepth
@@ -931,6 +970,12 @@ async function moduleState(page, id, recipe, rendition, zoom, on, snapshots) {
 }
 
 async function canvasDrag(page, locator, gesture) {
+  if (gesture === 'hsl-range') {
+    // A visible SVG can still have its authored handle under the sticky
+    // rendition switch. Center the handle itself, not the SVG's visible area.
+    await locator.locator('g[data-hsl-handle="move"][data-range="0"]').evaluate(handle =>
+      handle.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  }
   const [x, y, dx, dy] = await locator.evaluate((control, gesture) => {
     const rect = control.getBoundingClientRect();
     if (gesture === 'curve') {
@@ -951,8 +996,14 @@ async function canvasDrag(page, locator, gesture) {
     }
     throw Error(`Unknown canvas gesture: ${gesture}`);
   }, gesture);
-  const hit = await locator.evaluate((el, point) => el.contains(document.elementFromPoint(...point)), [x, y]);
-  if (!hit) throw Error(`Cannot hit the ${gesture} control at its authored position.`);
+  const hit = await locator.evaluate((el, { point, gesture }) => {
+    const hit = document.elementFromPoint(...point);
+    const handle = hit?.closest('[data-hsl-handle]');
+    return { valid: el.contains(hit) && (gesture !== 'hsl-range'
+      || handle?.dataset.hslHandle === 'move' && handle.dataset.range === '0'),
+      point, target: hit?.outerHTML.split('>')[0].slice(0, 240) };
+  }, { point: [x, y], gesture });
+  if (!hit.valid) throw Error('Cannot hit the ' + gesture + ' control at its authored position: ' + JSON.stringify(hit));
   await dragPoints(page, dragPath(x, y, dx, dy, 10), 20);
 }
 
@@ -1036,7 +1087,8 @@ async function performControl(page, measure, row, descriptor) {
       const { hue, saturation } = lane.color_grading.shadows;
       return [hue, saturation];
     }
-    if (d.gesture === 'hsl-range') return lane.hsl.channels.find(c => c.id === 'red')?.recipe.ranges[0];
+    if (d.gesture === 'hsl-range') return state.editDocument.global_adjustments[state.currentView]
+      .hsl.channels.find(c => c.id === 'red')?.recipe.ranges[0];
     if (d.geometry) return state.editDocument.global_adjustments.shared.geometry.straighten_angle;
     if (d.repair) return selectedRetouchRecord()?.recipe.radius_px;
     if (d.type === 'range') return document.querySelector(d.selector)?.value;

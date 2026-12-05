@@ -16,6 +16,12 @@ range handle and an unhittable Local brush seed. These are gaps, not slow
 or passing measurements. At 100% all seven requested modules and the
 baseline completed. Both Denoise methods completed on the noisy Canon.
 See the [full triage and retests](../2026-12-05-pc-phase6-triage.md).
+Targeted rechecks later completed all six missing Fit rows. Fresh Tone
+cold ON settled in 2.12 s / 4.25 s (typical / large). The initial
+Tone rechecks found an already resident preparation instead, as intended.
+Both HSL range checks recorded five native drags with saved range movement.
+Both Local rows verified the authored brush after the overlay was ready.
+The historical matrix and focused release verdict are unchanged.
 
 | Exposure drag with Film | First GPU frame, ON minus OFF | Current-frame feedback, ON minus OFF | Settle, ON minus OFF |
 | --- | ---: | ---: | ---: |
