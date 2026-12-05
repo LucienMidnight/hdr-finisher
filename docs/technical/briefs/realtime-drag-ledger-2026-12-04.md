@@ -947,9 +947,9 @@ re-measured cleanly (noisy); still open.
 
 MacBook Neo, DSC05622 heavy stack (Clean Grain, HSL, Detail, Local, Portra
 Film), scopes collapsed, `grade-realtime-matrix.js` full run, compared with
-the Dec 3 baseline (`output/review-realtime-matrix/baseline.json`; the old
-file is no longer baseline-eligible after audit fix `fd582c1e`, so the run
-used no `--baseline`). The export-speed thread was profiling in parallel
+the Dec 3 receipt (now only in Git history at `ba173d77`; it is no longer
+baseline-eligible after audit fix `fd582c1e`, so the run used no
+`--baseline`). The export-speed thread was profiling in parallel
 under the same lock, so expect some noise. Output:
 `codebase/output/review-realtime-matrix-dec5/`. All 90 cells exact, no
 failures, peak 3.81 GB (limit 4.0).
@@ -968,3 +968,14 @@ failures, peak 3.81 GB (limit 4.0).
   1.8 → 5.3 s; cold enable at Fit 4.3 → 5.2 s. Splotches improved
   (74%: 2.7 → 0.83 s settle). Next speed target: Clean Grain Size/Amount
   settle.
+
+### Scopes after integration (Dec 5, `8a2c3056`)
+
+The isolated MacBook Neo replay kept scopes near 10–12 updates/s, with
+18–29 fps pictures and graphs in 42–237 ms after release. This verifies
+the graph-first path without claiming that the peak estimate meets the
+same deadline. Three Halation takes exceeded the proposed 10% picture
+cost, while all 24 cases settled exactly. Try Halation with the Waveform
+open at Fit and around 74% before pursuing the remaining cost. More GPU
+or worker code is not justified by this single take. See the
+[performance table](../performance-table.md#december-5-2026--integrated-grade-scopes-macbook-neo).

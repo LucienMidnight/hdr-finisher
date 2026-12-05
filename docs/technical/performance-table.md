@@ -1,3 +1,25 @@
+## December 5, 2026 — Integrated Grade scopes (MacBook Neo)
+
+MacBook Neo (A18 Pro, 8 GB, 1408 × 794 at 2×), `8a2c3056`, DSC05622 heavy
+stack with Clean Grain. Isolated `grade-realtime-matrix.js --scope-study` under
+the shared GPU lock, one Exposure and Halation drag per mode and zoom.
+
+| Zoom | Picture cadence with scopes open | Matching scope updates/s | Release to graph | Release to peak estimate |
+| --- | ---: | ---: | ---: | ---: |
+| Fit | 18–20 fps | 10.2–11.7 | 42–121 ms | 275–393 ms |
+| 74% | 20–29 fps | 9.8–12.3 | 131–237 ms | 308–344 ms |
+| 124.1% | 20–25 fps | 10.5–11.5 | 117–212 ms | 275–333 ms |
+
+All 24 cells reached exact settle. The graph and peak update had the same
+fingerprint; all matching scope frames trailed the picture by less than
+70 ms. The graph met the 300 ms goal in all 18 open cells. The peak number
+met it in only three, but arrived within 300 ms of the graph in all 18.
+Sixteen cells met the live scope cadence goal. Opening the dock cost over
+10% of the shown picture rate in three Halation cells (Fit Waveform, 74%
+Histogram and Waveform). Other cells went faster with it open, so one take
+does not isolate the cost. Peak app/GPU memory was 3.27 GB / 1.08 GiB.
+Evidence: `codebase/output/review-scopes-integration-dec5/matrix.json`.
+
 ## December 5, 2026 — Mac AVIF ceiling checker trial (not enabled)
 
 MacBook Neo (A18 Pro, 8 GB), `d51e3e38` plus the unlanded macOS native

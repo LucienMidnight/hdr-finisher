@@ -19,6 +19,11 @@ settled distribution, native peak estimate and delivery checks keep the
 existing precision. See the [drag ledger](../../technical/briefs/realtime-drag-ledger-2026-12-04.md#live-scope-follow-up--proposed-acceptance)
 for measured limits and open timing work.
 
+On December 5, the integrated Mac replay showed the settled graph within
+300 ms in all 18 open-scope cases. The peak estimate can still arrive
+later, and Waveform can cost picture cadence. See the
+[integrated measurements](../../technical/performance-table.md#december-5-2026--integrated-grade-scopes-macbook-neo).
+
 ## December 4, 2026 — Faster Global Clarity
 
 **Decision (Steve, December 4):** the new Clarity looks better; merged
