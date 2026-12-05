@@ -72,7 +72,7 @@ Agree a tolerance once, then work within it. If a measurable result has no toler
 - **Finished pixels** (Steve, October 18, 2026). Judge visible differences by a perceptual metric (e.g. ΔE 2000 SDR, ΔICtCp HDR). Require mean below just noticeable plus a high-percentile limit, no hard per-pixel maximum. Apply to CPU/GPU, Proof/export (GPU Proof with CPU fallback export is fine), and Library/export.
 - **Steve, 2026-11-14: fixed film/lens drift guards.** Only the listed 60 lens cases (eight quick) and SDR Velvia physical chain use `codebase/tests/helpers/film-parity-limits.cjs`. Lens HDR-edit mean ≤ 0.161, p99.9 ≤ 1.155. Lens SDR mean ≤ 0.248, p99.9 ≤ 1.202. SDR Velvia mean ≤ 0.125, p99.9 ≤ 1.065. Both editing lanes are SDR presentations here: ΔE 2000. Caps are worst of three + 0.005 mean / + 0.020 p99.9, rounded up to 0.001, identical on both machines. Keep the original byte-mean gate for the 68 strict lens passes. Two-level byte p99.9 and structure/coverage stay strict everywhere. No other checks, HDR ΔE ITP or delivery ceiling relax. See Film Look PRD.
 - **Exact HDR ceiling.** On every path, HDR never exceeds Highlight Compression target (e.g. 1000 nits) before encoding (zero allowance, Steve, November 16, 2026). After encoding allow only 1% encoder rounding (Steve, November 14, 2026).
-- Inside tolerance is a pass (1% timing change on a 5% tolerance is normal noise). Don't stop, investigate, rerun or report it as a problem. Judge timing variation by tolerance, not a single prior run. Outside tolerance, fix it if caused by your change, else report it in one line and carry on.
+- Inside tolerance is a pass (1% timing change on a 5% tolerance is normal noise). Don't stop, investigate, rerun or report it as a problem. Judge timing variation by tolerance, not a single prior run. Outside tolerance, find the cause and fix it, whether or not your change caused it (see "When a check fails").
 - Pins for identity stay exact. CPU and GPU export are not pinned as identical.
 
 ### Changing tests
@@ -89,9 +89,19 @@ Change tests with intended behaviour. Ask Steve only to accept unrequested outpu
 
 - If your change caused it, fix the change, not the check. Change the check
   only for one of the reasons in "Changing tests".
-- If it was already failing, or is unrelated, name it in one line and carry
-  on. Do not investigate it, repair the test or re-run it unless that is the
-  task.
+- **Address every failure found** (Steve, December 5, 2026). Pre-existing or
+  unrelated failures are not listed and ignored. Find the cause and fix it,
+  or bring it to Steve when the fix would change output or behaviour, needs
+  a fixture only he can provide, or relaxes a check. Never run code fixes
+  while a timing or audit run is loading code from the same checkout.
+- **GPU-to-CPU fallback** (Steve, December 5, 2026). On the Windows PC
+  (RTX 4070 Ti, known intermittent bad VRAM), a GPU result rejected by a
+  safety check that then completes correctly on the CPU is a pass with a
+  recorded note, not a failure. The CPU result must still pass every check
+  the GPU result would face. On the MacBook Neo, any GPU-to-CPU fallback is
+  serious and must be fixed. Machines are strict unless their machine
+  settings allow fallback. Crashes, timeouts, compile/validation errors and
+  bad GPU output without a fallback stay failures everywhere.
 
 ### Stop and ask
 
