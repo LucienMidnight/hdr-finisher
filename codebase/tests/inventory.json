@@ -4092,7 +4092,7 @@
       "purpose": "Fast broker checks; the Electron driver checks real decoded GPU pixels.",
       "test_count": 62,
       "seconds": {
-        "windows": 11.1933,
+        "windows": 18.1978,
         "mac": 4.0954
       },
       "markers": [

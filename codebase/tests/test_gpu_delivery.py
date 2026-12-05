@@ -511,6 +511,15 @@ def test_invalid_delivery_discards_both_lanes_and_only_this_job(
 @pytest.mark.parametrize("white", [100, 203])
 def test_gpu_ceiling_uses_exact_bt2020_peak_and_keeps_compliant_bytes(white):
     from hdr_finisher.adjustments import _enforce_exact_hdr_output_target, hdr_output_peak_nits
+    from hdr_finisher.color import acescg_to_linear_bt2020
+    from hdr_finisher.color_context import scene_linear_to_nits
+
+    # The channel-wise reduction must give the same float32 nits as the
+    # previous short-axis reduction, including signed wide-gamut colors.
+    samples = np.random.default_rng(51).uniform(-4, 4, (135, 61, 3)).astype(np.float32)
+    samples[0, 0] = [-0.0, 0.0, -0.0]
+    legacy = scene_linear_to_nits(np.max(acescg_to_linear_bt2020(samples), axis=-1), white)
+    np.testing.assert_array_equal(hdr_output_peak_nits(samples, white).view(np.uint32), legacy.view(np.uint32))
 
     job = {"id": "test", "white": white, "finishing": {"sharpening": "off"}}
     target = 1000

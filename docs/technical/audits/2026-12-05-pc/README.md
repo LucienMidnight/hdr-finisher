@@ -31,7 +31,11 @@ impossible finite red channel values and a perceptually failing Canon SDR
 repeat. This narrows the fault to the GPU side before either encoder, not
 to the Proof viewer. The rejection gate is verified with injected failures
 and forced-CPU file comparisons. This is containment, not GPU qualification.
-Recheck on a known-good Windows GPU.
+Recheck on a known-good Windows GPU. The
+[locked Windows recheck](../../performance-table.md#december-5-2026--finished-delivery-rejection-windows-pc)
+matched the saved files and Proof in both formats for both photos. It
+also recorded one independent memory sample over the brief allowance
+on Canon AVIF Proof. Neither threshold was changed.
 
 ## Behavior checks
 

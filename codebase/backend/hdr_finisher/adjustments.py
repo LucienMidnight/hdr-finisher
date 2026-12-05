@@ -565,7 +565,13 @@ def _clip_to_output_target(
 
 def hdr_output_peak_nits(image: np.ndarray, reference_white_nits: int) -> np.ndarray:
     """Brightest BT.2020 channel per pixel, using the exact delivery-ceiling math."""
-    return scene_linear_to_nits(np.max(hdr_output_transport_signal(image), axis=-1), reference_white_nits)
+    transport = hdr_output_transport_signal(image)
+    # Exactly three channels. Two elementwise maxima avoid the general
+    # short-axis reduction overhead on every pixel without changing the
+    # matrix, nits conversion, or exact result used by either caller.
+    peak = np.maximum(transport[..., 0], transport[..., 1])
+    np.maximum(peak, transport[..., 2], out=peak)
+    return scene_linear_to_nits(peak, reference_white_nits)
 
 
 def _enforce_exact_hdr_output_target(image: np.ndarray, target_nits: float, reference_white_nits: int) -> np.ndarray:

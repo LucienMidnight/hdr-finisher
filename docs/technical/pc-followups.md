@@ -77,8 +77,13 @@ known-good Windows card before qualifying the platform. On this PC,
 **Force CPU for export, Proof and stored Library previews** remains the
 way to bypass suspect GPU rendering entirely, with a speed trade-off. The
 [Windows delivery baseline and trial](performance-table.md#december-5-2026--raw-open-proof-and-delivery-baseline-windows-pc)
-are separate from the minimum-Mac measurements. PC Phase 6 still needs
-Steve's approval.
+are separate from the minimum-Mac measurements. The
+[locked guard recheck](performance-table.md#december-5-2026--finished-delivery-rejection-windows-pc)
+matched both exports and full-size Proof for all four photo/format pairs.
+The independent process-tree sample of 6.810 GB on instrumented Canon
+AVIF Proof exceeded the 6.6 GB allowance even though the app census on
+that action was 6.521 GB. Memory remains open alongside the known-good
+GPU recheck. PC Phase 6 still needs Steve's approval.
 
 The Windows fast Node suite passed (1,839 passed, one skipped). In the
 Python suite on unchanged product code, six exactness assertions failed
@@ -102,3 +107,9 @@ did not change that behavior. In the forced-CPU Sony check, AVIF and Ultra
 HDR JPEG each matched at the finished-pixel, codec-input and file
 boundaries across two exports and full-size Proof. See the
 [single-view and boundary results](performance-table.md#december-5-2026--one-delivered-proof-viewer-windows-pc).
+
+The finished-result guard recheck had 1,842 Node passes and one skip.
+Python parallel had 5,401 passes and 65 skips. The six known exactness
+assertions still failed. The separately known Library helper startup
+timeout also recurred under parallel load and passed by itself. Python
+serial had 51 passes and one skip. No limits or deadlines were changed.

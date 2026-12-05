@@ -1,3 +1,68 @@
+## December 5, 2026 ? Finished delivery rejection (Windows PC)
+
+Windows PC (Ryzen 5 7600, RTX 4070 Ti, 64 GB RAM, HDR, 2560 ? 1440,
+Electron 43.4), guard commit `dd468c9c`. The locked agreement check used
+two separate exports and a fresh full-size Proof per format, matching
+encoding controls, with dithering and descriptive export metadata off.
+Each action had its own GPU job. Auto and Force SDR used the same
+Delivered file without an artifact rebuild or reconstruction.
+
+| Photo and format | Export wall time | Full-size Proof to visible | Export repeat bytes | Both exports vs. Proof bytes | Perceptual agreement |
+| --- | ---: | ---: | --- | --- | --- |
+| Sony DSC08360 default RAW ? AVIF | 22.48?22.49 s | 26.59 s | Identical | Identical | Pass |
+| Sony DSC08360 default RAW ? Ultra HDR JPEG | 9.62?9.75 s | 12.10 s | Identical | Identical | Pass |
+| Canon IMG_0114 curated sidecar ? AVIF | 23.06?23.64 s | 27.45 s | Identical | Identical | Pass |
+| Canon IMG_0114 curated sidecar ? Ultra HDR JPEG | 9.33?9.40 s | 11.80 s | Identical | Identical | Pass |
+
+The identical files imply zero decoded HDR ?E ITP and SDR ?E 2000
+differences (mean and P99.9). The finished HDR and SDR float hashes for
+each photo also match the earlier clean GPU captures. Those earlier
+captures used a different dithering setting for encoding.
+
+**Active 1,000-nit Clip.** Canon +3 EV, authored before opening the
+disposable project. Full-size AVIF and Ultra HDR JPEG Proof both used
+GPU-rendered HDR and SDR. The exact pre-encode maximum was 1,000.000 nits
+for every encode attempt. The unchanged encoder ceiling correction
+finished at 997.904 nits (AVIF, four corrections) and 999.841 nits
+(JPEG, five corrections). These were encoder corrections, not GPU
+render retries or CPU rerenders. The JPEG Proof was visible in 46.13?46.98 s
+and passed the same-file toggle. Its file and every codec input matched
+byte-for-byte before and after the exact reduction optimization. An in-app grade notice blocked the
+AVIF take's toggle step after its capped artifact was built and shown.
+The uncapped AVIF recheck acknowledged that notice without altering the
+grade and passed the toggle.
+
+**Memory.** The app census peaked at 6.488 GB on Sony JPEG export and
+6.521 GB on Canon AVIF Proof. Both exceeded the 6.0 GB setting and
+were below the 6.6 GB brief allowance. The independent, once-per-second
+Windows process-tree sampler caught 6.810 GB during that instrumented
+Canon AVIF Proof, above the 6.6 GB allowance. Its cause was not isolated
+and the run does not clear the memory gate. On the capped JPEG Proof,
+the app census peaked at 5.321 GB and the independent sampler at
+4.928 GB across the two takes. Neither limit was changed.
+
+**Fallback.** The default Sony and Canon agreement runs and the capped
+Proof renders had no CPU fallback or naturally rejected GPU result.
+The injected HDR red value (10??), SDR value (1.01), and SDR Peak Fit
+anchor (10??) each logged one rejection and fell straight to CPU. All
+three delivered JPEGs matched the separately forced-CPU file. Two
+valid GPU controls matched each other before and after the injections.
+
+**Guard cost.** On the same PC, a warm 6,024 ? 4,024 float32 buffer
+scanned in 128-row bands took a median **8.9 ms per uncapped lane**
+and **335 ms for an active-cap HDR lane** (nine passes, no rendering
+or encoder). Reducing the three transport channels with two elementwise
+maxima brought the capped scan down from 744 ms without changing
+a single peak bit in the reference comparison at either project white.
+The uncapped HDR bound is 65,504? before sharpening, or about 5.06?10??
+with sharpening (the bounded WGSL target luminance divided by the
+sharpening floor, rounded outward). The SDR Peak Fit check adds no
+texture readback or GPU submission.
+
+Machine-readable receipt: `codebase/output/open-export-baseline/pc-dec5-delivery-guard.json`.
+Windows GPU qualification still needs a known-good card. No Phase 6 or
+release sweep was run.
+
 ## December 5, 2026 — One Delivered Proof viewer (Windows PC)
 
 Windows PC (Ryzen 5 7600, RTX 4070 Ti, 64 GB RAM, 2560 × 1440 at 1×),
