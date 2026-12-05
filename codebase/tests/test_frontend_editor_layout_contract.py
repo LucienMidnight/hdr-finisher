@@ -104,11 +104,14 @@ def test_expanded_controls_use_nested_tiles_and_export_copy_is_clean() -> None:
     assert "JPEG XL (SDR)" in html
     assert "not in this build" not in html
     assert "Chromium Proof" in html
-    assert 'data-proof-preview="delivered"' in html
-    assert "Browser delivery" in html
-    assert "Reference target" in html
+    # The locked Electron Proof interaction verifies the two Delivered modes
+    # reuse one file and the separate display simulation runs on demand.
+    delivered_controls = html.split('id="proof-preview-switch"', 1)[1].split("</div>", 1)[0]
+    simulation_controls = html.split('<details class="proof-reference-settings">', 1)[1].split("</details>", 1)[0]
+    assert re.findall(r'data-proof-preview="([^"]+)"', delivered_controls) == ["delivered", "sdr"]
+    assert re.findall(r'data-proof-preview="([^"]+)"', simulation_controls) == ["hdr"]
+    assert 'id="chrome-proof-target"' in simulation_controls
     assert '<option value="jpegxl_hdr">JPEG XL HDR</option>' in html
-    assert 'id="chrome-proof-target"' in html
     assert 'id="jpeg-gain-map-quality"' in html
     assert 'id="jpeg-gain-map-scale"' in html
     assert 'id="jpegxl-precision"' in html
