@@ -60,6 +60,15 @@ same-Mac v0.9.2 comparisons and exact errors: [`docs/known-limitations.md`](../k
 **Cleanup and performance sprint (Mac, November 28–29), Phase 6 on the PC:**
 9. Focused release complete, not ready. The [Windows module baseline](audits/2026-12-05-pc-phase6/summary.md) is partial: the same Tone cold Denoise probe, HSL range and Local brush steps remain open at both Fit sizes. See the [full triage and individual rechecks](audits/2026-12-05-pc-phase6-triage.md).
 
+The targeted Windows rechecks now pass for JPEG XL High Fidelity, SDR Linked
+Render, Local Adjustments Interaction, Tone Preview Overlay and GPU Delivery
+Smoke. The original release verdict is unchanged. For Control Panel Polish,
+the width-stability check and the approved overflow-only scrollbar layout need
+a design decision. Tiled Direct Parity still needs exact shader fusion rather
+than a higher pass limit. The 6.347 GB release sample belongs to Edge Colour
+RAW Library GPU development. The separate 6.195 GB Micro Grain Amount peak
+and the cold CPU reconstruction still need measured memory/performance work.
+
 Item 10 is complete. Mist was removed, and both [Windows Film delivery
 checks](audits/2026-12-05-pc-phase6/summary.md) passed. The minimum Mac's Film
 and Grain Fit/100% timing is in the [December hybrid trial ledger](briefs/realtime-drag-ledger-2026-12-04.md).

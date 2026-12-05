@@ -140,8 +140,15 @@ async function authoredSdr(page, api) {
       const output = path.join(root, `${method}-${size}-${splotches}-${fringes}${protectEdges ? "" : "-unprotected"}`);
       fs.mkdirSync(output);
       console.log("Denoise delivery", method, size, { splotches, fringes, protectEdges });
-      const edits=await page.request.get(api(`/api/session/${session.session_id}/edit-state`));
-      const editState=await edits.json();
+      // Use the renderer's normal authenticated request path for the
+      // current document, not Playwright's Node keep-alive pool. A completed
+      // CPU/GPU comparison can leave those sockets idle until Uvicorn closes
+      // them. Still require the first response and the following revision PUT.
+      const editState=await page.evaluate(async id => {
+        const response=await fetch('/api/session/'+id+'/edit-state');
+        if(!response.ok) throw Error('Cannot read current edit state: '+response.status);
+        return response.json();
+      },session.session_id);
       for (const lane of ["hdr", "sdr"]) {
         editState.document.denoise.enabled = true;
         editState.document.denoise.controls.method = method;
