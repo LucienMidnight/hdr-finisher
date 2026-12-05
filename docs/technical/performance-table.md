@@ -9,7 +9,8 @@ PC module-audit rows, not a matched replay against November 29.
 | --- | --- | --- |
 | Film ON minus OFF, Exposure at Fit | +11.2 / +10.5 ms first GPU frame, 0 / +1.8 ms settle | Typical Canon / large Sony, both below +100 ms |
 | Film Grain Amount at 100% | 98.6 ms first GPU frame, 301.6 ms current feedback, 7.6 ms settle | Large Sony, Tiled, high baseline spread |
-| Micro Grain at Fit and 100% | 39.37 s and 10.95 s cold settle | Large Sony, CPU for unsupported GPU lens correction. Fit Amount drag sampled 6.195 GB |
+| Micro Grain at Fit and 100% | 39.37 s and 10.95 s cold settle | Large Sony, CPU for unsupported GPU lens correction. Cold Fit backend: 5.994 s preparation, 30.234 s native reconstruction, 0.836 s Lensfun, 1.262 s reduction. Fit Amount drag sampled 6.195 GB (5.290 GB baseline). |
+| Edge Colour RAW release peak | 6.347 GB private commit | Second attempt, Sony DSC00264 Library GPU development, before rejection. GPU process 3.926 GB; main Python 0.958 GB. Below existing 6.6 GB brief peak allowance, above 6 GB setting. |
 
 [Full PC baseline and measurement gaps](audits/2026-12-05-pc-phase6/summary.md).
 
