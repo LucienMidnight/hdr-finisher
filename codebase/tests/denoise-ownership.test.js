@@ -67,6 +67,24 @@ test('a Denoise change restarts the other rendition, which shares the same Denoi
   assert.equal(h.state.denoiseRuntime.hdr.generation, 0);
 });
 
+test('saving shared Denoise from linked SDR invalidates only the inactive HDR preview', async () => {
+  const { context, state } = harness();
+  vm.runInContext(declarations('invalidatePreview'), context);
+  Object.assign(context, {
+    cancelGeometryUnderlayer() {}, clearPreviewCapacityRecovery() {},
+    clearGeometryMapCapacityRefusals() {}, cancelRoiCatchUp() {}, cancelRoiPanRefinement() {},
+    renderCompareStatus() {}, updateExportAvailability() {}, renderViewerStatus() {},
+  });
+  state.currentView = 'sdr';
+  state.adjustments.sdr = { linked_to_hdr: true };
+  state.previewGeneration = { hdr: 8, sdr: 11 };
+  state.previewCache = { hdr: { generation: 8 } };
+
+  assert.equal(await context.persistDenoiseSettings(), true);
+  assert.ok(state.previewGeneration.hdr > 8, 'inactive HDR needs the new shared settings');
+  assert.equal(state.previewGeneration.sdr, 11, 'saving must not retire the active SDR render');
+});
+
 test('Denoise enable does not start analysis for a replacement photo after saving', async () => {
   const h = harness(), save = deferred();
   h.context.queueEditCommand = () => save.promise;

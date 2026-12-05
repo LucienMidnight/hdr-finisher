@@ -300,6 +300,12 @@ function renderDenoiseAdvancedVisibility() {
   els.denoiseAdvancedPanel?.classList.toggle("hidden", !open);
 }
 
+function invalidateSharedDenoiseCompanion(lane) {
+  // A shared Denoise edit already manages the active preview. Refreshing its
+  // HDR companion must not cancel a new linked SDR render on screen.
+  invalidatePreview(lane, { local: true, markDirty: false, cascadeLinkedSdr: false });
+}
+
 // The rendition not on screen keeps its own preparation of the shared
 // Denoise (an authored SDR has its own pixels), so it starts again.
 function followSharedDenoise(lane) {
@@ -308,7 +314,7 @@ function followSharedDenoise(lane) {
   runtime.showOriginal = !state.denoise.enabled;
   runtime.microBackup = null;
   invalidateDenoisePreparation(lane, { dirty: true });
-  invalidatePreview(lane, { local: true, markDirty: false });
+  invalidateSharedDenoiseCompanion(lane);
 }
 
 async function persistDenoiseSettings() {
@@ -326,7 +332,7 @@ async function persistDenoiseSettings() {
     renderLaneChrome();
     if (isLatest) {
       const other = state.currentView === "hdr" ? "sdr" : "hdr";
-      if (state.previewCache?.[other]) invalidatePreview(other, { local: true, markDirty: false });
+      if (state.previewCache?.[other]) invalidateSharedDenoiseCompanion(other);
       if (state.laneSwitchGeneration === laneSwitchGeneration
         && state.compareLayout && state.compareLayout !== "single" && state.compareMode !== "before"
         && typeof renderComparisonPreview === "function") {

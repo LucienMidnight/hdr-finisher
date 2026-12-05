@@ -2183,7 +2183,7 @@ function previewInfoFromResponse(response, kind) {
   };
 }
 
-function invalidatePreview(lane, { local = false, markDirty = true } = {}) {
+function invalidatePreview(lane, { local = false, markDirty = true, cascadeLinkedSdr = true } = {}) {
   if (lane === state.currentView) {
     cancelGeometryUnderlayer();
     clearPreviewCapacityRecovery();
@@ -2196,7 +2196,7 @@ function invalidatePreview(lane, { local = false, markDirty = true } = {}) {
   window.HDRSourceTransport?.clearCapacityRefusals(state.gpuPreview);
   clearGeometryMapCapacityRefusals();
   if (state.zoomScopeTimer && lane === state.currentView) clearZoomScopeRefresh();
-  if (lane === "hdr" && state.adjustments?.sdr?.linked_to_hdr) {
+  if (cascadeLinkedSdr && lane === "hdr" && state.adjustments?.sdr?.linked_to_hdr) {
     invalidatePreview("sdr", { local: true, markDirty: false });
   }
   if (markDirty && !local) markGlobalEditDirty();
