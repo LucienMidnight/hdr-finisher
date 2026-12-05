@@ -73,7 +73,7 @@ The first attempts successfully wrote AVIF files but were rejected by
 the harness before the remaining actions. On Windows, Electron's
 backend log uses the launcher's PID and the raw trace uses the Python
 worker's PID. The campaign now matches the one trace's format, exact
-source path and complete slices to the same logged export action, with
+source path and all logged slices to the same export action, with
 all file, completion and dimension assertions intact. Verified receipts:
 `codebase/output/open-export-baseline/pc-dec5-verified-sony/` and
 `pc-dec5-verified-canon/`.

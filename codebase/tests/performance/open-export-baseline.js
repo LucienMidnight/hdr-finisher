@@ -305,10 +305,10 @@ async function exportOnce(page, format, log, memory, photo) {
   if (!fs.existsSync(file) || fs.statSync(file).size === 0) problems.push('exported file missing or empty');
   if (timings.length !== 1 || timing.format !== format || timing.outcome !== 'exported') problems.push(`export clock records ${JSON.stringify(timings.map(t => [t.format, t.outcome]))}`);
   // The desktop log stamps the launcher PID, which can differ from the
-  // Python worker PID on Windows. Match the action's complete stage receipt.
+  // Python worker PID on Windows. Match every logged slice (the log caps arrays at 16).
   if (traceFile && (newTrace.length !== 1 || newTrace[0].format !== format || newTrace[0].photo !== photo
       || !Array.isArray(newTrace[0].stage_trace) || !newTrace[0].stage_trace.length
-      || !isDeepStrictEqual(newTrace[0].stage_trace, timing?.stage_trace)))
+      || !isDeepStrictEqual(newTrace[0].stage_trace.slice(0, 16), timing?.stage_trace)))
     problems.push(`stage trace lines ${JSON.stringify(newTrace.map(t => [path.basename(t.photo), t.format]))}`);
   if (problems.length) { fs.rmSync(file, {force: true}); throw Error(`${format} export not completed: ${problems.join('; ')}`); }
   // Opening the container header only checks dimensions without decoding the image.
