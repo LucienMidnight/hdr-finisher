@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 async function worker(budgetCheck){
-  const refs=[],errors=[],events=[];let pending,active,uploads=0,completion,clock=0,creativeBudget;
+  const refs=[],errors=[],events=[];let pending,active,uploads=0,completion,clock=0,creativeBudget,retired;
   const track=buffer=>{refs.push(new WeakRef(buffer));return buffer;};
   const buffer=size=>track(new ArrayBuffer(size));
   const plane=()=>new Float32Array(buffer(16384));
@@ -32,7 +32,10 @@ async function worker(budgetCheck){
   }
   const fetch=async(url,options)=>{
     if(url.endsWith('/next'))return new Promise(resolve=>{pending=job=>resolve({ok:true,json:async()=>job});});
-    if(url.endsWith('/complete'))completion=JSON.parse(options.body);
+    if(url.endsWith('/complete')){
+      if(active.operation==='edge_colour'&&uploads>0)assert.ok(retired,'release Edge Colour scratch before returning the turn');
+      completion=JSON.parse(options.body);
+    }
     if(url.endsWith('/reserve')){
       if(active.refuseReservation)return {ok:false};
       const request=JSON.parse(options.body),bytes=Math.min(request.bytes,1_200_000_000);
@@ -56,12 +59,14 @@ async function worker(budgetCheck){
   let resolveIdle;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../frontend/delivery-activity.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'../frontend/gpu-delivery.js'),'utf8'),{
     document:{createElement:()=>({})},window:{hdrDeliveryMemory:{idle:value=>{if(value)resolveIdle();}}},
-    performance:{now:()=>clock+=101},fetch,setTimeout,setInterval:()=>{},clearInterval(){},
+    performance:{now:()=>clock+=101},navigator:{userAgentData:{platform:'Windows'}},fetch,setTimeout,setInterval:()=>{},clearInterval(){},
     HDRDeliveryActivity:class {progress(){} stop(){}},console:{error:(...args)=>errors.push(args),info:(...args)=>events.push(args)},
     HDRIdleWarmup:{run(){}},HDRWebGPUPreview:GPU,HDRGpuDeliveryFinishing:Finishing,
     HDRRetouchGPU:{run:async()=>({pixels:plane(),reservedBytes:65536})},
     HDRLibraryRGB:{develop:async()=>({reduced:{100000:{planes:[plane(),plane(),plane()]}},timings:{}})},
-    HDRLibraryGpuRaw:{rawBudget:()=>65536,shared:{gpu:async()=>({device})},quantile:()=>0,
+    HDRLibraryGpuRaw:{rawBudget:()=>65536,shared:{gpu:async()=>({device}),retireIdleDevice:async value=>{
+      assert.equal(value,device);retired=true;
+    }},quantile:()=>0,
       developRaw:async()=>({reduced:{640:{planes:[plane(),plane(),plane()]}},samples:[],timings:{}})},
     HDREdgeColour:{reconstruct:async({make,beforeSubmit})=>{await beforeSubmit();return {planes:[make(16384),make(16384),make(16384)]};}},
     GPUBufferUsage:{STORAGE:1,COPY_SRC:2,COPY_DST:4,MAP_READ:8},GPUMapMode:{READ:1},
@@ -87,7 +92,7 @@ async function worker(budgetCheck){
     for(const outcome of ['success','failure','cancelled','grade-preempted','priority-preempted','reservation-preempted']){
       // Invalidation must be tested after allocation, so cancellation happens at
       // the second permit (after a retouch computation or DNG development).
-      refs.length=0;errors.length=0;events.length=0;uploads=0;completion=null;creativeBudget=undefined;
+      refs.length=0;errors.length=0;events.length=0;uploads=0;completion=null;creativeBudget=undefined;retired=false;
       const job={id:operation+outcome,operation,width:64,height:64,output:[64,64],budget:4e9,
         adjustments:{shared:{geometry:{}},sdr:{}},denoise:{},finishing:{sharpening:'off'},
         retouch:{input_count:4096,scratch_count:4096,output_count:4096},dng:{mosaic_bytes:65536},

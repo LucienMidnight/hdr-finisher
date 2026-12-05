@@ -543,6 +543,7 @@ def test_cropped_micro_grain_uses_the_native_delivery_guide_in_preview_and_show_
     rendered = []
 
     class Sensor:
+        shape = prepared.shape[:2]
         gain = np.float32(1)
         prepared_nbytes = 1024
 
@@ -552,9 +553,12 @@ def test_cropped_micro_grain_uses_the_native_delivery_guide_in_preview_and_show_
         def clear_bayer_cache(self):
             pass
 
-        def render(self, controls, *, cancelled):
+        def render(self, controls, *, cancelled, output=None, workers=None):
             rendered.append(controls)
-            return prepared.copy()
+            if output is None:
+                return prepared.copy()
+            np.copyto(output, prepared)
+            return output
 
     monkeypatch.setattr(denoise_micro_grain, "MicroGrainSource", Sensor)
     monkeypatch.setattr(denoise_micro_grain, "_recent_source", (None, None))

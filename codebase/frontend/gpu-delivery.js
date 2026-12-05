@@ -217,7 +217,8 @@
           // device. Windows can leave its now-empty heaps privately committed
           // after the buffers are destroyed. Retire this turn before handing
           // its reservation back to Library or the CPU.
-          if (/^Win/.test(navigator.userAgentData?.platform || navigator.platform))
+          const platform = globalThis.navigator?.userAgentData?.platform || globalThis.navigator?.platform || "";
+          if (/^Win/.test(platform))
             await HDRLibraryGpuRaw.shared.retireIdleDevice(device);
           if(validation||oom)throw Error((validation||oom).message);
         }
