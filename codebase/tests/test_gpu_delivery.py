@@ -951,45 +951,65 @@ def test_deleted_spool_is_recreated_and_gpu_delivery_stays_available(monkeypatch
 
 
 def test_spool_deleted_mid_delivery_ends_the_wait_and_retries_gpu_next_time(tmp_path, monkeypatch):
-    # Review, Nov 23: once the renderer recreates the heartbeat, a worker whose
-    # job folder vanished must not wait forever, nor cache the CPU fallback.
     import os, shutil, threading
     from pathlib import Path
-    monkeypatch.setattr(delivery, "PREFERENCES_PATH", tmp_path / "policy.json")
-    monkeypatch.delenv(delivery.FORCE_CPU_ENV, raising=False)
-    monkeypatch.setenv(gpu_delivery.ROOT_ENV, "")
-    app = FastAPI(); app.include_router(gpu_delivery.create_gpu_delivery_router())
+
+    app = _broker(tmp_path, monkeypatch)
+    frame = _frame()
+    settings = ExportSettings()
     root = Path(os.environ[gpu_delivery.ROOT_ENV])
-    frame = SimpleNamespace(image=np.full((4, 6, 3), .18, dtype=np.float32),
-        local_adjustments=[], adjustments=AdjustmentState(), denoise=DenoiseDocumentSettings())
-    with TestClient(app) as client:
-        client.get("/api/delivery/gpu/permit")
-        stop = threading.Event()
-        def renderer():
-            while not stop.is_set():
-                client.get("/api/delivery/gpu/permit"); time.sleep(.02)
-        def delete_once_submitted():
-            while not stop.is_set():
-                if any(root.glob("delivery-*/request.json")):
-                    shutil.rmtree(root)
-                    return
-                stop.wait(.005)
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            pool.submit(renderer); pool.submit(delete_once_submitted)
-            started = time.monotonic()
-            try:
-                assert gpu_delivery.render_pair(frame, ExportSettings(), frame.adjustments) is None
-            finally:
-                stop.set()
-        assert time.monotonic() - started < 5
-        assert frame._delivery_record["renderer"] == "cpu"
-        assert frame._delivery_cache is None
-        # The worker can notice the missing folder before the renderer's next
-        # poll, so make that poll explicitly instead of racing the thread.
-        client.get("/api/delivery/gpu/permit")
-        assert (root / "heartbeat").exists()
-        if os.name != "nt":  # Windows ignores POSIX mode bits.
-            assert oct(root.stat().st_mode & 0o777) == "0o700"
+    waiting = threading.Event()
+    restored = threading.Event()
+    cancel = threading.Event()
+    frame.delivery_cancelled = cancel.is_set
+    wait_for_result = gpu_delivery._wait_for_result
+
+    def wait_after_restore(*args):
+        # Stop the first worker after publishing its request. In particular,
+        # don't race rmtree against another thread touching the heartbeat:
+        # Windows can refuse that deletion, leaving a live, unclaimed job.
+        waiting.set()
+        assert restored.wait(5), "The renderer did not restore the spool."
+        return wait_for_result(*args)
+
+    monkeypatch.setattr(gpu_delivery, "_wait_for_result", wait_after_restore)
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as worker:
+        assert client.get("/api/delivery/gpu/permit").status_code == 200
+        pending = worker.submit(gpu_delivery.render_pair, frame, settings, frame.adjustments)
+        try:
+            assert waiting.wait(5), "The worker did not publish its request."
+            assert len(list(root.glob("delivery-*/request.json"))) == 1
+            shutil.rmtree(root)
+            assert client.get("/api/delivery/gpu/permit").status_code == 200
+            assert (root / "heartbeat").exists()
+            if os.name != "nt":  # Windows ignores POSIX mode bits.
+                assert oct(root.stat().st_mode & 0o777) == "0o700"
+            restored.set()
+            assert pending.result(timeout=5) is None
+            assert frame._delivery_record["renderer"] == "cpu"
+            assert frame._delivery_cache is None
+            assert not list(root.glob("delivery-*/request.json"))
+
+            waiting.clear()
+            pending = worker.submit(gpu_delivery.render_pair, frame, settings, frame.adjustments)
+            assert waiting.wait(5), "The next delivery did not try the GPU."
+            response = client.get("/api/delivery/gpu/next")
+            assert response.status_code == 200
+            job = response.json()
+            assert job is not None
+            for lane, value in (("hdr", .18), ("sdr", .3)):
+                packed = np.full((4, 6, 4), value, dtype="<f4")
+                endpoint = f"/api/delivery/gpu/{job['id']}/pixels/{lane}"
+                assert client.post(endpoint, content=packed.tobytes()).status_code == 204
+            assert client.post(f"/api/delivery/gpu/{job['id']}/complete", json={}).status_code == 200
+            pair = pending.result(timeout=5)
+            assert frame._delivery_record["renderer"] == "gpu"
+            np.testing.assert_array_equal(pair["hdr"], np.full_like(frame.image, .18))
+            np.testing.assert_array_equal(pair["sdr"], np.full_like(frame.image, .3))
+        finally:
+            # Even a failed assertion must let the executor close promptly.
+            cancel.set()
+            restored.set()
 
 
 @pytest.mark.serial

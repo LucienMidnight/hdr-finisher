@@ -1,3 +1,9 @@
+## December 5 ? GPU delivery spool recovery check
+
+The Windows spool-deletion simulation restores the heartbeat before the lost
+job resumes, verifies the uncached CPU fallback, and then completes a new
+simulated GPU job with exact pixels in both lanes. Broker behavior is unchanged.
+
 ## December 5, 2026 — Test qualification after GPU result rejection
 
 Steve's decision in AGENTS.md (092253f7) permits a pass with a note on

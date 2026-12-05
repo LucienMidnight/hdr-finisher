@@ -92,7 +92,11 @@ Python suite on unchanged product code, six exactness assertions failed
 (HSL alternate-origin masks, Micro Grain lens-corrected preview and four
 Clean Grain tile/strip cases). The simulated GPU-delivery spool deletion
 test stalled, and stopping its isolated worker accounts for the seventh
-reported failure. The serial phase passed (51 passed, one skipped).
+reported failure. The simulation now sequences request, deletion and
+heartbeat restoration explicitly. The old test could ignore a Windows
+sharing violation from its deletion thread and keep an unclaimed request
+alive indefinitely. The replacement verifies the CPU fallback is not cached
+and the next submission delivers the two exact simulated GPU outputs. The serial phase passed (51 passed, one skipped).
 Evidence: `codebase/output/pc-dec5-focused/python-tests.log`. No guard
 was relaxed. This was not a Phase 6 run.
 
