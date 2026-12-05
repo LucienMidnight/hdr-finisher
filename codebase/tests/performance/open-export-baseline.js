@@ -17,6 +17,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const {isDeepStrictEqual} = require('node:util');
 const {spawn, execFileSync} = require('node:child_process');
 const {chromium} = require('playwright');
 const reusePhoto = require('../helpers/reuse-test-photo.cjs');
@@ -303,7 +304,11 @@ async function exportOnce(page, format, log, memory, photo) {
   if (!['success', 'attention'].includes(final?.severity) || !/^Export completed/.test(final?.message || '')) problems.push(`status ${JSON.stringify(final)}`);
   if (!fs.existsSync(file) || fs.statSync(file).size === 0) problems.push('exported file missing or empty');
   if (timings.length !== 1 || timing.format !== format || timing.outcome !== 'exported') problems.push(`export clock records ${JSON.stringify(timings.map(t => [t.format, t.outcome]))}`);
-  if (traceFile && (newTrace.length !== 1 || newTrace[0].format !== format || newTrace[0].photo !== photo || newTrace[0].pid !== timing?.pid))
+  // The desktop log stamps the launcher PID, which can differ from the
+  // Python worker PID on Windows. Match the action's complete stage receipt.
+  if (traceFile && (newTrace.length !== 1 || newTrace[0].format !== format || newTrace[0].photo !== photo
+      || !Array.isArray(newTrace[0].stage_trace) || !newTrace[0].stage_trace.length
+      || !isDeepStrictEqual(newTrace[0].stage_trace, timing?.stage_trace)))
     problems.push(`stage trace lines ${JSON.stringify(newTrace.map(t => [path.basename(t.photo), t.format]))}`);
   if (problems.length) { fs.rmSync(file, {force: true}); throw Error(`${format} export not completed: ${problems.join('; ')}`); }
   // Opening the container header only checks dimensions without decoding the image.

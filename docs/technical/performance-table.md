@@ -1,3 +1,45 @@
+## December 5, 2026 — RAW open, Proof and delivery baseline (Windows PC)
+
+Windows PC (Ryzen 5 7600, RTX 4070 Ti, 64 GB RAM, 2560 × 1440 at 1×),
+product code at `9f084128`. One validated fresh Electron take per photo
+under the shared GPU lock. Sony DSC08360.ARW used the default new-RAW
+look. Canon IMG_0114.CR2 used its curated sidecar. Both used AVIF q85
+with a half-size gain map, then Ultra HDR JPEG q85 with a full-size q88
+gain map, then full-size AVIF Proof. No active HDR target or retries in
+these default recipes. No portrait delivery was run.
+
+| Photo | RAW open → exact Fit | AVIF export | Ultra HDR JPEG export | Full-size Proof → visible Delivered | App peak, Proof |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sony, 24 MP | 5.5 s | 15.9 s | 10.6 s | 57.1 s | 6.06 GB |
+| Canon, 18 MP | 3.6 s | 20.7 s | 8.4 s | 61.4 s | 5.59 GB |
+
+**Where the wait went.** Sony spent 2.66 s in RAW development, 0.44 s
+in the lens remap and 0.87 s drawing the settled Grade picture after the
+source was attached. Canon RAW development took 1.50 s and the settled
+draw took 0.71 s. GPU AVIF rendering and handoff took 4.65 / 4.16 s for
+Sony / Canon and the encoder itself took 9.11 / 14.76 s. JPEG's GPU
+render and post-render preparation dominated the measured wait more
+than the helper itself. No GPU pixel rejection or delivery fallback.
+
+**Proof.** The AVIF artifact was ready in 23.6 / 23.0 s, followed by
+33.4 / 38.4 s for the pair of serialized alternate target reconstructions.
+The default Delivered view waited for both even though it shows the
+artifact, not either reconstructed tile. The Sony sampled peak crossed
+the 6 GB setting and triggered trims, but stayed below the 6.6 GB brief
+peak allowance. Full settled recovery was not measured. Both files used
+the GPU, but on this PC **neither default-recipe AVIF Proof SHA-256
+matched its export**. These are timings, not a Proof/export identity
+qualification.
+
+The first attempts successfully wrote AVIF files but were rejected by
+the harness before the remaining actions. On Windows, Electron's
+backend log uses the launcher's PID and the raw trace uses the Python
+worker's PID. The campaign now matches the one trace's format, exact
+source path and complete slices to the same logged export action, with
+all file, completion and dimension assertions intact. Verified receipts:
+`codebase/output/open-export-baseline/pc-dec5-verified-sony/` and
+`pc-dec5-verified-canon/`.
+
 ## December 5, 2026 — Focused Grade checks (Windows PC)
 
 Windows PC (Ryzen 5 7600, RTX 4070 Ti, 64 GB RAM, 2560 × 1440 at 1×),
