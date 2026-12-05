@@ -129,3 +129,8 @@ and 2,029,770 Detail colour samples. The locked HSL GPU/CPU driver also
 passed with exact tile and band seams. The four Clean Grain cases remain open;
 see the [Phase 6 exactness follow-up](audits/2026-12-05-pc-phase6-triage.md#windows-fast-suite-exactness-follow-up)
 for the measured change to the normal CPU result that needs Steve's decision.
+
+The full follow-up run passed 1,846 Node tests with one skip. Python parallel
+passed 5,404 with 65 skips and only the four Clean Grain failures above.
+Python serial passed 51 with one skip. The spool simulation passed in the
+parallel run. Receipts are under `codebase/output/pc-dec5-round-b-fast/`.
