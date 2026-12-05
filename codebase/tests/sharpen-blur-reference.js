@@ -46,18 +46,19 @@ async function main() {
     assert.ok(await page.evaluate(() => state.gpuPreview?.available), await page.evaluate(() => state.gpuPreview?.detail));
     const measured = await page.evaluate(async ({ cases, textureProbe }) => {
       const device = state.gpuPreview.device;
+      const {count: paramCount, indices} = HDRGpuParamLayout;
       const module = device.createShaderModule({ code: HDRWebGPUShaders.SHADER_SOURCE + `
         @fragment fn textureProbeH(input: VertexOut) -> @location(0) vec4f {
-          return vec4f(detailBoxBlur(vec2i(input.position.xy), p[153], false, 0u), 0.0, 0.0, 1.0);
+          return vec4f(detailBoxBlur(vec2i(input.position.xy), p[${indices.SHARPEN_RADIUS}], false, 0u), 0.0, 0.0, 1.0);
         }
         @fragment fn textureProbeV(input: VertexOut) -> @location(0) vec4f {
-          return vec4f(detailBoxBlur(vec2i(input.position.xy), p[153], true, 0u), 0.0, 0.0, 1.0);
+          return vec4f(detailBoxBlur(vec2i(input.position.xy), p[${indices.SHARPEN_RADIUS}], true, 0u), 0.0, 0.0, 1.0);
         }
         @fragment fn sharpenProbeH(input: VertexOut) -> @location(0) vec4f {
-          return packSharpenBand(0.0, 0.0, sharpenBlur(vec2i(input.position.xy), p[153], false));
+          return packSharpenBand(0.0, 0.0, sharpenBlur(vec2i(input.position.xy), p[${indices.SHARPEN_RADIUS}], false));
         }
         @fragment fn sharpenProbeV(input: VertexOut) -> @location(0) vec4f {
-          return packSharpenBand(0.0, 0.0, sharpenBlur(vec2i(input.position.xy), p[153], true));
+          return packSharpenBand(0.0, 0.0, sharpenBlur(vec2i(input.position.xy), p[${indices.SHARPEN_RADIUS}], true));
         }
       ` });
       const errors = (await module.getCompilationInfo()).messages.filter(m => m.type === 'error');
@@ -85,9 +86,11 @@ async function main() {
           usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
             | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
         const source = texture('rgba32float'), a = texture(textureProbe ? 'rgba32float' : 'rgba16float'), b = texture(textureProbe ? 'rgba32float' : 'rgba16float');
-        const params = new Float32Array(196);
-        params[0] = hdr ? 1 : 0; params[153] = sigma;
-        params[162] = width; params[163] = height;
+        const params = new Float32Array(paramCount);
+        params[indices.HDR_LANE] = hdr ? 1 : 0;
+        params[indices.SHARPEN_RADIUS] = sigma;
+        params[indices.TILE_VALID_WIDTH] = params[indices.FRAME_WIDTH] = width;
+        params[indices.TILE_VALID_HEIGHT] = params[indices.FRAME_HEIGHT] = height;
         const storage = device.createBuffer({ size: params.byteLength,
           usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
         const bytesPerPixel = textureProbe ? 16 : 8;
@@ -101,7 +104,7 @@ async function main() {
           const encoder = device.createCommandEncoder();
           const pass = (pipeline, input, target) => {
             const group = device.createBindGroup({ layout: bindings, entries: [
-              { binding: 0, resource: source.createView() },
+              { binding: 0, resource: input.createView() },
               { binding: 1, resource: { buffer: storage } },
               { binding: 3, resource: input.createView() },
             ] });

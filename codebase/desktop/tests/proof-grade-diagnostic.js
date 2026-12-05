@@ -1,4 +1,5 @@
 const fs = require("node:fs");
+const assert = require("node:assert/strict");
 const path = require("node:path");
 const { leaveSavedGradeAsIs } = require("../../tests/helpers/saved-grade-notice");
 const { _electron: electron, chromium } = require("playwright");
@@ -47,7 +48,6 @@ const project = process.env.HDR_FINISHER_TEST_PROJECT || "C:\\Users\\Steve\\Desk
 
     await page.locator('[data-workflow-tab="proof"]').click();
     await page.locator("#chrome-proof-watermark-toggle").uncheck();
-    await page.locator("#chrome-proof-target").selectOption("1000");
     const formats = ["avif_gain_map", "jpeg_ultrahdr"];
     const results = {
       gradeNotice,
@@ -63,25 +63,58 @@ const project = process.env.HDR_FINISHER_TEST_PROJECT || "C:\\Users\\Steve\\Desk
         presentationCapability: state.presentationCapability,
       })),
     };
+    const readyImage = () => page.waitForFunction(() =>
+      els.chromeProofImage.complete && els.chromeProofImage.naturalWidth > 0);
+    const preview = () => page.evaluate(() => ({
+      artifactId: state.proofArtifact?.artifact_id,
+      file: els.chromeProofImage.currentSrc,
+      range: getComputedStyle(els.chromeProofImage).getPropertyValue("dynamic-range-limit"),
+    }));
+    const pane = page.locator("#preview-primary-pane");
     for (const format of formats) {
-      const option = page.locator(`#chrome-proof-format option[value="${format}"]`);
+      const option = page.locator('#chrome-proof-format option[value="' + format + '"]');
       if (await option.isDisabled()) continue;
       await page.locator("#chrome-proof-format").selectOption(format);
       await page.locator("#chrome-proof-refresh").click();
-      await page.waitForFunction((selected) => !state.proofDirty && state.proofArtifact?.format === selected
-        && state.proofReconstruction, format, { timeout: 240000 });
-      for (const rendition of ["delivered", "hdr", "sdr"]) {
-        await page.locator(`[data-proof-preview="${rendition}"]`).click();
-        await page.waitForFunction(() => document.querySelector("#chrome-proof-image")?.complete
-          && document.querySelector("#chrome-proof-image")?.naturalWidth > 0);
-        await page.locator("#preview-primary-pane").screenshot({ path: path.join(output, `${format}-${rendition}.png`) });
-      }
+      await page.waitForFunction(selected => !state.proofDirty && state.proofArtifact?.format === selected,
+        format, { timeout: 240000 });
+      await page.getByRole("button", { name: "Auto", exact: true }).click();
+      await readyImage();
+      const auto = await preview();
+      assert.ok(auto.artifactId && auto.file, "Auto must decode the delivered artifact");
+      await pane.screenshot({ path: path.join(output, format + "-delivered.png") });
+
+      await page.getByRole("button", { name: "Force SDR", exact: true }).click();
+      await readyImage();
+      const forcedSdr = await preview();
+      assert.equal(forcedSdr.artifactId, auto.artifactId, "Force SDR keeps the delivered artifact");
+      assert.equal(forcedSdr.file, auto.file, "Force SDR decodes the same file");
+      assert.equal(forcedSdr.range, "standard");
+      await pane.screenshot({ path: path.join(output, format + "-sdr.png") });
+
+      await page.getByRole("button", { name: "Auto", exact: true }).click();
+      const settings = page.locator("details.proof-reference-settings");
+      if (!await settings.evaluate(el => el.open)) await settings.locator("summary").click();
+      await page.locator("#chrome-proof-target").selectOption("1000");
+      const requested = page.waitForResponse(response => new URL(response.url()).pathname === "/api/proof/reconstruction"
+        && response.request().method() === "POST", { timeout: 240000 });
+      await page.getByRole("button", { name: "Show simulation", exact: true }).click();
+      const response = await requested;
+      assert.ok(response.ok(), "The 1000-nit simulation must build successfully");
+      assert.equal(response.request().postDataJSON().artifact_id, auto.artifactId);
+      await page.waitForFunction(() => {
+        const tile = state.proofReconstruction?.tile?.url;
+        return tile && els.chromeProofImage.currentSrc === new URL(tile, location.href).href
+          && els.chromeProofImage.complete && els.chromeProofImage.naturalWidth > 0;
+      }, null, { timeout: 240000 });
+      await pane.screenshot({ path: path.join(output, format + "-hdr.png") });
       results[format] = await page.evaluate(() => ({
         artifact: state.proofArtifact,
         reconstruction: state.proofReconstruction,
-        sdr: state.proofSdrReconstruction,
       }));
+      results[format].sdr = { sameArtifact: true, range: forcedSdr.range };
     }
+    assert.ok(formats.some(format => results[format]), "No installed Proof format was exercised");
     fs.writeFileSync(path.join(output, "results.json"), JSON.stringify(results, null, 2));
     console.log("PASS proof-grade-diagnostic", JSON.stringify({ formats: formats.filter(format => results[format]), output }));
   } finally {

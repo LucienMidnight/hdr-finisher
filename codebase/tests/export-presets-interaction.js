@@ -10,7 +10,7 @@ const expected = {
     maximum_fidelity: ["100", "12", "444", "100", "full"],
   },
   jpeg_ultrahdr: {
-    web_default: ["85", "90", "full", "420", "copyright"],
+    web_default: ["85", "88", "full", "420", "copyright"],
     web_optimized: ["75", "80", "half", "420", "none"],
     maximum_fidelity: ["100", "100", "full", "444", "all_except_location"],
   },

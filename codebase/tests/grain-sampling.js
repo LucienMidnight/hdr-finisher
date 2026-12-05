@@ -43,7 +43,7 @@ print(json.dumps(np.stack([h, p, c], axis=1).ravel().tolist()))
             let hash = grainCell(vec2i(i - 128, 5 - i * 31), grainSeed(223u));
             samples[index * 3u] = hash;
             samples[index * 3u + 1u] = grainPack(hash, index % 9u);
-            samples[index * 3u + 2u] = grainCount(f32(hash >> 8u) / 16777216.0);
+            samples[index * 3u + 2u] = grainCountU(hash >> 8u);
           }
           let site = index % ${count}u;
           let band = index / ${count}u;

@@ -749,10 +749,12 @@ async function main() {
     assert.equal(Number(await window.locator("#hdr-saturation").inputValue()), 0.4, "a Tone preset must not alter Color controls");
     assert.equal(await window.locator("#film-reference-model").count(), 0);
     await window.locator('[data-group="film-look"] .group-preset').click();
-    assert.equal(await window.locator(".group-preset-row.built-in").count(), await window.evaluate(() => FILM_LOOK_PRESETS.length));
+    const filmPresetCount = await window.evaluate(() => FILM_LOOK_PRESETS.length);
+    await window.waitForFunction(count => document.querySelectorAll(".group-preset-row.built-in").length === count, filmPresetCount);
+    assert.equal(await window.locator(".group-preset-row.built-in").count(), filmPresetCount);
     assert.equal(await window.locator(".group-preset-row.built-in").getByRole("button", { name: "Delete" }).count(), 0);
     const cleanCinemaRow = window.locator(".group-preset-row.built-in").filter({ hasText: "Clean Cinema" });
-    assert.match(await cleanCinemaRow.textContent(), /Fine, clean cinema print/);
+    assert.match(await cleanCinemaRow.textContent(), /Clean 35mm cinema print with fine grain\./);
     await cleanCinemaRow.getByRole("button", { name: "Apply" }).click();
     await window.waitForFunction(() => state.adjustments.hdr.film_look?.film_stock === "kodak_vision3_250d", null, { timeout: 10000 }).catch(() => {});
     const appliedFilmModel = await window.evaluate(() => state.adjustments.hdr.film_look);

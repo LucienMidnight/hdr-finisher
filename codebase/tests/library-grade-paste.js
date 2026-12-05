@@ -125,7 +125,8 @@ const originals = photos.map(photo => fs.readFileSync(photo));
       for (const linked of [true,false]) {
         await dialog.getByRole('button',{name:linked?'Same on both sides':'Separately',exact:true}).click();
         const bounds=await dialog.boundingBox(); assert.ok(bounds.width<=size.width-80 && bounds.height<=size.height-80);
-        assert.equal(await dialog.locator('details[data-group^="sdr-"]:visible').count(),linked?0:11);
+        assert.equal(await dialog.locator('details[data-group^="sdr-"]:visible').count(),linked?0:12);
+        assert.equal(await dialog.locator('details[data-group="sdr-bloom"]:visible').count(),linked?0:1);
         const name=`${size.width}x${size.height}-${linked?'linked':'separate'}`;
         await capture(name+'.png');
         await page.screenshot({path:path.join(review,name+'-window.png')});
