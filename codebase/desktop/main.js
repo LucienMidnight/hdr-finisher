@@ -591,11 +591,17 @@ function checkedLibraryState(snapshot) {
 
 function cancelLibraryPastesFor(window) {
   for (const [requestId, pending] of pendingLibraryPastes) {
-    if (pending.editor !== window && pending.requester !== window) continue;
-    clearTimeout(pending.timer);
-    pendingLibraryPastes.delete(requestId);
-    pending.resolve(false);
+    if (pending.editor === window || pending.requester === window) finishLibraryPaste(requestId, false);
   }
+}
+
+function finishLibraryPaste(requestId, allowed) {
+  const pending = pendingLibraryPastes.get(requestId);
+  if (!pending) return false;
+  clearTimeout(pending.timer);
+  pendingLibraryPastes.delete(requestId);
+  pending.resolve(allowed === true);
+  return true;
 }
 
 function registerIpc() {
@@ -658,19 +664,23 @@ function registerIpc() {
   });
   handleWindow("desktop:prepare-library-paste", (record, paths) => {
     if (record.role !== "library" || !Array.isArray(paths) || paths.some(value => typeof value !== "string")) throw new Error("Invalid paste selection.");
-    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    const editor = mainWindow;
+    if (!rendererReady || !editor || editor.isDestroyed() || editor.webContents.isCrashed()) return false;
     const requestId = ++libraryPasteRequest;
     return new Promise(resolve => {
-      const timer = setTimeout(() => { pendingLibraryPastes.delete(requestId); resolve(false); }, 300000);
-      pendingLibraryPastes.set(requestId, { resolve, timer, editor: mainWindow, requester: record.window });
-      mainWindow.show(); mainWindow.focus();
-      mainWindow.webContents.send("desktop:library-window", { action: "prepare-paste", requestId, paths });
+      const timer = setTimeout(() => finishLibraryPaste(requestId, false), 300000);
+      pendingLibraryPastes.set(requestId, { resolve, timer, editor, requester: record.window });
+      try {
+        editor.show(); editor.focus();
+        editor.webContents.send("desktop:library-window", { action: "prepare-paste", requestId, paths });
+      } catch {
+        finishLibraryPaste(requestId, false);
+      }
     });
   });
-  handle("desktop:complete-library-paste", (requestId, allowed) => {
-    const pending = pendingLibraryPastes.get(requestId);
-    if (!pending) return false;
-    clearTimeout(pending.timer); pendingLibraryPastes.delete(requestId); pending.resolve(allowed === true); return true;
+  handleWindow("desktop:complete-library-paste", (record, requestId, allowed) => {
+    if (record.role !== "main" || pendingLibraryPastes.get(requestId)?.editor !== record.window) return false;
+    return finishLibraryPaste(requestId, allowed);
   });
   handleWindow("desktop:open-drop-in-main", async (record, dropped) => {
     if (record.role !== "library") throw new Error("Only Library can forward a dropped file.");

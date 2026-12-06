@@ -7,9 +7,16 @@ test("Library paste preparation is cancelled when its editor or requester disapp
   const handlers = new Map();
   const timers = new Set();
   const requests = [];
+  let crashed = false, sendFailed = false;
   const mainWindow = {
     isDestroyed: () => false, show() {}, focus() {},
-    webContents: { send(_channel, message) { requests.push(message); } },
+    webContents: {
+      isCrashed: () => crashed,
+      send(_channel, message) {
+        if (sendFailed) throw Error("Renderer is gone");
+        requests.push(message);
+      },
+    },
   };
   const library = { role: "library", window: {} };
   const replacement = { role: "library", window: {} };
@@ -18,7 +25,7 @@ test("Library paste preparation is cancelled when its editor or requester disapp
   const context = vm.createContext({
     ipcMain: { handle: (name, callback) => handlers.set(name, callback), on() {} },
     validateSender: event => event.record,
-    mainWindow, libraryPasteRequest: 0, pendingLibraryPastes: new Map(),
+    mainWindow, rendererReady: true, libraryPasteRequest: 0, pendingLibraryPastes: new Map(),
     setTimeout: callback => { timers.add(callback); return callback; },
     clearTimeout: callback => timers.delete(callback),
   });
@@ -39,4 +46,17 @@ test("Library paste preparation is cancelled when its editor or requester disapp
   context.cancelLibraryPastesFor(mainWindow);
   assert.equal(timers.size, 0);
   assert.equal(await third, false);
+
+  crashed = true;
+  assert.equal(await prepare(replacement), false);
+  assert.equal(timers.size, 0);
+  crashed = false;
+  context.rendererReady = false;
+  assert.equal(await prepare(replacement), false);
+  assert.equal(timers.size, 0);
+  context.rendererReady = true;
+  sendFailed = true;
+  assert.equal(await prepare(replacement), false);
+  assert.equal(timers.size, 0);
+  assert.equal(context.pendingLibraryPastes.size, 0);
 });
