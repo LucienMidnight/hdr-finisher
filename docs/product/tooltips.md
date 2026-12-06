@@ -61,34 +61,34 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | Activity | Library Activity | fixed | codebase/frontend/photo-library.html::#index-status · [source](../../codebase/frontend/photo-library.html#L17) |
 | Resize details panel | Resize details panel | name only (fallback) | codebase/frontend/photo-library.html::#library-right-splitter · [source](../../codebase/frontend/photo-library.html#L18) |
 | Collapse details | Collapse details | name only (fallback) | codebase/frontend/photo-library.html::#collapse-right · [source](../../codebase/frontend/photo-library.html#L19) |
-| note.title | &#96;Shown as ${assumed}. Choose its colour in Grade.&#96; | dynamic expression | codebase/frontend/photo-library.js:640 · [source](../../codebase/frontend/photo-library.js#L640) |
-| name.title | photo.name | dynamic expression; name/status supplied at runtime | codebase/frontend/photo-library.js:692 · [source](../../codebase/frontend/photo-library.js#L692) |
-| element.title | Online-only. Open this photo to download it. | fixed | codebase/frontend/photo-library.js:835 · [source](../../codebase/frontend/photo-library.js#L835) |
-| element aria-label | Photo row loading | name only (fallback candidate) | codebase/frontend/photo-library.js:883 · [source](../../codebase/frontend/photo-library.js#L883) |
-| element.title | name | dynamic expression | codebase/frontend/photo-library.js:985 · [source](../../codebase/frontend/photo-library.js#L985) |
-| reviewMarks aria-label | Photo marks | name only (fallback candidate) | codebase/frontend/photo-library.js:1255 · [source](../../codebase/frontend/photo-library.js#L1255) |
-| button.title | warning.reason | dynamic expression | codebase/frontend/photo-library.js:1264 · [source](../../codebase/frontend/photo-library.js#L1264) |
-| next aria-label | Detail preview | name only (fallback candidate) | codebase/frontend/photo-library.js:1499 · [source](../../codebase/frontend/photo-library.js#L1499) |
-| .title | place.kind === "smart" ? "Smart album · saved filter across the indexed library" : place.kind === "album" ? "Album. Photos stay where they are." : place.kind ? "Every connected photo that carries this tag" : path | dynamic expression | codebase/frontend/photo-library.js:1648 · [source](../../codebase/frontend/photo-library.js#L1648) |
-| path — text used by dynamic tooltips | place.path &#124;&#124; "" | dynamic supporting definition | codebase/frontend/photo-library.js:1626 · [source](../../codebase/frontend/photo-library.js#L1626) |
-| expand aria-label | &#96;Expand ${folder.name}&#96; | dynamic expression | codebase/frontend/photo-library.js:1965 · [source](../../codebase/frontend/photo-library.js#L1965) |
-| name.title | folder.path | dynamic expression; name/status supplied at runtime | codebase/frontend/photo-library.js:1966 · [source](../../codebase/frontend/photo-library.js#L1966) |
-| ) aria-label | &#96;${closed ? "Expand" : "Collapse"} ${side === "left" ? "folders" : "details"}&#96; | dynamic expression | codebase/frontend/photo-library.js:2209 · [source](../../codebase/frontend/photo-library.js#L2209) |
-| closed — text used by dynamic tooltips | !(library.classList.contains("library-left-closed") && library.classList.contains("library-right-closed")) | dynamic supporting definition | codebase/frontend/photo-library.js:2708 · [source](../../codebase/frontend/photo-library.js#L2708) |
+| note.title | &#96;Shown as ${assumed}. Choose its colour in Grade.&#96; | dynamic expression | codebase/frontend/photo-library.js:643 · [source](../../codebase/frontend/photo-library.js#L643) |
+| name.title | photo.name | dynamic expression; name/status supplied at runtime | codebase/frontend/photo-library.js:695 · [source](../../codebase/frontend/photo-library.js#L695) |
+| element.title | Online-only. Open this photo to download it. | fixed | codebase/frontend/photo-library.js:838 · [source](../../codebase/frontend/photo-library.js#L838) |
+| element aria-label | Photo row loading | name only (fallback candidate) | codebase/frontend/photo-library.js:886 · [source](../../codebase/frontend/photo-library.js#L886) |
+| element.title | name | dynamic expression | codebase/frontend/photo-library.js:988 · [source](../../codebase/frontend/photo-library.js#L988) |
+| reviewMarks aria-label | Photo marks | name only (fallback candidate) | codebase/frontend/photo-library.js:1258 · [source](../../codebase/frontend/photo-library.js#L1258) |
+| button.title | warning.reason | dynamic expression | codebase/frontend/photo-library.js:1267 · [source](../../codebase/frontend/photo-library.js#L1267) |
+| next aria-label | Detail preview | name only (fallback candidate) | codebase/frontend/photo-library.js:1502 · [source](../../codebase/frontend/photo-library.js#L1502) |
+| .title | place.kind === "smart" ? "Smart album · saved filter across the indexed library" : place.kind === "album" ? "Album. Photos stay where they are." : place.kind ? "Every connected photo that carries this tag" : path | dynamic expression | codebase/frontend/photo-library.js:1653 · [source](../../codebase/frontend/photo-library.js#L1653) |
+| path — text used by dynamic tooltips | place.path &#124;&#124; "" | dynamic supporting definition | codebase/frontend/photo-library.js:1631 · [source](../../codebase/frontend/photo-library.js#L1631) |
+| expand aria-label | &#96;Expand ${folder.name}&#96; | dynamic expression | codebase/frontend/photo-library.js:2005 · [source](../../codebase/frontend/photo-library.js#L2005) |
+| name.title | folder.path | dynamic expression; name/status supplied at runtime | codebase/frontend/photo-library.js:2006 · [source](../../codebase/frontend/photo-library.js#L2006) |
+| ) aria-label | &#96;${closed ? "Expand" : "Collapse"} ${side === "left" ? "folders" : "details"}&#96; | dynamic expression | codebase/frontend/photo-library.js:2249 · [source](../../codebase/frontend/photo-library.js#L2249) |
+| closed — text used by dynamic tooltips | !(library.classList.contains("library-left-closed") && library.classList.contains("library-right-closed")) | dynamic supporting definition | codebase/frontend/photo-library.js:2748 · [source](../../codebase/frontend/photo-library.js#L2748) |
 | library — text used by dynamic tooltips | $("library") | dynamic supporting definition | codebase/frontend/photo-library.js:7 · [source](../../codebase/frontend/photo-library.js#L7) |
-| .title | &#96;Sorted by ${item.textContent.toLowerCase()}&#96; | dynamic expression | codebase/frontend/photo-library.js:2238 · [source](../../codebase/frontend/photo-library.js#L2238) |
-| item — text used by dynamic tooltips | event.target.closest("[data-sort]") | dynamic supporting definition | codebase/frontend/photo-library.js:2256 · [source](../../codebase/frontend/photo-library.js#L2256) |
-| event — text used by dynamic tooltips | JSON.parse(pending.join("")) | dynamic supporting definition | codebase/frontend/photo-library.js:1726 · [source](../../codebase/frontend/photo-library.js#L1726) |
-| ) aria-label | label | dynamic expression; name/status supplied at runtime | codebase/frontend/photo-library.js:2241 · [source](../../codebase/frontend/photo-library.js#L2241) |
-| label — text used by dynamic tooltips | state.descending ? "Descending. Switch to ascending" : "Ascending. Switch to descending" | dynamic supporting definition | codebase/frontend/photo-library.js:2240 · [source](../../codebase/frontend/photo-library.js#L2240) |
+| .title | &#96;Sorted by ${item.textContent.toLowerCase()}&#96; | dynamic expression | codebase/frontend/photo-library.js:2278 · [source](../../codebase/frontend/photo-library.js#L2278) |
+| item — text used by dynamic tooltips | event.target.closest("[data-sort]") | dynamic supporting definition | codebase/frontend/photo-library.js:2296 · [source](../../codebase/frontend/photo-library.js#L2296) |
+| event — text used by dynamic tooltips | JSON.parse(pending.join("")) | dynamic supporting definition | codebase/frontend/photo-library.js:1757 · [source](../../codebase/frontend/photo-library.js#L1757) |
+| ) aria-label | label | dynamic expression; name/status supplied at runtime | codebase/frontend/photo-library.js:2281 · [source](../../codebase/frontend/photo-library.js#L2281) |
+| label — text used by dynamic tooltips | state.descending ? "Descending. Switch to ascending" : "Ascending. Switch to descending" | dynamic supporting definition | codebase/frontend/photo-library.js:2280 · [source](../../codebase/frontend/photo-library.js#L2280) |
 | state — text used by dynamic tooltips | { photos: [], allPhotos: [], reading: false, hdr: false, zoom: false, zoomX: .5, zoomY: .5, zoomScale: 1, native: null, nativeMeta: null, nativeLoading: false, fitMeta: null, displayEpoch: 0, scanError: "", sort: "time", descending: false, filters: {}, index: -1, path: "", view: "grid", review: false, beforeReview: "grid", pins: [], cells: new Map(), filmCells: new Map(), size: 190, selection: new Set(), anchor: -1, scan: null, single: null, active: true, timing: false, picker: null, hiddenFiles: 0, folderSelection: new Set(), folderAnchor: "", collection: null, smartFilters: null, allFacts: false, labelNames: {}, indexing: null } | dynamic supporting definition | codebase/frontend/photo-library.js:8 · [source](../../codebase/frontend/photo-library.js#L8) |
-| .title | label | dynamic expression; name/status supplied at runtime | codebase/frontend/photo-library.js:2241::2 · [source](../../codebase/frontend/photo-library.js#L2241) |
-| ) aria-label | Dock Library | name only (fallback candidate) | codebase/frontend/photo-library.js:2787 · [source](../../codebase/frontend/photo-library.js#L2787) |
-| .title | Return Library to the main window | fixed | codebase/frontend/photo-library.js:2788 · [source](../../codebase/frontend/photo-library.js#L2788) |
-| notice.title | job.stage | dynamic expression | codebase/frontend/photo-library.js:2818 · [source](../../codebase/frontend/photo-library.js#L2818) |
-| job — text used by dynamic tooltips | jobs.filter(j=&gt;j.path===cell.dataset.path && j.kind!=="quick" && j.reason==="needs more memory").sort((a,b)=&gt;b.estimate-a.estimate)[0] | dynamic supporting definition | codebase/frontend/photo-library.js:2814 · [source](../../codebase/frontend/photo-library.js#L2814) |
-| stage — text used by dynamic tooltips | $("single-stage") | dynamic supporting definition | codebase/frontend/photo-library.js:1518 · [source](../../codebase/frontend/photo-library.js#L1518) |
-| notice aria-label | job.stage+" Open memory settings" | dynamic expression | codebase/frontend/photo-library.js:2819 · [source](../../codebase/frontend/photo-library.js#L2819) |
+| .title | label | dynamic expression; name/status supplied at runtime | codebase/frontend/photo-library.js:2281::2 · [source](../../codebase/frontend/photo-library.js#L2281) |
+| ) aria-label | Dock Library | name only (fallback candidate) | codebase/frontend/photo-library.js:2827 · [source](../../codebase/frontend/photo-library.js#L2827) |
+| .title | Return Library to the main window | fixed | codebase/frontend/photo-library.js:2828 · [source](../../codebase/frontend/photo-library.js#L2828) |
+| notice.title | job.stage | dynamic expression | codebase/frontend/photo-library.js:2858 · [source](../../codebase/frontend/photo-library.js#L2858) |
+| job — text used by dynamic tooltips | jobs.filter(j=&gt;j.path===cell.dataset.path && j.kind!=="quick" && j.reason==="needs more memory").sort((a,b)=&gt;b.estimate-a.estimate)[0] | dynamic supporting definition | codebase/frontend/photo-library.js:2854 · [source](../../codebase/frontend/photo-library.js#L2854) |
+| stage — text used by dynamic tooltips | $("single-stage") | dynamic supporting definition | codebase/frontend/photo-library.js:1521 · [source](../../codebase/frontend/photo-library.js#L1521) |
+| notice aria-label | job.stage+" Open memory settings" | dynamic expression | codebase/frontend/photo-library.js:2859 · [source](../../codebase/frontend/photo-library.js#L2859) |
 
 ### library albums
 
@@ -557,7 +557,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| option.title | unavailable | dynamic expression | codebase/frontend/denoise-ui.js:159 · [source](../../codebase/frontend/denoise-ui.js#L159) |
+| option.title | unavailable | dynamic expression | codebase/frontend/denoise-ui.js:162 · [source](../../codebase/frontend/denoise-ui.js#L162) |
 
 ### geometry tools
 
@@ -582,7 +582,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| revertPopover aria-label | Revert grade | name only (fallback candidate) | codebase/frontend/grade-saving.js:453 · [source](../../codebase/frontend/grade-saving.js#L453) |
+| revertPopover aria-label | Revert grade | name only (fallback candidate) | codebase/frontend/grade-saving.js:476 · [source](../../codebase/frontend/grade-saving.js#L476) |
 
 ### highlight controls
 
@@ -783,8 +783,8 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| els.viewerBranchNote.textContent | canShow ? &#96;Chromium Proof · ${proofSizeLabel()} · ${proofFormatLabel(state.proofArtifact.format)} · ${activeResult ? "Reconstructed preview" : proofPreviewLabel()} · scopes: authored HDR.&#96; : "Authored HDR · No proof preview shown." | dynamic expression | codebase/frontend/proofing-ui.js:438 · [source](../../codebase/frontend/proofing-ui.js#L438) |
-| els.viewerBranchNote.textContent | branchCopy[state.currentView] | dynamic expression | codebase/frontend/proofing-ui.js:443 · [source](../../codebase/frontend/proofing-ui.js#L443) |
+| els.viewerBranchNote.textContent | canShow ? &#96;${state.proofDirty ? "Stale Chromium Proof" : "Chromium Proof"} · ${proofSizeLabel()} · ${proofFormatLabel(state.proofArtifact.format)} · ${activeResult ? "Reconstructed preview" : proofPreviewLabel()} · scopes: authored HDR.&#96; : "Authored HDR · No proof preview shown." | dynamic expression | codebase/frontend/proofing-ui.js:466 · [source](../../codebase/frontend/proofing-ui.js#L466) |
+| els.viewerBranchNote.textContent | branchCopy[state.currentView] | dynamic expression | codebase/frontend/proofing-ui.js:471 · [source](../../codebase/frontend/proofing-ui.js#L471) |
 
 ## Export
 
@@ -857,44 +857,44 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | --- | --- | --- | --- |
 | element.dataset.tooltip | text | dynamic expression | codebase/frontend/batch-export.js:7 · [source](../../codebase/frontend/batch-export.js#L7) |
 | b aria-label | label | dynamic expression; name/status supplied at runtime | codebase/frontend/batch-export.js:58 · [source](../../codebase/frontend/batch-export.js#L58) |
-| label — text used by dynamic tooltips | failed?"Failed":active?(model.job.stage&#124;&#124;"Exporting…"):skipped?&#96;${skipped} skipped&#96;:results.length?"Done":"" | dynamic supporting definition | codebase/frontend/batch-export.js:155 · [source](../../codebase/frontend/batch-export.js#L155) |
-| model — text used by dynamic tooltips | {paths:[],photos:[],presets:[],draft:null,saved:null,version:0,job:null,selected:new Set(),directory:"",grant:null,anchor:0,closedJob:null} | dynamic supporting definition | codebase/frontend/batch-export.js:3 · [source](../../codebase/frontend/batch-export.js#L3) |
-| job — text used by dynamic tooltips | await api("/api/batch-export",{paths,preset,directory:model.directory,path_grant:model.grant},"POST",{id:crypto.randomUUID()}) | dynamic supporting definition | codebase/frontend/batch-export.js:238 · [source](../../codebase/frontend/batch-export.js#L238) |
-| skipped — text used by dynamic tooltips | results.filter(r=&gt;r.outcome==="skipped").length | dynamic supporting definition | codebase/frontend/batch-export.js:154 · [source](../../codebase/frontend/batch-export.js#L154) |
-| results — text used by dynamic tooltips | node("ul") | dynamic supporting definition | codebase/frontend/batch-export.js:329 · [source](../../codebase/frontend/batch-export.js#L329) |
+| label — text used by dynamic tooltips | failed?"Failed":active?(model.job.stage&#124;&#124;"Exporting…"):skipped?&#96;${skipped} skipped&#96;:results.length?"Done":"" | dynamic supporting definition | codebase/frontend/batch-export.js:162 · [source](../../codebase/frontend/batch-export.js#L162) |
+| model — text used by dynamic tooltips | {paths:[],photos:[],presets:[],draft:null,saved:null,version:0,job:null,starting:false,selected:new Set(),directory:"",grant:null,anchor:0,closedJob:null} | dynamic supporting definition | codebase/frontend/batch-export.js:3 · [source](../../codebase/frontend/batch-export.js#L3) |
+| job — text used by dynamic tooltips | await api(&#96;/api/batch-export/${id}&#96;, {action}) | dynamic supporting definition | codebase/frontend/batch-export.js:306 · [source](../../codebase/frontend/batch-export.js#L306) |
+| skipped — text used by dynamic tooltips | results.filter(r=&gt;r.outcome==="skipped").length | dynamic supporting definition | codebase/frontend/batch-export.js:161 · [source](../../codebase/frontend/batch-export.js#L161) |
+| results — text used by dynamic tooltips | node("ul") | dynamic supporting definition | codebase/frontend/batch-export.js:404 · [source](../../codebase/frontend/batch-export.js#L404) |
 | b.title | label | dynamic expression; name/status supplied at runtime | codebase/frontend/batch-export.js:58::2 · [source](../../codebase/frontend/batch-export.js#L58) |
 | els.exportResizeMode.title | els.exportResizeMode.selectedOptions[0]?.textContent &#124;&#124; "" | dynamic expression | codebase/frontend/batch-export.js:107 · [source](../../codebase/frontend/batch-export.js#L107) |
 | patternHelp.dataset.tooltip | $("batch-example").textContent | dynamic expression | codebase/frontend/batch-export.js:108 · [source](../../codebase/frontend/batch-export.js#L108) |
-| meter aria-label | &#96;Export progress for ${p.name}&#96; | dynamic expression | codebase/frontend/batch-export.js:157 · [source](../../codebase/frontend/batch-export.js#L157) |
-| name — text used by dynamic tooltips | node("input") | dynamic supporting definition | codebase/frontend/batch-export.js:264 · [source](../../codebase/frontend/batch-export.js#L264) |
-| firstChild aria-label | error.message | dynamic expression | codebase/frontend/batch-export.js:207 · [source](../../codebase/frontend/batch-export.js#L207) |
-| .title | model.directory | dynamic expression | codebase/frontend/batch-export.js:227 · [source](../../codebase/frontend/batch-export.js#L227) |
+| meter aria-label | &#96;Export progress for ${p.name}&#96; | dynamic expression | codebase/frontend/batch-export.js:164 · [source](../../codebase/frontend/batch-export.js#L164) |
+| name — text used by dynamic tooltips | node("input") | dynamic supporting definition | codebase/frontend/batch-export.js:339 · [source](../../codebase/frontend/batch-export.js#L339) |
+| firstChild aria-label | error.message | dynamic expression | codebase/frontend/batch-export.js:214 · [source](../../codebase/frontend/batch-export.js#L214) |
 | .title | model.directory | dynamic expression | codebase/frontend/batch-export.js:234 · [source](../../codebase/frontend/batch-export.js#L234) |
-| .title | model.directory | dynamic expression | codebase/frontend/batch-export.js:237 · [source](../../codebase/frontend/batch-export.js#L237) |
-| collapse aria-label | collapsed?"Expand export presets":"Collapse export presets" | dynamic expression | codebase/frontend/batch-export.js:257 · [source](../../codebase/frontend/batch-export.js#L257) |
-| collapsed — text used by dynamic tooltips | document.body.classList.toggle("batch-presets-collapsed") | dynamic supporting definition | codebase/frontend/batch-export.js:255 · [source](../../codebase/frontend/batch-export.js#L255) |
-| collapse.title | collapsed?"Expand export presets":"Collapse export presets" | dynamic expression | codebase/frontend/batch-export.js:258 · [source](../../codebase/frontend/batch-export.js#L258) |
-| collapse aria-label | Collapse export presets | name only (fallback candidate) | codebase/frontend/batch-export.js:262 · [source](../../codebase/frontend/batch-export.js#L262) |
-| collapse.title | Collapse export presets | fixed | codebase/frontend/batch-export.js:262::2 · [source](../../codebase/frontend/batch-export.js#L262) |
-| select aria-label | Output version | name only (fallback candidate) | codebase/frontend/batch-export.js:271 · [source](../../codebase/frontend/batch-export.js#L271) |
-| exportFormat aria-label | Format | name only (fallback candidate) | codebase/frontend/batch-export.js:277 · [source](../../codebase/frontend/batch-export.js#L277) |
-| exportPreset aria-label | Quality profile | name only (fallback candidate) | codebase/frontend/batch-export.js:277::2 · [source](../../codebase/frontend/batch-export.js#L277) |
-| els.exportResizeMode.title | els.exportResizeMode.selectedOptions[0]?.textContent &#124;&#124; "" | dynamic expression | codebase/frontend/batch-export.js:279 · [source](../../codebase/frontend/batch-export.js#L279) |
-| input aria-label | &#96;${label} in pixels&#96; | dynamic expression | codebase/frontend/batch-export.js:284 · [source](../../codebase/frontend/batch-export.js#L284) |
-| pattern aria-label | File name pattern | name only (fallback candidate) | codebase/frontend/batch-export.js:300 · [source](../../codebase/frontend/batch-export.js#L300) |
-| tokens aria-label | Insert filename token | name only (fallback candidate) | codebase/frontend/batch-export.js:301 · [source](../../codebase/frontend/batch-export.js#L301) |
-| dest aria-label | Destination folder | name only (fallback candidate) | codebase/frontend/batch-export.js:313 · [source](../../codebase/frontend/batch-export.js#L313) |
-| dest.title | dest.value | dynamic expression; name/status supplied at runtime | codebase/frontend/batch-export.js:313::2 · [source](../../codebase/frontend/batch-export.js#L313) |
-| dest — text used by dynamic tooltips | node("input") | dynamic supporting definition | codebase/frontend/batch-export.js:313::3 · [source](../../codebase/frontend/batch-export.js#L313) |
-| b aria-label | kind==="grid"?"Grid":"Preview" | dynamic expression | codebase/frontend/batch-export.js:320 · [source](../../codebase/frontend/batch-export.js#L320) |
-| b.title | kind==="grid"?"Grid":"Preview" | dynamic expression | codebase/frontend/batch-export.js:320::2 · [source](../../codebase/frontend/batch-export.js#L320) |
-| b.title | label | dynamic expression; name/status supplied at runtime | codebase/frontend/batch-export.js:321 · [source](../../codebase/frontend/batch-export.js#L321) |
-| b aria-label | label | dynamic expression; name/status supplied at runtime | codebase/frontend/batch-export.js:321::2 · [source](../../codebase/frontend/batch-export.js#L321) |
-| grid aria-label | Photos in this batch | name only (fallback candidate) | codebase/frontend/batch-export.js:323 · [source](../../codebase/frontend/batch-export.js#L323) |
-| meter aria-label | Overall export progress | name only (fallback candidate) | codebase/frontend/batch-export.js:329::2 · [source](../../codebase/frontend/batch-export.js#L329) |
-| Export help | Each output version creates a separate file from the same saved photo edits, with its own export settings (format, size and naming). Changes here affect only the selected version. Export creates all versions. | fixed | codebase/frontend/batch-export.js:273 · [source](../../codebase/frontend/batch-export.js#L273) |
-| Export help | framingNote.textContent | dynamic expression | codebase/frontend/batch-export.js:290 · [source](../../codebase/frontend/batch-export.js#L290) |
-| Export help | Filename preview | fixed | codebase/frontend/batch-export.js:304 · [source](../../codebase/frontend/batch-export.js#L304) |
+| .title | model.directory | dynamic expression | codebase/frontend/batch-export.js:241 · [source](../../codebase/frontend/batch-export.js#L241) |
+| .title | model.directory | dynamic expression | codebase/frontend/batch-export.js:244 · [source](../../codebase/frontend/batch-export.js#L244) |
+| collapse aria-label | collapsed?"Expand export presets":"Collapse export presets" | dynamic expression | codebase/frontend/batch-export.js:332 · [source](../../codebase/frontend/batch-export.js#L332) |
+| collapsed — text used by dynamic tooltips | document.body.classList.toggle("batch-presets-collapsed") | dynamic supporting definition | codebase/frontend/batch-export.js:330 · [source](../../codebase/frontend/batch-export.js#L330) |
+| collapse.title | collapsed?"Expand export presets":"Collapse export presets" | dynamic expression | codebase/frontend/batch-export.js:333 · [source](../../codebase/frontend/batch-export.js#L333) |
+| collapse aria-label | Collapse export presets | name only (fallback candidate) | codebase/frontend/batch-export.js:337 · [source](../../codebase/frontend/batch-export.js#L337) |
+| collapse.title | Collapse export presets | fixed | codebase/frontend/batch-export.js:337::2 · [source](../../codebase/frontend/batch-export.js#L337) |
+| select aria-label | Output version | name only (fallback candidate) | codebase/frontend/batch-export.js:346 · [source](../../codebase/frontend/batch-export.js#L346) |
+| exportFormat aria-label | Format | name only (fallback candidate) | codebase/frontend/batch-export.js:352 · [source](../../codebase/frontend/batch-export.js#L352) |
+| exportPreset aria-label | Quality profile | name only (fallback candidate) | codebase/frontend/batch-export.js:352::2 · [source](../../codebase/frontend/batch-export.js#L352) |
+| els.exportResizeMode.title | els.exportResizeMode.selectedOptions[0]?.textContent &#124;&#124; "" | dynamic expression | codebase/frontend/batch-export.js:354 · [source](../../codebase/frontend/batch-export.js#L354) |
+| input aria-label | &#96;${label} in pixels&#96; | dynamic expression | codebase/frontend/batch-export.js:359 · [source](../../codebase/frontend/batch-export.js#L359) |
+| pattern aria-label | File name pattern | name only (fallback candidate) | codebase/frontend/batch-export.js:375 · [source](../../codebase/frontend/batch-export.js#L375) |
+| tokens aria-label | Insert filename token | name only (fallback candidate) | codebase/frontend/batch-export.js:376 · [source](../../codebase/frontend/batch-export.js#L376) |
+| dest aria-label | Destination folder | name only (fallback candidate) | codebase/frontend/batch-export.js:388 · [source](../../codebase/frontend/batch-export.js#L388) |
+| dest.title | dest.value | dynamic expression; name/status supplied at runtime | codebase/frontend/batch-export.js:388::2 · [source](../../codebase/frontend/batch-export.js#L388) |
+| dest — text used by dynamic tooltips | node("input") | dynamic supporting definition | codebase/frontend/batch-export.js:388::3 · [source](../../codebase/frontend/batch-export.js#L388) |
+| b aria-label | kind==="grid"?"Grid":"Preview" | dynamic expression | codebase/frontend/batch-export.js:395 · [source](../../codebase/frontend/batch-export.js#L395) |
+| b.title | kind==="grid"?"Grid":"Preview" | dynamic expression | codebase/frontend/batch-export.js:395::2 · [source](../../codebase/frontend/batch-export.js#L395) |
+| b.title | label | dynamic expression; name/status supplied at runtime | codebase/frontend/batch-export.js:396 · [source](../../codebase/frontend/batch-export.js#L396) |
+| b aria-label | label | dynamic expression; name/status supplied at runtime | codebase/frontend/batch-export.js:396::2 · [source](../../codebase/frontend/batch-export.js#L396) |
+| grid aria-label | Photos in this batch | name only (fallback candidate) | codebase/frontend/batch-export.js:398 · [source](../../codebase/frontend/batch-export.js#L398) |
+| meter aria-label | Overall export progress | name only (fallback candidate) | codebase/frontend/batch-export.js:404::2 · [source](../../codebase/frontend/batch-export.js#L404) |
+| Export help | Each output version creates a separate file from the same saved photo edits, with its own export settings (format, size and naming). Changes here affect only the selected version. Export creates all versions. | fixed | codebase/frontend/batch-export.js:348 · [source](../../codebase/frontend/batch-export.js#L348) |
+| Export help | framingNote.textContent | dynamic expression | codebase/frontend/batch-export.js:365 · [source](../../codebase/frontend/batch-export.js#L365) |
+| Export help | Filename preview | fixed | codebase/frontend/batch-export.js:379 · [source](../../codebase/frontend/batch-export.js#L379) |
 
 ### export ui
 
@@ -1084,8 +1084,8 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| choose.title | choose.disabled ? "Folder preferences use native dialogs in the desktop app." : "" | dynamic expression | codebase/frontend/application-shell.js:562 · [source](../../codebase/frontend/application-shell.js#L562) |
-| record aria-label | &#96;Change shortcut for ${command.label}&#96; | dynamic expression | codebase/frontend/application-shell.js:616 · [source](../../codebase/frontend/application-shell.js#L616) |
+| choose.title | choose.disabled ? "Folder preferences use native dialogs in the desktop app." : "" | dynamic expression | codebase/frontend/application-shell.js:597 · [source](../../codebase/frontend/application-shell.js#L597) |
+| record aria-label | &#96;Change shortcut for ${command.label}&#96; | dynamic expression | codebase/frontend/application-shell.js:651 · [source](../../codebase/frontend/application-shell.js#L651) |
 
 ### desktop chrome
 
@@ -1202,8 +1202,8 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| branchCopy / hdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1419 · [source](../../codebase/frontend/app-state.js#L1419) |
-| branchCopy / sdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1420 · [source](../../codebase/frontend/app-state.js#L1420) |
+| branchCopy / hdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1420 · [source](../../codebase/frontend/app-state.js#L1420) |
+| branchCopy / sdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1421 · [source](../../codebase/frontend/app-state.js#L1421) |
 
 ### control panel
 
@@ -1233,9 +1233,9 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| els.viewerBranchNote.textContent | branchCopy[lane] | dynamic expression | codebase/frontend/lanes-compare.js:260 · [source](../../codebase/frontend/lanes-compare.js#L260) |
-| els.viewerBranchNote.textContent | &#96;${branchCopy[other]} Release V to return to the authored preview.&#96; | dynamic expression | codebase/frontend/lanes-compare.js:447 · [source](../../codebase/frontend/lanes-compare.js#L447) |
-| other — text used by dynamic tooltips | state.currentView === "hdr" ? "sdr" : "hdr" | dynamic supporting definition | codebase/frontend/lanes-compare.js:472 · [source](../../codebase/frontend/lanes-compare.js#L472) |
+| els.viewerBranchNote.textContent | branchCopy[lane] | dynamic expression | codebase/frontend/lanes-compare.js:266 · [source](../../codebase/frontend/lanes-compare.js#L266) |
+| els.viewerBranchNote.textContent | &#96;${branchCopy[other]} Release V to return to the authored preview.&#96; | dynamic expression | codebase/frontend/lanes-compare.js:464 · [source](../../codebase/frontend/lanes-compare.js#L464) |
+| other — text used by dynamic tooltips | state.currentView === "hdr" ? "sdr" : "hdr" | dynamic supporting definition | codebase/frontend/lanes-compare.js:527 · [source](../../codebase/frontend/lanes-compare.js#L527) |
 
 ### overlay ui
 
