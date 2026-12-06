@@ -18,7 +18,13 @@ async function streamMessage({id,stream:{kind,key,url,total,headers},buffer}){
   const s=streams.get(key);
   if(!s){if(kind!=='cancel')reply({ok:false,status:410,text:JSON.stringify({detail:'Full-size detail upload expired; try again.'})});return;}
   const upload='/api/library/native-upload/'+s.token;
-  if(kind==='cancel'){streams.delete(key);s.controller.abort();await fetch(upload,{method:'DELETE'}).catch(()=>{});return;}
+  if(kind==='cancel'){
+    s.controller.abort();
+    // A finalizing stream keeps ownership of DELETE until its POST unwinds.
+    if(s.finalizing)return;
+    streams.delete(key);
+    await fetch(upload,{method:'DELETE'}).catch(()=>{});return;
+  }
   try{
     if(kind==='write'){
       const view=new Uint8Array(buffer);buffer=null;
@@ -35,11 +41,11 @@ async function streamMessage({id,stream:{kind,key,url,total,headers},buffer}){
       reply({ok:true,status:200});return;
     }
     if(kind==='end'){
-      streams.delete(key);
+      s.finalizing=true;
       try{
         const response=await fetch(s.url,{method:'POST',headers:{...s.headers,'X-Library-Native-Upload':s.token},signal:s.controller.signal});
         reply({ok:response.ok,status:response.status,text:await response.text()});
-      }finally{await fetch(upload,{method:'DELETE'}).catch(()=>{});await collect();}
+      }finally{streams.delete(key);await fetch(upload,{method:'DELETE'}).catch(()=>{});await collect();}
     }
   }catch(error){reply({ok:false,status:0,error:String(error?.message||error)});}
 }

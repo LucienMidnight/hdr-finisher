@@ -46,6 +46,33 @@ test('receiving memory refusal releases the producer instead of polling with its
  assert.equal(calls.at(-1)[1],'DELETE');
 });
 
+test('cancelling during finalization aborts the POST and releases the receiving buffer once',async()=>{
+ const calls=[],replies=[];let finishSignal;
+ const context={Uint8Array,AbortController,crypto:require('node:crypto').webcrypto,
+  self:{postMessage:data=>replies.push(data)},
+  fetch:async(url,{method,signal,headers})=>{
+   calls.push({url,method,headers});
+   if(url==='/api/library/live-developed'){
+    finishSignal=signal;
+    return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+   }
+   return {ok:true,status:200};
+  }};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../frontend/library-upload-worker.js'),'utf8'),context);
+ const send=(kind,id,extra)=>context.self.onmessage({data:{id,stream:{kind,key:'k',url:'/api/library/live-developed',total:16},...extra}});
+ await send('open',1);
+ await send('write',2,{buffer:new ArrayBuffer(16)});
+ const finalizing=send('end',3);
+ assert.equal(finishSignal.aborted,false);
+ await send('cancel');
+ await send('cancel');
+ assert.equal(finishSignal.aborted,true);
+ await finalizing;
+ const token=calls.find(call=>call.url==='/api/library/live-developed').headers['X-Library-Native-Upload'];
+ assert.deepEqual(calls.filter(call=>call.method==='DELETE').map(call=>call.url),['/api/library/native-upload/'+token]);
+ assert.equal(replies.find(reply=>reply.id===3).ok,false);
+});
+
 test('cancelling a stream detaches its abort listener and never starts a replacement worker',async()=>{
  const {getEventListeners}=require('node:events');
  let current,created=0;
