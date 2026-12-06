@@ -273,7 +273,15 @@ def write_metadata(path, session, settings):
             args += ["-EXIF:all","-IPTC:all", *[f"-XMP-{group}:all" for group in ("dc","photoshop","iptcCore","iptcExt","exif","tiff","xmp","aux","exifEX")]]
             # Delivery-owned interpretation, dimensions and embedded previews never
             # come from the source. Maker notes may contain private opaque data.
-            args += ["--"+tag for tag in ("Orientation","ImageWidth","ImageHeight","ExifImageWidth","ExifImageHeight","ColorSpace","Gamma","WhitePoint","PrimaryChromaticities","TransferFunction","YCbCrCoefficients","ReferenceBlackWhite","ThumbnailImage","PreviewImage","JpgFromRaw","OtherImage","ICC_Profile")]
+            args += ["--" + tag for tag in (
+                "Orientation", "ImageWidth", "ImageHeight", "ExifImageWidth", "ExifImageHeight",
+                "ColorSpace", "ColorMode", "ICCProfileName", "ICC_Profile", "Gamma", "WhitePoint",
+                "PrimaryChromaticities", "TransferFunction", "ReferenceBlackWhite", "PhotometricInterpretation",
+                "YCbCrCoefficients", "YCbCrSubSampling", "YCbCrPositioning", "Compression",
+                "BitsPerSample", "SamplesPerPixel", "SampleFormat", "ExtraSamples", "PlanarConfiguration",
+                "ComponentsConfiguration", "CompressedBitsPerPixel", "EncodingProcess", "ColorComponents",
+                "ThumbnailImage", "PreviewImage", "JpgFromRaw", "OtherImage",
+            )]
     strip_location=settings.metadata_strip_location or settings.metadata_policy in ("none","copyright","all_except_location")
     if strip_location:
         args += ["-Location:all=","-GPS:all=","-XMP-dc:Coverage=","-XMP-exif:GPS*=","-XMP-iptcCore:Location=","-XMP-iptcExt:Location*=","-IPTC:City=","-IPTC:Sub-location=","-IPTC:Province-State=","-IPTC:Country-PrimaryLocationName=","-IPTC:Country-PrimaryLocationCode=","-XMP-photoshop:City=","-XMP-photoshop:State=","-XMP-photoshop:Country=","-XMP-photoshop:Location="]

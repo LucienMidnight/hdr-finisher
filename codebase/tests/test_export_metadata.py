@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from PIL import Image
 from hdr_finisher import export_metadata as metadata
-from hdr_finisher.exporters import _PreparedExport, _execute_export
+from hdr_finisher.exporters import _PreparedExport, _execute_export, _write_sdr_jpeg, _write_sdr_png
 from hdr_finisher.export_presets import ExportPresets, ExportPreset, ExportVersion
 from hdr_finisher.library_thumbnail_codec import encode
 from hdr_finisher.models import ExportSettings
@@ -70,3 +70,48 @@ def test_missing_helper_fails_without_publishing(monkeypatch,tmp_path):
     monkeypatch.setattr(metadata,"runtime_binary_dir",lambda:tmp_path)
     with pytest.raises(ValueError,match="Bundled ExifTool is missing"):
         metadata.command()
+
+
+@pytest.mark.needs_native_helper
+@pytest.mark.parametrize("format", ["sdr_png", "sdr_jpeg"])
+def test_copy_all_cannot_import_conflicting_colour_or_sampling_tags(source, tmp_path, format):
+    tool = metadata.helper()
+    conflicting = {
+        "XMP-photoshop:ColorMode": "4",
+        "XMP-photoshop:ICCProfileName": "Unrelated source profile",
+        "XMP-tiff:PhotometricInterpretation": "6",
+        "XMP-tiff:YCbCrSubSampling": "2 1",
+        "XMP-tiff:Compression": "6",
+        "XMP-tiff:BitsPerSample": "8 8 8",
+        "EXIF:YCbCrPositioning": "2",
+    }
+    tool.execute("-overwrite_original", "-n", *(f"-{tag}={value}" for tag, value in conflicting.items()), str(source))
+    query = ("-j", "-G1", *(f"-{tag}" for tag in conflicting))
+    def read(path):
+        return json.loads(tool.execute(*query, str(path)))[0]
+
+    assert len(read(source)) == len(conflicting) + 1
+    assert read(source)["IFD0:YCbCrPositioning"] == "Co-sited"
+
+    rgb = np.broadcast_to(np.array([.2, .5, .7], dtype=np.float32), (24, 32, 3))
+    if format == "sdr_png":
+        output = tmp_path / "delivered.png"
+        _write_sdr_png(output, rgb, bit_depth=16, dithering="off", exif_payload=None)
+    else:
+        output = tmp_path / "delivered.jpg"
+        _write_sdr_jpeg(output, rgb, quality=90, chroma_subsampling="444", dithering="off", exif_payload=None)
+    before = output.read_bytes()
+    metadata.write_metadata(output, SimpleNamespace(source_path=source),
+        ExportSettings(format=format, metadata_policy="all_including_location"))
+    copied = read(output)
+    # ExifTool may create the default EXIF value when it creates a new IFD.
+    assert copied.pop("IFD0:YCbCrPositioning", "Centered") == "Centered"
+    assert set(copied) == {"SourceFile"}
+    assert metadata.delivery_fingerprint(output.read_bytes(), format) == metadata.delivery_fingerprint(before, format)
+    tags = json.loads(tool.execute("-j", "-G1", "-Title", "-ColorType", "-BitDepth", "-YCbCrSubSampling", str(output)))[0]
+    assert tags["XMP-dc:Title"] == "Source title"
+    if format == "sdr_png":
+        assert tags["PNG:ColorType"] == "RGB"
+        assert tags["PNG:BitDepth"] == 16
+    else:
+        assert tags["File:YCbCrSubSampling"] == "YCbCr4:4:4 (1 1)"
