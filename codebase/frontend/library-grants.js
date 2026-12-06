@@ -2,7 +2,7 @@
 (function(root){
   "use strict";
   const cancelled=()=>new DOMException("Cancelled","AbortError");
-  const GRACE_MS=400, TTL_MS=1200;
+  const SETTLE_MS=2500, RENEW_MS=400, TTL_MS=1200;
   const foregroundYield=()=>Object.assign(Error("Library yielded to Grade foreground."),{
     foregroundYield:true,libraryRequeue:true,libraryYield:true
   });
@@ -81,14 +81,14 @@
       if(renewal!==null){clear(renewal);renewal=null;}
       const time=now();
       const wanted=eligible()&&(work.size>0||idle>time);
-      if(wanted!==active||(wanted&&time-sentAt>=GRACE_MS))publish(wanted);
-      if(wanted)renewal=timer(update,Math.max(1,Math.min(sentAt+GRACE_MS,work.size?Infinity:idle)-time));
+      if(wanted!==active||(wanted&&time-sentAt>=RENEW_MS))publish(wanted);
+      if(wanted)renewal=timer(update,Math.max(1,Math.min(sentAt+RENEW_MS,work.size?Infinity:idle)-time));
     }
-    function input(){if(eligible()){idle=now()+GRACE_MS;update();}}
+    function input(){if(eligible()){idle=now()+SETTLE_MS;update();}}
     function begin(){
       if(!eligible())return ()=>{};
       const key={};work.add(key);update();
-      return ()=>{if(work.delete(key)){idle=now()+GRACE_MS;update();}};
+      return ()=>{if(work.delete(key)){idle=now()+SETTLE_MS;update();}};
     }
     function release(){work.clear();idle=0;update();}
     return {input,begin,release,async run(task){const done=begin();try{return await task();}finally{done();}}};

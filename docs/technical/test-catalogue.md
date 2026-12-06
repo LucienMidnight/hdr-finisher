@@ -1662,7 +1662,7 @@ Top-layer menus/popovers, default and minimum geometry, scrolling, pop-out Libra
 
 #### `tests/overlay-backlog.js`
 
-Latest-only instruments, grain drag memory and Library recovery. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Electron checks latest-only overlays, a painted tile that stays visible during a 30-second Grade drag, a cold picture that yields even while the pointer holds still, and catch-up within 10 seconds of release. The backend growth cap stays at 2 GiB.
 
 - Expected minutes: Windows unknown; Mac 0.713.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3630,7 +3630,7 @@ Native GPU-first finished pixels, source reuse, CPU fallback and prompt Grade ha
 
 #### `tests/overlay-backlog.js`
 
-Latest-only instruments, grain drag memory and Library recovery. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Electron checks latest-only overlays, a painted tile that stays visible during a 30-second Grade drag, a cold picture that yields even while the pointer holds still, and catch-up within 10 seconds of release. The backend growth cap stays at 2 GiB.
 
 - Expected minutes: Windows unknown; Mac 0.713.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

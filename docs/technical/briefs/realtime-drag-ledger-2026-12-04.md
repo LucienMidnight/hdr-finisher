@@ -1015,6 +1015,18 @@ to the November 29 stacked-grade replay. No optimization was attempted.
 [PC baseline and open measurement gaps](../audits/2026-12-05-pc-phase6/summary.md)
 
 
+### December 6: Library catch-up without competing with a held Grade drag (Windows PC)
+
+Locked Electron, Ryzen 5 7600 / RTX 4070 Ti, 2560 × 1440, 6.0 GB,
+same HEIC, Film Grain + Halation + false colour and 30-second Exposure
+gesture. Baseline `c6f81419` and candidate each presented 200 frames
+during 204 moves. First input to visible feedback was 11.3 → 11.2 ms,
+and p95 between visible frames 151.5 → 155.5 ms (+2.6%, within 5%
+measurement noise). Baseline admitted a cold Library picture before a held
+pointer was released. With the held gesture and queued Grade renders included
+in the existing ticket, cold work waited and completed 2.77 s after release.
+This checks for interference, not progress toward 20–30 fps on this scene.
+
 ### December 5: Exact downstream Local Detail budget (Windows PC)
 
 The repeat, final-Local Amount drag, and Global cache reuse passed. All six

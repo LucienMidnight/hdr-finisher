@@ -298,7 +298,7 @@ test('a cancelled running task keeps its grant until its cleanup acknowledges',a
  grants.close();
 });
 
-test('delayed completion and failed preparation release after the last live owner plus 400ms',async()=>{
+test('delayed completion and failed preparation release after the last live owner plus 2.5 seconds',async()=>{
  const {createGradeForeground}=require('../frontend/library-grants');
  let now=0, timer, sent=[];
  const grade=createGradeForeground({eligible:()=>true,owner:'grade',now:()=>now,send:value=>sent.push(value),
@@ -308,7 +308,7 @@ test('delayed completion and failed preparation release after the last live owne
  await assert.rejects(grade.run(async()=>{throw Error('preparation failed');}),/failed/);
  advance(400);advance(400);
  assert.ok(sent.every(value=>value.active));
- render();advance(399);assert.equal(sent.at(-1).active,true);
+ render();advance(2499);assert.equal(sent.at(-1).active,true);
  advance(1);assert.equal(sent.at(-1).active,false);
  assert.equal(timer,null);
 });

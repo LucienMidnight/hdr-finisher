@@ -448,18 +448,17 @@
   const editTarget=event=>event.target.closest?.(
     "input,select,textarea,canvas,.instrument,.geometry-controls,.source-rail,.grade-rail,.dropzone"
   );
-  const pointers=new Set();
+  const pointers=new Map();
   window.addEventListener("pointerdown",event=>{
-    if(event.isTrusted&&editTarget(event)&&state.activeWorkflow==="grade"){
-      pointers.add(event.pointerId);foreground.input();
+    if(event.isTrusted&&editTarget(event)&&state.activeWorkflow==="grade"&&!pointers.has(event.pointerId)){
+      pointers.set(event.pointerId,foreground.begin());
     }
-  },true);
-  window.addEventListener("pointermove",event=>{
-    if(event.isTrusted&&pointers.has(event.pointerId))foreground.input();
   },true);
   for(const type of ["pointerup","pointercancel","lostpointercapture"])
     window.addEventListener(type,event=>{
-      if(pointers.delete(event.pointerId))foreground.input();
+      const finish=pointers.get(event.pointerId);
+      pointers.delete(event.pointerId);
+      finish?.();
     },true);
   for(const type of ["wheel","keydown","input"])
     window.addEventListener(type,event=>{

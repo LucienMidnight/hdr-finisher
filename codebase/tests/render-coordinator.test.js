@@ -599,7 +599,7 @@ test("a detached Denoise render cannot block or present over its replacement", a
 });
 
 
-test('only active-lane foreground dispatch owns a ticket, including a delayed final render and refusal',async()=>{
+test('active-lane foreground renders own tickets while pending and release them on coalescing and refusal',async()=>{
  const entered=[],finished=[],hold=Promise.withResolvers(),fail=Promise.withResolvers();
  const coordinator=new HDRRenderCoordinator({
    now:()=>0,setTimer:()=>null,clearTimer:()=>{},
@@ -608,12 +608,15 @@ test('only active-lane foreground dispatch owns a ticket, including a delayed fi
  });
  coordinator.noteSource('photo');
  const first=coordinator.submit({reason:'drag'});
+ const superseded=coordinator.submit({reason:'intermediate'});
  const final=coordinator.submit({reason:'final'});
  await coordinator.submit({lane:'sdr',reason:'inactive',allowInactive:true});
- assert.deepEqual(entered,['drag']);
+ assert.equal(await superseded,false);
+ assert.deepEqual(entered,['drag','intermediate','final']);
+ assert.deepEqual(finished,['intermediate']);
  hold.resolve(false);await first;
- assert.deepEqual(entered,['drag','final']);
+ assert.deepEqual(finished,['intermediate','drag']);
  fail.reject(Error('device lost'));await assert.rejects(final,/device lost/);
  await coordinator.submit({reason:'passive',priority:'background'});
- assert.deepEqual(finished,['drag','final']);
+ assert.deepEqual(finished,['intermediate','drag','final']);
 });

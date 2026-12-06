@@ -2656,11 +2656,11 @@
         "library"
       ],
       "tier": "area",
-      "protects": "Latest-only instruments, grain drag memory and Library recovery",
+      "protects": "Latest-only overlays, Grade drag memory, retained Library tiles and prompt cold-picture recovery",
       "launch": {
         "method": "electron"
       },
-      "brief": "Latest-only instruments, grain drag memory and Library recovery. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Electron checks latest-only overlays, a painted tile that stays visible during a 30-second Grade drag, a cold picture that yields even while the pointer holds still, and catch-up within 10 seconds of release. The backend growth cap stays at 2 GiB.",
       "expectedMinutes": {
         "win": null,
         "mac": null

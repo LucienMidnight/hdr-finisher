@@ -33,7 +33,7 @@ A timeout, validation or compilation error, or a GPU result with no
 verified CPU recovery is not covered.
 [Phase 6 triage](../../technical/audits/2026-12-05-pc-phase6-triage.md)
 
-### December 1, 2026 — Grade foreground yielding (Batch 2, pending commit)
+### December 1 and 6, 2026 — Grade foreground yielding
 
 Active Grade editing and its finishing picture get a short, renewable ticket
 in the existing Library scheduler. Background development, drawing, scans
@@ -42,6 +42,14 @@ Work already started keeps its memory reservation until it actually stops or
 the GPU finishes. Intentional yielding queues the work again without spending
 a retry or switching to the CPU. Completed previews and folder scan positions
 remain reusable.
+
+Cold preparation can catch up while Grade stays open, after 2.5 seconds
+without a held editing gesture or visible Grade render in flight or queued.
+The brief settle period protects the final Grade picture and instrument work
+instead of competing for the same CPU, GPU and memory. A new gesture or
+foreground render request renews the hold immediately. A stationary pointer
+still held down counts as an active gesture. Already painted Library pictures
+stay visible throughout.
 
 Returning to Library releases the ticket without waiting for the backend.
 The ticket also expires if the editor stops renewing it. Manual Pause,

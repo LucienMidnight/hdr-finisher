@@ -439,7 +439,11 @@
 
       if (backgroundUnderlayer && (!this.canStartUnderlayer(lane)
         || !entry.request.isCurrent())) return this.refuseEntry(st, entry, "underlayer-deferred");
-      if (priority === "foreground") this.cancelUnderlayer(this.activeLane);
+      if (priority === "foreground") {
+        // A visible render owns its ticket while queued as well as running.
+        if (lane === this.activeLane && this.sessionId) entry.finishForeground = this.beginForeground?.(entry.request);
+        this.cancelUnderlayer(this.activeLane);
+      }
       if (!st.inFlight && st.pending) {
         const orphan = st.pending;
         st.pending = null;
@@ -474,8 +478,6 @@
       else this.metrics.backgroundDispatches += 1;
       entry.request.dispatchSerial = ++this.dispatchSerial;
 
-      const done = entry.priority === "foreground" && st.lane === this.activeLane && this.sessionId
-        ? this.beginForeground?.(entry.request) : null;
       let result = null;
       let error = null;
       try {
@@ -483,7 +485,6 @@
       } catch (caught) {
         error = caught;
       }
-      finally { done?.(); }
       this.recordMetric("dispatchMs", Math.max(0, this.now() - startedAt));
       if (st.inFlight !== entry) return;
       st.inFlight = null;
@@ -536,6 +537,7 @@
     settleEntry(st, entry, value, refusal = null, error = null) {
       if (!entry || entry.settled) return;
       entry.settled = true;
+      entry.finishForeground?.();
       if (refusal) this.recordRefusal(st, entry, refusal);
       if (error) entry.reject(error);
       else entry.resolve(value);

@@ -117,6 +117,13 @@ function requestLiveOverlay(tier) {
 }
 
 async function refreshOverlay(longEdge = state.session?.preview?.long_edge || 1600, { interim = false } = {}) {
+  const finish = state.session && state.adjustments.shared.overlay_mode !== "off"
+    ? window.HDRGradeForeground?.begin() : null;
+  try { return await refreshOverlayPicture(longEdge, interim); }
+  finally { finish?.(); }
+}
+
+async function refreshOverlayPicture(longEdge, interim) {
   if (state.rawRedevelopGeneration != null && state.rawRedevelopGeneration === state.importGeneration) return;
   if (geometryDraftActive() || await syncGlobalEditState() === false || geometryDraftActive()) return;
   if (!state.session) return;

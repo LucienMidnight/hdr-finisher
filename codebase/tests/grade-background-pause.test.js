@@ -272,8 +272,9 @@ test("a source replacement payload is tracked before the next check or leave", a
 
 for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) {
   test(`Grade resumes when a canvas tool consumes ${end}`, async () => {
-    const h=harness();await h.fire("pointerdown");h.advance(250);
-    await h.fire(end,{swallowed:true});h.advance(399);
+    const h=harness();await h.fire("pointerdown");h.advance(3000);
+    assert.equal(h.tickets.at(-1).active,true,"A stationary held pointer still owns Grade");
+    await h.fire(end,{swallowed:true});h.advance(2499);
     assert.equal(h.tickets.at(-1).active,true);
     h.advance(1);assert.equal(h.tickets.at(-1).active,false);
   });
@@ -295,7 +296,8 @@ test("trusted wheel and drag movement renew the ticket with the Library detached
   assert.equal(h.tickets.length,0);
   await h.fire("wheel");h.advance(350);
   await h.fire("pointerdown");h.advance(350);await h.fire("pointermove");
-  h.advance(399);assert.equal(h.tickets.at(-1).active,true);
+  await h.fire("pointerup");
+  h.advance(2499);assert.equal(h.tickets.at(-1).active,true);
   h.advance(1);assert.equal(h.tickets.at(-1).active,false);
   assert.deepEqual(h.requests,[],"No legacy gesture pause was sent");
 });
