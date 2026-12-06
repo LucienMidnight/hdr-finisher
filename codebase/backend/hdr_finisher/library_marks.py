@@ -314,10 +314,18 @@ class LibraryMarks:
                     observed_paths.append(value); observed_documents.append(document)
                 if invalid:
                     pass
-                elif row and (row["storage"] == "database" or (not connected and not parents[value])):
+                elif row and (not connected and not parents[value]):
                     pass  # A failed sidecar write is retained across visits/restarts.
+                elif row and row["storage"] == "database":
+                    if document and "|copy|" not in value and not self.writer.owns_marks(value):
+                        # This pending write owns grades, not the marks we just read.
+                        current = self._document_row(value, document)
+                        current.update(storage="database", write_reason=row.get("write_reason", ""))
+                        if current != row:
+                            rebuilt.append(current)
+                        row = current
                 elif document:
-                    current = {"path": value, "photo_id": document["photo_id"], "marks": Marks.model_validate(document.get("marks", {})).model_dump(), "albums": self._albums(document, path), "storage": "sidecar"}
+                    current = self._document_row(value, document)
                     if current != row:
                         rebuilt.append(current)
                     row = current
@@ -377,7 +385,7 @@ class LibraryMarks:
                 if getattr(self, "grades", None):
                     self.grades.acknowledge(str(path), document)
                 if revision is not None:
-                    self.writer.acknowledge(str(path))
+                    self.writer.acknowledge(str(path), revision, document)
                 if committed is not None:
                     committed()
             return True
@@ -385,7 +393,15 @@ class LibraryMarks:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
 
-    def _save(self, rows, documents, finalize=None, *, folder_available=None):
+    def queue_grade(self, path, document, finalize, *, folder_available):
+        row = self._rows([path]).get(path)
+        if row is None or (document is not None and row["storage"] != "database"):
+            row = self._document_row(path, document) if document is not None else {
+                "path": path, "photo_id": uuid4().hex, "marks": Marks().model_dump(), "albums": []}
+        row["storage"] = "database"
+        return self._save([row], [document], finalize, folder_available=folder_available, write_marks=False)
+
+    def _save(self, rows, documents, finalize=None, *, folder_available=None, write_marks=True):
         if any("|copy|" in row["path"] for row in rows):
             return self.copies.save_rows(rows, documents, finalize)
         # The pending flag is the durable queue; there is no command journal.
@@ -405,7 +421,7 @@ class LibraryMarks:
                     offline = not (path.parent.exists() if folder_available is None else folder_available)
                     row["write_reason"] = "offline" if offline else ""
                     self._index(db, row)
-                    self.writer.enqueue(db, row, document, offline=offline)
+                    self.writer.enqueue(db, row, document, offline=offline, write_marks=write_marks)
                 if finalize is not None:
                     finalize(db)
             self.writer.wake()
@@ -416,6 +432,11 @@ class LibraryMarks:
     @staticmethod
     def _new_document(row):
         return {"format": "HDR Finisher Photo", "schema_version": 1, "photo_id": row["photo_id"], "source": {"filename": Path(row["path"]).name}, "contains_source_pixels": False}
+
+    def _document_row(self, path, document):
+        return {"path": path, "photo_id": document["photo_id"],
+                "marks": Marks.model_validate(document.get("marks", {})).model_dump(),
+                "albums": self._albums(document, Path(path)), "storage": "sidecar"}
 
     @audited("bulk_apply", milestone=True)
     def _apply(self, paths, mutate, finalize=None):

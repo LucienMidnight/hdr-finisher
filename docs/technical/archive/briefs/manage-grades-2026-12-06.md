@@ -50,3 +50,10 @@ Report what was built, paths to dark-theme 2560×1440 screenshots of the mixed-s
 - A Library batch skips a photo open in Grade rather than changing Grade's baseline behind the editor. Paste, Revert and deletion require resolution of the waiting import. A failed existing settings write, or three guarded attempts that cannot settle, skips only the affected photo. Undo and virtual copies remain available for completed photos.
 - Grade queues Keep my grade and Keep both durably when the drive cannot accept the write. The writer rechecks the file grade before writing or adding the copy. Use the file's grade requires a fresh read and reports when it needs another try. Close does not silently dismiss a failed choice.
 - Activity ends when the batch does and offers dismissal of skip notices. Badge polling uses the index for all waiting imports, including offscreen ones. Undo data does not hold unretained grade documents in memory between actions.
+
+## Re-review hardening
+
+- A held, unwritten grade remains a conflict until the user chooses or the disk actually contains the held grade. A return to the old baseline and an unconsented protected grade do not mark local work as saved.
+- Grade saving on a virtual copy reports the original file's write status. Competing grade edits are compared per copy, including when copy metadata is queued separately. An incompatible change to the copy list or its metadata still leaves that list untouched.
+- Grade-only writes do not own marks or albums. A queued conflict choice replaces the same edit's recovery draft in the durable transaction without removing a separate draft. A queued Keep both establishes the new copy's baseline before the next folder read.
+- Rename and move take their index snapshot after merging the queued settings into the plan.

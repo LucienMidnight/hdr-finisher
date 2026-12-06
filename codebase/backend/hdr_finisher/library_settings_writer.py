@@ -56,9 +56,34 @@ class LibrarySettingsWriter:
         self._serial += 1
         self._events.append({"id": self._serial, "message": message})
 
-    def enqueue(self, db, row, document, *, offline):
+    @staticmethod
+    def writes_marks(revision):
+        return not revision.startswith("keep-marks:")
+
+    def owns_marks(self, path):
+        rows = self.marks._query("SELECT revision FROM settings_writes WHERE path=?", (path,))
+        return not rows or self.writes_marks(rows[0][0])
+
+    def enqueue(self, db, row, document, *, offline, write_marks=True):
+        path = row["path"]
+        # A grade command must not cancel a marks command already queued.
+        # Keep the scope in the durable revision, alongside the write guard.
+        if not write_marks:
+            prior = db.execute("SELECT revision FROM settings_writes WHERE path=?", (path,)).fetchone()
+            write_marks = prior is not None and self.writes_marks(prior[0])
+        revision = ("" if write_marks else "keep-marks:") + str(uuid4())
         db.execute("INSERT INTO settings_writes VALUES (?, ?, ?, ?, '', 0, 0) ON CONFLICT(path) DO UPDATE SET revision=excluded.revision, reason=excluded.reason, detail='', next_try=0, attempts=0",
-            (row["path"], str(uuid4()), "unknown" if offline else self.fingerprint(document), "offline" if offline else ""))
+            (path, revision, "unknown" if offline else self.fingerprint(document), "offline" if offline else ""))
+
+    def prepare_document(self, row, document, *, write_marks):
+        if write_marks or document is None:
+            document = document or self.marks._new_document(row)
+            document["marks"] = row["marks"]
+            if row["albums"] or "albums" in document:
+                document["albums"] = row["albums"]
+        if getattr(self.marks, "grades", None):
+            document = self.marks.grades.merge(row["path"], document)
+        return document
 
     def wake(self):
         self._wake.set()
@@ -75,7 +100,7 @@ class LibrarySettingsWriter:
                 try:
                     with db:
                         db.execute("UPDATE settings_writes SET next_try=0")
-                        self._recovered = {row[0] for row in db.execute("SELECT path FROM photos WHERE pending=1")}
+                        self._recovered = {row[0] for row in db.execute("SELECT path FROM photos WHERE pending=1 AND instr(path, '|copy|')=0")}
                 finally:
                     db.close()
             # Pending writes clean their own folder; sweep later during upkeep.
@@ -234,7 +259,7 @@ class LibrarySettingsWriter:
 
     def _pending(self):
         with self.marks._lock:
-            return [row[0] for row in self.marks._query("SELECT photos.path FROM photos LEFT JOIN settings_writes USING(path) WHERE pending=1 AND COALESCE(next_try,0)<=?", (time.time(),))]
+            return [row[0] for row in self.marks._query("SELECT photos.path FROM photos LEFT JOIN settings_writes USING(path) WHERE pending=1 AND instr(photos.path, '|copy|')=0 AND COALESCE(next_try,0)<=?", (time.time(),))]
 
     def _snapshot(self, path):
         with self.marks._lock:
@@ -289,17 +314,13 @@ class LibrarySettingsWriter:
             current_fingerprint = self.fingerprint(document)
             external = fingerprint != "unknown" and fingerprint != current_fingerprint
             unknown_baseline = fingerprint == "unknown"
-            document = document or self.marks._new_document(row)
-            document["marks"] = row["marks"]
-            if row["albums"] or "albums" in document:
-                document["albums"] = row["albums"]
-            if getattr(self.marks, "grades", None):
-                document = self.marks.grades.merge(path, document)
+            write_marks = self.writes_marks(revision)
+            document = self.prepare_document(row, document, write_marks=write_marks)
             if not self.marks._write_sidecar(source, document, revision=revision, fingerprint=current_fingerprint, owner_id=row["photo_id"]):
                 return None  # Superseded while preparing the temporary file.
-            if unknown_baseline:
+            if write_marks and unknown_baseline:
                 return ("baseline_unknown", source.parent, path, "no previous settings fingerprint", True)
-            if external:
+            if write_marks and external:
                 return ("external_change", source.parent, path, "settings changed since command preflight", True)
             if previous:
                 return ("recovered", source.parent, path, previous, True)
@@ -307,13 +328,16 @@ class LibrarySettingsWriter:
         except (OSError, ValueError) as error:
             return self._failure(path, revision, self.classify(error), error, attempts, previous)
 
-    def acknowledge(self, path):
+    def acknowledge(self, path, revision, document):
         # Called under the marks lock immediately after atomic replacement.
         # A newer command cannot slip between the file and its pending flag.
         db = self.marks._connect()
         try:
             with db:
-                db.execute("UPDATE photos SET pending=0 WHERE path=?", (path,))
+                if self.writes_marks(revision):
+                    db.execute("UPDATE photos SET pending=0 WHERE path=?", (path,))
+                else:
+                    self.marks._index(db, self.marks._document_row(path, document))
                 db.execute("DELETE FROM settings_writes WHERE path=?", (path,))
         finally:
             db.close()

@@ -250,15 +250,13 @@ class FileCommands:
                             if not occupied(new) and not occupied(self.marks._sidecar(new)) and str(new).casefold() not in reserved: break
                             number+=1
                     reserved.add(str(new).casefold())
-                    rows=snapshot(self.marks,str(old))
                     # Carry the sole writer's current marks, grades/history and copies
                     # in the durable record; no queued write can target the old path.
                     pending=row['storage']=='database'
                     payload=deepcopy(doc)
                     if pending:
-                        payload=payload or self.marks._new_document(row)
-                        payload['marks']=row['marks'];payload['albums']=row['albums']
-                        if getattr(self.marks,'grades',None): payload=self.marks.grades.merge(str(old),payload)
+                        payload=self.marks.writer.prepare_document(row,payload,write_marks=self.marks.writer.owns_marks(str(old)))
+                    rows=snapshot(self.marks,str(old))
                     if payload: payload=document_paths(payload,str(old),str(new))
                     cross=self.cross_drive(old,new)
                     if cross: check_streams(old)

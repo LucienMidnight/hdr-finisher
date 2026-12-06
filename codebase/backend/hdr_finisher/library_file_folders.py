@@ -59,8 +59,8 @@ def plan(service,request):
                         raise ValueError('More than one settings file was found inside this folder. The folder was left alone.')
                     doc=service.marks._document(source);row=service.marks.read([str(source)])['photos'][0]
                     if row['storage']=='database':
-                        doc=deepcopy(doc) or service.marks._new_document(row);doc['marks']=row['marks'];doc['albums']=row['albums']
-                        if getattr(service.marks,'grades',None): doc=service.marks.grades.merge(str(source),doc)
+                        writer=service.marks.writer
+                        doc=writer.prepare_document(row,deepcopy(doc),write_marks=writer.owns_marks(str(source)))
                     side=service.marks._sidecar(source)
                     if side.exists(): check_streams(side)
                     target=Path(mapped(str(source),str(old),str(new)));side=service.marks._sidecar(source);key=uuid4().hex

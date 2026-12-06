@@ -7,8 +7,7 @@ from uuid import uuid4
 
 from .library_copies import SEPARATOR, source
 from .library_diagnostics import log
-from .library_grades import date_grade, grade_saved_at, local_grade
-from .library_marks import Marks
+from .library_grades import date_grade, grade_saved_at, local_grade, same_saved_snapshot
 from .library_settings_writer import REASONS
 
 
@@ -141,7 +140,9 @@ class ManageGrades:
         with self.grades.store._lock:
             session = self.grades.history.current(path)
             unchanged = live_id and session and str(session.session_id) == live_id and session.edit_revision == prepared["revision"]
-            if unchanged:
+            recovery = state.get("recovery")
+            if unchanged and (same_saved_snapshot(recovery, chosen) or
+                              prepared["retain"] and same_saved_snapshot(recovery, other)):
                 state.pop("recovery", None)
         db = self.marks._connect()
         try:
@@ -149,9 +150,7 @@ class ManageGrades:
                 db.execute("INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state)))
                 copy = prepared.get("copy")
                 if copy:
-                    copy_key = source(path) + SEPARATOR + copy["photo_id"]
-                    copy_state = {"baseline": copy["grade"], "indexed_grade": copy["grade"], "default": copy["grade_default"]}
-                    db.execute("INSERT OR IGNORE INTO photo_grades VALUES (?, ?)", (copy_key, json.dumps(copy_state)))
+                    self.marks.copies.seed_grade(db, path, copy)
                 self._queue_done(db, path, batch)
                 if batch:
                     self._remember_undo(batch, path, prepared, db=db)
@@ -426,23 +425,21 @@ class ManageGrades:
                     and self.signature(state.get("external")) == plan["imported"]):
                 return False
             chosen = date_grade(session.edit_document().model_dump(mode="json"), previous if previous is not None else state.get("default"))
-            data = document or {}
-            row = self.marks._rows([physical]).get(physical)
-            if row is None or (document is not None and row["storage"] != "database"):
-                row = {"path": physical, "photo_id": data.get("photo_id") or uuid4().hex,
-                       "marks": Marks.model_validate(data.get("marks", {})).model_dump(), "albums": data.get("albums", [])}
-            row["storage"] = "database"
             state.update(baseline=imported, indexed_grade=imported, previous_grade=imported, desired=chosen,
                          conflict=False, pending=True, resolving_grade=True)
-            for field in ("external", "import_waiting"):
+            for field in ("external", "import_waiting", "held_grade", "resolution_copy"):
                 state.pop(field, None)
+            if same_saved_snapshot(state.get("recovery"), chosen):
+                state.pop("recovery", None)
             if plan["copy"]:
                 state["resolution_copy"] = plan["copy"]
             def finalize(db):
                 db.execute("INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state)))
                 if reason:
                     db.execute("UPDATE settings_writes SET reason=? WHERE path=?", (reason, physical))
-            self.marks._save([row], [document], finalize, folder_available=reason != "offline")
+            self.marks.queue_grade(physical, document, finalize, folder_available=reason != "offline")
+            self.grades.recovery.cancel_path(path)
+            session._recovery_draft = session._recovery_ticket = None
             session.dirty = False
             return True
 

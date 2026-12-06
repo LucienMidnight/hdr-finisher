@@ -16,6 +16,146 @@ from hdr_finisher.sessions import SessionStore
 from test_library_grades import edit, outside, saved, settings, setup
 
 
+@pytest.mark.parametrize("protected", [False, True])
+def test_unwritten_grade_stays_flagged_when_disk_matches_its_baseline(setup, protected):
+    photo, store, session, marks, grades = setup
+    saved(setup)
+    baseline = settings(photo)
+    authored = edit(store, session, 2)
+    assert grades.save(str(session.session_id))["pending"]
+    changed = deepcopy(baseline)
+    if protected:
+        changed["grade"]["app_version"] = "99.0.0"
+    else:
+        changed["grade"]["global_adjustments"]["hdr"]["exposure"] = 3
+    outside(photo, changed)
+    marks.writer.drain()
+    if not protected:
+        outside(photo, baseline)
+    store.clear()
+    marks.read([str(photo)], canonical=True)
+    reopened = open_document(store, grades.open_settings(photo), photo)
+    sid = str(reopened.session_id)
+    attached = grades.attach(sid)
+    status = grades.check(sid)
+    assert attached["grade"]["global_adjustments"] == authored["global_adjustments"]
+    assert status["conflict"] and grades.describe([str(photo)])[str(photo)]["import_waiting"]
+    assert settings(photo) == (changed if protected else baseline)
+    assert grades.resolve(sid, "mine", grades.external(sid))["conflict"] is False
+    assert settings(photo)["grade"]["global_adjustments"] == authored["global_adjustments"]
+
+
+def test_virtual_grade_write_reports_the_physical_file_failure(setup, monkeypatch):
+    photo, store, _, marks, grades = setup
+    saved(setup)
+    copies = LibraryCopies(marks)
+    copies.create(str(photo))
+    marks.writer.drain()
+    key = str(photo) + SEPARATOR + settings(photo)["virtual_copies"][0]["photo_id"]
+    opened = open_document(store, grades.open_settings(photo, key), photo)
+    sid = str(opened.session_id)
+    grades.attach(sid, key)
+    edit(store, opened, 4)
+    grades.save(sid)
+    monkeypatch.setattr(marks, "_write_sidecar", lambda *a, **k: (_ for _ in ()).throw(OSError(errno.EBUSY, "Busy")))
+    marks.writer.drain()
+    assert grades.status(sid)["reason"] == "locked"
+
+
+@pytest.mark.parametrize("rename_queued", [False, True])
+def test_rival_copy_grade_does_not_block_the_sidecar_writer(setup, rename_queued):
+    photo, store, _, marks, grades = setup
+    original_grade = saved(setup)
+    copies = LibraryCopies(marks)
+    copies.create(str(photo))
+    marks.writer.drain()
+    document = settings(photo)
+    copy = document["virtual_copies"][0]
+    key = str(photo) + SEPARATOR + copy["photo_id"]
+    opened = open_document(store, grades.open_settings(photo, key), photo)
+    sid = str(opened.session_id)
+    grades.attach(sid, key)
+    authored = edit(store, opened, 2)
+    assert grades.save(sid)["pending"]
+    store.clear()
+    if rename_queued:
+        copies.rename(key, "New name")
+    copy["grade"]["global_adjustments"]["hdr"]["exposure"] = 3
+    outside(photo, document)
+    marks.writer.drain()
+    assert not marks.writer._snapshot(str(photo))
+    written = settings(photo)
+    assert written["grade"] == original_grade
+    assert written["virtual_copies"][0]["grade"] == copy["grade"]
+    if rename_queued:
+        assert written["virtual_copies"][0]["name"] == "New name"
+    review = grades.manage.review([str(photo), key])
+    assert [row["path"] for row in review["rows"]] == [key]
+    grades.manage.enqueue(review["rows"], "mine", True)
+    marks.writer.drain()
+    copy = settings(photo)["virtual_copies"][0]
+    assert copy["grade"]["global_adjustments"] == authored["global_adjustments"]
+    assert copy["grade_history"]["previous_grade"]["global_adjustments"]["hdr"]["exposure"] == 3
+
+
+@pytest.mark.parametrize("action", ["save", "resolve"])
+def test_offline_grade_queue_does_not_replace_unread_marks_or_albums(setup, monkeypatch, action):
+    photo, store, session, marks, grades = setup
+    saved(setup)
+    document = settings(photo)
+    document["marks"] = {"rating": 5, "pick": "pick", "tags": ["keepers"]}
+    document["albums"] = ["On disk"]
+    if action == "resolve":
+        document["grade"]["global_adjustments"]["hdr"]["exposure"] = 3
+    outside(photo, document)
+    local = edit(store, session, 2)
+    sid = str(session.session_id)
+    if action == "resolve":
+        assert grades.save(sid)["conflict"]
+    db = marks._connect()
+    try:
+        with db:
+            db.execute("DELETE FROM photos WHERE path=?", (str(photo),))
+    finally:
+        db.close()
+    with monkeypatch.context() as offline:
+        is_file, is_dir = Path.is_file, Path.is_dir
+        offline.setattr(Path, "is_file", lambda p: False if p == photo else is_file(p))
+        offline.setattr(Path, "is_dir", lambda p: False if p == photo.parent else is_dir(p))
+        offline.setattr(marks, "_document", lambda *a: None)
+        result = grades.save(sid) if action == "save" else grades.resolve(sid, "mine", document["grade"])
+        assert result["pending"] and result["reason"] == "offline"
+    marks.writer.drain()
+    written = settings(photo)
+    assert written["marks"] == document["marks"] and written["albums"] == document["albums"]
+    assert written["grade"]["global_adjustments"] == local["global_adjustments"]
+    assert marks._rows([str(photo)])[str(photo)]["photo_id"] == document["photo_id"]
+
+
+def test_file_rename_plan_does_not_stale_itself_when_merging_a_conflict(setup):
+    from hdr_finisher.library_file_commands import FileCommands, FileRequest
+    from hdr_finisher.library_index import LibraryIndex
+    from hdr_finisher.media_browser import MediaBrowserStore
+
+    photo, store, session, marks, grades = setup
+    saved(setup)
+    local = edit(store, session, 2)
+    assert grades.save(str(session.session_id))["pending"]
+    document = settings(photo)
+    document["grade"]["global_adjustments"]["hdr"]["exposure"] = 3
+    outside(photo, document)
+    store.clear()
+    browser = MediaBrowserStore(marks.database.parent)
+    service = FileCommands(marks, browser, LibraryIndex(marks, browser, None), store=store)
+    plan = service.plan(FileRequest(action="rename", paths=[str(photo)], name="renamed"))
+    service.execute(plan["token"])
+    renamed = photo.with_name("renamed.png")
+    assert renamed.exists() and not photo.exists()
+    assert settings(renamed)["grade"]["global_adjustments"] == document["grade"]["global_adjustments"]
+    assert grades.manage.review([str(renamed)])["rows"]
+    assert grades._get(str(renamed))["held_grade"]["global_adjustments"] == local["global_adjustments"]
+
+
 def conflict(setup, *, local_time=None, imported_time=None):
     photo, store, _, marks, grades = setup
     LibraryCopies(marks)
@@ -334,6 +474,7 @@ def test_grade_resolution_queues_durably_when_the_write_is_unavailable(setup, mo
         assert result["pending"] and not result["conflict"] and not result["dirty"]
         assert result["reason"] == failure
         assert marks.writer._snapshot(str(photo))
+        assert result["recovery_ticket"] is None and "recovery" not in grades._get(str(photo))
     if rival_arrives:
         rival = deepcopy(document)
         rival["grade"]["global_adjustments"]["hdr"]["exposure"] = 4
@@ -348,12 +489,68 @@ def test_grade_resolution_queues_durably_when_the_write_is_unavailable(setup, mo
             assert data["grade"] == rival["grade"] and not data.get("virtual_copies")
             assert recovered._get(str(photo))["held_grade"]["global_adjustments"] == local["global_adjustments"]
             assert recovered._get(str(photo))["previous_grade"] == imported
+            reopened = open_document(recovered.store, recovered.open_settings(photo), photo)
+            result = recovered.attach(str(reopened.session_id))
+            assert result["conflict"] and result["recovery"] is None
             return
         assert data["grade"]["global_adjustments"] == local["global_adjustments"]
         assert data["grade_history"]["previous_grade"] == imported
         assert [copy["grade"] for copy in data.get("virtual_copies", [])] == ([imported] if choice == "both" else [])
     finally:
         recovered.recovery.close()
+
+
+def test_queued_keep_both_seeds_copy_before_any_folder_read(setup):
+    photo, store, session, marks, grades = setup
+    LibraryCopies(marks)
+    saved(setup)
+    document = settings(photo)
+    document["grade"]["global_adjustments"]["hdr"]["exposure"] = 3
+    outside(photo, document)
+    sid = str(session.session_id)
+    edit(store, session, 2)
+    assert grades.save(sid)["conflict"]
+    marks.writer.pause(True)
+    assert grades.resolve(sid, "both", document["grade"])["pending"]
+    marks.writer.pause(False)
+    store.clear()
+    marks.writer.drain()
+    changed = settings(photo)
+    copy = changed["virtual_copies"][0]
+    key = str(photo) + SEPARATOR + copy["photo_id"]
+    copy["grade"]["global_adjustments"]["hdr"]["exposure"] = 4
+    outside(photo, changed)
+    marks.read([str(photo)], canonical=True)
+    assert [row["path"] for row in grades.manage.review([key])["rows"]] == [key]
+    assert grades._get(key)["baseline"] == document["grade"]
+
+
+@pytest.mark.parametrize("queued", [False, True])
+def test_conflict_choice_does_not_discard_a_separate_recovery_draft(setup, queued):
+    photo, store, session, marks, grades = setup
+    saved(setup)
+    sid = str(session.session_id)
+    edit(store, session, 2)
+    assert grades.save(sid)["pending"]
+    document = settings(photo)
+    document["grade"]["global_adjustments"]["hdr"]["exposure"] = 3
+    outside(photo, document)
+    marks.writer.drain()
+    draft = edit(store, session, 4)
+    grades.wait_session(sid)
+    store.clear()
+    reopened = open_document(store, grades.open_settings(photo), photo)
+    sid = str(reopened.session_id)
+    assert grades.attach(sid)["recovery"] == draft
+    marks.writer.pause(queued)
+    status = grades.resolve(sid, "mine", document["grade"])
+    assert not status["conflict"] and status["pending"] == queued
+    store.clear()
+    marks.writer.pause(False)
+    marks.writer.drain()
+    assert settings(photo)["grade"]["global_adjustments"]["hdr"]["exposure"] == 2
+    fresh = open_document(store, grades.open_settings(photo), photo)
+    assert grades.attach(str(fresh.session_id))["recovery"] == draft
 
 
 def test_unavailable_use_file_reports_retry_instead_of_a_second_conflict(setup, monkeypatch):

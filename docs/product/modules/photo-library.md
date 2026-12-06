@@ -8,6 +8,8 @@ The Library compares the canonical settings grade against its accepted baseline 
 
 After the implementation review, Manage Grades uses the latest local grade, including one waiting to write. If you accept the file while that local grade has not reached the settings file, it is kept as Previous Grade even with ordinary retention off. Unedited defaults are not dated. Paste, Revert and original deletion require an unresolved import to be reviewed first.
 
+An unwritten local grade stays flagged for review even if the sidecar returns to the last saved grade or contains a protected grade. A virtual copy's competing grade is reviewed on that copy without blocking writes for the original. Grade-only retries preserve the marks and albums they find on disk. A queued Grade choice takes over from its recovery draft, and a queued Keep both starts tracking the new copy's grade when it is saved.
+
 The Library batch skips a photo still open in Grade, even if it looks clean. Resolve it in Grade or close it there and run Manage Grades again. A blocked settings write or repeated change skips only that photo and reports why. Finished work leaves Activity, where the skip notices can be dismissed without dismissing the imports. One guarded Undo covers the completed photos and their new copies. Undo snapshots for unretained grades are kept on disk during the app session, not held in memory between actions.
 
 Steve reviewed the built window on December 6 (2560 x 1440, dark theme) and approved its two new layouts: the four choice rows with descriptions and the expandable photo table with both save dates.

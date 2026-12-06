@@ -6,7 +6,6 @@ from pathlib import Path
 from time import perf_counter
 
 from .projects import validate_saved_document
-from .library_marks import Marks
 from .library_diagnostics import log
 from .library_recovery_writer import GradeRecoveryWriter
 
@@ -64,14 +63,16 @@ def date_grade(grade, previous):
 
 
 def same_saved_snapshot(draft, saved):
-    if draft is None or saved is None:
+    if not isinstance(draft, dict) or not isinstance(saved, dict):
         return draft == saved
     return {**draft, "saved_at": None} == {**saved, "saved_at": None}
 
 
 def unsaved_recovery(state):
     recovery = state.get("recovery")
-    return recovery if not state.get("pending") or not same_saved_snapshot(recovery, state.get("desired")) else None
+    if (state.get("pending") or "held_grade" in state) and same_saved_snapshot(recovery, local_grade(state)):
+        return None
+    return recovery
 
 
 def local_grade(state):
@@ -189,7 +190,7 @@ class LibraryGrades:
                 default = session.edit_document().model_dump(mode="json")
             # An observed import belongs to the conflict dialog, not the new
             # session. Opening starts with this computer's grade.
-            if state.get("import_waiting"):
+            if state.get("import_waiting") or "held_grade" in state:
                 self._observe_grade(state, grade)
                 if state.get("import_waiting"):
                     state["conflict"] = True
@@ -228,6 +229,17 @@ class LibraryGrades:
 
     @staticmethod
     def _observe_grade(state, grade):
+        if "held_grade" in state and not state.get("pending"):
+            if not same_saved_snapshot(grade, local_grade(state)):
+                state.update(indexed_grade=grade, external=grade, conflict=True, import_waiting=True)
+                return
+            # The held grade really is on disk, not just the old baseline.
+            if same_saved_snapshot(state.get("recovery"), state["held_grade"]):
+                state.pop("recovery", None)
+            state.update(baseline=grade, indexed_grade=grade, conflict=False)
+            for field in ("held_grade", "external", "import_waiting"):
+                state.pop(field, None)
+            return
         known = state.get("baseline", state.get("indexed_grade", grade))
         state["indexed_grade"] = grade
         if grade is not None and grade_key(grade) != grade_key(known):
@@ -315,7 +327,26 @@ class LibraryGrades:
         self.wait_session(session_id)
         return self.status(session_id)
 
+    def _hold_conflict(self, path, state, grade):
+        if state.get("pending"):
+            state["held_grade"] = state.pop("desired")
+        for field in ("resolving_grade", "resolution_copy"):
+            state.pop(field, None)
+        state.update(conflict=True, external=grade, indexed_grade=grade, pending=False)
+        if grade is not None or "held_grade" in state:
+            state["import_waiting"] = True
+        else:
+            state.pop("import_waiting", None)
+        self._put(path, state)
+        log("grade_conflict", photo=path, action="saving paused; both grades retained")
+
     def _check(self, path, state, grade):
+        if "held_grade" in state and not state.get("pending"):
+            before = deepcopy(state)
+            self._observe_grade(state, grade)
+            if state != before:
+                self._put(path, state)
+            return state["conflict"]
         baseline = state.get("baseline")
         exact = state.get("resolving_grade", False)
         comparable = self.marks.writer.fingerprint if exact else grade_key
@@ -323,20 +354,7 @@ class LibraryGrades:
             # An interrupted acknowledgement may find our own whole-file save.
             if state.get("pending") and comparable(grade) == comparable(state.get("desired")):
                 return False
-            if state.get("pending"):
-                state["held_grade"] = state.pop("desired")
-            state.pop("resolving_grade", None)
-            state.pop("resolution_copy", None)
-            state["conflict"] = True
-            state["external"] = deepcopy(grade)
-            state["indexed_grade"] = deepcopy(grade)
-            state["pending"] = False
-            if grade is not None:
-                state["import_waiting"] = True
-            else:
-                state.pop("import_waiting", None)
-            self._put(path, state)
-            log("grade_conflict", photo=path, action="saving paused; both grades retained")
+            self._hold_conflict(path, state, grade)
             return True
         if state.get("conflict"):
             # The file holds our last saved grade again, so nothing conflicts any
@@ -362,14 +380,16 @@ class LibraryGrades:
         self.wait_path(path)
         prepared = perf_counter()
         # Folder/network reads never hold the lock that Grade's edits need.
+        physical = self.marks.source_path(path)
         try:
-            document = self.marks._document(Path(path))
+            document = self.marks._document(physical)
+            item = self.marks.copies.item_document(path, document) if str(physical) != path else document
         except (ValueError, OSError):
-            document = None
+            document = item = None
             unreadable = True
         else:
             unreadable = False
-        folder_available = Path(path).parent.is_dir()
+        folder_available = physical.parent.is_dir()
         if not folder_available:
             unreadable = True  # An unplugged drive has no external grade to compare.
         preflight = perf_counter()
@@ -385,7 +405,7 @@ class LibraryGrades:
                 return self.status(session_id)
             state = self._get(path)
             from .saved_grades import notice
-            raw_grade = (document or {}).get("grade")
+            raw_grade = (item or {}).get("grade")
             report = notice(validate_saved_document(raw_grade)) if raw_grade is not None else None
             from .library_documents import identity
             consented = state.get("grade_read_consent") == identity(raw_grade)
@@ -399,14 +419,7 @@ class LibraryGrades:
             previous = local_grade(state) if state.get("pending") or "held_grade" in state or unreadable else raw_grade
             desired = date_grade(desired, previous if previous is not None else state.get("default"))
             state.update(desired=desired, pending=True)
-            row = self.marks._rows([path]).get(path)
-            if row is None or (document is not None and row["storage"] != "database"):
-                row = {"path": path, "photo_id": (document or {}).get("photo_id") or __import__("uuid").uuid4().hex,
-                       "marks": Marks.model_validate((document or {}).get("marks", {})).model_dump(),
-                       "albums": (document or {}).get("albums", []), "storage": "database"}
-            else:
-                row["storage"] = "database"
-            self.marks._save([row], [document], finalize=lambda db: db.execute(
+            self.marks.queue_grade(str(physical), document, finalize=lambda db: db.execute(
                 "INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state))),
                 folder_available=folder_available)
             with self.store._lock:
@@ -452,6 +465,18 @@ class LibraryGrades:
     def merge_item(self, path, document, include_history=True, resolution_copies=None):
         with self.marks._lock:
             state = self._get(path)
+            if state.get("pending"):
+                from .saved_grades import notice
+                from .library_documents import identity
+                raw_grade = document.get("grade")
+                if (not state.get("resolving_grade") and raw_grade is not None and notice(validate_saved_document(raw_grade))
+                        and state.get("grade_read_consent") != identity(raw_grade)):
+                    self._hold_conflict(path, state, raw_grade)
+                    return document
+                if self._check(path, state, raw_grade):
+                    return document  # Other fields still save, with the external grade intact.
+            elif "held_grade" in state:
+                return document
             history = deepcopy(document.get("grade_history", {}))
             for field in ("session_start", "previous_grade"):
                 if field in state and (include_history or state.get("pending")): history[field] = deepcopy(state[field])
@@ -460,19 +485,6 @@ class LibraryGrades:
             if history: document["grade_history"] = history
             if not state.get("pending"):
                 return document
-            from .saved_grades import notice
-            from .library_documents import identity
-            raw_grade = document.get("grade")
-            if (not state.get("resolving_grade") and raw_grade is not None and notice(validate_saved_document(raw_grade))
-                    and state.get("grade_read_consent") != identity(raw_grade)):
-                state["held_grade"] = state.pop("desired")
-                state["pending"] = False
-                state.pop("resolving_grade", None)
-                state.pop("resolution_copy", None)
-                self._put(path, state)
-                return document
-            if self._check(path, state, document.get("grade")):
-                return document  # Marks still save, with the external grade intact.
             document["grade"] = state["desired"]
             document["grade_default"] = state.get("default")
             if resolution_copies is not None and state.get("resolution_copy"):
@@ -501,8 +513,8 @@ class LibraryGrades:
         with self.marks._lock:
             path = self.path(session_id)
             state = self._get(path)
-            rows = self.marks._rows([path])
-            reason = rows.get(str(self.marks.source_path(path)), {}).get("write_reason", "")
+            source = str(self.marks.source_path(path))
+            reason = self.marks._rows([source]).get(source, {}).get("write_reason", "")
             with self.store._lock:
                 session = self.store.get(session_id)
                 return {"conflict": bool(state.get("conflict")), "pending": bool(state.get("pending")),
@@ -531,7 +543,9 @@ class LibraryGrades:
                 return self.status(session_id, name=name)
             with self.store._lock:
                 dirty = self.store.get(session_id).dirty
-            if grade_key(grade) != grade_key(state.get("baseline")):
+            if "held_grade" in state and not state.get("pending"):
+                self._check(path, state, grade)
+            elif grade_key(grade) != grade_key(state.get("baseline")):
                 if unsaved or dirty or state.get("pending") or state.get("conflict") or state.get("import_waiting"):
                     self._check(path, state, grade)
                 else:

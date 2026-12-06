@@ -9,6 +9,7 @@ from .projects import validate_saved, validate_saved_document
 from .library_diagnostics import log, problem
 
 SEPARATOR = "|copy|"
+GRADE_FIELDS = ("grade", "grade_default", "grade_history")
 
 def source(value):
     return str(value).split(SEPARATOR, 1)[0]
@@ -62,10 +63,22 @@ class LibraryCopies:
         return self.validate(document)
 
     def document(self, value):
-        physical = self.marks._document(Path(source(value))) or {}
+        return self.item_document(value, self.marks._document(Path(source(value))))
+
+    @staticmethod
+    def with_disk_grade(item, disk_item):
+        if disk_item is None:
+            return item
+        return {**{k: v for k, v in item.items() if k not in GRADE_FIELDS},
+                **{k: disk_item[k] for k in GRADE_FIELDS if k in disk_item}}
+
+    def item_document(self, value, physical):
+        physical = physical or {}
         identifier = str(value).split(SEPARATOR, 1)[1]
         item = next((p for p in self.items(value, physical) if p["photo_id"] == identifier), None)
         if item is None: raise ValueError("That virtual copy is no longer available. Nothing was changed.")
+        disk_item = next((p for p in physical.get("virtual_copies", []) if p["photo_id"] == identifier), None)
+        item = self.with_disk_grade(item, disk_item)
         return {"format":"HDR Finisher Photo", "schema_version":1, **deepcopy(item),
                 "grade_default": item.get("grade_default") or physical.get("grade_default")}
 
@@ -77,6 +90,7 @@ class LibraryCopies:
         # Every folder open reads every photo; write only what changed. One
         # write per photo per visit cost about 1.5 s on a 372-photo folder.
         if state == {"baseline": items} or (not state and not items): return
+        self.hold_missing_grades(path, state, {item["photo_id"] for item in items})
         db = self.marks._connect()
         try:
             with db:
@@ -102,7 +116,13 @@ class LibraryCopies:
         state = self.state(path); actual = self.validate(document)
         if not Path(source(path)).parent.exists(): actual=deepcopy(state.get("baseline",[]))
         if state.get("pending") and actual != state.get("baseline",[]):
-            raise ValueError("Virtual copies changed elsewhere. Both versions are kept; settings were left untouched.")
+            def metadata(items):
+                return [{k: v for k, v in item.items() if k not in GRADE_FIELDS} for item in items]
+            baseline = state.get("baseline", [])
+            desired_ids = {item["photo_id"] for item in state["desired"]}
+            if metadata(actual) != metadata(baseline) or any(
+                    disk != old and disk["photo_id"] not in desired_ids for disk, old in zip(actual, baseline)):
+                raise ValueError("Virtual copies changed elsewhere. Both versions are kept; settings were left untouched.")
         return state, actual
 
     def queue(self, db, path, items, document, rename_only=()):
@@ -113,11 +133,30 @@ class LibraryCopies:
     def merge(self, path, document, *, resolution_copies=None):
         state, actual = self.preflight(path, document)
         items = deepcopy(state["desired"]) if state.get("pending") else actual
-        for item in items:
+        disk_items = {p["photo_id"]: p for p in actual}
+        for i, item in enumerate(items):
+            # Metadata can have its own queued change. Grade comparisons
+            # must always see the current disk grade for an existing copy.
+            if state.get("pending"):
+                item = items[i] = self.with_disk_grade(item, disk_items.get(item["photo_id"]))
             self.marks.grades.merge_item(source(path)+SEPARATOR+item["photo_id"], item,
                 include_history=item["photo_id"] not in state.get("rename_only", []), resolution_copies=resolution_copies)
+        if not state.get("pending"):
+            self.hold_missing_grades(path, state, disk_items)
         if items or "virtual_copies" in document: document["virtual_copies"] = items
         return document
+
+    def hold_missing_grades(self, path, state, current_ids):
+        grades = getattr(self.marks, "grades", None)
+        if grades is None:
+            return
+        for item in state.get("baseline", []):
+            if item["photo_id"] not in current_ids:
+                key = source(path)+SEPARATOR+item["photo_id"]
+                with self.marks._lock:
+                    grade_state = grades._get(key)
+                    if grade_state.get("pending"):
+                        grades._hold_conflict(key, grade_state, None)
 
     def acknowledge(self, path, document):
         items = self.validate(document)
@@ -125,9 +164,17 @@ class LibraryCopies:
         try:
             with db:
                 self.put(db,path,{"baseline":items,"pending":False})
-                for item in items: self.marks._index(db,self.row(path,item,"sidecar"))
+                for item in items:
+                    self.marks._index(db,self.row(path,item,"sidecar"))
+                    self.seed_grade(db, path, item)
         finally: db.close()
         for item in items: self.marks.grades.acknowledge_item(source(path)+SEPARATOR+item["photo_id"],item)
+
+    @staticmethod
+    def seed_grade(db, path, item):
+        initial = dict(baseline=item.get("grade"), indexed_grade=item.get("grade"), default=item.get("grade_default"))
+        db.execute("INSERT OR IGNORE INTO photo_grades VALUES (?, ?)",
+                   (source(path)+SEPARATOR+item["photo_id"], json.dumps(initial)))
 
     def commit(self, path, items, document, finalize=None):
         return self.commit_many({path: (items, document)}, finalize)
@@ -155,11 +202,9 @@ class LibraryCopies:
                     if item["photo_id"] not in old_ids:
                         # Publish the new grade with its copy row, before the
                         # asynchronous sidecar writer or first folder read.
-                        initial = dict(baseline=item.get("grade"), indexed_grade=item.get("grade"), default=item.get("grade_default"))
-                        db.execute("INSERT OR IGNORE INTO photo_grades VALUES (?, ?)",
-                            (path+SEPARATOR+item["photo_id"], json.dumps(initial)))
+                        self.seed_grade(db, path, item)
             if finalize: finalize(db)
-        if rows: self.marks._save(rows, documents, update)
+        if rows: self.marks._save(rows, documents, update, write_marks=False)
 
     def selection(self, values):
         keys = list(dict.fromkeys(str(self.marks._path(value)) for value in values))
