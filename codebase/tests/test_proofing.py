@@ -177,7 +177,6 @@ def test_jpeg_full_endpoint_uses_metadata_selected_decoded_gamut(
     Image.new("RGB", (2, 1), (64, 96, 128)).save(jpeg_path, quality=95)
     decoded = np.array([[[0.9, 0.15, 0.05], [0.1, 0.7, 0.2]]], dtype=np.float32)
     decoded_rgba = np.concatenate([decoded, np.ones((1, 2, 1), dtype=np.float32)], axis=2)
-    decoded_rgba.astype("<f2").tofile(tmp_path / "decoded-gamut-test.rgba-f16.raw")
     metadata = JPEGGainMapProofMetadata(
         use_base_color_space=use_base_color_space,
         base_gamut="sRGB / BT.709",
@@ -208,6 +207,8 @@ def test_jpeg_full_endpoint_uses_metadata_selected_decoded_gamut(
         jpeg_gain_map=metadata,
     )
     monkeypatch.setattr(proofing_module, "resolve_binary", lambda _name: tmp_path / "ultrahdr_app.exe")
+    monkeypatch.setattr(proofing_module, "_run_command",
+                        lambda command: decoded_rgba.astype("<f2").tofile(command[-1]))
     _, endpoint = store._matrix_endpoints(artifact)
     scaled = decoded * np.float32(0.18)
     expected = linear_srgb_to_acescg(scaled) if use_base_color_space else linear_bt2020_to_acescg(scaled)
@@ -219,7 +220,7 @@ def test_jpeg_full_endpoint_uses_metadata_selected_decoded_gamut(
     assert mean_chromaticity_error < 0.01
 
 
-def test_jpeg_matrix_endpoints_publish_decode_atomically_for_concurrent_targets(
+def test_jpeg_matrix_endpoints_share_decode_without_retaining_raw_for_concurrent_targets(
     monkeypatch,
     tmp_path: Path,
 ) -> None:
@@ -266,13 +267,11 @@ def test_jpeg_matrix_endpoints_publish_decode_atomically_for_concurrent_targets(
     )
     decode_started = Event()
     release_decode = Event()
-    final_path = tmp_path / "decoded-concurrent-decode.rgba-f16.raw"
     decode_outputs: list[Path] = []
 
     def fake_run(command: list[str]) -> None:
         output = Path(command[command.index("-z") + 1])
         decode_outputs.append(output)
-        assert output != final_path
         output.write_bytes(bytes(decoded_rgba.astype("<f2").nbytes))
         decode_started.set()
         assert release_decode.wait(timeout=2)
@@ -297,8 +296,7 @@ def test_jpeg_matrix_endpoints_publish_decode_atomically_for_concurrent_targets(
     np.testing.assert_allclose(first_endpoints[1], np.clip(expected, 0, None), rtol=2e-3, atol=3e-4)
     assert second_endpoints is first_endpoints
     assert decode_outputs and len(decode_outputs) == 1
-    assert final_path.exists()
-    assert final_path.stat().st_size == decoded_rgba.astype("<f2").nbytes
+    assert not decode_outputs[0].exists()
 
 
 @pytest.mark.slow
@@ -318,13 +316,13 @@ def test_banded_jpeg_proof_matches_whole_image_tiles(tmp_path: Path) -> None:
     artifact = ProofArtifact(
         artifact_id="strip-proof", format="jpeg_ultrahdr", path=jpeg, media_type="image/jpeg",
         sha256="", width=width, height=height, quality=90, metadata_summary="", encoded_headroom=3,
-        reference_white_nits=100, hdr_authored=None, sdr_authored=None, jpeg_decoded=raw,
+        reference_white_nits=100, hdr_authored=None, sdr_authored=None, banded_jpeg=True,
     )
     with Image.open(jpeg) as primary:
         base = proofing_module._jpeg_base_endpoint(primary.convert("RGB"))
     alternate = proofing_module._jpeg_alternate_endpoint(rgba.astype("<f2"), artifact.reference_white_nits, True)
     for target in (1.75, 0.0, 3.0):
-        banded, peak, clipped = store._jpeg_target_tile(artifact, target)
+        banded, peak, clipped = store._jpeg_target_tile(artifact, target, raw)
         whole = reconstruct_from_endpoints(base, alternate, artifact.encoded_headroom, target)
         assert banded == proofing_module._encode_hdr_avif(whole, artifact.reference_white_nits, quality=proofing_module.PROOF_TILE_QUALITY)
         assert (peak, clipped) == proofing_module._image_stats(whole, target, artifact.reference_white_nits)
@@ -456,6 +454,93 @@ def test_full_size_proof_evicts_old_endpoint_files_and_keeps_the_encoded_artifac
         assert all(path.exists() for _, path in artifacts[1:])
         with pytest.raises(KeyError, match="Refresh Proof"):
             store.matrix(old.artifact_id, None)
+    finally:
+        store.clear()
+
+
+def test_reduced_proofs_keep_at_most_two_authored_endpoint_pairs(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    import weakref
+
+    class Backend:
+        def export(self, session, settings):
+            output = Path(settings.output_path)
+            output.write_bytes(bytes([settings.quality]))
+            return ExportResponse(accepted=True, backend="fake", message="ok", output_path=str(output))
+
+    image = np.full((384, 512, 3), 0.18, dtype=np.float32)
+    session = SimpleNamespace(session_id="reduced", render_cache=SessionRenderCache(image, None))
+    monkeypatch.setenv("HDR_FINISHER_PROOF_ROOT", str(tmp_path))
+    monkeypatch.setattr(proofing_module, "_inspect_artifact", lambda *_args: (3.0, "test metadata"))
+    monkeypatch.setattr(proofing_module, "_render_export_branch", lambda proxy, *_args: proxy.image.copy())
+    monkeypatch.setattr(proofing_module, "resolve_binary", lambda _name: tmp_path / "avifgainmaputil")
+    monkeypatch.setattr(proofing_module, "_run_command", lambda command: Path(command[3]).write_bytes(b"reconstructed"))
+    store = ProofArtifactStore()
+    endpoint_refs = []
+    try:
+        for quality in range(87, 93):
+            result = store.create(session, ProofArtifactRequest(
+                adjustments=AdjustmentState(), format="avif_gain_map", quality=quality, long_edge=256,
+            ), Backend())
+            assert not result.full_size
+            artifact = store.artifact(result.artifact_id)
+            endpoint_refs.append((weakref.ref(artifact.hdr_authored), weakref.ref(artifact.sdr_authored)))
+        assert all(ref() is None for pair in endpoint_refs[:-2] for ref in pair)
+        assert all(ref() is not None for pair in endpoint_refs[-2:] for ref in pair)
+        assert artifact.path.read_bytes() == bytes([92])
+        tile = store.matrix(artifact.artifact_id, None).tiles[0]
+        assert store.tile(tile.id).path.read_bytes() == b"reconstructed"
+        assert not list(store.root.glob("tonemap-*"))
+    finally:
+        store.clear()
+
+
+def test_full_jpeg_proof_decodes_only_when_requested_and_keeps_no_raw_scratch(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    class Backend:
+        def export(self, session, settings):
+            output = Path(settings.output_path)
+            Image.new("RGB", (16, 12), (settings.quality, 0, 0)).save(output)
+            return ExportResponse(accepted=True, backend="fake", message="ok", output_path=str(output))
+
+    image = np.full((12, 16, 3), .18, dtype=np.float32)
+    session = SimpleNamespace(session_id="native-jpeg", render_cache=SessionRenderCache(image, None))
+    monkeypatch.setenv("HDR_FINISHER_PROOF_ROOT", str(tmp_path))
+    monkeypatch.setattr(proofing_module, "_inspect_artifact", lambda *_args: (3.0, "test metadata"))
+    monkeypatch.setattr(proofing_module, "_inspect_jpeg_gain_map",
+                        lambda *_args: proofing_module._default_jpeg_gain_map_metadata(3.0))
+    monkeypatch.setattr(proofing_module, "resolve_binary", lambda _name: tmp_path / "ultrahdr_app")
+    monkeypatch.setattr(proofing_module, "_encode_hdr_avif_y4m", lambda y4m, *_args: y4m.read_bytes())
+    decoded = []
+
+    def decode(command):
+        path = Path(command[-1])
+        decoded.append(path)
+        np.full((12, 16, 4), .4, dtype="<f2").tofile(path)
+
+    monkeypatch.setattr(proofing_module, "_run_command", decode)
+    store = ProofArtifactStore()
+    try:
+        for quality in range(87, 93):
+            result = store.create(session, ProofArtifactRequest(
+                adjustments=AdjustmentState(), format="jpeg_ultrahdr", quality=quality, full_size=True,
+            ), Backend())
+        assert not decoded
+        with Image.open(store.artifact(result.artifact_id).path) as delivered:
+            assert delivered.size == (16, 12)
+        matrix = store.matrix(result.artifact_id, None)
+        assert len(decoded) == 1
+        assert not list(store.root.rglob("*.raw"))
+        assert all(store.tile(tile.id).path.stat().st_size > 0 for tile in matrix.tiles)
+        request = ProofReconstructionRequest(
+            artifact_id=result.artifact_id, target={"mode": "fixed", "peak_nits": 401},
+        )
+        tile = store.reconstruction(request, []).tile
+        assert store.tile(tile.id).path.stat().st_size > 0
+        assert len(decoded) == 2 and all(not path.exists() for path in decoded)
+        assert store.reconstruction(request, []).tile.id == tile.id
+        assert len(decoded) == 2
     finally:
         store.clear()
 

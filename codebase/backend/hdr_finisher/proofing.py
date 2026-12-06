@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import atexit
-from contextlib import closing, nullcontext, suppress
+from contextlib import ExitStack, closing, contextmanager, nullcontext, suppress
 from dataclasses import dataclass
 import hashlib
 import json
@@ -80,7 +80,7 @@ class ProofArtifact:
     fallback_reason: str | None = None
     delivery_signature: bytes | None = None
     delivery_notes: tuple[str, ...] = ()
-    jpeg_decoded: Path | None = None
+    banded_jpeg: bool = False
     jpeg_gain_range: tuple[np.ndarray, np.ndarray] | None = None
     authored_gain_range: tuple[np.ndarray, np.ndarray] | None = None
     endpoint_storage: TemporaryDirectory | None = None
@@ -244,11 +244,11 @@ class ProofArtifactStore:
         self._target_cache: dict[str, ProofMatrixTile] = {}
         self._endpoint_cache: dict[str, tuple[np.ndarray, np.ndarray]] = {}
         self._endpoint_locks = {}
-        self._full_tile_lock = Lock()
+        self._tile_lock = RLock()
         atexit.register(self.clear)
 
     def clear(self) -> None:
-        with self._full_tile_lock, self._lock:
+        with self._tile_lock, self._lock:
             self._artifacts.clear()
             self._tiles.clear()
             self._request_cache.clear()
@@ -380,22 +380,18 @@ class ProofArtifactStore:
                 jpeg_gain_map = _inspect_jpeg_gain_map(final_path)
             except (OSError, ValueError, RuntimeError):
                 jpeg_gain_map = _default_jpeg_gain_map_metadata(encoded_headroom)
-        jpeg_decoded = None
+        banded_jpeg = False
         hdr_authored = sdr_matrix_endpoint = None
         if full_size and request.format == "jpeg_ultrahdr":
-            # The real JPEG endpoints drive reconstruction. Only render the
-            # authored fallback if the native decoder cannot provide them.
+            # The encoded JPEG is all the normal viewer needs. Read only its
+            # dimensions now and decode the alternate for reconstruction on demand.
             from PIL import Image
 
             try:
-                with Image.open(final_path) as primary:
-                    width, height = primary.size
-                    primary.load()
-                    primary.close()
-                with self._lock:
-                    endpoint_lock = self._endpoint_locks.setdefault(artifact_id, Lock())
-                with endpoint_lock:
-                    jpeg_decoded = self._decode_jpeg_endpoint(final_path, artifact_id, width, height)
+                if resolve_binary("ultrahdr_app") is not None:
+                    with Image.open(final_path) as primary:
+                        width, height = primary.size
+                    banded_jpeg = True
             except (OSError, ValueError, RuntimeError):
                 pass
         if storage is not None:
@@ -411,7 +407,7 @@ class ProofArtifactStore:
             with closing(sdr_authored.bands(_PROOF_RECONSTRUCTION_ROWS)) as bands:
                 sdr_matrix_endpoint.write(_sdr_matrix_band(band) for band in bands)
             sdr_authored.path.unlink()
-        elif jpeg_decoded is None:
+        elif not banded_jpeg:
             finishing_adjustments = _finishing_adjustments_for_export(proxy_session)
             hdr_authored = _render_export_branch(proxy_session, export_settings, PreviewKind.HDR, finishing_adjustments)
             sdr_authored = _render_export_branch(proxy_session, export_settings, PreviewKind.SDR, finishing_adjustments)
@@ -447,7 +443,7 @@ class ProofArtifactStore:
             reference_white_nits=context.hdr_reference_white_nits,
             hdr_authored=hdr_authored,
             sdr_authored=sdr_matrix_endpoint,
-            jpeg_decoded=jpeg_decoded,
+            banded_jpeg=banded_jpeg,
             jpeg_gain_map=jpeg_gain_map,
             full_size=full_size,
             exact_measurements=export_settings._exact_measurements if full_size else None,
@@ -457,17 +453,23 @@ class ProofArtifactStore:
             delivery_signature=delivery_signature,
             endpoint_storage=storage,
         )
-        with self._full_tile_lock, self._lock:
+        with self._tile_lock, self._lock:
             previous = self._artifacts.pop(artifact_id, None)
             if previous is not None and previous.endpoint_storage is not None:
                 previous.endpoint_storage.cleanup()
             self._artifacts[artifact_id] = artifact
             self._request_cache[signature] = artifact_id
-            retained = [item for item in self._artifacts.values() if item.endpoint_storage is not None]
+            # Apply the existing two-pair lifetime to reduced memory endpoints
+            # too. JPEGs that can decode in bands need no retained pair.
+            retained = [item for item in self._artifacts.values()
+                        if item.hdr_authored is not None or item.artifact_id in self._endpoint_cache]
             for item in retained[:-2]:
-                item.endpoint_storage.cleanup()
-                item.endpoint_storage = None
+                if item.endpoint_storage is not None:
+                    item.endpoint_storage.cleanup()
+                    item.endpoint_storage = None
                 item.hdr_authored = item.sdr_authored = None
+                self._endpoint_cache.pop(item.artifact_id, None)
+                self._endpoint_locks.pop(item.artifact_id, None)
                 self._request_cache = {key: value for key, value in self._request_cache.items()
                                        if value != item.artifact_id}
         return self._response(artifact, request.editing_measurements)
@@ -487,15 +489,24 @@ class ProofArtifactStore:
         return tile
 
     def matrix(self, artifact_id: str, display_headroom: float | None) -> ProofMatrixResponse:
-        artifact = self.artifact(artifact_id)
-        targets = list(MATRIX_HEADROOMS)
-        full = max(0.0, artifact.encoded_headroom)
-        if not any(abs(item - full) < 0.01 for item in targets):
-            targets.append(full)
-        tiles: list[ProofMatrixTile] = []
-        for target in targets:
-            label = "Full" if abs(target - full) < 0.01 and target not in MATRIX_HEADROOMS else f"+{target:g} stops"
-            tiles.append(self._target_tile(artifact, target, label, display_headroom))
+        with self._tile_lock, ExitStack() as scratch:
+            artifact = self.artifact(artifact_id)
+            targets = list(MATRIX_HEADROOMS)
+            full = max(0.0, artifact.encoded_headroom)
+            if not any(abs(item - full) < 0.01 for item in targets):
+                targets.append(full)
+            decoded = None
+
+            def jpeg_raw():
+                nonlocal decoded
+                if decoded is None:
+                    decoded = scratch.enter_context(self._decoded_jpeg_endpoint(artifact))
+                return decoded
+
+            tiles: list[ProofMatrixTile] = []
+            for target in targets:
+                label = "Full" if abs(target - full) < 0.01 and target not in MATRIX_HEADROOMS else f"+{target:g} stops"
+                tiles.append(self._target_tile(artifact, target, label, display_headroom, jpeg_raw=jpeg_raw))
         return ProofMatrixResponse(
             artifact_id=artifact.artifact_id,
             encoded_headroom=round(artifact.encoded_headroom, 4),
@@ -564,25 +575,32 @@ class ProofArtifactStore:
         target: float,
         label: str,
         display_headroom: float | None,
+        *,
+        jpeg_raw=None,
     ) -> ProofMatrixTile:
         resolved_target = min(max(float(target), 0.0), max(artifact.encoded_headroom, 0.0))
         cache_key = f"{artifact.artifact_id}:{resolved_target:.6f}"
-        # The two UI targets arrive together. Serialize full-size tile builds
-        # so their reconstruction and native encoders cannot overlap.
-        with self._full_tile_lock if artifact.full_size else nullcontext():
+        # Keep endpoints live throughout reconstruction and don't overlap
+        # full-size tile builds.
+        with self._tile_lock:
             with self._lock:
                 cached = self._target_cache.get(cache_key)
-                if artifact.full_size:
-                    artifact = self._artifacts.get(artifact.artifact_id, artifact)
+                artifact = self._artifacts.get(artifact.artifact_id, artifact)
             if cached is None:
-                if artifact.jpeg_decoded is not None:
-                    tile_bytes, peak_nits, clipped = self._jpeg_target_tile(artifact, resolved_target)
+                if artifact.banded_jpeg:
+                    if jpeg_raw is None:
+                        with self._decoded_jpeg_endpoint(artifact) as decoded:
+                            tile_bytes, peak_nits, clipped = self._jpeg_target_tile(artifact, resolved_target, decoded)
+                    else:
+                        tile_bytes, peak_nits, clipped = self._jpeg_target_tile(artifact, resolved_target, jpeg_raw())
                 elif artifact.full_size and artifact.format != "jpeg_ultrahdr":
                     if artifact.hdr_authored is None:
                         raise KeyError("The Proof endpoints have expired. Refresh Proof to render them again.")
                     tile_bytes, peak_nits, clipped = self._authored_target_tile(artifact, resolved_target)
                 else:
                     base_endpoint, alternate_endpoint = self._matrix_endpoints(artifact)
+                    if base_endpoint is None or alternate_endpoint is None:
+                        raise KeyError("The Proof endpoints have expired. Refresh Proof to render them again.")
                     reconstructed = reconstruct_from_endpoints(
                         base_endpoint,
                         alternate_endpoint,
@@ -629,11 +647,9 @@ class ProofArtifactStore:
             return "Direct JPEG XL HDR adapted from authored SDR/HDR reference endpoints"
         return "Encoded JPEG endpoints reconstructed with ISO/Skia weighting"
 
-    def _jpeg_target_tile(self, artifact: ProofArtifact, target: float) -> tuple[bytes, float, float]:
+    def _jpeg_target_tile(self, artifact: ProofArtifact, target: float, decoded_path: Path) -> tuple[bytes, float, float]:
         from PIL import Image
 
-        decoded_path = artifact.jpeg_decoded
-        assert decoded_path is not None
         metadata = artifact.jpeg_gain_map
         offset_sdr = np.float32(metadata.offset_sdr if metadata else 1.0 / 64.0)
         offset_hdr = np.float32(metadata.offset_hdr if metadata else 1.0 / 64.0)
@@ -715,27 +731,25 @@ class ProofArtifactStore:
                 raise RuntimeError("Failed to encode HDR AVIF preview.") from error
         return tile, peak_nits, clipped_pixels / max(height * width, 1) * 100.0
 
-    def _decode_jpeg_endpoint(self, path: Path, artifact_id: str, width: int, height: int) -> Path:
+    @contextmanager
+    def _decoded_jpeg_endpoint(self, artifact: ProofArtifact):
         ultrahdr = resolve_binary("ultrahdr_app")
         if ultrahdr is None:
             raise RuntimeError("libultrahdr is unavailable for JPEG Proof reconstruction.")
-        decoded_path = self.root / f"decoded-{artifact_id}.rgba-f16.raw"
-        expected_bytes = height * width * 4 * np.dtype("<f2").itemsize
-        if decoded_path.exists() and decoded_path.stat().st_size == expected_bytes:
-            return decoded_path
-        staged = self.root / f".decoded-{artifact_id}-{uuid4().hex}.rgba-f16.raw"
-        try:
-            _run_command([str(ultrahdr), "-m", "1", "-j", str(path), "-o", "0", "-O", "4", "-z", str(staged)])
-            actual_bytes = staged.stat().st_size if staged.exists() else 0
+        expected_bytes = artifact.height * artifact.width * 4 * np.dtype("<f2").itemsize
+        with TemporaryDirectory(prefix="decoded-", dir=self.root, ignore_cleanup_errors=True) as directory:
+            decoded = Path(directory) / "alternate.rgba-f16.raw"
+            try:
+                _run_command([str(ultrahdr), "-m", "1", "-j", str(artifact.path), "-o", "0", "-O", "4", "-z", str(decoded)])
+                actual_bytes = decoded.stat().st_size if decoded.exists() else 0
+            except OSError as error:
+                raise RuntimeError("Could not decode the JPEG Proof for reconstruction.") from error
             if actual_bytes != expected_bytes:
                 raise RuntimeError(f"libultrahdr returned {actual_bytes} decoded bytes; expected {expected_bytes}.")
-            staged.replace(decoded_path)
-            return decoded_path
-        finally:
-            staged.unlink(missing_ok=True)
+            yield decoded
 
     def _matrix_endpoints(self, artifact: ProofArtifact) -> tuple[np.ndarray | DeliveryFrame, np.ndarray | DeliveryFrame]:
-        if artifact.format != "jpeg_ultrahdr":
+        if artifact.format != "jpeg_ultrahdr" or artifact.hdr_authored is None:
             return artifact.sdr_authored, artifact.hdr_authored
         ultrahdr = resolve_binary("ultrahdr_app")
         if ultrahdr is None:
@@ -756,9 +770,8 @@ class ProofArtifactStore:
 
                 with Image.open(artifact.path) as image:
                     base = _jpeg_base_endpoint(image.convert("RGB"))
-                decoded_path = self._decode_jpeg_endpoint(artifact.path, artifact.artifact_id,
-                                                          artifact.width, artifact.height)
-                decoded = np.fromfile(decoded_path, dtype="<f2").reshape(artifact.height, artifact.width, 4)
+                with self._decoded_jpeg_endpoint(artifact) as decoded_path:
+                    decoded = np.fromfile(decoded_path, dtype="<f2").reshape(artifact.height, artifact.width, 4)
                 use_base = artifact.jpeg_gain_map is None or artifact.jpeg_gain_map.use_base_color_space
                 alternate = _jpeg_alternate_endpoint(decoded, artifact.reference_white_nits, use_base)
                 endpoints = base, alternate
@@ -781,34 +794,24 @@ class ProofArtifactStore:
         return _encode_hdr_avif(reconstructed, artifact.reference_white_nits, quality=PROOF_TILE_QUALITY)
 
     def _tonemap_avif_tile(self, artifact: ProofArtifact, target: float, utility: Path) -> bytes:
-        target_key = str(target).replace(".", "_")
-        output = self.root / f"tonemap-{artifact.artifact_id}-{target_key}.avif"
-        if not output.exists():
-            encoder = resolve_binary("avifenc") if artifact.full_size else None
-            with TemporaryDirectory(prefix="tonemap-", dir=self.root) as directory:
-                staged = Path(directory) / "tile.avif"
-                y4m = staged.with_suffix(".y4m")
+        encoder = resolve_binary("avifenc") if artifact.full_size else None
+        with TemporaryDirectory(prefix="tonemap-", dir=self.root) as directory:
+            staged = Path(directory) / "tile.avif"
+            y4m = staged.with_suffix(".y4m")
+            _run_command([
+                str(utility), "tonemap", str(artifact.path), str(y4m if encoder else staged),
+                "--headroom", f"{target:.6f}", "--cicp-output", "9/16/9",
+                "-d", "10", "-y", "444", "-q", "90",
+            ])
+            if encoder:
+                # The tonemap utility uses the library's manual tile defaults.
+                # avifenc would otherwise choose different tiles on large photos.
                 _run_command([
-                    str(utility), "tonemap", str(artifact.path), str(y4m if encoder else staged),
-                    "--headroom", f"{target:.6f}", "--cicp-output", "9/16/9",
-                    "-d", "10", "-y", "444", "-q", "90",
+                    str(encoder), "--cicp", "9/16/9", "-d", "10", "-y", "444",
+                    "-s", "6", "-q", "90", "-j", "1", "--tilerowslog2", "0", "--tilecolslog2", "0",
+                    str(y4m), str(staged),
                 ])
-                if encoder:
-                    # The tonemap utility uses the library's manual tile defaults.
-                    # avifenc would otherwise choose different tiles on large photos.
-                    _run_command([
-                        str(encoder), "--cicp", "9/16/9", "-d", "10", "-y", "444",
-                        "-s", "6", "-q", "90", "-j", "1", "--tilerowslog2", "0", "--tilecolslog2", "0",
-                        str(y4m), str(staged),
-                    ])
-                payload = staged.read_bytes()
-                try:
-                    staged.replace(output)
-                except PermissionError:
-                    if not output.exists():
-                        raise
-                return payload
-        return output.read_bytes()
+            return staged.read_bytes()
 
     @staticmethod
     def _request_signature(
