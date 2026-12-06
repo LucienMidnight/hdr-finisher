@@ -6,9 +6,9 @@ Steve chose per-grade UTC ISO 8601 save times in `grade.saved_at`. A changed gra
 
 The Library compares the canonical settings grade against its accepted baseline when it already reads settings during a folder check. First encounters establish the baseline. Badge and review use that indexed result. A reviewed choice runs one photo at a time on the existing settings writer lane and yields to Grade. It rechecks the review before applying and the whole settings document immediately before replacement. If the grade changed, leave it and report the photo in Activity. A sidecar rewrite can retain the exact replaced grade as Previous Grade. Accepting the file's grade leaves the file untouched and retains the local grade in the Library's existing history. The check and atomic replacement are not one operation against outside writers. A sync tool can still replace the file in the narrow interval between them. No cross-writer coordination. See [known limitations](../../known-limitations.md#simultaneous-grade-file-writers).
 
-Undo uses the existing guarded Library grade rewrite and virtual-copy removal. It refuses to overwrite a grade or remove a copy that changed again after Apply.
+After the implementation review, Manage Grades uses the latest local grade, including one waiting to write. If you accept the file while that local grade has not reached the settings file, it is kept as Previous Grade even with ordinary retention off. Unedited defaults are not dated. Paste, Revert and original deletion require an unresolved import to be reviewed first.
 
-Not built. Existing grades have no recorded save time and the whole settings file also changes when ratings, tags and albums are saved. The Newer option must not infer a grade's age from that file's timestamp. See the brief for the open date policy.
+The Library batch skips a photo still open in Grade, even if it looks clean. Resolve it in Grade or close it there and run Manage Grades again. A blocked settings write or repeated change skips only that photo and reports why. Finished work leaves Activity, where the skip notices can be dismissed without dismissing the imports. One guarded Undo covers the completed photos and their new copies. Undo snapshots for unretained grades are kept on disk during the app session, not held in memory between actions.
 
 ### December 6, 2026 — Resolve a known external grade before closing
 
@@ -20,6 +20,11 @@ owner's file. Either resolution continues the original close or photo switch,
 even if using the file's grade reopens the same photo in a new session.
 A new switch or close just after dismissing the dialog waits for that
 reply before checking the remaining conflict or dirty draft.
+If a drive is offline or locked, a choice that needs to write is kept in the
+durable settings queue. A queued Keep both only creates the copy if the
+reviewed file grade still matches. Accepting the file's grade requires reading
+it again. If it is unavailable or has changed again, Grade reports that and
+leaves the photo open so the owner can retry.
 Ordinary dirty drafts without a known conflict keep the same Save, Don't save
 and Cancel choices. The Electron driver checks the transition and sidecar for
 both conflict choices, as well as Cancel's draft retention.

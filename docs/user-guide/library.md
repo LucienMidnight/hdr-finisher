@@ -168,12 +168,16 @@ You can keep this computer's grades, accept the imported grades, or keep both by
 
 **Keep the grade I don't choose as the previous grade** is on by default. Restore that grade later from the photo's **Restore previous grade…** action. Nothing changes before **Apply**. Follow the work in **Library Activity**, including any photos skipped because their settings changed again. After Apply finishes, **Edit › Undo** can undo it if the grades and any new copies have not changed again.
 
+If this computer's grade is still waiting to write, it is included in the review. Choosing the imported grade keeps that unwritten local grade as the previous grade even if the checkbox is off. When a photo is still open in Grade, resolve it there or close it there and try the batch again. Resolve a waiting import before pasting, reverting, or deleting. Activity explains skipped photos and lets you dismiss the notices without changing any grade.
+
 If the `.hdrf` file changes outside the app while you are working (for example a sync tool or another computer), the app pauses saving and asks **Grade changed elsewhere**. Nothing is overwritten. Choose:
 
 - **Keep my grade** to keep what you have. The other grade is kept as the previous grade.
 - **Use the file's grade** to take the file's version.
 - **Keep both** to keep your grade and bring the file's grade in as a virtual copy.
 - **Cancel** to keep working with saving paused.
+
+If the folder is disconnected or the settings file is locked, a choice that writes is kept safely in the Library and retried. **Use the file's grade** needs to check the file again. If the file cannot be checked or has changed again, Grade tells you and leaves the photo open.
 
 ### Revert a grade
 

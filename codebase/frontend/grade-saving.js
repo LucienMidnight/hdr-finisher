@@ -132,7 +132,9 @@
       const resolved = await command("resolve", { choice: choice || "cancel", document: checked.external }, id);
       if (!isCurrent()) return false;
       result = resolved;
-      if (!choice || choice === "cancel" || result.changed_again) return false;
+      if (!choice || choice === "cancel") return false;
+      if (result.resolution_message) status.post({ id: "grade-save", severity: result.changed_again || result.resolution_retry ? "attention" : "info", message: result.resolution_message });
+      if (result.changed_again || result.resolution_retry || result.conflict) return false;
       if (result.reload) {
         if (!await load(result.grade, id)) return false;
       }

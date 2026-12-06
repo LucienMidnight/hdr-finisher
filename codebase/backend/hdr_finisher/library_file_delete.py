@@ -62,7 +62,8 @@ def plan(service,request):
                         if not merged.get('photo_id'): merged['photo_id']=uuid4().hex
                         payload=merged
                 indexed=snapshot(service.marks,value)
-                if any(json.loads(entry['state']).get('conflict') for entry in indexed.get('photo_grades',[])):
+                if any(state.get('conflict') or state.get('import_waiting')
+                       for state in (json.loads(entry['state']) for entry in indexed.get('photo_grades',[]))):
                     raise ValueError('Resolve the grade conflict before deleting this photo. Both versions were left alone.')
             key=uuid4().hex
             if side_stamp is not None: check_streams(side)

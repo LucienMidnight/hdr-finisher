@@ -1228,3 +1228,8 @@ with outside writers.
 
 Keeping the previous grade saves the exact version HDR Finisher read and
 checked. It cannot recover a version written after that last check.
+
+If a photo is still open in Grade, Manage Grades leaves it alone and reports
+the skip in Activity. Resolve it in Grade or close it there before retrying
+the batch. If a settings file is unavailable, **Use the file's grade** cannot
+finish until the file can be read and checked again.

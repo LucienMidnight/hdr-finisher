@@ -74,6 +74,12 @@ def unsaved_recovery(state):
     return recovery if not state.get("pending") or not same_saved_snapshot(recovery, state.get("desired")) else None
 
 
+def local_grade(state):
+    if state.get("pending"):
+        return state.get("desired")
+    return state.get("held_grade", state.get("baseline"))
+
+
 class LibraryGrades:
     def __init__(self, marks, store):
         self.marks, self.store = marks, store
@@ -82,7 +88,6 @@ class LibraryGrades:
         self.recovery = GradeRecoveryWriter(marks)
         from .library_history import LibraryHistory
         self.history = LibraryHistory(self)
-        self.reload_after_manage = None
         store.grade_recovery_observer = self.capture_edit
         store.library_grades = self
         marks.grades = self
@@ -102,7 +107,7 @@ class LibraryGrades:
         if self.marks.source_path(result["path"]).resolve() != Path(source_path).resolve():
             raise ValueError("The copy belongs to another photo.")
         state = self._get(result["path"])
-        grade = state.get("baseline") if state.get("import_waiting") and not recovery else result["grade"]
+        grade = local_grade(state) if (state.get("import_waiting") or "held_grade" in state) and not recovery else result["grade"]
         return validate_saved_document(grade) if grade else None
 
     def capture_edit(self, session, document=None, *, force=False, reuse=False):
@@ -189,10 +194,12 @@ class LibraryGrades:
                 if state.get("import_waiting"):
                     state["conflict"] = True
                     state["external"] = deepcopy(grade)
-                    grade = state.get("baseline")
+                    grade = local_grade(state)
             # A pending grade belongs to the durable queue, not a new session.
             if not state.get("pending") and not state.get("conflict") and not recovery:
                 state.update(baseline=grade, indexed_grade=grade)
+            if "held_grade" in state:
+                grade = local_grade(state)
             if grade is None and not state.get("pending") and not recovery:
                 state["default"] = default
             else:
@@ -271,6 +278,10 @@ class LibraryGrades:
                 states[path] = json.loads(value)
         return states
 
+    def import_paths(self):
+        return [path for path, in self.marks._query(
+            "SELECT path FROM photo_grades WHERE json_extract(state, '$.import_waiting') = 1")]
+
     def describe(self, paths):
         states = self.states_for(paths)
         from .library_documents import identity
@@ -306,10 +317,16 @@ class LibraryGrades:
 
     def _check(self, path, state, grade):
         baseline = state.get("baseline")
-        if grade_key(grade) != grade_key(baseline):
+        exact = state.get("resolving_grade", False)
+        comparable = self.marks.writer.fingerprint if exact else grade_key
+        if comparable(grade) != comparable(baseline):
             # An interrupted acknowledgement may find our own whole-file save.
-            if state.get("pending") and grade_key(grade) == grade_key(state.get("desired")):
+            if state.get("pending") and comparable(grade) == comparable(state.get("desired")):
                 return False
+            if state.get("pending"):
+                state["held_grade"] = state.pop("desired")
+            state.pop("resolving_grade", None)
+            state.pop("resolution_copy", None)
             state["conflict"] = True
             state["external"] = deepcopy(grade)
             state["indexed_grade"] = deepcopy(grade)
@@ -379,7 +396,7 @@ class LibraryGrades:
                 return self.status(session_id)
             if not unreadable and self._check(path, state, raw_grade):
                 return self.status(session_id)
-            previous = state.get("desired") if state.get("pending") else raw_grade if not unreadable else state.get("baseline")
+            previous = local_grade(state) if state.get("pending") or "held_grade" in state or unreadable else raw_grade
             desired = date_grade(desired, previous if previous is not None else state.get("default"))
             state.update(desired=desired, pending=True)
             row = self.marks._rows([path]).get(path)
@@ -417,10 +434,22 @@ class LibraryGrades:
             return result
 
     def merge(self, path, document):
-        if getattr(self.marks,"copies",None): self.marks.copies.merge(path,document)
-        return self.merge_item(path,document)
+        # A queued Keep both adds the sibling only if its chosen grade still
+        # passes the same writer guard. They publish in one atomic replacement.
+        copies = getattr(self.marks, "copies", None)
+        additions = []
+        if copies: copies.merge(path, document, resolution_copies=additions)
+        self.merge_item(path, document, resolution_copies=additions)
+        if additions:
+            items = document.get("virtual_copies", [])
+            for identifier, marks, imported, default in additions:
+                if not any(copy["photo_id"] == identifier for copy in items):
+                    items.append(copies.new_item(items, marks, imported if imported is not None else default,
+                                                 default, identifier=identifier))
+            document["virtual_copies"] = items
+        return document
 
-    def merge_item(self, path, document, include_history=True):
+    def merge_item(self, path, document, include_history=True, resolution_copies=None):
         with self.marks._lock:
             state = self._get(path)
             history = deepcopy(document.get("grade_history", {}))
@@ -434,14 +463,20 @@ class LibraryGrades:
             from .saved_grades import notice
             from .library_documents import identity
             raw_grade = document.get("grade")
-            if raw_grade is not None and notice(validate_saved_document(raw_grade)) and state.get("grade_read_consent") != identity(raw_grade):
+            if (not state.get("resolving_grade") and raw_grade is not None and notice(validate_saved_document(raw_grade))
+                    and state.get("grade_read_consent") != identity(raw_grade)):
+                state["held_grade"] = state.pop("desired")
                 state["pending"] = False
+                state.pop("resolving_grade", None)
+                state.pop("resolution_copy", None)
                 self._put(path, state)
                 return document
             if self._check(path, state, document.get("grade")):
                 return document  # Marks still save, with the external grade intact.
             document["grade"] = state["desired"]
             document["grade_default"] = state.get("default")
+            if resolution_copies is not None and state.get("resolution_copy"):
+                resolution_copies.append((state["resolution_copy"], document.get("marks", {}), state.get("baseline"), state.get("default")))
             return document
 
     def acknowledge(self, path, document):
@@ -455,6 +490,10 @@ class LibraryGrades:
             state.pop("import_waiting", None)
             if same_saved_snapshot(state.get("recovery"), state["desired"]):
                 state.pop("recovery", None)
+            if state.pop("resolution_copy", None):
+                self.manage.copies_version += 1
+            for field in ("desired", "held_grade", "resolving_grade"):
+                state.pop(field, None)
             self._put(path, state)
             log("grade_saved", photo=path, action="whole settings file replaced")
 
@@ -463,7 +502,7 @@ class LibraryGrades:
             path = self.path(session_id)
             state = self._get(path)
             rows = self.marks._rows([path])
-            reason = rows.get(path, {}).get("write_reason", "")
+            reason = rows.get(str(self.marks.source_path(path)), {}).get("write_reason", "")
             with self.store._lock:
                 session = self.store.get(session_id)
                 return {"conflict": bool(state.get("conflict")), "pending": bool(state.get("pending")),
@@ -502,10 +541,7 @@ class LibraryGrades:
                     return result
             elif state.get("conflict"):
                 self._check(path, state, grade)
-            result = self.status(session_id, name=name)
-            if session_id == self.reload_after_manage and not result["dirty"] and not result["conflict"]:
-                result.update(reload=True, grade=grade)
-            return result
+            return self.status(session_id, name=name)
 
     def resolve(self, session_id, choice, expected_external):
         return self.manage.resolve_session(session_id, choice, expected_external)

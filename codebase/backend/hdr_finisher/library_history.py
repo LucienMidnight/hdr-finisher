@@ -88,7 +88,10 @@ class LibraryHistory:
                 raw_grade = document.get("grade")
                 if not allow_protected and kind != "original" and raw_grade is not None and notice(validate_saved(EditDocument, raw_grade)):
                     raise ValueError("This grade needs a choice before replacing it. Review its warning first.")
-                if state.get("conflict"): raise ValueError("Resolve the grade changed elsewhere before reverting.")
+                if state.get("conflict") or state.get("import_waiting"):
+                    if expected is not None:
+                        raise ValueError("A grade changed since the Library command. Resolve it before undoing. Nothing was overwritten.")
+                    raise ValueError(f"Resolve the grade that changed elsewhere for {marks.source_path(path).name} before replacing it. No grades were changed.")
                 online = marks.source_path(path).parent.is_dir()
                 if not online and not document.get("grade"):
                     document["grade"] = deepcopy(state.get("desired") if state.get("pending") else state.get("indexed_grade", state.get("baseline")))

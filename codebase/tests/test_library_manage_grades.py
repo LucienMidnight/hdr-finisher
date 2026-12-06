@@ -1,7 +1,10 @@
 """Grade review is index-only, and the writer never replaces a stale review."""
 from copy import deepcopy
 from datetime import timedelta
+import errno
 import os
+from pathlib import Path
+from weakref import ref
 
 import pytest
 
@@ -220,3 +223,226 @@ def test_folder_check_clearing_the_badge_does_not_hide_an_apply_skip(setup):
     marks.writer.drain()
     assert grades.manage.status()["skipped"] == 1
     assert settings(photo) == rival
+
+
+@pytest.mark.parametrize("choice,retain", [("mine", True), ("file", False), ("both", True)])
+def test_manage_reviews_and_preserves_the_latest_queued_local_grade(setup, choice, retain):
+    photo, store, session, marks, grades = setup
+    LibraryCopies(marks)
+    saved(setup)
+    edit(store, session, 2)
+    marks.writer.pause(True)
+    grades.save(str(session.session_id))
+    local = grades._get(str(photo))["desired"]
+    document = settings(photo)
+    document["grade"]["global_adjustments"]["hdr"]["exposure"] = 3
+    outside(photo, document)
+    store.clear()
+    marks.read([str(photo)], canonical=True)
+    review = grades.manage.review([str(photo)])["rows"]
+    assert review[0]["local"] == grades.manage.signature(local)
+    assert review[0]["local_date"] == local["saved_at"]
+    grades.manage.enqueue(review, choice, retain)
+    marks.writer.pause(False)
+    marks.writer.drain()
+    assert not grades.manage.status()["waiting"]
+    assert not grades.manage.status()["skipped"]
+    assert settings(photo)["grade"] == (document["grade"] if choice == "file" else local)
+    assert grades._get(str(photo))["previous_grade"] == (local if choice == "file" else document["grade"])
+
+
+@pytest.mark.parametrize("choice", ["file", "newer"])
+def test_batch_skips_clean_grade_session_that_could_still_edit(setup, choice):
+    photo, store, session, marks, grades = setup
+    LibraryCopies(marks)
+    local = saved(setup)
+    document = settings(photo)
+    document["grade"]["global_adjustments"]["hdr"]["exposure"] = 3
+    document["grade"]["saved_at"] = "2099-12-07T00:00:00+00:00"
+    outside(photo, document)
+    marks.read([str(photo)], canonical=True)
+    grades.manage.enqueue(grades.manage.review([str(photo)])["rows"], choice, True)
+    marks.writer.drain()
+    assert grades.manage.status()["skipped"] == 1
+    assert grades._get(str(photo))["baseline"] == local
+    edit(store, session, 4)
+    assert grades.save(str(session.session_id))["conflict"]
+    marks.writer.drain()
+    assert settings(photo) == document
+
+
+@pytest.mark.parametrize("kind", ["revert", "paste", "delete"])
+def test_unresolved_import_blocks_destructive_library_commands(setup, monkeypatch, kind):
+    from types import SimpleNamespace
+    from hdr_finisher.library_file_delete import plan
+    from hdr_finisher import library_recycle
+
+    photo, marks, grades, local, imported = conflict(setup)
+    if kind == "delete":
+        from contextlib import nullcontext
+        monkeypatch.setattr(library_recycle, "available", lambda _: True)
+        service = SimpleNamespace(phase=lambda *_: nullcontext(), protected=lambda _: False,
+                                  marks=marks, progress_counts=lambda *_: None, plans={})
+        result = plan(service, SimpleNamespace(paths=[str(photo)], action="delete"))
+        assert result["count"] == 0 and result["warnings"]
+    else:
+        with pytest.raises(ValueError, match="Resolve"):
+            if kind == "revert":
+                grades.history.revert([str(photo)], "original")
+            else:
+                grades.history.rewrite([str(photo)], targets={str(photo): local}, save_open=True)
+    marks.writer.drain()
+    assert settings(photo)["grade"] == imported
+    assert grades._get(str(photo))["baseline"] == local
+
+
+def test_removing_a_virtual_copy_requires_resolving_its_import(setup):
+    photo, marks, grades, local, imported = conflict(setup)
+    grades.manage.enqueue(grades.manage.review([str(photo)])["rows"], "both", True)
+    marks.writer.drain()
+    document = settings(photo)
+    copy = document["virtual_copies"][0]
+    key = str(photo) + SEPARATOR + copy["photo_id"]
+    copy["grade"] = local
+    outside(photo, document)
+    result = marks.copies.remove_many([key])
+    assert result["count"] == 0 and result["warnings"]
+    marks.writer.drain()
+    assert settings(photo) == document
+    assert grades._get(key)["baseline"] == imported
+
+
+@pytest.mark.parametrize("failure,choice,rival_arrives", [("offline", "mine", False), ("locked", "both", False), ("locked", "both", True)])
+def test_grade_resolution_queues_durably_when_the_write_is_unavailable(setup, monkeypatch, failure, choice, rival_arrives):
+    photo, store, session, marks, grades = setup
+    LibraryCopies(marks)
+    saved(setup)
+    local = edit(store, session, 2)
+    document = settings(photo)
+    imported = document["grade"]
+    imported["global_adjustments"]["hdr"]["exposure"] = 3
+    outside(photo, document)
+    session_id = str(session.session_id)
+    assert grades.save(session_id)["conflict"]
+    with monkeypatch.context() as unavailable:
+        if failure == "offline":
+            is_file = Path.is_file
+            unavailable.setattr(Path, "is_file", lambda p: False if p == photo else is_file(p))
+        else:
+            unavailable.setattr(marks, "_write_sidecar", lambda *a, **k: (_ for _ in ()).throw(OSError(errno.EBUSY, "Busy")))
+        result = grades.resolve(session_id, choice, imported)
+        assert result["pending"] and not result["conflict"] and not result["dirty"]
+        assert result["reason"] == failure
+        assert marks.writer._snapshot(str(photo))
+    if rival_arrives:
+        rival = deepcopy(document)
+        rival["grade"]["global_adjustments"]["hdr"]["exposure"] = 4
+        outside(photo, rival)
+    restarted = LibraryMarks(marks.database.parent)
+    recovered = LibraryGrades(restarted, SessionStore())
+    LibraryCopies(restarted)
+    try:
+        restarted.writer.drain()
+        data = settings(photo)
+        if rival_arrives:
+            assert data["grade"] == rival["grade"] and not data.get("virtual_copies")
+            assert recovered._get(str(photo))["held_grade"]["global_adjustments"] == local["global_adjustments"]
+            assert recovered._get(str(photo))["previous_grade"] == imported
+            return
+        assert data["grade"]["global_adjustments"] == local["global_adjustments"]
+        assert data["grade_history"]["previous_grade"] == imported
+        assert [copy["grade"] for copy in data.get("virtual_copies", [])] == ([imported] if choice == "both" else [])
+    finally:
+        recovered.recovery.close()
+
+
+def test_unavailable_use_file_reports_retry_instead_of_a_second_conflict(setup, monkeypatch):
+    photo, store, session, marks, grades = setup
+    saved(setup)
+    edit(store, session, 2)
+    document = settings(photo)
+    imported = document["grade"]
+    imported["global_adjustments"]["hdr"]["exposure"] = 3
+    outside(photo, document)
+    session_id = str(session.session_id)
+    assert grades.save(session_id)["conflict"]
+    is_file = Path.is_file
+    monkeypatch.setattr(Path, "is_file", lambda p: False if p == photo else is_file(p))
+    result = grades.resolve(session_id, "file", imported)
+    assert result["resolution_retry"] and result["resolution_message"] and not result.get("changed_again")
+    assert result["conflict"] and result["dirty"] and not result["pending"]
+    assert settings(photo) == document
+
+
+def test_failed_settings_row_does_not_stop_batch_copies_or_undo(setup, monkeypatch):
+    photo, marks, grades, local, imported = conflict(setup)
+    other = photo.with_name("other.png")
+    other.write_bytes(photo.read_bytes())
+    data = settings(photo)
+    data["photo_id"] = "other"
+    data["grade"] = local
+    outside(other, data)
+    marks.read([str(other)], canonical=True)
+    data["grade"] = imported
+    outside(other, data)
+    marks.read([str(other)], canonical=True)
+    marks.change([str(photo)], MarkChange(rating=3))
+    write_sidecar = marks._write_sidecar
+    def write(path, *args, **kwargs):
+        if path == photo:
+            raise PermissionError(errno.EACCES, "unwritable")
+        return write_sidecar(path, *args, **kwargs)
+    monkeypatch.setattr(marks, "_write_sidecar", write)
+    grades.manage.enqueue(grades.manage.review([str(photo), str(other)])["rows"], "both", True)
+    marks.writer.drain()
+    status = grades.manage.status()
+    assert status["waiting"] == 0 and status["skipped"] == 1 and status["copies_version"] == 1
+    assert marks.writer.status()["attention"][0]["explanation"] in status["recent"][0]["reason"]
+    assert settings(photo)["grade"] == imported
+    assert len(settings(other)["virtual_copies"]) == 1
+    marks.undo()
+    marks.writer.drain()
+    assert settings(other)["grade"] == imported and not settings(other).get("virtual_copies")
+
+
+@pytest.mark.parametrize("action", ["copy", "resolve"])
+def test_unedited_default_does_not_get_a_save_date(setup, action):
+    photo, _, session, marks, grades = setup
+    copies = LibraryCopies(marks)
+    if action == "copy":
+        copies.create(str(photo))
+        marks.writer.drain()
+        grade = settings(photo)["virtual_copies"][0]["grade"]
+    else:
+        imported = session.edit_document().model_dump(mode="json")
+        imported["global_adjustments"]["hdr"]["exposure"] = 3
+        document = marks._new_document({"path": str(photo), "photo_id": "photo"})
+        document["grade"] = imported
+        outside(photo, document)
+        session_id = str(session.session_id)
+        assert grades.check(session_id, unsaved=True)["conflict"]
+        assert not grades.resolve(session_id, "mine", imported)["conflict"]
+        grade = settings(photo)["grade"]
+    assert grade is not None and grade_saved_at(grade) is None
+
+
+def test_manage_skip_can_be_dismissed_without_resolving_the_import(setup):
+    photo, marks, grades, _, _ = conflict(setup, local_time="unknown")
+    grades.manage.enqueue(grades.manage.review([str(photo)])["rows"], "newer", True)
+    marks.writer.drain()
+    assert grades.manage.status()["skipped"] == 1
+    grades.manage.dismiss_skips()
+    status = grades.manage.status()
+    assert status["skipped"] == 0 and not status["recent"]
+    assert grades.describe([str(photo)])[str(photo)]["import_waiting"]
+
+
+def test_undo_does_not_hold_full_unretained_documents_in_memory(setup):
+    photo, _, grades, local, imported = conflict(setup)
+    class Grade(dict):
+        pass
+    losing = Grade(local)
+    held = ref(losing)
+    grades.manage._remember_undo("batch", str(photo), {"chosen": imported, "other": losing, "retain": False, "copy": None})
+    del losing
+    assert held() is None

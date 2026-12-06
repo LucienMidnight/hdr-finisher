@@ -92,6 +92,11 @@ def add_grade_routes(router, marks, store):
         except (KeyError, ValueError, OSError) as error:
             raise HTTPException(400, str(error)) from error
 
+    @router.post("/manage-grades/dismiss-skips")
+    def dismiss_manage_grade_skips():
+        grades.manage.dismiss_skips()
+        return grades.manage.status()
+
     @router.post("/grade-reverts")
     def grade_reverts(request: RevertRequest):
         try:
@@ -193,8 +198,6 @@ def add_grade_routes(router, marks, store):
                         state.update(baseline=request.document, indexed_grade=request.document)
                         state.pop("import_waiting", None)
                         grades._put(path, state)
-                    if grades.reload_after_manage == session_id:
-                        grades.reload_after_manage = None
                     session._recovery_draft = session._recovery_ticket = None
                     if request.recovery:
                         session.dirty = True

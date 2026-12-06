@@ -110,11 +110,12 @@ class LibraryCopies:
         state.update(baseline=state.get("baseline",actual) if state.get("pending") else actual,desired=deepcopy(items),pending=True,rename_only=list(rename_only))
         self.put(db,path,state)
 
-    def merge(self, path, document):
+    def merge(self, path, document, *, resolution_copies=None):
         state, actual = self.preflight(path, document)
         items = deepcopy(state["desired"]) if state.get("pending") else actual
         for item in items:
-            self.marks.grades.merge_item(source(path)+SEPARATOR+item["photo_id"], item, include_history=item["photo_id"] not in state.get("rename_only", []))
+            self.marks.grades.merge_item(source(path)+SEPARATOR+item["photo_id"], item,
+                include_history=item["photo_id"] not in state.get("rename_only", []), resolution_copies=resolution_copies)
         if items or "virtual_copies" in document: document["virtual_copies"] = items
         return document
 
@@ -226,7 +227,7 @@ class LibraryCopies:
                 if session and start == "current" and grade is None:
                     from .library_grades import date_grade
                     accepted = state.get("desired") if state.get("pending") else state.get("baseline", document.get("grade"))
-                    current = date_grade(current, accepted)
+                    current = date_grade(current, accepted if accepted is not None else default)
                 chosen = deepcopy(grade if grade is not None else current if start == "current" else default)
                 if chosen is not None: validate_saved(EditDocument, chosen)
                 item = self.new_item(items, row["marks"], chosen, default, name)
@@ -274,6 +275,15 @@ class LibraryCopies:
                 if grades.history.current(key):
                     if not skip_open: raise ValueError("Open another photo or copy before removing this virtual copy. Nothing was changed.")
                     warnings.append(f'Left "{items[position]["name"]}" of {Path(path).name}: it is open in Grade.')
+                    continue
+                actual = next((copy for copy in (doc or {}).get("virtual_copies", []) if copy["photo_id"] == identifier), None)
+                if actual is not None:
+                    grades.observe_documents([key], [actual])
+                grade_state = grades._get(key)
+                if any(grade_state.get(field) for field in ("conflict", "import_waiting", "resolving_grade")):
+                    message = f'Left "{items[position]["name"]}" of {Path(path).name}: resolve or finish writing its grade before removing it.'
+                    if not skip_open: raise ValueError(message)
+                    warnings.append(message)
                     continue
                 removed.append((path, position, deepcopy(items[position])))
                 items.pop(position)
