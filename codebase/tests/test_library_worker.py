@@ -368,6 +368,52 @@ def test_idle_result_reader_does_not_retain_delivered_scene(tmp_path):
     assert not reader.is_alive()
 
 
+def test_async_scan_cancellation_does_not_stop_result_delivery(tmp_path):
+    import asyncio
+    from concurrent.futures import Future, ThreadPoolExecutor
+    from types import SimpleNamespace
+
+    checked, release = Event(), Event()
+
+    class GatedFuture(Future):
+        def done(self):
+            done = super().done()
+            checked.set()
+            assert release.wait(2)
+            return done
+
+    helper = LibraryWorker(tmp_path / 'cache')
+    scan, next_job = GatedFuture(), Future()
+    helper._pending.update(scan=scan, next_job=next_job)
+    helper._process = SimpleNamespace(pid=0)
+    messages = iter([{'id': 'scan', 'result': {'photos': [], 'done': True}},
+                     {'id': 'next_job', 'result': {'photos': ['next.jpg'], 'done': True}}])
+
+    def recv():
+        message = next(messages)
+        if message['id'] == 'next_job':
+            helper._stop.set()
+        return message
+
+    pipe = SimpleNamespace(poll=lambda _: True, recv=recv)
+
+    async def cancel_scan():
+        wrapped = asyncio.wrap_future(scan)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            reading = pool.submit(helper._read_results, pipe)
+            try:
+                assert await asyncio.to_thread(checked.wait, 2)
+                assert wrapped.cancel()
+                await asyncio.sleep(0)  # Propagate cancellation to the reader's Future.
+                assert scan.cancelled()
+            finally:
+                release.set()
+            await asyncio.wait_for(asyncio.wrap_future(reading), 2)
+        assert next_job.result(timeout=0)['photos'] == ['next.jpg']
+
+    asyncio.run(cancel_scan())
+
+
 def _cpu_progress_stub(connection, root, parent_pid, paused=False):
     import time
     connection.send({'event':'ready','pid':0})

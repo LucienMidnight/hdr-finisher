@@ -22,6 +22,11 @@ class DecoderTimeout(ValueError):
     """A retryable deadline, never a broken-photo receipt."""
 
 
+def _claim_result(future):
+    # asyncio.wrap_future can cancel even after a request leaves _pending.
+    return future is not None and not future.done() and future.set_running_or_notify_cancel()
+
+
 def retouch_replay_allowance(repair_count):
     """Base setup and per-repair allowance, with a fixed ceiling per job."""
     return min(30, 2 + 0.25 * repair_count)
@@ -169,7 +174,7 @@ class LibraryWorker:
                     for key in list(self._completions):
                         self._acknowledge(key)
                     for future in pending:
-                        if not future.done():
+                        if _claim_result(future):
                             future.set_exception(RuntimeError(self._failure))
                     self._ready.set()
                     return
@@ -451,7 +456,7 @@ class LibraryWorker:
         request = self._requests.pop(key, {})
         future = self._pending.pop(key, None)
         self._work.pop(key, None)
-        if future is not None and not future.done():
+        if _claim_result(future):
             from .media_browser import MediaBrowserError
             future.set_exception(DecoderTimeout(reason) if timed_out else MediaBrowserError(reason))
         log("helper_file_set_aside", path=request.get("path"), reason=reason,
@@ -570,7 +575,7 @@ class LibraryWorker:
                 with self._lock:
                     future = self._pending.pop(message["id"], None)
                     self._requests.pop(message["id"], None)
-                if future is None or future.done():
+                if not _claim_result(future):
                     continue
                 if "result" in message:
                     future.set_result(message["result"])
