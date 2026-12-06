@@ -104,9 +104,14 @@ const c = require('./performance/heavy-project-review-common');
     await page.bringToFront();
     await page.evaluate(() => activateWorkflowTab('grade'));
     memory = c.sampler();
-    await page.waitForTimeout(2500);
     const selector = '[data-path="hdr.exposure"]';
     await c.reveal(page, selector);
+    const waitForForeground = active => page.waitForFunction(async active => {
+      if (HDRLibraryForeground.active() !== active) return false;
+      const status = await fetch('/api/library-worker/status');
+      return status.ok && (await status.json()).pause_owners.includes('grade-foreground') === active;
+    }, active, { polling: 100 });
+    await waitForForeground(false);
     const box = await page.locator(selector).boundingBox();
     assert(box);
     await page.evaluate(selector => {
@@ -138,7 +143,7 @@ const c = require('./performance/heavy-project-review-common');
       if(!pixels.ok) throw Error(`Library pixels HTTP ${pixels.status}`);
       return {pending:false, bytes:(await pixels.arrayBuffer()).byteLength};
     }, cold);
-    await page.waitForFunction(() => HDRLibraryForeground.active());
+    await waitForForeground(true);
     const moving = await picture();
     assert(moving.pending && moving.yielded, `Cold Library picture did not yield to the drag: ${JSON.stringify(moving)}`);
     assert.equal(await retained(), retainedKey, 'The same painted Library tile remains visible during the drag');
