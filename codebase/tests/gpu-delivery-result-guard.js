@@ -21,6 +21,9 @@ async function verifyCeilingBoundary(delivery) {
     const gpu = new HDRWebGPUPreview(document.createElement('canvas'));
     if (!await gpu.initialize()) throw new Error(gpu.detail);
     const {indices: P, count} = window.HDRGpuParamLayout;
+    // The creative pass normally allocates these bindings before finishing.
+    // This fixture starts after that pass and does not use any curves.
+    gpu.ensureStorageBuffers(count * Float32Array.BYTES_PER_ELEMENT, 16);
     const output = [];
     try {
       for (const white of [100, 203]) {
