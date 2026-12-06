@@ -12,7 +12,7 @@ test('other grading groups do not consume the current group\'s listing budget', 
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const main = fs.readFileSync(require.resolve('../main.js'), 'utf8');
   const context = vm.createContext({
-    fs: { promises: { ...fs.promises, readdir: async () => fsOrder } }, path, crypto,
+    fs: { createReadStream: fs.createReadStream, promises: { ...fs.promises, readdir: async () => fsOrder } }, path, crypto,
     GRADING_PRESET_GROUPS: new Set(['hdr-tone', 'sdr-tone']),
     gradingPresetDirectory: () => dir,
   });

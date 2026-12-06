@@ -183,6 +183,7 @@ async function pathExists(filePath) {
 }
 
 let gradingPresetIo = Promise.resolve();
+const gradingPresetMaxLength = 200000;
 function inGradingPresetOrder(operation) {
   const result = gradingPresetIo.then(operation);
   // Return errors to callers without letting one failed operation close the queue.
@@ -197,7 +198,7 @@ function cleanGradingPresetPayload(value) {
   if (!name || name.length > 80) throw new Error("Preset names must contain 1 to 80 characters.");
   if (!value.values || typeof value.values !== "object" || Array.isArray(value.values)) throw new Error("Invalid grading preset values.");
   const values = JSON.parse(JSON.stringify(value.values));
-  if (JSON.stringify(values).length > 200000) throw new Error("The grading preset is too large.");
+  if (JSON.stringify(values).length > gradingPresetMaxLength) throw new Error("The grading preset is too large.");
   const recipeVersion = Number.isInteger(value?.recipeVersion) && value.recipeVersion > 0 ? value.recipeVersion : 1;
   return { groupId, name, recipeVersion, values, ...(value.app_version ? {app_version:value.app_version} : {}), ...(value.section_versions ? {section_versions:value.section_versions} : {}) };
 }
@@ -221,8 +222,13 @@ function listGradingPresets(groupId) {
     const presets = [];
     for (const filename of filenames) {
       try {
-        const source = await fs.promises.readFile(path.join(directory, filename), "utf8");
-        if (source.length > 200000) continue;
+        // Read at most one byte beyond the largest UTF-8 representation of a
+        // file within the character limit. A larger file always fails below.
+        let source = "";
+        for await (const chunk of fs.createReadStream(path.join(directory, filename), {
+          encoding: "utf8", end: gradingPresetMaxLength * 3,
+        })) source += chunk;
+        if (source.length > gradingPresetMaxLength) continue;
         const preset = cleanGradingPresetPayload(JSON.parse(source));
         if (preset.groupId === groupId) presets.push({ id: filename, ...preset });
       } catch { /* Unreadable or invalid preset files are not listed. */ }
@@ -233,6 +239,8 @@ function listGradingPresets(groupId) {
 
 function saveGradingPreset(value) {
   const preset = cleanGradingPresetPayload(value);
+  const source = JSON.stringify({ schemaVersion: 1, ...preset });
+  if (source.length > gradingPresetMaxLength) throw new Error("The grading preset is too large.");
   const directory = gradingPresetDirectory();
   const filename = gradingPresetFilename(preset.groupId, preset.name);
   const destination = path.join(directory, filename);
@@ -244,7 +252,7 @@ function saveGradingPreset(value) {
       const backup = `${destination}.${digest}.backup`;
       if (!(await pathExists(backup))) await fs.promises.writeFile(backup, original, {flag:"wx"});
     }
-    await fs.promises.writeFile(temporary, JSON.stringify({ schemaVersion: 1, ...preset }, null, 2));
+    await fs.promises.writeFile(temporary, source);
     await fs.promises.rename(temporary, destination);
     return { id: filename, ...preset };
   });
