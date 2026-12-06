@@ -90,16 +90,23 @@
     const span = from != null && to != null ? (String(from) === String(to) ? display(from) : `${display(from)} to ${display(to)}`) : from != null ? `${display(from)} or ${field.kind === "date" ? "later" : rule.field === "shutter" ? "slower" : "more"}` : `${display(to)} or ${field.kind === "date" ? "earlier" : rule.field === "shutter" ? "faster" : "less"}`;
     return `${field.label} ${rule.not ? "is not " : ""}${span}`;
   }
+  const windowsPaths = typeof process !== "undefined" ? process.platform === "win32" : /^Win/i.test(globalThis.navigator?.platform || "");
+  const scopePath = path => windowsPaths ? path.replaceAll("\\", "/").toLowerCase() : path;
   function predicate(filters = {}) {
     const rules = (filters.rules || []).map(rule => {
       const wanted = rule.op === "in" ? new Set((rule.values || []).map(value => String(value).toLocaleLowerCase())) : null;
       return photo => matches(photo, rule, wanted);
     });
-    const folders = (filters.folders || []).map(path => String(path).replaceAll("\\", "/").replace(/\/$/, "").toLocaleLowerCase() + "/");
+    const pins = new Set(filters.folders || []);
+    const folders = [...pins].map(path => scopePath(path).replace(/\/+$/, "") + "/");
+    const inScope = photo => {
+      if (Array.isArray(photo.library_pins)) return photo.library_pins.some(pin => pins.has(pin));
+      const path = scopePath(photo.source_path || photo.path);
+      return folders.some(folder => path.startsWith(folder));
+    };
     return photo => {
-      const path = (photo.source_path || photo.path).replaceAll("\\", "/").toLocaleLowerCase();
       return (!filters.raw || rawTypes.has(String(photo.type || "").toUpperCase()))
-        && (!folders.length || folders.some(folder => path.startsWith(folder) && (!photo.library_pins || photo.library_pins.some(pin => String(pin).replaceAll("\\", "/").replace(/\/$/, "").toLocaleLowerCase() + "/" === folder))))
+        && (!folders.length || inScope(photo))
         && (!rules.length || (filters.any ? rules.some(accepts => accepts(photo)) : rules.every(accepts => accepts(photo))));
     };
   }
