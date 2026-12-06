@@ -803,6 +803,20 @@ an encode that actually violates its active target is intentionally corrected.
   standing slow-test allowance rather than spending more unattended time;
   these paths remain unqualified, not passed.
 
+## December 6: rendition-test badge (Steve approved)
+
+Steve found the November 12 rendition-test mark too hard to read: HDR and SDR
+looked almost the same. The rendition-test mode now draws one badge with two
+tiles, **HDR** with a sun and **SDR** with a dash. Both words and icons sit
+in the same place in both renditions. Only the tile for the shown rendition
+lights up; the other stays dim. The optional text becomes a caption below
+the badge. The HDR tile is at most 1.8× reference white and 96% of the
+delivery target. The exact HDR ceiling is enforced again on the composited
+badge before encoding. Ratios stay within the Ultra HDR and AVIF gain-map
+latitude. The ordinary text watermark is unchanged. Fixed with audit findings
+W-1 and R6-6 (`18c784f9`); see the
+[December 6 audit](../../technical/audits/2026-12-06-mac/README.md).
+
 ## November 12: text and rendition-test watermarks
 
 Export settings now carry a text watermark (off by default), corner, size as

@@ -158,3 +158,11 @@ The full follow-up run passed 1,846 Node tests with one skip. Python parallel
 passed 5,404 with 65 skips and only the four Clean Grain failures above.
 Python serial passed 51 with one skip. The spool simulation passed in the
 parallel run. Receipts are under `codebase/output/pc-dec5-round-b-fast/`.
+
+**December 6 Mac bug audit fixes ([audit](audits/2026-12-06-mac/README.md)):**
+
+10. Run the fast suites on the PC and confirm the Windows-only parts: R4-8
+    (a corrupt RAW thumbnail is discarded and rebuilt), the export overwrite
+    identity on Windows volumes (R1-1/R6-1, `export-overwrite-race.js`), and
+    the `taskkill` shutdown path (R1-7). Also view a rendition-test export
+    (W-1 badge) on the PC's HDR display.

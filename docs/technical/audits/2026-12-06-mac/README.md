@@ -54,3 +54,34 @@ Claude. Each finding's `status` and `fix_commit` is updated as it lands.
 | F6 | R5-1 … R5-6 | `webgpu-*.js`, `scope-requests.js` |
 | F7 | R6-1, R6-3, R6-6, R6-7, R6-9, W-1 | `exporters.py`, `export_metadata.py`, `watermark.py` |
 | F8 | R6-2, R6-8 | `proofing.py`, `gpu_delivery.py` |
+
+## Outcome (December 6, 2026)
+
+All 49 entries are fixed (R6-4 with R3-5); `fix_commit` lists every commit
+per finding. Seven fixes first stopped at a package boundary and were finished
+by one follow-up worker. The combined Mac run then passed both fast suites,
+after a tooltip catalogue refresh, and ran 59 locked GPU and Electron checks.
+Five failures were repaired one at a time (all test-side). A final review by
+Gemini 4 Neon and Claude found six more issues (R6-2 per-photo Proof
+retention, R5-3 retained frame after a tiled validation error, R1-7 shutdown
+escalation and exit status, the duplicate overwrite pre-check, and a Global
+edit gap during grade reload) and a misplaced AVIF `validate` timer. All are
+fixed. Final fast suites: Node 1,911 passed, desktop Node 72 passed, Python
+5,566 passed.
+
+Steve approved the new rendition-test badge (W-1) on December 6, 2026.
+
+Failures that also fail at `2368649f` and were not investigated:
+`gpu-delivery-ceiling.js` (plain and `--curves`), `hdr-ceiling-delivery.js
+--native-source` and `gpu-delivery-repeat.js --cpu` (GPU memory refusals),
+`desktop/tests/proof-grade-diagnostic.js` (timeout), `sdr-linked-interaction.js`
+and `color-desat-delivery.js` (missing pixel captures),
+`raw-pixel-cleanup-delivery.js` and `edge-colour-raw.js` (Library stalls),
+`desktop/tests/renderer-crash.js`, `library-compare.js`,
+`view-tools-interaction.js`, `denoise-progressive-disclosure.js`, and
+`gpu-delivery-result-guard.js` (`HDRGpuDeliveryFinishing is not defined`).
+
+Not run for time: the extra native lifecycle and forced-CPU/SDR Grade
+scenarios, the case-sensitive Library pin check in the real app, and viewing
+a fresh rendition-test export on a physical HDR display. R4-8 needs a Windows
+check ([PC follow-ups](../../pc-followups.md)).
