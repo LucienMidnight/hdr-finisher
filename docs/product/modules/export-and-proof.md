@@ -1,3 +1,21 @@
+## December 6 — Shared Clean Grain fit trial
+
+Sharing the CPU fit between Grade, Export and Proof did not qualify GPU
+Clean Grain. The 18 MP IMG_0790 GPU Export and independent full-size GPU
+Proof were byte-identical, but CPU vs GPU HDR already exceeded the tail
+limit before encoding. Maximum Fidelity AVIF decoded at 1.278 mean /
+20.943 p99.9 Delta E ITP (limits <1 / ≤3), with the 1000-nit target active.
+The encoder made the remaining difference larger. Both pre-encode peaks
+met the target, and the final files passed the unchanged ceiling checks.
+
+The Q100 Ultra HDR JPEG pairs also exceeded the decoded limits. Sony
+DSC08360 HDR measured 0.979 / 5.047 and Canon IMG_0114 HDR 1.158 / 5.834.
+Their SDR tails were 3.666 and 3.067 Delta E 2000, respectively. GPU
+Export and Proof matched bytes on both photos. All seven Clean Grain
+smoke cases, their watermarked identities and authored-SDR Grade vs
+delivery passed their existing guards. Keep the separate estimates,
+encoding settings and GPU eligibility. The approved CPU render is unchanged.
+
 ## December 6 — CPU delivery uses its own Denoise measurement
 
 Steve approved keeping the cold CPU Export result for both Export and
@@ -26,8 +44,9 @@ app memory limit. Against CPU delivery, decoded GPU HDR measured
 Delta E ITP (limits <1 / <=3). Decoded SDR passed at 0.088 / 1.166
 Delta E 2000. A measurement-only swap in the earlier CPU replay had
 already exceeded the HDR gate at 1.374 / 19.815. Keep GPU Clean Grain
-opt-in. See [Denoise](denoise.md#december-6--separate-cpu-and-gpu-delivery-measurements)
-for the proposed follow-up.
+opt-in. This records the separate-estimator baseline.
+See [Denoise](denoise.md#december-6--separate-cpu-and-gpu-delivery-measurements)
+for the sampling diagnosis.
 
 ## December 6 — Why a nearly identical render can change HDR AVIF
 

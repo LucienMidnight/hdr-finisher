@@ -1,3 +1,21 @@
+## December 6, 2026 — Shared Clean Grain noise estimate trial (Windows PC)
+
+Same Ryzen 5 7600 / RTX 4070 Ti, 6.0 GB setting, 2560 × 1440, locked
+disposable Electron. The candidate on `7b8785c2` was not adopted.
+
+| Action | Observation | Conditions |
+| --- | --- | --- |
+| IMG_0790, cold native noise model request | WebGPU 179.5 ms → shared CPU 678.0 ms (+498.5 ms). Shared cache hit 2.3 ms. | Same image and session, GPU measurement pipeline prewarmed. One observation of each path, fast tests in background. The fit changed from 16 to 64 windows. |
+| IMG_0790, full-size Maximum Fidelity AVIF, active 1000-nit target | GPU Export 128.9 s, GPU Proof artifact 143.3 s, CPU Export 108.9 s. | Independent jobs and the existing exact encoded-peak option. GPU retried twice and CPU once. Not comparable to the uncapped baseline below. GPU Proof and Export matched bytes. |
+| Sony DSC08360 and Canon IMG_0114, full-size Q100 Ultra HDR JPEG | Sony GPU Export / Proof artifact / CPU Export 35.2 / 34.1 / 29.6 s. Canon 24.6 / 24.5 / 21.3 s. | Independent jobs, existing streamed GPU trial. GPU Export and Proof matched bytes for both photos. Decoded CPU/GPU HDR p99.9 exceeded 3 on both. |
+
+HDR GPU/CPU agreement on IMG_0790 was 0.096 / 6.089 before encoding and
+1.278 / 20.943 after decode, mean / p99.9 Delta E ITP. Neither passed the
+unchanged <1 / ≤3 gate. The candidate passed the seven delivery smoke
+cases, 1,858 Node tests and 5,550 Python tests. The four known Clean Grain
+tile/strip assertions still failed. Receipts and the unadopted patch:
+`codebase/output/clean-grain-shared-fit-dec6/`.
+
 ## December 6, 2026 — Separate delivery noise estimates (Windows PC)
 
 Denoise measurement fix `56188f1a`. Ryzen 5 7600 / RTX 4070 Ti, 6.0 GB,

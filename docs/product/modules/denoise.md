@@ -1,3 +1,21 @@
+## December 6 — Shared Clean Grain noise estimate trial, not adopted
+
+Steve approved changing GPU Clean Grain if it matched the approved CPU
+delivery. The trial gave WebGPU Grade, Export and Proof the same native
+64-window CPU noise fit as CPU delivery. Generated SDR reused the HDR scene
+fit and an independent authored SDR base measured its geometry-fixed pixels.
+Matching the GPU windows and columns alone would still leave a different
+histogram fit, so sharing the CPU result was the cheaper exact calibration.
+
+The candidate is **not built**. Even with identical noise estimates, the
+18 MP frame failed the HDR limit before encoding at 0.096 mean / 6.089
+p99.9 Delta E ITP. Of the 45,957 pixels above 3, 99.85% had a CPU HDR
+maximum channel below 1 nit. Trace those deep shadows through Clean Grain
+reconstruction and HDR finishing before revisiting the estimator. The
+four existing CPU tile/strip exactness failures are still separate.
+See [Export and Proof](export-and-proof.md#december-6--shared-clean-grain-fit-trial)
+for the encoded result.
+
 ## December 6 — Separate CPU and GPU delivery measurements
 
 Steve approved using the cold CPU Export noise estimate for all CPU Export
@@ -25,12 +43,8 @@ against GPU's 1.8733 / 0.8731. Staggering the sampled columns returned
 those values to 1.7616 / 0.8216, but does not address the smaller GPU
 window grid.
 
-Open decision: try the current CPU estimate as the one explicit
-delivery estimate, while keeping GPU reconstruction and Grade's
-measurement unchanged. That preserves the approved CPU render and
-should remove most of the measured route difference, but would change
-GPU pixels. Verify finished and decoded agreement before adopting or
-enabling GPU Clean Grain delivery. No estimator change is built.
+This remains the built behavior. The shared fit trial above did not
+qualify a replacement.
 
 ## December 5 — Whole-picture CPU Micro Grain admission
 
