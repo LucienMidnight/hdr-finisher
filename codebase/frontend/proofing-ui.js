@@ -1,6 +1,8 @@
 (() => {
   let requestGeneration = 0;
   let artifactDirty = true;
+  let artifactFinishingKey = null;
+  let buildingFinishingKey = null;
   let referenceGeneration = 0;
   let referenceLoading = false;
   let referenceError = "";
@@ -52,9 +54,11 @@
       artifactDirty = true;
       markProofDirty();
     });
-    // The full-size label states whether the export adds finishing the proof
-    // does not carry, so it has to follow those two export controls.
-    [els.exportResizeMode, els.exportSharpening].forEach((control) => control?.addEventListener("change", renderProofUi));
+    for (const control of [els.exportResizeMode, els.exportLongEdge, els.exportWidth, els.exportHeight,
+      els.exportPreventEnlargement, els.exportSharpening]) {
+      control?.addEventListener("input", checkProofFinishing);
+      control?.addEventListener("change", checkProofFinishing);
+    }
     for (const control of document.querySelectorAll("[id^=export-watermark-]")) control.addEventListener("input", () => { artifactDirty = true; markProofDirty(); });
     els.chromeProofTarget.addEventListener("change", () => {
       state.proofTarget = els.chromeProofTarget.value;
@@ -150,15 +154,20 @@
   }
 
   async function openProofExternally() {
-    if (!desktop || !state.proofArtifact || state.proofDirty) return;
+    const artifact = state.proofArtifact;
+    const canOpen = () => artifact && artifact === state.proofArtifact && checkProofFinishing()
+      && !state.proofDirty && phase !== "updating";
+    if (!desktop || !canOpen()) return;
     try {
-      const response = await fetch(`/api/proof/external/${state.proofArtifact.artifact_id}`, { method: "POST" });
+      const response = await fetch(`/api/proof/external/${artifact.artifact_id}`, { method: "POST" });
       const payload = await parseProofResponse(response, "The external proof link could not be created.");
+      if (!canOpen()) return;
       await desktop.openProofExternally(`${window.location.origin}${payload.url}`);
       if (window.HDRStatus.get("external-link")?.severity === "error") {
         window.HDRStatus.post({ id: "external-link", severity: "success", message: "External proof opened." });
       }
     } catch (error) {
+      if (!canOpen()) return;
       window.HDRStatus.post({
         id: "external-link",
         severity: "error",
@@ -171,6 +180,16 @@
     if (!state.session) return;
     artifactDirty = true;
     markProofDirty();
+  }
+
+  function checkProofFinishing() {
+    // Also called from render/open and after async work. A preset can write
+    // controls directly without firing input, and a live encode owns the
+    // finishing settings it was started with, not the current controls.
+    const expected = buildingFinishingKey ?? (state.proofDirty ? null : artifactFinishingKey);
+    if (expected === null || expected === JSON.stringify(currentOutputFinishing())) return true;
+    invalidateProof();
+    return false;
   }
 
   function proofPreviewSettled() {
@@ -189,6 +208,7 @@
   function resetProof() {
     state.proofEnabled = false;
     state.proofArtifact = null;
+    artifactFinishingKey = null;
     state.proofReconstruction = null;
     state.proofSdrReconstruction = null;
     references.clear();
@@ -210,6 +230,7 @@
 
   function cancelPendingProof() {
     requestGeneration += 1;
+    buildingFinishingKey = null;
     buildPreparation = null;
     cancelPendingReference();
     buildStage = null;
@@ -217,6 +238,7 @@
 
   async function refreshProof({ force = false } = {}) {
     if (!state.session) return;
+    checkProofFinishing();
     const diagnostics = globalThis.HDRDiagnostics;
     const action = diagnostics?.start("proof", "build_proof", gradeDiagnosticPhoto(), { format: state.proofFormat });
     const encoderKey = capabilityForFormat[state.proofFormat];
@@ -228,6 +250,9 @@
     }
     cancelPendingReference();
     const generation = ++requestGeneration;
+    const outputFinishing = currentOutputFinishing();
+    buildingFinishingKey = JSON.stringify(outputFinishing);
+    const current = () => generation === requestGeneration && checkProofFinishing();
     phase = "updating";
     errorMessage = "";
     const mustEncode = force || artifactDirty || !state.proofArtifact
@@ -238,7 +263,7 @@
     let outcome = "error";
     try {
       if (grainDelivery?.ready) await grainDelivery.ready;
-      if (generation !== requestGeneration) return;
+      if (!current()) return;
       let artifact = state.proofArtifact;
       if (!mustEncode) diagnostics?.event("proof", "artifact_reused", {}, action);
       if (mustEncode) {
@@ -256,7 +281,7 @@
             guarantee_hdr_peak: els.exportGuaranteePeak?.checked === true,
             export_with_frame: els.exportWithFrame?.checked !== false,
             watermark: currentExportSettings().watermark,
-            output_finishing: currentExportSettings().output_finishing,
+            output_finishing: outputFinishing,
             jpeg_chroma_subsampling: els.jpegUltrahdrChromaSubsampling.value || "420",
             avif_bit_depth: Number(els.avifBitDepth.value) || 10,
             avif_chroma_subsampling: els.avifChromaSubsampling.value || "420",
@@ -272,15 +297,17 @@
           }),
         });
         const payload = await parseProofResponse(artifactResponse, "Chromium proof encoding failed.");
-        if (generation !== requestGeneration) return;
+        if (!current()) return;
         artifact = payload;
       }
       reportProofStage("decoding");
       const deliveryAvailable = await preloadImage(artifact.url).then(() => true, () => false);
-      if (generation !== requestGeneration) return;
+      if (!current()) return;
 
       reportProofStage("presenting");
       state.proofArtifact = artifact;
+      artifactFinishingKey = buildingFinishingKey;
+      buildingFinishingKey = null;
       state.proofReconstruction = null;
       state.proofSdrReconstruction = null;
       references.clear();
@@ -293,11 +320,12 @@
       // A browser decode failure does not invalidate the encoded file. Keep
       // it available externally even if its reference cannot be shown here.
       if (needsReference(state.proofPreview)) await refreshReference(action);
-      if (generation !== requestGeneration || state.proofDirty) return;
+      if (!current() || state.proofDirty) return;
       if (!referenceError) window.HDRStatus.post({ id: "proof", severity: "success", message: "Proof is ready." });
       renderProofUi();
     } catch (error) {
-      if (generation !== requestGeneration) return;
+      if (!current()) return;
+      buildingFinishingKey = null;
       buildStage = null;
       showProofFailure(error?.message || "Chromium proof failed.");
     } finally {
@@ -436,7 +464,7 @@
     els.chromeProofWatermark.style.display = canShow && state.proofWatermarkEnabled ? "flex" : "none";
     if (state.activeWorkflow === "proof" && state.proofEnabled && state.currentView === "hdr" && !state.comparePeekActive) {
       els.viewerBranchNote.textContent = canShow
-        ? `Chromium Proof · ${proofSizeLabel()} · ${proofFormatLabel(state.proofArtifact.format)} · ${activeResult ? "Reconstructed preview" : proofPreviewLabel()} · scopes: authored HDR.`
+        ? `${state.proofDirty ? "Stale Chromium Proof" : "Chromium Proof"} · ${proofSizeLabel()} · ${proofFormatLabel(state.proofArtifact.format)} · ${activeResult ? "Reconstructed preview" : proofPreviewLabel()} · scopes: authored HDR.`
         : "Authored HDR · No proof preview shown.";
       els.scopeKindLabel.textContent = "HDR";
     } else {
@@ -447,6 +475,7 @@
   }
 
   function renderProofUi() {
+    if (!checkProofFinishing()) return;  // Invalidation renders the stale state.
     const hasSession = Boolean(state.session);
     const encoderKey = capabilityForFormat[state.proofFormat];
     const encoderReady = state.capabilities[encoderKey]?.status === "available";

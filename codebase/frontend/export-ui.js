@@ -314,8 +314,20 @@ async function chooseExportDirectory() {
   await openMediaBrowser("export_directory", els.exportDirectory.value);
 }
 
-function currentExportSettings(outputPath = null, overwrite = false, pathGrant = null, overwriteTarget = null) {
+function currentOutputFinishing() {
   const resizeMode = els.exportResizeMode?.value || "original";
+  return {
+    resize_mode: resizeMode,
+    long_edge: resizeMode === "long_edge" ? Number(els.exportLongEdge.value) : null,
+    width: resizeMode === "fit" ? Number(els.exportWidth.value) : null,
+    height: resizeMode === "fit" ? Number(els.exportHeight.value) : null,
+    prevent_enlargement: els.exportPreventEnlargement.checked,
+    sharpening: els.exportSharpening.value,
+    method: "edge_aware_multiscale",
+  };
+}
+
+function currentExportSettings(outputPath = null, overwrite = false, pathGrant = null, overwriteTarget = null) {
   return {
       format: els.exportFormat.value,
       editing_measurements: editingMeasurementsForDelivery(),
@@ -352,15 +364,7 @@ function currentExportSettings(outputPath = null, overwrite = false, pathGrant =
       overwrite,
       overwrite_target: overwriteTarget,
       edit_revision: state.editRevision,
-      output_finishing: {
-        resize_mode: resizeMode,
-        long_edge: resizeMode === "long_edge" ? Number(els.exportLongEdge.value) : null,
-        width: resizeMode === "fit" ? Number(els.exportWidth.value) : null,
-        height: resizeMode === "fit" ? Number(els.exportHeight.value) : null,
-        prevent_enlargement: els.exportPreventEnlargement.checked,
-        sharpening: els.exportSharpening.value,
-        method: "edge_aware_multiscale",
-      },
+      output_finishing: currentOutputFinishing(),
     };
 }
 
