@@ -47,6 +47,21 @@ def exported_hashes(results):
     return [sha256(Path(row["output_path"]).read_bytes()).hexdigest() for row in results]
 
 
+def test_batch_exports_near_limit_unicode_name_without_replacing_existing_file(tmp_path):
+    photo = fixture_photo(tmp_path)
+    version = ExportVersion(name="🌅" * 58, settings=ExportSettings(format="sdr_png"))
+    batch = ExportPreset(name="Delivery", versions=[version])
+    destination = version_destination(tmp_path, version, photo, 1, batch.name)
+    destination.write_bytes(b"existing")
+    [result] = export_photo(photo, batch, tmp_path, 1)
+    assert result["outcome"] == "renamed", result
+    assert destination.read_bytes() == b"existing"
+    renamed = Path(result["output_path"])
+    assert renamed.name == f"{destination.stem} (2).png"
+    with Image.open(renamed) as image:
+        assert image.size == (64, 48)
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("saved_grade", [True, False])
 def test_grade_source_hardlink_survives_grade_close_and_worker_exports_exactly(tmp_path, monkeypatch, capsys, saved_grade):

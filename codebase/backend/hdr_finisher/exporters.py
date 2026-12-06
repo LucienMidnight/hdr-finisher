@@ -1006,7 +1006,7 @@ def _execute_export(
         rendering = delivery_record(session, getattr(session, "_delivery_record", rendering))
         _release_batch_source(session)
         with NamedTemporaryFile(
-            prefix=f".{output_path.stem}.",
+            prefix=".hdr-export-",
             suffix=prepared.staging_suffix,
             dir=output_path.parent,
             delete=False,

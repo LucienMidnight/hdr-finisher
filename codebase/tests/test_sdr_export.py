@@ -35,6 +35,15 @@ def _session() -> object:
     )()
 
 
+def test_sdr_png_accepts_maximum_length_output_filename(tmp_path):
+    output = tmp_path / ("a" * 251 + ".png")
+    backend = exporter_module.SDRPNGExportBackend(_available_capability())
+    result = backend.export(_session(), ExportSettings(format="sdr_png", output_path=str(output)))
+    assert result.accepted, result.message
+    with Image.open(output) as image:
+        assert image.size == (6, 4)
+
+
 def test_sdr_jpeg_export_uses_sdr_branch_quality_and_jpg_suffix(monkeypatch, tmp_path: Path) -> None:
     observed: dict[str, object] = {}
 
