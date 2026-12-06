@@ -174,6 +174,8 @@
     const deleted = new Set(changes.map(change=>change.old));
     for (const entry of entries) for (const path of entry.removed_copies) deleted.add(path);
     if (deleted.size) {
+      const opening = state.folderOpen;
+      if (opening && opening.controller === state.scan && !opening.controller.signal.aborted) opening.removeDeleted(deleted);
       // Keep the old visible order until applyQuery chooses a surviving neighbour.
       state.allPhotos = state.allPhotos.filter(photo => !deleted.has(photo.path) && !deleted.has(photo.source_path));
       applyQuery();
@@ -1688,6 +1690,22 @@
     const started = performance.now(), rows = new Map(), copies = new Map();
     const opening = {path, controller, started, request:null, presented:false, action};
     state.folderOpen = opening;
+    const indexDeletes = new Set();
+    let indexing = true;
+    const removeRow = key => {
+      const source = rows.get(key)?.source_path;
+      if (source) copies.get(source)?.delete(key);
+      rows.delete(key);
+      for (const copy of copies.get(key) || []) rows.delete(copy);
+      copies.delete(key);
+    };
+    opening.removeDeleted = paths => {
+      for (const key of paths) {
+        removeRow(key);
+        // An indexed snapshot may still contain rows from before this revision.
+        if (indexing) indexDeletes.add(key);
+      }
+    };
     HDRLibraryStopwatch("folder_open", {path});
     const response = await fetch("/api/library/folder-stream", {method:"POST",signal:controller.signal,
       headers:globalThis.HDRDiagnostics?.headers(action, {"Content-Type":"application/json"}) ?? {"Content-Type":"application/json"},body:JSON.stringify({path,sort:state.sort,descending:state.descending})});
@@ -1743,23 +1761,23 @@
             return photo;
           });
           if(event.kind === "rows" || event.kind === "changes" || event.kind === "details") {
-            for(const key of event.removed || []) {
-              rows.delete(key);
-              for(const copy of copies.get(key)||[])rows.delete(copy);
-              copies.delete(key);
-            }
+            for(const key of event.removed || []) removeRow(key);
             if(event.kind==="changes")for(const photo of event.photos)if(!photo.source_path) {
               for(const copy of copies.get(photo.path)||[])rows.delete(copy);
               copies.delete(photo.path);
             }
             for(const photo of event.photos) {
+              if(event.kind==="rows" && (indexDeletes.has(photo.path) || indexDeletes.has(photo.source_path))) continue;
               if(photo.source_path){const family=copies.get(photo.source_path)||new Set();family.add(photo.path);copies.set(photo.source_path,family);}
               const previous=rows.get(photo.path);
               // Optimistic marks and visible hydration win over an older index page.
               rows.set(photo.path, previous ? Object.assign(previous, previous._details
                 ? { import_waiting: photo.import_waiting } : photo) : photo);
             }
-            if(event.ordered)for(let i=0;i<event.photos.length;i++)opening.extent[event.offset+i]=rows.get(event.photos[i].path);
+            if(event.ordered)for(let i=0;i<event.photos.length;i++){
+              const row=rows.get(event.photos[i].path);
+              if(row)opening.extent[event.offset+i]=row;
+            }
             if(first && rows.size) {
               first=false;state.reading=false;
               HDRLibraryStopwatch("folder_first_rows",{path,request:event.request,duration_ms:performance.now()-started});
@@ -1771,6 +1789,7 @@
             } else if(event.kind !== "details" && !folderPaintTimer)folderPaintTimer=setTimeout(paint,500);
           }
           if(event.kind === "indexed") {
+            indexing=false;indexDeletes.clear();
             opening.loading=false;opening.extent=null;
             if (first || folderPaintTimer) paint();
             state.reading=rows.size===0;if(first)paint();readyResolve();
