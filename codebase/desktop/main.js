@@ -88,7 +88,8 @@ let renderingMode = "auto";
 let applicationPreferences = null;
 let updateCheckCache = null;
 let updateCheckCacheWrite = Promise.resolve();
-let pendingOpenPaths = [];
+let pendingProjectOpen = null;
+let editorOpenIntent = 0;
 let rendererReady = false;
 let splash = null;
 // At launch the main window loads hidden behind the splash and is shown by
@@ -683,31 +684,28 @@ function registerIpc() {
   });
   handleWindow("desktop:open-drop-in-main", async (record, dropped) => {
     if (record.role !== "library") throw new Error("Only Library can forward a dropped file.");
-    if (!mainWindow || mainWindow.isDestroyed()) throw new Error("The grading window is unavailable.");
-    let selection;
     if (typeof dropped?.path === "string") {
       const filePath = dropped.path;
       if (isProjectPath(filePath)) {
-        selection = { kind: "project", ...(await grantPath(filePath, "project-open")) };
-        knownProjectPaths.add(pathKey(selection.path || filePath));
-      } else if (isSourcePath(filePath)) {
-        selection = { kind: "source", ...(await grantPath(filePath, "source-open")) };
-      } else throw new Error("This file type cannot be opened in HDR Finisher.");
-    } else if (typeof dropped?.name === "string" && isSourcePath(dropped.name) && dropped.bytes instanceof ArrayBuffer) {
-      selection = { kind: "byte-source", name: dropped.name, bytes: dropped.bytes };
-    } else throw new Error("The dropped file could not be read. Use File › Open to select it.");
-    mainWindow.show(); mainWindow.focus();
-    mainWindow.webContents.send("desktop:open-request", selection);
-    return true;
+        return forwardLibraryOpen(async () => {
+          const selection = await grantPath(filePath, "project-open");
+          knownProjectPaths.add(pathKey(selection.path || filePath));
+          return { kind: "project", ...selection };
+        });
+      }
+      if (isSourcePath(filePath)) return forwardLibraryOpen(async () => ({ kind: "source", ...(await grantPath(filePath, "source-open")) }));
+      throw new Error("This file type cannot be opened in HDR Finisher.");
+    }
+    if (isSourcePath(dropped?.name) && dropped.bytes instanceof ArrayBuffer) {
+      return forwardLibraryOpen(() => ({ kind: "byte-source", name: dropped.name, bytes: dropped.bytes }));
+    }
+    throw new Error("The dropped file could not be read. Use File › Open to select it.");
   });
-  handleWindow("desktop:open-source-in-main", async (record, filePath, itemKey) => {
+  handleWindow("desktop:open-source-in-main", (record, filePath, itemKey) => {
     if (record.role !== "library") throw new Error("Only the library window can request a source open.");
-    if (!mainWindow || mainWindow.isDestroyed()) throw new Error("The grading window is unavailable.");
-    const selection = await grantPath(filePath, "source-open");
-    mainWindow.show(); mainWindow.focus();
+    if (!isSourcePath(filePath)) throw new Error("Select a supported source image.");
     if (itemKey != null && (typeof itemKey !== "string" || itemKey.length > 32768)) throw new Error("Invalid Library item.");
-    mainWindow.webContents.send("desktop:open-request", { kind: "source", ...selection, itemKey });
-    return true;
+    return forwardLibraryOpen(async () => ({ kind: "source", ...(await grantPath(filePath, "source-open")), itemKey }));
   });
   handle("desktop:pop-out-library", async (snapshot) => {
     if (!windows.has("library")) libraryWindowState = checkedLibraryState(snapshot);
@@ -725,8 +723,7 @@ function registerIpc() {
   });
   handleWindow("desktop:choose-source-in-main", (record) => {
     if (record.role !== "library") throw new Error("Only Library can request the grading browser.");
-    mainWindow?.show(); mainWindow?.focus();
-    mainWindow?.webContents.send("desktop:library-window", { action: "choose-source" }); return true;
+    return forwardLibraryOpen(() => ({ action: "choose-source" }), "desktop:library-window");
   });
   handleWindow("desktop:environment", (record) => desktopEnvironment(record.window));
   // The active card's dedicated video memory, read once: the preview's Auto
@@ -736,11 +733,12 @@ function registerIpc() {
     videoMemory = videoMemory || detectVideoMemory({ app });
     return videoMemory;
   });
-  handleWindow("desktop:renderer-ready", async (record) => {
+  handleWindow("desktop:renderer-ready", (record) => {
     record.ready = true;
     if (record.role === "main") {
       rendererReady = true;
-      await dispatchPendingOpenPaths();
+      record.readiness.resolve(true);
+      void dispatchPendingOpenPaths();
     }
     sendDisplayState(record);
     return true;
@@ -1175,6 +1173,7 @@ function saveWindowBounds(record) {
 async function createWindow(role = "main") {
   if (windows.has(role)) return windows.get(role).window;
   const isMain = role === "main";
+  if (shuttingDown || (!backend && !(isMain && awaitingStartupReveal))) throw new Error("The image engine is unavailable.");
   if (isMain) rendererReady = false;
   const window = new BrowserWindow({
     ...restoredBounds(role),
@@ -1206,6 +1205,7 @@ async function createWindow(role = "main") {
       source: sourceId?.split(/[?#]/, 1)[0], line: lineNumber });
   });
   const record = { role, window, ready: false, displayTimer: null };
+  if (isMain) record.readiness = Promise.withResolvers();
   windows.set(role, record);
   if (isMain) {
     mainWindow = window;
@@ -1220,6 +1220,7 @@ async function createWindow(role = "main") {
   window.webContents.on("render-process-gone", (_event, details) => {
     cancelLibraryPastesFor(window);
     record.closeRequest?.acknowledge?.(false);
+    record.readiness?.resolve(false);
     record.ready = false;
     desktopEvent("app", "renderer_exited", { level: "warn", role, exit_reason: details.reason, exit_code: details.exitCode });
   });
@@ -1253,6 +1254,7 @@ async function createWindow(role = "main") {
   window.on("closed", () => {
     cancelLibraryPastesFor(window);
     record.closeRequest?.acknowledge?.(false);
+    record.readiness?.resolve(false);
     clearTimeout(record.displayTimer);
     windows.delete(role);
     if (!isMain && !shuttingDown && mainWindow && !mainWindow.isDestroyed()) {
@@ -1290,7 +1292,10 @@ async function createWindow(role = "main") {
   } catch (error) {
     // Another same-origin navigation can supersede this page load. The
     // backend is already ready; only genuine load failures reach startup.
-    if (error.code !== "ERR_ABORTED" || error.errno !== -3) throw error;
+    if (error.code !== "ERR_ABORTED" || error.errno !== -3) {
+      if (!window.isDestroyed()) window.destroy();
+      throw error;
+    }
   }
   if (isMain) updateWindowDocumentState();
   return window;
@@ -1309,20 +1314,83 @@ function revealMainWindow() {
   splash = null;
 }
 
+function focusEditor(window) {
+  if (awaitingStartupReveal) {
+    if (splash?.isOpen()) splash.window.focus();
+    return;
+  }
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+
+async function ensureEditorWindow() {
+  const closing = windows.get("main")?.closeRequest;
+  if (closing) await closing.done;
+  if (!backend || shuttingDown) throw new Error("The image engine is unavailable.");
+  if (!windows.has("main")) await createWindow();
+  const record = windows.get("main");
+  if (!record || record.window.isDestroyed()) throw new Error("The grading window is unavailable.");
+  focusEditor(record.window);
+  return record;
+}
+
+function canOpenInEditor(record) {
+  return backend && !shuttingDown && record?.ready && !record.closeRequest
+    && record.window === mainWindow && !record.window.isDestroyed() && !record.window.webContents.isCrashed();
+}
+
+async function forwardLibraryOpen(select, channel = "desktop:open-request") {
+  const intent = ++editorOpenIntent;
+  pendingProjectOpen = null;
+  const record = await ensureEditorWindow();
+  if (!record.ready) await record.readiness.promise;
+  if (intent !== editorOpenIntent) return false;
+  if (!canOpenInEditor(record)) throw new Error("The grading window is unavailable.");
+  const selection = await select();
+  if (intent !== editorOpenIntent) return false;
+  if (!canOpenInEditor(record)) throw new Error("The grading window is unavailable.");
+  record.window.webContents.send(channel, selection);
+  return true;
+}
+
+function reportEditorOpenError(error, message = "The grading window could not open.") {
+  if (shuttingDown || !backend) return;
+  const parent = mainWindow || windows.get("library")?.window;
+  const options = { type: "error", message, detail: error.message, buttons: ["OK"] };
+  const shown = parent && !parent.isDestroyed() ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
+  void shown.catch(cause => console.warn("Could not show the open error:", cause));
+}
+
+function queueProjectOpen(filePath) {
+  pendingProjectOpen = { filePath };
+  editorOpenIntent++;
+  void dispatchPendingOpenPaths();
+}
+
 async function dispatchPendingOpenPaths() {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  const paths = pendingOpenPaths;
-  pendingOpenPaths = [];
-  for (const filePath of paths) {
-    if (!isProjectPath(filePath)) continue;
-    try {
-      const selection = await grantPath(filePath, "project-open");
-      knownProjectPaths.add(pathKey(selection.path || filePath));
-      app.addRecentDocument(selection.path || path.resolve(filePath));
-      mainWindow.webContents.send("desktop:open-request", { kind: "project", ...selection });
-    } catch (error) {
-      await dialog.showMessageBox(mainWindow, { type: "error", message: "The project could not be opened.", detail: error.message, buttons: ["OK"] });
+  const request = pendingProjectOpen;
+  if (!request || !backend || shuttingDown) return;
+  const { filePath } = request;
+  let record;
+  try {
+    record = await ensureEditorWindow();
+    if (request !== pendingProjectOpen || !canOpenInEditor(record) || request.editor === record) return;
+    request.editor = record;
+    const selection = await grantPath(filePath, "project-open");
+    if (request !== pendingProjectOpen || !canOpenInEditor(record)) return;
+    const selectedPath = selection.path || path.resolve(filePath);
+    knownProjectPaths.add(pathKey(selectedPath));
+    app.addRecentDocument(selectedPath);
+    record.window.webContents.send("desktop:open-request", { kind: "project", ...selection });
+    pendingProjectOpen = null;
+  } catch (error) {
+    if (request === pendingProjectOpen && (!record || canOpenInEditor(record))) {
+      pendingProjectOpen = null;
+      reportEditorOpenError(error, "The project could not be opened.");
     }
+  } finally {
+    if (request.editor === record) request.editor = null;
   }
 }
 
@@ -1351,7 +1419,8 @@ async function requestClose(record, quit = false) {
     if (quit) record.closeRequest.quit = true;
     return;
   }
-  const request = record.closeRequest = { quit };
+  const done = Promise.withResolvers();
+  const request = record.closeRequest = { quit, done: done.promise };
   const askRenderer = (command) => {
     if (!isCurrent() || !record.ready || window.webContents.isCrashed()) return false;
     return new Promise(resolve => {
@@ -1401,6 +1470,8 @@ async function requestClose(record, quit = false) {
     }).catch(cause => console.warn("Could not show the Grade close error:", cause));
   } finally {
     record.closeRequest = null;
+    done.resolve();
+    if (!shuttingDown) void dispatchPendingOpenPaths();
   }
 }
 
@@ -1464,22 +1535,18 @@ if (!gotLock) {
     },
     quit: beginShutdown,
   });
-  pendingOpenPaths.push(...applicationArgs(process.argv));
+  const initialProjectPath = applicationArgs(process.argv).at(-1);
+  if (initialProjectPath) queueProjectOpen(initialProjectPath);
   app.on("second-instance", (_event, argv) => {
-    pendingOpenPaths.push(...applicationArgs(argv));
-    if (awaitingStartupReveal && splash?.isOpen()) {
-      splash.window.focus();
-    } else if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
-      if (rendererReady) dispatchPendingOpenPaths();
-    }
+    const filePath = applicationArgs(argv).at(-1);
+    if (filePath) queueProjectOpen(filePath);
+    else if (backend) void ensureEditorWindow().catch(error => reportEditorOpenError(error));
+    else if (awaitingStartupReveal && splash?.isOpen()) splash.window.focus();
   });
   app.on("open-file", (event, filePath) => {
     event.preventDefault();
     if (!isProjectPath(filePath)) return;
-    pendingOpenPaths.push(filePath);
-    if (mainWindow && rendererReady) dispatchPendingOpenPaths();
+    queueProjectOpen(filePath);
   });
   app.on("before-quit", (event) => {
     if (shutdownComplete) return;
@@ -1498,7 +1565,7 @@ if (!gotLock) {
       { level: "warn", exit_reason: details.reason, exit_code: details.exitCode });
   });
   app.on("activate", () => {
-    if (backend && !mainWindow) createWindow();
+    if (backend && !mainWindow) void ensureEditorWindow().catch(error => reportEditorOpenError(error));
   });
   app.whenReady().then(async () => {
     libraryStage("app_start", { time: libraryAppStarted / 1000 });

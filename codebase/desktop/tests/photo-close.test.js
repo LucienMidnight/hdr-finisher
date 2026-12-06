@@ -23,7 +23,7 @@ function setupClose({ dirty = true, sidecar = false, library = false } = {}) {
   const context = vm.createContext({
     ipcMain: { handle: (name, callback) => handlers.set(name, callback), on() {} },
     validateSender: event => event.record, mainWindow: window, windowFailure: null,
-    shuttingDown: false, beginShutdown: () => events.push('quit'),
+    shuttingDown: false, beginShutdown: () => events.push('quit'), dispatchPendingOpenPaths() {},
     documentState: { dirty, sidecar, displayName: 'Project' },
     safeSuggestedName: value => value, updateWindowDocumentState() {}, leaveCurrentPhoto,
     backend: { url: 'http://localhost', authoringSecret: 'test' },
