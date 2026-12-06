@@ -146,4 +146,3 @@ for (const outcome of ['cancelled','failed','saved']) {
     assert.deepEqual(answers,outcome==='saved'?[]:[false]);
   });
 }
-
