@@ -89,9 +89,9 @@
       if (!recoveryPending() && queue === state.editCommandQueue && generation === state.globalEditGeneration) return;
     }
   }
-  async function load(grade, id = current) {
+  async function load(grade, id, revision) {
     const attached = attachment;
-    const payload = await command("load", { document: grade }, id);
+    const payload = await command("load", { document: grade, expected_revision: revision }, id);
     if (attached !== attachment || !sessionIsCurrent(id)) return false;
     const replacement = current = payload.session.session_id;
     recovery = null;
@@ -99,7 +99,6 @@
     result = {};
     await activateDesktopSession(payload.session, "", state.importGeneration, { stayOnTab: true });
     if (attached !== attachment || !sessionIsCurrent(replacement)) return false;
-    state.documentDirty = false;
     syncDesktopDocumentState();
     render();
     return true;
@@ -150,14 +149,16 @@
       }
       // The dialog has closed, but a new leave must see the settled reply.
       conflictReply = new Promise(resolve => { finishReply = resolve; });
+      const generation = state.globalEditGeneration;
       const resolved = await command("resolve", { choice: choice || "cancel", document: checked.external }, id);
       if (!isCurrent()) return false;
       result = resolved;
       if (!choice || choice === "cancel") return false;
       if (result.resolution_message) status.post({ id: "grade-save", severity: result.changed_again || result.resolution_retry ? "attention" : "info", message: result.resolution_message });
       if (result.changed_again || result.resolution_retry || result.conflict) return false;
+      if (applying() || generation !== state.globalEditGeneration || result.revision !== state.editRevision) return false;
       if (result.reload) {
-        if (!await load(result.grade, id)) return false;
+        if (!await load(result.grade, id, result.revision)) return false;
       }
       else state.documentDirty = Boolean(result.dirty);
       conflictShown = false;
@@ -331,8 +332,6 @@
       const payload = await command("load", { document: attached.grade, preserve_recovery: true, reuse_source: true });
       if (!isCurrent()) return session;
       session = payload.session; current = session.session_id;
-      // Loading a saved grade must not automatically apply an unsaved recovery.
-      session.dirty = false;
     }
     if (attached.recovery) {
       const choice = recoveryChoice || await chooseRecovery(session.source.filename);
@@ -367,7 +366,7 @@
         if (!canReload()) return;
         await editCommandQueue;
         if (!canReload()) return;
-        if (!await load(result.grade, sessionId)) return;
+        if (!await load(result.grade, sessionId, editRevision)) return;
         status.post({ id: "grade-external", severity: "info", message: `The grade for ${state.session.source.filename} changed elsewhere. Grade now shows the file's grade.` });
       }
       render();

@@ -88,8 +88,8 @@ def save_project(session: LoadedSession, path: Path, source_path: Path | None = 
             temporary_path.unlink(missing_ok=True)
     fingerprint = _sha256_file(destination)
     with store._lock if store else nullcontext():
-        if store and (store._current is not session or session.edit_revision != revision
-                      or getattr(session, "_recovery_ticket", None) != ticket):
+        if ((store and store._current is not session) or session.edit_revision != revision
+                or getattr(session, "_recovery_ticket", None) != ticket or session.edit_document() != document):
             raise ProjectError("The project was written, but newer edits remain unsaved.")
         session.dirty = False
         session.grade_project_fingerprint = fingerprint

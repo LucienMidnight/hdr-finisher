@@ -5100,9 +5100,9 @@
       "suite": "python",
       "area": "library",
       "purpose": "Grade review is index-only, and the writer never replaces a stale review.",
-      "test_count": 63,
+      "test_count": 78,
       "seconds": {
-        "windows": 66.3264,
+        "windows": 79.8624,
         "mac": null
       },
       "markers": [

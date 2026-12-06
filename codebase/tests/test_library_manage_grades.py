@@ -7,13 +7,37 @@ from pathlib import Path
 from weakref import ref
 
 import pytest
+from fastapi import APIRouter, FastAPI
+from fastapi.testclient import TestClient
 
 from hdr_finisher.library_copies import LibraryCopies, SEPARATOR
-from hdr_finisher.library_grades import LibraryGrades, grade_saved_at
+from hdr_finisher.library_grade_api import add_grade_routes
+from hdr_finisher.library_grades import LibraryGrades, grade_saved_at, same_saved_snapshot
 from hdr_finisher.library_marks import LibraryMarks, MarkChange
 from hdr_finisher.projects import open_document
 from hdr_finisher.sessions import SessionStore
 from test_library_grades import edit, outside, saved, settings, setup
+
+
+def grade_client(marks, store):
+    app, router = FastAPI(), APIRouter()
+    add_grade_routes(router, marks, store)
+    app.include_router(router)
+    return TestClient(app)
+
+
+def grade_command(client, session_id, action, **detail):
+    response = client.post(f"/grade/{session_id}", json={"action": action, **detail})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def restore_draft(client, store, grades, photo, key, draft):
+    opened = open_document(store, grades.open_settings(photo, key), photo)
+    attached = grade_command(client, opened.session_id, "attach", item_key=key)
+    assert attached["recovery"] == draft
+    return grade_command(client, opened.session_id, "load", document=attached["recovery"],
+                         recovery=True, reuse_source=True)["session"]
 
 
 def test_saving_open_copy_after_folder_observes_removal_keeps_grade_for_review(setup):
@@ -48,17 +72,11 @@ def test_saving_open_copy_after_folder_observes_removal_keeps_grade_for_review(s
 
 @pytest.mark.parametrize("observation", ["grade check", "autosave", "another folder check", "open settings", "restart"])
 def test_removed_copy_detected_after_clean_folder_check(setup, observation):
-    from fastapi import APIRouter, FastAPI
-    from fastapi.testclient import TestClient
-    from hdr_finisher.library_grade_api import add_grade_routes
-
     photo, store, _, marks, grades = setup
     saved(setup)
-    app, router = FastAPI(), APIRouter()
-    add_grade_routes(router, marks, store)
-    app.include_router(router)
-    key = marks.copies.create(photo)["path"]
-    sibling = marks.copies.create(photo)["path"]
+    copies = LibraryCopies(marks)
+    key = copies.create(photo)["path"]
+    sibling = copies.create(photo)["path"]
     marks.writer.drain()
     sibling_session = open_document(store, grades.open_settings(photo, sibling), photo)
     grades.attach(str(sibling_session.session_id), sibling)
@@ -77,7 +95,7 @@ def test_removed_copy_detected_after_clean_folder_check(setup, observation):
     edit(store, opened, 2)
     grades.wait_session(sid)
 
-    with TestClient(app) as client:
+    with grade_client(marks, store) as client:
         if observation == "grade check":
             assert grades.check(sid, unsaved=True)["copy_removed"]
         elif observation == "autosave":
@@ -94,11 +112,8 @@ def test_removed_copy_detected_after_clean_folder_check(setup, observation):
         if observation == "restart":
             restarted_store = SessionStore()
             restarted_marks = LibraryMarks(marks.database.parent)
-            restarted_app, restarted_router = FastAPI(), APIRouter()
-            add_grade_routes(restarted_router, restarted_marks, restarted_store)
-            restarted_app.include_router(restarted_router)
             try:
-                with TestClient(restarted_app) as restarted:
+                with grade_client(restarted_marks, restarted_store) as restarted:
                     rows = {row["path"]: row for row in restarted.get("/grade-recovery").json()["photos"]}
                     assert rows[key]["copy_removed"]
                     assert not rows[sibling].get("copy_removed")
@@ -170,10 +185,8 @@ def test_restore_orders_library_grade_and_independent_draft(setup, reapply_draft
     if reapply_draft:
         # Opening the earlier draft again is a fresh choice even if it hasn't
         # changed. It's now newer than the queued Library grade.
-        using_draft = open_document(store, grades.open_settings(photo, key, recovery=True), photo)
-        sid = str(using_draft.session_id)
-        assert grades.attach(sid, key)["recovery"] == draft
-        grades.capture(sid, unsaved=True)
+        with grade_client(marks, store) as client:
+            assert restore_draft(client, store, grades, photo, key, draft)["dirty"]
         store.clear()
     document = settings(photo)
     document["virtual_copies"] = []
@@ -186,6 +199,116 @@ def test_restore_orders_library_grade_and_independent_draft(setup, reapply_draft
     assert written["global_adjustments"] == expected["global_adjustments"]
     reopened = open_document(store, grades.open_settings(photo, key), photo)
     assert grades.attach(str(reopened.session_id), key)["recovery"] == (None if reapply_draft else draft)
+
+
+@pytest.mark.parametrize("autosave", [False, True], ids=["autosave-off", "autosave-on"])
+@pytest.mark.parametrize("restore_from", ["Grade", "Activity", "restart"])
+@pytest.mark.parametrize("held", [False, True], ids=["queued", "held"])
+def test_removed_copy_restores_explicitly_reopened_draft(setup, autosave, restore_from, held):
+    photo, store, _, marks, grades = setup
+    original = saved(setup)
+    key = LibraryCopies(marks).create(photo)["path"]
+    marks.writer.drain()
+    opened = open_document(store, grades.open_settings(photo, key), photo)
+    grades.attach(str(opened.session_id), key)
+    draft = edit(store, opened, 3)
+    store.clear()
+    choice = deepcopy(original)
+    choice["global_adjustments"]["hdr"]["exposure"] = 4
+    grades.history.rewrite([key], targets={key: choice})
+    if held:
+        conflict = settings(photo)
+        conflict["virtual_copies"][0]["grade"]["global_adjustments"]["hdr"]["exposure"] = 5
+        outside(photo, conflict)
+        marks.writer.drain()
+
+    with grade_client(marks, store) as client:
+        restored = restore_draft(client, store, grades, photo, key, draft)
+        sid = restored["session_id"]
+        assert restored["dirty"] and same_saved_snapshot(store.get(sid).edit_document().model_dump(mode="json"), draft)
+        document = settings(photo)
+        document["virtual_copies"] = []
+        outside(photo, document)
+        # Grade polls for conflicts before it considers idle autosave.
+        checked = grade_command(client, sid, "check", unsaved=restored["dirty"])
+        if autosave and not checked["conflict"]:
+            checked = grade_command(client, sid, "save")
+        assert checked["copy_removed"] and checked["dirty"]
+        if restore_from == "Grade":
+            marks.writer.drain()
+            resolved = grade_command(client, sid, "resolve", choice="restore_copy", document=checked["external"])
+            assert not resolved["conflict"] and not resolved["dirty"]
+            assert same_saved_snapshot(settings(photo)["virtual_copies"][0]["grade"],
+                                       store.get(sid).edit_document().model_dump(mode="json"))
+        else:
+            store.clear(drain_recovery=restore_from == "Activity")
+            marks.writer.drain()
+            if restore_from == "restart":
+                grades.recovery.close()
+                store, marks = SessionStore(), LibraryMarks(marks.database.parent)
+            with grade_client(marks, store) as recovery_client:
+                assert recovery_client.get("/grade-recovery").json()["photos"] == [{"path": key, "copy_removed": True}]
+                response = recovery_client.post("/restore-removed-copy", json={"paths": [key]})
+                assert response.status_code == 200 and response.json()["queued"] == 1
+                marks.writer.drain()
+                assert not recovery_client.get("/grade-recovery").json()["photos"]
+    written = settings(photo)
+    assert written["grade"] == original
+    assert written["virtual_copies"][0]["photo_id"] == key.split(SEPARATOR)[1]
+    assert same_saved_snapshot(written["virtual_copies"][0]["grade"], draft)
+
+
+def test_live_copy_restore_prefers_open_document_over_stored_intent(setup):
+    photo, store, _, marks, grades = setup
+    original = saved(setup)
+    key = LibraryCopies(marks).create(photo)["path"]
+    marks.writer.drain()
+    # Grade prepared this snapshot just before a Library write was queued.
+    shown = grades.open_settings(photo, key)
+    choice = deepcopy(original)
+    choice["global_adjustments"]["hdr"]["exposure"] = 4
+    store.clear()
+    grades.history.rewrite([key], targets={key: choice})
+    opened = open_document(store, shown, photo)
+    document = settings(photo)
+    document["virtual_copies"] = []
+    with grade_client(marks, store) as client:
+        grade_command(client, opened.session_id, "attach", item_key=key)
+        outside(photo, document)
+        assert grade_command(client, opened.session_id, "check")["copy_removed"]
+        marks.writer.drain()
+        resolved = grade_command(client, opened.session_id, "resolve", choice="restore_copy")
+        assert not resolved["conflict"] and not resolved["dirty"]
+    assert same_saved_snapshot(settings(photo)["virtual_copies"][0]["grade"],
+                               opened.edit_document().model_dump(mode="json"))
+
+
+@pytest.mark.parametrize("edit_again", [False, True])
+def test_use_file_keeps_old_screen_dirty_until_loaded(setup, edit_again):
+    photo, store, session, marks, grades = setup
+    saved(setup)
+    sid = str(session.session_id)
+    mine = edit(store, session, 2)
+    document = settings(photo)
+    document["grade"]["global_adjustments"]["hdr"]["exposure"] = 3
+    outside(photo, document)
+    with grade_client(marks, store) as client:
+        checked = grade_command(client, sid, "check", unsaved=True)
+        result = grade_command(client, sid, "resolve", choice="file", document=checked["external"])
+        assert result["reload"] and result["dirty"]
+        assert same_saved_snapshot(store.get(sid).edit_document().model_dump(mode="json"), mine)
+        detail = {"document": result["grade"], "expected_revision": result["revision"]}
+        if edit_again:
+            latest = edit(store, session, 4)
+            response = client.post(f"/grade/{sid}", json={"action": "load", **detail})
+            assert response.status_code == 409
+            assert store.get(sid).dirty and store.get(sid).edit_document().model_dump(mode="json") == latest
+            assert settings(photo) == document
+            return
+        loaded = grade_command(client, sid, "load", **detail)["session"]
+        assert not loaded["dirty"]
+        assert same_saved_snapshot(settings(photo)["grade"],
+                                   store.get(loaded["session_id"]).edit_document().model_dump(mode="json"))
 
 
 @pytest.mark.parametrize("later_draft", [False, True])

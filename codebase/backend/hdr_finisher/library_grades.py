@@ -549,7 +549,7 @@ class LibraryGrades:
                 "INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state))),
                 folder_available=folder_available)
             with self.store._lock:
-                fresh = current()
+                fresh = current() and same_saved_snapshot(session.edit_document().model_dump(mode="json"), desired)
                 if fresh:
                     session.dirty = False
             registered = perf_counter()

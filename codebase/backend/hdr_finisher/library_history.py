@@ -5,7 +5,7 @@ from uuid import uuid4
 from .models import EditDocument
 from .projects import validate_saved
 from .library_recovery_writer import record_recovery
-from .library_grades import queue_local_grade, date_grade, grade_key
+from .library_grades import queue_local_grade, date_grade, grade_key, same_saved_snapshot
 from .library_diagnostics import log
 
 TARGETS = ("original", "saved", "session", "previous")
@@ -143,7 +143,7 @@ class LibraryHistory:
                 state["previous_grade"] = deepcopy(current)
                 if session: record_recovery(state, deepcopy(current))
                 grades._put(path, state)
-            rows = []; payload = None; pending = {}
+            rows = []; opened = None; pending = {}
             for path, document, row, state, session, current, target in plans:
                 if session:
                     model = validate_saved(EditDocument, target)
@@ -154,14 +154,20 @@ class LibraryHistory:
                         session = open_document(grades.store, model, marks.source_path(path))
                         grades.sessions[str(session.session_id)] = path
                         grades.starts[str(session.session_id)] = deepcopy(target)
-                    session.dirty = kind != "saved" and not save_open
+                    applied = session.edit_document().model_dump(mode="json")
+                    # A live paste/undo queues the document that actually opened,
+                    # including any adjustments made during source preparation.
+                    session.dirty = save_open or kind != "saved" or not same_saved_snapshot(applied, target)
                     session._grade_store = grades.store
                     session._recovery_draft = session._recovery_ticket = None
                     state = grades._get(path)
-                    if session.dirty: record_recovery(state, deepcopy(target))
+                    if session.dirty: record_recovery(state, applied)
                     else: state.pop("recovery", None)
                     grades._put(path, state)
-                    payload = session.to_payload().model_dump(mode="json")
+                    opened = session
+                    if save_open:
+                        target = {**applied, "saved_at": target.get("saved_at")}
+                        after[path] = target
                 if not session or save_open:
                     queue_local_grade(state, target if preserve_dates else date_grade(target, document.get("grade") if document else None))
                     pending[path] = deepcopy(state)
@@ -173,6 +179,9 @@ class LibraryHistory:
                     for path, state in pending.items():
                         db.execute("INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state)))
                 marks.queue_grades(physical_documents, finalize)
+                if opened and save_open:
+                    # The recovery guard still holds the live session lock.
+                    opened.dirty = False
             if undo and plans:
                 marks._undo.append({"recovery_paths": before,
                                     "command": lambda: self.rewrite(list(before), targets=before, expected=after, undo=False, save_open=save_open, preserve_dates=True)})
@@ -180,4 +189,5 @@ class LibraryHistory:
             for row in rows:
                 row.update(descriptions.get(row["path"], {}))
             log("grade_revert", target=kind or "undo", count=len(plans), action="previous grade retained")
+            payload = opened.to_payload().model_dump(mode="json") if opened else None
             return {"photos": rows, "count": len(plans), "session": payload, "warnings": [], "undo_available": bool(marks._undo), "grade_changed": True}

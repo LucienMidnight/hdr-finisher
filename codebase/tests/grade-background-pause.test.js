@@ -58,6 +58,7 @@ test("Grade does not reload an external edit over a slider change made while che
     status: {post: value => messages.push(value)},
     activateDesktopSession: async next => {
       c.state.session = next;
+      c.state.documentDirty = Boolean(next.dirty);
       c.HDRGradeSaving.activated(next);
       activated.push(next.session_id);
     },
@@ -178,6 +179,7 @@ function savingHarness(request) {
     HDRPhotoTransition: require("../frontend/photo-transition.js"),
     activateDesktopSession: async next => {
       c.state.session = next;
+      c.state.documentDirty = Boolean(next.dirty);
       c.HDRGradeSaving.activated(next);
     },
     fetch: async (url, {body}) => {
@@ -201,7 +203,7 @@ for (const pathToConflict of ["known conflict", "Autosave check", "Unsaved chang
     const {c, session, saving, poll, errors} = savingHarness(async (action, id, choice) => {
       requests.push([action, id]);
       if ((action === "check" && id === session.session_id) || action === "save") return {conflict: true};
-      if (action === "resolve") return choice === "file" ? {reload: true, grade: {}} : {conflict: true};
+      if (action === "resolve") return choice === "file" ? {reload: true, grade: {}, dirty: true, revision: 1} : {conflict: true};
       if (action === "load") return {session: reloaded};
       return {};
     });
@@ -237,7 +239,7 @@ test("A late conflict reload cannot replace a photo opened since the leave start
   const {promise: loadResponse, resolve: finishLoad} = Promise.withResolvers();
   const {c, session, saving, errors} = savingHarness(async action => {
     if (action === "check") return {conflict: true};
-    if (action === "resolve") return {reload: true, grade: {}};
+    if (action === "resolve") return {reload: true, grade: {}, dirty: true, revision: 1};
     if (action === "load") { startLoad(); return loadResponse; }
     return {};
   });

@@ -14,6 +14,7 @@ class GradeRequest(BaseModel):
     action: Literal["attach", "capture", "save", "check", "resolve", "load", "discard", "discard-for-paste", "durability"]
     choice: Literal["mine", "file", "both", "cancel", "restore_copy"] = "cancel"
     document: dict | None = None
+    expected_revision: int | None = None
     recovery: bool = False
     reuse_source: bool = False
     preserve_recovery: bool = False
@@ -170,7 +171,6 @@ def add_grade_routes(router, marks, store):
                     grades.sessions[new_id] = path
                     session._grade_store = store
                     grades.starts[new_id] = document
-                    session.dirty = False
                     session.undo_history.clear()
                     session.redo_history.clear()
                     grades._remove_stored_recovery(path)
@@ -182,7 +182,9 @@ def add_grade_routes(router, marks, store):
             if request.action == "load":
                 path = grades.path(session_id)
                 with store.recovery_guard([path], library=True):
-                    store.get(session_id)
+                    previous = store.get(session_id)
+                    if request.expected_revision is not None and previous.edit_revision != request.expected_revision:
+                        raise HTTPException(409, "The grade was edited again. The newer edits are still open.")
                     state = grades._get(path)
                     document = request.document or state["default"]
                     session = open_document(store, validate_saved_document(document), marks.source_path(path), reuse_session_id=session_id if request.reuse_source else None)
@@ -201,9 +203,14 @@ def add_grade_routes(router, marks, store):
                     session._recovery_draft = session._recovery_ticket = None
                     if request.recovery:
                         session.dirty = True
+                        grades.capture_edit(session)
                     elif not request.preserve_recovery:
                         grades._remove_stored_recovery(path)
-                    return {"session": session.to_payload()}
+                # Acknowledge the user's explicit recovery choice only after it
+                # is ordered durably against any queued or held Library grade.
+                if request.recovery:
+                    grades.wait_session(new_id)
+                return {"session": session.to_payload()}
         except KeyError as error:
             raise HTTPException(status_code=404, detail="That photo is no longer open.") from error
         except (ValueError, OSError, sqlite3.Error) as error:

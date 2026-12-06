@@ -171,8 +171,9 @@ class ManageGrades:
         with self.grades.store._lock:
             session = self.grades.history.current(path)
             if unchanged and session and str(session.session_id) == live_id and session.edit_revision == prepared["revision"]:
-                session.dirty = False
-                session._recovery_draft = session._recovery_ticket = None
+                session.dirty = not same_saved_snapshot(session.edit_document().model_dump(mode="json"), chosen)
+                if not session.dirty:
+                    session._recovery_draft = session._recovery_ticket = None
         if copy or prepared.get("restored"):
             self.copies_version += 1
         if batch:
@@ -259,8 +260,11 @@ class ManageGrades:
                 revision = session.edit_revision
                 if revision != plan["revision"]:
                     return "The grade was edited again. Review your choice again.", None
-                if not restoring:
-                    local = date_grade(session.edit_document().model_dump(mode="json"), local if local is not None else state.get("default"))
+                previous = local
+                if restoring and not (previous or {}).get("saved_at"):
+                    previous = state.get("held_grade", state.get("baseline"))
+                local = date_grade(session.edit_document().model_dump(mode="json"),
+                                   previous if previous is not None else state.get("default"))
         elif session:
             return "The photo is open in Grade. Open another photo, or resolve the change in Grade.", None
         choice = newer(local, imported) if plan["choice"] == "newer" else plan["choice"]
@@ -446,7 +450,12 @@ class ManageGrades:
                 return {**status, "resolution_retry": True, "resolution_message": result}
             return status  # The file can also have gone back to the local grade.
         status = self.grades.status(session_id)
-        return {**status, "reload": True, "grade": outcome["chosen"]} if choice == "file" and not status["dirty"] else status
+        if choice == "file":
+            if status["revision"] != outcome["revision"]:
+                return {**status, "resolution_retry": True,
+                        "resolution_message": "The grade was edited again. The newer edits are still open."}
+            return {**status, "reload": True, "grade": outcome["chosen"]}
+        return status
 
     def _queue_session(self, path, session_id, plan, imported, reason):
         physical = source(path)
