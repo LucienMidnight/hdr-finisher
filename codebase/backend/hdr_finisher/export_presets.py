@@ -48,14 +48,60 @@ def render_pattern(pattern, photo, sequence, version, preset):
         return values[token]
     return safe_component(re.sub(r"\{([^{}]+)\}", replace, pattern))
 
+def _filename_limit(folder):
+    if os.name == "nt":
+        import ctypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        directory = str(folder.resolve())
+        root = ctypes.create_unicode_buffer(len(directory.encode("utf-16-le", "surrogatepass")) // 2 + 2)
+        limit = ctypes.c_uint32()
+        if (kernel.GetVolumePathNameW(directory, root, len(root)) and
+                kernel.GetVolumeInformationW(root, None, 0, None, ctypes.byref(limit), None, None, 0)
+                and limit.value):
+            return limit.value
+    else:
+        try:
+            limit = os.pathconf(folder, "PC_NAME_MAX")
+            if limit > 0:
+                return limit
+        except (OSError, ValueError):
+            pass
+    return 255
+
+
+def _filename_units(text):
+    if os.name == "nt":
+        return len(text.encode("utf-16-le", "surrogatepass")) // 2
+    return len(os.fsencode(text))
+
+
+def bounded_filename(folder, stem, suffix="", *, number=1):
+    ending = (f" ({number})" if number > 1 else "") + suffix
+    available = _filename_limit(folder) - _filename_units(ending)
+    if available < 1:
+        raise ValueError("The destination does not allow a name long enough for this export.")
+    end = 0
+    for character in stem:
+        available -= _filename_units(character)
+        if available < 0:
+            break
+        end += 1
+    return (stem[:end].rstrip(". ") or "_") + ending
+
+
 def version_destination(directory, version, photo, sequence, preset):
     root = Path(directory).resolve()
     parts = version.subfolder.replace("\\", "/").split("/")
     if any(part in {".", ".."} for part in parts) or Path(version.subfolder).is_absolute(): raise ValueError("Use a relative sub-folder without dots.")
-    folder = root.joinpath(*(safe_component(part) for part in parts if part))
-    folder.mkdir(parents=True, exist_ok=True)
-    if not folder.resolve().is_relative_to(root): raise ValueError("The sub-folder is outside the destination.")
-    return folder / (render_pattern(version.pattern, photo, sequence, version.name, preset) + SUFFIXES[version.settings.format])
+    root.mkdir(parents=True, exist_ok=True)
+    folder = root
+    for part in filter(None, parts):
+        folder /= bounded_filename(folder, safe_component(part))
+        if not folder.resolve().is_relative_to(root): raise ValueError("The sub-folder is outside the destination.")
+        folder.mkdir(exist_ok=True)
+    stem = render_pattern(version.pattern, photo, sequence, version.name, preset)
+    return folder / bounded_filename(folder, stem, SUFFIXES[version.settings.format])
 
 class ExportPresets:
     def __init__(self, root): self.root, self.lock = Path(root), RLock()

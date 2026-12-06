@@ -17,7 +17,7 @@ from time import monotonic
 from uuid import uuid4
 from .config import APP_DATA_DIR
 from .diagnostics import action_scope, current_action, log
-from .export_presets import ExportPreset, version_destination
+from .export_presets import ExportPreset, bounded_filename, version_destination
 from .library_grades import grade_key
 
 RECORD_PATH = APP_DATA_DIR / "export-records.json"
@@ -557,7 +557,7 @@ def export_photo(photo, preset, directory, sequence, progress=None, cancelled=la
                 session._release_batch_source_before_encode = index == len(preset.versions) - 1
                 target = version_destination(directory, version, photo, sequence, preset.name)
                 with tempfile.TemporaryDirectory(prefix=".hdr-export-", dir=target.parent) as staging:
-                    staged = Path(staging) / target.name
+                    staged = Path(staging) / f"image{target.suffix}"
                     settings = version.settings.model_copy(update={"output_path":str(staged),"overwrite":False,"path_grant":None,"edit_revision":None,"metadata_sequence":sequence})
                     from .delivery import delivery_diagnostics
                     with delivery_diagnostics("export", session.source_path), export_clock() as clock:
@@ -576,7 +576,9 @@ def export_photo(photo, preset, directory, sequence, progress=None, cancelled=la
                             break
                         except FileExistsError:
                             number += 1
-                            candidate = target.with_stem(f"{target.stem} ({number})")
+                            candidate = target.with_name(bounded_filename(
+                                target.parent, target.stem, target.suffix, number=number,
+                            ))
                     done = dict(row,outcome="renamed" if number > 1 else "exported",output_path=str(candidate),
                                 renderer=response.renderer,fallback_reason=response.fallback_reason)
                     if response.delivery_notes: done["reason"] = " ".join(response.delivery_notes)

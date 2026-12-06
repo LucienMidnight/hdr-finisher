@@ -62,6 +62,38 @@ def test_batch_exports_near_limit_unicode_name_without_replacing_existing_file(t
         assert image.size == (64, 48)
 
 
+def test_batch_bounds_unicode_components_and_collision_suffixes(tmp_path, monkeypatch):
+    from hdr_finisher import export_presets
+
+    # A small volume limit forces trimming on Windows as well as on POSIX.
+    monkeypatch.setattr(export_presets, "_filename_limit", lambda path: 29)
+    photo = fixture_photo(tmp_path)
+    version = ExportVersion(name="🌅" * 120, pattern="{version}", subfolder="圖" * 120,
+                            settings=ExportSettings(format="sdr_png"))
+    batch = ExportPreset(name="Delivery", versions=[version])
+    root = tmp_path / "delivery"
+    # Pre-create every candidate for a single-digit number.
+    emoji_width = 2 if os.name == "nt" else len(os.fsencode("🌅"))
+    folder_width = 1 if os.name == "nt" else len(os.fsencode("圖"))
+    folder = root / ("圖" * (29 // folder_width))
+    folder.mkdir(parents=True)
+    occupants = []
+    for number in range(1, 10):
+        ending = (f" ({number})" if number > 1 else "") + ".png"
+        path = folder / ("🌅" * ((29 - len(ending)) // emoji_width) + ending)
+        path.write_bytes(bytes([number]))
+        occupants.append(path)
+
+    [result] = export_photo(photo, batch, root, 1)
+    assert result["outcome"] == "renamed", result
+    assert [path.read_bytes() for path in occupants] == [bytes([n]) for n in range(1, 10)]
+    renamed = Path(result["output_path"])
+    assert renamed.parent == folder
+    assert renamed.name == "🌅" * ((29 - len(" (10).png")) // emoji_width) + " (10).png"
+    with Image.open(renamed) as image:
+        assert image.size == (64, 48)
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("saved_grade", [True, False])
 def test_grade_source_hardlink_survives_grade_close_and_worker_exports_exactly(tmp_path, monkeypatch, capsys, saved_grade):
