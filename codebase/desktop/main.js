@@ -526,22 +526,6 @@ function validateSender(event) {
   return record;
 }
 
-function existingFileIdentity(filePath) {
-  try {
-    const stat = fs.statSync(filePath, { bigint: true });
-    if (!stat.isFile()) return null;
-    return {
-      device: stat.dev.toString(),
-      inode: stat.ino.toString(),
-      size: stat.size.toString(),
-      modifiedNs: stat.mtimeNs.toString(),
-    };
-  } catch (error) {
-    if (error?.code === "ENOENT") return null;
-    throw error;
-  }
-}
-
 function currentDisplayState(window = mainWindow) {
   if (!window || window.isDestroyed()) return null;
   const display = screen.getDisplayMatching(window.getBounds());
@@ -941,12 +925,9 @@ function registerIpc() {
     const resolved = path.resolve(result.filePath);
     const selection = await grantPath(resolved, "export-file");
     grantedExportPaths.add(pathKey(selection.path || resolved));
-    // A returned native Save dialog (including the Linux XDG portal) has already obtained
-    // overwrite approval when this target exists. Bind that approval to the
-    // exact file identity so a later replacement still requires a fresh
-    // confirmation.
-    const nativeOverwriteApproved = ["win32", "darwin", "linux"].includes(process.platform);
-    return { ...selection, overwriteTarget: nativeOverwriteApproved ? existingFileIdentity(resolved) : null };
+    // The native dialog returns a path without the identity of any file it
+    // confirmed. Let the export request check for an existing target.
+    return selection;
   });
   handle("desktop:resolve-dropped-files", async (paths) => {
     if (!Array.isArray(paths) || paths.length > 16) throw new Error("Invalid dropped-file request.");

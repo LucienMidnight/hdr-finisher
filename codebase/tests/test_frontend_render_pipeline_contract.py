@@ -254,7 +254,6 @@ def test_electron_preview_correctness_contract() -> None:
 
     assert 'id="preview-quality-status"' in html and 'aria-live="polite"' in html
     assert "Windows shell integrations and catalog applications" in javascript
-    assert 'const nativeOverwriteApproved = ["win32", "darwin", "linux"].includes(process.platform)' in main
     assert 'id="rotate-apply"' in html and 'id="rotate-cancel"' in html
     assert 'label: "Rendering mode"' in main
     assert all(label in main for label in ("Auto (recommended)", "GPU preferred", "CPU compatibility"))
