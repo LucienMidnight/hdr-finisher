@@ -84,6 +84,7 @@ test('A current reduced fallback parks the anchor and an exact presentation wake
 function measurementFixture() {
   const f = fixture();
   const calls = [], evidence = [], warnings = [];
+  const identity = { gradeSourceIdentity: 'authored-sdr', grainPreparation: 'grain-a' };
   Object.assign(f.state, {
     editRevision: 10, adjustments: { hdr: {} }, gpuRenderSerial: 1,
   });
@@ -101,12 +102,28 @@ function measurementFixture() {
     console: { warn: (...args) => warnings.push(args) },
     localsBypassed: () => true, sampleCurvePoints() {},
     requiredProcessingLongEdge: () => 1600, projectReferenceWhiteNits: () => 203,
+    scopePresentationIdentity: () => ({ ...identity }),
     recordEditingMeasurement: (_lane, value) => evidence.push(value.anchor),
     invalidatePreview() {}, debouncePreview() {}, auxiliaryGpuCancelled: () => false,
   });
-  vm.runInContext(declarations('measureExactHighlightAnchor'), f.context);
-  return { ...f, calls, evidence, warnings };
+  vm.runInContext(declarations('peakPreparationMatches', 'measureExactHighlightAnchor'), f.context);
+  return { ...f, calls, evidence, warnings, identity };
 }
+
+test('A native anchor cannot publish after its SDR source or Grain preparation changes', async () => {
+  for (const [field, replacement] of [['gradeSourceIdentity', 'generated-sdr'], ['grainPreparation', 'grain-b']]) {
+    const f = measurementFixture();
+    f.state.currentView = 'sdr';
+    f.state.previewGeneration.sdr = 1;
+    const measured = f.context.measureExactHighlightAnchor({ lane: 'sdr', key: 'current', used: 1 });
+    assert.equal(f.calls[0].options.identity, 'authored-sdr');
+    f.identity[field] = replacement;
+    assert.equal(f.calls[0].options.isCurrent(), false);
+    f.calls[0].resolve({ highlightAnchor: { key: 'current', value: 2 } });
+    assert.equal(await measured, null);
+    assert.deepEqual(f.evidence, []);
+  }
+});
 
 test('An anchor that races a write restarts with the acknowledged revision', async () => {
   const f = measurementFixture();

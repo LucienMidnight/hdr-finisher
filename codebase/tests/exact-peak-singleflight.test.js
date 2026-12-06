@@ -8,16 +8,44 @@ function fixture() {
     adjustments: {}, editRevision: 1, previewGeneration: { hdr: 2 }, importGeneration: 3,
     currentView: 'hdr', requestedEdge: 1600, gpuPreview: { available: true,
       measureEditingPeak: (...args) => new Promise((resolve, reject) => jobs.push({ resolve, reject, options: args.at(-1) })) } };
+  const identity = { gradeSourceIdentity: 'generated-sdr', grainPreparation: 'grain-a' };
   const context = vm.createContext({ AbortController, localsBypassed: () => false, state, exactScopePeakCache: cache, exactScopePeakInflight: inflight,
-    exactScopePeakKey: lane => [state.session.session_id, lane, state.editRevision, state.previewGeneration[lane]].join('|'),
+    scopePresentationIdentity: () => ({ ...identity }), geometrySignature: () => 'geometry',
     previewTargetLongEdge: () => 8000, performance: { now: () => 1 }, els: { previewCanvas: {} },
     sampleCurvePoints: () => {}, localAdjustments: () => [], projectReferenceWhiteNits: () => 203,
     requiredProcessingLongEdge: () => state.requestedEdge,
     recordEditingMeasurement: () => {} });
-  vm.runInContext(declarations('measureExactScopePeak', 'measureExactScopePeakInner'), context);
-  return { state, jobs, cache, inflight, run: options => context.measureExactScopePeak(options) };
+  vm.runInContext(declarations('exactScopePeakKey', 'peakPreparationMatches', 'measureExactScopePeak', 'measureExactScopePeakInner'), context);
+  return { state, identity, jobs, cache, inflight, run: options => context.measureExactScopePeak(options) };
 }
 const result = { rendered: true, metrics: { exactPeak: 3, exactPeakLongEdge: 8000, tileCount: 100 } };
+
+test('Exact peak reuses only the same SDR source and Clean Grain preparation', async () => {
+  const { state, identity, jobs, run } = fixture();
+  state.currentView = 'sdr';
+  state.previewGeneration.sdr = 2;
+  const first = run();
+  assert.equal(jobs[0].options.identity, 'generated-sdr');
+  jobs[0].resolve(result);
+  assert.equal((await first).peak, 3);
+  assert.equal((await run()).peak, 3);
+  assert.equal(jobs.length, 1);
+
+  identity.gradeSourceIdentity = 'authored-sdr';
+  const authored = run();
+  assert.equal(jobs[1].options.identity, 'authored-sdr');
+  identity.grainPreparation = 'grain-b';
+  assert.equal(jobs[1].options.isCurrent(), false);
+  jobs[1].resolve(result);
+  assert.equal(await authored, null);
+  const replacement = run();
+  jobs[2].resolve(result);
+  assert.equal((await replacement).peak, 3);
+  identity.grainPreparation = 'grain-c';
+  const renewed = run();
+  jobs[3].resolve(result);
+  assert.equal((await renewed).peak, 3);
+});
 
 function peakRenderer() {
   const context = vm.createContext({ window: {}, document: { createElement: () => ({}) }, performance,

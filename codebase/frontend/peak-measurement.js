@@ -3,6 +3,7 @@ const exactScopePeakInflight = new Map();
 const exactHighlightAnchorInflight = new Map();
 
 function exactScopePeakKey(lane = state.currentView) {
+  const { gradeSourceIdentity, grainPreparation } = scopePresentationIdentity(lane);
   return [
     state.session?.session_id || "none",
     lane,
@@ -10,9 +11,16 @@ function exactScopePeakKey(lane = state.currentView) {
     state.previewGeneration?.[lane] ?? 0,
     geometrySignature(),
     projectReferenceWhiteNits(),
+    JSON.stringify([gradeSourceIdentity, grainPreparation]),
     JSON.stringify(state.adjustments?.[lane] || {}),
     JSON.stringify(localsBypassed() ? [] : localAdjustments()),
   ].join("|");
+}
+
+function peakPreparationMatches(lane, captured) {
+  const current = scopePresentationIdentity(lane);
+  return current.gradeSourceIdentity === captured.gradeSourceIdentity
+    && current.grainPreparation === captured.grainPreparation;
 }
 
 // A completed estimate for the current recipe, without starting one.
@@ -83,11 +91,12 @@ async function measureExactScopePeakInner(lane, key, signal) {
   const generation = state.previewGeneration[lane];
   const revision = state.editRevision;
   const requestedEdge = requiredProcessingLongEdge();
+  const presentation = scopePresentationIdentity(lane);
   const current = () => !signal?.aborted && state.session?.session_id === sessionId
     && state.importGeneration === importGeneration && !state.importInProgress
     && state.gpuRenderSerial === foregroundSerial
     && state.previewGeneration[lane] === generation && state.editRevision === revision
-    && requiredProcessingLongEdge() === requestedEdge;
+    && requiredProcessingLongEdge() === requestedEdge && peakPreparationMatches(lane, presentation);
   try {
     const result = await state.gpuPreview.measureEditingPeak(
       els.previewCanvas,
@@ -101,6 +110,7 @@ async function measureExactScopePeakInner(lane, key, signal) {
       { width: state.session.source.width, height: state.session.source.height },
       {
         tier: "settled",
+        identity: presentation.gradeSourceIdentity,
         measureOnly: true,
         applicationGeneration: state.previewGeneration[lane],
         isCurrent: current,
@@ -236,6 +246,7 @@ async function measureExactHighlightAnchor({ lane, key, used, retryRevision = tr
   const previewGeneration = state.previewGeneration[lane];
   const revision = state.editRevision;
   const requestedEdge = requiredProcessingLongEdge();
+  const presentation = scopePresentationIdentity(lane);
   const previous = exactHighlightAnchorInflight.get(key);
   if (previous && !previous.controller.signal.aborted && previous.current()) return previous.run;
   previous?.controller.abort();
@@ -243,7 +254,7 @@ async function measureExactHighlightAnchor({ lane, key, used, retryRevision = tr
   const { signal } = controller;
   const sameView = () => !signal.aborted && highlightAnchorViewActive()
     && state.session?.session_id === sessionId && state.importGeneration === importGeneration
-    && state.currentView === lane;
+    && state.currentView === lane && peakPreparationMatches(lane, presentation);
   const current = () => sameView() && state.gpuRenderSerial === foregroundSerial
     && state.editRevision === revision && state.previewGeneration[lane] === previewGeneration
     && requiredProcessingLongEdge() === requestedEdge;
@@ -271,6 +282,7 @@ async function measureExactHighlightAnchor({ lane, key, used, retryRevision = tr
         { width: state.session.source.width, height: state.session.source.height },
         {
           tier: "settled",
+          identity: presentation.gradeSourceIdentity,
           measureOnly: true,
           highlightAnchorOnly: true,
           applicationGeneration: previewGeneration,
