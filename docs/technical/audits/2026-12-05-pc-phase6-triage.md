@@ -214,6 +214,52 @@ The four Windows exactness failures remain open. The comparison script,
 candidate diff and two receipts are under `codebase/output/` with
 `compare-clean-grain` or `clean-grain-not-adopted` in their names.
 
+### December 6: Where AVIF amplifies Clean Grain rounding
+
+CPU-only replay on the Windows PC at `ac0934dc`, using the saved candidate
+and bundled libavif 1.4.1 / libaom 3.13.2. No GPU work or fallback. This traces
+the actual raised HDR delivery inputs, unlike the earlier neutral pre-encode
+counts. The four 454 × 419 pairs differ by **65–81 HDR YUV samples by one
+code** and **one to three SDR samples by one code**. Finished HDR p99.9 ΔE
+ITP is at most 0.000037. Every repeat baseline file is byte-identical.
+
+| Stage | Four Clean Grain pairs |
+| --- | --- |
+| SDR AV1 item, decoded SDR Y/U/V, ISO gain metadata and AVIF item properties | Exact in all four. No shift in gain min/max, gamma, offsets, headrooms or reconstruction dimensions. |
+| Half-resolution 10-bit map before lossy AV1, read back through a lossless Q100 map | 94–118 of 143,010 samples differ, by at most 14 codes. Gain calculation and normalization have not spread the change across the map. |
+| Same map after ordinary Q85 AV1 | 34,916–54,538 samples differ (24–38%), by up to 65 codes. Only the gain-map AV1 item changed. |
+| Reconstructed HDR from Q85 / Q100 | p99.9 ΔE ITP 4.519–5.936 / 0–0.545. |
+
+For the first pair, standalone AV1 encoding of each extracted Q100 map
+recreated the exact shipping Q85 gain-map bitstream and decoded planes.
+That reproduces the large difference without container metadata or HDR
+reconstruction. Changing only HDR inputs reproduced the pair's 5.936
+p99.9, while changing only SDR inputs gave 1.507. The amplifier is lossy
+AV1 coding of the map (its prediction, transform, quantization and filter
+decisions), not run-to-run randomness or pixel alignment. This does not
+isolate a particular internal libaom mode decision. In the pinned
+[libavif combine pipeline](https://github.com/AOMediaCodec/libavif/blob/v1.4.1/apps/avifgainmaputil/combine_command.cc),
+gain-map quality is set after the map is computed.
+
+The risk is not specific to Clean Grain or synthetic scenes. Two 640px
+whole-photo renders from curated Sony `DSC04375.ARW` and Canon `IMG_0114.CR2`
+with +2 EV in HDR, and an unchanged SDR input, were compared with their HDR
+floats advanced by one float32 step. That changed 163 / 149 HDR YUV samples
+by one code. Q85 p99.9 was **3.628 / 5.619** with unchanged metadata and
+SDR. Q100 reduced that to **0.703 / 0**, with files **4.33× / 2.54×** as
+large. These show exposure, not that every photo or every near-identical
+pair will visibly differ, or a by-eye judgment.
+
+Q95 lowers the four fixture comparisons to 2.084–2.466, but the Canon
+photo still reaches 3.297. Q100 contains the measured gain-map amplification
+in all six pairs; it cannot make different inputs identical or stabilize a
+lossy SDR base. It changes Q85 baseline HDR by p99.9 **5.954–9.473** and
+files by **2.54×–9.60×** across the six small replays. Keep it as a possible
+opt-in codec trial, not a default or prerequisite for Clean Grain. Any
+product change needs Steve's approval, real-size memory/size and ceiling
+qualification, and confirmation in outside viewers. No setting or check
+was changed. Replay: `codebase/output/avif-sensitivity-dec6.py`.
+
 The [MacBook Neo audit](2026-12-02-mac-interactivity-audit.md#phase-2--multiscale-hsl-candidate)
 records exact HSL seams and clean Python runs. The [December Mac ledger](../briefs/realtime-drag-ledger-2026-12-04.md)
 also records passing fast suites without these failures. These are historical

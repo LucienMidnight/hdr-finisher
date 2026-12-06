@@ -1,3 +1,13 @@
+## December 6 — Why a nearly identical render can change HDR AVIF
+
+A paired CPU replay found that lossy AV1 compression of the gain map, not
+changing ISO gain metadata, amplifies a few one-code changes to the inputs.
+The SDR primary stayed byte-identical. Two reduced real-photo replays
+reproduced the sensitivity. Lossless gain maps contained it in these pairs,
+but changed the delivered HDR picture and increased the file size. No
+encoding default or guard changed.
+[Stage measurements](../../technical/audits/2026-12-05-pc-phase6-triage.md#december-6-where-avif-amplifies-clean-grain-rounding)
+
 ## December 5 — GPU delivery spool recovery check
 
 The Windows spool-deletion simulation restores the heartbeat before the lost
