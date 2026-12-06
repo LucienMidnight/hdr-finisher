@@ -357,7 +357,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 10 | 5.7696 | unknown |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | unknown |  |
 | tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 45 | 21.2979 | 8.2659 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
-| tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 34 | 15.0296 | unknown |  |
+| tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 45 | 30.2699 | unknown |  |
 | tests/test_library_marks.py | Checks library marks behavior and regression contracts. | 16 | 1.5851 | unknown |  |
 | tests/test_library_measurement_identity.py | Checks library measurement identity behavior and regression contracts. | 2 | 0.8697 | unknown |  |
 | tests/test_library_membership.py | Pins/album scope on disposable photos and app data only. | 14 | 5.1649 | unknown |  |
