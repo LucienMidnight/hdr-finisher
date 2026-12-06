@@ -39,7 +39,7 @@
   // Each ask is a ~3 ms request with the GPU idle, so a "ready" answer is
   // reused for PERMIT_REUSE_MS: Grade or a more urgent job still takes the GPU
   // back within about a tenth of a second plus the batch already running.
-  const PERMIT_REUSE_MS=100;let permitted=0;
+  const PERMIT_REUSE_MS=100;let permitted=-Infinity;
   // Hand-over is normal scheduling; preserve the broker requeue reason.
   const yielded=reason=>Object.assign(Error(reason),{deliveryPreempted:true});
   const deliveryBudgetError=(job,reason,required)=>Object.assign(Error(reason),{
@@ -52,8 +52,9 @@
     if(!lease.ok)throw yielded("Grade needs the shared GPU memory budget.");
     job.budget=(await lease.json()).bytes;
   }
-  async function permit(){
-    if(performance.now()-permitted<PERMIT_REUSE_MS)return;
+  async function permit(forceFresh=false){
+    if(forceFresh!==true && performance.now()-permitted<PERMIT_REUSE_MS)return;
+    permitted=-Infinity;
     for(;;){const response=await fetch(`/api/delivery/gpu/permit${identity?"?identity="+identity:""}`);if(!response.ok)throw Error("Delivery scheduler unavailable.");
       const value=await response.json();
       if(value.cancelled)throw Error("GPU delivery job cancelled.");
@@ -109,7 +110,7 @@
       body: JSON.stringify(payload),
     });
     try{
-      identity=job.id;permitted=0;stalled=false;
+      identity=job.id;permitted=-Infinity;stalled=false;
       activity=new HDRDeliveryActivity(()=>{
         stalled=true;
         // Destroying the device releases outstanding maps, textures and GPU

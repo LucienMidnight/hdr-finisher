@@ -18,7 +18,16 @@ async function worker(budgetCheck){
     resetSession(){this.proxies.clear();}
     setMemoryBudget(gib){creativeBudget=gib*1024**3;}
     async loadProxy(){return {width:64,height:64,identity:'source'};}
-    async renderTo(...args){await args.at(-1).beforeDeliverySubmit();args.at(-1).delivery.params=[];return {execution:'direct'};}
+    async renderTo(...args){
+      const {beforeDeliverySubmit,delivery}=args.at(-1);
+      await beforeDeliverySubmit();
+      if(active.forcePermit){
+        assert.equal(active.permitCalls,1,'ordinary pacing reuses the recent grant');
+        await beforeDeliverySubmit(true);
+        assert.fail('prepare-time grant must not carry over to the first creative submission');
+      }
+      delivery.params=[];return {execution:'direct'};
+    }
   }
   const admission={window:{}};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../frontend/gpu-delivery-finishing.js"),"utf8"),admission);
@@ -42,7 +51,9 @@ async function worker(budgetCheck){
       if(request.minimum_bytes!==undefined)assert.ok(request.minimum_bytes<=bytes);
       return {ok:true,json:async()=>({bytes})};
     }
-    if(url.includes('/permit')){const reason=active.yieldReason;return {ok:true,json:async()=>({ready:!reason,
+    if(url.includes('/permit')){const reason=active.forcePermit
+      ? (++active.permitCalls>1 ? 'Grade took priority during preparation.' : null) : active.yieldReason;
+      return {ok:true,json:async()=>({ready:!reason,
       preempt:!!reason,reason,cancelled:active.cancel})};}
     if(url.includes('/pixels/')||url.endsWith('/raw-developed')){
       uploads++;if(active.fail)throw Error('upload failed');
@@ -59,7 +70,7 @@ async function worker(budgetCheck){
   let resolveIdle;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../frontend/delivery-activity.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'../frontend/gpu-delivery.js'),'utf8'),{
     document:{createElement:()=>({})},window:{hdrDeliveryMemory:{idle:value=>{if(value)resolveIdle();}}},
-    performance:{now:()=>clock+=101},navigator:{userAgentData:{platform:'Windows'}},fetch,setTimeout,setInterval:()=>{},clearInterval(){},
+    performance:{now:()=>clock+=active?.forcePermit?1:101},navigator:{userAgentData:{platform:'Windows'}},fetch,setTimeout,setInterval:()=>{},clearInterval(){},
     HDRDeliveryActivity:class {progress(){} stop(){}},console:{error:(...args)=>errors.push(args),info:(...args)=>events.push(args)},
     HDRIdleWarmup:{run(){}},HDRWebGPUPreview:GPU,HDRGpuDeliveryFinishing:Finishing,
     HDRRetouchGPU:{run:async()=>({pixels:plane(),reservedBytes:65536})},
@@ -73,6 +84,17 @@ async function worker(budgetCheck){
     sampleCurvePoints(){},TextEncoder,TextDecoder,
     Blob:class{constructor(parts){for(const part of parts){const data=part.buffer||part;if(data instanceof ArrayBuffer)track(data);}}},
   });
+  if(process.argv.includes('--fresh-permit')){
+    active={id:'prepare-then-yield',forcePermit:true,permitCalls:0,width:64,height:64,output:[64,64],budget:4e9,
+      adjustments:{shared:{geometry:{}},sdr:{}},denoise:{},finishing:{sharpening:'off'}};
+    const idle=new Promise(resolve=>{resolveIdle=resolve;});
+    while(!pending)await new Promise(setImmediate);
+    const deliver=pending;pending=null;deliver(active);await idle;
+    assert.equal(active.permitCalls,2);
+    assert.equal(completion.error,'Grade took priority during preparation.');
+    assert.equal(uploads,0);
+    return;
+  }
   if(budgetCheck){
     for(const streamed of [false,true]) for(const cap of [256*1024**2,2*1024**3,null]){
       const budget=256*1024*1024;
@@ -140,6 +162,10 @@ if(process.argv.includes('--lifetime-worker')){
   });
   test('delivery distinguishes temporary GPU occupancy from the fixed graph limit',()=>{
     const child=spawnSync(process.execPath,['--expose-gc',__filename,'--lifetime-worker','--budget'],{encoding:'utf8',timeout:20000});
+    assert.equal(child.status,0,child.stderr||child.error?.message);
+  });
+  test('first creative submission renews a still-cached grant after source preparation',()=>{
+    const child=spawnSync(process.execPath,['--expose-gc',__filename,'--lifetime-worker','--fresh-permit'],{encoding:'utf8',timeout:20000});
     assert.equal(child.status,0,child.stderr||child.error?.message);
   });
 }
