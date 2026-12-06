@@ -369,6 +369,13 @@ unsaved work locally. `library_settings_writer.py` merges the grade at the
 actual whole-file write and rechecks external changes; marks continue saving
 through a grade conflict. Existing writer failure handling and Activity apply.
 
+`library_manage_grades.py` reviews differences already observed in the index
+and hands a durable, per-item queue to the same writer. Grade's conflict
+choices use that same operation. `frontend/library-manage-grades.js` provides
+the review dialog and indexed badge. Its real-Electron driver lives at
+`tests/library-manage-grades.js`, with writer race and resume checks in
+`tests/test_library_manage_grades.py`.
+
 `projects.open_document` is the shared existing project/session construction
 path, also used by sidecar opening; exporters, Proof and shaders are unchanged.
 `frontend/grade-saving.js` owns the visible state, idle autosave, conflict and

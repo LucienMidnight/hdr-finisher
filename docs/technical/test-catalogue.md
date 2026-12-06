@@ -11,11 +11,11 @@ The selection depends on changed areas since the last tag. Core is the smallest 
 | Selection | Drivers | Windows minutes + retry | Windows unknown | Mac minutes + retry | Mac unknown |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Core | 34 | 37.85 + 0.00 | 8 | 21.19 + 0.00 | 2 |
-| All areas | 131 | 125.69 + 0.00 | 23 | 68.20 + 2.87 | 8 |
+| All areas | 132 | 125.69 + 0.00 | 24 | 68.20 + 2.87 | 9 |
 | export-proof | 56 | 71.87 + 0.00 | 12 | 36.52 + 0.00 | 4 |
 | film | 46 | 58.17 + 0.00 | 10 | 30.81 + 2.80 | 3 |
 | bloom | 38 | 43.72 + 0.00 | 8 | 22.52 + 0.00 | 4 |
-| library | 69 | 62.30 + 0.00 | 15 | 36.66 + 0.07 | 3 |
+| library | 70 | 62.30 + 0.00 | 16 | 36.66 + 0.07 | 4 |
 | masks | 53 | 61.95 + 0.00 | 12 | 32.17 + 0.00 | 3 |
 | detail | 45 | 50.88 + 0.00 | 9 | 28.77 + 2.20 | 5 |
 | geometry | 38 | 39.34 + 0.00 | 8 | 21.71 + 0.00 | 3 |
@@ -901,7 +901,7 @@ Real-app batch export of the Santorini export-speed recipe on the Sony RAW with 
 
 #### `tests/performance/hdr-ceiling-cost.py`
 
-Real read-only photo CPU export and reduced/full Proof decoded ceilings, full Proof identity, and paired CPU or Electron GPU full-export cost with/without post-encode decoding. Runs the Python recipe in the configured virtual environment and checks numerical or file results. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
+Real read-only photo CPU export and reduced/full Proof decoded ceilings, full Proof identity, and paired CPU or Electron GPU full-export cost with/without post-encode decoding. The AVIF Export/Proof identity pair uses Maximum Fidelity; timed Q90 controls stay unchanged. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -1586,6 +1586,15 @@ Checks autosave, Cancel, recovery and both conflict choices while switching phot
 The Library fills the available width when it fits and settles after one lane change when it overflows; control reproduces the 37-photo feedback loop. Launches the native Electron shell with a disposable profile to check window or renderer behaviour. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
 
 - Expected minutes: Windows 0.065; Mac 0.019.
+- Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
+- Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/library-manage-grades.js`
+
+Opens a real Library with disposable PNGs. It observes changed grade files through folder checks, compares mixed and single selections, verifies Cancel, all four choices, unknown-date skips and resulting sidecars, and captures two dark-theme screenshots.
+
+- Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.

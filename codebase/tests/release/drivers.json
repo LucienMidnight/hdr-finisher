@@ -1142,7 +1142,7 @@
         "method": "python",
         "requires": "Pass existing source photo paths; --gpu measures Electron request timing. Run under gpu-run-lock.py for isolated timings."
       },
-      "brief": "Real read-only photo CPU export and reduced/full Proof decoded ceilings, full Proof identity, and paired CPU or Electron GPU full-export cost with/without post-encode decoding. Runs the Python recipe in the configured virtual environment and checks numerical or file results. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.",
+      "brief": "Real read-only photo CPU export and reduced/full Proof decoded ceilings, full Proof identity, and paired CPU or Electron GPU full-export cost with/without post-encode decoding. The AVIF Export/Proof identity pair uses Maximum Fidelity; timed Q90 controls stay unchanged. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -6153,6 +6153,41 @@
         "followupArgs": [["--close-mine"]]
       },
       "brief": "Checks autosave, Cancel, recovery and both conflict choices while switching photos. The main window closes with Use the file's grade. The --close-mine follow-up checks native Close with Keep my grade while a detached Library lets the queued sidecar write finish. Both use disposable originals and verify the competing file is untouched before an explicit choice.",
+      "expectedMinutes": {
+        "win": null,
+        "mac": null
+      },
+      "deadlineMinutes": 15,
+      "deadlinePolicy": "Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.",
+      "requirements": [
+        "Repository setup completed; Node/npm dependencies installed.",
+        "Electron/Playwright and backend virtual environment with native tools from setup.",
+        "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
+        "Shared GPU-run lock; real-app checks must not overlap."
+      ],
+      "platforms": {
+        "os": [
+          "win",
+          "mac",
+          "linux"
+        ],
+        "notes": [
+          "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
+          "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock."
+        ]
+      }
+    },
+    {
+      "path": "tests/library-manage-grades.js",
+      "areas": [
+        "library"
+      ],
+      "tier": "area",
+      "protects": "Indexed imported-grade badges, mixed-selection review and guarded grade resolution.",
+      "launch": {
+        "method": "electron"
+      },
+      "brief": "Opens a real Library with disposable PNGs. It observes changed grade files through folder checks, compares mixed and single selections, verifies Cancel, all four choices, unknown-date skips and resulting sidecars, and captures two dark-theme screenshots.",
       "expectedMinutes": {
         "win": null,
         "mac": null
