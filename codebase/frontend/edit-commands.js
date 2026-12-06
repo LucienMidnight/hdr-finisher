@@ -79,9 +79,9 @@ function queueEditCommand(commandType, payload = {}, targetId = null, { refreshP
       ? queueEditCommand(commandType, payload, targetId, { refreshPreview, globalEditGeneration, historyGroup, isCurrent })
       : false);
   }
-  // Retouch changes repairs/source, not the global adjustment values. A
-  // slider edit that arrives while it is queued or rendering owns those.
-  const adjustmentGeneration = commandType === "set_repairs" ? state.globalEditGeneration : globalEditGeneration;
+  // Every acknowledgement carries a full document, even commands such as
+  // framing that did not edit Global. A later slider draft owns those values.
+  const adjustmentGeneration = globalEditGeneration ?? state.globalEditGeneration;
   const applied = globalThis.HDRGradeSaving?.queueing?.(sessionId);
   state.editCommandQueue = (state.editCommandQueue || Promise.resolve()).then(async () => {
     if (!sessionId || state.session?.session_id !== sessionId || !isCurrent()) return false;
@@ -134,11 +134,7 @@ function queueEditCommand(commandType, payload = {}, targetId = null, { refreshP
     }
     await resetRepairSource(previousRepairs, result.document, result.source_epoch);
     if (state.session?.session_id !== sessionId || state.editRevision !== result.revision) return false;
-    // A Denoise-only acknowledgement cannot own a newer Global draft, such
-    // as the shared Local eye while its save waits behind this response.
-    const preserveNewerGlobalEdit = adjustmentGeneration === null
-      ? commandType === "set_denoise_settings" && Boolean(state.globalEditDirty || state.globalEditSyncPending)
-      : adjustmentGeneration !== state.globalEditGeneration;
+    const preserveNewerGlobalEdit = adjustmentGeneration !== state.globalEditGeneration;
     const optimisticAdjustments = preserveNewerGlobalEdit ? state.adjustments : null;
     if (optimisticAdjustments && commandType === "set_denoise_settings"
       && result.document.global_adjustments?.sdr?.linked_to_hdr === false) {

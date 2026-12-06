@@ -44,6 +44,42 @@ test("a Retouch acknowledgement cannot overwrite a slider edit made during sourc
   assert.equal(requests[1].payload.adjustments.hdr.exposure, 0.7);
 });
 
+test("framing keeps its acknowledgement without overwriting a newer Global draft", async () => {
+  const started = Promise.withResolvers(), response = Promise.withResolvers();
+  const adjustments = {hdr: {exposure: 0}, sdr: {}};
+  const framing = {enabled: true};
+  const state = {session: {session_id: "photo"}, currentView: "hdr", editRevision: 1,
+    adjustments: structuredClone(adjustments), editDocument: {global_adjustments: adjustments},
+    globalEditGeneration: 0};
+  const sent = [];
+  const context = vm.createContext({state, window: {}, console, safeJson: res => res.json(),
+    geometryDraftActive: () => false, geometrySignature: () => "frame", resetRepairSource() {},
+    recordAcknowledgedLocals() {}, renderLocalAdjustments() {}, syncProjectBadge() {},
+    updateExportAvailability() {}, invalidatePreview() {}, debouncePreview() {}, status: {get() {}},
+    fetch: async (_url, {body}) => {
+      const [command] = JSON.parse(body).commands;
+      sent.push(command);
+      if (command.command_type === "set_photo_framing") {
+        started.resolve();
+        await response.promise;
+      }
+      return {ok: true, json: async () => ({revision: command.expected_revision + 1, dirty: true,
+        document: {global_adjustments: structuredClone(command.payload.adjustments || adjustments), framing}})};
+    },
+  });
+  vm.runInContext(declarations("queueEditCommand", "syncGlobalEditState", "markGlobalEditDirty", "stablePreviewJson"), context);
+  const framed = context.queueEditCommand("set_photo_framing", {framing});
+  await started.promise;
+  state.adjustments.hdr.exposure = 0.7;
+  context.markGlobalEditDirty();
+  response.resolve();
+  assert.equal(await framed, true);
+  assert.deepEqual(state.editDocument.framing, framing);
+  assert.equal(state.adjustments.hdr.exposure, 0.7);
+  assert.equal(await context.syncGlobalEditState(), true);
+  assert.equal(sent[1].payload.adjustments.hdr.exposure, 0.7);
+});
+
 for (const operation of ["refreshScopes()", 'queueEditCommand("undo")']) {
   for (const scenario of ["perspective draft", "rejected sync", "deferred sync"]) {
     test(`${operation} stops retrying with ${scenario}`, async () => {
