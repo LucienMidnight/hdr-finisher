@@ -175,8 +175,15 @@ def _context(store, session_id, kind, long_edge, edit_revision, geometry_signatu
         "pixels": "authored-sdr" if authored else "scene", "size": "native" if native else long_edge,
         "geometry": None if native else geometry}
     floor = scene_noise_floor(frame, metadata=meta, authored=authored, edge=long_edge)
+    if frame is not None:
+        # Unmarked legacy entries may have come from either estimator.
+        identity["estimator"] = "webgpu"
     return _measurement_key(identity, floor), frame, meta, dict(path=path, usage=usage, rendition=kind.value,
                                                                edge=long_edge), floor
+
+
+def _browser_cpu_fallback_key(key):
+    return sha256(f"browser-cpu-fallback:{key}".encode()).hexdigest()
 
 
 def _cache():
@@ -291,7 +298,7 @@ def _validate(model):
 
 @_timed_stage("denoise")
 def cpu_delivery_model(frame, *, authored_image=None, geometry=None):
-    """No usable GPU: retain the native source measurement for later delivery."""
+    """Retain the CPU estimate for CPU delivery, independently of Grade/GPU."""
     from .denoise_adaptive import estimate_adaptive_model, measurement_usage
     started = perf_counter()
     image = frame.image if authored_image is None else authored_image
@@ -303,6 +310,7 @@ def cpu_delivery_model(frame, *, authored_image=None, geometry=None):
         geometry = (geometry if geometry is not None else frame.adjustments.shared.geometry).model_dump(mode="json")
         identity = {"version": VERSION, "source": source_identity(frame),
             "pixels": "authored-sdr", "size": max(256, native_edge), "geometry": geometry}
+    identity["estimator"] = "cpu-delivery"
     floor = scene_noise_floor(frame, authored=authored_image is not None)
     key = _measurement_key(identity, floor)
     reused = True
@@ -617,6 +625,9 @@ def create_router(store):
         started = perf_counter()
         key, frame, meta, fields, _ = _context(store, session_id, kind, long_edge, edit_revision, geometry_signature)
         cached = _get(key)
+        if cached is None and fields["usage"] == "Grade":
+            # Grade can still reuse its fallback; GPU delivery needs a GPU fit.
+            cached = _get(_browser_cpu_fallback_key(key))
         if cached is not None:
             log("denoise_measurement", **fields, route="reused", measurement_key=key,
                 duration_ms=(perf_counter()-started)*1000, **cached["measurement"])
@@ -680,8 +691,11 @@ def create_router(store):
         measurement={name:int(value[name]) for name in ("width","height","measured_pixels")}
         if min(measurement.values())<1 or measurement["measured_pixels"]>4*1024*1024:
             raise HTTPException(400,"Invalid measurement size.")
+        cpu_fallback = value.get("route") == "CPU fallback"
+        if cpu_fallback and fields["usage"] != "Library":
+            key = _browser_cpu_fallback_key(key)
         _put(key,{"model":model,"measurement":measurement})
-        log("denoise_measurement",**fields,route="CPU fallback" if value.get("route")=="CPU fallback" else "GPU",measurement_key=key,**measurement,
+        log("denoise_measurement",**fields,route="CPU fallback" if cpu_fallback else "GPU",measurement_key=key,**measurement,
             duration_ms=value.get("duration_ms"),gpu_ms=value.get("gpu_ms"),reason=value.get("reason"))
         return model
 

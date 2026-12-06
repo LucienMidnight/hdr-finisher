@@ -1,3 +1,37 @@
+## December 6 — Separate CPU and GPU delivery measurements
+
+Steve approved using the cold CPU Export noise estimate for all CPU Export
+and Proof renders. A warm Grade can no longer replace it with a GPU estimate.
+GPU delivery shares genuine GPU estimates with Grade but does not use CPU
+delivery estimates or Grade's CPU fallback. CPU and GPU estimates are not
+yet interchangeable. The sampling and reconstruction algorithms are unchanged.
+
+On the 5202 × 3464 Canon IMG_0790 scene, CPU delivery measured 64 original
+256 × 256 windows (4.19 million pixels). WebGPU measured 16 (1.05 million).
+The variance fit changed from a = 0.000102696 and b = 0.000000753039 to
+a = 0.000102025 and b = 0.000000733315 (−0.65% and −2.62%, c = 0
+on both). Relative band sigmas moved +0.47% to +1.49% for luma,
++2.61% to +4.68% for the first colour component, and +6.56% to +9.94%
+for the second. On the same 16 windows both variance terms and the
+coarser band sigmas agreed within 0.013%.
+
+The remaining disagreement comes from fine-band tail sampling, not
+float precision. GPU takes every 64th pixel, repeatedly selecting the
+same four columns in each 256-pixel window. On the exact same scene and
+windows, changing only CPU tail sampling to that stride reproduced the
+GPU fine-band sigmas within 0.007%. The two finest sigmas of the second
+colour component rose from 1.7555 / 0.8191 to 1.8732 / 0.8730,
+against GPU's 1.8733 / 0.8731. Staggering the sampled columns returned
+those values to 1.7616 / 0.8216, but does not address the smaller GPU
+window grid.
+
+Open decision: try the current CPU estimate as the one explicit
+delivery estimate, while keeping GPU reconstruction and Grade's
+measurement unchanged. That preserves the approved CPU render and
+should remove most of the measured route difference, but would change
+GPU pixels. Verify finished and decoded agreement before adopting or
+enabling GPU Clean Grain delivery. No estimator change is built.
+
 ## December 5 — Whole-picture CPU Micro Grain admission
 
 The preview checks fresh app headroom for its native RGB assembly and its

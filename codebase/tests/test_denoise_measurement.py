@@ -176,10 +176,32 @@ def test_cpu_delivery_reuses_persisted_measurement(context, monkeypatch):
         raise AssertionError("Stored measurement was measured again")
     monkeypatch.setattr(denoise_adaptive, "estimate_adaptive_model", unexpected)
     assert dm.cpu_delivery_model(frame).as_dict() == expected
-    assert client.get("/api/session/test-photo/denoise-measurement/hdr?long_edge=640").json() == expected
+    assert client.get("/api/session/delivery-test/denoise-measurement/hdr?long_edge=640").status_code == 204
+
+    url, description, _ = source(client)
+    assert save(client, url, description).json() == MODEL
+    dm._models.clear()
+    assert dm.cpu_delivery_model(frame).as_dict() == expected
+    assert client.get(url.replace("test-photo", "delivery-test")).json() == MODEL
 
 
-def test_tca_floor_changes_the_native_cache_key_and_is_shared_by_grade_and_delivery(context, monkeypatch):
+def test_gpu_delivery_ignores_grade_cpu_fallback(context):
+    client, _ = context
+    url, description, _ = source(client)
+    fallback = {**MODEL, "a": .003}
+    assert save(client, url, description, model=fallback, route="CPU fallback").json() == fallback
+    dm._models.clear()
+    assert client.get(url).json() == fallback
+    delivery_url = url.replace("test-photo", "delivery-test")
+    assert client.get(delivery_url).status_code == 204
+    assert save(client, delivery_url, description).json() == MODEL
+    assert save(client, url, description, model=fallback, route="CPU fallback").json() == fallback
+    dm._models.clear()
+    assert client.get(delivery_url).json() == MODEL
+    assert client.get(url).json() == MODEL
+
+
+def test_tca_floor_changes_both_native_estimates(context, monkeypatch):
     from hdr_finisher import denoise_adaptive as da
 
     client, frame = context
@@ -198,21 +220,16 @@ def test_tca_floor_changes_the_native_cache_key_and_is_shared_by_grade_and_deliv
     assert save(client, url, current).json() == expected
     dm._models.clear()
     assert client.get(url).json() == expected
-    assert dm.cpu_delivery_model(frame).as_dict() == expected
-
-    # Evict the WebGPU publication too, so CPU delivery must measure and
-    # publish the same floored model itself.
-    dm._file(dm._cache(), current["key"]).unlink()
-    dm._models.clear()
-    monkeypatch.setattr(da, "estimate_adaptive_model", lambda pixels: measured)
-    assert dm.cpu_delivery_model(frame).as_dict() == expected
+    other_model = da.AdaptiveNoiseModel.from_dict({**MODEL, "band_sigmas": [[2., 1., .5, .25, .125]] * 3})
+    monkeypatch.setattr(da, "estimate_adaptive_model", lambda pixels: other_model)
+    assert dm.cpu_delivery_model(frame).as_dict() == da.apply_pre_tca_noise_floor(other_model, floor).as_dict()
     assert client.get(url).json() == expected
 
     frame.sdr_reference_image = frame.image*.5
     frame.render_cache.sdr_reference_image = frame.sdr_reference_image
     sdr_url, display, _ = source(client, lane="sdr")
     assert save(client, sdr_url, display).json() == MODEL
-    assert dm.cpu_delivery_model(frame, authored_image=frame.sdr_reference_image).as_dict() == MODEL
+    assert dm.cpu_delivery_model(frame, authored_image=frame.sdr_reference_image).as_dict() == other_model.as_dict()
 
 
 def test_clean_grain_cpu_preparation_floors_its_measurement(context, monkeypatch):

@@ -1,3 +1,26 @@
+## December 6 — CPU delivery uses its own Denoise measurement
+
+Steve approved keeping the cold CPU Export result for both Export and
+full-size Proof, even when an older warmed Export would have rendered
+differently. Both CPU jobs measure the same source with the same estimator,
+regardless of Grade activity. GPU delivery no longer picks up a CPU estimate
+from a previous delivery or a Grade fallback. Encoding and all agreement
+and ceiling checks are unchanged.
+
+Windows PC, 6.0 GB, 2560 × 1440: two independent full-size Clean Grain
+AVIF Export/Proof pairs on 18 MP IMG_0790 matched the original cold CPU
+Export hash. In the cold pair both jobs measured independently. In the
+warm pair Grade published the different GPU model before Export started.
+
+This does not qualify opt-in GPU Clean Grain for delivery. With GPU
+Export and the following full-size Proof falling back at the unchanged
+app memory limit, decoded HDR measured 1.620 mean / 22.528 p99.9
+Delta E ITP (limits <1 / <=3). Decoded SDR passed at 0.088 / 1.166
+Delta E 2000. A measurement-only swap in the earlier CPU replay had
+already exceeded the HDR gate at 1.374 / 19.815. Keep GPU Clean Grain
+opt-in. See [Denoise](denoise.md#december-6--separate-cpu-and-gpu-delivery-measurements)
+for the proposed follow-up.
+
 ## December 6 — Why a nearly identical render can change HDR AVIF
 
 A paired CPU replay found that lossy AV1 compression of the gain map, not
