@@ -1220,5 +1220,11 @@ SDR Match entire about 1.2 s, Film and lens drags 10 to 16 frames per second).
 
 ## Simultaneous grade file writers
 
-Library checks that a grade still matches what you reviewed before applying a Manage Grades choice. The settings writer also checks the sidecar immediately before replacing it. A sync tool or other writer can still replace that file in between the last check and the atomic replacement, as with other grade saves. The app does not lock or coordinate with an outside writer. Keeping the previous grade retains the exact grade the app read and was about to replace, but does not capture a version written in that final interval.
+Manage Grades checks that the grade still matches what you reviewed. The
+settings writer checks the sidecar again immediately before replacing it.
+An outside writer, such as a sync tool, can still change the file between
+that final check and the replacement. HDR Finisher does not coordinate
+with outside writers.
 
+Keeping the previous grade saves the exact version HDR Finisher read and
+checked. It cannot recover a version written after that last check.
