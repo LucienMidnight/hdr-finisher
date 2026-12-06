@@ -459,3 +459,51 @@ drag timing. No candidate advanced past exact scene floats, so no new
 encoder or native-photo validation was warranted. The unchanged focused
 suites reported 43 passes and the same four failures. Keep the byte and
 visibility gates. Scratch probe and receipt: `codebase/output/codex-pc-dec6-six-step/clean-owner-layout.*`.
+
+### December 6: Grade Edge Colour app memory
+
+Windows PC, 2560 × 1440, 6.0 GB, no other AVIF encoding process. External
+private-commit census every 200 ms from import request through exact Grade
+presentation. The baseline used `d3cb69dc`. The delivery worker's pixel
+arithmetic and allowance did not change in the plane-transfer candidate.
+
+| Grade import route | Forced Library-recovery sequence, baseline → candidate | Candidate normal |
+| --- | ---: | ---: |
+| Sony, deliberate CPU reference | 4.191 → 4.206 GB | 4.148 GB |
+| Sony, GPU Edge Colour | 5.775 → 5.526 GB | 5.408 GB |
+| Canon, deliberate CPU reference | 5.524 → 5.036 GB | 3.762 GB |
+| Canon, GPU Edge Colour | 6.568 → 5.992 GB | 4.646 GB |
+
+All four stress-route peaks were inside the Edge Colour reconstruction
+phase, not Library development. At Canon's GPU peak the active GPU
+process was 3.157 → 3.180 GB, backend 1.406 → 1.485 GB, Library helper
+0.591 → 0.589 GB and the Electron Browser host 646.2 → 134.5 MB. Most of
+the improvement was on the host. Canon passed the 6.0 GB sample by 7.6 MB.
+The 6.101 GB earlier Sony Grade peak did not recur. Don't read the normal
+sample or the small stress margin as a whole-release memory qualification.
+
+The stress driver deliberately rejected one Sony Library GPU result per
+run. Its unchanged CPU recovery passed at 5.929 → 5.527 GB. Canon Library
+used GPU at 5.475 → 4.913 GB. The candidate's ordinary GPU Library run
+peaked at 5.639 and 4.518 GB with no recovery. All six Grade and Library
+proxy buffers matched exactly between stress runs. The ordinary candidate
+both passed and matched the earlier source, pre-encode frames, JPEG staging
+and final file hashes. No pixel check or limit changed.
+
+**Delivery failure remains separate.** Every stressed Sony pair used GPU
+for Proof and Export with no delivery rejection, 684 × 1024. Export/Proof
+bytes were 518,503/518,782 in the first run, 518,533/518,769 in the traced
+replay, and 518,510/518,801 after the transport change. Canon's pair stayed
+GPU/GPU and exact at 1024 × 683, 494,154 bytes each. The traced Sony
+replay had matching full source, finished SDR, decoded SDR and JPEG gain
+metadata. The first finished HDR float hashes already differed. The two
+baseline stressed pairs differed at 2,008/2,007 reconstructed HDR pixels.
+On an identical action across replays, decoded gain values varied within
+the same affected regions. This localizes the fault to HDR work before
+encoding. It does not distinguish a bad memory cell from driver or app GPU
+state. The independent CPU Library recovery does not qualify the delivery
+failure. Preserve the byte gate and check a known-good GPU.
+
+Targeted tests: 17 Python and two Node passed. Stage and file receipts:
+`codebase/output/codex-pc-dec6-six-step/edge-memory-*` and
+`codebase/output/codex-pc-dec6-six-step/edge-identity-20261206-103924-*`.

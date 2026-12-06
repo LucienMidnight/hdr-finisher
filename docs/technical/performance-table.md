@@ -33,6 +33,18 @@ cross-boundary owner-crop trial took 6.40 s for alternate tiles and
 Neither alternate form passed all exactness checks. No app timing or
 performance improvement is claimed for this prototype.
 
+## December 6, 2026 — Grade Edge Colour handoff (Windows PC)
+
+Ryzen 5 7600, RTX 4070 Ti, 2560 × 1440, unchanged 6.0 GB. Same two RAWs
+and 200 ms memory census, `d3cb69dc` baseline and one-plane candidate.
+No competing AVIF process. First current GPU Grade picture was 15.815 →
+15.437 s Sony and 5.715 → 6.772 s Canon in the stress sequence. The
+candidate normal replay was 15.590/6.697 s, within the earlier normal
+range. These are single observations, not a claimed speed gain or a
+controlled estimate of transfer overhead. The Sony Library injected
+rejection completed on CPU in both stress runs. No delivery recovery.
+[Peak memory, routes and file agreement](audits/2026-12-05-pc-phase6-triage.md#december-6-grade-edge-colour-app-memory).
+
 ## December 5, 2026 — Phase 6 round B (Windows PC)
 
 Ryzen 5 7600, RTX 4070 Ti, 2560 x 1440, 6.0 GB app setting. The focused

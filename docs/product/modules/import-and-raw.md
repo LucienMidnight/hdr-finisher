@@ -1151,3 +1151,11 @@ rather than DNG's tile width. Mandatory DNG distortion retains signed
 colour through the Grade correction handoff and the existing Library gamut
 boundary. Ordinary RGB/Ultra HDR clamp choices, Grade's later gamut boundary,
 export/Proof loaders, geometry and all agreed limits remain unchanged.
+
+### December 6: Bounded Grade Edge Colour handoff
+
+Windows Grade RAW moves one existing float32 plane at a time into and
+out of the GPU reconstruction. The source, reconstruction, Lensfun and
+output mathematics, fallback policy and limits stay the same. Sony and
+Canon Grade proxies matched exact bytes across the before/after stress
+replays. See [app memory](memory-and-caches.md#december-6-windows-grade-edge-colour-transport).

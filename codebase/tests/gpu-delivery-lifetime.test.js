@@ -53,7 +53,7 @@ async function worker(budgetCheck){
         const out=buffer(4+text.length+16384);new DataView(out).setUint32(0,text.length,true);
         new Uint8Array(out,4,text.length).set(text);return out;
       }
-      return buffer(64*64*16);
+      return buffer(url.includes('/edge-source/') ? 64*64*4 : 64*64*16);
     }};
   };
   let resolveIdle;
@@ -115,6 +115,7 @@ async function worker(budgetCheck){
       assert.equal(refs.filter(ref=>ref.deref()).length,0,`${operation} ${outcome}: completed buffers retained`);
       if(outcome==='success'){
         assert.ok(uploads>0,`${operation}: no output delivered`);assert.equal(completion.error,undefined);
+        if(operation==='edge_colour')assert.equal(uploads,3,'Each Edge Colour result plane is handed off');
         if(operation==='finishing'||operation==='raw')
           assert.equal(creativeBudget,1_200_000_000-Finishing.reservation(job),'use the actual grant, not the original quote');
       }

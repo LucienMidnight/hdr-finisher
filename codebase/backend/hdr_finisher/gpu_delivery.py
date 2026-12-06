@@ -983,13 +983,15 @@ def create_gpu_delivery_router():
             body = memory.attach(item[1]["memory"]["retouch_input"]).tobytes()
         return Response(body, media_type="application/octet-stream")
 
-    @router.get("/{identity}/edge-source")
-    def edge_source(identity: str):
+    @router.get("/{identity}/edge-source/{plane}")
+    def edge_source(identity: str, plane: int):
         item = active.get(identity)
         if item is None or item[1].get("operation") != "edge_colour":
             raise HTTPException(404, "GPU edge-colour job expired.")
+        if not 0 <= plane < 4:
+            raise HTTPException(400, "Incorrect edge-colour source plane.")
         with DeliveryMemory() as memory:
-            body = memory.attach(item[1]["memory"]["edge_input"]).tobytes()
+            body = memory.attach(item[1]["memory"]["edge_input"])[plane].tobytes()
         return Response(body, media_type="application/octet-stream")
 
     @router.get("/{identity}/raw-sensor")
@@ -1108,11 +1110,42 @@ def create_gpu_delivery_router():
             if value.get("uploading") == lane:
                 value["uploading"] = None
 
+    async def copy_pixel_body(request: Request, pixels):
+        offset = 0
+        async for body in request.stream():
+            if offset + len(body) > pixels.size:
+                raise HTTPException(400, "Incorrect delivery pixel size.")
+            pixels[offset:offset + len(body)] = np.frombuffer(body, dtype=np.uint8)
+            offset += len(body)
+        if offset != pixels.size:
+            raise HTTPException(400, "Incorrect delivery pixel size.")
+
     @router.post("/{identity}/pixels/{lane}")
-    async def pixels(identity: str, lane: str, request: Request, row: int | None = None, rows: int | None = None):
+    async def pixels(identity: str, lane: str, request: Request, row: int | None = None,
+                     rows: int | None = None, plane: int | None = None):
         if identity not in active or lane not in {"hdr", "sdr", "edge", "dng", "retouch"}:
             raise HTTPException(404, "GPU delivery job expired.")
         _, value = active[identity]
+        if lane == "edge":
+            if (value.get("operation") != "edge_colour" or plane is None or not 0 <= plane < 3
+                    or plane != value.get("next_edge_plane", 0) or value.get("uploading")
+                    or row is not None or rows is not None):
+                raise HTTPException(400, "Incorrect edge-colour result plane.")
+            value["uploading"] = "edge"
+            try:
+                with DeliveryMemory() as memory:
+                    pixels = memory.attach(value["memory"]["edge"])[plane].view(np.uint8).reshape(-1)
+                    await copy_pixel_body(request, pixels)
+                if identity not in active:
+                    raise HTTPException(404, "GPU delivery job expired.")
+                value["next_edge_plane"] = plane + 1
+                if plane == 2:
+                    value.setdefault("received", []).append("edge")
+            finally:
+                value["uploading"] = None
+            return Response(status_code=204)
+        if plane is not None:
+            raise HTTPException(400, "Unexpected delivery plane.")
         if value.get("row_file_upload"):
             frame = session(identity)
             width, height = value["output"]
@@ -1164,14 +1197,7 @@ def create_gpu_delivery_router():
             start, stop = 0, None
         with DeliveryMemory() as memory:
             pixels = memory.attach(value["memory"][lane]).view(np.uint8).reshape(-1)[start:stop]
-            offset = 0
-            async for body in request.stream():
-                if offset + len(body) > pixels.size:
-                    raise HTTPException(400, "Incorrect delivery pixel size.")
-                pixels[offset:offset + len(body)] = np.frombuffer(body, dtype=np.uint8)
-                offset += len(body)
-            if offset != pixels.size:
-                raise HTTPException(400, "Incorrect delivery pixel size.")
+            await copy_pixel_body(request, pixels)
         if row is not None:
             next_rows[lane] = row + rows
         if row is None or next_rows[lane] == height:

@@ -71,10 +71,13 @@ needs exact batching or fusion to bring the 60 passes down to 24. The focused
 Micro Grain drag and Edge Colour Library subphases now sampled below 6 GB.
 Micro Grain cold Fit throughput remains open. Edge Colour RAW still fails
 the Sony Proof/Export encoded identity check in Round B. Three fresh
-December 6 GPU replays matched independently at every recorded boundary,
-with no delivery recovery. The intermittent cause is still unknown.
-Separate Grade-import samples reached 6.101 GB (Sony) and 6.508 GB (Canon).
-Keep the original release failure open. See the
+December 6 ordinary GPU replays matched independently at every recorded
+boundary. The Sony mismatch recurred in the separate run with injected
+Library CPU recovery, traced to the pre-encode HDR GPU result. Physical
+cause is unproven and there was no delivery safety recovery. The Grade
+plane-transfer change brought the stressed Sony/Canon peaks to 5.526/5.992
+GB, with exact Grade proxies and an unchanged 6.0 GB cap. Canon's stress
+margin is only 7.6 MB. Keep the original release failure open. See the
 [round B evidence and next steps](audits/2026-12-05-pc-phase6-triage.md#round-b-exactness-and-working-room).
 
 Item 10 is complete. Mist was removed, and both [Windows Film delivery

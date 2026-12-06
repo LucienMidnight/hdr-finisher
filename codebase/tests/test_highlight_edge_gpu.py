@@ -104,13 +104,18 @@ def test_edge_turn_round_trips_planes_and_cancelled_turn_releases_memory(monkeyp
             time.sleep(.01)
         assert job["operation"] == "edge_colour" and job["priority"] == 0
         url = "/api/delivery/gpu/" + job["id"]
-        packed = np.frombuffer(client.get(url + "/edge-source").content, "<f4").reshape(4, 12, 16)
+        packed = np.stack([np.frombuffer(client.get(url + f"/edge-source/{plane}").content,
+                                         "<f4").reshape(12, 16) for plane in range(4)])
+        assert client.get(url + "/edge-source/4").status_code == 400
         np.testing.assert_array_equal(packed[:3].transpose(1, 2, 0), image)
         np.testing.assert_array_equal(packed[3], ratio)
         assert client.post(url + "/pixels/hdr", content=b"bad").status_code == 400
         output = np.full((3, 12, 16), .75, "<f4")
         output[0, 0, 0] = sample
-        assert client.post(url + "/pixels/edge", content=output.tobytes()).status_code == 204
+        assert client.post(url + "/pixels/edge?plane=1", content=output[1].tobytes()).status_code == 400
+        assert client.post(url + "/pixels/edge?plane=0", content=b"bad").status_code == 400
+        for plane, band in enumerate(output):
+            assert client.post(url + f"/pixels/edge?plane={plane}", content=band.tobytes()).status_code == 204
         client.post(url + "/complete", json={"edge_diagnostics": {"applied": True}})
         result, diagnostics = future.result(timeout=5)
         assert diagnostics["renderer"] == renderer

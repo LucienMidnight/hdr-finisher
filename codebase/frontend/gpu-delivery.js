@@ -199,17 +199,23 @@
         device.pushErrorScope("out-of-memory");device.pushErrorScope("validation");
         let diagnostics;
         try {
-          const response=await fetch(`/api/delivery/gpu/${job.id}/edge-source`);
-          if(!response.ok)throw Error("GPU edge-colour input handoff failed.");
-          const body=await response.arrayBuffer(),bytes=job.width*job.height*4;
-          if(body.byteLength!==bytes*4)throw Error("Incomplete edge-colour input.");
-          const inputs=[];for(let k=0;k<4;k++){const b=make(bytes);device.queue.writeBuffer(b,0,body,k*bytes,bytes);inputs.push(b);}
+          const bytes=job.width*job.height*4,inputs=[];
+          for(let k=0;k<4;k++){
+            const response=await fetch(`/api/delivery/gpu/${job.id}/edge-source/${k}`);
+            if(!response.ok)throw Error("GPU edge-colour input handoff failed.");
+            const body=await response.arrayBuffer();
+            if(body.byteLength!==bytes)throw Error("Incomplete edge-colour input.");
+            const b=make(bytes);device.queue.writeBuffer(b,0,body);inputs.push(b);
+          }
           diagnostics=await HDREdgeColour.reconstruct({device,planes:inputs.slice(0,3),ratio:inputs[3],
             width:job.width,height:job.height,expand:job.expand,toBT:job.toBT,fromBT:job.fromBT,make,release,read,beforeSubmit:permit});
-          const output=[];for(const b of diagnostics.planes)output.push(await read(b,bytes));
+          for(const [plane,b] of diagnostics.planes.entries()){
+            const body=await read(b,bytes);
+            release(b);
+            const stored=await fetch(`/api/delivery/gpu/${job.id}/pixels/edge?plane=${plane}`,{method:"POST",body:new Blob([body])});
+            if(!stored.ok)throw Error("GPU edge-colour result handoff failed.");
+          }
           delete diagnostics.planes;
-          const stored=await fetch(`/api/delivery/gpu/${job.id}/pixels/edge`,{method:"POST",body:new Blob(output)});
-          if(!stored.ok)throw Error("GPU edge-colour result handoff failed.");
         } finally {
           await device.queue.onSubmittedWorkDone().catch(()=>{});for(const b of owned)release(b);
           const validation=await device.popErrorScope(),oom=await device.popErrorScope();

@@ -85,6 +85,15 @@ rejection. This does not reproduce or explain the earlier Sony mismatch,
 and does not qualify a known-good Windows GPU. No renderer, encoder or
 safety check changed.
 
+A separate replay deliberately triggered Library-only CPU recovery. Sony
+GPU-to-GPU delivery mismatched again despite identical full source and
+finished SDR hashes. HDR float hashes diverged before encoding. The JPEG
+SDR base and gain metadata were identical, but HDR gain values differed
+and changed between replays in the same small regions. There was no typed
+delivery rejection. This is evidence of nondeterminism in the HDR GPU
+render/readback path, not proof of its hardware or software cause. The
+Grade plane-transfer memory change didn't fix or mask this failure.
+
 ## December 5 — Highlight-only retry remains a trial
 
 The archived MacBook Neo trial (`6ec4e0e5`) combined shared Denoise with

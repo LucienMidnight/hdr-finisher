@@ -2568,3 +2568,16 @@ counts HSL allocations still retiring and checks the GPU budget again after
 loading masks and Clarity scratch.
 Fit, delivery and independent single-mask consumers keep their existing
 working sets.
+
+### December 6: Windows Grade Edge Colour transport
+
+Send the already planar Grade RAW input and reconstruction output one
+plane at a time. Read each returned plane in order and free the consumed
+GPU buffer after readback. The backend recognizes the lane only after all
+three exact-size planes arrive. The job uses the same shared reservation,
+shader, result checks, retry policy and ceiling. It retains neither a
+full four-plane input body in the renderer nor a three-plane browser Blob
+on output. The stressed Canon Grade import peaked at 5.992 GB, down from
+6.568 GB, against the same 6.0 GB census gate. Its narrow margin and the
+separate Sony delivery failure keep Phase 6 open.
+[Replay detail](../../technical/audits/2026-12-05-pc-phase6-triage.md#december-6-grade-edge-colour-app-memory)
