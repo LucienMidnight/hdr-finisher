@@ -1753,6 +1753,11 @@ def test_export_endpoint_requires_explicit_overwrite_confirmation(monkeypatch, t
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "overwrite_required"
     assert response.json()["detail"]["output_path"] == str(output)
+    current = output.stat()
+    assert response.json()["detail"]["overwrite_target"] == {
+        "device": str(current.st_dev), "inode": str(current.st_ino),
+        "size": str(current.st_size), "modifiedNs": str(current.st_mtime_ns),
+    }
 
 
 def test_export_endpoint_reports_backend_preflight_rejection(monkeypatch) -> None:

@@ -1021,7 +1021,8 @@ def test_high_fidelity_memory_refusal_preserves_destination_and_does_not_render(
                         lambda: ResourceSnapshot(8*1024**3, 6*1024**3, 'test'))
     monkeypatch.setattr(exporters, '_render_export_branch', lambda *args: pytest.fail('Must refuse before render'))
     result = JPEGXLHDRExportBackend(CapabilityInfo(name='JXL', status=CapabilityStatus.AVAILABLE, detail='test')).export(
-        session, ExportSettings(format='jpegxl_hdr', jpegxl_high_fidelity=True, output_path=str(output), overwrite=True))
+        session, ExportSettings(format='jpegxl_hdr', jpegxl_high_fidelity=True, output_path=str(output),
+                                overwrite=True, overwrite_target=exporters._export_target_identity(output)))
     assert not result.accepted
     assert 'working memory' in result.message
     assert output.read_bytes() == b'previous delivered photo'
@@ -1133,7 +1134,8 @@ def test_high_fidelity_physical_refusal_does_not_suggest_a_larger_app_budget(tmp
     monkeypatch.setattr(app_memory, 'admit', lambda *args, **kwargs: pytest.fail('Physical refusal must come first'))
     monkeypatch.setattr(exporters, '_render_export_branch', lambda *args: pytest.fail('No pixels before admission'))
     result = JPEGXLHDRExportBackend(CapabilityInfo(name='JXL', status=CapabilityStatus.AVAILABLE, detail='test')).export(
-        session, ExportSettings(format='jpegxl_hdr', jpegxl_high_fidelity=True, output_path=str(output), overwrite=True))
+        session, ExportSettings(format='jpegxl_hdr', jpegxl_high_fidelity=True, output_path=str(output),
+                                overwrite=True, overwrite_target=exporters._export_target_identity(output)))
     assert not result.accepted
     assert 'free system memory' in result.message
     assert 'raise' not in result.message

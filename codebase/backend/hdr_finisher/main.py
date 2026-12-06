@@ -2891,6 +2891,7 @@ def export(session_id: str, settings: ExportSettings):
                 "code": "overwrite_required",
                 "message": f"A file named {exc.output_path.name} already exists. Replace it?",
                 "output_path": str(exc.output_path),
+                "overwrite_target": exc.overwrite_target.model_dump() if exc.overwrite_target is not None else None,
             },
         ) from exc
     result.timings_ms.setdefault("total", round((perf_counter() - export_started) * 1000.0, 3))

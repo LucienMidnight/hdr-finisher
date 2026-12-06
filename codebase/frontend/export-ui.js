@@ -256,19 +256,20 @@ async function exportWithDiagnostics(action) {
     desktop?.setOperationProgress({ kind: "export", value: 0.01, state: "indeterminate" });
     let response = await requestSessionExport(outputPath, Boolean(nativeOverwrite), pathGrant, nativeOverwrite, action);
     let payload = await safeJson(response);
-    if (response.status === 409 && payload?.detail?.code === "overwrite_required") {
+    while (response.status === 409 && payload?.detail?.code === "overwrite_required") {
       const detail = payload.detail;
       const approved = await window.HDRDialogs.confirm(
         `${detail.message}\n\n${detail.output_path}`,
         { title: "Overwrite file", confirmLabel: "Overwrite", destructive: true },
       );
-      if (!approved) {
+      if (!approved || state.session?.session_id !== exportSessionId) {
         status.post({ id: "export", severity: "success", message: "Export cancelled; the existing file was left unchanged." });
         return;
       }
       status.post({ id: "export", severity: "progress", message: "Replacing the existing file and validating the result…", progress: "indeterminate" });
       globalThis.HDRDiagnostics?.event("export", "overwrite_approved", {}, action);
-      response = await requestSessionExport(outputPath, true, pathGrant, null, action);
+      const overwriteTarget = detail.overwrite_target ?? null;
+      response = await requestSessionExport(outputPath, Boolean(overwriteTarget), pathGrant, overwriteTarget, action);
       payload = await safeJson(response);
     }
     if (!response.ok) {
