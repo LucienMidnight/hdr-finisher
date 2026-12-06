@@ -127,3 +127,28 @@ test("below-native Clean Grain requests a bounded original when a Local mask rea
     assert.equal(requested[0].displayWindow, true);
   }
 });
+
+test("the same tiled buffer size after device rebuild uses only the replacement device", async () => {
+  const ownedBy = owner => ({
+    createBuffer: ({ size }) => ({ size, owner, destroyed: false, destroy() { this.destroyed = true; } }),
+    createBindGroup: ({ buffer }) => assert.equal(buffer.owner, owner),
+    queue: { writeBuffer: buffer => assert.equal(buffer.owner, owner) },
+  });
+  const preview = new (loadPreview())(null);
+  const a = ownedBy('A'), b = ownedBy('B');
+  preview.device = a;
+  preview.initialize = () => { preview.device = b; return true; };
+  const draw = () => {
+    const buffer = preview.ensureTileCompositeParams({ size: 1024 });
+    preview.device.queue.writeBuffer(buffer);
+    preview.device.createBindGroup({ buffer });
+    return buffer;
+  };
+  const old = draw();
+  preview.activeRenderCount = 1;
+  assert.equal(await preview.rebuild(), true);
+  assert.notEqual(draw(), old);
+  assert.equal(old.destroyed, false, 'in-flight old work keeps its resource until it unwinds');
+  preview.finishActiveRender();
+  assert.equal(old.destroyed, true);
+});

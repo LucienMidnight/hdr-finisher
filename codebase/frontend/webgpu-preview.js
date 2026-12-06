@@ -1047,6 +1047,9 @@
       // then replace everything the device owned.
       const grainFailures = this._grainFailures;
       this.resetSession(sessionId);
+      const oldTileParams = this.tileCompositeParamBuffer;
+      this.tileCompositeParamBuffer = null;
+      if (oldTileParams) this.destroyAfterActiveRenders(() => oldTileParams.destroy());
       this.gradeCanvasSwaps.clear();
       this._grainFailures = grainFailures;
       this.emptyGrainAtlas?.destroy();
@@ -5180,6 +5183,14 @@
     }
 
     /** Encode and submit one complete haloed tiled generation. */
+    ensureTileCompositeParams(descriptor) {
+      if (!this.tileCompositeParamBuffer || this.tileCompositeParamBuffer.size < descriptor.size) {
+        this.tileCompositeParamBuffer?.destroy();
+        this.tileCompositeParamBuffer = this.device.createBuffer(descriptor);
+      }
+      return this.tileCompositeParamBuffer;
+    }
+
     async encodeTiledGeneration(canvas, context, proxy, surface, pipelines, params, options = {}) {
       const matrixSpan = globalThis.HDRGradeMatrixSpan;
       const mark = matrixSpan ? kind => matrixSpan(kind, options.applicationGeneration, options.action) : null;
@@ -5989,11 +6000,8 @@
         // Peak measurement can run while Grade is waiting for prepared
         // Grain tiles. Keep its coordinates out of the visible tile buffer.
         analysisTileParams = this.device.createBuffer(tileParamsDescriptor);
-      } else if (!this.tileCompositeParamBuffer || this.tileCompositeParamBuffer.size < required) {
-        this.tileCompositeParamBuffer?.destroy();
-        this.tileCompositeParamBuffer = this.device.createBuffer(tileParamsDescriptor);
       }
-      const tileParams = analysisTileParams || this.tileCompositeParamBuffer;
+      const tileParams = analysisTileParams || this.ensureTileCompositeParams(tileParamsDescriptor);
       const slots = new Float32Array(required / 4);
       const tileWrites = new Map();
       gradeTiles.forEach((tile, index) => {
