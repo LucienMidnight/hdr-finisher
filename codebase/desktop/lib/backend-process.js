@@ -115,12 +115,18 @@ async function stopBackendProcess(child) {
     // numeric group ID after the leader has gone.
     child.kill("SIGTERM");
   }
-  if (await waitForExit(child)) return;
-  if (process.platform !== "win32") {
-    console.warn("Timed out waiting for the backend process group to exit.");
-    return;
+  if (await waitForExit(child) || hasExited(child)) return;
+  if (process.platform === "win32") {
+    child.kill("SIGKILL");
+  } else {
+    // The unreaped leader still owns this group ID. Escalate before yielding
+    // so its helpers are stopped even if the leader cannot run its trap.
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch {
+      child.kill("SIGKILL");
+    }
   }
-  child.kill("SIGKILL");
   if (!await waitForExit(child)) console.warn("Timed out waiting for the backend to exit.");
 }
 

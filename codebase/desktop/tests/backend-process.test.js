@@ -64,8 +64,8 @@ test("the POSIX owner preserves readiness and missing executable errors", { skip
   assert.equal((await waitForBackend(owner)).port, 42);
 });
 
-for (const failure of [false, true]) {
-  test(`POSIX backend group reaps encoders after ${failure ? "a hard backend exit" : "desktop shutdown"}`,
+for (const scenario of ["desktop shutdown", "a hard backend exit", "an unresponsive group leader"]) {
+  test(`POSIX backend group reaps encoders after ${scenario}`,
     { skip: process.platform === "win32", timeout: 10000 }, async t => {
       const unrelated = spawn(process.execPath, ["-e", "setTimeout(() => {}, 8000)"]);
       t.after(() => stopBackendProcess(unrelated));
@@ -76,17 +76,22 @@ for (const failure of [false, true]) {
         const helper = spawn(process.execPath, ["-e", "console.log('ready'); setTimeout(() => {}, 8000)"],
           {stdio: ["ignore", "pipe", "ignore"]});
         helper.stdout.once("data", () => process.stdout.write(String(helper.pid), () => {
-          if (${failure}) process.kill(process.pid, "SIGKILL");
+          if (${scenario === "a hard backend exit"}) process.kill(process.pid, "SIGKILL");
         }));
       `;
       const command = ownedBackendCommand({ executable: process.execPath, args: ["-e", backend] });
       const owner = spawn(command.executable, command.args, { detached: true, stdio: ["ignore", "pipe", "pipe"] });
-      t.after(() => stopBackendProcess(owner));
       const exiting = once(owner, "exit");
+      t.after(async () => {
+        if (owner.exitCode === null && owner.signalCode === null) process.kill(-owner.pid, "SIGKILL");
+        await exiting;
+      });
       const [encoder] = await once(owner.stdout, "data");
       assert.ok(Number(encoder) > 0);
-      if (failure) await exiting;
+      if (scenario === "a hard backend exit") await exiting;
+      if (scenario === "an unresponsive group leader") owner.kill("SIGSTOP");
       await stopBackendProcess(owner);
+      assert.ok(owner.signalCode || owner.exitCode !== null, "the group leader must have exited");
       await exiting;
       assert.equal(await waitForBackendProcessTreeExit(owner), true);
       assert.equal(unrelated.exitCode, null);
