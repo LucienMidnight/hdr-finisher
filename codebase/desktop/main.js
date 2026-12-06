@@ -19,7 +19,10 @@ const {
   safeSuggestedName,
 } = require("./lib/validation");
 const { backendCommand: resolveBackendCommand } = require("./lib/runtime");
-const { createProofScratch, markProofBackend, clearProofScratch, sweepProofScratch, stopBackendProcess } = require("./lib/backend-process");
+const {
+  ownedBackendCommand, createProofScratch, markProofBackend, clearProofScratch, sweepProofScratch,
+  stopBackendProcess, waitForBackendProcessTreeExit,
+} = require("./lib/backend-process");
 const { distributionChannel, linuxSessionState, serializeDisplay, updatesManagedByStore } = require("./lib/display-state");
 const { cachedUpdateResult } = require("./lib/updates");
 const { DEFAULT_WINDOW_BOUNDS, clampWindowBounds } = require("./lib/window-bounds");
@@ -465,7 +468,7 @@ async function recordSessionHeader() {
 async function startBackend() {
   const authoringSecret = randomSecret();
   const controlSecret = randomSecret();
-  const command = backendCommand();
+  const command = ownedBackendCommand(backendCommand());
   const {log, logPath, write:writeBackendLog, events} = getBackendLogWriter();
   sweepProofScratch(os.tmpdir());
   const proofScratchRoot = createProofScratch(os.tmpdir());
@@ -490,9 +493,12 @@ async function startBackend() {
     stdio: ["ignore", "pipe", "pipe"],
   });
   // The desktop can terminate the backend before Python's exit handlers run.
-  const clearExitedBackendScratch = () => {
-    if (backendProcess === current) clearProofScratch(proofScratchRoot);
-  };
+  // Keep its scratch available until the last native helper is out.
+  current.cleanScratch = () => current.scratchCleanup ??= waitForBackendProcessTreeExit(child).then(exited => {
+    if (exited) clearProofScratch(proofScratchRoot);
+    else console.warn("Keeping Proof scratch while a backend process is still running.");
+  }).catch(error => console.warn("Could not verify backend exit before Proof scratch cleanup:", error));
+  const clearExitedBackendScratch = () => { void current.cleanScratch(); };
   child.once("exit", clearExitedBackendScratch);
   child.once("error", clearExitedBackendScratch);
   const backendStarted = Date.now();
@@ -576,7 +582,8 @@ async function stopBackend() {
   } catch (error) {
     console.warn(`Backend termination failed: ${error.message}`);
   } finally {
-    clearProofScratch(current.proofScratchRoot);
+    if (current.cleanScratch) await current.cleanScratch();
+    else clearProofScratch(current.proofScratchRoot);
     // The shutdown action still writes to this log after backend termination.
   }
 }

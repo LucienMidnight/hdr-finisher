@@ -10,6 +10,7 @@ test("a backend that exits while health is being read is not published as ready"
   const context = vm.createContext({
     backend: null, backendProcess: null, shuttingDown: false, testMode: true,
     randomSecret: () => "test", backendCommand: () => ({ executable: "stub", args: [], cwd: "." }),
+    ownedBackendCommand: command => command, waitForBackendProcessTreeExit: async () => true,
     getBackendLogWriter: () => ({ events: { backend() {} } }),
     os: { tmpdir: () => "." }, sweepProofScratch() {}, createProofScratch: () => "scratch",
     clearProofScratch() {}, markProofBackend() {}, spawn: () => child,

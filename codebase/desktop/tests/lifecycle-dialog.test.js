@@ -33,6 +33,7 @@ async function startStubBackend({ mainWindow = null, windows = new Map(), ...ove
   const context = vm.createContext({
     backend: null, backendProcess: null, shuttingDown: false, testMode: true,
     randomSecret: () => "test", backendCommand: () => ({ executable: "stub", args: [], cwd: "." }),
+    ownedBackendCommand: command => command, waitForBackendProcessTreeExit: async () => true,
     getBackendLogWriter: () => ({ events: { backend() {} }, logPath: "engine.log" }),
     os: { tmpdir: () => "." }, sweepProofScratch() {}, createProofScratch: () => "scratch",
     clearProofScratch() {}, markProofBackend() {}, spawn: () => child,

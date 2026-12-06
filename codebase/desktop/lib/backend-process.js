@@ -1,12 +1,30 @@
 const { execFile } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+const { setTimeout: delay } = require("node:timers/promises");
 const { promisify } = require("node:util");
 
 const run = promisify(execFile);
 const PROOF_PREFIX = "hdr-proof-";
 const OWNER_GRACE_MS = 5 * 60 * 1000;
 const BACKEND_PID_FILE = "backend-pid";
+
+function ownedBackendCommand(command) {
+  if (process.platform === "win32") return command;
+  // Preserve the native launch error for a missing or inaccessible executable.
+  if (command.executable.includes("/")) fs.accessSync(path.resolve(command.cwd || ".", command.executable), fs.constants.X_OK);
+  // Keep the process-group leader alive until Python exits. Signaling from
+  // inside that group ties cleanup to its lifetime, even on a hard crash.
+  return { ...command, executable: "/bin/sh", args: ["-c", `
+    trap 'kill -s KILL -- "-$$"' TERM HUP INT
+    "$@" &
+    wait "$!"
+    status=$?
+    printf 'Image engine exited with status %s.\n' "$status" >&2
+    kill -s KILL -- "-$$"
+    exit "$status"
+  `, "hdr-finisher-backend", command.executable, ...command.args] };
+}
 
 function createProofScratch(tempRoot) {
   // Publish the desktop PID atomically with the directory, before another
@@ -18,9 +36,7 @@ function markProofBackend(root, pid) {
   if (pid) fs.writeFileSync(path.join(root, BACKEND_PID_FILE), String(pid));
 }
 
-function pidIsAlive(value) {
-  const pid = Number(value);
-  if (!Number.isInteger(pid) || pid < 1 || pid > 0x7fffffff) return false;
+function processIsAlive(pid) {
   try {
     process.kill(pid, 0);
     return true;
@@ -28,6 +44,12 @@ function pidIsAlive(value) {
     // Permission failures still mean another app may own this directory.
     return error.code !== "ESRCH";
   }
+}
+
+function pidIsAlive(value, includeGroup = false) {
+  const pid = Number(value);
+  if (!Number.isInteger(pid) || pid < 1 || pid > 0x7fffffff) return false;
+  return processIsAlive(pid) || (includeGroup && process.platform !== "win32" && processIsAlive(-pid));
 }
 
 function clearProofScratch(root, maxRetries = 10) {
@@ -49,7 +71,7 @@ function sweepProofScratch(tempRoot) {
       // to exit. An old timestamp alone never overrides a live owner.
       if (Date.now() - fs.statSync(root).mtimeMs <= OWNER_GRACE_MS) continue;
       const marker = path.join(root, BACKEND_PID_FILE);
-      if (fs.existsSync(marker) && pidIsAlive(fs.readFileSync(marker, "utf8"))) continue;
+      if (fs.existsSync(marker) && pidIsAlive(fs.readFileSync(marker, "utf8"), true)) continue;
       // A native helper may still hold a file. Retry on a future launch.
       clearProofScratch(root, 0);
     } catch (error) {
@@ -89,13 +111,39 @@ async function stopBackendProcess(child) {
       }
     }
   } else {
-    // Desktop sidecars own a process group, including native encoders.
-    try { process.kill(-child.pid, "SIGKILL"); }
-    catch { child.kill(); }
+    // Ask the live group leader to kill its own group. Never signal its old
+    // numeric group ID after the leader has gone.
+    child.kill("SIGTERM");
   }
   if (await waitForExit(child)) return;
+  if (process.platform !== "win32") {
+    console.warn("Timed out waiting for the backend process group to exit.");
+    return;
+  }
   child.kill("SIGKILL");
   if (!await waitForExit(child)) console.warn("Timed out waiting for the backend to exit.");
 }
 
-module.exports = { createProofScratch, markProofBackend, clearProofScratch, sweepProofScratch, stopBackendProcess };
+async function waitForBackendProcessTreeExit(child) {
+  if (!await waitForExit(child)) return false;
+  if (process.platform === "win32" || !child.pid) return true;
+  const deadline = Date.now() + 3000;
+  while (processIsAlive(-child.pid)) {
+    // A zombie has closed its descriptors and may remain until it is reaped
+    // by init, especially when running inside a Linux container.
+    const { stdout } = await run("ps", ["-A", "-o", "pgid=", "-o", "stat="], { timeout: 1000 });
+    const running = stdout.split("\n").some(line => {
+      const [group, state] = line.trim().split(/\s+/);
+      return Number(group) === child.pid && state && !state.startsWith("Z");
+    });
+    if (!running) return true;
+    if (Date.now() >= deadline) return false;
+    await delay(50);
+  }
+  return true;
+}
+
+module.exports = {
+  ownedBackendCommand, createProofScratch, markProofBackend, clearProofScratch, sweepProofScratch,
+  stopBackendProcess, waitForBackendProcessTreeExit,
+};

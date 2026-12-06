@@ -6,7 +6,11 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
-const { createProofScratch, markProofBackend, sweepProofScratch, stopBackendProcess } = require("../lib/backend-process");
+const {
+  ownedBackendCommand, createProofScratch, markProofBackend, sweepProofScratch,
+  stopBackendProcess, waitForBackendProcessTreeExit,
+} = require("../lib/backend-process");
+const { waitForBackend } = require("../lib/backend-readiness.cjs");
 
 test("Proof scratch sweep removes stale roots while preserving live owners", async t => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "proof-sweep-test-"));
@@ -45,3 +49,47 @@ test("Proof scratch sweep removes stale roots while preserving live owners", asy
   sweepProofScratch(tmp);
   for (const directory of [otherDesktop, liveBackend]) assert.ok(!fs.existsSync(directory), directory);
 });
+
+test("the POSIX owner preserves readiness and missing executable errors", { skip: process.platform === "win32" }, async t => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "hdr-backend-owner-test-"));
+  t.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
+  assert.throws(() => ownedBackendCommand({ executable: path.join(scratch, "missing"), args: [] }), { code: "ENOENT" });
+
+  const command = ownedBackendCommand({
+    executable: process.execPath,
+    args: ["-e", "console.log('HDR_FINISHER_READY {\"port\":42}'); setTimeout(() => {}, 8000)"],
+  });
+  const owner = spawn(command.executable, command.args, { detached: true, stdio: ["ignore", "pipe", "pipe"] });
+  t.after(() => stopBackendProcess(owner));
+  assert.equal((await waitForBackend(owner)).port, 42);
+});
+
+for (const failure of [false, true]) {
+  test(`POSIX backend group reaps encoders after ${failure ? "a hard backend exit" : "desktop shutdown"}`,
+    { skip: process.platform === "win32", timeout: 10000 }, async t => {
+      const unrelated = spawn(process.execPath, ["-e", "setTimeout(() => {}, 8000)"]);
+      t.after(() => stopBackendProcess(unrelated));
+      await once(unrelated, "spawn");
+
+      const backend = `
+        const { spawn } = require("node:child_process");
+        const helper = spawn(process.execPath, ["-e", "console.log('ready'); setTimeout(() => {}, 8000)"],
+          {stdio: ["ignore", "pipe", "ignore"]});
+        helper.stdout.once("data", () => process.stdout.write(String(helper.pid), () => {
+          if (${failure}) process.kill(process.pid, "SIGKILL");
+        }));
+      `;
+      const command = ownedBackendCommand({ executable: process.execPath, args: ["-e", backend] });
+      const owner = spawn(command.executable, command.args, { detached: true, stdio: ["ignore", "pipe", "pipe"] });
+      t.after(() => stopBackendProcess(owner));
+      const exiting = once(owner, "exit");
+      const [encoder] = await once(owner.stdout, "data");
+      assert.ok(Number(encoder) > 0);
+      if (failure) await exiting;
+      await stopBackendProcess(owner);
+      await exiting;
+      assert.equal(await waitForBackendProcessTreeExit(owner), true);
+      assert.equal(unrelated.exitCode, null);
+      assert.equal(unrelated.signalCode, null);
+    });
+}
