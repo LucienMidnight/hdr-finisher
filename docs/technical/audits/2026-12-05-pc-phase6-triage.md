@@ -654,3 +654,60 @@ live workspace without changing tile arithmetic, then remeasure the
 whole wait. See the [performance row](../performance-table.md#december-6-2026--cpu-grain-repeat-follow-up-windows-pc).
 Local receipts are `codebase/output/denoise-repeat-*-dec6.log` and the
 two app driver JSONs under `codebase/output/denoise-repeat-*-app-dec6/`.
+
+### December 6: Full-native CPU Grain alignment pilot
+
+On the Windows Ryzen 5 7600 PC, baseline `713f1caa`, OpenCV with IPP
+and the unchanged 6.0 GB setting. The candidate aligned only the magnitude
+destination to 32 bytes, including the native colour-pair scratch that
+OpenCV updates in place. The CPU exporter and encoders were unchanged.
+Native RAWs and sidecars were read-only. Sony used the default RAW grade
+with Clean Small. Canon used the readable portions of its curated grade
+with Micro controls 0.85 / 0.85 / 0.35. Both used a 1,000-nit ceiling.
+
+- **DSC08360, 6024 × 4024, Clean Grain, AVIF:** three baseline renders had
+  two scene hashes. At most one in 72,721,728 channels changed (fraction
+  1.38e-8), by 1.16e-10. Both candidate renders selected the same baseline
+  scene. All five finished renditions matched exactly and the five AVIFs
+  matched at 1,383,941 bytes. The exact finished peak was 1,000 nits and
+  the delivered peak was 975.391 nits after two codec retries.
+- **IMG_0114, 3464 × 5202, Micro Grain, Ultra HDR JPEG:** the two baseline
+  renders differed at 40 of 54,059,184 scene channels (fraction 7.40e-7),
+  maximum 7.45e-9. Before versus candidate differed at up to 46 channels
+  (fraction 8.51e-7), with the same maximum. The two candidate scene and
+  finished renders were exact repeats. All four JPEGs matched at 19,542,352
+  bytes. The finished peak was exactly 1,000 nits and delivered peak was
+  950.630 nits after one codec retry.
+- **DSC05622, 7968 × 5320, Clean Grain, HDR JPEG XL:** this used the saved
+  portrait's Clean Large settings and readable grade sections. The older
+  Film Look overrides were unsupported and omitted in every run. The
+  before/after pair differed at 24 of 127,169,280 scene channels (fraction
+  1.89e-7), maximum 2.33e-10, and at zero 10-bit HDR preview codes. The
+  2,012,989-byte files matched. Finished and decoded peaks were 304.726 and
+  306.600 nits against a 1,000-nit target. A fresh-process candidate repeat
+  matched its scene, finished frame and file hashes exactly. This HDR-only
+  format has no SDR rendition. The budget did not allow a second baseline
+  export.
+
+No 8-bit SDR preview code changed in the two dual-rendition cases and no
+10-bit HDR preview code changed in any case. With the same delivered bytes
+there is no decoded before/after colour difference and the conditional
+own-source fidelity comparisons were not needed.
+
+The locked `denoise-adaptive-parity.js` run passed at 2560 × 1440. The
+921,041 packed tile/strip pixels matched exactly and CPU/GPU differences
+passed the driver's existing fraction and worst-sample limits. Node had
+1,854 passes and one skip. Python had 5,408 parallel passes and 65 skips,
+51 serial passes and one skip, and only the same four known Clean Grain
+tile/strip exact failures. No guards were changed.
+
+**Decision:** not adopted. Finish the native grid of three photos × two
+methods × three codecs before reconsidering. Start with two independent
+exports per version and add baseline repeats when needed to measure the
+existing drift. For any differing file, compare both decoded renditions
+where present and compare each file to its own finished frame. Keep the
+existing exact ceiling and preview-code gates. The 15 other combinations
+and the second portrait baseline are roughly 90–120 minutes on this PC,
+so run them in approved batches. The small local
+replay script, candidate patch, and numeric receipts are under
+`codebase/output/grain-alignment-*`. No full-size scratch is retained.

@@ -23,6 +23,13 @@ three incomplete Grade audit probes at both Fit sizes. The affected probe
 timings and pixel agreement are not qualified. The triage records the
 observed stopping points separately from still-unproven causes.
 
+Windows CPU Clean Grain and Micro Grain can vary at a few scene-linear
+samples between identical renders. The full-native alignment pilot stabilized
+the tested pairs without changing preview codes or delivered bytes, but the
+complete delivery matrix is not qualified and the candidate is not shipped.
+The separate Clean Grain tile-width rounding failures remain open.
+See the [native trial](technical/audits/2026-12-05-pc-phase6-triage.md#december-6-full-native-cpu-grain-alignment-pilot).
+
 ## November 17: combined signed RAW, noise measurement and hot-pixel validation
 
 MacBook Neo / A18 Pro / 8 GB, unpackaged app, 1408x794, starting `949c8035`.

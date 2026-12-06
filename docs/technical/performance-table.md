@@ -11254,3 +11254,16 @@ peaked at 1.018–1.141 GB including the retained source and runtime. No
 meaningful gain (10% whole-wait threshold for the single cold samples).
 The scratch model was 480 MB for each run and would be 640 MB at four
 outer workers, over the unchanged 600 MB class. No speed-up adopted.
+
+## December 6, 2026 — Full-native CPU Grain alignment pilot (Windows PC)
+
+Ryzen 5 7600, baseline `713f1caa` and the uncommitted alignment-only
+candidate, fixed 6.0 GB setting. These are qualification times including
+frame capture and hash validation, with fast suites overlapping some runs.
+No speed comparison or speed target.
+
+| Action | Time per export | Conditions |
+| --- | ---: | --- |
+| DSC08360 Clean Grain → AVIF | 120–153 s | 24 MP, 1,000-nit target, three encode attempts per export |
+| IMG_0114 Micro Grain → Ultra HDR JPEG | 59–76 s | 18 MP, 1,000-nit target, two encode attempts per export |
+| DSC05622 Clean Grain → HDR JPEG XL | 174–194 s | 42 MP, 1,000-nit target, no retry |

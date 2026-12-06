@@ -49,6 +49,17 @@ still fail, even though the 419 × 454 full-width strips match in the
 trial. Leave renderer, encoder, memory and test limits unchanged.
 [Repeat and delivery evidence](../../technical/audits/2026-12-05-pc-phase6-triage.md#december-6-cpu-grain-repeat-drift).
 
+**Full-native alignment follow-up, December 6.** The same alignment-only
+candidate removed scene-linear repeat drift in the full-size Sony Clean Grain
+and Canon Micro Grain trials. No SDR or HDR preview codes changed and the
+delivered AVIF and Ultra HDR JPEG matched the unmodified exports byte for byte.
+The portrait Clean Grain HDR JPEG XL also matched, with only one baseline
+export. This does not qualify the whole photo, method and codec matrix, which
+exceeds the 30-minute validation limit. Do not ship the candidate without
+completing that gate. The separate Clean Grain tile exactness problem remains
+open.
+[Native trial](../../technical/audits/2026-12-05-pc-phase6-triage.md#december-6-full-native-cpu-grain-alignment-pilot)
+
 ### December 5 - One Denoise for HDR and SDR (Steve's decision)
 
 Steve, December 5, 2026: "move Denoise into the global adjustment area so
