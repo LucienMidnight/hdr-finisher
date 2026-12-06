@@ -1071,3 +1071,8 @@ after release. The 16.5 ms first frame and 175.8 ms p95 interval were
 sampled while another CPU encoder was active. Do not infer a Grade drag
 speed change from that take. The fix keeps the final release working
 during window teardown and changes no draw path or budget.
+
+The separate Clean Grain owner-layout crop replay did not meet exact float
+parity, and a one-owner cache repeated work across the owner boundaries.
+No Grade route or drag timing changed. Isolate repeat rounding in the
+current CPU operators before trying this as an interactivity improvement.

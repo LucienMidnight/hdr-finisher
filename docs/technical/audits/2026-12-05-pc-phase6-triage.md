@@ -433,3 +433,29 @@ All three passed the unchanged driver. No mismatch repeated, so these
 runs don't identify a divergence or implicate the card in the earlier
 Sony failure. That incident and known-good GPU qualification stay open.
 Hashes and per-action receipts: `codebase/output/codex-pc-dec6-six-step/edge-identity-*`.
+
+### December 6: Clean Grain owner-layout crop trial
+
+CPU-only Windows replay at `0a32467b`. Solve the existing 512-pixel
+owner and its existing halo, apply colour before cropping, and retain
+at most one finished owner core while serving alternate 132-pixel tiles
+or 124-row strips. Compare to the independent whole-frame calculation
+and shipping serial delivery separately. None of this changes product
+code. No GPU or fallback is involved.
+
+Across the four 419 × 454 cases, the owner crop disagreed with the
+independent reference by up to 42 samples and with current serial
+delivery by up to 42. Across both owner boundaries at 523 × 731, the
+alternate tile and strip cases differed from the whole-frame reference
+by 1,906 and 1,900 samples. The tile matched shipping serial floats but
+the strip differed by six. The largest difference was 3.73e-9, and two
+repeated unmodified whole-image calls differed by seven and six float
+samples. Owner shapes alone did not remove the existing repeat drift.
+
+The cross-boundary trial took 6.40 s for tiles and 4.40 s for strips
+with a one-owner cache (20 and 12 solves), vs 1.23 s for the original
+four-owner serial render. This is a bounded synthetic trial, not a Grade
+drag timing. No candidate advanced past exact scene floats, so no new
+encoder or native-photo validation was warranted. The unchanged focused
+suites reported 43 passes and the same four failures. Keep the byte and
+visibility gates. Scratch probe and receipt: `codebase/output/codex-pc-dec6-six-step/clean-owner-layout.*`.

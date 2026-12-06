@@ -27,6 +27,12 @@ No GPU safety fallback in Library, Export or Proof. The deliberate CPU
 Grade references aren't fallback samples. These replays do not close
 the earlier unexplained delivery mismatch or the separate RAM gate.
 
+Clean Grain CPU lab, `0a32467b` on the same PC: a 523 × 731
+cross-boundary owner-crop trial took 6.40 s for alternate tiles and
+4.40 s for alternate strips, vs 1.23 s for the shipping serial render.
+Neither alternate form passed all exactness checks. No app timing or
+performance improvement is claimed for this prototype.
+
 ## December 5, 2026 — Phase 6 round B (Windows PC)
 
 Ryzen 5 7600, RTX 4070 Ti, 2560 x 1440, 6.0 GB app setting. The focused

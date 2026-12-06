@@ -31,6 +31,13 @@ window or strip needs the same pixels. Qualify the old finished CPU output
 and the four exact checks before adopting any layout change.
 [Windows measurements](../../technical/audits/2026-12-05-pc-phase6-triage.md#december-6-clean-grain-delivered-output-check)
 
+The owner-layout crop trial kept the original CPU arithmetic but still
+failed exact float agreement with the production serial renderer and the
+independent whole-frame calculation. Current whole-image CPU renders also
+differed slightly between a few identical calls. No tile, strip or export
+change was adopted. Isolate the existing repeat drift before revisiting the
+owner layout. The current encoder and all four exact checks stay in place.
+
 ### December 5 - One Denoise for HDR and SDR (Steve's decision)
 
 Steve, December 5, 2026: "move Denoise into the global adjustment area so
