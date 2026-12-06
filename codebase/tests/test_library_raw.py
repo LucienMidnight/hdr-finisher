@@ -2,6 +2,8 @@ from threading import Thread
 import time
 import multiprocessing
 
+import pytest
+
 from hdr_finisher.library_raw import RawBrowsing, allowances, identity, MIB
 
 
@@ -142,3 +144,74 @@ def test_refused_raw_share_with_nothing_to_evict_uses_uncached_disk_lane(tmp_pat
         assert service.jobs[identity(path)[0]]['uncached']
         assert not service.raw and service.partial is None
     finally:service.close()
+
+
+def test_disappearing_raw_disposes_decode_and_leaves_lane_running(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from hdr_finisher import library_raw, library_scheduler
+
+    vanished, remaining = (tmp_path / name for name in ('gone.arw', 'remaining.arw'))
+    for path in (vanished, remaining):
+        path.write_bytes(b'RAW fixture')
+
+    class Buffer:
+        size = 4096
+
+        def __init__(self):
+            self.closed = self.unlinked = False
+
+        def close(self):
+            self.closed = True
+
+        def unlink(self):
+            self.unlinked = True
+
+    finished, next_decoded = Buffer(), Buffer()
+    source = None
+    accepted = []
+
+    def send(message):
+        nonlocal source
+        if message.get('accepted'):
+            accepted.append(source)
+        else:
+            source = message['path']
+
+    def recv():
+        if source is None:
+            return {'ready': True}
+        if source == str(vanished):
+            vanished.unlink()
+        return {'name': source, 'meta': dict(decode_ms=1, unpack_ms=1, native_threads=1)}
+
+    pipe = SimpleNamespace(send=send, recv=recv, poll=lambda _: True, close=lambda: None)
+    process = SimpleNamespace(start=lambda: None, is_alive=lambda: False, join=lambda **_: None)
+    context = SimpleNamespace(Pipe=lambda: (pipe, pipe), Process=lambda **_: process)
+    admitted = {}
+    monkeypatch.setattr(library_raw.multiprocessing, 'get_context', lambda _: context)
+    monkeypatch.setattr(library_raw, 'SharedMemory', lambda *, name: finished if name == str(vanished) else next_decoded)
+    monkeypatch.setattr(library_scheduler, 'scheduler', SimpleNamespace(
+        jobs=admitted, ask=lambda key, *_a, **_kw: admitted.update({key: SimpleNamespace(granted=True)}),
+        change=lambda *_: None, finish=lambda key, **_: admitted.pop(key, None), disconnect=lambda _: None))
+    monkeypatch.setattr('hdr_finisher.library_estimates.estimate_details', lambda *_: (1, 'test'))
+    service = RawBrowsing(tmp_path / 'cache')
+    monkeypatch.setattr(service, 'start', lambda: None)
+    monkeypatch.setattr(service, '_promote', lambda *_: None)
+    service._decoder_lanes = 1
+    first, second = (service.request(path) for path in (vanished, remaining))
+    for job in service.jobs.values():
+        job['uncached'] = True
+    lane = Thread(target=service._lane, args=(0,), daemon=True)
+    service.threads.append(lane)
+    lane.start()
+    try:
+        with pytest.raises(ValueError, match='Photo changed'):
+            first.result(timeout=2)
+        assert second.result(timeout=2)['path'] == str(remaining)
+        with service.cv:
+            assert finished.closed and finished.unlinked
+            assert not next_decoded.closed and not next_decoded.unlinked
+            assert accepted == [str(vanished), str(remaining)]
+            assert service.failure is None and not admitted
+    finally:
+        service.close()

@@ -296,6 +296,35 @@ class RawBrowsing:
         log("picture_raw_browse_failed", path=job["path"], reason=str(error), action="Library request fails; Grade unaffected")
         self.cv.notify_all()
 
+    def _accept_decode(self, job, connection, result):
+        key, path = job["key"], job["path"]
+        memory = SharedMemory(name=result["name"])
+        try:
+            connection.send({"accepted": True})
+            if memory.size > self.limits["transport_bytes"]:
+                self._fail(job, ValueError("This picture exceeds the Library memory allowance."))
+                return
+            try:
+                current_key = identity(path)[0]
+            except OSError:
+                current_key = None  # The source can go offline during the decode.
+            if current_key != key:
+                self._fail(job, ValueError("Photo changed during decoding; open the folder again."))
+                return
+            meta = result["meta"] | {"transport_key": key, "path": path, "read_ms": job.get("read_ms", 0)}
+            self.outputs[key] = (memory, meta)
+            memory = None  # The output cache now owns the mapping.
+        finally:
+            if memory is not None:
+                self._dispose(memory)
+
+        self.jobs.pop(key, None)
+        job["future"].set_result(meta)
+        while self.outputs and not app_memory.claim(self.output_owner,'handoff',sum(item[0].size for item in self.outputs.values())):
+            old, _ = self.outputs.popitem(last=False)[1]
+            self._dispose(old)
+        log("picture_raw_browse_ready", path=path, decode_ms=meta["decode_ms"], unpack_ms=meta["unpack_ms"], native_threads=meta["native_threads"], read_ms=meta["read_ms"])
+
     def _lane(self, index):
         from .library_scheduler import scheduler, priority_class
         from .library_estimates import estimate_details
@@ -358,24 +387,7 @@ class RawBrowsing:
                     if "error" in result:
                         self._fail(job, ValueError(result["error"]))
                     else:
-                        memory = SharedMemory(name=result["name"])
-                        connection.send({"accepted": True})
-                        meta = result["meta"] | {"transport_key": job["key"], "path": job["path"], "read_ms": job.get("read_ms", 0)}
-                        if memory.size > self.limits["transport_bytes"]:
-                            self._dispose(memory)
-                            self._fail(job, ValueError("This picture exceeds the Library memory allowance."))
-                        elif identity(job["path"])[0] != job["key"]:
-                            self._dispose(memory)
-                            self._fail(job, ValueError("Photo changed during decoding; open the folder again."))
-                        else:
-                            self.outputs[job["key"]] = (memory, meta)
-                            self.jobs.pop(job["key"], None)
-                            job["future"].set_result(meta)
-                            while self.outputs and not app_memory.claim(self.output_owner,'handoff',sum(item[0].size for item in self.outputs.values())):
-                                key = next(iter(self.outputs))
-                                old, _ = self.outputs.pop(key)
-                                self._dispose(old)
-                            log("picture_raw_browse_ready", path=job["path"], decode_ms=meta["decode_ms"], unpack_ms=meta["unpack_ms"], native_threads=meta["native_threads"], read_ms=meta["read_ms"])
+                        self._accept_decode(job, connection, result)
                     scheduler.finish('raw-decode-'+job['key'])
                     job = None
                     self.cv.notify_all()
