@@ -1031,9 +1031,12 @@ class SessionStore:
             if not payload or not payload.keys() <= sections.keys():
                 raise EditCommandError("RAW development needs pixel cleanup or lens settings.")
             settings = previous.model_copy(update={name: sections[name].model_validate(value) for name, value in payload.items()})
-            image, source, metadata, analysis, reference = load_image(session.source_path,
-                overrides=session.interpretation_override.model_dump(mode="json"), raw_import_settings=settings,
-                retained_session_bytes=self._retained_session_bytes(), hdr_reference_white_nits=session.hdr_reference_white_nits)
+            try:
+                image, source, metadata, analysis, reference = self._reload_active_source(
+                    session, session.interpretation_override, settings,
+                )
+            except LoaderError as exc:
+                raise EditCommandError(str(exc)) from exc
             image, reference = session.retain_source_pixels(image), session.retain_source_pixels(reference)
             from copy import copy
             from .retouch_source import build_repaired_source
@@ -1285,20 +1288,34 @@ class SessionStore:
         session.edit_revision += 1
         session.dirty = True
 
+    def _reload_active_source(
+        self, session: LoadedSession, override: SourceInterpretationOverride, settings: RawImportSettings,
+    ):
+        path = session.source_path
+        changed = "The source photo has changed. Reopen the original photo before editing it."
+        try:
+            first_stat = source_stat_key(path)
+            if _sha256_file(path) != session.source_fingerprint_sha256:
+                raise LoaderError(changed)
+            decoded = load_image(
+                path,
+                overrides=override.model_dump(mode="json"),
+                raw_import_settings=settings,
+                retained_session_bytes=self._retained_session_bytes(),
+                hdr_reference_white_nits=session.hdr_reference_white_nits,
+            )
+            if source_stat_key(path) != first_stat:
+                raise LoaderError(changed)
+        except OSError as exc:
+            raise LoaderError("The source photo could not be read. Reopen the original photo before editing it.") from exc
+        return decoded
+
     def update_source_interpretation(self, session_id: str, override: SourceInterpretationOverride) -> LoadedSession:
         with self._lock:
             session = self.get(session_id)
             original_filename = session.source.filename
-            image, source, metadata, analysis, sdr_reference_image = load_image(
-                session.source_path,
-                overrides={
-                    "color_space": override.color_space,
-                    "transfer_function": override.transfer_function,
-                    "linear_reference": override.linear_reference,
-                },
-                raw_import_settings=session.raw_import_settings,
-                retained_session_bytes=self._retained_session_bytes(),
-                hdr_reference_white_nits=session.hdr_reference_white_nits,
+            image, source, metadata, analysis, sdr_reference_image = self._reload_active_source(
+                session, override, session.raw_import_settings,
             )
             image = session.retain_source_pixels(image)
             sdr_reference_image = session.retain_source_pixels(sdr_reference_image)
