@@ -17,12 +17,12 @@ function ownedBackendCommand(command) {
   // inside that group ties cleanup to its lifetime, even on a hard crash.
   return { ...command, executable: "/bin/sh", args: ["-c", `
     trap 'kill -s KILL -- "-$$"' TERM HUP INT
-    "$@" &
+    "$@" 3>&- &
     wait "$!"
     status=$?
+    printf '%s\n' "$status" >&3
     printf 'Image engine exited with status %s.\n' "$status" >&2
     kill -s KILL -- "-$$"
-    exit "$status"
   `, "hdr-finisher-backend", command.executable, ...command.args] };
 }
 

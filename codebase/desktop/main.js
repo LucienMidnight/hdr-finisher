@@ -490,7 +490,7 @@ async function startBackend() {
       PYTHONUNBUFFERED: "1",
     },
     windowsHide: true,
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: process.platform === "win32" ? ["ignore", "pipe", "pipe"] : ["ignore", "pipe", "pipe", "pipe"],
   });
   // The desktop can terminate the backend before Python's exit handlers run.
   // Keep its scratch available until the last native helper is out.
@@ -505,7 +505,10 @@ async function startBackend() {
   libraryStage("backend_process_started", { pid: child.pid });
   readline.createInterface({ input: child.stderr }).on("line", line => events.backend(line, child.pid));
 
-  const readiness = require("./lib/backend-readiness.cjs").waitForBackend(child, {
+  const { readBackendExitCode, waitForBackend } = require("./lib/backend-readiness.cjs");
+  const backendExitCode = readBackendExitCode(child);
+  const readiness = waitForBackend(child, {
+    backendExitCode,
     write: writeBackendLog,
     idleMs: testMode ? 45000 : 90000,
     totalMs: testMode ? 120000 : 300000,
@@ -537,7 +540,7 @@ async function startBackend() {
   }
   current.url = url;
   backend = current;
-  child.once("exit", (code, signal) => {
+  child.once("exit", async (code, signal) => {
     if (backend !== current) return;
     backend = null;
     if (current.memoryTimer) clearInterval(current.memoryTimer);
@@ -549,6 +552,8 @@ async function startBackend() {
       cancelLibraryPastesFor(editor.window);
     }
     if (shuttingDown) return;
+    const status = code ?? await backendExitCode ?? signal ?? "unknown";
+    if (shuttingDown) return;
     const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : windows.get("library")?.window;
     if (parent && !parent.isDestroyed()) {
       const dirty = parent === mainWindow && documentState.dirty;
@@ -556,7 +561,7 @@ async function startBackend() {
         type: "error",
         title: "HDR Finisher backend stopped",
         message: "The image-processing backend stopped unexpectedly.",
-        detail: `${dirty ? "Unsaved edits are still visible; keep this window open while recording any values you need.\n\n" : ""}Restart HDR Finisher to use the image engine again.\n\nExit status: ${code ?? signal ?? "unknown"}\n\nLog: ${logPath}`,
+        detail: `${dirty ? "Unsaved edits are still visible; keep this window open while recording any values you need.\n\n" : ""}Restart HDR Finisher to use the image engine again.\n\nExit status: ${status}\n\nLog: ${logPath}`,
         buttons: dirty ? ["Keep Window Open", "Open Logs", "Quit Without Saving"] : ["Open Logs", "Quit"],
         defaultId: 0,
         cancelId: 0,

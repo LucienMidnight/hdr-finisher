@@ -21,6 +21,11 @@ the test without displaying. Windows owns the backend tree with a Job
 Object. macOS and Linux use a process group. Electron test launchers capture
 ownership before connecting and verify that their own processes exit.
 
+On macOS and Linux the supervisor reports the engine's exit code before
+cleaning up its process group. Startup failures and unexpected-stop dialogs
+show that code. Shutdown can force the owned group to exit if its supervisor
+does not respond to the first signal.
+
 The final Windows development check passed ten launch/health/quit cycles
 and a missing-backend case, with no surviving owned processes. The earlier
 manifest and catalogue failures were resolved. See the [Windows startup report](../../technical/archive/briefs/backend-startup-reliability-2026-11-27.md)

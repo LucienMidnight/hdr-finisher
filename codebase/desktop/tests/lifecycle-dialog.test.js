@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const { EventEmitter } = require("node:events");
+const { PassThrough } = require("node:stream");
 const { leaveCurrentPhoto } = require("../../frontend/photo-transition");
 
 const source = fs.readFileSync(require.resolve("../main.js"), "utf8");
@@ -29,7 +30,9 @@ test("a failed Windows session-end dialog is logged without allowing a dirty pro
 });
 
 async function startStubBackend({ mainWindow = null, windows = new Map(), ...overrides } = {}) {
-  const child = Object.assign(new EventEmitter(), { pid: 123, exitCode: null, signalCode: null });
+  const status = new PassThrough();
+  const child = Object.assign(new EventEmitter(), { pid: 123, exitCode: null, signalCode: null,
+    stdio: [null, null, null, status] });
   const context = vm.createContext({
     backend: null, backendProcess: null, shuttingDown: false, testMode: true,
     randomSecret: () => "test", backendCommand: () => ({ executable: "stub", args: [], cwd: "." }),
@@ -38,7 +41,8 @@ async function startStubBackend({ mainWindow = null, windows = new Map(), ...ove
     os: { tmpdir: () => "." }, sweepProofScratch() {}, createProofScratch: () => "scratch",
     clearProofScratch() {}, markProofBackend() {}, spawn: () => child,
     libraryStage() {}, readline: { createInterface: () => new EventEmitter() },
-    require: () => ({ waitForBackend: async () => ({ protocol_version: 1, backend_version: "1.1.0", port: 1025 }) }),
+    require: () => ({ ...require("../lib/backend-readiness.cjs"),
+      waitForBackend: async () => ({ protocol_version: 1, backend_version: "1.1.0", port: 1025 }) }),
     process: { platform: "darwin", env: {}, pid: 1 }, applicationPreferences: {},
     app: { getPath: () => ".", getVersion: () => "1.1.0" },
     AbortSignal, fetch: async () => ({ ok: true, json: async () => ({ status: "ok" }) }),
@@ -81,7 +85,8 @@ test("unexpected backend exit stops polling and tells the surviving Library to r
     shell: { showItemInFolder() {} },
   });
   context.backend.memoryTimer = "poller";
-  child.emit("exit", 2);
+  child.emit("exit", null, "SIGKILL");
+  child.stdio[3].end("23\n");
   await nextTurn();
   assert.equal(context.backend, null);
   assert.equal(context.lastDiagnosticMemory, null);
@@ -89,6 +94,7 @@ test("unexpected backend exit stops polling and tells the surviving Library to r
   assert.equal(notices.length, 1);
   assert.equal(notices[0].parent, window);
   assert.match(notices[0].detail, /Restart HDR Finisher/);
+  assert.match(notices[0].detail, /Exit status: 23/);
   assert.doesNotMatch(notices[0].detail, /Unsaved edits/);
 
   Object.assign(context, { isMain: false, window, record: { window, ready: true }, saveWindowBounds() {} });

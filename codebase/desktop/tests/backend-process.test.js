@@ -59,9 +59,15 @@ test("the POSIX owner preserves readiness and missing executable errors", { skip
     executable: process.execPath,
     args: ["-e", "console.log('HDR_FINISHER_READY {\"port\":42}'); setTimeout(() => {}, 8000)"],
   });
-  const owner = spawn(command.executable, command.args, { detached: true, stdio: ["ignore", "pipe", "pipe"] });
+  const owner = spawn(command.executable, command.args, { detached: true, stdio: ["ignore", "pipe", "pipe", "pipe"] });
   t.after(() => stopBackendProcess(owner));
   assert.equal((await waitForBackend(owner)).port, 42);
+});
+
+test("POSIX startup reports the backend's own exit code", { skip: process.platform === "win32" }, async () => {
+  const command = ownedBackendCommand({ executable: process.execPath, args: ["-e", "process.exit(23)"] });
+  const owner = spawn(command.executable, command.args, { detached: true, stdio: ["ignore", "pipe", "pipe", "pipe"] });
+  await assert.rejects(waitForBackend(owner), /code 23, signal null/);
 });
 
 for (const scenario of ["desktop shutdown", "a hard backend exit", "an unresponsive group leader"]) {
@@ -80,7 +86,7 @@ for (const scenario of ["desktop shutdown", "a hard backend exit", "an unrespons
         }));
       `;
       const command = ownedBackendCommand({ executable: process.execPath, args: ["-e", backend] });
-      const owner = spawn(command.executable, command.args, { detached: true, stdio: ["ignore", "pipe", "pipe"] });
+      const owner = spawn(command.executable, command.args, { detached: true, stdio: ["ignore", "pipe", "pipe", "pipe"] });
       const exiting = once(owner, "exit");
       t.after(async () => {
         if (owner.exitCode === null && owner.signalCode === null) process.kill(-owner.pid, "SIGKILL");
