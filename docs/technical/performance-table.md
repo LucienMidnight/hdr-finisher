@@ -16,6 +16,17 @@ growth was 39.4 MB. A separate CPU encoder was running, so this is a
 correctness replay, not a controlled drag-speed comparison. No GPU
 safety recovery was reported.
 
+## December 6, 2026 — Independent Edge Colour Delivery (Windows PC)
+
+Three fresh locked Electron profiles, `fe14c08c`, Ryzen 5 7600 /
+RTX 4070 Ti, 2560 × 1440, 6.0 GB. Grade first GPU picture was
+15.418–16.619 s for Sony and 6.609–6.850 s for Canon. Separate Library
+GPU preparation was 4.851–5.168 s and 2.477–2.915 s, respectively.
+Both actions produced the same file per photo across the three takes.
+No GPU safety fallback in Library, Export or Proof. The deliberate CPU
+Grade references aren't fallback samples. These replays do not close
+the earlier unexplained delivery mismatch or the separate RAM gate.
+
 ## December 5, 2026 — Phase 6 round B (Windows PC)
 
 Ryzen 5 7600, RTX 4070 Ti, 2560 x 1440, 6.0 GB app setting. The focused

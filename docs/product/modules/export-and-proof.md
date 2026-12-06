@@ -78,6 +78,13 @@ the production renderer. The
 do not qualify this PC's GPU. Recheck on a known-good GPU before closing
 the [Windows follow-up](../../technical/pc-followups.md).
 
+December 6: three fresh Edge Colour RAW sessions matched independent GPU
+Proof and Export at the source, finished HDR/SDR, JPEG staging and final
+file boundaries for Sony and Canon. None triggered a delivery safety
+rejection. This does not reproduce or explain the earlier Sony mismatch,
+and does not qualify a known-good Windows GPU. No renderer, encoder or
+safety check changed.
+
 ## December 5 — Highlight-only retry remains a trial
 
 The archived MacBook Neo trial (`6ec4e0e5`) combined shared Denoise with

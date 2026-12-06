@@ -1065,7 +1065,7 @@ No drag speed was measured or improved in this replay.
 
 ### December 6: Grade foreground lifecycle recheck (Windows PC)
 
-Same 2560 ? 1440 drag and 6.0 GB app limit. The retained tile stayed
+Same 2560 × 1440 drag and 6.0 GB app limit. The retained tile stayed
 visible, all 39 stale overlays yielded, and cold catch-up took 2.89 s
 after release. The 16.5 ms first frame and 175.8 ms p95 interval were
 sampled while another CPU encoder was active. Do not infer a Grade drag

@@ -398,7 +398,7 @@ approved for delivery. Logs in `codebase/output/avif-sensitivity-*.log`.
 
 ### December 6: Grade close, overlay and control panel recheck
 
-On the Windows PC at 2560 ? 1440 with the same 6.0 GB setting, both locked
+On the Windows PC at 2560 × 1440 with the same 6.0 GB setting, both locked
 Library Grade Saving variants passed. The first passes through the workflow
 found a release posting on a closed window message channel and a race after
 Cancel while the backend had not acknowledged the choice. The fixes keep
@@ -411,4 +411,25 @@ requests and 2.89 s cold catch-up after release. Workspace Panel Alignment
 with unified scrollbars and Control Panel Polish passed across the three
 themes and ten permanent tracks. No GPU safety recovery was reported.
 The 53 focused Node tests passed. The fast Node rerun passed 1,854 with
-one skip, after refreshing the moved tooltip's source line only.
+one skip, after refreshing the moved tooltip's source line only. Python
+parallel had 5,408 passes, 65 skips and the same four Clean Grain failures.
+Python serial passed 51 with one skip. There was no new Python failure.
+
+### December 6: Fresh Edge Colour delivery replays
+
+Three locked runs at `fe14c08c`, 2560 × 1440, with fresh profiles and
+independent GPU work for each action. Every matching pair also had the
+same full source, pre-encode HDR and SDR floats, JPEG HDR-half and SDR
+staging files and final encoded bytes. The final decoded peaks after the
+existing correction were 993.724 nits (Sony) and 997.204 (Canon).
+
+| Run | Sony Export / Proof | Canon Export / Proof | Delivery rejections | Library safety recovery |
+| --- | --- | --- | --- | --- |
+| 1 | GPU / GPU, 684 × 1024, 517,486 bytes each | GPU / GPU, 1024 × 683, 494,154 bytes each | None | None; both used GPU |
+| 2 | GPU / GPU, 684 × 1024, 517,486 bytes each | GPU / GPU, 1024 × 683, 494,154 bytes each | None | None; both used GPU |
+| 3 | GPU / GPU, 684 × 1024, 517,486 bytes each | GPU / GPU, 1024 × 683, 494,154 bytes each | None | None; both used GPU |
+
+All three passed the unchanged driver. No mismatch repeated, so these
+runs don't identify a divergence or implicate the card in the earlier
+Sony failure. That incident and known-good GPU qualification stay open.
+Hashes and per-action receipts: `codebase/output/codex-pc-dec6-six-step/edge-identity-*`.
