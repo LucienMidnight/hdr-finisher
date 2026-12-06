@@ -82,7 +82,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/gpu-param-layout.test.js | the global parameter list pins Tone endpoint allocations without moving existing positions | 10 | 0.3078 | 0.2848 |  |
 | tests/gpu-pass-layout.test.js | local and mask pass slots have one frozen position list | 7 | 0.2027 | unknown |  |
 | tests/gpu-pass-probe.test.js | GPU pass probe leaves disabled encoders untouched | 3 | 0.0096 | unknown |  |
-| tests/grade-background-pause.test.js | Grade does not reload an external edit over a slider change made while checking | 18 | 0.0494 | unknown |  |
+| tests/grade-background-pause.test.js | Grade does not reload an external edit over a slider change made while checking | 26 | 0.0315 | unknown |  |
 | tests/grade-library-pictures.test.js | publication starts after saving, defers capture, and preserves release timing | 13 | 0.0402 | unknown |  |
 | tests/grade-module-collapse.test.js | opening a photo closes modules and RAW settings without changing adjustments | 1 | 0.0024 | unknown |  |
 | tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 18 | 1.032 | 1.297 |  |
@@ -1572,7 +1572,7 @@ Library grade clipboard, single confirmation and settings persistence, virtual-c
 
 #### `tests/library-grade-saving.js`
 
-Slice 3 Stage A: one real window, disposable originals and app profile. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Checks autosave, Cancel, recovery and both conflict choices while switching photos. The main window closes with Use the file's grade. The --close-mine follow-up checks native Close with Keep my grade while a detached Library lets the queued sidecar write finish. Both use disposable originals and verify the competing file is untouched before an explicit choice.
 
 - Expected minutes: Windows unknown; Mac 0.227.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

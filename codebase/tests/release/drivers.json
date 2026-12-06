@@ -6147,11 +6147,12 @@
         "library"
       ],
       "tier": "area",
-      "protects": "Slice 3 Stage A: one real window, disposable originals and app profile.",
+      "protects": "Grade autosave, sidecar recovery and both conflict choices on photo switch and Close.",
       "launch": {
-        "method": "electron"
+        "method": "electron",
+        "followupArgs": [["--close-mine"]]
       },
-      "brief": "Slice 3 Stage A: one real window, disposable originals and app profile. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Checks autosave, Cancel, recovery and both conflict choices while switching photos. The main window closes with Use the file's grade. The --close-mine follow-up checks native Close with Keep my grade while a detached Library lets the queued sidecar write finish. Both use disposable originals and verify the competing file is untouched before an explicit choice.",
       "expectedMinutes": {
         "win": null,
         "mac": null

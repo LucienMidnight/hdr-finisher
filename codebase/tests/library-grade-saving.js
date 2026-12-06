@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { setTimeout: delay } = require("node:timers/promises");
 const { chromium } = require("playwright");
 const root = path.resolve(__dirname, ".."), output = path.join(root, "output", "library-grade-saving");
 fs.mkdirSync(output, { recursive: true });
@@ -10,8 +11,11 @@ const photos = ["first.png", "next.png"].map(name => path.join(folder, name));
 for (const photo of photos) fs.copyFileSync(path.join(root, "tests", "fixtures", "library_photo.png"), photo);
 const original = fs.readFileSync(photos[0]);
 const read = photo => JSON.parse(fs.readFileSync(photo + ".hdrf", "utf8"));
+const readBytes = () => fs.readFileSync(photos[0] + ".hdrf");
+const exposure = grade => grade.global_adjustments.hdr.exposure;
 (async () => {
   const browser = await chromium.launch({ headless: true, channel: "msedge" });
+  let popout;
   try {
     const page = await browser.newPage(), errors = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -32,6 +36,39 @@ const read = photo => JSON.parse(fs.readFileSync(photo + ".hdrf", "utf8"));
     const metadata = page.locator("#source-rail-expand");
     const revealMetadata = async () => {
       if (await metadata.getAttribute("aria-expanded") === "false") await metadata.click();
+    };
+    const conflict = async () => {
+      await page.locator("#app-dialog[open]").waitFor();
+      assert.equal(await page.locator("#app-dialog-title").textContent(), "Grade changed elsewhere");
+    };
+    const stageConflict = async (mine, theirs) => {
+      await edit(mine);
+      const outside = read(photos[0]);
+      outside.grade.global_adjustments.hdr.exposure = theirs;
+      const bytes = Buffer.from(JSON.stringify(outside));
+      fs.writeFileSync(photos[0] + ".hdrf", bytes);
+      await conflict();
+      assert.deepEqual(readBytes(), bytes, "Checking a conflict cannot overwrite the competing writer");
+      await answer("Cancel");
+      await page.waitForFunction(() => !document.getElementById("app-dialog").open && HDRGradeSaving.conflict());
+      return bytes;
+    };
+    const closeWith = async (choice, bytes) => {
+      await page.evaluate(() => desktop.performWindowAction("close"));
+      await conflict();
+      assert.deepEqual(readBytes(), bytes, "Close cannot overwrite the competing writer before a choice");
+      await Promise.all([page.waitForEvent("close"), answer(choice)]);
+      assert.ok(page.isClosed(), "Resolving the conflict closes the window on the first request");
+    };
+    const checkMineOnDisk = async (mine, theirs) => {
+      const end = Date.now() + 10000;
+      let disk = read(photos[0]);
+      while (exposure(disk.grade) !== mine && Date.now() < end) {
+        await delay(100);
+        disk = read(photos[0]);
+      }
+      assert.equal(exposure(disk.grade), mine, "The chosen grade must reach the settings file");
+      assert.equal(exposure(disk.grade_history.previous_grade), theirs, "The competing grade is kept as the previous grade");
     };
     assert.ok(await autosave.isVisible(), "Mockup autosave button stays in the desktop header before a photo is opened");
     assert.equal(await autosave.textContent(), "Autosave on");
@@ -61,6 +98,24 @@ const read = photo => JSON.parse(fs.readFileSync(photo + ".hdrf", "utf8"));
     assert.equal(await page.evaluate(() => state.adjustments.hdr.exposure), .75);
     assert.deepEqual(await page.evaluate(() => state.editDocument), saved);
     console.log("PASS: sidecar save and reopen, both grades and crop, autosave off, save state, and browsing.");
+
+    if (process.argv.includes("--close-mine")) {
+      // A detached Library keeps the backend alive after the main window
+      // closes so its ordinary queued settings write can finish.
+      await page.evaluate(() => activateWorkflowTab("import"));
+      const opened = page.context().waitForEvent("page");
+      await page.frameLocator("#library-frame").locator("#popout-library").click();
+      popout = await opened;
+      await popout.locator("#library-grid").waitFor();
+      await page.bringToFront();
+      await page.evaluate(() => activateWorkflowTab("grade"));
+      await closeWith("Keep my grade", await stageConflict(2, 3));
+      await checkMineOnDisk(2, 3);
+      assert.deepEqual(fs.readFileSync(photos[0]), original);
+      assert.deepEqual(errors, []);
+      console.log("PASS: Close with Keep my grade closes the window and writes the selected grade, retaining the competing grade.");
+      return;
+    }
 
     await edit(1);
     await revealMetadata();
@@ -147,5 +202,28 @@ const read = photo => JSON.parse(fs.readFileSync(photo + ".hdrf", "utf8"));
     await page.screenshot({ path: path.join(output, "stage-a.png") });
     assert.deepEqual(errors, []);
     console.log("PASS: marks preserve grades; conflict Cancel pauses and repeats on leaving and closing; resolution, clean external reload, offered recovery, originals untouched.");
-  } finally { try { await browser.close(); } finally { fs.rmSync(folder,{recursive:true,force:true}); } }
+
+    for (const [choice, mine, theirs] of [["Use the file's grade", .5, 1.25], ["Keep my grade", -.5, -1.25]]) {
+      const bytes = await stageConflict(mine, theirs);
+      const switchPhoto = open(photos[1]);
+      await conflict();
+      assert.deepEqual(readBytes(), bytes, "Opening another photo cannot overwrite the competing writer before a choice");
+      await answer(choice);
+      await switchPhoto;
+      assert.equal(await page.evaluate(() => state.session.source.filename), "next.png", "Resolving the conflict switches photos on the first request");
+      if (choice === "Keep my grade") await checkMineOnDisk(mine, theirs);
+      else assert.deepEqual(readBytes(), bytes, "Using the file's grade leaves the competing writer's file byte-for-byte intact");
+      await open(photos[0]);
+      assert.equal(await page.evaluate(() => state.adjustments.hdr.exposure), choice === "Keep my grade" ? mine : theirs);
+    }
+    const bytes = await stageConflict(.25, -.25);
+    await closeWith("Use the file's grade", bytes);
+    assert.deepEqual(readBytes(), bytes, "Close with the file's grade never rewrites the competing writer's file");
+    assert.deepEqual(fs.readFileSync(photos[0]), original);
+    assert.deepEqual(errors, []);
+    console.log("PASS: Both conflict choices switch photos and leave the chosen grade on disk. Close with the file's grade closes the window without rewriting the file.");
+  } finally {
+    try { await popout?.close(); }
+    finally { try { await browser.close(); } finally { fs.rmSync(folder,{recursive:true,force:true}); } }
+  }
 })().catch(error => { console.error(error); process.exitCode = 1; });

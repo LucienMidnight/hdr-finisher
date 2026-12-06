@@ -760,9 +760,9 @@
       "suite": "node",
       "area": "grade",
       "purpose": "Grade does not reload an external edit over a slider change made while checking",
-      "test_count": 18,
+      "test_count": 26,
       "seconds": {
-        "windows": 0.0494,
+        "windows": 0.0315,
         "mac": null
       },
       "markers": [],

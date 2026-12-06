@@ -176,11 +176,15 @@ function savingHarness(request) {
     syncDesktopDocumentState() {}, geometryDraftActive: () => false,
     projectIo: {responseErrorMessage: value => value.detail},
     HDRPhotoTransition: require("../frontend/photo-transition.js"),
-    fetch: async (_url, {body}) => {
-      const {action} = JSON.parse(body);
+    activateDesktopSession: async next => {
+      c.state.session = next;
+      c.HDRGradeSaving.activated(next);
+    },
+    fetch: async (url, {body}) => {
+      const {action, choice} = JSON.parse(body);
       actions.push(action);
       if (action === "attach") return {ok: true, json: async () => ({session})};
-      const reply = await request(action);
+      const reply = await request(action, url.split("/").at(-1), choice);
       return {ok: !reply.detail, json: async () => reply};
     },
   });
@@ -189,6 +193,70 @@ function savingHarness(request) {
   return {c, session, actions, errors, poll, saving: c.HDRGradeSaving,
     advance: () => { now = 1000; }, label: () => nodes.get("grade-save-state").textContent};
 }
+
+for (const pathToConflict of ["known conflict", "Autosave check", "Unsaved changes → Save"]) {
+  test(`A leave through ${pathToConflict} can use the file's grade despite a new backend session ID`, async () => {
+    const requests = [], choices = [];
+    const reloaded = {session_id: "reloaded", source: {filename: "photo.png"}};
+    const {c, session, saving, poll, errors} = savingHarness(async (action, id, choice) => {
+      requests.push([action, id]);
+      if ((action === "check" && id === session.session_id) || action === "save") return {conflict: true};
+      if (action === "resolve") return choice === "file" ? {reload: true, grade: {}} : {conflict: true};
+      if (action === "load") return {session: reloaded};
+      return {};
+    });
+    await saving.open(session);
+    saving.activated(session);
+    c.state.documentDirty = true;
+    c.state.appPreferences = {gradeAutosave: pathToConflict === "Autosave check"};
+    c.HDRDialogs = {choose: async (_message, _options, {title}) => {
+      choices.push(title);
+      return title === "Unsaved changes" ? "save" : "file";
+    }};
+    if (pathToConflict === "known conflict") {
+      const choose = c.HDRDialogs.choose;
+      c.HDRDialogs.choose = async () => "cancel";
+      poll();
+      (await saving.pauseForProjectOpen())();
+      c.HDRDialogs.choose = choose;
+      assert.equal(saving.conflict(), true);
+    }
+    assert.equal(await saving.leave("opening another photo"), true);
+    assert.deepEqual(choices, pathToConflict === "Unsaved changes → Save"
+      ? ["Unsaved changes", "Grade changed elsewhere"] : ["Grade changed elsewhere"]);
+    assert.equal(c.state.session, reloaded);
+    assert.equal(c.state.documentDirty, false);
+    assert.equal(saving.active(), true);
+    assert.deepEqual(requests.at(-1), pathToConflict === "known conflict" ? ["check", "reloaded"] : ["load", "photo"]);
+    assert.deepEqual(errors, []);
+  });
+}
+
+test("A late conflict reload cannot replace a photo opened since the leave started", async () => {
+  const {promise: loadStarted, resolve: startLoad} = Promise.withResolvers();
+  const {promise: loadResponse, resolve: finishLoad} = Promise.withResolvers();
+  const {c, session, saving, errors} = savingHarness(async action => {
+    if (action === "check") return {conflict: true};
+    if (action === "resolve") return {reload: true, grade: {}};
+    if (action === "load") { startLoad(); return loadResponse; }
+    return {};
+  });
+  await saving.open(session);
+  saving.activated(session);
+  c.state.documentDirty = true;
+  c.HDRDialogs = {choose: async () => "file"};
+  const leaving = saving.leave("closing the app");
+  await loadStarted;
+  const another = {session_id: "another", source: {filename: "another.png"}};
+  await saving.open(another);
+  c.state.session = another;
+  saving.activated(another);
+  finishLoad({session: {session_id: "reloaded", source: session.source}});
+  assert.equal(await leaving, false);
+  assert.equal(c.state.session, another);
+  assert.equal(c.state.documentDirty, true);
+  assert.deepEqual(errors, []);
+});
 
 test("Autosave off can discard a failed recovery without waiting for durability", async () => {
   const h = savingHarness(async action => action === "discard" ? {discarded: true} : {detail: "disk full"});

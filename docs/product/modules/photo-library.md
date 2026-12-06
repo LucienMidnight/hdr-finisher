@@ -4,9 +4,11 @@ A known unresolved external grade takes priority over the ordinary Unsaved
 changes prompt, even with Autosave off. The existing Grade changed elsewhere
 dialog lets the owner keep this computer's grade or use the file's grade.
 Cancel leaves the photo open with its dirty draft and does not write the other
-owner's file. Ordinary dirty drafts without a known conflict keep the same
-Save, Don't save and Cancel choices. The real Electron close check covers
-the conflict priority, draft retention and unchanged external sidecar.
+owner's file. Either resolution continues the original close or photo switch,
+even if using the file's grade reopens the same photo in a new session.
+Ordinary dirty drafts without a known conflict keep the same Save, Don't save
+and Cancel choices. The Electron driver checks the transition and sidecar for
+both conflict choices, as well as Cancel's draft retention.
 
 ### December 6, 2026 — Stable Details scrollbar track
 

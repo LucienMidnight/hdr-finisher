@@ -1,6 +1,10 @@
 /* Settings-file saving is independent of Grade's rendering and edit commands. */
 (() => {
   let current = null, currentPath = null, currentName = null, readySession = null, loadedGrade = false, result = {}, busy = false, saving = false, lastChange = 0, lastToken = "", asking = false, leaving = false, conflictShown = false;
+  // Reopening the same photo is a new attachment. Loading its chosen grade
+  // can replace the backend session ID without changing the attachment.
+  let attachment = null;
+  const sessionIsCurrent = id => id === current && id === state.session?.session_id;
   const byId = id => document.getElementById(id);
   let recovery = null, observedSession = null;
   const queuedEdits = new Map();
@@ -85,25 +89,32 @@
       if (!recoveryPending() && queue === state.editCommandQueue && generation === state.globalEditGeneration) return;
     }
   }
-  async function load(grade) {
-    const payload = await command("load", { document: grade });
-    current = payload.session.session_id;
+  async function load(grade, id = current) {
+    const attached = attachment;
+    const payload = await command("load", { document: grade }, id);
+    if (attached !== attachment || !sessionIsCurrent(id)) return false;
+    const replacement = current = payload.session.session_id;
     recovery = null;
     loadedGrade = true;
     result = {};
-    await activateDesktopSession(payload.session, "", null, { stayOnTab: true });
+    await activateDesktopSession(payload.session, "", state.importGeneration, { stayOnTab: true });
+    if (attached !== attachment || !sessionIsCurrent(replacement)) return false;
     state.documentDirty = false;
     syncDesktopDocumentState();
     render();
+    return true;
   }
   async function resolve() {
     if (asking) return false;
     asking = true;
     const id = current;
+    const attached = attachment;
+    const isCurrent = () => attached === attachment && sessionIsCurrent(id);
     try {
       await flush();
+      if (!isCurrent()) return false;
       const checked = await command("check", { unsaved: state.documentDirty }, id);
-      if (id !== current) return false;
+      if (!isCurrent()) return false;
       result = checked;
       if (!result.conflict) return true;
       conflictShown = true;
@@ -113,10 +124,14 @@
         [{ label: "Cancel", value: "cancel", cancel: true },
          { label: "Keep both", value: "both" }, { label: "Use the file's grade", value: "file" }, { label: "Keep my grade", value: "mine", primary: true }],
         { title: "Grade changed elsewhere" });
-      if (id !== current) return false;
-      result = await command("resolve", { choice: choice || "cancel", document: checked.external }, id);
+      if (!isCurrent()) return false;
+      const resolved = await command("resolve", { choice: choice || "cancel", document: checked.external }, id);
+      if (!isCurrent()) return false;
+      result = resolved;
       if (!choice || choice === "cancel" || result.changed_again) return false;
-      if (result.reload) await load(result.grade);
+      if (result.reload) {
+        if (!await load(result.grade, id)) return false;
+      }
       else state.documentDirty = Boolean(result.dirty);
       conflictShown = false;
       return true;
@@ -151,11 +166,16 @@
     finally { if (saveFlight === flight) saveFlight = null; }
   }
   async function performSave({ automatic, waitForDisk }) {
+    const id = current, attached = attachment;
+    const isCurrent = () => attached === attachment && sessionIsCurrent(id);
     busy = true; saving = true; render();
     try {
       await flush({ durable: false });  // The save command is itself a recovery barrier.
+      if (!isCurrent()) return false;
       const savedToken = `${state.editRevision}:${state.globalEditGeneration}`;
-      result = await command("save");
+      const saved = await command("save", {}, id);
+      if (!isCurrent()) return false;
+      result = saved;
       if (result.picture && result.picture.revision === state.editRevision && savedToken === `${state.editRevision}:${state.globalEditGeneration}`)
         window.HDRGradeLibraryPictures?.available(result.picture);
       if(waitForDisk){
@@ -163,7 +183,10 @@
         // Saving is queued durably first; Close also requires the file write.
         while(result.pending&&!result.reason&&!result.conflict&&performance.now()-started<10000){
           await new Promise(resolve=>setTimeout(resolve,100));
-          result=await command("check",{unsaved:false});
+          if (!isCurrent()) return false;
+          const checked=await command("check",{unsaved:false},id);
+          if (!isCurrent()) return false;
+          result=checked;
         }
       }
       if (result.grade_notice) { busy = false; await reviewGradeNotice(); return false; }
@@ -174,19 +197,22 @@
       }
       return !result.conflict && !state.documentDirty && !applying() && !recoveryPending() && (!waitForDisk || (!result.reason && !result.pending));
     } catch (error) {
-      state.documentDirty = true;
+      if (attached !== attachment) return false;
+      if (isCurrent()) state.documentDirty = true;
       status.post({ id: "grade-save", severity: "error", message: error.message });
       return false;
     } finally { busy = false; saving = false; render(); syncDesktopDocumentState(); }
   }
   async function leave(actionLabel) {
-    const id = current;
-    if (!id) return null;
+    const attached = attachment;
+    if (!current) return null;
+    const isCurrent = () => attached === attachment && sessionIsCurrent(current);
     leaving = true;  // The background check must not ask or report over this choice.
     try {
       await saveFlight;
-      if (id !== current) return false;
+      if (!isCurrent()) return false;
       await flush({ durable: false });
+      if (!isCurrent()) return false;
       // Resolve a known competing grade before offering Save or Discard.
       // The conflict choice itself keeps or replaces the current draft.
       if (result.conflict && !await resolve()) return false;
@@ -194,14 +220,19 @@
       // SQLite to commit it. Save still requires the normal durability gate.
       if (autosave() || !state.documentDirty) {
         await flush();
-        result = await command("check", { unsaved: state.documentDirty });
+        if (!isCurrent()) return false;
+        const id = current;
+        const checked = await command("check", { unsaved: state.documentDirty }, id);
+        if (!isCurrent() || id !== current) return false;
+        result = checked;
         if (result.conflict && !await resolve()) return false;
         if (applying() || recoveryPending()) await flush();
       }
+      if (!isCurrent()) return false;
       const before = actionLabel.startsWith("opening ") ? actionLabel : actionLabel.includes("close") ? "closing the app" : actionLabel;
       let discarded = false;
       const allowed = await window.HDRPhotoTransition.leaveCurrentPhoto({ dirty: state.documentDirty,
-        save: () => save(), choose: async () => {
+        save: () => isCurrent() && save(), choose: async () => {
           if (autosave()) return "save";
           const choice = await window.HDRDialogs.choose(
             `Save changes to ${currentName || state.session.source.filename} before ${before}?`,
@@ -211,10 +242,11 @@
           return choice;
         } });
       if (allowed && discarded) {
-        await command("discard", {}, id);
-        if (id === current) recovery = null;
+        if (!isCurrent()) return false;
+        await command("discard", {}, current);
+        if (isCurrent()) recovery = null;
       }
-      return allowed && id === current;
+      return allowed && isCurrent();
     } catch (error) {
       status.post({ id: "grade-save", severity: "error", message: error.message });
       return false;
@@ -239,6 +271,7 @@
     readySession = null;
     const attached = await command("attach", { item_key: itemKey, initialize: true, default_white: Number(state.appPreferences?.defaultReferenceWhiteNits) === 100 ? 100 : 203 }, session.session_id);
     if (!isCurrent()) return session;
+    attachment = {};
     current = session.session_id; currentPath = attached.path; currentName = attached.name ? `${session.source.filename} · ${attached.name}` : null; result = { conflict: attached.conflict };
     conflictShown = false;
     loadedGrade = true;
@@ -288,7 +321,7 @@
         if (!canReload()) return;
         await editCommandQueue;
         if (!canReload()) return;
-        await load(result.grade);
+        if (!await load(result.grade, sessionId)) return;
         status.post({ id: "grade-external", severity: "info", message: `The grade for ${state.session.source.filename} changed elsewhere. Grade now shows the file's grade.` });
       }
       render();
@@ -302,7 +335,7 @@
   }
   function activated(session, projectPath) {
     readySession = session.session_id;
-    if (projectPath || session.session_id !== current) { current = null; recovery = null; result = {}; }
+    if (projectPath || session.session_id !== current) { current = null; attachment = null; recovery = null; result = {}; }
     render();
     if (session.grade_notice && !session.grade_notice.dismissed) void reviewGradeNotice();
   }
@@ -362,6 +395,7 @@
   }
   async function refresh(session) {
     if (!session) return;
+    if (session.session_id !== current) attachment = {};
     current = session.session_id; readySession = null;
     if (session.recovery_ticket === null) recovery = null;
     await activateDesktopSession(session, "", null, { stayOnTab: true });
