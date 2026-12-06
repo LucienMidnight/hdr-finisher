@@ -37,6 +37,7 @@ The [start-here guidance and update rule](../../AGENTS.md#documentation-map-stev
   Grade modules at Fit and 100%, plus noisy Denoise and Film delivery.
 - [Windows PC Phase 6 triage](audits/2026-12-05-pc-phase6-triage.md):
   all release and audit failures, locked rechecks, and decisions still open.
+- [`docs/technical/audits/2026-12-06-mac/README.md`](audits/2026-12-06-mac/README.md): December 6 Mac bug audit of all areas, findings and fix packages.
 - [`docs/technical/audits/2026-12-05-pc/README.md`](audits/2026-12-05-pc/README.md): post–December 4 Windows code audit, Grade and single-file Proof checks, and open findings.
 - [`docs/technical/audits/2026-12-02-mac-interactivity-audit.md`](audits/2026-12-02-mac-interactivity-audit.md): ranked Grade
   and RAW-open timings, native tile findings and next steps for the MacBook Neo.

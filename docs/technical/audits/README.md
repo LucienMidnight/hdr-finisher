@@ -19,6 +19,9 @@ covers both Fit sizes, the large 100% selection, and noisy Denoise. The
 [Phase 6 triage](2026-12-05-pc-phase6-triage.md) lists release and audit
 failures, rechecks, and decisions still open.
 
+The [December 6 Mac bug audit](2026-12-06-mac/README.md) is a review-only
+bug sweep of all areas at `1b0a642b`, with the fix packages that followed.
+
 ## Running an audit again
 
 1. Code review: hand each reviewer the same area split (R1–R5, M1–M6 in the
