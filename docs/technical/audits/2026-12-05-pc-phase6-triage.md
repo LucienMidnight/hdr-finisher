@@ -292,3 +292,12 @@ skipped, and only the four known Clean Grain exactness failures. Python
 serial 51 passed and one skipped. The inventory and test catalogue were
 regenerated. All three protected project hashes match the release
 receipt. The original Phase 6 verdict did not change.
+
+## December 6 combined verification
+
+Node: 1,846 passed, one skipped. Python serial: 51 passed, one skipped.
+Python parallel: 5,405 passed, 65 skipped, four known Clean Grain failures
+and three source-only layout checks that still expected the old class
+lists. The affected layout checks passed after their fixtures were updated
+for the approved rail change (31 passed on the targeted rerun). No rendered
+layout, pixel, memory or deadline assertion was loosened.

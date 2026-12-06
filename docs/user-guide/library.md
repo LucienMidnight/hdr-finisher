@@ -158,6 +158,7 @@ Your grade is saved in a `.hdrf` file next to the photo, for example `DSC02339.A
 
 - **Autosave** is on by default. The button at the top right shows **Autosave on** or **Autosave off**. With it on, your grade saves about a second after you stop editing, when you leave the photo and when you close the app.
 - With autosave off, use **Save** (Ctrl+S). The app asks about unsaved changes before you leave a photo.
+- If the app already knows the file's grade changed elsewhere, **Grade changed elsewhere** comes first, even with Autosave off. Choose **Keep my grade** or **Use the file's grade** to resolve it. **Cancel** keeps your draft open without overwriting the file.
 - Grade shows **All changes saved**, **Saving…** or **Unsaved changes** beside the photo name.
 - If the app or Windows stops unexpectedly, the next start offers to restore your unsaved work. Choose **Restore unsaved work** or **Leave saved grade**. Nothing is applied without asking.
 
