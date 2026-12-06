@@ -41,5 +41,6 @@ test("folder scope without membership data uses the host path rules", () => {
     return Array.from(context.HDRLibraryQuery.apply(rows, "name", false, {folders: [pin]}), photo => photo.path);
   }
   assert.deepEqual(matched("MacIntel", "/Set/", ["/Set/a.NEF", "/set/b.NEF", "/Sets/c.NEF"]), ["/Set/a.NEF"]);
+  assert.deepEqual(matched("MacIntel", "/Set", ["/Set\\Other/a.NEF"]), []);
   assert.deepEqual(matched("Win32", "C:/Shoot/Set/", ["c:\\shoot\\SET\\a.NEF", "C:/Shoot/Sets/b.NEF"]), ["c:\\shoot\\SET\\a.NEF"]);
 });

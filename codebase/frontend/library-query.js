@@ -91,7 +91,7 @@
     return `${field.label} ${rule.not ? "is not " : ""}${span}`;
   }
   const windowsPaths = typeof process !== "undefined" ? process.platform === "win32" : /^Win/i.test(globalThis.navigator?.platform || "");
-  const scopePath = path => windowsPaths ? path.replaceAll("\\", "/").toLowerCase() : path;
+  const scopePath = path => (windowsPaths || /^(?:[a-z]:[\\/]|\\\\)/i.test(path)) ? path.replaceAll("\\", "/").toLowerCase() : path;
   function predicate(filters = {}) {
     const rules = (filters.rules || []).map(rule => {
       const wanted = rule.op === "in" ? new Set((rule.values || []).map(value => String(value).toLocaleLowerCase())) : null;
