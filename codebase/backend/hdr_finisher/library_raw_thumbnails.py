@@ -5,11 +5,18 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import RLock
+from zipfile import BadZipFile
+import zlib
 
 import numpy as np
 
 from .library_raw import identity
 from .render_cache import encode_rgba_proxy_rows
+
+
+_READ_ERRORS = (BadZipFile, zlib.error, OSError, ValueError, EOFError, KeyError, TypeError)
+_FACTS = ("path", "width", "height", "edge", "adjustments", "white", "has_reference", "source_width", "source_height")
+_MAX_EDGE = 512
 
 
 class RawThumbnails:
@@ -27,6 +34,10 @@ class RawThumbnails:
             raise ValueError("Invalid RAW thumbnail key.")
         return self.root / (key + ".npz")
 
+    def _retire(self, file):
+        file.unlink(missing_ok=True)
+        self.managed.record(file)
+
     def cached(self, path):
         key, path, _ = identity(path)
         file = self.file(key)
@@ -34,14 +45,17 @@ class RawThumbnails:
             try:
                 with np.load(file, allow_pickle=False) as stored:
                     meta = json.loads(str(stored["metadata"]))
+                    # Check that pixels exist without decompressing them twice.
+                    if ("pixels" not in stored.files or not isinstance(meta, dict)
+                            or not all(name in meta for name in _FACTS)):
+                        raise ValueError("Incomplete RAW thumbnail.")
                 os.utime(file, None)
                 return meta | {"key": key, "route": "camera-raw-scene", "cache_hit": True,
                     "stored_bytes": file.stat().st_size}
             except FileNotFoundError:
                 return None
-            except (OSError, ValueError, EOFError):
-                file.unlink(missing_ok=True)
-                self.managed.record(file)
+            except _READ_ERRORS:
+                self._retire(file)
                 return None
 
     def store(self, meta, body):
@@ -52,13 +66,13 @@ class RawThumbnails:
             raise ValueError("Photo changed before its thumbnail was saved.")
         w, h = meta["width"], meta["height"]
         stride = (w * 8 + 255) // 256 * 256
-        if not 0 < max(w, h) <= 512 or len(body) != stride * h:
+        if not 0 < max(w, h) <= _MAX_EDGE or len(body) != stride * h:
             raise ValueError("Invalid RAW thumbnail size.")
         rgba = np.frombuffer(body, np.float16).reshape(h, stride // 2)[:, :w * 4].reshape(h, w, 4)
         pixels = rgba[:, :, :3].copy()
         if not np.isfinite(pixels).all():
             raise ValueError("Invalid RAW thumbnail pixels.")
-        facts = {name: meta[name] for name in ("path", "width", "height", "edge", "adjustments", "white", "has_reference", "source_width", "source_height")}
+        facts = {name: meta[name] for name in _FACTS}
         with self.lock:
             self.managed.prepare()
             self.root.mkdir(parents=True, exist_ok=True)
@@ -75,7 +89,19 @@ class RawThumbnails:
             self.managed.trim_soon()
 
     def pixels(self, key):
-        with self.lock, np.load(self.file(key), allow_pickle=False) as stored:
-            pixels = stored["pixels"].astype(np.float32)
+        file = self.file(key)
+        with self.lock:
+            try:
+                with np.load(file, allow_pickle=False) as stored:
+                    pixels = stored["pixels"]
+                    if (not isinstance(pixels, np.ndarray) or pixels.dtype != np.float16 or pixels.ndim != 3
+                            or pixels.shape[2] != 3 or not all(0 < n <= _MAX_EDGE for n in pixels.shape[:2])):
+                        raise ValueError("Invalid RAW thumbnail pixels.")
+            except FileNotFoundError:
+                raise
+            except _READ_ERRORS as error:
+                self._retire(file)
+                raise ValueError("Corrupt RAW thumbnail.") from error
+        pixels = pixels.astype(np.float32)
         body, stride = encode_rgba_proxy_rows(pixels, 0, pixels.shape[0], prefer_half=True, pixel_format="rgba16float")
         return body, pixels.shape[1], pixels.shape[0], stride

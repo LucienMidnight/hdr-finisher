@@ -215,3 +215,78 @@ def test_disappearing_raw_disposes_decode_and_leaves_lane_running(tmp_path, monk
             assert service.failure is None and not admitted
     finally:
         service.close()
+
+
+@pytest.mark.parametrize('damage', ['truncated', 'missing metadata', 'missing pixels', 'metadata CRC', 'pixels CRC'])
+def test_corrupt_raw_thumbnail_retires_and_browses_cold(tmp_path, monkeypatch, damage):
+    from concurrent.futures import Future
+    import struct
+    from zipfile import ZipFile
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from hdr_finisher.library_api import create_library_router
+    from hdr_finisher.library_raw_thumbnails import RawThumbnails
+    from hdr_finisher.media_browser import MediaBrowserStore
+
+    photo = tmp_path / 'source.arw'
+    photo.write_bytes(b'RAW fixture')
+    key, path, _ = identity(photo)
+    browser = MediaBrowserStore(tmp_path / 'app')
+    cache = RawThumbnails(browser.root)
+    file = cache.file(key)
+    facts = dict(path=path, transport_key=key, width=2, height=2, edge=512, adjustments={},
+                 white=203, has_reference=False, source_width=2, source_height=2)
+    cache.store(facts, bytes(512))
+
+    if damage == 'truncated':
+        file.write_bytes(file.read_bytes()[:16])
+    else:
+        with ZipFile(file) as archive:
+            members = {name: archive.read(name) for name in archive.namelist()}
+        kind, member = damage.split() if damage.startswith('missing') else ('CRC', damage.split()[0])
+        member += '.npy'
+        if kind == 'missing':
+            del members[member]
+        with ZipFile(file, 'w') as archive:
+            for name, data in members.items():
+                archive.writestr(name, data)
+            if kind == 'CRC':
+                info = archive.getinfo(member)
+        if kind == 'CRC':
+            data = bytearray(file.read_bytes())
+            name_size, extra_size = struct.unpack_from('<HH', data, info.header_offset + 26)
+            data[info.header_offset + 30 + name_size + extra_size + info.file_size - 1] ^= 1
+            file.write_bytes(data)
+    cache.managed.record(file)
+
+    cold_requests = []
+
+    def cold(service, photo_path, priority):
+        cold_requests.append(photo_path)
+        result = Future()
+        result.set_result(dict(facts, route='camera-raw-gpu', raw_width=2, raw_height=2))
+        return result
+
+    monkeypatch.setattr(RawBrowsing, 'request', cold)
+    app = FastAPI()
+    app.include_router(create_library_router(None, browser))
+    client = TestClient(app)
+    pixel_url = f'/api/library/raw-thumbnail/{key}'
+
+    def picture():
+        result = client.post('/api/library/picture', json={'path': path, 'edge': 512})
+        assert result.status_code == 200, result.text
+        return result.json()
+
+    if damage == 'pixels CRC':
+        assert picture()['cache_hit']
+        assert client.get(pixel_url).status_code == 404
+    assert not picture()['cache_hit']
+    assert cold_requests == [path] and not file.exists()
+    assert cache.managed._used(cache.managed._ledger())['thumbnail'] == 0
+
+    cache.store(facts, bytes(512))
+    assert picture()['cache_hit']
+    result = client.get(pixel_url)
+    assert result.status_code == 200 and len(result.content) == 512
+    assert cold_requests == [path]
