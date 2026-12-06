@@ -1083,7 +1083,7 @@
   const commandState = () => postParent("command-state", {selected: state.selection.size, copied: pasteGrades.available()});
   // source:true also forgets the developed source (Refresh thumbnail); a grade
   // change keeps it and only redraws the finish.
-  function invalidateGradePictures(paths, {source = false} = {}) {
+  function invalidateGradePictures(paths, {source = false, clearCamera = source} = {}) {
     const targets = new Set(paths);
     for (const path of targets) {
       gradeMutations.set(path, (gradeMutations.get(path) || 0) + 1);
@@ -1093,7 +1093,7 @@
     readyWindow.invalidate(photo=>targets.has(photo.path)); quickWindow.invalidate(photo=>targets.has(photo.path));
     for (const [key] of recentPictures) if (paths.some(path=>key.startsWith(path+"|"))) recentPictures.delete(key);
     HDRLibraryScenes.invalidate(paths,{finishingOnly:!source});
-    if (source) window.HDRLibraryRawGPU?.clear?.();
+    if (clearCamera) window.HDRLibraryRawGPU?.clear?.();
     tilePool.discard(cell => targets.has(cell.photo.path));
     for (const map of [state.cells, state.filmCells]) for (const [path, cell] of map) if (targets.has(path)) { cell.controller.abort(); cell.element.remove(); map.delete(path); }
     if (targets.has(selected()?.path)) {
@@ -1715,12 +1715,21 @@
     const ready=new Promise((resolve,reject)=>{readyResolve=resolve;readyReject=reject;});
     opening.ready=ready;
     let pending = [], first = true;
+    const sourceChanges = new Set();
     const paint = () => {
       clearTimeout(folderPaintTimer); folderPaintTimer = null;
       if (controller.signal.aborted || state.scan !== controller) return;
       const top=grid.scrollTop,left=film.scrollLeft;
       const anchor=state.photos[state.layout?.first]?.path;
       const offset=state.layout ? top-state.layout.scrollFor(state.layout.first) : 0;
+      const lead=state.view==="single" && sourceChanges.size ? selected()?.path : null;
+      const redraw=lead && (sourceChanges.has(lead)
+        || compare.enabled() && compare.surfaces().some(side=>sourceChanges.has(side.photo?.path)));
+      if(sourceChanges.size) {
+        // Camera textures are keyed by source version; unrelated photos stay cached.
+        invalidateGradePictures([...sourceChanges],{source:true,clearCamera:false});
+        sourceChanges.clear();
+      }
       state.allPhotos = [...rows.values()];
       if(opening.extent) state.photos=opening.extent;
       applyQuery(false);
@@ -1731,6 +1740,7 @@
       space.style.height=`${layout.totalHeight}px`;
       grid.scrollTop=index>=0 ? layout.scrollFor(index)+offset : top;
       film.scrollLeft=left;paintGrid();paintFilm();
+      if(redraw && state.view==="single" && selected()?.path===lead)void showSingle();
     };
     opening.paint=paint;
     const pump=async()=>{try {
@@ -1762,17 +1772,25 @@
           });
           if(event.kind === "rows" || event.kind === "changes" || event.kind === "details") {
             for(const key of event.removed || []) removeRow(key);
-            if(event.kind==="changes")for(const photo of event.photos)if(!photo.source_path) {
-              for(const copy of copies.get(photo.path)||[])rows.delete(copy);
-              copies.delete(photo.path);
+            if(event.kind==="changes") {
+              const incoming = new Set(event.photos.map(photo=>photo.path));
+              for(const photo of event.photos)if(!photo.source_path) {
+                for(const copy of copies.get(photo.path)||[])if(!incoming.has(copy))rows.delete(copy);
+                copies.delete(photo.path);
+              }
             }
             for(const photo of event.photos) {
               if(event.kind==="rows" && (indexDeletes.has(photo.path) || indexDeletes.has(photo.source_path))) continue;
               if(photo.source_path){const family=copies.get(photo.source_path)||new Set();family.add(photo.path);copies.set(photo.source_path,family);}
               const previous=rows.get(photo.path);
-              // Optimistic marks and visible hydration win over an older index page.
-              rows.set(photo.path, previous ? Object.assign(previous, previous._details
-                ? { import_waiting: photo.import_waiting } : photo) : photo);
+              const hydrated = previous?._details ? {import_waiting: photo.import_waiting} : photo;
+              if(event.kind==="changes" && previous && (previous.bytes!==photo.bytes || previous.mtime_ns!==photo.mtime_ns)) {
+                // Keep hydrated grades and marks, but let disk own the source version.
+                // A fresh row also isolates late details requests holding the old row.
+                const {bytes,mtime_ns,mezzanine,cloud}=photo;
+                rows.set(photo.path, {...previous,...hydrated,bytes,mtime_ns,mezzanine,cloud});
+                sourceChanges.add(photo.path);
+              } else rows.set(photo.path, previous ? Object.assign(previous, hydrated) : photo);
             }
             if(event.ordered)for(let i=0;i<event.photos.length;i++){
               const row=rows.get(event.photos[i].path);
