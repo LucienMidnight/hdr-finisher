@@ -2789,7 +2789,7 @@ class SessionRenderCache:
         local_adjustments: list[LocalAdjustment] | None = None,
         channel_names: tuple[str, ...] | None = None,
         scope_region: tuple[float, float, float, float] | None = None,
-        *, micro_preview=None, display_peak_nits: float = 1000.0,
+        *, micro_preview=None, denoise_controls=None, bloom_frame=None, display_peak_nits: float = 1000.0,
     ) -> Any:
         """Return a cached, single-flight scope payload for the adjusted proxy."""
         edge = max(256, int(long_edge))
@@ -2797,6 +2797,8 @@ class SessionRenderCache:
             source_epoch = self._source_epoch
             cached_micro = self.cached_micro_preview_source(*micro_preview, edge) if micro_preview is not None else None
         signature = adjustment_signature(adjustments) + local_adjustment_signature(local_adjustments) + repr(self.color_context.cache_key)
+        if denoise_controls is not None:
+            signature += denoise_controls.model_dump_json()
         if cached_micro is not None:
             source, micro_key = cached_micro
             edge = min(edge, micro_key[-1])
@@ -2842,6 +2844,8 @@ class SessionRenderCache:
                 _record_diagnostics=False,
                 scope_source=True,
                 cached_micro=cached_micro,
+                denoise_controls=denoise_controls,
+                bloom_frame=bloom_frame,
             )
             if is_current is not None and not is_current():
                 with self._lock:
