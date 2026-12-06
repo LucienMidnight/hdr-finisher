@@ -33,20 +33,43 @@ async function installFilmParityCapture(page, { dump = false } = {}) {
       }
     }
 
-    // Copy while this particular render still owns the canvas, before a later
-    // app render can replace its swapchain texture or resize the backing.
+    // Copy while this render still owns the canvas. Direct reports submission
+    // synchronously, but Tiled reports it after async GPU validation, when
+    // getCurrentTexture() can already hand back a new, blank swapchain image.
     async function capture(render) {
       let pending = null;
       let shot = null;
-      const staged = await render(() => {
-        if (pending) throw new Error("Parity render submitted more than one frame");
+      let submitted = false;
+      let tiledCopy = false;
+      const copy = () => {
         const texture = context.getCurrentTexture();
         const id = nextId++;
         pending = readFrame(texture, id).then(frame => ({ frame }), error => ({ error: String(error) }));
         if (dump) shot = canvas.toDataURL("image/png").split(",")[1];
-      });
+      };
+      const beforeSubmit = preview.beforeLibrarySubmit;
+      preview.beforeLibrarySubmit = function (stage) {
+        beforeSubmit?.call(this, stage);
+        if (stage !== "tiled-publish") return;
+        if (tiledCopy) throw new Error("Parity render encoded more than one frame");
+        tiledCopy = true;
+        // The renderer submits immediately after this hook. Queue the copy
+        // behind that submission in the same browser task, before validation.
+        queueMicrotask(copy);
+      };
+      let staged;
+      try {
+        staged = await render(() => {
+          if (submitted) throw new Error("Parity render submitted more than one frame");
+          submitted = true;
+          if (!tiledCopy) copy();
+        });
+      } finally {
+        if (beforeSubmit) preview.beforeLibrarySubmit = beforeSubmit;
+        else delete preview.beforeLibrarySubmit;
+      }
       if (staged.error) throw new Error(JSON.stringify(staged));
-      if (!pending) throw new Error("Parity render did not submit a frame");
+      if (!submitted || !pending) throw new Error("Parity render did not submit a frame");
       const readback = await pending;
       if (readback.error) throw new Error(readback.error);
       return { ...staged, ...readback.frame, shot };
