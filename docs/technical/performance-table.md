@@ -8,6 +8,14 @@ moves in both. Cold picture catch-up after release was 2.77 s with the new
 hold. Both runs kept the retained tile. Backend growth was 25.0 MB after
 the change against the unchanged 2 GiB guard.
 
+December 6 lifecycle recheck on the same Windows PC and settings,
+`7866ad47` plus the Grade conflict-reply fix: cold catch-up was 2.89 s
+against the existing 10 s gate. First feedback was 16.5 ms, p95 frame
+gap 175.8 ms, and 189 pictures were presented from 193 moves. Backend
+growth was 39.4 MB. A separate CPU encoder was running, so this is a
+correctness replay, not a controlled drag-speed comparison. No GPU
+safety recovery was reported.
+
 ## December 5, 2026 — Phase 6 round B (Windows PC)
 
 Ryzen 5 7600, RTX 4070 Ti, 2560 x 1440, 6.0 GB app setting. The focused

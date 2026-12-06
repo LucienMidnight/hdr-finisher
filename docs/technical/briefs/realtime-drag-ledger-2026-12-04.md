@@ -1062,3 +1062,12 @@ adopted. Keep the current CPU tile arithmetic and measure the cost of an
 exact window over the same owner layout before considering it for Grade.
 No drag speed was measured or improved in this replay.
 [Stage details and next route](../audits/2026-12-05-pc-phase6-triage.md#december-6-clean-grain-exactness-route-after-the-avif-replay)
+
+### December 6: Grade foreground lifecycle recheck (Windows PC)
+
+Same 2560 ? 1440 drag and 6.0 GB app limit. The retained tile stayed
+visible, all 39 stale overlays yielded, and cold catch-up took 2.89 s
+after release. The 16.5 ms first frame and 175.8 ms p95 interval were
+sampled while another CPU encoder was active. Do not infer a Grade drag
+speed change from that take. The fix keeps the final release working
+during window teardown and changes no draw path or budget.

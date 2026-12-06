@@ -395,3 +395,20 @@ skip), and 5,408 parallel / 51 serial Python passes (65 / one skip). Only
 the four documented Clean Grain cases failed on unchanged product code.
 All four passed in the disposable fixed-order replay, which is not
 approved for delivery. Logs in `codebase/output/avif-sensitivity-*.log`.
+
+### December 6: Grade close, overlay and control panel recheck
+
+On the Windows PC at 2560 ? 1440 with the same 6.0 GB setting, both locked
+Library Grade Saving variants passed. The first passes through the workflow
+found a release posting on a closed window message channel and a race after
+Cancel while the backend had not acknowledged the choice. The fixes keep
+the final backend release and wait for the conflict reply. Both native
+close choices and both photo-switch choices then passed with the unchanged
+sidecar and original-file assertions.
+
+Overlay Backlog passed, including the retained picture, 39 superseded
+requests and 2.89 s cold catch-up after release. Workspace Panel Alignment
+with unified scrollbars and Control Panel Polish passed across the three
+themes and ten permanent tracks. No GPU safety recovery was reported.
+The 53 focused Node tests passed. The fast Node rerun passed 1,854 with
+one skip, after refreshing the moved tooltip's source line only.

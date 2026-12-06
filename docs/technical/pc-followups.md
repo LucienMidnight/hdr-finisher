@@ -63,7 +63,9 @@ same-Mac v0.9.2 comparisons and exact errors: [`docs/known-limitations.md`](../k
 The targeted Windows rechecks now pass for JPEG XL High Fidelity, SDR Linked
 Render, Local Adjustments Interaction, Tone Preview Overlay, GPU Delivery
 Smoke and Library Live Picture. The original release verdict is unchanged.
-Control Panel Polish now passes with the approved permanent track. Tiled
+Control Panel Polish now passes with the approved permanent track. The December 6
+Windows recheck also passed both Library Grade Saving variants, Overlay
+Backlog and the unified-scrollbar Workspace Panel Alignment check. Tiled
 Direct Parity matches the rendered bytes, but still
 needs exact batching or fusion to bring the 60 passes down to 24. The focused
 Micro Grain drag and Edge Colour Library subphases now sampled below 6 GB.

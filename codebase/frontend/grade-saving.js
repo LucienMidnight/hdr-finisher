@@ -104,9 +104,11 @@
     render();
     return true;
   }
+  let conflictReply = null;
   async function resolve() {
     if (asking) return false;
     asking = true;
+    let finishReply;
     const id = current;
     const attached = attachment;
     const isCurrent = () => attached === attachment && sessionIsCurrent(id);
@@ -125,6 +127,8 @@
          { label: "Keep both", value: "both" }, { label: "Use the file's grade", value: "file" }, { label: "Keep my grade", value: "mine", primary: true }],
         { title: "Grade changed elsewhere" });
       if (!isCurrent()) return false;
+      // The dialog has closed, but a new leave must see the settled reply.
+      conflictReply = new Promise(resolve => { finishReply = resolve; });
       const resolved = await command("resolve", { choice: choice || "cancel", document: checked.external }, id);
       if (!isCurrent()) return false;
       result = resolved;
@@ -135,7 +139,13 @@
       else state.documentDirty = Boolean(result.dirty);
       conflictShown = false;
       return true;
-    } finally { asking = false; render(); syncDesktopDocumentState(); }
+    } finally {
+      conflictReply = null;
+      finishReply?.();
+      asking = false;
+      render();
+      syncDesktopDocumentState();
+    }
   }
   let tickFlight = Promise.resolve(), revertFlight = Promise.resolve(), saveFlight = null;
   let projectOpenPauses = 0;
@@ -212,6 +222,7 @@
       await saveFlight;
       if (!isCurrent()) return false;
       await flush({ durable: false });
+      if (conflictReply) await conflictReply;
       if (!isCurrent()) return false;
       // Resolve a known competing grade before offering Save or Discard.
       // The conflict choice itself keeps or replaces the current draft.

@@ -6,6 +6,8 @@ dialog lets the owner keep this computer's grade or use the file's grade.
 Cancel leaves the photo open with its dirty draft and does not write the other
 owner's file. Either resolution continues the original close or photo switch,
 even if using the file's grade reopens the same photo in a new session.
+A new switch or close just after dismissing the dialog waits for that
+reply before checking the remaining conflict or dirty draft.
 Ordinary dirty drafts without a known conflict keep the same Save, Don't save
 and Cancel choices. The Electron driver checks the transition and sidecar for
 both conflict choices, as well as Cancel's draft retention.
