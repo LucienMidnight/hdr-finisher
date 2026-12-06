@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import replace
 from io import BytesIO
 import math
 from pathlib import Path
-from threading import Event
+from threading import Barrier, Event
 
 import numpy as np
 import pytest
@@ -53,6 +54,195 @@ def test_proof_store_cleans_its_directory_under_desktop_scratch(monkeypatch, tmp
     store.clear()
     assert not store.root.exists()
     assert tmp_path.is_dir()
+
+
+@pytest.fixture
+def retiring_proofs(monkeypatch, tmp_path):
+    from hdr_finisher import main
+    from hdr_finisher.sessions import SessionStore
+
+    monkeypatch.setenv("HDR_FINISHER_PROOF_ROOT", str(tmp_path))
+    proofs = ProofArtifactStore()
+    photos = SessionStore(on_session_retired=proofs.retire_session)
+    source = tmp_path / "proof-source.png"
+    Image.new("RGB", (512, 384), (88, 99, 108)).save(source)
+    photos.create_session(source, owns_source_path=False)
+    monkeypatch.setattr(main, "proof_store", proofs)
+    monkeypatch.setattr(main, "store", photos)
+    monkeypatch.setattr(main.import_jobs, "retire", lambda: None)
+    monkeypatch.setattr(main.library_worker, "grade_active", lambda _active: None)
+    monkeypatch.setattr(proofing_module, "_inspect_artifact", lambda *_args: (2.0, "test metadata"))
+    monkeypatch.setattr(proofing_module, "_render_export_branch", lambda proxy, *_args, **_kwargs: proxy.image.copy())
+    monkeypatch.setattr(proofing_module, "resolve_binary", lambda _name: None)
+    monkeypatch.setattr(proofs, "_encoded_matrix_tile", lambda *_args: b"reconstruction")
+    try:
+        yield proofs, photos, source
+    finally:
+        photos.clear()
+        proofs.clear()
+
+
+class _RetirementProofBackend:
+    def export(self, _session, settings):
+        output = Path(settings.output_path)
+        output.write_bytes(bytes([settings.quality]) * 100)
+        return ExportResponse(accepted=True, backend="fake", message="ok", output_path=str(output))
+
+
+def test_photo_close_releases_proof_endpoints_but_not_downloads_or_live_links(retiring_proofs, monkeypatch):
+    from hdr_finisher import main
+
+    proofs, photos, source = retiring_proofs
+    now = [0]
+    timers = []
+
+    class Timer:
+        def __init__(self, delay, callback):
+            self.delay, self.callback = delay, callback
+
+        def start(self):
+            timers.append(self)
+
+    monkeypatch.setattr(main, "Timer", Timer)
+    monkeypatch.setattr(main, "_external_proof_now", lambda: now[0])
+    monkeypatch.setattr(main, "external_proof_tokens", {})
+    monkeypatch.setattr(main, "_external_proof_timer", None)
+
+    def build(quality):
+        return proofs.create(photos.current(), ProofArtifactRequest(format="jpeg_ultrahdr", long_edge=256,
+                             quality=quality, adjustments=photos.current().adjustments), _RetirementProofBackend())
+
+    older = build(88)
+    current = build(91)
+    full = proofs.create(photos.current(), ProofArtifactRequest(format="avif_gain_map", full_size=True,
+                        adjustments=photos.current().adjustments), _RetirementProofBackend())
+    full_artifact = proofs.artifact(full.artifact_id)
+    endpoint_directory = full_artifact.hdr_authored.path.parent
+    assert endpoint_directory.is_dir()
+    stale_path = proofs.artifact(older.artifact_id).path
+    artifact = proofs.artifact(current.artifact_id)
+    tile = proofs.matrix(artifact.artifact_id, None).tiles[0]
+    tile_path = proofs.tile(tile.id).path
+    tile_download = main.proof_tile(f"{tile.id}.avif")
+    token_url = client.post(f"/api/proof/external/{artifact.artifact_id}").json()["url"]
+
+    async def receive():
+        return {"type": "http.request"}
+
+    async def run():
+        sent = []
+        scope = {"type": "http", "method": "GET", "asgi": {"spec_version": "2.4"},
+                 "headers": [], "extensions": {"http.response.pathsend": {}}}
+
+        async def send_tile(message):
+            sent.append(message)
+            if message["type"] == "http.response.start":
+                # Close after dispatch but before FileResponse opens the tile.
+                assert (await asyncio.to_thread(client.delete, "/api/session/current")).status_code == 200
+                assert not stale_path.exists()
+                assert not endpoint_directory.exists() and not full_artifact.path.exists()
+                assert artifact.hdr_authored is None and artifact.sdr_authored is None
+                assert tile_path.exists() and artifact.path.exists()
+
+        await tile_download(scope, receive, send_tile)
+        assert not tile_path.exists()
+        assert b"".join(message.get("body", b"") for message in sent) == b"reconstruction"
+
+        token = token_url.rsplit("/", 1)[-1]
+        assert (await asyncio.to_thread(client.get, token_url)).status_code == 200
+        ranged = await asyncio.to_thread(client.get, f"{token_url}/media", headers={"Range": "bytes=0-3"})
+        assert ranged.status_code == 206 and ranged.content == bytes([91]) * 4
+        assert (await asyncio.to_thread(client.get, current.url)).status_code == 404
+        assert (await asyncio.to_thread(client.get, tile.url)).status_code == 404
+        assert (await asyncio.to_thread(client.post, f"/api/proof/external/{artifact.artifact_id}")).status_code == 404
+        await asyncio.to_thread(photos.create_session, source, owns_source_path=False)
+        reopened = await asyncio.to_thread(build, 91)
+        assert reopened.sha256 == current.sha256 and reopened.artifact_id != current.artifact_id
+        media = main.external_proof_media(token)
+        assert len(timers) == 1 and timers[0].delay == 15 * 60
+        now[0] += timers[0].delay
+        timers[0].callback()  # Expiry alone releases ownership, even with no fresh request.
+        assert (await asyncio.to_thread(client.get, token_url)).status_code == 404
+        assert artifact.path.exists()  # An already-started download still has its own lease.
+
+        async def send_disconnected(message):
+            if message["type"] == "http.response.body":
+                assert message["body"] == bytes([91]) * 100
+                raise ConnectionResetError("external viewer disconnected")
+
+        with pytest.raises(ConnectionResetError):
+            await media(scope, receive, send_disconnected)
+        assert not artifact.path.exists()
+        assert (await asyncio.to_thread(client.get, reopened.url)).content == bytes([91]) * 100
+        await asyncio.to_thread(photos.clear)
+        assert not list(proofs.root.iterdir())
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("redevelop", [False, True])
+def test_photo_switch_does_not_publish_a_proof_from_an_inflight_build(retiring_proofs, redevelop):
+    proofs, photos, source = retiring_proofs
+    original = photos.current()
+    request = ProofArtifactRequest(format="avif_gain_map", full_size=True, adjustments=original.adjustments)
+    previous = proofs.create(original, request, _RetirementProofBackend())
+    previous_path = proofs.artifact(previous.artifact_id).path
+    rebuilding = request.model_copy(update={"force": True})
+    entered, release = Event(), Event()
+
+    class DelayedBackend(_RetirementProofBackend):
+        def export(self, session, settings):
+            response = super().export(session, settings)
+            entered.set()
+            assert release.wait(5)
+            return response
+
+    with ThreadPoolExecutor(max_workers=1) as workers:
+        building = workers.submit(proofs.create, original, rebuilding, DelayedBackend())
+        try:
+            assert entered.wait(5)
+            if redevelop:
+                photos.redevelop_session(original.session_id, photos.prepare_session(source))
+                assert photos.current().session_id == original.session_id
+            else:
+                photos.create_session(source, owns_source_path=False)
+            assert not previous_path.exists()
+        finally:
+            release.set()
+        with pytest.raises(KeyError, match="photo was closed"):
+            building.result(timeout=5)
+    assert not list(proofs.root.iterdir())
+    new = proofs.create(photos.current(), request, _RetirementProofBackend())
+    assert proofs.artifact(new.artifact_id).path.is_file()
+
+
+def test_photo_close_does_not_remove_proof_during_reconstruction(retiring_proofs, monkeypatch):
+    proofs, photos, _ = retiring_proofs
+    request = ProofArtifactRequest(format="jpeg_ultrahdr", long_edge=256, adjustments=photos.current().adjustments)
+    result = proofs.create(photos.current(), request, _RetirementProofBackend())
+    artifact = proofs.artifact(result.artifact_id)
+    entered, release = Event(), Event()
+
+    def reconstruct(*_args):
+        entered.set()
+        assert release.wait(5)
+        assert artifact.path.exists() and artifact.hdr_authored is not None
+        return b"reconstruction"
+
+    monkeypatch.setattr(proofs, "_encoded_matrix_tile", reconstruct)
+    with ThreadPoolExecutor(max_workers=1) as workers:
+        pending = workers.submit(proofs.matrix, artifact.artifact_id, None)
+        try:
+            assert entered.wait(5)
+            photos.clear()
+            with pytest.raises(KeyError):
+                proofs.artifact(artifact.artifact_id)
+        finally:
+            release.set()
+        with pytest.raises(KeyError, match="photo was closed"):
+            pending.result(timeout=5)
+    assert artifact.hdr_authored is None
+    assert not list(proofs.root.iterdir())
 
 
 def test_empty_desktop_proof_root_uses_system_temp(monkeypatch, tmp_path):
@@ -704,38 +894,36 @@ def _proof_race_session():
 
 
 def test_concurrent_builds_of_the_same_grade_publish_one_artifact(monkeypatch, tmp_path: Path) -> None:
-    """Losing the publish race means the identical bytes already landed.
-
-    Artifacts are named by content digest, so two builds of one grade target the
-    same destination. On Windows the loser's rename is denied because the winner
-    already holds the file open, which surfaced to the user as a 500.
-    """
+    """Identical concurrent builds never replace the first published file."""
     store = ProofArtifactStore()
     store.root = tmp_path
     request = ProofArtifactRequest(adjustments=AdjustmentState(), format="jpeg_ultrahdr", long_edge=256)
     monkeypatch.setattr(proofing_module, "_inspect_artifact", lambda *_args: (3.0, "test metadata"))
+    monkeypatch.setattr(proofing_module, "resolve_binary", lambda _name: None)
 
     original_replace = Path.replace
     calls = []
+    encoded = Barrier(2)
 
-    def losing_replace(self: Path, target):
+    def replace_once(self: Path, target):
+        assert not Path(target).exists(), "the winner may already be streaming on Windows"
         calls.append(target)
-        # Stand in for the winning build: the destination is already published
-        # and still open, so this rename is refused.
-        Path(target).write_bytes(self.read_bytes())
-        raise PermissionError(5, "Access is denied")
+        return original_replace(self, target)
 
-    monkeypatch.setattr(Path, "replace", losing_replace)
-    response = store.create(_proof_race_session(), request, _FakeBackend())
+    class ConcurrentBackend(_FakeBackend):
+        def export(self, session, settings):
+            result = super().export(session, settings)
+            encoded.wait(timeout=5)
+            return result
 
-    assert calls, "the publish path should still attempt the rename"
-    assert response.artifact_id
-    assert store.artifact(response.artifact_id).path.exists()
-    assert list(tmp_path.glob("request-*")) == [], "the staged copy must not be left behind"
-
-    monkeypatch.setattr(Path, "replace", original_replace)
-    again = store.create(_proof_race_session(), request, _FakeBackend())
-    assert again.artifact_id == response.artifact_id
+    monkeypatch.setattr(Path, "replace", replace_once)
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        builds = [workers.submit(store.create, _proof_race_session(), request, ConcurrentBackend()) for _ in range(2)]
+        first, second = [build.result(timeout=5) for build in builds]
+    assert first.artifact_id == second.artifact_id
+    assert len(calls) == 1
+    assert store.artifact(first.artifact_id).path.read_bytes() == b"encoded-proof-artifact"
+    assert not list(tmp_path.glob("request-*"))
 
 
 def test_publish_failure_without_a_winner_is_still_reported(monkeypatch, tmp_path: Path) -> None:

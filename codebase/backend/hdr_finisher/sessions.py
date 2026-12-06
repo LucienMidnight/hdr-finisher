@@ -153,6 +153,8 @@ class LoadedSession:
     file_back_sources: bool = field(default=False, repr=False)
     source_decode: SourceDecode | None = field(default=None, init=False, repr=False)
     raw_lens_checkpoint: RawLensCheckpoint | None = field(default=None, init=False, repr=False)
+    proof_owner_id: str = field(default_factory=lambda: uuid4().hex, init=False, repr=False)
+    proof_retired: bool = field(default=False, init=False, repr=False)
 
     def __post_init__(self, prepared_fingerprint: str | None, eager_peak_candidates: bool) -> None:
         self.retouch_original = self.image
@@ -289,10 +291,12 @@ class SourceDecode:
 
 
 class SessionStore:
-    def __init__(self, *, grade_import_parallel: bool = False, file_back_sources: bool = False) -> None:
+    def __init__(self, *, grade_import_parallel: bool = False, file_back_sources: bool = False,
+                 on_session_retired: Callable[[LoadedSession], None] | None = None) -> None:
         # Library kept-preview stores retain their established serial path.
         self._grade_import_parallel = grade_import_parallel
         self._file_back_sources = file_back_sources
+        self._on_session_retired = on_session_retired
         self._lock = RLock()
         self._current: LoadedSession | None = None
         self._published_retained_bytes = 0
@@ -477,13 +481,8 @@ class SessionStore:
             previous = self._current
             self._current = session
             self._publish_retained_session_bytes()
-        if previous is not None and previous.owns_source_path:
-            _remove_owned_source(previous.source_path)
-        if previous is not None:
-            previous.render_cache.discard_grain_preparation()
-            previous.render_cache.close_micro_preview()
-            if previous.retouch_worker is not None:
-                previous.retouch_worker.close()
+        if previous is not None and previous is not session:
+            self._retire_session(previous, remove_source=True)
         return payload
 
     def redevelop_session(self, session_id: str, developed: LoadedSession) -> SessionPayload:
@@ -540,10 +539,7 @@ class SessionStore:
             payload = developed.to_payload()
             self._current = developed
             self._publish_retained_session_bytes()
-            current.render_cache.discard_grain_preparation()
-            current.render_cache.close_micro_preview()
-            if current.retouch_worker is not None:
-                current.retouch_worker.close()
+            self._retire_session(current, remove_source=False)
             if getattr(self, "grade_recovery_observer", None):
                 self.grade_recovery_observer(developed)
             return payload.model_copy(update=developed.recovery_info())
@@ -609,14 +605,19 @@ class SessionStore:
             previous = self._current
             self._current = None
             self._publish_retained_session_bytes()
-        if previous is not None and previous.owns_source_path:
-            _remove_owned_source(previous.source_path)
         if previous is not None:
-            if previous.render_cache is not None:
-                previous.render_cache.discard_grain_preparation()
-                previous.render_cache.close_micro_preview()
-            if previous.retouch_worker is not None:
-                previous.retouch_worker.close()
+            self._retire_session(previous, remove_source=True)
+
+    def _retire_session(self, session: LoadedSession, *, remove_source: bool) -> None:
+        if self._on_session_retired is not None:
+            self._on_session_retired(session)
+        if remove_source and session.owns_source_path:
+            _remove_owned_source(session.source_path)
+        if session.render_cache is not None:
+            session.render_cache.discard_grain_preparation()
+            session.render_cache.close_micro_preview()
+        if session.retouch_worker is not None:
+            session.retouch_worker.close()
 
     def get(self, session_id: str) -> LoadedSession:
         from .library_live import session as library_session

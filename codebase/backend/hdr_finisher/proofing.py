@@ -84,6 +84,8 @@ class ProofArtifact:
     jpeg_gain_range: tuple[np.ndarray, np.ndarray] | None = None
     authored_gain_range: tuple[np.ndarray, np.ndarray] | None = None
     endpoint_storage: TemporaryDirectory | None = None
+    owner_id: str | None = None
+    retired: bool = False
 
 
 @dataclass
@@ -91,6 +93,7 @@ class ProofTile:
     tile_id: str
     path: Path
     media_type: str
+    artifact_id: str
 
 
 @dataclass(frozen=True)
@@ -245,6 +248,9 @@ class ProofArtifactStore:
         self._endpoint_cache: dict[str, tuple[np.ndarray, np.ndarray]] = {}
         self._endpoint_locks = {}
         self._tile_lock = RLock()
+        self._reconstructing_id: str | None = None
+        self._file_leases: dict[Path, int] = {}
+        self._pending_unlinks: set[Path] = set()
         atexit.register(self.clear)
 
     def clear(self) -> None:
@@ -255,7 +261,95 @@ class ProofArtifactStore:
             self._target_cache.clear()
             self._endpoint_cache.clear()
             self._endpoint_locks.clear()
+            self._file_leases.clear()
+            self._pending_unlinks.clear()
         shutil.rmtree(self.root, ignore_errors=True)
+
+    def _remove_file(self, path: Path) -> None:
+        if self._file_leases.get(path):
+            self._pending_unlinks.add(path)
+        else:
+            with suppress(OSError):
+                path.unlink(missing_ok=True)
+
+    def lease_file(self, path: Path):
+        """Keep a file on disk until a download or an external link releases it."""
+        with self._lock:
+            self._file_leases[path] = self._file_leases.get(path, 0) + 1
+        released = False
+
+        def release():
+            nonlocal released
+            with self._lock:
+                if released:
+                    return
+                released = True
+                count = self._file_leases.get(path, 0)
+                if count > 1:
+                    self._file_leases[path] = count - 1
+                else:
+                    self._file_leases.pop(path, None)
+                    if path in self._pending_unlinks:
+                        self._pending_unlinks.remove(path)
+                        self._remove_file(path)
+
+        return release
+
+    def lease_artifact(self, artifact_id: str):
+        with self._lock:
+            artifact = self.artifact(artifact_id)
+            return artifact, self.lease_file(artifact.path)
+
+    def lease_tile(self, tile_id: str):
+        with self._lock:
+            tile = self.tile(tile_id)
+            return tile, self.lease_file(tile.path)
+
+    def retire_session(self, session) -> None:
+        with self._lock:
+            session.proof_retired = True
+            for artifact in list(self._artifacts.values()):
+                if artifact.owner_id != session.proof_owner_id:
+                    continue
+                artifact.retired = True
+                # An already-running reconstruction still needs the encoded
+                # file and endpoints. Hide its URLs now, then clean up on exit.
+                if self._reconstructing_id != artifact.artifact_id:
+                    self._purge_artifact(artifact)
+
+    def _forget_endpoints(self, artifact: ProofArtifact) -> None:
+        if artifact.endpoint_storage is not None:
+            artifact.endpoint_storage.cleanup()
+            artifact.endpoint_storage = None
+        artifact.hdr_authored = artifact.sdr_authored = None
+        self._endpoint_cache.pop(artifact.artifact_id, None)
+        self._endpoint_locks.pop(artifact.artifact_id, None)
+
+    def _purge_artifact(self, artifact: ProofArtifact) -> None:
+        artifact_id = artifact.artifact_id
+        self._artifacts.pop(artifact_id, None)
+        self._forget_endpoints(artifact)
+        self._request_cache = {key: value for key, value in self._request_cache.items() if value != artifact_id}
+        self._target_cache = {key: value for key, value in self._target_cache.items() if not key.startswith(f"{artifact_id}:")}
+        for tile_id, tile in list(self._tiles.items()):
+            if tile.artifact_id == artifact_id:
+                self._tiles.pop(tile_id)
+                self._remove_file(tile.path)
+        self._remove_file(artifact.path)
+
+    @contextmanager
+    def _reconstructing(self, artifact_id: str):
+        with self._tile_lock:
+            with self._lock:
+                artifact = self.artifact(artifact_id)
+                self._reconstructing_id = artifact_id
+            try:
+                yield artifact
+            finally:
+                with self._lock:
+                    self._reconstructing_id = None
+                    if artifact.retired:
+                        self._purge_artifact(artifact)
 
     def create(
         self,
@@ -265,9 +359,12 @@ class ProofArtifactStore:
     ) -> ProofArtifactResponse:
         if request.format not in SUPPORTED_PROOF_FORMATS:
             raise ValueError(f"Unsupported proof format: {request.format}")
+        if getattr(session, "proof_retired", False):
+            raise KeyError("The photo was closed while building Proof.")
         context = getattr(session, "color_context", RenderColorContext(getattr(session, "hdr_reference_white_nits", 203)))
         denoise = getattr(session, "denoise", None)
-        signature = self._request_signature(getattr(session, "session_id"), request, context, denoise,
+        owner_id = getattr(session, "proof_owner_id", session.session_id)
+        signature = self._request_signature(owner_id, request, context, denoise,
             source_epoch=getattr(getattr(session, "render_cache", None), "source_epoch", 0),
             framing=getattr(session, "framing", None),
             local_adjustments=request.adjustments.enabled_locals(getattr(session, "local_adjustments", None)))
@@ -279,7 +376,10 @@ class ProofArtifactStore:
                 from .gpu_delivery import reuse_proof_delivery
                 if not cached.full_size or reuse_proof_delivery(
                         session, cached.delivery_signature, cached.renderer, cached.fallback_reason):
-                    return self._response(cached, request.editing_measurements)
+                    with self._lock:
+                        if not getattr(session, "proof_retired", False):
+                            return self._response(cached, request.editing_measurements)
+                    raise KeyError("The photo was closed while building Proof.")
 
         render_cache = getattr(session, "render_cache")
         if request.full_size:
@@ -328,10 +428,20 @@ class ProofArtifactStore:
 
     def _build_artifact(self, proxy_session, request, backend, signature, context, full_size, storage=None):
         suffix, media_type = PROOF_FORMAT_INFO[request.format]
-        # Proofs are internal cache artifacts, not user exports. Use a unique
-        # staging target so concurrent/retried builds cannot collide, and allow
-        # the exporter to replace that owned target if it created a partial file.
+        # Until registration under the lock, the encoder and the inspector
+        # use a private path. Closing the photo cannot remove it mid-build.
         staged = self.root / f"request-{signature}-{uuid4().hex}{suffix}"
+        try:
+            return self._build_staged_artifact(proxy_session, request, backend, signature, context, full_size,
+                                               storage, staged, suffix, media_type)
+        finally:
+            with suppress(OSError):
+                staged.unlink(missing_ok=True)
+
+    def _build_staged_artifact(self, proxy_session, request, backend, signature, context, full_size,
+                               storage, staged, suffix, media_type):
+        owner = proxy_session.delivery_owner
+        owner_id = getattr(owner, "proof_owner_id", owner.session_id)
         export_settings = request.to_export_settings(str(staged))
         if storage is not None:
             object.__setattr__(export_settings, "_proof_endpoint_directory", Path(storage.name))
@@ -339,45 +449,26 @@ class ProofArtifactStore:
             object.__setattr__(export_settings, "_keep_proof_delivery_cache", True)
         if full_size:
             export_settings.editing_measurements = {lane: {"peak": 0, "anchor": 0} for lane in ("hdr", "sdr")}
-        try:
-            result = backend.export(
-                proxy_session,
-                export_settings,
-            )
-            if not result.accepted or not result.output_path:
-                raise RuntimeError(result.message)
-            # Endpoint reconstruction below may invoke the delivery broker
-            # again. Its decision is not the one that produced these bytes.
-            delivery_signature = getattr(export_settings, "_delivery_signature", None)
-            output_path = Path(result.output_path)
-            with output_path.open("rb") as payload:
-                digest = hashlib.file_digest(payload, "sha256").hexdigest()
-            artifact_id = digest[:24]
-            final_path = self.root / f"{artifact_id}{suffix}"
-            if output_path != final_path:
-                # The name is the content digest, so two builds of the same
-                # grade race for the same destination. Checking existence first
-                # leaves a window where both see it missing and both rename;
-                # on Windows the loser is denied because the winner already
-                # holds the file open for inspection. Losing that race means
-                # the identical bytes are already on disk, so treat it as a hit.
-                try:
-                    output_path.replace(final_path)
-                except OSError:
-                    if not final_path.exists():
-                        raise
-                    output_path.unlink(missing_ok=True)
-        finally:
-            # Cleanup must never hide the encoder/inspection failure that the UI
-            # needs to report. A unique future stage also makes a locked remnant harmless.
-            with suppress(OSError):
-                staged.unlink(missing_ok=True)
-
-        encoded_headroom, metadata_summary = _inspect_artifact(final_path, request.format, context.hdr_reference_white_nits)
+        result = backend.export(proxy_session, export_settings)
+        if not result.accepted or not result.output_path:
+            raise RuntimeError(result.message)
+        if getattr(owner, "proof_retired", False):
+            raise KeyError("The photo was closed while building Proof.")
+        # Endpoint reconstruction below may invoke the delivery broker
+        # again. Its decision is not the one that produced these bytes.
+        delivery_signature = getattr(export_settings, "_delivery_signature", None)
+        output_path = Path(result.output_path)
+        with output_path.open("rb") as payload:
+            digest = hashlib.file_digest(payload, "sha256").hexdigest()
+        # Identical rebuilds of this photo keep their URL, but a retired
+        # photo's leased file must never become another photo's cache entry.
+        artifact_id = hashlib.sha256(f"{owner_id}:{request.format}:{digest}".encode()).hexdigest()[:24]
+        final_path = self.root / f"{artifact_id}{suffix}"
+        encoded_headroom, metadata_summary = _inspect_artifact(output_path, request.format, context.hdr_reference_white_nits)
         jpeg_gain_map = None
         if request.format == "jpeg_ultrahdr":
             try:
-                jpeg_gain_map = _inspect_jpeg_gain_map(final_path)
+                jpeg_gain_map = _inspect_jpeg_gain_map(output_path)
             except (OSError, ValueError, RuntimeError):
                 jpeg_gain_map = _default_jpeg_gain_map_metadata(encoded_headroom)
         banded_jpeg = False
@@ -389,7 +480,7 @@ class ProofArtifactStore:
 
             try:
                 if resolve_binary("ultrahdr_app") is not None:
-                    with Image.open(final_path) as primary:
+                    with Image.open(output_path) as primary:
                         width, height = primary.size
                     banded_jpeg = True
             except (OSError, ValueError, RuntimeError):
@@ -452,8 +543,15 @@ class ProofArtifactStore:
             fallback_reason=result.fallback_reason,
             delivery_signature=delivery_signature,
             endpoint_storage=storage,
+            owner_id=owner_id,
         )
         with self._tile_lock, self._lock:
+            if getattr(owner, "proof_retired", False):
+                raise KeyError("The photo was closed while building Proof.")
+            # Same bytes already published by a competing rebuild. Keep the
+            # existing inode available to its reader, including on Windows.
+            if not final_path.exists():
+                output_path.replace(final_path)
             previous = self._artifacts.pop(artifact_id, None)
             if previous is not None and previous.endpoint_storage is not None:
                 previous.endpoint_storage.cleanup()
@@ -464,12 +562,7 @@ class ProofArtifactStore:
             retained = [item for item in self._artifacts.values()
                         if item.hdr_authored is not None or item.artifact_id in self._endpoint_cache]
             for item in retained[:-2]:
-                if item.endpoint_storage is not None:
-                    item.endpoint_storage.cleanup()
-                    item.endpoint_storage = None
-                item.hdr_authored = item.sdr_authored = None
-                self._endpoint_cache.pop(item.artifact_id, None)
-                self._endpoint_locks.pop(item.artifact_id, None)
+                self._forget_endpoints(item)
                 self._request_cache = {key: value for key, value in self._request_cache.items()
                                        if value != item.artifact_id}
         return self._response(artifact, request.editing_measurements)
@@ -477,20 +570,20 @@ class ProofArtifactStore:
     def artifact(self, artifact_id: str) -> ProofArtifact:
         with self._lock:
             artifact = self._artifacts.get(artifact_id)
-        if artifact is None or not artifact.path.exists():
-            raise KeyError(f"Proof artifact '{artifact_id}' was not found.")
+            if artifact is None or artifact.retired or not artifact.path.exists():
+                raise KeyError(f"Proof artifact '{artifact_id}' was not found.")
         return artifact
 
     def tile(self, tile_id: str) -> ProofTile:
         with self._lock:
             tile = self._tiles.get(tile_id)
-        if tile is None or not tile.path.exists():
-            raise KeyError(f"Proof tile '{tile_id}' was not found.")
+            parent = self._artifacts.get(tile.artifact_id) if tile is not None else None
+            if tile is None or (parent is not None and parent.retired) or not tile.path.exists():
+                raise KeyError(f"Proof tile '{tile_id}' was not found.")
         return tile
 
     def matrix(self, artifact_id: str, display_headroom: float | None) -> ProofMatrixResponse:
-        with self._tile_lock, ExitStack() as scratch:
-            artifact = self.artifact(artifact_id)
+        with self._reconstructing(artifact_id) as artifact, ExitStack() as scratch:
             targets = list(MATRIX_HEADROOMS)
             full = max(0.0, artifact.encoded_headroom)
             if not any(abs(item - full) < 0.01 for item in targets):
@@ -523,7 +616,11 @@ class ProofArtifactStore:
         request: ProofReconstructionRequest,
         displays: list[dict[str, Any]],
     ) -> ProofReconstructionResponse:
-        artifact = self.artifact(request.artifact_id)
+        with self._reconstructing(request.artifact_id) as artifact:
+            return self._reconstruction(artifact, request, displays)
+
+    def _reconstruction(self, artifact: ProofArtifact, request: ProofReconstructionRequest,
+                        displays: list[dict[str, Any]]) -> ProofReconstructionResponse:
         display = _select_proof_display(displays, request.target.display_id)
         display_headroom = _optional_float(display.get("nominal_headroom")) if display else None
         display_max_nits = _optional_float(display.get("max_luminance_nits")) if display else None
@@ -586,6 +683,8 @@ class ProofArtifactStore:
             with self._lock:
                 cached = self._target_cache.get(cache_key)
                 artifact = self._artifacts.get(artifact.artifact_id, artifact)
+                if artifact.retired:
+                    raise KeyError("The photo was closed while reconstructing Proof.")
             if cached is None:
                 if artifact.banded_jpeg:
                     if jpeg_raw is None:
@@ -613,12 +712,15 @@ class ProofArtifactStore:
                     tile_bytes = self._encoded_matrix_tile(artifact, resolved_target, reconstructed)
                     peak_nits, clipped = _image_stats(reconstructed, resolved_target, artifact.reference_white_nits)
                 tile_hash = hashlib.sha256(tile_bytes).hexdigest()
-                tile_id = tile_hash[:24]
+                tile_id = hashlib.sha256(f"{artifact.artifact_id}:{tile_hash}".encode()).hexdigest()[:24]
                 tile_path = self.root / f"tile-{tile_id}.avif"
-                if not tile_path.exists():
-                    tile_path.write_bytes(tile_bytes)
                 with self._lock:
-                    self._tiles[tile_id] = ProofTile(tile_id=tile_id, path=tile_path, media_type="image/avif")
+                    if artifact.retired:
+                        raise KeyError("The photo was closed while reconstructing Proof.")
+                    if not tile_path.exists():
+                        tile_path.write_bytes(tile_bytes)
+                    self._tiles[tile_id] = ProofTile(tile_id=tile_id, path=tile_path, media_type="image/avif",
+                                                     artifact_id=artifact.artifact_id)
                 cached = ProofMatrixTile(
                     id=tile_id,
                     label=label,

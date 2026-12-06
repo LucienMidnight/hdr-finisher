@@ -3,7 +3,8 @@ from __future__ import annotations
 import atexit
 import asyncio
 from contextlib import ExitStack, asynccontextmanager, contextmanager
-from threading import Condition, Event, Lock
+from dataclasses import dataclass
+from threading import Condition, Event, Lock, Timer
 import base64
 import binascii
 import json
@@ -14,7 +15,7 @@ import time
 from time import perf_counter
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Iterator, Literal
+from typing import Callable, Iterator, Literal
 
 import uvicorn
 import numpy as np
@@ -448,7 +449,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 instrument_work = InstrumentWork()
-store = SessionStore(grade_import_parallel=True, file_back_sources=True)
+proof_store = ProofArtifactStore()
+store = SessionStore(grade_import_parallel=True, file_back_sources=True,
+                     on_session_retired=lambda session: proof_store.retire_session(session))
 # Lifespan owns the bounded recovery drain. Do not wait on the disk again at exit.
 atexit.register(store.clear, drain_recovery=False)
 capabilities = None
@@ -471,7 +474,6 @@ def get_export_backends():
     if export_backends is None:
         export_backends = build_export_backends(get_capabilities())
     return export_backends
-proof_store = ProofArtifactStore()
 library_worker = LibraryWorker(MediaBrowserStore().root)
 def close_library():
     from .library_scheduler import scheduler
@@ -494,7 +496,22 @@ app.include_router(create_denoise_measurement_router(store))
 import_jobs = ImportJobManager(store, media_browser_store, workers=1)
 add_opening_routes(app, import_jobs)
 atexit.register(import_jobs.close)
-external_proof_tokens: dict[str, tuple[str, float]] = {}
+
+
+@dataclass(frozen=True)
+class ExternalProofLink:
+    path: Path
+    format: str
+    media_type: str
+    expires: float
+    retain: Callable[[], Callable[[], None]]
+    release: Callable[[], None]
+
+
+external_proof_tokens: dict[str, ExternalProofLink] = {}
+_external_proof_lock = Lock()
+_external_proof_timer: Timer | None = None
+_external_proof_now = time.monotonic
 SAMPLES_DIR.mkdir(parents=True, exist_ok=True)
 
 app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
@@ -2928,22 +2945,42 @@ def create_proof_artifact(session_id: str, request: ProofArtifactRequest) -> Pro
         diagnostic("proof", "delivery_result", route=result.renderer,
                    reason="proof_artifact_available", format=request.format)
         return result
+    except KeyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=501, detail=str(exc)) from exc
 
 
+class ProofFileResponse(FileResponse):
+    def __init__(self, path: Path, release: Callable[[], None], **kwargs):
+        super().__init__(path, **kwargs)
+        self._release = release
+
+    async def __call__(self, scope, receive, send):
+        try:
+            # A server-side path handoff could open the file after this lease
+            # releases. Stream it directly, including for ranged requests.
+            if "http.response.pathsend" in scope.get("extensions", {}):
+                scope = {**scope, "extensions": {key: value for key, value in scope["extensions"].items()
+                                                 if key != "http.response.pathsend"}}
+            await super().__call__(scope, receive, send)
+        finally:
+            self._release()
+
+
 @app.get("/api/proof/artifact/{artifact_name}")
 def proof_artifact(artifact_name: str, mime: str | None = Query(default=None)) -> FileResponse:
     artifact_id = Path(artifact_name).stem
     try:
-        artifact = proof_store.artifact(artifact_id)
+        artifact, release = proof_store.lease_artifact(artifact_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     media_type = "application/octet-stream" if mime == "wrong" else artifact.media_type
-    return FileResponse(
+    return ProofFileResponse(
         artifact.path,
+        release,
         media_type=media_type,
         headers={
             "Cache-Control": "public, max-age=31536000, immutable",
@@ -2956,30 +2993,58 @@ def proof_artifact(artifact_name: str, mime: str | None = Query(default=None)) -
 
 @app.post("/api/proof/external/{artifact_id}")
 def create_external_proof_url(artifact_id: str) -> dict[str, str]:
+    owner = proof_store
     try:
-        proof_store.artifact(artifact_id)
+        artifact, release = owner.lease_artifact(artifact_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     token = secrets.token_urlsafe(24)
-    external_proof_tokens[token] = (artifact_id, time.monotonic() + 15 * 60)
+    path = artifact.path
+    with _external_proof_lock:
+        external_proof_tokens[token] = ExternalProofLink(
+            path, artifact.format, artifact.media_type, _external_proof_now() + 15 * 60,
+            lambda: owner.lease_file(path), release,
+        )
+        _schedule_proof_link_expiry()
     return {"url": f"/proof/{token}"}
 
 
-def _external_proof_artifact(token: str):
-    record = external_proof_tokens.get(token)
-    if record is None or record[1] <= time.monotonic():
-        external_proof_tokens.pop(token, None)
-        raise HTTPException(status_code=404, detail="This proof link has expired.")
-    try:
-        return proof_store.artifact(record[0])
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+def _schedule_proof_link_expiry():
+    global _external_proof_timer
+    if _external_proof_timer is None and external_proof_tokens:
+        next_expiry = min(link.expires for link in external_proof_tokens.values())
+        _external_proof_timer = Timer(max(0, next_expiry - _external_proof_now()), _expire_external_proof_links)
+        _external_proof_timer.daemon = True
+        _external_proof_timer.start()
+
+
+def _expire_external_proof_links():
+    global _external_proof_timer
+    with _external_proof_lock:
+        _external_proof_timer = None
+        now = _external_proof_now()
+        for token, link in list(external_proof_tokens.items()):
+            if link.expires <= now:
+                external_proof_tokens.pop(token).release()
+        _schedule_proof_link_expiry()
+
+
+def _external_proof_link(token: str) -> ExternalProofLink:
+    # Call under the token lock so expiry cannot release the parent lease
+    # between checking a link and acquiring a download lease from it.
+    link = external_proof_tokens.get(token)
+    if link is not None and link.expires > _external_proof_now():
+        return link
+    if link is not None:
+        external_proof_tokens.pop(token).release()
+    raise HTTPException(status_code=404, detail="This proof link has expired.")
 
 
 @app.get("/proof/{token}")
 def external_proof_page(token: str) -> HTMLResponse:
-    artifact = _external_proof_artifact(token)
-    label = "AVIF gain map" if artifact.format == "avif_gain_map" else "JPEG Ultra HDR"
+    with _external_proof_lock:
+        link = _external_proof_link(token)
+    label = "AVIF gain map" if link.format == "avif_gain_map" else "JPEG Ultra HDR"
     html = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HDR Finisher Delivery Proof</title><style>
@@ -2994,8 +3059,11 @@ figcaption{{padding-top:12px;color:#b9c3c3}}
 
 @app.get("/proof/{token}/media")
 def external_proof_media(token: str) -> FileResponse:
-    artifact = _external_proof_artifact(token)
-    return FileResponse(artifact.path, media_type=artifact.media_type, filename=artifact.path.name)
+    with _external_proof_lock:
+        link = _external_proof_link(token)
+        release = link.retain()
+    return ProofFileResponse(link.path, release, media_type=link.media_type, filename=link.path.name,
+                             headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/proof/matrix", response_model=ProofMatrixResponse)
@@ -3026,11 +3094,12 @@ def proof_reconstruction(request: ProofReconstructionRequest) -> ProofReconstruc
 def proof_tile(tile_name: str) -> FileResponse:
     tile_id = Path(tile_name).stem
     try:
-        tile = proof_store.tile(tile_id)
+        tile, release = proof_store.lease_tile(tile_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return FileResponse(
+    return ProofFileResponse(
         tile.path,
+        release,
         media_type=tile.media_type,
         headers={"Cache-Control": "public, max-age=31536000, immutable", "ETag": f'"{tile.tile_id}"'},
     )
