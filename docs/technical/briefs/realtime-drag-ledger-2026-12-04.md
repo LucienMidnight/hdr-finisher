@@ -1095,3 +1095,13 @@ fallback. Native work was 29.29 s of cold time. Twelve workers shortened
 native work offline but exceeded the existing CPU working class, and
 repeat core hashes were not all stable. Keep the shipping route and
 its exactness requirements. [Stage and memory evidence](../audits/2026-12-05-pc-phase6-triage.md#december-6-large-fit-micro-grain-and-cpu-scaling).
+
+### December 6: CPU Grain repeat drift isolated (Windows PC)
+
+A fixed destination address stopped repeat drift in the Windows CPU
+magnitude calculation. It did not fix alternate Clean Grain tile
+rounding. The Micro Grain cold delay remains in native reconstruction;
+the existing scratch estimate admits only three 160 MB tile workspaces.
+No renderer, worker limit or drag path changed. Do not infer a drag
+speed gain from a repeatability probe.
+[Exactness replay](../audits/2026-12-05-pc-phase6-triage.md#december-6-cpu-grain-repeat-drift).

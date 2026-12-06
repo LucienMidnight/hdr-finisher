@@ -38,6 +38,17 @@ differed slightly between a few identical calls. No tile, strip or export
 change was adopted. Isolate the existing repeat drift before revisiting the
 owner layout. The current encoder and all four exact checks stay in place.
 
+**CPU repeat drift isolated, December 6.** In both Grain methods, the
+Windows OpenCV/IPP magnitude result can change when only the destination
+address changes, including with one CPU thread. Fixed 32-byte alignment
+stabilized the tested repeats without changing the arithmetic or the
+quality controls. The trial selects one float result and can change a
+few rendered samples, so it is not built. It is separate from Clean
+Grain's width-dependent filter rounding. All four exact tile tests
+still fail, even though the 419 × 454 full-width strips match in the
+trial. Leave renderer, encoder, memory and test limits unchanged.
+[Repeat and delivery evidence](../../technical/audits/2026-12-05-pc-phase6-triage.md#december-6-cpu-grain-repeat-drift).
+
 ### December 5 - One Denoise for HDR and SDR (Steve's decision)
 
 Steve, December 5, 2026: "move Denoise into the global adjustment area so

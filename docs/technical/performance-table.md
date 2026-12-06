@@ -11234,3 +11234,23 @@ Offline native work took 28.64–28.88 s at three workers, 18.76 s at six,
 and 17.12 s at twelve. The fastest would save about 31% of the whole
 wait by projection, but requires 1.92 GB of tile scratch and the repeat
 exactness check remains open. No speed change was adopted.
+
+## December 6, 2026 — CPU Grain repeat follow-up (Windows PC)
+
+Ryzen 5 7600 / RTX 4070 Ti, production code at `410e15a5`, 2560 × 1440,
+6.0 GB, no competing encoders. Locked HDR Fit on the same hash-verified
+50.09 MP Sony RAW, using the staged file without a legacy grade. Cold
+Micro Grain reached the current 1610px picture in **38.04 s** (38.45 s
+drained) with a **3.613 GB** app private-commit peak. The earlier 38.48 s /
+3.464 GB sample is comparable for the cold wait and budget, not a speed
+change. Fit Amount took 33.32 s after release with a 4.473 GB sampled peak.
+Lens correction required CPU native Grain. No product pixel, scratch
+or timing limit changed.
+
+With three outer tile workers and fixed alignment in the offline trial,
+OpenCV thread settings 12, 4, 1 and 12 again all gave the same 144 core
+hashes. Native work took 29.06–29.14 s and standalone private commit
+peaked at 1.018–1.141 GB including the retained source and runtime. No
+meaningful gain (10% whole-wait threshold for the single cold samples).
+The scratch model was 480 MB for each run and would be 640 MB at four
+outer workers, over the unchanged 600 MB class. No speed-up adopted.

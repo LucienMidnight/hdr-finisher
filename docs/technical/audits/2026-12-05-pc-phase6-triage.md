@@ -572,3 +572,85 @@ close exceeded its 5 s graceful
 wait and required owned-process cleanup, with no survivors. No installed
 app was stopped. Receipts: `codebase/output/codex-pc-dec6-six-step/micro-fit*`
 and `codebase/output/codex-pc-dec6-six-step/micro-core-scaling.jsonl`.
+
+### December 6: CPU Grain repeat drift
+
+Windows PC, `410e15a5`, OpenCV 5.0.0 with IPP 2026.0.0. In the
+[offline replay](../../../codebase/tools/perf_prototypes/denoise_cpu_repeat.py),
+keep both 105 × 114 float32 inputs unchanged and vary only the preallocated
+`cv2.magnitude` destination address (0 or 16 modulo 32). A 64-way
+source/destination address sweep produced two results with either one
+or twelve OpenCV threads, differing at two samples by at most 1.49e-8.
+Both source addresses can stay fixed to reproduce it. With IPP off all
+64 calls at each thread setting gave one different result, so disabling
+IPP globally would change the kernel's arithmetic. No scheduler or
+BLAS thread change is required to reproduce the drift.
+
+Clean Grain first diverged in the magnitude used for its quarter-scale
+chroma noise, with identical split-plane inputs. Across the four 419 × 454
+cases, 24 shipping serial repeats per case (12 each at one and twelve
+OpenCV threads) produced up to four outputs. Fixing destination alignment
+at 32 bytes produced one output per case in 24 repeats, including on a
+523 × 731 fixture with four owners. Against shipping samples the trial
+changed at most 42 of 570,678 channels (0.0074%), by at most 1.86e-9.
+The 8-bit SDR/HDR-on-SDR and decoded 10-bit HDR preview codes matched in
+the four delivery replays. Both gain-map AVIF and Ultra HDR JPEG matched
+file bytes and decoded HDR/SDR (mean and p99.9 zero), as did SDR JPEG.
+This is not the earlier fixed-order candidate.
+
+The four original alternate tile tests still fail with fixed alignment
+(1,767–3,173 channels, max 3.73e-9). A separate recheck found all four
+full-width strip results exact on those fixtures. The bounded owner-crop
+route now reproduces serial delivery on both shapes, but the 523 × 731
+result still differs from the independent whole-frame reference in
+1,900 channels. Preserving existing owner dimensions alone does not
+resolve the shape-dependent luma and B3 filtering already isolated in
+Round B.
+
+Five unmodified three-worker Sony Micro Grain replays localized drift
+to the same two right-edge cores out of 144, before Lensfun. The same
+IPP address dependency reproduced both variants with identical
+magnitude inputs. The first differing magnitude is in colour-noise
+measurement; swapping only that call was not sufficient to change the
+published core. With IPP off, the address swap stopped changing either
+core. One unmodified core produced two hashes in 20 same-thread repeats
+(13 channels, 3.73e-9); controlling the address reproduced two hashes
+in the other core (35 of 325,632 channels, 0.0107%, max 1.49e-8 before RAW
+gain). The fixed-address trial gave one hash per core in 20 repeats at
+each of one and twelve OpenCV threads. The two-core batch also matched
+in six repeats each with one and three outer workers. These are tested
+configurations, not a portability guarantee.
+
+An offline 1610px lens-corrected Fit replay propagated these native
+variants to three of 5,192,250 scene channels (0.000058%, max 1.86e-9).
+The Fit replay and both native core crops changed zero 8-bit SDR or
+10-bit HDR preview input codes. Their gain-map AVIF and Ultra HDR JPEG
+were byte-identical with zero decoded difference. These trials do not
+qualify a full-size 50 MP export.
+No product changes were adopted. The alignment trial needs Steve's
+decision on selecting a float result, before tackling separate Clean Grain
+window exactness or wider Micro Grain reconstruction.
+
+Fast checks on unchanged product code: Node 1,854 passed, one skipped.
+Python parallel 5,408 passed, 65 skipped and the four documented Clean
+Grain tile failures. Python serial 51 passed, one skipped. With the
+disposable alignment harness, the focused Denoise, delivery, strip and
+render-cache set had 295 passes and the same four failures. No check was
+edited.
+
+The locked app cold check first picked up an older saved grade through
+the shared photo alias. The test-mode Grade notice correctly stopped
+that attempt. The retry named the already staged RAW directly, verified
+the same SHA-256, and selected only Micro Grain. It passed in 38.04 s
+to current Fit at a 3.613 GB app peak (6.0 GB setting). The close took
+the owned-process cleanup path with no survivors. No original photo or
+saved grade was changed.
+
+At the admitted three outer workers, a complete fixed-alignment native
+replay matched all 144 Sony cores across four runs with OpenCV threads
+12, 4, 1, 12. It found no speed gain. More outer workers still do not
+fit the unchanged class. The next speed experiment is to shorten the
+live workspace without changing tile arithmetic, then remeasure the
+whole wait. See the [performance row](../performance-table.md#december-6-2026--cpu-grain-repeat-follow-up-windows-pc).
+Local receipts are `codebase/output/denoise-repeat-*-dec6.log` and the
+two app driver JSONs under `codebase/output/denoise-repeat-*-app-dec6/`.
