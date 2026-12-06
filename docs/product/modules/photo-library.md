@@ -1,3 +1,13 @@
+### December 6, 2026 — Resolve a known external grade before closing
+
+A known unresolved external grade takes priority over the ordinary Unsaved
+changes prompt, even with Autosave off. The existing Grade changed elsewhere
+dialog lets the owner keep this computer's grade or use the file's grade.
+Cancel leaves the photo open with its dirty draft and does not write the other
+owner's file. Ordinary dirty drafts without a known conflict keep the same
+Save, Don't save and Cancel choices. The real Electron close check covers
+the conflict priority, draft retention and unchanged external sidecar.
+
 ### December 5, 2026 — Edge Colour working-room handoff
 
 Library reserves fresh Windows app room for Edge Colour development as

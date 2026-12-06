@@ -103,14 +103,26 @@ const read = photo => JSON.parse(fs.readFileSync(photo + ".hdrf", "utf8"));
     await answer("Cancel");
     await page.waitForFunction(() => document.getElementById("grade-save-state").textContent === "Saving paused — grade changed elsewhere");
     const blocked = open(photos[1]);
-    await page.locator("#app-dialog[open]").waitFor(); await answer("Cancel"); await blocked;
+    await page.locator("#app-dialog[open]").waitFor();
+    assert.equal(await page.locator("#app-dialog-title").textContent(), "Grade changed elsewhere");
+    await answer("Cancel"); await blocked;
     assert.equal(await page.evaluate(() => state.adjustments.hdr.exposure), 2);
+    assert.equal(await autosave.getAttribute("aria-pressed"), "false");
+    const externalBytes = fs.readFileSync(photos[0] + ".hdrf");
     await page.evaluate(() => desktop.performWindowAction("close"));
     await page.locator("#app-dialog[open]").waitFor();
     assert.equal(await page.locator("#app-dialog-title").textContent(), "Grade changed elsewhere");
+    const conflictDialog = page.locator("#app-dialog[open]");
+    assert.equal(await conflictDialog.getByRole("button", { name: "Save", exact: true }).count(), 0);
+    await conflictDialog.getByRole("button", { name: "Use the file's grade", exact: true }).waitFor();
+    await conflictDialog.getByRole("button", { name: "Keep my grade", exact: true }).waitFor();
     await answer("Cancel");
-    await page.waitForTimeout(200);
-    assert.equal(await page.evaluate(() => state.adjustments.hdr.exposure), 2, "Unresolved conflict repeats on actual main-window close");
+    await page.waitForFunction(() => !document.getElementById("app-dialog").open);
+    assert.deepEqual(await page.evaluate(() => ({
+      photo: state.session.source.filename, exposure: state.adjustments.hdr.exposure,
+      dirty: state.documentDirty, conflict: window.HDRGradeSaving.conflict(),
+    })), { photo: "first.png", exposure: 2, dirty: true, conflict: true });
+    assert.deepEqual(fs.readFileSync(photos[0] + ".hdrf"), externalBytes, "Close then Cancel leaves the other writer's file untouched");
     // These later pointer clicks can dismiss the compact rail. Open it to reach Resolve.
     await revealMetadata();
     await page.locator("#grade-resolve-conflict").click();

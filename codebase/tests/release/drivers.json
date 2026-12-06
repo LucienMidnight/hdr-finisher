@@ -6111,11 +6111,11 @@
         "library"
       ],
       "tier": "full",
-      "protects": "Slice 3 Stage A: one real window, disposable originals and app profile.",
+      "protects": "Library sidecar saving, external conflict priority on Close, Cancel retaining the draft, and recovery.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Slice 3 Stage A: one real window, disposable originals and app profile. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Uses disposable originals in Electron. With Autosave off and a known conflict, actual main-window Close offers conflict resolution first and Cancel keeps both the dirty draft and exact external file bytes. Also checks ordinary saving, reload and recovery.",
       "expectedMinutes": {
         "win": null,
         "mac": null

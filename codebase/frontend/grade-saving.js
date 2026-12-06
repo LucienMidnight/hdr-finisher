@@ -187,6 +187,9 @@
       await saveFlight;
       if (id !== current) return false;
       await flush({ durable: false });
+      // Resolve a known competing grade before offering Save or Discard.
+      // The conflict choice itself keeps or replaces the current draft.
+      if (result.conflict && !await resolve()) return false;
       // With Autosave off, let the user drop a dirty draft before asking
       // SQLite to commit it. Save still requires the normal durability gate.
       if (autosave() || !state.documentDirty) {
