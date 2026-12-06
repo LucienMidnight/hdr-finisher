@@ -370,3 +370,28 @@ and three source-only layout checks that still expected the old class
 lists. The affected layout checks passed after their fixtures were updated
 for the approved rail change (31 passed on the targeted rerun). No rendered
 layout, pixel, memory or deadline assertion was loosened.
+
+### December 6: Edge Colour delivery receipt cross-check
+
+The driver asks both Export and full-size Proof to render from the full
+Grade source with the same 1,024-pixel long-edge finishing settings. Its
+2,560-pixel Grade and Library proxy comparisons are separate. Rechecking
+the two retained earlier pass receipts `1796479224354` and `1796479409091`
+found both actual JPEGs at 684 × 1024 for Sony and 1024 × 683 for Canon,
+with matching bytes in all four pairs. Both deliveries reported GPU
+with no delivery fallback. Sony's **Library** CPU recoveries from 9 and 6
+bad GPU pixels passed the independent whole-image and bright-region checks.
+Canon used GPU in both stages.
+
+These retained files are not the later Round B failures. They show the
+same output size and GPU route can produce a match. The later Sony
+disagreement still does not qualify as a verified CPU delivery recovery.
+It needs a fresh locked repro with source, finished, codec-input and file
+hashes, the actual dimensions and the typed delivery events. Keep the
+byte-identity check and do not share or copy a file to satisfy it.
+
+Combined CPU-only verification at `ac0934dc`: 1,846 Node passes (one
+skip), and 5,408 parallel / 51 serial Python passes (65 / one skip). Only
+the four documented Clean Grain cases failed on unchanged product code.
+All four passed in the disposable fixed-order replay, which is not
+approved for delivery. Logs in `codebase/output/avif-sensitivity-*.log`.
