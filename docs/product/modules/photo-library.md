@@ -10,6 +10,8 @@ After the implementation review, Manage Grades uses the latest local grade, incl
 
 The Library batch skips a photo still open in Grade, even if it looks clean. Resolve it in Grade or close it there and run Manage Grades again. A blocked settings write or repeated change skips only that photo and reports why. Finished work leaves Activity, where the skip notices can be dismissed without dismissing the imports. One guarded Undo covers the completed photos and their new copies. Undo snapshots for unretained grades are kept on disk during the app session, not held in memory between actions.
 
+Steve reviewed the built window on December 6 (2560 x 1440, dark theme) and approved its two new layouts: the four choice rows with descriptions and the expandable photo table with both save dates.
+
 ### December 6, 2026 — Resolve a known external grade before closing
 
 A known unresolved external grade takes priority over the ordinary Unsaved
