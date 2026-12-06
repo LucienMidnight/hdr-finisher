@@ -37,7 +37,7 @@ from .global_clarity import global_clarity_field
 from .config import EXPORTS_DIR, SAMPLES_DIR
 from .finishing import apply_output_finishing
 from .peak_accuracy import measurement_warnings
-from .gainmap_decoders import parse_jpeg_gain_map_probe
+from .gainmap_decoders import GainMapDecodeError, _avif_gain_map_headrooms, parse_jpeg_gain_map_probe
 from .models import AdjustmentState, CapabilityInfo, CapabilityStatus, ExportResponse, ExportSettings, ExportTargetIdentity, PreviewKind
 from .jpegxl import (
     JPEGXLError,
@@ -1261,9 +1261,12 @@ def write_avif_gainmap_renditions(staged_output, hdr_image, sdr_image, settings,
         _write_avif_gainmap_once(staged_output, hdr, sdr_image, settings, reference_white_nits,
             gainmaputil=gainmaputil, timings_ms=timings_ms)
         return Path(staged_output)
-    encode_within_ceiling(hdr_image, reference_white_nits, encode,
-        lambda written: decoded_avif_ceiling(written, ceiling_nits), ceiling_nits, notes,
-        encoding_allowance=encoding_allowance)
+    try:
+        encode_within_ceiling(hdr_image, reference_white_nits, encode,
+            lambda written: decoded_avif_ceiling(written, ceiling_nits), ceiling_nits, notes,
+            encoding_allowance=encoding_allowance)
+    except GainMapDecodeError as exc:
+        raise ExportProcessError(_avif_hdr_validation_message(exc)) from exc
 
 
 def _write_avif_gainmap_once(staged_output, hdr_image, sdr_image, settings, reference_white_nits=203, *, gainmaputil=None, timings_ms=None):
@@ -2472,16 +2475,23 @@ def _run_command(command: list[str]) -> subprocess.CompletedProcess[str]:
 
 
 @_timed_stage("validate")
+def _avif_hdr_validation_message(error: GainMapDecodeError) -> str:
+    return (f"AVIF could not be reopened as HDR: {error} For a grade with no highlights above "
+            "reference white, choose SDR or another HDR format.")
+
+
 def _validate_avif_output(
     path: Path,
     *,
     expected_bit_depth: int | None = None,
     expected_chroma: str | None = None,
     expected_gain_map_chroma: str | None = None,
-) -> str | None:
+) -> str:
+    from .avif_info import parse_avifdec_info
+
     avifdec = resolve_binary("avifdec")
     if avifdec is None:
-        return None
+        raise ExportProcessError("AVIF validation requires the bundled avifdec decoder.")
     result = subprocess.run(
         [str(avifdec), "--jobs", "1", "--info", str(path)],
         capture_output=True,
@@ -2492,8 +2502,15 @@ def _validate_avif_output(
     if result.returncode != 0:
         detail = result.stderr.strip() or result.stdout.strip() or "avifdec could not decode the result."
         raise ExportProcessError(f"AVIF validation failed: {detail}")
-    if "Gain map" not in result.stdout or "Gain map       : Absent" in result.stdout:
+    info = parse_avifdec_info(result.stdout)
+    if not info["gain_map_present"]:
         raise ExportProcessError("AVIF validation did not find an embedded gain map.")
+    try:
+        hdr_headroom, _ = _avif_gain_map_headrooms(info)
+        if hdr_headroom <= info["gain_map"]["base_headroom"]:
+            raise GainMapDecodeError("AVIF gain-map metadata does not define an HDR alternate.")
+    except GainMapDecodeError as exc:
+        raise ExportProcessError(_avif_hdr_validation_message(exc)) from exc
     if expected_bit_depth is not None and f"Bit Depth      : {expected_bit_depth}" not in result.stdout:
         raise ExportProcessError("AVIF validation did not preserve the selected primary bit depth.")
     if expected_chroma is not None and f"Format         : YUV{expected_chroma}" not in result.stdout:

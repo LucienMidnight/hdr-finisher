@@ -467,7 +467,8 @@ def test_avif_failure_preserves_existing_output_and_removes_partial_stage(monkey
     monkeypatch.setattr(exporter_module, "_run_command", failing_run)
 
     result = AVIFGainMapExportBackend(_available_capability()).export(
-        _session(), ExportSettings(format="avif_gain_map", quality=85, output_path=str(output), overwrite=True)
+        _session(), ExportSettings(format="avif_gain_map", quality=85, output_path=str(output), overwrite=True,
+            overwrite_target=exporter_module._export_target_identity(output))
     )
 
     assert result.accepted is False
@@ -497,6 +498,32 @@ def test_avif_validation_rejects_file_without_gain_map(monkeypatch, tmp_path: Pa
     )
     with pytest.raises(ExportProcessError, match="embedded gain map"):
         exporter_module._validate_avif_output(output)
+
+
+@pytest.mark.needs_native_helper
+@pytest.mark.parametrize("value", [.03, .15])
+@pytest.mark.parametrize(("highlight_enabled", "guarantee"), [(False, False), (True, False), (True, True)])
+def test_below_white_avif_refuses_unusable_hdr_without_publishing(tmp_path, value, highlight_enabled, guarantee):
+    if any(binaries.resolve_binary(name) is None for name in ("avifgainmaputil", "avifdec")):
+        pytest.skip("AVIF gain-map tools are not installed.")
+    adjustments = AdjustmentState()
+    adjustments.hdr.highlight_section_enabled = highlight_enabled
+    adjustments.hdr.highlight_compression_target_nits = 225
+    adjustments.sdr.use_authored_base = True
+    session = _session(np.full((16, 16, 3), value, dtype=np.float32), adjustments)
+    session.sdr_reference_image = np.full((16, 16, 3), 1 / 6, dtype=np.float32)
+    output = tmp_path / "existing.avif"
+    output.write_bytes(b"previous delivery")
+
+    settings = ExportSettings(format="avif_gain_map", output_path=str(output), guarantee_hdr_peak=guarantee,
+                              overwrite=True, overwrite_target=exporter_module._export_target_identity(output))
+    result = AVIFGainMapExportBackend(_available_capability()).export(session, settings)
+
+    assert not result.accepted
+    assert "could not be reopened as HDR" in result.message
+    assert "choose SDR or another HDR format" in result.message
+    assert output.read_bytes() == b"previous delivery"
+    assert list(tmp_path.iterdir()) == [output]
 
 
 def test_marker_and_legacy_validation_accepts_both_metadata_formats(monkeypatch, tmp_path: Path) -> None:
