@@ -258,7 +258,8 @@ name, keeps the same source pixels and existing mask and Denoise preparation.
 A slider change made during a repair survives the repair's acknowledgement.
 
 A clean sidecar check no longer replaces an edit made while the check was
-in flight. The next check can surface the usual conflict. An HDR-to-SDR Match
+in flight. The next check can surface the usual conflict. Grade pauses Global
+edits and ignores preset replies for a session being replaced. An HDR-to-SDR Match
 that has lost its photo or revision stops before another candidate and does
 not retry on the CPU. Genuine failures for a current Match still fall back
 and require the same certification.

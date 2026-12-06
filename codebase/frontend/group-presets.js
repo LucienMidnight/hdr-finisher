@@ -415,7 +415,9 @@ function presetPathAllowed(context,path) {
 
 async function applyGroupPreset(preset) {
   const context = state.groupPresetContext;
-  if (!context || preset.groupId !== context.groupId || !preset.values || typeof preset.values !== "object") return;
+  const session = state.session;
+  const current = () => state.session === session && !globalThis.HDRGradeSaving?.replacing?.();
+  if (!current() || !context || preset.groupId !== context.groupId || !preset.values || typeof preset.values !== "object") return;
   const isDenoise = context.group === "denoise";
   const candidate = isDenoise ? {denoise:JSON.parse(JSON.stringify(state.denoise))} : JSON.parse(JSON.stringify(state.adjustments));
   for (const path of Object.keys(preset.values)) {
@@ -432,11 +434,13 @@ async function applyGroupPreset(preset) {
   const response = await fetch("/api/saved-grade/read",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({model:isDenoise?"denoise":"adjustments",value:isDenoise?candidate.denoise:candidate,app_version:preset.app_version,section_versions:preset.section_versions})});
   const saved = await response.json();
+  if (!current()) return;
   if (!response.ok) { els.groupPresetStatus.textContent = projectIo.responseErrorMessage(saved,"The preset could not be read."); return; }
   if (saved.notice) {
     const action = await window.HDRDialogs.choose(saved.notice.reason + " The preset file stays unchanged.",
       [{label:"Leave as is",value:"leave",cancel:true},{label:"Revert to original",value:"original"},{label:"Continue without them",value:"continue",primary:true}],
       {title:"Preset needs attention"});
+    if (!current()) return;
     if (action === "original") { closeGroupPresetDialog(); await window.HDRGradeSaving?.revertOriginal(); return; }
     if (action !== "continue") return;
   }

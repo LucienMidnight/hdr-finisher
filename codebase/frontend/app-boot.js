@@ -1,4 +1,5 @@
 function toggleSectionBypass(button) {
+  if (globalThis.HDRGradeSaving?.replacing?.()) return;
   const path = resolveAdjustmentPath(button.dataset.sectionPath);
   setValueByPath(state.adjustments, path, getValueByPath(state.adjustments, path) === false);
   // A bypassed tool hides its overlays and handles on the picture.

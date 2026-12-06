@@ -201,6 +201,7 @@ function savingHarness(request) {
 }
 
 test("Grade fences slider input while replacing the backend session for an external grade", async () => {
+  const {declarations} = require("./frontend-source.js");
   const started = Promise.withResolvers(), response = Promise.withResolvers();
   const replacement = {session_id: "external", source: {filename: "photo.png"}};
   const {c, session, saving, poll, fire, actions, errors} = savingHarness(async action => {
@@ -210,19 +211,42 @@ test("Grade fences slider input while replacing the backend session for an exter
   });
   await saving.open(session);
   saving.activated(session);
+  const noop = () => {};
+  const adjustments = {hdr: {exposure: 0}, shared: {local_adjustments_enabled: true}};
+  Object.assign(c.state, {adjustments, currentView: "hdr", globalEditHistorySequence: 0});
+  Object.assign(c, {syncProjectBadge: noop, updateExportAvailability: noop, renderVignetteCenter: noop,
+    renderLocalMaskOverlay: noop, syncRangeControlFromState: noop, updateControlReadouts: noop,
+    renderControlState: noop, invalidatePreview: noop, debouncePreview: noop});
+  vm.runInContext(declarations("markGlobalEditDirty", "beginGlobalEditGesture", "syncGlobalEditState",
+    "queueEditCommand", "commitAdjustmentValue", "toggleSectionBypass", "resolveAdjustmentPath",
+    "getValueByPath", "setValueByPath"), c);
   const edit = () => { c.state.documentDirty = true; c.state.globalEditGeneration++; };
   poll();
   await started.promise;
   await fire("keydown", {onTarget: edit});
   await fire("input", {onTarget: edit});
   assert.equal(c.state.globalEditGeneration, 0, "the retiring session cannot accept user edits");
+  assert.equal(await c.syncGlobalEditState(), false, "a Global save cannot target the retiring session");
+  const control = {dataset: {}};
+  c.beginGlobalEditGesture(control);
+  c.markGlobalEditDirty();
+  c.commitAdjustmentValue("hdr.exposure", 1);
+  c.toggleSectionBypass({dataset: {sectionPath: "shared.local_adjustments_enabled"}});
+  assert.deepEqual(control.dataset, {});
+  assert.equal(c.state.globalEditGeneration, 0);
+  assert.equal(c.state.documentDirty, false);
+  assert.equal(adjustments.hdr.exposure, 0);
+  assert.equal(adjustments.shared.local_adjustments_enabled, true);
   const leave = saving.leave("closing the app");
   await Promise.resolve();
   assert.deepEqual(actions, ["attach", "check", "load"], "Close waits for the replacement");
   response.resolve({session: replacement});
   assert.equal(await leave, true);
   assert.equal(c.state.session, replacement);
-  await fire("input", {onTarget: edit});
+  assert.equal(await c.syncGlobalEditState(), true);
+  c.beginGlobalEditGesture(control);
+  await fire("input", {onTarget: c.markGlobalEditDirty});
+  assert.equal(control.dataset.historyGestureActive, "true");
   assert.equal(c.state.globalEditGeneration, 1, "the new session can accept input");
   assert.ok(errors.every(message => message.severity !== "error"));
 });

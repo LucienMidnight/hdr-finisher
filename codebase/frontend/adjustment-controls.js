@@ -71,6 +71,7 @@ function readControlValue(control) {
 }
 
 function commitAdjustmentValue(path, value, { manual = false, deferToneUi = false } = {}) {
+  if (globalThis.HDRGradeSaving?.replacing?.()) return;
   const resolvedPath = resolveAdjustmentPath(path);
   if (manual) {
     beginGlobalDetailInteraction(resolvedPath);

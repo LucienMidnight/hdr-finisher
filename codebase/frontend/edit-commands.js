@@ -1,5 +1,5 @@
 function markGlobalEditDirty() {
-  if (!state.session) return;
+  if (!state.session || globalThis.HDRGradeSaving?.replacing?.()) return;
   if (typeof unlinkSdrCreativeDraft === "function") { unlinkSdrCreativeDraft(); renderLinkedSdrState(); }
   state.globalEditDirty = true;
   state.globalEditGeneration += 1;
@@ -9,7 +9,7 @@ function markGlobalEditDirty() {
 }
 
 function beginGlobalEditGesture(control) {
-  if (!state.session || control?.dataset.historyGestureActive === "true") return;
+  if (!state.session || globalThis.HDRGradeSaving?.replacing?.() || control?.dataset.historyGestureActive === "true") return;
   if (control) control.dataset.historyGestureActive = "true";
   state.globalEditHistorySequence += 1;
   state.globalEditHistoryGroup = `slider-${state.globalEditHistorySequence}`;
@@ -219,6 +219,7 @@ function queueEditCommand(commandType, payload = {}, targetId = null, { refreshP
 }
 
 async function syncGlobalEditState() {
+  if (globalThis.HDRGradeSaving?.replacing?.()) return false;
   // Dropdown highlights are preview-only, never document/history writes.
   if (state.filmSelectDraft) return true;
   if (!state.session) return true;

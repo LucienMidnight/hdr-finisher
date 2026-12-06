@@ -21,3 +21,32 @@ for (const recipe of [{bloom_amount:20}, {stock_overrides:"damaged"}, "damaged"]
     assert.equal(JSON.stringify(state.adjustments),before);
   });
 }
+
+test("a Global preset cannot change the retiring grade while a reload is pending", async () => {
+  const {declarations} = require("./frontend-source.js");
+  const response = Promise.withResolvers();
+  const state = {
+    session: {session_id: "original"},
+    groupPresetContext: {groupId: "hdr-tone", group: "tone", lane: "hdr", paths: ["hdr.exposure"]},
+    adjustments: {hdr: {exposure: 0}},
+  };
+  let replacing = false, requests = 0;
+  const noop = () => {};
+  const context = vm.createContext({
+    state, HDRGradeSaving: {replacing: () => replacing},
+    fetch: () => { requests++; return response.promise; },
+    syncControlsFromState: noop, syncCurveControlsFromState: noop, drawCurveEditor: noop,
+    drawToneEqualizerEditor: noop, renderControlState: noop, renderVignetteCenter: noop,
+    invalidatePreview: noop, debouncePreview: noop,
+  });
+  vm.runInContext(declarations("applyGroupPreset", "presetPathAllowed", "setGroupPresetPathValue",
+    "getValueByPath", "setValueByPath", "resolveAdjustmentPath") + "\nfunction closeGroupPresetDialog() {}", context);
+  const preset = {groupId: "hdr-tone", values: {"hdr.exposure": 1}};
+  const reading = context.applyGroupPreset(preset);
+  replacing = true;
+  const duringReload = context.applyGroupPreset(preset);
+  response.resolve({ok: true, json: async () => ({value: {hdr: {exposure: 1}}})});
+  await Promise.all([reading, duringReload]);
+  assert.equal(state.adjustments.hdr.exposure, 0);
+  assert.equal(requests, 1);
+});
