@@ -15,6 +15,28 @@
 
   const HSL_WGSL = globalThis.HDRHslShader || require("./hsl-shader.js");
   const PEAK_HISTOGRAM_BINS = 4096;
+  const ACESCG_TO_BT2020 = [
+    [1.0260187082, -0.0221655448, -0.0038531634],
+    [-0.0017230808, 1.0023190716, -0.0005959908],
+    [-0.0051099278, -0.0216355504, 1.0267454781],
+  ];
+  const ACESCG_LUMA = [0.2722287, 0.6740818, 0.0536895];
+  const SRGB_LUMA = [0.2126, 0.7152, 0.0722];
+
+  // Rank the upstream atlas by the native patch's anchor signal when fitting
+  // a shoulder, but keep luma ordering for ordinary scope estimates.
+  function editingPeakCandidateSignal(r, g, b, anchorOnly, hdr, handling) {
+    const dot = ([x, y, z]) => x * r + y * g + z * b;
+    if (anchorOnly && hdr && handling > 1.5) {
+      return Math.max(dot(ACESCG_TO_BT2020[0]), dot(ACESCG_TO_BT2020[1]), dot(ACESCG_TO_BT2020[2]), 0);
+    }
+    if (anchorOnly && handling > 0.5) return Math.max(r, g, b, 0);
+    const luma = dot(anchorOnly && !hdr ? SRGB_LUMA : ACESCG_LUMA);
+    return anchorOnly ? Math.max(luma, 0) : luma;
+  }
+
+  const acescgToBt2020Wgsl = ACESCG_TO_BT2020.map(row => row.map((value, i) =>
+    `${i ? (value < 0 ? "- " : "+ ") : ""}${(i ? Math.abs(value) : value).toFixed(10)} * rgb.${"rgb"[i]}`).join(" ")).join(",\n        ");
   const FILM_DETAIL_BLOCK = Object.freeze({ width: 8, height: 32 });
   // A tiled compute pass can append two xywh rectangles in its aligned
   // parameter slot. Direct and other tiled passes bind only the main layout.
@@ -1765,8 +1787,8 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       return output;
     }
 
-    fn lumaAces(rgb: vec3f) -> f32 { return dot(rgb, vec3f(0.2722287, 0.6740818, 0.0536895)); }
-    fn lumaSrgb(rgb: vec3f) -> f32 { return dot(rgb, vec3f(0.2126, 0.7152, 0.0722)); }
+    fn lumaAces(rgb: vec3f) -> f32 { return dot(rgb, vec3f(${ACESCG_LUMA.join(", ")})); }
+    fn lumaSrgb(rgb: vec3f) -> f32 { return dot(rgb, vec3f(${SRGB_LUMA.join(", ")})); }
     fn smoothRange(a: f32, b: f32, v: f32) -> f32 {
       let t = clamp((v - a) / max(b - a, 0.000001), 0.0, 1.0);
       return t * t * (3.0 - 2.0 * t);
@@ -1867,9 +1889,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
     }
     fn acescgToBt2020(rgb: vec3f) -> vec3f {
       return vec3f(
-        1.0260187082 * rgb.r - 0.0221655448 * rgb.g - 0.0038531634 * rgb.b,
-       -0.0017230808 * rgb.r + 1.0023190716 * rgb.g - 0.0005959908 * rgb.b,
-       -0.0051099278 * rgb.r - 0.0216355504 * rgb.g + 1.0267454781 * rgb.b
+        ${acescgToBt2020Wgsl}
       );
     }
     fn bt2020ToAcescg(rgb: vec3f) -> vec3f {
@@ -5031,6 +5051,7 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
     FILM_DETAIL_BLOCK,
     FILM_DETAIL_REGION_FLOATS,
     PEAK_REDUCTION_SHADER_SOURCE,
+    editingPeakCandidateSignal,
     SCALED_FILM_PEAK_REDUCTION_SHADER_SOURCE,
     ADAPTIVE_DENOISE_SHADER_SOURCE,
     GRAIN_DENOISE_SHADER_SOURCE, SPLIT_CLEAN_GRAIN_SHADER_SOURCE, GRAIN_DENOISE_BANDS, GRAIN_DENOISE_RADIUS, GRAIN_FIT_BLOCK, GRAIN_RESIZE_SHADER_SOURCE,

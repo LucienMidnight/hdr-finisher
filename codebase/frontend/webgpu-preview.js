@@ -1775,12 +1775,30 @@
       return bytes;
     }
 
+    selectEditingPeakPatches(evidence, values, anchorOnly, hdr, handling) {
+      const signal = window.HDRWebGPUShaders.editingPeakCandidateSignal;
+      const ranked = evidence.samples.map((sample, i) => ({
+        x: Math.floor(sample[0]), y: Math.floor(sample[1]),
+        score: signal(halfToFloat(values[i*4]), halfToFloat(values[i*4+1]), halfToFloat(values[i*4+2]),
+          anchorOnly, hdr, handling),
+      })).sort((left, right) => right.score - left.score);
+      const seen = new Set(), patches = [];
+      for (const item of ranked) {
+        const x = Math.floor(item.x / 128) * 128, y = Math.floor(item.y / 128) * 128;
+        const key = `${x},${y}`;
+        if (seen.has(key)) continue;
+        seen.add(key); patches.push({x, y, width: Math.min(128, evidence.width - x), height: Math.min(128, evidence.height - y)});
+        if (patches.length === 16) break;
+      }
+      return patches;
+    }
+
     /**
      * Rank real source candidates on the GPU without spatial-neighbourhood
      * operations. The returned bounded native patches evaluate those stages
      * on real neighbours; the candidate atlas never invents their input.
      */
-    async rankEditingPeakCandidates(sessionId, lane, adjustments, curveSampler, locals, revision, white, sourceSize, isCurrent, signal, reuseHighlight = false) {
+    async rankEditingPeakCandidates(sessionId, lane, adjustments, curveSampler, locals, revision, white, sourceSize, isCurrent, signal, anchorOnly = false, reuseHighlight = false) {
       if (lane === "sdr" && adjustments.sdr.linked_to_hdr) {
         locals = locals.map(local => ({ ...local, sdr_grade: local.hdr_grade }));
       }
@@ -1880,19 +1898,10 @@
         // proxy as percentile measurement when that guide is active.
         await read.mapAsync(GPUMapMode.READ);
         const values = new Uint16Array(read.getMappedRange());
-        const ranked = evidence.samples.map((sample, i) => ({
-          x: Math.floor(sample[0]), y: Math.floor(sample[1]),
-          score: halfToFloat(values[i*4]) * .2722287 + halfToFloat(values[i*4+1]) * .6740818 + halfToFloat(values[i*4+2]) * .0536895,
-        })).sort((left, right) => right.score - left.score);
+        const patches = this.selectEditingPeakPatches(evidence, values, anchorOnly,
+          params[GPU_PARAMS.HDR_LANE] > .5 && params[GPU_PARAMS.LINKED_SDR] < .5,
+          params[GPU_PARAMS.HIGHLIGHT_COLOR_HANDLING]);
         read.unmap();
-        const seen = new Set(), patches = [];
-        for (const item of ranked) {
-          const x = Math.floor(item.x / 128) * 128, y = Math.floor(item.y / 128) * 128;
-          const key = `${x},${y}`;
-          if (seen.has(key)) continue;
-          seen.add(key); patches.push({x, y, width: Math.min(128, evidence.width - x), height: Math.min(128, evidence.height - y)});
-          if (patches.length === 16) break;
-        }
         return { ...evidence, samples: undefined, patches, anchor, reuseKey };
       } finally {
         textures.forEach(item => item.destroy()); buffers.forEach(item => item.destroy());
@@ -1946,7 +1955,8 @@
         && device === this.device && generation === this.resourceGeneration;
       if (!current()) return null;
       const ranked = await this.rankEditingPeakCandidates(sessionId, lane, adjustments, curveSampler, locals,
-        revision, white, sourceSize, current, options.signal, options.highlightAnchorOnly && !options.identity);
+        revision, white, sourceSize, current, options.signal, options.highlightAnchorOnly,
+        options.highlightAnchorOnly && !options.identity);
       if (!ranked || !current()) return null;
       if (ranked.reused) {
         const value = ranked.reused.highlightAnchor.value;

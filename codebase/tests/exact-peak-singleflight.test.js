@@ -332,3 +332,25 @@ test('Overlapping peak measurements release only their own patch textures', asyn
   assert.deepEqual(loaded.map(source => source.released), [1, 1, 1, 1]);
   assert.equal(renderer.proxies.size, 0);
 });
+
+test('Maximum Peak Fit preserves saturated highlights that do not rank by luma', () => {
+  const renderer = peakRenderer();
+  const otherPatches = 16, blueX = otherPatches * 128;
+  const samples = Array.from({ length: otherPatches + 1 }, (_, i) => [i * 128, 0]);
+  const evidence = { samples, width: blueX + 128, height: 128 };
+  const values = new Uint16Array(samples.length * 4);
+  for (let i = 0; i < otherPatches; i++) values.set([0x3600, 0x3600, 0x3600, 0x3c00], i * 4); // .375
+  values.set([0, 0, 0x4000, 0x3c00], otherPatches * 4); // blue 2.0
+  const selected = (anchor, handling) => renderer.selectEditingPeakPatches(evidence, values, anchor, true, handling);
+  assert.equal(selected(true, 0).length, 16);
+  assert.ok(!selected(true, 0).some(patch => patch.x === blueX));
+  assert.ok(!selected(false, 2).some(patch => patch.x === blueX));
+  for (const handling of [1, 2, 3]) assert.equal(selected(true, handling)[0].x, blueX);
+
+  // Raw-channel and BT.2020 modes are not interchangeable near a tie.
+  values.set([0x3c00, 0, 0, 0x3c00]); // red 1.0
+  values.set([0, 0, 0x3bff, 0x3c00], otherPatches * 4); // blue 0.99951171875
+  assert.equal(selected(true, 1)[0].x, 0);
+  assert.equal(selected(true, 2)[0].x, blueX);
+  assert.equal(selected(true, 3)[0].x, blueX);
+});
