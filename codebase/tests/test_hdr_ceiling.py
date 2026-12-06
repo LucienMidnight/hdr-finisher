@@ -495,17 +495,15 @@ def test_all_modes_and_targets_remain_exact_after_real_encoding(tmp_path, target
     hdr.highlight_compression_softness = 60
     session = SimpleNamespace(session_id='exact', image=image, adjustments=adjustments,
         hdr_reference_white_nits=203, sdr_reference_image=None, local_adjustments=[])
-    if format_name == 'avif_gain_map' and target == 203:
-        from hdr_finisher.gainmap_decoders import GainMapDecodeError
-        # Existing ISO decoder refuses equal-headroom renditions at SDR white.
-        # Confirm safe refusal, rather than claiming encoded qualification.
-        with pytest.raises(GainMapDecodeError, match='does not define distinct SDR and HDR renditions'):
-            backend.export(session, ExportSettings(format=format_name, quality=95,
-                jpeg_gain_map_scale='full', dithering='off', output_path=str(tmp_path / 'exact')))
-        assert list(tmp_path.iterdir()) == []
-        return
     result = backend.export(session, ExportSettings(format=format_name, quality=95,
         jpeg_gain_map_scale='full', dithering='off', output_path=str(tmp_path / 'exact')))
+    if format_name == 'avif_gain_map' and target == 203:
+        # The ISO decoder cannot reconstruct equal-headroom renditions at SDR
+        # white. The backend must report safe refusal, not leak its exception.
+        assert not result.accepted
+        assert 'does not define distinct SDR and HDR renditions' in result.message
+        assert list(tmp_path.iterdir()) == []
+        return
     assert result.accepted, result.message
     assert float(hdr_ceiling.decoded_channel_nits(Path(result.output_path), format_name).max()) <= target * (1 + hdr_ceiling.ENCODING_ALLOWANCE)
 
