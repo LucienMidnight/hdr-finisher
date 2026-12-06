@@ -504,6 +504,9 @@ encoding. It does not distinguish a bad memory cell from driver or app GPU
 state. The independent CPU Library recovery does not qualify the delivery
 failure. Preserve the byte gate and check a known-good GPU.
 
-Targeted tests: 17 Python and two Node passed. Stage and file receipts:
+Targeted tests: 17 Python and two Node passed. Full verification:
+1,854 Node passes and one skip. Python parallel 5,408 passes, 65 skips
+and only the four known Clean Grain failures. Python serial 51 passes
+and one skip. Refreshed the changed test entries. Stage and file receipts:
 `codebase/output/codex-pc-dec6-six-step/edge-memory-*` and
 `codebase/output/codex-pc-dec6-six-step/edge-identity-20261206-103924-*`.

@@ -4325,7 +4325,7 @@
       "purpose": "Edge-colour uses the shared delivery queue without changing source identity.",
       "test_count": 17,
       "seconds": {
-        "windows": 0.8825,
+        "windows": 1.0578,
         "mac": null
       },
       "markers": [
