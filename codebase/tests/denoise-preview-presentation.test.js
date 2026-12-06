@@ -491,7 +491,7 @@ test("switching lanes after a hard Denoise failure uses the CPU without another 
     renderLaneChrome() {}, renderLocalAdjustments() {}, syncCurveControlsFromState() {}, renderCurveChannelTabs() {},
     drawCurveEditor() {}, renderReadouts() {}, refreshOverlay() {}, refreshScopes() {}, prepareInactivePreview() {} });
   context.retainDenoisedComparison = async () => {};
-  vm.runInContext(declarations("switchLane", "previewSourceCapacityRefused"), context);
+  vm.runInContext(declarations("switchLane", "previewSourceCapacityRefused", "resetLaneCompareHold", "cancelLaneComparePresentation"), context);
   await context.switchLane("sdr");
   assert.deepEqual(calls, ["gpu", "cpu-cache", "denoised-cpu"]);
 });
@@ -752,7 +752,7 @@ async function checkGeometryPatchOrder(scenario) {
     assert.equal(backgroundOptions.signal.aborted, false);
   } else if (scenario === "switch while loading") {
     Object.assign(context, { endBeforePeek: noop, abandonPerspectiveDraft: noop, syncGlobalEditState: async () => false });
-    vm.runInContext(declarations("switchLane"), context);
+    vm.runInContext(declarations("switchLane", "resetLaneCompareHold", "cancelLaneComparePresentation"), context);
     const switching = context.switchLane("sdr");
     assert.ok(backgroundOptions.signal.aborted, "abort the outgoing stream before waiting for edit sync");
     await switching;
@@ -776,6 +776,7 @@ async function checkGeometryPatchOrder(scenario) {
     context.els.scopeFreshness = { classList: { remove: noop } };
     state.previewControllers = {};
     state.previewCache = {};
+    vm.runInContext(declarations("resetLaneCompareHold", "cancelLaneComparePresentation"), context);
     context.clearPreviewCache({ preservePicture: true });
     state.session = { session_id: "replacement" };
   }

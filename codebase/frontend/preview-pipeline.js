@@ -668,7 +668,7 @@ async function renderPreviewForLaneInner(
     if (!keptGpuSurface) {
       setGpuSurfaceHdr(lane, false);
       state.previewInfoByLane[lane] = previewInfo;
-      if (!await applyPreviewUrl(url, requestIsCurrent)) return false;
+      if (!await applyPreviewUrl(url, () => requestIsCurrent() && !state.comparePeekActive && lane === state.currentView)) return false;
       if (memoryFallback) {
         els.previewCanvas.hdrWholeFrame = null;
         els.previewCanvas.width = 1;
@@ -861,7 +861,7 @@ async function renderRawPreviewForLane(lane, displayWhenReady, longEdge, { showP
   if (cached?.raw && cached.generation === generation && cached.geometrySignature === signature
     && (cached.microKey ?? null) === microKey
     && (cached.requestedLongEdge || cached.longEdge) >= longEdge) {
-    if (displayWhenReady && lane === state.currentView) applyRawPreview(cached);
+    if (displayWhenReady && lane === state.currentView && !state.comparePeekActive) applyRawPreview(cached);
     return true;
   }
   state.previewControllers[lane]?.abort();
@@ -951,7 +951,7 @@ function describeReducedDenoisePreview(edge) {
   return edge ? `Denoise is using the CPU here, so the picture is shown at ${edge.toLocaleString()} px. Export is full size.` : "";
 }
 
-function applyRawPreview(frame) {
+function applyRawPreview(frame, lane = state.currentView) {
   clearDenoiseDetail();
   let canvas = els.previewCanvas;
   let context = canvas.getContext("2d");
@@ -972,14 +972,14 @@ function applyRawPreview(frame) {
   els.previewImage.style.display = "none";
   canvas.style.display = "block";
   els.emptyState.style.display = "none";
-  setGpuSurfaceHdr(state.currentView, false);
-  state.previewInfo = state.previewInfoByLane[state.currentView];
+  setGpuSurfaceHdr(lane, false);
+  state.previewInfo = state.previewInfoByLane[lane];
   hidePreviewMessage();
   clearInteractiveStraightenPreview();
   applyZoomGeometry();
   renderReadouts();
   const rawProcessedEdge = frame.reducedEdge || frame.requestedLongEdge || frame.longEdge;
-  acceptPresentation(state.currentView, rawProcessedEdge >= refinementProxyLongEdge() ? "refinement" : "settled", frame.width, frame.height, "Raw RGBA8", "CPU/backend", null, frame.generation, null, rawProcessedEdge, frame.scopePeak, false, false, describeReducedDenoisePreview(frame.reducedEdge), frame.grainRoute);
+  acceptPresentation(lane, rawProcessedEdge >= refinementProxyLongEdge() ? "refinement" : "settled", frame.width, frame.height, "Raw RGBA8", "CPU/backend", null, frame.generation, null, rawProcessedEdge, frame.scopePeak, false, false, describeReducedDenoisePreview(frame.reducedEdge), frame.grainRoute);
 }
 
 function applyRawComparisonPreview(frame) {
@@ -1321,6 +1321,13 @@ async function renderGpuDraftInner(lane = state.currentView, request = {}) {
 }
 
 async function renderGpuDraftForView(lane, request) {
+  const compareRequest = request.reason === "compare-peek" || request.reason === "compare-restore";
+  const presentation = compareRequest ? state.comparePeekPresentation : null;
+  if (compareRequest) {
+    if (presentation?.lane !== lane || presentation.reason !== request.reason || !presentation.isCurrent()) return false;
+    const stillScheduled = request.isCurrent;
+    request = { ...request, isCurrent: () => presentation.isCurrent() && stillScheduled?.() !== false };
+  }
   const {
     hideStatus = true,
     longEdge = settledProxyLongEdge(),
@@ -1752,6 +1759,7 @@ async function renderGpuDraftForView(lane, request) {
       && requestedGeometrySignature === geometrySignature()
       && (!denoiseActive || request.interactiveSnapshot || wholeFrameKey === currentWholeFrameKey(lane, generation))
       && (allowInactive || lane === state.currentView)
+      && (allowInactive || !state.comparePeekActive)
       // A softer drag frame is never shown after release. One still on
       // the GPU when the pointer lifts is dropped before it reaches the
       // canvas; the settled pass that follows the release draws full detail.
@@ -1923,7 +1931,8 @@ async function renderGpuDraftForView(lane, request) {
       if (hideStatus) hidePreviewMessage();
       const submittedAt = performance.now();
       requestAnimationFrame((animationFrameAt) => {
-        if (serial !== state.gpuRenderSerial || (!allowInactive && lane !== state.currentView)) return;
+        if (serial !== state.gpuRenderSerial || (!allowInactive && (lane !== state.currentView || state.comparePeekActive))
+          || (presentation?.reason === "compare-peek" && !presentation.isCurrent())) return;
         if (state.acceptedPresentation?.gradeKey) retireStaleGradeExactLabel(lane);
         // rAF supplies the start of the frame, which can precede this render's
         // submission. Use the callback observation for latency, retaining the
@@ -2308,7 +2317,7 @@ function clearPreviewCache({ preservePicture = false } = {}) {
       ? state.renderCoordinator.generation(lane, "edit")
       : 0;
   }
-  state.comparePeekActive = false;
+  resetLaneCompareHold();
   endBeforePeek();
   state.beforeRenderedKey = null;
   state.comparisonRenderedLane = null;
@@ -2341,8 +2350,8 @@ function cacheReady(lane) {
   );
 }
 
-async function showCachedPreview(lane, { skipGpu = false, isCurrent = () => true } = {}) {
-  if (geometryDraftActive()) return false;
+async function showCachedPreview(lane, { skipGpu = false, isCurrent = () => true, reason } = {}) {
+  if (geometryDraftActive() || !isCurrent()) return false;
   const sessionId = state.session?.session_id;
   const cached = state.previewCache[lane];
   // Restoring a view is the final presentation, not a grading gesture. The
@@ -2354,14 +2363,15 @@ async function showCachedPreview(lane, { skipGpu = false, isCurrent = () => true
     allowInactive: lane !== state.currentView,
     longEdge: refinementProxyLongEdge(),
     tier: "refinement",
-  })) return true;
+    reason,
+  })) return isCurrent();
   const cacheIsCurrent = () => isCurrent() && !geometryDraftActive() && state.session?.session_id === sessionId
     && cached === state.previewCache[lane] && cached?.generation === state.previewGeneration[lane]
     && cached.geometrySignature === geometrySignature();
   if (!cached || !cacheIsCurrent()) return false;
-  if (cached.raw) applyRawPreview(cached);
+  if (cached.raw) applyRawPreview(cached, lane);
   else if (cached.url) {
-    if (!await applyPreviewUrl(cached.url, cacheIsCurrent)) return false;
+    if (!await applyPreviewUrl(cached.url, cacheIsCurrent) || !cacheIsCurrent()) return false;
     const cachedProcessedEdge = cached.reducedEdge || cached.requestedLongEdge || cached.longEdge;
     acceptPresentation(lane, cachedProcessedEdge >= refinementProxyLongEdge() ? "refinement" : "settled", cached.width, cached.height, state.previewInfoByLane[lane].transport, "CPU/backend", null, cached.generation, null, cachedProcessedEdge, cached.scopePeak, false, false, cached.memoryNotice || describeReducedDenoisePreview(cached.reducedEdge), cached.grainRoute);
   }
@@ -2402,7 +2412,7 @@ function canPreloadInactiveLane(lane, longEdge = settledProxyLongEdge()) {
     && !cpuMicroPreviewSelected(lane) && longEdge < previewTargetLongEdge("full");
 }
 
-function prepareInactivePreview({ immediate = false } = {}) {
+function prepareInactivePreview({ immediate = false, allowCpu = false } = {}) {
   if (!state.session) return;
   const other = state.currentView === "hdr" ? "sdr" : "hdr";
   if (state.compareLayout !== "single") {
@@ -2417,7 +2427,7 @@ function prepareInactivePreview({ immediate = false } = {}) {
   // true idle so a background lane cannot compete with the edit on screen.
   if (immediate) {
     if (!state.inactiveSourceController) {
-      void preloadInactiveLane(other, state.previewGeneration[other], { immediate });
+      void preloadInactiveLane(other, state.previewGeneration[other], { immediate, allowCpu });
     }
     return;
   }
@@ -2459,8 +2469,8 @@ async function holdSourceForPanning(lane, longEdge) {
   }
 }
 
-async function preloadInactiveLane(lane, generation, { immediate = false } = {}) {
-  if (!state.session || generation !== state.previewGeneration[lane] || !state.gpuPreview?.available) return;
+async function preloadInactiveLane(lane, generation, { immediate = false, allowCpu = false } = {}) {
+  if (!state.session || generation !== state.previewGeneration[lane] || lane === state.currentView) return;
   if (state.compareLayout !== "single" && lane !== state.currentView) {
     await renderComparisonPreview(lane);
     return;
@@ -2470,34 +2480,50 @@ async function preloadInactiveLane(lane, generation, { immediate = false } = {})
   const controller = new AbortController();
   state.inactiveSourceController?.abort();
   state.inactiveSourceController = controller;
+  const session = state.session;
+  const signature = geometrySignature();
   const sourceIdentity = gradeSourceIdentity(lane);
+  const isCurrent = () => !controller.signal.aborted && state.session === session
+    && lane !== state.currentView && state.compareLayout === "single"
+    && gradeSourceIdentity(lane) === sourceIdentity && geometrySignature() === signature
+    && generation === state.previewGeneration[lane];
   try {
-    await state.gpuPreview.loadProxy(
-      state.session.session_id,
-      lane,
-      longEdge,
-      geometrySignature(),
-      state.editRevision,
-      sourceIdentity,
-      { signal: controller.signal, isCurrent: () => !controller.signal.aborted
-        && gradeSourceIdentity(lane) === sourceIdentity
-        && generation === state.previewGeneration[lane] },
-    );
-    if (controller.signal.aborted || generation !== state.previewGeneration[lane]) return;
-    state.gpuPreparedLane[lane] = true;
+    if (gpuPreviewEligible(lane) && !cpuMicroPreviewSelected(lane)) {
+      try {
+        await state.gpuPreview.loadProxy(session.session_id, lane, longEdge, signature, state.editRevision,
+          sourceIdentity, { signal: controller.signal, isCurrent });
+        if (!isCurrent()) return;
+        state.gpuPreparedLane[lane] = true;
+      } catch (error) {
+        if (isCurrent()) console.debug("Inactive GPU lane preparation skipped.", error);
+      }
+    }
+    if (!isCurrent()) return;
+    // CPU has no speculative inactive-lane work. An explicit held Compare
+    // may render the missing rendition without presenting it on completion.
+    if (!cacheReady(lane) && (allowCpu || state.comparePendingPeek && state.compareHeld)) {
+      await renderPreviewForLane(lane, false, longEdge, {
+        showProgress: false, denoiseFallback: comparisonNeedsDenoise(lane), isCurrent,
+      });
+    }
+    if (!isCurrent()) return;
     renderCompareStatus();
     // A held comparison gesture asked for this lane before it was ready.
     // Complete the peek now, while the user is still holding.
-    if (state.comparePendingPeek && state.compareHeld
-      && state.compareLayout === "single" && !state.comparePeekActive
-      && lane !== state.currentView) {
+    if (state.comparePendingPeek && state.compareHeld && !state.comparePeekActive) {
       state.comparePendingPeek = false;
-      await peekOtherLane();
+      if (cacheReady(lane)) await peekOtherLane();
     }
   } catch (error) {
-    if (!controller.signal.aborted) console.debug("Inactive GPU lane preparation skipped.", error);
+    if (isCurrent()) {
+      state.comparePendingPeek = false;
+      console.debug("Inactive lane preparation skipped.", error);
+    }
   } finally {
-    if (state.inactiveSourceController === controller) state.inactiveSourceController = null;
+    if (state.inactiveSourceController === controller) {
+      state.inactiveSourceController = null;
+      if (!isCurrent()) state.comparePendingPeek = false;
+    }
   }
 }
 

@@ -208,7 +208,7 @@ test("a refreshed 409 edit document schedules the acknowledged geometry without 
 test("Before and uncached lane peeks cancel the underlayer before starting work", async () => {
   const calls = [];
   const context = vm.createContext({
-    state: { session: {}, compareLayout: "single", currentView: "hdr" },
+    state: { session: {}, compareLayout: "single", currentView: "hdr", compareHeld: true },
     cancelGeometryUnderlayer: () => calls.push("cancel"),
     renderBeforePreview: async () => { calls.push("before"); return false; },
     cacheReady: () => false,

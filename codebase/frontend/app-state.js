@@ -469,6 +469,7 @@ const state = {
   compareHoldTimer: null,
   compareHeld: false,
   comparePeekActive: false,
+  comparePeekPresentation: null,
   // A peek asked for before the inactive lane was prepared.
   // It completes when the explicit preload lands, if the hold is still down.
   comparePendingPeek: false,

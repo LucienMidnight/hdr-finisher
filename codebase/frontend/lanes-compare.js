@@ -68,12 +68,14 @@ function setCompareMode(mode) {
     item.setAttribute("aria-checked", String(item.dataset.compareMode === next));
   });
   if (state.compareMode === next) return;
+  const restore = resetLaneCompareHold();
   endBeforePeek();
   state.compareMode = next;
   state.comparisonRenderedLane = null;
   state.beforeRenderedKey = null;
   renderLaneChrome();
   renderCompareLayout();
+  if (restore) void restoreActiveLane();
   if (state.compareLayout !== "single" && state.session) {
     const other = state.currentView === "hdr" ? "sdr" : "hdr";
     renderComparisonPreview(other, { force: true }).catch(() => null);
@@ -147,7 +149,7 @@ async function switchLane(lane) {
   if (state.currentView !== lane) globalThis.cancelGradeDenoiseSliderWork?.();
   cancelGeometryUnderlayer();
   const switchGeneration = ++state.laneSwitchGeneration;
-  state.comparePendingPeek = false;
+  const restore = resetLaneCompareHold();
   endBeforePeek();
   abandonPerspectiveDraft();
   if (state.rotateDraftGeometry) closeRotateMode(false);
@@ -156,8 +158,12 @@ async function switchLane(lane) {
   // so a round trip cannot replace a settled draft with an older revision.
   if (await syncGlobalEditState() === false
     || (typeof syncDenoiseEditState === "function" && await syncDenoiseEditState() === false)
-    || switchGeneration !== state.laneSwitchGeneration) return;
+    || switchGeneration !== state.laneSwitchGeneration) {
+    if (restore && switchGeneration === state.laneSwitchGeneration) await restoreActiveLane();
+    return;
+  }
   if (state.currentView === lane && cacheReady(lane)) {
+    if (restore) await restoreActiveLane();
     renderLaneChrome();
     renderLocalAdjustments();
     if (state.compareLayout && state.compareLayout !== "single" && state.compareMode !== "before") {
@@ -392,19 +398,16 @@ function beginCompareHold() {
     if (!state.beforePeekWasShowing) void beginBeforePeek();
     return;
   }
-  if (!state.session || state.compareHoldTimer || state.comparePeekActive) return;
+  if (!state.session || state.compareHeld || state.compareHoldTimer || state.comparePeekActive) return;
   if (state.compareLayout !== "single") {
     const other = state.currentView === "hdr" ? "sdr" : "hdr";
     switchLane(other).catch(() => null);
     return;
   }
   state.compareHeld = true;
-  state.compareHoldTimer = window.setTimeout(async () => {
+  state.compareHoldTimer = window.setTimeout(() => {
     state.compareHoldTimer = null;
-    if (!state.compareHeld) return;
-    // `false` means the lane is not prepared: an explicit preload has started
-    // and the peek completes when it lands, if the hold is still down.
-    if (await peekOtherLane() === false && state.compareHeld) state.comparePendingPeek = true;
+    if (state.compareHeld) void peekOtherLane();
   }, 180);
 }
 
@@ -431,44 +434,96 @@ async function endCompareHold() {
 }
 
 async function peekOtherLane() {
-  if (state.compareLayout !== "single") return false;
+  if (!state.compareHeld || state.compareLayout !== "single") return false;
   cancelGeometryUnderlayer();
   const other = state.currentView === "hdr" ? "sdr" : "hdr";
   if (!cacheReady(other)) {
     // Explicit comparison intent: prepare the lane now instead of leaving the
     // gesture inert, and let the preload complete it.
-    prepareInactivePreview({ immediate: true });
+    state.comparePendingPeek = true;
+    prepareInactivePreview({ immediate: true, allowCpu: true });
     return false;
   }
+  state.comparePendingPeek = false;
   state.comparePeekActive = true;
+  const presentation = laneComparePresentation(other, "compare-peek");
   window.HDRProofing?.syncLane();
   clearPreviewOverlay();
-  await showCachedPreview(other);
+  let shown = await showCachedPreview(other, presentation);
+  if (!shown && presentation.isCurrent()) {
+    const prepared = await renderPreviewForLane(other, false, settledProxyLongEdge(), {
+      showProgress: false, denoiseFallback: comparisonNeedsDenoise(other), isCurrent: presentation.isCurrent,
+    });
+    if (prepared && presentation.isCurrent()) shown = await showCachedPreview(other, { ...presentation, skipGpu: true });
+  }
+  if (!presentation.isCurrent()) return false;
+  if (!shown) {
+    await restoreActiveLane();
+    return false;
+  }
   els.viewerBranchNote.textContent = `${branchCopy[other]} Release V to return to the authored preview.`;
   return true;
 }
 
 async function restoreActiveLane() {
   state.comparePeekActive = false;
+  const lane = state.currentView;
+  const presentation = laneComparePresentation(lane, "compare-restore");
   window.HDRProofing?.syncLane();
-  await showCachedPreview(state.currentView);
+  const shown = await showCachedPreview(lane, presentation);
+  if (!presentation.isCurrent()) return;
+  state.comparePeekPresentation = null;
   renderLaneChrome();
+  if (!shown) debouncePreview(lane);
   await refreshOverlay();
+}
+
+function cancelLaneComparePresentation() {
+  const previous = state.comparePeekPresentation;
+  state.comparePeekPresentation = null;
+  if (!previous) return;
+  const { lane, reason } = previous;
+  const coordinator = state.renderCoordinator;
+  coordinator?.dropPending(lane, "compare-changed", reason);
+  if (coordinator?.state(lane).inFlight?.reason === reason) coordinator.cancelInFlight(lane, "compare-changed");
+}
+
+function laneComparePresentation(lane, reason) {
+  cancelLaneComparePresentation();
+  const { session, currentView, compareLayout, compareMode, laneSwitchGeneration, activeWorkflow } = state;
+  const peeking = reason === "compare-peek";
+  const presentation = { lane, reason, isCurrent: () => state.comparePeekPresentation === presentation
+    && session === state.session && currentView === state.currentView && compareLayout === state.compareLayout
+    && compareMode === state.compareMode && laneSwitchGeneration === state.laneSwitchGeneration
+    && activeWorkflow === state.activeWorkflow && state.comparePeekActive === peeking
+    && (!peeking || state.compareHeld) };
+  state.comparePeekPresentation = presentation;
+  return presentation;
+}
+
+function resetLaneCompareHold() {
+  const restore = state.comparePeekActive || state.comparePeekPresentation?.reason === "compare-restore";
+  if (state.compareHoldTimer != null) window.clearTimeout(state.compareHoldTimer);
+  state.compareHoldTimer = null;
+  state.compareHeld = false;
+  state.comparePendingPeek = false;
+  state.comparePeekActive = false;
+  cancelLaneComparePresentation();
+  return restore;
 }
 
 async function setCompareLayout(layout) {
   if (!COMPARE_LAYOUTS.has(layout)) return;
   cancelGeometryUnderlayer();
   endBeforePeek();
+  const restore = resetLaneCompareHold();
   state.compareLayout = layout;
-  state.comparePeekActive = false;
-  state.comparePendingPeek = false;
   renderCompareLayout();
   if (layout === "single") {
-    await showCachedPreview(state.currentView);
-    await refreshOverlay();
+    await restoreActiveLane();
     return;
   }
+  if (restore) await restoreActiveLane();
   const other = state.currentView === "hdr" ? "sdr" : "hdr";
   await renderComparisonPreview(other, { force: true });
 }
