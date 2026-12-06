@@ -1012,10 +1012,10 @@
       "suite": "node",
       "area": "grade",
       "purpose": "scheduled coarse requests reach the renderer without downgrading settled requests",
-      "test_count": 26,
+      "test_count": 27,
       "seconds": {
         "windows": 0.2854,
-        "mac": 0.2021
+        "mac": 0.1906
       },
       "markers": [],
       "requirements": [],
@@ -2444,10 +2444,10 @@
       "suite": "node",
       "area": "saved",
       "purpose": "saved Film Look reaches recovery before unknown or damaged data is discarded: {\"bloom_amount\":20}",
-      "test_count": 3,
+      "test_count": 4,
       "seconds": {
         "windows": 0.1703,
-        "mac": 0.0052
+        "mac": 0.0803
       },
       "markers": [],
       "requirements": [],
@@ -3679,10 +3679,10 @@
       "suite": "python",
       "area": "export",
       "purpose": "Checks export lifecycle behavior and regression contracts.",
-      "test_count": 15,
+      "test_count": 16,
       "seconds": {
         "windows": 0.0494,
-        "mac": 0.0131
+        "mac": 0.0132
       },
       "markers": [
         "parametrize",
@@ -6377,10 +6377,10 @@
       "suite": "python",
       "area": "proofing",
       "purpose": "Checks proofing behavior and regression contracts.",
-      "test_count": 52,
+      "test_count": 54,
       "seconds": {
         "windows": 26.3371,
-        "mac": 3.8706
+        "mac": 4.1776
       },
       "markers": [
         "needs_native_helper",
