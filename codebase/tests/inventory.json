@@ -5050,7 +5050,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library history behavior and regression contracts.",
-      "test_count": 12,
+      "test_count": 16,
       "seconds": {
         "windows": 5.3916,
         "mac": null
@@ -5100,7 +5100,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Grade review is index-only, and the writer never replaces a stale review.",
-      "test_count": 78,
+      "test_count": 79,
       "seconds": {
         "windows": 79.8624,
         "mac": null

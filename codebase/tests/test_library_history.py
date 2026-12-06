@@ -97,6 +97,73 @@ def test_open_reverts_previous_can_restore_a_revert_and_last_saved_drops_unsaved
     assert grade_key(store._current.edit_document().model_dump(mode="json")) == grade_key(saved_grade)
 
 
+@pytest.mark.parametrize("difference", ["moved source", "older app", "implicit grain seed"])
+def test_revert_to_loaded_saved_grade_is_clean(setup, difference):
+    photo, store, session, marks, grades = setup
+    grade = saved(setup)
+    store.clear()
+    document = settings(photo)
+    raw_grade = document["grade"]
+    if difference == "moved source":
+        raw_grade["source"].update(durable_path=str(photo.parent / "old" / "before.png"), filename="before.png")
+    elif difference == "older app":
+        raw_grade["app_version"] = "0.9.0"
+    else:
+        del raw_grade["global_adjustments"]["shared"]["film_grain_seed"]
+    outside(photo, document)
+    sidecar = Path(str(photo) + ".hdrf")
+    original_bytes = sidecar.read_bytes()
+    reopened = open_document(store, grades.open_settings(photo), photo)
+    sid = str(reopened.session_id)
+    assert grades.attach(sid)["recovery"] is None
+    assert not reopened.dirty
+
+    draft = edit(store, reopened, 2)
+    grades.wait_session(sid)
+    assert grades._get(str(photo))["recovery"] == draft
+    result = grades.history.revert([photo], "saved")
+    assert result["session"]["dirty"] is False
+    assert not store._current.dirty
+    assert grade_key(store._current.edit_document().model_dump(mode="json")) == grade_key(grade)
+    assert grades.history.available([photo])["counts"]["saved"] == 0
+    assert grades.history.revert([photo], "saved")["count"] == 0
+    assert "recovery" not in grades._get(str(photo))
+    assert grade_key(grades._get(str(photo))["previous_grade"]) == grade_key(draft)
+    marks.writer.drain()
+    assert sidecar.read_bytes() == original_bytes
+
+    if difference == "implicit grain seed":
+        # An explicit seed is an edit even when nothing else changes.
+        current = store._current
+        changed = current.edit_document().model_copy(deep=True)
+        changed.global_adjustments.shared.film_grain_seed = 0
+        store.replace_edit_document(str(current.session_id), changed, current.edit_revision)
+        assert grades.history.available([photo])["counts"]["saved"] == 1
+        result = grades.history.revert([photo], "saved")
+        assert not result["session"]["dirty"]
+        assert store._current.adjustments.shared.film_grain_seed == grade["global_adjustments"]["shared"]["film_grain_seed"]
+
+
+def test_recover_open_unreadable_grade_keeps_its_original(setup):
+    photo, store, session, marks, grades = setup
+    saved(setup)
+    store.clear()
+    document = settings(photo)
+    document["grade"] = "unreadable grade"
+    outside(photo, document)
+    reopened = open_document(store, grades.open_settings(photo), photo)
+    grades.attach(str(reopened.session_id))
+    assert reopened.grade_notice
+
+    revision = marks.picture_errors.revision(str(photo))
+    result = grades.recover_grades([{"path": str(photo), "revision": revision}], "original")
+    assert not result["session"]["dirty"]
+    marks.writer.drain()
+    written = settings(photo)
+    assert written["grade"]["global_adjustments"]["hdr"]["exposure"] == 0
+    assert written["grade_history"]["grade_backups"] == [document["grade"]]
+
+
 def test_closed_photo_revert_and_one_undo_keep_marks_unknown_and_history_in_sidecar(setup):
     photo, store, session, marks, grades = setup
     original = saved(setup)

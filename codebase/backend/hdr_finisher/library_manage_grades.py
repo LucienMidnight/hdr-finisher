@@ -7,7 +7,9 @@ from uuid import uuid4
 
 from .library_copies import SEPARATOR, source
 from .library_diagnostics import log
-from .library_grades import copy_local_intent, date_grade, grade_saved_at, local_grade, queue_local_grade, same_saved_snapshot
+from .library_grades import (
+    copy_local_intent, date_grade, grade_saved_at, local_grade, matches_loaded_grade, queue_local_grade, same_saved_snapshot,
+)
 from .library_settings_writer import REASONS
 
 
@@ -138,6 +140,11 @@ class ManageGrades:
 
     def _finish(self, path, batch, prepared, live_id=None):
         chosen, other = prepared["chosen"], prepared["other"]
+        # The imported grade is a disk document, while recovery and a
+        # live local choice are already loaded snapshots.
+        use_file = prepared["choice"] == "file"
+        matches_chosen = matches_loaded_grade if use_file else same_saved_snapshot
+        matches_other = matches_loaded_grade if not use_file or not live_id else same_saved_snapshot
         db = self.marks._connect()
         try:
             with self.grades.store._lock, db:
@@ -155,10 +162,9 @@ class ManageGrades:
                 session = self.grades.history.current(path)
                 unchanged = live_id and session and str(session.session_id) == live_id and session.edit_revision == prepared["revision"]
                 recovery = state.get("recovery")
-                if (unchanged if live_id else session is None) and (
-                        same_saved_snapshot(recovery, chosen) or
-                        prepared["retain"] and same_saved_snapshot(recovery, other)):
-                    state.pop("recovery", None)
+                if recovery is not None and (unchanged if live_id else session is None):
+                    if matches_chosen(recovery, chosen) or prepared["retain"] and matches_other(recovery, other):
+                        state.pop("recovery", None)
                 db.execute("INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state)))
                 copy = prepared.get("copy")
                 if copy:
@@ -171,7 +177,7 @@ class ManageGrades:
         with self.grades.store._lock:
             session = self.grades.history.current(path)
             if unchanged and session and str(session.session_id) == live_id and session.edit_revision == prepared["revision"]:
-                session.dirty = not same_saved_snapshot(session.edit_document().model_dump(mode="json"), chosen)
+                session.dirty = not matches_chosen(session.edit_document().model_dump(mode="json"), chosen)
                 if not session.dirty:
                     session._recovery_draft = session._recovery_ticket = None
         if copy or prepared.get("restored"):

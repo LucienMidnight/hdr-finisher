@@ -932,6 +932,27 @@ def test_unavailable_use_file_reports_retry_instead_of_a_second_conflict(setup, 
     assert settings(photo) == document
 
 
+def test_use_file_grade_clears_matching_loaded_draft_without_rewriting_file(setup):
+    photo, store, session, marks, grades = setup
+    saved(setup)
+    sid = str(session.session_id)
+    draft = edit(store, session, 2)
+    document = settings(photo)
+    document["grade"] = deepcopy(draft)
+    imported = document["grade"]
+    imported["app_version"] = "0.9.0"
+    imported["source"]["durable_path"] = str(photo.with_name("synced.png"))
+    del imported["global_adjustments"]["shared"]["film_grain_seed"]
+    outside(photo, document)
+    assert grades.check(sid, unsaved=True)["conflict"]
+    assert grades._get(str(photo))["recovery"] == draft
+
+    result = grades.resolve(sid, "file", imported)
+    assert result["reload"] and not result["dirty"]
+    assert "recovery" not in grades._get(str(photo))
+    assert settings(photo) == document
+
+
 def test_failed_settings_row_does_not_stop_batch_copies_or_undo(setup, monkeypatch):
     photo, marks, grades, local, imported = conflict(setup)
     other = photo.with_name("other.png")

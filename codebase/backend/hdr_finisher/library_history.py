@@ -5,16 +5,20 @@ from uuid import uuid4
 from .models import EditDocument
 from .projects import validate_saved
 from .library_recovery_writer import record_recovery
-from .library_grades import queue_local_grade, date_grade, grade_key, same_saved_snapshot
+from .library_grades import queue_local_grade, date_grade, grade_key, matches_loaded_grade
 from .library_diagnostics import log
 
 TARGETS = ("original", "saved", "session", "previous")
 
 
-def same_grade(current, target, state, document):
+def same_grade(current, target, state, document, session=None):
     # No saved grade displays the normal starting grade, including on closed items.
     default = state.get("default") or document.get("grade_default")
-    return grade_key(current if current is not None else default) == grade_key(target if target is not None else default)
+    current = current if current is not None else default
+    target = target if target is not None else default
+    if session is not None:
+        return matches_loaded_grade(current, target)
+    return grade_key(current) == grade_key(target)
 
 class LibraryHistory:
     def __init__(self, grades):
@@ -56,7 +60,7 @@ class LibraryHistory:
             if kind == "saved" and not session: continue
             try: target = self.target(state, document, kind, session)
             except ValueError: continue
-            if not same_grade(current, target, state, document): result[kind] += 1
+            if not same_grade(current, target, state, document, session): result[kind] += 1
 
     def available(self, values):
         grades = self.grades; marks = grades.marks
@@ -100,7 +104,7 @@ class LibraryHistory:
                 elif not state.get("pending"): state["baseline"] = deepcopy(document.get("grade"))
                 accepted = state.get("desired") if state.get("pending") else document.get("grade")
                 current = session.edit_document().model_dump(mode="json") if session else accepted
-                if session and accepted is not None and grade_key(current) == grade_key(accepted):
+                if session and accepted is not None and matches_loaded_grade(current, accepted):
                     # The edit payload has no save metadata. An exact grade
                     # kept for Undo must retain the accepted version's date.
                     current["saved_at"] = accepted.get("saved_at")
@@ -114,13 +118,16 @@ class LibraryHistory:
                 expected_grade = expected[path] if expected is not None else None
                 if expected is not None and session and expected_grade is None:
                     expected_grade = state.get("default")
-                if expected is not None and grade_key(current) != grade_key(expected_grade):
-                    raise ValueError("A grade changed since the revert; Undo was left available and nothing was overwritten.")
+                if expected is not None:
+                    unchanged = (matches_loaded_grade(current, expected_grade) if session
+                                 else grade_key(current) == grade_key(expected_grade))
+                    if not unchanged:
+                        raise ValueError("A grade changed since the revert; Undo was left available and nothing was overwritten.")
                 if kind == "saved" and not session: continue
                 try: target = deepcopy(targets[path]) if targets is not None else self.target(state, document, kind, session)
                 except ValueError: continue
                 if session and target is None: target = deepcopy(state.get("default"))
-                if same_grade(current, target, state, document) and not (allow_protected or kind == "original" and raw_grade is not None and notice(validate_saved(EditDocument, raw_grade))): continue
+                if same_grade(current, target, state, document, session) and not (allow_protected or kind == "original" and raw_grade is not None and notice(validate_saved(EditDocument, raw_grade))): continue
                 if target is not None: validate_saved(EditDocument, target)
                 plans.append((path, document or None, row, state, session, current, target))
             # Copy grades share their source's write, not its copy-list or
@@ -157,7 +164,7 @@ class LibraryHistory:
                     applied = session.edit_document().model_dump(mode="json")
                     # A live paste/undo queues the document that actually opened,
                     # including any adjustments made during source preparation.
-                    session.dirty = save_open or kind != "saved" or not same_saved_snapshot(applied, target)
+                    session.dirty = save_open or kind != "saved" or not matches_loaded_grade(applied, model)
                     session._grade_store = grades.store
                     session._recovery_draft = session._recovery_ticket = None
                     state = grades._get(path)

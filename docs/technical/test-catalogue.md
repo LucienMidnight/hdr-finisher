@@ -354,10 +354,10 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 51 | 48.0886 | unknown | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; Conditional skip: not FILE_COMMANDS_SUPPORTED; pytest.skip("File commands require Windows or macOS."); pytest.skip(f"{capability} is not available") |
 | tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 7 | 0.2345 | unknown |  |
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 25.5456 | unknown |  |
-| tests/test_library_history.py | Checks library history behavior and regression contracts. | 12 | 5.3916 | unknown |  |
+| tests/test_library_history.py | Checks library history behavior and regression contracts. | 16 | 5.3916 | unknown |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | unknown |  |
 | tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 45 | 21.2979 | 8.2659 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
-| tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 78 | 79.8624 | unknown |  |
+| tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 79 | 79.8624 | unknown |  |
 | tests/test_library_marks.py | Checks library marks behavior and regression contracts. | 16 | 1.5851 | unknown |  |
 | tests/test_library_measurement_identity.py | Checks library measurement identity behavior and regression contracts. | 2 | 0.8697 | unknown |  |
 | tests/test_library_membership.py | Pins/album scope on disposable photos and app data only. | 14 | 5.1649 | unknown |  |
@@ -1891,7 +1891,7 @@ library fullscreen raw. Runs assertions and captures in an isolated Electron app
 
 #### `tests/library-grade-reverts.js`
 
-Uses disposable originals in Electron. Checks the four Grade revert targets, that an open revert stays unsaved until Save, and that a confirmed Library revert and one Undo both preserve marks. Waits for the settings writer before inspecting sidecars.
+Uses disposable originals in Electron. Checks the four Grade revert targets, that Revert to last saved leaves a relocated sidecar clean and untouched with Autosave on and off, and that a confirmed Library revert and one Undo both preserve marks. Waits for the settings writer before inspecting sidecars.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

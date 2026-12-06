@@ -6115,7 +6115,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Uses disposable originals in Electron. Checks the four Grade revert targets, that an open revert stays unsaved until Save, and that a confirmed Library revert and one Undo both preserve marks. Waits for the settings writer before inspecting sidecars.",
+      "brief": "Uses disposable originals in Electron. Checks the four Grade revert targets, that Revert to last saved leaves a relocated sidecar clean and untouched with Autosave on and off, and that a confirmed Library revert and one Undo both preserve marks. Waits for the settings writer before inspecting sidecars.",
       "expectedMinutes": {
         "win": null,
         "mac": null

@@ -30,29 +30,39 @@ const read = photo => JSON.parse(fs.readFileSync(photo + ".hdrf", "utf8"));
     const open = photo => page.evaluate(async photo => {
       await openDesktopSelection({ kind: "source", ...await desktop.grantSourcePath(photo) });
     }, photo);
-    const edit = exposure => page.evaluate(async exposure => {
+    const edit = (exposure, openMenu = false) => page.evaluate(async ({ exposure, openMenu }) => {
       const adjustments = structuredClone(state.adjustments);
       adjustments.hdr.exposure = exposure;
       adjustments.sdr.exposure = -.25;
       adjustments.shared.geometry.crop = { x: .1, y: .1, width: .8, height: .8 };
       await queueEditCommand("set_global_adjustments", { adjustments });
-    }, exposure);
+      if (openMenu) document.getElementById("grade-revert-menu").click();
+    }, { exposure, openMenu });
     await open(photos[0]);
     await page.waitForFunction(() => window.HDRGradeSaving.active());
     await page.locator("#grade-autosave").click();
     await edit(.75);
     await page.evaluate(() => HDRGradeSaving.save());
     await written(photos[0]);
+    const saved = read(photos[0]);
+    saved.grade.source.durable_path = path.join(folder, "elsewhere", "before.png");
+    saved.grade.source.filename = "before.png";
+    saved.grade.app_version = "0.9.0";
+    const savedBytes = Buffer.from(JSON.stringify(saved));
+    fs.writeFileSync(photos[0] + ".hdrf", savedBytes);
+
     await edit(2);
-    const revert = async label => {
+    const revert = async (label, { menuOpened = false } = {}) => {
       console.log("Grade revert",label);
-      await page.locator('#grade-revert-menu').click();
+      if (!menuOpened) await page.locator('#grade-revert-menu').click();
       await page.locator('.grade-revert-popover:not([hidden])').waitFor();
       const response = page.waitForResponse(r => r.url().endsWith('/api/library/grade-reverts') && JSON.parse(r.request().postData()).target !== null);
       await page.locator('.grade-revert-popover button').filter({hasText:new RegExp('^'+label+'$')}).click();
-      assert.equal((await response).status(),200);
+      const reply = await response;
+      assert.equal(reply.status(),200);
+      if (label === "Revert to last saved") assert.equal((await reply.json()).session.dirty, false);
       await page.locator('.grade-revert-popover').waitFor({state:'hidden'});
-      const value={'Revert to original':0,'Restore previous grade':2,'Revert to last session':0}[label];
+      const value={'Revert to original':0,'Restore previous grade':2,'Revert to last session':0,'Revert to last saved':.75}[label];
       await page.waitForFunction(value=>state.adjustments.hdr.exposure===value,value,{timeout:15000});
     };
     await revert('Revert to original');
@@ -61,8 +71,24 @@ const read = photo => JSON.parse(fs.readFileSync(photo + ".hdrf", "utf8"));
     assert.equal(read(photos[0]).grade.global_adjustments.hdr.exposure,.75);
     await revert('Restore previous grade');
     assert.equal(await page.evaluate(()=>state.adjustments.hdr.exposure),2);
+    const manual = page.waitForResponse(r => r.url().endsWith('/api/library/grade-reverts') && JSON.parse(r.request().postData()).target === "saved");
     await page.locator('#grade-revert-saved').click();
+    assert.equal((await (await manual).json()).session.dirty, false, "Revert is clean with Autosave off");
     await page.waitForFunction(()=>state.adjustments.hdr.exposure===.75 && !state.documentDirty,null,{timeout:15000});
+    assert.deepEqual(fs.readFileSync(photos[0] + ".hdrf"), savedBytes);
+
+    await page.locator("#grade-autosave").click();
+    await page.waitForFunction(() => state.appPreferences.gradeAutosave === true);
+    // Open the menu with the edit so its normal pause covers the autosave debounce.
+    await edit(2, true);
+    await revert("Revert to last saved", { menuOpened: true });
+    await page.waitForFunction(() => !state.documentDirty);
+    await page.waitForTimeout(1600); // Allow the 900 ms debounce and the next 500 ms Autosave tick.
+    assert.equal(await page.evaluate(() => state.documentDirty), false);
+    assert.deepEqual(fs.readFileSync(photos[0] + ".hdrf"), savedBytes, "Autosave must not rewrite the reverted sidecar");
+    assert.equal(await page.locator("#app-dialog[open]").count(), 0);
+    await page.locator("#grade-autosave").click();
+
     await revert('Revert to last session');
     assert.equal(await page.evaluate(()=>state.adjustments.hdr.exposure),0);
     await page.evaluate(()=>HDRGradeSaving.save());
@@ -91,6 +117,6 @@ const read = photo => JSON.parse(fs.readFileSync(photo + ".hdrf", "utf8"));
     assert.equal(read(photos[0]).marks.rating,4);
     assert.deepEqual(fs.readFileSync(photos[0]),original);
     assert.deepEqual(errors,[]);
-    console.log(JSON.stringify({checks:'four Grade reverts, unsaved open result, saved file unchanged, counted Library confirmation, one Undo, marks kept'}));
+    console.log(JSON.stringify({checks:'four Grade reverts, saved revert clean with Autosave on and off, sidecar unchanged, counted Library confirmation, one Undo, marks kept'}));
   } finally { try { await browser.close(); } finally { fs.rmSync(folder,{recursive:true,force:true}); } }
 })().catch(error=>{console.error(error);process.exitCode=1;});

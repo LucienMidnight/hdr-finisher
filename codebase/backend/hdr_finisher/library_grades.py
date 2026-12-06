@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from time import perf_counter
 
+from .models import EditDocument
 from .projects import validate_saved_document
 from .library_diagnostics import log
 from .library_recovery_writer import GradeRecoveryWriter
@@ -67,6 +68,25 @@ def same_saved_snapshot(draft, saved):
     if not isinstance(draft, dict) or not isinstance(saved, dict):
         return draft == saved
     return {**draft, "saved_at": None} == {**saved, "saved_at": None}
+
+
+def matches_loaded_grade(loaded, saved):
+    """Compare authored settings with the document the saved-grade reader would open."""
+    if loaded is None or saved is None:
+        return loaded is saved
+    from .saved_grades import notice
+    document = saved if isinstance(saved, EditDocument) else validate_saved_document(saved)
+    if notice(document):
+        return False  # A fallback must not hide a protected saved grade.
+    source = loaded.get("source") if isinstance(loaded, dict) else None
+    if not isinstance(source, dict):
+        return False
+    fingerprint = source.get("fingerprint_sha256")
+    if fingerprint and document.source.fingerprint_sha256 not in (None, fingerprint):
+        return False
+    adjustments = document.global_adjustments.with_source_grain(fingerprint)
+    document = document.model_copy(update={"global_adjustments": adjustments})
+    return grade_key(loaded) == grade_key(document.model_dump(mode="json"))
 
 
 def unsaved_recovery(state):
