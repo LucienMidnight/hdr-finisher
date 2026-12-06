@@ -2474,12 +2474,12 @@ def _run_command(command: list[str]) -> subprocess.CompletedProcess[str]:
     return result
 
 
-@_timed_stage("validate")
 def _avif_hdr_validation_message(error: GainMapDecodeError) -> str:
     return (f"AVIF could not be reopened as HDR: {error} For a grade with no highlights above "
             "reference white, choose SDR or another HDR format.")
 
 
+@_timed_stage("validate")
 def _validate_avif_output(
     path: Path,
     *,
