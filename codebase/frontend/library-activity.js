@@ -12,7 +12,7 @@
     const job = writer.manage_grades;
     if (writer.paused && job.waiting) return `Manage Grades paused · ${count(job.waiting)} waiting`;
     if (writer.busy && job.waiting) return "Manage Grades waits while Grade is busy";
-    return `Manage Grades: ${count(job.done)} of ${count(job.total)} checked · ${count(job.skipped)} skipped`;
+    return `Manage Grades: ${count(job.done)} of ${count(job.total)} checked`;
   }
   function indexText(index) {
     if (index.membership?.state === "updating") return `Updating Library membership ? ${count(index.membership.done)} checked`;
@@ -160,7 +160,7 @@
         }); section.append(reveal); }
         panel.append(section);
       }
-      if (writer.manage_grades?.total) {
+      if (writer.manage_grades?.waiting) {
         const managing = node("section", "", "library-activity-job");
         managing.append(node("p", manageText(writer)));
         if (writer.manage_grades.waiting && !writer.waiting) managing.append(action(writer.paused ? "Resume writing" : "Pause writing", "writer-pause", "/api/library/writer", {action: writer.paused ? "resume" : "pause"}));
@@ -188,6 +188,8 @@
       }
       for(const item of health.file_commands?.attention || []) {const section=node("section","","library-activity-job");section.append(node("p",item.message),node("p",`Recorded photo and settings locations: ${(item.locations || [item.old,item.new]).join(" · ")}`),action("Try again",`file-retry:${item.id}`,"/api/library/file-jobs",{id:item.id,action:"resume"}));panel.append(section);}
       for (const entry of writer.manage_grades?.recent || []) panel.append(node("p", `${fileName(entry.path)} · ${entry.reason}`));
+      if (writer.manage_grades?.skipped) panel.append(action(`Dismiss Manage Grades skips (${count(writer.manage_grades.skipped)})`,
+        "dismiss-manage-grades-skips", "/api/library/manage-grades/dismiss-skips", {}));
       if (!work.failures.length && !writer.manage_grades?.skipped && !(health.file_commands?.attention?.length) && !writer.attention.length && !(health.conflicts || []).length && !health.helper.failure && !health.helper.recovering && index.state !== "failed" && index.state !== "retrying" && !(index.checks?.folders || []).some(folder => folder.failure || folder.warnings?.length)) panel.append(node("p", "Nothing needs attention."));
       for (const group of writer.attention) {
         const item = node("section", "", "library-activity-job");

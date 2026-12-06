@@ -2529,7 +2529,7 @@
     });
   };
   let writerEvent = 0;
-  let managedCopiesVersion = 0;
+  let managedCopiesVersion = null;
   async function pollSettings() {
     if (state.active && !document.hidden) {
       try {
@@ -2547,11 +2547,12 @@
         const paths = state.allPhotos.filter(photo => photo.storage === "database" || photo.edited || visible.has(photo.path)).map(photo => photo.path);
         const result = await api("/api/library/settings-status", { paths });
         const byPath = new Map(result.photos.map(photo => [photo.path, photo]));
+        const imports = new Set(result.import_paths);
         let changed = false, badgeChanged = false;
         for (const photo of state.allPhotos) {
           const row = byPath.get(photo.path);
-          if (row && !!row.import_waiting !== !!photo.import_waiting) {
-            photo.import_waiting = row.import_waiting;
+          if (imports.has(photo.path) !== !!photo.import_waiting) {
+            photo.import_waiting = imports.has(photo.path);
             badgeChanged = true;
           }
           // Metadata hydration can advance the shared photo before its tile.
@@ -2582,13 +2583,15 @@
         if (changed) { applyQuery(); updateDetails(); paintGrid(); paintFilm(); if (state.view === "single") showSingle(); }
         if (badgeChanged) { paintGrid(); paintFilm(); updateSingleCaption(); }
         const manage = result.manage_grades;
+        if (manage && managedCopiesVersion === null) managedCopiesVersion = manage.copies_version;
         if (manage && !manage.waiting && manage.copies_version !== managedCopiesVersion) {
-          managedCopiesVersion = manage.copies_version;
           await reopen();
+          managedCopiesVersion = manage.copies_version;
         }
         if (manage?.total && !state.picker && result.undo_available !== culling.undoAvailable()) {
           culling.setUndo(result.undo_available);
           $("library-undo").hidden = !result.undo_available;
+          updateDetails();
         }
         const events = result.events.filter(event => event.id > writerEvent);
         if (events.length) {

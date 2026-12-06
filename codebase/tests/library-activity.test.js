@@ -139,3 +139,38 @@ test("Activity shows export ETA in seconds below a minute and rounded minutes ab
     global.document = oldDocument;
   }
 });
+
+test("finished Manage Grades work stops showing progress and its skips can be dismissed", async () => {
+  const { create } = require("../frontend/library-activity.js");
+  const oldWindow = global.window, oldDocument = global.document;
+  const oldSetTimeout = global.setTimeout;
+  const node = () => ({
+    children: [], dataset: {}, handlers: {},
+    append(...children) { this.children.push(...children); },
+    replaceChildren(...children) { this.children = children; },
+    setAttribute() {}, addEventListener(name, fn) { this.handlers[name] = fn; }, contains() { return false; },
+  });
+  const flatten = item => [item, ...item.children.flatMap(flatten)];
+  const panel = node(), health = rest();
+  health.writer.manage_grades = {waiting:0, done:2, total:2, skipped:1, recent:[{path:"photo.png", reason:"Offline"}]};
+  try {
+    global.setTimeout = () => 0;
+    global.window = { addEventListener() {} };
+    global.document = { createElement: node, addEventListener() {} };
+    const activity = create({ button: node(), panel, api: async path => {
+      if (path.endsWith("dismiss-skips")) Object.assign(health.writer.manage_grades, {skipped:0, recent:[]});
+      return path.endsWith("health") ? health : {};
+    } });
+    await activity.refresh();
+    assert.equal(flatten(panel).some(item => /2 of 2 checked/.test(item.textContent)), false);
+    assert.match(summary(health), /Needs attention: 1/);
+    const dismiss = flatten(panel).find(item => /Dismiss Manage Grades/.test(item.textContent));
+    assert.ok(dismiss);
+    await dismiss.handlers.click({stopPropagation() {}});
+    assert.equal(summary(health), "Activity");
+  } finally {
+    global.setTimeout = oldSetTimeout;
+    global.window = oldWindow;
+    global.document = oldDocument;
+  }
+});

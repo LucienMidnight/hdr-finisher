@@ -1233,6 +1233,7 @@ def create_library_router(worker, browser, store=None):
     def settings_status(request: PathsRequest):
         result = marks.writer.status(request.paths)
         if store is not None:
+            result["import_paths"] = marks.grades.import_paths()
             states = marks.grades.describe(request.paths)
             for photo in result["photos"]:
                 item = states.get(photo["path"], {})

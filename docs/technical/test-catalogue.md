@@ -108,7 +108,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/hsl-viewport.test.js | 2x selection requests the clipped viewport and places its cropped overlay in full-photo coordinates | 4 | 0.3211 | 0.4749 |  |
 | tests/interpretation-ownership.test.js | late interpretation success cannot reinstall a replaced photo | 4 | 0.0095 | unknown |  |
 | tests/latest-work-queue.test.js | rapid submits collapse to one in-flight run plus the latest pending | 5 | 0.0036 | unknown |  |
-| tests/library-activity.test.js | remembered errors stay in Activity after workers finish; ignored errors stay quiet | 12 | 0.0365 | unknown |  |
+| tests/library-activity.test.js | remembered errors stay in Activity after workers finish; ignored errors stay quiet | 13 | 0.022 | unknown |  |
 | tests/library-album-names.test.js | copy names are editable proposals, unique across album kinds and capitals | 1 | 0.0008 | unknown |  |
 | tests/library-build-previews.test.js | preview completion retains success when refreshing disk usage fails | 2 | 0.0066 | unknown |  |
 | tests/library-collection-removal.test.js | manual: newest list wins | 22 | 0.1456 | unknown |  |
@@ -126,7 +126,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-idle-warmup.test.js | Library prepares every render and compute pipeline asynchronously when no names are given | 7 | 0.502 | unknown |  |
 | tests/library-invalid-gpu-retry.test.js | an invalid result goes to the CPU at once and releases its reservation | 12 | 0.2543 | unknown |  |
 | tests/library-layout.test.js | large folders keep only intersecting rows in the virtual grid | 4 | 0.0015 | unknown |  |
-| tests/library-manage-grades.test.js | Manage Grades enables only when a selected photo has an indexed import | 2 | 0.0018 | unknown |  |
+| tests/library-manage-grades.test.js | Manage Grades enables only when a selected photo has an indexed import | 3 | 0.0035 | unknown |  |
 | tests/library-measure-viewport.test.js | folder discovery replaces the observed screen instead of waiting on rows that moved offscreen | 1 | 0.0026 | unknown |  |
 | tests/library-membership.test.js | whole library includes kept photos, selected and unpinned folder rules do not | 1 | 0.0023 | unknown |  |
 | tests/library-memory-monitor.test.js | brief overrun passes and records peak, active type, duration and settling | 6 | 0.0021 | unknown |  |

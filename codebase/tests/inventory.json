@@ -1124,9 +1124,9 @@
       "suite": "node",
       "area": "library",
       "purpose": "remembered errors stay in Activity after workers finish; ignored errors stay quiet",
-      "test_count": 12,
+      "test_count": 13,
       "seconds": {
-        "windows": 0.0365,
+        "windows": 0.022,
         "mac": null
       },
       "markers": [],
@@ -1376,9 +1376,9 @@
       "suite": "node",
       "area": "library",
       "purpose": "Manage Grades enables only when a selected photo has an indexed import",
-      "test_count": 2,
+      "test_count": 3,
       "seconds": {
-        "windows": 0.0018,
+        "windows": 0.0035,
         "mac": null
       },
       "markers": [],
