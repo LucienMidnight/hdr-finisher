@@ -7,7 +7,7 @@ const { randomUUID } = require("node:crypto");
 const { setTimeout: delay } = require("node:timers/promises");
 const { chromium } = require("playwright");
 const output = path.join(__dirname, "../output/manage-grades-review");
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "hdr-manage-grades-"));
+const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "hdr-manage-grades-")));
 const folder = path.join(scratch, "Manage Grades review");
 fs.mkdirSync(folder);
 fs.mkdirSync(output, { recursive: true });
@@ -19,7 +19,11 @@ const photos = names.map(name => path.join(folder, name));
 for (const photo of [seed, ...photos]) fs.copyFileSync(fixture, photo);
 const sidecar = photo => photo + ".hdrf";
 const read = photo => JSON.parse(fs.readFileSync(sidecar(photo), "utf8"));
-const write = (photo, document) => fs.writeFileSync(sidecar(photo), JSON.stringify(document));
+const write = (photo, document) => {
+  const pending = sidecar(photo) + ".new";
+  fs.writeFileSync(pending, JSON.stringify(document));
+  fs.renameSync(pending, sidecar(photo));
+};
 const exposure = grade => grade.global_adjustments.hdr.exposure;
 async function waitUntil(check, message) {
   const deadline = Date.now() + 30000;
@@ -53,11 +57,24 @@ async function waitUntil(check, message) {
     const host = page.locator("#library-frame"), frame = page.frameLocator("#library-frame");
     await host.evaluate((element, folder) => element.contentWindow.HDRLibrary.browse(folder), folder);
     const library = page.frame({url: /\/library(?:\?|$)/});
+    const post = (route, body) => library.evaluate(async ({route, body}) => {
+      const response = await fetch(route, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+      if (!response.ok) throw Error(await response.text());
+      return response.json();
+    }, {route, body});
     const cell = index => frame.locator('#library-grid .library-cell[data-path]').filter({
       has: frame.locator(".name").filter({hasText: new RegExp(`^${names[index].replace(".", "[.]")}$`)}),
     });
     const badge = index => cell(index).locator(".library-import-badge");
     await cell(photos.length - 1).waitFor();
+    // Visible names arrive before the first folder check has read every grade.
+    await waitUntil(async () => {
+      const {photos: indexed} = await post("/api/library/settings-status", {paths:photos});
+      return indexed.length === photos.length && indexed.every(photo => photo.edited);
+    }, "First folder check did not index all starting grades");
+    for (let i = 0; i < photos.length; i++) {
+      await cell(i).locator("[data-picture-key]:visible").first().waitFor({timeout:90000});
+    }
     await cell(0).click({button:"right"});
     const manage = frame.getByRole("menuitem", {name:/^Manage Grades/});
     assert.ok(await manage.isDisabled());
@@ -66,7 +83,7 @@ async function waitUntil(check, message) {
     const imports = photos.slice(0, 6).map((photo, i) => {
       const document = read(photo);
       document.grade.global_adjustments.hdr.exposure = 1 + i;
-      document.grade.saved_at = i === 5 ? undefined : i === 3 ? "2026-12-01T00:00:00Z" : "2026-12-04T00:00:00Z";
+      document.grade.saved_at = i === 5 ? null : i === 3 ? "2026-12-01T00:00:00Z" : "2026-12-04T00:00:00Z";
       write(photo, document);
       return read(photo).grade;
     });
@@ -75,8 +92,6 @@ async function waitUntil(check, message) {
     for (let i = 0; i < 6; i++) await badge(i).waitFor();
     assert.equal(await badge(6).count(), 0);
     assert.equal(await library.locator("html").getAttribute("data-theme"), "modern-dark");
-    await cell(0).locator("[data-picture-key]:visible").first().waitFor({timeout:90000});
-    await cell(6).locator("[data-picture-key]:visible").first().waitFor({timeout:90000});
     await page.screenshot({path:path.join(output, "grid-badge.png")});
 
     const dialog = frame.getByRole("dialog", {name:"Manage Grades"});
@@ -92,6 +107,7 @@ async function waitUntil(check, message) {
     await manage.click();
     await checkCounts(6, 1);
     await dialog.locator("summary").click();
+    await dialog.locator("tbody tr").first().waitFor();
     assert.equal(await dialog.locator("tbody tr").count(), 6);
     await page.screenshot({path:path.join(output, "mixed-selection.png")});
     await dialog.getByRole("button", {name:"Cancel", exact:true}).click();
@@ -146,19 +162,56 @@ async function waitUntil(check, message) {
     assert.deepEqual(both.virtual_copies.map(copy => copy.grade), [imports[4]]);
     assert.deepEqual(fs.readFileSync(sidecar(photos[6])), unchanged);
 
-    // A folder check can forget the virtual copy before its open Grade saves.
-    await page.locator("#grade-autosave").click();
+    const autosave = page.locator("#grade-autosave");
+    if (await autosave.getAttribute("aria-pressed") === "true") await autosave.click();
+    assert.equal(await autosave.getAttribute("aria-pressed"), "false");
     const key = photos[4] + "|copy|" + both.virtual_copies[0].photo_id;
     const copyCell = frame.locator("#library-grid .library-cell").filter({
       has: frame.locator(".name").filter({ hasText: /05 both[.]png.*Copy 1/ }),
     });
-    await copyCell.dblclick();
-    await page.waitForFunction(key => HDRGradeSaving.ready() && HDRGradeSaving.item() === key, key);
+    const openCopy = async () => {
+      await copyCell.dblclick();
+      await page.waitForFunction(key => HDRGradeSaving.ready() && HDRGradeSaving.item() === key, key);
+    };
     const editCopy = exposure => page.evaluate(async exposure => {
       const adjustments = structuredClone(state.adjustments);
       adjustments.hdr.exposure = exposure;
-      await queueEditCommand("set_global_adjustments", { adjustments });
+      if (!await queueEditCommand("set_global_adjustments", { adjustments })) throw Error("Copy edit failed");
     }, exposure);
+    await openCopy();
+    // Undo must protect a newer grade even before it reaches the sidecar.
+    await post("/api/library/writer", {action:"pause"});
+    try {
+      await editCopy(1.75);
+      await Promise.all([
+        page.evaluate(async photo => openDesktopSelection({kind:"source", ...await desktop.grantSourcePath(photo)}), seed),
+        page.getByRole("dialog", {name:"Unsaved changes"}).getByRole("button", {name:"Save", exact:true}).click(),
+      ]);
+      await page.waitForFunction(key => HDRGradeSaving.ready() && HDRGradeSaving.item() !== key, key);
+      const queued = await post("/api/library/settings-status", {paths:[key]});
+      assert.equal(queued.paused, true);
+      assert.equal(queued.waiting, 1);
+      assert.deepEqual(read(photos[4]), both);
+      await page.evaluate(() => activateWorkflowTab("import"));
+      const [undo] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith("/api/library/undo") && response.request().method() === "POST"),
+        frame.locator("#library-undo").click(),
+      ]);
+      assert.equal(undo.status(), 400);
+      assert.match((await undo.json()).detail, /A new virtual copy changed/);
+      assert.deepEqual(read(photos[4]), both);
+    } finally {
+      await post("/api/library/writer", {action:"resume"});
+    }
+    await waitUntil(() => read(photos[4]).virtual_copies[0]?.grade.global_adjustments.hdr.exposure === 1.75,
+      "The newer copy grade did not survive Undo and reach its sidecar");
+    const afterUndo = read(photos[4]);
+    assert.deepEqual(afterUndo.grade, both.grade);
+    assert.deepEqual(afterUndo.virtual_copies.map(copy => copy.photo_id), both.virtual_copies.map(copy => copy.photo_id));
+    console.log("Keep both + Undo: the queued newer copy grade survived, and the original grade stayed unchanged.");
+
+    // A folder check can forget the virtual copy before its open Grade saves.
+    await openCopy();
     await page.evaluate(() => activateWorkflowTab("import"));
     both.virtual_copies = [];
     write(photos[4], both);
