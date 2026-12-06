@@ -774,6 +774,40 @@ def test_superseded_proof_leases_survive_and_keep_republished_files(retiring_pro
     assert proofs.tile(old_tile_id).path.read_bytes() == b"reconstruction"
 
 
+def test_proof_cache_hit_rebuilds_after_a_concurrent_republish_and_eviction(retiring_proofs, monkeypatch):
+    from hdr_finisher import gpu_delivery
+
+    proofs, photos, _ = retiring_proofs
+    session = photos.current()
+    checking, resume = Event(), Event()
+
+    def reuse_delivery(*_args):
+        checking.set()
+        assert resume.wait(5)
+        return True
+
+    def build(quality, force=False):
+        request = ProofArtifactRequest(format="avif_gain_map", full_size=True, quality=quality,
+                                       adjustments=session.adjustments, force=force)
+        return proofs.create(session, request, _RetirementProofBackend())
+
+    original = build(88)
+    monkeypatch.setattr(gpu_delivery, "reuse_proof_delivery", reuse_delivery)
+    with ThreadPoolExecutor(max_workers=1) as workers:
+        replaying = workers.submit(build, 88)
+        try:
+            assert checking.wait(5)
+            assert build(88, force=True).artifact_id == original.artifact_id
+            build(91)
+            build(92)
+            with pytest.raises(KeyError):
+                proofs.artifact(original.artifact_id)
+        finally:
+            resume.set()
+        replayed = replaying.result(timeout=5)
+    assert proofs.artifact(replayed.artifact_id).path.read_bytes() == bytes([88]) * 100
+
+
 class _FailOnceWithPartialArtifactBackend:
     def __init__(self) -> None:
         self.calls = 0

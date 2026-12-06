@@ -379,7 +379,7 @@ class ProofArtifactStore:
                     with self._lock:
                         if getattr(session, "proof_retired", False):
                             raise KeyError("The photo was closed while building Proof.")
-                        if not cached.retired:
+                        if not cached.retired and self._artifacts.get(cached.artifact_id) is cached:
                             return self._response(cached, request.editing_measurements)
 
         render_cache = getattr(session, "render_cache")
@@ -565,7 +565,7 @@ class ProofArtifactStore:
             for item in retained[:-2]:
                 item.retired = True
                 self._purge_artifact(item)
-        return self._response(artifact, request.editing_measurements)
+            return self._response(artifact, request.editing_measurements)
 
     def artifact(self, artifact_id: str) -> ProofArtifact:
         with self._lock:
