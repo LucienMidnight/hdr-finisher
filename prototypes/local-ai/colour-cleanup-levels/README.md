@@ -289,3 +289,12 @@ helpers by import. The originals, sidecars, app and earlier prototype
 folders remain read-only. Only sheets and numeric receipts are retained
 (about 61 MB), and the review directory is disposable after Steve has
 judged it. Total project output was 39.7 GB before and 39.8 GB after.
+
+## Steve's decision, 6 December 2026
+
+Level 1 "looks great" on DSC05622 and matches the Affinity reference by eye.
+Keep four settings in the app: **Off, Level 1, Level 2 and Level 3**. Level 1
+is the default for RAW photos **when Denoise is turned on**; it does not run
+while Denoise is off. Levels 2 and 3 stay available for harder photos. This
+prototype's dedicated chroma-only pass is the method to build. Recorded in the
+[Denoise module PRD](../../../docs/product/modules/denoise.md).
