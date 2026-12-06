@@ -1086,3 +1086,12 @@ The cheaper-looking direct interpolation of compact values changed pixels
 vs the hardware sampler. Keep current math and scratch. The unbuilt
 20-pass grouping would add about 24 MB scratch but is not a measured
 speed gain. [Qualification](../audits/2026-12-05-pc-phase6-triage.md#december-6-tiled-detail-fusion-trial).
+
+### December 6: Large Fit Micro Grain CPU replay (Windows PC)
+
+Cold Fit waited 38.48 s to the current picture, and Fit Amount took
+32.90 s after release. Both ran CPU with Lensfun, not a GPU safety
+fallback. Native work was 29.29 s of cold time. Twelve workers shortened
+native work offline but exceeded the existing CPU working class, and
+repeat core hashes were not all stable. Keep the shipping route and
+its exactness requirements. [Stage and memory evidence](../audits/2026-12-05-pc-phase6-triage.md#december-6-large-fit-micro-grain-and-cpu-scaling).

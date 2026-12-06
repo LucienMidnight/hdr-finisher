@@ -11222,3 +11222,15 @@ groups for the 706 × 624 even and 705 × 623 odd work tiles put the
 original compact portion at 0.00956 ms and the exact compact fusion at
 0.0683–0.0710 ms each. This is not full-graph device time. No fallback
 was involved and no candidate was adopted.
+
+## December 6, 2026 — Large Fit Micro Grain cold wait (Windows PC)
+
+Ryzen 5 7600 / RTX 4070 Ti, `b27ebac7`, 2560 × 1440 configured, 6.0 GB.
+Lens-corrected `DSC00636.ARW` (50.09 MP) reached the exact Fit picture
+in 38.48 s, with 29.29 s of native CPU work and a 3.464 GB app peak.
+Fit Amount was 32.90 s after release, 3.894 GB peak in this isolated run.
+CPU is required with this lens correction, not a GPU safety recovery.
+Offline native work took 28.64–28.88 s at three workers, 18.76 s at six,
+and 17.12 s at twelve. The fastest would save about 31% of the whole
+wait by projection, but requires 1.92 GB of tile scratch and the repeat
+exactness check remains open. No speed change was adopted.

@@ -631,3 +631,17 @@ All nine fixes below are committed on the branch in `de20bf58` and `5105a4cc`. T
 - Grade, measurement and GPU. [Denoise controls](../../../codebase/frontend/denoise-ui.js) · [Noise measurement](../../../codebase/frontend/denoise-measurement.js) · [Preview routing](../../../codebase/frontend/preview-pipeline.js) · [WebGPU renderer](../../../codebase/frontend/webgpu-preview.js) · [Compute shaders](../../../codebase/frontend/webgpu-shaders.js) · [Project documents](../../../codebase/frontend/project-documents.js) · [Saved defaults and controls](../../../codebase/backend/hdr_finisher/models.py) · [SDR Match](../../../codebase/frontend/sdr-match-ui.js)
 - CPU and RAW source. [Measurement and scratch ownership](../../../codebase/backend/hdr_finisher/denoise_measurement.py) · [Adaptive Denoise](../../../codebase/backend/hdr_finisher/denoise_adaptive.py) · [Native Grain](../../../codebase/backend/hdr_finisher/denoise_grain.py) · [Filter wrapper](../../../codebase/backend/hdr_finisher/denoise_filters.py) · [Native C filters](../../../codebase/backend/hdr_finisher/denoise_filters.c) · [CPU worker policy](../../../codebase/backend/hdr_finisher/cpu_budget.py) · [Hot pixels](../../../codebase/backend/hdr_finisher/raw_pixel_cleanup.py) · [Harsh specks](../../../codebase/backend/hdr_finisher/raw_speck_cleanup.py)
 - Library and delivery. [Library GPU](../../../codebase/frontend/library-gpu.js) · [Library RAW GPU](../../../codebase/frontend/library-gpu-raw.js) · [Library live](../../../codebase/backend/hdr_finisher/library_live.py) · [Stored screen previews](../../../codebase/backend/hdr_finisher/library_screen_previews.py) · [CPU preview](../../../codebase/backend/hdr_finisher/preview.py) · [GPU delivery](../../../codebase/frontend/gpu-delivery.js) · [Exporters](../../../codebase/backend/hdr_finisher/exporters.py) · [Proof](../../../codebase/backend/hdr_finisher/proofing.py) · [HDR ceiling](../../../codebase/backend/hdr_finisher/hdr_ceiling.py)
+
+### December 6: Cold lens-corrected Fit still needs native CPU work
+
+The large Sony Fit cold replay took 38.48 s to the current picture,
+including 29.29 s of native CPU reconstruction. Lens correction makes
+this a required CPU route, not a result rejected by the GPU. The cold app
+peak was 3.464 GB. The offline 12-worker reconstruction was faster, but
+its estimated 1.92 GB of tile scratch exceeds the unchanged 600 MB
+working class. Two existing three-worker renders also differed in two
+core hashes. Leave the shipping path unchanged. The cheapest next
+investigation is to reduce temporary native work under the same budget
+and isolate those repeat differences before enabling more parallelism.
+No GPU lens route has demonstrated a 50% whole-wait gain.
+[Windows replay](../../technical/audits/2026-12-05-pc-phase6-triage.md#december-6-large-fit-micro-grain-and-cpu-scaling).

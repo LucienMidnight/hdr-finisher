@@ -534,3 +534,41 @@ with about 24 MB additional scratch at the stated upper-bound tile size.
 It groups the same work and has no measured full-render speed or exact
 stack verification. No scratch allowance was added. Receipts:
 `codebase/output/codex-pc-dec6-six-step/tiled-*.log`.
+
+### December 6: Large Fit Micro Grain and CPU scaling
+
+Locked Windows run at `b27ebac7`, Ryzen 5 7600 / RTX 4070 Ti, configured
+2560 × 1440 (outer window reported 2576 × 1448), 6.0 GB. No competing
+AVIF process. The 50.09 MP Sony `DSC00636.ARW` used applied Lensfun
+and the CPU grain source. The driver reached the exact current Fit
+picture in 38.48 s, without a GPU-fenced intermediate. Peak app private
+commit was 3.464 GB (2.663 GB baseline). Native reconstruction took
+29.285 s with three workers, source preparation 5.016 s, Lensfun
+0.863 s, source finishing 0.490 s and reduction 1.352 s. The isolated
+Fit Amount step settled in 32.90 s and peaked at 3.894 GB. These are not
+matched memory comparisons to the earlier fully populated Grade session.
+
+An offline repeat rendered and hashed all 144 unmodified native cores
+with the same RAW and Micro controls. Its peaks are for the standalone
+Python process, not the app. No GPU or safety fallback was involved.
+
+| Workers | Native work | Standalone peak | Existing scratch estimate | Matching cores against first take |
+| --- | ---: | ---: | ---: | ---: |
+| 3, first | 28.88 s | 1.069 GB | 480 MB | Reference |
+| 6 | 18.76 s | 1.473 GB | 960 MB | 142/144 |
+| 12 | 17.12 s | 2.719 GB | 1,920 MB | 144/144 |
+| 3, repeat | 28.64 s | 1.352 GB | 480 MB | 142/144, same hashes as six workers |
+
+Even the fastest native time projects a whole wait around 26.6 s, a
+31% saving if all other stages stayed fixed. That is not an app result.
+Both wider runs exceed the unchanged 600 MB working class, and the
+same-worker repeat means the baseline needs investigation before any
+new concurrency claim can be byte-exact. No worker cap or GPU route
+changed. Start with exact native working buffers, not a Lensfun GPU
+port based on this estimate.
+
+The module driver and 55 focused CPU preview checks passed. The driver's
+close exceeded its 5 s graceful
+wait and required owned-process cleanup, with no survivors. No installed
+app was stopped. Receipts: `codebase/output/codex-pc-dec6-six-step/micro-fit*`
+and `codebase/output/codex-pc-dec6-six-step/micro-core-scaling.jsonl`.
