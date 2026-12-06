@@ -1,6 +1,7 @@
 """Folder streaming reads the index first and bounds discovery/reconciliation."""
 import asyncio
 from concurrent.futures import Future
+from contextlib import aclosing
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -205,3 +206,50 @@ def test_manual_check_of_open_folder_reports_its_result(setup):
     first,manual=asyncio.run(asyncio.wait_for(read(),10))
     assert first["manual"] is False
     assert manual["manual"] is True and manual["added"]==1
+
+
+def test_rescan_reaches_photos_after_empty_page(setup, monkeypatch):
+    from hdr_finisher import library_folders
+
+    folder, index = setup
+    photo = folder / 'late.jpg'
+
+    def walk(root, warnings, cancellation):
+        yield None  # The page boundary arrives before any eligible photo.
+        if photo.exists():
+            stat = photo.stat()
+            yield dict(path=str(photo), bytes=stat.st_size, mtime_ns=stat.st_mtime_ns,
+                       name=photo.name, type='JPG')
+
+    monkeypatch.setattr(library_folders, '_walk_photos', walk)
+    submit = index.worker.submit_library
+    pages = 0
+
+    def bounded_submit(command, **values):
+        nonlocal pages
+        if not values.get('close'):
+            pages += 1
+            assert pages <= 4, 'The scan never advanced past the first page.'
+        return submit(command, **values)
+
+    monkeypatch.setattr(index.worker, 'submit_library', bounded_submit)
+
+    async def read():
+        stream = stream_folder(index, None, None, str(folder), lambda result: result)
+        async with aclosing(stream):
+            checked = []
+            async for line in stream:
+                event = json.loads(line)
+                assert event['kind'] != 'error', event
+                if event['kind'] != 'checked':
+                    continue
+                checked.append(event)
+                if len(checked) == 2:
+                    return checked
+                photo.write_bytes(b'photo')
+                index.checks.request([str(folder)])
+
+    first, second = asyncio.run(asyncio.wait_for(read(), 2))
+    assert first['added'] == 0 and second['added'] == 1 and second['removed'] == 0
+    assert second['manual'] and pages == 4
+    assert [row['path'] for row in indexed_page(index, str(folder))] == [str(photo)]

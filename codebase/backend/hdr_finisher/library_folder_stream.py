@@ -274,7 +274,9 @@ async def stream_folder(index, store, request, root, enrich, sort="time", descen
             unreadable = []
             while True:
                 page_started=time.perf_counter()
-                result = await helper(restart=generation>1 and seen.execute("SELECT 1 FROM seen WHERE pass=? LIMIT 1",(generation,)).fetchone() is None)
+                # The helper drops its cursor on the final page. Empty pages
+                # during a pass must leave the cursor in place.
+                result = await helper()
                 helper_ms=(time.perf_counter()-page_started)*1000
                 accept_started=time.perf_counter()
                 photos = result["photos"]
