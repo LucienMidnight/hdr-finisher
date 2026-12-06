@@ -132,8 +132,12 @@ def test_full_size_proof_and_export_share_one_delivery_decision(tmp_path, monkey
     assert len(decisions)==3
 
 
-@pytest.mark.parametrize("visits", [("proof", "export", "export"), ("export", "proof", "export"), ("export", "export")])
-def test_memory_refusal_is_shared_by_matching_proof_and_export_then_retried(tmp_path, monkeypatch, visits):
+@pytest.mark.parametrize("visits", [
+    ("proof", "export", "export"), ("export", "proof", "export"), ("export", "export"), ("proof", "proof"),
+])
+@pytest.mark.parametrize("preempted", [False, True], ids=["memory-refusal", "preempted-twice"])
+def test_temporary_gpu_fallback_is_shared_by_matching_proof_and_export_then_retried(
+        tmp_path, monkeypatch, visits, preempted):
     import json
     from hdr_finisher.exporters import _render_delivery_files
 
@@ -142,10 +146,13 @@ def test_memory_refusal_is_shared_by_matching_proof_and_export_then_retried(tmp_
     proof = SimpleNamespace(**vars(export), delivery_owner=export, framing_source_size=(6, 4))
     attempts = []
     renderers = []
+    refused_attempts = 2 if preempted else 1
 
     def reply(directory, *_):
         attempts.append(directory.name)
-        if len(attempts) == 1:
+        if len(attempts) <= refused_attempts:
+            if preempted:
+                return {"error": "A higher-priority delivery needs the GPU."}
             return {"error": "Not enough app memory right now.", "memory_refused": True}
         job = json.loads((directory / "request.json").read_text(encoding="utf-8"))
         with gpu_delivery.DeliveryMemory() as memory:
@@ -165,9 +172,15 @@ def test_memory_refusal_is_shared_by_matching_proof_and_export_then_retried(tmp_
             frame = proof if role == "proof" else export
             directory = tmp_path / f"{index}-{role}"
             directory.mkdir()
-            _render_delivery_files(frame, ExportSettings(), frame.adjustments, directory, render=render)
+            outputs = _render_delivery_files(frame, ExportSettings(), frame.adjustments, directory, render=render)
+            for output in outputs:
+                with output.map("r") as pixels:
+                    expected = np.full_like(frame.image, .25) if index == len(visits) - 1 else frame.image
+                    np.testing.assert_array_equal(pixels, expected)
     assert renderers == ["cpu"] * (2 * (len(visits) - 1)) + ["gpu", "gpu"]
-    assert len(attempts) == 2
+    assert len(attempts) == refused_attempts + 1
+    assert len(set(attempts[:refused_attempts])) == 1
+    assert attempts[-1] != attempts[0]
 
 
 def test_foreground_residency_is_shared_and_pause_is_priority(tmp_path, monkeypatch):

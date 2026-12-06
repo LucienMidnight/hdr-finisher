@@ -64,6 +64,11 @@ class _CachedPair(NamedTuple):
     memory_refused: bool
     mate_is_proof: bool | None
     invalid_delivery: bool = False
+    preempted: bool = False
+
+    @property
+    def temporary_fallback(self) -> bool:
+        return self.memory_refused or self.preempted
 
 
 # One priority step per this many seconds of waiting. Visible Library pictures
@@ -405,9 +410,9 @@ def _render_pair(frame, owner, settings, adjustments):
     local_cache = getattr(settings, "_delivery_memory_decision", None)
     local_hit = local_cache is not None and local_cache.signature == signature
     cached = local_cache if local_hit else getattr(owner, "_delivery_cache", None)
-    if cached and cached[0] == signature and getattr(cached, "memory_refused", False) and not local_hit:
-        # A temporary refusal applies to both lanes and the next matching
-        # request of the opposite kind. A second export is a new attempt.
+    if cached and cached[0] == signature and getattr(cached, "temporary_fallback", False) and not local_hit:
+        # A temporary fallback applies to both lanes and one matching
+        # request of the opposite kind. Otherwise this is a new attempt.
         if cached.mate_is_proof == is_proof:
             cached = owner._delivery_cache = cached._replace(mate_is_proof=None)
             object.__setattr__(settings, "_delivery_memory_decision", cached)
@@ -596,12 +601,14 @@ def _render_pair(frame, owner, settings, adjustments):
                    width_px=native_size[0], height_px=native_size[1])
         frame._delivery_record = record
         owner._delivery_record = record
-        pair = (_CachedPair(signature, result, record, memory_refused, not is_proof if memory_refused else None,
-                            invalid_delivery) if cacheable else None)
+        preempted = reason == "gpu_preempted"
+        mate = not is_proof if memory_refused or preempted else None
+        pair = (_CachedPair(signature, result, record, memory_refused, mate, invalid_delivery, preempted)
+                if cacheable else None)
         # Both lanes of this export share the rejection. A separate job
         # must make a fresh GPU attempt, not revive this failed result.
         frame._delivery_cache = owner._delivery_cache = None if invalid_delivery else pair
-        if pair is not None and (memory_refused or invalid_delivery):
+        if pair is not None and (pair.temporary_fallback or invalid_delivery):
             object.__setattr__(settings, "_delivery_memory_decision", pair)
     return result
 
