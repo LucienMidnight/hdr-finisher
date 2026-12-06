@@ -86,6 +86,7 @@ const untitledDocumentState = { path: "", dirty: false, displayName: "Untitled" 
 let documentState = untitledDocumentState;
 let renderingMode = "auto";
 let applicationPreferences = null;
+let preferencesIo = Promise.resolve();
 let updateCheckCache = null;
 let updateCheckCacheWrite = Promise.resolve();
 let pendingProjectOpen = null;
@@ -114,12 +115,10 @@ function updateCheckCachePath() {
   return path.join(app.getPath("userData"), "update-check-cache.json");
 }
 
-function persistApplicationPreferences() {
-  fs.mkdirSync(app.getPath("userData"), { recursive: true });
-  const destination = applicationPreferencesPath();
-  const temporary = `${destination}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify(applicationPreferences, null, 2));
-  fs.renameSync(temporary, destination);
+function inPreferencesOrder(operation) {
+  const result = preferencesIo.then(operation);
+  preferencesIo = result.catch(() => {});
+  return result;
 }
 
 function loadApplicationPreferences() {
@@ -134,12 +133,70 @@ function loadApplicationPreferences() {
 
 function setRenderingMode(mode) {
   if (!["auto", "gpu", "cpu"].includes(mode)) return false;
-  renderingMode = mode;
-  applicationPreferences.renderingMode = mode;
-  persistApplicationPreferences();
+  return inPreferencesOrder(async () => {
+    try {
+      await saveApplicationPreferences({ ...applicationPreferences, renderingMode: mode });
+    } catch (error) {
+      buildMenu(); // Restore the radio item after a failed native menu click.
+      showPreferencesError(error);
+      return false;
+    }
+    try { sendCommand("rendering-mode", { mode }); }
+    catch (error) { console.warn("Could not update Grade's rendering mode:", error); }
+    return true;
+  });
+}
+
+async function setBackendMemorySetting(engine, bytes) {
+  if (!engine) throw new Error("The image engine is unavailable.");
+  const response = await fetch(`${engine.url}/api/library/memory-setting`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-HDR-Finisher-Token": engine.authoringSecret },
+    body: JSON.stringify({ bytes }),
+  });
+  if (!response.ok) throw new Error(await response.text());
+}
+
+async function saveApplicationPreferences(next) {
+  const previous = applicationPreferences;
+  const memoryChanged = next.appMemoryBytes !== previous.appMemoryBytes;
+  const engine = backend;
+  const destination = applicationPreferencesPath();
+  const temporary = `${destination}.tmp`;
+  try {
+    fs.mkdirSync(app.getPath("userData"), { recursive: true });
+    fs.writeFileSync(temporary, JSON.stringify(next, null, 2));
+    if (memoryChanged) await setBackendMemorySetting(engine, next.appMemoryBytes);
+    fs.renameSync(temporary, destination);
+  } catch (error) {
+    try { fs.rmSync(temporary, { force: true }); }
+    catch (cause) { console.warn("Could not remove the temporary settings file:", cause); }
+    if (memoryChanged && engine && backend === engine) {
+      // Settings may already have sent the new budget to the engine.
+      try { await setBackendMemorySetting(engine, previous.appMemoryBytes); }
+      catch (cause) {
+        throw new Error(`${error.message}\n\nThe image engine could not restore the previous memory setting. Restart HDR Finisher to restore it.`, { cause });
+      }
+    }
+    throw error;
+  }
+  applicationPreferences = next;
+  renderingMode = next.renderingMode;
   buildMenu();
-  sendCommand("rendering-mode", { mode });
-  return true;
+  const library = windows.get("library")?.window;
+  if (library && !library.isDestroyed() && !library.webContents.isCrashed()) {
+    try {
+      library.webContents.send("desktop:library-window", { action: "theme", theme: next.theme, accent: next.accent, developedBadge: next.developedBadge });
+    } catch (error) { console.warn("Could not update the Library appearance:", error); }
+  }
+  return next;
+}
+
+function showPreferencesError(error) {
+  const parent = mainWindow || windows.get("library")?.window;
+  const options = { type: "error", message: "Settings could not be saved.", detail: error.message, buttons: ["OK"] };
+  const shown = parent && !parent.isDestroyed() ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
+  void shown.catch(cause => console.warn("Could not show the settings save error:", cause));
 }
 
 function directoryPreference(key, fallbackName) {
@@ -807,23 +864,13 @@ function registerIpc() {
   handle("desktop:list-grading-presets", (groupId) => listGradingPresets(groupId));
   handle("desktop:save-grading-preset", (preset) => saveGradingPreset(preset));
   handle("desktop:delete-grading-preset", (presetId) => deleteGradingPreset(presetId));
-  handle("desktop:set-preferences", async (value) => {
-    const next = sanitizeApplicationPreferences(value);
-    if (next.appMemoryBytes !== applicationPreferences.appMemoryBytes) {
-      const response = await fetch(`${backend.url}/api/library/memory-setting`, {
-        method:"POST", headers:{"Content-Type":"application/json", "X-HDR-Finisher-Token":backend.authoringSecret},
-        body:JSON.stringify({bytes:next.appMemoryBytes}),
-      });
-      if (!response.ok) throw Error(await response.text());
+  handle("desktop:set-preferences", (value) => inPreferencesOrder(async () => {
+    try { return await saveApplicationPreferences(sanitizeApplicationPreferences(value)); }
+    catch (error) {
+      showPreferencesError(error);
+      throw error;
     }
-    applicationPreferences = next;
-    const library = windows.get("library")?.window;
-    if (library && !library.isDestroyed()) library.webContents.send("desktop:library-window", { action: "theme", theme: applicationPreferences.theme, accent: applicationPreferences.accent, developedBadge: applicationPreferences.developedBadge });
-    renderingMode = applicationPreferences.renderingMode;
-    persistApplicationPreferences();
-    buildMenu();
-    return applicationPreferences;
-  });
+  }));
   handle("desktop:choose-library-cache-directory", async () => {
     const result = await dialog.showOpenDialog(mainWindow, {title:"Choose Library cache folder", properties:["openDirectory", "createDirectory"]});
     return result.canceled ? null : result.filePaths[0];
@@ -1525,7 +1572,7 @@ async function beginShutdown() {
     } finally {
       backendLogWriter?.events.flush();
       if (backendLogWriter) await new Promise(resolve => backendLogWriter.log.end(resolve));
-      await Promise.all([recentProjects.flush(), gradingPresetIo]);
+      await Promise.all([recentProjects.flush(), gradingPresetIo, preferencesIo]);
       shutdownComplete = true;
       if (failedTest) app.exit(1);
       else app.quit();

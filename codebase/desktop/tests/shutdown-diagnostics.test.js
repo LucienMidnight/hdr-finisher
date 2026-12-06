@@ -17,7 +17,7 @@ for (const response of [Error("no response"), { ok: false, status: 503 }, { ok: 
       desktopEvent(area, event, fields) {
         if (area === "app" && event === "delivery_shutdown_failed") warnings.push({ ...fields });
       },
-      recentProjects: { flush: async () => {} }, gradingPresetIo: Promise.resolve(),
+      recentProjects: { flush: async () => {} }, gradingPresetIo: Promise.resolve(), preferencesIo: Promise.resolve(),
       async fetch(url, options) {
         assert.equal(url, "http://127.0.0.1/api/batch-export/shutdown");
         assert.equal(options.method, "POST");
