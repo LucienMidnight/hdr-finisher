@@ -447,8 +447,8 @@ def test_three_photos_two_versions_match_single_export_exactly(tmp_path,formats)
                 expected=version_destination(output,version,photo,sequence,p.name)
                 actual=next(r for r in all_results if r["photo"]==photo["path"] and r["version"]==version.name)
                 assert actual["output_path"]==str(expected)
-                reference=tmp_path/("single"+expected.suffix)
-                result=backends[version.settings.format].export(session,version.settings.model_copy(update={"output_path":str(reference),"overwrite":True}))
+                reference=tmp_path/f"single-{sequence}-{version.name}{expected.suffix}"
+                result=backends[version.settings.format].export(session,version.settings.model_copy(update={"output_path":str(reference)}))
                 assert result.accepted,result.message
                 if version.settings.format in required:
                     from hdr_finisher.gainmap_decoders import decode_ultrahdr_jpeg,decode_avif

@@ -1,6 +1,6 @@
 /* The batch owns Library identities, never the live Grade document. */
 (() => {
-  const model = {paths:[],photos:[],presets:[],draft:null,saved:null,version:0,job:null,selected:new Set(),directory:"",grant:null,anchor:0,closedJob:null};
+  const model = {paths:[],photos:[],presets:[],draft:null,saved:null,version:0,job:null,starting:false,selected:new Set(),directory:"",grant:null,anchor:0,closedJob:null};
   const $ = id => document.getElementById(id);
   const node = (tag, text = "", cls = "") => { const e = document.createElement(tag); e.textContent=text; e.className=cls; return e; };
   const button = (text, fn) => { const b=node("button",text,"button-secondary"); b.type="button"; b.onclick=()=>Promise.resolve(fn()).catch(report); return b; };
@@ -116,10 +116,17 @@
     $("batch-empty").hidden=!!model.photos.length;
     $("batch-run").textContent=`Export ${files} ${files===1?"file":"files"}`;
     $("batch-footer-count").textContent=`${model.photos.length} ${model.photos.length===1?"photo":"photos"} · ${model.draft.versions.length} ${model.draft.versions.length===1?"version":"versions"} · ${files} ${files===1?"file":"files"}`;
-    $("batch-run").disabled=!files||!!model.job&&!terminal(model.job);
+    $("batch-run").disabled=!files||batchBusy();
   }
 
   function terminal(job){return ["finished","failed","cancelled"].includes(job.state);}
+  function batchBusy() { return model.starting || Boolean(model.job && !terminal(model.job)); }
+  function refuseBusyBatch() {
+    if (!batchBusy()) return false;
+    status.post({id: "batch-export-admission", severity: "attention", dismissible: true,
+      message: model.starting ? "An export batch is starting." : "An export batch is already active. Use the controls on the Export page to resume or cancel it."});
+    return true;
+  }
   function selectPhoto(index,event={}) {
     const photo=model.photos[index]; if(!photo)return;
     if(event.shiftKey){if(!event.ctrlKey&&!event.metaKey)model.selected.clear();for(let i=Math.min(model.anchor,index);i<=Math.max(model.anchor,index);i++)model.selected.add(model.photos[i].path);}
@@ -177,8 +184,8 @@
   function appStatus(j,done,counts){
     const bar=window.HDRStatus;if(!bar)return;
     if(!done){bar.post({id:"batch-export",severity:"progress",message:`${j.state==="paused"?"Export paused":"Exporting"} ${Math.min(j.completed+1,j.total)} of ${j.total}${j.stage&&j.state!=="paused"?` · ${j.stage}`:""}${j.estimated_seconds?` · about ${remaining(j.estimated_seconds)} left`:""}`,progress:100*overall(j),progressLabel:"Overall export progress",actions:[
-      {label:j.state==="paused"?"Resume the current export":"Pause the current export",icon:j.state==="paused"?"player-play":"player-pause",run:()=>control(j.state==="paused"?"resume":"pause").catch(report)},
-      {label:"Cancel the current export",icon:"ban",run:()=>control("cancel").catch(report)}]});return;}
+      {label:j.state==="paused"?"Resume the current export":"Pause the current export",icon:j.state==="paused"?"player-play":"player-pause",run:()=>control(j.state==="paused"?"resume":"pause",j.id).catch(report)},
+      {label:"Cancel the current export",icon:"ban",run:()=>control("cancel",j.id).catch(report)}]});return;}
     if(bar.get("batch-export")?.severity!=="progress")return;
     const written=counts.exported+counts.renamed;
     bar.post({id:"batch-export",severity:counts.failed||j.state==="failed"?"attention":"success",message:`${j.state==="cancelled"?"Export cancelled":"Export finished"} · ${written} ${written===1?"file":"files"}${counts.failed?` · ${counts.failed} failed`:""}`,dismissible:!!counts.failed});
@@ -235,9 +242,73 @@
     }else if(!model.grant)await folder();
   }
   async function folder(){const selected=await desktop?.chooseBatchExportDirectory?.(model.directory);if(selected){model.directory=selected.path;model.grant=selected.grant;}else if(!desktop)model.directory=$("batch-directory").value;$("batch-directory").value=model.directory;$("batch-directory").title=model.directory;return selected;}
-  async function run(preset=model.draft,paths=model.paths){capture();if(!paths.length)throw Error("Add photos from the Library before exporting.");if(!model.directory)await folder();if(!model.directory)return;if(desktop){await authorizeDirectory();if(!model.grant)return;}if(model.photos.some(p=>p.unsaved)&&!await HDRDialogs.confirm("The photo open in Grade has unsaved changes. This batch exports its last saved grade.",{title:"Export saved grades",confirmLabel:"Export"}))return;const job=await api("/api/batch-export",{paths,preset,directory:model.directory,path_grant:model.grant},"POST",{id:crypto.randomUUID()});model.grant=null;model.job=job;localStorage.setItem("last-export-preset",preset.id);poll();}
-  async function poll(){if(!model.job)return;model.job=await api(`/api/batch-export/${model.job.id}`);window.dispatchEvent(new CustomEvent("batch-export-activity",{detail:model.job}));renderJob();renderGrid();if(!terminal(model.job))setTimeout(()=>poll().catch(report),500);}
-  async function control(action){if(model.job){model.job=await api(`/api/batch-export/${model.job.id}`,{action});renderJob();}}
+  async function run(preset=model.draft, paths=model.paths) {
+    if (refuseBusyBatch()) return false;
+    // Reserve the job slot before a folder picker, confirmation or request can
+    // yield to another Export or Quick export action.
+    model.starting = true;
+    try {
+      status.clear("batch-export-admission");
+      capture();
+      example();
+      if (!paths.length) throw Error("Add photos from the Library before exporting.");
+      if (!model.directory) await folder();
+      if (!model.directory) return false;
+      if (desktop) {
+        await authorizeDirectory();
+        if (!model.grant) return false;
+      }
+      if (model.photos.some(p=>p.unsaved) && !await HDRDialogs.confirm("The photo open in Grade has unsaved changes. This batch exports its last saved grade.",
+        {title:"Export saved grades",confirmLabel:"Export"})) return false;
+      const job = await api("/api/batch-export", {paths, preset, directory:model.directory, path_grant:model.grant}, "POST", {id:crypto.randomUUID()});
+      model.grant = null;
+      publishJob(job);
+      void poll(job.id);
+      localStorage.setItem("last-export-preset", preset.id);
+      return true;
+    } finally {
+      model.starting = false;
+      example();
+    }
+  }
+
+  function publishJob(job) {
+    model.job = job;
+    window.dispatchEvent(new CustomEvent("batch-export-activity", {detail:job}));
+    renderJob();
+    renderGrid();
+  }
+
+  async function poll(id) {
+    const before = model.job;
+    if (!before || before.id !== id || terminal(before)) return;
+    try {
+      const job = await api(`/api/batch-export/${id}`);
+      // Identity also fences the response from an intervening pause, resume
+      // or cancel acknowledgement for the same job.
+      if (model.job === before && job.id === id) {
+        status.clear("batch-export-poll");
+        publishJob(job);
+      }
+    } catch (error) {
+      if (model.job?.id === id && !terminal(model.job))
+        status.post({id:"batch-export-poll", severity:"attention", message:error.message, dismissible:true});
+    } finally {
+      if (model.job?.id === id && !terminal(model.job)) setTimeout(() => void poll(id), 500);
+    }
+  }
+
+  let controlling = null;
+  async function control(action, id = model.job?.id) {
+    if (!id || controlling === id || model.job?.id !== id || terminal(model.job)) return;
+    controlling = id;
+    try {
+      const job = await api(`/api/batch-export/${id}`, {action});
+      if (model.job?.id === id && !terminal(model.job) && job.id === id) publishJob(job);
+    } finally {
+      if (controlling === id) controlling = null;
+    }
+  }
   function view(grid){
     const gridButton = $("batch-view-grid");
     if (gridButton) {
@@ -247,7 +318,11 @@
     }
     document.body.classList.toggle("batch-export-grid",grid);$("batch-grid").hidden=!grid;$("batch-empty").hidden=!!model.photos.length;$("batch-grid-panel").classList.toggle("batch-preview",!grid);for(const kind of ["grid","preview"]){const b=$("batch-view-"+kind);b.classList.toggle("active",grid===(kind==="grid"));b.setAttribute("aria-pressed",String(grid===(kind==="grid")));}}
   async function open(paths=[],options={}){await init();if(!await setPhotos(paths))return;activateWorkflowTab("export",{focus:true,batch:true});view(options.fromLibrary!==false);}
-  async function quick(paths){await init();if(!await setPhotos(paths))return;const dialog=node("dialog","","application-dialog app-dialog");dialog.classList.add("batch-quick-dialog");const heading=node("h2","Quick export…"), select=node("select"), examples=node("p"), destination=node("input");for(const p of model.presets)select.append(new Option(p.name,p.id));select.value=model.presets.find(p=>p.id===localStorage.getItem("last-export-preset"))?.id||model.presets[0]?.id||"";destination.value=model.directory;destination.readOnly=!!desktop;const describe=()=>{const p=model.presets.find(p=>p.id===select.value);examples.textContent=p?p.versions.map(v=>`${v.name}: ${v.subfolder?`${v.subfolder}/`:""}${HDRExportPatterns.render(v.pattern,model.photos[0]||{source_path:"example.raw"},1,v.name,p.name)}${exportExtensionForFormat(v.settings.format)}`).join("\n"):"Create an export preset on the Export page first.";};select.onchange=describe;describe();const note=node("p",`${model.photos.length} ${model.photos.length===1?"photo":"photos"}. Each uses its last saved grade.${model.photos.some(p=>p.unsaved)?" Unsaved changes in Grade will not be exported.":""}${model.photos.some(p=>hdrSkipped(p,model.presets.find(x=>x.id===select.value)?.versions||[]))?" HDR versions are skipped for SDR-only photos.":""}${model.photos.some(p=>p.hdr_compatibility==="unknown")?" HDR compatibility will be checked during export.":""}`);dialog.append(heading,select,examples,destination,button("Choose folder…",async()=>{await folder();destination.value=model.directory;}),note,button("Open Export page",async()=>{await open(paths);dialog.close();dialog.remove();}),button("Cancel",()=>{dialog.close();dialog.remove();}),button("Export",async()=>{const preset=model.presets.find(p=>p.id===select.value);if(!preset)return;model.directory=destination.value;await run(preset,paths);dialog.close();dialog.remove();}));const content=node("div","","app-dialog-content"),header=node("div","","application-dialog-header"),actions=node("div","","app-dialog-actions");for(const child of [...dialog.children]){if(child===heading)header.append(child);else if(child.tagName==="BUTTON"&&!child.textContent.startsWith("Choose folder"))actions.append(child);else content.append(child);}const folderButton=[...content.children].find(e=>e.tagName==="BUTTON");const folderRow=node("div","","directory-picker-row");if(folderButton){destination.before(folderRow);folderRow.append(destination,folderButton);}dialog.replaceChildren(header,content,actions);heading.id="batch-quick-title";dialog.setAttribute("aria-labelledby",heading.id);document.body.append(dialog);dialog.showModal();}
+  async function quick(paths){
+    if (refuseBusyBatch()) return;
+    await init();
+    if (refuseBusyBatch() || !await setPhotos(paths) || refuseBusyBatch()) return;
+    const dialog=node("dialog","","application-dialog app-dialog");dialog.classList.add("batch-quick-dialog");const heading=node("h2","Quick export…"), select=node("select"), examples=node("p"), destination=node("input");for(const p of model.presets)select.append(new Option(p.name,p.id));select.value=model.presets.find(p=>p.id===localStorage.getItem("last-export-preset"))?.id||model.presets[0]?.id||"";destination.value=model.directory;destination.readOnly=!!desktop;const describe=()=>{const p=model.presets.find(p=>p.id===select.value);examples.textContent=p?p.versions.map(v=>`${v.name}: ${v.subfolder?`${v.subfolder}/`:""}${HDRExportPatterns.render(v.pattern,model.photos[0]||{source_path:"example.raw"},1,v.name,p.name)}${exportExtensionForFormat(v.settings.format)}`).join("\n"):"Create an export preset on the Export page first.";};select.onchange=describe;describe();const note=node("p",`${model.photos.length} ${model.photos.length===1?"photo":"photos"}. Each uses its last saved grade.${model.photos.some(p=>p.unsaved)?" Unsaved changes in Grade will not be exported.":""}${model.photos.some(p=>hdrSkipped(p,model.presets.find(x=>x.id===select.value)?.versions||[]))?" HDR versions are skipped for SDR-only photos.":""}${model.photos.some(p=>p.hdr_compatibility==="unknown")?" HDR compatibility will be checked during export.":""}`);dialog.append(heading,select,examples,destination,button("Choose folder…",async()=>{await folder();destination.value=model.directory;}),note,button("Open Export page",async()=>{await open(paths);dialog.close();dialog.remove();}),button("Cancel",()=>{dialog.close();dialog.remove();}),button("Export",async()=>{const preset=model.presets.find(p=>p.id===select.value);if(!preset)return;if(!refuseBusyBatch()){model.directory=destination.value;await run(preset,paths);}dialog.close();dialog.remove();}));const content=node("div","","app-dialog-content"),header=node("div","","application-dialog-header"),actions=node("div","","app-dialog-actions");for(const child of [...dialog.children]){if(child===heading)header.append(child);else if(child.tagName==="BUTTON"&&!child.textContent.startsWith("Choose folder"))actions.append(child);else content.append(child);}const folderButton=[...content.children].find(e=>e.tagName==="BUTTON");const folderRow=node("div","","directory-picker-row");if(folderButton){destination.before(folderRow);folderRow.append(destination,folderButton);}dialog.replaceChildren(header,content,actions);heading.id="batch-quick-title";dialog.setAttribute("aria-labelledby",heading.id);document.body.append(dialog);dialog.showModal();}
   let initializing;
   function init(){return initializing ||= buildUI();}
   async function buildUI(){document.body.classList.add("batch-export-ready");const rail=node("aside","","batch-preset-rail panel");rail.id="batch-preset-rail";

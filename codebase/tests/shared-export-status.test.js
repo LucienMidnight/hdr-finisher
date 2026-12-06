@@ -23,7 +23,7 @@ test('Activity button leaves export progress to the shared bar',async()=>{
  }finally{global.window=oldWindow;global.document=oldDocument;}
 });
 test('Export Batch footer includes the non-empty selection and drops it when cleared',()=>{
- const source=fs.readFileSync(require.resolve('../frontend/batch-export.js'),'utf8');const start=source.indexOf('  function example('),end=source.indexOf('  function terminal(',start),nodes=new Map();
+ const source=fs.readFileSync(require.resolve('../frontend/batch-export.js'),'utf8');const start=source.indexOf('  function example('),end=source.indexOf('  function refuseBusyBatch(',start),nodes=new Map();
  const ctx={model:{draft:{versions:[{name:'SDR',pattern:'photo',settings:{format:'sdr_jpeg'}}]},version:0,photos:[{path:'one'},{path:'two'}],selected:new Set(['one'])},els:{exportResizeMode:{selectedOptions:[{textContent:'Original'}]}},$:id=>{if(!nodes.has(id))nodes.set(id,{dataset:{},setAttribute(){}});return nodes.get(id);},HDRExportPatterns:{render:()=> 'photo'},exportExtensionForFormat:()=>'.jpg',hdrSkipped:()=>false,largeAvifRisk:()=>false,fileCount:()=>1};
  vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);ctx.example();assert.match(nodes.get('batch-count').textContent,/2 photos.*2 files.*1 selected$/);ctx.model.selected.clear();ctx.example();assert.doesNotMatch(nodes.get('batch-count').textContent,/selected/);
 });
