@@ -90,3 +90,12 @@ test("a Library photo opens in the newly started editor only after it is ready",
   assert.equal(await opening, true);
   assert.deepEqual(opens, [["desktop:open-request", { kind: "source", path: "photo.arw", grant: "source-open", itemKey: "item" }]]);
 });
+
+test("activation and OS open cannot create an editor after the image engine stops", async () => {
+  const { app, context, windows } = editorShell();
+  context.backend = null;
+  app.emit("activate");
+  app.emit("open-file", { preventDefault() {} }, "project.hdrfinisher");
+  await nextTurn();
+  assert.equal(windows.has("main"), false);
+});

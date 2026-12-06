@@ -28,15 +28,12 @@ test("a failed Windows session-end dialog is logged without allowing a dirty pro
   assert.deepEqual(warnings, [error]);
 });
 
-test("a failed backend-exit dialog is logged without authorizing shutdown", async () => {
+async function startStubBackend({ mainWindow = null, windows = new Map(), ...overrides } = {}) {
   const child = Object.assign(new EventEmitter(), { pid: 123, exitCode: null, signalCode: null });
-  const warnings = [];
-  const error = Error("window unavailable");
-  let quits = 0;
   const context = vm.createContext({
     backend: null, backendProcess: null, shuttingDown: false, testMode: true,
     randomSecret: () => "test", backendCommand: () => ({ executable: "stub", args: [], cwd: "." }),
-    getBackendLogWriter: () => ({ events: { backend() {} } }),
+    getBackendLogWriter: () => ({ events: { backend() {} }, logPath: "engine.log" }),
     os: { tmpdir: () => "." }, sweepProofScratch() {}, createProofScratch: () => "scratch",
     clearProofScratch() {}, markProofBackend() {}, spawn: () => child,
     libraryStage() {}, readline: { createInterface: () => new EventEmitter() },
@@ -44,16 +41,49 @@ test("a failed backend-exit dialog is logged without authorizing shutdown", asyn
     process: { platform: "darwin", env: {}, pid: 1 }, applicationPreferences: {},
     app: { getPath: () => ".", getVersion: () => "1.1.0" },
     AbortSignal, fetch: async () => ({ ok: true, json: async () => ({ status: "ok" }) }),
-    mainWindow: { isDestroyed: () => false }, documentState: { dirty: true },
-    dialog: { async showMessageBox() { throw error; } },
-    console: { warn: (_message, cause) => warnings.push(cause) },
-    beginShutdown() { quits++; },
+    mainWindow, windows, documentState: { dirty: true }, lastDiagnosticMemory: { totalBytes: 1 },
+    ...overrides,
   });
   vm.runInContext(source.slice(source.indexOf("async function startBackend("),
     source.indexOf("async function stopBackend(")), context);
   await context.startBackend();
+  return { child, context };
+}
+
+test("a failed backend-exit dialog is logged without authorizing shutdown", async () => {
+  const warnings = [];
+  const error = Error("window unavailable");
+  let quits = 0;
+  const { child } = await startStubBackend({
+    mainWindow: { isDestroyed: () => false },
+    dialog: { async showMessageBox() { throw error; } },
+    console: { warn: (_message, cause) => warnings.push(cause) },
+    beginShutdown() { quits++; },
+  });
   child.emit("exit", 1);
   await nextTurn();
   assert.deepEqual(warnings, [error]);
   assert.equal(quits, 0);
+});
+
+test("unexpected backend exit stops polling and tells the surviving Library to restart", async () => {
+  const window = { isDestroyed: () => false };
+  const stopped = [];
+  const notices = [];
+  const { child, context } = await startStubBackend({
+    windows: new Map([["library", { window }]]),
+    clearInterval: timer => stopped.push(timer),
+    dialog: { async showMessageBox(parent, options) { notices.push({ parent, ...options }); return { response: 0 }; } },
+    shell: { showItemInFolder() {} },
+  });
+  context.backend.memoryTimer = "poller";
+  child.emit("exit", 2);
+  await nextTurn();
+  assert.equal(context.backend, null);
+  assert.equal(context.lastDiagnosticMemory, null);
+  assert.deepEqual(stopped, ["poller"]);
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].parent, window);
+  assert.match(notices[0].detail, /Restart HDR Finisher/);
+  assert.doesNotMatch(notices[0].detail, /Unsaved edits/);
 });

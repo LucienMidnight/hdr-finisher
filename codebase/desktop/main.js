@@ -474,14 +474,26 @@ async function startBackend() {
   }
   current.url = url;
   backend = current;
-  child.once("exit", (code) => {
-    if (backend === current && !shuttingDown && mainWindow && !mainWindow.isDestroyed()) {
-      const dirty = documentState.dirty;
-      dialog.showMessageBox(mainWindow, {
+  child.once("exit", (code, signal) => {
+    if (backend !== current) return;
+    backend = null;
+    if (current.memoryTimer) clearInterval(current.memoryTimer);
+    lastDiagnosticMemory = null;
+    const editor = windows.get("main");
+    if (editor) {
+      editor.readiness.resolve(false);
+      editor.closeRequest?.acknowledge?.(false);
+      cancelLibraryPastesFor(editor.window);
+    }
+    if (shuttingDown) return;
+    const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : windows.get("library")?.window;
+    if (parent && !parent.isDestroyed()) {
+      const dirty = parent === mainWindow && documentState.dirty;
+      dialog.showMessageBox(parent, {
         type: "error",
         title: "HDR Finisher backend stopped",
         message: "The image-processing backend stopped unexpectedly.",
-        detail: `${dirty ? "Unsaved edits are still visible; keep this window open while recording any values you need.\n\n" : ""}Exit code: ${code ?? "unknown"}\n\nLog: ${logPath}`,
+        detail: `${dirty ? "Unsaved edits are still visible; keep this window open while recording any values you need.\n\n" : ""}Restart HDR Finisher to use the image engine again.\n\nExit status: ${code ?? signal ?? "unknown"}\n\nLog: ${logPath}`,
         buttons: dirty ? ["Keep Window Open", "Open Logs", "Quit Without Saving"] : ["Open Logs", "Quit"],
         defaultId: 0,
         cancelId: 0,
@@ -501,6 +513,7 @@ async function stopBackend() {
   if (!backendProcess) return;
   const current = backendProcess;
   backend = backendProcess = null;
+  if (current.memoryTimer) clearInterval(current.memoryTimer);
   try {
     if (current.child) await stopBackendProcess(current.child);
   } catch (error) {
@@ -1119,7 +1132,7 @@ function buildMenu() {
         { label: "HDR Finisher help", click: () => sendCommand("help") },
         { label: "Check for updates…", click: () => sendCommand("check-updates") },
         { type: "separator" },
-        { label: "Open logs", click: () => shell.showItemInFolder(backend.logPath) },
+        { label: "Open logs", click: () => shell.showItemInFolder(getBackendLogWriter().logPath) },
         { label: "About HDR Finisher", click: () => dialog.showMessageBox(mainWindow, { title: "HDR Finisher", message: `HDR Finisher ${app.getVersion()}`, detail: "Offline HDR finishing and gain-map export.", buttons: ["OK"] }) },
       ],
     },
@@ -1422,7 +1435,7 @@ async function requestClose(record, quit = false) {
   const done = Promise.withResolvers();
   const request = record.closeRequest = { quit, done: done.promise };
   const askRenderer = (command) => {
-    if (!isCurrent() || !record.ready || window.webContents.isCrashed()) return false;
+    if (!isCurrent() || !backend || !record.ready || window.webContents.isCrashed()) return false;
     return new Promise(resolve => {
       request.command = command;
       request.acknowledge = (allowed) => {
@@ -1438,7 +1451,7 @@ async function requestClose(record, quit = false) {
       await windowFailure.showFailure();
       return;
     }
-    const allowed = documentState.sidecar ? await askRenderer("close-photo") : await leaveCurrentPhoto({
+    const allowed = documentState.sidecar && backend ? await askRenderer("close-photo") : await leaveCurrentPhoto({
       dirty: documentState.dirty,
       choose: () => choosePhotoTransition("close now", true),
       save: () => askRenderer("save"),
@@ -1603,6 +1616,7 @@ if (!gotLock) {
       });
       if (shuttingDown || !mainWindow || mainWindow.isDestroyed()) return;
       const activeBackend = backend;
+      if (!activeBackend) throw new Error("The image engine stopped during startup.");
       session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [`${activeBackend.url}/*`, `${activeBackend.url.replace("http:","ws:")}/*`] }, (details, callback) => {
         // Never touch details.uploadData here: touching it makes Electron copy a
         // whole upload body (a library handoff is 25-60 MB) into this process.
@@ -1618,14 +1632,15 @@ if (!gotLock) {
       const memoryTrimGate = memoryPressureRelay.pressureGate();
       const gradeTrimGate = memoryPressureRelay.pressureGate();
       const emptyTrimGuard = memoryPressureRelay.emptyTrimGuard();
-      const memoryTimer = setInterval(async () => {
-        if (memorySampling || shuttingDown) return;
+      const memoryTimer = activeBackend.memoryTimer = setInterval(async () => {
+        if (memorySampling || shuttingDown || backend !== activeBackend) return;
         memorySampling = true;
         try {
           const response = await fetch(`${activeBackend.url}/api/library/memory`, {
             headers:{"X-HDR-Finisher-Token":activeBackend.authoringSecret}, signal:AbortSignal.timeout(2000)});
           if (!response.ok) throw Error(`Memory sampling failed (${response.status})`);
           const value = await memoryPressureRelay.withDeadline(response.json());
+          if (backend !== activeBackend) return;
           lastDiagnosticMemory = {totalBytes: value.totalBytes, sampledAt: Date.now()};
           // The backend's level comes from measurement and the OS only, never
           // from a refused admission. Trim once when it rises, then at most
@@ -1671,6 +1686,7 @@ if (!gotLock) {
             } catch (error) {
               libraryStage("chromium_pressure_error", {reason:error.message});
             }
+            if (backend !== activeBackend) return;
             libraryStage("chromium_pressure_timing", {level:trimLevel,duration_ms:Date.now()-pressureStarted});
             const reclaimed=await fetch(`${activeBackend.url}/api/library/memory-reclaim`, {method:"POST",
               headers:{"X-HDR-Finisher-Token":activeBackend.authoringSecret,"Content-Type":"application/json"},
@@ -1678,6 +1694,7 @@ if (!gotLock) {
             await memoryPressureRelay.withDeadline(reclaimed.arrayBuffer());
           }
         } catch (error) {
+          if (backend !== activeBackend) return;
           desktopEvent("memory", "memory_sample_failed", { level: "warn", route: "refused", reason: "memory_sample_failed" });
           libraryStage("memory_controller_error", {reason:error.message});
           console.error("Memory controller:",error.message);
@@ -1717,17 +1734,17 @@ if (!gotLock) {
       await new Promise((resolve) => setTimeout(resolve, 300));
       clearTimeout(revealFallback);
       revealMainWindow();
-      if (process.env.HDR_FINISHER_QUICK_LIBRARY_CONFIG) {
+      if (backend === activeBackend && process.env.HDR_FINISHER_QUICK_LIBRARY_CONFIG) {
         void require("./quick-library-test.cjs").run({app, window:mainWindow, backend})
           .catch(error => console.error("Quick Library check:", error));
       }
       setTimeout(async () => {
-      if (shuttingDown) return;
+      if (shuttingDown || backend !== activeBackend) return;
       deliveryWindow = new BrowserWindow({show:false, webPreferences:{
         preload:path.join(__dirname, 'delivery-memory-preload.cjs'),
         contextIsolation:true, nodeIntegration:false, sandbox:true, backgroundThrottling:false,
       }});
-      await deliveryWindow.loadURL(`${backend.url}/static/gpu-delivery.html`).catch(error => console.error("GPU delivery startup",error));
+      await deliveryWindow.loadURL(`${activeBackend.url}/static/gpu-delivery.html`).catch(error => console.error("GPU delivery startup",error));
       }, 1000);
       if (!app.isPackaged && (process.env.HDR_FINISHER_DEV_LIBRARY_WINDOW === "1" || process.env.HDR_FINISHER_DEV_LIBRARY_BROWSER === "1")) {
         await createWindow("library");
