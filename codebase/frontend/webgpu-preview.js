@@ -5206,6 +5206,9 @@
     }
 
     async encodeTiledGeneration(canvas, context, proxy, surface, pipelines, params, options = {}) {
+      const encodeDevice = this.device;
+      const encodeGeneration = this.resourceGeneration;
+      const sameDevice = () => this.device === encodeDevice && this.resourceGeneration === encodeGeneration && !this.deviceLost;
       const matrixSpan = globalThis.HDRGradeMatrixSpan;
       const mark = matrixSpan ? kind => matrixSpan(kind, options.applicationGeneration, options.action) : null;
       if (!isObjectKey(canvas)) return { rendered: false, refusals: ["invalid canvas"] };
@@ -5755,7 +5758,7 @@
         }
       }
 
-      const isCurrent = options.isCurrent || (() => true);
+      const isCurrent = () => sameDevice() && !options.signal?.aborted && options.isCurrent?.() !== false;
       // Parameter buffers the reconstruction encoded against. They must outlive
       // the submission that reads them, so they are freed alongside the local
       // buffers once it has gone through.
@@ -6271,6 +6274,7 @@
       const keepBand = (prefix) => viewerTiles
         && (options.tier !== "interactive" || reusableDetailPrefixes.has(prefix));
       const corePins = [];
+      const tileAllocator = this.gpuAllocator;
       const nativeCores = nativePlan?.cores;
       const coreKey = (core) => nativeDenoiseCoreKey(storagePrefix, core);
       const readNativeCores = new Set();
@@ -6278,7 +6282,23 @@
       let coreReconstructedPixels = 0;
       let coreReuses = 0;
       let validationError = null;
-      let validationScopeOpen = false;
+      let validations = [];
+      const validate = (encode) => {
+        if (!sameDevice()) throw new DOMException("Tiled device replaced.", "AbortError");
+        // Device error scopes are a stack, not task-local. Never leave one
+        // open over a source fetch, permit, reconstruction or queue fence.
+        encodeDevice.pushErrorScope("validation");
+        try {
+          return encode();
+        } finally {
+          validations.push(encodeDevice.popErrorScope().catch(error => error));
+        }
+      };
+      const collectValidation = async () => {
+        const pending = validations;
+        validations = [];
+        return (await Promise.all(pending)).find(Boolean) || null;
+      };
       let processedTiles = 0;
       let processedUpstream = 0;
       // Small-batch submission. The GPU starts on one batch
@@ -6327,30 +6347,33 @@
       if (!measureOnly && !checkpointHit) this.nativeCoreViewBytes = nativePlan?.reserved || 0;
       const scopeCanvas = pictureRegion ? this.canvas : canvas;
       if (!measureOnly && isObjectKey(scopeCanvas)) this.scopeSources.delete(scopeCanvas);
-      this.device.pushErrorScope("validation");
-      validationScopeOpen = true;
-      let encoder = this.device.createCommandEncoder();
-      this.device.queue.writeBuffer(tileParams, 0, slots);
-      if (hslOverlay) hslOverlayAtlas = this.startHslOverlay(hslOverlay, proxy.width, proxy.height, upstreamTiles.length);
+      let encoder = validate(() => {
+        const commands = encodeDevice.createCommandEncoder();
+        encodeDevice.queue.writeBuffer(tileParams, 0, slots);
+        if (hslOverlay) hslOverlayAtlas = this.startHslOverlay(hslOverlay, proxy.width, proxy.height, upstreamTiles.length);
+        return commands;
+      });
       const submitTiles = () => {
         if ((options.beforeDeliverySubmit || options.gradePreview && !measureOnly) && !isCurrent()) {
           cancelled = true;
           return;
         }
-        this.beforeLibrarySubmit?.("tiled-picture");
-        options.beforeLibrarySubmit?.();
-        this.device.queue.submit([encoder.finish()]);
+        validate(() => {
+          this.beforeLibrarySubmit?.("tiled-picture");
+          options.beforeLibrarySubmit?.();
+          encodeDevice.queue.submit([encoder.finish()]);
+          encoder = encodeDevice.createCommandEncoder();
+        });
         filmInputSubmitted ||= Boolean(filmSpatialInput);
         if (tiledGrainCache) tiledGrainCacheSubmitted = true;
         denoiseTilesUnsubmitted.length = 0;
         unsubmittedDetailBands.clear();
         this.recordSubmission(lane, options, batchTiles);
-        encoder = this.device.createCommandEncoder();
         batchTiles = 0;
         submissions += 1;
         if (cleanGrainTransientTextures.length) {
           const submitted = cleanGrainTransientTextures.splice(0);
-          return this.device.queue.onSubmittedWorkDone().finally(() => {
+          return encodeDevice.queue.onSubmittedWorkDone().finally(() => {
             submitted.forEach(texture => texture.destroy());
           });
         }
@@ -6385,7 +6408,7 @@
         return coreAssembly = graph.denoiseCoreAssembly;
       };
       const denoiseCoreInto = async (region) => {
-        const assembly = packedGpuCores ? null : ensureCoreAssembly();
+        const assembly = packedGpuCores ? null : validate(ensureCoreAssembly);
         const packedHalo = packedGpuCores ? null : assembly;
         const cores = nativeDenoiseCores(region, proxy);
         const uploaded = preparedCores ? new Set() : null;
@@ -6407,13 +6430,13 @@
           if (!entry) {
             if (preparedCores) throw new DOMException("Prepared grain core missing.", "AbortError");
             const byteSize = core.width * core.height * (packedGpuCores ? 16 : coreBpp);
-            const texture = this.device.createTexture({
+            const texture = validate(() => encodeDevice.createTexture({
               label: packedGpuCores ? "native-packed-denoise-core" : "native-denoise-core",
               size: { width: core.width, height: core.height },
               format: packedGpuCores ? "rgba32uint" : "rgba16float",
               usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.STORAGE_BINDING
                 | (packedGpuCores ? GPUTextureUsage.TEXTURE_BINDING : 0),
-            });
+            }));
             entry = { texture, width: core.width, height: core.height, byteSize, nativeCore: true, ready: false };
             this.denoiseTiles.set(key, entry);
             if (entry.allocatorEntry) corePins.push(this.gpuAllocator.pin(entry.allocatorEntry));
@@ -6421,7 +6444,7 @@
             denoiseTilesUnsubmitted.push(key);
             denoiseTilesUsed.push(key);
             const resolved = await this.resolveDenoiseProxy(denoiseControls, {
-              isCurrent, signal: options.signal, region: core, encoder, source: denoiseSource,
+              isCurrent, signal: options.signal, region: core, encoder, validate, source: denoiseSource,
               destination: { ...entry, grainEndpoints: coreEndpoints, cleanGrainDelta: packedGpuCores },
             });
             if (!resolved?.encoded) throw new DOMException("Denoise core draw cancelled.", "AbortError");
@@ -6443,24 +6466,26 @@
               sourceOffset: { x: x - core.x, y: y - core.y },
             });
           } else {
-            encoder.copyTextureToTexture({ texture: entry.texture, origin: [x - core.x, y - core.y] },
-              { texture: packedHalo || graph.sourceTexture, origin: [x - region.x, y - region.y] }, { width, height });
+            validate(() => encoder.copyTextureToTexture({ texture: entry.texture, origin: [x - core.x, y - core.y] },
+              { texture: packedHalo || graph.sourceTexture, origin: [x - region.x, y - region.y] }, { width, height }));
           }
         }
-        if (packedWrites?.length) {
-          denoiseParamBuffers.push(this.encodePreparedDenoiseBatch(encoder, packedWrites,
-            { texture: graph.denoiseResolvedTexture }, region, denoiseControls).paramBuffer);
-        }
-        if (packedHalo) {
-          denoiseParamBuffers.push(preparedCores
-            ? this.encodePreparedDenoise(encoder, { texture: packedHalo }, region, { texture: graph.denoiseResolvedTexture },
-              region, denoiseControls).paramBuffer
-            : this.encodeFineGrainMix(encoder, packedHalo, graph.denoiseResolvedTexture, region, denoiseControls.grainEvenness));
-        }
-        if (packedHalo || packedGpuCores) {
-          encoder.copyTextureToTexture({ texture: graph.denoiseResolvedTexture }, { texture: graph.sourceTexture },
-            { width: region.width, height: region.height });
-        }
+        validate(() => {
+          if (packedWrites?.length) {
+            denoiseParamBuffers.push(this.encodePreparedDenoiseBatch(encoder, packedWrites,
+              { texture: graph.denoiseResolvedTexture }, region, denoiseControls).paramBuffer);
+          }
+          if (packedHalo) {
+            denoiseParamBuffers.push(preparedCores
+              ? this.encodePreparedDenoise(encoder, { texture: packedHalo }, region, { texture: graph.denoiseResolvedTexture },
+                region, denoiseControls).paramBuffer
+              : this.encodeFineGrainMix(encoder, packedHalo, graph.denoiseResolvedTexture, region, denoiseControls.grainEvenness));
+          }
+          if (packedHalo || packedGpuCores) {
+            encoder.copyTextureToTexture({ texture: graph.denoiseResolvedTexture }, { texture: graph.sourceTexture },
+              { width: region.width, height: region.height });
+          }
+        });
       };
       // The denoised picture for one region, left in the graph's source
       // texture: copied from a kept tile, or reconstructed and kept.
@@ -6468,7 +6493,7 @@
         if (denoiseSelector !== this.denoiseSourceSelector) {
           throw new DOMException("Denoise draw cancelled.", "AbortError");
         }
-        if (options.fineGrainReduced) {
+        if (options.fineGrainReduced) return validate(() => {
           const reduced = options.fineGrainReduced;
           if (reduced.cleanGrainDelta) {
             // Blend only the region this tile reads, not the whole level.
@@ -6483,28 +6508,28 @@
               texture: noiseView ? graph.denoiseResolvedTexture : graph.sourceTexture,
             }, { width: region.width, height: region.height });
           }
-          return;
-        }
+        });
         if (useNativeCores) return denoiseCoreInto(region);
         const key = denoiseTileKey(region);
-        const kept = key ? this.denoiseTile(key, region.width, region.height, cacheGrainEndpoints, cacheColourDelta) : null;
+        const kept = key ? validate(() => this.denoiseTile(key, region.width, region.height,
+          cacheGrainEndpoints, cacheColourDelta)) : null;
         const extent = { width: region.width, height: region.height, depthOrArrayLayers: 1 };
         const origin = { x: 0, y: 0, z: 0 };
-        const blend = () => {
+        const blend = () => validate(() => {
           const params = cacheColourDelta
             ? this.encodePreparedDenoise(encoder, kept, region, { texture: graph.denoiseResolvedTexture },
               region, denoiseControls).paramBuffer
             : this.encodeFineGrainMix(encoder, kept.texture, graph.denoiseResolvedTexture, region, denoiseControls.grainEvenness);
           denoiseParamBuffers.push(params);
           encoder.copyTextureToTexture({ texture: graph.denoiseResolvedTexture, origin }, { texture: graph.sourceTexture, origin }, extent);
-        };
+        });
         if (kept?.transient) cleanGrainTransientTextures.push(kept.texture);
         else if (kept) denoiseTilesUsed.push(key);
         if (kept?.hit) {
           denoiseTileHits += 1;
           if (cacheGrainEndpoints) return blend();
-          encoder.copyTextureToTexture({ texture: kept.texture, origin }, { texture: graph.sourceTexture, origin }, extent);
-          return;
+          return validate(() => encoder.copyTextureToTexture(
+            { texture: kept.texture, origin }, { texture: graph.sourceTexture, origin }, extent));
         }
         if (kept && !kept.transient) {
           denoiseTilesCreated.push(key);
@@ -6526,8 +6551,10 @@
             options.editRevision, current, encoder, prepared, !measureOnly, options.action);
           denoiseParamBuffers.push(encoded.paramBuffer);
           if (!prepared) cleanGrainTransientTextures.push(encoded.source);
-          if (!noiseView) encoder.copyTextureToTexture({ texture, origin }, { texture: graph.sourceTexture, origin }, extent);
-          if (kept) encoder.copyTextureToTexture({ texture, origin }, { texture: kept.texture, origin }, extent);
+          validate(() => {
+            if (!noiseView) encoder.copyTextureToTexture({ texture, origin }, { texture: graph.sourceTexture, origin }, extent);
+            if (kept) encoder.copyTextureToTexture({ texture, origin }, { texture: kept.texture, origin }, extent);
+          });
           this.denoiseCounters.resolveCalls++;
           denoiseTileResolves += 1;
           return;
@@ -6548,6 +6575,7 @@
             cleanGrainDelta: Boolean(kept && cacheColourDelta),
           },
           encoder,
+          validate,
           source: denoiseSource,
         });
         if (resolved?.paramBuffer) denoiseParamBuffers.push(resolved.paramBuffer);
@@ -6557,8 +6585,10 @@
         // Show noise keeps the reconstruction where it is and takes the
         // original as the source.
         if (noiseView) return;
-        encoder.copyTextureToTexture({ texture: graph.denoiseResolvedTexture, origin }, { texture: graph.sourceTexture, origin }, extent);
-        if (kept) encoder.copyTextureToTexture({ texture: graph.denoiseResolvedTexture, origin }, { texture: kept.texture, origin }, extent);
+        validate(() => {
+          encoder.copyTextureToTexture({ texture: graph.denoiseResolvedTexture, origin }, { texture: graph.sourceTexture, origin }, extent);
+          if (kept) encoder.copyTextureToTexture({ texture: graph.denoiseResolvedTexture, origin }, { texture: kept.texture, origin }, extent);
+        });
       };
       const pass = (view, pipeline, bindGroup, width, height, alpha = 1, rect = null) => {
         const renderPass = encoder.beginRenderPass({
@@ -6658,6 +6688,7 @@
             width: tile.haloRect.width, height: tile.haloRect.height,
           });
         }
+        return validate(() => {
         if (!denoiseActive || noiseView) {
           // A region source is positioned at the region's own origin, so the
           // tile's frame coordinates become region-relative ones. The plan,
@@ -6827,6 +6858,7 @@
           return localSource;
         }
         return null;
+        });
         } finally { endUpstream?.(); }
       };
 
@@ -6873,7 +6905,7 @@
         if ((this.gpuAllocator?.usedBytes() || 0) + extra > this.memoryBudgetBytes()) {
           cancelled = true;
         } else {
-          const scratch = this.clarityMapTextures("delivery-local", maxW, maxH);
+          const scratch = validate(() => this.clarityMapTextures("delivery-local", maxW, maxH));
           for (let index = 0; index < activeLocals.length && !cancelled; index++) {
             const id = activeLocals[index].id;
             const mapPlan = deliveryClarityPlans.get(id);
@@ -6885,13 +6917,15 @@
               if (!isCurrent()) { cancelled = true; break; }
               const { rect, haloRect } = tile;
               const candidate = await encodeUpstreamTile(tile, haloRect, rect, index);
-              const view = candidate.createView();
-              planBinding = {buffer: localBuffers[index].buffer,
-                offset: planIndexOf.get(tile) * localBuffers[index].stride, size: PARAM_COUNT * 4};
-              const cells = {x: rect.x / step, y: rect.y / step,
-                width: Math.ceil(rect.width / step), height: Math.ceil(rect.height / step)};
-              this.encodeClarityPass(encoder, scratch.textures[0].createView(), pipelines.clarityReduce,
-                this.bindGraphResources(view, view, planBinding, view), cells, !first);
+              validate(() => {
+                const view = candidate.createView();
+                planBinding = {buffer: localBuffers[index].buffer,
+                  offset: planIndexOf.get(tile) * localBuffers[index].stride, size: PARAM_COUNT * 4};
+                const cells = {x: rect.x / step, y: rect.y / step,
+                  width: Math.ceil(rect.width / step), height: Math.ceil(rect.height / step)};
+                this.encodeClarityPass(encoder, scratch.textures[0].createView(), pipelines.clarityReduce,
+                  this.bindGraphResources(view, view, planBinding, view), cells, !first);
+              });
               first = false;
               if (++batchTiles >= tileBatchSize) {
                 await flushTiles();
@@ -6899,9 +6933,11 @@
               }
             }
             if (!cancelled && planBinding) {
-              const finished = this.encodeClarityLevels(encoder, pipelines,
-                view => this.bindGraphResources(view, view, planBinding, view), scratch.textures, mapPlan);
-              deliveryClarityMaps.set(id, this.captureClarityMap(encoder, finished, mapPlan));
+              validate(() => {
+                const finished = this.encodeClarityLevels(encoder, pipelines,
+                  view => this.bindGraphResources(view, view, planBinding, view), scratch.textures, mapPlan);
+                deliveryClarityMaps.set(id, this.captureClarityMap(encoder, finished, mapPlan));
+              });
             }
           }
         }
@@ -6917,11 +6953,13 @@
           }
           const { rect: need, haloRect } = tile;
           const localSource = await encodeUpstreamTile(tile, haloRect, need);
-          encoder.copyTextureToTexture(
-            { texture: localSource, origin: [need.x - haloRect.x, need.y - haloRect.y] },
-            { texture: filmSpatialInput.texture, origin: [need.x - filmSpatialPlan.region.x, need.y - filmSpatialPlan.region.y] },
-            [need.width, need.height],
-          );
+          validate(() => {
+            encoder.copyTextureToTexture(
+              { texture: localSource, origin: [need.x - haloRect.x, need.y - haloRect.y] },
+              { texture: filmSpatialInput.texture, origin: [need.x - filmSpatialPlan.region.x, need.y - filmSpatialPlan.region.y] },
+              [need.width, need.height],
+            );
+          });
           processedUpstream += 1;
           batchTiles += 1;
           if (batchTiles >= tileBatchSize) {
@@ -6945,6 +6983,7 @@
         const { width, height } = tile.haloRect;
         const { parameterBinding, bind } = bindingForTile(tile);
         const localSource = filmSpatialInput ? null : await encodeUpstreamTile(tile, tile.haloRect);
+        validate(() => {
         if (!noiseView) {
           const endFilm = mark?.("Film/Finish (encode)");
           try { encodeFilmTile(tile, tile.haloRect, localSource); } finally { endFilm?.(); }
@@ -7039,6 +7078,7 @@
           compositePass.end();
           endComposite?.();
         }
+        });
         // Only a tile that was actually composited may be recorded as current
         // for this generation. A measurement pass never presents, so it must
         // not make the pan cache believe its tiles are in the retained frame.
@@ -7067,19 +7107,16 @@
       if (!cancelled) {
         const grainSubmitted = flushTiles();
         if (grainSubmitted) await grainSubmitted;
-        cancelled ||= (options.beforeDeliverySubmit && !isCurrent())
-          || Boolean(presentationTarget && (!presentation.current() || !isCurrent()));
+        cancelled ||= !isCurrent() || Boolean(presentationTarget && !presentation.current());
       }
       if (!cancelled && pictureRegion) {
-        validationScopeOpen = false;
-        validationError = await this.device.popErrorScope();
+        validationError = await collectValidation();
         cancelled = !presentation.current() || !isCurrent()
           || options.coversViewport?.(pictureRegion, proxy.width, proxy.height) === false;
         if (validationError) {
-          discardDetailBands(createdDetailBands);
+          cancelled = true;
           floatPeakRead?.destroy();
-          this.dropDenoiseTiles(denoiseTilesCreated);
-          if (peakTarget) peakTarget.busy = false;
+          this.recordStage("tiled-validation-error", { message: validationError.message });
           return { rendered: false, refusals: [`validation: ${validationError.message}`] };
         }
       }
@@ -7109,64 +7146,78 @@
       }
       const submittedRegion = pictureRegion ? { ...pictureRegion, frameWidth: proxy.width, frameHeight: proxy.height,
         ...(croppedPicture ? { surfaceRegion: targetRegion } : {}) } : null;
-      if (presentationTarget) {
-        const { width, height } = presentationTarget;
-        if (!options.keepMountedRegion) canvas.hdrFrameRegion = submittedRegion;
-        if (canvas.width !== width) canvas.width = width;
-        if (canvas.height !== height) canvas.height = height;
-        this.configureSurface(canvas, context, lane === "hdr");
-        // One copy hands the completed frame to the canvas: the swap chain is
-        // never presented cleared or half-written, whatever the pass did to
-        // the target.
-        encoder.copyTextureToTexture(
-          { texture: presentationTarget.texture },
-          { texture: context.getCurrentTexture() },
-          { width, height },
-        );
-        presentationTarget.valid = true;
-      }
-      if (peakTarget && !sharedScopePeak && processedTiles > 0) this.copyScopePeakGrid(encoder, peakTarget);
-      if (floatPeak) encoder.copyBufferToBuffer(floatPeakResult, 0,
-        sharedPeakReadback?.buffer || floatPeakRead, sharedPeakReadback?.offset ?? 0, 4);
-      if (hslOverlayAtlas) this.encodeHslOverlayCopy(encoder, hslOverlayAtlas);
-      this.beforeLibrarySubmit?.("tiled-publish");
-      options.beforeLibrarySubmit?.();
-      submissions += 1;
-      this.device.queue.submit([encoder.finish()]);
+      validate(() => {
+        if (presentationTarget) {
+          const { width, height } = presentationTarget;
+          if (!options.keepMountedRegion) canvas.hdrFrameRegion = submittedRegion;
+          if (canvas.width !== width) canvas.width = width;
+          if (canvas.height !== height) canvas.height = height;
+          this.configureSurface(canvas, context, lane === "hdr");
+          // One copy hands the completed frame to the canvas: the swap chain is
+          // never presented cleared or half-written, whatever the pass did to
+          // the target.
+          encoder.copyTextureToTexture(
+            { texture: presentationTarget.texture },
+            { texture: context.getCurrentTexture() },
+            { width, height },
+          );
+          presentationTarget.valid = true;
+        }
+        if (peakTarget && !sharedScopePeak && processedTiles > 0) this.copyScopePeakGrid(encoder, peakTarget);
+        if (floatPeak) encoder.copyBufferToBuffer(floatPeakResult, 0,
+          sharedPeakReadback?.buffer || floatPeakRead, sharedPeakReadback?.offset ?? 0, 4);
+        if (hslOverlayAtlas) this.encodeHslOverlayCopy(encoder, hslOverlayAtlas);
+        this.beforeLibrarySubmit?.("tiled-publish");
+        options.beforeLibrarySubmit?.();
+        submissions += 1;
+        encodeDevice.queue.submit([encoder.finish()]);
+      });
       filmInputSubmitted ||= Boolean(filmSpatialInput);
       if (tiledGrainCache) tiledGrainCacheSubmitted = true;
-      for (const key of compositedTiles) scheduler.acceptTile(key, plan.generation);
       unsubmittedDetailBands.clear();
-      if (presentationTarget && options.gradeMemory) this.noteGradeCanvasSwap(canvas, surface.format);
-      if (presentationTarget && options.gradePreview && !measureOnly) {
-        // Unbounded ROI retains the older canvas outside newly drawn tiles.
-        // Snapshot the holes at the swap; the scheduler can start accepting
-        // tiles for another target before those pixels ever reach this canvas.
-        const missing = !pictureRegion && panCache ? plan.tiles
-          .filter(tile => scheduler.acceptedGeneration(tile.key) !== plan.generation).map(tile => tile.rect) : [];
-        canvas.hdrMissingPreviewTiles = missing.length
-          ? { width: proxy.width, height: proxy.height, generation: plan.generation, longEdge: proxy.longEdge, missing } : null;
-      }
-      if (presentationTarget) options.onFrameSubmitted?.(submittedRegion, surface.hdr);
       denoiseTilesUnsubmitted.length = 0;
-      this.recordSubmission(lane, options, 0);
+      validationError = await collectValidation();
+      if (validationError || !isCurrent()) {
+        if (presentationTarget) presentationTarget.valid = false;
+        cancelled = true;
+      } else {
+        for (const key of compositedTiles) scheduler.acceptTile(key, plan.generation);
+        if (presentationTarget && options.gradeMemory) this.noteGradeCanvasSwap(canvas, surface.format);
+        if (presentationTarget && options.gradePreview && !measureOnly) {
+          // Unbounded ROI retains the older canvas outside newly drawn tiles.
+          // Snapshot the holes at the swap; the scheduler can start accepting
+          // tiles for another target before those pixels ever reach this canvas.
+          const missing = !pictureRegion && panCache ? plan.tiles
+            .filter(tile => scheduler.acceptedGeneration(tile.key) !== plan.generation).map(tile => tile.rect) : [];
+          canvas.hdrMissingPreviewTiles = missing.length
+            ? { width: proxy.width, height: proxy.height, generation: plan.generation, longEdge: proxy.longEdge, missing } : null;
+        }
+        if (presentationTarget) options.onFrameSubmitted?.(submittedRegion, surface.hdr);
+        this.recordSubmission(lane, options, 0);
+      }
       } catch (error) {
         encodeError = error;
       } finally {
-        for (const pin of corePins) this.gpuAllocator?.unpin(pin);
-        presentation?.release();
+        if (validations.length) validationError ||= await collectValidation();
+        for (const pin of corePins) tileAllocator?.unpin(pin);
         localBuffers.forEach((entry) => entry.buffer.destroy());
         denoiseParamBuffers.forEach((buffer) => buffer.destroy());
         cleanGrainTransientTextures.forEach(texture => texture.destroy());
         for (const source of microBandSources.values()) source.texture.destroy();
         // A cancelled or failed pass never submitted its last encoder.
-        this.dropDenoiseTiles(denoiseTilesUnsubmitted);
-        if (useNativeCores && (cancelled || encodeError)) this.dropDenoiseTiles(denoiseTilesCreated);
-        discardDetailBands(unsubmittedDetailBands);
-        if (cancelled || encodeError) {
+        // A reset already retired the lost device's cache. Do not drop keys
+        // belonging to an overlapping generation on its replacement.
+        if (sameDevice()) {
+          if (validationError || (useNativeCores && (cancelled || encodeError))) {
+            this.dropDenoiseTiles(denoiseTilesCreated);
+          } else {
+            this.dropDenoiseTiles(denoiseTilesUnsubmitted);
+          }
+        }
+        discardDetailBands(validationError ? createdDetailBands : unsubmittedDetailBands);
+        if (cancelled || encodeError || validationError) {
           if (peakTarget && !sharedScopePeak) peakTarget.busy = false;
         }
-        if (validationScopeOpen) validationError = await this.device.popErrorScope();
         if (cancelled) {
           // Only already-submitted, valid additions to the current picture's
           // cohort are warm. A superseded input must not accumulate bands.
@@ -7177,6 +7228,7 @@
             }
           }
         }
+        presentation?.release();
       }
       if (encodeError) {
         discardDetailBands(createdDetailBands);
@@ -7184,12 +7236,13 @@
         throw encodeError;
       }
       if (validationError) {
-        discardDetailBands(createdDetailBands);
         floatPeakRead?.destroy();
-        this.dropDenoiseTiles(denoiseTilesCreated);
-        if (peakTarget && !sharedScopePeak) peakTarget.busy = false;
         this.recordStage("tiled-validation-error", { message: validationError.message });
         return { rendered: false, refusals: [`validation: ${validationError.message}`] };
+      }
+      if (cancelled) {
+        floatPeakRead?.destroy();
+        return { rendered: false, refusals: ["superseded-during-encode"] };
       }
       if (seedInput && isCurrent()
         && processedUpstream === upstreamTiles.length && useNativeCores === Boolean(corePrefix)) {
@@ -9880,6 +9933,7 @@
       let source, encoded, retained = false;
       try {
         source = prepared || await this.developMicroGrainRegion(selector, core, revision, current, retainSource, null, action);
+        if (!current()) throw new DOMException("Micro Grain was replaced.", "AbortError");
         const encoder = sharedEncoder || this.device.createCommandEncoder();
         const { device } = this;
         device.pushErrorScope("validation");
@@ -11580,7 +11634,7 @@
       }
     }
 
-    async resolveAdaptiveDenoise(selector, weights, sizes, generation, startedAt, region, destination, sharedEncoder, source, isCurrent, signal, quickCpuGrain) {
+    async resolveAdaptiveDenoise(selector, weights, sizes, generation, startedAt, region, destination, sharedEncoder, source, isCurrent, signal, quickCpuGrain, validate = encode => encode()) {
       await this.ensureAdaptiveDenoisePipelines();
       const frame = { x: 0, y: 0, width: source.width, height: source.height };
       const held = source.region || frame;
@@ -11616,9 +11670,9 @@
         if (prepared?.transient) cleanGrainTransient = prepared.texture;
         if (!current()) throw new DOMException("Denoise draw cancelled.", "AbortError");
         const encoder = sharedEncoder || this.device.createCommandEncoder();
-        const encoded = prepared
+        const encoded = validate(() => prepared
           ? this.encodePreparedDenoise(encoder, prepared, target, candidate, destinationOrigin, sizes)
-          : this.encodeAdaptiveDenoise(encoder, selector, weights, sizes, target, candidate, destinationOrigin, source);
+          : this.encodeAdaptiveDenoise(encoder, selector, weights, sizes, target, candidate, destinationOrigin, source));
         paramBuffer = encoded.paramBuffer;
         this.denoiseCounters.resolveDispatches += encoded.dispatches;
         this.denoiseCounters.resolveTiles += encoded.tiles;
@@ -11705,7 +11759,7 @@
       return true;
     }
 
-    async resolveDenoiseProxy(controls = {}, { region = null, destination = null, encoder: sharedEncoder = null, source = null, isCurrent, signal, quickCpuGrain = false } = {}) {
+    async resolveDenoiseProxy(controls = {}, { region = null, destination = null, encoder: sharedEncoder = null, source = null, isCurrent, signal, quickCpuGrain = false, validate } = {}) {
       const selector = this.denoiseSourceSelector;
       if (!selector?.cache) return false;
       // Reconstruction reads the original's pixels; adopt the live copy if the
@@ -11733,7 +11787,7 @@
       });
       return this.resolveAdaptiveDenoise(
         selector, weights, adaptiveResolveOptions(controls), generation, startedAt, region, destination, sharedEncoder,
-        source || selector.original, isCurrent, signal, quickCpuGrain,
+        source || selector.original, isCurrent, signal, quickCpuGrain, validate,
       );
     }
 

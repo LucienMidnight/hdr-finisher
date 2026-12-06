@@ -4,10 +4,10 @@ const { test } = require('node:test');
 const { frontendSource, declarations } = require('./frontend-source.js');
 const source = frontendSource('webgpu-preview.js');
 const begin = source.indexOf('      let encodeError = null;', source.indexOf('async encodeTiledGeneration'));
-const end = source.indexOf('      if (validationError) {', source.indexOf('      if (encodeError) {', begin));
+const end = source.indexOf('      if (seedInput && isCurrent()', begin);
 
 function encoding({ cancelled = false, throws = false, patchCoversViewport = null, microBand = false,
-  swap = false, keepMountedRegion = false, sharedPeak = false, beforeDeliverySubmit, deliveryTiles = 0 } = {}) {
+  swap = false, keepMountedRegion = false, sharedPeak = false, beforeDeliverySubmit, deliveryTiles = 0, sharedDevice, tileFault } = {}) {
   let scopes = 0, released = 0, freed = 0, submissions = 0, current = true, releaseCopy;
   const dropped = [], display = [];
   const previousRegion = { processingEdge: 7968 };
@@ -18,7 +18,7 @@ function encoding({ cancelled = false, throws = false, patchCoversViewport = nul
   const renderer = {
     // Denoised tiles whose fill never reached the queue are forgotten.
     dropDenoiseTiles: (keys) => dropped.push(...keys),
-    device: {
+    device: sharedDevice || {
       pushErrorScope: () => scopes++, popErrorScope: async () => { scopes--; return null; },
       createCommandEncoder: () => {
         if (throws) throw Error('encode failure');
@@ -41,17 +41,20 @@ function encoding({ cancelled = false, throws = false, patchCoversViewport = nul
     const rect = { x, y: 0, width: 1, height: 1 };
     return { rect, haloRect: rect };
   });
+  const encodeDevice = renderer.device;
   const context = vm.createContext({ renderer, cancelled, peakTarget,
     sharedScopePeak: sharedPeak ? { target: peakTarget, first: true } : null,
     floatPeak:false, floatPeakRead:null, hslTileOwner:null, hslTileEngine:null, hslOverlay:null, hslOverlayAtlas:null,
     hslViewHit:null, hslViewPlan:null, admitHslView:false, hslCapacity:null, keepHsl:false, hslViewBuilt:false, hslView:null,
-    tileParams:{}, slots:new Float32Array(0),
+    tileParams:{ fault: tileFault }, slots:new Float32Array(0),
     lane: 'hdr', longEdge: 1600, options: { coversViewport: () => patchCoversViewport,
       gradeMemory: swap, keepMountedRegion, onFrameSubmitted: region => display.push(region?.frameWidth ?? 'whole'),
       beforeDeliverySubmit, delivery: deliveryTiles ? { texture: {} } : null },
     measureOnly: !swap, regionOnly: false, pictureRegion: patchCoversViewport === null ? null : {},
     croppedPicture: false, retainedFrame: true, surface: { format: 'rgba16float' }, context: { getCurrentTexture: () => ({}) },
-    canvas, proxy: { width: 3984, height: 2660 }, isCurrent: () => current,
+    canvas, proxy: { width: 3984, height: 2660 },
+    encodeDevice: renderer.device, sameDevice: () => renderer.device === encodeDevice,
+    isCurrent: () => current && renderer.device === encodeDevice,
     presentation: { current: () => current, release: () => released++ }, presentationTarget: target,
     localBuffers: [{ buffer: { destroy: () => freed++ } }],
     denoiseParamBuffers: [{ destroy: () => freed++ }],
@@ -65,14 +68,14 @@ function encoding({ cancelled = false, throws = false, patchCoversViewport = nul
     detailResultView: {}, detailPyramid: false, clarityFrame: null,
     deliveryClarityPlans: new Map(), deliveryClarityMaps: new Map(),
     plan: { tiles: [] }, foregroundTiles: [],
-    corePrefix: null, corePins: [], nativePlan: null, useNativeCores: false, discardClarityFrame() {},
+    corePrefix: null, corePins: [], tileAllocator: null, nativePlan: null, useNativeCores: false, discardClarityFrame() {},
     filmSpatialPlan: null, filmSpatialInput: null, filmInputSubmitted: false, tiledGrainCache: null, tiledGrainCacheSubmitted: false, checkpointHit: false,
     filmTiles, upstreamTiles: [], processedUpstream: 0,
     allocationHalo: 0, hslViewRefusal: null,
     scaleContract: require('../frontend/graph-scale.js').HDRGraphScale,
   });
   const run = vm.runInContext(declarations('isObjectKey') + `\n(async function() { ${source.slice(begin, end)} return { rendered: true }; }).call(renderer)`, context);
-  return { run, peakTarget, dropped, canvas, previousRegion, display,
+  return { run, peakTarget, dropped, canvas, previousRegion, display, renderer,
     // If the encoder fails before reaching the fence, report that failure.
     readyToCopy: () => Promise.race([waitingOnFence, run.then(() => assert.fail('No swap fence'))]),
     finishCopy: () => releaseCopy(true), supersede: () => { current = false; },
@@ -242,4 +245,50 @@ test('The first and final partial creative batch cannot submit without a fresh d
     assert.equal(f.counts().submissions, cancel ? 0 : 2);
     assert.deepEqual(checks, cancel ? [true] : [true, false]);
   }
+});
+
+function validationDevice() {
+  const stack = [];
+  return {
+    stack, pops: 0,
+    createCommandEncoder: () => ({ finish: () => ({}), copyTextureToTexture() {} }),
+    pushErrorScope: () => stack.push({ fault: null }),
+    async popErrorScope() {
+      assert.ok(stack.length, 'Cannot pop an empty validation stack');
+      this.pops++;
+      return stack.pop().fault;
+    },
+    queue: {
+      writeBuffer({ fault }) {
+        if (fault) stack.at(-1).fault = { message: fault };
+      },
+      submit() {},
+    },
+  };
+}
+
+test('An overlapping tile render cannot pop another render’s validation error', async () => {
+  const device = validationDevice(), a = Promise.withResolvers(), b = Promise.withResolvers();
+  const first = encoding({ sharedDevice: device, beforeDeliverySubmit: () => a.promise });
+  const second = encoding({ sharedDevice: device, beforeDeliverySubmit: () => b.promise, tileFault: 'bad B buffer' });
+  assert.equal(device.stack.length, 0, 'Neither suspended encoder leaves a scope on the device');
+
+  a.resolve();
+  assert.equal((await first.run).rendered, true);
+  b.resolve();
+  const failed = await second.run;
+  assert.equal(failed.rendered, false);
+  assert.match(failed.refusals[0], /bad B buffer/);
+  assert.equal(device.stack.length, 0);
+});
+
+test('An old tiled render cannot pop scopes from a replacement device', async () => {
+  const old = validationDevice(), replacement = validationDevice(), permit = Promise.withResolvers();
+  const f = encoding({ sharedDevice: old, beforeDeliverySubmit: () => permit.promise });
+  f.renderer.device = replacement;
+  permit.resolve();
+  assert.equal((await f.run).rendered, false);
+  assert.equal(old.stack.length, 0);
+  assert.ok(old.pops > 0);
+  assert.equal(replacement.pops, 0);
 });
