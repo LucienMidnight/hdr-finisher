@@ -412,6 +412,9 @@ Completed UI polish round 5 (pending visual sign-off):
 - [`codebase/tools/denoise_eval/speed_baseline.py`](../../codebase/tools/denoise_eval/speed_baseline.py): fixed Denoise crop and marked
   spot references for the minimum-Mac speed work. Generates the local review
   under `codebase/output/review/denoise-speed-baseline/`.
+- `prototypes/high-iso-denoise/step*/NOTES.md`: December 7 offline high-ISO
+  Clean Grain prototypes (steps 1–7, best stack); review sheets under
+  `codebase/output/review/high-iso-denoise/`.
 
 - [`codebase/bin/README.md`](../../codebase/bin/README.md) (bundled encoders) and [`codebase/bin/licenses/`](../../codebase/bin/licenses/).
 - [`codebase/samples/README.md`](../../codebase/samples/README.md): generated HDR reference samples.
