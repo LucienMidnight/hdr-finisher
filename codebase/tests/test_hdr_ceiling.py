@@ -267,7 +267,7 @@ def test_an_export_that_stays_over_target_preserves_the_destination(monkeypatch,
     output = tmp_path / f"existing{suffix}"
     output.write_bytes(b"previous export")
     result = backend.export(session, ExportSettings(format=format_name, quality=90, overwrite=True,
-        output_path=str(output)))
+        output_path=str(output), overwrite_target=exporters._export_target_identity(output)))
     assert not result.accepted
     assert "1000-nit target" in result.message
     assert output.read_bytes() == b"previous export"
