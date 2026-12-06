@@ -2583,7 +2583,7 @@
       "purpose": "Result-based batch orchestration checks; tiny disposable sources only.",
       "test_count": 32,
       "seconds": {
-        "windows": 34.0756,
+        "windows": 77.6426,
         "mac": null
       },
       "markers": [
@@ -2851,9 +2851,9 @@
       "suite": "python",
       "area": "delivery",
       "purpose": "Checks delivery comparison behavior and regression contracts.",
-      "test_count": 6,
+      "test_count": 7,
       "seconds": {
-        "windows": 0.2348,
+        "windows": 1.4389,
         "mac": null
       },
       "markers": [],
@@ -3453,7 +3453,7 @@
       "purpose": "Authored denoise has to reach the export, and reach it the same way.",
       "test_count": 30,
       "seconds": {
-        "windows": 14.2515,
+        "windows": 49.8137,
         "mac": 1.7568
       },
       "markers": [
@@ -3501,7 +3501,7 @@
       "purpose": "Checks export memory exactness behavior and regression contracts.",
       "test_count": 106,
       "seconds": {
-        "windows": 52.98,
+        "windows": 74.5145,
         "mac": 32.3758
       },
       "markers": [
@@ -4210,7 +4210,7 @@
       "purpose": "Decoded HDR target enforcement and local correction.",
       "test_count": 97,
       "seconds": {
-        "windows": 49.3424,
+        "windows": 306.5033,
         "mac": 7.7096
       },
       "markers": [
@@ -4232,10 +4232,10 @@
       "file": "tests/test_hdr_delivery.py",
       "suite": "python",
       "area": "hdr",
-      "purpose": "Checks hdr delivery behavior and regression contracts.",
+      "purpose": "Check decoded HDR ceilings and the shipping Web Default AVIF round trip.",
       "test_count": 6,
       "seconds": {
-        "windows": 1.5652,
+        "windows": 19.7969,
         "mac": null
       },
       "markers": [
@@ -6126,7 +6126,7 @@
       "purpose": "A full-size Proof is the export, byte for byte.",
       "test_count": 21,
       "seconds": {
-        "windows": 87.8171,
+        "windows": 181.4832,
         "mac": 37.6572
       },
       "markers": [
@@ -6812,7 +6812,7 @@
       "purpose": "Checks watermark behavior and regression contracts.",
       "test_count": 11,
       "seconds": {
-        "windows": 2.7703,
+        "windows": 26.9277,
         "mac": null
       },
       "markers": [

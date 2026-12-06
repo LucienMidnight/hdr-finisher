@@ -209,7 +209,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_api.py | Checks api behavior and regression contracts. | 70 | 10.7709 | unknown |  |
 | tests/test_app_memory.py | Checks app memory behavior and regression contracts. | 36 | 4.3279 | unknown | windows_only; pytest.mark.skipif(os.name != "nt", reason="Windows private commit and EmptyWorkingSet") |
 | tests/test_avif_info.py | Checks avif info behavior and regression contracts. | 3 | 0.244 | unknown | needs_native_helper; pytest.mark.skipif(resolve_binary("avifdec") is None, reason="avifdec is not available"); pytest.mark.skipif(resolve_binary("avifenc") is None or resolve_binary("avifdec") is None, reason="AVIF tools are not available") |
-| tests/test_batch_export.py | Result-based batch orchestration checks; tiny disposable sources only. | 32 | 34.0756 | unknown | needs_native_helper; Conditional skip: encoder.status.value != 'available'; Conditional skip: format in required and caps[required[format]].status.value != 'available'; pytest.mark.skipif(os.name != "posix", reason="POSIX exclusive publication"); pytest.skip(caps[required[format]].detail); pytest.skip(encoder.detail) |
+| tests/test_batch_export.py | Result-based batch orchestration checks; tiny disposable sources only. | 32 | 77.6426 | unknown | needs_native_helper; Conditional skip: encoder.status.value != 'available'; Conditional skip: format in required and caps[required[format]].status.value != 'available'; pytest.mark.skipif(os.name != "posix", reason="POSIX exclusive publication"); pytest.skip(caps[required[format]].detail); pytest.skip(encoder.detail) |
 | tests/test_black_and_white.py | BW-01 Black & White: a per-rendition monochrome conversion with an | 19 | 0.105 | unknown |  |
 | tests/test_bloom.py | Bloom map determinism, frame-relative sampling, and CPU delivery identity. | 10 | 3.1721 | 1.5087 |  |
 | tests/test_bordermuse_geometry.py | Measured conformance vectors, plus exact-arithmetic boundary checks. | 5 | 0.0127 | unknown |  |
@@ -225,7 +225,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_cpu_strips_api.py | Phase 4: the bounded CPU path has to be reachable, and honest when it is not. | 6 | 2.5543 | unknown |  |
 | tests/test_cpu_strips.py | Phase 4: the bounded CPU strip path must equal the whole-frame path exactly. | 189 | 9.2183 | 4.2888 |  |
 | tests/test_delivery_colour.py | Checks delivery colour behavior and regression contracts. | 7 | 0.0298 | unknown |  |
-| tests/test_delivery_comparison.py | Checks delivery comparison behavior and regression contracts. | 6 | 0.2348 | unknown |  |
+| tests/test_delivery_comparison.py | Checks delivery comparison behavior and regression contracts. | 7 | 1.4389 | unknown |  |
 | tests/test_delivery_policy.py | Checks delivery policy behavior and regression contracts. | 8 | 0.7899 | unknown |  |
 | tests/test_denoise_adaptive.py | Adaptive denoise: the contracts the preview and export both rely on. | 21 | 2.3868 | unknown | needs_native_helper; Conditional skip: native is None; pytest.skip("Native Denoise filters have not been built") |
 | tests/test_denoise_chroma_cleanup.py | Behaviour checks for non-shipping colour-cleanup research. | 12 | 0.1315 | unknown |  |
@@ -262,9 +262,9 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_encoding_fidelity_options.py | Checks encoding fidelity options behavior and regression contracts. | 3 | 0.0254 | unknown |  |
 | tests/test_even_keep_round4.py | Output checks for the standalone Round 4 Denoise experiments. | 7 | 0.1674 | unknown |  |
 | tests/test_exact_highlight_ceiling.py | The final ceiling is exact, including float32 matrix/unit roundoff. | 177 | 0.3361 | unknown |  |
-| tests/test_export_denoise_parity.py | Authored denoise has to reach the export, and reach it the same way. | 30 | 14.2515 | 1.7568 | needs_native_helper; Conditional skip: exporters.resolve_binary(binary) is None; pytest.skip("The pre-file-delivery revision is unavailable"); pytest.skip(f"{binary} is unavailable") |
+| tests/test_export_denoise_parity.py | Authored denoise has to reach the export, and reach it the same way. | 30 | 49.8137 | 1.7568 | needs_native_helper; Conditional skip: exporters.resolve_binary(binary) is None; pytest.skip("The pre-file-delivery revision is unavailable"); pytest.skip(f"{binary} is unavailable") |
 | tests/test_export_lifecycle.py | Checks export lifecycle behavior and regression contracts. | 9 | 0.0494 | unknown | windows_only; pytest.mark.skipif(exporters.os.name != "nt", reason="Windows exclusive rename"); pytest.mark.skipif(exporters.os.name != "posix", reason="POSIX exclusive copy fallback"); pytest.mark.skipif(exporters.os.name != "posix", reason="POSIX exclusive rename") |
-| tests/test_export_memory_exactness.py | Checks export memory exactness behavior and regression contracts. | 106 | 52.98 | 32.3758 | needs_native_helper; Conditional skip: capability is not None and capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip(capabilities[capability].detail) |
+| tests/test_export_memory_exactness.py | Checks export memory exactness behavior and regression contracts. | 106 | 74.5145 | 32.3758 | needs_native_helper; Conditional skip: capability is not None and capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip(capabilities[capability].detail) |
 | tests/test_export_metadata.py | Metadata changes must leave delivery-owned bytes and privacy intact. | 10 | 7.6778 | unknown | needs_native_helper; pytest.skip("Run tools/fetch_exiftool.py to install the pinned metadata helper.") |
 | tests/test_export_parallel.py | Checks export parallel behavior and regression contracts. | 9 | 1.8806 | unknown |  |
 | tests/test_export_parity.py | Unit and end-to-end tests for the export/reference parity file-side check. | 21 | 0.5234 | unknown | needs_native_helper; Conditional skip: capability.status != CapabilityStatus.AVAILABLE; pytest.skip(capability.detail) |
@@ -306,8 +306,8 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_grade_source_sweep.py | Checks grade source sweep behavior and regression contracts. | 2 | 0.103 | unknown | pytest.mark.skipif(sys.platform == "win32", reason="Windows never removes by PID") |
 | tests/test_grade_sweep_summary.py | Release reporting distinguishes frame noise and cancelled work from failures. | 2 | 0.0009 | unknown |  |
 | tests/test_grain_work.py | Film Grain cancellation, priority and deterministic output. | 14 | 9.2027 | unknown | Conditional skip: cpu_budget.logical_cpus() < 2; pytest.skip("Multiple CPU workers are needed") |
-| tests/test_hdr_ceiling.py | Decoded HDR target enforcement and local correction. | 97 | 49.3424 | 7.7096 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; Conditional skip: not (resolve_binary('avifgainmaputil') and resolve_binary('avifdec')); pytest.skip("Bundled AVIF gain-map tools are unavailable."); pytest.skip(backend.capability.detail) |
-| tests/test_hdr_delivery.py | Checks hdr delivery behavior and regression contracts. | 6 | 1.5652 | unknown | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
+| tests/test_hdr_ceiling.py | Decoded HDR target enforcement and local correction. | 97 | 306.5033 | 7.7096 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; Conditional skip: not (resolve_binary('avifgainmaputil') and resolve_binary('avifdec')); pytest.skip("Bundled AVIF gain-map tools are unavailable."); pytest.skip(backend.capability.detail) |
+| tests/test_hdr_delivery.py | Check decoded HDR ceilings and the shipping Web Default AVIF round trip. | 6 | 19.7969 | unknown | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_hdr_from_sdr.py | Checks hdr from sdr behavior and regression contracts. | 17 | 0.5379 | unknown |  |
 | tests/test_highlight_attenuate.py | AgX-style Attenuate colour handling (prototype, October 2026): results, not wording. | 8 | 0.0136 | unknown |  |
 | tests/test_highlight_delivery_floor.py | Checks highlight delivery floor behavior and regression contracts. | 32 | 14.717 | unknown | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
@@ -419,7 +419,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_project_manifest.py | Malformed project manifests fail as project errors, without opening a source. | 5 | 0.0491 | unknown |  |
 | tests/test_project_open_tolerance.py | A saved project outlives the settings it was saved with. | 4 | 0.0107 | 0.0052 |  |
 | tests/test_project_save_conflicts.py | Saving a project must keep conflict detection attached to its destination. | 2 | 0.0945 | unknown |  |
-| tests/test_proof_export_identity.py | A full-size Proof is the export, byte for byte. | 21 | 87.8171 | 37.6572 | needs_native_helper; Conditional skip: capabilities['ultrahdr_encoder'].status != CapabilityStatus.AVAILABLE; Conditional skip: capabilities[FORMATS['avif_gain_map'][0]].status != CapabilityStatus.AVAILABLE; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip("AVIF Gain Map encoder unavailable"); pytest.skip("Finished pixels passed but the Ultra HDR encoder is unavailable"); pytest.skip("Ultra HDR encoder unavailable"); pytest.skip(capabilities[capability].detail); pytest.skip(f"{capability} is not available: {capabilities[capability].detail}"); pytest.skip(f"{capability} unavailable") |
+| tests/test_proof_export_identity.py | A full-size Proof is the export, byte for byte. | 21 | 181.4832 | 37.6572 | needs_native_helper; Conditional skip: capabilities['ultrahdr_encoder'].status != CapabilityStatus.AVAILABLE; Conditional skip: capabilities[FORMATS['avif_gain_map'][0]].status != CapabilityStatus.AVAILABLE; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip("AVIF Gain Map encoder unavailable"); pytest.skip("Finished pixels passed but the Ultra HDR encoder is unavailable"); pytest.skip("Ultra HDR encoder unavailable"); pytest.skip(capabilities[capability].detail); pytest.skip(f"{capability} is not available: {capabilities[capability].detail}"); pytest.skip(f"{capability} unavailable") |
 | tests/test_proofing.py | Checks proofing behavior and regression contracts. | 46 | 26.3371 | 3.0211 | needs_native_helper; Conditional skip: get_capabilities()['avif_gain_map_encoder'].status != CapabilityStatus.AVAILABLE; Conditional skip: get_capabilities()[capability_name].status != CapabilityStatus.AVAILABLE; Conditional skip: proofing_module.resolve_binary('avifenc') is None; Conditional skip: resolve('avifgainmaputil' if use_tonemap else 'avifenc') is None; Conditional skip: utility is None or proofing_module.resolve_binary('avifenc') is None; pytest.skip("AVIF preview encoder unavailable"); pytest.skip("Native AVIF tile helper unavailable"); pytest.skip("Native AVIF tile helpers unavailable"); pytest.skip(get_capabilities()["avif_gain_map_encoder"].detail); pytest.skip(get_capabilities()[capability_name].detail) |
 | tests/test_pytest_profile_cleanup.py | Exercise pytest shutdown itself, including Windows' open-file restriction. | 1 | 8.424 | unknown |  |
 | tests/test_raw_exposure.py | Checks raw exposure behavior and regression contracts. | 19 | 0.2835 | unknown |  |
@@ -459,7 +459,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_tone_zones.py | Checks tone zones behavior and regression contracts. | 33 | 0.4265 | unknown |  |
 | tests/test_ultrahdr_export.py | Checks ultrahdr export behavior and regression contracts. | 41 | 9.479 | unknown | needs_native_helper; Conditional skip: binary is None; Conditional skip: capability.status != CapabilityStatus.AVAILABLE; Conditional skip: native is None; pytest.skip("Native Ultra HDR encoder unavailable"); pytest.skip("Optional gain-map filter build is unavailable"); pytest.skip("libultrahdr is not installed"); pytest.skip(capability.detail) |
 | tests/test_vignette_midpoint.py | Checks vignette midpoint behavior and regression contracts. | 20 | 0.0504 | unknown |  |
-| tests/test_watermark.py | Checks watermark behavior and regression contracts. | 11 | 2.7703 | unknown | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
+| tests/test_watermark.py | Checks watermark behavior and regression contracts. | 11 | 26.9277 | unknown | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_zoom_block_compare.py | Validate PRD block alignment/area integration before trusting its verdicts. | 5 | 0.5517 | unknown |  |
 | tests/test-catalogue.test.js | all release drivers have usable agent briefs, requirements and platform estimates | 5 | 0.1425 | unknown |  |
 | tests/tier-acceptance-geometry.test.js | the tier target still comes from the source, not from the trimmed frame | 12 | 1.7129 | unknown |  |
@@ -551,11 +551,11 @@ Small GPU and forced-CPU export for all three Denoise methods, delivery resize/s
 
 #### `tests/hdr-ceiling-delivery.js`
 
-Bounded 1600px real-photo fixture: all-codec CPU/GPU exports and reduced/full-size Proof decoded targets with encoding allowance, full-size Proof identity and mandatory checking with checkbox off. --native-source keeps the original source for a separate native-size diagnostic. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Bounded 1600px real-photo fixture: all-codec CPU/GPU exports and reduced/full-size Proof decoded targets with encoding allowance, full-size Proof identity and mandatory checking with checkbox off. --native-source keeps the original source for a separate native-size diagnostic. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. AVIF uses Maximum Fidelity for the exact full-size Proof/export comparison.
 
 - Expected minutes: Windows 4.388; Mac 1.245.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): output/test-photos/DSC00264.ARW; source.exr.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. Python virtual environment and pinned backend dependencies. Read-only DSC00264.ARW from the curated test-photo corpus (or HDR_CEILING_SOURCE); the bounded EXR is generated in scratch. --native-source reuses a disposable RAW copy.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/helpers/jpegxl_fidelity_check.py`
@@ -596,7 +596,7 @@ File-side half of the export/reference parity run (PRD 4.8, 15.27). Runs only th
 
 #### `tests/performance/export-parity.js`
 
-Phase 0 item 7 / PRD 15.27 -- export/reference parity. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Phase 0 item 7 / PRD 15.27 -- export/reference parity. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. AVIF uses Maximum Fidelity for the decoded-versus-preview diagnostic. File metadata, dimensions and the existing HDR ceiling are checked independently.
 
 - Expected minutes: Windows 1.455; Mac 0.740.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -733,7 +733,7 @@ GPU and CPU agree on packed grain integers. Reduced GPU grain retains the RMS of
 
 #### `tests/highlight-delivery-floor.js`
 
-Reference-relative HDR Peak slider, typed entry and pasted-state floor at both project whites and window layouts. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Reference-relative HDR Peak slider, typed entry and pasted-state floor at both project whites and window layouts. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. CPU and GPU export and both Proof sizes are checked at both whites. Maximum Fidelity AVIF keeps exact full-size Proof/export bytes.
 
 - Expected minutes: Windows 1.591; Mac 0.173.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -760,7 +760,7 @@ Checks a cold rgba32float wide Feather GPU render, then neutral, narrow and wide
 
 #### `tests/hue-mask-delivery.js`
 
-Sampled fixed-source hue mask GPU preview and GPU/CPU Proof/export agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Sampled fixed-source hue mask GPU preview and GPU/CPU Proof/export agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. Independent Maximum Fidelity AVIFs must agree both before and after encoding. Each renderer also requires exact full-size Proof/export bytes and the existing HDR ceiling.
 
 - Expected minutes: Windows 0.484; Mac 0.110.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -787,7 +787,7 @@ Local Match parent selection, independent SDR state, complete action/explanation
 
 #### `tests/photo-framing-delivery.js`
 
-Attached per-photo framing controls and actual GPU/CPU delivery geometry in all six formats, with full Proof inclusion and cache isolation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Attached per-photo framing controls and actual GPU/CPU delivery geometry in all six formats, with full Proof inclusion and cache isolation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. Maximum Fidelity AVIF must pass finished and decoded CPU/GPU agreement. Full-size Proof/export bytes stay exact.
 
 - Expected minutes: Windows 1.219; Mac 0.211.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -861,7 +861,7 @@ Expanded Vignette midpoint authoring and real GPU preview versus CPU rendering a
 
 #### `tests/performance/denoise-grain-latency.js`
 
-Denoise action-to-final-picture preparation, Recalculate, Fit/native zoom changes and pan on 18 MP and 42 MP RAWs. Opt-in Clean Grain Grade trials cover matching HDR/SDR Fit reuse, timing, memory, CPU fallback and finished colour and HDR ceiling captures. Separate baseline covers native export and Proof timings. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Denoise action-to-final-picture preparation, Recalculate, Fit/native zoom changes and pan on 18 MP and 42 MP RAWs. Opt-in Clean Grain Grade trials cover matching HDR/SDR Fit reuse, timing, memory, CPU fallback and finished colour and HDR ceiling captures. Separate baseline covers native export and Proof timings. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. The opt-in full-size AVIF Export/Proof pair uses Maximum Fidelity and requires exact bytes. Single-action timings retain their existing settings.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -870,7 +870,7 @@ Denoise action-to-final-picture preparation, Recalculate, Fit/native zoom change
 
 #### `tests/performance/proof_export_identity.py`
 
-Full-size Proof versus export on a real project (PRD section 3). Runs the Python recipe in the configured virtual environment and checks numerical or file results. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Checks exact full-size Proof/export byte identity on a real read-only project, including Maximum Fidelity AVIF. Relinks the protected DSC00950 project to its fingerprint-matched curated RAW in memory. A different project may specify --source without rewriting the archive.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -917,7 +917,7 @@ One-command rerun of the open/export baseline: one locked app launch per photo a
 
 #### `tests/performance/open-export-baseline.js`
 
-Real-app open-and-export baseline in isolated Electron. Optional --check-delivery-agreement uses the test-only delivery_capture/boundaries.py hook to check two independent exports and a full-size Proof, with the same encoding settings and no descriptive metadata. It binds hashes to the actual job IDs, checks an active ceiling without changing its limits, and records the first differing boundary. Nonidentical files are compared after native decode. For Canon, --proof-only --cap-nits 1000 activates a disposable 1000-nit Clip grade before opening and checks one full-size Proof. Set HDR_FINISHER_FORCE_CPU_DELIVERY=1 for an independent CPU check. This is a diagnostic, not a default release gate.
+Real-app open-and-export baseline in isolated Electron. Optional --check-delivery-agreement uses the test-only delivery_capture/boundaries.py hook to check two independent exports and a full-size Proof, with the same encoding settings and no descriptive metadata. It binds hashes to the actual job IDs, checks an active ceiling without changing its limits, and records the first differing boundary. Nonidentical files are compared after native decode. For Canon, --proof-only --cap-nits 1000 activates a disposable 1000-nit Clip grade before opening and checks one full-size Proof. Set HDR_FINISHER_FORCE_CPU_DELIVERY=1 for an independent CPU check. This is a diagnostic, not a default release gate. The paired AVIF diagnostic uses Maximum Fidelity. Ordinary timing and single-Proof runs retain their previous settings.
 
 - Expected minutes: Windows unknown; Mac 1.000.
 - Unmeasured default deadline: 40 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -1671,7 +1671,7 @@ Electron checks latest-only overlays, a painted tile that stays visible during a
 
 #### `tests/photo-framing-delivery.js`
 
-Attached per-photo framing controls and actual GPU/CPU delivery geometry in all six formats, with full Proof inclusion and cache isolation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Attached per-photo framing controls and actual GPU/CPU delivery geometry in all six formats, with full Proof inclusion and cache isolation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. Maximum Fidelity AVIF must pass finished and decoded CPU/GPU agreement. Full-size Proof/export bytes stay exact.
 
 - Expected minutes: Windows 1.219; Mac 0.211.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2406,7 +2406,7 @@ Shared Light colour selection: real GPU against CPU coverage, tile and retained 
 
 #### `tests/hue-mask-delivery.js`
 
-Sampled fixed-source hue mask GPU preview and GPU/CPU Proof/export agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Sampled fixed-source hue mask GPU preview and GPU/CPU Proof/export agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. Independent Maximum Fidelity AVIFs must agree both before and after encoding. Each renderer also requires exact full-size Proof/export bytes and the existing HDR ceiling.
 
 - Expected minutes: Windows 0.484; Mac 0.110.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -3044,7 +3044,7 @@ NEXT-01 #4 -- a zoomed-in Denoise drag reconstructs only what is on. Runs assert
 
 #### `tests/performance/denoise-grain-latency.js`
 
-Denoise action-to-final-picture preparation, Recalculate, Fit/native zoom changes and pan on 18 MP and 42 MP RAWs. Opt-in Clean Grain Grade trials cover matching HDR/SDR Fit reuse, timing, memory, CPU fallback and finished colour and HDR ceiling captures. Separate baseline covers native export and Proof timings. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Denoise action-to-final-picture preparation, Recalculate, Fit/native zoom changes and pan on 18 MP and 42 MP RAWs. Opt-in Clean Grain Grade trials cover matching HDR/SDR Fit reuse, timing, memory, CPU fallback and finished colour and HDR ceiling captures. Separate baseline covers native export and Proof timings. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. The opt-in full-size AVIF Export/Proof pair uses Maximum Fidelity and requires exact bytes. Single-action timings retain their existing settings.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4799,7 +4799,7 @@ grading value entry. Runs assertions and captures in an isolated Electron app. A
 
 #### `tests/highlight-delivery-floor.js`
 
-Reference-relative HDR Peak slider, typed entry and pasted-state floor at both project whites and window layouts. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Reference-relative HDR Peak slider, typed entry and pasted-state floor at both project whites and window layouts. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. CPU and GPU export and both Proof sizes are checked at both whites. Maximum Fidelity AVIF keeps exact full-size Proof/export bytes.
 
 - Expected minutes: Windows 1.591; Mac 0.173.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4835,7 +4835,7 @@ Checks both lanes on a shared RAW, then opens a small bundled image to check pho
 
 #### `tests/hue-mask-delivery.js`
 
-Sampled fixed-source hue mask GPU preview and GPU/CPU Proof/export agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Sampled fixed-source hue mask GPU preview and GPU/CPU Proof/export agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. Independent Maximum Fidelity AVIFs must agree both before and after encoding. Each renderer also requires exact full-size Proof/export bytes and the existing HDR ceiling.
 
 - Expected minutes: Windows 0.484; Mac 0.110.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4916,7 +4916,7 @@ Warm 24 MP saved Inpaint spot deletion at 100% and Fit, action to exact preview,
 
 #### `tests/photo-framing-delivery.js`
 
-Attached per-photo framing controls and actual GPU/CPU delivery geometry in all six formats, with full Proof inclusion and cache isolation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Attached per-photo framing controls and actual GPU/CPU delivery geometry in all six formats, with full Proof inclusion and cache isolation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. Maximum Fidelity AVIF must pass finished and decoded CPU/GPU agreement. Full-size Proof/export bytes stay exact.
 
 - Expected minutes: Windows 1.219; Mac 0.211.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

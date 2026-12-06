@@ -940,7 +940,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Bounded 1600px real-photo fixture: all-codec CPU/GPU exports and reduced/full-size Proof decoded targets with encoding allowance, full-size Proof identity and mandatory checking with checkbox off. --native-source keeps the original source for a separate native-size diagnostic. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Bounded 1600px real-photo fixture: all-codec CPU/GPU exports and reduced/full-size Proof decoded targets with encoding allowance, full-size Proof identity and mandatory checking with checkbox off. --native-source keeps the original source for a separate native-size diagnostic. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. AVIF uses Maximum Fidelity for the exact full-size Proof/export comparison.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -953,7 +953,7 @@
         "Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile.",
         "Shared GPU-run lock; real-app checks must not overlap.",
         "Python virtual environment and pinned backend dependencies.",
-        "Source inputs/fixtures referenced by driver (originals read-only): output/test-photos/DSC00264.ARW; source.exr."
+        "Read-only DSC00264.ARW from the curated test-photo corpus (or HDR_CEILING_SOURCE); the bounded EXR is generated in scratch. --native-source reuses a disposable RAW copy."
       ],
       "platforms": {
         "os": [
@@ -1058,7 +1058,7 @@
         ],
         "requires": "Reuses output/test-photos/open-export-baseline/<RAW>; steve needs a current shared-Denoise recipe at the git-ignored local-test-media/recipes/steve-DSC05622.json (skips if absent). Run under gpu-run-lock.py; set HDR_FINISHER_EXPORT_STAGE_TRACE=1 and _FILE for retry splits."
       },
-      "brief": "Real-app open-and-export baseline in isolated Electron. Optional --check-delivery-agreement uses the test-only delivery_capture/boundaries.py hook to check two independent exports and a full-size Proof, with the same encoding settings and no descriptive metadata. It binds hashes to the actual job IDs, checks an active ceiling without changing its limits, and records the first differing boundary. Nonidentical files are compared after native decode. For Canon, --proof-only --cap-nits 1000 activates a disposable 1000-nit Clip grade before opening and checks one full-size Proof. Set HDR_FINISHER_FORCE_CPU_DELIVERY=1 for an independent CPU check. This is a diagnostic, not a default release gate.",
+      "brief": "Real-app open-and-export baseline in isolated Electron. Optional --check-delivery-agreement uses the test-only delivery_capture/boundaries.py hook to check two independent exports and a full-size Proof, with the same encoding settings and no descriptive metadata. It binds hashes to the actual job IDs, checks an active ceiling without changing its limits, and records the first differing boundary. Nonidentical files are compared after native decode. For Canon, --proof-only --cap-nits 1000 activates a disposable 1000-nit Clip grade before opening and checks one full-size Proof. Set HDR_FINISHER_FORCE_CPU_DELIVERY=1 for an independent CPU check. This is a diagnostic, not a default release gate. The paired AVIF diagnostic uses Maximum Fidelity. Ordinary timing and single-Proof runs retain their previous settings.",
       "expectedMinutes": {
         "win": null,
         "mac": 1
@@ -2398,7 +2398,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Sampled fixed-source hue mask GPU preview and GPU/CPU Proof/export agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Sampled fixed-source hue mask GPU preview and GPU/CPU Proof/export agreement and ceiling. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. Independent Maximum Fidelity AVIFs must agree both before and after encoding. Each renderer also requires exact full-size Proof/export bytes and the existing HDR ceiling.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -3765,7 +3765,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Denoise action-to-final-picture preparation, Recalculate, Fit/native zoom changes and pan on 18 MP and 42 MP RAWs. Opt-in Clean Grain Grade trials cover matching HDR/SDR Fit reuse, timing, memory, CPU fallback and finished colour and HDR ceiling captures. Separate baseline covers native export and Proof timings. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Denoise action-to-final-picture preparation, Recalculate, Fit/native zoom changes and pan on 18 MP and 42 MP RAWs. Opt-in Clean Grain Grade trials cover matching HDR/SDR Fit reuse, timing, memory, CPU fallback and finished colour and HDR ceiling captures. Separate baseline covers native export and Proof timings. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. The opt-in full-size AVIF Export/Proof pair uses Maximum Fidelity and requires exact bytes. Single-action timings retain their existing settings.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -6807,7 +6807,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Reference-relative HDR Peak slider, typed entry and pasted-state floor at both project whites and window layouts. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Reference-relative HDR Peak slider, typed entry and pasted-state floor at both project whites and window layouts. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. CPU and GPU export and both Proof sizes are checked at both whites. Maximum Fidelity AVIF keeps exact full-size Proof/export bytes.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -8121,7 +8121,7 @@
           "{output}/export-parity.js.json"
         ]
       },
-      "brief": "Phase 0 item 7 / PRD 15.27 -- export/reference parity. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Phase 0 item 7 / PRD 15.27 -- export/reference parity. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. AVIF uses Maximum Fidelity for the decoded-versus-preview diagnostic. File metadata, dimensions and the existing HDR ceiling are checked independently.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -13881,7 +13881,7 @@
         ]
       },
       "note": "Broad full-size real-project file identity; synthetic exact identity remains in every fast Python suite.",
-      "brief": "Full-size Proof versus export on a real project (PRD section 3). Runs the Python recipe in the configured virtual environment and checks numerical or file results. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Checks exact full-size Proof/export byte identity on a real read-only project, including Maximum Fidelity AVIF. Relinks the protected DSC00950 project to its fingerprint-matched curated RAW in memory. A different project may specify --source without rewriting the archive.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -15568,7 +15568,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Attached per-photo framing controls and actual GPU/CPU delivery geometry in all six formats, with full Proof inclusion and cache isolation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Attached per-photo framing controls and actual GPU/CPU delivery geometry in all six formats, with full Proof inclusion and cache isolation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log. Maximum Fidelity AVIF must pass finished and decoded CPU/GPU agreement. Full-size Proof/export bytes stay exact.",
       "expectedMinutes": {
         "win": null,
         "mac": null
