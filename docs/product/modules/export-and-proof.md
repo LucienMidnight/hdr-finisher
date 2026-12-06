@@ -6,6 +6,13 @@ The SDR primary stayed byte-identical. Two reduced real-photo replays
 reproduced the sensitivity. Lossless gain maps contained it in these pairs,
 but changed the delivered HDR picture and increased the file size. No
 encoding default or guard changed.
+
+**Steve's decision, December 6:** keep the Web Default AVIF gain map (Q85,
+half resolution). He compared native-size Sony DSC04375 and Canon IMG_0114
+crops of Web Default AVIF, Ultra HDR JPEG, a full-resolution Q95 map, and a
+Q100 base with a full Q100 map on his HDR display and could not see a
+difference. The user guide notes that compressed gain maps can very slightly
+change HDR highlights, which is typically imperceptible.
 [Stage measurements](../../technical/audits/2026-12-05-pc-phase6-triage.md#december-6-where-avif-amplifies-clean-grain-rounding)
 
 ## December 5 — GPU delivery spool recovery check

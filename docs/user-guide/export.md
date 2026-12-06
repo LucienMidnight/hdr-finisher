@@ -150,6 +150,8 @@ browser validation rather than assuming the JPEG result transfers unchanged.
 
 The built-in delivery pattern showed that a 4:2:0 gain map raised colored-edge MAE by about 70% versus 4:4:4 and did not reduce file size in that sample. A monochrome gain map was about 14% smaller but produced severe saturated chromatic-highlight errors. The DxO photographic corpus then showed that half-resolution 4:4:4 cut total size by a median 52.8% versus full-resolution 4:4:4, while further chroma subsampling saved almost nothing. Gain-map chroma is therefore fixed at 4:4:4: Web Default and Web Optimized use half resolution, and Maximum Fidelity uses full resolution. Bundled libavif and Edge 151 decoded every tested mode, but headless decode does not replace physical HDR-display review.
 
+A compressed gain map can very slightly change the brightness and colour of HDR highlights, mostly along fine bright edges. Two nearly identical edits can also export with small differences in those areas. In side-by-side review on an HDR display these differences were not visible, so Web Default keeps its compressed half-resolution gain map. The SDR picture is unaffected. Choose Maximum Fidelity when HDR highlights must match the edit as closely as possible, at a much larger file size.
+
 The current AVIF gain-map combiner cannot preserve arbitrary source EXIF, so Source Metadata is disabled for this format. Required color and gain-map signaling is always written.
 
 AVIF gain-map support is not universal. An unsupported decoder may show the SDR base, fail, or use a platform-specific fallback.
