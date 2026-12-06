@@ -42,7 +42,7 @@ const read = photo => JSON.parse(fs.readFileSync(photo + ".hdrf", "utf8"));
     await page.locator("#grade-autosave").click();
     await edit(.75);
     await page.evaluate(() => HDRGradeSaving.save());
-    await page.waitForFunction(photo => fetch('/api/library/settings-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths:[photo]})}).then(r=>r.json()).then(r=>r.photos[0]?.storage==='sidecar'),photos[0]);
+    await written(photos[0]);
     await edit(2);
     const revert = async label => {
       console.log("Grade revert",label);
@@ -66,6 +66,7 @@ const read = photo => JSON.parse(fs.readFileSync(photo + ".hdrf", "utf8"));
     await revert('Revert to last session');
     assert.equal(await page.evaluate(()=>state.adjustments.hdr.exposure),0);
     await page.evaluate(()=>HDRGradeSaving.save());
+    await written(photos[0]);
     console.log("open next");
     await open(photos[1]);
     await page.evaluate(()=>activateWorkflowTab('import'));

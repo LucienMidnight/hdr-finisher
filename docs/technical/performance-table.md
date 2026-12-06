@@ -7364,6 +7364,12 @@ no sidecar. This is a functional smoke observation, not a speed comparison or a
 new timing limit. Result: `codebase/output/library-gpu-raw-paste/1794709619156/result.json`.
 The observed incident above has not been remeasured in normal use.
 
+December 6 Windows PC recheck with the grade-only writer fixes (commit
+containing this note), development Electron, 2560×1440, shared GPU lock and a
+disposable profile: cold DSC06615.ARW preparation **12.679 s**, three concurrent
+stored-start reuse requests **0.111 s**. Unchanged paste wrote no sidecar.
+Functional smoke only. Result: `codebase/output/library-gpu-raw-paste/1796541128555/result.json`.
+
 ## November 14: native allocator release on the minimum Mac
 
 Code: requested merge `82758935` plus this commit's backend allocator policy.

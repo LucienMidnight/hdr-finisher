@@ -5,7 +5,6 @@ from uuid import uuid4
 from .models import EditDocument
 from .projects import validate_saved
 from .library_grades import date_grade, grade_key
-from .library_marks import Marks
 from .library_diagnostics import log
 
 TARGETS = ("original", "saved", "session", "previous")
@@ -123,6 +122,16 @@ class LibraryHistory:
                 if same_grade(current, target, state, document) and not (allow_protected or kind == "original" and raw_grade is not None and notice(validate_saved(EditDocument, raw_grade))): continue
                 if target is not None: validate_saved(EditDocument, target)
                 plans.append((path, document or None, row, state, session, current, target))
+            # Copy grades share their source's write, not its copy-list or
+            # marks transaction. Read physical sidecars before changing any item.
+            physical_documents = {}
+            original_documents = dict(zip(paths, documents))
+            for path, _, _, _, session, _, _ in plans:
+                if not session or save_open:
+                    physical = marks.source_path(path)
+                    key = str(physical)
+                    if key not in physical_documents:
+                        physical_documents[key] = original_documents[key] if key in original_documents else marks._document(physical)
             before = {p: deepcopy(old) for p, _, _, _, _, old, _ in plans}
             after = {p: deepcopy(target) for p, _, _, _, _, _, target in plans}
             # Keep the losing grade durably before replacing even an open session.
@@ -133,7 +142,7 @@ class LibraryHistory:
                 state["previous_grade"] = deepcopy(current)
                 if session: state["recovery"] = deepcopy(current)
                 grades._put(path, state)
-            rows, docs = [], []; payload = None; pending = {}
+            rows = []; payload = None; pending = {}
             for path, document, row, state, session, current, target in plans:
                 if session:
                     model = validate_saved(EditDocument, target)
@@ -156,13 +165,13 @@ class LibraryHistory:
                     state.update(desired=target if preserve_dates else date_grade(target, document.get("grade") if document else None), pending=True)
                     pending[path] = deepcopy(state)
                     row["photo_id"] = row["photo_id"] or uuid4().hex; row["storage"] = "database"
-                    rows.append(row); docs.append(document)
+                    rows.append(row)
             if rows:
                 def finalize(db):
                     import json
                     for path, state in pending.items():
                         db.execute("INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state)))
-                marks._save(rows, docs, finalize)
+                marks.queue_grades(physical_documents, finalize)
             if undo and plans:
                 marks._undo.append({"recovery_paths": before,
                                     "command": lambda: self.rewrite(list(before), targets=before, expected=after, undo=False, save_open=save_open, preserve_dates=True)})

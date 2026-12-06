@@ -12,6 +12,27 @@ from hdr_finisher.models import EditDocument
 def copies(setup):
     return LibraryCopies(setup[3])
 
+
+@pytest.mark.parametrize("mark_original_too", [False, True])
+def test_marking_copy_only_does_not_claim_originals_marks(setup, mark_original_too):
+    photo, _, _, marks, _ = setup
+    saved(setup)
+    key = copies(setup).create(photo)["path"]
+    marks.writer.drain()
+    marks.change([key, photo] if mark_original_too else [key], MarkChange(rating=4))
+    document = settings(photo)
+    document["marks"].update(rating=5, tags=["On disk"])
+    document["albums"] = ["On disk"]
+    outside(photo, document)
+    marks.writer.drain()
+    written = settings(photo)
+    assert written["virtual_copies"][0]["marks"]["rating"] == 4
+    if mark_original_too:
+        assert written["marks"]["rating"] == 4
+    else:
+        assert written["marks"] == document["marks"] and written["albums"] == document["albums"]
+
+
 def test_create_both_ways_inherit_marks_but_not_albums_and_preserve_unknown(setup):
     photo,store,session,marks,grades=setup
     c=copies(setup); original=photo.read_bytes(); grade=saved(setup)

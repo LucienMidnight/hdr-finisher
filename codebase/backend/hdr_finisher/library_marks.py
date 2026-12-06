@@ -394,14 +394,22 @@ class LibraryMarks:
                 temporary.unlink(missing_ok=True)
 
     def queue_grade(self, path, document, finalize, *, folder_available):
-        row = self._rows([path]).get(path)
-        if row is None or (document is not None and row["storage"] != "database"):
-            row = self._document_row(path, document) if document is not None else {
-                "path": path, "photo_id": uuid4().hex, "marks": Marks().model_dump(), "albums": []}
-        row["storage"] = "database"
-        return self._save([row], [document], finalize, folder_available=folder_available, write_marks=False)
+        return self.queue_grades({path: document}, finalize, folder_available=folder_available)
 
-    def _save(self, rows, documents, finalize=None, *, folder_available=None, write_marks=True):
+    def queue_grades(self, physical_documents, finalize, *, folder_available=None):
+        cached = self._rows(list(physical_documents))
+        rows = []
+        for path, document in physical_documents.items():
+            row = cached.get(path)
+            if row is None or (document is not None and row["storage"] != "database"):
+                row = self._document_row(path, document) if document is not None else {
+                    "path": path, "photo_id": uuid4().hex, "marks": Marks().model_dump(), "albums": []}
+            row["storage"] = "database"
+            rows.append(row)
+        return self._save(rows, list(physical_documents.values()), finalize,
+                          folder_available=folder_available, write_marks=False)
+
+    def _save(self, rows, documents, finalize=None, *, folder_available=None, write_marks=True, keep_marks=()):
         if any("|copy|" in row["path"] for row in rows):
             return self.copies.save_rows(rows, documents, finalize)
         # The pending flag is the durable queue; there is no command journal.
@@ -421,7 +429,8 @@ class LibraryMarks:
                     offline = not (path.parent.exists() if folder_available is None else folder_available)
                     row["write_reason"] = "offline" if offline else ""
                     self._index(db, row)
-                    self.writer.enqueue(db, row, document, offline=offline, write_marks=write_marks)
+                    self.writer.enqueue(db, row, document, offline=offline,
+                                        write_marks=write_marks and row["path"] not in keep_marks)
                 if finalize is not None:
                     finalize(db)
             self.writer.wake()

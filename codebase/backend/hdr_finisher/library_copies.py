@@ -218,11 +218,14 @@ class LibraryCopies:
         return keys, changes
 
     def save_rows(self, rows, documents, finalize):
-        """Translate virtual mark/grade rows into the physical writer transaction."""
-        physical = {}; updates = {}; virtual = []
+        """Translate virtual marks into the physical writer transaction."""
+        physical = {}; updates = {}; virtual = []; originals = set()
         for row, document in zip(rows, documents):
             path=source(row["path"])
-            if not is_copy(row["path"]): physical[path]=(row,document); continue
+            if not is_copy(row["path"]):
+                physical[path]=(row,document)
+                originals.add(path)
+                continue
             virtual.append(row)
             if path not in updates:
                 doc=self.marks._document(Path(path)); self.preflight(path,doc)
@@ -239,7 +242,8 @@ class LibraryCopies:
             for row in virtual:
                 row["storage"]="database";self.marks._index(db,row)
             if finalize: finalize(db)
-        return self.marks._save([v[0] for v in physical.values()],[v[1] for v in physical.values()],update)
+        return self.marks._save([v[0] for v in physical.values()],[v[1] for v in physical.values()],update,
+                                keep_marks=physical.keys() - originals)
 
     @staticmethod
     def new_item(items, marks, grade, default, name="", identifier=None):

@@ -3,11 +3,68 @@ import json
 from pathlib import Path
 import pytest
 from test_library_grades import setup, saved, edit, settings, outside
+from hdr_finisher.library_copies import LibraryCopies
 from hdr_finisher.library_grades import LibraryGrades, grade_key, grade_saved_at, same_saved_snapshot
 from hdr_finisher.library_marks import LibraryMarks, MarkChange
 from hdr_finisher.models import EditDocument
 from hdr_finisher.projects import open_document
 from hdr_finisher.sessions import SessionStore
+
+
+def test_offline_grade_rewrite_without_indexed_marks_preserves_disk_marks(setup, monkeypatch):
+    photo, store, _, marks, grades = setup
+    original = saved(setup)
+    target = deepcopy(original)
+    target["global_adjustments"]["hdr"]["exposure"] = 2
+    store.clear()
+    document = settings(photo)
+    document["marks"] = {"rating": 4, "pick": "pick", "tags": ["Keep"]}
+    document["albums"] = ["On disk"]
+    outside(photo, document)
+    with marks._connect() as db:
+        db.execute("DELETE FROM photos WHERE path=?", (str(photo),))
+    with monkeypatch.context() as offline:
+        is_dir, exists = Path.is_dir, Path.exists
+        offline.setattr(Path, "is_dir", lambda path: path != photo.parent and is_dir(path))
+        offline.setattr(Path, "exists", lambda path: path != photo.parent and exists(path))
+        offline.setattr(marks, "_documents", lambda paths: [None])
+        assert grades.history.rewrite([photo], targets={str(photo): target})["count"] == 1
+    marks.writer.drain()
+    written = settings(photo)
+    assert written["grade"]["global_adjustments"] == target["global_adjustments"]
+    assert written["marks"] == document["marks"] and written["albums"] == document["albums"]
+
+
+def test_copy_revert_and_undo_merge_outside_copy_changes_without_wedging_writer(setup):
+    photo, store, _, marks, grades = setup
+    original = saved(setup)
+    copies = LibraryCopies(marks)
+    key = copies.create(photo)["path"]
+    marks.writer.drain()
+    store.clear()
+    document = settings(photo)
+    assert grades.history.revert([key], "original")["count"] == 1
+    document["virtual_copies"][0].update(name="Outside rename", marks={"rating": 4}, albums=["On disk"])
+    document["marks"]["rating"] = 5
+    outside(photo, document)
+
+    marks.writer.drain()
+    assert not marks.writer._snapshot(str(photo))
+    changed = settings(photo)
+    assert changed["grade"] == original and changed["marks"] == document["marks"]
+    item = changed["virtual_copies"][0]
+    assert item["grade"] is None
+    assert {field: item[field] for field in ("name", "marks", "albums")} == {
+        field: document["virtual_copies"][0][field] for field in ("name", "marks", "albums")}
+
+    marks.undo()
+    added = copies.new_item(changed["virtual_copies"], {}, original, None)
+    changed["virtual_copies"].append(added)
+    outside(photo, changed)
+    marks.writer.drain()
+    assert not marks.writer._snapshot(str(photo))
+    restored = settings(photo)["virtual_copies"]
+    assert restored[0]["grade"] == original and restored[1] == added
 
 
 def test_session_start_is_first_change_and_survives_restart_without_autosaving(setup):
