@@ -141,7 +141,10 @@ and 2,029,770 Detail colour samples. The locked HSL GPU/CPU driver also
 passed with exact tile and band seams. The four Clean Grain cases remain open.
 The exactness candidate met Steve's scene-linear bound but exceeded the
 existing visibility limit after HDR AVIF encoding and was not adopted.
-See the [delivered output check](audits/2026-12-05-pc-phase6-triage.md#december-6-clean-grain-delivered-output-check).
+The isolated gain-map encode reproduces the difference, so the next route
+preserves the existing delivery tile arithmetic rather than changing the
+codec or tolerances. See the
+[exactness plan](audits/2026-12-05-pc-phase6-triage.md#december-6-clean-grain-exactness-route-after-the-avif-replay).
 
 The full follow-up run passed 1,846 Node tests with one skip. Python parallel
 passed 5,404 with 65 skips and only the four Clean Grain failures above.

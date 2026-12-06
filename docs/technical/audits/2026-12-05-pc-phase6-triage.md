@@ -260,6 +260,29 @@ product change needs Steve's approval, real-size memory/size and ceiling
 qualification, and confirmation in outside viewers. No setting or check
 was changed. Replay: `codebase/output/avif-sensitivity-dec6.py`.
 
+### December 6: Clean Grain exactness route after the AVIF replay
+
+Keep the fixed-order candidate out: it changes the ordinary Q85 delivery
+by more than Steve's 3.0 visibility limit on all four fixtures. The
+production full-image CPU resolver and serial delivery already share the
+same 512-pixel owner-tile renderer, including its filter halos and physical
+edges. Preserve those owner tiles and the current whole-image operation
+order. Prototype carrying the owner layout into alternate windows and strip
+requests, including the BLAS contraction positions and the OpenCV vector and
+tail shapes at full, half and quarter scales. Crop only after applying the
+colour correction in the owner's layout. If shape-aware operators cannot
+reproduce the owner arithmetic, render and crop intersecting owner tiles in
+bounded batches, without keeping a second full image. Neither is built.
+
+First verify old 512-tile output and the independent whole-frame reference,
+including alternate tile and strip seams, partial cells, 512 boundaries and
+a native-sized noisy photo. Then require identical finished floats,
+codec-input planes and delivered files when rendering the prior export
+recipe. Do not turn the four assertions into comparisons of one layout
+against itself. Time and account for extra owner-region work before
+enabling it in Grade. No tolerance or output decision is needed to try
+this exact route.
+
 The [MacBook Neo audit](2026-12-02-mac-interactivity-audit.md#phase-2--multiscale-hsl-candidate)
 records exact HSL seams and clean Python runs. The [December Mac ledger](../briefs/realtime-drag-ledger-2026-12-04.md)
 also records passing fast suites without these failures. These are historical

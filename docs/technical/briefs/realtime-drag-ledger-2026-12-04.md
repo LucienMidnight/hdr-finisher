@@ -1052,3 +1052,13 @@ hardware sampling for composite. Budget two analysis passes per Local
 tile (24); preserve both half-float rounding points and clamp semantics.
 The cost and exactness of either route are unmeasured. No shader change
 was adopted and no pass was relabelled.
+
+### December 6: Clean Grain CPU window arithmetic (Windows PC)
+
+The fixed-order candidate passed the four window/strip assertions, but the
+paired CPU export test found that the current lossy AVIF gain map amplified
+its input rounding above the approved visibility limit. No candidate was
+adopted. Keep the current CPU tile arithmetic and measure the cost of an
+exact window over the same owner layout before considering it for Grade.
+No drag speed was measured or improved in this replay.
+[Stage details and next route](../audits/2026-12-05-pc-phase6-triage.md#december-6-clean-grain-exactness-route-after-the-avif-replay)

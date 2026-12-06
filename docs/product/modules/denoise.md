@@ -23,8 +23,12 @@ However, the AVIF gain-map encoder amplified the change at a few decoded HDR
 pixels. All four cases exceeded the existing p99.9 Delta E ITP limit of 3,
 with repeat baseline exports byte-identical. Steve approved only an
 invisible change, so the candidate was not adopted. Keep the exact checks
-and the colour limits. The next route needs to preserve the existing CPU
-render closely enough through encoding, not just before encoding.
+and the colour limits. The gain-map stage isolation ruled out a measurement
+artefact. Do not adopt the fixed-order change with the current encoder.
+The next route should preserve the existing CPU render exactly. Keep its
+512-pixel owner tiles and use their original arithmetic wherever a different
+window or strip needs the same pixels. Qualify the old finished CPU output
+and the four exact checks before adopting any layout change.
 [Windows measurements](../../technical/audits/2026-12-05-pc-phase6-triage.md#december-6-clean-grain-delivered-output-check)
 
 ### December 5 - One Denoise for HDR and SDR (Steve's decision)
