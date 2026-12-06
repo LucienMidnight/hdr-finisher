@@ -196,6 +196,35 @@ function savingHarness(request) {
     advance: () => { now = 1000; }, label: () => nodes.get("grade-save-state").textContent};
 }
 
+for (const action of ["save", "close"]) {
+  test(`Grade ${action} waits for a released Clean Grain edit still deferred by preview warmup`, async () => {
+    const {declarations} = require("./frontend-source.js");
+    const acknowledgement = Promise.withResolvers(), started = Promise.withResolvers();
+    const h = savingHarness(async request => request === "save" ? {dirty: false} : {});
+    const {c, saving, session, actions} = h;
+    await saving.open(session);
+    saving.activated(session);
+    vm.runInContext(declarations("syncDenoiseEditState", "flushDeferredDenoisePersist"), c);
+    c.state.deferredDenoisePersist = {run() {
+      c.state.editCommandQueue = acknowledgement.promise.then(value => {
+        assert.equal(value, 0.65);
+        c.state.editRevision++;
+        c.state.documentDirty = true;
+        return true;
+      });
+      started.resolve();
+      return c.state.editCommandQueue;
+    }};
+    const result = action === "save" ? saving.save() : saving.leave("closing the app");
+    await Promise.race([started.promise, result.then(() => assert.fail(`${action} skipped the deferred edit`))]);
+    assert.deepEqual(actions, ["attach"]);
+    acknowledgement.resolve(0.65);
+    assert.equal(await result, true);
+    assert.equal(actions.at(-1), "save");
+    assert.equal(c.state.editRevision, 2);
+  });
+}
+
 for (const pathToConflict of ["known conflict", "Autosave check", "Unsaved changes → Save"]) {
   test(`A leave through ${pathToConflict} can use the file's grade despite a new backend session ID`, async () => {
     const requests = [], choices = [];

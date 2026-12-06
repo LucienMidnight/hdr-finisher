@@ -19,7 +19,8 @@
       render();
     };
   }
-  const applying = () => Boolean(queuedEdits.get(current) || state.globalEditDirty || state.globalEditSyncPending);
+  const applying = () => Boolean(queuedEdits.get(current) || state.globalEditDirty || state.globalEditSyncPending
+    || state.deferredDenoisePersist || state.denoiseSyncPending);
   function rememberRecovery(id, reply) {
     const ticket = reply?.recovery_ticket;
     if (id !== current || ticket == null || recovery?.id === id && ticket < recovery.ticket) return false;
@@ -76,17 +77,22 @@
   async function flush({ durable = true } = {}) {
     const id = current;
     while (true) {
+      // A released Clean Grain control can still be waiting for its preview
+      // warmup rather than the edit queue. Save the settings, not the warmup.
+      if ((state.deferredDenoisePersist || state.denoiseSyncPending) && !await syncDenoiseEditState())
+        throw new Error("The latest edit could not be saved. Your grade remains open.");
       const queue = state.editCommandQueue;
       if (await (queue || Promise.resolve(true)) === false || await syncGlobalEditState() === false)
         throw new Error("The latest edit could not be saved. Your grade remains open.");
-      if (queue !== state.editCommandQueue) continue;
+      if (queue !== state.editCommandQueue || state.deferredDenoisePersist || state.denoiseSyncPending) continue;
       readSessionRecovery();
       if (!durable || !id || id !== current || !recoveryPending()) return;
       const generation = state.globalEditGeneration, waiting = recovery;
       const acknowledged = await command("durability", {}, id);
       // A Library revert or discard may have retired the ticket entirely.
       if (acknowledged.recovery_ticket === null && recovery === waiting) recovery = null;
-      if (!recoveryPending() && queue === state.editCommandQueue && generation === state.globalEditGeneration) return;
+      if (!recoveryPending() && queue === state.editCommandQueue && generation === state.globalEditGeneration
+        && !state.deferredDenoisePersist && !state.denoiseSyncPending) return;
     }
   }
   async function load(grade, id, revision) {
