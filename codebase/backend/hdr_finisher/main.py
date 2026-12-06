@@ -1462,6 +1462,11 @@ async def overlay(session_id: str, kind: PreviewKind, request: PreviewRequest, h
 def _scope_render_options(session, kind, request, adjustments):
     from .denoise_micro_grain import unavailable_reason
 
+    if request.micro_grain_original:
+        return {}
+    denoise = denoise_settings_for_export(session, kind)
+    if denoise is not None and denoise.controls.method == "clean_grain":
+        return {"denoise_controls": denoise.controls, "bloom_frame": session}
     controls = _preview_micro_controls(session, kind, request, adjustments)
     return {"micro_preview": (session, controls)} if controls is not None and not unavailable_reason(session, check_source=False) else {}
 

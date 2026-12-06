@@ -1,7 +1,9 @@
 import numpy as np
 from PIL import Image
 import pytest
+from fastapi.testclient import TestClient
 
+from hdr_finisher import main
 from hdr_finisher.models import DenoiseLiveControls, PreviewKind, ScopeMode
 from hdr_finisher.render_cache import SessionRenderCache
 from hdr_finisher.scopes import build_scope_from_processed
@@ -14,7 +16,7 @@ from hdr_finisher.sessions import SessionStore
     (PreviewKind.SDR, True, False),
     (PreviewKind.HDR, False, True),
 ])
-def test_scope_histogram_follows_cpu_preview_clean_grain(tmp_path, kind, authored_sdr, bloom):
+def test_scope_histogram_follows_cpu_preview_clean_grain(tmp_path, monkeypatch, kind, authored_sdr, bloom):
     rng = np.random.default_rng(257)
     photo = tmp_path / "noise.png"
     noise = rng.normal(89, 15, (144, 256, 3))
@@ -50,3 +52,18 @@ def test_scope_histogram_follows_cpu_preview_clean_grain(tmp_path, kind, authore
         options = {} if controls is None else {"denoise_controls": controls, "bloom_frame": session}
         result = scope_cache.scope_result(adjustments, kind, edge, ScopeMode.HISTOGRAM.value, bins, 64, **options)
         assert histogram(result) == expected
+
+    session.sdr_reference_image = authored
+    session.render_cache = scope_cache
+    monkeypatch.setattr(main.store, "get", lambda session_id: session)
+    client = TestClient(main.app)
+    url = f"/api/session/{session.session_id}/scopes?kind={kind.value}&long_edge={edge}&bins={bins}"
+    session.denoise.enabled = True
+    session.denoise.controls = mild
+    for response, expected in (
+        (client.get(url), mild_expected),
+        (client.post(url, json={}), mild_expected),
+        (client.post(url, json={"micro_grain_original": True}), original),
+    ):
+        assert response.status_code == 200, response.text
+        assert [channel["bins"] for channel in response.json()["channels"]] == expected
