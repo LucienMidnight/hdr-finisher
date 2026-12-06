@@ -197,6 +197,8 @@ function scopePresentationIdentity(lane) {
     denoiseEnabled: Boolean(settings?.enabled),
     denoiseMethod: settings?.enabled ? settings.controls?.method : undefined,
     denoiseOriginal: Boolean(settings?.enabled && state.denoiseRuntime?.[lane]?.showOriginal),
+    grainPreparation: settings?.enabled && !state.denoiseRuntime?.[lane]?.showOriginal
+      ? state.gpuPreview?.highlightSourceToken?.(null) ?? null : null,
     microKey: settings?.enabled ? microGrainPreviewKey(lane) : null,
     repairSourceGeneration: state.repairSourceGeneration || 0,
     rawSettingsKey: JSON.stringify(state.editDocument?.source?.raw_import_settings ?? null),
@@ -408,7 +410,8 @@ async function runGpuScopeRequest(request) {
           request.longEdge, request.include_locals ? localAdjustments() : [],
           revision, projectReferenceWhiteNits(),
           { width: state.session.source.width, height: state.session.source.height },
-          { applicationGeneration: accepted.generation, isCurrent, signal, cancelCoarseFetches: true },
+          { applicationGeneration: accepted.generation, identity: request.presentation.gradeSourceIdentity,
+            isCurrent, signal, cancelCoarseFetches: true },
         );
       };
       const previousRefusal = state.gpuPreview.lastRenderRefusal;

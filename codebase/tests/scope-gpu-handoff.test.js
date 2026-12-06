@@ -107,3 +107,18 @@ test('a detached CPU scope cannot dispatch work queued behind its replacement', 
   assert.equal(await newest, false);
   assert.equal(state.scopeRequestInFlight, null);
 });
+
+test('A settled scope can no longer describe a frame whose selected Grain preparation changed', () => {
+  let grain = 'clean-1';
+  const state = { session: { session_id: 'photo' }, currentView: 'sdr', activeWorkflow: 'grade',
+    previewGeneration: { sdr: 1 }, denoise: { enabled: true, controls: { method: 'clean_grain' } },
+    denoiseRuntime: { sdr: {} }, gpuPreview: { highlightSourceToken: () => grain } };
+  const ctx = vm.createContext({ state, geometrySignature: () => '{}', gradeSourceIdentity: () => 'authored-sdr',
+    microGrainPreviewKey: () => null });
+  vm.runInContext(declarations('scopePresentationIdentity', 'scopePresentationMatches'), ctx);
+  const captured = ctx.scopePresentationIdentity('sdr');
+  assert.equal(captured.gradeSourceIdentity, 'authored-sdr');
+  assert.equal(ctx.scopePresentationMatches(captured, 'sdr'), true);
+  grain = 'clean-2';
+  assert.equal(ctx.scopePresentationMatches(captured, 'sdr'), false);
+});

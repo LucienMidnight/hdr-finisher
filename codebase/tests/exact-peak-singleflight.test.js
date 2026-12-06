@@ -354,3 +354,35 @@ test('Maximum Peak Fit preserves saturated highlights that do not rank by luma',
   assert.equal(selected(true, 2)[0].x, blueX);
   assert.equal(selected(true, 3)[0].x, blueX);
 });
+
+test('SDR editing measurements use the accepted rendition and reject a replaced Grain preparation', async () => {
+  for (const identity of ['authored-sdr', 'generated-sdr']) {
+    const renderer = peakRenderer(), sourceCalls = [], drawCalls = [];
+    renderer.device = {};
+    renderer.lastPresentedFrame = { sessionId: 'one', lane: 'sdr', geometrySignature: '{}',
+      applicationGeneration: 3, sourceIdentity: identity };
+    renderer.denoiseSourceSelector = { selected: 'resolved', controls: {}, cache: { grain: { token: 'first' } } };
+    renderer.loadProxy = async (...args) => {
+      sourceCalls.push(args[5]);
+      return { workingSpace: 'srgb' };
+    };
+    renderer.highlightAnchorRequest = (_lane, _adjustments, proxy) => ({ key: proxy.sourceIdentity || identity });
+    renderer.ensurePeakReductionPipeline = async () => ({});
+    renderer.renderTo = async (canvas, ...args) => {
+      drawCalls.push(args.at(-1).identity);
+      renderer.scopeSources.set(canvas, { filmTexture: {} });
+      return { width: 10 };
+    };
+    const reduction = Promise.withResolvers(), reducing = Promise.withResolvers();
+    renderer.runPeakReduction = () => { reducing.resolve(); return reduction.promise; };
+    const pending = renderer.measureEditingPeak({}, 'one', 'sdr',
+      { sdr: { highlight_section_enabled: true, highlight_compression_peak_measurement: 'robust' } },
+      () => {}, [], 1, 100, { width: 10, height: 10 }, { highlightAnchorOnly: true, applicationGeneration: 3 });
+    await reducing.promise;
+    assert.deepEqual(sourceCalls, [identity]);
+    assert.deepEqual(drawCalls, [identity]);
+    renderer.denoiseSourceSelector.cache.grain.token = 'replacement';
+    reduction.resolve(4);
+    assert.equal(await pending, null);
+  }
+});

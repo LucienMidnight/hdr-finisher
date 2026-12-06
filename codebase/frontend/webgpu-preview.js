@@ -1798,7 +1798,7 @@
      * operations. The returned bounded native patches evaluate those stages
      * on real neighbours; the candidate atlas never invents their input.
      */
-    async rankEditingPeakCandidates(sessionId, lane, adjustments, curveSampler, locals, revision, white, sourceSize, isCurrent, signal, anchorOnly = false, reuseHighlight = false) {
+    async rankEditingPeakCandidates(sessionId, lane, adjustments, curveSampler, locals, revision, white, sourceSize, isCurrent, signal, anchorOnly = false, sourceIdentity = "source") {
       if (lane === "sdr" && adjustments.sdr.linked_to_hdr) {
         locals = locals.map(local => ({ ...local, sdr_grade: local.hdr_grade }));
       }
@@ -1822,10 +1822,10 @@
         while (this.editingCandidateCache.size > 4) this.editingCandidateCache.delete(this.editingCandidateCache.keys().next().value);
       }
       const params = buildParams(lane, adjustments, evidence.working_space, lane === "hdr", white, 1);
-      const origin = { sessionId, geometrySignature: signature, sourceIdentity: "source", identity: evidenceKey,
+      const origin = { sessionId, geometrySignature: signature, sourceIdentity, identity: evidenceKey,
         sourceEpoch: evidence.source_epoch };
       const anchor = this.highlightAnchorRequest(lane, adjustments, origin, params, locals);
-      const reuseKey = anchor && reuseHighlight && lane === "hdr"
+      const reuseKey = anchor && anchorOnly && sourceIdentity === "source" && lane === "hdr"
         ? this.nativeHighlightReuseKey(adjustments, origin, params, locals) : null;
       const previous = this.lastNativeHighlightPeak;
       if (reuseKey && previous?.key === reuseKey
@@ -1912,15 +1912,20 @@
       if (lane === "sdr" && adjustments.sdr.linked_to_hdr) {
         locals = locals.map(local => ({ ...local, sdr_grade: local.hdr_grade }));
       }
-      const isCurrent = options.isCurrent || (() => true);
+      const signature = JSON.stringify(adjustments.shared?.geometry || {});
+      const displayed = this.lastPresentedFrame;
+      const displayedIdentity = displayed?.sessionId === sessionId && displayed.lane === lane
+        && displayed.geometrySignature === signature && displayed.applicationGeneration === options.applicationGeneration
+        ? displayed.sourceIdentity : null;
+      const identity = options.identity || displayedIdentity || "source";
+      const preparation = this.highlightSourceToken(null);
+      const isCurrent = () => options.isCurrent?.() !== false && preparation === this.highlightSourceToken(null);
       if (options.highlightAnchorOnly && adjustments[lane]?.highlight_compression_peak_measurement === "robust") {
         const generation = this.resourceGeneration;
         const current = () => !options.signal?.aborted && isCurrent() && generation === this.resourceGeneration;
         while (current() && this.highlightAnchorInflight) await this.highlightAnchorInflight.catch(() => null);
         if (!current()) return null;
         const work = (async () => {
-          const signature = JSON.stringify(adjustments.shared?.geometry || {});
-          const identity = options.identity || "source";
           const proxy = await this.loadProxy(sessionId, lane, 1600, signature, revision, identity,
             { isCurrent: current, signal: options.signal, scopeRequest: Boolean(options.signal) });
           if (!proxy || !current()) return null;
@@ -1934,7 +1939,8 @@
           uncompressed[lane].highlight_section_enabled = false;
           const rendered = await this.renderTo(anchorCanvas, sessionId, lane, uncompressed, curveSampler, 1600, locals, revision,
             null, white, sourceSize,
-            { identity, isCurrent: current, measureOnly: true, signal: options.signal, cancelCoarseFetches: true });
+            { identity, isCurrent: current, measureOnly: true, settledCleanGrain: true,
+              signal: options.signal, cancelCoarseFetches: true });
           const finished = this.scopeSources.get(anchorCanvas);
           if (!rendered?.width || !finished || !current()) return null;
           const value = await this.runPeakReduction(
@@ -1956,7 +1962,7 @@
       if (!current()) return null;
       const ranked = await this.rankEditingPeakCandidates(sessionId, lane, adjustments, curveSampler, locals,
         revision, white, sourceSize, current, options.signal, options.highlightAnchorOnly,
-        options.highlightAnchorOnly && !options.identity);
+        identity);
       if (!ranked || !current()) return null;
       if (ranked.reused) {
         const value = ranked.reused.highlightAnchor.value;
@@ -1965,7 +1971,6 @@
         this.lastNativeHighlightPeak = { key: ranked.reuseKey, result };
         return result;
       }
-      const signature = JSON.stringify(adjustments.shared?.geometry || {});
       const frame = {width: ranked.width, height: ranked.height,
         longEdge: Math.max(sourceSize.width, sourceSize.height), workingSpace: ranked.working_space};
       const activeLocals = activeGpuLocals(lane, locals);
@@ -2023,7 +2028,6 @@
       // still run one at a time in rank order. The patch budget above bounds
       // what is resident at once.
       const nativeEdge = Math.max(sourceSize.width, sourceSize.height);
-      const identity = options.identity || "source";
       const patchAbort = new AbortController();
       const sourceSignal = AbortSignal.any([patchAbort.signal, this.sourceAbortSignal(), ...(options.signal ? [options.signal] : [])]);
       // A scope and a highlight anchor can request the same region at the
@@ -2060,7 +2064,7 @@
           let result;
           try {
             result = await this.renderTiledTo(canvas, sessionId, lane, adjustments, curveSampler, nativeEdge, locals, revision, null, white, sourceSize, {
-              ...options, isCurrent: current, measureOnly: true, tileSize: 128,
+              ...options, identity, isCurrent: current, measureOnly: true, tileSize: 128,
               analysisPatch: patch, analysisRegion: region, analysisMasks: true,
               analysisSource: source.load, analysisSourceKey: source.key,
               peakReadback: peakReadback ? { buffer: peakReadback, offset: rendered * 4 } : null,
@@ -7796,7 +7800,13 @@
       const underlayerGrain = underlayerSelector?.selected === "resolved" && underlayerSelector.cache?.grain?.gpu
         && !underlayerSelector.cache.grain.stale
         && underlayerSelector.cache.preparedFrame === JSON.stringify([sessionId, lane, geometrySignature, sourceIdentity]);
-      const cleanGrain = this.adaptiveDenoiseFor(proxy) || underlayerGrain ? this.denoiseSourceSelector.cache.grain : null;
+      const scopeSelector = sourceOptions?.settledCleanGrain && !sourceOptions?.originalSource
+        && this.adaptiveDenoiseSelected() ? this.denoiseSourceSelector : null;
+      const scopeGrain = scopeSelector?.cache.grain;
+      const scopeClean = scopeGrain?.gpu && !scopeGrain.micro && !scopeGrain.stale
+        && scopeSelector.controls?.method === "clean_grain"
+        && scopeSelector.cache.preparedFrame === JSON.stringify([sessionId, lane, geometrySignature, sourceIdentity]);
+      const cleanGrain = this.adaptiveDenoiseFor(proxy) || underlayerGrain || scopeClean ? this.denoiseSourceSelector.cache.grain : null;
       const residentFitDenoise = underlayerSelector?.selected === "resolved" && underlayerSelector.identity === proxy.identity
         && underlayerSelector.resolvedFor === JSON.stringify(underlayerSelector.controls || {})
         && !underlayerSelector.resolvedQuickCpuGrain ? underlayerSelector.resolved : null;
@@ -7874,7 +7884,7 @@
         if (!fits) return refuse("app-memory-ceiling");
       }
       const reduceGrain = !microQuick && !sourceOptions?.clarityTierSource && !sourceOptions?.fineGrainUnderlayer && !sourceOptions?.originalSource
-        && !sourceOptions?.delivery && !sourceOptions?.frameAnchor && !sourceOptions?.measureOnly;
+        && !sourceOptions?.delivery && !sourceOptions?.frameAnchor && (!sourceOptions?.measureOnly || scopeClean);
       const boundedCleanReduction = reduceGrain && displayGrainViewport && plan.decision.mode === "tiled"
         && cleanGrain?.gpu && this.denoiseSourceSelector?.controls?.method === "clean_grain";
       if (backgroundUnderlayer && !sourceOptions?.originalSource) {
@@ -7912,9 +7922,12 @@
       } else if (reduceGrain && !proxy.coreOnly && !boundedCleanReduction) {
         reducedGrain = await this.ensureFineGrainReduced(proxy, editRevision, currentRender,
           sourceOptions?.tier === "interactive" && !reduceCleanZoom, sourceOptions?.signal, sourceOptions?.action,
-          sourceOptions?.checkpointGrainReduction, sourceOptions?.grainZoomLevels, sourceOptions?.cleanGrainZoomMoving);
+          sourceOptions?.checkpointGrainReduction, sourceOptions?.grainZoomLevels, sourceOptions?.cleanGrainZoomMoving,
+          scopeClean ? scopeSelector : null);
       }
       if (!currentRender()) return refuse("superseded-before-grain-blend");
+      if (scopeClean && !reducedGrain && (!this.adaptiveDenoiseFor(proxy)
+        || proxy.width !== scopeGrain.width || proxy.height !== scopeGrain.height)) return refuse("scope-clean-grain-unavailable");
       if (reduceGrain && !boundedCleanReduction && !reducedGrain && cleanGrain?.gpu && !cleanGrain.micro
           && this.denoiseSourceSelector?.controls?.method === "clean_grain"
           && sourceOptions?.cleanGrainZoomMoving?.()
@@ -12300,7 +12313,7 @@
       const draw = options?.liveScopeProxy ? this.renderToFrame : this.renderTo;
       const rendered = await draw.call(this, canvas, sessionId, lane, adjustments, curveSampler,
         Math.max(1, Math.min(1600, longEdge)), locals, revision, null, white, sourceSize,
-        { ...options, measureOnly: true, scopeAnalysis: true });
+        { ...options, measureOnly: true, scopeAnalysis: true, settledCleanGrain: !options?.liveScopeProxy });
       // A whole-picture scope cannot sample a viewport-only retained target.
       return rendered?.execution === "direct" && this.scopeSources.has(canvas)
         ? { canvas, sourceSerial: rendered.sourceSerial } : null;
