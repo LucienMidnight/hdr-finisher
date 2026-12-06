@@ -1,3 +1,23 @@
+## December 6, 2026 — Maximum Fidelity AVIF test run (Windows PC)
+
+At `251736e8` on the Ryzen 5 7600 / RTX 4070 Ti PC, 2560 × 1440, the
+locked opt-in Sony DSC08360.ARW check observed **65.2 and 63.8 s** for
+two independent 24 MP exports and **71.3 s** to visible full-size Proof.
+The three Q100 artifacts were byte-identical (123.6 MB each), no GPU
+fallback, with a sampled **5.534 GB** peak on Proof. These observations
+include agreement instrumentation and concurrent fast-test load. This
+is a test-only setting, not a Web Default speed comparison.
+
+The standalone read-only DSC00950 project check on the same PC took
+**194.3 s** for CPU export and **191.7 s** for full-size CPU Proof, with
+the project cropped to 4608 × 4608. The 31.4 MB files were identical,
+and the project and its curated RAW were unchanged.
+
+The separate 18 MP Clean Grain CPU case observed **65.8 s** for Export
+and **67.6 s** for full-size Proof, but failed exact file identity. A
+boundary-instrumented replay reproduced the mismatch. These are diagnostic
+waits, not qualifying performance results.
+
 ## December 6, 2026 — Overlay Backlog (Windows PC)
 
 Ryzen 5 7600 / RTX 4070 Ti, 2560 × 1440, 6.0 GB, disposable Electron.

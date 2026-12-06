@@ -6,6 +6,7 @@ The --gpu check uses 1600px real-photo EXR fixtures to isolate delivery on the
 8 GB minimum machine; preparing/importing those sources is outside the wait.
 The baseline bypasses only the post-encode check, as the old unchecked option
 did. No production switch is added. Temporary files are removed on failure too.
+The separate AVIF Export/Proof identity pair uses Maximum Fidelity.
 """
 from __future__ import annotations
 import argparse
@@ -20,8 +21,10 @@ from time import perf_counter
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'backend'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ['HDR_FINISHER_FORCE_CPU_DELIVERY'] = '1'
 import numpy as np
+from helpers.avif_test_settings import agreement_encoding
 from hdr_finisher import exporters, hdr_ceiling
 from hdr_finisher.capabilities import probe_capabilities
 from hdr_finisher.color_context import RenderColorContext
@@ -190,8 +193,11 @@ def main():
                     if args.skip_proofs:
                         print(json.dumps(record), flush=True)
                         continue
+                    # Keep the Q90 timing control above. Only the independent
+                    # delivery/Proof comparison needs the full-quality encode.
+                    encoding = agreement_encoding(fmt, quality=90)
                     active = {'checked': True, 'encodes': 0, 'decode_s': 0, 'peaks': []}
-                    result = backend.export(session, settings)
+                    result = backend.export(session, settings.model_copy(update=encoding))
                     assert result.accepted, result.message
                     exported_hash = hashlib.sha256(Path(result.output_path).read_bytes()).hexdigest()
                     store = ProofArtifactStore()
@@ -199,7 +205,7 @@ def main():
                         for full in (False, True):
                             active = {'checked': True, 'encodes': 0, 'decode_s': 0, 'peaks': []}
                             proof = store.create(session, ProofArtifactRequest(adjustments=edits,
-                                format=fmt, quality=90, full_size=full, long_edge=800,
+                                **encoding, full_size=full, long_edge=800,
                                 output_finishing=settings.output_finishing), backend)
                             peak = float(hdr_ceiling.decoded_channel_nits(store.artifact(proof.artifact_id).path, fmt).max())
                             assert peak <= 1000 * (1 + hdr_ceiling.ENCODING_ALLOWANCE)

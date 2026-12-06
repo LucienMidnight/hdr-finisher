@@ -260,6 +260,89 @@ product change needs Steve's approval, real-size memory/size and ceiling
 qualification, and confirmation in outside viewers. No setting or check
 was changed. Replay: `codebase/output/avif-sensitivity-dec6.py`.
 
+### December 6: AVIF agreement test inventory
+
+Steve kept Web Default unchanged and chose Maximum Fidelity for comparison
+tests. The test paths below were checked against their actual format, input,
+and assertion. Only the test encodes change.
+
+| Check | What is compared and what remains enforced |
+| --- | --- |
+| Photo Framing; Hue Mask | Independently encoded CPU/GPU exports. The finished and decoded HDR/SDR pair must pass the existing perceptual limits, and each same-renderer full-size Proof is still byte-identical to export. |
+| HDR Ceiling Delivery; Highlight Delivery Floor; bright-edge ceiling and compliant-byte Python checks | Export vs full-size Proof on each renderer, or the same compliant encode with ceiling verification on/off. Byte equality stays exact. Reduced Proof is a different size, so it is checked on its own. |
+| HDR Ceiling Cost | The separate AVIF Export/Proof identity check uses Maximum Fidelity. The Q90 checked/unchecked timing controls isolate the cost of peak validation and keep their settings. |
+| Open/Export Baseline `--check-delivery-agreement` | Independent repeat and full-size Proof jobs are compared at each boundary and decoded against each other when bytes differ. This diagnostic uses the existing perceptual gate and reports any byte mismatch separately. Timing-only and Proof-only runs keep their previous settings. |
+| Denoise/Grain Latency, opt-in full-size AVIF Export and Proof; real-project Proof identity; native Python Proof and Watermark | Byte identity stays exact. Timing-only AVIF runs do not change. |
+| Batch vs Single; bounded vs whole-frame export; current vs pre-file-backed Clean Grain/delivery | Batch checks exact decoded HDR/SDR arrays and gain metadata for two photos and a virtual copy. Bounded finishing and Clean Grain keep the exact file-byte checks. The other Clean Grain tile/strip assertions compare unencoded arrays and do not change. |
+| Export Parity | The selected delivered file is decoded against the retained Fit presentation. This is a preview diagnostic across different sizes/representations. File validity, declared precision and the HDR ceiling remain gates. |
+| Sidecar vs saved project | Both independent AVIF exports and their full-size Proofs must match byte for byte. The existing Maximum Fidelity hunk in the shared `test_library_grades.py` was verified in the fast run and left uncommitted as requested. The Canon sidecar also participates in the AVIF Open/Export Baseline above. |
+| Edge Colour RAW, GPU Delivery Smoke/Repeat, Library vs Export | These pairs use Ultra HDR JPEG, JPEG XL, SDR or unencoded pixels, not two AVIFs. No unrelated format or assertion changes. |
+| Codec-specific controls | The Web Default smoke checks a real encode, 10-bit 4:2:0 primary, half-sized gain map, HDR metadata and decoded ceiling, and reports fidelity to its own encoder inputs. Reimport generation, precision/chroma settings, existing AVIF imports and production Proof display tiles retain their own codec/transport behavior. The Encoding Drift and gain-map sweep labs intentionally measure codec sensitivity at several qualities and report it without a renderer gate. |
+
+The Windows AVIF Framing pair moved from **0.5055 / 2.9018** to
+**0.1203 / 1.9324** decoded HDR mean / p99.9 ΔE ITP. Finished input agreement
+stayed at **0.0108 / 0.0512**. Hue Mask already used Maximum Fidelity and
+stayed at **0.1916 / 2.0245** decoded HDR, now a hard gate. Both kept
+full-size Proof byte identity. HDR Ceiling Delivery kept **2/2** exact
+AVIF Export/Proof matches. Its highest decoded peak across both renderers
+and both Proof sizes moved from **989.56 to 1003.23 nits** (limit **1010**).
+Highlight Delivery Floor kept **4/4** exact AVIF matches across the two
+reference whites and both renderers. The Web Default smoke measured
+**0.3113 / 0.3113** HDR against its own encoder input, report only.
+At 640 px, HDR Ceiling Cost kept **1/1** exact AVIF match, with the decoded
+full-size Proof peak moving from **998.46 to 994.28 nits** on DSC00264.
+The Q90 timing controls retained the same decoded results.
+
+Export Parity passed file and ceiling checks in all six AVIF scenarios.
+A replay from the same captured finished inputs compared the old Q90 encode
+with Maximum Fidelity:
+
+| Scenario | Own-source HDR ΔE ITP mean / p99.9 | Retained-preview code-level mean / p99 |
+| --- | --- | --- |
+| Detail | 2.6975 / 66.7611 → 0.4441 / 1.6756 | 3.14 / 71.59 → 1.72 / 30.92 |
+| Denoise | 2.6699 / 80.5018 → 0.4973 / 1.6843 | 5.58 / 100.47 → 3.69 / 45.30 |
+
+The retained-preview comparison is still a diagnostic, not a
+pixel-equivalence gate at different render sizes.
+
+The native Sony Open/Export Baseline matched **3/3** pairs byte for byte
+before and after, with **0 / 0** decoded pair error. The two exports and
+full-size Proof each used a separate GPU job. The fast native AVIF checks
+also passed the former/new Clean Grain delivery (**8/8** cases), bounded
+finishing (**2/2**), batch/single (**3/3 photos**), and the exact full-size
+Proof, watermark and sidecar/project cases. The standalone saved DSC00950
+project also matched **1/1** full-size Proof against export. It opened the
+fingerprint-matched curated RAW without rewriting either file.
+
+The real 18 MP `IMG_0790.CR2` Clean Grain CPU diagnostic failed exact
+full-size Export/Proof identity at Maximum Fidelity. A second locked replay
+reproduced both original hashes. The source, encoding options and number of
+encode attempts matched, but both finished HDR and SDR frames already
+differed before AV1, as did both encoder-input planes. Finished HDR peaks
+were **2132.72 / 2123.62 nits** for Export / Proof, and decoded peaks were
+**2133.68 / 2124.73 nits** against the same 10,000-nit transport ceiling.
+Decoded HDR mean / p99.9 was **1.3738 / 19.8149 ΔE ITP**, over both limits.
+SDR was **0.0852 / 1.1659 ΔE 2000**, within limits. There is no same-fixture
+legacy-quality receipt for this failing native case.
+Full-size Proof requested exact measurements for both lanes and reused
+the native Denoise measurement. Export did not request the lane measurements.
+That is an upstream difference to isolate, not proof of its root cause. The
+exact hash assertion is unchanged.
+
+No changed AVIF assertions failed in the fast Python pass. The parallel
+suite had **5,399 passes, 65 skips and 28 failures**: four existing
+unencoded Clean Grain tile/strip exactness failures, 23 concurrent Library
+grade/schema failures, and the known Library helper startup timeout.
+The first Node run had **1,855 passes, one skip and one failure** because
+the concurrent Library tooltips had not yet been regenerated. The rerun
+passed **1,856**, with one skip.
+
+The Python serial phase had **45 passes, one skip and six failures**. Five
+were Library helper/process recovery tests. The other was the simulated
+queued GPU job. Its IPC shared buffer disappeared before the render upload
+under load, outside AVIF rendering and encoding. The isolated locked
+rerun passed with the same 200 ms fake-render deadline.
+
 ### December 6: Clean Grain exactness route after the AVIF replay
 
 Keep the fixed-order candidate out: it changes the ordinary Q85 delivery
