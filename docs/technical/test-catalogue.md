@@ -312,7 +312,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_highlight_attenuate.py | AgX-style Attenuate colour handling (prototype, October 2026): results, not wording. | 8 | 0.0136 | unknown |  |
 | tests/test_highlight_delivery_floor.py | Checks highlight delivery floor behavior and regression contracts. | 32 | 14.717 | unknown | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_highlight_edge_colour.py | Edge-colour highlight reconstruction (prototype, October 2026): results on a synthetic clip. | 4 | 1.3659 | unknown |  |
-| tests/test_highlight_edge_gpu.py | Edge-colour uses the shared delivery queue without changing source identity. | 17 | 0.8825 | unknown |  |
+| tests/test_highlight_edge_gpu.py | Edge-colour uses the shared delivery queue without changing source identity. | 17 | 1.0578 | unknown |  |
 | tests/test_histogram_correctness.py | Checks histogram correctness behavior and regression contracts. | 5 | 0.1296 | unknown |  |
 | tests/test_hosting_probe.py | Checks hosting probe behavior and regression contracts. | 3 | 0.0247 | unknown |  |
 | tests/test_hsl_integration.py | Pipeline, settings carriers, exact neutral and actual-stage sampling. | 52 | 2.215 | 1.0814 |  |
