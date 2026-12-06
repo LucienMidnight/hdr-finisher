@@ -38,7 +38,7 @@ from .config import EXPORTS_DIR, SAMPLES_DIR
 from .finishing import apply_output_finishing
 from .peak_accuracy import measurement_warnings
 from .gainmap_decoders import parse_jpeg_gain_map_probe
-from .models import AdjustmentState, CapabilityInfo, CapabilityStatus, ExportResponse, ExportSettings, PreviewKind
+from .models import AdjustmentState, CapabilityInfo, CapabilityStatus, ExportResponse, ExportSettings, ExportTargetIdentity, PreviewKind
 from .jpegxl import (
     JPEGXLError,
     encode_hdr_jpegxl,
@@ -93,8 +93,10 @@ class ExportBackend(ABC):
 
 
 class ExportOverwriteRequired(FileExistsError):
-    def __init__(self, output_path: Path) -> None:
+    def __init__(self, output_path: Path, overwrite_target: ExportTargetIdentity | None = None) -> None:
         self.output_path = output_path
+        self.overwrite_target = (overwrite_target if overwrite_target is not None
+                                 else _export_target_identity(output_path))
         super().__init__(f"A file already exists at {output_path}")
 
 
@@ -1021,8 +1023,8 @@ def _execute_export(
             timings["metadata"] = round((perf_counter() - metadata_started) * 1000, 3)
             _fsync_path(staged_output)
             validation = prepared.validate(staged_output)
-        _require_overwrite_permission(output_path, settings)
-        if not settings.overwrite:
+        approved_target_present = _require_overwrite_permission(output_path, settings)
+        if not approved_target_present:
             try:
                 publish_export_exclusive(staged_output, output_path)
             except FileExistsError as exc:
@@ -1673,9 +1675,27 @@ def _resolve_output_path(session_id: str, settings: ExportSettings, suffix: str)
     return str(target.resolve())
 
 
-def _require_overwrite_permission(output_path: Path, settings: ExportSettings) -> None:
-    if output_path.exists() and not settings.overwrite:
-        raise ExportOverwriteRequired(output_path)
+def _export_target_identity(path: Path) -> ExportTargetIdentity | None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    return ExportTargetIdentity(device=str(info.st_dev), inode=str(info.st_ino),
+                                size=str(info.st_size), modifiedNs=str(info.st_mtime_ns))
+
+
+def _require_overwrite_permission(output_path: Path, settings: ExportSettings) -> bool:
+    current = _export_target_identity(output_path)
+    if current is None:
+        return False
+    approved = settings.overwrite_target
+    # Node and Python report different device numbers for the same Windows volume.
+    if (settings.overwrite and approved is not None and
+            (os.name == "nt" or current.device == approved.device) and
+            (current.inode, current.size, current.modifiedNs) ==
+            (approved.inode, approved.size, approved.modifiedNs)):
+        return True
+    raise ExportOverwriteRequired(output_path, current)
 
 
 def _write_sdr_png(

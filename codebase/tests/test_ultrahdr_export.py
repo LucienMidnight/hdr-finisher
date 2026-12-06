@@ -386,7 +386,8 @@ def test_encoder_failure_cleans_staged_file_and_preserves_existing_output(monkey
     monkeypatch.setattr(exporter_module, "resolve_binary", lambda _name: binary)
     monkeypatch.setattr(exporter_module, "_run_command", failing_run)
     result = JPEGUltraHDRExportBackend(_available_capability()).export(
-        _session(), ExportSettings(format="jpeg_ultrahdr", quality=85, output_path=str(output), overwrite=True)
+        _session(), ExportSettings(format="jpeg_ultrahdr", quality=85, output_path=str(output), overwrite=True,
+            overwrite_target=exporter_module._export_target_identity(output))
     )
 
     assert result.accepted is False
@@ -430,6 +431,7 @@ def test_avif_export_applies_quality_to_gain_map_and_replaces_atomically(monkeyp
             avif_gain_map_scale="half",
             output_path=str(output),
             overwrite=True,
+            overwrite_target=exporter_module._export_target_identity(output),
         ),
     )
 

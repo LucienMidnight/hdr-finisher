@@ -147,7 +147,8 @@ def test_sdr_export_failure_preserves_existing_output(monkeypatch, tmp_path: Pat
     writer_name = "_write_sdr_jpeg" if format_name == "sdr_jpeg" else "_write_sdr_png"
     monkeypatch.setattr(exporter_module, writer_name, fail_after_partial_write)
 
-    result = backend.export(_session(), ExportSettings(format=format_name, output_path=str(output), overwrite=True))
+    result = backend.export(_session(), ExportSettings(format=format_name, output_path=str(output), overwrite=True,
+        overwrite_target=exporter_module._export_target_identity(output)))
 
     assert result.accepted is False
     assert output.read_bytes() == b"previous-good"

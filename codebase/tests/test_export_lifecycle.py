@@ -188,11 +188,55 @@ def test_file_created_during_encoding_requires_overwrite_permission(tmp_path, ov
             success_message=lambda *_: "saved", failure_prefix=None,
         )
 
-    if overwrite:
+    with pytest.raises(exporters.ExportOverwriteRequired) as error:
+        run()
+    assert error.value.overwrite_target == exporters._export_target_identity(output)
+    assert output.read_bytes() == b"another export"
+    assert not staged_paths[0].exists()
+
+
+@pytest.mark.parametrize("change", ["unchanged", "replace", "edit", "disappear", "absent_at_start"])
+def test_overwrite_approval_applies_only_to_the_confirmed_file(tmp_path, change):
+    output = tmp_path / "output.png"
+    output.write_bytes(b"confirmed")
+    settings = _settings(output).model_copy(update={
+        "overwrite": True, "overwrite_target": exporters._export_target_identity(output),
+    })
+    if change == "absent_at_start":
+        output.unlink()
+
+    def write(path):
+        path.write_bytes(b"encoded export")
+        if change in {"replace", "absent_at_start"}:
+            replacement = tmp_path / "replacement"
+            replacement.write_bytes(b"a different file")
+            replacement.replace(output)
+        elif change == "edit":
+            output.write_bytes(b"edited since confirmation")
+        elif change == "disappear":
+            output.unlink()
+
+    def run():
+        return exporters._execute_export(
+            SimpleNamespace(name="fixture"), SimpleNamespace(session_id="session"), settings, suffix=".png",
+            prepare=lambda: exporters._PreparedExport(".png", write, lambda _: None),
+            success_message=lambda *_: "saved", failure_prefix=None,
+        )
+
+    if change in {"unchanged", "disappear"}:
         assert run().accepted
         assert output.read_bytes() == b"encoded export"
     else:
-        with pytest.raises(exporters.ExportOverwriteRequired):
+        with pytest.raises(exporters.ExportOverwriteRequired) as error:
             run()
-        assert output.read_bytes() == b"another export"
-    assert not staged_paths[0].exists()
+        assert error.value.overwrite_target == exporters._export_target_identity(output)
+        assert output.read_bytes() == (b"edited since confirmation" if change == "edit" else b"a different file")
+
+
+def test_existing_file_needs_an_identity_bound_to_the_prompt(tmp_path):
+    output = tmp_path / "output.png"
+    output.write_bytes(b"existing")
+    settings = _settings(output).model_copy(update={"overwrite": True})
+    with pytest.raises(exporters.ExportOverwriteRequired) as error:
+        exporters._require_overwrite_permission(output, settings)
+    assert error.value.overwrite_target == exporters._export_target_identity(output)
