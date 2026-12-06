@@ -1005,6 +1005,7 @@ def test_sidecar_and_project_export_and_proof_are_byte_identical(setup, tmp_path
     from hdr_finisher.exporters import build_export_backends
     from hdr_finisher.models import CapabilityStatus, ExportSettings, ProofArtifactRequest
     from hdr_finisher.proofing import ProofArtifactStore
+    from helpers.avif_test_settings import agreement_encoding
     from test_proof_export_identity import FORMATS
     capability, suffix = FORMATS[format_name]
     capabilities = probe_capabilities()
@@ -1016,16 +1017,17 @@ def test_sidecar_and_project_export_and_proof_are_byte_identical(setup, tmp_path
     project = tmp_path / "reference.hdrfinisher"
     save_project(session, project)
     opened = [open_project(store, project), open_document(store, EditDocument.model_validate(settings(photo)["grade"]), photo)]
+    encoding = agreement_encoding(format_name, quality=ExportSettings().quality)
     hashes = []
     proofs = ProofArtifactStore()
     try:
         for index, graded in enumerate(opened):
-            result = backend.export(graded, ExportSettings(format=format_name,
+            result = backend.export(graded, ExportSettings(**encoding,
                 output_path=str(tmp_path / f"export-{index}{suffix}"), overwrite=True))
             assert result.accepted, result.message
             digest = hashlib.sha256(Path(result.output_path).read_bytes()).hexdigest()
             proof = proofs.create(graded, ProofArtifactRequest(adjustments=graded.adjustments,
-                format=format_name, quality=ExportSettings().quality, full_size=True), backend)
+                **encoding, full_size=True), backend)
             assert proof.sha256 == digest
             hashes.append(digest)
         assert hashes[0] == hashes[1]
