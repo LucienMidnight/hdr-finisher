@@ -71,7 +71,7 @@ function mergeLocalSdrMatchStatus(optimistic, acknowledged) {
  * acknowledgement that matches them has nothing new to show.
  */
 function queueEditCommand(commandType, payload = {}, targetId = null, { refreshPreview = true, globalEditGeneration = null, historyGroup = null, isCurrent = () => true } = {}) {
-  if (state.gradeOpen) return Promise.resolve(false);
+  if (state.gradeOpen || globalThis.HDRGradeSaving?.replacing?.()) return Promise.resolve(false);
   if (["undo", "redo", "replace_document", "revert_rendition"].includes(commandType)) discardUnusedLocal();
   const sessionId = state.session?.session_id;
   if (commandType !== "set_global_adjustments" && state.globalEditDirty) {

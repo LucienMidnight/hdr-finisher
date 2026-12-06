@@ -34,13 +34,17 @@ function harness(detached=false) {
       }
       now=end;
     },
-    async fire(name,{swallowed=false,elementBlur=false,trusted=true,pointerId=1,pointerType="mouse",buttons=1}={}) {
+    async fire(name,{swallowed=false,elementBlur=false,trusted=true,pointerId=1,pointerType="mouse",buttons=1,onTarget=()=>{}}={}) {
+      let stopped = false;
     // A canvas tool stops the event during document capture (HSL) or at the target (Retouch).
     for(const l of listeners.filter(l=>l.name===name).sort((a,b)=>Number(Boolean(b.capture))-Number(Boolean(a.capture)))) {
       if(elementBlur && !l.capture)continue;
       if(swallowed && !(l.surface==="window" && l.capture))continue;
-      l.fn({target:{closest:()=>true},isTrusted:trusted,pointerId,pointerType,buttons});
+        l.fn({target:{closest:()=>true},isTrusted:trusted,pointerId,pointerType,buttons,
+          preventDefault(){},stopImmediatePropagation(){stopped = true;}});
+        if (stopped) break;
     }
+      if (!stopped) onTarget();
     await flush();
   }};
 }
@@ -163,7 +167,7 @@ for (const transition of ["opening another photo", "closing the app"]) {
 
 
 function savingHarness(request) {
-  const {c, poll} = harness();
+  const {c, poll, fire} = harness();
   const session = {session_id: "photo", source: {filename: "photo.png"}};
   const nodes = new Map(), actions = [], errors = [];
   let now = 0;
@@ -192,9 +196,36 @@ function savingHarness(request) {
   });
   Object.assign(c.state, {session, documentDirty: false, editRevision: 1,
     globalEditGeneration: 0, previewGeneration: {hdr: 1, sdr: 1}});
-  return {c, session, actions, errors, poll, saving: c.HDRGradeSaving,
+  return {c, session, actions, errors, poll, fire, saving: c.HDRGradeSaving,
     advance: () => { now = 1000; }, label: () => nodes.get("grade-save-state").textContent};
 }
+
+test("Grade fences slider input while replacing the backend session for an external grade", async () => {
+  const started = Promise.withResolvers(), response = Promise.withResolvers();
+  const replacement = {session_id: "external", source: {filename: "photo.png"}};
+  const {c, session, saving, poll, fire, actions, errors} = savingHarness(async action => {
+    if (action === "check") return {reload: true, grade: {}};
+    if (action === "load") { started.resolve(); return response.promise; }
+    return {};
+  });
+  await saving.open(session);
+  saving.activated(session);
+  const edit = () => { c.state.documentDirty = true; c.state.globalEditGeneration++; };
+  poll();
+  await started.promise;
+  await fire("keydown", {onTarget: edit});
+  await fire("input", {onTarget: edit});
+  assert.equal(c.state.globalEditGeneration, 0, "the retiring session cannot accept user edits");
+  const leave = saving.leave("closing the app");
+  await Promise.resolve();
+  assert.deepEqual(actions, ["attach", "check", "load"], "Close waits for the replacement");
+  response.resolve({session: replacement});
+  assert.equal(await leave, true);
+  assert.equal(c.state.session, replacement);
+  await fire("input", {onTarget: edit});
+  assert.equal(c.state.globalEditGeneration, 1, "the new session can accept input");
+  assert.ok(errors.every(message => message.severity !== "error"));
+});
 
 for (const action of ["save", "close"]) {
   test(`Grade ${action} waits for a released Clean Grain edit still deferred by preview warmup`, async () => {

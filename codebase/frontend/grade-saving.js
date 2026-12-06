@@ -4,7 +4,9 @@
   // Reopening the same photo is a new attachment. Loading its chosen grade
   // can replace the backend session ID without changing the attachment.
   let attachment = null;
+  let replacement = null;
   const sessionIsCurrent = id => id === current && id === state.session?.session_id;
+  const replacing = () => Boolean(replacement && sessionIsCurrent(replacement.id));
   const byId = id => document.getElementById(id);
   let recovery = null, observedSession = null;
   const queuedEdits = new Map();
@@ -64,7 +66,8 @@
     const dirty = state.documentDirty;
     const token = `${state.editRevision}:${state.globalEditGeneration}:${dirty}`;
     if (token !== lastToken) { lastToken = token; lastChange = performance.now(); if (dirty) window.HDRGradeLibraryPictures?.changed(`${state.session?.session_id}:${state.previewGeneration.hdr}:${state.previewGeneration.sdr}:${state.globalEditGeneration}`); }
-    renderText(byId("grade-save-state"), result.grade_notice ? "Saving paused — grade needs attention" : result.copy_removed ? "Saving paused — virtual copy removed" : result.conflict ? "Saving paused — grade changed elsewhere"
+    renderText(byId("grade-save-state"), replacing() ? "Loading the file's grade…"
+      : result.grade_notice ? "Saving paused — grade needs attention" : result.copy_removed ? "Saving paused — virtual copy removed" : result.conflict ? "Saving paused — grade changed elsewhere"
       : applying() || recoveryPending() ? "Saving…"
       : result.reason ? "Waiting to write settings — grade kept safely in the Library"
       : saving || result.pending ? "Saving…" : dirty ? "Unsaved changes"
@@ -97,17 +100,28 @@
   }
   async function load(grade, id, revision) {
     const attached = attachment;
-    const payload = await command("load", { document: grade, expected_revision: revision }, id);
-    if (attached !== attachment || !sessionIsCurrent(id)) return false;
-    const replacement = current = payload.session.session_id;
-    recovery = null;
-    loadedGrade = true;
-    result = {};
-    await activateDesktopSession(payload.session, "", state.importGeneration, { stayOnTab: true });
-    if (attached !== attachment || !sessionIsCurrent(replacement)) return false;
-    syncDesktopDocumentState();
-    render();
-    return true;
+    // `load` replaces the only backend editing session. Discarding its reply
+    // would strand edits against the retired session, so fence input before
+    // sending it, not just before installing the reply.
+    const { promise, resolve } = Promise.withResolvers();
+    const pending = replacement = { id, promise };
+    try {
+      render();
+      const payload = await command("load", { document: grade, expected_revision: revision }, id);
+      if (attached !== attachment || !sessionIsCurrent(id)) return false;
+      const next = current = payload.session.session_id;
+      recovery = null;
+      loadedGrade = true;
+      result = {};
+      await activateDesktopSession(payload.session, "", state.importGeneration, { stayOnTab: true });
+      if (attached !== attachment || !sessionIsCurrent(next)) return false;
+      syncDesktopDocumentState();
+      render();
+      return true;
+    } finally {
+      if (replacement === pending) replacement = null;
+      resolve();
+    }
   }
   function chooseRemovedCopy(name, { open = false, allowDefer = false } = {}) {
     return window.HDRDialogs.choose(
@@ -249,6 +263,7 @@
     const isCurrent = () => attached === attachment && sessionIsCurrent(current);
     leaving = true;  // The background check must not ask or report over this choice.
     try {
+      if (replacement) await replacement.promise;
       await saveFlight;
       if (!isCurrent()) return false;
       await flush({ durable: false });
@@ -355,7 +370,9 @@
     const sessionId = current;
     const isCurrent = () => current === sessionId && state.session?.session_id === sessionId;
     const { editRevision, globalEditGeneration, editCommandQueue } = state;
-    const canReload = () => isCurrent() && !state.documentDirty && !state.localPreviewDirty
+    const canReload = () => isCurrent() && !leaving && !applying() && !pointers.size
+      && !state.importInProgress && !state.rawRedevelopGeneration
+      && !state.documentDirty && !state.localPreviewDirty
       && !state.localPointerGesture && !state.localPathDraft && !state.cropMode && !geometryDraftActive()
       && !state.previewScheduler?.interacting && !state.filmSelectDraft
       && state.editRevision === editRevision && state.globalEditGeneration === globalEditGeneration
@@ -512,7 +529,7 @@
     if(!response.ok)throw Error(projectIo.responseErrorMessage(value,"The photo could not be reverted."));
     await activateDesktopSession(value.session,state.projectPath,null,{stayOnTab:true});
   }, reviewGradeNotice: () => {noticeSession = null; return reviewGradeNotice();}, pauseForProjectOpen, refresh, prepare, open, save, saveProject, leave, render, activated, resolve, offerRecovery,
-    trackRecovery, queueing,
+    trackRecovery, queueing, replacing,
     item: () => currentPath, ready: () => Boolean(current && readySession === current),
     active: () => Boolean(current && state.session?.session_id === current),
     hasGrade: id => id === current && loadedGrade, conflict: () => Boolean(result.conflict) };
@@ -534,6 +551,16 @@
   const editTarget=event=>event.target.closest?.(
     "input,select,textarea,canvas,.instrument,.geometry-controls,.source-rail,.grade-rail,.dropzone"
   );
+  // Capture before Grade controls (including keyboard shortcuts) can mutate
+  // a draft. Navigation and window controls can still open the leave gate.
+  for (const type of ["pointerdown", "click", "wheel", "keydown", "beforeinput", "input", "change"]) {
+    window.addEventListener(type, event => {
+      if (!replacing() || (type === "keydown" ? event.key === "Tab"
+        : !event.target.closest?.(".workspace-main, .grade-rail, .source-rail"))) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, { capture: true, passive: false });
+  }
   const pointers=new Map();
   // A release outside the window may never arrive. Heartbeat only while the
   // pointer still looks held, with a generous limit for motionless gestures.
