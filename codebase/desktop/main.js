@@ -1294,7 +1294,7 @@ async function createWindow(role = "main") {
   window.on("close", (event) => {
     saveWindowBounds(record);
     if (!isMain) {
-      if (!record.allowClose && !shuttingDown && record.ready && !record.window.webContents.isCrashed()
+      if (!record.allowClose && !shuttingDown && backend && record.ready && !record.window.webContents.isCrashed()
           && record.window.webContents.getURL().includes("/library")) {
         event.preventDefault(); record.window.webContents.send("desktop:library-window", { action: "close" });
       }

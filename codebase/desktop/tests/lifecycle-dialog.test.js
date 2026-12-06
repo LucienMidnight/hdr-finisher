@@ -68,7 +68,10 @@ test("a failed backend-exit dialog is logged without authorizing shutdown", asyn
 });
 
 test("unexpected backend exit stops polling and tells the surviving Library to restart", async () => {
-  const window = { isDestroyed: () => false };
+  const window = Object.assign(new EventEmitter(), {
+    isDestroyed: () => false,
+    webContents: { isCrashed: () => false, getURL: () => "http://localhost/library", send() {} },
+  });
   const stopped = [];
   const notices = [];
   const { child, context } = await startStubBackend({
@@ -87,4 +90,10 @@ test("unexpected backend exit stops polling and tells the surviving Library to r
   assert.equal(notices[0].parent, window);
   assert.match(notices[0].detail, /Restart HDR Finisher/);
   assert.doesNotMatch(notices[0].detail, /Unsaved edits/);
+
+  Object.assign(context, { isMain: false, window, record: { window, ready: true }, saveWindowBounds() {} });
+  vm.runInContext(source.slice(source.indexOf('window.on("close",'), source.indexOf('if (isMain) window.on("query-session-end"')), context);
+  let prevented = false;
+  window.emit("close", { preventDefault() { prevented = true; } });
+  assert.equal(prevented, false, "Library close cannot depend on IPC after the backend exits");
 });
