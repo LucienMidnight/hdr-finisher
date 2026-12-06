@@ -5,7 +5,7 @@ async function initializeDesktopBridge() {
     void handleDesktopCommand(event.detail?.command, event.detail?.payload);
   });
   if (!desktop) return;
-  desktop.onMenuCommand(({ command, payload }) => handleDesktopCommand(command, payload));
+  desktop.onMenuCommand(({ command, payload }) => handleDesktopCommand(command, payload, { nativeMenu: true }));
   desktop.onOpenRequest((selection) => {
     const opening = selection.kind === "byte-source"
       ? importByteFile(new File([selection.bytes], selection.name)) : openDesktopSelection(selection);
@@ -40,7 +40,7 @@ async function initializeDesktopBridge() {
     : "auto";
 }
 
-async function handleDesktopCommand(command, payload = null) {
+async function handleDesktopCommand(command, payload = null, { nativeMenu = false } = {}) {
   if (["copy-grade", "paste-grade", "paste-grade-choose", "quick-export"].includes(command)) return window.HDRLibraryHost?.dispatch(command);
   if (command === "close-photo") {
     let allowed = false;
@@ -64,7 +64,7 @@ async function handleDesktopCommand(command, payload = null) {
   if (command === "redo") return queueEditCommand("redo");
   if (command === "rendering-mode") {
     if (window.HDRApplicationShell) {
-      window.HDRApplicationShell.setRenderingModePreference(payload?.mode);
+      window.HDRApplicationShell.setRenderingModePreference(payload?.mode, { saved: nativeMenu });
       return true;
     }
     return applyRenderingMode(payload?.mode);

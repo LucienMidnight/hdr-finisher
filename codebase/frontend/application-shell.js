@@ -143,6 +143,8 @@
   const shell = {
     desktop: null,
     preferences: null,
+    savedPreferences: null,
+    preferenceGeneration: 0,
     commands: [],
     commandMap: new Map(),
     docs: new Map(),
@@ -216,10 +218,14 @@
   async function setAppMemory(bytes) {
     const status = byId("settings-app-memory-status");
     try {
-      const response = await fetch("/api/library/memory-setting", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({bytes})});
-      if (!response.ok) throw Error(await response.text());
+      // The desktop transaction updates the engine and rolls it back if
+      // the preference file cannot be saved.
+      if (!shell.desktop?.setPreferences) {
+        const response = await fetch("/api/library/memory-setting", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({bytes})});
+        if (!response.ok) throw Error(await response.text());
+      }
       shell.preferences.appMemoryBytes = bytes;
-      persistPreferences();
+      if (!await persistPreferences()) return;
       await renderAppMemory();
     } catch (error) { status.textContent=error.message; }
   }
@@ -235,16 +241,45 @@
     }
   }
 
-  function persistPreferences() {
+  function publishPreferences() {
     renderMenuShortcuts();
-    const snapshot = clone(shell.preferences);
-    document.documentElement.dataset.developedBadge = snapshot.developedBadge;
-    shell.persistChain = shell.persistChain.then(async () => {
-      if (shell.desktop?.setPreferences) await shell.desktop.setPreferences(snapshot);
-      else localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
-    }).catch((error) => console.warn("Could not save application preferences.", error));
-    shell.onPreferencesChanged(clone(snapshot));
+    document.documentElement.dataset.developedBadge = shell.preferences.developedBadge;
+    shell.onPreferencesChanged(clone(shell.preferences));
     window.dispatchEvent(new Event("hdrfinisher:shortcutchange"));
+  }
+
+  function persistPreferences() {
+    const snapshot = clone(shell.preferences);
+    const generation = shell.preferenceGeneration;
+    shell.persistChain = shell.persistChain.then(async () => {
+      if (generation !== shell.preferenceGeneration) return false;
+      try {
+        if (shell.desktop?.setPreferences) {
+          shell.savedPreferences = mergePreferences(await shell.desktop.setPreferences(snapshot));
+        } else {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+          shell.savedPreferences = snapshot;
+        }
+        return true;
+      } catch (error) {
+        console.warn("Could not save application preferences.", error);
+        // Later full snapshots also contain the failed changes. Do not
+        // silently commit them after the native dialog reports failure.
+        shell.preferenceGeneration += 1;
+        const restoreTestPatterns = shell.preferences.libraryTestPatterns !== shell.savedPreferences.libraryTestPatterns;
+        shell.preferences = clone(shell.savedPreferences);
+        applyTheme(shell.preferences.theme);
+        window.HDRAppearance.apply(shell.preferences.accent);
+        applyFrameColor();
+        renderFramePresets();
+        renderSettings();
+        publishPreferences();
+        if (restoreTestPatterns) await syncLibraryTestPatterns();
+        return false;
+      }
+    });
+    publishPreferences();
+    return shell.persistChain;
   }
 
   function shortcutFor(actionId) {
@@ -457,7 +492,7 @@
         applyTheme(theme.id);
         persistPreferences();
         renderThemeOptions();
-    renderAccentOptions();
+        renderAccentOptions();
       });
       list.append(option);
     }
@@ -992,8 +1027,7 @@
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Could not update the Library test-pattern folder.");
         shell.preferences.libraryTestPatterns = enabled;
-        persistPreferences();
-        await shell.persistChain;
+        if (!await persistPreferences()) throw new Error("The Library test-pattern setting could not be saved.");
         await document.querySelector("#library-frame")?.contentWindow?.HDRLibrary?.refreshPins?.();
         status.textContent = enabled ? "Test Patterns is pinned in the Library." : "Test Patterns is hidden from the Library. Its files remain on disk.";
       } catch (error) {
@@ -1128,6 +1162,7 @@
     shell.onPreferencesChanged = options.onPreferencesChanged || (() => {});
     shell.adjustControl = options.adjustControl || (() => false);
     shell.preferences = await loadPreferences();
+    shell.savedPreferences = clone(shell.preferences);
     byId("settings-developed-badge").addEventListener("change", event => {
       shell.preferences.developedBadge = event.target.value === "always" ? "always" : "hover";
       persistPreferences();
@@ -1157,10 +1192,15 @@
     persistPreferences();
   }
 
-  function setRenderingModePreference(mode) {
+  function setRenderingModePreference(mode, { saved = false } = {}) {
     if (!["auto", "gpu", "cpu"].includes(mode) || !shell.preferences) return;
     shell.preferences.renderingMode = mode;
-    persistPreferences();
+    if (saved) {
+      shell.savedPreferences.renderingMode = mode;
+      publishPreferences();
+    } else {
+      persistPreferences();
+    }
     if (byId("settings-rendering-mode")) byId("settings-rendering-mode").value = mode;
   }
 

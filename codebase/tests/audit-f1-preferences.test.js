@@ -99,3 +99,72 @@ test("Settings and native rendering-mode changes persist in arrival order", asyn
   assert.deepEqual(JSON.parse(JSON.stringify(await current())), expected);
   assert.deepEqual(JSON.parse(files.get("application-preferences.json")), expected);
 });
+
+test("Grade restores the saved appearance and Settings after desktop save failures", async () => {
+  const transaction = preferencesShell();
+  const nodes = new Map(), published = [], rendererRequests = [];
+  const element = () => ({
+    value: "", children: [], dataset: {}, events: {},
+    classList: { toggle() {} },
+    style: { setProperty(name, value) { this[name] = value; } },
+    addEventListener(name, listener) { this.events[name] = listener; },
+    fire(name) { return this.events[name]({ target: this }); },
+    setAttribute(name, value) { this[name] = value; },
+    append(...children) { this.children.push(...children); },
+    replaceChildren(...children) { this.children = children; },
+    querySelectorAll: () => [],
+    reportValidity: () => true,
+  });
+  const node = id => {
+    if (!nodes.has(id)) nodes.set(id, element());
+    return nodes.get(id);
+  };
+  const root = element();
+  const context = vm.createContext({
+    console: { warn() {} }, Option: function () {}, Event: function () {},
+    document: { documentElement: root, getElementById: node, createElement: element,
+      querySelectorAll: () => [], querySelector: () => null, addEventListener() {} },
+    window: { HDRAppearance: { apply: value => value, normalize: (value = { preset: "purple", color: "" }) => value },
+      addEventListener() {}, dispatchEvent() {}, setTimeout() {} },
+    async fetch(url, options) {
+      rendererRequests.push([url, options?.method || "GET"]);
+      const budget = transaction.events.findLast(([event]) => event === "budget")?.[1] ?? 4e9;
+      return { ok: true, json: async () => ({ minimumBytes: 4e9, maximumBytes: 7e9, defaultBytes: 4e9, ceilingBytes: budget }) };
+    },
+  });
+  const appSource = fs.readFileSync(require.resolve("../frontend/application-shell.js"), "utf8");
+  vm.runInContext(appSource, context);
+  const app = context.window.HDRApplicationShell;
+  await app.init({ desktop: { getPreferences: transaction.current, setPreferences: transaction.save },
+    onPreferencesChanged: value => published.push(value) });
+  assert.equal(root.dataset.theme, "modern-dark");
+  transaction.failures.write = true;
+  node("theme-option-list").children.find(option => option.dataset.themeOption === "studio-gray").fire("click");
+  node("settings-faster-dragging").checked = true;
+  node("settings-faster-dragging").fire("change");
+  assert.equal(root.dataset.theme, "studio-gray");
+  await new Promise(setImmediate);
+  assert.equal(root.dataset.theme, "modern-dark");
+  assert.equal(node("settings-faster-dragging").checked, false);
+  assert.equal(published.at(-1).theme, "modern-dark");
+  assert.equal(transaction.events.filter(([name]) => name === "error").length, 1);
+
+  transaction.failures.write = false;
+  transaction.failures.rename = true;
+  const memory = node("settings-app-memory");
+  memory.value = "5";
+  memory.fire("change");
+  await new Promise(setImmediate);
+  assert.equal(memory.value, "4");
+  assert.equal(app.preferences().appMemoryBytes, null);
+  assert.deepEqual(transaction.events.filter(([name]) => name === "budget"), [["budget", 5e9], ["budget", null]]);
+  assert.ok(!rendererRequests.some(([url, method]) => url.endsWith("memory-setting") && method === "POST"));
+
+  transaction.failures.rename = false;
+  memory.value = "6";
+  memory.fire("change");
+  await new Promise(setImmediate);
+  assert.equal(memory.value, "6");
+  assert.equal((await transaction.current()).appMemoryBytes, 6e9);
+  assert.equal((await transaction.current()).theme, "modern-dark");
+});
