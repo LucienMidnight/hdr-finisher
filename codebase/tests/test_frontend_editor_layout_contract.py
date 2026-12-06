@@ -198,7 +198,7 @@ def test_linear_workflow_uses_tab_specific_rails_and_reports_export_readiness() 
     assert 'id="export-preflight"' not in html
     assert 'data-preflight=' not in html
     assert '<dialog id="export-sheet"' not in html
-    assert 'id="export-sheet" class="export-sheet workflow-side-panel panel"' in html
+    assert 'id="export-sheet" class="export-sheet workflow-side-panel panel control-panel-scroll"' in html
     assert "Delivery Matrix" not in html
     assert "Live Browser" not in html
     assert 'id="delivery-matrix-view"' not in html
@@ -256,7 +256,7 @@ def test_annotation_refinements_keep_metadata_and_scopes_useful() -> None:
     html = (FRONTEND / "index.html").read_text(encoding="utf-8")
     javascript = frontend_scripts()
     css = "\n".join((FRONTEND / name).read_text(encoding="utf-8") for name in ("styles.css", "visual-tokens.css", "visual-controls.css"))
-    assert re.search(r'<aside\b(?=[^>]*\bclass="source-rail panel")(?=[^>]*\baria-label="Metadata")[^>]*>', html)
+    assert re.search(r'<aside\b(?=[^>]*\bclass="source-rail panel control-panel-scroll")(?=[^>]*\baria-label="Metadata")[^>]*>', html)
     assert 'data-control-mode="global"' in html
     assert 'data-control-mode="local"' in html
     assert 'data-control-mode="retouch"' in html

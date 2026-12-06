@@ -18,6 +18,10 @@ lanes show: Highlight Compression → Tone → Exposure Bands → Curves → Col
 sliders → HSL → Color wheels → Black & White → Detail → Film Look → Vignette.
 This browsing order does not change the order in which the image is processed.
 
+Opening a section does not change the width of the controls. The vertical
+scrollbar track stays visible, and its thumb and arrows appear only when
+there is more to scroll.
+
 Highlight Compression starts with **Peak**, the intended delivered HDR target,
 then Mode and the controls that apply to that mode. The graph and Advanced
 highlight controls follow. Peak remains available in every mode. The section

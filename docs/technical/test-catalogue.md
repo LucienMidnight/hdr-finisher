@@ -1743,7 +1743,7 @@ Signed Bayer AHD on all four CFA phases and orientations, finite negative scene 
 
 #### `tests/workspace-panel-alignment.js`
 
-Aligned workflow headers and pointer/keyboard panel resizing. Optional --unified-scrollbars verifies overflow-only lanes, shared width, divider alignment, native thumb and arrow interaction, and all four status bars in three themes. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Aligned workflow headers and pointer/keyboard panel resizing. Optional --unified-scrollbars checks permanent control-panel tracks, ordinary overflow-only lanes, divider alignment, native dragging and arrows, and four status bars in three themes.
 
 - Expected minutes: Windows 0.212; Mac 0.121.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -2343,7 +2343,7 @@ brush mask interaction. Runs assertions and captures in an isolated Electron app
 
 #### `tests/control-panel-polish.js`
 
-Control Panel title tokens, full-bleed outer rail and unchanged boxed lists, stable rendition tabs, brush actions and export field presentation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. It retains checks for Tone rail stability, native brush interaction and Export fields.
 
 - Expected minutes: Windows unknown; Mac 0.123.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -4763,7 +4763,7 @@ Color desaturation active GPU preview, CPU/GPU finished output, Proof/export agr
 
 #### `tests/control-panel-polish.js`
 
-Control Panel title tokens, full-bleed outer rail and unchanged boxed lists, stable rendition tabs, brush actions and export field presentation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. It retains checks for Tone rail stability, native brush interaction and Export fields.
 
 - Expected minutes: Windows unknown; Mac 0.123.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5033,7 +5033,7 @@ The mask editor canvas sits over the shared preview element, so a gizmo left. Ru
 
 #### `tests/workspace-panel-alignment.js`
 
-Aligned workflow headers and pointer/keyboard panel resizing. Optional --unified-scrollbars verifies overflow-only lanes, shared width, divider alignment, native thumb and arrow interaction, and all four status bars in three themes. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Aligned workflow headers and pointer/keyboard panel resizing. Optional --unified-scrollbars checks permanent control-panel tracks, ordinary overflow-only lanes, divider alignment, native dragging and arrows, and four status bars in three themes.
 
 - Expected minutes: Windows 0.212; Mac 0.121.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

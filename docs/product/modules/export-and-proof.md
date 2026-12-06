@@ -1755,6 +1755,10 @@ November 15, 2026: Export Presets header actions use the component-sheet panel-c
 ### November 27, 2026: Unified scrollbars and status borders
 
 Proof settings, single and batch Export settings and the batch lists and
-grid use the shared Library-style 15 px scrollbar. The lane has arrows and
-a left hairline, appears only with overflow and does not fade. The upper
-Proof and Export status rows use the same top hairline as the other workflows.
+grid use the shared Library-style 15 px scrollbar. The upper Proof and
+Export status rows use the same top hairline as the other workflows.
+
+**December 6 update.** Proof and Export settings keep the painted track and
+hairline even when the pane fits. The native thumb and arrows appear only
+when it scrolls. Batch Export's inner settings pane owns the track, not the
+outer sidebar. Batch lists and grids retain their overflow-only lanes.

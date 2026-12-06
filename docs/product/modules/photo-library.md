@@ -8,6 +8,12 @@ owner's file. Ordinary dirty drafts without a known conflict keep the same
 Save, Don't save and Cancel choices. The real Electron close check covers
 the conflict priority, draft retention and unchanged external sidecar.
 
+### December 6, 2026 — Stable Details scrollbar track
+
+The Library Details control pane always shows the track, with thumb and
+arrows only when it scrolls. Grid and collections navigation keep their
+existing scroll rules.
+
 ### December 5, 2026 — Edge Colour working-room handoff
 
 Library reserves fresh Windows app room for Edge Colour development as

@@ -10,10 +10,10 @@ async function verifyScrollbars(page) {
   const photo = path.resolve(__dirname, "fixtures/sdr_gradient.png");
   const shot = (theme, name) => path.join(review, theme + "-" + name + ".png");
   const close = (a, b, label) => assert(Math.abs(a - b) <= 1, label + ": " + a + " vs " + b);
-  async function checkLane(rail, overflowing, dividers = []) {
-    const result = await rail.evaluate((node, dividers) => {
+  async function checkLane(rail, overflowing, dividers = [], { permanent = false, padded = false } = {}) {
+    const result = await rail.evaluate((node, { dividers, padded }) => {
       const css = getComputedStyle(node), rect = node.getBoundingClientRect();
-      const edge = rect.left + node.clientLeft + node.clientWidth;
+      const edge = rect.left + node.clientLeft + node.clientWidth - (padded ? parseFloat(css.paddingRight) : 0);
       return {
         overflow: node.scrollHeight > node.clientHeight,
         heights: [node.scrollHeight, node.clientHeight],
@@ -26,9 +26,9 @@ async function verifyScrollbars(page) {
           return { delta: row.getBoundingClientRect().right - edge, line, selector, shadow: style.boxShadow };
         }),
       };
-    }, dividers);
+    }, { dividers, padded });
     assert.equal(result.overflow, overflowing, String(rail) + " " + JSON.stringify(result));
-    assert.equal(result.width, overflowing ? 15 : 0, String(rail));
+    assert.equal(result.width, overflowing || permanent ? 15 : 0, String(rail));
     for (const edge of result.edges) {
       close(edge.delta, 0, String(rail) + " divider meets content edge");
       assert(edge.line, String(rail) + " divider is drawn: " + JSON.stringify(edge));
@@ -40,33 +40,45 @@ async function verifyScrollbars(page) {
       x: box.x, y: box.y, width: box.width, height: Math.min(box.height, maxHeight),
     } });
   }
-  async function checkLanePaint(rail) {
+  async function checkLanePaint(rail, fitting = false) {
     const box = await rail.boundingBox();
     const geometry = await rail.evaluate(node => {
       const css = getComputedStyle(node);
-      return { x: node.clientLeft + node.clientWidth, panel: css.getPropertyValue("--panel"),
+      const inset = parseFloat(css.borderRightWidth) + parseFloat(css.getPropertyValue("--scrollbar-w"));
+      return { inset, offset: node.clientLeft + node.clientWidth, panel: css.getPropertyValue("--panel"),
         hairline: css.getPropertyValue("--hairline") };
     });
     const strip = await page.screenshot({ scale: "css", clip: {
-      x: Math.round(box.x + geometry.x), y: Math.round(box.y + 22), width: 2, height: 16,
+      x: Math.round(box.x + (fitting ? box.width - geometry.inset : geometry.offset)),
+      y: Math.round(box.y + 22), width: fitting ? 4 : 2, height: 16,
     } });
-    const paint = await page.evaluate(async ({ strip, geometry }) => {
+    const paint = await page.evaluate(async ({ strip, geometry, fitting }) => {
       const img = new Image();
       img.src = "data:image/png;base64," + strip;
       await img.decode();
       const canvas = document.createElement("canvas");
-      canvas.width = 2; canvas.height = img.height;
+      canvas.width = img.width; canvas.height = img.height;
       const ctx = canvas.getContext("2d");
       ctx.drawImage(img, 0, 0);
-      const pixels = ctx.getImageData(0, 0, 2, img.height).data;
+      const pixels = ctx.getImageData(0, 0, img.width, img.height).data;
       ctx.fillStyle = geometry.panel;
       ctx.fillRect(0, 0, 2, 1);
       ctx.fillStyle = geometry.hairline;
       ctx.fillRect(0, 0, 1, 1);
       const reference = ctx.getImageData(0, 0, 2, 1).data;
+      if (fitting) {
+        // At fractional rail widths Chromium can split the line between
+        // adjacent pixels. Look for the line and then the flat track.
+        const expectedContrast = Math.max(...[0, 1, 2].map(i => Math.abs(reference[i] - reference[4 + i])));
+        return Array.from({ length: img.height }, (_, y) => {
+          const at = y * img.width * 4;
+          const delta = x => Math.max(...[0, 1, 2].map(i => Math.abs(pixels[at + x * 4 + i] - reference[4 + i])));
+          return Math.max(delta(0), delta(1)) >= expectedContrast / 3 && delta(2) <= 2 && delta(3) <= 2;
+        }).filter(Boolean).length;
+      }
       return Array.from({ length: img.height }, (_, y) =>
         reference.every((value, i) => Math.abs(value - pixels[y * 8 + i]) <= 2)).filter(Boolean).length;
-    }, { strip: strip.toString("base64"), geometry });
+    }, { strip: strip.toString("base64"), geometry, fitting });
     assert(paint >= 12, String(rail) + " has a painted left hairline separate from the track: " + paint);
   }
   async function status(theme, workflow) {
@@ -156,7 +168,7 @@ async function verifyScrollbars(page) {
   const grid = library.locator("#library-grid");
   const grade = page.locator(".grade-rail");
   const proof = page.locator("#proof-workflow-panel");
-  const scope = page.locator(".scope-readings");
+  const scope = page.locator("#scope-view");
   const workflow = stage => page.locator('[data-workflow-tab="' + stage + '"]').click();
   const cap = (rail, value) => rail.evaluate((node, value) => {
     node.style.maxBlockSize = value;
@@ -211,8 +223,9 @@ async function verifyScrollbars(page) {
       await workflow("grade");
       await status(theme, "grade");
       const gradeEdges = [".control-title-row", ".grade-folder-tabs", '[data-group="hdr-tone"]'];
-      await checkLane(grade, false, gradeEdges);
+      await checkLane(grade, false, gradeEdges, { permanent: true });
       await capturePanel(grade, shot(theme, "grade-fits"), 705);
+      await checkLanePaint(grade, true);
       await cap(grade, "340px");
       await checkLane(grade, true, gradeEdges);
       await checkLanePaint(grade);
@@ -226,7 +239,7 @@ async function verifyScrollbars(page) {
       }
       await page.locator("#grade-mode-global").click();
       await cap(grade, "");
-      await checkLane(grade, false, gradeEdges);
+      await checkLane(grade, false, gradeEdges, { permanent: true });
 
       const source = page.locator(".source-rail");
       if (await source.evaluate(node => node.classList.contains("collapsed"))) await page.locator("#source-rail-expand").click();
@@ -235,15 +248,20 @@ async function verifyScrollbars(page) {
       await cap(source, "");
 
       await cap(scope, "100px");
-      await page.waitForFunction(() => document.querySelector(".scope-readings").scrollHeight > 100);
-      await checkLane(scope, true, [".scope-reading-status"]);
+      await page.waitForFunction(() => {
+        const view = document.getElementById("scope-view");
+        return view.scrollHeight > view.clientHeight;
+      });
+      await checkLane(scope, true, [".scope-reading-status"], { padded: true });
       await checkLanePaint(scope);
       await scope.screenshot({ path: shot(theme, "scopes") });
       await cap(scope, "");
 
       await workflow("proof");
       await status(theme, "proof");
-      await checkLane(proof, false, [".workflow-rail-header"]);
+      await checkLane(proof, false, [".workflow-rail-header"], { permanent: true });
+      await capturePanel(proof, shot(theme, "proof-fits"), 705);
+      await checkLanePaint(proof, true);
       await cap(proof, "235px");
       await checkLane(proof, true, [".workflow-rail-header"]);
       await checkLanePaint(proof);

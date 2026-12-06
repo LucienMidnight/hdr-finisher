@@ -1,7 +1,90 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const fs = require("node:fs"), path = require("node:path");
-const { createLocalAdjustment } = require("./helpers/local-adjustments");
+const { createLocalAdjustment, selectLocalDraft } = require("./helpers/local-adjustments");
+
+async function verifyPermanentTrack(page, owner, output, name, collapsible = null) {
+ await owner.waitFor({state:"visible"});
+ const read = (tall) => owner.evaluate((node, tall) => {
+  node.querySelector(":scope > [data-scroll-fixture]")?.remove();
+  const probe = document.createElement("div");
+  probe.dataset.scrollFixture = "";
+  probe.style.cssText = `min-block-size:${tall ? node.clientHeight * 2 : 0}px;flex:none;grid-column:1/-1`;
+  if(tall) node.append(probe);
+  node.scrollTop = 0;
+  const css = getComputedStyle(node);
+  return {
+   width: node.clientWidth, gutter: node.offsetWidth - node.clientWidth - node.clientLeft - parseFloat(css.borderRightWidth),
+   x: node.clientLeft + node.clientWidth, y: node.clientTop,
+   height: node.clientHeight, scrollHeight: node.scrollHeight, overflow: node.scrollHeight > node.clientHeight,
+   track: css.getPropertyValue("--panel"), edge: css.getPropertyValue("--hairline"),
+  };
+ }, tall);
+ const sample = async (layout, stage) => {
+  const box = await owner.boundingBox();
+  const {gutter,height} = layout;
+  const x = Math.round(box.x + layout.x), y = Math.round(box.y + layout.y);
+  const shot = await page.screenshot({scale:"css", clip:{x,y,width:gutter,height}});
+  const painted = await page.evaluate(async ({image, layout}) => {
+   const bitmap = new Image();
+   bitmap.src = "data:image/png;base64," + image;
+   await bitmap.decode();
+   const canvas = document.createElement("canvas");
+   canvas.width = bitmap.width; canvas.height = bitmap.height;
+   const ctx = canvas.getContext("2d");
+   ctx.drawImage(bitmap,0,0);
+   const {data:pixels} = ctx.getImageData(0,0,canvas.width,canvas.height);
+   ctx.fillStyle = layout.track; ctx.fillRect(0,0,2,1);
+   ctx.fillStyle = layout.edge; ctx.fillRect(0,0,1,1);
+   const {data:reference} = ctx.getImageData(0,0,2,1);
+   const zones = {up:0, thumb:0, down:0, hairline:0};
+   for(let y=3;y<canvas.height-3;y++){
+    const same=(x,j)=>[0,1,2].every(i=>Math.abs(pixels[(y*canvas.width+x)*4+i]-reference[j*4+i])<=2);
+    if(same(0,0)) zones.hairline++;
+    for(let x=3;x<canvas.width-3;x++){
+     if(!same(x,1)){
+      if(y<canvas.width) zones.up++;
+      else if(y>=canvas.height-canvas.width) zones.down++;
+      else zones.thumb++;
+     }
+    }
+   }
+   return zones;
+  }, {image:shot.toString("base64"),layout});
+  assert(painted.hairline > height/2, `${name} ${stage} shows its painted track and hairline: ${JSON.stringify(painted)}`);
+  const handle = [painted.up,painted.thumb,painted.down];
+  assert(handle.every(pixels=>stage==="overflow" ? pixels>0 : pixels===0),
+    `${name} ${stage} shows arrows and thumb only when it scrolls: ${JSON.stringify(painted)}`);
+  await owner.screenshot({path:path.join(output,`${name}-${stage}.png`)});
+ };
+ const hideOptionalContent = (hide) => collapsible?.evaluate((node,hide) => {
+  if (hide) node.style.setProperty("display", "none", "important");
+  else node.style.removeProperty("display");
+ }, hide);
+ let hidden = false;
+ try {
+  await page.mouse.move(0,0);
+  let fits = await read(false);
+  if (fits.overflow && collapsible) {
+   await hideOptionalContent(true);
+   hidden = true;
+   fits = await read(false);
+  }
+  assert.equal(fits.gutter,15,`${name} reserves the track when content fits`);
+  assert.equal(fits.overflow,false,`${name} fit fixture: ${JSON.stringify(fits)}`);
+  await sample(fits,"fits");
+  const overflow = await read(true);
+  assert(overflow.overflow,`${name} has scrollable content`);
+  assert.equal(overflow.gutter,fits.gutter);
+  assert.equal(overflow.width,fits.width,`${name} content never changes width`);
+  await sample(overflow,"overflow");
+  return fits.width;
+ } finally {
+  await read(false);
+  if(hidden) await hideOptionalContent(false);
+ }
+}
+
 async function verifyToneHierarchy(page) {
  const review = path.resolve("output/review/tone-slider-hierarchy");
  const capture = process.argv.includes("--tone-review");
@@ -153,6 +236,10 @@ async function verifyToneHierarchy(page) {
   await page.locator("#file-input").setInputFiles({name:"panel-check.png",mimeType:"image/png",buffer:Buffer.from(data,"base64")});
   await page.waitForFunction(()=>state.session&&!state.importInProgress&&document.body.dataset.workflow==="grade",null,{timeout:120000});
   await page.waitForFunction(()=>activePreviewElement()?.getBoundingClientRect().width>0,null,{timeout:10000});
+  const gradeRail = page.locator(".grade-rail");
+  const trackWidths = {};
+  const checkTrack = async (owner, name, collapsible) => {trackWidths[name] = await verifyPermanentTrack(page, owner, output, name, collapsible);};
+  await checkTrack(gradeRail,"grade-global");
   const chrome = await page.evaluate(() => {
    const header = document.querySelector('#grade-workflow-panel .control-title-row');
    const title = header.querySelector('.panel-title');
@@ -179,8 +266,7 @@ async function verifyToneHierarchy(page) {
   await page.evaluate(()=>switchLane('sdr'));
   assert.equal(await page.evaluate(()=>document.querySelector('.grade-rail').scrollTop),positions.top,'SDR tab changed control-panel scroll');
   await page.evaluate(()=>switchLane('hdr'));
-  await page.locator('#grade-mode-local').click();
-  await page.locator('[data-local-tool="brush"]').click();
+  await selectLocalDraft(page,"brush");
   const local=await page.evaluate(()=>{
    const r=s=>document.querySelector(s).getBoundingClientRect();const list=r('#local-adjustment-list'),tools=r('#control-mode-local .local-tool-strip'),actions=r('#local-mask-actions'),icon=r('[data-local-tool="brush"] .local-tool-icon');
    return {listTop:list.top,list:list.bottom,toolBottom:tools.bottom,actions:actions.top,icon:[icon.width,icon.height],more:!!document.querySelector('.local-more-menu'),visible:getComputedStyle(document.querySelector('#local-mask-actions')).display};
@@ -190,16 +276,28 @@ async function verifyToneHierarchy(page) {
   const compact=await page.evaluate(()=>{
    const surface=document.querySelector('#local-adjustments-panel > .local-stack-surface');
    const list=document.getElementById('local-adjustment-list'),style=getComputedStyle(surface);
+   const empty=document.getElementById('local-empty');
    const lane=()=>surface.offsetWidth-surface.clientWidth-surface.clientLeft-parseFloat(style.borderRightWidth);
    const short=lane();
-   while(list.children.length<7){const row=list.firstElementChild.cloneNode(true);row.dataset.layoutFixture='true';list.append(row);}
+   // The unused brush is not a saved row. Give the real list seven layout-only rows.
+   empty.style.display='none';
+   while(list.children.length<7){
+    const row=document.createElement('li');
+    row.className='local-adjustment-item';row.dataset.layoutFixture='true';
+    row.textContent=`Test adjustment ${list.children.length+1}`;list.append(row);
+   }
    const rows=[...list.children].map(row=>row.getBoundingClientRect());
    return {short,height:surface.clientHeight,sixFit:rows[5].bottom<=surface.getBoundingClientRect().bottom,seventhBelow:rows[6].bottom>surface.getBoundingClientRect().bottom,heights:rows.map(r=>r.height),nested:getComputedStyle(list).overflowY,gutter:lane()};
   });
   assert.equal(compact.height,204);assert(compact.sixFit&&compact.seventhBelow);assert(compact.heights.every(h=>h===34));
-  assert.equal(compact.short,0);assert.equal(compact.gutter,15);assert.equal(compact.nested,'visible');
+  assert.equal(compact.short,15);assert.equal(compact.gutter,15);assert.equal(compact.nested,'visible');
   await page.screenshot({path:path.join(output,'compact-local.png')});
-  await page.evaluate(()=>document.querySelectorAll('[data-layout-fixture]').forEach(row=>row.remove()));
+  await page.evaluate(()=>{
+   document.querySelectorAll('[data-layout-fixture]').forEach(row=>row.remove());
+   document.getElementById('local-empty').style.removeProperty('display');
+  });
+  await checkTrack(page.locator("#local-adjustments-panel > .local-stack-surface"),"local-stack");
+  await checkTrack(gradeRail,"grade-local",page.locator("#control-mode-local .local-lane-folder"));
   await page.screenshot({path:path.join(output,'local.png')});
   await verifyToneHierarchy(page);
   await page.locator('#grade-mode-retouch').click();
@@ -212,7 +310,7 @@ async function verifyToneHierarchy(page) {
       rightBorder: parseFloat(style.borderRightWidth),
       gutter: rail.offsetWidth - rail.clientWidth - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth) };
   });
-  assert.equal(railChrome.gutter, railChrome.overflowing ? 15 : 0, "Outer rail takes space only when needed");
+  assert.equal(railChrome.gutter, 15, "Outer rail always reserves the track");
   assert(Math.abs(railChrome.edge - railChrome.rightBorder - railChrome.gutter) <= 1, "Grade title divider must reach the lane or outside edge");
   const tool=await page.evaluate(()=>`#retouch-mode-${retouchUI.mode}`);
   await page.locator(tool).click();assert.equal(await page.evaluate(()=>retouchUI.active),false);
@@ -221,6 +319,13 @@ async function verifyToneHierarchy(page) {
   await page.mouse.click(point.x,point.y);
   await page.waitForFunction(()=>!retouchUI.busy&&state.editDocument.repairs.length===1,null,{timeout:60000});
   await page.screenshot({path:path.join(output,'retouch.png')});
+  await checkTrack(gradeRail,"grade-retouch");
+  await checkTrack(page.locator(".repair-stack-surface"),"repair-stack");
+  if (await page.locator(".source-rail").evaluate(node=>node.classList.contains("collapsed")))
+   await page.locator("#source-rail-expand").click();
+  await checkTrack(page.locator(".source-rail"),"metadata");
+  await page.locator('[data-workflow-tab="proof"]').click();
+  await checkTrack(page.locator("#proof-workflow-panel"),"proof-settings");
   const photo=path.resolve('tests/fixtures/sdr_gradient.png');
   await page.evaluate(async photo=>{await desktop.grantSourcePath(photo);await batchExport.open([photo],{fromLibrary:true});},photo);
   await page.locator('.batch-photo').click();
@@ -229,10 +334,20 @@ async function verifyToneHierarchy(page) {
   assert(outline.above&&outline.border>0);assert.equal(outline.pointer,'none');
   // The preset name is edited in Save as / Rename dialogs (afffa1f4); measure the visible destination field.
   await page.waitForSelector('#batch-directory',{state:'visible'});
+  await checkTrack(page.locator(".batch-settings-scroll"),"export-settings");
   await page.screenshot({path:path.join(output,'export.png')});
   assert.equal(await page.locator('.batch-preset-help').count(),0);
   const field=await page.locator('#batch-directory').evaluate(e=>({height:e.getBoundingClientRect().height,box:getComputedStyle(e).boxSizing}));assert(field.height>=34,`Export field: ${JSON.stringify(field)}`);assert.equal(field.box,'border-box');
-  assert.deepEqual(errors,[]);console.log('PASS: default state, title spacing, overflow-only lanes on outer panel and boxed list, title tokens, EV readout, stable SDR scroll, local actions, round icons, retouch brush stroke and export fields');
+  await page.evaluate(()=>HDRApplicationShell.openSettings("general"));
+  await checkTrack(page.locator(".settings-content"),"application-settings");
+  await page.locator("#settings-close").click();
+  await page.locator('[data-workflow-tab="import"]').click();
+  const library=page.frameLocator("#library-frame");
+  const details=library.locator("#details");
+  if (!await details.isVisible()) await library.locator("#collapse-right").click();
+  await checkTrack(details,"library-details");
+  console.log("Stable content widths in CSS pixels:",JSON.stringify(trackWidths));
+  assert.deepEqual(errors,[]);console.log('PASS: title spacing, stable painted tracks, overflow-only native arrows and thumb, EV readout, stable SDR scroll, local actions, round icons, retouch brush stroke and export fields');
  } catch(error) {
   console.error('Panel diagnostics',await page.evaluate(()=>({errors:typeof state==='undefined'?null:state.gpuPreview?.detail,workflow:document.body.dataset.workflow,retouch:typeof retouchUI==='undefined'?null:{active:retouchUI.active,busy:retouchUI.busy},status:document.querySelector('#retouch-status')?.textContent})).catch(()=>null),errors);
   await page.screenshot({path:path.join(output,'failure.png')}).catch(()=>{});throw error;

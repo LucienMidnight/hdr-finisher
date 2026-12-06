@@ -3889,7 +3889,12 @@ before dismissal. No grade, rendering, framing dimensions or delivery settings c
 
 The Grade Control Panel (Global, Local and Retouch), both boxed stacks,
 and the shared Metadata and Scopes areas use the Library's 15 px native
-scrollbar. It has arrows and a left hairline when content overflows, with
-no fade or reserved lane when content fits. The stacks still show six rows
-before scrolling. The Grade and Proof status rows regain their top hairline.
-This replaces the earlier permanent stack rail and fading panel thumb.
+scrollbar. The stacks show six rows before scrolling. The Grade and Proof
+status rows have a top hairline.
+
+**December 6 decision, supersedes the overflow-only panel layout.** Keep the
+painted track and hairline on the Grade Control Panel, both boxed stacks
+and Metadata, whether or not the content fits. The thumb and arrows only
+appear with overflow. This keeps the Tone Range and other controls the same
+width as sections open and close. Scopes, a readout rather than a control
+panel, keeps an overflow-only lane.

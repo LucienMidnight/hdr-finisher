@@ -571,8 +571,9 @@ use the button hover face and text-ink chevron. RAW toggles are plain rows.
 Film section switches sit in their header without Enabled/Disabled copy or a box.
 
 Local and Retouch lists use one input-colour surface with hairline dividers,
-list-row-h (34px) rows and no pills. The shared scrollbar appears only when the
-rows overflow. Empty lists keep the well and one centred muted line. Accent-bed is plate-down in every theme and is never
+list-row-h (34px) rows and no pills on the rows. The scrollbar track is
+permanent, with its thumb and arrows shown only when the rows overflow.
+Empty lists keep the well and one centred muted line. Accent-bed is plate-down in every theme and is never
 derived from the accent. Selected rows and cells use plate-press; existing
 accent text and edges remain. Library selections are the November 14 exception:
 folder/album rows use a flat deep fill from divider to divider, and thumbnails
@@ -599,13 +600,17 @@ matching arrow buttons. The lane's first pixel is \`--hairline\` on the left
 (top for horizontal scrollbars). The same stylesheet paints these native
 Chromium parts in Default Light, Modern Dark and Studio Gray.
 
-Use automatic overflow on the scroll owner. The lane is visible and draggable
-throughout overflow, with no fade or hover requirement. Nothing is reserved
-when the content fits. Keep section surfaces and dividers flush with the
-content edge, where they meet the lane when present or the panel wall when
-absent. Add space inside rows and fields, not around the scroll container.
-This applies to the Control Panel and its boxed stacks, Proof, Export,
-Metadata, Library, Scopes and auxiliary scrollable areas. Scrolling remains
+**December 6 update.** Control panels always keep and paint the vertical
+track. Content width and divider alignment stay fixed. The native pill thumb
+and up/down arrows appear only when the pane scrolls, with no fade or hover
+requirement. This applies to Global, Local and Retouch in Grade and their two
+boxed stacks, the Metadata and Proof rails, single and batch Export settings,
+Application Settings content, and Library Details. Keep section surfaces and
+dividers flush with the content edge. Add space inside rows and fields, not
+around the scroll container.
+
+Ordinary lists and documents, Library navigation and thumbnails, and Scopes
+keep automatic lanes that appear only with overflow. Scrolling remains
 native for the keyboard, wheel, trackpad, mouse and focus.
 
 The Library thumbnail grid decides whether it needs a lane from the full

@@ -62,9 +62,9 @@ same-Mac v0.9.2 comparisons and exact errors: [`docs/known-limitations.md`](../k
 
 The targeted Windows rechecks now pass for JPEG XL High Fidelity, SDR Linked
 Render, Local Adjustments Interaction, Tone Preview Overlay, GPU Delivery
-Smoke and Library Live Picture. The original release verdict is unchanged. For Control Panel Polish,
-the width-stability check and the approved overflow-only scrollbar layout need
-a design decision. Tiled Direct Parity matches the rendered bytes, but still
+Smoke and Library Live Picture. The original release verdict is unchanged.
+Control Panel Polish now passes with the approved permanent track. Tiled
+Direct Parity matches the rendered bytes, but still
 needs exact batching or fusion to bring the 60 passes down to 24. The focused
 Micro Grain drag and Edge Colour Library subphases now sampled below 6 GB.
 Micro Grain cold Fit throughput remains open. Edge Colour RAW still fails

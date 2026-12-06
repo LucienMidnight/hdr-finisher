@@ -1,5 +1,16 @@
-/* Classic Chromium scrollbar parts keep native dragging, tracking and arrows.
-   The lane occupies space only when the scroll container actually overflows. */
+/* Reserve and paint the vertical track for control panels without forcing a
+   live scrollbar. Native auto overflow adds the thumb and arrows only when
+   these can scroll. Ordinary list, grid and document scrollers stay automatic. */
+.control-panel-scroll:not(.source-rail.collapsed, .batch-export-ready #export-sheet) {
+  scrollbar-gutter: stable;
+  background-image: linear-gradient(var(--hairline), var(--hairline)),
+    linear-gradient(var(--panel), var(--panel));
+  background-size: var(--space-1) 100%, var(--scrollbar-w) 100%;
+  background-position: right calc(var(--scrollbar-w) - var(--space-1)) center, right center;
+  background-repeat: no-repeat;
+}
+
+/* Classic Chromium scrollbar parts keep native dragging, tracking and arrows. */
 ::-webkit-scrollbar {
   width: var(--scrollbar-w);
   height: var(--scrollbar-w);

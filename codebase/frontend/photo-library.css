@@ -104,7 +104,7 @@ body { margin: 0; color: var(--body); background: var(--app); }
 #filmstrip .library-marks { height: 20px; min-height: 20px; font-size: var(--font-size-min); }
 #filmstrip .library-marks svg { width: 11px; height: 11px; }
 #filmstrip .library-label-dot { width: 8px; height: 8px; }
-#details { padding: var(--space-12); color: var(--muted); font-size: var(--font-size-sm); overflow: auto; overflow-wrap: anywhere; }
+#details { flex: 1; padding: var(--space-12); color: var(--muted); font-size: var(--font-size-sm); overflow: hidden auto; overflow-wrap: anywhere; }
 #details strong { color: var(--text); display: block; margin-bottom: var(--space-12); }
 #details dt { margin-top: var(--space-12); color: var(--muted); }
 #details dd { margin: var(--space-2) 0 0; }

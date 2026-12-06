@@ -178,13 +178,13 @@ body[data-grade-mode="retouch"] .local-mask-overlay.editing[data-retouch-cursor=
 #retouch-method { width: 100%; min-width: 0; }
 #retouch-apply { width: 100%; margin-top: var(--space-8); }
 
-/* Six compact rows, one scroll owner, with no lane when they fit. */
+/* Six compact rows, one scroll owner and a permanent track. */
 #control-mode-local #local-adjustments-panel > .local-stack-surface,
 #control-mode-retouch .repair-stack-surface {
   box-sizing: border-box; height: 194px; min-height: 194px; max-height: 194px;
   overflow-x: hidden; overflow-y: auto;
   border: 1px solid var(--local-stack-border); border-radius: var(--radius-plate);
-  background: var(--local-stack-background);
+  background-color: var(--local-stack-background);
 }
 #control-mode-local #local-adjustment-list,
 #control-mode-retouch #retouch-list {
@@ -208,7 +208,7 @@ body[data-grade-mode="retouch"] .local-mask-overlay.editing[data-retouch-cursor=
 
 /* Solid list well with six visible rows. */
 #control-mode-local #local-adjustments-panel > .local-stack-surface,
-#control-mode-retouch .repair-stack-surface { height: calc(6 * var(--list-row-h) + 2px); min-height: calc(6 * var(--list-row-h) + 2px); max-height: calc(6 * var(--list-row-h) + 2px); border-radius: var(--radius-1); background: var(--input); }
+#control-mode-retouch .repair-stack-surface { height: calc(6 * var(--list-row-h) + 2px); min-height: calc(6 * var(--list-row-h) + 2px); max-height: calc(6 * var(--list-row-h) + 2px); border-radius: var(--radius-1); background-color: var(--input); }
 #control-mode-local #local-adjustment-list, #control-mode-retouch #retouch-list { grid-auto-rows: var(--list-row-h); background: var(--input); }
 #control-mode-local .local-adjustment-item, #control-mode-retouch #retouch-list .local-adjustment-item { height: var(--list-row-h); border-radius: 0; border-bottom: 1px solid var(--hairline); background: transparent; }
 #control-mode-local .local-adjustment-select, #control-mode-retouch #retouch-list .local-adjustment-select { height: calc(var(--list-row-h) - 1px); border-radius: 0; border: 0; background: transparent; box-shadow: none; }

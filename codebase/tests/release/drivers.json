@@ -2431,11 +2431,11 @@
         "library"
       ],
       "tier": "area",
-      "protects": "Aligned workflow headers and pointer/keyboard panel resizing. Optional --unified-scrollbars verifies overflow-only lanes, shared width, divider alignment, native thumb and arrow interaction, and all four status bars in three themes.",
+      "protects": "Aligned workflow headers and pointer/keyboard panel resizing. Optional --unified-scrollbars verifies permanent control-panel tracks, overflow-only ordinary lanes, divider alignment, native thumb and arrow interaction, and status bars in three themes.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Aligned workflow headers and pointer/keyboard panel resizing. Optional --unified-scrollbars verifies overflow-only lanes, shared width, divider alignment, native thumb and arrow interaction, and all four status bars in three themes. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Aligned workflow headers and pointer/keyboard panel resizing. Optional --unified-scrollbars checks permanent control-panel tracks, ordinary overflow-only lanes, divider alignment, native dragging and arrows, and four status bars in three themes.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -2505,11 +2505,11 @@
         "masks"
       ],
       "tier": "area",
-      "protects": "Control Panel title tokens, full-bleed outer rail and unchanged boxed lists, stable rendition tabs, brush actions and export field presentation.",
+      "protects": "Control Panel title tokens, permanent control-panel tracks, constant content widths, overflow-only thumbs and arrows, rendition tabs, brush actions and export fields.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Control Panel title tokens, full-bleed outer rail and unchanged boxed lists, stable rendition tabs, brush actions and export field presentation. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Real Electron captures and samples both scrollbar states in Grade Global/Local/Retouch, the Local and Repair stacks, Metadata, Proof, Export, Application Settings, and Library Details. It retains checks for Tone rail stability, native brush interaction and Export fields.",
       "expectedMinutes": {
         "win": null,
         "mac": null

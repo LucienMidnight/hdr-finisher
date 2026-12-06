@@ -62,7 +62,7 @@ def test_local_adjustments_use_mode_folder_and_new_tool_toolbar() -> None:
     assert 'class="lane-folder-shell"' in html
     assert html.count('role="tablist"') >= 2
     assert 'class="local-lane-folder"' in html
-    assert 'class="local-stack-surface"' in html
+    assert 'class="local-stack-surface control-panel-scroll"' in html
     assert 'role="toolbar" aria-label="Choose a local mask tool"' in html
     assert 'data-local-tool="linear_gradient"' in html
     assert 'title="New linear gradient adjustment"' in html

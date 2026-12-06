@@ -136,7 +136,7 @@
       <iframe id="library-frame" src="/library?v=__HDR_FINISHER_ASSET_VERSION__" title="Photo Library"></iframe>
     </div>
 
-    <aside class="source-rail panel" aria-label="Metadata">
+    <aside class="source-rail panel control-panel-scroll" aria-label="Metadata">
       <div class="rail-title-row">
         <h1 class="panel-title">Metadata</h1>
         <button id="source-rail-expand" class="source-rail-expand panel-collapse-button" type="button" aria-expanded="true" aria-label="Collapse source metadata" title="Collapse metadata"></button>
@@ -364,7 +364,7 @@
               </span>
             </label>
           </div>
-          <aside id="proof-workflow-panel" class="workflow-side-panel proof-rail panel" data-workflow-panel="proof" aria-label="Chromium Proof settings">
+          <aside id="proof-workflow-panel" class="workflow-side-panel proof-rail panel control-panel-scroll" data-workflow-panel="proof" aria-label="Chromium Proof settings">
             <div class="workflow-rail-header">
               <div><p class="section-kicker">Browser review</p><h1 class="panel-title">Proof Settings</h1></div>
             </div>
@@ -604,7 +604,7 @@
       aria-valuenow="336"
     ></div>
 
-    <aside class="grade-rail panel" aria-label="Workflow settings">
+    <aside class="grade-rail panel control-panel-scroll" aria-label="Workflow settings">
       <section id="import-workflow-panel" class="workflow-rail-panel import-workflow-panel" data-workflow-panel="import" aria-label="Import settings">
         <div class="grade-header">
           <h1 class="panel-title">Control Panel</h1>
@@ -773,7 +773,7 @@
         <section class="retouch-panel" aria-label="Retouch">
           <div class="retouch-content">
           <div class="local-stack-heading"><span id="retouch-repair-count">Repairs · 0</span></div>
-          <div class="repair-stack-surface"><ol id="retouch-list" class="local-adjustment-list" aria-label="Shared repairs. Up and Down select a repair; Delete removes it."></ol><div id="retouch-empty" class="local-empty">Choose a repair tool, then click or paint on the photo.</div></div>
+          <div class="repair-stack-surface control-panel-scroll"><ol id="retouch-list" class="local-adjustment-list" aria-label="Shared repairs. Up and Down select a repair; Delete removes it."></ol><div id="retouch-empty" class="local-empty">Choose a repair tool, then click or paint on the photo.</div></div>
           <div class="retouch-mode-switch local-tool-strip" role="toolbar" aria-label="New repair tool">
             <button id="retouch-mode-inpaint" type="button" class="local-tool-brush active" aria-label="New Inpaint repair" title="New Inpaint repair" aria-pressed="true"><span class="local-tool-icon" aria-hidden="true"></span></button>
             <button id="retouch-mode-heal" type="button" aria-label="New Heal repair" title="New Heal repair" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="7" width="18" height="10" rx="3" transform="rotate(-45 12 12)"/><path d="m7 10 7 7m-4-10 7 7"/></g><g fill="currentColor"><circle cx="11" cy="11" r=".8"/><circle cx="13" cy="13" r=".8"/></g></svg></button>
@@ -810,7 +810,7 @@
         <div class="local-stack-heading">
           <span>Adjustments</span><button id="local-adjustments-bypass" class="section-bypass text-button" type="button" data-section-path="shared.local_adjustments_enabled" aria-pressed="true" aria-label="Toggle Local Adjustments">&#9673;</button>
         </div>
-        <div class="local-stack-surface">
+        <div class="local-stack-surface control-panel-scroll">
           <ol id="local-adjustment-list" class="local-adjustment-list" aria-label="Local adjustment stack"></ol>
           <div id="local-empty" class="local-empty">Choose a mask tool to start an adjustment.</div>
         </div>
@@ -1637,7 +1637,7 @@
     </aside>
   </div>
 
-  <aside id="export-sheet" class="export-sheet workflow-side-panel panel" data-workflow-panel="export" aria-label="Export settings">
+  <aside id="export-sheet" class="export-sheet workflow-side-panel panel control-panel-scroll" data-workflow-panel="export" aria-label="Export settings">
     <div class="sheet-header">
       <div>
         <h1 class="panel-title">Control Panel</h1>
@@ -1859,7 +1859,7 @@
         <button type="button" data-settings-tab="updates" aria-selected="false">Updates</button>
         <button type="button" data-settings-tab="diagnostics" aria-selected="false">Diagnostics</button>
       </nav>
-      <div class="settings-content">
+      <div class="settings-content control-panel-scroll">
         <section data-settings-panel="general">
           <h3>General</h3>
           <p class="helper">Application defaults apply to new source sessions. Saved projects retain their own project settings.</p>
