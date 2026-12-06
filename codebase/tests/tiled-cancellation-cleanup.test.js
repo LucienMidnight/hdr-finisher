@@ -7,7 +7,7 @@ const begin = source.indexOf('      let encodeError = null;', source.indexOf('as
 const end = source.indexOf('      if (validationError) {', source.indexOf('      if (encodeError) {', begin));
 
 function encoding({ cancelled = false, throws = false, patchCoversViewport = null, microBand = false,
-  swap = false, keepMountedRegion = false, sharedPeak = false } = {}) {
+  swap = false, keepMountedRegion = false, sharedPeak = false, beforeDeliverySubmit, deliveryTiles = 0 } = {}) {
   let scopes = 0, released = 0, freed = 0, submissions = 0, current = true, releaseCopy;
   const dropped = [], display = [];
   const previousRegion = { processingEdge: 7968 };
@@ -22,25 +22,33 @@ function encoding({ cancelled = false, throws = false, patchCoversViewport = nul
       pushErrorScope: () => scopes++, popErrorScope: async () => { scopes--; return null; },
       createCommandEncoder: () => {
         if (throws) throw Error('encode failure');
-        return { finish: () => ({}), copyTextureToTexture: () => display.push('copy') };
+        return { finish: () => ({}), copyTextureToTexture: () => display.push('copy'),
+          beginRenderPass: () => ({ setViewport() {}, setScissorRect() {}, setPipeline() {},
+            setBindGroup() {}, draw() {}, end() {} }),
+        };
       },
       queue: { submit: () => submissions++, writeBuffer() {} },
     },
     recordStage: () => {}, recordSubmission: () => {}, presentationTarget: target,
     scopeSources: new Map(), gradeCanvasSwaps: new Map(), configureSurface: () => display.push('configure'),
-    noteGradeCanvasSwap() {}, waitForSubmittedWork: () => new Promise(resolve => {
+    noteGradeCanvasSwap() {}, bindGraphResources() {}, waitForSubmittedWork: () => new Promise(resolve => {
       releaseCopy = resolve;
       fenceStarted();
     }),
   };
-  const peakTarget = swap ? null : { busy: true };
+  const peakTarget = swap || deliveryTiles ? null : { busy: true };
+  const filmTiles = Array.from({ length: deliveryTiles }, (_, x) => {
+    const rect = { x, y: 0, width: 1, height: 1 };
+    return { rect, haloRect: rect };
+  });
   const context = vm.createContext({ renderer, cancelled, peakTarget,
     sharedScopePeak: sharedPeak ? { target: peakTarget, first: true } : null,
     floatPeak:false, floatPeakRead:null, hslTileOwner:null, hslTileEngine:null, hslOverlay:null, hslOverlayAtlas:null,
     hslViewHit:null, hslViewPlan:null, admitHslView:false, hslCapacity:null, keepHsl:false, hslViewBuilt:false, hslView:null,
     tileParams:{}, slots:new Float32Array(0),
     lane: 'hdr', longEdge: 1600, options: { coversViewport: () => patchCoversViewport,
-      gradeMemory: swap, keepMountedRegion, onFrameSubmitted: region => display.push(region?.frameWidth ?? 'whole') },
+      gradeMemory: swap, keepMountedRegion, onFrameSubmitted: region => display.push(region?.frameWidth ?? 'whole'),
+      beforeDeliverySubmit, delivery: deliveryTiles ? { texture: {} } : null },
     measureOnly: !swap, regionOnly: false, pictureRegion: patchCoversViewport === null ? null : {},
     croppedPicture: false, retainedFrame: true, surface: { format: 'rgba16float' }, context: { getCurrentTexture: () => ({}) },
     canvas, proxy: { width: 3984, height: 2660 }, isCurrent: () => current,
@@ -50,13 +58,16 @@ function encoding({ cancelled = false, throws = false, patchCoversViewport = nul
     cleanGrainTransientTextures: cancelled || throws ? [{ destroy: () => freed++ }] : [],
     microBandSources: new Map(microBand ? [[0, { texture: { destroy: () => freed++ } }]] : []),
     denoiseTilesUnsubmitted: ['unwritten'], denoiseTilesCreated: ['unwritten'], denoiseTilesUsed: [],
-    denoiseTileKey: () => null, denoiseSource: null, denoiseControls: {}, noiseView: false,
+    denoiseTileKey: () => null, denoiseSource: null, denoiseControls: {}, noiseView: Boolean(deliveryTiles),
+    mark: null, denoiseActive: false, params: new Float32Array(0), stride: 0, sourceView: {}, baseView: {}, pipelines: {},
+    graph: { sourceTexture: {}, finishTexture: {} }, tileWrites: new Map(), hslFrameMap: null,
+    planIndexOf: new Map(filmTiles.map((tile, index) => [tile, index])),
     detailResultView: {}, detailPyramid: false, clarityFrame: null,
     deliveryClarityPlans: new Map(), deliveryClarityMaps: new Map(),
     plan: { tiles: [] }, foregroundTiles: [],
     corePrefix: null, corePins: [], nativePlan: null, useNativeCores: false, discardClarityFrame() {},
     filmSpatialPlan: null, filmSpatialInput: null, filmInputSubmitted: false, tiledGrainCache: null, tiledGrainCacheSubmitted: false, checkpointHit: false,
-    filmTiles: [], upstreamTiles: [], processedUpstream: 0,
+    filmTiles, upstreamTiles: [], processedUpstream: 0,
     allocationHalo: 0, hslViewRefusal: null,
     scaleContract: require('../frontend/graph-scale.js').HDRGraphScale,
   });
@@ -212,4 +223,23 @@ test('Old trim completion cannot clear a replacement device obligation', async (
   preview.device = device(); const next = preview.scheduleTileCacheTrim();
   drains[0](); await old; assert.equal(preview.pendingCacheTrim, next);
   drains[1](); await next; assert.equal(preview.pendingCacheTrim, null);
+});
+
+test('The first and final partial creative batch cannot submit without a fresh delivery permit', async () => {
+  for (const cancel of [false, true]) {
+    const started = Promise.withResolvers(), allow = Promise.withResolvers();
+    const checks = [];
+    const f = encoding({ deliveryTiles: 1, beforeDeliverySubmit: fresh => {
+      checks.push(fresh);
+      started.resolve();
+      return allow.promise;
+    } });
+    await Promise.race([started.promise, f.run.then(() => assert.fail('Render finished without waiting for permit'))]);
+    assert.equal(f.counts().submissions, 0);
+    if (cancel) f.supersede();
+    allow.resolve();
+    assert.equal((await f.run).rendered, !cancel);
+    assert.equal(f.counts().submissions, cancel ? 0 : 2);
+    assert.deepEqual(checks, cancel ? [true] : [true, false]);
+  }
 });

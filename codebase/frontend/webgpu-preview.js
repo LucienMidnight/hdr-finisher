@@ -6328,9 +6328,8 @@
       let encoder = this.device.createCommandEncoder();
       this.device.queue.writeBuffer(tileParams, 0, slots);
       if (hslOverlay) hslOverlayAtlas = this.startHslOverlay(hslOverlay, proxy.width, proxy.height, upstreamTiles.length);
-      const flushTiles = () => {
-        if (batchTiles === 0) return;
-        if (options.gradePreview && !measureOnly && !isCurrent()) {
+      const submitTiles = () => {
+        if ((options.beforeDeliverySubmit || options.gradePreview && !measureOnly) && !isCurrent()) {
           cancelled = true;
           return;
         }
@@ -6351,6 +6350,15 @@
             submitted.forEach(texture => texture.destroy());
           });
         }
+      };
+      const flushTiles = () => {
+        if (batchTiles === 0 || cancelled) return;
+        // A permit taken before loading the source or masks cannot cover
+        // the first creative submission. Gate the actual submit, including
+        // prepasses and a short final batch, and recheck after waiting.
+        return options.beforeDeliverySubmit
+          ? Promise.resolve(options.beforeDeliverySubmit(submissions === 0)).then(submitTiles)
+          : submitTiles();
       };
       const ensureCoreAssembly = () => {
         if (coreAssembly || !coreAssemblyFormat) return coreAssembly;
@@ -6883,8 +6891,7 @@
               first = false;
               if (++batchTiles >= tileBatchSize) {
                 await flushTiles();
-                await this.waitForSubmittedWork(options);
-                await options.beforeDeliverySubmit?.();
+                if (!cancelled) await this.waitForSubmittedWork(options);
               }
             }
             if (!cancelled && planBinding) {
@@ -7046,9 +7053,7 @@
           // made the next foreground view wait seconds behind obsolete grain.
           // Delivery and measurement retain their existing submission policy.
           if (options.roiCatchUp && !measureOnly) await this.waitForSubmittedWork(options);
-          if (options.beforeDeliverySubmit) {
-            await this.waitForSubmittedWork(options); await options.beforeDeliverySubmit();
-          }
+          if (options.beforeDeliverySubmit && !cancelled) await this.waitForSubmittedWork(options);
         }
       }
 
@@ -7058,7 +7063,8 @@
       if (!cancelled) {
         const grainSubmitted = flushTiles();
         if (grainSubmitted) await grainSubmitted;
-        cancelled = Boolean(presentationTarget && (!presentation.current() || !isCurrent()));
+        cancelled ||= (options.beforeDeliverySubmit && !isCurrent())
+          || Boolean(presentationTarget && (!presentation.current() || !isCurrent()));
       }
       if (!cancelled && pictureRegion) {
         validationScopeOpen = false;
@@ -7082,6 +7088,10 @@
         const ready = await this.waitForSubmittedWork(options);
         cancelled = !ready || this.presentationTarget !== presentationTarget || !presentation.current() || !isCurrent()
           || (pictureRegion && options.coversViewport?.(pictureRegion, proxy.width, proxy.height) === false);
+      }
+      if (!cancelled && options.beforeDeliverySubmit) {
+        await options.beforeDeliverySubmit(submissions === 0);
+        cancelled = !isCurrent();
       }
       if (cancelled) {
         if (presentationTarget && processedTiles) presentationTarget.valid = false;
