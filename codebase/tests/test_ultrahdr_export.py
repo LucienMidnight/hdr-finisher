@@ -508,6 +508,7 @@ def test_below_white_avif_refuses_unusable_hdr_without_publishing(tmp_path, valu
         pytest.skip("AVIF gain-map tools are not installed.")
     adjustments = AdjustmentState()
     adjustments.hdr.highlight_section_enabled = highlight_enabled
+    adjustments.hdr.highlight_compression_start_nits = 203
     adjustments.hdr.highlight_compression_target_nits = 225
     adjustments.sdr.use_authored_base = True
     session = _session(np.full((16, 16, 3), value, dtype=np.float32), adjustments)
