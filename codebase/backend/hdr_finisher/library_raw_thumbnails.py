@@ -43,7 +43,9 @@ class RawThumbnails:
         file = self.file(key)
         with self.lock:
             try:
-                with np.load(file, allow_pickle=False) as stored:
+                # Own the file handle even if NumPy cannot open the archive,
+                # so Windows allows us to unlink it in the error handler.
+                with file.open("rb") as stream, np.load(stream, allow_pickle=False) as stored:
                     meta = json.loads(str(stored["metadata"]))
                     # Check that pixels exist without decompressing them twice.
                     if ("pixels" not in stored.files or not isinstance(meta, dict)
@@ -92,7 +94,7 @@ class RawThumbnails:
         file = self.file(key)
         with self.lock:
             try:
-                with np.load(file, allow_pickle=False) as stored:
+                with file.open("rb") as stream, np.load(stream, allow_pickle=False) as stored:
                     pixels = stored["pixels"]
                     if (not isinstance(pixels, np.ndarray) or pixels.dtype != np.float16 or pixels.ndim != 3
                             or pixels.shape[2] != 3 or not all(0 < n <= _MAX_EDGE for n in pixels.shape[:2])):
