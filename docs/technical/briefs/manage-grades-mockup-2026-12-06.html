@@ -1,0 +1,91 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Manage Grades mock-up</title>
+<style>
+:root{--viewer:#080808;--app:#0c0c0c;--panel:#121212;--raised:#191919;--input:#151515;--border:#2a2a2a;--hairline:rgba(255,255,255,.07);--text:#f2f2f2;--body:#c8c8c8;--muted:#949494;--quiet:#6b6b6b;--accent:#9b7bff;--on-accent:#120c08;--attention:#f0c53a;--backdrop:#050607c7}
+*{box-sizing:border-box}body{margin:0}.app{background:var(--app);color:var(--body);font:14px/1.4 "Segoe UI",system-ui,sans-serif;padding:16px;border-radius:var(--radius,8px)}.grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;flex:1 1 380px}
+h2{color:var(--text);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:28px 0 10px;color:var(--muted)}
+.row{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.grid{display:grid;grid-template-columns:repeat(4,150px);gap:8px;background:var(--viewer);padding:10px;border:1px solid var(--border);border-radius:4px}
+.cell{position:relative;height:96px;border-radius:2px;border:2px solid transparent;overflow:hidden}
+.cell.sel{border-color:var(--accent)}
+.cell .ph{position:absolute;inset:0}
+.cell .name{position:absolute;left:5px;bottom:4px;font-size:11px;color:#ddd;text-shadow:0 1px 2px #000}
+.badge{position:absolute;top:5px;left:5px;background:color-mix(in srgb,var(--panel) 88%,transparent);color:var(--attention);border:1px solid var(--attention);font-size:11px;padding:1px 6px;border-radius:3px;white-space:nowrap}
+.menu{background:var(--raised);border:1px solid var(--border);border-radius:4px;padding:4px 0;width:230px;box-shadow:0 6px 20px #0008}
+.menu div{padding:5px 14px;color:var(--body)}.menu div.hot{background:var(--accent);color:var(--on-accent)}
+.menu hr{border:0;border-top:1px solid var(--hairline);margin:4px 0}.menu .k{float:right;color:var(--quiet)}
+.dialog{background:var(--panel);border:1px solid var(--border);border-radius:6px;width:520px;max-width:100%;box-shadow:0 10px 40px #000a}
+.dialog header{padding:14px 18px 6px;color:var(--text);font-size:16px;font-weight:600}
+.dialog .body{padding:4px 18px 14px}
+.count{font-size:22px;color:var(--text);font-weight:600;margin:2px 0}
+.split{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}
+.pill{border:1px solid var(--border);border-radius:12px;padding:2px 10px;font-size:12px}
+.pill.att{border-color:var(--attention);color:var(--attention)}
+.opt{display:flex;gap:10px;padding:9px 10px;border:1px solid var(--border);border-radius:4px;margin-bottom:6px;background:var(--input)}
+.opt.on{border-color:var(--accent)}
+.opt .r{width:14px;height:14px;border-radius:50%;border:2px solid var(--muted);margin-top:3px;flex:none}
+.opt.on .r{border-color:var(--accent);background:radial-gradient(var(--accent) 45%,transparent 50%)}
+.opt b{color:var(--text);font-weight:600;display:block}.opt span{font-size:12px;color:var(--muted)}
+.note{font-size:12px;color:var(--muted);margin-top:10px}
+.chk{display:flex;gap:8px;font-size:13px;margin-top:10px}.chk i{width:14px;height:14px;border:1px solid var(--accent);background:var(--accent);border-radius:2px;flex:none;margin-top:2px}
+footer{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-top:1px solid var(--hairline)}
+.btn{border:1px solid var(--border);background:var(--raised);color:var(--text);padding:6px 14px;border-radius:4px;font:inherit}
+.btn.p{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+details{margin-top:8px;font-size:12px}summary{color:var(--muted);cursor:pointer}
+table{border-collapse:collapse;width:100%;margin-top:6px}td{padding:3px 4px;border-top:1px solid var(--hairline);font-size:12px}td:last-child{text-align:right;color:var(--muted)}
+.cap{font-size:12px;color:var(--muted);margin-top:6px;max-width:640px}
+.single{background:var(--viewer);border:1px solid var(--border);border-radius:4px;padding:10px;width:520px;max-width:100%}
+.single .cap2{display:flex;gap:8px;align-items:center;margin-top:8px;color:var(--text);font-size:13px}
+.btn.att{border-color:var(--attention);color:var(--attention);background:transparent}
+</style></head><body><div class="app">
+
+<h2>1 · Library grid: yellow badge on photos with an imported grade waiting</h2>
+<div class="row">
+ <div class="grid" id="g"></div>
+ <div class="menu">
+  <div>Open in Grade</div><div>Export…</div><hr>
+  <div>Copy grade</div><div>Paste grade…</div>
+  <div class="hot">Manage Grades…</div><hr>
+  <div>Show in Explorer</div><div>Move to…</div>
+ </div>
+</div>
+<p class="cap">Right-click on a selection of 12 photos. "Manage Grades…" is always in the menu; it is greyed out only when no selected photo has an imported grade waiting.</p>
+
+<h2>2 · Manage Grades window</h2>
+<div class="dialog">
+ <header>Manage Grades</header>
+ <div class="body">
+  <div class="count">12 photos selected</div>
+  <div class="split"><span class="pill att">8 have an imported grade waiting</span><span class="pill">4 skipped: nothing to apply</span></div>
+  <div class="opt"><div class="r"></div><div><b>Keep the grades on this computer</b><span>Ignore the imported grades. The yellow badge goes away.</span></div></div>
+  <div class="opt on"><div class="r"></div><div><b>Use the imported grades</b><span>Replace this computer's grade with the imported one.</span></div></div>
+  <div class="opt"><div class="r"></div><div><b>Use whichever is newer</b><span>Per photo, keep the grade saved most recently. 5 imported, 3 kept.</span></div></div>
+  <div class="opt"><div class="r"></div><div><b>Keep both</b><span>Bring the imported grade in as a virtual copy beside each photo.</span></div></div>
+  <div class="chk"><i></i><div>Keep the grade I don't choose as the previous grade, so it can be restored</div></div>
+  <details open><summary>Show the 8 photos</summary>
+   <table>
+    <tr><td>DSC08360.ARW</td><td>imported 4 Dec 21:14 · this computer 2 Dec 10:03</td></tr>
+    <tr><td>IMG_0114.CR3</td><td>imported 4 Dec 21:15 · this computer 5 Dec 08:40</td></tr>
+    <tr><td>DSC05622.ARW</td><td>imported 4 Dec 21:15 · this computer 1 Dec 19:22</td></tr>
+    <tr><td colspan="2" style="color:var(--quiet)">… 5 more</td></tr>
+   </table>
+  </details>
+  <p class="note">Photos in the selection with no imported grade are left alone. Nothing is written until you press Apply, and you can undo with Edit › Undo.</p>
+ </div>
+ <footer><span style="font-size:12px;color:var(--muted)">Applies to 8 of 12</span><span><button class="btn">Cancel</button> <button class="btn p">Apply to 8 photos</button></span></footer>
+</div>
+
+<h2>3 · One photo: same choice from the badge or Single view</h2>
+<div class="single">
+ <div style="height:160px;background:linear-gradient(135deg,#2b3a4f,#6d5a3e 60%,#c49a5a);border-radius:2px;position:relative"><span class="badge">Grade needs attention</span></div>
+ <div class="cap2">DSC08360.ARW <button class="btn att">Grade needs attention</button></div>
+ <p class="cap">Clicking the badge opens the same window for this one photo ("1 photo selected"). Opening it in Grade, or closing Grade with unsaved changes, asks the same question first.</p>
+</div>
+
+</div><script>
+const g=document.getElementById('g');const hues=[[30,60],[200,30],[120,40],[340,50],[20,70],[260,35],[90,45],[180,55],[45,65],[300,40],[10,50],[220,60]];
+const names=['DSC08360','IMG_0114','DSC05622','DSC07254','DSC08361','IMG_0115','DSC05623','DSC07255','DSC08362','IMG_0116','DSC05624','DSC07256'];
+const waiting=new Set([0,1,2,4,5,7,9,10]);
+hues.forEach(([h,l],i)=>{const c=document.createElement('div');c.className='cell sel';c.innerHTML=`<div class="ph" style="background:linear-gradient(160deg,hsl(${h} 30% ${l-25}%),hsl(${h+30} 45% ${l}%))"></div>${waiting.has(i)?'<span class="badge">Grade needs attention</span>':''}<span class="name">${names[i]}</span>`;g.append(c)});
+</script>
+</body></html>

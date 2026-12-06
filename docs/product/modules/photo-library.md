@@ -1,3 +1,9 @@
+### December 6, 2026 - Manage imported grades in Library (open work)
+
+Steve approved the Library workflow in the [Manage Grades brief](../../technical/briefs/manage-grades-2026-12-06.md). Use known settings changes for badges in grid and Single without disk reads on redraw. A badge or the photo context menu opens selection-wide resolution with explicit Apply. Keep the local grade, use the imported grade, compare their grade save times, or keep both as a virtual copy. Leave selections without an imported grade alone. Run large applies in the background with Activity progress, respect Grade foreground work and skip grades that changed after review. Share the existing Grade conflict resolution and settings writer.
+
+Not built. Existing grades have no recorded save time and the whole settings file also changes when ratings, tags and albums are saved. The Newer option must not infer a grade's age from that file's timestamp. See the brief for the open date policy.
+
 ### December 6, 2026 — Resolve a known external grade before closing
 
 A known unresolved external grade takes priority over the ordinary Unsaved
