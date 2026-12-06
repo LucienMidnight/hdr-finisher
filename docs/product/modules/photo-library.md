@@ -64,6 +64,8 @@ Returning to Library releases the ticket without waiting for the backend.
 The ticket also expires if the editor stops renewing it. Manual Pause,
 opening a photo in Grade, Proof and Export keep their separate holds. Grade's
 own saves and recovery writes continue. No memory allowance changes.
+Closing or reloading Grade can still send its final backend release after
+the window-to-window hint channel has closed.
 
 When a saved grade replaces the import session during opening, the first
 visible picture releases that original import's separate hold.

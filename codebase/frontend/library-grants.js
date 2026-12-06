@@ -195,7 +195,7 @@
   if(typeof module!=="undefined")module.exports=api;
   else {
     const foreground=root.HDRLibraryForeground=createForeground();
-    const hints=typeof BroadcastChannel==="function" ? new BroadcastChannel("hdr-library-grade-foreground") : null;
+    let hints=typeof BroadcastChannel==="function" ? new BroadcastChannel("hdr-library-grade-foreground") : null;
     if(hints)hints.onmessage=event=>foreground.receive(event.data);
     root.HDRGradeForegroundSender=value=>{
       foreground.receive(value);
@@ -226,6 +226,12 @@
     desktop?.getWindowState?.().then(value=>{if(nativeEvents===requestedAt)nativeState(value);}).catch(()=>{});
     if(root.document.visibilityState==="hidden")visibility();
     root.document.addEventListener("visibilitychange",visibility);
-    root.addEventListener("pagehide",()=>{root.HDRLibraryGrants.close();hints?.close();});
+    root.addEventListener("pagehide",()=>{
+      root.HDRLibraryGrants.close();
+      // Grade may publish its final release later in the same teardown.
+      // Keep that keepalive request working after the hint channel closes.
+      hints?.close();
+      hints=null;
+    });
   }
 })(typeof window==="undefined"?globalThis:window);
