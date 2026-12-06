@@ -5458,10 +5458,11 @@
       "purpose": "Exercise the measurement driver against real stored scenes in a disposable profile.",
       "test_count": 3,
       "seconds": {
-        "windows": 15.1485,
+        "windows": 11.4443,
         "mac": null
       },
       "markers": [
+        "serial",
         "skipif",
         "slow"
       ],

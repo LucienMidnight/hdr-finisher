@@ -380,7 +380,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_screen_previews.py | Persistent finished pictures: identity, independent eviction and HDR ceiling. | 6 | 1.624 | 0.1169 |  |
 | tests/test_library_settings_writer.py | Stage A recovery/Undo boundaries, using only disposable photos and settings. | 36 | 8.5532 | unknown |  |
 | tests/test_library_smart_albums.py | Checks library smart albums behavior and regression contracts. | 16 | 2.9634 | unknown |  |
-| tests/test_library_source_baseline.py | Exercise the measurement driver against real stored scenes in a disposable profile. | 3 | 15.1485 | unknown | pytest.mark.skipif(sys.platform == "darwin" and bool(os.environ.get("CI")), reason="Overlap timing assumption does not hold on the macOS CI runner (0.9.2 follow-up).") |
+| tests/test_library_source_baseline.py | Exercise the measurement driver against real stored scenes in a disposable profile. | 3 | 11.4443 | unknown | pytest.mark.skipif(sys.platform == "darwin" and bool(os.environ.get("CI")), reason="Overlap timing assumption does not hold on the macOS CI runner (0.9.2 follow-up).") |
 | tests/test_library_stage_c.py | Stage C recovery on disposable photos, folders, databases and processes. | 17 | 5.6739 | unknown | windows_only; pytest.mark.skipif(os.name != "nt", reason="Windows case-insensitive filename semantics") |
 | tests/test_library_startup_logging.py | Checks library startup logging behavior and regression contracts. | 3 | 0.1048 | unknown | posix_only; pytest.mark.skipif(os.name != "posix", reason="POSIX named semaphore check") |
 | tests/test_library_stopwatch.py | Checks library stopwatch behavior and regression contracts. | 1 | 0.1831 | unknown |  |
