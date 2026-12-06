@@ -16,12 +16,16 @@ from OpenCV's vector and scalar filter loops; no lens arithmetic or whole-frame
 Texture pixels changed. All eight crop, turn, flip, Texture and scan cases
 still pin exact visible pixels against the full grade.
 
-**Clean Grain open work.** Windows CPU tiles and strips can round differently
-from the whole image in the short luma contraction and OpenCV B3 and magnitude
-operators. A fixed-order experiment made all four exact checks pass, but
-changed existing normal CPU pixels by up to 4.47e-8 scene-linear. It was not
-adopted. Keep these checks exact and ask Steve before changing the normal
-render. [Windows measurements](../../technical/audits/2026-12-05-pc-phase6-triage.md#windows-fast-suite-exactness-follow-up)
+**Clean Grain open work, December 6.** Windows CPU tiles and strips can
+round differently from the whole image. Fixed-order luma, B3 and magnitude
+made all four exact checks pass and changed at most 2.98e-8 scene-linear.
+However, the AVIF gain-map encoder amplified the change at a few decoded HDR
+pixels. All four cases exceeded the existing p99.9 Delta E ITP limit of 3,
+with repeat baseline exports byte-identical. Steve approved only an
+invisible change, so the candidate was not adopted. Keep the exact checks
+and the colour limits. The next route needs to preserve the existing CPU
+render closely enough through encoding, not just before encoding.
+[Windows measurements](../../technical/audits/2026-12-05-pc-phase6-triage.md#december-6-clean-grain-delivered-output-check)
 
 ### December 5 - One Denoise for HDR and SDR (Steve's decision)
 

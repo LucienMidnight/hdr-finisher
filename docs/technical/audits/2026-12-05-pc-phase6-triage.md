@@ -165,7 +165,7 @@ or agreement. The known-good Windows GPU qualification is still separate.
   handle. The replacement orders deletion and restoration with events,
   verifies uncached CPU fallback, then claims a new job and checks both exact
   result lanes. No app timeout or broker logic changed.
-- **Four Clean Grain cases — awaiting approval.** The first independent
+- **Four Clean Grain cases — original Round B diagnosis.** The first independent
   drifts are `rgb @ LUMA` / `adaptive @ LUMA` in `denoise_clean_split.py`
   and OpenCV's split B3 filter and `cv2.magnitude` dispatch (`denoise_grain.py`).
   The luma dot disagrees with the same input columns at a different array
@@ -188,6 +188,38 @@ or agreement. The known-good Windows GPU qualification is still separate.
   change was 4.47e-8 in each case. It did not measure encoded-file changes.
   None of the experimental code or altered outputs was adopted. The exact
   checks still fail and the Windows release triage still has open items.
+
+### December 6: Clean Grain delivered output check
+
+Steve approved a change of about 4.47e-8 in the CPU scene only if there was
+no visible change. The candidate fixed all four exact tile and strip
+checks, without modifying them (52 focused Denoise and delivery unit tests
+passed, 16 skipped). The largest scene-linear difference was **2.98e-8**
+in all four cases. Each case has 570,678 channel samples.
+
+| Case | Scene samples changed | 8-bit SDR preview codes changed | 10-bit decoded HDR preview codes changed | Decoded gain-map HDR mean / p99.9 ΔE ITP |
+| --- | ---: | ---: | ---: | ---: |
+| Small, Fringes, Evenness 0 | 314,868 (55.2%) | 1 | 1,037 | 0.299 / 5.936 |
+| Small, Protect edges, Evenness .65 | 342,498 (60.0%) | 0 | 1,149 | 0.318 / 5.744 |
+| Large, Fringes, Evenness 1 | 351,106 (61.5%) | 2 | 927 | 0.360 / 4.902 |
+| Large, Protect edges, Evenness .5 | 338,603 (59.3%) | 0 | 600 | 0.203 / 4.519 |
+
+The SDR preview changed by at most one code, including the HDR-on-SDR
+preview. Dithered 8-bit JPEG input changed at most three codes per image by
+one level, but all four actual JPEG payloads and decoded samples matched
+exactly with and without dither. Before AVIF encoding, 25–36 neutral HDR
+YUV codes and 27–41 RGB PQ codes changed by one level. Actual decoded
+10-bit HDR AVIF preview changed by at most three levels. A +4 EV HDR grade
+on the same low-key fixtures gives the exported AVIF gain map real HDR
+headroom. Each pair's decoded 10-bit SDR base matched exactly, but the
+decoded HDR p99.9 exceeded the existing **3.0** gate. Control runs encoding
+the baseline twice had byte-identical gain-map files and no decoded
+differences despite up to 42 differing baseline float samples.
+
+**Not adopted.** The candidate and all changes to pixels were removed.
+The four Windows exactness failures remain open. The comparison script,
+candidate diff and two receipts are under `codebase/output/` with
+`compare-clean-grain` or `clean-grain-not-adopted` in their names.
 
 The [MacBook Neo audit](2026-12-02-mac-interactivity-audit.md#phase-2--multiscale-hsl-candidate)
 records exact HSL seams and clean Python runs. The [December Mac ledger](../briefs/realtime-drag-ledger-2026-12-04.md)
