@@ -385,6 +385,7 @@ def test_real_encoders_land_at_or_under_a_bright_edge_peak(tmp_path, format_name
     from hdr_finisher.capabilities import probe_capabilities
     from hdr_finisher.exporters import build_export_backends
     from hdr_finisher.models import AdjustmentState, ExportSettings
+    from helpers.avif_test_settings import agreement_encoding
     backend = build_export_backends(probe_capabilities())[format_name]
     if backend.capability.status.value != "available":
         pytest.skip(backend.capability.detail)
@@ -394,7 +395,8 @@ def test_real_encoders_land_at_or_under_a_bright_edge_peak(tmp_path, format_name
     adjustments.hdr.highlight_compression_target_nits = 1000
     session = SimpleNamespace(session_id="ceiling", image=checker, adjustments=adjustments, hdr_reference_white_nits=203,
         sdr_reference_image=None, local_adjustments=[])
-    result = backend.export(session, ExportSettings(format=format_name, quality=90,
+    encoding = agreement_encoding(format_name, quality=90) if full_size else {"format": format_name, "quality": 90}
+    result = backend.export(session, ExportSettings(**encoding,
         output_path=str(tmp_path / "edge")))
     assert result.accepted, result.message
     assert hdr_delivery.decoded_hdr_peak_nits(Path(result.output_path), format_name) <= 1000 * (1 + hdr_ceiling.ENCODING_ALLOWANCE)
@@ -409,7 +411,7 @@ def test_real_encoders_land_at_or_under_a_bright_edge_peak(tmp_path, format_name
     store = ProofArtifactStore()
     try:
         proof = store.create(session, ProofArtifactRequest(adjustments=adjustments,
-            format=format_name, quality=90, full_size=full_size, long_edge=256), backend)
+            **encoding, full_size=full_size, long_edge=256), backend)
         assert hdr_delivery.decoded_hdr_peak_nits(store.artifact(proof.artifact_id).path, format_name) <= 1000 * (1 + hdr_ceiling.ENCODING_ALLOWANCE)
         if full_size:
             assert proof.sha256 == hashlib.sha256(Path(result.output_path).read_bytes()).hexdigest()
@@ -448,6 +450,7 @@ def test_compliant_encoded_bytes_do_not_change(monkeypatch, tmp_path, format_nam
     from hdr_finisher import exporters
     from hdr_finisher.capabilities import probe_capabilities
     from hdr_finisher.models import AdjustmentState, ExportSettings
+    from helpers.avif_test_settings import agreement_encoding
     backend = exporters.build_export_backends(probe_capabilities())[format_name]
     if backend.capability.status.value != "available":
         pytest.skip(backend.capability.detail)
@@ -456,12 +459,13 @@ def test_compliant_encoded_bytes_do_not_change(monkeypatch, tmp_path, format_nam
     adjustments.hdr.highlight_compression_target_nits = 1000
     session = SimpleNamespace(session_id="unchanged", image=scene(600), adjustments=adjustments,
         hdr_reference_white_nits=203, sdr_reference_image=None, local_adjustments=[])
-    checked = backend.export(session, ExportSettings(format=format_name, quality=90,
+    encoding = agreement_encoding(format_name, quality=90)
+    checked = backend.export(session, ExportSettings(**encoding,
         output_path=str(tmp_path / "checked")))
     assert checked.accepted, checked.message
     assert hdr_ceiling.decoded_channel_nits(Path(checked.output_path), format_name).max() <= 1000
     monkeypatch.setattr(exporters, "_peak_ceiling", lambda *args: None)
-    unchecked = backend.export(session, ExportSettings(format=format_name, quality=90,
+    unchecked = backend.export(session, ExportSettings(**encoding,
         output_path=str(tmp_path / "unchecked")))
     assert unchecked.accepted, unchecked.message
     assert Path(checked.output_path).read_bytes() == Path(unchecked.output_path).read_bytes()

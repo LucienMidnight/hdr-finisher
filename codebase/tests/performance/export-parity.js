@@ -93,14 +93,7 @@ const DECLARED_SETTINGS = {
     jpeg_chroma_subsampling: "420",
     dithering: "auto",
   },
-  avif_gain_map: {
-    quality: 90,
-    avif_bit_depth: 10,
-    avif_chroma_subsampling: "420",
-    avif_gain_map_quality: 90,
-    avif_gain_map_scale: "half",
-    dithering: "auto",
-  },
+  avif_gain_map: require("../helpers/avif-test-settings.json").maximum_fidelity,
 };
 
 function argument(name, fallback = null) {

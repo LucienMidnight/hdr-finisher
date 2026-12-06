@@ -1,3 +1,4 @@
+const { maximum_fidelity } = require("./helpers/avif-test-settings.json");
 // All three HDR codecs, bounded real-photo pixels, CPU/GPU, both Proof sizes.
 // Source and its sidecar are restored; no saved project is written.
 const assert = require('node:assert/strict');
@@ -5,15 +6,18 @@ const fs = require('node:fs'), os = require('node:os'), path = require('node:pat
 const {promisify} = require('node:util');
 const execute = promisify(require('node:child_process').execFile);
 const {chromium} = require('playwright');
+const reusePhoto = require('./helpers/reuse-test-photo.cjs');
 const python = require('../tools/lib/platform.cjs').pythonExecutable();
 const benchmark = process.argv.includes('--benchmark');
-let source = path.resolve(process.env.HDR_CEILING_SOURCE || 'output/test-photos/DSC00264.ARW');
+let source = reusePhoto.source(process.env.HDR_CEILING_SOURCE || 'DSC00264.ARW');
 const output = path.resolve(process.env.HDR_CEILING_RESULT || 'output/ceiling-followup/delivery.json');
 const env = {...process.env, PYTHONPATH: path.resolve('backend')};
 const harness = global.HDRFinisherElectronTestHarness;
 (async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hdr-ceiling-delivery-'));
-  if (!process.argv.includes('--native-source')) {
+  if (process.argv.includes('--native-source')) {
+    source = reusePhoto(source, path.resolve('output/ceiling-followup', path.basename(source)));
+  } else {
     const fixture = path.join(root, 'source.exr');
     try {
       await execute(python, ['tests/performance/hdr-ceiling-cost.py',source,'--prepare-output',fixture], {env});
@@ -80,7 +84,7 @@ const harness = global.HDRFinisherElectronTestHarness;
         const file = path.join(root, `${renderer}.${ext}`);
         await harness.selectExportPath(file);
         const destination = await page.evaluate(extension => window.hdrFinisherDesktop.chooseExportPath({extension, suggestedName:'ceiling.'+extension}), ext);
-        const settings = {format, quality:90, guarantee_hdr_peak:false,
+        const settings = {format, quality:90, ...(format === "avif_gain_map" ? maximum_fidelity : {}), guarantee_hdr_peak:false,
           output_finishing:{resize_mode:'long_edge', long_edge:1600, sharpening:'off'}};
         const start = Date.now();
         const exported = await api(`/api/session/${id}/export`, {...settings, output_path:file, path_grant:destination.grant});

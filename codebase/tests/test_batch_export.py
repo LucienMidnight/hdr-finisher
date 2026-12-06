@@ -17,6 +17,7 @@ from hdr_finisher.sessions import SessionStore
 from hdr_finisher.projects import open_document, validate_saved_document
 from hdr_finisher.exporters import build_export_backends
 from hdr_finisher.capabilities import probe_capabilities
+from helpers.avif_test_settings import agreement_encoding
 
 def fixture_photo(tmp_path, number=1):
     source=tmp_path/f"photo{number}.png"
@@ -31,8 +32,14 @@ def fixture_photo(tmp_path, number=1):
     store.clear()
     return {"path":str(source),"source_path":str(source),"grade":grade,"rating":number,"capture_time":"2026-10-17T14:05:00","copy_name":""}
 
-def preset(formats=("sdr_png","sdr_jpeg")):
-    return ExportPreset(name="Delivery",versions=[ExportVersion(name=f"Version {i}",pattern="{filename}_{copy}_{sequence:3}_{date:YYYYMMDD}_{rating}_{version}",subfolder=f"set{i}",settings=ExportSettings(format=f,dithering="off")) for i,f in enumerate(formats,1)])
+def preset(formats=("sdr_png","sdr_jpeg"), *, compare=False):
+    versions = []
+    for i, format_name in enumerate(formats, 1):
+        encoding = agreement_encoding(format_name, dithering="off") if compare else {"format": format_name, "dithering": "off"}
+        versions.append(ExportVersion(name=f"Version {i}",
+            pattern="{filename}_{copy}_{sequence:3}_{date:YYYYMMDD}_{rating}_{version}",
+            subfolder=f"set{i}", settings=ExportSettings(**encoding)))
+    return ExportPreset(name="Delivery", versions=versions)
 
 
 def exported_hashes(results):
@@ -405,7 +412,7 @@ def test_three_photos_two_versions_match_single_export_exactly(tmp_path,formats)
     required={"jpeg_ultrahdr":"ultrahdr_encoder","avif_gain_map":"avif_gain_map_encoder"}
     for format in formats:
         if format in required and caps[required[format]].status.value!="available":pytest.skip(caps[required[format]].detail)
-    p=preset(formats)
+    p=preset(formats,compare=True)
     photos=[fixture_photo(tmp_path,i) for i in (1,2)]
     copy=deepcopy(photos[0]);copy["path"]+="|copy|disposable";copy["copy_name"]="Virtual copy";copy["grade"]["global_adjustments"]["hdr"]["exposure"]=1.;photos.append(copy)
     output=tmp_path/"out";output.mkdir()

@@ -1,4 +1,4 @@
-"""Framed geometry/ceiling checks, finished renderer gate and codec diagnostics."""
+"""Framed geometry, exact ceiling, and finished and full-quality AVIF renderer checks."""
 from pathlib import Path
 import json, sys
 import numpy as np
@@ -9,9 +9,9 @@ from hdr_finisher.hdr_delivery import check_decoded_hdr_ceiling
 root=Path(sys.argv[1]);failures=[]
 for fmt,ext in {'jpeg_ultrahdr':'jpg','avif_gain_map':'avif','jpegxl_hdr':'jxl','sdr_jpeg':'jpg','sdr_png':'png','sdr_jpegxl':'jxl'}.items():
     first=load_image(root/f'{fmt}-gpu.{ext}')
-    second=load_image(root/f'{fmt}-cpu.{ext}')
     assert first[0].shape[:2] == (66,90), (fmt,first[0].shape)
-    comparison=compare_delivery(root/f'{fmt}-gpu.{ext}',root/f'{fmt}-cpu.{ext}')
+    comparison=compare_delivery(root/f'{fmt}-gpu.{ext}',root/f'{fmt}-cpu.{ext}',
+                                require_decoded_pair=fmt=='avif_gain_map')
     print(fmt,json.dumps(comparison),flush=True)
     for lane,metric in comparison['renderer_agreement'].items():
         if not metric['passed']: failures.append((fmt,lane,metric))

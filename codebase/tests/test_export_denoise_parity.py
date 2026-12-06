@@ -357,9 +357,11 @@ def test_cpu_delivery_preserves_measurements_before_file_delivery(
         monkeypatch.setattr(pre_file_delivery_exporters, "write_jpeg_gainmap_renditions",
                             exporters.write_jpeg_gainmap_renditions)
 
+    from helpers.avif_test_settings import agreement_encoding
+
     def export(module, label):
         path = tmp_path / f"{label}{suffix}"
-        settings = ExportSettings(format=format_name, output_path=str(path), editing_measurements=measurements)
+        settings = ExportSettings(**agreement_encoding(format_name), output_path=str(path), editing_measurements=measurements)
         target = session
         if module is pre_file_delivery_exporters:
             # That revision kept a Denoise per rendition; hand it the shared one for both.

@@ -41,6 +41,7 @@ const spec = PHOTOS[which];
 assert.ok(Object.hasOwn(PHOTOS, which), `Unknown --photo ${which}`);
 const checkDelivery = process.argv.includes('--check-delivery-agreement');
 const proofOnly = process.argv.includes('--proof-only');
+const compareAvif = checkDelivery && !proofOnly;
 const capNits = process.argv.includes('--cap-nits') ? Number(option('--cap-nits')) : null;
 if (proofOnly || capNits !== null) assert.ok(checkDelivery && (capNits === null ||
   (which === 'canon' && Number.isFinite(capNits) && capNits >= 600 && capNits <= 10000)));
@@ -341,16 +342,17 @@ async function zoomTo(page, percent, memory) {
 
 async function exportOnce(page, format, log, memory, photo) {
   const file = path.join(exportsDir, `${which}-${Date.now()}.${format === 'avif_gain_map' ? 'avif' : 'jpg'}`);
-  await page.evaluate(({format, checkDelivery}) => {
+  await page.evaluate(({format, checkDelivery, compareAvif}) => {
     activateWorkflowTab('export');
     els.exportFormat.value = format;
     els.exportFormat.dispatchEvent(new Event('change', {bubbles: true}));
+    if (compareAvif && format === 'avif_gain_map') applyExportPreset(format, 'maximum_fidelity');
     if (checkDelivery) {
       // Proof checks the encoded picture and doesn't apply descriptive export metadata.
       els.exportMetadataPolicy.value = 'none';
       els.exportDithering.value = 'off';
     }
-  }, {format, checkDelivery});
+  }, {format, checkDelivery, compareAvif});
   const {settings, source, sessionId} = await page.evaluate(() => ({settings: currentExportSettings(),
     source: {width: state.session.source.width, height: state.session.source.height}, sessionId: state.session.session_id}));
   await harness.selectExportPath(file);
@@ -465,15 +467,16 @@ async function leaveCuratedGradeNotice(page) {
 }
 
 async function proofOnce(page, format, log, memory) {
-  const source = await page.evaluate(({format, checkDelivery}) => {
+  const source = await page.evaluate(({format, checkDelivery, compareAvif}) => {
     activateWorkflowTab('proof');
     document.querySelector('[data-proof-preview="delivered"]').click();
     for (const [id, value] of [['chrome-proof-format', format], ['chrome-proof-size', 'full']]) {
       const select = document.getElementById(id); select.value = value; select.dispatchEvent(new Event('change', {bubbles: true}));
     }
+    if (compareAvif && format === 'avif_gain_map') applyExportPreset(format, 'maximum_fidelity');
     if (checkDelivery) els.exportDithering.value = 'off';
     return {id: state.session.session_id, width: state.session.source.width, height: state.session.source.height};
-  }, {format, checkDelivery});
+  }, {format, checkDelivery, compareAvif});
   log.mark();
   const responses = [];
   const requests = [];

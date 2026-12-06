@@ -1,0 +1,20 @@
+{
+  "maximum_fidelity": {
+    "quality": 100,
+    "avif_bit_depth": 12,
+    "avif_chroma_subsampling": "444",
+    "avif_gain_map_quality": 100,
+    "avif_gain_map_scale": "full",
+    "avif_gain_map_chroma_subsampling": "444",
+    "dithering": "off"
+  },
+  "web_default": {
+    "quality": 85,
+    "avif_bit_depth": 10,
+    "avif_chroma_subsampling": "420",
+    "avif_gain_map_quality": 85,
+    "avif_gain_map_scale": "half",
+    "avif_gain_map_chroma_subsampling": "444",
+    "dithering": "off"
+  }
+}

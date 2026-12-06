@@ -111,15 +111,14 @@ def streamed_jxl_fidelity(path, finished, lane, white):
                 mean=mean, p999=p999, passed=mean < DELIVERY_MEAN_LIMIT and p999 <= DELIVERY_P999_LIMIT)
 
 
-def own_fidelity(path):
+def own_fidelity(path, *, decoded=None):
     folder, metadata = finished_capture(path)
     white = metadata["reference_white_nits"]
-    high = metadata.get("jpegxl_high_fidelity", False) and metadata["format"] in {"jpegxl_hdr", "sdr_jpegxl"}
     streaming = metadata["format"] in {"jpegxl_hdr", "sdr_jpegxl"}
     if streaming:
         lane = "sdr" if metadata["format"] == "sdr_jpegxl" else "hdr"
         decoded = {lane: None}
-    else:
+    elif decoded is None:
         decoded = decoded_lanes(path, metadata["format"], white)
     fidelity = {}
     for lane, pixels in decoded.items():
@@ -136,7 +135,7 @@ def own_fidelity(path):
             "target": "mean < 1.0, P99.9 <= 3.0; " + ("required" if required else "report only"), "lanes": fidelity}
 
 
-def report_summary(result):
+def report_summary(result, *, require_decoded_pair=False):
     def lanes(values):
         return "; ".join(f"{lane.upper()} {value['mean']:.4f} / {value['p999']:.4f} "
                          f"({'within target' if value['passed'] else 'outside target'})"
@@ -146,11 +145,13 @@ def report_summary(result):
     for value in result["encoding_fidelity"].values():
         verdict = "PASS" if value.get("required") else "REPORT ONLY"
         rows.append(f"Encoding fidelity — {verdict} — {value['format']} / {value['renderer']}: {lanes(value['lanes'])}")
-    rows.append(f"Decoded file pair — DIAGNOSTIC ONLY: {lanes(result['decoded_pair_diagnostic'])}")
+    pair = result["decoded_pair_diagnostic"]
+    verdict = ("PASS" if all(v["passed"] for v in pair.values()) else "FAIL") if require_decoded_pair else "DIAGNOSTIC ONLY"
+    rows.append(f"Decoded file pair — {verdict}: {lanes(pair)}")
     return "\n".join(rows)
 
 
-def compare_delivery(first_path, second_path):
+def compare_delivery(first_path, second_path, *, require_decoded_pair=False):
     first_folder, first = finished_capture(first_path)
     second_folder, second = finished_capture(second_path)
     assert first["format"] == second["format"]
@@ -164,11 +165,16 @@ def compare_delivery(first_path, second_path):
         expected = np.load(second_folder / f"{lane}.npy", mmap_mode="r")
         result["renderer_agreement"][lane] = metric(actual, expected, lane, white)
         result["renderer_agreement"][lane]["p99"] = percentile99(actual, expected, lane, white)
-    for label, path in (("first", first_path), ("second", second_path)):
-        result["encoding_fidelity"][label] = own_fidelity(path)
     decoded_first = decoded_lanes(first_path, first["format"], white)
     decoded_second = decoded_lanes(second_path, second["format"], white)
+    assert decoded_first.keys() == decoded_second.keys(), "Decoded pair has different renditions"
+    if first["format"] == "avif_gain_map":
+        assert decoded_first.keys() == {"hdr", "sdr"}, "Gain-map AVIF must decode both renditions"
+    for label, path, decoded in (("first", first_path, decoded_first), ("second", second_path, decoded_second)):
+        result["encoding_fidelity"][label] = own_fidelity(path, decoded=decoded)
     for lane in decoded_first:
         result["decoded_pair_diagnostic"][lane] = metric(decoded_first[lane], decoded_second[lane], lane, white)
-    print(report_summary(result), file=sys.stderr)
+    print(report_summary(result, require_decoded_pair=require_decoded_pair), file=sys.stderr)
+    if require_decoded_pair:
+        assert all(value["passed"] for value in result["decoded_pair_diagnostic"].values()), result
     return result

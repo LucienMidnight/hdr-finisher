@@ -721,17 +721,19 @@ async function measureDelivery(page, harness, name, method, record, proofOnly = 
   const target = path.join(output, `${name}-${method}.${extension}`);
   let exportSha256;
   if (!proofOnly) await harness.selectExportPath(target);
-  await page.evaluate(async ({ measureFullProof, format }) => {
+  await page.evaluate(async ({ measureFullProof, format, compareAvif }) => {
     if (measureFullProof) activateWorkflowTab("export");
     state.denoise = structuredClone(state.denoise);
     if (!await persistDenoiseSettings()) throw Error("Could not save the SDR Denoise method.");
     if (!measureFullProof) activateWorkflowTab("export");
     els.exportFormat.value = format;
-    els.exportQuality.value = "90";
+    if (compareAvif) applyExportPreset(format, "maximum_fidelity");
+    else els.exportQuality.value = "90";
     els.exportResizeMode.value = "original";
     els.exportGuaranteePeak.checked = true;
     if (measureFullProof) els.exportMetadataPolicy.value = "none";
-  }, { measureFullProof: Boolean(fullProofMethod), format });
+  }, { measureFullProof: Boolean(fullProofMethod), format,
+    compareAvif: Boolean(fullProofMethod) && !proofOnly && format === "avif_gain_map" });
   if (!proofOnly) {
     const deliveryResponse = page.waitForResponse(response => response.request().method() === "POST"
       && new URL(response.url()).pathname.endsWith("/export"), { timeout: 180000 });

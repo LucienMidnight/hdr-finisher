@@ -15,6 +15,20 @@ difference. The user guide notes that compressed gain maps can very slightly
 change HDR highlights, which is typically imperceptible.
 [Stage measurements](../../technical/audits/2026-12-05-pc-phase6-triage.md#december-6-where-avif-amplifies-clean-grain-rounding)
 
+### Testing AVIF agreement
+
+**Steve's decision, December 6:** “For tests comparing AVIF exports, just use
+full quality and make sure that matches the expected output.” Use Maximum
+Fidelity for route and repeatability comparisons: a Q100 12-bit 4:4:4
+primary, a full-resolution Q100 4:4:4 gain map and no dithering. This is a
+test setting, not a new export default. Keep the finished-render checks and
+require decoded route agreement where the pair measures the same picture
+(HDR mean ΔE ITP < 1, p99.9 ≤ 3.0). Exact byte agreements stay exact. The
+HDR ceiling stays exact before encoding, with at most 1% after encoding.
+Check shipping Web Default separately for successful encoding, metadata,
+decode and ceiling. Report its fidelity to its own input without making
+two lossy encodes an agreement gate.
+
 ## December 5 — GPU delivery spool recovery check
 
 The Windows spool-deletion simulation restores the heartbeat before the lost

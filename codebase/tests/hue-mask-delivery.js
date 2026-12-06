@@ -1,3 +1,4 @@
+const { maximum_fidelity } = require("./helpers/avif-test-settings.json");
 // Real app/device, stage sampling, authoring and finished GPU/CPU delivery.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -53,7 +54,7 @@ tifffile.imwrite(sys.argv[1],rgb,photometric='rgb')`,[path.join(root,'hues.tiff'
    await api('/api/delivery/preferences',{force_cpu:forced});const file=path.join(root,forced?'cpu.avif':'gpu.avif');
    await global.HDRFinisherElectronTestHarness.selectExportPath(file);
    const grant=await page.evaluate(()=>window.hdrFinisherDesktop.chooseExportPath({extension:'avif',suggestedName:'hue.avif'}));
-   const settings={format:'avif_gain_map',quality:100,avif_bit_depth:12,avif_chroma_subsampling:'444',avif_gain_map_chroma_subsampling:'444',avif_gain_map_quality:100,avif_gain_map_scale:'full',dithering:'off',guarantee_hdr_peak:true,output_finishing:{resize_mode:'long_edge',long_edge:192,sharpening:'off'}};
+   const settings={format:'avif_gain_map',...maximum_fidelity,guarantee_hdr_peak:true,output_finishing:{resize_mode:'long_edge',long_edge:192,sharpening:'off'}};
    const exported=await api(`/api/session/${session.session_id}/export`,{...settings,output_path:file,path_grant:grant.grant});assert.ok(exported.accepted);assert.equal(exported.renderer,forced?'cpu':'gpu');
    const proof=await api(`/api/session/${session.session_id}/proof/artifact`,{...settings,full_size:true});assert.equal(proof.renderer,exported.renderer);
    const bytes=await page.request.get(new URL(`/api/proof/artifact/${proof.artifact_id}.avif`,base).href);assert.ok(bytes.ok());assert.ok(fs.readFileSync(file).equals(await bytes.body()),'Proof equals delivered bytes');
@@ -78,7 +79,7 @@ for i,lane in enumerate(['hdr','sdr']):
 from pathlib import Path
 from delivery_comparison import compare_delivery
 from hdr_finisher.hdr_delivery import check_decoded_hdr_ceiling
-root=Path(sys.argv[1]);result=compare_delivery(root/'gpu.avif',root/'cpu.avif')
+root=Path(sys.argv[1]);result=compare_delivery(root/'gpu.avif',root/'cpu.avif',require_decoded_pair=True)
 result.update(result['renderer_agreement'])
 result['peak_nits']=max(check_decoded_hdr_ceiling(root/(renderer+'.avif'),'avif_gain_map',1000) for renderer in ['gpu','cpu'])
 print(json.dumps(result))`,[root]));

@@ -1,3 +1,4 @@
+const { maximum_fidelity } = require("./helpers/avif-test-settings.json");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -75,6 +76,7 @@ const root = path.resolve("output/review/encoding-drift-avif-jxl");
           await global.HDRFinisherElectronTestHarness.selectExportPath(destination);
           const grant = await page.evaluate(suffix => window.hdrFinisherDesktop.chooseExportPath({ extension: suffix, suggestedName: `floor.${suffix}` }), extension);
           const settings = { format, quality: 95, dithering: "off", jpeg_gain_map_scale: "full",
+            ...(format === "avif_gain_map" ? maximum_fidelity : {}),
             output_finishing: { resize_mode: "original", sharpening: "off" } };
           const response = await page.request.post(`${base}/api/session/${id}/export`, { data: {
             ...settings, output_path: destination, path_grant: grant.grant,

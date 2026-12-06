@@ -67,6 +67,19 @@ def test_bad_finished_renderer_fails_even_with_identical_decodes(captured_pair):
     assert result["decoded_pair_diagnostic"]["hdr"]["passed"]
 
 
+def test_full_quality_pair_checks_decoded_pixels_even_with_matching_finished_inputs(captured_pair, monkeypatch):
+    files, _, pixels = captured_pair
+
+    def decode(path, *args):
+        value = pixels if Path(path) == files[0] else pixels * 2
+        return {"hdr": value, "sdr": value}
+
+    monkeypatch.setattr("delivery_comparison.decoded_lanes", decode)
+    assert not compare_delivery(*files)["decoded_pair_diagnostic"]["hdr"]["passed"]
+    with pytest.raises(AssertionError, match="Delta E ITP"):
+        compare_delivery(*files, require_decoded_pair=True)
+
+
 def test_stale_capture_and_exact_finished_ceiling_are_not_waived(captured_pair):
     files, root, pixels = captured_pair
     folder, metadata = finished_capture(files[0])

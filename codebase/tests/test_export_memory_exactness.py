@@ -603,6 +603,7 @@ def test_file_finishing_matches_whole_frame(image, tmp_path, monkeypatch, kind, 
     ("sdr_jpeg", None, ".jpg"),
 ])
 def test_bounded_finishing_preserves_encoded_sha256(image, tmp_path, monkeypatch, format_name, capability, suffix, spatial):
+    from helpers.avif_test_settings import agreement_encoding
     from hdr_finisher import exporters, gpu_delivery
     from hdr_finisher.capabilities import probe_capabilities
 
@@ -620,7 +621,7 @@ def test_bounded_finishing_preserves_encoded_sha256(image, tmp_path, monkeypatch
             hue=19, saturation=24, edge=-7, edge_feather=10, edge_detail=50)
     session.adjustments.sdr.black_and_white_section_enabled = True
     session.adjustments.sdr.black_and_white.reds = 42
-    settings = ExportSettings(format=format_name, export_with_frame=True, dithering="off",
+    settings = ExportSettings(**agreement_encoding(format_name, dithering="off"), export_with_frame=True,
         output_finishing=OutputFinishingSettings(resize_mode="long_edge", long_edge=191, sharpening="strong"),
         watermark=WatermarkSettings(mode="rendition_test"))
 

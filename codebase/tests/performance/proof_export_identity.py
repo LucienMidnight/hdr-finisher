@@ -18,6 +18,9 @@ from pathlib import Path
 
 from reference_session import isolate_source_cache, open_reference_session
 
+AVIF_ENCODING = json.loads((Path(__file__).parents[1] / "helpers/avif-test-settings.json").read_text(
+    encoding="utf-8"))["maximum_fidelity"]
+
 SUFFIX = {"jpeg_ultrahdr": ".jpg", "avif_gain_map": ".avif", "jpegxl_hdr": ".jxl"}
 CAPABILITY = {
     "jpeg_ultrahdr": "ultrahdr_encoder",
@@ -37,11 +40,16 @@ def _file_state(path: Path) -> dict[str, object]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Full-size Proof versus export identity on a real project")
     parser.add_argument("--project", required=True)
+    parser.add_argument("--source", type=Path, help="Read-only relink to the original RAW (fingerprint checked)")
     parser.add_argument("--out", required=True)
     parser.add_argument("--formats", default="jpeg_ultrahdr,avif_gain_map,jpegxl_hdr")
     arguments = parser.parse_args()
 
     project = Path(arguments.project).resolve()
+    source = arguments.source
+    if source is None and project.name == "DSC00950.hdrfinisher" and project.parent.name == "Projects":
+        # This protected benchmark project still names an old scratch location.
+        source = project.parent.parent / "DSC00950.ARW"
     output = Path(arguments.out).resolve()
     work = output.parent / f"{output.stem}-files"
     work.mkdir(parents=True, exist_ok=True)
@@ -54,7 +62,7 @@ def main() -> int:
 
     project_before = _file_state(project)
     started = time.perf_counter()
-    _store, session = open_reference_session(project)
+    _store, session = open_reference_session(project, source)
     open_seconds = time.perf_counter() - started
     source_path = Path(session.source_path)
     source_before = _file_state(source_path)
@@ -78,9 +86,10 @@ def main() -> int:
             report["formats"].append(entry)
             continue
         target = work / f"export-{format_name}{SUFFIX[format_name]}"
+        shared = AVIF_ENCODING if format_name == "avif_gain_map" else {"quality": ExportSettings().quality}
         started = time.perf_counter()
         result = backends[format_name].export(
-            session, ExportSettings(format=format_name, output_path=str(target), overwrite=True)
+            session, ExportSettings(format=format_name, **shared, output_path=str(target), overwrite=True)
         )
         entry["exportSeconds"] = round(time.perf_counter() - started, 2)
         if not result.accepted:
@@ -97,7 +106,7 @@ def main() -> int:
                 ProofArtifactRequest(
                     adjustments=session.adjustments,
                     format=format_name,
-                    quality=ExportSettings().quality,
+                    **shared,
                     full_size=True,
                 ),
                 backends[format_name],

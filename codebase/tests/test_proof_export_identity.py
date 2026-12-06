@@ -18,6 +18,8 @@ import hashlib
 from pathlib import Path
 from types import SimpleNamespace
 
+from helpers.avif_test_settings import agreement_encoding
+
 import numpy as np
 import pytest
 
@@ -222,11 +224,12 @@ def test_full_size_proof_is_the_export_byte_for_byte(backends, tmp_path: Path, f
     backend = export_backends[format_name]
     session = _session(_source())
 
+    encoding = agreement_encoding(format_name, quality=ExportSettings().quality)
     hashes = []
     for run in (1, 2):
         result = backend.export(
             session,
-            ExportSettings(format=format_name, output_path=str(tmp_path / f"export-{run}{suffix}"), overwrite=True),
+            ExportSettings(**encoding, output_path=str(tmp_path / f"export-{run}{suffix}"), overwrite=True),
         )
         assert result.accepted, result.message
         hashes.append(_sha(Path(result.output_path)))
@@ -235,14 +238,11 @@ def test_full_size_proof_is_the_export_byte_for_byte(backends, tmp_path: Path, f
 
     store = ProofArtifactStore()
     try:
-        # The export above ran on ExportSettings defaults; a proof request
-        # defaults to a higher quality, so the shared encoding field is named.
         proof = store.create(
             session,
             ProofArtifactRequest(
                 adjustments=session.adjustments,
-                format=format_name,
-                quality=ExportSettings().quality,
+                **encoding,
                 full_size=True,
             ),
             backend,
@@ -258,8 +258,7 @@ def test_full_size_proof_is_the_export_byte_for_byte(backends, tmp_path: Path, f
             session,
             ProofArtifactRequest(
                 adjustments=session.adjustments,
-                format=format_name,
-                quality=ExportSettings().quality,
+                **encoding,
                 full_size=True,
                 editing_measurements={"hdr": {"peak": 0.000001}},
             ),
@@ -274,8 +273,7 @@ def test_full_size_proof_is_the_export_byte_for_byte(backends, tmp_path: Path, f
             session,
             ProofArtifactRequest(
                 adjustments=session.adjustments,
-                format=format_name,
-                quality=ExportSettings().quality,
+                **encoding,
                 long_edge=1200,
                 editing_measurements={"hdr": {"peak": 0.000001}},
             ),
@@ -554,7 +552,8 @@ def test_delivery_shares_grain_only_for_matched_inputs(
 
     def run(name):
         nonlocal calls
-        settings = ExportSettings(format=format_name, output_path=str(tmp_path / f"{name}{suffix}"))
+        encoding = agreement_encoding(format_name, quality=ExportSettings().quality)
+        settings = ExportSettings(**encoding, output_path=str(tmp_path / f"{name}{suffix}"))
         calls = 0
         export = backend.export(session, settings)
         assert export.accepted, export.message
@@ -563,7 +562,7 @@ def test_delivery_shares_grain_only_for_matched_inputs(
         store = ProofArtifactStore()
         try:
             proof = store.create(session, ProofArtifactRequest(
-                adjustments=session.adjustments, format=format_name, quality=settings.quality, full_size=True,
+                adjustments=session.adjustments, **encoding, full_size=True,
             ), backend)
             artifact = store.artifact(proof.artifact_id)
             outputs = (_sha(Path(export.output_path)), proof.sha256,

@@ -67,9 +67,9 @@ def test_real_encoded_labels_and_full_proof_identity(tmp_path, format):
         render_cache=SessionRenderCache(image, None))
     watermark = WatermarkSettings(mode="rendition_test", text="Test", size=10)
     path = tmp_path / ("test.jpg" if format == "jpeg_ultrahdr" else "test.avif")
-    settings = ExportSettings(format=format, output_path=str(path), quality=100,
-        jpeg_chroma_subsampling="444", avif_chroma_subsampling="444",
-        avif_gain_map_scale="full", watermark=watermark)
+    from helpers.avif_test_settings import agreement_encoding
+    settings = ExportSettings(**agreement_encoding(format, quality=100, jpeg_chroma_subsampling="444"),
+        output_path=str(path), watermark=watermark)
     result = backend.export(session, settings)
     assert result.accepted, result.message
     hdr, sdr, _ = (decode_ultrahdr_jpeg if format == "jpeg_ultrahdr" else decode_avif)(path)
