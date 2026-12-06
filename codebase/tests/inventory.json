@@ -3106,9 +3106,9 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Measurements belong to source pixels, survive restart, and reject stale work.",
-      "test_count": 18,
+      "test_count": 19,
       "seconds": {
-        "windows": 2.8406,
+        "windows": 2.607,
         "mac": null
       },
       "markers": [

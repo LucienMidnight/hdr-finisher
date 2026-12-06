@@ -1,3 +1,22 @@
+## December 6, 2026 — Separate delivery noise estimates (Windows PC)
+
+Denoise measurement fix `56188f1a`. Ryzen 5 7600 / RTX 4070 Ti, 6.0 GB,
+2560 × 1440, Maximum Fidelity AVIF, disposable Electron.
+
+| Full-size diagnostic | Export wall time | Proof to visible | Result |
+| --- | ---: | ---: | --- |
+| Canon IMG_0790, 18 MP Clean Grain, cold CPU | 67.3 s | 69.8 s | Exact after separate CPU measurements |
+| Canon IMG_0790, 18 MP Clean Grain, warmed CPU | 63.6 s | 66.3 s | Exact after Grade published its GPU measure |
+| Canon IMG_0790, 18 MP Clean Grain, opt-in GPU | 60.9 s | 63.2 s | Exact when each job independently ran on GPU; the immediate Proof after Export fell back to CPU at the app limit and did not match |
+| Sony DSC08360, 24 MP, forced CPU | 41.7 / 42.2 s | 50.6 s | Three of three pairs exact |
+| Sony DSC08360, 24 MP, GPU with CPU Proof fallback | 43.4 / 45.3 s | 57.2 s | GPU repeated exactly; guard rejected 246 invalid Proof pixels. CPU fallback passed decoded HDR at 0.597 / 2.922 |
+| Canon IMG_0114, 18 MP, GPU | 57.7 / 56.1 s | 63.4 s | Three of three pairs exact |
+
+These are diagnostic timings, not a speed comparison. The 18 MP CPU
+pairs peaked at 4.86 GB, and the independent GPU cases at 5.74 GB.
+Scratch receipts: `codebase/output/noise-estimator-dec6/` and
+`codebase/output/open-export-baseline/`.
+
 ## December 6, 2026 — Maximum Fidelity AVIF test run (Windows PC)
 
 At `251736e8` on the Ryzen 5 7600 / RTX 4070 Ti PC, 2560 × 1440, the
