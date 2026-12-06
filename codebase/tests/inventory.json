@@ -1372,6 +1372,20 @@
       "platform_notes": []
     },
     {
+      "file": "tests/library-manage-grades.test.js",
+      "suite": "node",
+      "area": "library",
+      "purpose": "Manage Grades enables only when a selected photo has an indexed import",
+      "test_count": 2,
+      "seconds": {
+        "windows": 0.0018,
+        "mac": null
+      },
+      "markers": [],
+      "requirements": [],
+      "platform_notes": []
+    },
+    {
       "file": "tests/library-measure-viewport.test.js",
       "suite": "node",
       "area": "library",
@@ -4980,7 +4994,7 @@
       "purpose": "Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries.",
       "test_count": 51,
       "seconds": {
-        "windows": 35.5614,
+        "windows": 48.0886,
         "mac": null
       },
       "markers": [
@@ -5038,7 +5052,7 @@
       "purpose": "Checks library history behavior and regression contracts.",
       "test_count": 10,
       "seconds": {
-        "windows": 6.5506,
+        "windows": 5.7696,
         "mac": null
       },
       "markers": [
@@ -5082,6 +5096,22 @@
       ]
     },
     {
+      "file": "tests/test_library_manage_grades.py",
+      "suite": "python",
+      "area": "library",
+      "purpose": "Grade review is index-only, and the writer never replaces a stale review.",
+      "test_count": 16,
+      "seconds": {
+        "windows": 15.0296,
+        "mac": null
+      },
+      "markers": [
+        "parametrize"
+      ],
+      "requirements": [],
+      "platform_notes": []
+    },
+    {
       "file": "tests/test_library_marks.py",
       "suite": "python",
       "area": "library",
@@ -5118,7 +5148,7 @@
       "purpose": "Pins/album scope on disposable photos and app data only.",
       "test_count": 14,
       "seconds": {
-        "windows": 4.2327,
+        "windows": 5.1649,
         "mac": null
       },
       "markers": [
@@ -5181,7 +5211,7 @@
       "purpose": "Checks library overlay identity behavior and regression contracts.",
       "test_count": 2,
       "seconds": {
-        "windows": 1.0306,
+        "windows": 0.9571,
         "mac": null
       },
       "markers": [],
@@ -5211,7 +5241,7 @@
       "purpose": "Selective bulk paste exercises saved documents, virtual items and durable work.",
       "test_count": 32,
       "seconds": {
-        "windows": 16.0836,
+        "windows": 14.7613,
         "mac": 7.1022
       },
       "markers": [
@@ -5321,7 +5351,7 @@
       "purpose": "Foreground results and lock isolation, using disposable data only.",
       "test_count": 10,
       "seconds": {
-        "windows": 3.1664,
+        "windows": 2.0693,
         "mac": null
       },
       "markers": [],

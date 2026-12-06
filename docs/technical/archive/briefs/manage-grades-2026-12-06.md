@@ -1,6 +1,6 @@
 # Manage Grades implementation brief
 
-Steve approved December 6, 2026. The [approved mock-up](manage-grades-mockup-2026-12-06.html) is the visual reference. Real app components and design tokens take precedence over its literal styles.
+Steve approved December 6, 2026. The [approved mock-up](../../briefs/manage-grades-mockup-2026-12-06.html) is the visual reference. Real app components and design tokens take precedence over its literal styles.
 
 ## Goal
 
@@ -38,12 +38,8 @@ Implementation checkout: `ai-pc-dec5`, branch `research/unified-multiscale-grade
 
 Report what was built, paths to dark-theme 2560×1440 screenshots of the mixed-selection window and grid badge, commits, test results, and anything for Steve to decide.
 
-## Implementation preflight - open
+## December 6 decisions
 
-The December 6 decision is recorded, but implementation stopped before code changes. The grade document and the Library's stored grade state have no grade-specific save timestamp. Folder checks do see the settings file's modification time, but the existing writer also changes it when saving a rating, tag or album, including for a file shared by multiple virtual copies. Sync software can also change that timestamp. Existing save dates cannot be reconstructed from the stored grades.
-
-Recommended decision: record a per-grade save time on future saves through the existing writer. In Newer, compare only when both save dates are known and keep ties or undated conflicts unresolved for a manual choice. Show their count and display the missing date as unknown. Alternatively, ship the other three choices first and leave Newer out until there are reliable dates. Using file modification time as though it were grade save time risks selecting the wrong grade.
-
-The existing settings-read pass already provides the grade data needed to compare the last known grade with the canonical file, so browsing need not add drive reads for a badge. Activity's extra-settings-file warning is distinct from a changed grade in the canonical file. Existing Library grade rewrites have a guarded Undo path. The writer fingerprints the current sidecar immediately before replacing it. That is a recheck, not an atomic compare-and-replace against a sync tool writing in the same instant.
-
-No feature, driver or user-manual behavior change was made. Leave the brief active while the date policy is open.
+- Steve chose to record the grade's own UTC ISO 8601 timestamp in `grade.saved_at` whenever the Library writer saves a changed grade. Non-grade writes never change it. Copies and imports keep the grade's date, and a later edit to one copy changes only that copy's date. No migration and no inference from the settings file's modification time. Newer only chooses when both dates are known and unequal. Report missing and tied dates and leave those photos for a manual choice.
+- Use the existing Library writer lane and atomic sidecar replacement. Check the exact grade from the review against the current grade when applying and check the sidecar again immediately before the replacement. If it changed, do not write the reviewed choice and report the skip in Activity. Where a replacement occurs and retention is enabled, write the exact replaced grade in `grade_history.previous_grade` in the same replacement. Accepting the existing on-disk grade needs no replacement and keeps the previous local grade in Library history. No cross-writer coordination. A sync tool can still write between the last check and the atomic replacement, as with other grade writes.
+- Use grade changes already observed by folder/settings checks. Badges and review read the Library index, and a first encounter with a saved grade establishes the baseline. Extra settings files are a separate Activity warning.

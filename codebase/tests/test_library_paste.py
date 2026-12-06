@@ -2,6 +2,7 @@
 from copy import deepcopy
 from pathlib import Path
 import pytest
+from hdr_finisher.library_grades import grade_saved_at, same_saved_snapshot
 from test_library_grades import setup, saved, settings
 from hdr_finisher.library_copies import LibraryCopies
 from hdr_finisher.library_paste import LibraryPaste
@@ -63,7 +64,8 @@ def test_three_targets_virtual_item_selective_paste_and_one_undo(setup):
     marks.writer.drain()
     for p in paths:
         actual=paste.document(p)[0];expected=deepcopy(before[p]);expected['global_adjustments']['hdr']['exposure']=1
-        assert actual==expected
+        assert same_saved_snapshot(actual, expected)
+        assert grade_saved_at(actual) is not None
         assert grades._get(p)['previous_grade'] is None or grades._get(p)['previous_grade']==before[p]
     assert settings(photo)['grade']==copied
     restored=marks.undo();marks.writer.drain()
@@ -393,6 +395,7 @@ def test_shared_denoise_pastes_without_a_rendition_side_saved_count_and_undo(set
     before['denoise']['enabled'] = not enabled
     store.replace_edit_document(str(session.session_id), EditDocument.model_validate(before), session.edit_revision)
     grades.save(str(session.session_id)); marks.writer.drain()
+    before = settings(photo)["grade"]
     paste = LibraryPaste(grades); paste.copy(str(photo))
     paste.clipboard['grade']['denoise']['enabled'] = enabled
     controls = dict(method='clean_grain', grain_evenness=.7, color_splotches=.3,
@@ -406,7 +409,9 @@ def test_shared_denoise_pastes_without_a_rendition_side_saved_count_and_undo(set
     marks.writer.drain()
     expected = deepcopy(before); expected['denoise']['enabled'] = enabled
     expected['denoise']['controls'].update(controls)
-    assert settings(photo)['grade'] == expected
+    after = settings(photo)['grade']
+    assert same_saved_snapshot(after, expected)
+    assert grade_saved_at(after) > grade_saved_at(before)
     assert paste.paste([str(photo)], selection, preview=True)['count'] == 0
     marks.undo(); marks.writer.drain()
     assert settings(photo)['grade'] == before

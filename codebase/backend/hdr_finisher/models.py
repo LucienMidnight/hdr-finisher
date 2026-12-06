@@ -1150,6 +1150,7 @@ class EditDocument(BaseModel):
     schema_version: Literal[4] = 4
     app_version: str = APP_VERSION
     section_versions: dict[str, int] = Field(default_factory=lambda: __import__("hdr_finisher.saved_grades", fromlist=["SECTION_VERSIONS"]).SECTION_VERSIONS.copy())
+    saved_at: str | None = None
     hdr_reference_white_nits: Literal[100, 203]
     source: SourceReference
     interpretation_override: "SourceInterpretationOverride" = Field(default_factory=lambda: SourceInterpretationOverride())

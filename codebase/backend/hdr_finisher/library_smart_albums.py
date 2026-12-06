@@ -197,7 +197,7 @@ class SmartAlbums:
                 def grade_status(key, fallback=None, default=None):
                     s=states.get(key,{})
                     grade=s.get("desired") if s.get("pending") else s.get("indexed_grade",s.get("baseline",fallback))
-                    return {"edited":grade is not None and grade_key(grade)!=grade_key(s.get("default",default)), "grade_identity":identity(grade), **export_state(key, grade, records)}
+                    return {"edited":grade is not None and grade_key(grade)!=grade_key(s.get("default",default)), "grade_identity":identity(grade), "import_waiting":bool(s.get("import_waiting")), **export_state(key, grade, records)}
                 for path,size,modified,facts in files:
                     row={"path":path,"name":Path(path).name,"type":Path(path).suffix[1:].upper(),"bytes":size,"mtime_ns":modified,"indexed":True,
                          "marks":Marks().model_dump(),"albums":[],"storage":"none",**(json.loads(facts) if facts else {}),**rows.get(path,{}),**grade_status(path)}

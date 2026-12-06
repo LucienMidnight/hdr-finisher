@@ -8,6 +8,12 @@
     if (writer.busy) return `Writing settings waits while Grade is busy · ${count(writer.waiting)} waiting`;
     return `Writing settings: ${count(writer.done)} of ${count(writer.total)}`;
   }
+  function manageText(writer) {
+    const job = writer.manage_grades;
+    if (writer.paused && job.waiting) return `Manage Grades paused · ${count(job.waiting)} waiting`;
+    if (writer.busy && job.waiting) return "Manage Grades waits while Grade is busy";
+    return `Manage Grades: ${count(job.done)} of ${count(job.total)} checked · ${count(job.skipped)} skipped`;
+  }
   function indexText(index) {
     if (index.membership?.state === "updating") return `Updating Library membership ? ${count(index.membership.done)} checked`;
     if (index.membership?.state === "failed") return "Library membership update needs attention";
@@ -65,6 +71,7 @@
   function summary(health, accepts = () => true) {
     const writer = health.writer, index = health.index, jobs = [];
     if (writer.waiting) jobs.push(writerText(writer));
+    if (writer.manage_grades?.waiting) jobs.push(manageText(writer));
     if (checkText(index)) jobs.push(checkText(index));
     if (index.membership?.state === "updating" || index.membership?.state === "failed" || index.state === "indexing" || index.state === "retrying" || index.paused) jobs.push(indexText(index));
     if (health.file_commands?.jobs?.length) jobs.unshift(`File commands: ${health.file_commands.jobs[0].done} of ${health.file_commands.jobs[0].total}`);
@@ -72,7 +79,7 @@
     if(pause)return `Library paused: memory is in use by ${pause.grade} in Grade`;
     const work = sceneWork(health, typeof window !== "undefined" ? window.HDRLibraryScenes?.snapshot() : undefined, accepts);
     if (work.jobs.length || health.helper.manual_paused) jobs.unshift(work.jobs.length ? work.text : "Library reading paused");
-    const problems = work.failures.filter(item => !item.ignored).length + (health.file_commands?.attention?.length || 0) + writer.attention.reduce((sum, group) => sum + group.count, 0) + (health.conflicts || []).length + (index.checks?.folders || []).filter(folder => folder.failure || folder.warnings?.length).length;
+    const problems = work.failures.filter(item => !item.ignored).length + (health.file_commands?.attention?.length || 0) + (writer.manage_grades?.skipped || 0) + writer.attention.reduce((sum, group) => sum + group.count, 0) + (health.conflicts || []).length + (index.checks?.folders || []).filter(folder => folder.failure || folder.warnings?.length).length;
     const extra = problems ? ` · Needs attention: ${count(problems)}` : index.state === "failed" || index.state === "retrying" || health.helper.failure || health.helper.recovering ? " · Needs attention" : "";
     return (jobs[0] || "Activity") + (jobs.length > 1 ? ` +${jobs.length - 1}` : "") + extra;
   }
@@ -153,6 +160,12 @@
         }); section.append(reveal); }
         panel.append(section);
       }
+      if (writer.manage_grades?.total) {
+        const managing = node("section", "", "library-activity-job");
+        managing.append(node("p", manageText(writer)));
+        if (writer.manage_grades.waiting && !writer.waiting) managing.append(action(writer.paused ? "Resume writing" : "Pause writing", "writer-pause", "/api/library/writer", {action: writer.paused ? "resume" : "pause"}));
+        panel.append(managing);
+      }
       if (writer.waiting) {
         const writing = node("section", "", "library-activity-job");
         writing.append(node("p", writerText(writer)));
@@ -174,7 +187,8 @@
         panel.append(item);
       }
       for(const item of health.file_commands?.attention || []) {const section=node("section","","library-activity-job");section.append(node("p",item.message),node("p",`Recorded photo and settings locations: ${(item.locations || [item.old,item.new]).join(" · ")}`),action("Try again",`file-retry:${item.id}`,"/api/library/file-jobs",{id:item.id,action:"resume"}));panel.append(section);}
-      if (!work.failures.length && !(health.file_commands?.attention?.length) && !writer.attention.length && !(health.conflicts || []).length && !health.helper.failure && !health.helper.recovering && index.state !== "failed" && index.state !== "retrying" && !(index.checks?.folders || []).some(folder => folder.failure || folder.warnings?.length)) panel.append(node("p", "Nothing needs attention."));
+      for (const entry of writer.manage_grades?.recent || []) panel.append(node("p", `${fileName(entry.path)} · ${entry.reason}`));
+      if (!work.failures.length && !writer.manage_grades?.skipped && !(health.file_commands?.attention?.length) && !writer.attention.length && !(health.conflicts || []).length && !health.helper.failure && !health.helper.recovering && index.state !== "failed" && index.state !== "retrying" && !(index.checks?.folders || []).some(folder => folder.failure || folder.warnings?.length)) panel.append(node("p", "Nothing needs attention."));
       for (const group of writer.attention) {
         const item = node("section", "", "library-activity-job");
         if (group.reason === "grade_conflict") {

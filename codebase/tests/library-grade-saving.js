@@ -96,7 +96,7 @@ const exposure = grade => grade.global_adjustments.hdr.exposure;
     await open(photos[1]);
     await open(photos[0]);
     assert.equal(await page.evaluate(() => state.adjustments.hdr.exposure), .75);
-    assert.deepEqual(await page.evaluate(() => state.editDocument), saved);
+    assert.deepEqual(await page.evaluate(() => state.editDocument), { ...saved, saved_at: null });
     console.log("PASS: sidecar save and reopen, both grades and crop, autosave off, save state, and browsing.");
 
     if (process.argv.includes("--close-mine")) {

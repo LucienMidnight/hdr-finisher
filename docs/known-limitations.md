@@ -1217,3 +1217,8 @@ macOS and keeps 1e-5 elsewhere. Not visible.
 Grade speed items carried to the next version are listed in section 5 of
 `docs/technical/performance-table.md` (SDR HSL Show selection about 1.5 s,
 SDR Match entire about 1.2 s, Film and lens drags 10 to 16 frames per second).
+
+## Simultaneous grade file writers
+
+Library checks that a grade still matches what you reviewed before applying a Manage Grades choice. The settings writer also checks the sidecar immediately before replacing it. A sync tool or other writer can still replace that file in between the last check and the atomic replacement, as with other grade saves. The app does not lock or coordinate with an outside writer. Keeping the previous grade retains the exact grade the app read and was about to replace, but does not capture a version written in that final interval.
+

@@ -126,6 +126,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/library-idle-warmup.test.js | Library prepares every render and compute pipeline asynchronously when no names are given | 7 | 0.502 | unknown |  |
 | tests/library-invalid-gpu-retry.test.js | an invalid result goes to the CPU at once and releases its reservation | 12 | 0.2543 | unknown |  |
 | tests/library-layout.test.js | large folders keep only intersecting rows in the virtual grid | 4 | 0.0015 | unknown |  |
+| tests/library-manage-grades.test.js | Manage Grades enables only when a selected photo has an indexed import | 2 | 0.0018 | unknown |  |
 | tests/library-measure-viewport.test.js | folder discovery replaces the observed screen instead of waiting on rows that moved offscreen | 1 | 0.0026 | unknown |  |
 | tests/library-membership.test.js | whole library includes kept photos, selected and unpinned folder rules do not | 1 | 0.0023 | unknown |  |
 | tests/library-memory-monitor.test.js | brief overrun passes and records peak, active type, duration and settling | 6 | 0.0021 | unknown |  |
@@ -350,28 +351,29 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_folder_stream.py | Folder streaming reads the index first and bounds discovery/reconciliation. | 12 | 4.6059 | unknown |  |
 | tests/test_library_gpu_raw.py | Camera RAW Library thumbnails developed on the GPU: the backend half. | 32 | 1.3945 | unknown | Conditional skip: profile is None; pytest.skip("Lensfun profile unavailable") |
 | tests/test_library_grade_pictures.py | Saved-grade hand-offs: identity, persistent pixels, and no development. | 18 | 8.6765 | unknown |  |
-| tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 51 | 35.5614 | unknown | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; Conditional skip: not FILE_COMMANDS_SUPPORTED; pytest.skip("File commands require Windows or macOS."); pytest.skip(f"{capability} is not available") |
+| tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 51 | 48.0886 | unknown | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; Conditional skip: not FILE_COMMANDS_SUPPORTED; pytest.skip("File commands require Windows or macOS."); pytest.skip(f"{capability} is not available") |
 | tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 7 | 0.2345 | unknown |  |
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 25.5456 | unknown |  |
-| tests/test_library_history.py | Checks library history behavior and regression contracts. | 10 | 6.5506 | unknown |  |
+| tests/test_library_history.py | Checks library history behavior and regression contracts. | 10 | 5.7696 | unknown |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | unknown |  |
 | tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 45 | 21.2979 | 8.2659 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
+| tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 16 | 15.0296 | unknown |  |
 | tests/test_library_marks.py | Checks library marks behavior and regression contracts. | 16 | 1.5851 | unknown |  |
 | tests/test_library_measurement_identity.py | Checks library measurement identity behavior and regression contracts. | 2 | 0.8697 | unknown |  |
-| tests/test_library_membership.py | Pins/album scope on disposable photos and app data only. | 14 | 4.2327 | unknown |  |
+| tests/test_library_membership.py | Pins/album scope on disposable photos and app data only. | 14 | 5.1649 | unknown |  |
 | tests/test_library_metadata.py | Checks library metadata behavior and regression contracts. | 8 | 0.4971 | unknown |  |
 | tests/test_library_native.py | Checks library native behavior and regression contracts. | 4 | 0.4935 | unknown |  |
 | tests/test_library_os_junk.py | Checks library os junk behavior and regression contracts. | 3 | 0.1449 | unknown |  |
-| tests/test_library_overlay_identity.py | Checks library overlay identity behavior and regression contracts. | 2 | 1.0306 | unknown |  |
+| tests/test_library_overlay_identity.py | Checks library overlay identity behavior and regression contracts. | 2 | 0.9571 | unknown |  |
 | tests/test_library_overlays.py | Checks library overlays behavior and regression contracts. | 54 | 1.6643 | unknown |  |
-| tests/test_library_paste.py | Selective bulk paste exercises saved documents, virtual items and durable work. | 32 | 16.0836 | 7.1022 |  |
+| tests/test_library_paste.py | Selective bulk paste exercises saved documents, virtual items and durable work. | 32 | 14.7613 | 7.1022 |  |
 | tests/test_library_picture_errors.py | Failed pictures are durable cache results, never repeated decoder jobs. | 42 | 17.1539 | unknown |  |
 | tests/test_library_pictures.py | Checks library pictures behavior and regression contracts. | 24 | 3.1299 | unknown |  |
 | tests/test_library_pins.py | Checks library pins behavior and regression contracts. | 2 | 12.3324 | unknown |  |
 | tests/test_library_raw.py | Checks library raw behavior and regression contracts. | 9 | 1.503 | unknown |  |
 | tests/test_library_reduced.py | Checks library reduced behavior and regression contracts. | 39 | 1.9204 | unknown |  |
 | tests/test_library_refresh.py | Refresh thumbnail removes one photo's stored pictures and nothing else. | 10 | 0.7859 | unknown |  |
-| tests/test_library_responsiveness.py | Foreground results and lock isolation, using disposable data only. | 10 | 3.1664 | unknown |  |
+| tests/test_library_responsiveness.py | Foreground results and lock isolation, using disposable data only. | 10 | 2.0693 | unknown |  |
 | tests/test_library_review.py | Checks library review behavior and regression contracts. | 2 | 0.0015 | unknown |  |
 | tests/test_library_rgb.py | Checks library rgb behavior and regression contracts. | 70 | 23.3658 | unknown | needs_test_photos |
 | tests/test_library_scheduler.py | Execute the RAM admission rules without sampling the test runner. | 59 | 0.1277 | unknown |  |

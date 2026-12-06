@@ -151,13 +151,15 @@ def test_kept_check_only_known_paths_and_sidecar_changes_and_delete(tmp_path):
 
 def test_real_unwritten_grade_flushes_after_unpin_and_reconnection(setup,tmp_path):
     from test_library_grades import edit, settings
-    from hdr_finisher.library_grades import LibraryGrades
+    from hdr_finisher.library_grades import LibraryGrades, same_saved_snapshot
     photo, store, session, marks, grades = setup
     browser=MediaBrowserStore(marks.database.parent); browser.add_pin(str(photo.parent))
     index=LibraryIndex(marks,browser,None)
     index.remember_scan(str(photo.parent),scan_folder(photo.parent)["photos"])
     desired=edit(store,session)
     grades.save(str(session.session_id))
+    queued = grades._get(str(photo))["desired"]
+    assert same_saved_snapshot(queued, desired)
     marks.change([photo],MarkChange(rating=4))
     # Rename only the disposable source, leaving its containing volume offline
     # as observed by the established writer's parent-directory probe.
@@ -173,11 +175,11 @@ def test_real_unwritten_grade_flushes_after_unpin_and_reconnection(setup,tmp_pat
     browser.remove_pin(str(photo.parent));index.membership.reconcile()
     assert not candidates(index)
     marks.writer.drain()
-    assert grades._get(str(missing))["desired"] == desired
+    assert grades._get(str(missing))["desired"] == queued
     missing.parent.mkdir();target.rename(missing)
     marks.writer.retry(str(missing.parent), "offline");marks.writer.drain()
     value=settings(missing)
-    assert value["grade"] == desired and value["marks"]["rating"] == 4
+    assert value["grade"] == queued and value["marks"]["rating"] == 4
     assert not grades._get(str(missing))["pending"]
 
 

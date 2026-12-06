@@ -153,7 +153,7 @@ menu wording, size label and Library toolbar; workflow tab font only).
 See [the active brief folder](briefs/) and [the archived brief folder](archive/briefs/).
 
 - [`docs/technical/briefs/2026-12-03-realtime-consistency-and-clean-grain-sprint-prd.md`](briefs/2026-12-03-realtime-consistency-and-clean-grain-sprint-prd.md): realtime Grade consistency and Clean Grain lab v2.
-- [`docs/technical/briefs/manage-grades-2026-12-06.md`](briefs/manage-grades-2026-12-06.md): approved Library bulk grade-conflict workflow and mock-up.
+- [`docs/technical/archive/briefs/manage-grades-2026-12-06.md`](archive/briefs/manage-grades-2026-12-06.md): Library bulk grade-conflict workflow, save dates, writer decisions and approved mock-up.
 - [`docs/technical/briefs/realtime-drag-ledger-2026-12-04.md`](briefs/realtime-drag-ledger-2026-12-04.md): running
   record of the 20–30 fps Grade drag work: estimated ms per module, every
   idea tried and its outcome, next steps. Update it whenever anything is

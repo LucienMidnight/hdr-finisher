@@ -191,7 +191,8 @@ class LibrarySettingsWriter:
                 item["photos"].append(path)
         return {"waiting": count, "done": self._completed, "total": self._progress_total,
             "attention": list(groups.values()) + (self.marks.grades.attention() if getattr(self.marks, "grades", None) else []), "busy": bool(self._busy()), "paused": self._paused,
-            "reasons": dict(problems), "events": list(self._events),
+            "reasons": dict(problems), "events": list(self._events), "undo_available": bool(self.marks._undo),
+            "manage_grades": self.marks.grades.manage.status() if getattr(self.marks, "grades", None) else None,
             "photos": (self.marks.membership.status_rows(list(paths)) if getattr(self.marks,"membership",None) else list(self.marks._rows(list(paths)).values())) if paths else []}
 
     def retry(self, folder, reason):
@@ -399,6 +400,8 @@ class LibrarySettingsWriter:
                 self.notify(f"Finished writing settings for {self._recovery_done} photos from the last session.")
                 self.log("writer_recovery_finished", count=self._recovery_done)
                 self._recovery_done = 0
+        if getattr(self.marks, "grades", None):
+            self.marks.grades.manage.drain()
         return self.status()
 
     def _run(self):

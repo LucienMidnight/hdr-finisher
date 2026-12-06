@@ -634,7 +634,7 @@
     const assumed = meta.assumed_interpretation || null, unsupported = meta.unsupported_colour || null;
     const changed = photo.colour_assumed !== assumed || photo.colour_unsupported !== unsupported;
     photo.colour_assumed = assumed; photo.colour_unsupported = unsupported;
-    let note = frame?.querySelector(".library-colour-note");
+    let note = frame?.querySelector(".library-colour-note:not(.library-import-badge):not(.is-developed)");
     if (frame && unsupported && !note) { note = document.createElement("span"); note.className = "library-colour-note"; frame.append(note); }
     if (note && !unsupported) note.remove();
     else if (note) { note.textContent = `${unsupported} isn't supported`; note.title = `Shown as ${assumed}. Choose its colour in Grade.`; }
@@ -887,6 +887,10 @@
       }
       if (!cell.started && cell.start && !(map === state.cells && gridSettleTimer)) { cell.start(); requested++; }
       position(cell.element, index);
+      const frame = cell.element.querySelector(".picture-frame");
+      const badge = frame?.querySelector(".library-import-badge");
+      if (badge && !photo.import_waiting) badge.remove();
+      else if (frame && !badge && photo.import_waiting) frame.append(manageGrades.badge(photo));
       const active = state.selection.has(photo.path);
       cell.element.classList.toggle("active", active); cell.element.setAttribute("aria-selected", String(active));
       cell.element.classList.toggle("lead", active && index === state.index);
@@ -1196,18 +1200,23 @@
   let showAllFiles=localStorage.getItem(showAllKey)==="true";
   window.addEventListener("storage", event => {if(event.key===showAllKey){showAllFiles=event.newValue==="true";applyQuery();}});
   function showAllAction(){return {label:"Show all files",checked:showAllFiles,run:()=>{showAllFiles=!showAllFiles;localStorage.setItem(showAllKey,String(showAllFiles));applyQuery();}};}
+  const manageGrades = HDRLibraryManageGrades.create({api, status, changed: () => {
+    checkSettingsNow();
+    void activity.refresh();
+  }});
   async function photoMenu(event, photo) {
     event.preventDefault();
     const index = state.photos.findIndex(item => item.path === photo.path);
     select(index, false, state.selection.has(photo.path) ? "preserve" : "single", true);
     commandState();
     const paths = [...state.selection], one = paths.length === 1, grades = [];
-    const reverts = { pending: api("/api/library/grade-reverts", { paths }).then(({counts}) =>
+    const reverts = { pending: api("/api/library/grade-reverts", { paths, indexed: true }).then(({counts}) =>
       Object.entries(REVERTS).filter(([target])=>counts[target]).map(([target,revert])=>({label:revert.label,run:()=>revertGrades(paths,target,counts[target])}))) };
     const chosen = state.photos.filter(item => state.selection.has(item.path));
     grades.push({label:"Copy grade", key:"Ctrl+C", disabled:!commands.canCopy(), run:commands.copy},
       {label:"Paste grade", key:"Ctrl+V", disabled:!commands.canPaste(), run:() => commands.paste()},
       {label:"Paste grade (choose settings)…", key:"Ctrl+Shift+V", disabled:!commands.canPaste(), run:() => commands.paste(true)},
+      {label:"Manage Grades…", disabled:!HDRLibraryManageGrades.enabled(chosen), run:() => manageGrades.open(paths, new Map(chosen.map(item => [item.path, item.name])))},
       {separator:true}, {label:"Quick export…",key:"Ctrl+Shift+E",run:commands.quickExport},
       {label:"Open in Export",run:commands.openExport});
     grades.push({label:"Develop",run:()=>developSelection(chosen)},showAllAction(),{label:"Build previews…",run:()=>HDRLibraryBuildPreviews.start({paths})},{label:"Discard built previews…",run:()=>HDRLibraryBuildPreviews.discard({paths})},
@@ -1248,8 +1257,9 @@
     if (!selected()) return;
     $("single-caption").replaceChildren(document.createTextNode(selected().name), culling.strip(selected()));
     if(state.fitMeta && !state.fitMeta.bitmap){const badge=document.createElement("span");badge.className="library-colour-note";badge.style.position="static";badge.style.color="var(--muted)";badge.style.borderColor="var(--border)";badge.textContent="Developed";badge.classList.add("is-developed");$("single-caption").append(badge);}
+    if (selected().import_waiting) $("single-caption").append(manageGrades.badge(selected()));
     const warning = pictureErrors.get(selected().path);
-    if (warning?.grade_warning && !warning.ignored) {
+    if (!selected().import_waiting && warning?.grade_warning && !warning.ignored) {
       const button = document.createElement("button"); button.type = "button"; button.className = "button-secondary";
       button.textContent = "Grade needs attention"; button.title = warning.reason;
       button.addEventListener("click", () => pictureErrors.show(warning));
@@ -1743,7 +1753,8 @@
               if(photo.source_path){const family=copies.get(photo.source_path)||new Set();family.add(photo.path);copies.set(photo.source_path,family);}
               const previous=rows.get(photo.path);
               // Optimistic marks and visible hydration win over an older index page.
-              rows.set(photo.path,previous?Object.assign(previous,previous._details ? {} : photo):photo);
+              rows.set(photo.path, previous ? Object.assign(previous, previous._details
+                ? { import_waiting: photo.import_waiting } : photo) : photo);
             }
             if(event.ordered)for(let i=0;i<event.photos.length;i++)opening.extent[event.offset+i]=rows.get(event.photos[i].path);
             if(first && rows.size) {
@@ -2518,6 +2529,7 @@
     });
   };
   let writerEvent = 0;
+  let managedCopiesVersion = 0;
   async function pollSettings() {
     if (state.active && !document.hidden) {
       try {
@@ -2535,9 +2547,13 @@
         const paths = state.allPhotos.filter(photo => photo.storage === "database" || photo.edited || visible.has(photo.path)).map(photo => photo.path);
         const result = await api("/api/library/settings-status", { paths });
         const byPath = new Map(result.photos.map(photo => [photo.path, photo]));
-        let changed = false;
+        let changed = false, badgeChanged = false;
         for (const photo of state.allPhotos) {
           const row = byPath.get(photo.path);
+          if (row && !!row.import_waiting !== !!photo.import_waiting) {
+            photo.import_waiting = row.import_waiting;
+            badgeChanged = true;
+          }
           // Metadata hydration can advance the shared photo before its tile.
           // Compare the presentation owner's snapshot, not only that record.
           const expected = row && pictureIdentity({...photo, ...row});
@@ -2564,6 +2580,16 @@
           }
         }
         if (changed) { applyQuery(); updateDetails(); paintGrid(); paintFilm(); if (state.view === "single") showSingle(); }
+        if (badgeChanged) { paintGrid(); paintFilm(); updateSingleCaption(); }
+        const manage = result.manage_grades;
+        if (manage && !manage.waiting && manage.copies_version !== managedCopiesVersion) {
+          managedCopiesVersion = manage.copies_version;
+          await reopen();
+        }
+        if (manage?.total && !state.picker && result.undo_available !== culling.undoAvailable()) {
+          culling.setUndo(result.undo_available);
+          $("library-undo").hidden = !result.undo_available;
+        }
         const events = result.events.filter(event => event.id > writerEvent);
         if (events.length) {
           writerEvent = events.at(-1).id;

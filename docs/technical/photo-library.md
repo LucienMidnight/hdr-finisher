@@ -1327,6 +1327,14 @@ work. The latest-grade/source checks and cooperative foreground gates are built.
 
 ### Slice 3 Stage C - history and reverts (October 11, 2026)
 
+A saved grade may include `saved_at`, an ISO 8601 UTC timestamp for the
+last authored grade change. It lives inside `grade` (including within each
+virtual copy), not beside the marks or on the settings file itself. Grade
+rewrites advance it when authored settings change. Mark and album changes
+do not. Copying or accepting an imported grade preserves the date. Older
+grades without a timestamp have an unknown date and are not automatically
+chosen by Manage Grades. Settings-file modification times do not substitute.
+
 `grade_history` in the one settings file holds optional `session_start` and
 `previous_grade`, preserving unknown history fields. The first edit in each app
 run captures its starting grade locally; it survives restart and joins the next

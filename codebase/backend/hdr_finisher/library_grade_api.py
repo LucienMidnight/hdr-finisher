@@ -5,7 +5,7 @@ import json
 import sqlite3
 from typing import Literal
 from fastapi import HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from .library_grades import LibraryGrades, unsaved_recovery
 from .models import EditDocument, EditCommand
 from .projects import open_document, validate_saved_document
@@ -65,12 +65,40 @@ def add_grade_routes(router, marks, store):
 
     class RevertRequest(BaseModel):
         paths: list[str]
+        indexed: bool = False
         target: Literal["original", "saved", "session", "previous"] | None = None
+
+    class GradeReviewRequest(BaseModel):
+        paths: list[str]
+
+    class ReviewedGrade(BaseModel):
+        path: str
+        local: str = Field(pattern=r"^[a-f0-9]{64}$")
+        imported: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+    class ManageGradesRequest(BaseModel):
+        rows: list[ReviewedGrade]
+        choice: Literal["mine", "file", "newer", "both"]
+        retain: bool = True
+
+    @router.post("/manage-grades/review")
+    def review_grades(request: GradeReviewRequest):
+        return grades.manage.review(request.paths)
+
+    @router.post("/manage-grades")
+    def manage_grades(request: ManageGradesRequest):
+        try:
+            return grades.manage.enqueue([row.model_dump() for row in request.rows], request.choice, request.retain)
+        except (KeyError, ValueError, OSError) as error:
+            raise HTTPException(400, str(error)) from error
 
     @router.post("/grade-reverts")
     def grade_reverts(request: RevertRequest):
         try:
-            return grades.history.revert(request.paths, request.target) if request.target else grades.history.available(request.paths)
+            if request.target:
+                return grades.history.revert(request.paths, request.target)
+            return (grades.history.indexed_availability(request.paths) if request.indexed
+                    else grades.history.available(request.paths))
         except (ValueError, OSError) as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -162,8 +190,11 @@ def add_grade_routes(router, marks, store):
                     session._grade_store = store
                     grades.starts[new_id] = document
                     if not request.recovery and not request.preserve_recovery and not state.get("pending") and not state.get("conflict"):
-                        state["baseline"] = request.document
+                        state.update(baseline=request.document, indexed_grade=request.document)
+                        state.pop("import_waiting", None)
                         grades._put(path, state)
+                    if grades.reload_after_manage == session_id:
+                        grades.reload_after_manage = None
                     session._recovery_draft = session._recovery_ticket = None
                     if request.recovery:
                         session.dirty = True

@@ -195,6 +195,15 @@ class LibraryCopies:
             if finalize: finalize(db)
         return self.marks._save([v[0] for v in physical.values()],[v[1] for v in physical.values()],update)
 
+    @staticmethod
+    def new_item(items, marks, grade, default, name="", identifier=None):
+        names = {item["name"] for item in items}
+        number = 1
+        while f"Copy {number}" in names:
+            number += 1
+        return {"photo_id": identifier or uuid4().hex, "name": name or f"Copy {number}",
+                "marks": deepcopy(marks), "albums": [], "grade": deepcopy(grade), "grade_default": deepcopy(default)}
+
     def create(self, value, start="current", name="", grade=None):
         return self.create_many([value], start, name, grade)
 
@@ -214,12 +223,13 @@ class LibraryCopies:
                 default = document.get("grade_default") or state.get("default")
                 session = grades.history.current(key)
                 current = session.edit_document().model_dump(mode="json") if session else state.get("desired") if state.get("pending") else document.get("grade")
+                if session and start == "current" and grade is None:
+                    from .library_grades import date_grade
+                    accepted = state.get("desired") if state.get("pending") else state.get("baseline", document.get("grade"))
+                    current = date_grade(current, accepted)
                 chosen = deepcopy(grade if grade is not None else current if start == "current" else default)
                 if chosen is not None: validate_saved(EditDocument, chosen)
-                names = {i["name"] for i in items}; number = 1
-                while f"Copy {number}" in names: number += 1
-                item = {"photo_id":uuid4().hex, "name":name or f"Copy {number}", "marks":deepcopy(row["marks"]),
-                        "albums":[], "grade":chosen, "grade_default":deepcopy(default)}
+                item = self.new_item(items, row["marks"], chosen, default, name)
                 items.append(item); made.append(self.row(path, item))
             self.commit_many(changes)
             if made:

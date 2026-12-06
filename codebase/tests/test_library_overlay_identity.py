@@ -55,7 +55,7 @@ def test_overlay_on_real_edit_reuses_identity_and_does_not_queue_picture(setup):
     assert grades.describe([photo])[str(photo)]["edited"]
     assert grades.history.available([photo])["counts"]["saved"] == 0
     assert grades.history.available([photo])["counts"]["session"] == 1
-    assert settings(photo)["grade"] == viewed
+    assert settings(photo)["grade"] == {**viewed, "saved_at": original["saved_at"]}
     # Normalization never removes future shared fields or mutates the document.
     future = deepcopy(viewed)
     future["global_adjustments"]["shared"]["future_setting"] = 3

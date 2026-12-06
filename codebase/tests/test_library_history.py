@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import pytest
 from test_library_grades import setup, saved, edit, settings, outside
-from hdr_finisher.library_grades import LibraryGrades, grade_key
+from hdr_finisher.library_grades import LibraryGrades, grade_key, grade_saved_at, same_saved_snapshot
 from hdr_finisher.library_marks import LibraryMarks, MarkChange
 from hdr_finisher.models import EditDocument
 from hdr_finisher.projects import open_document
@@ -126,10 +126,12 @@ def test_restore_and_undo_can_return_to_no_saved_grade(setup):
     old=saved(setup);store.clear()
     grades.history.revert([photo],"original");marks.writer.drain()
     grades.history.revert([photo],"previous");marks.writer.drain()
-    assert settings(photo)["grade"]==old and settings(photo)["grade_history"]["previous_grade"] is None
+    restored = settings(photo)["grade"]
+    assert same_saved_snapshot(restored, old) and grade_saved_at(restored) > grade_saved_at(old)
+    assert settings(photo)["grade_history"]["previous_grade"] is None
     grades.history.revert([photo],"previous");marks.writer.drain()
     assert settings(photo)["grade"] is None
-    marks.undo();marks.writer.drain();assert settings(photo)["grade"]==old
+    marks.undo();marks.writer.drain();assert settings(photo)["grade"]==restored
 
 
 def test_open_original_still_uses_known_defaults_as_unsaved_work(setup):

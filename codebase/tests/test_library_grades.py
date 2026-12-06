@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 import pytest
 
-from hdr_finisher.library_grades import LibraryGrades, grade_key
+from hdr_finisher.library_grades import LibraryGrades, grade_key, same_saved_snapshot
 from hdr_finisher.library_marks import LibraryMarks, MarkChange
 from hdr_finisher.models import EditDocument, EditCommand, CropRectangle
 from hdr_finisher.projects import open_document, open_project, save_project
@@ -51,10 +51,10 @@ def outside(photo, document):
 
 def saved(setup):
     photo, store, session, marks, grades = setup
-    doc = edit(store, session)
+    edit(store, session)
     grades.save(str(session.session_id))
     marks.writer.drain()
-    return doc
+    return settings(photo)["grade"]
 
 
 def test_grain_pattern_starts_from_source_and_survives_project_reopen(setup):
@@ -607,7 +607,7 @@ def test_restart_offers_newer_recovery_even_with_an_older_pending_sidecar(setup)
     restarted = LibraryGrades(LibraryMarks(marks.database.parent), reopened)
     try:
         result = restarted.attach(str(fresh.session_id))
-        assert result["grade"] == old
+        assert same_saved_snapshot(result["grade"], old)
         assert result["recovery"] == latest
         assert restarted.open_settings(photo, recovery=True).model_dump(mode="json") == latest
     finally:
@@ -672,7 +672,7 @@ def test_recovery_commits_while_atomic_sidecar_replace_waits(setup, monkeypatch)
         finally:
             resume.set()
         writer.result(timeout=5)
-    assert settings(photo)["grade"] == first
+    assert same_saved_snapshot(settings(photo)["grade"], first)
     assert grades._get(str(photo))["recovery"] == latest
 
 
@@ -687,7 +687,7 @@ def test_autosave_reuses_the_already_durable_edit_recovery(setup, monkeypatch):
         patch.setattr(grades, "_put", lambda *_: pytest.fail("duplicate recovery transaction"))
         assert grades.save(str(session.session_id))["pending"]
     marks.writer.drain()
-    assert settings(photo)["grade"] == desired
+    assert same_saved_snapshot(settings(photo)["grade"], desired)
 
 
 def test_new_edit_supersedes_an_autosave_waiting_on_the_photo_drive(setup, monkeypatch):
@@ -717,7 +717,7 @@ def test_new_edit_supersedes_an_autosave_waiting_on_the_photo_drive(setup, monke
     assert not Path(str(photo) + ".hdrf").exists()
     grades.save(session_id)
     marks.writer.drain()
-    assert settings(photo)["grade"] == desired
+    assert same_saved_snapshot(settings(photo)["grade"], desired)
 
 
 def test_stalled_sidecar_fsync_leaves_latest_edit_recoverable(setup, monkeypatch):
@@ -789,7 +789,7 @@ def test_round_trip_complete_document_keeps_latest_marks_albums_unknown_fields(s
     marks.change([photo], MarkChange(rating=5, pick="pick"))
     marks.writer.drain()
     result = settings(photo)
-    assert result["grade"] == expected
+    assert same_saved_snapshot(result["grade"], expected)
     assert result["marks"]["rating"] == 5 and result["marks"]["tags"] == ["Sea"]
     assert result["albums"] == ["Portfolio"] and result["future"] == {"something": [1, 2, 3]}
     reopened = open_document(store, EditDocument.model_validate(result["grade"]), photo)
@@ -829,10 +829,14 @@ def test_grade_conflict_preserves_both_choices_and_cancel_pauses(setup, choice):
         assert grades.check(str(session.session_id))["conflict"]
         assert marks.writer.status()["attention"][0]["reason"] == "grade_conflict"
     else:
-        assert grades._get(str(photo))["previous_grade"] == (external if choice == "mine" else mine)
+        previous = grades._get(str(photo))["previous_grade"]
+        if choice == "mine":
+            assert previous == external
+        else:
+            assert same_saved_snapshot(previous, mine)
         if choice == "mine":
             marks.writer.drain()
-            assert settings(photo)["grade"] == mine
+            assert same_saved_snapshot(settings(photo)["grade"], mine)
         else:
             assert result["reload"] and result["grade"] == external
             assert settings(photo)["grade"] == external
@@ -883,12 +887,12 @@ def test_autosave_off_recovery_and_conflict_survive_restart_without_applying(set
     initial = saved(setup)
     mine = edit(store, session, 2)
     grades.wait_session(str(session.session_id))
-    assert settings(photo)["grade"] == initial
+    assert same_saved_snapshot(settings(photo)["grade"], initial)
     restarted_store = SessionStore()
     restarted_session = restarted_store.get(restarted_store.create_session(photo).session_id)
     restarted = LibraryGrades(LibraryMarks(marks.database.parent), restarted_store)
     result = restarted.attach(str(restarted_session.session_id))
-    assert result["recovery"] == mine and result["grade"] == initial
+    assert result["recovery"] == mine and same_saved_snapshot(result["grade"], initial)
     assert restarted_session.edit_document().model_dump(mode="json") != mine
     restarted_store.clear()
 
@@ -908,7 +912,7 @@ def test_write_failure_retains_grade_and_recovers(setup, monkeypatch, failure):
     monkeypatch.setattr(marks, "_write_sidecar", original)
     marks.writer.retry(str(photo.parent), grades.status(str(session.session_id))["reason"])
     marks.writer.drain()
-    assert settings(photo)["grade"] == expected
+    assert same_saved_snapshot(settings(photo)["grade"], expected)
     assert not grades.status(str(session.session_id))["pending"]
 
 
@@ -925,7 +929,7 @@ def test_unreadable_file_is_untouched_then_recovers(setup):
     outside(photo, restored)
     marks.writer.retry(str(photo.parent), "unreadable")
     marks.writer.drain()
-    assert settings(photo)["grade"] == expected
+    assert same_saved_snapshot(settings(photo)["grade"], expected)
 
 
 def test_external_change_during_temporary_preparation_keeps_whole_file(setup, monkeypatch):
@@ -986,7 +990,7 @@ def test_opened_sidecar_and_project_produce_identical_reference_branches(setup, 
     from_project = open_project(store, project)
     project_frames = [_render_export_branch(from_project, ExportSettings(), lane, from_project.adjustments) for lane in PreviewKind]
     from_settings = open_document(store, EditDocument.model_validate(settings(photo)["grade"]), photo)
-    assert from_settings.edit_document().model_dump(mode="json") == expected
+    assert same_saved_snapshot(from_settings.edit_document().model_dump(mode="json"), expected)
     for lane, reference in zip(PreviewKind, project_frames):
         actual = _render_export_branch(from_settings, ExportSettings(), lane, from_settings.adjustments)
         np.testing.assert_array_equal(actual, reference)
@@ -1077,6 +1081,6 @@ def test_grade_save_reaches_disk_while_grade_scope_and_gesture_hold_helper(setup
             marks.writer.drain()
             assert worker.status()["paused"]
             assert not grades.status(str(session.session_id))["pending"]
-            assert settings(photo)["grade"] == expected
+            assert same_saved_snapshot(settings(photo)["grade"], expected)
     finally:
         worker.close()

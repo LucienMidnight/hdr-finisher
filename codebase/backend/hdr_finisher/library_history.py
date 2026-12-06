@@ -4,7 +4,7 @@ from pathlib import Path
 from uuid import uuid4
 from .models import EditDocument
 from .projects import validate_saved
-from .library_grades import grade_key
+from .library_grades import date_grade, grade_key
 from .library_marks import Marks
 from .library_diagnostics import log
 
@@ -33,6 +33,31 @@ class LibraryHistory:
         if field not in state: raise ValueError("That photo has no grade to restore for this choice.")
         return deepcopy(state[field] if state[field] is not None or not session else default)
 
+    def indexed_availability(self, values):
+        """Paint the Library's menu without preflighting the whole selection.
+        The actual revert still reads and validates every affected sidecar.
+        """
+        paths = list(dict.fromkeys(values))
+        result = {kind: 0 for kind in TARGETS}
+        for start in range(0, len(paths), 800):
+            chunk = paths[start:start + 800]
+            states = self.grades.states_for(chunk)
+            for path in chunk:
+                state = states.get(path, {})
+                session = self.current(path)
+                if state or session:
+                    document = {"grade": state.get("indexed_grade", state.get("baseline"))}
+                    self.count_available(state, document, session, result)
+        return {"counts": result}
+
+    def count_available(self, state, document, session, result):
+        current = session.edit_document().model_dump(mode="json") if session else state.get("desired") if state.get("pending") else document.get("grade")
+        for kind in TARGETS:
+            if kind == "saved" and not session: continue
+            try: target = self.target(state, document, kind, session)
+            except ValueError: continue
+            if not same_grade(current, target, state, document): result[kind] += 1
+
     def available(self, values):
         grades = self.grades; marks = grades.marks
         paths = list(dict.fromkeys(str(marks._path(p)) for p in values))
@@ -43,19 +68,14 @@ class LibraryHistory:
             for path, document in zip(paths, documents):
                 document = document or {}; state = grades._get(path)
                 session = self.current(path)
-                current = session.edit_document().model_dump(mode="json") if session else state.get("desired") if state.get("pending") else document.get("grade")
-                for kind in TARGETS:
-                    if kind == "saved" and not session: continue
-                    try: target = self.target(state, document, kind, session)
-                    except ValueError: continue
-                    if not same_grade(current, target, state, document): result[kind] += 1
+                self.count_available(state, document, session, result)
             return {"counts": result}
 
     def revert(self, values, kind):
         if kind not in TARGETS: raise ValueError("Choose a grade to restore.")
         return self.rewrite(values, kind=kind)
 
-    def rewrite(self, values, *, kind=None, targets=None, expected=None, undo=True, save_open=False, allow_protected=False):
+    def rewrite(self, values, *, kind=None, targets=None, expected=None, undo=True, save_open=False, allow_protected=False, preserve_dates=False):
         grades = self.grades; marks = grades.marks
         paths = list(dict.fromkeys(str(marks._path(p)) for p in values))
         with grades.store.recovery_guard(paths, library=True):
@@ -75,7 +95,12 @@ class LibraryHistory:
                 if online and (state.get("pending") or session):
                     if grades._check(path, state, document.get("grade")): raise ValueError("The grade changed elsewhere; nothing was reverted.")
                 elif not state.get("pending"): state["baseline"] = deepcopy(document.get("grade"))
-                current = session.edit_document().model_dump(mode="json") if session else state.get("desired") if state.get("pending") else document.get("grade")
+                accepted = state.get("desired") if state.get("pending") else document.get("grade")
+                current = session.edit_document().model_dump(mode="json") if session else accepted
+                if session and accepted is not None and grade_key(current) == grade_key(accepted):
+                    # The edit payload has no save metadata. An exact grade
+                    # kept for Undo must retain the accepted version's date.
+                    current["saved_at"] = accepted.get("saved_at")
                 if raw_grade is not None and notice(validate_saved(EditDocument, raw_grade)):
                     current = deepcopy(raw_grade)
                     backups = state.setdefault("grade_backups", deepcopy(document.get("grade_history", {}).get("grade_backups", [])))
@@ -125,7 +150,7 @@ class LibraryHistory:
                     grades._put(path, state)
                     payload = session.to_payload().model_dump(mode="json")
                 if not session or save_open:
-                    state.update(desired=deepcopy(target), pending=True)
+                    state.update(desired=target if preserve_dates else date_grade(target, document.get("grade") if document else None), pending=True)
                     pending[path] = deepcopy(state)
                     row["photo_id"] = row["photo_id"] or uuid4().hex; row["storage"] = "database"
                     rows.append(row); docs.append(document)
@@ -137,7 +162,7 @@ class LibraryHistory:
                 marks._save(rows, docs, finalize)
             if undo and plans:
                 marks._undo.append({"recovery_paths": before,
-                                    "command": lambda: self.rewrite(list(before), targets=before, expected=after, undo=False, save_open=save_open)})
+                                    "command": lambda: self.rewrite(list(before), targets=before, expected=after, undo=False, save_open=save_open, preserve_dates=True)})
             descriptions = grades.describe([row["path"] for row in rows])
             for row in rows:
                 row.update(descriptions.get(row["path"], {}))

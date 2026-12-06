@@ -353,7 +353,8 @@ class LibraryMarks:
             self.membership.remember(photos)
         return {"photos": photos, "warnings": warnings, "undo_available": bool(self._undo), "_documents": seen}
 
-    def _write_sidecar(self, path, document, *, revision=None, fingerprint=None, owner_id=None):
+    def _write_sidecar(self, path, document, *, revision=None, fingerprint=None, owner_id=None,
+                       current=None, committed=None):
         destination, temporary = self._sidecar(path), None
         try:
             with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", prefix=f".hdrf-settings.{destination.name}.{self.writer.owner(owner_id or document['photo_id'])}.", suffix=".tmp", dir=path.parent, delete=False) as stream:
@@ -367,6 +368,8 @@ class LibraryMarks:
             with self._lock:
                 if revision is not None and not self.writer.is_current(str(path), revision):
                     return False
+                if current is not None and not current():
+                    return False
                 with self._lock.photo_io():
                     if fingerprint is not None and self.writer.fingerprint(self._document(path)) != fingerprint:
                         return False  # External edit during preparation; reread next pass.
@@ -375,6 +378,8 @@ class LibraryMarks:
                     self.grades.acknowledge(str(path), document)
                 if revision is not None:
                     self.writer.acknowledge(str(path))
+                if committed is not None:
+                    committed()
             return True
         finally:
             if temporary is not None:

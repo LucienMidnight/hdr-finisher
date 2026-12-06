@@ -7,14 +7,17 @@ from hdr_finisher.library_documents import LibraryDocuments, identity
 from hdr_finisher.library_copies import LibraryCopies
 from hdr_finisher.library_marks import MarkChange
 from test_library_grades import setup, edit
+from hdr_finisher.library_grades import same_saved_snapshot
 from test_library_membership import library
 from hdr_finisher.library_folders import scan_folder
 
 
 def test_grade_reader_finishes_while_library_and_database_writer_are_busy(setup):
     photo, store, session, marks, grades = setup
-    desired = edit(store, session)
+    draft = edit(store, session)
     grades.save(str(session.session_id))
+    desired = grades._get(str(photo))["desired"]
+    assert same_saved_snapshot(desired, draft)
     documents = LibraryDocuments(marks)
     # An uncommitted maintenance write and the shared Library lock must not
     # delay the reader, or hide the last committed pending grade.
@@ -40,8 +43,10 @@ def test_virtual_grade_reader_uses_pending_copy_and_sees_sidecar_after_ack(setup
     copies = LibraryCopies(marks)
     key = copies.create(str(photo))["photos"][0]["path"]
     grades.attach(str(session.session_id), key)
-    expected = edit(store, session)
+    draft = edit(store, session)
     grades.save(str(session.session_id))
+    expected = grades._get(key)["desired"]
+    assert same_saved_snapshot(expected, draft)
     documents = LibraryDocuments(marks)
     with ThreadPoolExecutor() as pool:
         with marks._lock:
