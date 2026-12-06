@@ -90,14 +90,18 @@ class LibraryCopies:
 
     def observe(self, path, document, state=None):
         if is_copy(path): return
-        state = self.state(path) if state is None else state
-        if state.get("pending"): return
         if document is None and not Path(path).parent.is_dir(): return
+        candidates = None
+        if state is None:
+            # Reuse the copy index lookup on every folder visit. A local
+            # draft can arrive after the copy baseline was already updated.
+            state, candidates = self.observation_state(path)
         items = self.validate(document)
+        self.observe_grade_presence(path, document, state=state, candidates=candidates)
+        if state.get("pending"): return
         # Every folder open reads every photo; write only what changed. One
         # write per photo per visit cost about 1.5 s on a 372-photo folder.
         if state == {"baseline": items} or (not state and not items): return
-        self.hold_missing_grades(path, {item["photo_id"] for item in items})
         db = self.marks._connect()
         try:
             with db:
@@ -138,6 +142,7 @@ class LibraryCopies:
         self.put(db,path,state)
 
     def merge(self, path, document, *, resolution_copies=None):
+        self.observe_grade_presence(path, document)
         state, actual = self.preflight(path, document)
         items = deepcopy(state["desired"]) if state.get("pending") else actual
         disk_items = {p["photo_id"]: p for p in actual}
@@ -148,26 +153,55 @@ class LibraryCopies:
                 item = items[i] = self.with_disk_grade(item, disk_items.get(item["photo_id"]))
             self.marks.grades.merge_item(source(path)+SEPARATOR+item["photo_id"], item,
                 include_history=item["photo_id"] not in state.get("rename_only", []), resolution_copies=resolution_copies)
-        if not state.get("pending"):
-            self.hold_missing_grades(path, disk_items)
         if items or "virtual_copies" in document: document["virtual_copies"] = items
         return document
 
-    def hold_missing_grades(self, path, current_ids):
+    def observation_state(self, path):
+        if getattr(self.marks, "grades", None) is None:
+            return self.state(path), []
+        from .library_grades import COPY_HAS_INTENT
+        physical = source(path)
+        prefix = physical + SEPARATOR
+        rows = self.marks._query(f"""
+            SELECT NULL, state FROM library_copies WHERE source=?
+            UNION ALL
+            SELECT path, NULL FROM photo_grades WHERE path>=? AND path<? AND {COPY_HAS_INTENT}
+            """, (physical, prefix, prefix[:-1] + "}"))
+        return (next((json.loads(value) for key, value in rows if key is None), {}),
+                [key for key, _ in rows if key is not None])
+
+    def observe_grade_presence(self, path, document, *, state=None, candidates=None):
+        """Classify local copy intents from a successfully read physical sidecar.
+
+        A missing file in a connected folder counts as an empty copy list.
+        Never infer removal from unreadable settings or an offline folder.
+        """
         grades = getattr(self.marks, "grades", None)
-        if grades is None:
-            return
-        prefix = source(path) + SEPARATOR
+        if grades is None or document is None and not Path(source(path)).parent.is_dir():
+            return False
+        single = is_copy(path)
         with self.marks._lock:
-            for key, in self.marks._query(
-                    """SELECT path FROM photo_grades WHERE path>=? AND path<? AND (
-                    json_extract(state, '$.pending') = 1 OR (
-                    json_type(state, '$.recovery') = 'object' AND
-                    COALESCE(json_extract(state, '$.copy_removed'), 0) = 0))""",
-                    (prefix, prefix[:-1] + "}")):
-                if key[len(prefix):] in current_ids:
-                    continue
-                grades.hold_removed_copy(key)
+            if single:
+                candidates = [str(path)]
+            elif candidates is None:
+                observed, candidates = self.observation_state(path)
+                state = observed if state is None else state
+            if not candidates:
+                return False
+            state = self.state(path) if state is None else state
+            disk = {item["photo_id"]: item for item in (document or {}).get("virtual_copies", [])}
+            unpublished = set()
+            if state.get("pending"):
+                # New local copies can be edited before their first write.
+                unpublished = ({item["photo_id"] for item in state["desired"]} -
+                               {item["photo_id"] for item in state.get("baseline", [])})
+            for key in candidates:
+                identifier = key.split(SEPARATOR, 1)[1]
+                if identifier in disk:
+                    grades.observe_copy_return(key, disk[identifier].get("grade"))
+                elif identifier not in unpublished and grades.hold_removed_copy(key) and single:
+                    return True
+        return False
 
     def acknowledge(self, path, document):
         items = self.validate(document)

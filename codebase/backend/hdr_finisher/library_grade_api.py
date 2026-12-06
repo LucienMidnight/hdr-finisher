@@ -1,12 +1,11 @@
 """Grade commands share the Library's sole writer and project's opening path."""
 from pathlib import Path
 from contextlib import nullcontext
-import json
 import sqlite3
 from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
-from .library_grades import LibraryGrades, unsaved_recovery
+from .library_grades import LibraryGrades
 from .models import EditDocument, EditCommand
 from .projects import open_document, validate_saved_document
 
@@ -38,12 +37,7 @@ def add_grade_routes(router, marks, store):
     @router.post("/open-settings")
     def open_settings(request: OpenSettingsRequest):
         try:
-            source = marks.source_path(request.item_key or request.path)
-            if source.resolve() != Path(request.path).resolve():
-                raise ValueError("The copy belongs to another photo.")
-            key = str(marks._path(request.item_key or request.path))
-            grades.wait_path(key)
-            return {"recovery": bool(unsaved_recovery(grades._get(key)))}
+            return grades.open_recovery_status(request.path, request.item_key)
         except (ValueError, OSError) as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -124,9 +118,7 @@ def add_grade_routes(router, marks, store):
 
     @router.get("/grade-recovery")
     def recovery():
-        with marks._lock:
-            return {"photos": [{"path": path} for path, value in marks._query("SELECT path, state FROM photo_grades")
-                               if unsaved_recovery(json.loads(value))]}
+        return {"photos": grades.recovery_photos()}
 
     @router.post("/grade/{session_id}")
     def grade_command(session_id: str, request: GradeRequest):

@@ -104,6 +104,23 @@
     render();
     return true;
   }
+  function chooseRemovedCopy(name, { open = false, allowDefer = false } = {}) {
+    return window.HDRDialogs.choose(
+      `The virtual copy for ${name} was removed elsewhere. Your grade is still in the Library. Restore the copy with your grade?`,
+      [...(open ? [{ label: "Cancel", value: "cancel", cancel: true }] : []),
+       ...(allowDefer ? [{ label: "Restore later", value: "later", cancel: !open }] : []),
+       { label: "Restore virtual copy", value: "restore_copy", primary: true }],
+      { title: "Virtual copy removed elsewhere" });
+  }
+  async function offerRemovedCopy(path) {
+    const name = path.split("|copy|", 1)[0].split(/[/\\]/).pop() || "photo";
+    if (await chooseRemovedCopy(name, { allowDefer: true }) !== "restore_copy") return;
+    const response = await fetch("/api/library/restore-removed-copy", { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paths: [path] }) });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(projectIo.responseErrorMessage(payload, "The copy could not be queued for restoration."));
+    status.post({ id: "grade-save", severity: "info", message: "Restoring the virtual copy. See Library Activity for progress." });
+  }
   let conflictReply = null;
   async function resolve({ allowDefer = false } = {}) {
     if (asking) return false;
@@ -121,12 +138,7 @@
       if (!result.conflict) return true;
       conflictShown = true;
       const name = currentName || state.session.source.filename;
-      const choice = checked.copy_removed ? await window.HDRDialogs.choose(
-        `The virtual copy for ${name} was removed elsewhere. Your grade is still in the Library. Restore the copy with your grade?`,
-        [{ label: "Cancel", value: "cancel", cancel: true },
-         ...(allowDefer ? [{ label: "Restore later", value: "later" }] : []),
-         { label: "Restore virtual copy", value: "restore_copy", primary: true }],
-        { title: "Virtual copy removed elsewhere" }) : await window.HDRDialogs.choose(
+      const choice = checked.copy_removed ? await chooseRemovedCopy(name, { open: true, allowDefer }) : await window.HDRDialogs.choose(
         `The grade for ${name} changed elsewhere while you were working. Nothing was overwritten. Choose which grade to use; the other will be kept as the previous grade. Keep both brings the file's grade in as a virtual copy.`,
         [{ label: "Cancel", value: "cancel", cancel: true },
          { label: "Keep both", value: "both" }, { label: "Use the file's grade", value: "file" }, { label: "Keep my grade", value: "mine", primary: true }],
@@ -288,6 +300,10 @@
       body: JSON.stringify({ path: selection.path, item_key: selection.itemKey || null }) });
     const payload = await response.json();
     if (!response.ok) throw new Error(projectIo.responseErrorMessage(payload, "The photo settings could not be read."));
+    if (payload.copy_removed) {
+      await offerRemovedCopy(selection.itemKey);
+      return "removed-copy";
+    }
     if (!payload.recovery) return null;
     return chooseRecovery(selection.path?.split(/[/\\]/).pop() || "photo");
   }
@@ -416,7 +432,8 @@
     const response = await fetch("/api/library/grade-recovery");
     const { photos = [] } = await response.json();
     if (!photos.length) return;
-    const photo = photos[0];
+    const photo = photos.find(photo => photo.copy_removed) || photos[0];
+    if (photo.copy_removed) return offerRemovedCopy(photo.path);
     const choice = await window.HDRDialogs.choose(
       `Unsaved work for ${photo.path.split(/[/\\]/).pop()} was kept after the app stopped. Open the photo to review it?`,
       [{ label: "Later", value: "later", cancel: true }, { label: "Open photo", value: "open", primary: true }],

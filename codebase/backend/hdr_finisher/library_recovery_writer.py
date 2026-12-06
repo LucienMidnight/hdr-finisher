@@ -6,6 +6,13 @@ from time import monotonic
 from .library_diagnostics import log
 
 
+def record_recovery(state, document):
+    # Local order is not a grade save date. Reverts may deliberately reuse an
+    # old save date, while live drafts don't carry one at all.
+    state["recovery_version"] = state.get("recovery_version", 0) + 1
+    state["recovery"] = document
+
+
 class GradeRecoveryWriter:
     RETRY_DELAY = .5
     IDLE_CLOSE = 1
@@ -98,8 +105,12 @@ class GradeRecoveryWriter:
                 state["session_start"] = start
                 state["session_run"] = run
             elif state.get("recovery") == document:
-                return
-            state["recovery"] = document
+                queued_version = state.get("desired_recovery_version" if state.get("pending") else "held_recovery_version")
+                if queued_version is None or state.get("recovery_version", 0) > queued_version:
+                    return
+                # Re-applying an older draft after a Library command is new
+                # local intent, even though the draft's pixels haven't changed.
+            record_recovery(state, document)
             db.execute("INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state)))
 
     @staticmethod

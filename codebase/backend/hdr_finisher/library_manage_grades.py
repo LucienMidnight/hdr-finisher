@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from .library_copies import SEPARATOR, source
 from .library_diagnostics import log
-from .library_grades import date_grade, grade_saved_at, local_grade, same_saved_snapshot
+from .library_grades import copy_local_intent, date_grade, grade_saved_at, local_grade, queue_local_grade, same_saved_snapshot
 from .library_settings_writer import REASONS
 
 
@@ -69,6 +69,7 @@ class ManageGrades:
         return {"selected": len(paths), "rows": rows}
 
     def restore_copy(self, path):
+        self.grades.wait_path(path)
         rows = [row for row in self.review([path])["rows"] if row["copy_removed"]]
         if not rows:
             raise ValueError("There is no removed copy waiting to be restored.")
@@ -136,24 +137,28 @@ class ManageGrades:
             db.execute("DELETE FROM manage_grade_writes WHERE path=? AND batch=?", (path, batch))
 
     def _finish(self, path, batch, prepared, live_id=None):
-        state = self.grades._get(path)
         chosen, other = prepared["chosen"], prepared["other"]
-        if prepared["retain"]:
-            state["previous_grade"] = other
-        state.update(baseline=chosen, indexed_grade=chosen, conflict=False, pending=False)
-        for field in ("external", "import_waiting", "desired", "held_grade", "resolving_grade", "resolution_copy", "copy_removed"):
-            state.pop(field, None)
-        with self.grades.store._lock:
-            session = self.grades.history.current(path)
-            unchanged = live_id and session and str(session.session_id) == live_id and session.edit_revision == prepared["revision"]
-            recovery = state.get("recovery")
-            if (unchanged if live_id else session is None) and (
-                    same_saved_snapshot(recovery, chosen) or
-                    prepared["retain"] and same_saved_snapshot(recovery, other)):
-                state.pop("recovery", None)
         db = self.marks._connect()
         try:
-            with db:
+            with self.grades.store._lock, db:
+                # The recovery writer bypasses the marks lock. Read and retire
+                # matching drafts in one transaction, so a new draft can't be lost.
+                db.execute("BEGIN IMMEDIATE")
+                row = db.execute("SELECT state FROM photo_grades WHERE path=?", (path,)).fetchone()
+                state = json.loads(row[0]) if row else {}
+                if prepared["retain"]:
+                    state["previous_grade"] = other
+                state.update(baseline=chosen, indexed_grade=chosen, conflict=False, pending=False)
+                for field in ("external", "import_waiting", "desired", "held_grade", "resolving_grade",
+                              "resolution_copy", "copy_removed", "desired_recovery_version", "held_recovery_version"):
+                    state.pop(field, None)
+                session = self.grades.history.current(path)
+                unchanged = live_id and session and str(session.session_id) == live_id and session.edit_revision == prepared["revision"]
+                recovery = state.get("recovery")
+                if (unchanged if live_id else session is None) and (
+                        same_saved_snapshot(recovery, chosen) or
+                        prepared["retain"] and same_saved_snapshot(recovery, other)):
+                    state.pop("recovery", None)
                 db.execute("INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state)))
                 copy = prepared.get("copy")
                 if copy:
@@ -176,12 +181,11 @@ class ManageGrades:
 
     def _skip(self, path, batch, reason, document=None):
         with self.marks._lock:
-            if document is not None:
+            if document is not None and not (
+                    SEPARATOR in path and self.marks.copies.observe_grade_presence(path, document)):
                 state = self.grades._get(path)
                 if state:
                     item = self.item(document, path)
-                    if item is not None:
-                        state.pop("copy_removed", None)
                     self.grades._observe_grade(state, item.get("grade") if item is not None else None)
                     self.grades._put(path, state)
             db = self.marks._connect()
@@ -218,7 +222,7 @@ class ManageGrades:
                     (not copy_key or self._exact_grade(document, copy_key) == copy["grade"])):
                 with self.marks._lock:
                     state = self.grades._get(path)
-                    if self.signature(local_grade(state)) != plan["local"]:
+                    if not prepared.get("restored") and self.signature(local_grade(state)) != plan["local"]:
                         return "This computer's grade changed after review.", document
                     if state.get("pending") or self.writer._snapshot(str(physical)):
                         return "retry", None
@@ -240,7 +244,10 @@ class ManageGrades:
         if restoring and not state.get("copy_removed"):
             return "There is no removed copy waiting to be restored.", None
         local = local_grade(state)
-        if self.signature(local) != plan["local"]:
+        # Activity's Restore is not a choice between two reviewed grades.
+        # Take the latest intent at execution and guard it until replacement.
+        local_signature = self.signature(local)
+        if (not restoring or live_id) and local_signature != plan["local"]:
             return "This computer's grade changed after review.", None
         if not live_id and not state.get("import_waiting"):
             return "There is no longer an imported grade waiting.", None
@@ -252,7 +259,8 @@ class ManageGrades:
                 revision = session.edit_revision
                 if revision != plan["revision"]:
                     return "The grade was edited again. Review your choice again.", None
-                local = date_grade(session.edit_document().model_dump(mode="json"), local if local is not None else state.get("default"))
+                if not restoring:
+                    local = date_grade(session.edit_document().model_dump(mode="json"), local if local is not None else state.get("default"))
         elif session:
             return "The photo is open in Grade. Open another photo, or resolve the change in Grade.", None
         choice = newer(local, imported) if plan["choice"] == "newer" else plan["choice"]
@@ -263,13 +271,16 @@ class ManageGrades:
         if choice == "file":
             chosen, other = imported, local
         elif restoring:
-            chosen, other = local, local_grade(state)
+            chosen = local
+            if chosen is not None and "saved_at" not in chosen:
+                previous = state.get("held_grade", state.get("baseline")) or state.get("default")
+                chosen = date_grade(chosen, previous)
+            other = None
         else:
             chosen, other = local, imported
         # Selecting the file must not discard a local grade that was never
         # written to the photo's settings, even with normal retention off.
-        retain = (not same_saved_snapshot(chosen, other) if restoring else
-                  plan["retain"] or choice == "file" and (state.get("pending") or "held_grade" in state))
+        retain = not restoring and (plan["retain"] or choice == "file" and (state.get("pending") or "held_grade" in state))
         copy = None
         if restoring:
             if document is None:
@@ -277,8 +288,6 @@ class ManageGrades:
                 document = self.marks._new_document(row or {"path": str(physical), "photo_id": uuid4().hex})
             items = document.setdefault("virtual_copies", [])
             item = self.marks.copies.new_item(items, {}, chosen, state.get("default"), identifier=path.split(SEPARATOR, 1)[1])
-            if retain:
-                item["grade_history"] = {"previous_grade": other}
             items.append(item)
         elif choice != "file":
             default = item.get("grade_default") or state.get("default")
@@ -308,7 +317,9 @@ class ManageGrades:
                     getattr(self.marks, "file_commands", None) and self.marks.file_commands.blocked(physical)):
                 return False
             fresh = self.grades._get(path)
-            if self.signature(local_grade(fresh)) != plan["local"]:
+            if restoring and not fresh.get("copy_removed"):
+                return False
+            if self.signature(copy_local_intent(fresh) if restoring else local_grade(fresh)) != local_signature:
                 return False
             if live_id:
                 if choice != "file" and self.writer._snapshot(str(physical)):
@@ -452,9 +463,10 @@ class ManageGrades:
                     and self.signature(state.get("external")) == plan["imported"]):
                 return False
             chosen = date_grade(session.edit_document().model_dump(mode="json"), previous if previous is not None else state.get("default"))
-            state.update(baseline=imported, indexed_grade=imported, previous_grade=imported, desired=chosen,
-                         conflict=False, pending=True, resolving_grade=True)
-            for field in ("external", "import_waiting", "held_grade", "resolution_copy"):
+            queue_local_grade(state, chosen)
+            state.update(baseline=imported, indexed_grade=imported, previous_grade=imported,
+                         conflict=False, resolving_grade=True)
+            for field in ("external", "import_waiting", "held_grade", "held_recovery_version", "resolution_copy"):
                 state.pop(field, None)
             if same_saved_snapshot(state.get("recovery"), chosen):
                 state.pop("recovery", None)

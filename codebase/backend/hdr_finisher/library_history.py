@@ -4,7 +4,8 @@ from pathlib import Path
 from uuid import uuid4
 from .models import EditDocument
 from .projects import validate_saved
-from .library_grades import date_grade, grade_key
+from .library_recovery_writer import record_recovery
+from .library_grades import queue_local_grade, date_grade, grade_key
 from .library_diagnostics import log
 
 TARGETS = ("original", "saved", "session", "previous")
@@ -140,7 +141,7 @@ class LibraryHistory:
                     state["session_start"] = deepcopy(current)
                     state["session_run"] = self.run
                 state["previous_grade"] = deepcopy(current)
-                if session: state["recovery"] = deepcopy(current)
+                if session: record_recovery(state, deepcopy(current))
                 grades._put(path, state)
             rows = []; payload = None; pending = {}
             for path, document, row, state, session, current, target in plans:
@@ -157,12 +158,12 @@ class LibraryHistory:
                     session._grade_store = grades.store
                     session._recovery_draft = session._recovery_ticket = None
                     state = grades._get(path)
-                    if session.dirty: state["recovery"] = deepcopy(target)
+                    if session.dirty: record_recovery(state, deepcopy(target))
                     else: state.pop("recovery", None)
                     grades._put(path, state)
                     payload = session.to_payload().model_dump(mode="json")
                 if not session or save_open:
-                    state.update(desired=target if preserve_dates else date_grade(target, document.get("grade") if document else None), pending=True)
+                    queue_local_grade(state, target if preserve_dates else date_grade(target, document.get("grade") if document else None))
                     pending[path] = deepcopy(state)
                     row["photo_id"] = row["photo_id"] or uuid4().hex; row["storage"] = "database"
                     rows.append(row)

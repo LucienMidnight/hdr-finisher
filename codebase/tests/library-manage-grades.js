@@ -154,22 +154,25 @@ async function waitUntil(check, message) {
     });
     await copyCell.dblclick();
     await page.waitForFunction(key => HDRGradeSaving.ready() && HDRGradeSaving.item() === key, key);
-    await page.evaluate(async () => {
+    const editCopy = exposure => page.evaluate(async exposure => {
       const adjustments = structuredClone(state.adjustments);
-      adjustments.hdr.exposure = 3.5;
+      adjustments.hdr.exposure = exposure;
       await queueEditCommand("set_global_adjustments", { adjustments });
-    });
+    }, exposure);
     await page.evaluate(() => activateWorkflowTab("import"));
     both.virtual_copies = [];
     write(photos[4], both);
     await frame.locator("#more-button").click();
     await frame.locator("#check-photos").click();
     await copyCell.waitFor({ state: "hidden" });
-    await page.evaluate(() => { activateWorkflowTab("grade"); void HDRGradeSaving.save(); });
+    await page.evaluate(() => activateWorkflowTab("grade"));
+    await editCopy(2.5);
+    await page.waitForFunction(() => HDRGradeSaving.conflict());
     const restore = page.getByRole("button", { name: "Restore virtual copy", exact: true });
     await restore.waitFor();
     assert.deepEqual(read(photos[4]), both, "Nothing is written before the user restores the copy");
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await editCopy(3.5);
     const leaveCopy = page.evaluate(async photo => openDesktopSelection({kind:"source", ...await desktop.grantSourcePath(photo)}), seed);
     await page.getByRole("button", { name: "Restore later", exact: true }).click();
     await leaveCopy;
@@ -183,8 +186,29 @@ async function waitUntil(check, message) {
     assert.deepEqual(restored.grade, both.grade);
     assert.equal(restored.virtual_copies[0].photo_id, key.split("|copy|")[1]);
     assert.equal(exposure(restored.virtual_copies[0].grade), 3.5);
+
+    // With no open Grade session, startup must offer Restore for the stale key.
+    await copyCell.dblclick();
+    await page.waitForFunction(key => HDRGradeSaving.ready() && HDRGradeSaving.item() === key, key);
+    await editCopy(4.5);
+    await page.evaluate(async () => {
+      await state.editCommandQueue;
+      const response = await fetch("/api/library/grade/" + state.session.session_id, {
+        method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "durability"}),
+      });
+      if (!response.ok || !(await response.json()).recovery_durable) throw new Error("Copy draft is not durable");
+      const closed = await fetch("/api/session/current", {method: "DELETE"});
+      if (!closed.ok) throw new Error("Session did not close");
+    });
+    restored.virtual_copies = [];
+    write(photos[4], restored);
+    await page.reload({ waitUntil: "networkidle" });
+    await restore.waitFor();
+    await restore.click();
+    await waitUntil(() => read(photos[4]).virtual_copies.length > 0, "Startup did not restore the copy");
+    assert.equal(exposure(read(photos[4]).virtual_copies[0].grade), 4.5);
     assert.deepEqual(errors, []);
-    console.log("PASS: indexed badges, mixed and Single review, Cancel, all four choices, undated skip, and removed-copy restoration.");
+    console.log("PASS: indexed badges, mixed and Single review, Cancel, all four choices, undated skip, and removed-copy restoration from Activity and startup.");
   } finally {
     await browser.close();
     fs.rmSync(scratch, { recursive:true, force:true });

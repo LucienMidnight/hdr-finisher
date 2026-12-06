@@ -31,14 +31,14 @@ class LibraryDocuments:
     def __init__(self, marks):
         self.marks = marks
 
-    def request(self, path, *, recovery=False):
+    def request(self, path, *, recovery=False, observe_copy=False):
         """Read committed grade state before the atomically replaced sidecar.
 
         Pending desired grades win, including the interval between replacement
         and acknowledgement. This reader holds neither the session nor marks
         lock while it reads the index or sidecar.
         """
-        from .library_copies import source, is_copy, LibraryCopies
+        from .library_copies import source, is_copy, LibraryCopies, MissingVirtualCopy
         started = perf_counter()
         physical = self.marks._path(source(path))
         path = str(physical) + ("|copy|" + str(path).split("|copy|", 1)[1] if is_copy(path) else "")
@@ -58,7 +58,10 @@ class LibraryDocuments:
                     copies = json.loads(row[0]) if row else {}
             finally:
                 db.close()
-        doc = self.marks._document(physical) or {}
+        doc = self.marks._document(physical)
+        if is_copy(path) and observe_copy and grades and self.marks.copies.observe_grade_presence(path, doc):
+            raise MissingVirtualCopy()
+        doc = doc or {}
         if is_copy(path):
             items = (copies.get("desired", []) if copies.get("pending") else
                 LibraryCopies.validate(doc) if physical.parent.exists() else copies.get("baseline", []))

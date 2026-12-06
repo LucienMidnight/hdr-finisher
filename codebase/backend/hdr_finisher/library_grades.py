@@ -8,6 +8,7 @@ from time import perf_counter
 from .projects import validate_saved_document
 from .library_diagnostics import log
 from .library_recovery_writer import GradeRecoveryWriter
+from .library_copies import MissingVirtualCopy, SEPARATOR, is_copy
 
 
 def grade_key(value):
@@ -77,7 +78,35 @@ def unsaved_recovery(state):
     return recovery
 
 
+def queue_local_grade(state, desired):
+    state.update(desired=desired, pending=True, desired_recovery_version=state.get("recovery_version", 0))
+
+
+def copy_local_intent(state):
+    """Order durable intents by edit/queue order, not document save dates."""
+    recovery = state.get("recovery")
+    queued = "desired" if state.get("pending") else "held_grade"
+    if queued not in state:
+        return recovery
+    grade = state[queued]
+    if recovery is None or same_saved_snapshot(recovery, grade):
+        return grade  # Same intent: keep the queued/held save date.
+    version = state.get("desired_recovery_version" if queued == "desired" else "held_recovery_version")
+    # A distinct draft already present when the grade was queued is older
+    # and stays separate. A draft written after that queue entry wins.
+    if version is None or state.get("recovery_version", 0) > version:
+        return recovery
+    return grade
+
+
+COPY_HAS_INTENT = """(json_extract(state, '$.pending') = 1 OR
+                      json_type(state, '$.recovery') = 'object' OR
+                      json_type(state, '$.held_grade') IS NOT NULL)"""
+
+
 def local_grade(state):
+    if state.get("copy_removed"):
+        return copy_local_intent(state)
     if state.get("pending"):
         return state.get("desired")
     return state.get("held_grade", state.get("baseline"))
@@ -106,12 +135,46 @@ class LibraryGrades:
         """Read the same saved/pending grade attach will use, before decoding."""
         from .library_documents import LibraryDocuments
         self.wait_path(item_key or source_path)
-        result = LibraryDocuments(self.marks).request(item_key or str(source_path), recovery=recovery)
+        result = LibraryDocuments(self.marks).request(item_key or str(source_path), recovery=recovery, observe_copy=True)
         if self.marks.source_path(result["path"]).resolve() != Path(source_path).resolve():
             raise ValueError("The copy belongs to another photo.")
         state = self._get(result["path"])
         grade = local_grade(state) if (state.get("import_waiting") or "held_grade" in state) and not recovery else result["grade"]
         return validate_saved_document(grade) if grade else None
+
+    def open_recovery_status(self, source_path, item_key=None):
+        physical = self.marks._path(source_path)
+        if self.marks.source_path(item_key or physical).resolve() != physical:
+            raise ValueError("The copy belongs to another photo.")
+        key = str(physical) + SEPARATOR + str(item_key).split(SEPARATOR, 1)[1] if is_copy(item_key) else str(physical)
+        self.wait_path(key)
+        if is_copy(key):
+            document = self.marks._document(physical)
+            if not self.marks.copies.observe_grade_presence(key, document):
+                self.marks.copies.item_document(key, document)
+        state = self._get(key)
+        return {"copy_removed": True, "recovery": False} if state.get("copy_removed") else {"recovery": bool(unsaved_recovery(state))}
+
+    def recovery_photos(self):
+        # Only draft-bearing copy families need fresh disk reads at startup.
+        # Group by original so one sidecar can classify all its copies.
+        from .library_copies import source
+        rows = self.marks._query(f"SELECT path FROM photo_grades WHERE {COPY_HAS_INTENT} ORDER BY path")
+        sources = {source(path) for path, in rows if is_copy(path)}
+        for physical in sources:
+            try:
+                document = self.marks._document(Path(physical))
+                self.marks.copies.observe_grade_presence(physical, document)
+            except (ValueError, OSError):
+                continue
+        photos = []
+        for path, value in self.marks._query(f"SELECT path, state FROM photo_grades WHERE {COPY_HAS_INTENT} ORDER BY path"):
+            state = json.loads(value)
+            if state.get("copy_removed"):
+                photos.append({"path": path, "copy_removed": True})
+            elif unsaved_recovery(state):
+                photos.append({"path": path})
+        return photos
 
     def capture_edit(self, session, document=None, *, force=False, reuse=False):
         path = self.sessions.get(str(session.session_id))
@@ -239,7 +302,7 @@ class LibraryGrades:
             if same_saved_snapshot(state.get("recovery"), state["held_grade"]):
                 state.pop("recovery", None)
             state.update(baseline=grade, indexed_grade=grade, conflict=False)
-            for field in ("held_grade", "external", "import_waiting"):
+            for field in ("held_grade", "held_recovery_version", "external", "import_waiting"):
                 state.pop(field, None)
             return
         known = state.get("baseline", state.get("indexed_grade", grade))
@@ -274,8 +337,8 @@ class LibraryGrades:
                         state = json.loads(row[0]) if row else {}; document = document or {}
                         if "grade" not in document and not state: continue
                         before = deepcopy(state)
-                        if document.get("photo_id") and "|copy|" in str(path):
-                            state.pop("copy_removed", None)
+                        if document.get("photo_id") and is_copy(path):
+                            self.clear_copy_removal(state)
                         self._observe_grade(state, document.get("grade"))
                         for field in ("session_start", "previous_grade"):
                             if field in document.get("grade_history", {}) and field not in state:
@@ -334,10 +397,11 @@ class LibraryGrades:
     def _hold_conflict(self, path, state, grade, *, db=None):
         if state.get("pending"):
             state["held_grade"] = state.pop("desired")
+            state["held_recovery_version"] = state.pop("desired_recovery_version", None)
         for field in ("resolving_grade", "resolution_copy"):
             state.pop(field, None)
         state.update(conflict=True, external=grade, indexed_grade=grade, pending=False)
-        if grade is not None or "held_grade" in state:
+        if grade is not None or "held_grade" in state or state.get("copy_removed"):
             state["import_waiting"] = True
         else:
             state.pop("import_waiting", None)
@@ -347,19 +411,49 @@ class LibraryGrades:
             db.execute("INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state)))
         log("grade_conflict", photo=path, action="saving paused; both grades retained")
 
-    def hold_removed_copy(self, path, draft=None):
-        # The recovery writer can commit a separate, newer draft without the
-        # marks lock. Read and hold the latest state in one write transaction.
+    def hold_removed_copy(self, path):
+        # Recovery can commit outside the marks lock. Classify the current
+        # state in the same transaction that pauses its sidecar write.
+        with self.marks._lock:
+            if self._get(path).get("copy_removed"):
+                return True
+            db = self.marks._connect()
+            try:
+                with db:
+                    db.execute("BEGIN IMMEDIATE")
+                    row = db.execute(f"SELECT state FROM photo_grades WHERE path=? AND {COPY_HAS_INTENT}", (path,)).fetchone()
+                    if not row:
+                        return False
+                    state = json.loads(row[0])
+                    state["copy_removed"] = True
+                    self._hold_conflict(path, state, None, db=db)
+                    return True
+            finally:
+                db.close()
+
+    @staticmethod
+    def clear_copy_removal(state):
+        if not state.pop("copy_removed", None):
+            return False
+        if "held_grade" not in state and not state.get("pending"):
+            # The removal was the conflict. The reappearing grade will now
+            # be compared against the real baseline, not an invented hold.
+            for field in ("external", "import_waiting", "conflict"):
+                state.pop(field, None)
+        return True
+
+    def observe_copy_return(self, path, grade):
+        if not self._get(path).get("copy_removed"):
+            return
         db = self.marks._connect()
         try:
             with db:
                 db.execute("BEGIN IMMEDIATE")
                 row = db.execute("SELECT state FROM photo_grades WHERE path=?", (path,)).fetchone()
                 state = json.loads(row[0]) if row else {}
-                state["copy_removed"] = True
-                if not state.get("pending") and "held_grade" not in state:
-                    state["held_grade"] = date_grade(draft or state.get("recovery"), state.get("baseline") or state.get("default"))
-                self._hold_conflict(path, state, None, db=db)
+                if self.clear_copy_removal(state):
+                    self._observe_grade(state, grade)
+                    db.execute("UPDATE photo_grades SET state=? WHERE path=?", (json.dumps(state), path))
         finally:
             db.close()
 
@@ -403,7 +497,6 @@ class LibraryGrades:
         self.wait_path(path)
         prepared = perf_counter()
         # Folder/network reads never hold the lock that Grade's edits need.
-        from .library_copies import MissingVirtualCopy
         physical = self.marks.source_path(path)
         missing_copy = False
         try:
@@ -432,15 +525,11 @@ class LibraryGrades:
                 grade_notice = session.grade_notice
             if not fresh:
                 return self.status(session_id)
-            state = self._get(path)
-            if missing_copy and folder_available:
-                self.hold_removed_copy(path, desired)
+            if not unreadable and is_copy(path) and self.marks.copies.observe_grade_presence(path, document):
                 return self.status(session_id)
-            if state.get("copy_removed"):
-                if unreadable:
-                    return self.status(session_id)  # Don't queue a grade for a known missing copy.
-                state.pop("copy_removed")
-                self._put(path, state)
+            state = self._get(path)
+            if missing_copy or unreadable and state.get("copy_removed"):
+                return self.status(session_id)  # Don't queue a grade for an unavailable copy.
             from .saved_grades import notice
             raw_grade = (item or {}).get("grade")
             report = notice(validate_saved_document(raw_grade)) if raw_grade is not None else None
@@ -455,7 +544,7 @@ class LibraryGrades:
                 return self.status(session_id)
             previous = local_grade(state) if state.get("pending") or "held_grade" in state or unreadable else raw_grade
             desired = date_grade(desired, previous if previous is not None else state.get("default"))
-            state.update(desired=desired, pending=True)
+            queue_local_grade(state, desired)
             self.marks.queue_grade(str(physical), document, finalize=lambda db: db.execute(
                 "INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state))),
                 folder_available=folder_available)
@@ -541,7 +630,7 @@ class LibraryGrades:
                 state.pop("recovery", None)
             if state.pop("resolution_copy", None):
                 self.manage.copies_version += 1
-            for field in ("desired", "held_grade", "resolving_grade"):
+            for field in ("desired", "desired_recovery_version", "held_grade", "held_recovery_version", "resolving_grade"):
                 state.pop(field, None)
             self._put(path, state)
             log("grade_saved", photo=path, action="whole settings file replaced")
@@ -569,20 +658,25 @@ class LibraryGrades:
             return self.status(session_id)
         with self.marks._lock:
             before_read = deepcopy(self._get(path).get("baseline"))
+        physical = self.marks.source_path(path)
         try:
-            document = self.marks._document(Path(path)) or {}
+            document = self.marks._document(physical)
+            if is_copy(path):
+                with self.marks._lock:
+                    if self.marks.copies.observe_grade_presence(path, document):
+                        return self.status(session_id)
+                    document = self.marks.copies.item_document(path, document)
         except (ValueError, OSError):
             return self.status(session_id)
+        document = document or {}
         grade = document.get("grade")
-        name = {"name": document.get("name")} if "|copy|" in path else {}
+        name = {"name": document.get("name")} if is_copy(path) else {}
         with self.marks._lock:
             state = self._get(path)
             if grade_key(state.get("baseline")) != grade_key(before_read):
                 return self.status(session_id, name=name)
             with self.store._lock:
                 dirty = self.store.get(session_id).dirty
-            if state.pop("copy_removed", None):
-                self._put(path, state)
             if "held_grade" in state and not state.get("pending"):
                 self._check(path, state, grade)
             elif grade_key(grade) != grade_key(state.get("baseline")):
@@ -672,6 +766,8 @@ class LibraryGrades:
         state = self._get(path)
         if "recovery" in state:
             del state["recovery"]
+            if not state.get("pending") and "held_grade" not in state:
+                self.clear_copy_removal(state)
             self._put(path, state)
 
     def discard_recovery(self, session_id):

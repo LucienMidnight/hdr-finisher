@@ -227,7 +227,7 @@ async function openStagedDesktopSource(selection) {
     setIndeterminatePreviewMessage("Starting import · 0.0s elapsed");
     setImportCancelVisible(true);
     const recoveryChoice = selection.replaceSessionId ? null : await window.HDRGradeSaving.prepare(selection);
-    if (generation !== state.importGeneration) return;
+    if (generation !== state.importGeneration || recoveryChoice === "removed-copy") return;
     if (selection.replaceSessionId) {
       state.rawRedevelopGeneration = generation;
       suspendGradeInstruments();
