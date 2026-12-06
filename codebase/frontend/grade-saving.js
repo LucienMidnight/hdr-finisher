@@ -449,22 +449,48 @@
     "input,select,textarea,canvas,.instrument,.geometry-controls,.source-rail,.grade-rail,.dropzone"
   );
   const pointers=new Map();
+  // A release outside the window may never arrive. Heartbeat only while the
+  // pointer still looks held, with a generous limit for motionless gestures.
+  const POINTER_SILENCE_MS=30000;
+  const finishPointer=id=>{
+    const held=pointers.get(id);
+    if(!held)return;
+    pointers.delete(id);
+    clearTimeout(held.timeout);
+    held.finish();
+  };
+  const renewPointer=(id,held)=>{
+    clearTimeout(held.timeout);
+    held.timeout=setTimeout(()=>finishPointer(id),POINTER_SILENCE_MS);
+  };
   window.addEventListener("pointerdown",event=>{
-    if(event.isTrusted&&editTarget(event)&&state.activeWorkflow==="grade"&&!pointers.has(event.pointerId)){
-      pointers.set(event.pointerId,foreground.begin());
-    }
+    if(!event.isTrusted||!editTarget(event)||state.activeWorkflow!=="grade"||document.hidden||!document.hasFocus())return;
+    const id=event.pointerId;
+    const held=pointers.get(id)||{finish:foreground.begin(),type:event.pointerType};
+    pointers.set(id,held);
+    renewPointer(id,held);
   },true);
   for(const type of ["pointerup","pointercancel","lostpointercapture"])
+    window.addEventListener(type,event=>finishPointer(event.pointerId),true);
+  for(const type of ["pointermove","pointerover"])
     window.addEventListener(type,event=>{
-      const finish=pointers.get(event.pointerId);
-      pointers.delete(event.pointerId);
-      finish?.();
-    },true);
+      const held=pointers.get(event.pointerId);
+      if(!event.isTrusted||!held)return;
+      if(event.buttons===0)finishPointer(event.pointerId);
+      else renewPointer(event.pointerId,held);
+    },{capture:true,passive:true});
+  window.addEventListener("mouseup",event=>{
+    if(event.isTrusted&&event.buttons===0)
+      for(const [id,held] of pointers)if(held.type==="mouse")finishPointer(id);
+  },true);
   for(const type of ["wheel","keydown","input"])
     window.addEventListener(type,event=>{
       if(event.isTrusted&&(editTarget(event)||type==="keydown"&&!event.target.closest?.("[role=tablist]")))foreground.input();
     },{capture:true,passive:true});
-  const releaseForeground=()=>{pointers.clear();foreground.release();};
+  const releaseForeground=()=>{
+    for(const held of pointers.values())clearTimeout(held.timeout);
+    pointers.clear();foreground.release();
+  };
   window.addEventListener("blur",releaseForeground);
   window.addEventListener("pagehide",releaseForeground,true);
   // This separate notification only controls visibility of the existing

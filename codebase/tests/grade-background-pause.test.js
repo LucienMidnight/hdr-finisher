@@ -25,13 +25,21 @@ function harness(detached=false) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,"../frontend/grade-saving.js"),"utf8"),c);
   const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
   return {c,requests,tickets,poll:()=>tick(),get suspended(){return suspended;},
-    advance(ms){now+=ms;for(const [id,{fn,at}] of [...timers])if(at<=now){timers.delete(id);fn();}},
-    async fire(name,{swallowed=false,elementBlur=false,trusted=true}={}) {
+    advance(ms){
+      const end=now+ms;
+      while(true){
+        const next=[...timers].filter(([,task])=>task.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];
+        if(!next)break;
+        const [id,{fn,at}]=next;now=at;timers.delete(id);fn();
+      }
+      now=end;
+    },
+    async fire(name,{swallowed=false,elementBlur=false,trusted=true,pointerId=1,pointerType="mouse",buttons=1}={}) {
     // A canvas tool stops the event during document capture (HSL) or at the target (Retouch).
     for(const l of listeners.filter(l=>l.name===name).sort((a,b)=>Number(Boolean(b.capture))-Number(Boolean(a.capture)))) {
       if(elementBlur && !l.capture)continue;
       if(swallowed && !(l.surface==="window" && l.capture))continue;
-      l.fn({target:{closest:()=>true},isTrusted:trusted,pointerId:1});
+      l.fn({target:{closest:()=>true},isTrusted:trusted,pointerId,pointerType,buttons});
     }
     await flush();
   }};
@@ -279,6 +287,24 @@ for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) {
     h.advance(1);assert.equal(h.tickets.at(-1).active,false);
   });
 }
+
+for (const end of ["pointermove", "pointerover", "mouseup"]) {
+  test(`Grade recovers a missed release when ${end} reports no buttons down`, async () => {
+    const h=harness();await h.fire("pointerdown");h.advance(5000);
+    await h.fire(end,{buttons:0,swallowed:true});
+    h.advance(2499);assert.equal(h.tickets.at(-1).active,true);
+    h.advance(1);assert.equal(h.tickets.at(-1).active,false);
+  });
+}
+
+test("Grade stops renewing a missing release after 30 seconds without pointer activity", async () => {
+  const h=harness();await h.fire("pointerdown");h.advance(29000);
+  await h.fire("pointermove"); // Live, held movement resets the backstop.
+  h.advance(32499);assert.equal(h.tickets.at(-1).active,true);
+  h.advance(1);assert.equal(h.tickets.at(-1).active,false);
+  const released=h.tickets.length;
+  h.advance(30000);assert.equal(h.tickets.length,released);
+});
 
 test("moving focus between controls keeps the ticket; leaving the window releases it", async()=>{
   const h=harness();await h.fire("pointerdown");await h.fire("blur",{elementBlur:true});

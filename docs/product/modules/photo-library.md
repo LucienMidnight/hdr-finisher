@@ -54,8 +54,9 @@ without a held editing gesture or visible Grade render in flight or queued.
 The brief settle period protects the final Grade picture and instrument work
 instead of competing for the same CPU, GPU and memory. A new gesture or
 foreground render request renews the hold immediately. A stationary pointer
-still held down counts as an active gesture. Already painted Library pictures
-stay visible throughout.
+still held down counts as active for up to 30 seconds without pointer activity.
+This backstop lets Library resume if a release outside the app is missed.
+Already painted Library pictures stay visible throughout.
 
 Returning to Library releases the ticket without waiting for the backend.
 The ticket also expires if the editor stops renewing it. Manual Pause,
