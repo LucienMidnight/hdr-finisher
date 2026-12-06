@@ -74,17 +74,16 @@ async function collectDeliveryMemory(level = 'moderate') {
 let backend = null;
 let backendProcess = null;
 let mainWindow = null;
-let forceClose = false;
 let shuttingDown = false;
 let shutdownComplete = false;
-let quitRequested = false;
 let failedTest = false;
 const testMode = process.env.HDR_FINISHER_TEST_MODE === "1"
   || (Boolean(process.env.HDR_FINISHER_USER_DATA_DIR) && /(?:^|[-_])test[-_]/i.test(path.basename(app.getPath("userData"))));
 if (testMode) require("./lib/test-mode.cjs").installTestDialogs(dialog, {
   fail: () => { failedTest = true; void beginShutdown(); },
 });
-let documentState = { path: "", dirty: false, displayName: "Untitled" };
+const untitledDocumentState = { path: "", dirty: false, displayName: "Untitled" };
+let documentState = untitledDocumentState;
 let renderingMode = "auto";
 let applicationPreferences = null;
 let updateCheckCache = null;
@@ -897,17 +896,12 @@ function registerIpc() {
   handle("desktop:confirm-unsaved-transition", async (options = {}) => {
     return choosePhotoTransition(options.actionLabel);
   });
-  handle("desktop:complete-photo-close", (allowed) => {
-    if (allowed !== true) {
-      if (mainWindow?.pendingCloseAfterSave || mainWindow?.pendingSidecarClose) quitRequested = false;
-      if (mainWindow?.pendingCloseAfterSave) mainWindow.pendingCloseAfterSave = false;
-    }
-    if (!mainWindow?.pendingSidecarClose) return false;
-    mainWindow.pendingSidecarClose = false;
-    if (allowed !== true) return false;
-    if (quitRequested) void beginShutdown();
-    else { forceClose = true; mainWindow.close(); }
-    return true;
+  handleWindow("desktop:complete-photo-close", (record, allowed) => {
+    if (record.role !== "main" || record.window !== mainWindow) return false;
+    const request = record.closeRequest;
+    if (!request?.acknowledge || (allowed === true && request.command !== "close-photo")) return false;
+    request.acknowledge(allowed === true);
+    return allowed === true;
   });
   handle("desktop:default-batch-export-directory", async (photo) => {
     const response = await fetch(`${backend.url}/api/batch-export/photos`, {
@@ -978,7 +972,8 @@ function registerIpc() {
     await shell.openExternal(url);
     return true;
   });
-  handle("desktop:set-document-state", async (next = {}) => {
+  handleWindow("desktop:set-document-state", async (record, next = {}) => {
+    if (record.role !== "main" || record.window !== mainWindow) throw new Error("This command requires the main window.");
     const nextPath = typeof next.path === "string" ? next.path : "";
     if (nextPath && !knownProjectPaths.has(pathKey(nextPath))) throw new Error("Unknown project path.");
     const remembered = nextPath && nextPath !== documentState.path
@@ -993,16 +988,8 @@ function registerIpc() {
     };
     if (documentState.path) app.addRecentDocument(documentState.path);
     updateWindowDocumentState();
-    if (!documentState.dirty && mainWindow?.pendingCloseAfterSave) {
-      mainWindow.pendingCloseAfterSave = false;
-      if (quitRequested) beginShutdown();
-      else {
-        forceClose = true;
-        mainWindow.close();
-      }
-    }
-    // Update the window and finish close-after-save synchronously; waiting
-    // before those changes would let newer document-state events overtake us.
+    if (!documentState.dirty && record.closeRequest?.command === "save") record.closeRequest.acknowledge?.(true);
+    // Handle the window update and save acknowledgement before waiting for I/O.
     await remembered;
     return true;
   });
@@ -1188,10 +1175,7 @@ function saveWindowBounds(record) {
 async function createWindow(role = "main") {
   if (windows.has(role)) return windows.get(role).window;
   const isMain = role === "main";
-  if (isMain) {
-    forceClose = false;
-    rendererReady = false;
-  }
+  if (isMain) rendererReady = false;
   const window = new BrowserWindow({
     ...restoredBounds(role),
     minWidth: 1100,
@@ -1235,21 +1219,22 @@ async function createWindow(role = "main") {
   });
   window.webContents.on("render-process-gone", (_event, details) => {
     cancelLibraryPastesFor(window);
+    record.closeRequest?.acknowledge?.(false);
     record.ready = false;
     desktopEvent("app", "renderer_exited", { level: "warn", role, exit_reason: details.reason, exit_code: details.exitCode });
   });
   window.on("close", (event) => {
     saveWindowBounds(record);
     if (!isMain) {
-      if (!record.allowClose && !forceClose && !shuttingDown && record.ready && !record.window.webContents.isCrashed()
+      if (!record.allowClose && !shuttingDown && record.ready && !record.window.webContents.isCrashed()
           && record.window.webContents.getURL().includes("/library")) {
         event.preventDefault(); record.window.webContents.send("desktop:library-window", { action: "close" });
       }
       return;
     }
-    if (forceClose) return;
+    if (record.allowClose || shuttingDown) return;
     event.preventDefault();
-    requestClose();
+    void requestClose(record);
   });
   if (isMain) window.on("query-session-end", (event) => {
     saveWindowBounds(record);
@@ -1267,6 +1252,7 @@ async function createWindow(role = "main") {
   });
   window.on("closed", () => {
     cancelLibraryPastesFor(window);
+    record.closeRequest?.acknowledge?.(false);
     clearTimeout(record.displayTimer);
     windows.delete(role);
     if (!isMain && !shuttingDown && mainWindow && !mainWindow.isDestroyed()) {
@@ -1275,7 +1261,9 @@ async function createWindow(role = "main") {
     if (isMain) {
       mainWindow = null;
       windowFailure = null;
-
+      rendererReady = false;
+      documentState = untitledDocumentState;
+      if (!shuttingDown) buildMenu();
     }
     if (!windows.size && !shuttingDown) void beginShutdown();
   });
@@ -1355,40 +1343,64 @@ async function choosePhotoTransition(actionLabel = "continue", closing = false) 
   return ["save", "discard", "cancel"][choice.response] || "cancel";
 }
 
-async function requestClose() {
-  if (windowFailure?.hasFailed()) {
-    // Saving is unavailable after a renderer failure; acknowledged photo
-    // edits remain in recovery rather than waiting for an impossible reply.
-    await windowFailure.showFailure();
+async function requestClose(record, quit = false) {
+  const { window } = record;
+  const isCurrent = () => !shuttingDown && mainWindow === window && !window.isDestroyed();
+  if (!isCurrent()) return;
+  if (record.closeRequest) {
+    if (quit) record.closeRequest.quit = true;
     return;
   }
-  if (documentState.sidecar) {
-    if (!mainWindow.pendingSidecarClose) {
-      mainWindow.pendingSidecarClose = true;
-      sendCommand("close-photo");
+  const request = record.closeRequest = { quit };
+  const askRenderer = (command) => {
+    if (!isCurrent() || !record.ready || window.webContents.isCrashed()) return false;
+    return new Promise(resolve => {
+      request.command = command;
+      request.acknowledge = (allowed) => {
+        request.acknowledge = null;
+        resolve(allowed);
+      };
+      window.webContents.send("desktop:menu-command", { command });
+    });
+  };
+  try {
+    if (windowFailure?.hasFailed()) {
+      // Acknowledged photo edits remain in recovery after renderer loss.
+      await windowFailure.showFailure();
+      return;
     }
-    return;
-  }
-  const allowed = await leaveCurrentPhoto({
-    dirty: documentState.dirty,
-    choose: () => choosePhotoTransition("close now", true),
-    save: () => {
-      // Completion arrives via desktop:set-document-state. A failed/cancelled
-      // save must not close the window.
-      mainWindow.pendingCloseAfterSave = true;
-      sendCommand("save");
-      return false;
-    },
-  });
-  if (!allowed) {
-    // A Save command completes via IPC; Cancel has no later acknowledgement.
-    if (!mainWindow?.pendingCloseAfterSave) quitRequested = false;
-    return;
-  }
-  if (quitRequested) beginShutdown();
-  else {
-    forceClose = true;
-    mainWindow.close();
+    const allowed = documentState.sidecar ? await askRenderer("close-photo") : await leaveCurrentPhoto({
+      dirty: documentState.dirty,
+      choose: () => choosePhotoTransition("close now", true),
+      save: () => askRenderer("save"),
+    });
+    if (!allowed || !isCurrent() || windowFailure?.hasFailed()) return;
+    if (!request.quit && windows.has("library") && backend) {
+      // Library stays connected to the same engine, so retire Grade's photo
+      // and pending imports before releasing the window that owns them.
+      window.setEnabled(false);
+      try {
+        const response = await fetch(`${backend.url}/api/session/current`, {
+          method: "DELETE",
+          headers: { "X-HDR-Finisher-Token": backend.authoringSecret },
+        });
+        if (!response.ok) throw new Error("The image engine could not release the current photo.");
+      } finally {
+        if (isCurrent()) window.setEnabled(true);
+      }
+    }
+    if (!isCurrent()) return;
+    if (request.quit) void beginShutdown();
+    else {
+      record.allowClose = true;
+      window.close();
+    }
+  } catch (error) {
+    if (isCurrent()) await dialog.showMessageBox(window, {
+      type: "error", message: "Grade could not close.", detail: error.message, buttons: ["OK"],
+    }).catch(cause => console.warn("Could not show the Grade close error:", cause));
+  } finally {
+    record.closeRequest = null;
   }
 }
 
@@ -1398,8 +1410,6 @@ async function beginShutdown() {
   const action = crypto.randomUUID();
   const started = performance.now();
   desktopEvent("app", "action_started", { action, operation: "shutdown" });
-  quitRequested = true;
-  forceClose = true;
   // before-quit waits for shutdownComplete, so a failed step must still stop
   // the backend, clear Proof scratch and let the app quit.
   try {
@@ -1475,8 +1485,8 @@ if (!gotLock) {
     if (shutdownComplete) return;
     event.preventDefault();
     if (shuttingDown) return;
-    quitRequested = true;
-    if (mainWindow && !mainWindow.isDestroyed()) requestClose();
+    const editor = windows.get("main");
+    if (editor && !editor.window.isDestroyed()) void requestClose(editor, true);
     else beginShutdown();
   });
   app.on("window-all-closed", () => {

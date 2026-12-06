@@ -3,45 +3,133 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { leaveCurrentPhoto } = require('../../frontend/photo-transition');
 
-function setupClose(window, quit = {}) {
-  const source = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
-  const start = source.indexOf('function registerIpc()');
-  const end = source.indexOf('function updateWindowDocumentState()', start);
+const source = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+const nextTurn = () => new Promise(resolve => setImmediate(resolve));
+
+function setupClose({ dirty = true, sidecar = false, library = false } = {}) {
   const handlers = new Map();
+  const events = [];
+  const prompts = [];
+  const retirements = [];
+  const window = {
+    isDestroyed: () => false,
+    close: () => events.push('close'),
+    setEnabled: enabled => events.push(enabled ? 'enable' : 'disable'),
+    webContents: { isCrashed: () => false, send: (_channel, { command }) => events.push(command) },
+  };
+  const editor = { role: 'main', window, ready: true };
   const context = vm.createContext({
     ipcMain: { handle: (name, callback) => handlers.set(name, callback), on() {} },
-    validateSender: () => ({role:'main'}), mainWindow: window,
-    quitRequested:quit.requested || false, forceClose:false, beginShutdown:quit.shutdown,
-    documentState:{}, safeSuggestedName:value=>value, updateWindowDocumentState(){},
+    validateSender: event => event.record, mainWindow: window, windowFailure: null,
+    shuttingDown: false, beginShutdown: () => events.push('quit'),
+    documentState: { dirty, sidecar, displayName: 'Project' },
+    safeSuggestedName: value => value, updateWindowDocumentState() {}, leaveCurrentPhoto,
+    backend: { url: 'http://localhost', authoringSecret: 'test' },
+    windows: new Map(library ? [['library', {}]] : []),
+    dialog: { showMessageBox(_parent, options) {
+      if (options.type === 'error') { events.push('error'); return Promise.resolve({ response: 0 }); }
+      return new Promise(resolve => prompts.push(response => resolve({ response })));
+    } },
+    fetch(url, options) {
+      assert.equal(url, 'http://localhost/api/session/current');
+      assert.equal(options.method, 'DELETE');
+      assert.equal(options.headers['X-HDR-Finisher-Token'], 'test');
+      return new Promise(resolve => retirements.push(ok => resolve({ ok })));
+    },
   });
-  vm.runInContext(source.slice(start, end) + '\nregisterIpc();', context);
-  const complete = allowed => handlers.get('desktop:complete-photo-close')({}, allowed);
-  complete.laterSave = () => handlers.get('desktop:set-document-state')({}, {dirty:false});
-  return complete;
+  vm.runInContext(source.slice(source.indexOf('function registerIpc()'), source.indexOf('function updateWindowDocumentState()')) +
+    source.slice(source.indexOf('async function choosePhotoTransition('), source.indexOf('async function beginShutdown()')) +
+    '\nregisterIpc();', context);
+  return {
+    context, events, prompts, retirements,
+    close: quit => context.requestClose(editor, quit),
+    complete: allowed => handlers.get('desktop:complete-photo-close')({ record: editor }, allowed),
+    saved: () => handlers.get('desktop:set-document-state')({ record: editor }, { dirty: false }),
+  };
 }
 
-test('cancelling or failing a project save retires its pending window close', async () => {
-  let closes = 0;
-  const window = {pendingCloseAfterSave:true,close:()=>closes++};
-  const complete = setupClose(window);
-  await complete(false);
-  assert.equal(window.pendingCloseAfterSave,false);
-  await complete.laterSave();
-  assert.equal(closes,0,'A later successful save cannot close the window');
+test('overlapping window close and Quit share one decision, and Cancel clears both', async () => {
+  const { close, context, events, prompts } = setupClose();
+  const attempt = close();
+  await close(true);
+  assert.equal(prompts.length, 1);
+  prompts[0](2);
+  await attempt;
+  assert.deepEqual(events, []);
+
+  context.documentState.dirty = false;
+  await close();
+  assert.deepEqual(events, ['close']);
 });
 
-test('sidecar close acknowledgement still cancels or closes as requested', async () => {
-  let closes = 0;
-  const window = {pendingSidecarClose:true,close:()=>closes++};
-  const complete = setupClose(window);
+test('repeated Quit waits for the single outstanding Save acknowledgement', async () => {
+  const { close, saved, events, prompts } = setupClose();
+  const attempt = close(true);
+  prompts[0](0);
+  await nextTurn();
+  await close(true);
+  assert.equal(prompts.length, 1);
+  assert.deepEqual(events, ['save']);
+  await saved();
+  await attempt;
+  assert.deepEqual(events, ['save', 'quit']);
+});
+
+test('a cancelled project Save cannot close Grade on a later clean document state', async () => {
+  const { close, complete, saved, events, prompts } = setupClose();
+  const attempt = close(true);
+  prompts[0](0);
+  await nextTurn();
   await complete(false);
-  assert.equal(window.pendingSidecarClose,false);
-  assert.equal(closes,0);
-  window.pendingSidecarClose=true;
+  await attempt;
+  await saved();
+  assert.deepEqual(events, ['save']);
+  await close();
+  assert.deepEqual(events, ['save', 'close']);
+});
+
+test('a close decision cannot close a replacement editor', async () => {
+  const { close, context, events, prompts } = setupClose();
+  const attempt = close();
+  context.mainWindow = { close() { events.push('replacement closed'); } };
+  prompts[0](1);
+  await attempt;
+  assert.deepEqual(events, []);
+});
+
+test('closing Grade with Library open waits for the backend to retire the photo', async () => {
+  const { close, complete, events, retirements } = setupClose({ sidecar: true, library: true });
+  const cancelled = close(true);
+  assert.deepEqual(events, ['close-photo']);
+  await complete(false);
+  await cancelled;
+  assert.equal(retirements.length, 0);
+
+  const attempt = close();
   await complete(true);
-  assert.equal(window.pendingSidecarClose,false);
-  assert.equal(closes,1);
+  await nextTurn();
+  assert.deepEqual(events, ['close-photo', 'close-photo', 'disable']);
+  assert.equal(retirements.length, 1);
+  retirements[0](true);
+  await attempt;
+  assert.deepEqual(events, ['close-photo', 'close-photo', 'disable', 'enable', 'close']);
+});
+
+test('a failed session retirement leaves Grade available for another close attempt', async () => {
+  const { close, events, retirements } = setupClose({ dirty: false, library: true });
+  const attempt = close();
+  await nextTurn();
+  retirements[0](false);
+  await attempt;
+  assert.deepEqual(events, ['disable', 'enable', 'error']);
+
+  const retry = close();
+  await nextTurn();
+  retirements[1](true);
+  await retry;
+  assert.deepEqual(events, ['disable', 'enable', 'error', 'disable', 'enable', 'close']);
 });
 
 for (const outcome of ['cancelled','failed','saved']) {
@@ -59,33 +147,3 @@ for (const outcome of ['cancelled','failed','saved']) {
   });
 }
 
-test('a cancelled quit does not turn a later ordinary window close into app shutdown', async () => {
-  let closes = 0, shutdowns = 0;
-  const mainWindow = { close: () => closes++ };
-  const context = vm.createContext({
-    quitRequested: true, forceClose: false, mainWindow, windowFailure: null,
-    documentState: { dirty: true }, choosePhotoTransition: () => 'cancel',
-    leaveCurrentPhoto: require('../../frontend/photo-transition').leaveCurrentPhoto,
-    beginShutdown: () => shutdowns++,
-  });
-  const source = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
-  vm.runInContext(source.slice(source.indexOf('async function requestClose()'),
-    source.indexOf('async function beginShutdown()')), context);
-  await context.requestClose();
-  assert.equal(closes, 0);
-  context.documentState.dirty = false;
-  await context.requestClose();
-  assert.equal(closes, 1);
-  assert.equal(shutdowns, 0);
-});
-
-test('a cancelled sidecar quit does not turn the next close into app shutdown', async () => {
-  let closes = 0, shutdowns = 0;
-  const window = { pendingSidecarClose: true, close: () => closes++ };
-  const complete = setupClose(window, { requested: true, shutdown: () => shutdowns++ });
-  await complete(false);
-  window.pendingSidecarClose = true;
-  await complete(true);
-  assert.equal(closes, 1);
-  assert.equal(shutdowns, 0);
-});
