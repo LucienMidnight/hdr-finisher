@@ -229,8 +229,9 @@ appears while the image is encoding. Batch exports claim the next numbered
 name on a collision, without re-encoding. macOS and Linux prefer native
 no-replace rename, then hard links. On volumes that support neither, such as
 macOS exFAT, the exporter reserves a new name and copies the checked file into
-it. The name can be visible during that final copy. Explicit overwrite is
-unchanged.
+it. The name can be visible during that final copy. For an explicit overwrite,
+the exporter checks the approved file identity before rendering and again
+before publication.
 
 ## November 27 — GPU delivery stalls and finishing admission
 

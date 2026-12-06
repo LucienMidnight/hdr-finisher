@@ -240,3 +240,22 @@ def test_existing_file_needs_an_identity_bound_to_the_prompt(tmp_path):
     with pytest.raises(exporters.ExportOverwriteRequired) as error:
         exporters._require_overwrite_permission(output, settings)
     assert error.value.overwrite_target == exporters._export_target_identity(output)
+
+
+def test_windows_native_overwrite_identity_ignores_cross_runtime_device_id(monkeypatch, tmp_path):
+    output = tmp_path / "existing.png"
+    output.write_bytes(b"existing")
+    identity = exporters._export_target_identity(output)
+    approved = identity.model_copy(update={"device": "different-runtime-volume-id"})
+    settings = _settings(output).model_copy(update={"overwrite": True, "overwrite_target": approved})
+
+    monkeypatch.setattr(exporters, "os", SimpleNamespace(name="posix"))
+    with pytest.raises(exporters.ExportOverwriteRequired) as error:
+        exporters._require_overwrite_permission(output, settings)
+    assert error.value.overwrite_target == identity
+
+    monkeypatch.setattr(exporters, "os", SimpleNamespace(name="nt"))
+    assert exporters._require_overwrite_permission(output, settings)
+    output.write_bytes(b"different size")
+    with pytest.raises(exporters.ExportOverwriteRequired):
+        exporters._require_overwrite_permission(output, settings)

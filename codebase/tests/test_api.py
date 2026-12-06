@@ -14,8 +14,8 @@ from fastapi.testclient import TestClient
 from hdr_finisher.loader import LoaderError
 from hdr_finisher.media_browser import MediaBrowserInterpretationRequired
 from hdr_finisher.exporters import ExportOverwriteRequired
-from hdr_finisher.main import _matches_approved_export_target, app, store
-from hdr_finisher.models import ExportResponse, ExportTargetIdentity, HDRAnalysis, HDRClassification, MetadataPayload, SessionPayload, SourceImageDescriptor
+from hdr_finisher.main import app, store
+from hdr_finisher.models import ExportResponse, HDRAnalysis, HDRClassification, MetadataPayload, SessionPayload, SourceImageDescriptor
 from hdr_finisher.resource_preflight import GIB, ResourceSnapshot
 
 
@@ -43,26 +43,6 @@ def test_media_browser_thumbnail_reports_structured_interpretation_requirement(m
         "reason": "unrecognized_color_primaries",
         "profile_name": "Unknown Studio RGB",
     }
-
-
-def test_windows_native_overwrite_identity_ignores_cross_runtime_device_id(tmp_path: Path) -> None:
-    output = tmp_path / "existing.jpg"
-    output.write_bytes(b"existing")
-    stat = output.stat()
-    approved = ExportTargetIdentity(
-        device="electron-reports-a-different-windows-volume-id",
-        inode=str(stat.st_ino),
-        size=str(stat.st_size),
-        modifiedNs=str(stat.st_mtime_ns),
-    )
-
-    assert _matches_approved_export_target(output, approved, platform_name="nt") is True
-    assert _matches_approved_export_target(output, approved, platform_name="posix") is False
-    assert _matches_approved_export_target(
-        output,
-        approved.model_copy(update={"size": str(stat.st_size + 1)}),
-        platform_name="nt",
-    ) is False
 
 
 def test_capabilities_endpoint() -> None:
@@ -1722,6 +1702,43 @@ def test_desktop_export_grant_rejects_format_suffix_escape(monkeypatch, tmp_path
     assert response.status_code == 400
     assert "must end in .avif" in response.json()["detail"]
     assert not (tmp_path / "selected.avif").exists()
+
+
+def test_desktop_export_uses_the_exporters_overwrite_decision(monkeypatch, tmp_path: Path) -> None:
+    from hdr_finisher import exporters, main as main_module
+
+    upload = client.post("/api/session", files={"file": ("fixture.png", make_png_bytes(), "image/png")})
+    session_id = upload.json()["session"]["session_id"]
+    selected = tmp_path / "selected.png"
+    selected.write_bytes(b"approved")
+    grant, selected = main_module.desktop_path_grants.issue(str(selected), "export-file")
+    approved = exporters._export_target_identity(selected)
+    held = selected.with_name("held.png")
+    selected.replace(held)
+    selected.write_bytes(b"temporary replacement")
+
+    class PngBackend:
+        name = "test_png"
+
+        def export(self, session, settings):
+            # The approved file returns before the exporter inspects the path.
+            held.replace(selected)
+            return exporters._execute_export(
+                self, session, settings, suffix=".png",
+                prepare=lambda: exporters._PreparedExport(".png", lambda path: path.write_bytes(b"export"), lambda _: None),
+                success_message=lambda *_: "saved", failure_prefix=None,
+            )
+
+    monkeypatch.setattr(main_module, "desktop_authoring_secret", "test-secret")
+    monkeypatch.setattr(main_module, "export_backends", {"sdr_png": PngBackend()})
+    response = client.post(
+        f"/api/session/{session_id}/export",
+        headers={"X-HDR-Finisher-Token": "test-secret"},
+        json={"format": "sdr_png", "output_path": str(selected), "path_grant": grant,
+              "overwrite": True, "overwrite_target": approved.model_dump()},
+    )
+    assert response.status_code == 200, response.json()
+    assert selected.read_bytes() == b"export"
 
 
 def test_export_endpoint_rejects_unknown_format_before_backend_dispatch() -> None:
