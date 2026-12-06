@@ -16,6 +16,98 @@ from hdr_finisher.sessions import SessionStore
 from test_library_grades import edit, outside, saved, settings, setup
 
 
+def test_saving_open_copy_after_folder_observes_removal_keeps_grade_for_review(setup):
+    photo, store, _, marks, grades = setup
+    original = saved(setup)
+    copies = LibraryCopies(marks)
+    key = copies.create(photo)["path"]
+    marks.writer.drain()
+    opened = open_document(store, grades.open_settings(photo, key), photo)
+    sid = str(opened.session_id)
+    grades.attach(sid, key)
+    draft = edit(store, opened, 2)
+    document = settings(photo)
+    document["virtual_copies"] = []
+    outside(photo, document)
+    marks.read([str(photo)], canonical=True)
+
+    result = grades.save(sid)
+    marks.writer.drain()
+    assert result["conflict"] and result["dirty"] and not result["pending"]
+    assert grades.status(sid)["conflict"] and not marks.writer._snapshot(str(photo))
+    assert any(key in group["photos"] for group in grades.attention())
+    assert grades.manage.review([key])["rows"]
+    assert settings(photo) == document
+
+    assert not grades.resolve(sid, "restore_copy", None)["conflict"]
+    restored = settings(photo)
+    assert restored["grade"] == original
+    assert restored["virtual_copies"][0]["photo_id"] == key.split(SEPARATOR)[1]
+    assert restored["virtual_copies"][0]["grade"]["global_adjustments"] == draft["global_adjustments"]
+
+
+def test_drain_surfaces_pending_grade_of_copy_absent_from_indexed_baseline(setup):
+    photo, store, _, marks, grades = setup
+    saved(setup)
+    copies = LibraryCopies(marks)
+    key = copies.create(photo)["path"]
+    marks.writer.drain()
+    opened = open_document(store, grades.open_settings(photo, key), photo)
+    sid = str(opened.session_id)
+    grades.attach(sid, key)
+    authored = edit(store, opened, 2)
+    assert grades.save(sid)["pending"]
+    store.clear()
+    document = settings(photo)
+    document["virtual_copies"] = []
+    outside(photo, document)
+    # Reproduce a queued grade that predates the removal guard, with the
+    # copy already forgotten by the folder index.
+    with marks._connect() as db:
+        copies.put(db, str(photo), {"baseline": []})
+
+    marks.writer.drain()
+    assert not grades._get(key)["pending"] and not marks.writer._snapshot(str(photo))
+    assert key in grades.import_paths()
+    assert settings(photo)["virtual_copies"] == []
+    assert grades.manage.restore_copy(key)["queued"] == 1
+    marks.writer.drain()
+    assert not grades.manage.status()["skipped"]
+    assert settings(photo)["virtual_copies"][0]["grade"]["global_adjustments"] == authored["global_adjustments"]
+
+
+@pytest.mark.parametrize("choice,interrupt", [("file", False), ("mine", False), ("mine", True)])
+@pytest.mark.parametrize("separate_draft", [False, True])
+def test_batch_resolution_retires_only_the_matching_draft(setup, monkeypatch, choice, interrupt, separate_draft):
+    photo, store, session, marks, grades = setup
+    saved(setup)
+    sid = str(session.session_id)
+    edit(store, session, 2)
+    assert grades.save(sid)["pending"]
+    document = settings(photo)
+    document["grade"]["global_adjustments"]["hdr"]["exposure"] = 3
+    outside(photo, document)
+    marks.writer.drain()
+    draft = edit(store, session, 4) if separate_draft else None
+    grades.wait_session(sid)
+    store.clear()
+    grades.manage.enqueue(grades.manage.review([str(photo)])["rows"], choice, False)
+    if interrupt:
+        class Interrupted(BaseException):
+            pass
+
+        with monkeypatch.context() as crash:
+            crash.setattr(grades.manage, "_finish", lambda *_: (_ for _ in ()).throw(Interrupted()))
+            with pytest.raises(Interrupted):
+                marks.writer.drain()
+        assert grades.manage.status()["waiting"] == 1
+    marks.writer.drain()
+
+    assert settings(photo)["grade"]["global_adjustments"]["hdr"]["exposure"] == (3 if choice == "file" else 2)
+    reopened = open_document(store, grades.open_settings(photo), photo)
+    assert grades.attach(str(reopened.session_id))["recovery"] == draft
+
+
 @pytest.mark.parametrize("protected", [False, True])
 def test_unwritten_grade_stays_flagged_when_disk_matches_its_baseline(setup, protected):
     photo, store, session, marks, grades = setup

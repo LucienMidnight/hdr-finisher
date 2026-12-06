@@ -6111,11 +6111,11 @@
         "library"
       ],
       "tier": "full",
-      "protects": "Library sidecar saving, external conflict priority on Close, Cancel retaining the draft, and recovery.",
+      "protects": "Revert choices in Grade and Library, preserving marks and reopening the correct saved grade.",
       "launch": {
         "method": "electron"
       },
-      "brief": "Uses disposable originals in Electron. With Autosave off and a known conflict, actual main-window Close offers conflict resolution first and Cancel keeps both the dirty draft and exact external file bytes. Also checks ordinary saving, reload and recovery.",
+      "brief": "Uses disposable originals in Electron. Checks the four Grade revert targets, that an open revert stays unsaved until Save, and that a confirmed Library revert and one Undo both preserve marks. Waits for the settings writer before inspecting sidecars.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -6187,7 +6187,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Opens a real Library with disposable PNGs. It observes changed grade files through folder checks, compares mixed and single selections, verifies Cancel, all four choices, unknown-date skips and resulting sidecars, and captures two dark-theme screenshots.",
+      "brief": "Opens a real Library with disposable PNGs. It observes changed grade files through folder checks, compares mixed and single selections, verifies Cancel, all four choices, unknown-date skips, and recovery of a removed copy after deferring in Grade and restoring from Activity. It checks resulting sidecars and captures two dark-theme screenshots.",
       "expectedMinutes": {
         "win": null,
         "mac": null

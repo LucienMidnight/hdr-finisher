@@ -17,6 +17,12 @@ def source(value):
 def is_copy(value):
     return SEPARATOR in str(value)
 
+
+class MissingVirtualCopy(ValueError):
+    def __init__(self):
+        super().__init__("That virtual copy is no longer available. Nothing was changed.")
+
+
 class LibraryCopies:
     def __init__(self, marks):
         self.marks = marks
@@ -76,7 +82,7 @@ class LibraryCopies:
         physical = physical or {}
         identifier = str(value).split(SEPARATOR, 1)[1]
         item = next((p for p in self.items(value, physical) if p["photo_id"] == identifier), None)
-        if item is None: raise ValueError("That virtual copy is no longer available. Nothing was changed.")
+        if item is None: raise MissingVirtualCopy()
         disk_item = next((p for p in physical.get("virtual_copies", []) if p["photo_id"] == identifier), None)
         item = self.with_disk_grade(item, disk_item)
         return {"format":"HDR Finisher Photo", "schema_version":1, **deepcopy(item),
@@ -86,11 +92,12 @@ class LibraryCopies:
         if is_copy(path): return
         state = self.state(path) if state is None else state
         if state.get("pending"): return
+        if document is None and not Path(path).parent.is_dir(): return
         items = self.validate(document)
         # Every folder open reads every photo; write only what changed. One
         # write per photo per visit cost about 1.5 s on a 372-photo folder.
         if state == {"baseline": items} or (not state and not items): return
-        self.hold_missing_grades(path, state, {item["photo_id"] for item in items})
+        self.hold_missing_grades(path, {item["photo_id"] for item in items})
         db = self.marks._connect()
         try:
             with db:
@@ -142,21 +149,25 @@ class LibraryCopies:
             self.marks.grades.merge_item(source(path)+SEPARATOR+item["photo_id"], item,
                 include_history=item["photo_id"] not in state.get("rename_only", []), resolution_copies=resolution_copies)
         if not state.get("pending"):
-            self.hold_missing_grades(path, state, disk_items)
+            self.hold_missing_grades(path, disk_items)
         if items or "virtual_copies" in document: document["virtual_copies"] = items
         return document
 
-    def hold_missing_grades(self, path, state, current_ids):
+    def hold_missing_grades(self, path, current_ids):
         grades = getattr(self.marks, "grades", None)
         if grades is None:
             return
-        for item in state.get("baseline", []):
-            if item["photo_id"] not in current_ids:
-                key = source(path)+SEPARATOR+item["photo_id"]
-                with self.marks._lock:
-                    grade_state = grades._get(key)
-                    if grade_state.get("pending"):
-                        grades._hold_conflict(key, grade_state, None)
+        prefix = source(path) + SEPARATOR
+        with self.marks._lock:
+            for key, in self.marks._query(
+                    """SELECT path FROM photo_grades WHERE path>=? AND path<? AND (
+                    json_extract(state, '$.pending') = 1 OR (
+                    json_type(state, '$.recovery') = 'object' AND
+                    COALESCE(json_extract(state, '$.copy_removed'), 0) = 0))""",
+                    (prefix, prefix[:-1] + "}")):
+                if key[len(prefix):] in current_ids:
+                    continue
+                grades.hold_removed_copy(key)
 
     def acknowledge(self, path, document):
         items = self.validate(document)

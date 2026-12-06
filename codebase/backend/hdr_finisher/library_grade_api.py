@@ -13,7 +13,7 @@ from .projects import open_document, validate_saved_document
 
 class GradeRequest(BaseModel):
     action: Literal["attach", "capture", "save", "check", "resolve", "load", "discard", "discard-for-paste", "durability"]
-    choice: Literal["mine", "file", "both", "cancel"] = "cancel"
+    choice: Literal["mine", "file", "both", "cancel", "restore_copy"] = "cancel"
     document: dict | None = None
     recovery: bool = False
     reuse_source: bool = False
@@ -96,6 +96,14 @@ def add_grade_routes(router, marks, store):
     def dismiss_manage_grade_skips():
         grades.manage.dismiss_skips()
         return grades.manage.status()
+
+    @router.post("/restore-removed-copy")
+    def restore_removed_copy(request: GradeReviewRequest):
+        try:
+            path, = request.paths
+            return grades.manage.restore_copy(path)
+        except (ValueError, OSError) as error:
+            raise HTTPException(400, str(error)) from error
 
     @router.post("/grade-reverts")
     def grade_reverts(request: RevertRequest):

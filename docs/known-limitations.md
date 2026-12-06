@@ -1234,7 +1234,9 @@ the skip in Activity. Resolve it in Grade or close it there before retrying
 the batch. If a settings file is unavailable, **Use the file's grade** cannot
 finish until the file can be read and checked again.
 
-An external grade edit on a virtual copy is resolved on that copy. If an
-outside writer also changes the copy list or its metadata while a local copy
-operation is queued, the app still leaves the file untouched rather than
-guessing how to combine those structural changes.
+An external grade edit on a virtual copy is resolved on that copy. Restoring a
+removed copy recovers its unwritten grade, but does not restore the old copy
+name, marks or album memberships. If an outside writer changes the copy
+list or its metadata while a local copy-metadata operation is queued, the app
+still leaves the file untouched rather than guessing how to combine those
+structural changes. Grade-only changes do not queue copy metadata.

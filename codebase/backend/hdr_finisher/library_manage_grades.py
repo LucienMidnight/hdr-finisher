@@ -65,8 +65,14 @@ class ManageGrades:
                 local, imported = local_grade(state), state.get("indexed_grade")
                 rows.append({"path": path, "local": self.signature(local), "imported": self.signature(imported),
                              "local_date": saved_at(local), "imported_date": saved_at(imported),
-                             "newer": newer(local, imported)})
+                             "newer": newer(local, imported), "copy_removed": bool(state.get("copy_removed"))})
         return {"selected": len(paths), "rows": rows}
+
+    def restore_copy(self, path):
+        rows = [row for row in self.review([path])["rows"] if row["copy_removed"]]
+        if not rows:
+            raise ValueError("There is no removed copy waiting to be restored.")
+        return self.enqueue(rows, "restore_copy", False)
 
     def enqueue(self, rows, choice, retain):
         batch = uuid4().hex
@@ -135,14 +141,15 @@ class ManageGrades:
         if prepared["retain"]:
             state["previous_grade"] = other
         state.update(baseline=chosen, indexed_grade=chosen, conflict=False, pending=False)
-        for field in ("external", "import_waiting", "desired", "held_grade", "resolving_grade", "resolution_copy"):
+        for field in ("external", "import_waiting", "desired", "held_grade", "resolving_grade", "resolution_copy", "copy_removed"):
             state.pop(field, None)
         with self.grades.store._lock:
             session = self.grades.history.current(path)
             unchanged = live_id and session and str(session.session_id) == live_id and session.edit_revision == prepared["revision"]
             recovery = state.get("recovery")
-            if unchanged and (same_saved_snapshot(recovery, chosen) or
-                              prepared["retain"] and same_saved_snapshot(recovery, other)):
+            if (unchanged if live_id else session is None) and (
+                    same_saved_snapshot(recovery, chosen) or
+                    prepared["retain"] and same_saved_snapshot(recovery, other)):
                 state.pop("recovery", None)
         db = self.marks._connect()
         try:
@@ -152,7 +159,7 @@ class ManageGrades:
                 if copy:
                     self.marks.copies.seed_grade(db, path, copy)
                 self._queue_done(db, path, batch)
-                if batch:
+                if batch and not prepared.get("restored"):
                     self._remember_undo(batch, path, prepared, db=db)
         finally:
             db.close()
@@ -161,7 +168,7 @@ class ManageGrades:
             if unchanged and session and str(session.session_id) == live_id and session.edit_revision == prepared["revision"]:
                 session.dirty = False
                 session._recovery_draft = session._recovery_ticket = None
-        if copy:
+        if copy or prepared.get("restored"):
             self.copies_version += 1
         if batch:
             self.completed += 1
@@ -172,7 +179,10 @@ class ManageGrades:
             if document is not None:
                 state = self.grades._get(path)
                 if state:
-                    self.grades._observe_grade(state, self._exact_grade(document, path))
+                    item = self.item(document, path)
+                    if item is not None:
+                        state.pop("copy_removed", None)
+                    self.grades._observe_grade(state, item.get("grade") if item is not None else None)
                     self.grades._put(path, state)
             db = self.marks._connect()
             try:
@@ -195,10 +205,9 @@ class ManageGrades:
         document = self.marks._document(physical)
         fingerprint = self.writer.fingerprint(document)
         item = self.item(document or {}, path)
-        if item is None:
-            return "The virtual copy is no longer available.", document
-        imported = item.get("grade")
-        if prepared:
+        removed = item is None
+        imported = None if removed else item.get("grade")
+        if prepared and not removed:
             copy = prepared.get("copy")
             copy_key = str(physical) + SEPARATOR + copy["photo_id"] if copy else None
             # After a stop during acknowledgement, even a later marks-only
@@ -217,6 +226,10 @@ class ManageGrades:
                         self.marks.copies.acknowledge(str(physical), document)
                     self._finish(path, batch, prepared)
                 return "done", None
+        restoring = plan["choice"] == "restore_copy"
+        if removed != restoring:
+            reason = "The virtual copy was removed. Restore it from Library Activity." if removed else "The virtual copy is available again. Review its grade before choosing."
+            return reason, document or {}
         if self.signature(imported) != plan["imported"]:
             return "The imported grade changed again after review.", document or {}
         if not live_id:
@@ -224,6 +237,8 @@ class ManageGrades:
             if remaining:
                 return remaining, None
         state = self.grades._get(path)
+        if restoring and not state.get("copy_removed"):
+            return "There is no removed copy waiting to be restored.", None
         local = local_grade(state)
         if self.signature(local) != plan["local"]:
             return "This computer's grade changed after review.", None
@@ -247,13 +262,25 @@ class ManageGrades:
             return "retry", None
         if choice == "file":
             chosen, other = imported, local
+        elif restoring:
+            chosen, other = local, local_grade(state)
         else:
             chosen, other = local, imported
         # Selecting the file must not discard a local grade that was never
         # written to the photo's settings, even with normal retention off.
-        retain = plan["retain"] or choice == "file" and (state.get("pending") or "held_grade" in state)
+        retain = (not same_saved_snapshot(chosen, other) if restoring else
+                  plan["retain"] or choice == "file" and (state.get("pending") or "held_grade" in state))
         copy = None
-        if choice != "file":
+        if restoring:
+            if document is None:
+                row = self.marks._rows([str(physical)]).get(str(physical))
+                document = self.marks._new_document(row or {"path": str(physical), "photo_id": uuid4().hex})
+            items = document.setdefault("virtual_copies", [])
+            item = self.marks.copies.new_item(items, {}, chosen, state.get("default"), identifier=path.split(SEPARATOR, 1)[1])
+            if retain:
+                item["grade_history"] = {"previous_grade": other}
+            items.append(item)
+        elif choice != "file":
             default = item.get("grade_default") or state.get("default")
             if not document:
                 row = self.marks._rows([path]).get(path)
@@ -272,7 +299,7 @@ class ManageGrades:
                 copy = self.marks.copies.new_item(items, item.get("marks", {}), imported if imported is not None else default, default,
                                                   identifier=plan["copy"])
                 items.append(copy)
-        outcome = {"chosen": chosen, "other": other, "retain": retain, "choice": choice, "copy": copy,
+        outcome = {"chosen": chosen, "other": other, "retain": retain, "choice": choice, "copy": copy, "restored": restoring,
                    "revision": revision,
                    "fingerprint": self.writer.fingerprint(document) if choice != "file" else fingerprint}
 
@@ -392,7 +419,7 @@ class ManageGrades:
                 reason = self.writer.classify(error)
             if result in ("offline", "retry"):
                 reason = "offline" if result == "offline" else reason
-                if choice != "file" and self._queue_session(path, session_id, plan, imported, reason):
+                if choice not in ("file", "restore_copy") and self._queue_session(path, session_id, plan, imported, reason):
                     status = self.grades.status(session_id)
                     message = f"Your grade choice is kept in the Library. Writing will retry: {REASONS[reason]}." if reason else "Your grade choice is kept in the Library and is waiting to write."
                     return {**status, "resolution_message": message}

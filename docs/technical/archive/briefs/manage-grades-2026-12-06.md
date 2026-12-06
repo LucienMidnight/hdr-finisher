@@ -57,3 +57,9 @@ Report what was built, paths to dark-theme 2560×1440 screenshots of the mixed-s
 - Grade saving on a virtual copy reports the original file's write status. Competing grade edits are compared per copy, including when copy metadata is queued separately. An incompatible change to the copy list or its metadata still leaves that list untouched.
 - Grade-only writes do not own marks or albums. A queued conflict choice replaces the same edit's recovery draft in the durable transaction without removing a separate draft. A queued Keep both establishes the new copy's baseline before the next folder read.
 - Rename and move take their index snapshot after merging the queued settings into the plan.
+
+## Third review
+
+- A removed virtual copy's unwritten grade goes to Library Activity, even when a folder check has already forgotten the copy. Restore the copy explicitly in Grade or Activity without changing the original or the other copies.
+- Batch resolution retires its matching recovery draft on completion or after interrupted acknowledgement. A separate draft still offers recovery.
+- Paste, Revert and Manage Grades Undo queue grade-only writes on the original's settings file without taking ownership of marks, albums or virtual-copy metadata. Marking just a copy no longer takes ownership of the original's marks or albums.

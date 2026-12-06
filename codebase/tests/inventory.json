@@ -4617,9 +4617,9 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library copies behavior and regression contracts.",
-      "test_count": 19,
+      "test_count": 21,
       "seconds": {
-        "windows": 17.2698,
+        "windows": 17.1742,
         "mac": null
       },
       "markers": [
@@ -5050,9 +5050,9 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library history behavior and regression contracts.",
-      "test_count": 10,
+      "test_count": 12,
       "seconds": {
-        "windows": 5.7696,
+        "windows": 5.3916,
         "mac": null
       },
       "markers": [
@@ -5100,9 +5100,9 @@
       "suite": "python",
       "area": "library",
       "purpose": "Grade review is index-only, and the writer never replaces a stale review.",
-      "test_count": 45,
+      "test_count": 53,
       "seconds": {
-        "windows": 30.2699,
+        "windows": 34.5971,
         "mac": null
       },
       "markers": [

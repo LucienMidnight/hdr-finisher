@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
+const { setTimeout: delay } = require("node:timers/promises");
 const { chromium } = require("playwright");
 const output = path.join(__dirname, "../output/manage-grades-review");
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "hdr-manage-grades-"));
@@ -20,6 +21,14 @@ const sidecar = photo => photo + ".hdrf";
 const read = photo => JSON.parse(fs.readFileSync(sidecar(photo), "utf8"));
 const write = (photo, document) => fs.writeFileSync(sidecar(photo), JSON.stringify(document));
 const exposure = grade => grade.global_adjustments.hdr.exposure;
+async function waitUntil(check, message) {
+  const deadline = Date.now() + 30000;
+  do {
+    if (await check()) return;
+    await delay(100);
+  } while (Date.now() < deadline);
+  assert.fail(message);
+}
 
 (async () => {
   const browser = await chromium.launch({ headless: true, channel: "msedge" });
@@ -49,12 +58,6 @@ const exposure = grade => grade.global_adjustments.hdr.exposure;
     });
     const badge = index => cell(index).locator(".library-import-badge");
     await cell(photos.length - 1).waitFor();
-    await library.waitForFunction(async photos => {
-      const response = await fetch("/api/library/manage-grades/review", {
-        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({paths:photos}),
-      });
-      return response.ok && (await response.json()).selected === photos.length;
-    }, photos);
     await cell(0).click({button:"right"});
     const manage = frame.getByRole("menuitem", {name:/^Manage Grades/});
     assert.ok(await manage.isDisabled());
@@ -98,10 +101,10 @@ const exposure = grade => grade.global_adjustments.hdr.exposure;
       await dialog.locator(`input[value="${choice}"]`).check();
       await dialog.locator('button[type="submit"]').click();
       await dialog.waitFor({state:"hidden"});
-      await library.waitForFunction(async done => {
+      await waitUntil(() => library.evaluate(async done => {
         const status = await (await fetch("/api/library/settings-status")).json();
         return !status.manage_grades.waiting && status.manage_grades.done === done && !status.manage_grades.skipped;
-      }, done);
+      }, done), "Manage Grades did not finish the expected batch");
     };
     await badge(0).click();
     await checkCounts(1, 0);
@@ -142,8 +145,46 @@ const exposure = grade => grade.global_adjustments.hdr.exposure;
     assert.equal(exposure(both.grade), .25);
     assert.deepEqual(both.virtual_copies.map(copy => copy.grade), [imports[4]]);
     assert.deepEqual(fs.readFileSync(sidecar(photos[6])), unchanged);
+
+    // A folder check can forget the virtual copy before its open Grade saves.
+    await page.locator("#grade-autosave").click();
+    const key = photos[4] + "|copy|" + both.virtual_copies[0].photo_id;
+    const copyCell = frame.locator("#library-grid .library-cell").filter({
+      has: frame.locator(".name").filter({ hasText: /05 both[.]png.*Copy 1/ }),
+    });
+    await copyCell.dblclick();
+    await page.waitForFunction(key => HDRGradeSaving.ready() && HDRGradeSaving.item() === key, key);
+    await page.evaluate(async () => {
+      const adjustments = structuredClone(state.adjustments);
+      adjustments.hdr.exposure = 3.5;
+      await queueEditCommand("set_global_adjustments", { adjustments });
+    });
+    await page.evaluate(() => activateWorkflowTab("import"));
+    both.virtual_copies = [];
+    write(photos[4], both);
+    await frame.locator("#more-button").click();
+    await frame.locator("#check-photos").click();
+    await copyCell.waitFor({ state: "hidden" });
+    await page.evaluate(() => { activateWorkflowTab("grade"); void HDRGradeSaving.save(); });
+    const restore = page.getByRole("button", { name: "Restore virtual copy", exact: true });
+    await restore.waitFor();
+    assert.deepEqual(read(photos[4]), both, "Nothing is written before the user restores the copy");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    const leaveCopy = page.evaluate(async photo => openDesktopSelection({kind:"source", ...await desktop.grantSourcePath(photo)}), seed);
+    await page.getByRole("button", { name: "Restore later", exact: true }).click();
+    await leaveCopy;
+    await page.waitForFunction(key => HDRGradeSaving.ready() && HDRGradeSaving.item() !== key, key);
+    assert.deepEqual(read(photos[4]), both, "Leaving Grade keeps the recovery without recreating the copy");
+    await page.evaluate(() => activateWorkflowTab("import"));
+    await frame.locator("#index-status").click();
+    await frame.locator("#library-activity").getByRole("button", { name: "Restore virtual copy", exact: true }).click();
+    await waitUntil(() => read(photos[4]).virtual_copies.length > 0, "Library Activity did not restore the copy");
+    const restored = read(photos[4]);
+    assert.deepEqual(restored.grade, both.grade);
+    assert.equal(restored.virtual_copies[0].photo_id, key.split("|copy|")[1]);
+    assert.equal(exposure(restored.virtual_copies[0].grade), 3.5);
     assert.deepEqual(errors, []);
-    console.log("PASS: indexed badges, mixed and Single review, Cancel, all four choices, undated skip, and sidecar results.");
+    console.log("PASS: indexed badges, mixed and Single review, Cancel, all four choices, undated skip, and removed-copy restoration.");
   } finally {
     await browser.close();
     fs.rmSync(scratch, { recursive:true, force:true });

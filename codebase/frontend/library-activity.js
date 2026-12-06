@@ -193,6 +193,13 @@
       if (!work.failures.length && !writer.manage_grades?.skipped && !(health.file_commands?.attention?.length) && !writer.attention.length && !(health.conflicts || []).length && !health.helper.failure && !health.helper.recovering && index.state !== "failed" && index.state !== "retrying" && !(index.checks?.folders || []).some(folder => folder.failure || folder.warnings?.length)) panel.append(node("p", "Nothing needs attention."));
       for (const group of writer.attention) {
         const item = node("section", "", "library-activity-job");
+        if (group.reason === "grade_copy_removed") {
+          item.append(node("p", group.folder, "library-activity-folder"),
+            node("p", "These virtual copies were removed elsewhere. Their grades are kept in the Library. If a copy is open in Grade, restore it there."));
+          for (const path of group.photos) item.append(node("p", fileName(path)),
+            action("Restore virtual copy", `restore-copy:${path}`, "/api/library/restore-removed-copy", { paths: [path] }));
+          panel.append(item); continue;
+        }
         if (group.reason === "grade_conflict") {
           item.append(node("p", group.folder, "library-activity-folder"),
             node("p", `${group.photos.map(path => path.split(/[\\/]/).at(-1)).join(", ")}: grade changed elsewhere. Saving is paused. Both grades are kept safely; resolve the choice in Grade.`));

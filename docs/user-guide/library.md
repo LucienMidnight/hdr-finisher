@@ -164,6 +164,8 @@ Your grade is saved in a `.hdrf` file next to the photo, for example `DSC02339.A
 
 In Library, a yellow **Grade needs attention** badge can mean that a folder check found a different saved grade beside the photo. Click the badge in the grid or Single view to review that photo. To review a selection, right-click it and choose **Manage Grades…**. Photos without a waiting grade are skipped.
 
+If another app or computer removed a virtual copy before your grade was written, choose **Restore virtual copy** in Grade. You can also choose **Restore later** when leaving the copy and restore it from Library Activity. This brings back your grade with a default copy name and no marks or album memberships from the removed copy.
+
 You can keep this computer's grades, accept the imported grades, or keep both by putting the imported grade in a virtual copy. **Use whichever is newer** reports how many go each way. It leaves a photo unresolved if either grade has no recorded save date or the dates tie. You can then pick a grade manually. Expand the photo list to see both dates.
 
 **Keep the grade I don't choose as the previous grade** is on by default. Restore that grade later from the photo's **Restore previous grade…** action. Nothing changes before **Apply**. Follow the work in **Library Activity**, including any photos skipped because their settings changed again. After Apply finishes, **Edit › Undo** can undo it if the grades and any new copies have not changed again.

@@ -69,6 +69,8 @@ def same_saved_snapshot(draft, saved):
 
 
 def unsaved_recovery(state):
+    if state.get("copy_removed"):
+        return None  # Restore the copy from Activity before opening its draft.
     recovery = state.get("recovery")
     if (state.get("pending") or "held_grade" in state) and same_saved_snapshot(recovery, local_grade(state)):
         return None
@@ -272,6 +274,8 @@ class LibraryGrades:
                         state = json.loads(row[0]) if row else {}; document = document or {}
                         if "grade" not in document and not state: continue
                         before = deepcopy(state)
+                        if document.get("photo_id") and "|copy|" in str(path):
+                            state.pop("copy_removed", None)
                         self._observe_grade(state, document.get("grade"))
                         for field in ("session_start", "previous_grade"):
                             if field in document.get("grade_history", {}) and field not in state:
@@ -327,7 +331,7 @@ class LibraryGrades:
         self.wait_session(session_id)
         return self.status(session_id)
 
-    def _hold_conflict(self, path, state, grade):
+    def _hold_conflict(self, path, state, grade, *, db=None):
         if state.get("pending"):
             state["held_grade"] = state.pop("desired")
         for field in ("resolving_grade", "resolution_copy"):
@@ -337,8 +341,27 @@ class LibraryGrades:
             state["import_waiting"] = True
         else:
             state.pop("import_waiting", None)
-        self._put(path, state)
+        if db is None:
+            self._put(path, state)
+        else:
+            db.execute("INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state)))
         log("grade_conflict", photo=path, action="saving paused; both grades retained")
+
+    def hold_removed_copy(self, path, draft=None):
+        # The recovery writer can commit a separate, newer draft without the
+        # marks lock. Read and hold the latest state in one write transaction.
+        db = self.marks._connect()
+        try:
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                row = db.execute("SELECT state FROM photo_grades WHERE path=?", (path,)).fetchone()
+                state = json.loads(row[0]) if row else {}
+                state["copy_removed"] = True
+                if not state.get("pending") and "held_grade" not in state:
+                    state["held_grade"] = date_grade(draft or state.get("recovery"), state.get("baseline") or state.get("default"))
+                self._hold_conflict(path, state, None, db=db)
+        finally:
+            db.close()
 
     def _check(self, path, state, grade):
         if "held_grade" in state and not state.get("pending"):
@@ -380,10 +403,16 @@ class LibraryGrades:
         self.wait_path(path)
         prepared = perf_counter()
         # Folder/network reads never hold the lock that Grade's edits need.
+        from .library_copies import MissingVirtualCopy
         physical = self.marks.source_path(path)
+        missing_copy = False
         try:
             document = self.marks._document(physical)
             item = self.marks.copies.item_document(path, document) if str(physical) != path else document
+        except MissingVirtualCopy:
+            item = None
+            missing_copy = True
+            unreadable = False
         except (ValueError, OSError):
             document = item = None
             unreadable = True
@@ -404,6 +433,14 @@ class LibraryGrades:
             if not fresh:
                 return self.status(session_id)
             state = self._get(path)
+            if missing_copy and folder_available:
+                self.hold_removed_copy(path, desired)
+                return self.status(session_id)
+            if state.get("copy_removed"):
+                if unreadable:
+                    return self.status(session_id)  # Don't queue a grade for a known missing copy.
+                state.pop("copy_removed")
+                self._put(path, state)
             from .saved_grades import notice
             raw_grade = (item or {}).get("grade")
             report = notice(validate_saved_document(raw_grade)) if raw_grade is not None else None
@@ -518,6 +555,7 @@ class LibraryGrades:
             with self.store._lock:
                 session = self.store.get(session_id)
                 return {"conflict": bool(state.get("conflict")), "pending": bool(state.get("pending")),
+                        "copy_removed": bool(state.get("copy_removed")),
                         "dirty": bool(session.dirty), "reason": reason, "revision": session.edit_revision,
                         "grade_notice": session.grade_notice, **(name or {}), **self.recovery_info(session)}
 
@@ -543,6 +581,8 @@ class LibraryGrades:
                 return self.status(session_id, name=name)
             with self.store._lock:
                 dirty = self.store.get(session_id).dirty
+            if state.pop("copy_removed", None):
+                self._put(path, state)
             if "held_grade" in state and not state.get("pending"):
                 self._check(path, state, grade)
             elif grade_key(grade) != grade_key(state.get("baseline")):
@@ -566,10 +606,14 @@ class LibraryGrades:
     def attention(self):
         groups = {}
         for path, value in self.marks._query("SELECT path, state FROM photo_grades"):
-            if json.loads(value).get("conflict"):
-                folder = str(Path(path).parent)
-                group = groups.setdefault(folder, {"folder": folder, "reason": "grade_conflict", "count": 0,
-                    "photos": [], "explanation": "grade changed elsewhere; saving paused; resolve in Grade"})
+            state = json.loads(value)
+            if state.get("conflict"):
+                folder = str(self.marks.source_path(path).parent)
+                removed = state.get("copy_removed", False)
+                reason = "grade_copy_removed" if removed else "grade_conflict"
+                group = groups.setdefault((folder, reason), {"folder": folder, "reason": reason, "count": 0,
+                    "photos": [], "explanation": "virtual copy removed elsewhere; grade kept in Library" if removed else
+                    "grade changed elsewhere; saving paused; resolve in Grade"})
                 group["count"] += 1
                 group["photos"].append(path)
         return list(groups.values())

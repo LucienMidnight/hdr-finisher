@@ -63,7 +63,7 @@
     const dirty = state.documentDirty;
     const token = `${state.editRevision}:${state.globalEditGeneration}:${dirty}`;
     if (token !== lastToken) { lastToken = token; lastChange = performance.now(); if (dirty) window.HDRGradeLibraryPictures?.changed(`${state.session?.session_id}:${state.previewGeneration.hdr}:${state.previewGeneration.sdr}:${state.globalEditGeneration}`); }
-    renderText(byId("grade-save-state"), result.grade_notice ? "Saving paused — grade needs attention" : result.conflict ? "Saving paused — grade changed elsewhere"
+    renderText(byId("grade-save-state"), result.grade_notice ? "Saving paused — grade needs attention" : result.copy_removed ? "Saving paused — virtual copy removed" : result.conflict ? "Saving paused — grade changed elsewhere"
       : applying() || recoveryPending() ? "Saving…"
       : result.reason ? "Waiting to write settings — grade kept safely in the Library"
       : saving || result.pending ? "Saving…" : dirty ? "Unsaved changes"
@@ -105,7 +105,7 @@
     return true;
   }
   let conflictReply = null;
-  async function resolve() {
+  async function resolve({ allowDefer = false } = {}) {
     if (asking) return false;
     asking = true;
     let finishReply;
@@ -121,12 +121,21 @@
       if (!result.conflict) return true;
       conflictShown = true;
       const name = currentName || state.session.source.filename;
-      const choice = await window.HDRDialogs.choose(
+      const choice = checked.copy_removed ? await window.HDRDialogs.choose(
+        `The virtual copy for ${name} was removed elsewhere. Your grade is still in the Library. Restore the copy with your grade?`,
+        [{ label: "Cancel", value: "cancel", cancel: true },
+         ...(allowDefer ? [{ label: "Restore later", value: "later" }] : []),
+         { label: "Restore virtual copy", value: "restore_copy", primary: true }],
+        { title: "Virtual copy removed elsewhere" }) : await window.HDRDialogs.choose(
         `The grade for ${name} changed elsewhere while you were working. Nothing was overwritten. Choose which grade to use; the other will be kept as the previous grade. Keep both brings the file's grade in as a virtual copy.`,
         [{ label: "Cancel", value: "cancel", cancel: true },
          { label: "Keep both", value: "both" }, { label: "Use the file's grade", value: "file" }, { label: "Keep my grade", value: "mine", primary: true }],
         { title: "Grade changed elsewhere" });
       if (!isCurrent()) return false;
+      if (choice === "later") {
+        await flush();
+        return isCurrent() && "later";
+      }
       // The dialog has closed, but a new leave must see the settled reply.
       conflictReply = new Promise(resolve => { finishReply = resolve; });
       const resolved = await command("resolve", { choice: choice || "cancel", document: checked.external }, id);
@@ -228,7 +237,11 @@
       if (!isCurrent()) return false;
       // Resolve a known competing grade before offering Save or Discard.
       // The conflict choice itself keeps or replaces the current draft.
-      if (result.conflict && !await resolve()) return false;
+      if (result.conflict) {
+        const choice = await resolve({ allowDefer: true });
+        if (choice === "later") return isCurrent();
+        if (!choice) return false;
+      }
       // With Autosave off, let the user drop a dirty draft before asking
       // SQLite to commit it. Save still requires the normal durability gate.
       if (autosave() || !state.documentDirty) {
@@ -238,7 +251,11 @@
         const checked = await command("check", { unsaved: state.documentDirty }, id);
         if (!isCurrent() || id !== current) return false;
         result = checked;
-        if (result.conflict && !await resolve()) return false;
+        if (result.conflict) {
+          const choice = await resolve({ allowDefer: true });
+          if (choice === "later") return isCurrent();
+          if (!choice) return false;
+        }
         if (applying() || recoveryPending()) await flush();
       }
       if (!isCurrent()) return false;

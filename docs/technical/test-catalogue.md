@@ -331,7 +331,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_album_commands.py | Album creation commands on disposable sources, each one undo step. | 4 | 0.9223 | unknown |  |
 | tests/test_library_cache.py | Behaviour checks for the shared Library cache and its JPEG transport. | 21 | 33.3529 | unknown |  |
 | tests/test_library_collections.py | Tag management, albums and the Library index, on temporary copies only. | 11 | 4.878 | unknown |  |
-| tests/test_library_copies.py | Checks library copies behavior and regression contracts. | 19 | 17.2698 | unknown |  |
+| tests/test_library_copies.py | Checks library copies behavior and regression contracts. | 21 | 17.1742 | unknown |  |
 | tests/test_library_cpu_bands.py | Checks library cpu bands behavior and regression contracts. | 12 | 0.0781 | unknown |  |
 | tests/test_library_direct_draw.py | Which reduced Library scenes the page may draw from its own planes. | 2 | 0.0061 | 0.0037 |  |
 | tests/test_library_dng.py | Checks library dng behavior and regression contracts. | 33 | 0.2205 | unknown |  |
@@ -354,10 +354,10 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 51 | 48.0886 | unknown | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; Conditional skip: not FILE_COMMANDS_SUPPORTED; pytest.skip("File commands require Windows or macOS."); pytest.skip(f"{capability} is not available") |
 | tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 7 | 0.2345 | unknown |  |
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 25.5456 | unknown |  |
-| tests/test_library_history.py | Checks library history behavior and regression contracts. | 10 | 5.7696 | unknown |  |
+| tests/test_library_history.py | Checks library history behavior and regression contracts. | 12 | 5.3916 | unknown |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | unknown |  |
 | tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 45 | 21.2979 | 8.2659 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
-| tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 45 | 30.2699 | unknown |  |
+| tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 53 | 34.5971 | unknown |  |
 | tests/test_library_marks.py | Checks library marks behavior and regression contracts. | 16 | 1.5851 | unknown |  |
 | tests/test_library_measurement_identity.py | Checks library measurement identity behavior and regression contracts. | 2 | 0.8697 | unknown |  |
 | tests/test_library_membership.py | Pins/album scope on disposable photos and app data only. | 14 | 5.1649 | unknown |  |
@@ -1592,7 +1592,7 @@ The Library fills the available width when it fits and settles after one lane ch
 
 #### `tests/library-manage-grades.js`
 
-Opens a real Library with disposable PNGs. It observes changed grade files through folder checks, compares mixed and single selections, verifies Cancel, all four choices, unknown-date skips and resulting sidecars, and captures two dark-theme screenshots.
+Opens a real Library with disposable PNGs. It observes changed grade files through folder checks, compares mixed and single selections, verifies Cancel, all four choices, unknown-date skips, and recovery of a removed copy after deferring in Grade and restoring from Activity. It checks resulting sidecars and captures two dark-theme screenshots.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -1891,7 +1891,7 @@ library fullscreen raw. Runs assertions and captures in an isolated Electron app
 
 #### `tests/library-grade-reverts.js`
 
-Uses disposable originals in Electron. With Autosave off and a known conflict, actual main-window Close offers conflict resolution first and Cancel keeps both the dirty draft and exact external file bytes. Also checks ordinary saving, reload and recovery.
+Uses disposable originals in Electron. Checks the four Grade revert targets, that an open revert stays unsaved until Save, and that a confirmed Library revert and one Undo both preserve marks. Waits for the settings writer before inspecting sidecars.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
