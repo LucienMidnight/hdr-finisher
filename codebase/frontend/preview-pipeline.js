@@ -940,8 +940,8 @@ function backendGrainFrame(lane, reducedEdge) {
   const runtime = state.denoiseRuntime?.[lane];
   if (!settings?.enabled || runtime?.showOriginal || method === "standard") return null;
   const backup = runtime?.microBackup;
-  const reason = backup?.reason ?? (state.renderingMode === "cpu" ? "user_selected_cpu"
-    : !state.gpuPreview?.available ? "gpu_unavailable"
+  const reason = state.renderingMode === "cpu" ? "user_selected_cpu"
+    : backup?.reason ?? (!state.gpuPreview?.available ? "gpu_unavailable"
       : previewDiagnosticReason(state.lastGpuDraftRefusal?.lane === lane ? state.lastGpuDraftRefusal.reason : null));
   return { method, sessionId: state.session.session_id, route: "cpu", key: backup?.key,
     reason, reduced: Boolean(reducedEdge), reducedEdge };

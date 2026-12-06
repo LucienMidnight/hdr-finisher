@@ -85,14 +85,16 @@ function renderDenoiseRoute() {
   const lane = state.currentView;
   const settings = state.denoise;
   const runtime = state.denoiseRuntime[lane];
-  const frame = currentGrainFrame(lane);
-  const failure = frame?.key && state.gpuPreview?.grainFailures?.get(frame.key);
+  const selectedCpu = state.renderingMode === "cpu";
+  const displayed = currentGrainFrame(lane);
+  const frame = !selectedCpu || displayed?.route === "cpu" ? displayed : null;
+  const failure = !selectedCpu && frame?.key && state.gpuPreview?.grainFailures?.get(frame.key);
   const route = HDRGrainRoute.describe({
     method: settings.controls.method, enabled: settings.enabled, original: runtime.showOriginal,
     unavailable: settings.controls.method === "micro_grain" && microGrainUnavailable(lane),
     error: runtime.error, frame, cpuBusy: [...(runtime.grainCpuWork || [])].some(work => work.slow && work.method === settings.controls.method),
     canRetry: failure && state.gpuPreview.grainFailures.canOfferRetry(failure),
-    retryNote: frame?.retryNote,
+    retryNote: selectedCpu ? null : frame?.retryNote,
   });
   els.denoiseRouteAction.hidden = !route?.action;
   if (!route) return false;
@@ -110,6 +112,7 @@ async function runDenoiseRouteAction() {
     await commitDenoiseControl("method", "clean_grain");
     return;
   }
+  if (state.renderingMode === "cpu") return;
   if (!frame.key || !state.gpuPreview?.grainFailureCanRun(frame.key)) {
     frame.retryNote = "The GPU is still busy or unavailable.";
     renderDenoiseRoute();
@@ -219,7 +222,7 @@ function renderDenoiseControls() {
 function denoiseNoiseViewAvailable(lane = state.currentView) {
   const runtime = state.denoiseRuntime?.[lane];
   return Boolean(
-    state.gpuPreview?.available
+    state.renderingMode !== "cpu" && state.gpuPreview?.available
     && state.denoise?.enabled
     && runtime && !runtime.showOriginal && !(state.denoise.controls.method === "micro_grain" && runtime.microBackup)
     && ["ready", "dirty", "recalculating"].includes(runtime.status),
@@ -409,7 +412,7 @@ async function setDenoiseEnabled(enabled, { action } = {}) {
     denoiseRetryError(lane, "Denoise settings could not be saved.");
     return;
   }
-  if (runtime.microBackup && state.denoise.controls.method === "micro_grain") {
+  if (state.renderingMode === "cpu" || runtime.microBackup && state.denoise.controls.method === "micro_grain") {
     await recalculateDenoise(lane, { operation: "enable_grain", action, preservePicture: true });
     return;
   }
@@ -471,7 +474,7 @@ function nativeDenoiseViewport(lane) {
 }
 
 function gradeGrainGpuPreferred(lane) {
-  if (state.activeWorkflow !== "grade" || !state.gpuPreview) return false;
+  if (state.activeWorkflow !== "grade" || state.renderingMode === "cpu" || !state.gpuPreview) return false;
   const method = state.denoise?.controls?.method;
   if (method === "micro_grain") return HDRGrainRoute.gpuPreferred(method, state.gpuPreview, microGrainUnavailable(lane), state.denoiseRuntime[lane]?.microBackup);
   return HDRGrainRoute.gpuPreferred(method, state.gpuPreview);
@@ -531,15 +534,17 @@ async function recalculateDenoiseForView(lane, options) {
   const sourceIdentity = gradeSourceIdentity(lane);
   const method = settings.controls.method;
   const workflow = state.activeWorkflow;
+  const renderingMode = state.renderingMode;
   const current = () => state.session?.session_id === sessionId && state.denoiseRuntime[lane] === runtime
     && settings.enabled && !runtime.showOriginal && settings.controls.method === method
-    && state.activeWorkflow === workflow && gradeSourceIdentity(lane) === sourceIdentity;
+    && state.activeWorkflow === workflow && state.renderingMode === renderingMode && gradeSourceIdentity(lane) === sourceIdentity;
   const renderFallback = async (edge) => {
     const generation = runtime.generation;
     const rendered = await renderPreviewForLane(lane, true, edge, { denoiseFallback: true });
     if (!current() || generation !== runtime.generation || lane !== state.currentView) return;
     if (rendered) debounceOverlayAndScopes();
     else restoreScopeFreshnessIfIdle();
+    return rendered;
   };
   const afterCommit = runtime.preparationAfterCommit;
   if (afterCommit && !(options.force && runtime.saveFailed)) {
@@ -558,6 +563,24 @@ async function recalculateDenoiseForView(lane, options) {
     }
     runtime.saveFailed = !saved;
     if (!saved) return denoiseRetryError(lane, "Denoise settings could not be saved.");
+  }
+  if (renderingMode === "cpu") {
+    if (!current() || options.renderAfter === false || lane !== state.currentView) return false;
+    const generation = runtime.generation;
+    runtime.analysisController?.abort();
+    runtime.status = options.force ? "recalculating" : "preparing";
+    runtime.error = "";
+    renderDenoiseControls();
+    let rendered = false;
+    try {
+      rendered = await renderFallback(options.longEdge || refinementProxyLongEdge());
+      return Boolean(rendered);
+    } finally {
+      if (current() && generation === runtime.generation) {
+        runtime.dirty = !rendered;
+        restoreDenoiseStatus(lane);
+      }
+    }
   }
   if (!state.gpuPreview?.available) {
     if (settings.controls.method === "micro_grain" && !microGrainUnavailable(lane)) {
@@ -660,7 +683,7 @@ async function recalculateDenoiseForView(lane, options) {
 async function recalculateDenoiseAnalysis(lane = state.currentView, options = {}) {
   const settings = state.denoise;
   if (!state.session || !settings.enabled || state.denoiseRuntime[lane]?.showOriginal
-    || !state.gpuPreview?.available) return false;
+    || state.renderingMode === "cpu" || !state.gpuPreview?.available) return false;
   const sessionId = state.session.session_id;
   const runtime = state.denoiseRuntime[lane];
   const generation = ++runtime.generation;
@@ -676,7 +699,7 @@ async function recalculateDenoiseAnalysis(lane = state.currentView, options = {}
     && state.denoiseRuntime[lane] === runtime && generation === runtime.generation;
   const current = () => ownsStatus() && !controller.signal.aborted
     && settings.enabled && !runtime.showOriginal && settings.controls.method === method
-    && state.activeWorkflow === workflow && gradeSourceIdentity(lane) === sourceIdentity
+    && state.activeWorkflow === workflow && state.renderingMode !== "cpu" && gradeSourceIdentity(lane) === sourceIdentity
     && geometrySignature() === geometry;
   const cacheReady = state.gpuPreview.diagnosticsSnapshot().denoise.cacheReady;
   if (!cacheReady) runtime.dirty = true;
@@ -816,7 +839,7 @@ async function updateLiveDenoiseControl(key, value) {
   renderDenoiseControls();
   if (runtime.splotchesTurnedOn && key === "color_splotches") return;
   if (key === "grain_evenness" && !liveGrainSelector(key, lane)) return;
-  if (!settings.enabled || runtime.status !== "ready" || runtime.showOriginal) return;
+  if (!settings.enabled || runtime.status !== "ready" || runtime.showOriginal || state.renderingMode === "cpu") return;
   scheduleGradeFineGrainWarmup(key, lane);
   // Section 5.6: reconstruction is coalesced to one in-flight run plus one
   // latest pending state, so dragging a control costs runs rather than input
@@ -838,6 +861,7 @@ function liveGradeGrainSelected(lane) {
 }
 
 function liveGrainSelector(key, lane) {
+  if (state.renderingMode === "cpu") return false;
   if (liveGradeGrainSelected(lane)) return true;
   const selector = state.gpuPreview?.denoiseSourceSelector;
   return key === "grain_evenness" && selector?.cache?.grain?.token && !selector.cache.grain.stale
@@ -874,7 +898,7 @@ async function commitDenoiseControl(key, value) {
     runtime.showOriginal = !settings.enabled;
     state.gpuPreview?.cancelDenoiseProcessing?.({ selectOriginal: false, replaceMethod: true });
   }
-  if (key.startsWith("micro_") && runtime.microBackup && settings.enabled) {
+  if (key.startsWith("micro_") && runtime.microBackup && settings.enabled && state.renderingMode !== "cpu") {
     invalidateDenoisePreparation(lane);
     const generation = runtime.generation;
     markScopeUpdating();
@@ -943,7 +967,7 @@ async function commitDenoiseControl(key, value) {
     if (settings.controls[key] !== previous && key !== "color_splotches") runtime.dirty = true;
     return persistDenoiseSettings();
   }
-  const needsPreparation = key === "method" || runtime.status !== "ready"
+  const needsPreparation = state.renderingMode === "cpu" || key === "method" || runtime.status !== "ready"
     || (settings.controls.method !== "standard" && key !== "color_splotches");
   if (!needsPreparation) {
     const saved = await persistDenoiseSettings().catch(() => false);
@@ -956,7 +980,7 @@ async function commitDenoiseControl(key, value) {
     return saved;
   }
   const releaseValue = settings.controls[key];
-  const warmed = state.gpuPreview?.pendingGradeFineGrainFit && state.session.source && CLEAN_GRAIN_FIT_SLIDERS.has(key)
+  const warmed = state.renderingMode !== "cpu" && state.gpuPreview?.pendingGradeFineGrainFit && state.session.source && CLEAN_GRAIN_FIT_SLIDERS.has(key)
     ? state.gpuPreview.pendingGradeFineGrainFit(gradeFineGrainFitRequest(lane)) : null;
   invalidateDenoisePreparation(lane, { dirty: true });
   const generation = runtime.generation;

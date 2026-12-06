@@ -4,6 +4,37 @@ const vm = require('node:vm');
 const {test} = require('node:test');
 const {declarations} = require('./frontend-source.js');
 
+for (const operation of ['enable', 'recalculate']) {
+  test(`CPU mode ${operation} presents Clean Grain without entering the available GPU renderer`, async () => {
+    const pixels = [];
+    const state = {renderingMode: 'cpu', activeWorkflow: 'grade', currentView: 'hdr', session: {session_id: 'photo'},
+      denoise: {enabled: operation !== 'enable', controls: {method: 'clean_grain', amount: 0.6, luminance: 0.5}},
+      denoiseRuntime: {hdr: {generation: 1, status: 'dirty'}}, gpuPreview: {available: true,
+        diagnosticsSnapshot() { assert.fail('CPU mode read the GPU Denoise selector'); },
+        analyzeDenoiseProxy() { assert.fail('CPU mode entered GPU analysis'); },
+      }};
+    const context = vm.createContext({state, window: {setTimeout: fn => fn()},
+      persistDenoiseSettings: async () => true, renderDenoiseControls() {}, invalidatePreview() {},
+      renderGpuDraft() { assert.fail('CPU mode attempted a GPU draw'); },
+      renderPreviewForLane: async (lane, display, edge, options) => {
+        assert.equal(options.denoiseFallback, true);
+        pixels.push({lane, display, edge, amount: state.denoise.controls.amount});
+        return true;
+      },
+      refinementProxyLongEdge: () => 1600, debounceOverlayAndScopes() {},
+    });
+    vm.runInContext(declarations('setDenoiseEnabled', 'deferDenoisePreparation', 'invalidateDenoisePreparation',
+      'restoreDenoiseStatus', 'recalculateDenoise', 'recalculateDenoiseForView', 'recalculateDenoiseAnalysis',
+      'gradeSourceIdentity', 'gradeGrainAction', 'gradeGrainGpuPreferred', 'denoiseNoiseViewAvailable'), context);
+    if (operation === 'enable') await context.setDenoiseEnabled(true);
+    else assert.equal(await context.recalculateDenoise('hdr', {force: true}), true);
+    assert.deepEqual(pixels, [{lane: 'hdr', display: true, edge: 1600, amount: 0.6}]);
+    assert.equal(state.denoiseRuntime.hdr.status, 'ready');
+    assert.equal(context.gradeGrainGpuPreferred('hdr'), false);
+    assert.equal(context.denoiseNoiseViewAvailable('hdr'), false);
+  });
+}
+
 test('Denoise method controls recover after a rejected save, missing GPU, or expired preparation', async () => {
   for (const scenario of ['save', 'unavailable', 'failed']) {
     const runtime = { generation: 0, status: 'ready' };
