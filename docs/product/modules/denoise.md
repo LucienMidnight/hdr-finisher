@@ -54,10 +54,10 @@ candidate removed scene-linear repeat drift in the full-size Sony Clean Grain
 and Canon Micro Grain trials. No SDR or HDR preview codes changed and the
 delivered AVIF and Ultra HDR JPEG matched the unmodified exports byte for byte.
 The portrait Clean Grain HDR JPEG XL also matched, with only one baseline
-export. This does not qualify the whole photo, method and codec matrix, which
-exceeds the 30-minute validation limit. Do not ship the candidate without
-completing that gate. The separate Clean Grain tile exactness problem remains
-open.
+export. Steve approved adopting the fix on these three results (December 6),
+so the alignment-only change is built. The remaining 15 photo, method and
+codec combinations and a second portrait baseline run with the next focused
+release check. The separate Clean Grain tile exactness problem remains open.
 [Native trial](../../technical/audits/2026-12-05-pc-phase6-triage.md#december-6-full-native-cpu-grain-alignment-pilot)
 
 ### December 5 - One Denoise for HDR and SDR (Steve's decision)

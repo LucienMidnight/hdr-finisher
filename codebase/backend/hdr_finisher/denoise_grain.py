@@ -111,9 +111,25 @@ def _ramp(value, low, high):
     return np.clip((value - low) / (high - low), 0, 1)
 
 
+def _magnitude_buffer(like):
+    # IPP magnitude can round differently with a different destination address.
+    # Keep the same OpenCV arithmetic, but always start on a 32-byte boundary.
+    dtype = like.dtype
+    padding = 32 // dtype.itemsize
+    storage = np.empty(like.size + padding - 1, dtype=dtype)
+    start = (-storage.ctypes.data % 32) // dtype.itemsize
+    return storage[start:start + like.size].reshape(like.shape)
+
+
+def _magnitude_components(a, b):
+    if cv2.ipp.useIPP():
+        return cv2.magnitude(a, b, _magnitude_buffer(a))
+    return cv2.magnitude(a, b)
+
+
 def _magnitude(vector):
     a, b = cv2.split(vector)
-    return cv2.magnitude(a, b)
+    return _magnitude_components(a, b)
 
 
 def _grain(field, *, chroma=False):
@@ -148,7 +164,9 @@ def _colour_pass(chroma, noise, limit, dark, reach, tap, centre, native=None):
     low = np.full_like(core, np.inf)
     high = np.full_like(core, -np.inf)
     if native is not None:
-        first_x, first_y, second_x, second_y = (np.empty_like(noise) for _ in range(4))
+        allocate_x = _magnitude_buffer if cv2.ipp.useIPP() else np.empty_like
+        first_x, first_y = allocate_x(noise), np.empty_like(noise)
+        second_x, second_y = allocate_x(noise), np.empty_like(noise)
     for first, second in _colour_pairs(chroma, reach, tap):
         if native is not None:
             native.colour_pair(first, second, core, first_x, first_y, second_x, second_y,
@@ -222,7 +240,7 @@ def _splotch_edge(chroma, noise):
         first, second = cv2.split(steps)
         direction = steps[far:far+height, far:far+width]
         a, b = first[far:far+height, far:far+width], second[far:far+height, far:far+width]
-        length = np.maximum(cv2.magnitude(a, b), 1e-7)
+        length = np.maximum(_magnitude_components(a, b), 1e-7)
         coherent = length * length
         for along in EDGE_CONTINUES:
             for side in (-along, along):
