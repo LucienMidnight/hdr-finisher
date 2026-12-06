@@ -113,13 +113,13 @@ def test_photo_close_releases_proof_endpoints_but_not_downloads_or_live_links(re
                              quality=quality, adjustments=photos.current().adjustments), _RetirementProofBackend())
 
     older = build(88)
+    stale_path = proofs.artifact(older.artifact_id).path
     current = build(91)
     full = proofs.create(photos.current(), ProofArtifactRequest(format="avif_gain_map", full_size=True,
                         adjustments=photos.current().adjustments), _RetirementProofBackend())
     full_artifact = proofs.artifact(full.artifact_id)
     endpoint_directory = full_artifact.hdr_authored.path.parent
     assert endpoint_directory.is_dir()
-    stale_path = proofs.artifact(older.artifact_id).path
     artifact = proofs.artifact(current.artifact_id)
     tile = proofs.matrix(artifact.artifact_id, None).tiles[0]
     tile_path = proofs.tile(tile.id).path
@@ -617,7 +617,7 @@ class _FakeBackend:
         return ExportResponse(accepted=True, backend="fake", message="ok", output_path=str(output))
 
 
-def test_full_size_proof_evicts_old_endpoint_files_and_keeps_the_encoded_artifact(monkeypatch):
+def test_full_size_proof_evicts_old_endpoints_and_encoded_artifact(monkeypatch):
     class Backend(_FakeBackend):
         def export(self, session, settings):
             response = super().export(session, settings)
@@ -640,9 +640,9 @@ def test_full_size_proof_evicts_old_endpoint_files_and_keeps_the_encoded_artifac
             artifacts.append((artifact, artifact.hdr_authored.path))
         old, path = artifacts[0]
         assert not path.exists()
-        assert store.artifact(old.artifact_id).path.read_bytes() == bytes([90])
+        assert not old.path.exists()
         assert all(path.exists() for _, path in artifacts[1:])
-        with pytest.raises(KeyError, match="Refresh Proof"):
+        with pytest.raises(KeyError, match="was not found"):
             store.matrix(old.artifact_id, None)
     finally:
         store.clear()
@@ -691,7 +691,7 @@ def test_full_jpeg_proof_decodes_only_when_requested_and_keeps_no_raw_scratch(mo
     class Backend:
         def export(self, session, settings):
             output = Path(settings.output_path)
-            Image.new("RGB", (16, 12), (settings.quality, 0, 0)).save(output)
+            Image.new("RGB", (16, 12), (settings.quality * 37 % 256, 0, 0)).save(output)
             return ExportResponse(accepted=True, backend="fake", message="ok", output_path=str(output))
 
     image = np.full((12, 16, 3), .18, dtype=np.float32)
@@ -717,6 +717,7 @@ def test_full_jpeg_proof_decodes_only_when_requested_and_keeps_no_raw_scratch(mo
                 adjustments=AdjustmentState(), format="jpeg_ultrahdr", quality=quality, full_size=True,
             ), Backend())
         assert not decoded
+        assert len(list(store.root.glob("*.jpg"))) == 2
         with Image.open(store.artifact(result.artifact_id).path) as delivered:
             assert delivered.size == (16, 12)
         matrix = store.matrix(result.artifact_id, None)
@@ -733,6 +734,44 @@ def test_full_jpeg_proof_decodes_only_when_requested_and_keeps_no_raw_scratch(mo
         assert len(decoded) == 2
     finally:
         store.clear()
+
+
+def test_superseded_proof_leases_survive_and_keep_republished_files(retiring_proofs):
+    proofs, photos, _ = retiring_proofs
+    session = photos.current()
+
+    def build(quality):
+        return proofs.create(session, ProofArtifactRequest(format="jpeg_ultrahdr", long_edge=256,
+                             quality=quality, adjustments=session.adjustments), _RetirementProofBackend())
+
+    first = build(88)
+    old_tile_id = proofs.matrix(first.artifact_id, None).tiles[0].id
+    artifact, release_artifact = proofs.lease_artifact(first.artifact_id)
+    tile, release_tile = proofs.lease_tile(old_tile_id)
+    second = build(90)
+    second_tile_id = proofs.matrix(second.artifact_id, None).tiles[0].id
+    second_tile_path = proofs.tile(second_tile_id).path
+    try:
+        build(91)
+        build(92)
+        with pytest.raises(KeyError):
+            proofs.artifact(first.artifact_id)
+        with pytest.raises(KeyError):
+            proofs.tile(old_tile_id)
+        with pytest.raises(KeyError):
+            proofs.tile(second_tile_id)
+        assert not second_tile_path.exists()
+        assert artifact.path.read_bytes() == bytes([88]) * 100
+        assert tile.path.read_bytes() == b"reconstruction"
+
+        rebuilt = build(88)
+        assert rebuilt.artifact_id == first.artifact_id
+        assert proofs.matrix(rebuilt.artifact_id, None).tiles[0].id == old_tile_id
+    finally:
+        release_tile()
+        release_artifact()
+    assert proofs.artifact(rebuilt.artifact_id).path.read_bytes() == bytes([88]) * 100
+    assert proofs.tile(old_tile_id).path.read_bytes() == b"reconstruction"
 
 
 class _FailOnceWithPartialArtifactBackend:

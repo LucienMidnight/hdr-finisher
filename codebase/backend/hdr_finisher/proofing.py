@@ -377,9 +377,10 @@ class ProofArtifactStore:
                 if not cached.full_size or reuse_proof_delivery(
                         session, cached.delivery_signature, cached.renderer, cached.fallback_reason):
                     with self._lock:
-                        if not getattr(session, "proof_retired", False):
+                        if getattr(session, "proof_retired", False):
+                            raise KeyError("The photo was closed while building Proof.")
+                        if not cached.retired:
                             return self._response(cached, request.editing_measurements)
-                    raise KeyError("The photo was closed while building Proof.")
 
         render_cache = getattr(session, "render_cache")
         if request.full_size:
@@ -548,23 +549,22 @@ class ProofArtifactStore:
         with self._tile_lock, self._lock:
             if getattr(owner, "proof_retired", False):
                 raise KeyError("The photo was closed while building Proof.")
-            # Same bytes already published by a competing rebuild. Keep the
-            # existing inode available to its reader, including on Windows.
+            # Identical bytes can still be on disk from a competing rebuild
+            # or a lease on an evicted Proof. Keep the inode for its reader.
             if not final_path.exists():
                 output_path.replace(final_path)
+            self._pending_unlinks.discard(final_path)
             previous = self._artifacts.pop(artifact_id, None)
             if previous is not None and previous.endpoint_storage is not None:
                 previous.endpoint_storage.cleanup()
             self._artifacts[artifact_id] = artifact
             self._request_cache[signature] = artifact_id
-            # Apply the existing two-pair lifetime to reduced memory endpoints
-            # too. JPEGs that can decode in bands need no retained pair.
-            retained = [item for item in self._artifacts.values()
-                        if item.hdr_authored is not None or item.artifact_id in self._endpoint_cache]
+            # Retain the two latest Proofs for this photo, including banded
+            # JPEGs. The tile lock excludes reconstruction during eviction.
+            retained = [item for item in self._artifacts.values() if item.owner_id == owner_id]
             for item in retained[:-2]:
-                self._forget_endpoints(item)
-                self._request_cache = {key: value for key, value in self._request_cache.items()
-                                       if value != item.artifact_id}
+                item.retired = True
+                self._purge_artifact(item)
         return self._response(artifact, request.editing_measurements)
 
     def artifact(self, artifact_id: str) -> ProofArtifact:
@@ -719,6 +719,7 @@ class ProofArtifactStore:
                         raise KeyError("The photo was closed while reconstructing Proof.")
                     if not tile_path.exists():
                         tile_path.write_bytes(tile_bytes)
+                    self._pending_unlinks.discard(tile_path)
                     self._tiles[tile_id] = ProofTile(tile_id=tile_id, path=tile_path, media_type="image/avif",
                                                      artifact_id=artifact.artifact_id)
                 cached = ProofMatrixTile(

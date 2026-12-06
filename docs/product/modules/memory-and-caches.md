@@ -212,7 +212,10 @@ source under the existing app memory census.
 
 Full-size non-JPEG Proof takes the finished frames from export before the
 ceiling check can change HDR pixels. It reads the retained endpoints in bands
-and keeps two pairs on disk. Each full-size AVIF tile uses a temporary Y4M
+and keeps two pairs on disk. The same lifetime applies to all encoded Proofs
+and their reconstruction tiles. Superseding a Proof removes its cached files
+once any active downloads or external viewer links release them.
+Each full-size AVIF tile uses a temporary Y4M
 between tone-mapping and encoding, so the helpers run one after the other.
 The desktop clears Proof scratch after the backend exits. Windows shutdown
 stops the backend and its encoder processes before removing scratch. Startup
