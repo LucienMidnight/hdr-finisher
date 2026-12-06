@@ -14,6 +14,76 @@ assert.ok(harness, 'Run with tests/run-in-electron.js under the shared GPU lock'
 const root = path.resolve(__dirname, '..');
 const sha = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
+// Both actual finishers receive the same pre-highlight float32 input.
+async function verifyCeilingBoundary(delivery) {
+  await delivery.waitForFunction(() => Boolean(window.HDRGpuDeliveryFinishing && window.HDRWebGPUPreview));
+  const results = await delivery.evaluate(async () => {
+    const gpu = new HDRWebGPUPreview(document.createElement('canvas'));
+    if (!await gpu.initialize()) throw new Error(gpu.detail);
+    const {indices: P, count} = window.HDRGpuParamLayout;
+    const output = [];
+    try {
+      for (const white of [100, 203]) {
+        const ceiling = 400;
+        const target = ceiling * .18 / white;
+        const audit = [0.716458797454834, 0.5566814541816711, 0.7165409922599792];
+        const vectors = [audit.map(value => value * 100 / white), [target, target, target],
+          [target * 1.2, 0, 0], [0, target * 1.2, 0], [0, 0, target * 1.2],
+          [target * .25, target * .25, target * .25]];
+        const width = vectors.length, height = 1;
+        const params = new Float32Array(count);
+        params[P.HDR_LANE] = 1;
+        params[P.HIGHLIGHT_MODE] = 3;
+        params[P.HIGHLIGHT_TARGET] = target;
+        params[P.HIGHLIGHT_TARGET_NITS] = ceiling;
+        params[P.PROJECT_REFERENCE_WHITE_NITS] = white;
+        const job = { output: [width, height], params, finishing: { sharpening: 'off' },
+          adjustments: { hdr: {} } };
+        for (const streamed of [false, true]) {
+          const runner = new HDRGpuDeliveryFinishing(gpu, async () => {});
+          try {
+            const capture = runner.texture(width, height);
+            gpu.device.queue.writeTexture({ texture: capture }, new Float32Array(vectors.flatMap(rgb => [...rgb, 1])),
+              { bytesPerRow: width * 16 }, [width, height]);
+            let rgba;
+            if (streamed) {
+              await runner.finishRows(capture, job, 'hdr', (_row, _count, pixels) => { rgba = [...pixels]; });
+            } else {
+              await runner.initialize();
+              rgba = [...await runner.read(await runner.finish(capture, job, 'hdr'))];
+            }
+            output.push({ white, ceiling, streamed, rgb: vectors.map((_, i) => rgba.slice(i * 4, i * 4 + 3)) });
+          } finally {
+            runner.destroy();
+          }
+        }
+      }
+      return output;
+    } finally {
+      gpu.device.destroy();
+    }
+  });
+  assert.equal(results.length, 4);
+  const checked = execFileSync(pythonExecutable(), ['-c', `
+import json, sys
+import numpy as np
+from hdr_finisher.adjustments import hdr_output_peak_nits
+from hdr_finisher.gpu_delivery import _validate_delivery_rgb
+peaks = []
+for row in json.load(sys.stdin):
+    rgb = np.asarray([row["rgb"]], np.float32)
+    job = {"id": "audit-ceiling-boundary", "white": row["white"], "finishing": {"sharpening": "off"}}
+    _validate_delivery_rgb(rgb, "hdr", job, ceiling=row["ceiling"])
+    peak = float(hdr_output_peak_nits(rgb, row["white"]).max())
+    assert row["ceiling"] * .99 < peak <= row["ceiling"], (row, peak)
+    peaks.append({"white": row["white"], "streamed": row["streamed"], "peak": peak})
+print(json.dumps(peaks))`], {
+    cwd: root, env: {...process.env, PYTHONPATH: path.join(root, 'backend')},
+    input: JSON.stringify(results), encoding: 'utf8',
+  });
+  console.log(JSON.stringify({ exactBoundary: JSON.parse(checked) }));
+}
+
 async function run() {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'hdr-guard-delivery-test-'));
   const receipt = [];
@@ -47,6 +117,10 @@ async function run() {
       if (!delivery) await page.waitForTimeout(50);
     }
     assert.ok(delivery, 'Hidden delivery renderer did not start');
+    if (process.argv.includes('--ceiling-boundary')) {
+      await verifyCeilingBoundary(delivery);
+      return;
+    }
     await delivery.evaluate(() => {
       const check = window.__deliveryGuardCheck = {fault: null, seen: [], injected: 0};
       const finishing = HDRGpuDeliveryFinishing.prototype;

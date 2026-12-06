@@ -2812,22 +2812,30 @@ fn fineGrainResizeBase(@builtin(global_invocation_id) id: vec3u) {
       }
       return result;
     }
-      // Clip in the delivery primaries so the selected target is also a hard
+    fn hdrOutputPeakUpperBound(result: vec3f, reference: f32) -> f32 {
+      let transport = acescgToBt2020(result);
+      let peak = max(max(transport.r, transport.g), transport.b) / 0.18 * reference;
+      // CPU delivery forms the dot products in f64 before rounding to f32.
+      // For these nonnegative, gamut-clipped RGB values the peak is >= .97
+      // times the largest input channel and each row's absolute sum is < 1.06.
+      // 32 f32 unit roundoffs cover the matrix coefficients and operations,
+      // WGSL's 2.5 ULP division, both nits conversions and this final multiply.
+      // This rounds the check outwards, not the authored or encoded ceiling.
+      return peak * 1.0000019073486328125;
+    }
+    // Clip in the delivery primaries so the selected target is also a hard
     // per-channel ceiling in the encoded signal.
     fn clipToOutputTarget(input: vec3f) -> vec3f {
       if (p[${GPU_PARAMS.HDR_LANE}] > 0.5) {
         var result = bt2020ToAcescg(clamp(acescgToBt2020(input), vec3f(0.0), vec3f(p[${GPU_PARAMS.HIGHLIGHT_TARGET}])));
-        // Check after the matrix round trip and the nits conversion. Curves
-        // keep their existing parameters; only an actual overshoot changes.
+        // Check after the matrix round trip, against the exact target in nits.
         let targetNits = p[${GPU_PARAMS.HIGHLIGHT_TARGET_NITS}];
         let reference = p[${GPU_PARAMS.PROJECT_REFERENCE_WHITE_NITS}];
-        var transport = acescgToBt2020(result);
-        var peak = max(max(transport.r, transport.g), transport.b) / 0.18 * reference;
+        var peak = hdrOutputPeakUpperBound(result, reference);
         while (peak > targetNits) {
           let gain = min(targetNits / peak, 1.0);
           result *= bitcast<f32>(bitcast<u32>(gain) - 1u);
-          transport = acescgToBt2020(result);
-          peak = max(max(transport.r, transport.g), transport.b) / 0.18 * reference;
+          peak = hdrOutputPeakUpperBound(result, reference);
         }
         return result;
       }
