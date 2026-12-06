@@ -481,6 +481,7 @@
       void reopen(); return;
     }
     if (!active) {
+      compare.invalidateCommands();
       compare.cancel();
       // A tab change cancels unfinished work, but finished thumbnails retain
       // their existing bounded owner and are reused on return.
@@ -1237,7 +1238,7 @@
     publicationGuard,
     prepareNative:prepareRawNative,draw:drawPicture,strip:culling.strip,
     selected,photos:()=>state.photos,allPhotos:()=>state.allPhotos,active:()=>state.active,
-    choose:path=>select(state.photos.findIndex(p=>p.path===path)),setView,
+    choose:path=>select(state.photos.findIndex(p=>p.path===path)),setView:()=>setView("single", false, true),
     zoom:()=>({enabled:state.zoom,x:state.zoomX,y:state.zoomY,scale:state.zoomScale}),
     setZoom:(enabled,x,y,scale=state.zoomScale)=>{state.zoom=enabled;state.zoomX=x;state.zoomY=y;state.zoomScale=scale;$("zoom-button").setAttribute("aria-pressed",String(enabled));}
   });
@@ -1573,8 +1574,10 @@
     $("zoom-button").setAttribute("aria-pressed", "true");
     positionZoom(); nativeTimer = setTimeout(showNative, 150);
   }, { passive: false });
-  function setView(view, reveal = false) {
+  function setView(view, reveal = false, fromCompare = false) {
     if (view === "single" && !selected()) return;
+    // A Compare command may enter Single itself without cancelling queued keys.
+    if (!fromCompare) compare.invalidateCommands();
     if (view !== "single") { compare.hide(); HDRLibraryScenes.review?.(null); }
     state.view = view; $("library-single").hidden = view !== "single"; grid.hidden = view !== "grid";
     $("zoom-button").disabled = view !== "single";
