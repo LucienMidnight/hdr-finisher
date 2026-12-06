@@ -493,6 +493,34 @@ test('abandoned and validation-rejected Detail writes do not become cache hits',
   }
 });
 
+test('a rejected tiled viewport update cannot be reused as an accepted frame', async () => {
+  const { preview, detail, context, Scheduler, proxy, params } = tiledFixture(128);
+  const format = 'rgba16float';
+  const target = preview.ensurePresentationTarget(64, 64);
+  preview.presentationTarget = target;
+  preview.ensurePresentationTarget = () => target;
+  let submissions = 0, presentations = 0;
+  preview.device.queue.submit = () => submissions++;
+  const render = applicationGeneration => preview.encodeTiledGeneration(detail, context, proxy, { format }, {}, params, {
+    Scheduler, gradePreview: true, tileSize: 64, boundedPresentation: true,
+    viewport: { x: 0, y: 0, width: 64, height: 64 }, visibleOnly: true,
+    applicationGeneration, sessionId: 'photo', lane: 'hdr',
+    onFrameSubmitted: () => presentations++,
+  });
+  const retained = () => preview.retainedTiledFrame('photo', 'hdr', '{}', format);
+  assert.equal((await render(1)).rendered, true);
+  assert.equal(retained(), true);
+
+  submissions = 0;
+  preview.device.popErrorScope = async () => ({ message: 'rejected viewport update' });
+  const failed = await render(2);
+  assert.equal(failed.rendered, false);
+  assert.match(failed.refusals[0], /rejected viewport update/);
+  assert.ok(submissions > 0, 'tile work reached the queue');
+  assert.equal(presentations, 1, 'the rejected frame was not published');
+  assert.equal(retained(), false);
+});
+
 test('only a Direct viewer presentation releases the previous tiled pins', async () => {
   const texture = { createView: () => ({}) };
   const canvas = { getContext: () => ({ getCurrentTexture: () => texture }) };

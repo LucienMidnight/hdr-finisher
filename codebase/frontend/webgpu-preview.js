@@ -7114,6 +7114,7 @@
         cancelled = !presentation.current() || !isCurrent()
           || options.coversViewport?.(pictureRegion, proxy.width, proxy.height) === false;
         if (validationError) {
+          if (presentationTarget && processedTiles) presentationTarget.valid = false;
           cancelled = true;
           floatPeakRead?.destroy();
           this.recordStage("tiled-validation-error", { message: validationError.message });
