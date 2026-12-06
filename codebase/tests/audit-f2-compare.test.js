@@ -57,7 +57,7 @@ function harness(api, load) {
     zoom: () => zoom, setZoom: (enabled,x,y,scale) => Object.assign(zoom,{enabled,x,y,scale}),
   });
   context.compare = compare;
-  return {compare, state, selected, zoom, navigate(folder) {
+  return {compare, state, context, selected, zoom, navigate(folder) {
     state.index = 0;
     state.photos = rows(folder);
     context.setView("grid");
@@ -92,6 +92,82 @@ test("cancelled Compare draws cannot erase newer panes or disable wheel zoom", a
     assert.equal(consumed, true);
     assert.equal(zoom.enabled, true);
   }
+});
+
+function coldCell(context, photo, {standIn = null} = {}) {
+  const waiting = [], cellScene = hold();
+  let startedDeveloping = false;
+  function element() {
+    return {isConnected: true, hidden: false, dataset: {}, style: {}, classList: {add() {}, remove() {}},
+      append() {}, remove() {}, setAttribute() {}, addEventListener() {}, removeAttribute() {}, querySelector: () => null,
+      decode: async () => {}, getContext: () => null};
+  }
+  context ??= vm.createContext({state: {view: "grid", active: true}, AbortController});
+  const {state} = context;
+  Object.assign(context, {
+    space: {}, performance, make: element, thumbnailEdge: () => 640, pictureIdentity: row => row.path,
+    pasteProgress: new Map(), pictureErrors: {paint() {}, canPrepare: () => true, failed: () => null},
+    HDRLibraryTrace: {begin() {}, present() {}}, HDRLibraryStopwatch() {}, hydrateVisible: async () => {},
+    HDRLibraryFinishedThumbnails: {load: async () => null}, embeddedStandIn: async () => standIn,
+    aborted: err => err.name === "AbortError", URL: {createObjectURL: () => "blob:tiff", revokeObjectURL() {}},
+    sleep: () => {const done = hold();waiting.push(done);return done.promise;},
+    navigationGate: {settled: async () => {}}, colourNote() {}, drawPicture: async (meta, canvas) => {canvas.pixels = meta.key;},
+    refreshedShown() {}, overlays: null, removeUnreadable: (_photo, error) => assert.fail(error),
+  });
+  context.document ??= {};
+  context.document.createElement = element;
+  context.window ??= {};
+  state.cells ??= new Map(); state.filmCells ??= new Map();
+  context.HDRLibraryScenes.load = async (_path,_edge,_signal,_priority,_trace,{beforeSource}) => {
+    await beforeSource();
+    startedDeveloping = true;
+    return cellScene.promise;
+  };
+  const start = librarySource.indexOf("  function makeCell(");
+  const end = librarySource.indexOf("  // Finished cached-picture cells", start);
+  vm.runInContext(librarySource.slice(start, end), context);
+  const cell = context.makeCell(photo, element(), 0);
+  return {cell, waiting, cellScene, developing: () => startedDeveloping};
+}
+
+test("a cold filmstrip tile yields to the two Compare Fits, then develops without a Single Fit", async () => {
+  const fits = [hold(), hold()];let loads = 0;
+  const {compare, context, state} = harness(async () => ({enabled: true, left: "old/a", right: "old/b"}),
+    () => fits[loads++].promise);
+  await compare.command("on");
+  const showing = compare.show();
+  const tile = coldCell(context, {path: "old/c.exr", name: "c.exr"});
+  await tick();
+  assert.equal(tile.developing(), false);
+  fits[0].resolve({width: 1600, height: 1200});
+  tile.waiting.shift().resolve();
+  await tick();
+  assert.equal(tile.developing(), false);
+  fits[1].resolve({width: 1600, height: 1200});
+  await showing;
+  tile.waiting.shift().resolve();
+  await tick();
+  assert.equal(state.fitMeta, undefined);
+  assert.equal(tile.developing(), true);
+  tile.cellScene.resolve({key: "third-photo", bitmap: true});
+  await tick();
+  assert.equal(tile.cell.fallback.hidden, false);
+  assert.equal(tile.cell.fallback.pixels, "third-photo");
+});
+
+test("a decoded embedded TIFF stands in before its developed tile is ready", async () => {
+  const context = vm.createContext({state: {view: "grid", active: true}, AbortController, HDRLibraryScenes: {}});
+  const {cell, cellScene} = coldCell(context, {path: "old/a.tiff", name: "a.tiff"}, {standIn: {}});
+  await tick();
+  assert.equal(cell.canvas.hidden, false);
+  assert.equal(cell.canvas.style.visibility, "");
+  assert.equal(cell.canvas.src, "blob:tiff");
+  assert.equal(cell.fallback.hidden, true);
+  cellScene.resolve({key: "developed-tiff", bitmap: true});
+  await tick();
+  assert.equal(cell.canvas.hidden, true);
+  assert.equal(cell.fallback.hidden, false);
+  assert.equal(cell.fallback.pixels, "developed-tiff");
 });
 
 test("a delayed Compare reply and a queued key cannot select photos in a new folder", async () => {

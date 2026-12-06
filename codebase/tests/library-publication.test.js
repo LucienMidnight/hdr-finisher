@@ -49,7 +49,7 @@ test('Compare preparation hides fitted and native surfaces without loading a sta
   const compareSource=fs.readFileSync('frontend/library-compare.js','utf8');
   const show=compareSource.slice(compareSource.indexOf('    async function show()'),compareSource.indexOf('    function zoom('));
   const sides=[0,1].map(()=>({fit:{cloneNode:()=>({hidden:false,style:{}}),replaceWith(){}},native:{hidden:false},note:{},stage:{}}));
-  const context={enabled:true,generation:1,cancel(){},root:{},$:()=>({}),layout(){},sides,left:null,AbortController,window:{},
+  const context={enabled:true,generation:1,pendingFits:0,cancel(){},root:{},$:()=>({}),layout(){},sides,left:null,AbortController,window:{},
     o:{photos:()=>[{path:'photo'}],selected:()=>({path:'photo'}),active:()=>true,publicationGuard:()=>()=>false,load:()=>assert.fail('Compare loaded during preparation')}};
   vm.runInNewContext(show+';this.show=show;',context);await context.show();
   assert.ok(sides.every(side=>side.fit.hidden&&side.native.hidden&&side.note.textContent==='Preparing adjustments'));

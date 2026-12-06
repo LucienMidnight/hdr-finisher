@@ -3,7 +3,7 @@
   function create(o) {
     const $ = id => document.getElementById(id);
     let enabled=false, left=null, settings={compare_layout:'side',compare_names:true}, divider=.5;
-    let queue=Promise.resolve(), commandGeneration=0, generation=0, drag=null, wheelTimer;
+    let queue=Promise.resolve(), commandGeneration=0, generation=0, pendingFits=0, drag=null, wheelTimer;
     const root=document.createElement('div');root.id='library-compare';root.hidden=true;
     root.innerHTML=`<div class="compare-panes"><section class="compare-side" data-side="left"><div class="compare-stage"><canvas class="compare-fit"></canvas><canvas class="compare-native" hidden></canvas></div><div class="compare-caption"></div><p class="compare-note"></p></section><section class="compare-side" data-side="right"><div class="compare-stage"><canvas class="compare-fit"></canvas><canvas class="compare-native" hidden></canvas></div><div class="compare-caption"></div><p class="compare-note"></p></section><div id="compare-divider" role="slider" tabindex="0" aria-valuemin="5" aria-valuemax="95" aria-valuenow="50" aria-label="Split divider"></div></div>`;
     $('single-stage').before(root);
@@ -30,7 +30,7 @@
     for(const type of ['pointerup','pointercancel'])handle.addEventListener(type,e=>{splitting=false;if(handle.hasPointerCapture(e.pointerId))handle.releasePointerCapture(e.pointerId);});
     handle.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){divider=Math.max(.05,Math.min(.95,divider+(e.key==='ArrowLeft'?-.02:.02)));handle.setAttribute('aria-valuenow',String(Math.round(divider*100)));layout();e.preventDefault();e.stopPropagation();}});
     function layout(){syncSwitches();root.dataset.layout=settings.compare_layout;root.style.setProperty('--compare-split',`${divider*100}%`);for(const side of sides)side.caption.hidden=!settings.compare_names;}
-    function cancel(){generation++;for(const s of sides){s.controller?.abort();s.nativeController?.abort();}}
+    function cancel(){generation++;pendingFits=0;for(const s of sides){s.controller?.abort();s.nativeController?.abort();}}
     function captions(){for(const s of sides){if(s.photo)s.caption.replaceChildren(document.createTextNode(s.photo.name),o.strip(s.photo),...(s.meta&&!s.meta.bitmap?[document.createTextNode(" · Developed")]:[]));}}
     function invalidateCommands(){commandGeneration++;queue=Promise.resolve();}
     function command(action,step=1){
@@ -80,24 +80,30 @@
     async function show(){
       if(!enabled)return;cancel();root.hidden=false;$('single-stage').hidden=true;$('single-caption').hidden=true;layout();
       const gen=generation,photos=[o.photos().find(p=>p.path===left?.path)||o.photos().find(p=>p.path!==o.selected()?.path)||o.selected(),o.selected()];
+      pendingFits=sides.length;
       window.HDRLibraryScenes?.review(photos.filter(Boolean).map(photo=>photo.path));
       await Promise.all(sides.map(async(s,i)=>{
         const fresh=s.fit.cloneNode(false);s.fit.replaceWith(fresh);s.fit=fresh;
         s.photo=photos[i];s.meta=null;s.nativeMeta=null;s.native.hidden=true;s.note.textContent='';s.fit.style.cssText='';
         const c=new AbortController();s.controller=c;
         const photo=s.photo;
-        if(!photo)return;
-        const publish=o.publicationGuard?.(photo)||(()=>true);
-        const current=()=>publish()&&enabled&&o.active()&&generation===gen&&s.fit===fresh&&s.controller===c&&!c.signal.aborted;
-        if(!current()){fresh.hidden=true;s.note.textContent='Preparing adjustments';return;}
-        try{const edge=Math.max(s.stage.clientWidth,s.stage.clientHeight)*(devicePixelRatio||1);
-          const meta=await o.load(photo,edge<=1280?1280:edge<=1920?1920:2560,fresh,c,current,0);
-          if(!current())return;
-          s.meta=meta;position();captions();await native(s);
+        const publish=photo&&(o.publicationGuard?.(photo)||(()=>true));
+        const current=()=>publish?.()&&enabled&&o.active()&&generation===gen&&s.fit===fresh&&s.controller===c&&!c.signal.aborted;
+        try{
+          try{
+            if(!photo)return;
+            if(!current()){fresh.hidden=true;s.note.textContent='Preparing adjustments';return;}
+            const edge=Math.max(s.stage.clientWidth,s.stage.clientHeight)*(devicePixelRatio||1);
+            const meta=await o.load(photo,edge<=1280?1280:edge<=1920?1920:2560,fresh,c,current,0);
+            if(!current())return;
+            s.meta=meta;position();captions();
+          }finally{
+            // Fit (not optional native detail) owns the filmstrip's quiet period.
+            if(generation===gen)pendingFits--;
+          }
+          await native(s);
         }catch(e){if(current()&&e.name!=='AbortError')o.status(e.message);}
       }));
-      if(generation!==gen)return;
-
     }
     function zoom(point,side=sides[1]){
       const z=o.zoom();let x=z.x,y=z.y;
@@ -122,7 +128,7 @@
     }
     function hide(){cancel();root.hidden=true;$('single-stage').hidden=false;$('single-caption').hidden=false;}
     async function init(){try{settings=await o.api('/api/library/review-preferences');$('compare-layout').value=settings.compare_layout;$('compare-names').checked=settings.compare_names;layout();}catch(e){o.status(e.message);}}
-    return {enabled:()=>enabled,command,invalidateCommands,show,hide,cancel,zoom,captions,init,surfaces:()=>sides,snapshot:()=>({enabled,left:left?.path,right:o.selected()?.path,layout:settings.compare_layout,zoom:o.zoom(),sides:sides.map(s=>({path:s.photo?.path,native:!!s.nativeMeta,kept:!!s.meta?.kept}))})};
+    return {enabled:()=>enabled,readyForFilm:()=>pendingFits===0,command,invalidateCommands,show,hide,cancel,zoom,captions,init,surfaces:()=>sides,snapshot:()=>({enabled,left:left?.path,right:o.selected()?.path,layout:settings.compare_layout,zoom:o.zoom(),sides:sides.map(s=>({path:s.photo?.path,native:!!s.nativeMeta,kept:!!s.meta?.kept}))})};
   }
   window.HDRLibraryCompare={create};
 })();

@@ -779,7 +779,7 @@
           try {
             canvas.src=url;await canvas.decode();
             if(!current()||cell.meta)return;
-            canvas.hidden=false;canvas.style.dynamicRangeLimit="standard";
+            canvas.hidden=false;canvas.style.visibility="";canvas.style.dynamicRangeLimit="standard";
           } finally {URL.revokeObjectURL(url);}
         }).catch(()=>{});
         let cpuShown = false;
@@ -789,7 +789,7 @@
             const meta = await HDRLibraryScenes.load(photo.path, cell.edge, cell.controller.signal, cellPriority(), trace,
               {viewportDemand:true,beforeSource:async()=>{
                 // Fullscreen's own quick/sharp request gets source slots before the filmstrip.
-                while (state.view === "single" && !state.fitMeta) await sleep(50,cell.controller.signal);
+                while (state.view === "single" && !(compare.enabled() ? compare.readyForFilm() : state.fitMeta)) await sleep(50,cell.controller.signal);
                 if (state.view === "single") await navigationGate.settled(cell.controller.signal);
               }});
             if (!current()) return;
