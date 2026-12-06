@@ -11212,3 +11212,13 @@ not a perceptual threshold. Standalone SDR movement changed from 21.3 to 21.5,
 16.8 to 19.4 and 10.1 to 6.0, respectively. HDR CPU render cost was about
 1 ms bypassed, 49–88 ms enabled with Smooth color rolloff and 23–39 ms
 enabled with Preserve color. These are proxy render costs, not UI latencies.
+
+## December 6, 2026 — Tiled Detail fusion lab (Windows PC)
+
+Ryzen 5 7600 / RTX 4070 Ti, 2560 × 1440, `b35eb8cb`, 6.0 GB. All six
+pictures matched. Radius change used 60 physical analysis passes and
+23.2 ms instrumented wall time. Separate 96-execution GPU timestamp
+groups for the 706 × 624 even and 705 × 623 odd work tiles put the
+original compact portion at 0.00956 ms and the exact compact fusion at
+0.0683–0.0710 ms each. This is not full-graph device time. No fallback
+was involved and no candidate was adopted.

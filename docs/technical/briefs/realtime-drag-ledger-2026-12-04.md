@@ -1076,3 +1076,13 @@ The separate Clean Grain owner-layout crop replay did not meet exact float
 parity, and a one-owner cache repeated work across the owner boundaries.
 No Grade route or drag timing changed. Isolate repeat rounding in the
 current CPU operators before trying this as an interactivity improvement.
+
+### December 6: Tiled Detail fusion checks (Windows PC)
+
+Actual radius replay is still 60 passes against 24 with exact pictures
+and a 23.2 ms instrumented render. The isolated three-stage exact compact
+fusion was over 7× slower on-device (0.0683–0.0710 vs 0.00956 ms per tile).
+The cheaper-looking direct interpolation of compact values changed pixels
+vs the hardware sampler. Keep current math and scratch. The unbuilt
+20-pass grouping would add about 24 MB scratch but is not a measured
+speed gain. [Qualification](../audits/2026-12-05-pc-phase6-triage.md#december-6-tiled-detail-fusion-trial).

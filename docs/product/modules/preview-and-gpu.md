@@ -897,3 +897,13 @@ yellow target line for HDR and SDR. Only graph drawing changes; all processing,
 export/Proof output, tolerances and limits remain unchanged. Four-theme UI
 review passes; grouped validation is in Desktop and release.
 
+### December 6: Tiled downstream Detail pass budget remains open
+
+All six real Direct/Tiled pictures still match. The stressed edit uses 60
+physical analysis passes with a limit of 24. A same-sampler compact fusion
+matched its half-float reference but cost over seven times more device time
+in the tested compact stage and did not address the remaining Sharpen passes.
+Replacing the hardware sampler with explicit bilinear arithmetic changed
+samples. No shader, memory allowance, cache or pass check was changed.
+The separate 20-pass batching estimate adds about 24 MB of GPU scratch and
+is not adopted. [Windows replay](../../technical/audits/2026-12-05-pc-phase6-triage.md#december-6-tiled-detail-fusion-trial).

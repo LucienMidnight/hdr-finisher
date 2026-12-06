@@ -510,3 +510,27 @@ and only the four known Clean Grain failures. Python serial 51 passes
 and one skip. Refreshed the changed test entries. Stage and file receipts:
 `codebase/output/codex-pc-dec6-six-step/edge-memory-*` and
 `codebase/output/codex-pc-dec6-six-step/edge-identity-20261206-103924-*`.
+
+### December 6: Tiled Detail fusion trial
+
+Windows PC at `b35eb8cb`, locked 2560 × 1440, competing encode absent.
+All six standard, maximum-radius and Denoise Direct/Tiled comparisons
+had zero differences. The 24-pass gate still sees 60 and fails. The
+instrumented radius render took 23.2 ms, not a GPU-only measurement.
+
+A separate WebGPU probe varied clamp edges and tile origins (706 × 624
+at even origin and 705 × 623 at odd origin). Explicit half packing left
+zero changed components when fusing pool with horizontal Texture, and
+also when fusing all three compact stages while retaining the existing
+sampler. At 96 GPU executions per timestamp group, the three compact
+passes took 0.00956 ms per tile. The exact fused pass took 0.0683–0.0710
+ms, about 7.1–7.4 times as long, and alone would only remove two of each
+stack's five passes. Explicit bilinear substitution for the hardware
+sampler changed 80,941/81,188 native pixels. The probe does not qualify a
+full two-pass Detail stack. No CPU fallback was involved.
+
+Don't adopt either fusion. The existing batching estimate is 20 passes
+with about 24 MB additional scratch at the stated upper-bound tile size.
+It groups the same work and has no measured full-render speed or exact
+stack verification. No scratch allowance was added. Receipts:
+`codebase/output/codex-pc-dec6-six-step/tiled-*.log`.
