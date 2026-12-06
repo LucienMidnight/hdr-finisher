@@ -608,6 +608,60 @@ def test_choices_and_guarded_undo_leave_other_photos_untouched(setup, monkeypatc
     assert not settings(photo).get("virtual_copies")
 
 
+@pytest.mark.parametrize('change', ['queued grade', 'recovery draft', 'queued rename'])
+def test_keep_both_undo_preserves_a_copy_with_later_local_changes(setup, change):
+    photo, marks, grades, local, _ = conflict(setup)
+    store = grades.store
+    copies = marks.copies
+    sibling = copies.create(photo, start='clean')['path']
+    marks.writer.drain()
+    grades.manage.enqueue(grades.manage.review([str(photo)])['rows'], 'both', True)
+    marks.writer.drain()
+    before = settings(photo)
+    assert before['grade'] == local
+    assert len(before['virtual_copies']) == 2
+    created = next(copy for copy in before['virtual_copies'] if not sibling.endswith(SEPARATOR + copy['photo_id']))
+    key = str(photo) + SEPARATOR + created['photo_id']
+
+    marks.writer.pause(True)
+    if change == 'queued rename':
+        copies.rename(key, 'Retouched copy', undo=False)
+    else:
+        opened = open_document(store, grades.open_settings(photo, key), photo)
+        sid = str(opened.session_id)
+        grades.attach(sid, key)
+        authored = edit(store, opened, 2)
+        if change == 'queued grade':
+            assert grades.save(sid)['pending']
+        store.clear()
+
+    grade_state = grades._get(key)
+    copy_state = copies.state(photo)
+    if change == 'queued grade':
+        assert grade_state['pending'] and same_saved_snapshot(grade_state['desired'], authored)
+    elif change == 'recovery draft':
+        assert grade_state['recovery'] == authored and not grade_state.get('pending')
+    else:
+        assert copy_state['pending']
+
+    with pytest.raises(ValueError):
+        marks.undo()
+    assert settings(photo) == before
+    assert grades._get(key) == grade_state and copies.state(photo) == copy_state
+    marks.writer.pause(False)
+    marks.writer.drain()
+    written = settings(photo)
+    assert written['grade'] == local
+    assert len(written['virtual_copies']) == 2
+    copy = next(copy for copy in written['virtual_copies'] if copy['photo_id'] == created['photo_id'])
+    if change == 'queued grade':
+        assert same_saved_snapshot(copy['grade'], authored)
+    elif change == 'recovery draft':
+        assert grades._get(key)['recovery'] == authored
+    else:
+        assert copy['name'] == 'Retouched copy'
+
+
 @pytest.mark.parametrize("local_date,import_date,expected", [
     ("2026-12-01T00:00:00+00:00", "2026-12-02T00:00:00Z", "file"),
     ("2026-12-03T00:00:00+00:00", "2026-12-02T23:59:59Z", "mine"),

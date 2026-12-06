@@ -525,6 +525,26 @@ class ManageGrades:
             finally:
                 db.close()
 
+    def _copy_changed_since_apply(self, key, document, signature):
+        item = self.item(document or {}, key)
+        if item is None or self.signature(item) != signature or self.grades.history.current(key):
+            return True
+        state = self.grades._get(key)
+        if any(state.get(field) for field in ("conflict", "import_waiting", "resolving_grade", "copy_removed")):
+            return True
+        # The writer may not have folded a saved grade or a metadata edit into
+        # the sidecar yet. A separate recovery draft can coexist with either.
+        grade = item.get("grade")
+        if (state.get("pending") or "held_grade" in state) and self.signature(local_grade(state)) != self.signature(grade):
+            return True
+        if "recovery" in state and not same_saved_snapshot(state["recovery"], grade):
+            return True
+        copy_state, _ = self.marks.copies.preflight(key, document)
+        if copy_state.get("pending"):
+            desired = self.item({"virtual_copies": copy_state["desired"]}, key)
+            return self.signature(desired) != signature
+        return False
+
     def _undo(self, batch):
         # Use the Library's guarded grade rewrite and virtual-copy removal.
         # Finish the current apply before allowing its one undo entry to run.
@@ -541,10 +561,8 @@ class ManageGrades:
                     expected[path] = self._exact_grade(document, path)
                     if self.signature(expected[path]) != result["chosen"]:
                         raise ValueError("A grade changed after Manage Grades. Undo left it untouched.")
-                    if result["copy_key"]:
-                        key = result["copy_key"]
-                        if self.signature(self.item(document or {}, key)) != result["copy_signature"] or self.grades.history.current(key):
-                            raise ValueError("A new virtual copy changed or is open in Grade. Undo left it untouched.")
+                    if result["copy_key"] and self._copy_changed_since_apply(result["copy_key"], document, result["copy_signature"]):
+                        raise ValueError("A new virtual copy changed or is open in Grade. Undo left it untouched.")
                     if "undo_grade" in result:
                         targets[path] = result["undo_grade"]
                     else:
