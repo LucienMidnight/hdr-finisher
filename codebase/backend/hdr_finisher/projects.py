@@ -150,8 +150,9 @@ def _open_document(store, document, source_path, reuse_session_id, prepared_sess
     reusable = prepared_session if prepared_session is not None else store.get(reuse_session_id) if reuse_session_id else None
     if reusable is not None and reusable.source_path.resolve() != resolved_source:
         raise ProjectSourceRelinkRequired("The grade belongs to another source.")
+    expected = document.source.fingerprint_sha256
     fingerprint = reusable.source_fingerprint_sha256 if reusable is not None else _sha256_file(resolved_source)
-    if document.source.fingerprint_sha256 and fingerprint != document.source.fingerprint_sha256:
+    if expected and fingerprint != expected:
         raise ProjectSourceRelinkRequired("The selected source fingerprint does not match this project.")
 
     same_decode = reusable is not None and (
@@ -172,6 +173,11 @@ def _open_document(store, document, source_path, reuse_session_id, prepared_sess
             interpretation_override=document.interpretation_override,
             hdr_reference_white_nits=document.hdr_reference_white_nits,
         )
+        # The path may have changed since preflight (or the reused decode).
+        # Only the fingerprint tied to the newly decoded pixels can clear it.
+        fingerprint = session.source_fingerprint_sha256
+        if expected and fingerprint != expected:
+            raise ProjectSourceRelinkRequired("The selected source fingerprint does not match this project.")
     # Replay before replacing any live document or its last valid pixels.
     from copy import copy
     from .retouch_source import install_repaired_source
