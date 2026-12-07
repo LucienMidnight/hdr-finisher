@@ -134,9 +134,9 @@ def sample_stage(cache, request, *, micro_preview=None):
         getattr(target, f"{request.lane.value}_grade").enabled = True
     scale = min(1, request.long_edge / max(cache.image.shape[:2]))
     denoise_controls = request.denoise_controls
-    if denoise_controls is not None and denoise_controls.method == "micro_grain":
-        # Preview substitutes a prepared Bayer source for Micro Grain, or
-        # displays the ordinary source when Micro Grain is unavailable.
+    if denoise_controls is not None and denoise_controls.method in ("micro_grain", "high_iso"):
+        # Fine Grain can supply an already prepared Bayer preview. CPU
+        # samplers use the ordinary source when no Bayer preview is supplied.
         denoise_controls = None
     token = _target.set(("stage", request.local_id))
     try:

@@ -331,7 +331,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_highlight_edge_gpu.py | Edge-colour uses the shared delivery queue without changing source identity. | 17 | 1.0578 | 0.4629 |  |
 | tests/test_histogram_correctness.py | Checks histogram correctness behavior and regression contracts. | 5 | 0.1296 | 0.0611 |  |
 | tests/test_hosting_probe.py | Checks hosting probe behavior and regression contracts. | 3 | 0.0247 | 0.0035 |  |
-| tests/test_hsl_integration.py | Pipeline, settings carriers, exact neutral and actual-stage sampling. | 52 | 2.215 | 1.0152 |  |
+| tests/test_hsl_integration.py | Pipeline, settings carriers, exact neutral and actual-stage sampling. | 53 | 2.215 | 1.0152 |  |
 | tests/test_hsl_selection.py | Global pointwise/Feather behaviour and unchanged Local Hue masks. | 26 | 9.4708 | 5.3366 |  |
 | tests/test_hsl.py | Behavioral contract for the production Python port of the HSL prototype. | 7 | 0.068 | 0.0381 |  |
 | tests/test_hue_mask.py | Local hue-mask leaves on the shared colour selection (selected before HSL). | 9 | 0.196 | 0.096 |  |

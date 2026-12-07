@@ -4613,7 +4613,7 @@
       "suite": "python",
       "area": "hsl",
       "purpose": "Pipeline, settings carriers, exact neutral and actual-stage sampling.",
-      "test_count": 52,
+      "test_count": 53,
       "seconds": {
         "windows": 2.215,
         "mac": 1.0152

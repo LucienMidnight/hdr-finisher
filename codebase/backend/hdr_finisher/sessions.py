@@ -813,7 +813,7 @@ class SessionStore:
             document.global_adjustments, local, LOCAL_MATCH_EDGE, spatial_only=True, lane=lane)
             for local in document.local_adjustments} for lane in (PreviewKind.HDR, PreviewKind.SDR)}
         sdr_source = source
-        if document.denoise.enabled:
+        if document.denoise.enabled and document.denoise.controls.method not in ("micro_grain", "high_iso"):
             from .denoise_adaptive import AdaptiveControls, estimate_adaptive_model, resolve_adaptive
             from .denoise_measurement import scene_noise_floor, with_noise_floor
             noise = with_noise_floor(estimate_adaptive_model(source), scene_noise_floor(session, edge=LOCAL_MATCH_EDGE))

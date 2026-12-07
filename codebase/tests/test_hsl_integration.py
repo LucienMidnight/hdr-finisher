@@ -255,3 +255,19 @@ def test_global_picker_and_selection_use_the_same_denoised_lane(lane, authored, 
     request.denoise_controls = None
     assert actual_overlay == sample_stage(cleaned, request)["selection_overlay"]
     assert actual_overlay != sample_stage(cache, request)["selection_overlay"]
+
+
+def test_high_iso_cpu_samplers_use_unfiltered_pixels():
+    from hdr_finisher import denoise_adaptive as adaptive
+    from hdr_finisher.models import DenoiseLiveControls
+
+    image = np.random.default_rng(27).uniform(.01, .8, (64, 96, 3)).astype(np.float32)
+    controls = DenoiseLiveControls(method="high_iso")
+    cache = SessionRenderCache(image, None)
+    grade = AdjustmentState()
+    request = HSLSampleRequest(lane=PreviewKind.HDR, adjustments=grade,
+                               points=[{"x": .5, "y": .5}], edit_revision=0)
+    expected = sample_stage(cache, request)["samples"]
+    assert sample_stage(cache, request.model_copy(update={"denoise_controls": controls}))["samples"] == expected
+    assert cache.proxy_denoise_filter(grade, 96, controls, epoch=cache.source_epoch, usage="SDR Match") is None
+    assert adaptive.resolve_adaptive(image, None, adaptive.AdaptiveControls(method="high_iso")) is image

@@ -406,7 +406,7 @@ def resolve_adaptive(image: np.ndarray, model: AdaptiveNoiseModel, controls: Ada
     source = np.asarray(image, dtype=np.float32)
     if source.ndim != 3 or source.shape[2] not in (3, 4):
         raise ValueError("Denoise input must be an H x W scene-linear RGB or RGBA array.")
-    if controls.method == "micro_grain":
+    if controls.method in ("micro_grain", "high_iso"):
         return source
     if controls.method != "standard":
         from .denoise_grain import resolve_grain

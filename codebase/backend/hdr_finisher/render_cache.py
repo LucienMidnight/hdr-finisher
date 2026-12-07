@@ -939,6 +939,8 @@ class SessionRenderCache:
         from .denoise_adaptive import _BLOCK, AdaptiveControls, estimate_adaptive_model, resolve_adaptive
         from .denoise_measurement import preview_noise_floor
 
+        if controls.method == "high_iso":
+            return None
         recipe = AdaptiveControls(**controls.model_dump())
         if recipe.method == "micro_grain":
             # A scene proxy has no Bayer mosaic. Use the same reduced recipe

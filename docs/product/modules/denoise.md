@@ -682,6 +682,7 @@ Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area
 - High ISO is a GPU-only Grade experiment. Export and Proof refuse the
   active method and explain how to bypass it or choose another method.
   Library pictures can show the grade without High ISO.
+- Local and whole-grade SDR Match and CPU Global HSL sampling use the ordinary source when High ISO is active.
 - **High-ISO Step 15a float diagnostics:** The worst NLM difference was 0.00244 DN
   in the Sony cheek crop, ten float32 ULPs at a 3477 DN sample. The largest untreated Blue S difference
   (0.000408 scene-linear) reproduced exactly by perturbing the CPU AHD input by
