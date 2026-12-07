@@ -94,7 +94,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-background-pause.test.js | Grade does not reload an external edit over a slider change made while checking | 29 | 0.0315 | 0.0877 |  |
 | tests/grade-library-pictures.test.js | publication starts after saving, defers capture, and preserves release timing | 13 | 0.0402 | 0.0286 |  |
 | tests/grade-module-collapse.test.js | opening a photo closes modules and RAW settings without changing adjustments | 1 | 0.0024 | 0.0021 |  |
-| tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 18 | 1.032 | 1.059 |  |
+| tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 19 | 1.032 | 2.0625 |  |
 | tests/grade-opening.test.js | a failed http presentation POST retries without another picture and success is idempotent | 6 | 0.0106 | 0.0073 |  |
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 3 | 0.0109 | 0.0053 |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.0501 | 0.0338 |  |
@@ -344,7 +344,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_launcher.py | Checks launcher behavior and regression contracts. | 7 | 0.4021 | 0.2885 |  |
 | tests/test_lens_correction.py | Checks lens correction behavior and regression contracts. | 39 | 2.7824 | 0.9246 |  |
 | tests/test_library_album_commands.py | Album creation commands on disposable sources, each one undo step. | 4 | 0.9223 | 0.2472 |  |
-| tests/test_library_cache.py | Behaviour checks for the shared Library cache and its JPEG transport. | 21 | 33.3529 | 21.5475 |  |
+| tests/test_library_cache.py | Behaviour checks for the shared Library cache and its JPEG transport. | 22 | 33.3529 | 23.5167 |  |
 | tests/test_library_collections.py | Tag management, albums and the Library index, on temporary copies only. | 11 | 4.878 | 1.2779 |  |
 | tests/test_library_copies.py | Checks library copies behavior and regression contracts. | 21 | 17.1742 | 6.4555 |  |
 | tests/test_library_cpu_bands.py | Checks library cpu bands behavior and regression contracts. | 12 | 0.0781 | 0.0313 |  |
