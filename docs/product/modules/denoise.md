@@ -599,6 +599,7 @@ With both enabled, hot-pixel removal runs first, followed by the signed clamp fo
 | 2026-12-07 | Fine Grain with lens correction and the Step 13 recipe run on the GPU first; tune them there, then speed up the CPU backup later. Use the CPU for a step only where it is faster. | Steve, December 7 |
 | 2026-12-07 | Speed target for Step 13: like Clean Grain, a few seconds of loading per photo, then real-time sliders. Accepted a 14–17 s load for the first in-app build while tuning continues. | Steve, December 7 |
 | 2026-12-07 | Step 15a GPU baseline approved after the 100% side-by-side review. Step 13 gets four live sliders (defaults reproduce the approved recipe): Luminance 0–100% (100%), Color 0–100% (100%), Grain 0–50% (15%), Shadow Color 0–100% kept (0% = full gate; 30% = gentle gate), replacing the two-way gate switch. | Steve, December 7 |
+| 2026-12-08 | **Open — Steve to test.** The High ISO row correction is currently Sony-only: the code checks the camera maker. It measures a small brightness offset per sensor row and Bayer phase in flat areas, and applies it only as far as two interleaved column sets agree, so photos without banding should be left nearly unchanged. Steve will try it on other sensor types (Canon, Nikon, others) and decide whether it should be on by default for every camera. Also make it faster (2.6–3.4 s on the CPU before any GPU work; Step 25 is trying threads and overlap). | Steve, December 8 |
 
 ## 4. Quality and performance requirements
 
