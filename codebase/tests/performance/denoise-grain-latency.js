@@ -1116,6 +1116,12 @@ while True:
       { reduced: true, zoom: 78, hash: true });
     await run("Return to Fit", () => page.evaluate(() => setZoomMode("fit")), { reduced: true, zoom: "fit" });
     await run("Return to 78%", zoom78, { reduced: true, zoom: 78 });
+    // The slider release Steve feels with lens correction on: a new Fine
+    // Grain setting cannot reuse the rendered CPU source.
+    await run("Fine Grain Luminance 50% to 60% at 78%", () => page.evaluate(async () => {
+      await updateLiveDenoiseControl("micro_luminance", 0.6);
+      await persistDenoiseSettings();
+    }), { reduced: true, zoom: 78, update: true });
   } finally {
     sampler.kill();
     const prefix = process.argv.find(arg => arg.startsWith("--memory-log="))?.slice("--memory-log=".length);

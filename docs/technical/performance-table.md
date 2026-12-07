@@ -11361,3 +11361,29 @@ No speed comparison or speed target.
 | DSC08360 Clean Grain → AVIF | 120–153 s | 24 MP, 1,000-nit target, three encode attempts per export |
 | IMG_0114 Micro Grain → Ultra HDR JPEG | 59–76 s | 18 MP, 1,000-nit target, two encode attempts per export |
 | DSC05622 Clean Grain → HDR JPEG XL | 174–194 s | 42 MP, 1,000-nit target, no retry |
+
+## December 7, 2026 — Fine Grain with lens correction, and Step 13 cost (MacBook Neo)
+
+MacBook Neo, A18 Pro with 8 GB, `03604b0d`, unpackaged Electron at
+1408 × 794 under the GPU lock. Sony `_DSC7970.ARW` (42 MP),
+`--micro-lens-memory` replay, two runs. Action to accepted Grade picture.
+
+| Action | Seconds (run 1 / run 2) | Whole app GB |
+| --- | ---: | ---: |
+| Micro Grain at Fit, lens off (GPU) | 15.9 / 15.9 | 1.59 |
+| Zoom to 78%, lens off (GPU) | 14.0 / 14.4 | 2.80 |
+| Lensfun Auto at 78% (CPU, 4096 px reduced) | 36.1 / 38.8 | 3.19 |
+| Fine Grain Luminance 50% → 60% at 78%, lens on (CPU) | — / 36.0 | 3.43 |
+
+Lens-on waits: RAW redevelopment with Lensfun about 3.9 s (lens toggle
+only), then CPU Micro full-resolution render 25.1–30.9 s, Lensfun on the
+Micro RGB 0.8–1.0 s, resize to 4096 px 2.0–2.3 s, preview encode 1.7 s.
+The slider release re-renders the whole photo on the CPU (86% of its
+wait). Exposure and SDR switches reuse the source (1.9–2.7 s).
+
+Step 13 high-ISO prototype (offline single-core NumPy, timed on a
+1024 × 1024 centre tile and scaled by area): Sony `DSC00786.ARW` about
+1,148 s (19 min) per photo, Canon `IMG_0790.CR2` about 459 s. Bayer
+NLM search-30 with pilot is 82–84%, speck evidence 9–11%, guided
+colour cleanup 5%; everything else is under 2% combined. Per-photo
+setup (noise fit, Sony row fit) is 2–4 s.
