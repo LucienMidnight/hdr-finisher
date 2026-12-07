@@ -58,7 +58,7 @@
     }\n`;
   }
 
-  function cropBounds([w, h], [x, y, cw, ch]) {
+  function cropBounds([w, h], [x, y, cw, ch], developHalo = DEVELOP_HALO) {
     if (![w, h, x, y, cw, ch].every(Number.isSafeInteger) || Math.min(w,h)<64 ||
         Math.min(x,y)<0 || Math.min(cw,ch)<1 || x+cw>2*w || y+ch>2*h) {
       throw Error("Invalid high-ISO sensor tile");
@@ -68,9 +68,28 @@
       .concat(hi.map((v,i) => Math.min(max[i],v+margin)));
     const near = [Math.floor(x/2), Math.floor(y/2)];
     const far = [Math.ceil((x+cw)/2), Math.ceil((y+ch)/2)];
-    return { developed: outer(near,far,DEVELOP_HALO), input: outer(near,far,DEVELOP_HALO+NLM_SOURCE_HALO) };
+    return { developed: outer(near,far,developHalo), input: outer(near,far,developHalo+NLM_SOURCE_HALO) };
   }
   const sizeOf = ([x,y,r,b]) => [r-x,b-y];
+
+  // The whole-sensor texture holds only non-overlapping NLM cores. A consumer
+  // also needs its develop halo, so an incomplete cache is a hit only if every
+  // contributing core has finished. Callers serialize writes and consumers.
+  function filteredCoverage(frame, edge = CORE_EDGE) {
+    const ready = new Set();
+    const key = ([x,y]) => y * 2 * frame[0] + x;
+    return {
+      covers: bounds => Array.from(cores(frame, bounds, {edge})).every(core => ready.has(key(core))),
+      remember(bounds) {
+        const [x,y,w,h] = bounds;
+        for (const core of cores(frame,bounds,{edge})) {
+          if (core[0] >= x && core[1] >= y && core[0]+core[2] <= x+w && core[1]+core[3] <= y+h) {
+            ready.add(key(core));
+          }
+        }
+      },
+    };
+  }
 
   // Fit and viewports request the same sensor-lattice tiles, including when
   // only part of a tile is visible. Clipping is useful for a crop-only test.
@@ -262,10 +281,20 @@
     // readPacked gets absolute packed [left, top, right, bottom] bounds and
     // returns signed Float32 RGGB cells and a matching optional row profile.
     // The caller owns the returned pre-gate tile and each gated result.
-    async function prepareTile({ frame, core, calibration, readPacked, gpuSource, gradePlanes, timing, capture, signal, memory }) {
+    async function prepareTile({ frame, core, calibration, readPacked, gpuSource, filteredCache, onlyFilter = false, gradePlanes, timing, capture, signal, memory }) {
       if (closed) throw Error("High-ISO GPU module is closed");
-      const { developed, input } = cropBounds(frame,core);
-      const rawShape = sizeOf(input), packedShape = sizeOf(developed);
+      if (onlyFilter) {
+        if (!filteredCache) throw Error("A High-ISO filtered-only tile needs a destination");
+        if (filteredCache.coverage.covers(core)) return;
+      }
+      const bounds = cropBounds(frame,core,onlyFilter ? 0 : DEVELOP_HALO);
+      const {developed} = bounds;
+      const packedShape = sizeOf(developed);
+      const reuse = !onlyFilter && filteredCache?.coverage.covers([...developed.slice(0,2),...packedShape].map(n=>2*n));
+      // The unfiltered branch needs only the develop context, not the extra
+      // search/guide context beyond it.
+      const input = reuse ? developed : bounds.input;
+      const rawShape = sizeOf(input);
       const sceneShape = packedShape.map(n=>n*2), coreShape = core.slice(2);
       const atlas = packedShape.map(n=>n+2*NLM_ATLAS_HALO);
       const prepShape = [atlas[0],atlas[1]+18];
@@ -333,18 +362,33 @@
           device.queue.writeBuffer(config[key],0,buffer);
         }
         gateParams = config.scene;
-        const rawAtlas = tile.texture("NLM samples",atlas);
-        const variance = tile.texture("NLM variance",atlas);
-        const coarse = tile.texture("NLM pilot",atlas);
-        const h2 = tile.texture("NLM horizontal variance",prepShape);
-        const h3 = tile.texture("NLM horizontal pilot",prepShape);
         const filtered = tile.texture("NLM result",packedShape);
-        await stage("Bayer NLM",e=>{
-          pipeline.nlmH(e,prepShape,{0:config.nlm,1:raw,2:h2,3:h3,6:rawAtlas});
-          pipeline.nlmV(e,atlas,{0:config.nlm,4:h2,5:h3,7:variance,8:coarse});
-          pipeline.nlm(e,packedShape,{0:config.nlm,1:rawAtlas,2:variance,3:coarse,4:lutBuffer,5:filtered});
-        });
-        for (const t of [rawAtlas,variance,coarse,h2,h3]) tile.drop(t);
+        if (reuse) {
+          await stage("reuse Bayer NLM",e=> e.copyTextureToTexture(
+            {texture:filteredCache.texture,origin:developed.slice(0,2)}, {texture:filtered}, packedShape));
+        } else {
+          const rawAtlas = tile.texture("NLM samples",atlas);
+          const variance = tile.texture("NLM variance",atlas);
+          const coarse = tile.texture("NLM pilot",atlas);
+          const h2 = tile.texture("NLM horizontal variance",prepShape);
+          const h3 = tile.texture("NLM horizontal pilot",prepShape);
+          await stage("Bayer NLM",e=>{
+            pipeline.nlmH(e,prepShape,{0:config.nlm,1:raw,2:h2,3:h3,6:rawAtlas});
+            pipeline.nlmV(e,atlas,{0:config.nlm,4:h2,5:h3,7:variance,8:coarse});
+            pipeline.nlm(e,packedShape,{0:config.nlm,1:rawAtlas,2:variance,3:coarse,4:lutBuffer,5:filtered});
+            if (filteredCache && core.every(n=>n%2===0)) {
+              e.copyTextureToTexture({texture:filtered,origin:localPackedCore.slice(0,2)},
+                {texture:filteredCache.texture,origin:core.slice(0,2).map(n=>n/2)},localPackedCore.slice(2));
+            }
+          });
+          if (filteredCache && core.every(n=>n%2===0)) filteredCache.coverage.remember(core);
+          for (const t of [rawAtlas,variance,coarse,h2,h3]) tile.drop(t);
+        }
+        if (onlyFilter) {
+          retained.close();
+          sessions--;
+          return;
+        }
         await report("nlm",filtered,localPackedCore);
 
         // The unfiltered branch needs exactly the same demosaic context as the
@@ -467,5 +511,5 @@
     } });
   }
 
-  window.HDRHighIsoGpu = Object.freeze({ create, cores, cropBounds, CORE_EDGE, GRADE_PLANE_LAYERS });
+  window.HDRHighIsoGpu = Object.freeze({ create, cores, cropBounds, filteredCoverage, CORE_EDGE, GRADE_PLANE_LAYERS });
 })();

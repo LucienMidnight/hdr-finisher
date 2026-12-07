@@ -1,3 +1,30 @@
+## December 8, 2026 — High ISO Step 17 filtered-Bayer reuse (MacBook Neo)
+
+Whole action to accepted Grade picture, both runs alone in the shared GPU
+lock at 1408 × 794. Baseline `c2f8901e`, equivalent code after the
+prototype-only `fb68437f`, then the implementation in this commit. Treat
+changes within 5% as timing noise because Step 16 paired runs overlapped
+by several percent.
+
+| MacBook Neo action | DSC00786 (42 MP), before → after | DSC00636 (50 MP), before → after |
+| --- | ---: | ---: |
+| Cold High ISO at Fit | 30.75 → 27.63 s | 38.59 → 32.79 s |
+| Fit → 100% | 4.20 → 1.81 s | 4.21 → 1.94 s |
+| Pan at 100% | 1.89 → 1.53 s | 2.18 → 1.38 s |
+| Apply Lensfun Auto at Fit | 54.09 → 21.67 s | 45.34 → 20.72 s |
+| Sampled whole-app peak | 2.385 → 2.552 GB | 2.610 → 2.874 GB |
+
+The slowest accepted slider update was 83 ms. The original Lensfun
+path kept the Bayer upload but cleared the native and Fit picture caches.
+Rebuilding the overlapping lens source regions repeated Bayer NLM.
+The new route keeps the lens-independent NLM result, not the rendered
+picture. Cold Fit runs NLM on larger cores, then develops and reduces in the
+original 448 px order. The locked Step 15a replay passed all 26 checks and
+the reused native-stage and slider-plane samples were bit-identical,
+including across both 896 px filter boundaries.
+[Baseline](../../codebase/output/review/high-iso-denoise/step17/before.json) ·
+[Retained Bayer run](../../codebase/output/review/high-iso-denoise/step17/filtered.json)
+
 ## December 8, 2026 — High ISO Step 15b in Grade (MacBook Neo)
 
 The compact native planes retain the two neutral correction terms once per

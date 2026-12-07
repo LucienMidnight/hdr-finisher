@@ -1,3 +1,13 @@
+## December 8: Exact High ISO Bayer reuse in Grade
+
+The active High ISO source can retain one GPU-resident copy of the untouched
+float32 NLM result before green reconciliation, at four bytes per native pixel
+(170–200 MB for the two Sony checks). It is optional through the existing
+Grade whole-app and graphics admission checks, does not displace native
+slider tiles, and leaves with the sensor source on photo or recipe change.
+Lensfun invalidates the displayed and reduced planes but keeps this
+lens-independent result. No ceiling, cache allowance, or disk use changes.
+
 ## December 5: Windows Library Edge Colour
 
 On the dedicated-GPU Windows profile, a Library Edge Colour development

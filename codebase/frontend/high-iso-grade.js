@@ -87,14 +87,14 @@
     const owned = (resource, reservation) => ({
       resource, release() { resource.destroy(); gpuAllocator.releaseReservation(reservation); },
     });
-    const reserve = async (name, bytes, create, context = action) => {
-      const reservation = await renderer.reserveFineGrain(name, {highIso:bytes}, context);
+    const reserve = async (name, bytes, create, context = action, options) => {
+      const reservation = await renderer.reserveFineGrain(name, {highIso:bytes}, context, options);
       try { return owned(create(),reservation); }
       catch (error) { gpuAllocator.releaseReservation(reservation); throw error; }
     };
-    const texture = (name, size, format, bytes, extra = 0, context) => reserve(name, bytes, () =>
+    const texture = (name, size, format, bytes, extra = 0, context, options) => reserve(name, bytes, () =>
       device.createTexture({ label:name, size, format, usage:GPUTextureUsage.TEXTURE_BINDING |
-        GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST | extra }), context);
+        GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST | extra }), context, options);
     const buffer = (name, size, usage, context) => reserve(name, size, () =>
       device.createBuffer({label:name,size,usage}), context);
     let header, gpuSource, kernels, lensUpload;
@@ -167,6 +167,7 @@
     const {frame, calibration, flip, width, height, gain} = header;
     const tileCache = new Map();
     let fitted = null;
+    let filteredCache, filteredUpload;
     let tail = Promise.resolve();
     let closed = false;
     // Fit, native tiles and other Grade consumers share one GPU source. Keep
@@ -184,7 +185,22 @@
       tileCache.delete(key);
       entry.dispose();
     }
-    const limit = Math.floor(renderer.denoiseTileBudget() / (compiled.CORE_EDGE ** 2 * nativeLayers * 16));
+    const tileBytes = compiled.CORE_EDGE ** 2 * nativeLayers * 16;
+    const limit = Math.max(1,Math.floor(renderer.denoiseTileBudget()/tileBytes));
+    const filteredBytes = frame[0]*frame[1]*16;
+    async function keepFiltered(action) {
+      // Admit one additional immutable source through the same whole-app
+      // and graphics headroom check as the original Bayer source. Do not
+      // displace the native viewport's correction tiles to retain it.
+      if (filteredCache) return;
+      try {
+        filteredUpload = await texture("High ISO filtered Bayer",frame,"rgba32float",filteredBytes,0,action,{reclaim:false});
+      } catch (error) {
+        if (!error.grainReason) throw error;
+        return;
+      }
+      filteredCache = {texture:filteredUpload.resource,coverage:compiled.filteredCoverage(frame)};
+    }
     async function coreAt(core) {
       const key = String(core);
       const hit = tileCache.get(key);
@@ -193,8 +209,8 @@
         tileCache.set(key,hit);
         return hit;
       }
-      if (tileCache.size >= Math.max(1,limit)) evictCore();
-      const value = await module.prepareTile({frame, core, calibration, gpuSource, gradePlanes:true, signal});
+      if (tileCache.size >= limit) evictCore();
+      const value = await module.prepareTile({frame, core, calibration, gpuSource, filteredCache, gradePlanes:true, signal});
       tileCache.set(key,value);
       return value;
     }
@@ -322,8 +338,20 @@
           fitted = null;
           const bands = [];
           const start = performance.now();
+          await keepFiltered(action);
           const sx = width/outWidth, sy = height/outHeight;
           try {
+            // Filter on a coarser lattice, but develop and sum in the original
+            // 448px order. Changing the reduction partitions changes rounding.
+            if (filteredCache) {
+              const wholeSensor = [0,0,2*frame[0],2*frame[1]];
+              if (!filteredCache.coverage.covers(wholeSensor)) {
+                for (const core of compiled.cores(frame,wholeSensor,{edge:2*compiled.CORE_EDGE})) {
+                  check();
+                  await module.prepareTile({frame,core,calibration,gpuSource,filteredCache,onlyFilter:true,signal});
+                }
+              }
+            }
             for (let y=0;y<outHeight;y+=rowsPerBand) {
               const height = Math.min(rowsPerBand,outHeight-y);
               const sum = await buffer("High ISO reduced planes",height*rowBytes,GPUBufferUsage.STORAGE,action);
@@ -388,6 +416,7 @@
       return tail.finally(() => {
         clearPictures();
         lensUpload?.release();
+        filteredUpload?.release();
         retained.forEach(item => item.release());
         module.close();
       });

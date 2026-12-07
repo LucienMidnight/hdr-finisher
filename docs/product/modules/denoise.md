@@ -371,7 +371,11 @@ the GPU for supported ordinary Bayer RAWs. Lensfun is supported. Crop and
 geometry edits, Edge Colour highlight reconstruction, retouch repairs and an
 authored SDR base make the method unavailable. Fit and reduced views use the
 whole photo. At native zoom Grade prepares the visible tiles and retains the
-previous picture until the exact result is ready.
+previous picture until the exact result is ready. Fit can retain the exact
+filtered Bayer for the selected photo. Native zoom, pan and Lensfun reuse
+it rather than repeating the search, then run the same colour processing
+and remap. The larger Fit search tiles do not change the native tile size
+or the order in which the Fit picture is summed.
 
 | Setting | Range | Default |
 | --- | --- | --- |

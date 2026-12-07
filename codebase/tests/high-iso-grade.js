@@ -9,7 +9,7 @@ const reusePhoto = require("./helpers/reuse-test-photo.cjs");
 const smoke = process.argv.includes("--smoke");
 const nativeOnly = process.argv.includes("--native-only");
 const output = path.resolve(__dirname,"../output/review/high-iso-denoise",
-  nativeOnly ? "step15b-native-viewport" : "step15b-grade");
+  "step17");
 const wait = { timeout: 120000 };
 
 async function ready(page, previous = null, native = false) {
@@ -52,8 +52,19 @@ async function main() {
   const rows = [];
   try {
     await page.goto(process.env.HDR_FINISHER_URL);
+    await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
+    await page.evaluate(() => {
+      const renderer = state.gpuPreview;
+      const record = renderer.recordStage;
+      window.highIsoTiming = [];
+      renderer.recordStage = function(stage, detail) {
+        if (stage.startsWith("high-iso-")) window.highIsoTiming.push({stage,...detail});
+        return record.call(this,stage,detail);
+      };
+    });
     for (const name of smoke ? ["DSC00786.ARW"] : ["DSC00786.ARW","DSC00636.ARW"]) {
       peak = 0;
+      await page.evaluate(() => { window.highIsoTiming.length = 0; });
       const file = reusePhoto(name,path.resolve(__dirname,"../output/gpu-raw",name));
       const readStart = reads.length;
       await page.evaluate(async file => {
@@ -135,6 +146,7 @@ async function main() {
       row.bayerReads = reads.length-readStart;
       row.peakAppBytes = peak;
       row.samples = samples;
+      row.stages = await page.evaluate(() => window.highIsoTiming);
       rows.push(row);
       console.log(JSON.stringify(row));
       assert.equal(row.bayerReads,1);

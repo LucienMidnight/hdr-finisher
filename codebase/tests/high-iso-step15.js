@@ -60,12 +60,13 @@ async function start() {
       return btoa(blocks.join(""));
     } finally { buffer?.destroy(); allocator.releaseReservation(reservation); }
   }
-  async function run(core, { capture = true, preGate = capture, gateModes = ["full","gentle"] } = {}) {
+  async function run(core, { capture = true, preGate = capture, gateModes = ["full","gentle"], filteredCache, allPlanes = false } = {}) {
     const stages = {}, data = {}, all = window.step15.photo;
     const start = performance.now();
-    let peak = idle;
+    const initial = allocator.usedBytes();
+    let peak = initial;
     const onStage = (name,elapsed) => { stages[name] = (stages[name]??0)+elapsed; };
-    const prepared = await module.prepareTile({...all,core,gradePlanes:preGate,timing:onStage,memory:used=>{ peak=Math.max(peak,used); },
+    const prepared = await module.prepareTile({...all,core,filteredCache,gradePlanes:preGate,timing:onStage,memory:used=>{ peak=Math.max(peak,used); },
       capture: preGate ? async (key,texture,rect) => { data[key] = await bytes(texture,rect); } : undefined});
     try {
       const previous = Object.keys(stages);
@@ -81,15 +82,48 @@ async function start() {
           if (i%4!==3 && !Object.is(baseline[i],defaults[i])) throw Error("Grade defaults differ from the full shadow gate.");
         }
       }
+      if (allPlanes) {
+        for (let layer=0;layer<window.HDRHighIsoGpu.GRADE_PLANE_LAYERS;layer++) {
+          data["grade"+layer] = await bytes(prepared.planes,[0,0,...core.slice(2)],layer);
+        }
+      }
       const extra = Object.keys(stages).filter(s=>!previous.includes(s));
       if (extra.join(",")!==gateModes.map(m=>`shadow ${m}`).join(",")) throw Error("Gate reused an earlier compute stage");
     } finally { prepared.dispose(); }
-    if (allocator.usedBytes()!==idle) throw Error("High-ISO tile allocation leaked");
+    if (allocator.usedBytes()!==initial) throw Error("High-ISO tile allocation leaked");
     if (fault) throw fault;
     return {data,stages,wall:performance.now()-start,peak};
   }
   window.step15 = {
     setup,setupTiming,run,photo:null,
+    async verifyReuse(tiles) {
+      const photo = window.step15.photo;
+      const {frame} = photo;
+      const texture = device.createTexture({size:frame,format:"rgba32float",
+        usage:GPUTextureUsage.COPY_SRC|GPUTextureUsage.COPY_DST});
+      const gpu = window.HDRHighIsoGpu;
+      const coverage = gpu.filteredCoverage(frame);
+      const filteredCache = {texture,coverage};
+      try {
+        const whole = [0,0,2*frame[0],2*frame[1]];
+        for (const core of gpu.cores(frame,whole,{edge:2*gpu.CORE_EDGE})) {
+          await module.prepareTile({...photo,core,filteredCache,onlyFilter:true});
+        }
+        const seam = 2*gpu.CORE_EDGE;
+        const edge = 2*Math.min(...frame);
+        if (edge>seam) {
+          tiles.push([seam-24,200,edge-seam+24,64],[200,seam-24,64,edge-seam+24]);
+        }
+        for (const core of tiles) {
+          const fresh = await run(core,{allPlanes:true});
+          const cached = await run(core,{allPlanes:true,filteredCache});
+          if (cached.stages["Bayer NLM"] !== undefined || cached.stages["reuse Bayer NLM"] === undefined
+            || Object.keys(fresh.data).some(name=>fresh.data[name]!==cached.data[name])) {
+            throw Error("High-ISO filtered Bayer reuse changed a native tile or repeated NLM");
+          }
+        }
+      } finally { texture.destroy(); }
+    },
     close() {
       module.close();
       if (allocator.usedBytes()!==0) throw Error("High-ISO persistent allocation leaked");
@@ -136,6 +170,10 @@ async function crops(page,manifest,folder) {
       });
       const tiles = args.includes("--single-tile") ? [core] : await page.evaluate(({frame,core})=>
         Array.from(window.HDRHighIsoGpu.cores(frame,core,{clip:true})),{frame,core});
+      if (["786-blueS","786-dim-ring","0790-shadow"].includes(key)) {
+        await page.evaluate(tiles=>window.step15.verifyReuse(tiles),tiles);
+        console.log(`${key} ${mode}: larger Fit filter and native cached tiles are bit-identical`);
+      }
       const output = views(core,...core.slice(2));
       for (const tile of tiles) {
         const {data,...timing} = await page.evaluate(tile=>window.step15.run(tile),tile);
