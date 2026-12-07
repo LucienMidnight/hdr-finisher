@@ -4,50 +4,7 @@ import cv2
 import numpy as np
 
 
-def smooth(profile, sigma):
-    width = int(8 * sigma + 1) | 1
-    return cv2.GaussianBlur(profile[None, :], (width, 1), sigmaX=sigma).ravel()
-
-
-def row_curve(totals, counts):
-    valid = np.flatnonzero(counts >= 48)
-    if not valid.size:
-        return np.zeros_like(totals)
-    curve = np.interp(np.arange(totals.size), valid, totals[valid] / counts[valid])
-    return curve - smooth(curve, 14)
-
-
-def estimate(plane, heldout_columns):
-    """Estimate signed-DN offsets for one Bayer phase from flat working samples."""
-    slow = cv2.GaussianBlur(plane, (0, 0), 8.)
-    dy, dx = np.gradient(slow)
-    positive = np.maximum(slow, 0)
-    flat = (np.hypot(dy, dx) < 1.7 + positive * .012) & (slow >= -100) & (slow < 500)
-    prediction = cv2.GaussianBlur(plane, (1, 49), sigmaX=0, sigmaY=8.)
-    cap = 120 + 2 * np.sqrt(positive)
-    residual = np.clip(plane - prediction, -cap, cap)
-    x = np.arange(plane.shape[1])
-    left, right = heldout_columns
-    train = (x < left - 16) | (x >= right + 16)
-    banks = (x // 128) % 2
-    masks = [flat & (train & (banks == bank))[None, :] for bank in (0, 1)]
-    counts = np.array([mask.sum(axis=1) for mask in masks])
-    sums = np.array([(residual * mask).sum(axis=1, dtype=np.float64) for mask in masks])
-    support = counts.min(axis=0)
-    reliable = support >= 48
-    reliable[:20] = reliable[-20:] = False
-    offsets = np.zeros(plane.shape[0], np.float32)
-    if reliable.sum() < 20:
-        return offsets, {"reliable_rows": int(reliable.sum()), "gain": 0.}
-
-    a, b = (row_curve(s, n)[reliable] for s, n in zip(sums, counts, strict=True))
-    pooled = row_curve(sums.sum(axis=0), counts.sum(axis=0))
-    power = np.mean(pooled[reliable] ** 2)
-    cross_power = np.mean(a * b)
-    corr = float(np.corrcoef(a, b)[0, 1]) if a.std() and b.std() else 0.
-    gain = float(np.clip(cross_power / max(power, 1e-8), 0, 1)) if corr > .15 else 0.
-    offsets[:] = np.clip(support / 128., 0, 1) * gain * pooled
-    return offsets, {"reliable_rows": int(reliable.sum()), "split_correlation": corr, "gain": gain}
+from hdr_finisher.denoise_high_iso import estimate_rows as estimate, smooth
 
 
 def highpass(profile):

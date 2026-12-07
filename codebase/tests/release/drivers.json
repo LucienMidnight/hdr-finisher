@@ -18,6 +18,12 @@
   ],
   "sourceAreas": [
     {
+      "pattern": "^codebase/(frontend/high-iso([-./])|backend/hdr_finisher/denoise_high_iso\\.py$)",
+      "areas": [
+        "detail"
+      ]
+    },
+    {
       "pattern": "^codebase/backend/hdr_finisher/raw_(pixel|speck)_cleanup\\.py$",
       "areas": [
         "library",
@@ -3751,6 +3757,41 @@
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline.",
           "MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock."
+        ]
+      }
+    },
+    {
+      "path": "tests/high-iso-step15.js",
+      "areas": [
+        "detail"
+      ],
+      "tier": "diagnostic",
+      "protects": "Step 13 high-ISO CPU/WebGPU crop agreement, gate-only reuse and native tile preparation on real RAWs.",
+      "launch": {
+        "method": "electron",
+        "args": [
+          "--verify-source"
+        ]
+      },
+      "brief": "Runs the Step 15 native tile and both shadow gates on the nine approved Step 13 crops. Four additional Sony row-corrected comparisons use a matching CPU reference. Verifies the shared Bayer preparation against that reference before processing. --timing-only measures the real 42 MP and 50 MP Sony photos and a 1408×794 viewport. No Grade UI is exercised.",
+      "expectedMinutes": {
+        "win": null,
+        "mac": 1.15
+      },
+      "deadlineMinutes": 10,
+      "deadlinePolicy": "The parity replay and explicit timing run are separate; each must finish under the default deadline.",
+      "requirements": [
+        "Repository setup, pinned Python dependencies and hardware WebGPU.",
+        "Generate the CPU references using prototypes/high-iso-denoise/step15-baseline/make_reference.py and the original Step 13 review.",
+        "Use the shared GPU lock and disposable Electron profile.",
+        "Curated RAWs DSC00786.ARW, IMG_0790.CR2 and DSC05622.ARW; DSC00636.ARW for timing."
+      ],
+      "platforms": {
+        "os": [
+          "mac"
+        ],
+        "notes": [
+          "Baseline measured on MacBook Neo with the 1408×794 Electron window. Windows and Linux have not been qualified."
         ]
       }
     },

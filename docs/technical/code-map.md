@@ -954,3 +954,25 @@ Bayer packing, float confidence AHD and the Step 6 reference stack. The
 local `sweep.py` shares patch costs across the weight sets in `settings.py`.
 `sweep_page.py` writes the native and enlarged crop sheets and their index.
 [Controls and results](../../prototypes/high-iso-denoise/step9-nlm-sweep/NOTES.md).
+
+### December 7: high-ISO Step 15a GPU baseline
+
+`denoise_high_iso.HighIsoBayerSource` shares the cleaned sensor and signed
+Bayer calibration with Fine Grain. It fits Sony row offsets once on the
+original whole sensor, fits the scene-noise model on stock AHD windows,
+and serves bounded packed regions in sensor coordinates.
+`frontend/high-iso-gpu.js` takes these regions through the exact staged
+Step 14 NLM, green reconciliation, float AHD and scene repairs. Its
+retained output carries pre-gate ACEScg plus a luminance guide in alpha.
+The full or gentle gate returns scene-linear ACEScg for the existing
+orientation, Lensfun and calibration path. Nothing calls it from Grade yet.
+
+From `codebase`, generate references with
+`.venv/bin/python ../prototypes/high-iso-denoise/step15-baseline/make_reference.py`
+(requires the existing Step 13 metrics and PNGs). Then run under the shared
+lock with `.venv/bin/python tools/gpu-run-lock.py --label step15 -- node
+tests/run-in-electron.js tests/high-iso-step15.js --verify-source`.
+`--timing-only` separately measures the real 42 and 50 MP RAWs and the native
+viewport. Only the review crops and JSON stay in
+`output/review/high-iso-denoise/step15-app-baseline/`; the CPU reference
+scratch can be removed after comparison.

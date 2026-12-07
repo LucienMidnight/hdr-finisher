@@ -1116,3 +1116,15 @@ and reducing only the visible area got the 50% → 60% Luminance release to
 size. Peak app memory was 3.20 GB. This is release timing, not evidence of
 20–30 fps or a separate timing for the GPU remap. Fit still reconstructs
 the whole picture in strips. [Locked replay](../performance-table.md#december-7-2026--fine-grain-with-lens-correction-and-step-13-cost-macbook-neo)
+
+### December 7 — High-ISO Step 15a is a prepared source, not drag work
+
+The Step 13 baseline, from `ca03d4d9`, ran on the Neo in locked 1408 × 794
+Electron. One warm native viewport took 684–707 ms for upload through both
+gates. NLM used 466–487 ms and speck repair 74–78 ms. The full/gentle gates
+reused the prepared picture and Y guide, taking 5.1–5.2 / 4.1–4.8 ms over
+the eight viewport tiles. Whole-frame work took 23.48/29.27 s before Grade.
+No Grade drag or Fit presentation was tested. Keep NLM and the late repairs
+outside the live Grade graph, reuse the same tiles across view changes,
+and measure 15b with a graded photo before claiming responsiveness.
+[Stage receipts](../performance-table.md#december-7-2026--high-iso-step-15a-webgpu-baseline-macbook-neo)

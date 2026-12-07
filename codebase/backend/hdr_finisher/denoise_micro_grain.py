@@ -342,33 +342,50 @@ def _sensor_rect(rect, shape, flip):
     return rect
 
 
+def prepare_bayer_sensor(path, settings, *, cancelled=None, observe_original=None):
+    """Share Fine Grain's single RAW read, per-phase fit and cleaned sensor."""
+    import rawpy
+    from . import raw_import, raw_pixel_cleanup, raw_speck_cleanup
+
+    try:
+        raw_file = rawpy.imread(str(path))
+    except (OSError, rawpy.LibRawIOError, rawpy.LibRawFileUnsupportedError, rawpy.LibRawDataError) as error:
+        raise MicroSourceUnavailable("The Micro Grain RAW source could not be read.") from error
+    with raw_file as raw:
+        camera = raw_import._camera_linear_metadata_from_libraw(raw)
+        mosaic = raw.raw_image_visible
+        if camera.raw_pattern.shape != (2, 2):
+            raise MicroGrainUnavailable("Micro Grain needs a Bayer RAW.")
+        config = raw_pixel_cleanup.configuration(mosaic, camera, cancelled=cancelled)
+        if config is None:
+            raise MicroGrainUnavailable("Could not measure this Bayer sensor's noise.")
+        profile = BayerProfile.from_camera(config, camera, raw_import._ahd_lab_matrix(raw))
+        if observe_original is not None:
+            observe_original(mosaic, camera, config)
+        pixel = settings.pixel_cleanup
+        if pixel.remove_hot_pixels:
+            raw_pixel_cleanup.apply(mosaic, config, cancelled=cancelled)
+        if pixel.even_out_specks:
+            raw_speck_cleanup.apply(mosaic, config, pixel.speck_threshold, cancelled=cancelled)
+        raw_import._apply_raw_highlight_reconstruction(raw, camera, settings, cancelled=cancelled)
+        return mosaic.copy(), profile, int(raw.sizes.flip)
+
+
+def read_unfiltered_bayer(sensor, profile, flip, top, left, bottom, right, *, cancelled=None):
+    rect = _sensor_rect((left, top, right, bottom), sensor.shape, flip)
+    outer = _expand(rect, sensor.shape, DEMOSAIC_MARGIN, even=True)
+    rgb = signed_raw.demosaic(sensor[_inset(outer, (0, 0, 0, 0))], profile.cfa,
+                             profile.black.reshape(2, 2), profile.lab, cancelled=cancelled)
+    rgb *= profile.inverse_range
+    rgb *= profile.white_balance
+    return signed_raw.orient((rgb @ profile.acescg.T)[_inset(rect, outer)], flip)
+
+
 class MicroGrainSource:
     def __init__(self, path, settings, *, cancelled=None):
-        import rawpy
-        from . import raw_import, raw_pixel_cleanup, raw_speck_cleanup
         from .import_defaults import RAW_CALIBRATION_EV, fuji_dynamic_range
 
-        try:
-            raw_file = rawpy.imread(str(path))
-        except (OSError, rawpy.LibRawIOError, rawpy.LibRawFileUnsupportedError, rawpy.LibRawDataError) as error:
-            raise MicroSourceUnavailable("The Micro Grain RAW source could not be read.") from error
-        with raw_file as raw:
-            camera = raw_import._camera_linear_metadata_from_libraw(raw)
-            mosaic = raw.raw_image_visible
-            if camera.raw_pattern.shape != (2, 2):
-                raise MicroGrainUnavailable("Micro Grain needs a Bayer RAW.")
-            config = raw_pixel_cleanup.configuration(mosaic, camera, cancelled=cancelled)
-            if config is None:
-                raise MicroGrainUnavailable("Could not measure this Bayer sensor's noise.")
-            self.profile = BayerProfile.from_camera(config, camera, raw_import._ahd_lab_matrix(raw))
-            pixel = settings.pixel_cleanup
-            if pixel.remove_hot_pixels:
-                raw_pixel_cleanup.apply(mosaic, config, cancelled=cancelled)
-            if pixel.even_out_specks:
-                raw_speck_cleanup.apply(mosaic, config, pixel.speck_threshold, cancelled=cancelled)
-            raw_import._apply_raw_highlight_reconstruction(raw, camera, settings, cancelled=cancelled)
-            self.sensor = mosaic.copy()
-            self.flip = int(raw.sizes.flip)
+        self.sensor, self.profile, self.flip = prepare_bayer_sensor(path, settings, cancelled=cancelled)
         self.shape = self.sensor.shape[::-1] if self.flip in (5, 6) else self.sensor.shape
         self.gain = np.float32(2 ** (RAW_CALIBRATION_EV + {200: 1, 400: 2}.get(fuji_dynamic_range(path), 0)))
         self.model = wave.estimate_adaptive_model_from_windows(
@@ -402,14 +419,8 @@ class MicroGrainSource:
             return False
 
     def read_unfiltered(self, top, left, bottom, right, *, cancelled=None):
-        rect = _sensor_rect((left, top, right, bottom), self.sensor.shape, self.flip)
-        outer = _expand(rect, self.sensor.shape, DEMOSAIC_MARGIN, even=True)
-        profile = self.profile
-        rgb = signed_raw.demosaic(self.sensor[_inset(outer, (0, 0, 0, 0))], profile.cfa,
-                                 profile.black.reshape(2, 2), profile.lab, cancelled=cancelled)
-        rgb *= profile.inverse_range
-        rgb *= profile.white_balance
-        return signed_raw.orient((rgb @ profile.acescg.T)[_inset(rect, outer)], self.flip)
+        return read_unfiltered_bayer(self.sensor, self.profile, self.flip, top, left, bottom, right,
+                                     cancelled=cancelled)
 
     def develop_region(self, rect, controls, *, retain=False, cancelled=None):
         raw, outer, demosaic, sensor_rect = self.bayer_region(rect, controls, retain=retain)

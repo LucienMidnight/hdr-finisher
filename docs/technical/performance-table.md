@@ -1,3 +1,44 @@
+## December 7, 2026 — High-ISO Step 15a WebGPU baseline (MacBook Neo)
+
+Standalone tile pipeline on the MacBook Neo (A18 Pro, 8 GB, Metal WebGPU),
+research base `ca03d4d9`, implementation in the same commit as this entry.
+Locked 1408 × 794 Electron, 448 px cores. One run per whole photo and
+three warm 100% viewport trials on the same 42 MP RAW. These are native
+denoise timings, not Grade open, Fit presentation, or export timings.
+The table times upload or each submission through completion. Both gates
+are run from the same retained result.
+
+| MacBook Neo stage | DSC00786, 42 MP | DSC00636, 50 MP | DSC00786, 1408 × 794 at 100% |
+| --- | ---: | ---: | ---: |
+| Decode and RAW preparation (once) | 2.50 s | 3.55 s | Reused |
+| Sony split-bank row fit (once) | 1.93 s | 3.37 s | Reused |
+| Scene-noise fit (once) | 1.01 s | 1.22 s | Reused |
+| Tile upload | 0.281 s | 0.361 s | 9–10 ms |
+| Subtract row offsets | 0.139 s | 0.177 s | 4–6 ms |
+| Staged Bayer NLM and guides | 16.12 s | 20.18 s | 466–487 ms |
+| Green reconciliation | 0.314 s | 0.399 s | 9–11 ms |
+| Float confidence AHD | 0.880 s | 1.075 s | 25–27 ms |
+| Fine grain and guides | 0.882 s | 1.086 s | 26–27 ms |
+| Edge fringe repair | 1.142 s | 1.391 s | 34–36 ms |
+| Chroma speck repair | 2.604 s | 3.195 s | 74–78 ms |
+| Guided colour cleanup | 0.777 s | 0.981 s | 21–23 ms |
+| Shadow gate, full / gentle | 0.189 / 0.154 s | 0.233 / 0.194 s | 5.1–5.2 / 4.1–4.8 ms |
+| Upload + GPU stages, both gates | **23.48 s** | **29.27 s** | **684–707 ms** |
+| Driver wall, incl. diagnostic tile transport | 45.49 s | 56.95 s | 1.38–1.64 s |
+| Peak GPU allocator charge | 42.9 MB | 42.9 MB | 41.2 MB |
+| Sampled Electron and backend physical footprint | 0.953 GB | 0.938 GB | 0.919–0.920 GB |
+| Separate CPU preparation peak RSS | 1.62 GB | 1.76 GB | Reused |
+
+The fixture fetch and debugger transport added 21.55/27.13 s on full
+frames and 0.65–0.67 s per viewport. They are not a Grade latency estimate.
+The app census is under the unchanged 4 GB limit, with RAW preparation
+measured as an isolated helper. An active, graded photo is not included.
+The two banks disagreed on all four DSC00636 phases, so its row fit applied
+zero correction. The 10 s whole-action target is not met, even without
+test transport, Grade or display work. The gate itself is suitable for
+warm reuse, but the cold viewport does not fit the realtime drag budget.
+[Review and metrics](../../codebase/output/review/high-iso-denoise/step15-app-baseline/index.html)
+
 ## December 7, 2026 — Offline Step 9 Bayer NLM sweep (MacBook Neo)
 
 Prototype in the same commit as this entry, measured from research base

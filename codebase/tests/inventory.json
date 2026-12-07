@@ -1092,6 +1092,20 @@
       "platform_notes": []
     },
     {
+      "file": "tests/high-iso-gpu.test.js",
+      "suite": "node",
+      "area": "high",
+      "purpose": "Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile",
+      "test_count": 2,
+      "seconds": {
+        "windows": null,
+        "mac": 0.003
+      },
+      "markers": [],
+      "requirements": [],
+      "platform_notes": []
+    },
+    {
       "file": "tests/highlight-anchor.test.js",
       "suite": "node",
       "area": "highlight",
@@ -4468,6 +4482,20 @@
       "markers": [
         "parametrize"
       ],
+      "requirements": [],
+      "platform_notes": []
+    },
+    {
+      "file": "tests/test_high_iso_bayer.py",
+      "suite": "python",
+      "area": "high",
+      "purpose": "Whole-sensor row fitting and signed packed views for the Step 15 source.",
+      "test_count": 2,
+      "seconds": {
+        "windows": null,
+        "mac": 0.2787
+      },
+      "markers": [],
       "requirements": [],
       "platform_notes": []
     },

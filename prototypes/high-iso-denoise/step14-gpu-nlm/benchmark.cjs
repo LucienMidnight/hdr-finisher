@@ -47,7 +47,9 @@ with np.load(sys.argv[1]) as f:
 }
 
 function sources() {
-  const read = name => readFileSync(path.join(__dirname, `${name}.wgsl`), "utf8");
+  const read = name => readFileSync(["direct", "synthetic"].includes(name)
+    ? path.join(__dirname, `${name}.wgsl`)
+    : path.join(codebase, "frontend/high-iso", `nlm-${name}.wgsl`), "utf8");
   const gauss = (r, sigma) => {
     const k = Array.from({ length: 2*r+1 }, (_, i) => Math.exp(-0.5 * ((i-r)/sigma)**2));
     const mass = k.reduce((sum, x) => sum + x);
@@ -57,7 +59,7 @@ function sources() {
   const decl = (name, k) => `const ${name} = array<f32, ${k.length}>(${k.join(",")});\n`;
   const common = read("common");
   const filters = Object.fromEntries(variants.map(v => [v, common + read("filter") + read(v)]));
-  return { filters, prepare: common + decl("K2", k2) + decl("K3", k3) + read("prepare"),
+  return { filters, prepare: common + decl("K2", k2) + decl("K3", k3) + read("prepare") + read("synthetic"),
     pilotEnergy: k3.reduce((s, x) => s + x*x, 0)**2 };
 }
 

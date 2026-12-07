@@ -303,13 +303,13 @@
     return out;
   }`;
 
-  const AHD_LAB = /* wgsl */ `
+  const ahdLab = type => /* wgsl */ `
   @group(0) @binding(4) var<storage, read> labTable: array<f32>;
   fn cbrt_lab(i: i32) -> f32 {
     if (i < 0) { return 7.787 * (f32(i) / 65535.0) + 16.0 / 116.0; }
     return labTable[u32(min(i, 65535))];
   }
-  fn lab(v: vec3<i32>) -> vec3<i32> {
+  fn lab(v: vec3<${type}>) -> vec3<i32> {
     let f = vec3<f32>(v);
     let x = cbrt_lab(clip16(i32(((0.5 + p.x0.x * f.x) + p.x0.y * f.y) + p.x0.z * f.z)));
     let y = cbrt_lab(clip16(i32(((0.5 + p.x1.x * f.x) + p.x1.y * f.y) + p.x1.z * f.z)));
@@ -317,7 +317,7 @@
     return vec3<i32>(i32(64.0 * (116.0 * y - 16.0)), i32(64.0 * 500.0 * (x - y)), i32(64.0 * 200.0 * (y - z)));
   }`;
 
-  const HOMOGENEITY = COMMON + AHD_RGB + AHD_LAB + /* wgsl */ `
+  const HOMOGENEITY_BODY = /* wgsl */ `
   @group(0) @binding(3) var<storage, read_write> homo: array<u32>;
   @compute @workgroup_size(16, 16)
   fn main(@builtin(global_invocation_id) g0: vec3<u32>) {
@@ -345,6 +345,8 @@
     }
     homo[i] = h.x | (h.y << 8u);
   }`;
+
+  const HOMOGENEITY = COMMON + AHD_RGB + ahdLab("i32") + HOMOGENEITY_BODY;
 
   // Turned picture <-> sensor coordinates, as LibRaw turns its output.
   const TURN = /* wgsl */ `
@@ -527,6 +529,115 @@
         textureStore(output, at, vec4f(dot(p.m0.xyz,rgb),dot(p.m1.xyz,rgb),dot(p.m2.xyz,rgb),keep));
       }`;
     return [normalize, GREEN, votes, combine];
+  }
+
+  // Step 13 keeps signed fractional DN at every interpolation. It shares the
+  // LibRaw Lab quantization and homogeneity vote with Library and Fine Grain,
+  // but blends that vote by local structure in units of RAW noise.
+  function floatAhdSources() {
+    const input = COMMON + /* wgsl */ `
+      @group(0) @binding(1) var mosaic: texture_2d<f32>;
+      fn px(r: i32, c: i32) -> f32 {
+        let phase = (r & 1)*2 + (c & 1);
+        return min(textureLoad(mosaic,vec2i(c/2,r/2),0)[phase],65535.);
+      }`;
+    const green = input + /* wgsl */ `
+      @group(0) @binding(2) var<storage, read_write> horizontal: array<f32>;
+      @group(0) @binding(3) var<storage, read_write> vertical: array<f32>;
+      @compute @workgroup_size(16, 16)
+      fn main(@builtin(global_invocation_id) id: vec3u) {
+        let c = i32(id.x); let r = i32(id.y);
+        if (c < 2 || r < 2 || c >= W()-2 || r >= H()-2) { return; }
+        let i = u32(r*W()+c);
+        let v = px(r,c);
+        if (FC(r,c) == 1u) { horizontal[i] = v; vertical[i] = v; return; }
+        let l = px(r,c-1); let h = px(r,c+1);
+        let u = px(r-1,c); let d = px(r+1,c);
+        horizontal[i] = clamp(((l+v+h)*2.-px(r,c-2)-px(r,c+2))/4.,min(l,h),max(l,h));
+        vertical[i] = clamp(((u+v+d)*2.-px(r-2,c)-px(r+2,c))/4.,min(u,d),max(u,d));
+      }`;
+    const interpolate = input + /* wgsl */ `
+      @group(0) @binding(2) var<storage, read> horizontal: array<f32>;
+      @group(0) @binding(10) var<storage, read> vertical: array<f32>;
+      fn gd(r: i32, c: i32, d: u32) -> f32 {
+        let i = u32(r*W()+c);
+        return select(horizontal[i],vertical[i],d == 1u);
+      }
+      fn clip16(v: i32) -> i32 { return min(v,65535); }
+      fn rgbd(r: i32, c: i32, d: u32) -> vec3f {
+        let f = FC(r,c);
+        let v = px(r,c);
+        var out = vec3f(0);
+        if (f == 1u) {
+          let cb = FC(r+1,c);
+          out[2u-cb] = min(v+(px(r,c-1)+px(r,c+1)-gd(r,c-1,d)-gd(r,c+1,d))/2.,65535.);
+          out[cb] = min(v+(px(r-1,c)+px(r+1,c)-gd(r-1,c,d)-gd(r+1,c,d))/2.,65535.);
+          out[1] = v;
+        } else {
+          let g = gd(r,c,d);
+          let s = px(r-1,c-1)+px(r-1,c+1)+px(r+1,c-1)+px(r+1,c+1)
+                  -gd(r-1,c-1,d)-gd(r-1,c+1,d)-gd(r+1,c-1,d)-gd(r+1,c+1,d);
+          // Step 8 removed floorf, not the original diagonal +1.
+          out[2u-f] = min(g+(s+1.)/4.,65535.);
+          out[f] = v; out[1] = g;
+        }
+        return out;
+      }`;
+    const vote = interpolate + ahdLab("f32") + HOMOGENEITY_BODY;
+    const output = interpolate + /* wgsl */ `
+      @group(0) @binding(3) var<storage, read> homo: array<u32>;
+      @group(0) @binding(4) var output: texture_storage_2d<rgba32float, write>;
+      fn variance(v: f32, phase: i32) -> f32 {
+        return p.raw_range[phase]*max(v,0.) + p.raw_black[phase] + 1./12.;
+      }
+      fn greenWeight(r: i32, c: i32) -> f32 {
+        let phase = (r & 1)*2 + (c & 1);
+        let m = px(r,c); let l = px(r,c-2); let h = px(r,c+2);
+        let u = px(r-2,c); let d = px(r+2,c);
+        let v = 4.*variance(m,phase);
+        let x = abs(l+h-2.*m)/sqrt(v+variance(l,phase)+variance(h,phase));
+        let y = abs(u+d-2.*m)/sqrt(v+variance(u,phase)+variance(d,phase));
+        return smoothstep(1.,3.,max(abs(x-y),0.5*max(x,y)));
+      }
+      fn border(r: i32, c: i32) -> vec3f {
+        var total = vec3f(0); var n = vec3f(0);
+        for (var y = max(0,r-1); y <= min(H()-1,r+1); y++) {
+          for (var x = max(0,c-1); x <= min(W()-1,c+1); x++) {
+            let f = FC(y,x); total[f] += px(y,x); n[f] += 1.;
+          }
+        }
+        var out = trunc(total/max(n,vec3f(1.)));
+        out[FC(r,c)] = px(r,c);
+        return out;
+      }
+      @compute @workgroup_size(16, 16)
+      fn main(@builtin(global_invocation_id) id: vec3u) {
+        let c = i32(id.x); let r = i32(id.y);
+        if (c >= W() || r >= H()) { return; }
+        var cam: vec3f;
+        if (r >= 5 && c >= 5 && r < H()-5 && c < W()-5) {
+          var hm = vec2u(0);
+          for (var y = r-1; y <= r+1; y++) {
+            for (var x = c-1; x <= c+1; x++) {
+              let v = homo[u32(y*W()+x)];
+              hm += vec2u(v & 255u,v >> 8u);
+            }
+          }
+          var keep: f32;
+          if (FC(r,c) == 1u) { keep = greenWeight(r,c); }
+          else {
+            keep = max(max(greenWeight(r,c-1),greenWeight(r,c+1)),
+                       max(greenWeight(r-1,c),greenWeight(r+1,c)));
+          }
+          let a = rgbd(r,c,0u); let b = rgbd(r,c,1u);
+          let average = (a+b)*0.5;
+          let voted = select(select(a,b,hm.y>hm.x),average,hm.y==hm.x);
+          cam = select(average+keep*(voted-average),voted,keep==1.);
+        } else { cam = border(r,c); }
+        let rgb = cam*p.inv_range.xyz*p.wb.xyz;
+        textureStore(output,vec2i(c,r),vec4f(dot(p.m0.xyz,rgb),dot(p.m1.xyz,rgb),dot(p.m2.xyz,rgb),1.));
+      }`;
+    return [green, vote, output];
   }
 
   const EDGE_FINISH = COMMON + TURN + LENS + FINISHING + /* wgsl */ `
@@ -1864,5 +1975,6 @@
   root.HDRLibraryGpuRaw = exported;
   root.HDRLensGridShader = Object.freeze({ grid: LENS, remap: LENS_REMAP });
   root.HDRMicroGrainAhdSources = microAhdSources;
+  root.HDRHighIsoAhdSources = floatAhdSources;
   root.developRaw = developRaw;
 })(typeof window === "undefined" ? globalThis : window);
