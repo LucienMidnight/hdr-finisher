@@ -5288,6 +5288,9 @@
       // Show noise differences the original against this generation's own
       // reconstruction, so whether anything was removed is decided here.
       const noiseView = params[NOISE_VIEW_INDEX] > 0;
+      if (proxy.highIsoNative && (!highIso || noiseView)) {
+        return { rendered: false, refusals: ["native High ISO source was replaced"] };
+      }
       if (noiseView) params[NOISE_VIEW_INDEX] = denoiseActive ? 1 : 2;
       const nativeDenoiseCoreMode = adaptiveDenoise && !highIso && !noiseView && proxy.pixelFormat === "rgba16float"
         && Number.isSafeInteger(proxy.sourceEpoch) && this.nativeDenoiseCoreMode(options, proxy, denoiseSelector, longEdge);
@@ -7340,6 +7343,9 @@
           // source identity and working space to plan a fetch after the proxy is retired.
           sourceIdentity: proxy.sourceIdentity,
           workingSpace: proxy.workingSpace,
+          sourceEpoch: proxy.sourceEpoch,
+          pixelFormat: proxy.pixelFormat,
+          nativeFrameSize: proxy.nativeFrameSize,
           applicationGeneration: Number(options.applicationGeneration ?? 0),
           gradeTileParams,
           tileRevision,
@@ -7451,7 +7457,7 @@
         // What the source transport actually carried. A region
         // pass uploads its region, not the frame, and the driver reads these
         // to prove the warm-Fit and ROI transport gates.
-        sourceRoute: options.fineGrainReduced && !proxy.texture ? "reduced-grain"
+        sourceRoute: proxy.highIsoNative ? "high-iso-native" : options.fineGrainReduced && !proxy.texture ? "reduced-grain"
           : proxy.coreOnly ? "denoise-cache" : proxy.region ? "region" : (proxy.streamed ? "streamed" : "whole-frame"),
         sourceRegion: proxy.region ? { ...proxy.region } : null,
         sourceTextureBytes: proxy.byteSize,
@@ -7595,6 +7601,25 @@
       }
     }
 
+    nativeHighIsoFrame(sessionId, lane, longEdge, geometrySignature, sourceIdentity, size, region) {
+      const selector = this.denoiseSourceSelector;
+      const grain = selector?.cache?.grain;
+      const identity = `${sessionId}:${lane}:${longEdge}:${geometrySignature}:${sourceIdentity}`;
+      if (!grain?.highIso || selector.identity !== identity || !this.adaptiveDenoiseSelected()
+          || size?.width !== grain.width || size?.height !== grain.height) return null;
+      // Reuse the metadata confirmed by the previous upload at this scale.
+      // High ISO fills every input tile directly from its Bayer source.
+      const original = [this.lastPresentedFrame, ...this.proxies.values()].find(frame => this.adaptiveDenoiseFor(frame)
+        && frame.width === size.width && frame.height === size.height && Number.isSafeInteger(frame.sourceEpoch));
+      if (!original) return null;
+      const { x, y, width, height } = region;
+      return { sessionId, lane, longEdge, geometrySignature, sourceIdentity,
+        width: original.width, height: original.height, region: { x, y, width, height },
+        sourceEpoch: original.sourceEpoch, workingSpace: original.workingSpace, pixelFormat: original.pixelFormat,
+        nativeFrameSize: original.nativeFrameSize, identity: `${identity}:region:${x},${y},${width},${height}`,
+        byteSize: 0, highIsoNative: true };
+    }
+
     reducedCleanGrainFrame(sessionId, lane, longEdge, geometrySignature, sourceIdentity, size) {
       const selector = this.denoiseSourceSelector;
       const grain = selector?.cache?.grain;
@@ -7734,6 +7759,11 @@
         ? this.reducedCleanGrainFrame(sessionId, lane, longEdge, geometrySignature, sourceIdentity, sourceOptions.frameSize)
         : null;
       const selector = this.denoiseSourceSelector;
+      const highIsoFrame = region && foregroundGrade && sourceOptions?.boundedPresentation && sourceLane === lane
+        && !sourceOptions.originalSource && !sourceOptions.noiseView && !sourceOptions.frameAnchor
+        && !activeLocals.length && !maskOverlay
+        ? this.nativeHighIsoFrame(sessionId, lane, longEdge, geometrySignature, sourceIdentity, sourceOptions.frameSize, region)
+        : null;
       const nativeCpuViewport = sourceOptions?.boundedPresentation && selector?.selected === "resolved"
         && this.nativePreparedGrain(sourceOptions.frameSize || {}, selector.cache?.grain, selector.controls);
       const requireRegion = region?.requireRegion || ((sourceOptions?.nativeGeometryViewport || nativeCpuViewport
@@ -7755,7 +7785,7 @@
       const gateSource = (requestedRegion) => this.admitGradeMemory("source-proxy",
         () => this.gradeSourceGrowth(sessionId, sourceLane, longEdge, geometrySignature, sourceIdentity,
           requestedRegion, sourceOptions?.frameSize, sourceSize), currentRender, sourceOptions?.action);
-      if (gradeMemory && !coreSource && !reductionFrame) {
+      if (gradeMemory && !coreSource && !reductionFrame && !highIsoFrame) {
         const fits = await gateSource(region);
         if (!currentRender()) return refuse("superseded-before-proxy");
         if (!fits) return refuse("app-memory-ceiling");
@@ -7788,7 +7818,7 @@
       );
       // The transport can fall through from a regional miss to a whole
       // upload. Do not fund that bigger allocation with the region estimate.
-      let proxy = sourceOptions?.bloomSource ?? sourceOptions?.clarityTierSource ?? reductionFrame ?? coreSource?.proxy ?? (liveScopeProxy ? sourceOptions.residentSource
+      let proxy = sourceOptions?.bloomSource ?? sourceOptions?.clarityTierSource ?? reductionFrame ?? highIsoFrame ?? coreSource?.proxy ?? (liveScopeProxy ? sourceOptions.residentSource
         : await loadSource(region, requireRegion || Boolean(gradeMemory && region)));
       if (!proxy && gradeMemory && region && !requireRegion && currentRender()) {
         const fits = await gateSource(null);
@@ -7924,7 +7954,8 @@
         liveScopeProxy,
         // A region proxy covers only the visible area; if Direct is admitted
         // the whole frame is loaded below, so admission charges it now.
-        pendingSourceBytes: proxy.region && !proxy.coreOnly ? proxy.width * proxy.height * (proxy.pixelFormat === "rgba16float" ? 8 : 16) : 0,
+        pendingSourceBytes: proxy.region && !proxy.coreOnly && !proxy.highIsoNative
+          ? proxy.width * proxy.height * (proxy.pixelFormat === "rgba16float" ? 8 : 16) : 0,
         cleanGrain: Boolean(cleanGrain?.token && !quickCpuGrain),
         detailActive: detailScratch,
         detailPyramid,
@@ -7940,6 +7971,7 @@
         backgroundUnderlayer,
       });
       if ((backgroundUnderlayer || liveScopeProxy || sourceOptions?.captureClarity?.tier) && plan.decision.mode !== "direct") return null;
+      if (proxy.highIsoNative && plan.decision.mode !== "tiled") return refuse("native-denoise-requires-tiled");
       // A region source belongs to the tiled route. When admission chooses
       // Direct for a viewport request, Direct executes every active node over
       // the whole frame, so it needs the whole-frame source: load it here.

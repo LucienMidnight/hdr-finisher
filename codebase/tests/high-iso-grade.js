@@ -70,8 +70,10 @@ async function ready(page, previous = null, native = false) {
   }, {previous,native}, wait);
 }
 
-async function measureDisplayZoom(page, rows) {
+async function measureDisplayZoom(page, rows, resetPeak, peakMemory) {
   const early = process.argv.includes("--during-fit");
+  const cold = process.argv.includes("--cold-74");
+  assert.ok(!early || !cold,"Choose either --during-fit or --cold-74.");
   const lens = process.argv.includes("--lens-auto") ? "auto" : "off";
   await page.evaluate(() => {
     const renderer = state.gpuPreview;
@@ -199,7 +201,8 @@ async function measureDisplayZoom(page, rows) {
   },percent);
   for (const name of ["DSC00786.ARW","DSC00636.ARW"]) {
     const file = reusePhoto(name,path.resolve(__dirname,"../output/gpu-raw",name));
-    const row = { name,lens,early,actions:[] };
+    resetPeak();
+    const row = { name,lens,early,cold,actions:[] };
     rows.push(row);
     const fitStart = fitReplies.length;
     const add = async (start, frame, extra) => {
@@ -224,10 +227,20 @@ async function measureDisplayZoom(page, rows) {
     const denoiseHeader = page.locator('[data-group="denoise"] .group-toggle');
     if (await denoiseHeader.getAttribute("aria-expanded") === "false") await denoiseHeader.click();
     await page.locator("#denoise-method").selectOption("high_iso");
-    const first = await mark(early ? "enable High ISO then zoom during Fit" : "enable High ISO at Fit");
+    if (cold) {
+      const jump = await mark("ordinary source at 74%");
+      await zoom(74);
+      await add(jump,await shown(jump,74,{raw:true}));
+      await idle();
+    }
+    const first = await mark(cold ? "enable High ISO at 74%"
+      : early ? "enable High ISO then zoom during Fit" : "enable High ISO at Fit");
     await page.locator("#denoise-bypass").click();
     let at74;
-    if (early) {
+    if (cold) {
+      at74 = await shown(first,74);
+      await add(first,at74);
+    } else if (early) {
       await page.waitForFunction(index => window.highIsoDisplayTrace.events.slice(index)
         .some(event => event.stage === "fit-start"),first.index,wait);
       const jump = await mark("request 74%");
@@ -293,6 +306,14 @@ async function measureDisplayZoom(page, rows) {
     row.fitCache = fitReplies.slice(fitStart);
     assert.ok(row.fitCache.every(reply => reply.method === "PUT" || reply.status !== 200),
       "Use a fresh disposable Electron profile with no disk Fit cache");
+    row.peakAppBytes = peakMemory();
+    assert.ok(row.peakAppBytes > 0,"Measure whole-app memory during the replay");
+    if (process.platform === "darwin") assert.ok(row.peakAppBytes < 4e9,"High ISO Grade exceeded the 4 GB Mac ceiling.");
+    if (cold) {
+      assert.ok(!at74.error,"Cold High ISO must draw an exact picture at 74%");
+      assert.ok(row.actions.every(action => action.events.every(event => event.stage !== "high-iso-fit-planes")),
+        "The cold 74% replay must work without building High ISO Fit terms");
+    }
   }
 }
 
@@ -306,31 +327,8 @@ async function main() {
   if (referenceRows) assert.ok(reopen && !smoke && !nativeOnly,"Compare complete Fit and Lensfun receipts with --reopen.");
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  if (process.argv.includes("--measure-74")) {
-    const rows = [];
-    page.on("pageerror", error => console.error("Grade page error",error));
-    try {
-      await page.goto(process.env.HDR_FINISHER_URL);
-      await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
-      await measureDisplayZoom(page,rows);
-    } finally {
-      fs.mkdirSync(output,{recursive:true});
-      fs.writeFileSync(path.join(output,"timings.json"),JSON.stringify({machine:os.model?.() || os.machine(),rows},null,2)+"\n");
-      await browser.close();
-    }
-    return;
-  }
   let sampling = true;
   let peak = 0, samples = 0;
-  const reads = [];
-  page.on("request", request => {
-    const url = new URL(request.url());
-    if (url.pathname.endsWith("/denoise-high-iso")) reads.push(url.pathname);
-  });
-  page.on("pageerror", error => console.error("Grade page error",error));
-  page.on("console", message => {
-    if (["warning","error"].includes(message.type())) console.log("Grade console",message.text());
-  });
   const sampler = (async () => {
     while (sampling) {
       const response = await harness.fetch("/api/library/memory?fresh=true");
@@ -342,6 +340,31 @@ async function main() {
       await new Promise(resolve => setTimeout(resolve,250));
     }
   })();
+  if (process.argv.includes("--measure-74")) {
+    const rows = [];
+    page.on("pageerror", error => console.error("Grade page error",error));
+    try {
+      await page.goto(process.env.HDR_FINISHER_URL);
+      await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
+      await measureDisplayZoom(page,rows,() => { peak = 0; },() => peak);
+    } finally {
+      sampling = false;
+      await sampler;
+      fs.mkdirSync(output,{recursive:true});
+      fs.writeFileSync(path.join(output,"timings.json"),JSON.stringify({machine:os.model?.() || os.machine(),rows},null,2)+"\n");
+      await browser.close();
+    }
+    return;
+  }
+  const reads = [];
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/denoise-high-iso")) reads.push(url.pathname);
+  });
+  page.on("pageerror", error => console.error("Grade page error",error));
+  page.on("console", message => {
+    if (["warning","error"].includes(message.type())) console.log("Grade console",message.text());
+  });
   const rows = [];
   const projects = reopen ? fs.mkdtempSync(path.join(os.tmpdir(),"hdr-high-iso-reopen-")) : null;
   try {
@@ -709,11 +732,53 @@ async function verifyDisplay(page) {
   },{width:first.width,height:first.height,views:[first.visible,next.visible]});
   await page.evaluate(() => setCustomZoom(100));
   await ready(page,null,true);
+  evidence.nativePanHash = await verifyNativePan(page);
   await page.evaluate(() => setZoomMode("fit"));
   await page.waitForFunction(() => state.zoomMode === "fit" && state.acceptedPresentation?.exact
     && state.acceptedPresentation.grainRoute?.method === "high_iso"
     && state.acceptedPresentation.processedLongEdge === requiredProcessingLongEdge() && previewIdleNow(),null,wait);
   return evidence;
+}
+
+async function verifyNativePan(page) {
+  const scrollBefore = await page.evaluate(() => {
+    const viewer = els.dropzone;
+    const before = viewer.scrollLeft;
+    viewer.scrollLeft += before > 560 ? -560 : 560;
+    return before;
+  });
+  await page.waitForFunction(before => {
+    const frame = state.acceptedPresentation;
+    return els.dropzone.scrollLeft !== before && frame?.exact && previewIdleNow()
+      && presentationCoversView(state.currentView,frame)
+      && state.gpuPreview.tiledExecutionMetrics?.sourceRoute === "high-iso-native";
+  },scrollBefore,wait);
+  const hashVisible = () => page.evaluate(async () => {
+    const renderer = state.gpuPreview;
+    const target = renderer.presentationTarget;
+    const { frameWidth, frameHeight } = els.previewCanvas.hdrFrameRegion;
+    const visible = visibleOutputRect(frameWidth,frameHeight,{includeWhole:true});
+    const { width, height, values } = await renderer.readPresentationRegion(visible.width,visible.height,visible.x,visible.y);
+    if (width !== visible.width || height !== visible.height || !HDRViewportRequest.covers(target.region,visible)) {
+      throw Error("The native presentation must cover the entire visible picture");
+    }
+    const digest = await crypto.subtle.digest("SHA-256",Float32Array.from(values));
+    return Array.from(new Uint8Array(digest),byte => byte.toString(16).padStart(2,"0")).join("");
+  });
+  const prepared = await hashVisible();
+  const redrawn = await page.evaluate(async () => {
+    const renderer = state.gpuPreview;
+    const nativeFrame = renderer.nativeHighIsoFrame;
+    renderer.nativeHighIsoFrame = () => null;
+    renderer.tileScheduler.accepted.clear();
+    try {
+      return await renderGpuDraft(state.currentView,{ tier:"refinement", reason:"pan", panPass:true, viewport:true });
+    } finally { renderer.nativeHighIsoFrame = nativeFrame; }
+  });
+  assert.ok(redrawn,"The reference pan must redraw with the ordinary source upload");
+  assert.equal(await page.evaluate(() => state.gpuPreview.tiledExecutionMetrics.sourceRoute),"region");
+  assert.equal(await hashVisible(),prepared,"The native view must match the original transport pixel for pixel");
+  return prepared;
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; })

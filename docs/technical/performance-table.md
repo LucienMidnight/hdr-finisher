@@ -1,3 +1,63 @@
+## December 8, 2026 — High ISO Step 28 native pan and cold 74% (MacBook Neo)
+
+MacBook Neo (A18 Pro), 1408 × 794, Lensfun Off, fresh profiles under the
+shared GPU lock. Before is the combined Step 24 merge `a12ee04c`. The cold
+74% timer starts when High ISO is enabled on the ordinary RAW already shown
+at 74%, matching the standalone Step 24 replay (`5ec46336`). The acceptance
+target is under 10 s on each photo. Replays use the existing 5% timing band.
+
+The 50 MP default pan reproduced the 2.78 s wait after the merge. The
+native traces on `dbb9dd18` and `a12ee04c` took 1.97 and 1.93 s. Both drew
+15 Grade tiles and resolved six High ISO tiles before presentation. The
+merged trace spent 756 ms fetching a 31.5 MB ordinary RGB viewport before
+the 376 ms native redraw. A second trace with that upload skipped drew
+the same tiles in 414 ms and settled in 1.21 s. Native panning can now use
+the exact Bayer reconstruction with the current viewport's source metadata
+when the grade needs no original pixels for masks or Show Noise. The
+scene-noise fit runs two independent windows at a time in the original
+reduction order. The two-worker trial reached 10.17 s cold at 74% on the
+50 MP file. Unrotated, lens-off display tiles then gained Fit's exact GPU
+batching. [Pre-merge trace](../../codebase/output/review/high-iso-denoise/step28-premerge-default/timings.json) ·
+[Merged trace](../../codebase/output/review/high-iso-denoise/step28-before-pan-trace/timings.json) ·
+[Upload-skip trial](../../codebase/output/review/high-iso-denoise/step28-after-pan-trace/timings.json) ·
+[Two-worker trial](../../codebase/output/review/high-iso-denoise/step28-trial-cold-74/timings.json)
+
+| MacBook Neo action | DSC00786 (42 MP), before → after | DSC00636 (50 MP), before → after |
+| --- | ---: | ---: |
+| Cold High ISO at Fit, default replay | 18.71 → 19.97 s | 23.43 → 23.37 s |
+| Cold High ISO at 74% | 8.07 → 7.18 s | 10.66 → 9.99 s |
+| Fit → 74% | 1.65 → 0.89 s | 2.11 → 1.19 s |
+| Pan at 74% after Fit | 1.23 → 1.22 s | 2.12 → 1.23 s |
+| Pan at 74% after a cold start | 2.32 → 1.93 s | 3.60 → 3.20 s |
+| Pan at 100% in the default replay | 1.48 → 1.17 s | 2.78 → 1.20 s |
+| Slowest held slider step at Fit / 100% | 74 / 95 → 69 / 83 ms | 50 / 139 → 32 / 83 ms |
+| Held / released Luminance at 74% after Fit | 66 / 145 → 63 / 127 ms | 64 / 195 → 50 / 78 ms |
+| Held / released Luminance after a cold 74% start | 68 / 148 → 66 / 63 ms | 68 / 216 → 63 / 262 ms |
+| Cold 74% → 100% | 0.85 → 0.77 s | 1.50 → 2.12 s |
+| Peak app memory across the three timing replays | 2.68 → 2.80 GB | 3.41 → 3.48 GB |
+
+The second cold Fit replay, run as part of Fit → 74%, took 20.10 → 19.96 s
+and 23.31 → 23.38 s. The 50 MP cold zoom to 100% still had to fetch its
+first native RGB viewport, which took 1.16 s in the final run. Its 74%
+control release spent 9 ms drawing after the settle request reached the
+renderer. Cold 74% opened in 9.24 / 11.92 s on standalone Step 24.
+[Default before](../../codebase/output/review/high-iso-denoise/step28-before-default/timings.json) ·
+[Default after](../../codebase/output/review/high-iso-denoise/step28-default/timings.json) ·
+[Fit-to-74% before](../../codebase/output/review/high-iso-denoise/step28-before-fit-74/timings.json) ·
+[Fit-to-74% after](../../codebase/output/review/high-iso-denoise/step28-fit-74/timings.json) ·
+[Cold 74% before](../../codebase/output/review/high-iso-denoise/step28-before-cold-74/timings.json) ·
+[Cold 74% after](../../codebase/output/review/high-iso-denoise/step28-cold-74/timings.json)
+
+Both Sony photos matched their prior persisted Fit terms and slider hashes
+with Lensfun Off and Auto. Their 74% terms and five slider mixes matched
+the full-width replay and the standalone Step 24 receipts at both measured
+positions. At 100%, the whole visible pan matched a redraw through the
+ordinary RGB source path byte for byte in all four photo and lens pairs.
+Step 15a matched the three verified Bayer sources and all 26 crop and gate
+comparisons. Its metrics file was byte-identical to Step 26b.
+[Grade verification](../../codebase/output/review/high-iso-denoise/step28-parity/timings.json) ·
+[Step 15a verification](../../codebase/output/review/high-iso-denoise/step28-step15/metrics.json)
+
 ## December 8, 2026 — High ISO Step 26b Fit batching with Step 25 (MacBook Neo)
 
 MacBook Neo (A18 Pro), 1408 × 794, fresh Electron profile under the shared

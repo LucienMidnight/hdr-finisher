@@ -672,9 +672,10 @@
                 });
                 timing("reduce",performance.now()-begin);
               };
-              // Step 26 batching and pooled scratch were verified for Fit;
-              // bounded display regions keep their own room accounting.
-              const scratch = displayRegion ? null : module.createFitScratch();
+              // Reuse the exact Fit batch for direct sensor-lattice work.
+              // Display remaps still release their scratch before the next
+              // oriented or Lensfun plane allocation.
+              const scratch = displayRegion && (flip || header.lens) ? null : module.createFitScratch();
               try { nativeCores = await reduceNative(check,action,timing,partsFor,reduce,Boolean(displayRegion),scratch); }
               finally { scratch?.close(); }
             }

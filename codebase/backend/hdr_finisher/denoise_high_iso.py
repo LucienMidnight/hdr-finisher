@@ -186,9 +186,11 @@ class HighIsoBayerSource:
             h, w = w, h
         # Same stock signed AHD as Step 13, but only the measured windows
         # are developed. This avoids holding a full-resolution RGB picture.
+        # The estimator joins independent windows in their original order.
+        # Two workers overlap the window work and bound the extra scratch.
         model = wave.estimate_adaptive_model_from_windows(
             h, w, lambda *rect: read_unfiltered_bayer(self.sensor, self.profile, self.flip, *rect,
-                                                      cancelled=cancelled), workers=1)
+                                                      cancelled=cancelled), workers=2)
         self.model_fit_ms = (perf_counter()-started)*1000
         return {
             "variance": [model.a, model.b, model.c],

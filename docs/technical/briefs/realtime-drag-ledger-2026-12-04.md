@@ -1,5 +1,15 @@
 # Realtime Grade drag ledger
 
+## December 8 — High ISO Step 28
+
+Native High ISO draws can use Bayer tiles and reuse the visible frame's
+source metadata. On the MacBook Neo the 50 MP pan fell from 2.78 to 1.20 s.
+The first trial skipped the transfer on the pan, and the 50 MP Luminance
+step immediately after it took 229 ms. Keeping the metadata with the tiled
+frame let later draws use the same route. The final replay's slowest held
+100% step was 83 ms on both photos. After Fit → 74%, held Luminance took
+63 / 50 ms and released in 127 / 78 ms. [Action timings](../performance-table.md#december-8-2026--high-iso-step-28-native-pan-and-cold-74-macbook-neo).
+
 ## December 8 — High ISO Step 15b
 
 The five-plane GPU blend kept most Fit updates and later 100% updates within
