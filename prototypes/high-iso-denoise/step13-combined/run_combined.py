@@ -42,7 +42,7 @@ ASTRA_CANON_LAB = (37.9, 4.5)
 ASTRA_SONY_DN = ((4.296, 3.754), (4.133, 3.570), (4.326, 3.804), (4.002, 3.561))
 
 
-def develop(compact, develop_args, model):
+def develop(compact, develop_args, model, *, record=None):
     """Replay the selected Step 12 path and keep its pre-grain gate guide."""
     _, meta, noise, _, _ = develop_args
     project, neutral = phase_luminance(meta, LUMA)
@@ -60,6 +60,10 @@ def develop(compact, develop_args, model):
     repaired, _ = fix_specks(fringe, specks, BEST_SPECK, LUMA, OPP)
     edge = step10.clean_colour(repaired, style, sigma, LUMA, OPP)
     guide, sigma_y = shadow.guide_for(denoised, LUMA, project, noise)
+    if record is not None:
+        record.update(nlm=filtered, untreated=untreated, developed=denoised,
+                      mixed=mixed, sigma=sigma, fringe=fringe, repaired=repaired,
+                      pre_gate=edge, guide=guide)
     return base, edge, guide, sigma_y
 
 
