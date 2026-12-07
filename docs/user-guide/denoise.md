@@ -36,7 +36,7 @@ If you open another photo while Denoise is preparing or updating, the old work i
   - **Grain** retains fine neutral grain, from 0% to 50%. It starts at 15%.
   - **Shadow Color** controls how much colour the cleaning keeps in deep shadows. At the default 0%, cleanup is strongest. Try 30% when a dim subject loses real colour.
 
-High ISO supports Lensfun. It needs a supported Bayer RAW and GPU rendering. Crop, geometry changes, retouch repairs, Edge Colour highlight reconstruction and an authored SDR base make it unavailable. Library pictures can show the grade without High ISO. Bypass Denoise or select Clean Grain or Fine Grain before building Proof or exporting.
+High ISO supports Lensfun. It needs a supported Bayer RAW and GPU rendering. Crop, geometry changes, retouch repairs, Edge Colour highlight reconstruction and an authored SDR base make it unavailable. Live Library pictures can show the grade without High ISO. Build Previews skips High ISO grades and reports **Denoise not applied**. Grade also shows that notice when the inactive HDR or SDR comparison uses an undenoised picture. Bypass Denoise or select Clean Grain or Fine Grain before building Proof or exporting.
 
 **Simple** is retired. Saved grades and presets that used Simple or had no recorded method now use Clean Grain. They keep your existing slider values and other edits, though the noise and colour can look different.
 

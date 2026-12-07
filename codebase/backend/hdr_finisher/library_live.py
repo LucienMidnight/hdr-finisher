@@ -61,6 +61,13 @@ def _saved_setting(document, *fields):
     return document
 
 
+def library_denoise_notice(document):
+    if (_saved_setting(document, "denoise", "enabled")
+            and _saved_setting(document, "denoise", "controls", "method") == "high_iso"):
+        return "Denoise not applied"
+    return None
+
+
 def uses_raw_pixel_cleanup(document):
     from .raw_import import RAW_EXTENSIONS
 
@@ -428,6 +435,8 @@ class LivePictures:
             framing=document.get("framing"),
             white=document.get("hdr_reference_white_nits", 203), grade_identity=grade_id,
             screen_grade_identity=sha256(json.dumps(document, sort_keys=True).encode()).hexdigest())
+        if denoise_notice := library_denoise_notice(document):
+            result["denoise_notice"] = denoise_notice
         from .finishing import geometry_output_dimensions
         adjustments = validate_saved(AdjustmentState, result["adjustments"])
         result["scene_width"], result["scene_height"] = metadata["width"], metadata["height"]
@@ -738,4 +747,5 @@ def fallback_picture(root, path, document, edge, cancelled=None, progress=None):
         frame.denoise = original_denoise
     check_cancelled(cancelled)
     return {"url":"data:image/jpeg;base64," + base64.b64encode(body).decode(),
-        "repair_fallback_reason": metadata.get("repair_fallback_reason")}
+        "repair_fallback_reason": metadata.get("repair_fallback_reason"),
+        "denoise_notice": library_denoise_notice(document)}

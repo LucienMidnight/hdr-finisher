@@ -3,7 +3,7 @@ window.HDRLibraryFinishedThumbnails = (() => {
   const query=(path,hdr,format)=>new URLSearchParams({path,lane:hdr?'hdr':'sdr',format});
   let pending=0;
   function capture(gpu,meta,texture,hdr,current) {
-    if(window.HDRLibraryForeground?.active())return;
+    if(meta.denoise_notice||window.HDRLibraryForeground?.active())return;
     if(meta.edge!==640||meta.route!=='library-live'||!current()||!HDRLibraryScreenPreviews.tryCapture())return;
     // Capture is called synchronously at submission, before the swap chain expires.
     pending++;

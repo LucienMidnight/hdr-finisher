@@ -874,7 +874,8 @@ test("quick lane switch flushes deferred and pending shared Denoise saves before
 test("opening split Compare during a pending shared Denoise save waits and renders the saved revision", async () => {
   const h = harness();
   const { state, context } = h;
-  vm.runInContext(declarations("renderComparisonPreview", "comparisonNeedsDenoise", "clearComparisonPreview"), h.context);
+  vm.runInContext(declarations("renderComparisonPreview", "comparisonNeedsDenoise", "comparisonDenoiseNotice",
+    "clearComparisonPreview", "renderComparisonLabels"), h.context);
   state.compareLayout = "split-vertical";
   state.compareMode = "renditions";
   state.editRevision = 1;
@@ -929,7 +930,8 @@ test("HDR -> SDR -> HDR round-trip during a pending shared Denoise save still re
   const h = harness();
   const { state, context } = h;
   vm.runInContext(declarations("switchLane", "resetLaneCompareHold", "cancelLaneComparePresentation",
-    "renderComparisonPreview", "comparisonNeedsDenoise", "clearComparisonPreview"), h.context);
+    "renderComparisonPreview", "comparisonNeedsDenoise", "comparisonDenoiseNotice",
+    "clearComparisonPreview", "renderComparisonLabels"), h.context);
   state.compareLayout = "split-vertical";
   state.compareMode = "renditions";
   state.editRevision = 1;

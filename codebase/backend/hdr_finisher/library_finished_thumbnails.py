@@ -13,7 +13,7 @@ from .library_cache import LibraryCache
 from .library_copies import source
 from .library_documents import identity as grade_identity
 from .library_live import (finished_clean_grain_suffix, finished_micro_grain_suffix, quality,
-                           retired_denoise_thumbnail_suffix, uses_raw_pixel_cleanup)
+                           library_denoise_notice, retired_denoise_thumbnail_suffix, uses_raw_pixel_cleanup)
 from .library_pictures import PICTURE_VERSION
 from .sdr_gamut import SDR_GAMUT_CACHE_SUFFIX
 
@@ -69,7 +69,9 @@ class FinishedThumbnails:
         current = known if known is not None else self.current(path, lane, format)
         if current is None or (known is None and not self.cache.preferences()["enabled"]):
             return None
-        value, _ = current
+        value, document = current
+        if library_denoise_notice(document):
+            return None
         try:
             with ((directory / (value["key"]+".surface")) if directory is not None else self.file(value["key"])).open("rb") as handle:
                 meta = json.loads(handle.readline())
@@ -91,7 +93,7 @@ class FinishedThumbnails:
         if current is None or not self.cache.preferences()["enabled"]:
             return False
         value, document = current
-        if meta.get("cache_epoch", 0) != value["cache_epoch"]:
+        if library_denoise_notice(document) or meta.get("cache_epoch", 0) != value["cache_epoch"]:
             return False
         # A single Grade picture publishes several surface formats. Reuse its
         # successful validation only within that call, for the exact same meta

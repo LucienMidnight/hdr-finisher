@@ -120,7 +120,7 @@
       panel.replaceChildren(node("h2", "Activity", "panel-title"));
       const built=window.HDRLibraryBuildPreviews?.snapshot();
       if(built?.usage){const u=built.usage;panel.append(node('p',`Protected screen previews: ${(u.protected_bytes/1024**3).toFixed(2)} of ${(u.limit_bytes/1024**3).toFixed(0)} GiB · ${u.protected_previews} HDR/SDR files${u.protected_bytes>=u.limit_bytes?' · Limit reached: discard some previews before building more':''}`));}
-      if(built?.job){const j=built.job,section=node('section','','library-activity-job');section.append(node('p',`Build previews: ${j.done} of ${j.total} · ${j.state}${j.error?' · '+j.error:''}`));if(['running','paused'].includes(j.state)){const cancel=node('button','Cancel building previews','text-button');cancel.onclick=()=>window.HDRLibraryBuildPreviews.cancel();section.append(cancel);}panel.append(section);}
+      if(built?.job){const j=built.job,section=node('section','','library-activity-job');section.append(node('p',`Build previews: ${j.done} of ${j.total} · ${j.state}${j.skipped?` · ${j.skipped} skipped (${j.notice})`:''}${j.error?' · '+j.error:''}`));if(['running','paused'].includes(j.state)){const cancel=node('button','Cancel building previews','text-button');cancel.onclick=()=>window.HDRLibraryBuildPreviews.cancel();section.append(cancel);}panel.append(section);}
       const work = sceneWork(health, window.HDRLibraryScenes?.snapshot(), acceptsPhoto);
       if(work.jobs.some(j=>j.reason==="paused for Grade")){
         const section=node("section","","library-activity-job");

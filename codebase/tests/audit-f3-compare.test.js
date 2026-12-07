@@ -29,7 +29,8 @@ function compareHarness() {
     acceptPresentation: lane => presentations.push(lane),
   });
   vm.runInContext(frontendSource("preview-pipeline.js") + "\n" + declarations("beginCompareHold", "endCompareHold", "peekOtherLane",
-    "restoreActiveLane", "cancelLaneComparePresentation", "laneComparePresentation", "comparisonNeedsDenoise"), ctx);
+    "restoreActiveLane", "cancelLaneComparePresentation", "laneComparePresentation", "comparisonNeedsDenoise",
+    "comparisonDenoiseNotice"), ctx);
   ctx.cpuPreviewExecution = () => "direct";
   ctx.clearDenoiseDetail = noop;
   ctx.cancelGeometryUnderlayer = noop;

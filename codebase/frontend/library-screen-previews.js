@@ -10,6 +10,7 @@ window.HDRLibraryScreenPreviews = (() => {
     display_height:Math.min(2560,Math.round(screen.height*(devicePixelRatio||1)))});
   function query(path,hdr) { return new URLSearchParams({path,lane:hdr?'hdr':'sdr',...display()}); }
   function capture(gpu,meta,canvas,hdr,isCurrent=()=>true,signal) {
+    if (meta.denoise_notice) return;
     const current=()=>!signal?.aborted&&isCurrent();
     if (window.HDRLibraryForeground?.active() && !meta.buildPreview && !meta.handoff)return;
     if (!current() || meta.edge !== 2560 || meta.route !== 'library-live' || (!meta.buildPreview && pending >= 2)) return;

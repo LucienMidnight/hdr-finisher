@@ -1292,7 +1292,7 @@
       "suite": "node",
       "area": "library",
       "purpose": "preview completion retains success when refreshing disk usage fails",
-      "test_count": 2,
+      "test_count": 3,
       "seconds": {
         "windows": 0.0066,
         "mac": 0.0037
@@ -5106,7 +5106,7 @@
       "suite": "python",
       "area": "library",
       "purpose": "Checks library finished thumbnails behavior and regression contracts.",
-      "test_count": 16,
+      "test_count": 17,
       "seconds": {
         "windows": 1.8558,
         "mac": 0.3126

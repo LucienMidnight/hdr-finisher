@@ -77,7 +77,8 @@
       &&!presented.coarse&&presented.wholeFrame!==false
       &&frame.sessionId===state.session?.session_id&&frame.lane===lane
       &&frame.applicationGeneration===state.previewGeneration[lane];
-    const eligible=presented?.wholeFrame!==false
+    const highIso = state.denoise?.enabled && state.denoise.controls.method === "high_iso";
+    const eligible=!highIso && presented?.wholeFrame!==false
       &&!state.previewScheduler?.interacting&&!state.comparePeekActive
       &&!state.denoiseRuntime?.[lane]?.showOriginal&&!denoiseNoiseViewActive(lane)
       &&!localsBypassed()&&!geometryDraftActive()
@@ -85,7 +86,7 @@
       &&(lane!=="hdr"||state.adjustments.hdr.highlight_section_enabled===false||state.adjustments.hdr.highlight_compression_target_nits===1000);
     return {sessionId:state.session?.session_id,revision:state.editRevision,lane,
       detached:!!root.HDRLibraryHost?.isDetached(),clean:clean&&eligible,waiting:eligible&&!clean,
-      reason:presented?.wholeFrame===false?"Grade is showing a zoom region":"No clean current Grade picture",
+      reason:highIso?"Denoise not applied":presented?.wholeFrame===false?"Grade is showing a zoom region":"No clean current Grade picture",
       width:source?.width,height:source?.height,execution:frame?.execution,
       sourceSerial:source?.serial,generation:frame?.applicationGeneration};
   };

@@ -685,6 +685,7 @@ Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area
 - Local and whole-grade SDR Match and CPU Global HSL sampling use the ordinary source when High ISO is active.
 - High ISO refuses new Bayer preparation if the RAW differs from the file Grade opened. Lensfun and the RAW cleanup recipe key the appropriate Fit caches.
 - High ISO releases the Bayer preparation when Denoise is bypassed, the method changes, or the active grade becomes ineligible. Releasing a High ISO slider settles the picture with the released controls and updated highlights.
+- Build Previews skips High ISO grades and reports **Denoise not applied**. Library does not serve saved finished screens or thumbnails for them. Grade shows the same notice on an inactive comparison that uses undenoised pixels.
 - **High-ISO Step 15a float diagnostics:** The worst NLM difference was 0.00244 DN
   in the Sony cheek crop, ten float32 ULPs at a 3477 DN sample. The largest untreated Blue S difference
   (0.000408 scene-linear) reproduced exactly by perturbing the CPU AHD input by

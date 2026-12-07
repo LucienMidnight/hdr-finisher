@@ -30,7 +30,8 @@ function fixture(lane = 'hdr', layout = 'side-horizontal', method = 'clean_grain
       return true;
     },
   });
-  vm.runInContext(declarations('comparisonNeedsDenoise', 'applyComparisonUrl', 'renderComparisonPreview'), context);
+  vm.runInContext(declarations('comparisonNeedsDenoise', 'comparisonDenoiseNotice', 'renderComparisonLabels',
+    'applyComparisonUrl', 'renderComparisonPreview'), context);
   return { context, state, events, image, finish: () => finish(), gpuOptions: () => gpuOptions };
 }
 

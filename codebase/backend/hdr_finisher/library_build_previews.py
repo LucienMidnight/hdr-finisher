@@ -57,10 +57,12 @@ def add_build_preview_routes(router, live, index, store, worker):
 def build_cpu(root,path,document,width,height,cancelled):
     """Fallback only; same development/finishing maths as visible CPU pictures."""
     import numpy as np
-    from .library_live import LivePictures,develop_cpu
+    from .library_live import LivePictures, develop_cpu, library_denoise_notice
     from .models import PreviewKind
     from .adjustments import apply_adjustments,apply_hdr_output_highlight_compression,apply_sdr_output_highlight_compression
     from .exporters import delivery_denoise_inputs
+    if notice := library_denoise_notice(document):
+        return dict(saved=False, notice=notice)
     service=LivePictures(root,None);service.document=lambda _:document
     scene=develop_cpu(root,path,document,2560,cancelled)
     service.cache.accept_transient(scene)

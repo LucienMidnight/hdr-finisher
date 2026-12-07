@@ -64,6 +64,8 @@ class GradePictures:
         if lane == "hdr" and hdr["highlight_section_enabled"] and hdr["highlight_compression_target_nits"] != 1000:
             raise HTTPException(409, "Library output target requires a finishing redraw.")
         current = self.screens.identity(path, 2560, 2560, lane)
+        if current is None:
+            raise HTTPException(409, "Denoise not applied. This grade has no finished Library preview.")
         if not valid():
             raise HTTPException(409, "Grade changed before storing its picture.")
         pixels = np.frombuffer(body, dtype="<f2").reshape(height, stride//2)[:, :width*4].reshape(height, width, 4)
@@ -159,7 +161,9 @@ class GradePictures:
             except CancelledError as error:
                 raise HTTPException(409, "Grade changed before its developed source could be shared.") from error
             scene = self.live.describe(path, meta, document=document)
-            scene["screen_grade_identity"] = self.screens.identity(path, 2560, 2560, "hdr")["grade_identity"]
+            screen = self.screens.identity(path, 2560, 2560, "hdr")
+            if screen is not None:
+                scene["screen_grade_identity"] = screen["grade_identity"]
             scenes.append(scene)
         if not valid(): raise HTTPException(409, "Grade changed before its developed source could be shared.")
         return dict(path=path, grade_identity=grade, scenes=scenes)

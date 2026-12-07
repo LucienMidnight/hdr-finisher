@@ -12,7 +12,7 @@ import numpy as np
 from .library_diagnostics import log
 from .library_documents import atomic_json
 from .library_copies import source
-from .library_live import finished_clean_grain_suffix, finished_micro_grain_suffix, quality
+from .library_live import finished_clean_grain_suffix, finished_micro_grain_suffix, library_denoise_notice, quality
 from .library_pictures import picture_key, PICTURE_VERSION
 from .sdr_gamut import SDR_GAMUT_CACHE_SUFFIX
 
@@ -44,6 +44,8 @@ class StoredScreenPreviews:
             from .saved_grades import notice, whole_grade_fallback
             saved = validate_saved(EditDocument, raw) if raw is not None else None
             document = saved.model_dump(mode="json") if saved else {}
+            if library_denoise_notice(document):
+                return None
             if saved and whole_grade_fallback(notice(saved)):
                 document.pop('global_adjustments', None)
             stamp = [facts['bytes'], facts['mtime_ns']]
@@ -51,6 +53,8 @@ class StoredScreenPreviews:
             source_key = indexed_picture_key(physical, 2560, quality(document), stamp)
         else:
             document = self.document(path) or {}
+            if library_denoise_notice(document):
+                return None
             stat = Path(physical).stat()
             stamp = [stat.st_size, stat.st_mtime_ns]
             source_key = picture_key(physical, 2560, quality(document))
@@ -131,7 +135,7 @@ class StoredScreenPreviews:
         from .color import acescg_to_linear_bt2020
         from .jpegxl import _pq_oetf, _srgb_oetf
         started = perf_counter()
-        if cancelled() or not self.cache.preferences()['enabled']:
+        if identity is None or cancelled() or not self.cache.preferences()['enabled']:
             return False
         rows = np.frombuffer(body, dtype='<f2').reshape(height, stride // 2)
         pixels = rows[:, :width*4].reshape(height, width, 4)[..., :3].astype(np.float32)

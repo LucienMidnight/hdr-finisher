@@ -14,3 +14,27 @@ for(const fail of [false,true])test(`preview completion retains ${fail?'failure'
  assert.equal(result.job.error,fail?'Source unreadable':'');assert.equal(events.at(-1).stage,'built_previews_finished');
  assert.match(events.at(-1).reason,fail?/failed.*Source unreadable/:/^finished$/);
 });
+
+test("Build Previews skips a High ISO photo and finishes the next photo", async () => {
+  const drawn = [];
+  const context = vm.createContext({
+    AbortController, DOMException, Event, console, dispatchEvent() {}, HDRLibraryStopwatch() {},
+    document: { createElement: () => ({}) },
+    HDRLibraryPictures: { initialize() {}, show: async meta => drawn.push(meta.path) },
+    HDRLibraryScenes: { load: async path => ({
+      path, denoise_notice: path === "high.iso" ? "Denoise not applied" : null,
+    }) },
+    fetch: async url => ({
+      ok: true,
+      json: async () => url.endsWith("/health") ? { helper: { paused: false, source_busy: false } } : {},
+    }),
+  });
+  context.window = context;
+  vm.runInContext(fs.readFileSync(require.resolve("../frontend/library-build-previews.js"), "utf8"), context);
+  const { job } = await context.HDRLibraryBuildPreviews.run(["high.iso", "ordinary.raw"]);
+  assert.equal(job.state, "finished");
+  assert.equal(job.done, 2);
+  assert.equal(job.skipped, 1);
+  assert.equal(job.notice, "Denoise not applied");
+  assert.deepEqual(drawn, ["ordinary.raw", "ordinary.raw"]);
+});

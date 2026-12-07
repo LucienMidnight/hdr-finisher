@@ -120,7 +120,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/latest-work-queue.test.js | rapid submits collapse to one in-flight run plus the latest pending | 5 | 0.0036 | 0.0023 |  |
 | tests/library-activity.test.js | remembered errors stay in Activity after workers finish; ignored errors stay quiet | 13 | 0.022 | 0.0183 |  |
 | tests/library-album-names.test.js | copy names are editable proposals, unique across album kinds and capitals | 1 | 0.0008 | 0.0009 |  |
-| tests/library-build-previews.test.js | preview completion retains success when refreshing disk usage fails | 2 | 0.0066 | 0.0037 |  |
+| tests/library-build-previews.test.js | preview completion retains success when refreshing disk usage fails | 3 | 0.0066 | 0.0037 |  |
 | tests/library-collection-removal.test.js | manual: newest list wins | 22 | 0.1456 | 0.0496 |  |
 | tests/library-culling-feedback.test.js | ratings appear before saving, keep their captured photo and survive older replies; errors roll back | 1 | 0.0309 | 0.0172 |  |
 | tests/library-denoise-setup.test.js | identical Library source/lane/scale/geometry/model keeps scratch and selector; controls update | 9 | 0.0233 | 0.0064 |  |
@@ -360,7 +360,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_file_folders.py | Checks library file folders behavior and regression contracts. | 22 | 7.0205 | 0.6946 | pytest.mark.skipif(os.name != 'nt' and sys.platform != 'darwin', reason='Library file commands require Windows or macOS.') |
 | tests/test_library_file_macos.py | Disposable-file macOS coverage; real Trash checks require the shared lock. | 38 | 0.011 | 0.0723 | mac_only; pytest.mark.skipif(not os.environ.get('HDR_FINISHER_TEST_CROSS_VOLUME'), reason='No disposable second volume selected'); pytest.mark.skipif(os.environ.get('HDR_FINISHER_TEST_MAC_TRASH') != '1',     reason='Run with HDR_FINISHER_TEST_MAC_TRASH=1 through gpu-run-lock.py'); pytest.mark.skipif(sys.platform != 'darwin', reason='macOS native primitives') |
 | tests/test_library_file_platform.py | Checks library file platform behavior and regression contracts. | 1 | 0.0784 | 0.009 |  |
-| tests/test_library_finished_thumbnails.py | Checks library finished thumbnails behavior and regression contracts. | 16 | 1.8558 | 0.3126 |  |
+| tests/test_library_finished_thumbnails.py | Checks library finished thumbnails behavior and regression contracts. | 17 | 1.8558 | 0.3126 |  |
 | tests/test_library_folder_checks.py | Folder checks on disposable photos, with a fake clock and no real timer waits. | 14 | 13.0815 | 4.3531 | windows_only; Conditional skip: os.name != 'nt'; pytest.skip("Windows change notification") |
 | tests/test_library_folder_commands.py | Checks library folder commands behavior and regression contracts. | 20 | 0.1133 | 0.0153 |  |
 | tests/test_library_folder_stream.py | Folder streaming reads the index first and bounds discovery/reconciliation. | 13 | 4.6059 | 0.4481 |  |
@@ -3171,7 +3171,7 @@ ui refinement detail qa. Runs assertions and captures in an isolated Electron ap
 
 #### `tests/high-iso-grade.js`
 
-Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan, Lensfun and accepted updates for the four High ISO sliders. Samples the whole app memory on the MacBook Neo and counts Bayer reads. --native-only skips the Fit drags and Lensfun toggle. --smoke checks cold Fit on the 42 MP source.
+Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan, Lensfun and accepted updates for the four High ISO sliders. Verifies each release settles with the current controls and Lensfun changes the Fit identity. Samples whole app memory on the MacBook Neo and counts Bayer reads. --native-only skips Fit drags and Lensfun. --smoke checks cold Fit, the inactive comparison notice, and release of GPU memory on Undo. --reopen checks exact Fit cache reuse from a saved grade.
 
 - Expected minutes: Windows unknown; Mac 4.300.
 - Unmeasured default deadline: 10 minutes. Allow for cold native processing of both sources, then fail if an accepted picture never arrives.
@@ -4254,7 +4254,7 @@ Phase 2: editing measurement cannot request native sources or native masks. Runs
 
 #### `tests/high-iso-grade.js`
 
-Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan, Lensfun and accepted updates for the four High ISO sliders. Samples the whole app memory on the MacBook Neo and counts Bayer reads. --native-only skips the Fit drags and Lensfun toggle. --smoke checks cold Fit on the 42 MP source.
+Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan, Lensfun and accepted updates for the four High ISO sliders. Verifies each release settles with the current controls and Lensfun changes the Fit identity. Samples whole app memory on the MacBook Neo and counts Bayer reads. --native-only skips Fit drags and Lensfun. --smoke checks cold Fit, the inactive comparison notice, and release of GPU memory on Undo. --reopen checks exact Fit cache reuse from a saved grade.
 
 - Expected minutes: Windows unknown; Mac 4.300.
 - Unmeasured default deadline: 10 minutes. Allow for cold native processing of both sources, then fail if an accepted picture never arrives.

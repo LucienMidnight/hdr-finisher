@@ -20,6 +20,20 @@ function comparisonNeedsDenoise(lane) {
   return Boolean(state.denoise?.enabled && !state.denoiseRuntime?.[lane]?.showOriginal);
 }
 
+function comparisonDenoiseNotice(lane) {
+  return state.denoise?.controls?.method === "high_iso" && comparisonNeedsDenoise(lane)
+    ? "Denoise not applied" : "";
+}
+
+function renderComparisonLabels() {
+  const before = state.compareMode === "before";
+  const frame = state.comparisonPresentation;
+  const label = lane => lane.toUpperCase() + (!before && frame?.lane === lane && frame.denoiseNotice
+    ? " · " + frame.denoiseNotice : "");
+  if (els.comparisonLabelHdr) els.comparisonLabelHdr.textContent = before ? "BEFORE" : label("hdr");
+  if (els.comparisonLabelSdr) els.comparisonLabelSdr.textContent = before ? "AFTER" : label("sdr");
+}
+
 /**
  * Track the render in flight for the current lane.
  *
@@ -43,6 +57,7 @@ function clearComparisonPreview({ keepRenderedState = false } = {}) {
     state.comparisonPresentation = null;
     state.beforeRenderedKey = null;
   }
+  renderComparisonLabels();
 }
 
 /**
@@ -246,8 +261,7 @@ function renderLaneChrome() {
   const before = state.compareMode === "before";
   els.previewStage.dataset.primaryLane = before ? "sdr" : lane;
   els.previewStage.dataset.compareMode = before ? "before" : "lanes";
-  if (els.comparisonLabelHdr) els.comparisonLabelHdr.textContent = before ? "BEFORE" : "HDR";
-  if (els.comparisonLabelSdr) els.comparisonLabelSdr.textContent = before ? "AFTER" : "SDR";
+  renderComparisonLabels();
   els.previewPrimaryPane.dataset.lane = lane;
   els.previewSecondaryPane.dataset.lane = lane === "hdr" ? "sdr" : "hdr";
   els.viewButtons.forEach((button) => {
@@ -461,7 +475,8 @@ async function peekOtherLane() {
     await restoreActiveLane();
     return false;
   }
-  els.viewerBranchNote.textContent = `${branchCopy[other]} Release V to return to the authored preview.`;
+  els.viewerBranchNote.textContent = [branchCopy[other], comparisonDenoiseNotice(other),
+    "Release V to return to the authored preview."].filter(Boolean).join(" ");
   return true;
 }
 
@@ -553,7 +568,8 @@ async function retainDenoisedComparison(lane, switchGeneration) {
   if (!sessionId || state.compareMode === "before" || state.comparePeekActive
     || state.localShowMask || denoiseNoiseViewActive(lane) || !comparisonNeedsDenoise(lane)
     || accepted?.lane !== lane || accepted.generation !== generation || !accepted.exact
-    || accepted.transport !== "WebGPU" || accepted.grainRoute?.route === "original") return;
+    || accepted.transport !== "WebGPU" || accepted.grainRoute?.route === "original"
+    || (comparisonDenoiseNotice(lane) && accepted.grainRoute?.method !== "high_iso")) return;
   const isCurrent = () => state.laneSwitchGeneration === switchGeneration && state.session?.session_id === sessionId
     && state.currentView === lane && state.previewGeneration[lane] === generation
     && state.acceptedPresentation === accepted && geometrySignature() === geometry;
@@ -570,6 +586,7 @@ async function retainDenoisedComparison(lane, switchGeneration) {
       lane, generation, longEdge: Math.max(picture.width, picture.height),
       transport: "WebGPU", exact: true, retained: true, sessionId, resourceGeneration: picture.resourceGeneration,
     };
+    renderComparisonLabels();
   } catch (error) {
     console.warn("Could not retain denoised picture for Compare.", error);
   }
@@ -646,6 +663,7 @@ async function renderComparisonPreview(lane, { force = false } = {}) {
           transport: "WebGPU",
           exact: true,
         };
+        renderComparisonLabels();
         applyZoomGeometry();
         renderCompareStatus();
         return true;
@@ -681,7 +699,9 @@ async function renderComparisonPreview(lane, { force = false } = {}) {
     longEdge: settledProxyLongEdge(),
     transport: cached.raw ? "CPU" : "CPU (encoded)",
     exact: true,
+    denoiseNotice: comparisonDenoiseNotice(lane),
   };
+  renderComparisonLabels();
   applyZoomGeometry();
   renderCompareStatus();
   return true;

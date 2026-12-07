@@ -200,6 +200,7 @@ async function main() {
           void autoSave?.catch(()=>{});
           await page.locator("#zoom-fit").click();
           await ready(page);
+          const offKey = await page.evaluate(() => state.gpuPreview.denoiseSourceSelector.cache.grain.fitKey);
           await time("lensAtFit", () => page.evaluate(async () => {
             els.lensMode.value = "auto";
             await applyRawImportSettings();
@@ -208,7 +209,8 @@ async function main() {
               throw Error("Lensfun Auto did not apply to this source: " + JSON.stringify(lens));
             }
           }));
-          const offKey = await page.evaluate(() => state.gpuPreview.denoiseSourceSelector.cache.grain.fitKey);
+          assert.notEqual(await page.evaluate(() => state.gpuPreview.denoiseSourceSelector.cache.grain.fitKey),
+            offKey, "A guide from lens-off cannot match Lensfun Auto.");
           if (reopen) {
             const next = (await autoSave).url();
             const auto = await fitHashes(page,next);
@@ -217,8 +219,6 @@ async function main() {
             assert.notDeepEqual(auto,coldHashes,"Lensfun requires a different exact picture.");
             const offHit = cacheReply(page,"GET",200);
             void offHit.catch(()=>{});
-          assert.notEqual(await page.evaluate(() => state.gpuPreview.denoiseSourceSelector.cache.grain.fitKey),
-            offKey, "A guide from lens-off cannot match Lensfun Auto.");
             await time("lensOffAtFit", () => page.evaluate(async () => {
               els.lensMode.value = "off";
               await applyRawImportSettings();
@@ -244,6 +244,15 @@ async function main() {
         assert.equal(reads.length,prior,"A warm reopen must skip Bayer preparation.");
         assert.deepEqual(await fitHashes(page,savedFit),coldHashes,
           "Fit cache must return the exact default and extreme slider pictures.");
+      }
+      if (smoke) {
+        await page.evaluate(() => setCompareLayout("side-horizontal"));
+        assert.match(await page.locator(".comparison-label-sdr").textContent(), /Denoise not applied/);
+        const releasedHighIso = () => !state.gpuPreview.highIsoSource
+          && !state.gpuPreview.gpuAllocator.snapshot().reservations.some(({kind}) => /^high[- ]iso/i.test(kind));
+        assert.equal(await page.evaluate(releasedHighIso), false, "High ISO prepared GPU resources");
+        assert.ok(await page.evaluate(() => queueEditCommand("undo")));
+        await page.waitForFunction(releasedHighIso, null, wait);
       }
       row.bayerReads = reads.length-readStart;
       row.peakAppBytes = peak;

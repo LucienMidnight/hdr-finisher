@@ -1240,9 +1240,9 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| els.viewerBranchNote.textContent | branchCopy[lane] | dynamic expression | codebase/frontend/lanes-compare.js:266 · [source](../../codebase/frontend/lanes-compare.js#L266) |
-| els.viewerBranchNote.textContent | &#96;${branchCopy[other]} Release V to return to the authored preview.&#96; | dynamic expression | codebase/frontend/lanes-compare.js:464 · [source](../../codebase/frontend/lanes-compare.js#L464) |
-| other — text used by dynamic tooltips | state.currentView === "hdr" ? "sdr" : "hdr" | dynamic supporting definition | codebase/frontend/lanes-compare.js:527 · [source](../../codebase/frontend/lanes-compare.js#L527) |
+| els.viewerBranchNote.textContent | branchCopy[lane] | dynamic expression | codebase/frontend/lanes-compare.js:280 · [source](../../codebase/frontend/lanes-compare.js#L280) |
+| els.viewerBranchNote.textContent | [branchCopy[other], comparisonDenoiseNotice(other), "Release V to return to the authored preview."].filter(Boolean).join(" ") | dynamic expression | codebase/frontend/lanes-compare.js:478 · [source](../../codebase/frontend/lanes-compare.js#L478) |
+| other — text used by dynamic tooltips | state.currentView === "hdr" ? "sdr" : "hdr" | dynamic supporting definition | codebase/frontend/lanes-compare.js:542 · [source](../../codebase/frontend/lanes-compare.js#L542) |
 
 ### overlay ui
 

@@ -7,7 +7,7 @@ window.HDRLibraryBuildPreviews=(()=>{
   async function refresh(){usage=await api('');changed();return usage;}
   async function run(paths){
     if(job?.state==='running'||job?.state==='paused')throw Error('Preview building is already running. Cancel it in Activity first.');
-    const controller=new AbortController();job={state:'running',done:0,total:paths.length,controller,error:''};changed();
+    const controller=new AbortController();job={state:'running',done:0,total:paths.length,controller,error:'',skipped:0,notice:''};changed();
     HDRLibraryStopwatch('built_previews_started',{count:paths.length,picture_size:'screen preview'});
     try{
       for(const path of paths){
@@ -18,19 +18,30 @@ window.HDRLibraryBuildPreviews=(()=>{
           job.state='paused';changed();await wait(250);
         }
         job.state='running';job.path=path;changed();
+        let notice;
         for(;;){
           try{
             let usable=true;
             try{await HDRLibraryPictures.initialize();}catch(error){if(!error.gpuUnavailable&&!HDRLibraryPictures.lost?.())throw error;usable=false;}
-            if(!usable){const result=await api('/cpu',{path,...HDRLibraryScreenPreviews.display()},controller.signal);if(!result.saved)throw Error('Preview was not saved.');}
+            if(!usable){
+              const result=await api('/cpu',{path,...HDRLibraryScreenPreviews.display()},controller.signal);
+              notice=result.notice;
+              if(!result.saved&&!notice)throw Error('Preview was not saved.');
+            }
             else {
               const meta=await HDRLibraryScenes.load(path,2560,controller.signal,99,null,{develop:true});
+              notice=meta.denoise_notice;
+              if(notice)break;
               meta.buildPreview=true;meta.draw_priority=99;meta.log_view='build previews';
               const canvas=document.createElement('canvas');
               for(const hdr of (meta.unedited_raw ? [false] : [true,false]))await HDRLibraryPictures.show(meta,canvas,controller.signal,()=>!controller.signal.aborted,hdr);
             }
             break;
           }catch(error){if(error.libraryYield&&!controller.signal.aborted){await wait(100);continue;}throw error;}
+        }
+        if (notice) {
+          job.skipped++;
+          job.notice=notice;
         }
         job.done++;HDRLibraryStopwatch('built_previews_progress',{path,count:job.done,total:job.total,picture_size:'screen preview'});changed();
       }
@@ -49,7 +60,7 @@ window.HDRLibraryBuildPreviews=(()=>{
   }
   async function discard(selection){const answer=await HDRLibraryDialogs.ask({title:'Discard built previews',message:'Remove protected screen previews for these photos. Originals and grades stay.',confirm:'Discard previews'});if(answer){await api('/discard',selection);await refresh();}}
   function cancel(){job?.controller.abort();changed();}
-  function snapshot(){return {job:job?{state:job.state,done:job.done,total:job.total,path:job.path,error:job.error}:null,usage};}
+  function snapshot(){return {job:job?{state:job.state,done:job.done,total:job.total,path:job.path,error:job.error,skipped:job.skipped,notice:job.notice}:null,usage};}
   void refresh().catch(()=>{});
   return Object.freeze({start,run,discard,cancel,snapshot,refresh});
 })();

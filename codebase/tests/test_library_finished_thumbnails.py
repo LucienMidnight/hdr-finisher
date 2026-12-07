@@ -278,3 +278,41 @@ def test_v1_dng_fine_grain_thumbnail_rebuilds_after_shared_denoise(tmp_path, mon
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(header + packed)
     assert cache.read(str(source), 'hdr', 'bgra8unorm') is None
+
+
+def test_high_iso_library_skips_protected_screens_and_finished_thumbnails(tmp_path, monkeypatch):
+    from hdr_finisher import library_finished_thumbnails, library_screen_previews
+    from hdr_finisher.library_build_previews import build_cpu
+    from hdr_finisher.models import EditDocument
+
+    photo, marks, thumbnails, _ = setup_cache(tmp_path, "photo.ARW")
+    saved = EditDocument(hdr_reference_white_nits=203, source=dict(filename=photo.name,
+        luminance=dict(luminance_semantics="scene_relative", transfer_function="linear")))
+    saved.denoise.enabled = True
+    saved.denoise.controls.method = "high_iso"
+    document = saved.model_dump(mode="json")
+    with marks._connect() as db:
+        db.execute("INSERT INTO photo_grades VALUES (?,?)", (str(photo), json.dumps(dict(indexed_grade=document))))
+    root = thumbnails.live.root
+    screens = library_screen_previews.StoredScreenPreviews(root, lambda _: document)
+    indexed = library_screen_previews.StoredScreenPreviews(root, indexed=thumbnails.current)
+    source_meta = dict(path=str(photo), edge=640, quality=quality(document),
+        key=picture_key(photo, 640, quality(document)), width=2, height=2, source_width=2, source_height=2,
+        adjustments=document["global_adjustments"])
+    meta = thumbnails.live.describe(str(photo), source_meta, document=document)
+    # Simulate surfaces already built by a version that omitted High ISO.
+    with monkeypatch.context() as old:
+        old.setattr(library_finished_thumbnails, "library_denoise_notice", lambda _: None)
+        old.setattr(library_screen_previews, "library_denoise_notice", lambda _: None)
+        assert thumbnails.write(str(photo), "sdr", "bgra8unorm", meta, bytes(512), 2, 2, 256)
+        identity = screens.identity(str(photo), 1408, 794, "sdr")
+        assert screens.write(identity, bytes(512), 2, 2, 256, protected=True)
+
+    assert meta["denoise_notice"] == "Denoise not applied"
+    assert screens.identity(str(photo), 1408, 794, "sdr") is None
+    assert indexed.identity(str(photo), 1408, 794, "sdr") is None
+    assert thumbnails.read(str(photo), "sdr", "bgra8unorm") is None
+    assert not thumbnails.write(str(photo), "sdr", "bgra8unorm", meta, bytes(512), 2, 2, 256)
+    assert build_cpu(root, str(photo), document, 1408, 794, lambda: False) == {
+        "saved": False, "notice": "Denoise not applied",
+    }
