@@ -10,6 +10,20 @@ whole-app peak. The next trial keeps the native working set at the viewer's
 coverage and reuses a live result already accepted at the released value.
 See the [action timings](../performance-table.md#december-8-2026--high-iso-step-15b-in-grade-macbook-neo).
 
+Keeping the default native draw to visible Grade coverage brought 100% pan
+down to 2.62–2.63 s on the two Sonys. The first slider movement still took
+1.98–2.94 s. Later updates took 65–141 ms. The next trial stores the
+luminance and grain terms once per native pixel instead of once per channel.
+That uses 48 bytes per pixel for the native terms, down from 80, within the
+same cache share. The compact layout passed the exact blue-S default
+comparison in both row-correction variants.
+
+The complete locked replay with compact planes kept all four native slider
+updates, including the first movement, within 180 ms on the 42 MP Sony and
+129 ms on the 50 MP Sony. Fit updates topped out at 64 and 95 ms. The peaks
+were 2.15 and 2.50 GB. Cold Fit and Lensfun redevelopment remain the dominant
+waits.
+
 Started December 4, 2026. Branch `research/unified-multiscale-grade`.
 This is the single running record for the drag-speed work. **Update it every
 time something is tried, measured, kept or dropped** (parent session and every

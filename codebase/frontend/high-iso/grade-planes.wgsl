@@ -17,9 +17,9 @@ fn gradePlanes(@builtin(global_invocation_id) id: vec3u) {
   let gatedChroma = ramp * cleanChroma;
   let baseline = select(vec3f(cleanY) + gatedChroma, clean.rgb, ramp == 1.);
   let residual = textureLoad(c,p,0).x - textureLoad(d,p,0).x;
-  textureStore(gradeDst,out,0,vec4f(baseline,0));
-  textureStore(gradeDst,out,1,vec4f(vec3f(rawY - cleanY),0));
-  textureStore(gradeDst,out,2,vec4f(original - rawY - gatedChroma,0));
-  textureStore(gradeDst,out,3,vec4f(vec3f(residual),0));
-  textureStore(gradeDst,out,4,vec4f(cleanChroma - gatedChroma,0));
+  // Before lens remap, the luminance and grain terms carry the same value
+  // in every channel. Store each once, still at full float precision.
+  textureStore(gradeDst,out,0,vec4f(baseline,rawY - cleanY));
+  textureStore(gradeDst,out,1,vec4f(original - rawY - gatedChroma,residual));
+  textureStore(gradeDst,out,2,vec4f(cleanChroma - gatedChroma,0));
 }

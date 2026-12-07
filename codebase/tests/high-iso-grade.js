@@ -6,8 +6,10 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 const reusePhoto = require("./helpers/reuse-test-photo.cjs");
 
-const output = path.resolve(__dirname,"../output/review/high-iso-denoise/step15b-grade");
 const smoke = process.argv.includes("--smoke");
+const nativeOnly = process.argv.includes("--native-only");
+const output = path.resolve(__dirname,"../output/review/high-iso-denoise",
+  nativeOnly ? "step15b-native-viewport" : "step15b-grade");
 const wait = { timeout: 120000 };
 
 async function ready(page, previous = null, native = false) {
@@ -74,7 +76,7 @@ async function main() {
       await time("coldFit",() => page.locator("#denoise-bypass").click());
       assert.equal(reads.length-readStart,1);
       if (!smoke) {
-        for (const zoom of ["Fit","100%"]) {
+        for (const zoom of nativeOnly ? ["100%"] : ["Fit","100%"]) {
           if (zoom === "100%") {
             const start = performance.now();
             await page.locator("#zoom-actual").click();
@@ -117,16 +119,18 @@ async function main() {
             row[zoom + " " + name] = timings;
           }
         }
-        await page.locator("#zoom-fit").click();
-        await ready(page);
-        await time("lensAtFit", () => page.evaluate(async () => {
-          els.lensMode.value = "auto";
-          await applyRawImportSettings();
-          const lens = state.session.metadata.extra?.lens_correction;
-          if (!(lens?.applied || String(lens).includes("'applied': True"))) {
-            throw Error("Lensfun Auto did not apply to this source: " + JSON.stringify(lens));
-          }
-        }));
+        if (!nativeOnly) {
+          await page.locator("#zoom-fit").click();
+          await ready(page);
+          await time("lensAtFit", () => page.evaluate(async () => {
+            els.lensMode.value = "auto";
+            await applyRawImportSettings();
+            const lens = state.session.metadata.extra?.lens_correction;
+            if (!(lens?.applied || String(lens).includes("'applied': True"))) {
+              throw Error("Lensfun Auto did not apply to this source: " + JSON.stringify(lens));
+            }
+          }));
+        }
       }
       row.bayerReads = reads.length-readStart;
       row.peakAppBytes = peak;

@@ -978,6 +978,12 @@ async function commitDenoiseControl(key, value) {
     const current = state.gpuPreview.denoiseSourceSelector.controls;
     const viewport = nativeDenoiseViewport(lane);
     if (controls.method === "high_iso") {
+      const accepted = state.acceptedPresentation;
+      if (accepted?.exact && accepted.lane === lane && accepted.gradeKey === currentWholeFrameKey(lane)
+          && accepted.grainRoute?.method === "high_iso") {
+        debounceOverlayAndScopes();
+        return;
+      }
       await denoiseInputQueue().submit({ lane, sessionId, generation: runtime.generation,
         controls, liveGrainControl: key, wholeFrame: true });
       return;

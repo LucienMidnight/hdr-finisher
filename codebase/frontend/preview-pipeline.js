@@ -1654,11 +1654,12 @@ async function renderGpuDraftForView(lane, request) {
     keepProxies: request.backgroundUnderlayer,
     // The first CPU-backed view still draws only the visible tiles. Core
     // fetching is demand-driven, so there is no separate region warmup.
-    minimumRoiFraction: boundedPresentation && cpuGrainToken && !preparedGrain.nativeViewportReady && !panPass
+    minimumRoiFraction: boundedPresentation && (highIsoActive
+      || cpuGrainToken && !preparedGrain.nativeViewportReady && !panPass)
       ? 0 : boundedPresentation && liveGradeGrainSelected(lane) ? 0.18 : undefined,
     noiseView: denoiseNoiseViewActive(lane),
     boundedPresentation,
-    visibleOnly: stationaryEdit,
+    visibleOnly: stationaryEdit || (highIsoActive && boundedPresentation),
     reducedCleanGrainZoom,
     underlayerOnly: request.underlayerOnly,
     fineGrainUnderlayer: request.underlayerOnly && !request.backgroundUnderlayer,

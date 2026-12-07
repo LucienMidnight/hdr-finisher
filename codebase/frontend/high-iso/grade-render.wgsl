@@ -16,8 +16,18 @@ struct Params {
 
 fn OW() -> i32 { return i32(p.dims.x); }
 fn OH() -> i32 { return i32(p.dims.y); }
+fn term(q: vec2i, layer: i32) -> vec3f {
+  if (textureNumLayers(src) == 5u) { return textureLoad(src,q,layer,0).rgb; }
+  switch layer {
+    case 0: { return textureLoad(src,q,0,0).rgb; }
+    case 1: { return vec3f(textureLoad(src,q,0,0).a); }
+    case 2: { return textureLoad(src,q,1,0).rgb; }
+    case 3: { return vec3f(textureLoad(src,q,1,0).a); }
+    default: { return textureLoad(src,q,2,0).rgb; }
+  }
+}
 fn at(k: i32, fr: i32, fc: i32) -> f32 {
-  let value = textureLoad(src, vec2i(fc,fr) - vec2i(p.dims.zw), i32(p.dst.w), 0)[k];
+  let value = term(vec2i(fc,fr) - vec2i(p.dims.zw), i32(p.dst.w))[k];
   if (hasGain()) { return value * gain(f32(fr), f32(fc)); }
   return value;
 }
@@ -68,7 +78,7 @@ fn reduce(@builtin(global_invocation_id) id: vec3u) {
     for (var x = begin.x; x < end.x; x++) {
       let q = vec2i(x,y);
       let overlap = min(hi, vec2f(q + 1)) - max(lo, vec2f(q));
-      sum += (overlap.x * overlap.y) * textureLoad(src, q - vec2i(p.dims.zw), i32(id.z), 0).rgb;
+      sum += (overlap.x * overlap.y) * term(q - vec2i(p.dims.zw), i32(id.z));
     }
   }
   sums[index] += vec4f(sum / (p.reduction.x * p.reduction.y),0);
@@ -85,9 +95,8 @@ fn native(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= vec2u(p.tile.zw))) { return; }
   let xy = vec2i(p.tile.xy) + vec2i(id.xy);
   let readAt = xy - vec2i(p.dims.zw);
-  textureStore(rgb, xy - vec2i(p.dst.xy), blend(
-    textureLoad(src,readAt,0,0).rgb, textureLoad(src,readAt,1,0).rgb, textureLoad(src,readAt,2,0).rgb,
-    textureLoad(src,readAt,3,0).rgb, textureLoad(src,readAt,4,0).rgb));
+  textureStore(rgb, xy - vec2i(p.dst.xy),
+    blend(term(readAt,0),term(readAt,1),term(readAt,2),term(readAt,3),term(readAt,4)));
 }
 
 @compute @workgroup_size(8,8)

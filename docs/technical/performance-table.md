@@ -1,5 +1,30 @@
 ## December 8, 2026 — High ISO Step 15b in Grade (MacBook Neo)
 
+The compact native planes retain the two neutral correction terms once per
+pixel at float32 precision. That keeps the visible sensor tile set resident
+through all four drags. The final locked run used the same 1408 × 794 setup
+with no other test suite running. The implementation is in the same commit
+as this record.
+
+| MacBook Neo action | DSC00786, 42 MP | DSC00636, 50 MP |
+| --- | ---: | ---: |
+| Cold High ISO at Fit | 36.15 s | 42.48 s |
+| Fit → 100% | 4.59 s | 4.61 s |
+| Pan at 100% | 2.05 s | 2.28 s |
+| Fit Luminance / Color | 41–64 / 25–54 ms | 18–24 / 32–39 ms |
+| Fit Grain / Shadow Color | 18–36 / 18–47 ms | 31–95 / 32–38 ms |
+| 100% Luminance / Color | 64–180 / 52–62 ms | 49–129 / 50–64 ms |
+| 100% Grain / Shadow Color | 81–83 / 82 ms | 81–84 / 78–82 ms |
+| Apply Lensfun Auto at Fit | 61.56 s | 51.02 s |
+| Sampled app peak | 2.147 GB | 2.503 GB |
+| High ISO Bayer transfers | 1 | 1 |
+
+All accepted slider updates, including each initial movement, fell below
+200 ms. Cold Fit remains above the accepted 14–17 second first-build target.
+[Final timings](../../codebase/output/review/high-iso-denoise/step15b-grade/timings.json)
+
+### Initial implementation
+
 Both Sony RAWs opened in the locked 1408 × 794 Electron window with Lensfun
 off. The driver times an action until the requested picture is accepted.
 Fit and 100% each have three accepted updates per slider. The full Python
@@ -24,7 +49,7 @@ misses the 14–17 s initial cold target. Native first movements rebuilt tiles
 after the previous release. Later movements reused the prepared planes. Lensfun
 redeveloped the underlying RAW picture and remapped the prepared sensor recipe
 without a second High ISO Bayer transfer.
-[Timings](../../codebase/output/review/high-iso-denoise/step15b-grade/timings.json)
+[First-run timings](../../codebase/output/review/high-iso-denoise/step15b-grade/first-run-timings.json)
 
 ## December 7, 2026 — High-ISO Step 15a WebGPU baseline (MacBook Neo)
 

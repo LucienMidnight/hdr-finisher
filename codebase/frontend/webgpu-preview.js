@@ -35,6 +35,8 @@
   }
 
   function grainSourceMargin(grain, controls) {
+    // High ISO tiles already contain their own sensor-lattice halo.
+    if (grain?.highIso) return 0;
     return grain?.split ? splitCleanGrainPlan(controls).margin : ADAPTIVE_DENOISE_MARGIN;
   }
 
@@ -3302,7 +3304,7 @@
       );
       const alignment = denoiseActive ? denoiseTileAlignment(selector.cache.settings.levels) : 1;
       if (halo % alignment) halo = Math.ceil(halo / alignment) * alignment;
-      const micro = adaptive && selector.cache.grain?.micro;
+      const micro = adaptive && selector.cache.grain?.micro && !selector.cache.grain.highIso;
       // Source admission precedes anchor resolution. Plan for the authored
       // frame estimate here; tiled encoding checks the actual frame anchor
       // after the normal Peak Fit resolution step.
@@ -5334,7 +5336,7 @@
       if (denoiseActive && halo % denoiseAlignment) {
         halo = Math.ceil(halo / denoiseAlignment) * denoiseAlignment;
       }
-      const boundedGrade = usesBoundedGradeTilePath(params, options, adaptiveDenoise && preparedGrain?.micro);
+      const boundedGrade = usesBoundedGradeTilePath(params, options, micro && !highIso);
       const detailPyramid = !noiseView && this.detailTextureActive(params, activeLocals, lane);
       // Both bounded passes and the uncropped Grade peak pass must use the
       // same float32 Sharpen input. An inline log in the convolution can

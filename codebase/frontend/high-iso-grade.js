@@ -178,12 +178,13 @@
       return next;
     };
     const compiled = window.HDRHighIsoGpu;
+    const nativeLayers = compiled.GRADE_PLANE_LAYERS;
     function evictCore() {
       const [key, entry] = tileCache.entries().next().value;
       tileCache.delete(key);
       entry.dispose();
     }
-    const limit = Math.floor(renderer.denoiseTileBudget() / (compiled.CORE_EDGE ** 2 * pixelBytes));
+    const limit = Math.floor(renderer.denoiseTileBudget() / (compiled.CORE_EDGE ** 2 * nativeLayers * 16));
     async function coreAt(core) {
       const key = String(core);
       const hit = tileCache.get(key);
@@ -226,8 +227,8 @@
       }
       if (fault) throw Error(fault.message);
     }
-    const planesFor = (name, area, action) => texture(name,[...extent(area),planes],"rgba32float",
-      area.width*area.height*pixelBytes,GPUTextureUsage.STORAGE_BINDING,action);
+    const planesFor = (name, area, layers, action) => texture(name,[...extent(area),layers],"rgba32float",
+      area.width*area.height*layers*16,GPUTextureUsage.STORAGE_BINDING,action);
     const outputFor = (area, action) => texture("High ISO preview blend",extent(area),"rgba16float",
       area.width*area.height*8,GPUTextureUsage.STORAGE_BINDING,action);
     function intersect(a,b) {
@@ -240,7 +241,7 @@
       const needed = lens ? window.HDRMicroGrainGpu.lensSourceBounds(header, area) : area;
       const sensor = transform(needed, flip === 5 ? 6 : flip === 6 ? 5 : flip, width, height);
       const tiles = [...compiled.cores(frame,fields(sensor))];
-      const oriented = await planesFor("High ISO native planes",needed,action);
+      const oriented = await planesFor("High ISO native planes",needed,nativeLayers,action);
       let corrected;
       try {
         for (const tile of tiles) {
@@ -251,16 +252,16 @@
           await submit((encoder,params) => {
             if (flip === 0) {
               encoder.copyTextureToTexture({texture:prepared.planes,origin:[part.x-tile[0],part.y-tile[1]]},
-                {texture:oriented.resource,origin:[part.x-needed.x,part.y-needed.y]},[...extent(part),planes]);
+                {texture:oriented.resource,origin:[part.x-needed.x,part.y-needed.y]},[...extent(part),nativeLayers]);
             } else {
               params.push(dispatch(encoder,"orient",part,{0:view(prepared.planes),1:view(oriented.resource)},
-                [width,height,...tile.slice(0,2),...fields(part),needed.x,needed.y,flip,0],planes));
+                [width,height,...tile.slice(0,2),...fields(part),needed.x,needed.y,flip,0],nativeLayers));
             }
           });
         }
         check();
         if (lens) {
-          corrected = await planesFor("High ISO Lensfun planes",area,action);
+          corrected = await planesFor("High ISO Lensfun planes",area,planes,action);
           const {gain_width:gw,gain_height:gh,coordinate_width:cw,coordinate_height:ch} = lens;
           const flags = (gw ? 1 : 0) | (cw ? 2 : 0);
           await submit((encoder,params) => {

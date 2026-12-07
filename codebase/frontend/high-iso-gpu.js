@@ -9,6 +9,7 @@
   // 5 for AHD, and 7 packed cells for green reconciliation.
   const DEVELOP_HALO = 24;
   const CORE_EDGE = 448;
+  const GRADE_PLANE_LAYERS = 3;
   const rgbaBytes = 16;
   const texUsage = () => GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING |
     GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST;
@@ -392,7 +393,7 @@
         });
         await report("pre_gate",prepared,[0,0,...coreShape]);
         if (gradePlanes) {
-          planes = retained.texture("live slider planes", [...coreShape,5]);
+          planes = retained.texture("live slider planes", [...coreShape,GRADE_PLANE_LAYERS]);
           await stage("Grade slider planes",e => pipeline.gradePlanes(e,coreShape,{
             0:config.scene,1:prepared,2:untreated,3:field,4:blurred,6:planes,
           }));
@@ -437,5 +438,5 @@
     } });
   }
 
-  window.HDRHighIsoGpu = Object.freeze({ create, cores, cropBounds, CORE_EDGE });
+  window.HDRHighIsoGpu = Object.freeze({ create, cores, cropBounds, CORE_EDGE, GRADE_PLANE_LAYERS });
 })();

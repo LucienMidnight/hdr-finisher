@@ -3171,9 +3171,9 @@ ui refinement detail qa. Runs assertions and captures in an isolated Electron ap
 
 #### `tests/high-iso-grade.js`
 
-Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan and accepted updates for the four High ISO sliders. Samples the whole app memory on the MacBook Neo and counts Bayer reads. --smoke checks cold Fit on the 42 MP source.
+Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan, Lensfun and accepted updates for the four High ISO sliders. Samples the whole app memory on the MacBook Neo and counts Bayer reads. --native-only skips the Fit drags and Lensfun toggle. --smoke checks cold Fit on the 42 MP source.
 
-- Expected minutes: Windows unknown; Mac unknown.
+- Expected minutes: Windows unknown; Mac 4.300.
 - Unmeasured default deadline: 10 minutes. Allow for cold native processing of both sources, then fail if an accepted picture never arrives.
 - Requirements: Repository setup, hardware WebGPU and the shared GPU lock. Curated DSC00786.ARW and DSC00636.ARW at 1408 × 794 on MacBook Neo.
 - Platforms: mac. Windows and Linux have separate, unmeasured app and GPU limits.
@@ -4254,9 +4254,9 @@ Phase 2: editing measurement cannot request native sources or native masks. Runs
 
 #### `tests/high-iso-grade.js`
 
-Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan and accepted updates for the four High ISO sliders. Samples the whole app memory on the MacBook Neo and counts Bayer reads. --smoke checks cold Fit on the 42 MP source.
+Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan, Lensfun and accepted updates for the four High ISO sliders. Samples the whole app memory on the MacBook Neo and counts Bayer reads. --native-only skips the Fit drags and Lensfun toggle. --smoke checks cold Fit on the 42 MP source.
 
-- Expected minutes: Windows unknown; Mac unknown.
+- Expected minutes: Windows unknown; Mac 4.300.
 - Unmeasured default deadline: 10 minutes. Allow for cold native processing of both sources, then fail if an accepted picture never arrives.
 - Requirements: Repository setup, hardware WebGPU and the shared GPU lock. Curated DSC00786.ARW and DSC00636.ARW at 1408 × 794 on MacBook Neo.
 - Platforms: mac. Windows and Linux have separate, unmeasured app and GPU limits.
