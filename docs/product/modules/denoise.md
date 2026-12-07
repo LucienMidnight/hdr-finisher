@@ -678,6 +678,8 @@ Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area
 | 2026-12-08 | Step 18 near and far (multiresolution) Bayer NLM, offline CPU | **Not adopted; exact Step 13 search kept.** Four variants (fine radius 10 or 12, with quarter-resolution far offsets, at 18–22% of the exact offset work, est. 2.3–3.6 s NLM for 42 MP) each passed only 4 of 18 crop/gate pairs (face and cheek). Worst p99 ΔE 18–20 on the gentle-gate Sony dim ring; B variants closed railing gaps by 4–10 px. [Notes](../../../prototypes/high-iso-denoise/step18-multires/NOTES.md) |
 | 2026-12-08 | Step 20 exact High ISO cold Fit and first Lensfun | Kept reuse of the ordinary Grade RAW cleanup and nearest-use tile retention for Lensfun Fit. The 42 MP first Auto action fell from 22.42 to 19.06 s. The 50 MP first Auto stays about 21 s. Full Fit terms and all four slider mixes matched before and after, with Auto and Off. Bounded Sony row strips and paired remap output regions were exact but did not earn a speed change. [Paired timings](../../technical/performance-table.md#december-8-2026--high-iso-step-20-cold-fit-macbook-neo) |
 
+| 2026-12-08 | Step 27 High ISO from binned Bayer at Fit (offline CPU) | **Not adopted.** Against exact Lens Off Fit planes for 42/50 MP Sony, the +2 EV default falls outside the SDR gate and HDR fails at default without the lift. Worst whole-frame HDR p99.9 190.37/34.44 vs limit 3. Keep exact native Step 13. No app changes. [Fit PNGs and results](../../../prototypes/high-iso-denoise/step27-fit-binned/NOTES.md) |
+
 ## 6. Problems encountered and known limitations
 
 - High ISO is a GPU-only Grade experiment. Export and Proof refuse the

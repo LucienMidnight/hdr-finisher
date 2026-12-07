@@ -1,0 +1,676 @@
+{
+  "fit": [
+    1285,
+    858
+  ],
+  "gates": {
+    "sdr_delta_e_2000": {
+      "mean_lt": 0.5,
+      "p99_lt": 1.5
+    },
+    "hdr_delta_e_itp": {
+      "mean_lt": 1.0,
+      "p99_9_le": 3.0
+    }
+  },
+  "slider_order": [
+    "luminance",
+    "colour",
+    "grain",
+    "shadow_colour"
+  ],
+  "controls": {
+    "default": [
+      1.0,
+      1.0,
+      0.15,
+      0.0
+    ],
+    "luminance-off": [
+      0.0,
+      1.0,
+      0.15,
+      0.0
+    ],
+    "colour-off": [
+      1.0,
+      0.0,
+      0.15,
+      0.0
+    ],
+    "grain-max": [
+      1.0,
+      1.0,
+      0.5,
+      0.0
+    ],
+    "shadow-colour-on": [
+      1.0,
+      1.0,
+      0.15,
+      1.0
+    ]
+  },
+  "lift_ev": {
+    "normal": 0.0,
+    "lifted": 2.0
+  },
+  "hdr_reference_white_nits": 203,
+  "hdr_region_thresholds_nits": {
+    "highlights": 203,
+    "shadows": 20.3
+  },
+  "photos": {
+    "DSC00786": {
+      "comparisons": {
+        "default-normal": {
+          "sdr": {
+            "mean": 0.2951653872206619,
+            "p99": 1.4851907971313063,
+            "passed": true
+          },
+          "hdr": {
+            "mean": 3.4395400006067396,
+            "p99_9": 32.73826644176369,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 3.100225496983397,
+              "p99_9": 24.640373740776884,
+              "pixels": 1107,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 4.199731438864702,
+              "p99_9": 35.45922535036927,
+              "pixels": 832301,
+              "passed": false
+            }
+          },
+          "png": "DSC00786-default-normal.png"
+        },
+        "default-lifted": {
+          "sdr": {
+            "mean": 0.7857882308778126,
+            "p99": 3.7448985568369233,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 4.559754217379254,
+            "p99_9": 54.0580769132552,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 3.1478547454933343,
+              "p99_9": 25.455851497549848,
+              "pixels": 1107,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 5.644470118180075,
+              "p99_9": 58.21628358624507,
+              "pixels": 832301,
+              "passed": false
+            }
+          },
+          "png": "DSC00786-default-lifted.png"
+        },
+        "luminance-off-normal": {
+          "sdr": {
+            "mean": 0.3583362145242089,
+            "p99": 1.4971723108154484,
+            "passed": true
+          },
+          "hdr": {
+            "mean": 10.847322234036302,
+            "p99_9": 99.9516110401665,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 3.0669702461327475,
+              "p99_9": 24.791688609381136,
+              "pixels": 1107,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 13.757366494612958,
+              "p99_9": 101.68964489236133,
+              "pixels": 832301,
+              "passed": false
+            }
+          },
+          "png": "DSC00786-luminance-off-normal.png"
+        },
+        "luminance-off-lifted": {
+          "sdr": {
+            "mean": 0.9777205037948637,
+            "p99": 3.7626545452393683,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 15.479024943519246,
+            "p99_9": 156.1754568101398,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 3.1142282495231948,
+              "p99_9": 25.61965047778973,
+              "pixels": 1107,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 19.826535530980145,
+              "p99_9": 158.55952027627922,
+              "pixels": 832301,
+              "passed": false
+            }
+          },
+          "png": "DSC00786-luminance-off-lifted.png"
+        },
+        "colour-off-normal": {
+          "sdr": {
+            "mean": 1.8274818548568958,
+            "p99": 5.792912671216704,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 20.604597936928034,
+            "p99_9": 134.26498487274225,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 3.364198820506783,
+              "p99_9": 27.54090535605895,
+              "pixels": 1107,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 25.74180347454123,
+              "p99_9": 137.8873563417449,
+              "pixels": 832301,
+              "passed": false
+            }
+          },
+          "png": "DSC00786-colour-off-normal.png"
+        },
+        "colour-off-lifted": {
+          "sdr": {
+            "mean": 4.260406667445821,
+            "p99": 14.037103949639977,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 27.317368211622078,
+            "p99_9": 190.36754129286672,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 3.417210184124679,
+              "p99_9": 28.329699192599502,
+              "pixels": 1107,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 34.46466226067263,
+              "p99_9": 195.64869126801455,
+              "pixels": 832301,
+              "passed": false
+            }
+          },
+          "png": "DSC00786-colour-off-lifted.png"
+        },
+        "grain-max-normal": {
+          "sdr": {
+            "mean": 0.2999270638495242,
+            "p99": 1.4853897587054559,
+            "passed": true
+          },
+          "hdr": {
+            "mean": 4.110137243256663,
+            "p99_9": 43.50393978605151,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 3.0992660425047562,
+              "p99_9": 24.653047049221502,
+              "pixels": 1107,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 5.07068797087635,
+              "p99_9": 46.20725144395978,
+              "pixels": 832301,
+              "passed": false
+            }
+          },
+          "png": "DSC00786-grain-max-normal.png"
+        },
+        "grain-max-lifted": {
+          "sdr": {
+            "mean": 0.8015853075257895,
+            "p99": 3.7438418099052044,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 5.513657036978483,
+            "p99_9": 73.52584935052887,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 3.1468858450126875,
+              "p99_9": 25.46929734047288,
+              "pixels": 1107,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 6.888885147607272,
+              "p99_9": 77.53377583899764,
+              "pixels": 832301,
+              "passed": false
+            }
+          },
+          "png": "DSC00786-grain-max-lifted.png"
+        },
+        "shadow-colour-on-normal": {
+          "sdr": {
+            "mean": 0.22217058824500913,
+            "p99": 1.4589718592179335,
+            "passed": true
+          },
+          "hdr": {
+            "mean": 2.5903586648344104,
+            "p99_9": 28.368279147005936,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 3.100225496983397,
+              "p99_9": 24.640373740776884,
+              "pixels": 1107,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 3.074840446148045,
+              "p99_9": 30.602739088371457,
+              "pixels": 832301,
+              "passed": false
+            }
+          },
+          "png": "DSC00786-shadow-colour-on-normal.png"
+        },
+        "shadow-colour-on-lifted": {
+          "sdr": {
+            "mean": 0.5083591452285933,
+            "p99": 2.5762864257320857,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 3.4563105366875093,
+            "p99_9": 45.05540659746104,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 3.1478547454933343,
+              "p99_9": 25.455851497549848,
+              "pixels": 1107,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 4.18276364267053,
+              "p99_9": 49.06340781777967,
+              "pixels": 832301,
+              "passed": false
+            }
+          },
+          "png": "DSC00786-shadow-colour-on-lifted.png"
+        }
+      },
+      "binned": {
+        "native_size": [
+          7968,
+          5320
+        ],
+        "working_size": [
+          3984,
+          2660
+        ],
+        "search": 15,
+        "pilot_sigma": 1.5,
+        "read_sigma_y": 0.001842847908847034,
+        "seconds": {
+          "prep": 12.907498250016943,
+          "nlm": 277.7786434999434,
+          "scene_reduce": 216.5098316250369
+        }
+      },
+      "exact_cache_payload_sha256": "3c620aa1b1993c7fa2c4187ae5f86c2fd69f2f2e56e7242fa98b8b8a693203d0",
+      "reference": "Exact Grade Fit cache",
+      "passed": false
+    },
+    "DSC00636": {
+      "comparisons": {
+        "default-normal": {
+          "sdr": {
+            "mean": 0.41149250604292803,
+            "p99": 3.1165147488950558,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 1.3861841361147766,
+            "p99_9": 26.198997451097675,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 0.2876260185131827,
+              "p99_9": 14.130609854519925,
+              "pixels": 14119,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 2.6174084276639142,
+              "p99_9": 42.09485041435687,
+              "pixels": 234017,
+              "passed": false
+            }
+          },
+          "png": "DSC00636-default-normal.png"
+        },
+        "default-lifted": {
+          "sdr": {
+            "mean": 0.6612999494613263,
+            "p99": 4.893220194708114,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 1.5812979368911788,
+            "p99_9": 30.41861182814351,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 0.29771841752969946,
+              "p99_9": 14.369574721417015,
+              "pixels": 14119,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 3.1088977127772157,
+              "p99_9": 52.05072872292136,
+              "pixels": 234017,
+              "passed": false
+            }
+          },
+          "png": "DSC00636-default-lifted.png"
+        },
+        "luminance-off-normal": {
+          "sdr": {
+            "mean": 0.4119017819403764,
+            "p99": 3.1166232318293696,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 1.3914375328625732,
+            "p99_9": 26.187432100897187,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 0.2840502207873418,
+              "p99_9": 14.130609854519925,
+              "pixels": 14119,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 2.6280369537231274,
+              "p99_9": 42.01867224482883,
+              "pixels": 234017,
+              "passed": false
+            }
+          },
+          "png": "DSC00636-luminance-off-normal.png"
+        },
+        "luminance-off-lifted": {
+          "sdr": {
+            "mean": 0.66226765662841,
+            "p99": 4.893190539916171,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 1.587385298320745,
+            "p99_9": 30.384382030108696,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 0.29400656715422024,
+              "p99_9": 14.369574721417015,
+              "pixels": 14119,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 3.1221590859053276,
+              "p99_9": 52.17040138371608,
+              "pixels": 234017,
+              "passed": false
+            }
+          },
+          "png": "DSC00636-luminance-off-lifted.png"
+        },
+        "colour-off-normal": {
+          "sdr": {
+            "mean": 0.5657491087457932,
+            "p99": 3.9002069853157235,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 1.7703041949008318,
+            "p99_9": 29.837217904946595,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 0.4180509092987581,
+              "p99_9": 15.242615566252008,
+              "pixels": 14119,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 3.155266197449852,
+              "p99_9": 44.6372650174507,
+              "pixels": 234017,
+              "passed": false
+            }
+          },
+          "png": "DSC00636-colour-off-normal.png"
+        },
+        "colour-off-lifted": {
+          "sdr": {
+            "mean": 0.8950480123593877,
+            "p99": 6.040515321455606,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 2.0141170446274295,
+            "p99_9": 34.441637575208844,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 0.43273475312713583,
+              "p99_9": 15.747513956989522,
+              "pixels": 14119,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 3.74151040752949,
+              "p99_9": 54.088157335956915,
+              "pixels": 234017,
+              "passed": false
+            }
+          },
+          "png": "DSC00636-colour-off-lifted.png"
+        },
+        "grain-max-normal": {
+          "sdr": {
+            "mean": 0.4115346680426794,
+            "p99": 3.116524277218815,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 1.3867100977903102,
+            "p99_9": 26.203895830854275,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 0.2877016085822205,
+              "p99_9": 14.130609854519925,
+              "pixels": 14119,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 2.6182261924963615,
+              "p99_9": 42.09472124306832,
+              "pixels": 234017,
+              "passed": false
+            }
+          },
+          "png": "DSC00636-grain-max-normal.png"
+        },
+        "grain-max-lifted": {
+          "sdr": {
+            "mean": 0.6613870833309524,
+            "p99": 4.893197178332896,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 1.581897190950002,
+            "p99_9": 30.408862428659994,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 0.2977967516917476,
+              "p99_9": 14.369574721417015,
+              "pixels": 14119,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 3.1099218264194777,
+              "p99_9": 52.0507270518345,
+              "pixels": 234017,
+              "passed": false
+            }
+          },
+          "png": "DSC00636-grain-max-lifted.png"
+        },
+        "shadow-colour-on-normal": {
+          "sdr": {
+            "mean": 0.41149250604292803,
+            "p99": 3.1165147488950558,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 1.3861841361147766,
+            "p99_9": 26.198997451097675,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 0.2876260185131827,
+              "p99_9": 14.130609854519925,
+              "pixels": 14119,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 2.6174084276639142,
+              "p99_9": 42.09485041435687,
+              "pixels": 234017,
+              "passed": false
+            }
+          },
+          "png": "DSC00636-shadow-colour-on-normal.png"
+        },
+        "shadow-colour-on-lifted": {
+          "sdr": {
+            "mean": 0.6612999494613263,
+            "p99": 4.893220194708114,
+            "passed": false
+          },
+          "hdr": {
+            "mean": 1.5812979368911788,
+            "p99_9": 30.41861182814351,
+            "pixels": 1102530,
+            "passed": false
+          },
+          "hdr_regions": {
+            "highlights": {
+              "mean": 0.29771841752969946,
+              "p99_9": 14.369574721417015,
+              "pixels": 14119,
+              "passed": false
+            },
+            "shadows": {
+              "mean": 3.1088977127772157,
+              "p99_9": 52.05072872292136,
+              "pixels": 234017,
+              "passed": false
+            }
+          },
+          "png": "DSC00636-shadow-colour-on-lifted.png"
+        }
+      },
+      "binned": {
+        "native_size": [
+          8660,
+          5784
+        ],
+        "working_size": [
+          4330,
+          2892
+        ],
+        "search": 15,
+        "pilot_sigma": 1.5,
+        "read_sigma_y": 4.5190889068180695e-05,
+        "seconds": {
+          "prep": 25.034187417011708,
+          "nlm": 311.40759987500496,
+          "scene_reduce": 206.94745654193684
+        }
+      },
+      "exact_cache_payload_sha256": "7dac579fc6afbd7fc8ec675a66a9e88e913027efc4342085533e1faa362dc611",
+      "reference": "Exact Grade Fit cache",
+      "passed": false
+    }
+  },
+  "passed": false
+}

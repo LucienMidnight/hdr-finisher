@@ -151,6 +151,8 @@ menu wording, size label and Library toolbar; workflow tab font only).
 
 ## Briefs and research
 
+- [Step 27 High ISO Fit binning](../../prototypes/high-iso-denoise/step27-fit-binned/NOTES.md):
+  offline Sony Fit comparison, full-size Fit review pairs and GPU cost estimate.
 See [the active brief folder](briefs/) and [the archived brief folder](archive/briefs/).
 
 - [`docs/technical/briefs/2026-12-03-realtime-consistency-and-clean-grain-sprint-prd.md`](briefs/2026-12-03-realtime-consistency-and-clean-grain-sprint-prd.md): realtime Grade consistency and Clean Grain lab v2.

@@ -11791,3 +11791,22 @@ planes themselves took 9.2 / 10.8 s and reused the filtered Bayer NLM.
 The memory gate could not read process usage in this run
 (`proc_pid_rusage failed`), so no Fine Grain peak is recorded here; Step 21
 measured 3.81 GB.
+
+## December 8, 2026 — Step 27 binned Bayer High ISO Fit screen (MacBook Neo)
+
+Offline CPU look test at `944e8b83`, Lensfun Off and 1285 × 858 Fit.
+No new app or GPU timing. The binned route misses the picture gate, so
+these are estimates only and exact native Fit remains unchanged.
+
+| MacBook Neo | 42 MP Sony DSC00786 | 50 MP Sony DSC00636 |
+| --- | ---: | ---: |
+| Exact cold Fit, previously measured idle | 22.4 s | 28.9 s |
+| Exact Bayer NLM, previously measured idle | 11.6 s | 14.4 s |
+| Binned NLM, scaled from idle | 0.75 s | 0.93 s |
+| Binned NLM + late work and reduction, scaled from idle | 2.3 s | 3.1 s |
+| Binned NLM + late work and reduction, using loaded Step 23 trace | 3.2 s | 4.1 s |
+
+The estimate scales NLM by one-quarter of pixels × 960/3720 offsets,
+and variable late work by one-quarter of pixels. It does not measure
+fixed overhead, the unmodified source preparation (4.6/5.8 s idle), a
+74% path, sliders, or app memory. [Look gate, PNGs and estimate assumptions](../../prototypes/high-iso-denoise/step27-fit-binned/NOTES.md).
