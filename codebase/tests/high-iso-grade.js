@@ -1,6 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -11,7 +12,8 @@ const smoke = process.argv.includes("--smoke");
 const nativeOnly = process.argv.includes("--native-only");
 const reopen = process.argv.includes("--reopen");
 const output = path.resolve(__dirname,"../output/review/high-iso-denoise",
-  "step17");
+  process.env.HDR_FINISHER_HIGH_ISO_RECEIPT || "step17");
+const reference = process.env.HDR_FINISHER_HIGH_ISO_REFERENCE;
 const wait = { timeout: 120000 };
 
 function cacheReply(page, method, status) {
@@ -47,6 +49,15 @@ function fitHashes(page, fitUrl) {
   },[Number(query.get("width")),Number(query.get("height"))]);
 }
 
+async function fitTermsHash(harness, fitUrl) {
+  const { pathname, search } = new URL(fitUrl);
+  const response = await harness.fetch(pathname + search);
+  assert.equal(response.status,200,"Read back the exact persisted Fit terms.");
+  const hash = createHash("sha256");
+  for await (const chunk of response.body) hash.update(chunk);
+  return hash.digest("hex");
+}
+
 async function ready(page, previous = null, native = false) {
   await page.waitForFunction(({previous,native}) => {
     const frame = state.acceptedPresentation;
@@ -60,6 +71,8 @@ async function ready(page, previous = null, native = false) {
 async function main() {
   const harness = global.HDRFinisherElectronTestHarness;
   assert(harness,"Run with tests/run-in-electron.js under the shared GPU lock.");
+  const referenceRows = reference ? JSON.parse(fs.readFileSync(reference,"utf8")).rows : null;
+  if (referenceRows) assert.ok(reopen && !smoke && !nativeOnly,"Compare complete Fit and Lensfun receipts with --reopen.");
   const browser = await chromium.launch();
   const page = await browser.newPage();
   let sampling = true;
@@ -126,6 +139,10 @@ async function main() {
       assert.equal(reads.length-readStart,1);
       const savedFit = reopen ? (await firstSave).url() : null;
       const coldHashes = reopen ? await fitHashes(page,savedFit) : null;
+      if (reopen) {
+        row.coldHashes = coldHashes;
+        if (process.env.HDR_FINISHER_HIGH_ISO_RECEIPT) row.coldTerms = await fitTermsHash(harness,savedFit);
+      }
       if (!smoke) {
         for (const zoom of nativeOnly ? ["100%"] : ["Fit","100%"]) {
           if (zoom === "100%") {
@@ -186,6 +203,8 @@ async function main() {
           if (reopen) {
             const next = (await autoSave).url();
             const auto = await fitHashes(page,next);
+            row.autoHashes = auto;
+            if (process.env.HDR_FINISHER_HIGH_ISO_RECEIPT) row.autoTerms = await fitTermsHash(harness,next);
             assert.notDeepEqual(auto,coldHashes,"Lensfun requires a different exact picture.");
             const offHit = cacheReply(page,"GET",200);
             void offHit.catch(()=>{});
@@ -221,6 +240,13 @@ async function main() {
       row.stages = await page.evaluate(() => window.highIsoTiming);
       rows.push(row);
       console.log(JSON.stringify(row));
+      if (referenceRows) {
+        const expected = referenceRows.find(item=>item.name === name);
+        for (const field of ["coldHashes","autoHashes","coldTerms","autoTerms"]) {
+          assert.ok(expected?.[field] && row[field],name + " needs both " + field + " receipts");
+          assert.deepEqual(row[field],expected[field],name + " changed " + field);
+        }
+      }
       assert.equal(row.bayerReads,1);
       assert.ok(samples > 0 && Number.isFinite(peak) && peak > 0);
       for (const [key,value] of Object.entries(row)) {

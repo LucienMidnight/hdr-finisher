@@ -28,6 +28,29 @@ row algorithm did not change.
 [Before](../../codebase/output/review/high-iso-denoise/step20-before/timings.json) ·
 [After](../../codebase/output/review/high-iso-denoise/step20-final/timings.json)
 
+### First Lensfun Auto
+
+| MacBook Neo action or stage | DSC00786 (42 MP) | DSC00636 (50 MP) |
+| --- | ---: | ---: |
+| First Lensfun Auto at Fit | 22.42 → 19.06 s | 20.65 → 20.84 s |
+| GPU Fit plane build with Lensfun | 12.81 → 9.36 s | 11.00 → 10.67 s |
+| GPU late preparation within that build | 9.82 → 6.33 s | 7.64 → 7.45 s |
+
+Fit can look ahead in the Lensfun remap to retain soon-needed native tiles
+in the same cache slots. It does not rerun the Bayer search. The 50 MP
+action change is within the 5% noise band. The wait outside the GPU Fit
+build still takes about 10 s, including ordinary Grade RAW replacement.
+The 42 MP source's ordinary CPU RAW decode alone took 4.10 s including
+1.70 s for Lensfun. Pairing remap output tiles was exact, but did not
+reliably beat the prior first-Auto timings and was discarded.
+
+With Auto and Off each compared independently, both photos' float32
+Fit terms and four rendered slider pictures matched bit-for-bit.
+Warm reopen stayed at 4.65/5.69 s without a Bayer transfer. The longest
+slider update at Fit or 100% was 84 ms. The largest whole-app peaks were
+3.212/3.404 GB, below 4 GB. The Step 15a verified-source replay passed
+all 26 crop/gate comparisons.
+
 ## December 8, 2026 — High ISO Step 17 persisted Fit (MacBook Neo)
 
 The real Grade driver reopens a disposable saved project at 1408 × 794 and

@@ -221,8 +221,16 @@
     };
     const compiled = window.HDRHighIsoGpu;
     const nativeLayers = compiled.GRADE_PLANE_LAYERS;
-    function evictCore() {
-      const [key, entry] = tileCache.entries().next().value;
+    function evictCore(nextUse) {
+      let key = tileCache.keys().next().value;
+      if (nextUse) {
+        let latest = -1;
+        for (const held of tileCache.keys()) {
+          const use = nextUse(held);
+          if (use > latest) { key = held; latest = use; }
+        }
+      }
+      const entry = tileCache.get(key);
       tileCache.delete(key);
       entry.dispose();
     }
@@ -243,7 +251,7 @@
       }
       filteredCache = {texture:filteredUpload.resource,coverage:compiled.filteredCoverage(frame)};
     }
-    async function coreAt(core) {
+    async function coreAt(core, timing, nextUse) {
       const key = String(core);
       const hit = tileCache.get(key);
       if (hit) {
@@ -252,8 +260,8 @@
         return hit;
       }
       limit ??= Math.max(1,Math.floor(renderer.denoiseTileBudget()/tileBytes));
-      if (tileCache.size >= limit) evictCore();
-      const value = await module.prepareTile({frame, core, calibration, gpuSource, filteredCache, gradePlanes:true, signal});
+      if (tileCache.size >= limit) evictCore(nextUse);
+      const value = await module.prepareTile({frame, core, calibration, gpuSource, filteredCache, gradePlanes:true, signal, timing});
       tileCache.set(key,value);
       return value;
     }
@@ -295,19 +303,24 @@
       const [ar,ab]=end(a), [br,bb]=end(b);
       return rect(x,y,Math.min(ar,br)-x,Math.min(ab,bb)-y);
     }
-    async function onNative(area, check, action, use) {
-      const {lens} = header;
-      const needed = lens ? window.HDRMicroGrainGpu.lensSourceBounds(header, area) : area;
+    function nativeInput(area) {
+      const needed = header.lens ? window.HDRMicroGrainGpu.lensSourceBounds(header, area) : area;
       const sensor = transform(needed, flip === 5 ? 6 : flip === 6 ? 5 : flip, width, height);
-      const tiles = [...compiled.cores(frame,fields(sensor))];
+      return {needed, tiles:[...compiled.cores(frame,fields(sensor))]};
+    }
+    async function onNative(area, check, action, use, timing, scheduled) {
+      const {lens} = header;
+      const {needed, tiles} = scheduled?.input ?? nativeInput(area);
       const oriented = await planesFor("High ISO native planes",needed,nativeLayers,action);
       let corrected;
       try {
         for (const tile of tiles) {
           check();
-          const prepared = await coreAt(tile);
+          scheduled?.read(String(tile));
+          const prepared = await coreAt(tile,timing,scheduled?.nextUse);
           const bounds = transform(rect(...tile),flip,2*frame[0],2*frame[1]);
           const part = intersect(bounds, needed);
+          const begin = performance.now();
           await submit((encoder,params) => {
             if (flip === 0) {
               encoder.copyTextureToTexture({texture:prepared.planes,origin:[part.x-tile[0],part.y-tile[1]]},
@@ -317,18 +330,21 @@
                 [width,height,...tile.slice(0,2),...fields(part),needed.x,needed.y,flip,0],nativeLayers));
             }
           });
+          timing?.("assemble native",performance.now()-begin);
         }
         check();
         if (lens) {
           corrected = await planesFor("High ISO Lensfun planes",area,planes,action);
           const {gain_width:gw,gain_height:gh,coordinate_width:cw,coordinate_height:ch} = lens;
           const flags = (gw ? 1 : 0) | (cw ? 2 : 0);
+          const begin = performance.now();
           await submit((encoder,params) => {
             for (let layer=0;layer<planes;layer++) {
               params.push(dispatch(encoder,"lens",area,{0:view(oriented.resource),1:view(corrected.resource),9:{buffer:lens.buffer}},
                 [width,height,needed.x,needed.y,...fields(area),0,0,0,layer,1,flags,gw,gh,cw,ch,gw*gh,0]));
             }
           });
+          timing?.("Lensfun remap",performance.now()-begin);
         }
         check();
         return await use((corrected || oriented).resource, lens ? area : needed);
@@ -337,16 +353,46 @@
         corrected?.release();
       }
     }
-    function withCore(area, check, action, use) {
-      if (flip || header.lens) return onNative(area,check,action,use);
+    function withCore(area, check, action, use, timing) {
+      if (flip || header.lens) return onNative(area,check,action,use,timing);
       return (async () => {
         for (const tile of compiled.cores(frame,fields(area))) {
           check();
-          const prepared = await coreAt(tile);
+          const prepared = await coreAt(tile,timing);
           check();
           await use(prepared.planes,rect(...tile));
         }
       })();
+    }
+    async function reduceNative(check, action, timing, reduce) {
+      const lattice = compiled.cores([width/2,height/2],[0,0,width,height]);
+      if (!header.lens) {
+        for (const tile of lattice) {
+          const area = rect(...tile);
+          await withCore(area,check,action,(source,bounds)=>reduce(area,source,bounds),timing);
+        }
+        return;
+      }
+      // A remap reads overlapping native cores, including ones it will need
+      // again in the next output row. Ordinary LRU forgets those before the
+      // scan wraps. Use the already known sequence to keep the nearest reads
+      // in the same slots. Region, remap and reduction order are unchanged.
+      const uses = new Map();
+      let index = 0;
+      const plan = [...lattice].map(tile => {
+        const area = rect(...tile), input = nativeInput(area);
+        for (const core of input.tiles) {
+          const key = String(core);
+          if (!uses.has(key)) uses.set(key,[]);
+          uses.get(key).push(index++);
+        }
+        return {area,input};
+      });
+      const nextUse = key => uses.get(key)?.[0] ?? Infinity;
+      const read = key => uses.get(key).shift();
+      for (const {area,input} of plan) {
+        await onNative(area,check,action,(source,bounds)=>reduce(area,source,bounds),timing,{input,nextUse,read});
+      }
     }
     function blendParams(input, area, dest, controls, size = []) {
       return [width,height,input.x,input.y,...fields(area),dest.x,dest.y,0,0,header.gain,0,0,0,0,0,0,0,
@@ -461,6 +507,8 @@
           const response = target ? await fetch(target,{signal}).catch(()=>null) : null;
           const key = response?.headers.get(cacheKeyHeader);
           let hit = false;
+          const stages = {};
+          const timing = (label, ms) => { stages[label] = (stages[label] || 0) + ms; };
           const sx = width/outWidth, sy = height/outHeight;
           try {
             for (let y=0;y<outHeight;y+=rowsPerBand) {
@@ -487,32 +535,32 @@
                 if (!filteredCache.coverage.covers(wholeSensor)) {
                   for (const core of compiled.cores(frame,wholeSensor,{edge:2*compiled.CORE_EDGE})) {
                     check();
-                    await module.prepareTile({frame,core,calibration,gpuSource,filteredCache,onlyFilter:true,signal});
+                    await module.prepareTile({frame,core,calibration,gpuSource,filteredCache,onlyFilter:true,signal,timing});
                   }
                 }
               }
-              for (const tile of compiled.cores([width/2,height/2],[0,0,width,height])) {
-                const native = rect(...tile);
-                await withCore(native,check,action,async (source,bounds) => {
-                  const [r,b] = end(native);
-                  const x = Math.floor(native.x/sx), y = Math.floor(native.y/sy);
-                  const contribution = rect(x,y,Math.min(outWidth,Math.ceil(r/sx))-x,Math.min(outHeight,Math.ceil(b/sy))-y);
-                  await submit((encoder,params) => {
-                    for (const band of bands) {
-                      const part = intersect(band.region,contribution);
-                      if (part.height <= 0) continue;
-                      params.push(dispatch(encoder,"reduce",part,{0:view(source),3:{buffer:band.sum.resource}},
-                        [width,height,bounds.x,bounds.y,...fields(part),0,band.region.y,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-                          sx,sy,outWidth,outHeight,...fields(native)],planes));
-                    }
-                  });
+              await reduceNative(check,action,timing,async (native,source,bounds) => {
+                const [r,b] = end(native);
+                const x = Math.floor(native.x/sx), y = Math.floor(native.y/sy);
+                const contribution = rect(x,y,Math.min(outWidth,Math.ceil(r/sx))-x,Math.min(outHeight,Math.ceil(b/sy))-y);
+                const begin = performance.now();
+                await submit((encoder,params) => {
+                  for (const band of bands) {
+                    const part = intersect(band.region,contribution);
+                    if (part.height <= 0) continue;
+                    params.push(dispatch(encoder,"reduce",part,{0:view(source),3:{buffer:band.sum.resource}},
+                      [width,height,bounds.x,bounds.y,...fields(part),0,band.region.y,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+                        sx,sy,outWidth,outHeight,...fields(native)],planes));
+                  }
                 });
-              }
+                timing("reduce",performance.now()-begin);
+              });
             }
             check();
             fitted = {width:outWidth,height:outHeight,bands};
             if (!hit && key) fitted.pendingSave = {target,key,action};
-            renderer.recordStage("high-iso-fit-planes",{durationMs:performance.now()-start,width:outWidth,height:outHeight,cacheHit:hit});
+            renderer.recordStage("high-iso-fit-planes",{durationMs:performance.now()-start,width:outWidth,height:outHeight,
+              cacheHit:hit, lens:Boolean(header.lens), stages});
           } catch (error) {
             if (!response?.bodyUsed) await response?.body?.cancel().catch(()=>{});
             bands.forEach(band => band.sum.release());
@@ -540,6 +588,7 @@
     }
     function updateLens(url, action) {
       return run(() => !signal.aborted, async check => {
+        const start = performance.now();
         await sensor?.catch(()=>{});
         if (module) {
           const response = await fetch(url,{signal,headers:globalThis.HDRDiagnostics?.headers?.(action)});
@@ -548,6 +597,7 @@
           if (updated.width !== width || updated.height !== height) throw Error("The High ISO Bayer source changed during RAW development.");
           check();
           await installLens(updated.lens,action);
+          renderer.recordStage("high-iso-lens-setup",{durationMs:performance.now()-start,lens:Boolean(updated.lens)});
         }
         fitted?.bands.forEach(band => band.sum.release());
         fitted = null;

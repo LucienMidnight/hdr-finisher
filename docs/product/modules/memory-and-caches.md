@@ -6,7 +6,10 @@ float32 NLM result before green reconciliation, at four bytes per native pixel
 Grade whole-app and graphics admission checks, does not displace native
 slider tiles, and leaves with the sensor source on photo or recipe change.
 Lensfun invalidates the displayed and reduced planes but keeps this
-lens-independent result.
+lens-independent result. Whole-picture Lensfun Fit keeps the soonest-needed
+native tiles in the same slots when the remap needs an overlapping region.
+It changes eviction order, not cache size. Native viewport eviction keeps
+its ordinary recency order.
 
 Reduced Fit terms may also persist as disposable files in the existing
 full-size scene allowance. The cache charges a new file before writing,
