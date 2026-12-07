@@ -9528,14 +9528,14 @@
     }
 
     async ensureFineGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint, zoomLevels, zoomMoving,
-      mapSelector, { beforeSubmit, allowWideTile = true, displayRegion, displayGrid } = {}) {
+      mapSelector, { beforeSubmit, allowWideTile = true, displayRegion, displayGrid, highIsoGuide } = {}) {
       const selector = mapSelector || (this.adaptiveDenoiseFor(proxy) ? this.denoiseSourceSelector : null);
       if (!selector) return null;
       const grain = selector.cache.grain;
       if (!grain?.gpu || (proxy.width === grain.width && proxy.height === grain.height)) return null;
       const controls = selector.controls;
       if (grain.highIso) {
-        const out = await grain.highIso.fit(proxy.width, proxy.height, controls, isCurrent, action);
+        const out = await grain.highIso.fit(proxy.width, proxy.height, controls, isCurrent, action, highIsoGuide);
         return { ...proxy, ...out, bindGroups: new Map(),
           releaseAfterRender: () => this.retireGpuResource(0, out.dispose) };
       }
@@ -13377,7 +13377,7 @@
               && (this.grainMemorySample?.unifiedMemory ?? this.unifiedGrainMemory);
             reduced = await this.ensureFineGrainReduced(source, editRevision, valid, false, options?.signal,
               options?.action, undefined, undefined, undefined, selector,
-              { beforeSubmit: options?.beforeDeliverySubmit, allowWideTile: !mountedNativeGuide });
+              { beforeSubmit: options?.beforeDeliverySubmit, allowWideTile: !mountedNativeGuide, highIsoGuide: true });
             if (!valid() || !reduced) return null;
             reducedPin = this.gpuAllocator?.pin(reduced.allocatorEntry);
             mapSource = reduced;
@@ -13546,7 +13546,7 @@
           if (useGpuGrain) {
             reduced = await this.ensureFineGrainReduced({ ...source, lane: rendition }, revision, current, false,
               options?.signal, options?.action, undefined, undefined, undefined, selector,
-              { beforeSubmit: options?.beforeDeliverySubmit, allowWideTile: !options?.viewport });
+              { beforeSubmit: options?.beforeDeliverySubmit, allowWideTile: !options?.viewport, highIsoGuide: true });
             if (!reduced || !current()) return null;
             reducedPin = this.gpuAllocator?.pin(reduced.allocatorEntry);
             prepared = { ...source, ...reduced };

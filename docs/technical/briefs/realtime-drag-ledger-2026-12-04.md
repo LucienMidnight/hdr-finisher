@@ -1177,3 +1177,13 @@ input on each of three held sliders produced an interactive preview in
 samples, run AHD and filter the visible area. Extra retained guides were dropped after a memory-pressure
 fallback. The next exact speed work is in Bayer preparation and native
 reconstruction. [Locked measurements](../performance-table.md#december-8-2026--fine-grain-fit-and-lens-on-controls-macbook-neo)
+
+## December 8 — High ISO Step 22 with Global HSL
+
+On the 42 MP Sony at Fit on the MacBook Neo, feathered Global HSL caused
+two High ISO reductions of about 8 s each on every held slider update.
+Keeping the exact compact guide alongside the Fit picture reduced held
+Luminance steps from 16.53–16.60 s to 30–96 ms. The released value settled
+with the current highlights in 57 ms. Bloom can share the compact guide
+at the same size. Initial HSL activation still builds that guide once.
+[Measured waits](../performance-table.md#december-8-2026--high-iso-step-22-review-macbook-neo)

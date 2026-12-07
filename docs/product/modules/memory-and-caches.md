@@ -20,6 +20,12 @@ The file format permits up to 96 MiB per reduced picture, within the
 existing full-size setting. Filtered Bayer is not persisted. No allowance
 or ceiling changes.
 
+Grade can also retain one exact compact set of High ISO terms for Global
+HSL and Bloom. On the 42 MP Sony, the 1024 px guide takes 56 MB. It shares
+the existing GPU and app admission and leaves with the Fit terms when the
+lens recipe or Bayer source changes. The compact terms have no separate
+disk entry.
+
 High ISO reads the ordinary RAW cleanup cache when its unmodified sensor
 matches. It reuses the fitted noise and sparse repair list under the existing
 24 MiB and 16-entry limits. It does not retain the unpacked sensor in that

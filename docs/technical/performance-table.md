@@ -11718,3 +11718,40 @@ Step 13 high-ISO prototype (offline single-core NumPy, timed on a
 NLM search-30 with pilot is 82–84%, speck evidence 9–11%, guided
 colour cleanup 5%; everything else is under 2% combined. Per-photo
 setup (noise fit, Sony row fit) is 2–4 s.
+
+## December 8, 2026 — High ISO Step 22 review (MacBook Neo)
+
+MacBook Neo A18 Pro, 8 GB, unpackaged Electron at 1408 × 794 under the
+shared GPU lock. Grade used the curated Sony RAWs with Lensfun Off.
+The 42 MP DSC00786.ARW comparison is from `4f5baf5d` to the compact
+guide change. The probe forced Fit cache misses to expose GPU rebuilds.
+Times are input to accepted Grade picture. The practical slider target
+is about 100 ms.
+
+| 42 MP Fit action | Before | With compact guide |
+| --- | ---: | ---: |
+| Enable Global HSL with Feather | 16.79 s | 8.81 s |
+| Held High ISO Luminance update with Global HSL | 16.53–16.60 s | 30–96 ms |
+| Release High ISO Luminance with Global HSL | Interactive picture stayed mounted | 57 ms to settled |
+
+Each held update previously rebuilt both the 1024 px HSL guide and the
+1285 px Fit picture. Each exact reduction took about 8 s. The compact guide
+keeps its existing reduction grid and shares it with Bloom at the same
+size. The corrected HSL replay rebuilt neither reduction while dragging.
+The guide holds 56 MB on this photo under the existing graphics and
+whole-app admission checks. Enabling Bloom with the HSL guide already
+resident took 1.15 s and reused the guide. With both effects on, the two
+held steps took 127 and 33 ms, and release settled in 52 ms. No High ISO
+reductions repeated in those steps.
+
+| 50 MP DSC00636.ARW at `4f5baf5d` | Time to picture | Whole-app peak | Peak before Bayer response |
+| --- | ---: | ---: | ---: |
+| Cold High ISO Fit | 35.23 s | 2.32 GB | 2.32 GB |
+| Saved Grade reopen, forced Fit cache miss | 41.92 s | 3.10 GB | 2.02 GB |
+
+The 50 MP run forced the Fit cache to miss and fetched the Bayer source
+once per action. Both actions fit under 4 GB, so the row fit retains its
+existing arithmetic. The separate two-Sony Grade replay matched the
+Step 20 Fit term bytes and all four slider capture hashes with Lensfun Off
+and Auto. Peak app charge was 3.13/3.38 GB and the slowest slider steps
+were 83/95 ms for the 42/50 MP photos.

@@ -202,6 +202,7 @@
 
     const tileCache = new Map();
     let fitted = null;
+    let fittedGuide = null;
     let filteredCache, filteredUpload;
     let tail = Promise.resolve();
     let saveTimer, saveAbort;
@@ -488,7 +489,16 @@
         if (error?.name !== "AbortError") renderer.recordStage("high-iso-fit-cache-save",{error:error.message});
       }
     }
-    function fit(outWidth, outHeight, controls, current, action) {
+    function releaseFit(picture) {
+      picture?.bands.forEach(({sum}) => sum.release());
+    }
+    function clearFits() {
+      releaseFit(fitted);
+      fitted = null;
+      releaseFit(fittedGuide);
+      fittedGuide = null;
+    }
+    function fit(outWidth, outHeight, controls, current, action, guide) {
       return run(current, async check => {
         await prepareRender();
         check();
@@ -498,12 +508,21 @@
         if (rowsPerBand < 1 || Math.max(outWidth,outHeight) > device.limits.maxTextureDimension2D) {
           throw Error("The High ISO reduced picture exceeds the device's dimensions.");
         }
-        if (fitted?.width !== outWidth || fitted?.height !== outHeight) {
-          fitted?.bands.forEach(band => band.sum.release());
-          fitted = null;
+        // HSL and Bloom use a compact guide grid. Keep one exact companion
+        // beside Grade Fit, and share it when both guides use the same size.
+        const matches = picture => picture?.width === outWidth && picture.height === outHeight;
+        let picture = matches(fitted) ? fitted : guide ? fittedGuide : null;
+        if (!matches(picture)) {
+          if (guide) {
+            releaseFit(fittedGuide);
+            fittedGuide = null;
+          } else {
+            releaseFit(fitted);
+            fitted = null;
+          }
           const bands = [];
           const start = performance.now();
-          const target = cacheable(outWidth,outHeight) ? cacheUrl(outWidth,outHeight) : null;
+          const target = !guide && cacheable(outWidth,outHeight) ? cacheUrl(outWidth,outHeight) : null;
           const response = target ? await fetch(target,{signal}).catch(()=>null) : null;
           const key = response?.headers.get(cacheKeyHeader);
           let hit = false;
@@ -557,8 +576,12 @@
               });
             }
             check();
-            fitted = {width:outWidth,height:outHeight,bands};
-            if (!hit && key) fitted.pendingSave = {target,key,action};
+            picture = {width:outWidth,height:outHeight,bands};
+            if (guide) fittedGuide = picture;
+            else {
+              fitted = picture;
+              if (!hit && key) fitted.pendingSave = {target,key,action};
+            }
             renderer.recordStage("high-iso-fit-planes",{durationMs:performance.now()-start,width:outWidth,height:outHeight,
               cacheHit:hit, lens:Boolean(header.lens), stages});
           } catch (error) {
@@ -570,7 +593,7 @@
         const out = await outputFor(area,action);
         try {
           await submit((encoder,params) => {
-            for (const {region,sum} of fitted.bands) {
+            for (const {region,sum} of picture.bands) {
               params.push(dispatch(encoder,"reduced",region,{2:out.resource.createView(),3:{buffer:sum.resource}},
                 blendParams(area,region,region,controls,[outWidth,outHeight])));
             }
@@ -583,8 +606,7 @@
     function clearPictures() {
       for (const item of tileCache.values()) item.dispose();
       tileCache.clear();
-      fitted?.bands.forEach(band => band.sum.release());
-      fitted = null;
+      clearFits();
     }
     function updateLens(url, action) {
       return run(() => !signal.aborted, async check => {
@@ -599,8 +621,7 @@
           await installLens(updated.lens,action);
           renderer.recordStage("high-iso-lens-setup",{durationMs:performance.now()-start,lens:Boolean(updated.lens)});
         }
-        fitted?.bands.forEach(band => band.sum.release());
-        fitted = null;
+        clearFits();
       });
     }
     return {width,height,native,fit,warm,updateLens,clearPictures:() => run(() => true,clearPictures),close() {
