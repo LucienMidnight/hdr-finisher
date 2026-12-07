@@ -11755,3 +11755,39 @@ existing arithmetic. The separate two-Sony Grade replay matched the
 Step 20 Fit term bytes and all four slider capture hashes with Lensfun Off
 and Auto. Peak app charge was 3.13/3.38 GB and the slowest slider steps
 were 83/95 ms for the 42/50 MP photos.
+
+## December 8, 2026 — Idle re-time after the night's merges (MacBook Neo)
+
+Branch `research/unified-multiscale-grade` at `eff4b8ec` (Steps 15b–22),
+1408 × 794 window, no other jobs running. One run each; earlier rows show
+the run-to-run spread on this fanless Mac.
+
+| High ISO · Experimental | 42 MP DSC00786 | 50 MP DSC00636 |
+| --- | ---: | ---: |
+| Cold Fit (no saved planes) | 22.4 s | 28.9 s |
+| — of which Bayer NLM | 11.6 s | 14.4 s |
+| — RAW source (decode, Sony rows, noise model) | 4.6 s | 5.8 s |
+| Fit → 100% | 2.2 s | 1.8 s |
+| Pan at 100% | 1.4 s | 1.7 s |
+| First Lensfun Auto at Fit | 18.1 s | 20.4 s |
+| Slowest slider step, Fit / 100% | 53 / 83 ms | 91 / 81 ms |
+| Whole-app peak | 2.61 GB | 2.87 GB |
+
+First Lensfun Auto is dominated by RAW redevelopment; the Lensfun Fit
+planes themselves took 9.2 / 10.8 s and reused the filtered Bayer NLM.
+
+| Fine Grain, 42 MP Sony `_DSC7970` (`--micro-lens-memory`) | Time |
+| --- | ---: |
+| Open at Fit | 6.8 s |
+| Enable Fine Grain at Fit, lens off | 10.7 s |
+| Zoom to 78%, lens off | 4.9 s |
+| Lensfun Auto at 78% | 10.5 s |
+| Exposure +0.25 EV | 0.8 s |
+| HDR → generated SDR / back | 2.4 / 1.0 s |
+| Return to Fit, lens on | 10.9 s |
+| Return to 78% | 1.5 s |
+| Luminance 50% → 60% at 78%, lens on | 2.4 s |
+
+The memory gate could not read process usage in this run
+(`proc_pid_rusage failed`), so no Fine Grain peak is recorded here; Step 21
+measured 3.81 GB.
