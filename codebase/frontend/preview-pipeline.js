@@ -1835,8 +1835,9 @@ async function renderGpuDraftForView(lane, request) {
     // Live input can advance the Grade key before the coalesced Denoise
     // queue installs its controls. A Fit-sized proxy is not proof that the
     // pixels were prepared for that newer key.
-    const fitDenoiseControls = sourceOptions.gradeFitBase && denoiseActive && denoiseMethod === "clean_grain"
-      && renderer.denoiseSourceSelector?.controls;
+    const fitDenoiseControls = sourceOptions.gradeFitBase && denoiseActive
+      && (denoiseMethod === "clean_grain" ? renderer.denoiseSourceSelector?.controls
+        : highIsoActive ? grainControls : null);
     const fitDenoiseMismatch = fitDenoiseControls && Object.entries(denoiseRendererControls(state.denoise.controls))
       .some(([key, value]) => fitDenoiseControls[key] !== value);
     const approximate = Boolean(result.approximate || mismatchFit || fitDenoiseMismatch
@@ -2206,6 +2207,11 @@ function previewInfoFromResponse(response, kind) {
 }
 
 function invalidatePreview(lane, { local = false, markDirty = true, cascadeLinkedSdr = true } = {}) {
+  // All Grade edits invalidate the view here, including history, bypass and
+  // source geometry changes that make the full Bayer preparation unusable.
+  const renderer = state.gpuPreview;
+  if (renderer?.highIsoSource && (!state.denoise?.enabled || state.denoise.controls.method !== "high_iso"
+      || highIsoUnavailable(state.currentView))) renderer.releaseHighIsoSource();
   if (lane === state.currentView) {
     cancelGeometryUnderlayer();
     clearPreviewCapacityRecovery();

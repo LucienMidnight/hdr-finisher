@@ -184,6 +184,14 @@ async function main() {
             }
             await slider.evaluate(el => el.dispatchEvent(new Event("change",{bubbles:true})));
             await ready(page,null,zoom==="100%");
+            await page.waitForFunction(() => {
+              const frame = state.acceptedPresentation;
+              const live = denoiseRendererControls(state.denoise.controls);
+              const prepared = state.gpuPreview.denoiseSourceSelector?.controls;
+              return frame?.exact && frame.schedulerTier === "settled"
+                && frame.gradeKey === currentWholeFrameKey(state.currentView)
+                && prepared && Object.entries(live).every(([key,value]) => prepared[key] === value);
+            },null,wait);
             row[zoom + " " + name] = timings;
           }
         }

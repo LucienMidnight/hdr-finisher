@@ -9024,6 +9024,11 @@
       const source = this.highIsoSource;
       if (!source) return;
       this.highIsoSource = null;
+      const selector = this.denoiseSourceSelector;
+      if (selector?.cache?.grain?.highIso) {
+        this.denoiseSourceSelector = null;
+        this.retireDenoiseSelector(selector);
+      }
       source.controller.abort();
       void source.promise.then(result => result.close()).catch(() => {});
     }
@@ -12061,7 +12066,6 @@
     cancelDenoiseProcessing({ selectOriginal = true, replaceMethod = false } = {}) {
       const generation = ++this.denoiseSelectorGeneration;
       this.denoisePreparationController?.abort();
-      if (replaceMethod) this.releaseHighIsoSource();
       this.cancelGradeFineGrainWarmup();
       this.nativeCoreViewBytes = 0;
       const selector = this.denoiseSourceSelector;

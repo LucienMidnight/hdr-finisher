@@ -531,7 +531,7 @@ function highIsoSourceOptions() {
 }
 
 function prepareSavedHighIso(lane) {
-  if (state.denoise?.controls?.method !== "high_iso" || !gradeGrainGpuEnabled(lane)
+  if (!state.denoise?.enabled || state.denoise.controls.method !== "high_iso" || !gradeGrainGpuEnabled(lane)
       || !window.HDRHighIsoGrade) return;
   const renderer = state.gpuPreview;
   const sessionId = state.session?.session_id;
@@ -994,12 +994,14 @@ async function commitDenoiseControl(key, value) {
     runtime.saveFailed = !saved;
     if (!saved) return denoiseRetryError(lane, "Denoise settings could not be saved.");
     const controls = denoiseRendererControls(settings.controls);
-    const current = state.gpuPreview.denoiseSourceSelector.controls;
+    const current = state.gpuPreview.denoiseSourceSelector?.controls;
+    if (!current) return;
     const viewport = nativeDenoiseViewport(lane);
     if (controls.method === "high_iso") {
       const accepted = state.acceptedPresentation;
       if (accepted?.exact && accepted.lane === lane && accepted.gradeKey === currentWholeFrameKey(lane)
-          && accepted.grainRoute?.method === "high_iso") {
+          && accepted.schedulerTier === "settled" && accepted.grainRoute?.method === "high_iso"
+          && Object.entries(controls).every(([name, value]) => current[name] === value)) {
         debounceOverlayAndScopes();
         return;
       }
