@@ -1391,10 +1391,13 @@ async function renderGpuDraftForView(lane, request) {
     clearStaleMicroGrainBackup(lane, sessionId, requestedGeometrySignature, sourceIdentity);
   }
   const canvas = els.previewCanvas;
+  const displayHighIsoViewport = () => state.denoise?.enabled && state.denoise.controls.method === "high_iso"
+    && gradeDisplayViewportActive(longEdge) && !highIsoUnavailable(lane);
+  const liveDenoiseViewport = () => nativeDenoiseViewport(lane) || displayHighIsoViewport();
   const denoiseViewport = state.zoomMode === "custom" && !allowInactive && !request.underlayerOnly && !roiCatchUp
     // A backend Fit picture can leave no measured rect on the request.
     // The bounded path remeasures against the exact output before drawing.
-    && nativeDenoiseViewport(lane) && Boolean(request.viewport || request.viewportRequested)
+    && liveDenoiseViewport() && Boolean(request.viewport || request.viewportRequested)
     && state.gpuPreview.executionOverride !== "direct";
   const geometryViewport = !allowInactive && !request.underlayerOnly && !roiCatchUp
     && state.activeWorkflow === "grade" && state.zoomMode === "custom"
@@ -1497,22 +1500,30 @@ async function renderGpuDraftForView(lane, request) {
     const showingPicture = canvas.hdrWholeFrame
       || (request.preservePicture && canvas.style.display !== "none" && canvas.width > 1);
     const navigationPatch = canvas.hdrFrameRegion && (request.reason === "zoom-scale" || panPass);
+    // The first zoom-in can also start on a covering display canvas.
+    const coveringHighIsoDisplay = highIsoActive && accepted?.exact && canvas.hdrMissingPreviewTiles
+      && request.reason === "zoom-scale" && accepted.grainRoute?.method === "high_iso"
+      && accepted.gradeKey === wholeFrameKey && accepted.processedLongEdge < longEdge
+      && presentationCoversView(lane,accepted);
     const retainedUnderlayer = !state.geometryPresentationPending && (micro || highIsoActive || request.preservePicture
       || (canvas.hdrFrameRegion && canvas.hdrWholeFrame) || navigationPatch)
-      && (showingPicture || navigationPatch) && accepted?.lane === lane
+      && (showingPicture || navigationPatch || coveringHighIsoDisplay) && accepted?.lane === lane
       && accepted.geometrySignature === requestedGeometrySignature;
-    if (!reusable && !retainedUnderlayer) {
+    // A High ISO display draw supplies its own exact viewport. Do not build
+    // Fit merely to fill an underlayer, including when a slider invalidates
+    // the old frame's exact flag while the frame is still mounted.
+    if (!reusable && !retainedUnderlayer && !displayHighIsoViewport()) {
       const drawn = await renderGpuDraftInner(lane, {
         ...request, longEdge: softEdge, viewport: null, panPass: false, roiCatchUp: false, underlayerOnly: true,
         recoveryLongEdge: longEdge,
       });
       if (!drawn) return false;
-      if (!viewportCurrent() || lane !== state.currentView || !nativeDenoiseViewport(lane)) return refuse("superseded-after-underlayer");
+      if (!viewportCurrent() || lane !== state.currentView || !liveDenoiseViewport()) return refuse("superseded-after-underlayer");
     }
   }
   if (!request.backgroundUnderlayer && denoiseActive && (!microSelected || micro) && (!highIso || highIsoActive)) {
     if (!allowInactive) {
-      const regionOnly = Boolean(!reducedCleanGrainZoom && request.viewport && nativeDenoiseViewport(lane)
+      const regionOnly = Boolean(!reducedCleanGrainZoom && request.viewport && liveDenoiseViewport()
         && longEdge === requiredProcessingLongEdge() && state.gpuPreview.executionOverride !== "direct");
       if (regionOnly) state.panSourceController?.abort();
       await state.gpuPreview.retireDenoiseZoomResources?.(sessionId, lane, longEdge, regionOnly);
@@ -1626,6 +1637,7 @@ async function renderGpuDraftForView(lane, request) {
   // This still draws the live picture. Release installs the exact fit.
   const provisionalFit = !viewport && state.zoomMode === "fit" && state.cleanGrainFitDragLane === lane
     && state.previewScheduler?.interacting && denoiseActive && denoiseMethod === "clean_grain";
+  const displayViewport = Boolean(viewport && state.previewResolutionOverride === false && gradeDisplayViewportActive(longEdge));
   const sourceOptions = {
     identity: sourceIdentity,
     tier: provisionalFit ? "interactive" : tier,
@@ -1634,7 +1646,7 @@ async function renderGpuDraftForView(lane, request) {
     seedFilmFinish: tier === "interactive" && state.previewScheduler?.interacting && state.lateGradeDrag === "scan",
     applicationGeneration: generation,
     viewport: viewport || null,
-    displayViewport: Boolean(viewport && state.previewResolutionOverride === false && gradeDisplayViewportActive(longEdge)),
+    displayViewport,
     visibleMicroEdit: micro && request.reason === "grade-grain-control" && !panPass && !gradeZoomMoving(),
     // The frame this pass will produce, so that the first magnified pass can
     // fetch only the region it draws.
@@ -1655,8 +1667,8 @@ async function renderGpuDraftForView(lane, request) {
     keepProxies: request.backgroundUnderlayer,
     // The first CPU-backed view still draws only the visible tiles. Core
     // fetching is demand-driven, so there is no separate region warmup.
-    minimumRoiFraction: boundedPresentation && (highIsoActive
-      || cpuGrainToken && !preparedGrain.nativeViewportReady && !panPass)
+    minimumRoiFraction: (highIsoActive && (boundedPresentation || displayViewport)
+      || boundedPresentation && cpuGrainToken && !preparedGrain.nativeViewportReady && !panPass)
       ? 0 : boundedPresentation && liveGradeGrainSelected(lane) ? 0.18 : undefined,
     noiseView: denoiseNoiseViewActive(lane),
     boundedPresentation,
@@ -1685,7 +1697,7 @@ async function renderGpuDraftForView(lane, request) {
     deferSurface: request.underlayerOnly || (replacingDetail && !boundedPresentation && !viewport),
     keepMountedRegion: request.backgroundUnderlayer || Boolean(heldSharpDetail || retainedDetail),
     coversViewport: boundedPresentation ? (region, width, height) => {
-      if (nativeGeometryViewport ? !nativeGeometryViewportActive(lane, longEdge, capacityRecovery) : !nativeDenoiseViewport(lane)) return false;
+      if (nativeGeometryViewport ? !nativeGeometryViewportActive(lane, longEdge, capacityRecovery) : !liveDenoiseViewport()) return false;
       const visible = nativeGeometryOutputRect({ width, height });
       viewportMoved = !window.HDRViewportRequest.covers(region, visible);
       return !viewportMoved;

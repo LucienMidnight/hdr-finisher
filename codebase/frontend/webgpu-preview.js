@@ -5632,7 +5632,10 @@
       if (options.prepareDisplayGrain && upstreamTiles.length) {
         // Prepare only the source rectangle the upstream passes can read.
         // All filter taps remain anchored to the full display lattice.
-        const bounds = upstreamTiles.map(({ haloRect }) => haloRect).reduce(scaleContract.unionPassRect);
+        // Keep the entire current High ISO window ready for a slider drag
+        // even when this pan only repaints the newly exposed Grade tiles.
+        const reads = highIso && reusedTiles.length ? [...upstreamTiles, ...reusedTiles] : upstreamTiles;
+        const bounds = reads.map(({ haloRect }) => haloRect).reduce(scaleContract.unionPassRect);
         // Skipping padded tiles must not move the strip or Bayer band boundaries.
         const displayGrid = visibleMicroEdit && !Contract.sameRect(viewportRequest.roi, viewportRequest.workRoi)
           ? Contract.foregroundTiles(plan.tiles, viewportRequest.roi).map(({ haloRect }) => haloRect)
@@ -7702,6 +7705,8 @@
       // viewport need that reduction. Keep the original ROI for scopes and masks.
       const displayMicroViewport = sourceOptions?.displayViewport && sourceOptions?.tier !== "interactive"
         && !sourceOptions?.noiseView && this.denoiseSourceSelector?.controls?.method === "micro_grain";
+      const displayHighIsoViewport = sourceOptions?.displayViewport && !sourceOptions?.noiseView
+        && this.denoiseSourceSelector?.controls?.method === "high_iso";
       const masksNeedSource = activeLocals.some(({ mask }) => maskUsesLuminance(mask) || maskHasHueLeaf(mask));
       // The Grain reconstruction comes from native runs, but Local colour
       // masks still read the unfiltered picture on the display grid.
@@ -7979,7 +7984,8 @@
         && (!sourceOptions?.fineGrainUnderlayer || cleanGrain?.highIso) && !sourceOptions?.originalSource
         && !sourceOptions?.delivery && !sourceOptions?.frameAnchor && (!sourceOptions?.measureOnly || scopeClean);
       const boundedGrainReduction = reduceGrain && plan.decision.mode === "tiled" && cleanGrain?.gpu
-        && (cleanGrain.micro ? displayMicroViewport : displayGrainViewport
+        && (cleanGrain.highIso ? displayHighIsoViewport && !microNative
+          : cleanGrain.micro ? displayMicroViewport : displayGrainViewport
           && this.denoiseSourceSelector?.controls?.method === "clean_grain");
       if (backgroundUnderlayer && !sourceOptions?.originalSource) {
         if (underlayerGrain) {
@@ -8221,7 +8227,10 @@
             const prepared = await this.ensureFineGrainReduced(proxy, editRevision, currentRender, false,
               sourceOptions.signal, sourceOptions.action, null, null, sourceOptions.cleanGrainZoomMoving,
               null, { displayRegion, displayGrid });
-            if (!prepared || !currentRender()) return null;
+            if (!prepared || !currentRender()) {
+              prepared?.releaseAfterRender?.();
+              return null;
+            }
             if (reducedGrainPin) this.gpuAllocator.unpin(reducedGrainPin);
             if (reducedGrain?.texture !== prepared.texture) reducedGrain?.releaseAfterRender?.();
             reducedGrain = prepared;
@@ -9535,7 +9544,8 @@
       if (!grain?.gpu || (proxy.width === grain.width && proxy.height === grain.height)) return null;
       const controls = selector.controls;
       if (grain.highIso) {
-        const out = await grain.highIso.fit(proxy.width, proxy.height, controls, isCurrent, action, highIsoGuide);
+        const out = await grain.highIso.fit(proxy.width, proxy.height, controls,
+          () => !signal?.aborted && isCurrent(), action, highIsoGuide, displayRegion);
         return { ...proxy, ...out, bindGroups: new Map(),
           releaseAfterRender: () => this.retireGpuResource(0, out.dispose) };
       }

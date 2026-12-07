@@ -1192,8 +1192,8 @@ async function runLiveDenoise({ lane, sessionId, generation, controls, wholeFram
     // an exact-tier request is cancelled by every newer pointer value.
     const highIso = controls.method === "high_iso";
     const live = (provisional || interacting) && (clean || highIso || !viewport);
-    const displayMicro = controls.method === "micro_grain" && gradeDisplayViewportActive();
-    const rendered = await renderGpuDraft(lane, { longEdge: refinementProxyLongEdge(), viewport: viewport || Boolean(displayMicro),
+    const displayGrain = (highIso || controls.method === "micro_grain") && gradeDisplayViewportActive();
+    const rendered = await renderGpuDraft(lane, { longEdge: refinementProxyLongEdge(), viewport: viewport || Boolean(displayGrain),
       tier: live ? "interactive" : "settled",
       reason: viewport && (clean || highIso) ? liveGrainControl === "grain_evenness"
         ? "grade-grain-evenness" : "grade-grain-native-control" : "grade-grain-control" });

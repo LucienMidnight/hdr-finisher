@@ -371,11 +371,15 @@ the GPU for supported ordinary Bayer RAWs. Lensfun is supported. Crop and
 geometry edits, Edge Colour highlight reconstruction, retouch repairs and an
 authored SDR base make the method unavailable. High ISO reuses Grade's exact
 RAW noise fit and sparse pixel repairs when the sensor and settings match.
-Sony row offsets are still measured before those repairs. Fit and reduced views
-use the whole photo. At native zoom Grade prepares the visible tiles and
-retains the previous picture until the exact result is ready. Fit can retain the exact
-filtered Bayer for the selected photo. Native zoom, pan and Lensfun reuse
-it rather than repeating the search, then run the same colour processing
+Sony row offsets are still measured before those repairs. Fit uses the whole
+photo. Above Fit and below native zoom, Grade reduces the visible tiles and
+their required margins on the full photo's sampling grid. Pans keep the
+overlapping slider terms and prepare the newly visible area. At native zoom
+Grade prepares the visible native tiles. Grade retains the previous picture
+until the exact result is ready. Zooming to native can keep a covering
+display window mounted without first building a whole Fit picture. Fit can
+retain the exact filtered Bayer for the selected photo. Native zoom, pan
+and Lensfun reuse it rather than repeating the search, then run the same colour processing
 and remap. When a Lensfun Fit picture is built, Grade keeps the native
 tiles it will need soonest rather than developing some tiles twice.
 The larger Fit search tiles do not change the native tile size
@@ -681,7 +685,7 @@ Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area
 | 2026-12-08 | Step 26 scaled half-precision Bayer NLM | **Not adopted.** All 26 exact-GPU crop comparisons passed. Worst ΔE 2000 mean 0.011411 and p99 0.582005, both on the row-corrected Sony dim ring. Bayer search improved 9–11% on the Neo, short of the 15% minimum. Production remains float32. [Paired timings and crops](../../technical/performance-table.md#december-8-2026--high-iso-step-26-precision-and-fit-overhead-macbook-neo) |
 | 2026-12-08 | Step 26 exact High ISO Fit overhead | **Kept 448 px development.** Each Fit tile groups the late GPU passes, reuses its Bayer rectangle on a cache hit and borrows scratch from the same Fit job. The Bayer search overlaps Step 25's scene noise fit. The late batch starts once the validated model is ready. The wider 896 px trial changed persisted terms and three slider mix hashes, so it was dropped. Both Sony photos kept identical 448 px Fit terms and all four slider mixes with Lensfun Off and Auto. [Original trial](../../technical/performance-table.md#december-8-2026--high-iso-step-26-precision-and-fit-overhead-macbook-neo) · [Combined run with Step 25](../../technical/performance-table.md#december-8-2026--high-iso-step-26b-fit-batching-with-step-25-macbook-neo) |
 | 2026-12-08 | Step 27 High ISO from binned Bayer at Fit (offline CPU) | **Not adopted.** Against exact Lens Off Fit planes for 42/50 MP Sony, the +2 EV default falls outside the SDR gate and HDR fails at default without the lift. Worst whole-frame HDR p99.9 190.37/34.44 vs limit 3. Keep exact native Step 13. No app changes. [Fit PNGs and results](../../../prototypes/high-iso-denoise/step27-fit-binned/NOTES.md) |
-| 2026-12-08 | Step 27 Fit picture from 2×2-binned Bayer, offline CPU | **Not adopted; Fit keeps the exact native result reduced.** At 1285 × 858 on both Sony RAWs, default and four slider extremes, normal and +2 EV: SDR 4/20 passed (mean < 0.5, p99 < 1.5) and HDR 0/20 (ΔE ITP mean < 1, p99.9 ≤ 3; default p99.9 26–54, failing in highlights and lifted shadows). Estimated GPU cost was 2.3–4.1 s. This agrees with the December 4 display-resolution trials for other modules. [Notes](../../../prototypes/high-iso-denoise/step27-fit-binned/NOTES.md) |
+| 2026-12-08 | Step 24 exact High ISO visible tiles above Fit | Both Sony RAWs now show High ISO at 74% within the existing memory ceiling. The first picture took 9.24 / 11.92 s on the Neo and Fit → 74% took 1.60 / 2.33 s. A cold 74% view can pan, update sliders or move to native without preparing Fit. The held Luminance step was 48–68 ms. Visible terms and five slider mixes were byte-identical to the full-width reference, with Lensfun Off and Auto. [Replays](../../technical/performance-table.md#december-8-2026--high-iso-step-24-visible-74-macbook-neo) |
 
 ## 6. Problems encountered and known limitations
 

@@ -5,7 +5,7 @@ struct Params {
   misc: vec4f,    // gain and Lensfun flags, gain grid dimensions
   lensc: vec4f,   // geometry grid dimensions and offset
   controls: vec4f,
-  reduction: vec4f, // scale of the output grid, size of the output grid
+  reduction: vec4f, // scale of the full output grid, row stride of this band
   bounds: vec4f,    // top-left and size of the contributing native rectangle
 }
 @group(0) @binding(0) var src: texture_2d_array<f32>;
@@ -72,7 +72,8 @@ fn reduce(@builtin(global_invocation_id) id: vec3u) {
   let hi = vec2f(xy + 1) * p.reduction.xy;
   let begin = max(vec2i(floor(lo)), vec2i(p.bounds.xy));
   let end = min(vec2i(ceil(hi)), vec2i(p.bounds.xy + p.bounds.zw));
-  let index = ((xy.y - i32(p.dst.y)) * i32(p.reduction.z) + xy.x) * 5 + i32(id.z);
+  let bandPixel = xy - vec2i(p.dst.xy);
+  let index = (bandPixel.y * i32(p.reduction.z) + bandPixel.x) * 5 + i32(id.z);
   var sum = vec3f(0.);
   for (var y = begin.y; y < end.y; y++) {
     for (var x = begin.x; x < end.x; x++) {
@@ -102,6 +103,8 @@ fn native(@builtin(global_invocation_id) id: vec3u) {
 @compute @workgroup_size(8,8)
 fn reduced(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= vec2u(p.tile.zw))) { return; }
-  let i = (i32(id.y) * i32(p.reduction.z) + i32(id.x)) * 5;
-  textureStore(rgb, vec2i(id.xy) + vec2i(p.dst.xy), blend(sums[i].rgb,sums[i+1].rgb,sums[i+2].rgb,sums[i+3].rgb,sums[i+4].rgb));
+  let xy = vec2i(p.tile.xy) + vec2i(id.xy);
+  let bandPixel = xy - vec2i(p.dims.zw);
+  let i = (bandPixel.y * i32(p.reduction.z) + bandPixel.x) * 5;
+  textureStore(rgb, xy - vec2i(p.dst.xy), blend(sums[i].rgb,sums[i+1].rgb,sums[i+2].rgb,sums[i+3].rgb,sums[i+4].rgb));
 }

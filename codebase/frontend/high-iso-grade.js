@@ -4,6 +4,8 @@
   const shader = new URL("./high-iso/grade-render.wgsl", document.currentScript.src);
   const planes = 5;
   const pixelBytes = planes * 16;
+  const displayTileWidth = 512;
+  const displayTileHeight = 256;
   const maxDiskBytes = 96 * 1024**2;
   const transferBytes = 4 * 1024**2;
   const cacheKeyHeader = "X-High-Iso-Cache-Key";
@@ -234,6 +236,7 @@
     const tileCache = new Map();
     let fitted = null;
     let fittedGuide = null;
+    let displayed = null;
     let filteredCache, filteredUpload;
     let tail = Promise.resolve();
     let saveTimer, saveAbort;
@@ -336,14 +339,16 @@
       const [ar,ab]=end(a), [br,bb]=end(b);
       return rect(x,y,Math.min(ar,br)-x,Math.min(ab,bb)-y);
     }
+    const nonempty = area => area.width > 0 && area.height > 0;
     function nativeInput(area) {
       const needed = header.lens ? window.HDRMicroGrainGpu.lensSourceBounds(header, area) : area;
       const sensor = transform(needed, flip === 5 ? 6 : flip === 6 ? 5 : flip, width, height);
       return {needed, tiles:[...compiled.cores(frame,fields(sensor))]};
     }
-    async function onNative(area, check, action, use, timing, scheduled) {
+    async function onNative(area, check, action, use, timing, scheduled, display = false) {
       const {lens} = header;
       const {needed, tiles} = scheduled?.input ?? nativeInput(area);
+      if (display) makeDisplayRoom(needed.width*needed.height*nativeLayers*16 + (lens ? area.width*area.height*pixelBytes : 0));
       const oriented = await planesFor("High ISO native planes",needed,nativeLayers,action);
       let corrected;
       try {
@@ -367,6 +372,8 @@
         }
         check();
         if (lens) {
+          // Assembling the input may have replenished the native tile memo.
+          if (display) makeDisplayRoom(area.width*area.height*pixelBytes);
           corrected = await planesFor("High ISO Lensfun planes",area,planes,action);
           const {gain_width:gw,gain_height:gh,coordinate_width:cw,coordinate_height:ch} = lens;
           const flags = (gw ? 1 : 0) | (cw ? 2 : 0);
@@ -386,8 +393,8 @@
         corrected?.release();
       }
     }
-    function withCore(area, check, action, use, timing, fitScratch) {
-      if (flip || header.lens) return onNative(area,check,action,use,timing,{fitScratch});
+    function withCore(area, check, action, use, timing, fitScratch, display = false) {
+      if (flip || header.lens) return onNative(area,check,action,use,timing,{fitScratch},display);
       return (async () => {
         for (const tile of compiled.cores(frame,fields(area))) {
           check();
@@ -397,14 +404,19 @@
         }
       })();
     }
-    async function reduceNative(check, action, timing, fitScratch, reduce) {
+    async function reduceNative(check, action, timing, partsFor, reduce, display, fitScratch) {
       const lattice = compiled.cores([width/2,height/2],[0,0,width,height]);
+      // Skip a core only when none of its original reduction dispatches
+      // can contribute. Do not clip the native lattice or the Lensfun input.
+      const work = Array.from(lattice,tile => {
+        const area = rect(...tile);
+        return {area,parts:partsFor(area)};
+      }).filter(({parts}) => parts.length);
       if (!header.lens) {
-        for (const tile of lattice) {
-          const area = rect(...tile);
-          await withCore(area,check,action,(source,bounds)=>reduce(area,source,bounds),timing,fitScratch);
+        for (const {area,parts} of work) {
+          await withCore(area,check,action,(source,bounds)=>reduce(area,source,bounds,parts),timing,fitScratch,display);
         }
-        return;
+        return work.length;
       }
       // A remap reads overlapping native cores, including ones it will need
       // again in the next output row. Ordinary LRU forgets those before the
@@ -412,20 +424,21 @@
       // in the same slots. Region, remap and reduction order are unchanged.
       const uses = new Map();
       let index = 0;
-      const plan = [...lattice].map(tile => {
-        const area = rect(...tile), input = nativeInput(area);
+      const plan = work.map(({area,parts}) => {
+        const input = nativeInput(area);
         for (const core of input.tiles) {
           const key = String(core);
           if (!uses.has(key)) uses.set(key,[]);
           uses.get(key).push(index++);
         }
-        return {area,input};
+        return {area,input,parts};
       });
       const nextUse = key => uses.get(key)?.[0] ?? Infinity;
       const read = key => uses.get(key).shift();
-      for (const {area,input} of plan) {
-        await onNative(area,check,action,(source,bounds)=>reduce(area,source,bounds),timing,{input,nextUse,read,fitScratch});
+      for (const {area,input,parts} of plan) {
+        await onNative(area,check,action,(source,bounds)=>reduce(area,source,bounds,parts),timing,{input,nextUse,read,fitScratch},display);
       }
+      return work.length;
     }
     function blendParams(input, area, dest, controls, size = []) {
       return [width,height,input.x,input.y,...fields(area),dest.x,dest.y,0,0,header.gain,0,0,0,0,0,0,0,
@@ -435,6 +448,8 @@
       byteSize:area.width*area.height*8,pixelFormat:"rgba16float",dispose:out.release});
     function native(area, controls, current, action) {
       return run(current, async check => {
+        releaseFit(displayed);
+        displayed = null;
         await prepareSensor(action);
         check();
         const out = await outputFor(area,action);
@@ -529,22 +544,61 @@
       fitted = null;
       releaseFit(fittedGuide);
       fittedGuide = null;
+      releaseFit(displayed);
+      displayed = null;
     }
-    function fit(outWidth, outHeight, controls, current, action, guide) {
+    function makeDisplayRoom(bytes) {
+      // These finished native cores are a memo, not an input to retained
+      // display terms. Prefer the current view if both cannot stay resident.
+      const hasRoom = () => {
+        const snapshot = renderer.grainMemorySnapshot(bytes);
+        return Math.max(snapshot.resident_bytes,snapshot.allocator_bytes) + bytes <= snapshot.reservation_limit_bytes;
+      };
+      while (tileCache.size && !hasRoom()) evictCore();
+      if (fitted && !hasRoom()) {
+        releaseFit(fitted);
+        fitted = null;
+      }
+    }
+    function fit(outWidth, outHeight, controls, current, action, guide, displayRegion) {
       return run(current, async check => {
         await prepareRender();
         check();
-        const area = rect(0,0,outWidth,outHeight);
-        const rowBytes = outWidth*pixelBytes;
+        const requested = displayRegion || rect(0,0,outWidth,outHeight);
+        const bandWidth = !displayRegion || requested.width === outWidth ? outWidth : Math.min(outWidth,displayTileWidth);
+        const rowBytes = bandWidth*pixelBytes;
         const rowsPerBand = Math.floor(Math.min(device.limits.maxStorageBufferBindingSize,device.limits.maxBufferSize)/rowBytes);
-        if (rowsPerBand < 1 || Math.max(outWidth,outHeight) > device.limits.maxTextureDimension2D) {
+        if (rowsPerBand < 1 || Math.max(...extent(requested)) > device.limits.maxTextureDimension2D) {
           throw Error("The High ISO reduced picture exceeds the device's dimensions.");
         }
         // HSL and Bloom use a compact guide grid. Keep one exact companion
         // beside Grade Fit, and share it when both guides use the same size.
         const matches = picture => picture?.width === outWidth && picture.height === outHeight;
-        let picture = matches(fitted) ? fitted : guide ? fittedGuide : null;
-        if (!matches(picture)) {
+        let picture = displayRegion ? displayed : matches(fitted) ? fitted : guide ? fittedGuide : null;
+        const missing = new Map();
+        const kept = [];
+        let reusedPixels = 0;
+        if (displayRegion) {
+          // Store one window in independently owned tiles, so a pan can
+          // release tiles leaving the view before reserving the new ones.
+          const step = Math.min(displayTileHeight,rowsPerBand);
+          const [right,bottom] = end(requested);
+          for (let y=Math.floor(requested.y/step)*step;y<bottom;y+=step) {
+            for (let x=Math.floor(requested.x/bandWidth)*bandWidth;x<right;x+=bandWidth) {
+              const region = rect(x,y,Math.min(bandWidth,outWidth-x),Math.min(step,outHeight-y));
+              missing.set(String(fields(region)),region);
+            }
+          }
+          const sameGrid = matches(picture) && picture.bandWidth === bandWidth;
+          for (const band of picture?.bands ?? []) {
+            if (sameGrid && missing.delete(String(fields(band.region)))) {
+              kept.push(band);
+              const part = intersect(band.region,requested);
+              reusedPixels += part.width*part.height;
+            } else band.sum.release();
+          }
+          displayed = picture = {width:outWidth,height:outHeight,bandWidth,bands:kept};
+        } else if (!matches(picture)) {
           if (guide) {
             releaseFit(fittedGuide);
             fittedGuide = null;
@@ -552,21 +606,31 @@
             releaseFit(fitted);
             fitted = null;
           }
+          for (let y=0;y<outHeight;y+=rowsPerBand) {
+            const region = rect(0,y,outWidth,Math.min(rowsPerBand,outHeight-y));
+            missing.set(y,region);
+          }
+        }
+        if (missing.size) {
           const bands = [];
           const start = performance.now();
-          const target = !guide && cacheable(outWidth,outHeight) ? cacheUrl(outWidth,outHeight) : null;
+          const target = !displayRegion && !guide && cacheable(outWidth,outHeight) ? cacheUrl(outWidth,outHeight) : null;
           const response = target ? await fetch(target,{signal}).catch(()=>null) : null;
           const key = response?.headers.get(cacheKeyHeader);
-          let hit = false;
+          let hit = false, nativeCores = 0;
           const stages = {};
           const timing = (label, ms) => { stages[label] = (stages[label] || 0) + ms; };
           const sx = width/outWidth, sy = height/outHeight;
           try {
-            for (let y=0;y<outHeight;y+=rowsPerBand) {
-              const height = Math.min(rowsPerBand,outHeight-y);
-              const sum = await buffer("High ISO reduced planes",height*rowBytes,
+            if (displayRegion) {
+              const bytes = [...missing.values()].reduce((sum,r) => sum+r.width*r.height*pixelBytes,0);
+              makeDisplayRoom(bytes+requested.width*requested.height*8);
+            }
+            for (const region of missing.values()) {
+              const name = displayRegion ? "High ISO display terms " + fields(region) : "High ISO reduced planes";
+              const sum = await buffer(name,region.width*region.height*pixelBytes,
                 GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,action);
-              bands.push({region:rect(0,y,outWidth,height),sum});
+              bands.push({region,sum});
             }
             if (response?.status === 200) {
               try { await restoreFit(response,bands,check); hit = true; }
@@ -581,8 +645,8 @@
               await keepFiltered(action);
               // Filter on a coarser lattice. Keep the original 448px
               // reduction partitions and each output pixel's addition order.
-              const wholeSensor = [0,0,2*frame[0],2*frame[1]];
-              if (filteredCache) {
+              if (!displayRegion && filteredCache) {
+                const wholeSensor = [0,0,2*frame[0],2*frame[1]];
                 if (!filteredCache.coverage.covers(wholeSensor)) {
                   for (const core of compiled.cores(frame,wholeSensor,{edge:2*compiled.CORE_EDGE})) {
                     check();
@@ -590,51 +654,61 @@
                   }
                 }
               }
-              const reduce = async (native,source,bounds) => {
+              const partsFor = native => {
                 const [r,b] = end(native);
                 const x = Math.floor(native.x/sx), y = Math.floor(native.y/sy);
                 const contribution = rect(x,y,Math.min(outWidth,Math.ceil(r/sx))-x,Math.min(outHeight,Math.ceil(b/sy))-y);
+                return bands.map(band => ({band,part:intersect(band.region,contribution)}))
+                  .filter(({part}) => nonempty(part));
+              };
+              const reduce = async (native,source,bounds,parts) => {
                 const begin = performance.now();
                 await submit((encoder,params) => {
-                  for (const band of bands) {
-                    const part = intersect(band.region,contribution);
-                    if (part.height <= 0) continue;
+                  for (const {band,part} of parts) {
                     params.push(dispatch(encoder,"reduce",part,{0:view(source),3:{buffer:band.sum.resource}},
-                      [width,height,bounds.x,bounds.y,...fields(part),0,band.region.y,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-                        sx,sy,outWidth,outHeight,...fields(native)],planes));
+                      [width,height,bounds.x,bounds.y,...fields(part),band.region.x,band.region.y,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+                        sx,sy,band.region.width,0,...fields(native)],planes));
                   }
                 });
                 timing("reduce",performance.now()-begin);
               };
-              const scratch = module.createFitScratch();
-              try { await reduceNative(check,action,timing,scratch,reduce); }
-              finally { scratch.close(); }
+              // Step 26 batching and pooled scratch were verified for Fit;
+              // bounded display regions keep their own room accounting.
+              const scratch = displayRegion ? null : module.createFitScratch();
+              try { nativeCores = await reduceNative(check,action,timing,partsFor,reduce,Boolean(displayRegion),scratch); }
+              finally { scratch?.close(); }
             }
             check();
-            picture = {width:outWidth,height:outHeight,bands};
-            if (guide) fittedGuide = picture;
+            picture = {width:outWidth,height:outHeight,bandWidth,bands:[...kept,...bands]};
+            if (displayRegion) displayed = picture;
+            else if (guide) fittedGuide = picture;
             else {
               fitted = picture;
               if (!hit && key) fitted.pendingSave = {target,key,action};
             }
-            renderer.recordStage("high-iso-fit-planes",{durationMs:performance.now()-start,width:outWidth,height:outHeight,
-              cacheHit:hit, lens:Boolean(header.lens), stages});
+            renderer.recordStage(displayRegion ? "high-iso-display-planes" : "high-iso-fit-planes",
+              {durationMs:performance.now()-start,width:outWidth,height:outHeight,region:displayRegion,
+                reusedPixels,nativeCores,
+                cacheHit:hit,lens:Boolean(header.lens),stages});
           } catch (error) {
             if (!response?.bodyUsed) await response?.body?.cancel().catch(()=>{});
             bands.forEach(band => band.sum.release());
             throw error;
           }
         }
+        const area = requested;
+        if (displayRegion) makeDisplayRoom(area.width*area.height*8);
         const out = await outputFor(area,action);
         try {
           await submit((encoder,params) => {
             for (const {region,sum} of picture.bands) {
-              params.push(dispatch(encoder,"reduced",region,{2:out.resource.createView(),3:{buffer:sum.resource}},
-                blendParams(area,region,region,controls,[outWidth,outHeight])));
+              const part = intersect(region,area);
+              params.push(dispatch(encoder,"reduced",part,{2:out.resource.createView(),3:{buffer:sum.resource}},
+                blendParams(region,part,area,controls,[region.width])));
             }
           });
           check();
-          return outputEntry(out,area);
+          return { ...outputEntry(out,area), ...(displayRegion ? {displayRegion:area} : {}) };
         } catch (error) { out.release(); throw error; }
       });
     }

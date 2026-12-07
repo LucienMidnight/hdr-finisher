@@ -26,6 +26,14 @@ the existing GPU and app admission and leaves with the Fit terms when the
 lens recipe or Bayer source changes. The compact terms have no separate
 disk entry.
 
+Sub-native Grade zooms retain five float32 High ISO terms in independent
+tiles for one visible window. A pan keeps overlapping tiles and releases
+offscreen tiles before admitting newly needed ones. The same graphics and
+app ceilings apply. The visible terms take priority over spare native
+tiles and, if needed, the in-memory Fit terms. Display terms are never
+written to disk. Grade also uses its bounded presentation surface at
+these zooms, so finishing the draw doesn't allocate a full zoom-level canvas.
+
 High ISO reads the ordinary RAW cleanup cache when its unmodified sensor
 matches. It reuses the fitted noise and sparse repair list under the existing
 24 MiB and 16-entry limits. It does not retain the unpacked sensor in that

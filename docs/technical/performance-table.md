@@ -107,6 +107,57 @@ to the same refusal. These are not load times. There was no accepted
 [Cold 74% replay](../../codebase/output/review/high-iso-denoise/step26-cold74-after/timings.json) ·
 [Fit to 74% replay](../../codebase/output/review/high-iso-denoise/step26-fit74-after/timings.json).
 
+## December 8, 2026 — High ISO Step 24 visible 74% (MacBook Neo)
+
+At `944e8b83`, the 1408 × 794 Neo could not show either Sony at 74%.
+The full reduced grid needed 1.86 GB of slider terms for DSC00786 and
+2.19 GB for DSC00636 before any reduction. Both allocations were refused
+at the existing graphics budget. The previous Fit picture stayed on
+screen, so there is no before timing for an accepted 74% picture, pan
+or slider update.
+
+A 74% draw now requests the existing Grade viewport's tile footprint, not
+the whole reduced frame. Its Bayer and Lensfun samples, reduction grid and
+accumulation order are unchanged. A pan keeps overlapping term tiles and
+releases offscreen tiles before preparing new ones. Fit keeps the whole-photo
+path. The shared RAW preparation and Bayer transfer are unchanged.
+
+On the 1408 × 794 MacBook Neo, Lensfun Off, measured from the Grade
+action to an accepted picture. The cold 74% test enables High ISO after
+the ordinary RAW is already visible at 74%. The Fit baseline is Step 23,
+measured with parallel CPU load. Do not count the difference at Fit as a
+speed gain. The bounds-only change does not speed up Fit.
+
+| MacBook Neo action | DSC00786 (42 MP), before → after | DSC00636 (50 MP), before → after |
+| --- | ---: | ---: |
+| Cold High ISO at Fit | 29.06 → 26.02 s | 37.68 → 30.20 s |
+| Cold High ISO at 74% | Refused in 0.30 s → 9.24 s | Refused in 0.18 s → 11.92 s |
+| Fit → 74% | Refused in 0.93 s → 1.60 s | Refused in 1.34 s → 2.33 s |
+| Pan at 74% after Fit | No picture → 1.32 s | No picture → 1.85 s |
+| Pan after a cold 74% start | No picture → 2.22 s | No picture → 3.48 s |
+| Held Luminance 100 → 60 at 74% after Fit | No picture → 66 ms | No picture → 51 ms |
+| Luminance release at 74% after Fit | No picture → 66 ms | No picture → 96 ms |
+| Cold 74% → 100%, no High ISO Fit prepared | No 74% picture → 0.78 s | No 74% picture → 1.63 s |
+| Peak app memory, cold 74% replay | 1.79 GB, refused → 2.73 GB | 2.27 GB, refused → 3.11 GB |
+| Peak app memory, Fit-to-74% replay | Not sampled → 2.53 GB | Not sampled → 3.10 GB |
+
+The first 74% picture used 36 of 216 native cores and 48 of 260,
+respectively. The measured pan reused 60% of the terms. There was no
+approximate High ISO picture. The cold replay ran no Fit reduction on the
+pan, slider move or transition to native. Its held Luminance step took
+68 / 48 ms and its release took 63 ms on both photos. Cold first load is
+still above 10 s on the 50 MP file. [Cold baseline](../../codebase/output/review/high-iso-denoise/step24-baseline-cold-74/timings.json) ·
+[Cold 74%, pan and native handoff](../../codebase/output/review/high-iso-denoise/step24-bounded-cold-qualified/timings.json) ·
+[Fit, pan and slider replay](../../codebase/output/review/high-iso-denoise/step24-bounded-fit/timings.json)
+
+The Grade parity run matched all five float32 terms and five slider mixes
+byte-for-byte against the full-width 74% reference at both pan positions,
+on both photos, with Lensfun Off and Auto. The persisted Fit terms and
+slider hashes matched the previous receipts. Step 15a passed all 26
+crop/gate comparisons (worst mean ΔE 2000 0.0000231, p99 zero). The
+both-lens Grade replay peaked at 2.96 / 3.08 GB with the bounded display
+surface. [Grade parity receipt](../../codebase/output/review/high-iso-denoise/step24-parity-final/timings.json)
+
 ## December 8, 2026 — High ISO Step 20 cold Fit (MacBook Neo)
 
 Click to accepted exact picture on the A18 Pro Neo at 1408 × 794, after

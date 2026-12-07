@@ -3768,7 +3768,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan, Lensfun and accepted updates for the four High ISO sliders. Verifies each release settles with the current controls and Lensfun changes the Fit identity. Samples whole app memory on the MacBook Neo and counts Bayer reads. --native-only skips Fit drags and Lensfun. --smoke checks cold Fit, the inactive comparison notice, and release of GPU memory on Undo. --reopen checks exact Fit cache reuse from a saved grade.",
+      "brief": "Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan, Lensfun and accepted updates for the four High ISO sliders. Verifies each release settles with the current controls and Lensfun changes the Fit identity. Samples whole app memory on the MacBook Neo and counts Bayer reads. --native-only skips Fit drags and Lensfun. --smoke checks cold Fit, the inactive comparison notice, and release of GPU memory on Undo. --reopen checks exact Fit cache reuse from a saved grade. Add --display-parity to --reopen to compare visible 74% terms and five mixes before and after a pan against full-width reference strips, with Lensfun Off and Auto, and check Fit and 100% transitions. Use --photo=DSC00786.ARW or --photo=DSC00636.ARW for a focused replay.",
       "expectedMinutes": {
         "win": null,
         "mac": 4.3

@@ -11,6 +11,8 @@ const reusePhoto = require("./helpers/reuse-test-photo.cjs");
 const smoke = process.argv.includes("--smoke");
 const nativeOnly = process.argv.includes("--native-only");
 const reopen = process.argv.includes("--reopen");
+const displayParity = process.argv.includes("--display-parity");
+const onlyPhoto = process.argv.find(arg => arg.startsWith("--photo="))?.slice(8);
 const output = path.resolve(__dirname,"../output/review/high-iso-denoise",
   process.env.HDR_FINISHER_HIGH_ISO_RECEIPT || "step17");
 const reference = process.env.HDR_FINISHER_HIGH_ISO_REFERENCE;
@@ -297,6 +299,9 @@ async function measureDisplayZoom(page, rows) {
 async function main() {
   const harness = global.HDRFinisherElectronTestHarness;
   assert(harness,"Run with tests/run-in-electron.js under the shared GPU lock.");
+  if (displayParity) assert.ok(reopen && !smoke && !nativeOnly,"Compare both Lensfun modes with --display-parity --reopen.");
+  const photos = smoke ? ["DSC00786.ARW"] : ["DSC00786.ARW","DSC00636.ARW"];
+  if (onlyPhoto) assert.ok(photos.includes(onlyPhoto),"--photo must name a Sony RAW covered by this check.");
   const referenceRows = reference ? JSON.parse(fs.readFileSync(reference,"utf8")).rows : null;
   if (referenceRows) assert.ok(reopen && !smoke && !nativeOnly,"Compare complete Fit and Lensfun receipts with --reopen.");
   const browser = await chromium.launch();
@@ -345,13 +350,25 @@ async function main() {
     await page.evaluate(() => {
       const renderer = state.gpuPreview;
       const record = renderer.recordStage;
+      const reserve = renderer.reserveFineGrain;
       window.highIsoTiming = [];
       renderer.recordStage = function(stage, detail) {
         if (stage.startsWith("high-iso-")) window.highIsoTiming.push({stage,...detail});
         return record.call(this,stage,detail);
       };
+      renderer.reserveFineGrain = async function(kind, ...args) {
+        try { return await reserve.call(this,kind,...args); }
+        catch (error) {
+          if (kind.startsWith("High ISO") && error.grainSnapshot) {
+            const {requested_bytes,reservation_limit_bytes,allocator_bytes,resident_bytes,app_headroom_bytes} = error.grainSnapshot;
+            console.error("High ISO admission refused",JSON.stringify({kind,reason:error.grainReason,
+              requested_bytes,reservation_limit_bytes,allocator_bytes,resident_bytes,app_headroom_bytes}));
+          }
+          throw error;
+        }
+      };
     });
-    for (const name of smoke ? ["DSC00786.ARW"] : ["DSC00786.ARW","DSC00636.ARW"]) {
+    for (const name of onlyPhoto ? [onlyPhoto] : photos) {
       peak = 0;
       await page.evaluate(() => { window.highIsoTiming.length = 0; });
       const file = reusePhoto(name,path.resolve(__dirname,"../output/gpu-raw",name));
@@ -383,8 +400,9 @@ async function main() {
         row.coldHashes = coldHashes;
         if (process.env.HDR_FINISHER_HIGH_ISO_RECEIPT) row.coldTerms = await fitTermsHash(harness,savedFit);
       }
+      if (displayParity) row.displayOff = await verifyDisplay(page);
       if (!smoke) {
-        for (const zoom of nativeOnly ? ["100%"] : ["Fit","100%"]) {
+        for (const zoom of displayParity ? [] : nativeOnly ? ["100%"] : ["Fit","100%"]) {
           if (zoom === "100%") {
             const start = performance.now();
             await page.locator("#zoom-actual").click();
@@ -457,6 +475,7 @@ async function main() {
             row.autoHashes = auto;
             if (process.env.HDR_FINISHER_HIGH_ISO_RECEIPT) row.autoTerms = await fitTermsHash(harness,next);
             assert.notDeepEqual(auto,coldHashes,"Lensfun requires a different exact picture.");
+            if (displayParity) row.displayAuto = await verifyDisplay(page);
             const offHit = cacheReply(page,"GET",200);
             void offHit.catch(()=>{});
             await time("lensOffAtFit", () => page.evaluate(async () => {
@@ -522,6 +541,179 @@ async function main() {
     await browser.close();
     if (projects) fs.rmSync(projects,{recursive:true,force:true});
   }
+}
+
+async function verifyDisplay(page) {
+  async function region(after) {
+    await page.waitForFunction(after => {
+      const frame = state.acceptedPresentation;
+      const error = state.denoiseRuntime[state.currentView].error;
+      if (error) throw Error(error);
+      return state.zoomPercent === 74 && frame?.exact && frame.grainRoute?.method === "high_iso"
+        && frame.processedLongEdge === requiredProcessingLongEdge()
+        && presentationCoversView(state.currentView,frame) && previewIdleNow()
+        && !state.zoomRefinementTimer && !state.zoomRefinementInFlight
+        && window.highIsoTiming.slice(after).some(stage => stage.stage === "high-iso-display-planes");
+    },after,wait);
+    return page.evaluate(after => {
+      const draws = window.highIsoTiming.slice(after).filter(stage => stage.stage === "high-iso-display-planes");
+      const { width, height } = draws.at(-1);
+      const patch = els.previewCanvas.hdrFrameRegion;
+      return { width,height, draws, next:window.highIsoTiming.length,
+        presentationPixels:patch ? patch.width*patch.height : width*height,
+        visible:visibleOutputRect(width,height,{includeWhole:true,element:activePreviewElement()}) };
+    },after);
+  }
+  const start = await page.evaluate(() => {
+    const start = window.highIsoTiming.length;
+    setCustomZoom(74);
+    return start;
+  });
+  const first = await region(start);
+  await page.evaluate(() => {
+    const view = els.dropzone;
+    // More than a native 448-pixel core, but the two visible regions overlap.
+    view.scrollLeft += view.scrollLeft > 320 ? -320 : 320;
+  });
+  const next = await region(first.next);
+  for (const view of [first,next]) {
+    assert.ok(view.presentationPixels < view.width*view.height,"Grade should only present the visible 74% region.");
+    assert.ok(view.draws.every(({ region, width, height, nativeCores }) =>
+      region.width*region.height < width*height && nativeCores > 0),
+    "Grade should allocate only bounded 74% term buffers.");
+  }
+  assert.notEqual(first.visible.x,next.visible.x,"The pan must expose a new part of the image.");
+
+  const evidence = await page.evaluate(async ({ width,height,views }) => {
+    const renderer = state.gpuPreview;
+    const picture = await renderer.highIsoSource.promise;
+    const device = renderer.device;
+    const create = device.createBuffer;
+    const combos = [[1,1,.15,0],[0,0,0,1],[0,1,.5,1],[1,0,.5,0],[1,1,0,1]];
+    const termsBytes = 5*16, pixelBytes = 8;
+    const intersection = (a,b) => {
+      const x = Math.max(a.x,b.x), y = Math.max(a.y,b.y);
+      return {x,y,width:Math.min(a.x+a.width,b.x+b.width)-x,height:Math.min(a.y+a.height,b.y+b.height)-y};
+    };
+    const hash = async (bytes,encode) => {
+      const buffer = device.createBuffer({size:bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      try {
+        const command = device.createCommandEncoder();
+        encode(command,buffer);
+        device.queue.submit([command.finish()]);
+        await buffer.mapAsync(GPUMapMode.READ);
+        return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buffer.getMappedRange())),
+          byte => byte.toString(16).padStart(2,"0")).join("");
+      } finally { buffer.destroy(); }
+    };
+    const tiles = new Map();
+    const label = "High ISO display terms ";
+    let newTiles;
+    device.createBuffer = function(desc) {
+      const buffer = create.call(this,desc);
+      if (newTiles != null && desc.label?.startsWith(label)) {
+        const key = desc.label.slice(label.length);
+        const [x,y,width,height] = key.split(",").map(Number);
+        tiles.set(key,{region:{x,y,width,height},buffer});
+        newTiles++;
+      }
+      return buffer;
+    };
+    async function clearDisplay() {
+      // Select a different display lattice so the independent reference
+      // cannot pick up terms that came from the viewport under test.
+      const result = await picture.fit(width-1,height,
+        {highIsoLuminance:1,highIsoColor:1,highIsoGrain:.15,highIsoShadowColor:0},
+        ()=>true,null,false,{x:0,y:0,width:1,height:1});
+      result.dispose();
+      tiles.clear();
+    }
+    async function readWindow(window, probes) {
+      const results = probes.map(() => []);
+      let mix = 0;
+      for (const [highIsoLuminance,highIsoColor,highIsoGrain,highIsoShadowColor] of combos) {
+        newTiles = 0;
+        const image = await picture.fit(width,height,
+          {highIsoLuminance,highIsoColor,highIsoGrain,highIsoShadowColor},()=>true,null,false,window);
+        const allocated = newTiles;
+        newTiles = undefined;
+        try {
+          const source = image.displayRegion;
+          if (!source) throw Error("No bounded High ISO image was prepared.");
+          if (mix++ === 0) {
+            if (!allocated) throw Error("The check did not capture a new reduction.");
+            for (const [i,probe] of probes.entries()) {
+              const bytes = probe.width*termsBytes;
+              results[i].push(await hash(bytes*probe.height,(encoder,buffer) => {
+                for (const {region,buffer:sum} of tiles.values()) {
+                  const part = intersection(region,probe);
+                  if (part.width <= 0 || part.height <= 0) continue;
+                  for (let y=part.y;y<part.y+part.height;y++) {
+                    const from = ((y-region.y)*region.width+part.x-region.x)*termsBytes;
+                    const to = (y-probe.y)*bytes+(part.x-probe.x)*termsBytes;
+                    encoder.copyBufferToBuffer(sum,from,buffer,to,part.width*termsBytes);
+                  }
+                }
+              }));
+            }
+          } else if (allocated) {
+            throw Error("A slider change unexpectedly rebuilt the five terms.");
+          }
+          for (const [i,probe] of probes.entries()) {
+            const stride = Math.ceil(probe.width*pixelBytes/256)*256;
+            results[i].push(await hash(stride*probe.height,(encoder,buffer) => {
+              encoder.copyTextureToBuffer({texture:image.texture,origin:[probe.x-source.x,probe.y-source.y]},
+                {buffer,bytesPerRow:stride},[probe.width,probe.height]);
+            }));
+          }
+        } finally { image.dispose(); }
+      }
+      return results;
+    }
+    try {
+      const firstY = Math.min(...views.map(r => r.y)), lastY = Math.max(...views.map(r => r.y+r.height));
+      const strips = [];
+      // Reproduce the whole 74% width on its original grid, in disjoint
+      // bands, because the complete five-plane picture exceeds the Mac's
+      // budget. Check all visible pixels and all five float32 terms.
+      const rows = Math.min(256,Math.floor(Math.min(device.limits.maxStorageBufferBindingSize,
+        device.limits.maxBufferSize)/(width*termsBytes)));
+      for (let y=Math.floor(firstY/rows)*rows;y<lastY;y+=rows) {
+        strips.push({x:0,y,width,height:Math.min(rows,height-y)});
+      }
+      const probes = views.map(view => strips.map(strip => intersection(view,strip))
+        .filter(r => r.width > 0 && r.height > 0));
+      await clearDisplay();
+      const expected = [];
+      for (const [i,view] of views.entries()) {
+        expected.push(await readWindow(view,probes[i]));
+        if (i && !window.highIsoTiming.findLast(stage => stage.stage === "high-iso-display-planes")?.reusedPixels) {
+          throw Error("The pan did not reuse its overlapping terms.");
+        }
+      }
+      await clearDisplay();
+      for (const strip of strips) {
+        const selection = probes.flatMap((list,v) => list.map((probe,i) => ({probe,v,i})))
+          .filter(({probe}) => probe.y >= strip.y && probe.y < strip.y+strip.height);
+        const reference = await readWindow(strip,selection.map(({probe}) => probe));
+        for (const [index,{v,i}] of selection.entries()) {
+          for (const [pass,value] of reference[index].entries()) {
+            if (value !== expected[v][i][pass]) {
+              throw Error(`74% ${pass === 0 ? "terms" : "slider mix " + pass} differ from full-width reduction (view ${v}, strip ${i}).`);
+            }
+          }
+        }
+      }
+      return { views,strips:strips.length,hashes:expected };
+    } finally { device.createBuffer = create; }
+  },{width:first.width,height:first.height,views:[first.visible,next.visible]});
+  await page.evaluate(() => setCustomZoom(100));
+  await ready(page,null,true);
+  await page.evaluate(() => setZoomMode("fit"));
+  await page.waitForFunction(() => state.zoomMode === "fit" && state.acceptedPresentation?.exact
+    && state.acceptedPresentation.grainRoute?.method === "high_iso"
+    && state.acceptedPresentation.processedLongEdge === requiredProcessingLongEdge() && previewIdleNow(),null,wait);
+  return evidence;
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; })
