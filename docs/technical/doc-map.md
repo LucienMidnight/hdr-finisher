@@ -413,7 +413,8 @@ Completed UI polish round 5 (pending visual sign-off):
   spot references for the minimum-Mac speed work. Generates the local review
   under `codebase/output/review/denoise-speed-baseline/`.
 - `prototypes/high-iso-denoise/step*/NOTES.md`: December 7 offline high-ISO
-  Clean Grain prototypes (steps 1–7, best stack); review sheets under
+  Clean Grain prototypes (steps 1–7, best stack) and
+  [Step 8 Bayer patches and wide colour](../../prototypes/high-iso-denoise/step8-bayer-patch/NOTES.md); review sheets under
   `codebase/output/review/high-iso-denoise/`.
 
 - [`codebase/bin/README.md`](../../codebase/bin/README.md) (bundled encoders) and [`codebase/bin/licenses/`](../../codebase/bin/licenses/).

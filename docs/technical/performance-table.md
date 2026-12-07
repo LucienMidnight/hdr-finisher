@@ -1,3 +1,18 @@
+## December 7, 2026 — Offline Step 8 Bayer denoise crops (MacBook Neo)
+
+Prototype in the same commit as this entry, measured on research base
+`666a7d3b`. One serial observation per native 512×512 crop. These are
+informational kernel/stack timings, not a whole-photo wait or speed target.
+
+| Machine / action | Range across five crops | Conditions |
+| --- | ---: | --- |
+| MacBook Neo A18 Pro / Step 6 and frozen AHD controls | 1.22–1.70 s | Crop stack only after full-frame development and fit. |
+| MacBook Neo A18 Pro / joint float Bayer NLM | 7.03–9.91 s | Includes green-phase reconciliation and crop confidence AHD, with up to 368 px input context on each side. |
+| MacBook Neo A18 Pro / joint float Bayer NL-Bayes | 11.26–15.95 s | Same scope, two covariance passes. |
+| MacBook Neo A18 Pro / NLM plus wide colour and grain | 7.12–10.04 s | Same NLM path plus guided colour and neutral grain, excluding scoring and PNG writes. |
+
+[Per-crop results](../../prototypes/high-iso-denoise/step8-bayer-patch/NOTES.md#grain-calibration-and-timing).
+
 ## December 6, 2026 — Shared Clean Grain noise estimate trial (Windows PC)
 
 Same Ryzen 5 7600 / RTX 4070 Ti, 6.0 GB setting, 2560 × 1440, locked
