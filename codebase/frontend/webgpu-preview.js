@@ -1108,9 +1108,10 @@
       return this.initialize();
     }
 
-    resetSession(sessionId = null) {
+    resetSession(sessionId = null, { keepHighIso = false } = {}) {
       if (typeof window !== "undefined") window.HDRSourceTransport?.clearCapacityRefusals(this);
       this.resourceGeneration += 1;
+      if (!keepHighIso) this.releaseHighIsoSource();
       for (const key of this.filmCheckpoints.keys()) this.evictGpuCacheEntry("film-checkpoint", key);
       this.clearLiveScope();
       this.denoisePreparationController?.abort();
@@ -1212,10 +1213,11 @@
       this.surfaceKeys = new WeakMap();
     }
 
-    async releaseForSourceReplacement() {
+    async releaseForSourceReplacement({ keepHighIso = false } = {}) {
       // The mounted canvas keeps the last swap-chain picture. None of the
       // source, tile or retained render-target textures is needed to show it.
-      this.resetSession();
+      if (keepHighIso) await this.highIsoSource?.promise.then(source => source.clearPictures()).catch(() => {});
+      this.resetSession(null, { keepHighIso });
       await new Promise(resolve => this.destroyAfterActiveRenders(resolve));
       await this.waitForSubmittedWork();
     }
@@ -5277,6 +5279,7 @@
         && denoiseSelector.original.height === proxy.height,
       ));
       const micro = adaptiveDenoise && denoiseSelector.cache.grain?.micro && !options.microQuick;
+      const highIso = micro && denoiseSelector.cache.grain.highIso;
       const denoiseSource = adaptiveDenoise ? proxy : null;
       const denoiseControls = denoiseSelector?.controls
         || { amount: 0.75, luminance: 0.5, colorNoise: 0.75, detailRecovery: 0.5 };
@@ -5284,7 +5287,7 @@
       // reconstruction, so whether anything was removed is decided here.
       const noiseView = params[NOISE_VIEW_INDEX] > 0;
       if (noiseView) params[NOISE_VIEW_INDEX] = denoiseActive ? 1 : 2;
-      const nativeDenoiseCoreMode = adaptiveDenoise && !noiseView && proxy.pixelFormat === "rgba16float"
+      const nativeDenoiseCoreMode = adaptiveDenoise && !highIso && !noiseView && proxy.pixelFormat === "rgba16float"
         && Number.isSafeInteger(proxy.sourceEpoch) && this.nativeDenoiseCoreMode(options, proxy, denoiseSelector, longEdge);
       const gpuGrain = adaptiveDenoise && denoiseSelector.cache.grain?.gpu;
       const colourMargin = gpuGrain ? cleanGrainMargin(denoiseControls) : 0;
@@ -6540,6 +6543,18 @@
         if (kept && !kept.transient) {
           denoiseTilesCreated.push(key);
           denoiseTilesUnsubmitted.push(key);
+        }
+        if (highIso) {
+          const output = await highIso.native(region, denoiseControls,
+            () => isCurrent() && denoiseSelector === this.denoiseSourceSelector, options.action);
+          cleanGrainTransientTextures.push({ destroy: output.dispose });
+          validate(() => {
+            encoder.copyTextureToTexture({ texture: output.texture }, { texture: graph.sourceTexture }, extent);
+            if (kept) encoder.copyTextureToTexture({ texture: output.texture }, { texture: kept.texture }, extent);
+          });
+          this.denoiseCounters.resolveCalls++;
+          denoiseTileResolves++;
+          return;
         }
         if (micro) {
           const texture = graph.denoiseResolvedTexture;
@@ -7882,7 +7897,7 @@
       const quickCpuGrain = Boolean(cleanGrain?.token && sourceOptions?.fineGrainUnderlayer);
       const useMicro = cleanGrain?.micro && !sourceOptions?.originalSource;
       const microNative = useMicro && proxy.width === cleanGrain.width && proxy.height === cleanGrain.height;
-      const microQuick = useMicro && !microNative && (sourceOptions?.microQuick || sourceOptions?.fineGrainUnderlayer
+      const microQuick = useMicro && !cleanGrain.highIso && !microNative && (sourceOptions?.microQuick || sourceOptions?.fineGrainUnderlayer
         || sourceOptions?.tier === "interactive" || sourceOptions?.measureOnly || sourceOptions?.scopeAnalysis);
       const hslOverlay = params[GPU_PARAMS.HSL_CHANNEL_COUNT] > 0 && foregroundGrade && sourceOptions?.gradePreview
         && !sourceOptions.noiseView ? this.hslOverlayRequest?.(lane, adjustments, proxy.longEdge) : null;
@@ -7948,7 +7963,8 @@
         if (!currentRender()) return refuse("superseded-before-intermediate");
         if (!fits) return refuse("app-memory-ceiling");
       }
-      const reduceGrain = !microQuick && !sourceOptions?.clarityTierSource && !sourceOptions?.fineGrainUnderlayer && !sourceOptions?.originalSource
+      const reduceGrain = !microQuick && !sourceOptions?.clarityTierSource
+        && (!sourceOptions?.fineGrainUnderlayer || cleanGrain?.highIso) && !sourceOptions?.originalSource
         && !sourceOptions?.delivery && !sourceOptions?.frameAnchor && (!sourceOptions?.measureOnly || scopeClean);
       const boundedGrainReduction = reduceGrain && plan.decision.mode === "tiled" && cleanGrain?.gpu
         && (cleanGrain.micro ? displayMicroViewport : displayGrainViewport
@@ -8017,7 +8033,7 @@
         && cleanGrain?.gpu && !fineGrainReduced
         && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height));
       if (fineGrainReduced && (reductionFrame || plan.decision.mode !== "tiled")) sourceProxy = fineGrainReduced;
-      else if (!backgroundUnderlayer && !sourceOptions?.originalSource && plan.decision.mode !== "tiled"
+      else if (!backgroundUnderlayer && !cleanGrain?.highIso && !sourceOptions?.originalSource && plan.decision.mode !== "tiled"
         && await this.ensureDenoiseResolved(proxy, currentRender, sourceOptions?.signal, quickCpuGrain)) {
         if (resourceGeneration !== this.resourceGeneration
           || serial !== this.renderSerials.get(canvas)
@@ -8949,6 +8965,7 @@
      */
     async analyzeDenoiseProxy(sessionId, lane, adjustments, longEdge, editRevision = 0, sourceIdentity = "source", controls = {}, refresh = 0, nativeEdge = null, options = {}) {
       if (!this.available || !sessionId) return false;
+      if (controls.method === "high_iso" && this.sessionId !== sessionId) this.resetSession(sessionId);
       const generation = ++this.denoiseSelectorGeneration;
       this.denoisePreparationController?.abort();
       const controller = new AbortController();
@@ -8958,6 +8975,9 @@
       try {
         while (this.denoiseRetirement) await this.denoiseRetirement;
         if (controller.signal.aborted || options.signal?.aborted || options.isCurrent?.() === false) return false;
+        if (controls.method === "high_iso") {
+          return await this.prepareHighIsoDenoise(sessionId, lane, frame, geometrySignature, generation, controls, options);
+        }
         const settings = {
           amount: controls.amount ?? ((controls.method ?? "clean_grain") === "clean_grain" ? 0.60 : 0.75),
           luminance: controls.luminance ?? 0.5,
@@ -8985,6 +9005,48 @@
       } finally {
         if (this.denoisePreparationController === controller) this.denoisePreparationController = null;
       }
+    }
+
+    releaseHighIsoSource() {
+      const source = this.highIsoSource;
+      if (!source) return;
+      this.highIsoSource = null;
+      source.controller.abort();
+      void source.promise.then(result => result.close()).catch(() => {});
+    }
+
+    async prepareHighIsoDenoise(sessionId, lane, frame, geometry, generation, controls, options) {
+      if (!options.gradeGpuGrain || !window.HDRHighIsoGrade) return false;
+      const key = JSON.stringify([sessionId, options.highIsoSourceKey]);
+      if (this.highIsoSource?.key !== key) {
+        this.releaseHighIsoSource();
+        const controller = new AbortController();
+        const url = "/api/session/" + sessionId + "/denoise-high-iso";
+        const promise = window.HDRHighIsoGrade.open(this, url, controller.signal, options.action);
+        const source = { key, controller, promise, lensKey: options.highIsoLensKey };
+        this.highIsoSource = source;
+        void promise.catch(() => { if (this.highIsoSource === source) this.highIsoSource = null; });
+      }
+      const source = this.highIsoSource;
+      const highIso = await source.promise;
+      if (generation !== this.denoiseSelectorGeneration || this.highIsoSource !== source
+          || options.signal?.aborted || options.isCurrent?.() === false) return false;
+      if (source.lensKey !== options.highIsoLensKey) {
+        await highIso.updateLens("/api/session/" + sessionId + "/denoise-high-iso/lens", options.action);
+        source.lensKey = options.highIsoLensKey;
+      }
+      if (generation !== this.denoiseSelectorGeneration || this.highIsoSource !== source
+          || options.signal?.aborted || options.isCurrent?.() === false) return false;
+      const { width, height } = highIso;
+      const grain = { gpu: true, micro: true, highIso, width, height, fitKey: key, nativeEdge: Math.max(width, height) };
+      const previous = this.denoiseSourceSelector;
+      this.denoiseSourceSelector = {
+        identity: frame.identity, selected: "resolved", generation, controls,
+        cache: { algorithmVersion: ADAPTIVE_DENOISE_ALGORITHM_VERSION, settings: { levels: 1 }, grain,
+          identity: frame.identity, preparedFrame: JSON.stringify([sessionId,lane,geometry,frame.sourceIdentity]) },
+      };
+      this.retireDenoiseSelector(previous);
+      return true;
     }
 
     async ensureAdaptiveDenoisePipelines(beforeNext = null) {
@@ -9448,6 +9510,11 @@
       const grain = selector.cache.grain;
       if (!grain?.gpu || (proxy.width === grain.width && proxy.height === grain.height)) return null;
       const controls = selector.controls;
+      if (grain.highIso) {
+        const out = await grain.highIso.fit(proxy.width, proxy.height, controls, isCurrent, action);
+        return { ...proxy, ...out, bindGroups: new Map(),
+          releaseAfterRender: () => this.retireGpuResource(0, out.dispose) };
+      }
       const clean = controls.method === "clean_grain";
       if (interactive && !clean) return null;
       const cacheOnly = () => interactive || (controls.method === "clean_grain" && zoomMoving?.());
@@ -11829,6 +11896,11 @@
     setDenoiseControls(controls = {}) {
       const selector = this.denoiseSourceSelector;
       if (!selector?.cache || selector.selected !== "resolved") return false;
+      if (selector.cache.grain?.highIso) {
+        if (controls.method !== "high_iso") return false;
+        selector.controls = controls;
+        return true;
+      }
       const defaultAmount = controls.method === "clean_grain" ? 0.60 : 0.75;
       const weights = ["amount", "luminance", "colorNoise", "detailRecovery"].map((name) => {
         const value = Number(controls[name] ?? (name === "amount" ? defaultAmount : name === "colorNoise" ? 0.75 : 0.5));
@@ -11951,6 +12023,7 @@
     cancelDenoiseProcessing({ selectOriginal = true, replaceMethod = false } = {}) {
       const generation = ++this.denoiseSelectorGeneration;
       this.denoisePreparationController?.abort();
+      if (replaceMethod) this.releaseHighIsoSource();
       this.cancelGradeFineGrainWarmup();
       this.nativeCoreViewBytes = 0;
       const selector = this.denoiseSourceSelector;

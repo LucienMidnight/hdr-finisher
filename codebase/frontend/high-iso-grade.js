@@ -1,0 +1,396 @@
+/* global GPUTextureUsage, GPUBufferUsage, GPUShaderStage */
+(() => {
+  "use strict";
+  const shader = new URL("./high-iso/grade-render.wgsl", document.currentScript.src);
+  const planes = 5;
+  const pixelBytes = planes * 16;
+  const end = rect => [rect.x + rect.width, rect.y + rect.height];
+  const rect = (x, y, width, height) => ({ x, y, width, height });
+  const extent = ({width, height}) => [width, height];
+  const fields = ({x, y, width, height}) => [x, y, width, height];
+  const cancel = () => new DOMException("High ISO preview was replaced.", "AbortError");
+
+  function transform(tile, flip, width, height) {
+    const {x,y} = tile, [right,bottom] = end(tile);
+    if (flip === 3) return rect(width-right,height-bottom,tile.width,tile.height);
+    if (flip === 5) return rect(y,width-right,tile.height,tile.width);
+    if (flip === 6) return rect(height-bottom,x,tile.height,tile.width);
+    return tile;
+  }
+
+  // The network may split a length, header, row or band at any byte.
+  function readerFor(stream) {
+    const reader = stream.getReader();
+    let pending, offset = 0;
+    return {
+      async read(target) {
+        for (let at = 0; at < target.length;) {
+          if (!pending || offset === pending.length) {
+            const next = await reader.read();
+            if (next.done) throw Error("High ISO Bayer stream ended early.");
+            pending = next.value;
+            offset = 0;
+          }
+          const count = Math.min(target.length - at, pending.length - offset);
+          target.set(pending.subarray(offset, offset+count),at);
+          at += count;
+          offset += count;
+        }
+        return target;
+      },
+      async finish() {
+        if (offset !== pending?.length || !(await reader.read()).done) throw Error("Invalid High ISO Bayer stream length.");
+      },
+      close: () => reader.cancel().catch(() => {}),
+    };
+  }
+
+  const programs = new WeakMap();
+  function pipelines(device) {
+    if (!programs.has(device)) programs.set(device, (async () => {
+      const response = await fetch(shader);
+      if (!response.ok) throw Error("High ISO Grade shader could not be loaded.");
+      const { grid, remap } = window.HDRLensGridShader;
+      const module = device.createShaderModule({ code: await response.text() + grid + remap });
+      const errors = (await module.getCompilationInfo()).messages.filter(m => m.type === "error");
+      if (errors.length) throw Error(errors.map(m => m.message).join("\n"));
+      const layoutEntries = {
+        0: {texture:{sampleType:"unfilterable-float",viewDimension:"2d-array"}},
+        1: {storageTexture:{format:"rgba32float",viewDimension:"2d-array"}},
+        2: {storageTexture:{format:"rgba16float"}},
+        3: {buffer:{type:"storage"}},
+        6: {buffer:{type:"uniform"}},
+        9: {buffer:{type:"read-only-storage"}},
+      };
+      const entries = { orient:[0,1,6], lens:[0,1,6,9], reduce:[0,3,6], native:[0,2,6], reduced:[2,3,6] };
+      return Object.fromEntries(await Promise.all(Object.entries(entries).map(async ([entryPoint, bindings]) => {
+        const layout = device.createBindGroupLayout({ entries:bindings.map(binding =>
+          ({ binding, visibility:GPUShaderStage.COMPUTE, ...layoutEntries[binding] })) });
+        const pipeline = await device.createComputePipelineAsync({
+          layout:device.createPipelineLayout({bindGroupLayouts:[layout]}), compute:{module,entryPoint},
+        });
+        return [entryPoint, {layout,pipeline}];
+      })));
+    })());
+    return programs.get(device);
+  }
+
+  async function open(renderer, url, signal, action) {
+    const {device,gpuAllocator} = renderer;
+    const start = performance.now();
+    const response = await fetch(url, { signal, headers: globalThis.HDRDiagnostics?.headers?.(action) });
+    if (!response.ok) throw Object.assign(new Error((await response.json().catch(() => null))?.detail ||
+      "High ISO Bayer preparation failed."), {status: response.status});
+    const input = readerFor(response.body);
+    const retained = [];
+    let module;
+    const owned = (resource, reservation) => ({
+      resource, release() { resource.destroy(); gpuAllocator.releaseReservation(reservation); },
+    });
+    const reserve = async (name, bytes, create, context = action) => {
+      const reservation = await renderer.reserveFineGrain(name, {highIso:bytes}, context);
+      try { return owned(create(),reservation); }
+      catch (error) { gpuAllocator.releaseReservation(reservation); throw error; }
+    };
+    const texture = (name, size, format, bytes, extra = 0, context) => reserve(name, bytes, () =>
+      device.createTexture({ label:name, size, format, usage:GPUTextureUsage.TEXTURE_BINDING |
+        GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST | extra }), context);
+    const buffer = (name, size, usage, context) => reserve(name, size, () =>
+      device.createBuffer({label:name,size,usage}), context);
+    let header, gpuSource, kernels, lensUpload;
+    async function installLens(lens, context) {
+      let next;
+      if (lens) {
+        next = await buffer("High ISO lens grid",lens.values.byteLength,GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,context);
+        device.queue.writeBuffer(next.resource,0,lens.values);
+        lens.buffer = next.resource;
+      }
+      lensUpload?.release();
+      lensUpload = next;
+      header.lens = lens;
+    }
+    try {
+      const len = new DataView((await input.read(new Uint8Array(4))).buffer).getUint32(0,true);
+      if (!len || len > 65536 || len % 4) throw Error("Invalid High ISO Bayer header.");
+      const headerBytes = await input.read(new Uint8Array(len));
+      header = JSON.parse(new TextDecoder().decode(headerBytes));
+      const [w,h] = header.frame;
+      const validFlip = [0,3,5,6].includes(header.flip);
+      const rotated = header.flip === 5 || header.flip === 6;
+      if (!validFlip || ![w,h].every(x => Number.isSafeInteger(x) && x >= 64 && x <= device.limits.maxTextureDimension2D)
+          || header.width !== 2*(rotated ? h : w) || header.height !== 2*(rotated ? w : h)
+          || !(header.gain > 0 && Number.isFinite(header.gain))) throw Error("Invalid High ISO Bayer dimensions.");
+      if (header.lens) {
+        const bytes = header.lens.floats * 4;
+        if (!Number.isSafeInteger(bytes) || bytes <= 0 || bytes > device.limits.maxStorageBufferBindingSize) {
+          throw Error("Invalid High ISO Lensfun grid size.");
+        }
+        const prefix = new Uint8Array(4+len+bytes);
+        new DataView(prefix.buffer).setUint32(0,len,true);
+        prefix.set(headerBytes,4);
+        await input.read(prefix.subarray(4+len));
+        await installLens(window.HDRMicroGrainGpu.readPreparation(prefix.buffer).lens, action);
+      }
+      const source = await texture("High ISO packed Bayer",[w,h],"rgba32float",w*h*16);
+      retained.push(source);
+      gpuSource = { texture:source.resource };
+      if (header.hasRows) {
+        const rows = await buffer("High ISO Sony rows",h*16,GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST);
+        retained.push(rows);
+        gpuSource.rows = rows.resource;
+        device.queue.writeBuffer(rows.resource,0,await input.read(new Uint8Array(h*16)));
+      }
+      const startUpload = performance.now();
+      const band = new Uint8Array(w*16*32);
+      for (let y=0;y<h;y+=32) {
+        const count = Math.min(32,h-y);
+        signal.throwIfAborted();
+        await input.read(band.subarray(0,count*w*16));
+        device.queue.writeTexture({texture:source.resource,origin:[0,y]},band,{bytesPerRow:w*16},[w,count]);
+        if ((y+32) % 256 === 0) await device.queue.onSubmittedWorkDone();
+      }
+      await input.finish();
+      await device.queue.onSubmittedWorkDone();
+      renderer.recordStage("high-iso-source", { durationMs:performance.now()-start, uploadMs:performance.now()-startUpload,
+        packedBytes:w*h*16, ...header.cpuMs });
+      [module,kernels] = await Promise.all([window.HDRHighIsoGpu.create(device,gpuAllocator),pipelines(device)]);
+      signal.throwIfAborted();
+    } catch (error) {
+      module?.close();
+      lensUpload?.release();
+      retained.forEach(item => item.release());
+      throw error;
+    } finally {
+      await input.close();
+    }
+
+    const {frame, calibration, flip, width, height, gain} = header;
+    const tileCache = new Map();
+    let fitted = null;
+    let tail = Promise.resolve();
+    let closed = false;
+    // Fit, native tiles and other Grade consumers share one GPU source. Keep
+    // cache eviction and destruction behind the last submitted consumer.
+    const run = (current, work) => {
+      const check = () => { if (closed || !current()) throw cancel(); };
+      const next = tail.then(() => { check(); return work(check); });
+      tail = next.catch(() => {});
+      return next;
+    };
+    const compiled = window.HDRHighIsoGpu;
+    function evictCore() {
+      const [key, entry] = tileCache.entries().next().value;
+      tileCache.delete(key);
+      entry.dispose();
+    }
+    const limit = Math.floor(renderer.denoiseTileBudget() / (compiled.CORE_EDGE ** 2 * pixelBytes));
+    async function coreAt(core) {
+      const key = String(core);
+      const hit = tileCache.get(key);
+      if (hit) {
+        tileCache.delete(key);
+        tileCache.set(key,hit);
+        return hit;
+      }
+      if (tileCache.size >= Math.max(1,limit)) evictCore();
+      const value = await module.prepareTile({frame, core, calibration, gpuSource, gradePlanes:true, signal});
+      tileCache.set(key,value);
+      return value;
+    }
+    function dispatch(encoder, name, area, bindings, config, depth = 1) {
+      const {layout,pipeline} = kernels[name];
+      const parameter = device.createBuffer({size:128,usage:GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST});
+      device.queue.writeBuffer(parameter,0,new Float32Array(config));
+      const pass = encoder.beginComputePass();
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0,device.createBindGroup({layout,entries:[
+        ...Object.entries(bindings).map(([binding,resource]) => ({binding:Number(binding), resource})),
+        {binding:6,resource:{buffer:parameter}},
+      ]}));
+      pass.dispatchWorkgroups(Math.ceil(area.width/8),Math.ceil(area.height/8),depth);
+      pass.end();
+      return parameter;
+    }
+    const view = texture => texture.createView({dimension:"2d-array"});
+    async function submit(encode) {
+      device.pushErrorScope("validation");
+      let parameters = [], fault;
+      try {
+        const encoder = device.createCommandEncoder();
+        encode(encoder,parameters);
+        device.queue.submit([encoder.finish()]);
+      } finally {
+        fault = await device.popErrorScope();
+        await device.queue.onSubmittedWorkDone();
+        parameters.forEach(parameter => parameter.destroy());
+      }
+      if (fault) throw Error(fault.message);
+    }
+    const planesFor = (name, area, action) => texture(name,[...extent(area),planes],"rgba32float",
+      area.width*area.height*pixelBytes,GPUTextureUsage.STORAGE_BINDING,action);
+    const outputFor = (area, action) => texture("High ISO preview blend",extent(area),"rgba16float",
+      area.width*area.height*8,GPUTextureUsage.STORAGE_BINDING,action);
+    function intersect(a,b) {
+      const x=Math.max(a.x,b.x), y=Math.max(a.y,b.y);
+      const [ar,ab]=end(a), [br,bb]=end(b);
+      return rect(x,y,Math.min(ar,br)-x,Math.min(ab,bb)-y);
+    }
+    async function onNative(area, check, action, use) {
+      const {lens} = header;
+      const needed = lens ? window.HDRMicroGrainGpu.lensSourceBounds(header, area) : area;
+      const sensor = transform(needed, flip === 5 ? 6 : flip === 6 ? 5 : flip, width, height);
+      const tiles = [...compiled.cores(frame,fields(sensor))];
+      const oriented = await planesFor("High ISO native planes",needed,action);
+      let corrected;
+      try {
+        for (const tile of tiles) {
+          check();
+          const prepared = await coreAt(tile);
+          const bounds = transform(rect(...tile),flip,2*frame[0],2*frame[1]);
+          const part = intersect(bounds, needed);
+          await submit((encoder,params) => {
+            if (flip === 0) {
+              encoder.copyTextureToTexture({texture:prepared.planes,origin:[part.x-tile[0],part.y-tile[1]]},
+                {texture:oriented.resource,origin:[part.x-needed.x,part.y-needed.y]},[...extent(part),planes]);
+            } else {
+              params.push(dispatch(encoder,"orient",part,{0:view(prepared.planes),1:view(oriented.resource)},
+                [width,height,...tile.slice(0,2),...fields(part),needed.x,needed.y,flip,0],planes));
+            }
+          });
+        }
+        check();
+        if (lens) {
+          corrected = await planesFor("High ISO Lensfun planes",area,action);
+          const {gain_width:gw,gain_height:gh,coordinate_width:cw,coordinate_height:ch} = lens;
+          const flags = (gw ? 1 : 0) | (cw ? 2 : 0);
+          await submit((encoder,params) => {
+            for (let layer=0;layer<planes;layer++) {
+              params.push(dispatch(encoder,"lens",area,{0:view(oriented.resource),1:view(corrected.resource),9:{buffer:lens.buffer}},
+                [width,height,needed.x,needed.y,...fields(area),0,0,0,layer,1,flags,gw,gh,cw,ch,gw*gh,0]));
+            }
+          });
+        }
+        check();
+        return await use((corrected || oriented).resource, lens ? area : needed);
+      } finally {
+        oriented.release();
+        corrected?.release();
+      }
+    }
+    function withCore(area, check, action, use) {
+      if (flip || header.lens) return onNative(area,check,action,use);
+      return (async () => {
+        for (const tile of compiled.cores(frame,fields(area))) {
+          check();
+          const prepared = await coreAt(tile);
+          check();
+          await use(prepared.planes,rect(...tile));
+        }
+      })();
+    }
+    function blendParams(input, area, dest, controls, size = []) {
+      return [width,height,input.x,input.y,...fields(area),dest.x,dest.y,0,0,gain,0,0,0,0,0,0,0,
+        controls.highIsoLuminance,controls.highIsoColor,controls.highIsoGrain,controls.highIsoShadowColor,0,0,...size];
+    }
+    const outputEntry = (out, area) => ({texture:out.resource,width:area.width,height:area.height,
+      byteSize:area.width*area.height*8,pixelFormat:"rgba16float",dispose:out.release});
+    function native(area, controls, current, action) {
+      return run(current, async check => {
+        const out = await outputFor(area,action);
+        try {
+          await withCore(area,check,action,async (source,bounds) => {
+            const part = intersect(area,bounds);
+            await submit((encoder,params) => params.push(dispatch(encoder,"native",part,{0:view(source),2:out.resource.createView()},
+              blendParams(bounds,part,area,controls))));
+          });
+          check();
+          return outputEntry(out,area);
+        } catch (error) { out.release(); throw error; }
+      });
+    }
+    function fit(outWidth, outHeight, controls, current, action) {
+      return run(current, async check => {
+        const area = rect(0,0,outWidth,outHeight);
+        const rowBytes = outWidth*pixelBytes;
+        const rowsPerBand = Math.floor(Math.min(device.limits.maxStorageBufferBindingSize,device.limits.maxBufferSize)/rowBytes);
+        if (rowsPerBand < 1 || Math.max(outWidth,outHeight) > device.limits.maxTextureDimension2D) {
+          throw Error("The High ISO reduced picture exceeds the device's dimensions.");
+        }
+        if (fitted?.width !== outWidth || fitted?.height !== outHeight) {
+          fitted?.bands.forEach(band => band.sum.release());
+          fitted = null;
+          const bands = [];
+          const start = performance.now();
+          const sx = width/outWidth, sy = height/outHeight;
+          try {
+            for (let y=0;y<outHeight;y+=rowsPerBand) {
+              const height = Math.min(rowsPerBand,outHeight-y);
+              const sum = await buffer("High ISO reduced planes",height*rowBytes,GPUBufferUsage.STORAGE,action);
+              bands.push({region:rect(0,y,outWidth,height),sum});
+            }
+            for (const tile of compiled.cores([width/2,height/2],[0,0,width,height])) {
+              const native = rect(...tile);
+              await withCore(native,check,action,async (source,bounds) => {
+                const [r,b] = end(native);
+                const x = Math.floor(native.x/sx), y = Math.floor(native.y/sy);
+                const contribution = rect(x,y,Math.min(outWidth,Math.ceil(r/sx))-x,Math.min(outHeight,Math.ceil(b/sy))-y);
+                await submit((encoder,params) => {
+                  for (const band of bands) {
+                    const part = intersect(band.region,contribution);
+                    if (part.height <= 0) continue;
+                    params.push(dispatch(encoder,"reduce",part,{0:view(source),3:{buffer:band.sum.resource}},
+                      [width,height,bounds.x,bounds.y,...fields(part),0,band.region.y,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+                        sx,sy,outWidth,outHeight,...fields(native)],planes));
+                  }
+                });
+              });
+            }
+            check();
+            fitted = {width:outWidth,height:outHeight,bands};
+            renderer.recordStage("high-iso-fit-planes",{durationMs:performance.now()-start,width:outWidth,height:outHeight});
+          } catch (error) { bands.forEach(band => band.sum.release()); throw error; }
+        }
+        const out = await outputFor(area,action);
+        try {
+          await submit((encoder,params) => {
+            for (const {region,sum} of fitted.bands) {
+              params.push(dispatch(encoder,"reduced",region,{2:out.resource.createView(),3:{buffer:sum.resource}},
+                blendParams(area,region,region,controls,[outWidth,outHeight])));
+            }
+          });
+          check();
+          return outputEntry(out,area);
+        } catch (error) { out.release(); throw error; }
+      });
+    }
+    function clearPictures() {
+      for (const item of tileCache.values()) item.dispose();
+      tileCache.clear();
+      fitted?.bands.forEach(band => band.sum.release());
+      fitted = null;
+    }
+    function updateLens(url, action) {
+      return run(() => !signal.aborted, async check => {
+        const response = await fetch(url,{signal,headers:globalThis.HDRDiagnostics?.headers?.(action)});
+        if (!response.ok) throw Error((await response.json().catch(() => null))?.detail || "High ISO Lensfun setup failed.");
+        const updated = window.HDRMicroGrainGpu.readPreparation(await response.arrayBuffer());
+        if (updated.width !== width || updated.height !== height) throw Error("The High ISO Bayer source changed during RAW development.");
+        check();
+        await installLens(updated.lens,action);
+        fitted?.bands.forEach(band => band.sum.release());
+        fitted = null;
+      });
+    }
+    return {width,height,native,fit,updateLens,clearPictures:() => run(() => true,clearPictures),close() {
+      if (closed) return;
+      closed = true;
+      return tail.finally(() => {
+        clearPictures();
+        lensUpload?.release();
+        retained.forEach(item => item.release());
+        module.close();
+      });
+    }};
+  }
+  window.HDRHighIsoGrade = Object.freeze({open});
+})();

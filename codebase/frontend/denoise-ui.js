@@ -50,6 +50,21 @@ function microGrainControlsMatch(lane, controls) {
     && live.micro_color === controls.microColor && live.micro_detail === controls.microDetail;
 }
 
+function highIsoUnavailable(lane) {
+  const source = microGrainUnavailable(lane);
+  if (source) return source.replace("Fine Grain", "High ISO");
+  if (!geometryTransformIsNeutral()) return "High ISO is unavailable with a crop or geometry adjustment.";
+  if (state.renderingMode === "cpu" || !state.gpuPreview?.available) return "High ISO needs GPU rendering.";
+  return "";
+}
+
+function highIsoSensorKey(settings) {
+  const pixel = settings?.pixel_cleanup;
+  const highlights = settings?.highlight_reconstruction;
+  return JSON.stringify([pixel?.remove_hot_pixels, pixel?.even_out_specks, pixel?.speck_threshold,
+    highlights?.enabled, highlights?.method, highlights?.clipping_threshold, highlights?.edge_colour_expand_percent]);
+}
+
 function useMicroGrainCpu(lane, error, action) {
   const runtime = state.denoiseRuntime[lane];
   if (!runtime.microBackup) console.warn("Micro Grain GPU unavailable; using the CPU.", error);
@@ -85,6 +100,14 @@ function renderDenoiseRoute() {
   const lane = state.currentView;
   const settings = state.denoise;
   const runtime = state.denoiseRuntime[lane];
+  if (settings.controls.method === "high_iso") {
+    const message = settings.enabled && !runtime.showOriginal
+      ? highIsoUnavailable(lane) || runtime.error || (currentGrainFrame(lane) ? "Ready" : "Preparing…") : "";
+    els.denoiseRouteAction.hidden = true;
+    els.denoiseStatus.hidden = !message;
+    if (els.denoiseStatus.textContent !== message) els.denoiseStatus.textContent = message;
+    return true;
+  }
   const selectedCpu = state.renderingMode === "cpu";
   const displayed = currentGrainFrame(lane);
   const frame = !selectedCpu || displayed?.route === "cpu" ? displayed : null;
@@ -153,8 +176,10 @@ function renderDenoiseControls() {
   const defaults = defaultDenoiseDocument();
   const modified = !valuesEqual(settings.controls, defaults.controls);
   const micro = settings.controls.method === "micro_grain";
+  const highIso = settings.controls.method === "high_iso";
   const unavailable = microGrainUnavailable(lane);
-  const editable = enabled && (!micro || !unavailable);
+  const experimental = micro || highIso;
+  const editable = enabled && (!micro || !unavailable) && (!highIso || !highIsoUnavailable(lane));
   const option = els.denoiseMethod.querySelector('option[value="micro_grain"]');
   if (option) {
     const label = unavailable ? "Fine Grain · Unavailable" : "Fine Grain · Experimental";
@@ -162,14 +187,22 @@ function renderDenoiseControls() {
     if (option.title !== unavailable) option.title = unavailable;
     if (option.textContent !== label) option.textContent = label;
   }
+  const highIsoOption = els.denoiseMethod.querySelector('option[value="high_iso"]');
+  if (highIsoOption) {
+    const reason = highIsoUnavailable(lane);
+    highIsoOption.disabled = Boolean(reason);
+    highIsoOption.title = reason;
+    highIsoOption.textContent = reason ? "High ISO · Unavailable" : "High ISO · Experimental";
+  }
   if (els.denoiseMethod.value !== settings.controls.method) els.denoiseMethod.value = settings.controls.method;
-  els.denoiseGrainControls.classList.toggle("hidden", micro);
+  els.denoiseGrainControls.classList.toggle("hidden", experimental);
   els.denoiseMicroControls?.classList.toggle("hidden", !micro);
-  els.denoiseAmount.closest(".control-row").classList.toggle("hidden", micro);
-  els.denoiseDetail.closest(".control-row").classList.toggle("hidden", micro);
-  els.denoiseLuminance.closest(".control-row").classList.toggle("hidden", micro);
-  els.denoiseColor.closest(".control-row").classList.toggle("hidden", micro);
-  els.denoiseAdvancedToggle.classList.toggle("hidden", micro);
+  els.denoiseHighIsoControls?.classList.toggle("hidden", !highIso);
+  els.denoiseAmount.closest(".control-row").classList.toggle("hidden", experimental);
+  els.denoiseDetail.closest(".control-row").classList.toggle("hidden", experimental);
+  els.denoiseLuminance.closest(".control-row").classList.toggle("hidden", experimental);
+  els.denoiseColor.closest(".control-row").classList.toggle("hidden", experimental);
+  els.denoiseAdvancedToggle.classList.toggle("hidden", experimental);
   els.denoiseCleanControls.classList.toggle("hidden", settings.controls.method !== "clean_grain");
   // Color Splotches at 0% is the off switch; older grades saved a separate one.
   const splotches = settings.controls.clean_splotches === false ? 0 : settings.controls.color_splotches;
@@ -194,6 +227,7 @@ function renderDenoiseControls() {
     [els.denoiseEvenness, els.denoiseEvennessValue, settings.controls.grain_evenness],
     [els.denoiseSplotches, els.denoiseSplotchesValue, splotches],
     ...els.denoiseMicroSliders.map(([input, key, output]) => [input, output, settings.controls[key]]),
+    ...(els.denoiseHighIsoSliders || []).map(([input, key, output]) => [input, output, settings.controls[key]]),
   ];
   for (const [input, output, value] of controls) {
     input.value = String(value);
@@ -223,7 +257,7 @@ function denoiseNoiseViewAvailable(lane = state.currentView) {
   const runtime = state.denoiseRuntime?.[lane];
   return Boolean(
     state.renderingMode !== "cpu" && state.gpuPreview?.available
-    && state.denoise?.enabled
+    && state.denoise?.enabled && state.denoise.controls.method !== "high_iso"
     && runtime && !runtime.showOriginal && !(state.denoise.controls.method === "micro_grain" && runtime.microBackup)
     && ["ready", "dirty", "recalculating"].includes(runtime.status),
   );
@@ -298,7 +332,7 @@ function deferDenoisePreparation(runtime, saving) {
  * requires.
  */
 function renderDenoiseAdvancedVisibility() {
-  const open = Boolean(state.denoiseAdvancedOpen) && state.denoise.controls.method !== "micro_grain";
+  const open = Boolean(state.denoiseAdvancedOpen) && state.denoise.controls.method === "clean_grain";
   els.denoiseAdvancedToggle?.setAttribute("aria-expanded", String(open));
   els.denoiseAdvancedPanel?.classList.toggle("hidden", !open);
 }
@@ -476,6 +510,7 @@ function nativeDenoiseViewport(lane) {
 function gradeGrainGpuPreferred(lane) {
   if (state.activeWorkflow !== "grade" || state.renderingMode === "cpu" || !state.gpuPreview) return false;
   const method = state.denoise?.controls?.method;
+  if (method === "high_iso") return !highIsoUnavailable(lane);
   if (method === "micro_grain") return HDRGrainRoute.gpuPreferred(method, state.gpuPreview, microGrainUnavailable(lane), state.denoiseRuntime[lane]?.microBackup);
   return HDRGrainRoute.gpuPreferred(method, state.gpuPreview);
 }
@@ -504,7 +539,7 @@ function gradeGrainAction(lane, operation) {
   const session = state.session;
   const method = state.denoise?.controls?.method;
   if (!session || state.activeWorkflow !== "grade" || !state.denoise?.enabled
-    || state.denoiseRuntime[lane]?.showOriginal || !method?.endsWith("_grain")) return null;
+    || state.denoiseRuntime[lane]?.showOriginal || !(method?.endsWith("_grain") || method === "high_iso")) return null;
   return globalThis.HDRDiagnostics?.start("denoise", operation, { id: session.session_id, name: session.source?.filename },
     { lane, method, zoom_percent: state.zoomPercent });
 }
@@ -563,6 +598,10 @@ async function recalculateDenoiseForView(lane, options) {
     }
     runtime.saveFailed = !saved;
     if (!saved) return denoiseRetryError(lane, "Denoise settings could not be saved.");
+  }
+  if (method === "high_iso" && highIsoUnavailable(lane)) {
+    if (lane === state.currentView) renderDenoiseControls();
+    return false;
   }
   if (renderingMode === "cpu") {
     if (!current() || options.renderAfter === false || lane !== state.currentView) return false;
@@ -721,7 +760,11 @@ async function recalculateDenoiseAnalysis(lane = state.currentView, options = {}
           denoiseRendererControls(settings.controls), options.refresh ?? 0,
           Math.max(256, state.session.source?.width || 0, state.session.source?.height || 0),
           { signal: controller.signal, isCurrent, gradeGpuGrain, repairGeneration: state.repairSourceGeneration || 0,
-            action: options.action, onCpuWork: run => trackGrainCpuWork(lane, method, run) },
+            action: options.action, onCpuWork: run => trackGrainCpuWork(lane, method, run),
+            ...(method === "high_iso" ? {
+              highIsoSourceKey: highIsoSensorKey(state.editDocument?.source?.raw_import_settings),
+              highIsoLensKey: JSON.stringify(state.editDocument?.source?.raw_import_settings?.lens),
+            } : {}) },
         );
       } catch (error) {
         if (!current()) return false;
@@ -872,6 +915,7 @@ function liveGrainSelector(key, lane) {
 
 function liveGrainControl(key, lane) {
   if (state.denoise.controls.method === "micro_grain") return key.startsWith("micro_");
+  if (state.denoise.controls.method === "high_iso") return key.startsWith("high_iso_");
   return key === "grain_evenness" || (state.denoise.controls.method === "clean_grain"
     && (key === "color_splotches" || key === "splotch_size"));
 }
@@ -933,6 +977,11 @@ async function commitDenoiseControl(key, value) {
     const controls = denoiseRendererControls(settings.controls);
     const current = state.gpuPreview.denoiseSourceSelector.controls;
     const viewport = nativeDenoiseViewport(lane);
+    if (controls.method === "high_iso") {
+      await denoiseInputQueue().submit({ lane, sessionId, generation: runtime.generation,
+        controls, liveGrainControl: key, wholeFrame: true });
+      return;
+    }
     if (controls.method === "micro_grain") {
       const bounded = viewport || (state.gpuPreview.denoiseSourceSelector.cache?.microLens && gradeDisplayViewportActive());
       if (bounded && !runtime.microUpdating && state.acceptedPresentation?.exact
@@ -1044,6 +1093,8 @@ function denoiseRendererControls(controls) {
     splotchSize: controls.splotch_size,
     ...(controls.method === "micro_grain" ? { microLuminance: controls.micro_luminance,
       microColor: controls.micro_color, microDetail: controls.micro_detail } : {}),
+    ...(controls.method === "high_iso" ? { highIsoLuminance: controls.high_iso_luminance, highIsoColor: controls.high_iso_color,
+      highIsoGrain: controls.high_iso_grain, highIsoShadowColor: controls.high_iso_shadow_color } : {}),
   };
 }
 
@@ -1095,7 +1146,7 @@ async function runLiveDenoise({ lane, sessionId, generation, controls, wholeFram
   if (liveGrainControl === "grain_evenness" && controls.luminance > 0 && controls.grainEvenness > 0
     && state.gpuPreview?.denoiseSourceSelector?.cache?.grain?.fit === null) return;
   if (liveGrainControl && lane === state.currentView && liveGrainSelector(liveGrainControl, lane)
-    && (viewport || wholeFrame || controls.method === "clean_grain" || controls.method === "micro_grain")) {
+    && (viewport || wholeFrame || controls.method === "clean_grain" || controls.method === "micro_grain" || controls.method === "high_iso")) {
     if (liveGrainControl === "splotch_size" && controls.method === "clean_grain") {
       try {
         if (!await state.gpuPreview.ensureSplitCleanGrainCapacity(controls, isCurrent)) return;
@@ -1112,17 +1163,18 @@ async function runLiveDenoise({ lane, sessionId, generation, controls, wholeFram
     const clean = controls.method === "clean_grain";
     // Native sliders need the coordinator's paced interactive snapshot too:
     // an exact-tier request is cancelled by every newer pointer value.
-    const live = (provisional || interacting) && (clean || !viewport);
+    const highIso = controls.method === "high_iso";
+    const live = (provisional || interacting) && (clean || highIso || !viewport);
     const displayMicro = controls.method === "micro_grain"
       && state.gpuPreview.denoiseSourceSelector?.cache?.microLens && gradeDisplayViewportActive();
     const rendered = await renderGpuDraft(lane, { longEdge: refinementProxyLongEdge(), viewport: viewport || Boolean(displayMicro),
       tier: live ? "interactive" : "settled",
-      reason: viewport && clean ? liveGrainControl === "grain_evenness"
+      reason: viewport && (clean || highIso) ? liveGrainControl === "grain_evenness"
         ? "grade-grain-evenness" : "grade-grain-native-control" : "grade-grain-control" });
     if (!rendered && isCurrent() && controls.method === "micro_grain" && state.denoiseRuntime[lane].microBackup) {
       await renderPreviewForLane(lane, true, refinementProxyLongEdge(), { denoiseFallback: true, showProgress: false });
     }
-    if (isCurrent() && (!interacting || !clean)) debounceOverlayAndScopes();
+    if (isCurrent() && (!interacting || !(clean || highIso))) debounceOverlayAndScopes();
     return;
   }
   const startedAt = performance.now();

@@ -3669,10 +3669,10 @@
       "suite": "python",
       "area": "export",
       "purpose": "Authored denoise has to reach the export, and reach it the same way.",
-      "test_count": 30,
+      "test_count": 31,
       "seconds": {
         "windows": 49.8137,
-        "mac": 1.7997
+        "mac": 2.898
       },
       "markers": [
         "needs_native_helper",

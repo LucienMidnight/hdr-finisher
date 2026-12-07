@@ -26,7 +26,7 @@ from .delivery_frames import DeliveryFrame, row_bands
 from .exporters import (
     ExportBackend, _finishing_adjustments_for_export, _render_delivery_files,
     _render_export_branch, _run_command,
-    denoise_delivery_key, share_delivery_grain,
+    denoise_delivery_key, experimental_denoise_delivery_error, share_delivery_grain,
 )
 from .gainmap_decoders import parse_jpeg_gain_map_probe
 from .models import (
@@ -357,6 +357,8 @@ class ProofArtifactStore:
         request: ProofArtifactRequest,
         backend: ExportBackend,
     ) -> ProofArtifactResponse:
+        if reason := experimental_denoise_delivery_error(session):
+            raise ValueError(reason)
         if request.format not in SUPPORTED_PROOF_FORMATS:
             raise ValueError(f"Unsupported proof format: {request.format}")
         if getattr(session, "proof_retired", False):

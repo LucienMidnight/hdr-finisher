@@ -17,7 +17,7 @@ The [start-here guidance and update rule](../../AGENTS.md#documentation-map-stev
 - [`docs/product/modules/grade.md`](../product/modules/grade.md): the Grade editor (tools, tone, local
   adjustments, retouch, HSL).
 - Denoise work starts by reading [`docs/product/modules/denoise.md`](../product/modules/denoise.md). Add new
-  methods tried, problems found and Steve's decisions there.
+  methods tried, problems found and Steve's decisions there. It also records the experimental High ISO slider maths and Grade-only limits.
 - [`docs/product/modules/preview-and-gpu.md`](../product/modules/preview-and-gpu.md): GPU preview, render planning,
   VRAM budgets, tiles.
 - [`docs/product/modules/export-and-proof.md`](../product/modules/export-and-proof.md): export formats, metadata,

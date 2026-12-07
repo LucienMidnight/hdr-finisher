@@ -40,7 +40,7 @@ async function start() {
       return {packed:new Float32Array(await response.arrayBuffer()),rows:profile?.subarray(y*4,b*4)};
     }};
   }
-  async function bytes(texture,[x,y,w,h]) {
+  async function bytes(texture,[x,y,w,h],layer = 0) {
     const stride = Math.ceil(w*16/256)*256;
     const permit = allocator.enforceBudget({incomingBytes:stride*h});
     if (permit.overBytes) throw Error("High-ISO diagnostic readback exceeds budget");
@@ -49,7 +49,7 @@ async function start() {
     try {
       buffer = device.createBuffer({size:stride*h,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
       const e = device.createCommandEncoder();
-      e.copyTextureToBuffer({texture,origin:[x,y]}, {buffer,bytesPerRow:stride},[w,h]);
+      e.copyTextureToBuffer({texture,origin:[x,y,layer]}, {buffer,bytesPerRow:stride},[w,h]);
       device.queue.submit([e.finish()]);
       await buffer.mapAsync(GPUMapMode.READ);
       const data = new Uint8Array(buffer.getMappedRange());
@@ -65,7 +65,7 @@ async function start() {
     const start = performance.now();
     let peak = idle;
     const onStage = (name,elapsed) => { stages[name] = (stages[name]??0)+elapsed; };
-    const prepared = await module.prepareTile({...all,core,timing:onStage,memory:used=>{ peak=Math.max(peak,used); },
+    const prepared = await module.prepareTile({...all,core,gradePlanes:preGate,timing:onStage,memory:used=>{ peak=Math.max(peak,used); },
       capture: preGate ? async (key,texture,rect) => { data[key] = await bytes(texture,rect); } : undefined});
     try {
       const previous = Object.keys(stages);
@@ -73,6 +73,13 @@ async function start() {
         const result = await prepared.gate(mode);
         try { if (capture) data[mode] = await bytes(result.texture,[0,0,...core.slice(2)]); }
         finally { result.dispose(); }
+      }
+      if (preGate && data.full) {
+        const baseline = from64(data.full);
+        const defaults = from64(await bytes(prepared.planes,[0,0,...core.slice(2)]));
+        for (let i=0;i<baseline.length;i++) {
+          if (i%4!==3 && !Object.is(baseline[i],defaults[i])) throw Error("Grade defaults differ from the full shadow gate.");
+        }
       }
       const extra = Object.keys(stages).filter(s=>!previous.includes(s));
       if (extra.join(",")!==gateModes.map(m=>`shadow ${m}`).join(",")) throw Error("Gate reused an earlier compute stage");
@@ -142,7 +149,7 @@ async function crops(page,manifest,folder) {
           fs.writeFileSync(path.join(folder,`${key}-${mode}-single-${name}.f32`),Buffer.from(bytes,"base64"));
         }
       }
-      console.log(`${key} ${mode}: ${tiles.length} tile(s), both gates`);
+      console.log(`${key} ${mode}: ${tiles.length} tile(s), both gates and exact Grade defaults`);
     }
   }
 }

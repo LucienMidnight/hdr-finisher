@@ -672,7 +672,7 @@
   fn keysSum(w: vec4<f32>, v: vec4<f32>) -> f32 {
     return ((v.x * w.x + v.y * w.y) + v.z * w.z) + v.w * w.w;
   }
-  fn remapChannel(k: i32, t: vec2i) -> f32 {
+  fn remapSample(k: i32, t: vec2i, clampRinging: bool) -> f32 {
     let x = clamp(coordinate(k * 2, f32(t.x), f32(t.y)), 0.0, f32(OW() - 1));
     let y = clamp(coordinate(k * 2 + 1, f32(t.x), f32(t.y)), 0.0, f32(OH() - 1));
     let x0 = i32(floor(x)); let y0 = i32(floor(y));
@@ -685,8 +685,12 @@
     let below = remapRow(k, min(y0 + 2, OH() - 1), cols);
     let v = keysSum(wy, vec4<f32>(keysSum(wx, above), keysSum(wx, top),
                                  keysSum(wx, bottom), keysSum(wx, below)));
+    if (!clampRinging) { return v; }
     return clamp(v, min(min(top.y, top.z), min(bottom.y, bottom.z)),
                     max(max(top.y, top.z), max(bottom.y, bottom.z)));
+  }
+  fn remapChannel(k: i32, t: vec2i) -> f32 {
+    return remapSample(k, t, true);
   }`;
 
   const REMAP = COMMON + TURN + LENS + LENS_REMAP + FINISHING + /* wgsl */ `

@@ -277,7 +277,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_encoding_fidelity_options.py | Checks encoding fidelity options behavior and regression contracts. | 3 | 0.0254 | 0.0047 |  |
 | tests/test_even_keep_round4.py | Output checks for the standalone Round 4 Denoise experiments. | 7 | 0.1674 | 0.1103 |  |
 | tests/test_exact_highlight_ceiling.py | The final ceiling is exact, including float32 matrix/unit roundoff. | 177 | 0.3361 | 0.1162 |  |
-| tests/test_export_denoise_parity.py | Authored denoise has to reach the export, and reach it the same way. | 30 | 49.8137 | 1.7997 | needs_native_helper; Conditional skip: exporters.resolve_binary(binary) is None; pytest.skip("The pre-file-delivery revision is unavailable"); pytest.skip(f"{binary} is unavailable") |
+| tests/test_export_denoise_parity.py | Authored denoise has to reach the export, and reach it the same way. | 31 | 49.8137 | 2.898 | needs_native_helper; Conditional skip: exporters.resolve_binary(binary) is None; pytest.skip("The pre-file-delivery revision is unavailable"); pytest.skip(f"{binary} is unavailable") |
 | tests/test_export_lifecycle.py | Checks export lifecycle behavior and regression contracts. | 16 | 0.0494 | 0.0132 | windows_only; pytest.mark.skipif(exporters.os.name != "nt", reason="Windows exclusive rename"); pytest.mark.skipif(exporters.os.name != "posix", reason="POSIX exclusive copy fallback"); pytest.mark.skipif(exporters.os.name != "posix", reason="POSIX exclusive rename") |
 | tests/test_export_memory_exactness.py | Checks export memory exactness behavior and regression contracts. | 106 | 74.5145 | 30.4722 | needs_native_helper; Conditional skip: capability is not None and capabilities[capability].status != CapabilityStatus.AVAILABLE; pytest.skip(capabilities[capability].detail) |
 | tests/test_export_metadata.py | Metadata changes must leave delivery-owned bytes and privacy intact. | 12 | 7.6778 | 1.3934 | needs_native_helper; pytest.skip("Run tools/fetch_exiftool.py to install the pinned metadata helper.") |
@@ -3169,6 +3169,15 @@ ui refinement detail qa. Runs assertions and captures in an isolated Electron ap
 
 ### detail / diagnostic
 
+#### `tests/high-iso-grade.js`
+
+Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan and accepted updates for the four High ISO sliders. Samples the whole app memory on the MacBook Neo and counts Bayer reads. --smoke checks cold Fit on the 42 MP source.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 10 minutes. Allow for cold native processing of both sources, then fail if an accepted picture never arrives.
+- Requirements: Repository setup, hardware WebGPU and the shared GPU lock. Curated DSC00786.ARW and DSC00636.ARW at 1408 × 794 on MacBook Neo.
+- Platforms: mac. Windows and Linux have separate, unmeasured app and GPU limits.
+
 #### `tests/high-iso-step15.js`
 
 Runs the Step 15 native tile and both shadow gates on the nine approved Step 13 crops. Four additional Sony row-corrected comparisons use a matching CPU reference. Verifies the shared Bayer preparation against that reference before processing. --timing-only measures the real 42 MP and 50 MP Sony photos and a 1408×794 viewport. No Grade UI is exercised.
@@ -4242,6 +4251,15 @@ Phase 2: editing measurement cannot request native sources or native masks. Runs
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Conservative diagnostic tier: investigation, measurement or broad visual capture; not an automatic release gate.
+
+#### `tests/high-iso-grade.js`
+
+Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan and accepted updates for the four High ISO sliders. Samples the whole app memory on the MacBook Neo and counts Bayer reads. --smoke checks cold Fit on the 42 MP source.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 10 minutes. Allow for cold native processing of both sources, then fail if an accepted picture never arrives.
+- Requirements: Repository setup, hardware WebGPU and the shared GPU lock. Curated DSC00786.ARW and DSC00636.ARW at 1408 × 794 on MacBook Neo.
+- Platforms: mac. Windows and Linux have separate, unmeasured app and GPU limits.
 
 #### `tests/performance/control-inventory.js`
 

@@ -1,3 +1,31 @@
+## December 8, 2026 — High ISO Step 15b in Grade (MacBook Neo)
+
+Both Sony RAWs opened in the locked 1408 × 794 Electron window with Lensfun
+off. The driver times an action until the requested picture is accepted.
+Fit and 100% each have three accepted updates per slider. The full Python
+test suite was also running on the Mac during this first measurement.
+
+| MacBook Neo action | DSC00786, 42 MP | DSC00636, 50 MP |
+| --- | ---: | ---: |
+| Cold High ISO at Fit | 44.10 s | 56.12 s |
+| Fit → 100% | 6.14 s | 6.93 s |
+| Pan at 100% | 3.89 s | 4.60 s |
+| Fit Luminance / Color | 33–79 / 32–126 ms | 46–239 / 30–178 ms |
+| Fit Grain / Shadow Color | 32–53 / 16–87 ms | 25–100 / 26–134 ms |
+| 100% first drag update | 3.20–4.50 s | 3.48–3.72 s |
+| 100% later Luminance / Color | 101–118 / 91–125 ms | 83–127 / 82–127 ms |
+| 100% later Grain / Shadow Color | 97–113 / 80–122 ms | 92–121 / 95–118 ms |
+| Apply Lensfun Auto at Fit | 101.48 s | 87.70 s |
+| Sampled app peak | 2.307 GB | 2.607 GB |
+| Bayer fetches through Lensfun and all measured edits | 1 | 1 |
+
+This experimental build processes the exact Step 13 tiles at Fit. It still
+misses the 14–17 s initial cold target. Native first movements rebuilt tiles
+after the previous release. Later movements reused the prepared planes. Lensfun
+redeveloped the underlying RAW picture and remapped the prepared sensor recipe
+without a second High ISO Bayer transfer.
+[Timings](../../codebase/output/review/high-iso-denoise/step15b-grade/timings.json)
+
 ## December 7, 2026 — High-ISO Step 15a WebGPU baseline (MacBook Neo)
 
 Standalone tile pipeline on the MacBook Neo (A18 Pro, 8 GB, Metal WebGPU),

@@ -148,6 +148,7 @@ by the move. `bindEvents` and `markRefining` remain whole in their files.
 | `gpu-delivery-curves.js` | Shared Grade, Library and delivery curve sampling | `sampleCurvePoints`, `monotoneCurveValues` |
 | `tone-equalizer.js` | Tone equalizer | `bindToneEqualizerEditor`, `drawToneEqualizerEditor` |
 | `denoise-ui.js` | Denoise panel | `loadDenoiseDocument`, `renderDenoiseControls`, `runLiveDenoise` |
+| `high-iso-grade.js`, `high-iso-gpu.js`, `high-iso/grade-*.wgsl` | Experimental High ISO Grade source | One streamed Bayer upload from `denoise_measurement.py`, Step 13 sensor tiles, native slider planes and Fit reduction |
 | `color-wheels.js` | Colour wheels and vignette centre | `bindColorWheels`, `bindVignetteCenter` |
 | `geometry-tools.js` | Crop, perspective, straighten, rotate | `bindCropEditor`, `bindPerspectiveEditor`, `beginStraightenGesture`, `rotateGeometry` |
 | `lanes-compare.js` | Switching HDR/SDR, compare views | `switchLane`, `bindCompareControl`, `renderComparisonPreview` |

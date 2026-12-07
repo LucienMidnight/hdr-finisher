@@ -971,10 +971,14 @@ class DenoiseLiveControls(BaseModel):
     fine_noise: float = Field(default=0.5, ge=0.0, le=1.0)
     medium_noise: float = Field(default=0.5, ge=0.0, le=1.0)
     coarse_noise: float = Field(default=0.5, ge=0.0, le=1.0)
-    method: Literal["clean_grain", "micro_grain"] = "clean_grain"
+    method: Literal["clean_grain", "micro_grain", "high_iso"] = "clean_grain"
     micro_luminance: float = Field(default=0.5, ge=0.0, le=1.0)
     micro_color: float = Field(default=0.5, ge=0.0, le=1.0)
     micro_detail: float = Field(default=0.5, ge=0.0, le=1.0)
+    high_iso_luminance: float = Field(default=1.0, ge=0.0, le=1.0)
+    high_iso_color: float = Field(default=1.0, ge=0.0, le=1.0)
+    high_iso_grain: float = Field(default=0.15, ge=0.0, le=0.5)
+    high_iso_shadow_color: float = Field(default=0.0, ge=0.0, le=1.0)
     grain_evenness: float = Field(default=1.0, ge=0.0, le=1.0)
     clean_splotches: bool = True
     clean_fringes: bool = True

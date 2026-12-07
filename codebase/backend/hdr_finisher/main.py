@@ -32,7 +32,9 @@ from . import denoise_adaptive, denoise_quality
 from .capabilities import probe_capabilities
 from .config import APP_NAME, APP_VERSION, DEFAULT_HOST, DEFAULT_PORT, DOCS_DIR, EXPORTS_DIR, FRONTEND_DIR, SAMPLES_DIR
 from .desktop_security import DesktopPathGrants, secret_matches
-from .exporters import ExportOverwriteRequired, build_export_backends, denoise_settings_for_export
+from .exporters import (
+    ExportOverwriteRequired, build_export_backends, denoise_settings_for_export, experimental_denoise_delivery_error,
+)
 from .export_presets import SUFFIXES as _EXPORT_SUFFIXES
 from .film_stock import (
     available_film_stocks, film_stock_path, read_film_stock_payload, controlled_stock_payload, stock_print_curves,
@@ -400,7 +402,7 @@ class DesktopRequestBoundary:
         session_pixels = len(route) >= 5 and route[1:3] == ["api", "session"] and route[4] in {
             "proxy", "proxy-stream", "source-tile", "source-luminance", "local-mask",
             "local-mask-tile", "local-mask-tiles", "denoise-grain", "denoise-measurement",
-            "denoise-micro", "preview", "preview-raw",
+            "denoise-micro", "denoise-high-iso", "preview", "preview-raw",
         }
 
         async def send_hardened(message) -> None:
@@ -2815,6 +2817,8 @@ def export(session_id: str, settings: ExportSettings):
     except RevisionConflictError as exc:
         raise _revision_conflict(exc) from exc
 
+    if reason := experimental_denoise_delivery_error(session):
+        raise HTTPException(status_code=422, detail=reason)
     backend = get_export_backends().get(settings.format)
     if backend is None:
         raise HTTPException(status_code=400, detail=f"Unsupported export format: {settings.format}")

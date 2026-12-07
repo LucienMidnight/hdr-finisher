@@ -1,5 +1,15 @@
 # Realtime Grade drag ledger
 
+## December 8 — High ISO Step 15b
+
+The five-plane GPU blend kept most Fit updates and later 100% updates within
+the separate 100–200 ms High ISO target on the MacBook Neo. The first native
+movement after each release cost 3.2–4.5 s as tiles were reconstructed. The
+run also missed the cold Fit target at 44.1–56.1 s and stayed below 2.61 GB
+whole-app peak. The next trial keeps the native working set at the viewer's
+coverage and reuses a live result already accepted at the released value.
+See the [action timings](../performance-table.md#december-8-2026--high-iso-step-15b-in-grade-macbook-neo).
+
 Started December 4, 2026. Branch `research/unified-multiscale-grade`.
 This is the single running record for the drag-speed work. **Update it every
 time something is tried, measured, kept or dropped** (parent session and every

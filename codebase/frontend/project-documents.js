@@ -168,6 +168,8 @@ function restoreGradeAfterRawRedevelopment(generation) {
 async function openStagedDesktopSource(selection) {
   const generation = claimSessionReplacement();
   const name = selection.path?.split(/[/\\]/).pop() || "photo";
+  const keepHighIso = Boolean(selection.replaceSessionId && state.gpuPreview?.highIsoSource
+    && highIsoSensorKey(selection.rawImportSettings) === highIsoSensorKey(state.editDocument?.source?.raw_import_settings));
   if (!selection.replaceSessionId) {
     state.gradeOpen = { generation, path: selection.path, name, started: Number.isFinite(selection.clickedAt) ? selection.clickedAt - performance.timeOrigin : performance.now(), fromLibrary: selection.fromLibrary };
     gradeOpenStage("grade_open_started");
@@ -237,7 +239,7 @@ async function openStagedDesktopSource(selection) {
         panel.setAttribute("aria-busy", "true");
       }
       state.gpuPreparedLane = { hdr: false, sdr: false };
-      await state.gpuPreview?.releaseForSourceReplacement();
+      await state.gpuPreview?.releaseForSourceReplacement({ keepHighIso });
       if (generation !== state.importGeneration) return;
     }
     const { response, payload: initialJob } = await projectIo.createImportJob(request, {
@@ -286,6 +288,7 @@ async function openStagedDesktopSource(selection) {
         await activateDesktopSession(gradeSession, retainedProjectPath, generation, {
           openingJobId, importedSessionId: job.session_id, replaceSessionId: selection.replaceSessionId,
           preserveRawDevelopmentDraft: selection.preserveRawDevelopmentDraft,
+          keepHighIso,
         });
         if (generation !== state.importGeneration) return;
         gradeOpenStage("grade_open_controls");
@@ -373,7 +376,7 @@ function retainedRedevelopmentZoom(session) {
 
 // stayOnTab: a background reload of the open photo (paste, outside change) keeps the current page.
 async function activateDesktopSession(session, projectPath, openGeneration = null,
-  { stayOnTab = false, openingJobId = null, importedSessionId = null, replaceSessionId = null, reuseRawSource = false, preserveRawDevelopmentDraft = false } = {}) {
+  { stayOnTab = false, openingJobId = null, importedSessionId = null, replaceSessionId = null, reuseRawSource = false, preserveRawDevelopmentDraft = false, keepHighIso = false } = {}) {
   const redevelopment = Boolean(replaceSessionId && state.session?.session_id === replaceSessionId
     && session.session_id === replaceSessionId);
   const lane = redevelopment && state.currentView === "sdr" ? "sdr" : "hdr";
@@ -411,7 +414,7 @@ async function activateDesktopSession(session, projectPath, openGeneration = nul
   if (!retainPreview) state.zoomReferenceFrame = null;
   if (applyDefaultWhite) await applyNewSessionPreferences();
   if (openGeneration !== null && openGeneration !== state.importGeneration) return;
-  if (!reuseRawSource) state.gpuPreview?.resetSession(session.session_id);
+  if (!reuseRawSource) state.gpuPreview?.resetSession(session.session_id, { keepHighIso: keepHighIso && redevelopment });
   if (!retainPreview) {
     if (state.gpuPreview) state.gpuPreview.deferDenoiseWarm = true;
     invalidatePreview("hdr", { markDirty: false });

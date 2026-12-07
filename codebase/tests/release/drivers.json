@@ -3761,6 +3761,30 @@
       }
     },
     {
+      "path": "tests/high-iso-grade.js",
+      "areas": ["detail", "preview"],
+      "tier": "diagnostic",
+      "protects": "High ISO Grade keeps one Bayer transfer and presents accepted pictures from the GPU.",
+      "launch": {
+        "method": "electron"
+      },
+      "brief": "Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan and accepted updates for the four High ISO sliders. Samples the whole app memory on the MacBook Neo and counts Bayer reads. --smoke checks cold Fit on the 42 MP source.",
+      "expectedMinutes": {
+        "win": null,
+        "mac": null
+      },
+      "deadlineMinutes": 10,
+      "deadlinePolicy": "Allow for cold native processing of both sources, then fail if an accepted picture never arrives.",
+      "requirements": [
+        "Repository setup, hardware WebGPU and the shared GPU lock.",
+        "Curated DSC00786.ARW and DSC00636.ARW at 1408 × 794 on MacBook Neo."
+      ],
+      "platforms": {
+        "os": ["mac"],
+        "notes": ["Windows and Linux have separate, unmeasured app and GPU limits."]
+      }
+    },
+    {
       "path": "tests/high-iso-step15.js",
       "areas": [
         "detail"

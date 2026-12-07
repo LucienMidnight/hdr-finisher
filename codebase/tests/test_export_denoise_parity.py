@@ -70,6 +70,26 @@ def test_both_shapes_that_carry_denoise_are_read() -> None:
     assert denoise_settings_for_export(on_document, PreviewKind.HDR) is not None
 
 
+def test_high_iso_grade_refuses_export_and_proof_before_creating_files(tmp_path):
+    from types import SimpleNamespace
+
+    from hdr_finisher.exporters import SDRPNGExportBackend
+    from hdr_finisher.models import CapabilityInfo, ExportSettings, ProofArtifactRequest
+    from hdr_finisher.proofing import ProofArtifactStore
+
+    denoise = DenoiseDocumentSettings(enabled=True, controls={"method": "high_iso"})
+    session = SimpleNamespace(denoise=denoise)
+    backend = SDRPNGExportBackend(CapabilityInfo(name="sdr_png", status="available", detail=""))
+    destination = tmp_path / "high-iso.png"
+    response = backend.export(session, ExportSettings(format="sdr_png", output_path=str(destination)))
+    assert not response.accepted
+    assert "High ISO" in response.message
+    assert not destination.exists()
+    with pytest.raises(ValueError, match="High ISO"):
+        ProofArtifactStore().create(session, ProofArtifactRequest(format="avif_gain_map"), backend)
+    assert denoise_settings_for_export(session, PreviewKind.HDR) is None
+
+
 def _noisy(height: int = 48, width: int = 64, seed: int = 7) -> np.ndarray:
     """Scene-linear ACEScg with enough grain for denoise to have work to do."""
     generator = np.random.default_rng(seed)

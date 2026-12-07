@@ -135,6 +135,8 @@ def denoise_settings_for_export(session: object, kind: PreviewKind) -> object | 
     if not lane.enabled:
         return None
     controls = lane.controls
+    if controls.method == "high_iso":
+        return None
     if controls.method == "micro_grain":
         return lane if controls.micro_luminance or controls.micro_color else None
     # The same short-circuit the reconstruction itself applies: zero amount, or
@@ -142,6 +144,14 @@ def denoise_settings_for_export(session: object, kind: PreviewKind) -> object | 
     if controls.amount <= 0.0 or (controls.luminance <= 0.0 and controls.color_noise <= 0.0):
         return None
     return lane
+
+
+def experimental_denoise_delivery_error(session: object) -> str | None:
+    document = getattr(session, "document", None)
+    denoise = getattr(session, "denoise", None) or getattr(document, "denoise", None)
+    if getattr(denoise, "enabled", False) and denoise.controls.method == "high_iso":
+        return "High ISO Denoise is available in Grade only. Bypass Denoise or choose another method to export or build Proof."
+    return None
 
 
 def denoise_delivery_key(session: object) -> tuple:
@@ -985,6 +995,8 @@ def _execute_export(
     timings_ms: dict[str, float] | None = None,
 ) -> ExportResponse:
     """Run the shared prepare/write/validate/replace export lifecycle."""
+    if reason := experimental_denoise_delivery_error(session):
+        return ExportResponse(accepted=False, backend=backend.name, message=reason)
     from .delivery import renderer_record
     rendering = renderer_record()
     output_path: Path | None = None

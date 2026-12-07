@@ -124,6 +124,10 @@
 
   async function prepareProofBuild(force) {
     if (buildPreparation || phase === "updating") return;
+    if (state.denoise?.enabled && state.denoise.controls.method === "high_iso") {
+      showProofFailure("Bypass High ISO Denoise or choose another method before building Proof.");
+      return;
+    }
     const preparation = { sessionId: state.session.session_id };
     const current = () => buildPreparation === preparation && state.proofEnabled
       && state.session?.session_id === preparation.sessionId;

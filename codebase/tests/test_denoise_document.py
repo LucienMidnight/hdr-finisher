@@ -103,6 +103,7 @@ def test_new_denoise_settings_use_current_product_defaults() -> None:
                     medium_noise=0.5, coarse_noise=0.5, method="clean_grain",
                     grain_evenness=1, clean_splotches=True, clean_fringes=True, protect_color_edges=False, color_splotches=1, splotch_size="small")
     expected |= dict(micro_luminance=0.5, micro_color=0.5, micro_detail=0.5)
+    expected |= dict(high_iso_luminance=1.0, high_iso_color=1.0, high_iso_grain=0.15, high_iso_shadow_color=0.0)
     assert DenoiseLiveControls().model_dump() == expected
     # The low-level Standard controls are also used by Fine Grain and the
     # historical research baseline, not as the authored Clean Grain default.

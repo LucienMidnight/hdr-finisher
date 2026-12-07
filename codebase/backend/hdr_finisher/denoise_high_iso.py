@@ -58,16 +58,17 @@ def estimate_rows(plane, heldout_columns=None):
 
 
 class HighIsoBayerSource:
-    """One cleaned photo and calibration; deliver only a requested packed region.
+    """One cleaned photo and calibration, with bounded packed reads.
 
     Coordinates are absolute in the unrotated sensor with a trailing incomplete
     2×2 cell omitted. Apply orientation, lens remap and RAW calibration after
     high-ISO processing, just as for Fine Grain.
     """
-    def __init__(self, path, settings, *, cancelled=None, row_holdout=None):
+    def __init__(self, path, settings, *, cancelled=None, row_holdout=None, raw_exif=None):
         started = perf_counter()
-        exif, _ = raw_import._read_raw_exif(path)
-        sony = (exif.get("camera_maker") or "").casefold() == "sony"
+        if raw_exif is None:
+            raw_exif, _ = raw_import._read_raw_exif(path)
+        sony = (raw_exif.get("camera_maker") or "").casefold() == "sony"
         self.rows = None
 
         def observe_original(sensor, camera, fit):
@@ -143,3 +144,13 @@ class HighIsoBayerSource:
         for k, (dy, dx) in enumerate(np.ndindex(2, 2)):
             np.subtract(self.sensor[2*y+dy:2*b:2, 2*x+dx:2*r:2], self.black[k], out=packed[..., k])
         return packed, None if self.rows is None else self.rows[y:b]
+
+    def stream(self, prefix):
+        """Send small sequential bands without staging a second whole sensor."""
+        yield prefix
+        if self.rows is not None:
+            yield self.rows.astype("<f4", copy=False).tobytes()
+        width, height = self.frame
+        for top in range(0, height, 32):
+            packed, _ = self.packed_region((0, top, width, min(top+32, height)))
+            yield packed.astype("<f4", copy=False).tobytes()

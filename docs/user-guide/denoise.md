@@ -9,7 +9,7 @@ Find it in **Grade**, in the **Denoise** group, with the other settings shared b
 - It measures the noise in the file you opened. A noisy night shot, a clean low-ISO shot and a grainy render each get a different amount of cleaning at the same settings.
 - It treats flat areas, such as sky and skin, more firmly than areas with edges or texture.
 - It cleans brightness noise and colour noise separately, and at four sizes of noise, from single-pixel speckle to broad blotches.
-- It runs before your other grading, so Exposure, Color and the rest work on the cleaned photo. It also runs in your export, so what you see is what you deliver.
+- It runs before your other grading, so Exposure, Color and the rest work on the cleaned photo. Clean Grain and Fine Grain also run in export.
 
 ## Turn it on
 
@@ -30,6 +30,13 @@ If you open another photo while Denoise is preparing or updating, the old work i
   - **Luminance** reduces speckling in brightness.
   - **Color** reduces coloured specks and blotches.
   - **Detail** protects fine texture. Raise it if hair or fabric starts to look too smooth.
+- **High ISO · Experimental** cleans noisy Bayer RAWs with the GPU in Grade. The current picture stays up while the exact preview prepares. The four sliders update as you drag once it is ready.
+  - **Luminance** blends brightness from the original development to the cleaned image. It starts at 100%.
+  - **Color** blends colour from the original development to the cleaned image. It starts at 100%.
+  - **Grain** retains fine neutral grain, from 0% to 50%. It starts at 15%.
+  - **Shadow Color** controls how much colour the cleaning keeps in deep shadows. At the default 0%, cleanup is strongest. Try 30% when a dim subject loses real colour.
+
+High ISO supports Lensfun. It needs a supported Bayer RAW and GPU rendering. Crop, geometry changes, retouch repairs, Edge Colour highlight reconstruction and an authored SDR base make it unavailable. Library pictures can show the grade without High ISO. Bypass Denoise or select Clean Grain or Fine Grain before building Proof or exporting.
 
 **Simple** is retired. Saved grades and presets that used Simple or had no recorded method now use Clean Grain. They keep your existing slider values and other edits, though the noise and colour can look different.
 

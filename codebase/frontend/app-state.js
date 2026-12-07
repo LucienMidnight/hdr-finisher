@@ -308,6 +308,7 @@ const defaultDenoiseDocument = () => ({
     finest_noise: 0.5, fine_noise: 0.5, medium_noise: 0.5, coarse_noise: 0.5,
     method: "clean_grain", grain_evenness: 1, clean_splotches: true, clean_fringes: true, protect_color_edges: false, color_splotches: 1, splotch_size: "small",
     micro_luminance: 0.5, micro_color: 0.5, micro_detail: 0.5,
+    high_iso_luminance: 1, high_iso_color: 1, high_iso_grain: 0.15, high_iso_shadow_color: 0,
   },
   analysis: { algorithm_version: "adaptive-atrous-v1" },
 });
@@ -961,6 +962,11 @@ const els = {
   denoiseMicroSliders: ["luminance", "color", "detail"].map(name => [
     document.getElementById(`denoise-micro-${name}`), `micro_${name}`,
     document.getElementById(`denoise-micro-${name}-value`),
+  ]),
+  denoiseHighIsoControls: document.getElementById("denoise-high-iso-controls"),
+  denoiseHighIsoSliders: ["luminance", "color", "grain", "shadow-color"].map(name => [
+    document.getElementById("denoise-high-iso-" + name), "high_iso_" + name.replace("-", "_"),
+    document.getElementById("denoise-high-iso-" + name + "-value"),
   ]),
   denoiseGrainControls: document.getElementById("denoise-grain-controls"),
   denoiseCleanControls: document.getElementById("denoise-clean-controls"),

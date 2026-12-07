@@ -458,6 +458,9 @@ async function renderPreviewForLane(
   options = {},
 ) {
   if (!state.session || geometryDraftActive()) return false;
+  if (displayWhenReady && state.activeWorkflow === "grade" && state.denoise?.enabled
+      && state.denoise.controls.method === "high_iso" && !state.denoiseRuntime[lane]?.showOriginal
+      && !highIsoUnavailable(lane)) return false;
   if (state.rawRedevelopGeneration != null && state.rawRedevelopGeneration === state.importGeneration) return false;
   const sessionId = state.session.session_id;
   const workGeneration = state.gradeWorkGeneration;
@@ -1425,6 +1428,9 @@ async function renderGpuDraftForView(lane, request) {
   const denoiseMethod = state.denoise?.controls?.method;
   const microSelected = denoiseMethod === "micro_grain";
   const micro = denoiseActive && microSelected && state.activeWorkflow === "grade" && !microGrainUnavailable(lane);
+  const highIso = denoiseActive && denoiseMethod === "high_iso";
+  const highIsoActive = highIso && !highIsoUnavailable(lane);
+  if (highIsoActive && (request.backgroundUnderlayer || request.coarse)) return refuse("high-iso-exact-preview");
   if (request.backgroundUnderlayer && denoiseActive && microSelected && !micro) return refuse("resident-micro-unavailable");
   const microControls = micro ? denoiseRendererControls(state.denoise.controls) : null;
   const microStillCurrent = () => !micro || microGrainControlsMatch(lane, microControls);
@@ -1491,7 +1497,7 @@ async function renderGpuDraftForView(lane, request) {
     const showingPicture = canvas.hdrWholeFrame
       || (request.preservePicture && canvas.style.display !== "none" && canvas.width > 1);
     const navigationPatch = canvas.hdrFrameRegion && (request.reason === "zoom-scale" || panPass);
-    const retainedUnderlayer = !state.geometryPresentationPending && (micro || request.preservePicture
+    const retainedUnderlayer = !state.geometryPresentationPending && (micro || highIsoActive || request.preservePicture
       || (canvas.hdrFrameRegion && canvas.hdrWholeFrame) || navigationPatch)
       && (showingPicture || navigationPatch) && accepted?.lane === lane
       && accepted.geometrySignature === requestedGeometrySignature;
@@ -1504,7 +1510,7 @@ async function renderGpuDraftForView(lane, request) {
       if (!viewportCurrent() || lane !== state.currentView || !nativeDenoiseViewport(lane)) return refuse("superseded-after-underlayer");
     }
   }
-  if (!request.backgroundUnderlayer && denoiseActive && (!microSelected || micro)) {
+  if (!request.backgroundUnderlayer && denoiseActive && (!microSelected || micro) && (!highIso || highIsoActive)) {
     if (!allowInactive) {
       const regionOnly = Boolean(!reducedCleanGrainZoom && request.viewport && nativeDenoiseViewport(lane)
         && longEdge === requiredProcessingLongEdge() && state.gpuPreview.executionOverride !== "direct");
@@ -1672,6 +1678,7 @@ async function renderGpuDraftForView(lane, request) {
     fineGrainGrade: liveGradeGrainSelected(lane),
     action: request.action,
     originalSource: !denoiseActive
+      || (highIso && !highIsoActive)
       || (microSelected && (!micro || !(microControls.microLuminance || microControls.microColor))),
     deferSurface: request.underlayerOnly || (replacingDetail && !boundedPresentation && !viewport),
     keepMountedRegion: request.backgroundUnderlayer || Boolean(heldSharpDetail || retainedDetail),
@@ -1897,7 +1904,7 @@ async function renderGpuDraftForView(lane, request) {
       request.coarse,
       approximate,
       "",
-      denoiseActive && denoiseMethod !== "standard" && (!microSelected || micro) ? {
+      denoiseActive && denoiseMethod !== "standard" && (!microSelected || micro) && (!highIso || highIsoActive) ? {
         method: denoiseMethod, sessionId, route: cpuGrainToken ? "cpu" : "gpu",
         key: cpuGrainToken ? renderer.denoiseSourceSelector?.cache?.grainFallbackKey : null,
         reason: cpuGrainToken ? renderer.denoiseSourceSelector?.cache?.grainFallbackReason : null,
@@ -1920,7 +1927,7 @@ async function renderGpuDraftForView(lane, request) {
       exactEdge, visiblePixels: visibleEdge * visibleEdge, elapsedMs: performance.now() - renderStartedAt });
     applyZoomGeometry();
     renderReadouts();
-    if (micro) renderDenoiseControls();
+    if (micro || highIso) renderDenoiseControls();
     if (denoiseActive && (!microSelected || micro) && !request.microQuick && !result.approximate && tier !== "interactive") {
       const grain = renderer.denoiseSourceSelector?.cache?.grain;
       if (grain?.gpu) renderer.grainFailures.succeeded(grain.sourceKey);
@@ -1981,6 +1988,10 @@ async function renderGpuDraftForView(lane, request) {
       return refuse("superseded-during-render");
     }
     if (error?.status === 507) return sourceCapacityRefusal(error);
+    if (highIsoActive) {
+      denoiseRetryError(lane, error?.message || "High ISO could not draw the GPU preview.");
+      return refuse("high-iso-unavailable", error?.message);
+    }
     if (reducedCleanGrainZoom && error?.grainReason === "app_memory_ceiling") {
       // This level did not fit, not this photo's Denoise recipe. Keep the
       // current Fit pixels and allow one quiet capacity retry instead of

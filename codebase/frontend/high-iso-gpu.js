@@ -62,7 +62,9 @@
   const descriptor = (binding, type) => ({
     binding, visibility: GPUShaderStage.COMPUTE,
     ...(type === "texture" ? { texture: { sampleType: "unfilterable-float" } }
-      : type === "target" ? { storageTexture: { access: "write-only", format: "rgba32float" } }
+      : type === "target" || type === "planes" ? { storageTexture: {
+        access: "write-only", format: "rgba32float", viewDimension: type === "planes" ? "2d-array" : "2d",
+      } }
       : { buffer: { type } }),
   });
   async function kernel(device, module, entryPoint, descriptors, constants, workgroup = [8,8]) {
@@ -72,7 +74,7 @@
     return (encoder, [w,h], bindings) => {
       const entries = descriptors.map(([binding,type]) => {
         const value = bindings[binding];
-        return { binding, resource: type === "texture" || type === "target" ? value.createView() : { buffer: value } };
+        return { binding, resource: ["texture", "target", "planes"].includes(type) ? value.createView() : { buffer: value } };
       });
       const pass = encoder.beginComputePass({ label: `high-iso ${entryPoint}` });
       pass.setPipeline(pipeline);
@@ -93,8 +95,8 @@
       if (errors.length) throw Error(`${label}: ${errors.map(e => `${e.lineNum} ${e.message}`).join("\n")}`);
       return m;
     };
-    const [common, filter, staged, prepare, green, scene] = await Promise.all(
-      ["nlm-common", "nlm-filter", "nlm-staged", "nlm-prepare", "green", "scene"].map(wgsl));
+    const [common, filter, staged, prepare, green, scene, grade] = await Promise.all(
+      ["nlm-common", "nlm-filter", "nlm-staged", "nlm-prepare", "green", "scene", "grade-planes"].map(wgsl));
     const [nlmPrep, nlm, cfaGreen, late, ...ahd] = await Promise.all([
       module("NLM guides", common + decl("K2",gaussian(8,2)) + decl("K3",pilot) + prepare),
       module("NLM filter", common + filter + staged),
@@ -102,7 +104,7 @@
       module("Scene repairs", decl("K3",gaussian(12,3)) + decl("B3x2",b3x2) +
         [["K075",3,.75],["K125",5,1.25],["K14",6,1.4],["K085",4,.85],
           ["K055",2,.55],["K16",7,1.6],["K07",3,.7]].map(([k,r,s]) => decl(k,gaussian(r,s))).join("") +
-        `const ANNULUS_N = ${annulus.length};\nconst ANNULUS = array<vec2i,ANNULUS_N>(${annulus.join(",")});\n` + scene),
+        `const ANNULUS_N = ${annulus.length};\nconst ANNULUS = array<vec2i,ANNULUS_N>(${annulus.join(",")});\n` + scene + grade),
       ...window.HDRHighIsoAhdSources().map((source,i) => module(`Float AHD ${i}`,source)),
     ]);
     const U = "uniform", T = "texture", S = "target", R = "read-only-storage", W = "storage";
@@ -132,6 +134,7 @@
     }
     add("full",late,"shadowGate",[[0,U],[1,T],[5,S]],{floorColour:0});
     add("gentle",late,"shadowGate",[[0,U],[1,T],[5,S]],{floorColour:.30});
+    add("gradePlanes",late,"gradePlanes",[[0,U],[1,T],[2,T],[3,T],[4,T],[6,"planes"]]);
     return Object.fromEntries(await Promise.all(specs.map(async ([k,v]) => [k,await v])));
   }
 
@@ -150,7 +153,7 @@
     }
     function drop(resource) { releases.get(resource)?.(); releases.delete(resource); }
     return {
-      texture: (label,size) => own(label,size[0]*size[1]*rgbaBytes,() => device.createTexture({
+      texture: (label,size) => own(label,size[0]*size[1]*(size[2] ?? 1)*rgbaBytes,() => device.createTexture({
         label: `high-iso ${label}`, size, format:"rgba32float", usage:texUsage(),
       })),
       buffer: (label, size, usage) => own(label,size,() => device.createBuffer({ label:`high-iso ${label}`,size,usage })),
@@ -229,7 +232,7 @@
     // readPacked gets absolute packed [left, top, right, bottom] bounds and
     // returns signed Float32 RGGB cells and a matching optional row profile.
     // The caller owns the returned pre-gate tile and each gated result.
-    async function prepareTile({ frame, core, calibration, readPacked, timing, capture, signal, memory }) {
+    async function prepareTile({ frame, core, calibration, readPacked, gpuSource, gradePlanes, timing, capture, signal, memory }) {
       if (closed) throw Error("High-ISO GPU module is closed");
       const { developed, input } = cropBounds(frame,core);
       const rawShape = sizeOf(input), packedShape = sizeOf(developed);
@@ -253,31 +256,44 @@
         if (capture) await capture(key, t, rect);
       };
       const stage = (label, encode) => batch(label,timing,encode,signal);
-      let prepared, gateParams;
+      let prepared, gateParams, planes;
       sessions++;
       try {
         const start = performance.now();
         signalCheck(signal);
-        const { packed, rows } = await readPacked(input,signal);
-        signalCheck(signal);
-        timing?.("source",performance.now()-start);
-        if (!(packed instanceof Float32Array) || packed.length !== rawShape[0]*rawShape[1]*4 ||
-            (rows != null && (!(rows instanceof Float32Array) || rows.length !== rawShape[1]*4))) {
-          throw Error("Invalid high-ISO Bayer region or row profile");
-        }
         let raw = tile.texture("packed Bayer",rawShape);
-        const writing = performance.now();
-        device.queue.writeTexture({texture:raw},packed,{bytesPerRow:rawShape[0]*rgbaBytes},rawShape);
-        if (timing) {
-          await device.queue.onSubmittedWorkDone();
-          timing("upload",performance.now()-writing);
+        let rows = null;
+        if (gpuSource) {
+          const e = device.createCommandEncoder();
+          e.copyTextureToTexture({texture:gpuSource.texture,origin:input.slice(0,2)}, {texture:raw}, rawShape);
+          if (gpuSource.rows) {
+            rows = tile.buffer("row offsets",rawShape[1]*rgbaBytes,storage() | GPUBufferUsage.COPY_DST);
+            e.copyBufferToBuffer(gpuSource.rows,input[1]*rgbaBytes,rows,0,rows.size);
+          }
+          device.queue.submit([e.finish()]);
+        } else {
+          const body = await readPacked(input,signal);
+          signalCheck(signal);
+          timing?.("source",performance.now()-start);
+          if (!(body.packed instanceof Float32Array) || body.packed.length !== rawShape[0]*rawShape[1]*4 ||
+              (body.rows != null && (!(body.rows instanceof Float32Array) || body.rows.length !== rawShape[1]*4))) {
+            throw Error("Invalid high-ISO Bayer region or row profile");
+          }
+          const writing = performance.now();
+          device.queue.writeTexture({texture:raw},body.packed,{bytesPerRow:rawShape[0]*rgbaBytes},rawShape);
+          if (timing) {
+            await device.queue.onSubmittedWorkDone();
+            timing("upload",performance.now()-writing);
+          }
+          if (body.rows) {
+            rows = tile.buffer("row offsets",body.rows.byteLength,storage());
+            device.queue.writeBuffer(rows,0,body.rows);
+          }
         }
         if (rows) {
-          const offsets = tile.buffer("row offsets",rows.byteLength,storage());
           const corrected = tile.texture("row-corrected Bayer",rawShape);
-          device.queue.writeBuffer(offsets,0,rows);
-          await stage("row offsets",e=>pipeline.correctRows(e,rawShape,{1:raw,3:corrected,4:offsets}));
-          tile.drop(raw); tile.drop(offsets);
+          await stage("row offsets",e=>pipeline.correctRows(e,rawShape,{1:raw,3:corrected,4:rows}));
+          tile.drop(raw); tile.drop(rows);
           raw = corrected;
         }
         await report("corrected",raw,localRawCore);
@@ -347,7 +363,8 @@
           run(e,"fieldsBlur0",[field],temp); run(e,"fieldsBlur1",[temp],blurred);
           run(e,"mixGrain",[developedRgb,field,blurred],mixed);
         });
-        for (const t of [developedRgb,untreated,field]) tile.drop(t);
+        tile.drop(developedRgb);
+        if (!gradePlanes) for (const t of [untreated,field]) tile.drop(t);
         await report("mixed",mixed);
         const features = sceneTex("unrepaired luma and chroma"), work = sceneTex("colour scratch");
         const tensors = sceneTex("edge tensors"), shoulders = sceneTex("chroma shoulders");
@@ -374,6 +391,13 @@
           run(e,"guidedColour",[repaired,work,features,blurred],prepared,coreShape);
         });
         await report("pre_gate",prepared,[0,0,...coreShape]);
+        if (gradePlanes) {
+          planes = retained.texture("live slider planes", [...coreShape,5]);
+          await stage("Grade slider planes",e => pipeline.gradePlanes(e,coreShape,{
+            0:config.scene,1:prepared,2:untreated,3:field,4:blurred,6:planes,
+          }));
+          if (!capture) retained.drop(prepared);
+        }
       } catch (error) {
         await device.queue.onSubmittedWorkDone().catch(()=>{});
         retained.close(); sessions--; throw error;
@@ -385,9 +409,9 @@
       let disposed = false;
       let activeGates = 0;
       return Object.freeze({
-        texture: prepared, core: Object.freeze([...core]),
+        texture: gradePlanes && !capture ? null : prepared, planes, core: Object.freeze([...core]),
         async gate(mode, options = {}) {
-          if (disposed || !["full","gentle"].includes(mode)) throw Error("Unavailable high-ISO gate");
+          if (disposed || (gradePlanes && !capture) || !["full","gentle"].includes(mode)) throw Error("Unavailable high-ISO gate");
           activeGates++;
           const output = allocation(device,allocator,memory);
           try {

@@ -18,7 +18,7 @@ from uuid import uuid4
 
 import numpy as np
 from fastapi import APIRouter, HTTPException, Query, Body, Request
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from .models import DenoiseLiveControls, PreviewKind
 from .library_diagnostics import log
 from .denoise_adaptive import (
@@ -356,6 +356,7 @@ def create_router(store):
     work = InstrumentWork(background=False)
     library_draws = {}
     micro_work = InstrumentWork(background=False)
+    high_iso_work = InstrumentWork(capacity=1, background=False)
 
     @router.get("/api/session/{session_id}/denoise-micro")
     async def prepare_micro(request: Request, session_id: str):
@@ -417,6 +418,72 @@ def create_router(store):
         except (StaleRender, InterruptedError) as error:
             raise HTTPException(409, str(error)) from error
         except MicroGrainUnavailable as error:
+            raise HTTPException(422, str(error)) from error
+
+    @router.get("/api/session/{session_id}/denoise-high-iso")
+    async def prepare_high_iso(request: Request, session_id: str):
+        from .denoise_high_iso import HighIsoBayerSource
+        from .denoise_micro_grain import MicroGrainUnavailable, _source_file, unavailable_reason
+        from .finishing import geometry_is_identity
+        from .import_defaults import RAW_CALIBRATION_EV
+        from .library_gpu_raw import NotEligible, _lens_grid, frame as pack_frame
+
+        def build(current):
+            session = store.get(session_id)
+            epoch = session.render_cache.source_epoch
+            settings = session.raw_import_settings
+            if reason := unavailable_reason(session, check_source=False):
+                raise MicroGrainUnavailable(reason.replace("Micro Grain", "High ISO"))
+            if not geometry_is_identity(session.adjustments.shared.geometry):
+                raise MicroGrainUnavailable("High ISO is unavailable with a crop or geometry adjustment.")
+            path, _ = _source_file(session)
+            source = HighIsoBayerSource(path, settings, cancelled=lambda: not current(),
+                                        raw_exif=session.metadata.get("raw_exif"))
+            if store.get(session_id) is not session or session.render_cache.source_epoch != epoch:
+                raise StaleRender("A newer edit replaced High ISO preparation.")
+            packed_width, packed_height = source.frame
+            width, height = 2 * packed_width, 2 * packed_height
+            if source.flip in (5, 6):
+                width, height = height, width
+            recorded_ev = session.metadata.get("raw_start_brightness", {}).get("recorded_brightness_ev", 0.)
+            header = {"width": width, "height": height, "frame": source.frame, "flip": source.flip,
+                      "calibration": source.calibration, "hasRows": source.rows is not None,
+                      "gain": float(2 ** (RAW_CALIBRATION_EV + recorded_ev)),
+                      "cpuMs": {"decode": source.decode_ms, "rows": source.row_fit_ms, "model": source.model_fit_ms}}
+            values = b""
+            if session.metadata.get("lens_correction", {}).get("applied"):
+                grid = _lens_grid(session.metadata.get("raw_exif", {}), width, height, 0, settings.lens)
+                if grid is not None:
+                    header["lens"], values = grid
+            return source, pack_frame(header, values)
+
+        try:
+            source, prefix = await high_iso_work.run(session_id, request, build)
+            return StreamingResponse(source.stream(prefix), media_type="application/octet-stream")
+        except KeyError as error:
+            raise HTTPException(404, str(error)) from error
+        except (StaleRender, InterruptedError) as error:
+            raise HTTPException(409, str(error)) from error
+        except (MicroGrainUnavailable, NotEligible) as error:
+            raise HTTPException(422, str(error)) from error
+
+    @router.get("/api/session/{session_id}/denoise-high-iso/lens")
+    def high_iso_lens(session_id: str):
+        from .library_gpu_raw import NotEligible, _lens_grid, frame as pack_frame
+
+        try:
+            session = store.get(session_id)
+            height, width = session.image.shape[:2]
+            header = {"width": width, "height": height}
+            if session.metadata.get("lens_correction", {}).get("applied"):
+                grid = _lens_grid(session.metadata.get("raw_exif", {}), width, height, 0, session.raw_import_settings.lens)
+                if grid is not None:
+                    header["lens"], values = grid
+                    return Response(pack_frame(header, values), media_type="application/octet-stream")
+            return Response(pack_frame(header), media_type="application/octet-stream")
+        except KeyError as error:
+            raise HTTPException(404, str(error)) from error
+        except NotEligible as error:
             raise HTTPException(422, str(error)) from error
 
     def release_draw(key, owner=None):

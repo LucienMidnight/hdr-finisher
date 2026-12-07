@@ -366,6 +366,33 @@ Denoise works on developed camera RAWs, HDR files and renders. It measures noise
 
 ### Methods and controls
 
+**High ISO · Experimental (Step 15b).** Grade prepares the Step 13 recipe on
+the GPU for supported ordinary Bayer RAWs. Lensfun is supported. Crop and
+geometry edits, Edge Colour highlight reconstruction, retouch repairs and an
+authored SDR base make the method unavailable. Fit and reduced views use the
+whole photo. At native zoom Grade prepares the visible tiles and retains the
+previous picture until the exact result is ready.
+
+| Setting | Range | Default |
+| --- | --- | --- |
+| Luminance | 0–100% | 100% |
+| Color | 0–100% | 100% |
+| Grain | 0–50% | 15% |
+| Shadow Color kept | 0–100% | 0% |
+
+On the sensor grid, let `Y` be neutral luminance and `C = RGB − Y` the
+colour difference. Let `r = smoothstep(0.25, 1, guide)` and `F` be the
+fine luminance residual. For slider fractions `l, c, g, s`, the rendered
+scene is
+`B + (1−l)(Yoriginal−Yclean) + (1−c)(Coriginal−Cclean·r)
++ (g−0.15)F + c·s(Cclean−Cclean·r)`,
+where `B` is the approved full-gate picture with 15% grain. At 30% Shadow
+Color the filtered colour is kept by `0.30 + 0.70·r`. Grade stores the
+five terms once, so a reduced picture blends the same pixel-area averages
+as the native picture. Lensfun shares the native coordinate, gain and Keys
+sampling used by Fine Grain. It keeps the anti-ringing clamp on the baseline
+and resamples the correction planes linearly.
+
 | Control | Default | What it does |
 | --- | --- | --- |
 | Denoise switch | Off in HDR and SDR | Off shows the original source through the current grade without rebuilding Denoise. On reuses compatible preparation. The previous picture stays visible until the selected result is ready. |
@@ -633,9 +660,13 @@ Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area
 | 2026-12-07 | Step 12 edge colour fringes and colour specks (offline CPU); Astra on the Canon cast and Sony banding | The blue S cyan rim is already in the denoised Bayer colour samples; confidence AHD strengthens it. A cross-edge "shoulder" chroma repair cut the rim's green excursion from 4.8/1.7 to 0.2/0.9 (DxO 0) with outline widths unchanged. A chroma impulse repair, run before the guided colour step, removed the Canon magenta speck's colour (50 → 0) and left a small brightness point. The Canon shadow orange cast comes from flash white balance with no flash, which amplifies a near-empty blue channel; black levels are correct. A shadow colour gate fading chroma below ~1σ read noise brought the shadow from 37.9 to 4.5 Lab units from DxO with the face unchanged; it may grey real dim colour. Sony row banding is per-frame, not fixed; per-phase row offsets before NLM cut it 11–14%, subtle at 100%. Column banding is not supported by evidence. Step 13 combines these. [Step 12 results](../../../codebase/output/review/high-iso-denoise/step12-edge-colour/NOTES.md) |
 | 2026-12-07 | Step 13 combined: Step 12 edge repairs + Sony row correction + shadow colour gate (offline CPU) | The shadow colour gate (chroma fades to grey at constant luminance below ~1σ read noise, measured on 3 px blurred denoised luminance) removed the remaining broad colour clouds. Broad chroma vs DxO went from 2.07/1.83× to 0.39/0.34× on Sony and from 4.10/4.02× to 0.64/0.75× on Canon, with clumps and Step 12 outlines unchanged. The Sony body sits at ~0.37σ, inside the gate. Astra's full gate erased real dim colour (1% of a dim red ring kept). A 30% floor kept 31%. `all-best` uses a 13% floor plus coherent-colour protection and keeps 66% of the ring and 91% of a dim shirt, but the ring's colour returns as uneven red patches. Row correction is subtle at 100%. [Step 13 results](../../../codebase/output/review/high-iso-denoise/step13-combined/NOTES.md) |
 | 2026-12-07 | Steps 14–15a: staged WebGPU NLM and the complete high-ISO baseline | Step 14 staged NLM took 12.8 s for 42 MP, 15.5 s for 50 MP and 0.27–0.31 s for the 100% test window. Its DN limit missed because of float rounding. The bounded Step 15a tile now runs through the shadow gate without a CPU fallback. All nine published crops and all four additional Sony row-corrected crops passed both gates (26 comparisons, worst ΔE 2000 mean 0.000024, p99 zero). The published full and gentle columns did not use row correction, so the Sony row-on comparison has its own matching CPU reference. Neither comparison carries the `all-best` colour protection. The full and gentle gates reuse one pre-gate picture and guide. Not connected to Grade, delivery or Library. [Step 14 study](../../../prototypes/high-iso-denoise/step14-gpu-nlm/NOTES.md) · [Step 15 review](../../../codebase/output/review/high-iso-denoise/step15-app-baseline/index.html) · [MacBook Neo timings](../../technical/performance-table.md#december-7-2026--high-iso-step-15a-webgpu-baseline-macbook-neo) |
+| 2026-12-08 | Step 15b: High ISO in Grade | One streamed Bayer source and optional Sony row table feed the GPU tile pipeline. The four sliders blend five cached correction planes. The locked Sony blue-S replay matched the prior full gate exactly in native float RGB, with and without row correction. The CPU comparison passed both gates with worst mean ΔE 2000 of 0.000017 and p99 of zero. |
 
 ## 6. Problems encountered and known limitations
 
+- High ISO is a GPU-only Grade experiment. Export and Proof refuse the
+  active method and explain how to bypass it or choose another method.
+  Library pictures can show the grade without High ISO.
 - **High-ISO Step 15a float diagnostics:** The worst NLM difference was 0.00244 DN
   in the Sony cheek crop, ten float32 ULPs at a 3477 DN sample. The largest untreated Blue S difference
   (0.000408 scene-linear) reproduced exactly by perturbing the CPU AHD input by
@@ -691,7 +722,7 @@ All nine fixes below are committed on the branch in `de20bf58` and `5105a4cc`. T
 | Micro Grain for v1 | **Waiting on Steve.** Decide whether Micro Grain needs quality changes before it goes into v1, since it currently looks less good than Clean Grain. [PRD §7](../PRD.md#7-waiting-on-steve) |
 | Grain size and colour | **Canon benchmark measured.** The next trial should preserve signed shadow brightness while reducing broad colour separately from fine brightness grain. Keep the fixed marks and visually check recognizable detail. Repeat the Sony and atrium checks before adopting the Canon targets. [Grain and colour tests](../../technical/research/denoise-v1-2026-11-16/grain-size-and-colour.md) · [DxO benchmark](../../technical/research/denoise-v1-2026-11-16/dxo-comparison.md) |
 | High-ISO overnight candidates | **Bayer NLM line in progress (December 7).** Steps 1–7 were superseded by Bayer NLM before demosaic (Steps 8–10), which removes black/white clumps. Steve chose Step 11's `…search-30+pilot` as the base; Steps 12–13 added edge fringe and speck repair, a shadow colour gate and Sony row correction; Steve carries both shadow colour gates (full and gentle) forward and will choose after in-app tests on more photos. Still open: a faint rim on the blue S right bend, a faint magenta surround near the red T, railing softer than DxO, and speed. Nothing goes into 0.9.5 until Steve approves crops. Sheets in `codebase/output/review/high-iso-denoise/`. [Prototypes](../../../prototypes/high-iso-denoise/) |
-| High-ISO Grade integration (Step 15b) | **Not built.** The standalone baseline passes. Consume the same sensor tiles in Fit and native zoom, then use the existing orientation, Lensfun and RAW calibration stages. Keep shadow-gate changes on the retained pre-gate source. Measure the full action and memory with an actual Grade open, resolve the whole-frame wait, and confirm the row-on Sony look with Steve. CPU fallback and production delivery integration are separate work. |
+| High-ISO Grade integration (Step 15b) | Experimental method with slider planes in Grade. Confirm the row-on Sony look and Lensfun edits with Steve. Cold Fit tuning, CPU fallback and delivery integration remain open. |
 | Export reuse | **On hold.** Export and Proof can share their GPU delivery result when admitted. Matching HDR and generated SDR share the Grain fit; an authored SDR base is measured separately. The CPU still has its existing Fine-to-Clean and identical-rendition reuse. Keep the trial off by default until a shorter whole delivery wait is measured under 4 GB. [GPU delivery design](../../technical/briefs/denoise-grain-gpu-design-2026-11-20.md) |
 | Library colour and experimental acceptance | **Open.** Isolate the mismatch with Off as a control. Compare exact saved thumbnails when a native render already exists. Review the fixed crop set and Steve's marks before accepting either Grain method for release. [Library trials](../../technical/briefs/denoise-mac-open-items-2026-11-20.md) · [Clean Grain acceptance](../../technical/briefs/denoise-clean-grain-fixes-2026-11-19.md) |
 | Exposure-independent grain and RAW cleanup | **Weighted Bayer fit adopted November 22.** Colour protection, Micro light guard and RAW cleanup floors remain off by default while their noise references are redesigned and checked with exposure-matched crops. [QUAL-1 results and switches](../../technical/briefs/sprint-denoise-gpu-logging-2026-11-21.md#qual-1--exposure-independent-quality-fixes-output-changes) · [Local review page](../../../codebase/output/review/grain-quality/index.html) |
