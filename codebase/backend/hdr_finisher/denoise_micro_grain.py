@@ -16,7 +16,7 @@ import weakref
 import cv2
 import numpy as np
 
-from . import app_memory, denoise_adaptive as wave, denoise_grain, signed_raw
+from . import app_memory, denoise_adaptive as wave, denoise_filters, denoise_grain, signed_raw
 from .cpu_budget import CpuExecutor, CpuWorkLimit, logical_cpus
 from .denoise_quality import BAYER_NOISE_REFERENCE, enabled
 
@@ -130,39 +130,57 @@ def _structure(signal, variance, *, quiet, coherence_start, coherence_width, ene
     )
 
 
-def _highlight_guard(cells, profile):
+def _highlight_guard(cells, profile, native=None):
     mean = _box(cells, 3)
-    sigma = np.sqrt(profile.shot * np.maximum(mean, 0) + profile.read)
     if enabled("MICRO_GUARD"):
         scale = np.sqrt(profile.read) / np.float32(BAYER_NOISE_REFERENCE)
-        threshold = np.maximum(.007 * scale, 5 * sigma)
-        bright = np.any(cells >= .12 * scale, axis=-1)
+        floor, bright_at = .007 * scale, .12 * scale
     else:
-        threshold = np.maximum(.007, 5 * sigma)
-        bright = cells.max(axis=-1) >= .12
-    seed = bright | (np.count_nonzero(cells - mean > threshold, axis=-1) >= 2)
-    return cv2.dilate(seed.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)
+        floor, bright_at = .007, .12
+    if native is not None:
+        seed = np.empty(cells.shape[:2], np.uint8)
+        native.micro_guard(cells, mean, np.ascontiguousarray(profile.shot), np.ascontiguousarray(profile.read),
+                           np.broadcast_to(floor, (4,)).astype(np.float32),
+                           np.broadcast_to(bright_at, (4,)).astype(np.float32), seed, seed.size)
+    else:
+        sigma = np.sqrt(profile.shot * np.maximum(mean, 0) + profile.read)
+        bright = np.any(cells >= bright_at, axis=-1)
+        seed = (bright | (np.count_nonzero(cells - mean > np.maximum(floor, 5 * sigma), axis=-1) >= 2)).astype(np.uint8)
+    return cv2.dilate(seed, np.ones((9, 9), np.uint8)).astype(bool)
 
 
-def _lift_chroma(chroma, pilot, variance, confidence):
+def _lift_chroma(chroma, pilot, variance, confidence, native=None):
     base = _lowpass(chroma, 1)
     signal = base.copy()
+    scratch = np.empty_like(signal) if native is not None else None
+    height, width = pilot.shape
     for stride in _STRIDES[1:]:
-        for earlier, later in ((np.s_[:, :-stride], np.s_[:, stride:]),
-                               (np.s_[:-stride, :], np.s_[stride:, :])):
+        directions = ((stride, 0, np.s_[:, :-stride], np.s_[:, stride:]),
+                      (0, stride, np.s_[:-stride, :], np.s_[stride:, :]))
+        for dx, dy, earlier, later in directions:
+            if dx >= width or dy >= height:
+                continue
             scale = .002 ** 2 + .75 * (variance[earlier] + variance[later])
             edge = (1 + (pilot[earlier] - pilot[later]) ** 2 / scale) ** -2
             weight = np.float32(.245) * edge * np.minimum(confidence[earlier], confidence[later])
-            flux = (signal[later] - signal[earlier]) * weight[..., None]
-            signal[earlier] += flux
-            signal[later] -= flux
+            if native is None:
+                flux = (signal[later] - signal[earlier]) * weight[..., None]
+                signal[earlier] += flux
+                signal[later] -= flux
+            else:
+                native.micro_chroma_flux(signal, weight, scratch, height, width, dx, dy)
     return signal - base
 
 
-def _packed_cells(sensor, profile):
+def _packed_cells(sensor, profile, native=None):
     height, width = sensor.shape
     if height % 2 or width % 2 or min(height, width) < 2:
         raise ValueError("Micro Grain needs a complete Bayer cell at each sensor edge")
+    if native is not None and sensor.strides[1] == sensor.itemsize and sensor.strides[0] > 0:
+        cells = np.empty((height // 2, width // 2, 4), np.float32)
+        native.micro_pack(sensor, cells, profile.black, profile.span, height, width,
+                          sensor.strides[0] // sensor.itemsize)
+        return cells
     codes = sensor.reshape(height // 2, 2, width // 2, 2).transpose(0, 2, 1, 3)
     return (codes.reshape(height // 2, width // 2, 4).astype(np.float32) - profile.black) / profile.span
 
@@ -175,10 +193,11 @@ class BayerTile:
         planes = 4 + 2 + 3 * len(_STRIDES) + 4
         return width * height // 4 * (1 + planes * np.dtype(np.float32).itemsize)
 
-    def __init__(self, sensor, profile, *, color=True):
+    def __init__(self, sensor, profile, *, color=True, native=None):
         self.profile = profile
-        self.cells = _packed_cells(sensor, profile)
-        self.guard = _highlight_guard(self.cells, profile)
+        self.native = native
+        self.cells = _packed_cells(sensor, profile, native)
+        self.guard = _highlight_guard(self.cells, profile, native)
         field = self.cells @ profile.opponent.T
         variance = (profile.shot * np.maximum(_box(self.cells, 5), 0) + profile.read) @ (profile.opponent[0] ** 2)
         sigma = np.sqrt(variance)
@@ -199,7 +218,7 @@ class BayerTile:
             local = np.maximum(_box((band / noise) ** 2, 5) - 1, 0)
             self.bands.append((band, noise, np.sqrt(np.clip(local, .09, 16)), weight))
             luma = low
-        self.chroma = (_lift_chroma(field[..., 1:], pilot, variance, gate ** 2 * ~self.guard)
+        self.chroma = (_lift_chroma(field[..., 1:], pilot, variance, gate ** 2 * ~self.guard, native)
                        @ profile.inverse[:, 1:].T) if color else None
 
     @property
@@ -210,14 +229,19 @@ class BayerTile:
 
     def apply(self, controls, central, *, signed_clips=None):
         """Return the encoded mosaic and packed structure gate for the AHD tile."""
-        protection = 1 - self.brightness_gate
-        fine = np.clip(1 - np.float32(controls.protection) * protection, 0, 1)
-        broad = 1 - np.float32(.8 * controls.protection) * protection
-        brightness = np.zeros_like(fine)
-        for level, (band, noise, local, weight) in enumerate(self.bands):
-            gate = fine if level < 2 else broad
-            strength = np.float32(1.4 * controls.luminance) * weight * gate / local
-            brightness -= np.sign(band) * np.minimum(np.abs(band), noise * strength)
+        if self.native is not None:
+            strengths = np.asarray([np.float32(1.4 * controls.luminance) * band[-1] for band in self.bands], np.float32)
+            brightness = denoise_filters.micro_brightness(self.native, self.brightness_gate, self.bands,
+                                                           strengths, controls.protection)
+        else:
+            protection = 1 - self.brightness_gate
+            fine = np.clip(1 - np.float32(controls.protection) * protection, 0, 1)
+            broad = 1 - np.float32(.8 * controls.protection) * protection
+            brightness = np.zeros_like(fine)
+            for level, (band, noise, local, weight) in enumerate(self.bands):
+                gate = fine if level < 2 else broad
+                strength = np.float32(1.4 * controls.luminance) * weight * gate / local
+                brightness -= np.sign(band) * np.minimum(np.abs(band), noise * strength)
         brightness -= _box(brightness, 13)
         delta = brightness[central][..., None] * self.profile.inverse[:, 0]
         if controls.color:
@@ -342,14 +366,17 @@ def _sensor_rect(rect, shape, flip):
     return rect
 
 
-def prepare_bayer_sensor(path, settings, *, cancelled=None, observe_original=None):
+def prepare_bayer_sensor(path, settings, *, cancelled=None, observe_original=None, reuse_cleanup=False):
     """Share Fine Grain's single RAW read, per-phase fit and cleaned sensor."""
     import rawpy
-    from . import raw_import, raw_pixel_cleanup, raw_speck_cleanup
+    from . import raw_import, raw_pixel_cleanup
 
     pixel = settings.pixel_cleanup
-    stamp = (raw_pixel_cleanup.source_stamp(path) if observe_original is not None
-             and (pixel.remove_hot_pixels or pixel.even_out_specks) else None)
+    clean_sensor = pixel.remove_hot_pixels or pixel.even_out_specks
+    # Fine Grain (reuse_cleanup) and High ISO (observe_original) both reuse
+    # Grade's exact cleanup when the RAW identity and sensor digest match.
+    stamp = (raw_pixel_cleanup.source_stamp(path)
+             if clean_sensor and (reuse_cleanup or observe_original is not None) else None)
     try:
         raw_file = rawpy.imread(str(path))
     except (OSError, rawpy.LibRawIOError, rawpy.LibRawFileUnsupportedError, rawpy.LibRawDataError) as error:
@@ -359,29 +386,25 @@ def prepare_bayer_sensor(path, settings, *, cancelled=None, observe_original=Non
         mosaic = raw.raw_image_visible
         if camera.raw_pattern.shape != (2, 2):
             raise MicroGrainUnavailable("Micro Grain needs a Bayer RAW.")
-        def profile_for(config):
+
+        profile = None
+
+        def measure_profile(sensor, camera, config):
+            nonlocal profile
             if config is None:
                 raise MicroGrainUnavailable("Could not measure this Bayer sensor's noise.")
-            return BayerProfile.from_camera(config, camera, raw_import._ahd_lab_matrix(raw))
-
-        if observe_original is not None:
-            def before_cleanup(sensor, camera, config):
-                nonlocal profile
-                profile = profile_for(config)
+            profile = BayerProfile.from_camera(config, camera, raw_import._ahd_lab_matrix(raw))
+            if observe_original is not None:
                 observe_original(sensor, camera, config)
 
-            # High ISO can reuse Grade's exact measured noise and sparse
-            # repairs, but still fits Sony rows on the untouched mosaic.
-            profile = None
-            raw_pixel_cleanup.apply_raw(raw, camera, settings, cancelled=cancelled,
-                                        source_path=path, original_stamp=stamp, observe_original=before_cleanup)
+        if clean_sensor:
+            # Import can supply its noise fit and repairs. The RAW identity
+            # and digest of the original sensor must match for a cache hit.
+            raw_pixel_cleanup.apply_raw(raw, camera, settings, cancelled=cancelled, source_path=path,
+                                        original_stamp=stamp, observe_original=measure_profile)
         else:
             config = raw_pixel_cleanup.configuration(mosaic, camera, cancelled=cancelled)
-            profile = profile_for(config)
-            if pixel.remove_hot_pixels:
-                raw_pixel_cleanup.apply(mosaic, config, cancelled=cancelled)
-            if pixel.even_out_specks:
-                raw_speck_cleanup.apply(mosaic, config, pixel.speck_threshold, cancelled=cancelled)
+            measure_profile(mosaic, camera, config)
         raw_import._apply_raw_highlight_reconstruction(raw, camera, settings, cancelled=cancelled)
         return mosaic.copy(), profile, int(raw.sizes.flip)
 
@@ -397,10 +420,11 @@ def read_unfiltered_bayer(sensor, profile, flip, top, left, bottom, right, *, ca
 
 
 class MicroGrainSource:
-    def __init__(self, path, settings, *, cancelled=None):
+    def __init__(self, path, settings, *, cancelled=None, reuse_cleanup=False):
         from .import_defaults import RAW_CALIBRATION_EV, fuji_dynamic_range
 
-        self.sensor, self.profile, self.flip = prepare_bayer_sensor(path, settings, cancelled=cancelled)
+        self.sensor, self.profile, self.flip = prepare_bayer_sensor(path, settings, cancelled=cancelled,
+                                                                   reuse_cleanup=reuse_cleanup)
         self.shape = self.sensor.shape[::-1] if self.flip in (5, 6) else self.sensor.shape
         self.gain = np.float32(2 ** (RAW_CALIBRATION_EV + {200: 1, 400: 2}.get(fuji_dynamic_range(path), 0)))
         self.model = wave.estimate_adaptive_model_from_windows(
@@ -442,7 +466,7 @@ class MicroGrainSource:
         rgb, gate = develop_tile(raw, self.profile, controls, outer, demosaic, sensor_rect, cancelled)
         return signed_raw.orient(rgb, self.flip), signed_raw.orient(gate, self.flip)
 
-    def bayer_region(self, rect, controls, *, retain):
+    def bayer_region(self, rect, controls, *, retain, native=None):
         sensor_rect = _sensor_rect(rect, self.sensor.shape, self.flip)
         demosaic = _expand(sensor_rect, self.sensor.shape, DEMOSAIC_MARGIN, even=True)
         outer = _expand(demosaic, self.sensor.shape, BAYER_MARGIN, even=True)
@@ -450,7 +474,7 @@ class MicroGrainSource:
         if not retain:
             if (rect[2] - rect[0]) * (rect[3] - rect[1]) > 512 * 512:
                 self.clear_bayer_cache()
-            return BayerTile(sensor, self.profile, color=bool(controls.color)), outer, demosaic, sensor_rect
+            return BayerTile(sensor, self.profile, color=bool(controls.color), native=native), outer, demosaic, sensor_rect
         with self.tiles_lock:
             raw = self.tiles.get(outer)
             if raw is not None:
@@ -459,7 +483,7 @@ class MicroGrainSource:
                 size = BayerTile.retained_nbytes(outer[2] - outer[0], outer[3] - outer[1])
                 while self.tiles and size + sum(tile.nbytes for tile in self.tiles.values()) > VIEWPORT_BAYER_CACHE_BYTES:
                     self.tiles.popitem(last=False)
-                raw = BayerTile(sensor, self.profile)
+                raw = BayerTile(sensor, self.profile, native=native)
                 retained = sum(tile.nbytes for tile in self.tiles.values())
                 extra = raw.nbytes if raw.nbytes <= VIEWPORT_BAYER_CACHE_BYTES else 0
                 if self._claim_recent_source_tiles(retained, extra=extra) and extra:
@@ -469,7 +493,9 @@ class MicroGrainSource:
     def gpu_region(self, rect, controls, *, retain):
         from .library_gpu_raw import frame
 
-        raw, outer, demosaic, sensor_rect = self.bayer_region(rect, controls, retain=retain)
+        library = denoise_filters.library()
+        native = library if hasattr(library, "micro_brightness") else None
+        raw, outer, demosaic, sensor_rect = self.bayer_region(rect, controls, retain=retain, native=native)
         cells = _inset(demosaic, outer, step=2)
         mosaic = raw.apply(controls, cells)
         gate = np.ascontiguousarray(raw.detail_gate[cells], dtype="<f4")
@@ -574,7 +600,7 @@ def prepare_source(frame, *, cancelled=None, retain=True):
             if key == _recent_source[0]:
                 return _recent_source[1]
             _trim_recent_source(0)
-        source = MicroGrainSource(path, settings, cancelled=cancelled)
+        source = MicroGrainSource(path, settings, cancelled=cancelled, reuse_cleanup=retain)
         if retain:
             with _source_lock:
                 if app_memory.claim(_SOURCE_RAM_KEY, "working", source.prepared_nbytes):

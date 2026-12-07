@@ -185,7 +185,9 @@ def test_in_place_hot_pixel_cleanup_rejects_nonfinite_strip():
 @pytest.mark.parametrize('preserve_file_stamp', [False, True], ids=['new-stamp', 'same-stamp'])
 def test_raw_redevelopment_reuses_only_matching_sensor_repairs(tmp_path, monkeypatch, preserve_file_stamp):
     from contextlib import nullcontext
-    from hdr_finisher import raw_import, raw_speck_cleanup as specks
+    import sys
+
+    from hdr_finisher import denoise_micro_grain as micro, raw_import, raw_speck_cleanup as specks
 
     path = tmp_path / 'sensor.ARW'
     path.write_bytes(b'original')
@@ -216,7 +218,8 @@ def test_raw_redevelopment_reuses_only_matching_sensor_repairs(tmp_path, monkeyp
         backing = np.zeros((66, 67), np.uint16)
         visible = backing[1:-1, 1:-1]
         visible[:] = sensor
-        return nullcontext(SimpleNamespace(raw_image_visible=visible, raw_pattern=camera.raw_pattern))
+        return nullcontext(SimpleNamespace(raw_image_visible=visible, raw_pattern=camera.raw_pattern,
+                                           sizes=SimpleNamespace(flip=0)))
 
     monkeypatch.setattr(cleanup, 'configuration', noise)
     monkeypatch.setattr(cleanup, 'apply', hot)
@@ -250,6 +253,17 @@ def test_raw_redevelopment_reuses_only_matching_sensor_repairs(tmp_path, monkeyp
         np.testing.assert_array_equal(raw.raw_image_visible, first)
     np.testing.assert_array_equal(observed[0][0], sensor)
     assert observed[0][1]['noise'] == [dict(a=0., b=.0022**2)] * 4
+    assert counts == {'noise': 1, 'hot': 1, 'speck': 1}
+
+    # Fine Grain preparation sees the same original noise fit and replays
+    # the same repairs without recalibrating or modifying the file.
+    monkeypatch.setitem(sys.modules, 'rawpy', plan.rawpy)
+    monkeypatch.setattr(raw_import, '_ahd_lab_matrix', lambda raw: None)
+    monkeypatch.setattr(micro.BayerProfile, 'from_camera', lambda fit, camera, lab: fit)
+    settings = RawImportSettings(pixel_cleanup=dict(remove_hot_pixels=True, even_out_specks=True, speck_threshold=2.5))
+    prepared, profile, flip = micro.prepare_bayer_sensor(path, settings, reuse_cleanup=True)
+    np.testing.assert_array_equal(prepared, first)
+    assert profile['noise'][0]['b'] == .0022**2 and flip == 0
     assert counts == {'noise': 1, 'hot': 1, 'speck': 1}
 
     changed = decode(threshold=2.9)

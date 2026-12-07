@@ -1166,3 +1166,14 @@ native reconstruction and reduction. A luminance change affects Bayer
 codes and therefore AHD, not just the late filter. First investigate
 reducing repeated CPU coefficient work within the existing memory share.
 [Measured waits](../performance-table.md#december-8-2026--fine-grain-zoom-waits-macbook-neo)
+
+## December 8 — Fine Grain Step 21
+
+The 42 MP Sony's lens-on Luminance edit at 78% settled in 2.82–2.83 s
+on the Neo, down from 4.92–5.83 s. Grade reconstructs nine contributing
+Bayer bands on the padded view's original grid, down from 18. An isolated
+input on each of three held sliders produced an interactive preview in
+321–358 ms. The exact redraw still needs to rebuild the rounded Bayer
+samples, run AHD and filter the visible area. Extra retained guides were dropped after a memory-pressure
+fallback. The next exact speed work is in Bayer preparation and native
+reconstruction. [Locked measurements](../performance-table.md#december-8-2026--fine-grain-fit-and-lens-on-controls-macbook-neo)

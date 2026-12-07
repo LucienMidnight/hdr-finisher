@@ -9,6 +9,8 @@ import numpy as np
 
 from .config import BIN_DIR
 
+_FloatPlane = ctypes.POINTER(ctypes.c_float)
+
 
 @lru_cache(maxsize=1)
 def library():
@@ -37,6 +39,20 @@ def library():
             native.colour_guides_relative.restype = None
     except AttributeError:
         pass
+    if hasattr(native, "micro_brightness"):
+        integer = ctypes.c_int
+        uint16 = np.ctypeslib.ndpointer(dtype=np.uint16, flags="ALIGNED")
+        bytes_ = np.ctypeslib.ndpointer(dtype=np.uint8, flags=("C_CONTIGUOUS", "ALIGNED"))
+        planes = _FloatPlane * 5
+        for function, arguments in (
+            (native.micro_pack, [uint16, floats, floats, floats, integer, integer, integer]),
+            (native.micro_guard, [floats] * 6 + [bytes_, integer]),
+            (native.micro_chroma_flux, [floats] * 3 + [integer] * 4),
+            (native.micro_brightness, [floats, floats, planes, planes, planes, floats,
+                                       ctypes.c_float, ctypes.c_float, integer]),
+        ):
+            function.argtypes = arguments
+            function.restype = None
     return native
 
 
@@ -50,4 +66,16 @@ def apply(function, values, *args):
     vertical, output = np.empty_like(source), np.empty_like(source)
     height, width, *channels = source.shape
     function(source, vertical, output, height, width, channels[0] if channels else 1, *args)
+    return output
+
+
+def micro_brightness(native, brightness_gate, bands, strengths, protection):
+    output = np.empty_like(brightness_gate)
+    planes = _FloatPlane * len(bands)
+    band_values, noise, local = (
+        planes(*(array.ctypes.data_as(_FloatPlane) for array in arrays))
+        for arrays in zip(*(band[:3] for band in bands))
+    )
+    native.micro_brightness(brightness_gate, output, band_values, noise, local, strengths,
+                            protection, .8 * protection, output.size)
     return output

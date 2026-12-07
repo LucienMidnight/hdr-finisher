@@ -5348,9 +5348,15 @@
       // Bucket the request and capacity, not the scheduler's exact tile reach.
       // This keeps a live edit and its final draw on the same source lattice.
       const allocationHalo = halo;
+      const visibleMicroEdit = options.visibleMicroEdit && options.prepareDisplayGrain
+        && options.gradePreview && options.viewport && !options.boundedPresentation
+        && !options.measureOnly && !options.noiseView && !options.peakReadback && !options.requireTilePeak
+        && !detailActive && !localDetailActive && !spatialHalo && !filmNeighbourhoodActive
+        && !activeLocals.length && !options.hslOverlay && params[GPU_PARAMS.HIGHLIGHT_MODE] === 0;
       const viewportRequest = this.tileViewportRequest(
         options.sessionId, lane, proxy, options.sourceSize,
-        { ...options, editRevision, visibleOnly: options.visibleOnly && (options.tier === "interactive" || boundedGrade) },
+        { ...options, editRevision, visibleOnly: visibleMicroEdit
+          || options.visibleOnly && (options.tier === "interactive" || boundedGrade) },
         options.geometrySignature || "{}", tileSize, allocationHalo,
       );
       if (!corePrefix && !options.measureOnly) this.nativeCoreViewBytes = 0;
@@ -5627,7 +5633,11 @@
         // Prepare only the source rectangle the upstream passes can read.
         // All filter taps remain anchored to the full display lattice.
         const bounds = upstreamTiles.map(({ haloRect }) => haloRect).reduce(scaleContract.unionPassRect);
-        const prepared = await options.prepareDisplayGrain(bounds);
+        // Skipping padded tiles must not move the strip or Bayer band boundaries.
+        const displayGrid = visibleMicroEdit && !Contract.sameRect(viewportRequest.roi, viewportRequest.workRoi)
+          ? Contract.foregroundTiles(plan.tiles, viewportRequest.roi).map(({ haloRect }) => haloRect)
+            .reduce(scaleContract.unionPassRect) : null;
+        const prepared = await options.prepareDisplayGrain(bounds, displayGrid);
         if (!prepared) return { rendered: false, refusals: ["reduced Clean Grain viewport unavailable"] };
         options = { ...options, fineGrainReduced: prepared };
       }
@@ -8206,10 +8216,11 @@
         const tiledSource = noiseView || cleanGrain?.token || reductionFrame ? proxy : sourceProxy;
         const tiledOptions = {
           fineGrainReduced,
-          prepareDisplayGrain: boundedGrainReduction ? async (displayRegion) => {
+          visibleMicroEdit: sourceOptions?.visibleMicroEdit && Boolean(this.denoiseSourceSelector?.cache?.microLens),
+          prepareDisplayGrain: boundedGrainReduction ? async (displayRegion, displayGrid) => {
             const prepared = await this.ensureFineGrainReduced(proxy, editRevision, currentRender, false,
               sourceOptions.signal, sourceOptions.action, null, null, sourceOptions.cleanGrainZoomMoving,
-              null, { displayRegion });
+              null, { displayRegion, displayGrid });
             if (!prepared || !currentRender()) return null;
             if (reducedGrainPin) this.gpuAllocator.unpin(reducedGrainPin);
             if (reducedGrain?.texture !== prepared.texture) reducedGrain?.releaseAfterRender?.();
@@ -9511,7 +9522,7 @@
     }
 
     async ensureFineGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint, zoomLevels, zoomMoving,
-      mapSelector, { beforeSubmit, allowWideTile = true, displayRegion } = {}) {
+      mapSelector, { beforeSubmit, allowWideTile = true, displayRegion, displayGrid } = {}) {
       const selector = mapSelector || (this.adaptiveDenoiseFor(proxy) ? this.denoiseSourceSelector : null);
       if (!selector) return null;
       const grain = selector.cache.grain;
@@ -9525,7 +9536,8 @@
       const clean = controls.method === "clean_grain";
       if (interactive && !clean) return null;
       const cacheOnly = () => interactive || (controls.method === "clean_grain" && zoomMoving?.());
-      const levelKey = this.reducedGrainKey(proxy, selector);
+      const reducedKey = this.reducedGrainKey(proxy, selector);
+      const levelKey = displayGrid ? JSON.stringify([reducedKey, displayGrid]) : reducedKey;
       const key = displayRegion ? JSON.stringify([levelKey, displayRegion.x, displayRegion.y, displayRegion.width, displayRegion.height]) : levelKey;
       const device = this.device;
       const resourceGeneration = this.resourceGeneration;
@@ -9573,7 +9585,7 @@
         await warming;
         if (!current()) return null;
         return this.ensureFineGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint,
-          zoomLevels, zoomMoving, mapSelector, { beforeSubmit, allowWideTile, displayRegion });
+          zoomLevels, zoomMoving, mapSelector, { beforeSubmit, allowWideTile, displayRegion, displayGrid });
       }
       this.recordStage("fine-grain-reduced-miss", { lane: proxy.lane, width: proxy.width, height: proxy.height });
       if (this.gestureCounters) this.gestureCounters.reducedMisses++;
@@ -9582,7 +9594,7 @@
         const levels = !displayRegion && clean && zoomLevels ? await zoomLevels(proxy.longEdge).catch(() => []) : [];
         if (cacheOnly() || !current()) return null;
         return this.resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action,
-          { checkpointKey, canCheckpoint, controls, device, resourceGeneration, levels, beforeSubmit, allowWideTile, displayRegion, levelKey });
+          { checkpointKey, canCheckpoint, controls, device, resourceGeneration, levels, beforeSubmit, allowWideTile, displayRegion, displayGrid, levelKey });
       })();
       flights.set(key, work);
       try { return await work; }
@@ -10052,7 +10064,7 @@
 
     async resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action,
       { checkpointKey, canCheckpoint, controls = selector.controls, device = this.device,
-        resourceGeneration = this.resourceGeneration, levels = [], allowWideTile = true, beforeSubmit, displayRegion, levelKey } = {}) {
+        resourceGeneration = this.resourceGeneration, levels = [], allowWideTile = true, beforeSubmit, displayRegion, displayGrid, levelKey } = {}) {
       const start = performance.now();
       const clean = controls.method === "clean_grain";
       const micro = selector.cache.grain.micro;
@@ -10084,9 +10096,10 @@
       // through half-float scratch, so changing the reconstruction edges can
       // change the result. Keep its original lattice and skip only bands
       // whose samples cannot reach the requested display rectangle.
-      const wholeMicroGrid = Boolean(micro && displayRegion && !selector.cache.microLens);
-      const gridWidth = wholeMicroGrid ? proxy.width : outputRect.width;
-      const gridHeight = wholeMicroGrid ? proxy.height : outputRect.height;
+      const microGrid = micro && displayRegion
+        ? (displayGrid || (!selector.cache.microLens && { x: 0, y: 0, width: proxy.width, height: proxy.height })) : null;
+      const { x: gridLeft, y: gridTop, width: gridWidth, height: gridHeight } = microGrid || outputRect;
+      const gridRight = gridLeft + gridWidth, gridBottom = gridTop + gridHeight;
       const sourceReach = 2 * resizeMargin + 2;
       const nativeExtent = (count, ratio, extent) => Math.min(extent, Math.ceil(count * ratio) + sourceReach);
       // Keep the original strip when it fits; otherwise use output-column
@@ -10151,7 +10164,7 @@
         extraBytes += bytes;
         outputs.push({ frame: { ...proxy, ...level }, rowRatio: ratios[0], columnRatio: ratios[1], box: reach });
       }
-      const scratchColumns = wholeMicroGrid ? Math.min(columns, outputRect.width) : Math.max(...outputs.map(o => Math.min(o.frame.width, Math.ceil(columns * columnRatio / o.columnRatio) + 1)));
+      const scratchColumns = microGrid ? Math.min(columns, outputRect.width) : Math.max(...outputs.map(o => Math.min(o.frame.width, Math.ceil(columns * columnRatio / o.columnRatio) + 1)));
       const scratchRows = Math.max(...outputs.map(o => Math.min(o.frame.height, Math.ceil(stride * rowRatio / o.rowRatio) + 1)));
       if (Math.max(proxy.width, proxy.height, stripUpload.maxWidth, stripUpload.maxRows) > textureLimit
           || Math.max(columns, maxRows, stride) > dispatchEdge) {
@@ -10183,7 +10196,7 @@
         if (!current()) throw new DOMException("Grain reduction was replaced.", "AbortError");
         if (checkpoint?.wideTile) this.releaseFineGrainReduced(checkpointKey);
         return this.resizeNativeFineGrain(proxy, revision, selector, current, key, signal, action,
-          { checkpointKey, canCheckpoint, controls, device, resourceGeneration, levels, allowWideTile: false, beforeSubmit, displayRegion, levelKey });
+          { checkpointKey, canCheckpoint, controls, device, resourceGeneration, levels, allowWideTile: false, beforeSubmit, displayRegion, displayGrid, levelKey });
       }
       const weights = [controls.amount, controls.luminance, controls.colorNoise, controls.detailRecovery];
       const sizes = adaptiveResolveOptions(controls);
@@ -10252,10 +10265,10 @@
           pass.end();
         };
         let chunkIndex = 0;
-        const firstChunkRow = wholeMicroGrid ? outputRect.y - outputRect.y % stride : outputRect.y;
-        const firstChunkColumn = wholeMicroGrid ? outputRect.x - outputRect.x % columns : outputRect.x;
+        const firstChunkRow = outputRect.y - (outputRect.y - gridTop) % stride;
+        const firstChunkColumn = outputRect.x - (outputRect.x - gridLeft) % columns;
         for (let row = firstChunkRow; row < outputBottom; row += stride) {
-          const count = Math.min(stride, (wholeMicroGrid ? proxy.height : outputBottom) - row);
+          const count = Math.min(stride, gridBottom - row);
           const displayRow = Math.max(row, outputRect.y);
           const displayRows = Math.min(row + count, outputBottom) - displayRow;
           const y = Math.max(0, Math.floor(row * rowRatio) - resizeMargin);
@@ -10263,7 +10276,7 @@
           for (let column = firstChunkColumn; column < outputRight; column += columns) {
             if (chunkIndex++ < nextChunk) continue;
             assertCurrent();
-            const cols = Math.min(columns, (wholeMicroGrid ? proxy.width : outputRight) - column);
+            const cols = Math.min(columns, gridRight - column);
             const displayColumn = Math.max(column, outputRect.x);
             const displayColumns = Math.min(column + cols, outputRight) - displayColumn;
             const x = Math.max(0, Math.floor(column * columnRatio) - resizeMargin);
@@ -10274,8 +10287,8 @@
               const bandFor = left => ({ ...target, x: left, width: Math.min(bandWidth, right - left) });
               const reachStart = Math.floor(displayColumn * columnRatio) - resizeMargin;
               const reachEnd = Math.ceil((displayColumn + displayColumns) * columnRatio) + resizeMargin;
-              const firstBand = wholeMicroGrid ? x + Math.max(0, Math.floor((reachStart - x) / bandWidth)) * bandWidth : x;
-              const endBand = wholeMicroGrid ? Math.min(right, reachEnd) : right;
+              const firstBand = microGrid ? x + Math.max(0, Math.floor((reachStart - x) / bandWidth)) * bandWidth : x;
+              const endBand = microGrid ? Math.min(right, reachEnd) : right;
               const fetchBand = async left => {
                 const region = this.microGrainSourceRegion(selector, bandFor(left));
                 const limit = microGpu.regionLimit(device, region);

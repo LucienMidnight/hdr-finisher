@@ -1,3 +1,7 @@
+#include <math.h>
+#include <stddef.h>
+#include <stdint.h>
+
 #ifdef _WIN32
 #define API __declspec(dllexport)
 #define RESTRICT __restrict
@@ -228,4 +232,92 @@ API void colour_guides_relative(const float *local, const float *luma_noise, con
                                 float *limit, float *dark, float *edge_weight, int count, float reference) {
     colour_guides_impl(local, luma_noise, peak, background, texture, sharp, fringe, noise,
                        limit, dark, edge_weight, count, reference);
+}
+
+/* Grade's Bayer coefficients use the same float32 operations and the same
+ * OpenCV neighborhood filters as the NumPy reference. */
+static void flux_row(const float *earlier, const float *later, const float *weight,
+                     float *flux, int width) {
+    for (int x = 0; x < width; x++) {
+        const float w = weight[x];
+        for (int c = 0; c < 3; c++) {
+            int i = 3 * x + c;
+            flux[i] = (later[i] - earlier[i]) * w;
+        }
+    }
+}
+API void micro_chroma_flux(float *RESTRICT signal, const float *RESTRICT weights,
+                      float *RESTRICT flux, int height, int width, int dx, int dy) {
+    const int columns = width - dx, rows = height - dy;
+    const int offset = 3 * (dy * width + dx);
+    for (int row = 0; row < rows; row++) {
+        const float *earlier = signal + (size_t) row * width * 3;
+        flux_row(earlier, earlier + offset, weights + (size_t) row * columns,
+                 flux + (size_t) row * columns * 3, columns);
+    }
+    /* Both updates use flux from the original signal. When a cell is in
+     * both ranges, add its outgoing flux before subtracting incoming flux. */
+    for (int row = 0; row < rows; row++) {
+        float *earlier = signal + (size_t) row * width * 3;
+        const float *flow = flux + (size_t) row * columns * 3;
+        for (int i = 0; i < 3 * columns; i++) earlier[i] += flow[i];
+    }
+    for (int row = 0; row < rows; row++) {
+        float *later = signal + (size_t) row * width * 3 + offset;
+        const float *flow = flux + (size_t) row * columns * 3;
+        for (int i = 0; i < 3 * columns; i++) later[i] -= flow[i];
+    }
+}
+API void micro_pack(const uint16_t *RESTRICT sensor, float *RESTRICT cells, const float *RESTRICT black,
+                const float *RESTRICT span, int height, int width, int stride) {
+    for (int y = 0; y < height; y += 2) {
+        const uint16_t *top = sensor + (size_t)y * stride;
+        const uint16_t *bottom = top + stride;
+        float *out = cells + (size_t)y * width;
+        for (int x = 0; x < width; x += 2) {
+            *out++ = (top[x] - black[0]) / span[0];
+            *out++ = (top[x + 1] - black[1]) / span[1];
+            *out++ = (bottom[x] - black[2]) / span[2];
+            *out++ = (bottom[x + 1] - black[3]) / span[3];
+        }
+    }
+}
+API void micro_guard(const float *RESTRICT samples, const float *RESTRICT mean, const float *RESTRICT shot,
+                 const float *RESTRICT read, const float *RESTRICT floor, const float *RESTRICT bright,
+                 uint8_t *RESTRICT seed, int cells) {
+    for (int i = 0; i < cells; i++) {
+        int hits = 0, light = 0;
+        for (int c = 0; c < 4; c++) {
+            const float value = samples[4 * i + c], avg = mean[4 * i + c];
+            const float variance = shot[c] * (avg > 0.0f ? avg : 0.0f) + read[c];
+            const float noise = 5.0f * sqrtf(variance);
+            hits += value - avg > (noise > floor[c] ? noise : floor[c]);
+            light |= value >= bright[c];
+        }
+        seed[i] = light || hits >= 2;
+    }
+}
+
+static float micro_band_delta(float band, float noise, float local, float strength, float gate) {
+    const float clipped = noise * ((strength * gate) / local);
+    const float sign = (float)((band > 0.0f) - (band < 0.0f));
+    return sign * minimum(fabsf(band), clipped);
+}
+
+API void micro_brightness(const float *RESTRICT brightness_gate, float *RESTRICT correction,
+                          const float *const *bands, const float *const *noise,
+                          const float *const *local, const float *strengths,
+                          float fine_protection, float broad_protection, int cells) {
+    for (int i = 0; i < cells; i++) {
+        const float protection = 1.0f - brightness_gate[i];
+        const float fine = minimum(1.0f, maximum(0.0f, 1.0f - fine_protection * protection));
+        const float broad = 1.0f - broad_protection * protection;
+        float value = 0.0f;
+        value -= micro_band_delta(bands[0][i], noise[0][i], local[0][i], strengths[0], fine);
+        value -= micro_band_delta(bands[1][i], noise[1][i], local[1][i], strengths[1], fine);
+        value -= micro_band_delta(bands[2][i], noise[2][i], local[2][i], strengths[2], broad);
+        value -= micro_band_delta(bands[3][i], noise[3][i], local[3][i], strengths[3], broad);
+        value -= micro_band_delta(bands[4][i], noise[4][i], local[4][i], strengths[4], broad);
+        correction[i] = value;
+    }
 }

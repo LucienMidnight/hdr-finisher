@@ -11598,6 +11598,47 @@ No speed comparison or speed target.
 | IMG_0114 Micro Grain → Ultra HDR JPEG | 59–76 s | 18 MP, 1,000-nit target, two encode attempts per export |
 | DSC05622 Clean Grain → HDR JPEG XL | 174–194 s | 42 MP, 1,000-nit target, no retry |
 
+## December 8, 2026 — Fine Grain Fit and lens-on controls (MacBook Neo)
+
+Step 21 against `0374e858`. MacBook Neo A18 Pro, 8 GB, 1408 × 794,
+unpackaged Electron and the shared GPU lock. Sony `_DSC7970.ARW` (42 MP).
+`denoise-grain-latency.js --micro-lens-memory --micro-stages --micro-pixel-hashes`.
+Timings run from the action to the accepted exact picture. Another job
+used CPU on the Neo during parts of the comparison. The brief set 5%
+as the minimum useful gain, with repeats to account for variation.
+
+| Action | Step 19 base | Step 21 |
+| --- | ---: | ---: |
+| Enable Fine Grain at Fit, lens off | 15.41–20.98 s | 11.77–16.07 s |
+| Fit → 78%, lens off | 5.71–6.86 s | 6.01–6.72 s |
+| Lensfun Auto at 78% | 11.72–13.17 s | 12.45–14.34 s |
+| Luminance 50% → 60% at 78%, lens on | 4.92–5.83 s | **2.82–2.83 s** |
+
+Fit source preparation fell from 3.57–5.02 s to 1.03–1.50 s across four
+replays with the same Fit code. Grade reuses the RAW import noise fit and
+cleanup repairs when the original mosaic and file identity match. Native
+loops reduce Bayer preparation work while keeping the OpenCV neighbourhood
+filters and the existing float32 operation order. Exact Fit still processes
+66 bands. The zoom and Lensfun rows use the final two timed replays. RAW
+redevelopment remains part of the lens toggle.
+
+A stationary lens-on control edit with a pointwise grade can use the guarded
+visible rectangle. The reduction keeps the original padded view's strip,
+Bayer band and resampling coordinates. Luminance used 9 bands instead of 18.
+The separate held-input check showed Luminance, Colour and Detail previews
+in 358, 321 and 324 ms before the exact redraw. The interactive previews
+use the existing draft route. The full timed replay peaked at 3.81 GB. A
+separate trial that kept extra Bayer guides was dropped after an SDR switch
+fell back under moderate memory pressure.
+
+All nine standard finished captures matched the Step 19 replays byte for
+byte. Eleven captures, including a pan away and back, matched the same
+build with the visible-rectangle optimisation disabled. The finished
+replays stayed on the GPU. In the separate locked CPU-export parity run,
+HDR Delta E ITP mean/p99 was 0.120/0.509 at Fit and 0.084/0.163 in the 100%
+corner. SDR Delta E 2000 was 0.378/1.656 and 0.290/0.743. All four passed
+the existing mean < 1 and p99 < 3 limits.
+
 ## December 8, 2026 — Fine Grain zoom waits (MacBook Neo)
 
 MacBook Neo A18 Pro, 8 GB, 1408 × 794, unpackaged Electron, Sony

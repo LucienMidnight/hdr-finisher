@@ -1635,6 +1635,7 @@ async function renderGpuDraftForView(lane, request) {
     applicationGeneration: generation,
     viewport: viewport || null,
     displayViewport: Boolean(viewport && state.previewResolutionOverride === false && gradeDisplayViewportActive(longEdge)),
+    visibleMicroEdit: micro && request.reason === "grade-grain-control" && !panPass && !gradeZoomMoving(),
     // The frame this pass will produce, so that the first magnified pass can
     // fetch only the region it draws.
     frameSize,

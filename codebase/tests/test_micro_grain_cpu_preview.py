@@ -45,7 +45,7 @@ def micro_frame(tmp_path, monkeypatch):
         gain = np.float32(1.25)
         prepared_nbytes = 320 * 272 * 2
 
-        def __init__(self, path, settings, *, cancelled):
+        def __init__(self, path, settings, *, cancelled, reuse_cleanup=False):
             built.append(path)
 
         def clear_bayer_cache(self):
@@ -644,9 +644,11 @@ def test_late_gpu_micro_region_does_not_retain_bayer_tiles_after_cpu_handoff(mon
     module = denoise_micro_grain
     phases = np.ones(4, dtype=np.float32)
     source = object.__new__(module.MicroGrainSource)
-    source.sensor = np.random.default_rng(21).integers(100, 400, (264, 280), dtype=np.uint16)
+    # Use a sensor view with a larger row stride, as LibRaw provides.
+    source.sensor = np.random.default_rng(21).integers(35, 145, (434, 454), dtype=np.uint16)[1:-1, 1:-1]
+    source.sensor[150:154, 144:148] = 900
     source.profile = module.BayerProfile(
-        phases * 64, phases * 1024, phases * .01, phases * .01,
+        phases * 64, phases * 1024, phases * .0001, phases * .0004,
         np.eye(4, dtype=np.float32), np.eye(4, dtype=np.float32),
         np.array(((0, 1), (1, 2))), np.eye(3), np.ones(3), np.ones(3), np.eye(3),
     )
@@ -659,8 +661,15 @@ def test_late_gpu_micro_region_does_not_retain_bayer_tiles_after_cpu_handoff(mon
     assert app_memory.claim(module._SOURCE_RAM_KEY, "working", source.prepared_nbytes)
     rect = (106, 130, 174, 162)
     controls = MicroGrainControls(.61, .78, .7)
+    with monkeypatch.context() as reference:
+        reference.setattr(module.denoise_filters, "library", lambda: None)
+        payload = source.gpu_region(rect, controls, retain=False)
+        changed = MicroGrainControls(.4, 0, .25)
+        changed_payload = source.gpu_region(rect, changed, retain=False)
+    assert changed_payload != payload
     try:
-        payload = source.gpu_region(rect, controls, retain=True)
+        assert source.gpu_region(rect, controls, retain=True) == payload
+        assert source.gpu_region(rect, changed, retain=True) == changed_payload
         cached, = source.tiles.values()
         assert source.gpu_region(rect, controls, retain=True) == payload
         assert next(iter(source.tiles.values())) is cached
