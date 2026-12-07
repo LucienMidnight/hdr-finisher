@@ -1,8 +1,27 @@
 """Whole-sensor row fitting and signed packed views for the Step 15 source."""
 
+import cv2
 import numpy as np
 
-from hdr_finisher.denoise_high_iso import HighIsoBayerSource, estimate_rows
+from hdr_finisher.denoise_high_iso import HighIsoBayerSource, _row_evidence, estimate_rows
+
+
+def test_row_evidence_matches_whole_plane_at_band_edges_and_holdout():
+    y, x = np.indices((193, 519))
+    plane = 40 + 7 * np.sin(y) + 90 * np.sin(x / 22) + np.random.default_rng(10).normal(0, 2, y.shape)
+    slow = cv2.GaussianBlur(plane, (0, 0), 8.)
+    dy, dx = np.gradient(slow)
+    positive = np.maximum(slow, 0)
+    flat = (np.hypot(dy, dx) < 1.7 + positive * .012) & (slow >= -100) & (slow < 500)
+    prediction = cv2.GaussianBlur(plane, (1, 49), sigmaX=0, sigmaY=8.)
+    cap = 120 + 2 * np.sqrt(positive)
+    residual = np.clip(plane - prediction, -cap, cap)
+    for holdout in (None, (150, 172)):
+        eligible = np.ones_like(flat) if holdout is None else (x < 134) | (x >= 188)
+        masks = [flat & eligible & ((x // 128) % 2 == bank) for bank in (0, 1)]
+        counts, sums = _row_evidence(plane, holdout, None)
+        np.testing.assert_array_equal(counts, [mask.sum(axis=1) for mask in masks])
+        np.testing.assert_array_equal(sums, [(residual * mask).sum(axis=1, dtype=np.float64) for mask in masks])
 
 
 def test_row_offsets_keep_only_signal_shared_by_both_sensor_banks():

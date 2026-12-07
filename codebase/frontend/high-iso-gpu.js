@@ -211,8 +211,8 @@
     };
   }
 
-  function params(cal, sourceShape, developed, input, core) {
-    const [w,h] = sizeOf(developed), [x,y,cw,ch] = core;
+  function bayerParams(cal, sourceShape, developed, input) {
+    const [w,h] = sizeOf(developed);
     const nlm = new ArrayBuffer(112);
     new Int32Array(nlm).set([...sourceShape,developed[0]-input[0],developed[1]-input[1],w,h,0,0]);
     new Float32Array(nlm).set([...cal.noiseA,...cal.noiseB,...cal.project,...cal.neutral,pilotEnergy],8);
@@ -225,13 +225,17 @@
     const a = new Float32Array(ahd);
     a.set(cal.noiseB,16); a.set(cal.noiseA,20); a.set(cal.whiteBalance,24); a.set(cal.inverseRange,36);
     cal.acescg.forEach((row,i)=>a.set(row,40+4*i)); cal.lab.forEach((row,i)=>a.set(row,52+4*i));
+    return { nlm,green,ahd };
+  }
+
+  function sceneParams(cal, developed, [x,y,cw,ch]) {
     const scene = new ArrayBuffer(112);
     const s = new Float32Array(scene);
     s.set([...cal.luma,cal.luma.reduce((x,y)=>x+y,0)]);
     cal.opponent.forEach((row,i)=>s.set(row,4+4*i));
     s.set(cal.varianceLuma,12); s.set([...cal.variance,cal.bandSigma],16); s[20]=cal.readSigmaY;
     new Int32Array(scene).set([x-2*developed[0],y-2*developed[1],cw,ch],24);
-    return { nlm,green,ahd,scene };
+    return scene;
   }
 
   // Use the caller's WebGPU device and allocator. No lens, rotation,
@@ -281,7 +285,8 @@
     // readPacked gets absolute packed [left, top, right, bottom] bounds and
     // returns signed Float32 RGGB cells and a matching optional row profile.
     // The caller owns the returned pre-gate tile and each gated result.
-    async function prepareTile({ frame, core, calibration, readPacked, gpuSource, filteredCache, onlyFilter = false, gradePlanes, timing, capture, signal, memory }) {
+    async function prepareTile({ frame, core, calibration, sceneCalibration, readPacked, gpuSource,
+      filteredCache, onlyFilter = false, gradePlanes, timing, capture, signal, memory }) {
       if (closed) throw Error("High-ISO GPU module is closed");
       if (onlyFilter) {
         if (!filteredCache) throw Error("A High-ISO filtered-only tile needs a destination");
@@ -305,7 +310,7 @@
       }
       const tile = allocation(device,allocator,memory);
       const retained = allocation(device,allocator,memory);
-      const uniforms = params(calibration,rawShape,developed,input,core);
+      const uniforms = bayerParams(calibration,rawShape,developed,input);
       const localPackedCore = [Math.floor(core[0]/2)-developed[0],Math.floor(core[1]/2)-developed[1],
         Math.ceil((core[0]+core[2])/2)-Math.floor(core[0]/2), Math.ceil((core[1]+core[3])/2)-Math.floor(core[1]/2)];
       const localRawCore = [localPackedCore[0]+developed[0]-input[0],localPackedCore[1]+developed[1]-input[1],
@@ -358,10 +363,9 @@
         await report("corrected",raw,localRawCore);
         const config = {};
         for (const [key,buffer] of Object.entries(uniforms)) {
-          config[key] = (key === "scene" ? retained : tile).buffer(key,buffer.byteLength,uniform());
+          config[key] = tile.buffer(key,buffer.byteLength,uniform());
           device.queue.writeBuffer(config[key],0,buffer);
         }
-        gateParams = config.scene;
         const filtered = tile.texture("NLM result",packedShape);
         if (reuse) {
           await stage("reuse Bayer NLM",e=> e.copyTextureToTexture(
@@ -422,6 +426,14 @@
         });
         for (const t of [...green,gh,gv,votes]) tile.drop(t);
         await report("untreated",untreated); await report("developed",developedRgb);
+
+        const modelStart = performance.now();
+        const sceneCal = sceneCalibration ? {...calibration, ...await sceneCalibration} : calibration;
+        signalCheck(signal);
+        if (sceneCalibration) timing?.("scene model wait",performance.now()-modelStart);
+        const scene = sceneParams(sceneCal,developed,core);
+        gateParams = config.scene = retained.buffer("scene",scene.byteLength,uniform());
+        device.queue.writeBuffer(config.scene,0,scene);
 
         const sceneTex = name=>tile.texture(name,sceneShape);
         const field = sceneTex("luminance fields"), blurred = sceneTex("blurred luminance fields");

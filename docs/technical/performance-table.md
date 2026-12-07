@@ -11810,3 +11810,119 @@ The estimate scales NLM by one-quarter of pixels × 960/3720 offsets,
 and variable late work by one-quarter of pixels. It does not measure
 fixed overhead, the unmodified source preparation (4.6/5.8 s idle), a
 74% path, sliders, or app memory. [Look gate, PNGs and estimate assumptions](../../prototypes/high-iso-denoise/step27-fit-binned/NOTES.md).
+
+## December 8, 2026 — High ISO Step 25 source preparation (MacBook Neo)
+
+Baseline `944e8b83`. MacBook Neo, 1408 × 794, shared GPU lock. A 5% change
+is the smallest useful timing difference because concurrent work and this
+fanless Mac move individual samples. Only the High ISO source path changed.
+
+CPU row screen on original signed Bayer, seconds for all four phases.
+The two-worker bands keep the full OpenCV blurs, and preserve each bank's
+support counts and full-row float64 sums exactly on both photos.
+
+| Sony RAW | Whole-plane scratch, one phase at a time | Banded scratch, one phase | Banded scratch, two phases |
+| --- | ---: | ---: | ---: |
+| DSC00786, 42 MP | 2.70 | 2.00–2.17 | 1.79–1.80 |
+| DSC00636, 50 MP | 5.12 | 2.34–2.55 | 1.99–2.47 |
+
+The 50 MP starting sample was slower than the earlier 3.4 s idle baseline,
+so it is not a repeatable 2.6–3.1 s gain. Three workers took 1.57 / 1.86 s
+in a single screen. Two workers keep one fewer large double-precision
+phase in memory. The row fit still gates search, but no longer gates
+Bayer upload. A native-float WebGPU row fit was not substituted for the
+double-precision support and correlation values. The adaptive scene fit
+keeps its original single-worker estimator and runs alongside GPU search.
+
+A separate CPU worker-count sweep used two samples per count in
+1–2–3–4–4–3–2–1 order during other test work. Figures are the midpoint in
+milliseconds and speedup relative to one worker. In the busiest sample set
+the 50 MP one-worker row fit ranged from 3.41 to 7.42 s, so scaling in this
+table is diagnostic, not an app speed claim.
+
+| Workers | 42 MP banded rows | 50 MP banded rows | 42 MP noise model | 50 MP noise model |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 3,485 ms / 1.00× | 5,414 ms / 1.00× | 3,800 ms / 1.00× | 4,581 ms / 1.00× |
+| 2 | 2,948 ms / 1.18× | 4,425 ms / 1.22× | 2,138 ms / 1.78× | 2,230 ms / 2.05× |
+| 3 | 2,505 ms / 1.39× | 3,311 ms / 1.64× | 2,310 ms / 1.64× | 1,791 ms / 2.56× |
+| 4 | 3,099 ms / 1.12× | 2,249 ms / 2.41× | 1,899 ms / 2.00× | 1,626 ms / 2.82× |
+
+All four counts returned the same Sony row table bytes, reliable-row counts,
+split correlations and gains on both photos. Each noise-worker count returned
+the same complete model, including every band sigma. The cleaned sensor and
+complete packed calibration matched the original version exactly on both RAWs.
+Noise fitting uses one worker in the app because more workers would compete
+with the renderer while search already hides this calculation.
+
+Single-phase-at-a-time A/B/B/A stopwatch, same RAWs and CPU contention as the
+worker sweep. Numbers are the midpoint of two runs and sum all four phases.
+This separates the cheaper expression of the same fit from the extra worker.
+
+| CPU row operation | 42 MP before → after | 50 MP before → after |
+| --- | ---: | ---: |
+| Pack signed phase | 202 → 328 ms | 626 → 243 ms |
+| Full σ8 Gaussian blur | 1,226 → 1,299 ms | 1,639 → 2,062 ms |
+| Gradient and flat mask | 1,714 → 1,006 ms | 3,285 → 1,261 ms |
+| Vertical (1,49) Gaussian prediction | 321 → 360 ms | 423 → 450 ms |
+| Clip residual | 916 → 593 ms | 1,860 → 661 ms |
+| Bank counts and sums | 465 → 600 ms | 1,194 → 615 ms |
+| Row curve and correlation vote | 19 → 13 ms | 25 → 8 ms |
+
+The flat masks, supporting counts, signed float64 sums and offset bytes in
+this stopwatch matched across all runs. Both blurs retained the same kernel,
+precision and full sensor border. The gains come from keeping the gradient,
+flatness, clipping and masking scratch small, not from changing the blurs.
+The 42 MP bank sum timing did not improve in this screen.
+
+Full Grade replay, Lensfun Off for cold timing, with a separate exactness
+pass using Auto and an exact cache reopen. The before column uses the
+quieter original-build Grade replay also used in Step 26. An additional
+original-build replay during concurrent CPU tests was slower (36.01 /
+56.13 s at Fit) and is not a speed comparison. Its Fit term and slider
+hashes independently agreed with the quieter original-build replay.
+
+| Grade stage or action | 42 MP before → after | 50 MP before → after |
+| --- | ---: | ---: |
+| RAW unpack and cleanup | 676 → 670 ms | 716 → 753 ms |
+| Sony row fit | 3,065 → 2,191 ms | 3,968 → 2,673 ms |
+| Bayer upload, now during row fit | 237 → 328 ms | 278 → 364 ms |
+| Adaptive noise fit, now during GPU NLM | 1,670 → 1,618 ms | 1,333 → 1,614 ms |
+| Source ready for NLM | 5,653 → 2,867 ms | 6,298 → 3,432 ms |
+| Cumulative wait for the scene fit once needed | Serial source prerequisite → 0.2 ms | Serial source prerequisite → 0.4 ms |
+| Cold Fit accepted | 24.90 → 22.90 s | 29.35 → 27.81 s |
+| Pan at 100% | 1.47 → 1.37 s | 1.73 → 1.45 s |
+| Slowest slider step, Fit / 100% | 61 / 89 → 100 / 83 ms | 65 / 84 → 63 / 83 ms |
+| Whole-app peak across Grade replay | 3.19 → 3.30 GB | 3.38 → 3.38 GB |
+
+GPU Bayer search took 12.06 → 12.90 s and 14.40 → 15.40 s, respectively,
+across these separate sessions. The source becomes ready much sooner, but
+GPU timing variation means the full wait does not fall by that entire amount
+in this comparison. The four slider mixes and float32 Fit term hashes
+matched exactly for both photos with Lensfun Off and Auto, and reopening
+from a saved Fit cache skipped the Bayer upload. No quality or memory
+limit was changed.
+
+Step 15a reverified the packed input and calibration on all three reference
+RAWs and passed all 26 crop/gate comparisons. The largest mean ΔE 2000 was
+0.0000231 and every p99 was zero. No shader arithmetic changed.
+
+Back-to-back original and candidate Electron profiles under one shared GPU
+lock, 1408 × 794, Lensfun Off. This pair times the first accepted picture
+rather than waiting for the preview queue to go idle. Current High ISO
+still tries to allocate the whole reduced frame at 74%, even with this
+faster source preparation.
+
+| Grade action | 42 MP before → after | 50 MP before → after |
+| --- | ---: | ---: |
+| Cold Fit accepted | 26.00 → 23.23 s (10.6% shorter) | 30.40 → 27.54 s (9.4% shorter) |
+| Fit → 74%, time to graphics-memory refusal | 532 → 464 ms | 448 → 469 ms |
+| Enable High ISO cold at 74%, time to graphics-memory refusal | 185 → 173 ms | 166 → 167 ms |
+| Pan or move a High ISO slider at 74% | No accepted High ISO frame in either run | No accepted High ISO frame in either run |
+
+Paired source-ready time fell from 5,308 → 2,798 ms and 5,922 → 3,365 ms.
+The unchanged scene model took 1,438 → 2,690 ms and 1,386 → 2,237 ms while
+sharing the hardware, but the search was already running when it finished.
+The accumulated wait once a scene tile needed the model was 0.4 / 0.5 ms.
+GPU search itself stayed within the 5% timing band (12.74 → 13.04 s and
+15.46 → 15.35 s). More scene workers would save CPU fit time, with no useful
+reduction in the accepted Fit wait on these runs.

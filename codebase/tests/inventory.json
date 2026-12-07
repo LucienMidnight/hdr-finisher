@@ -3310,10 +3310,10 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Measurements belong to source pixels, survive restart, and reject stale work.",
-      "test_count": 21,
+      "test_count": 23,
       "seconds": {
         "windows": 2.607,
-        "mac": 1.2936
+        "mac": 8.8289
       },
       "markers": [
         "parametrize"
@@ -4490,10 +4490,10 @@
       "suite": "python",
       "area": "high",
       "purpose": "Whole-sensor row fitting and signed packed views for the Step 15 source.",
-      "test_count": 3,
+      "test_count": 4,
       "seconds": {
         "windows": null,
-        "mac": 0.2787
+        "mac": 1.4812
       },
       "markers": [],
       "requirements": [],

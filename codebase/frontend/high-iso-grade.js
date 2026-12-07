@@ -48,6 +48,13 @@
     };
   }
 
+  async function readJsonFrame(input) {
+    const len = new DataView((await input.read(new Uint8Array(4))).buffer).getUint32(0,true);
+    if (!len || len > 65536 || len % 4) throw Error("Invalid High ISO source frame.");
+    const bytes = await input.read(new Uint8Array(len));
+    return { bytes, value:JSON.parse(new TextDecoder().decode(bytes)) };
+  }
+
   const programs = new WeakMap();
   function pipelines(device) {
     if (!programs.has(device)) programs.set(device, (async () => {
@@ -96,7 +103,7 @@
     const buffer = (name, size, usage, context) => reserve(name, size, () =>
       device.createBuffer({label:name,size,usage}), context);
     let header = {width,height,gain:1};
-    let frame, calibration, flip, gpuSource, kernels, lensUpload, sensor;
+    let frame, calibration, sceneCalibration, flip, gpuSource, kernels, lensUpload, sensor;
     const adapter = JSON.stringify([renderer.adapterInfo?.vendor,renderer.adapterInfo?.architecture,
       renderer.adapterInfo?.device,navigator.userAgent]).slice(0,512);
     const cacheUrl = (w,h) => url + "/fit-cache?" + new URLSearchParams({width:w,height:h,adapter});
@@ -135,11 +142,11 @@
       if (!response.ok) throw Object.assign(new Error((await response.json().catch(() => null))?.detail ||
         "High ISO Bayer preparation failed."), {status: response.status});
       const input = readerFor(response.body);
+      let sceneOwnsReader = false;
       try {
-        const len = new DataView((await input.read(new Uint8Array(4))).buffer).getUint32(0,true);
-        if (!len || len > 65536 || len % 4) throw Error("Invalid High ISO Bayer header.");
-        const headerBytes = await input.read(new Uint8Array(len));
-        header = JSON.parse(new TextDecoder().decode(headerBytes));
+        const {bytes:headerBytes,value} = await readJsonFrame(input);
+        const len = headerBytes.byteLength;
+        header = value;
         const [w,h] = header.frame;
         if (header.width !== width || header.height !== height) {
           throw Error("The High ISO Bayer source changed during RAW development.");
@@ -163,12 +170,6 @@
         const source = await texture("High ISO packed Bayer",[w,h],"rgba32float",w*h*16);
         retained.push(source);
         gpuSource = { texture:source.resource };
-        if (header.hasRows) {
-          const rows = await buffer("High ISO Sony rows",h*16,GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST);
-          retained.push(rows);
-          gpuSource.rows = rows.resource;
-          device.queue.writeBuffer(rows.resource,0,await input.read(new Uint8Array(h*16)));
-        }
         const startUpload = performance.now();
         const band = new Uint8Array(w*16*32);
         for (let y=0;y<h;y+=32) {
@@ -178,16 +179,46 @@
           device.queue.writeTexture({texture:source.resource,origin:[0,y]},band,{bytesPerRow:w*16},[w,count]);
           if ((y+32) % 256 === 0) await device.queue.onSubmittedWorkDone();
         }
-        await input.finish();
+        const uploadMs = performance.now()-startUpload;
+        let rowsMs = 0;
+        if (header.hasRows) {
+          const rows = await buffer("High ISO Sony rows",h*16,GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST);
+          retained.push(rows);
+          gpuSource.rows = rows.resource;
+          const data = await input.read(new Uint8Array(h*16+8));
+          device.queue.writeBuffer(rows.resource,0,data,0,h*16);
+          rowsMs = new DataView(data.buffer).getFloat64(h*16,true);
+        }
+        // Search and demosaic can run while the CPU fits the scene model.
+        // Keep consuming the same response, but give the tiles a separate
+        // dependency on its validated footer before any scene processing.
+        sceneCalibration = (async () => {
+          try {
+            const {value:{model,modelMs}} = await readJsonFrame(input);
+            await input.finish();
+            signal.throwIfAborted();
+            const {variance,bandSigma} = model ?? {};
+            if (!Array.isArray(variance) || variance.length !== 3
+                || ![...variance,bandSigma,modelMs].every(Number.isFinite)) {
+              throw Error("Invalid High ISO scene calibration.");
+            }
+            renderer.recordStage("high-iso-model",{durationMs:modelMs});
+            return {variance,bandSigma};
+          } finally {
+            await input.close();
+          }
+        })();
+        void sceneCalibration.catch(()=>{});
         await device.queue.onSubmittedWorkDone();
-        renderer.recordStage("high-iso-source", { durationMs:performance.now()-start, uploadMs:performance.now()-startUpload,
-          packedBytes:w*h*16, ...header.cpuMs });
+        renderer.recordStage("high-iso-source", { durationMs:performance.now()-start, uploadMs,
+          packedBytes:w*h*16, ...header.cpuMs, rows:rowsMs });
         await compilation;
         signal.throwIfAborted();
         module = await window.HDRHighIsoGpu.create(device,gpuAllocator);
         signal.throwIfAborted();
         ({frame,calibration,flip} = header);
         limit ??= Math.max(1,Math.floor(renderer.denoiseTileBudget()/tileBytes));
+        sceneOwnsReader = true;
       } catch (error) {
         module?.close();
         module = null;
@@ -196,7 +227,7 @@
         retained.splice(0).forEach(item => item.release());
         throw error;
       } finally {
-        await input.close();
+        if (!sceneOwnsReader) await input.close();
       }
     }
 
@@ -262,7 +293,8 @@
       }
       limit ??= Math.max(1,Math.floor(renderer.denoiseTileBudget()/tileBytes));
       if (tileCache.size >= limit) evictCore(nextUse);
-      const value = await module.prepareTile({frame, core, calibration, gpuSource, filteredCache, gradePlanes:true, signal, timing});
+      const value = await module.prepareTile({frame, core, calibration, sceneCalibration,
+        gpuSource, filteredCache, gradePlanes:true, signal, timing});
       tileCache.set(key,value);
       return value;
     }

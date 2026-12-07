@@ -456,3 +456,69 @@ def test_high_iso_refuses_a_same_size_raw_replacement(context, tmp_path, monkeyp
     assert "source photo has changed" in response.json()["detail"]
     assert reads == ([path] if replace_during_decode else [])
     assert client.get(route + "/lens").status_code == 422
+
+
+@pytest.mark.parametrize("sony", [False, True])
+def test_high_iso_streams_bayer_before_the_scene_fit(context, tmp_path, monkeypatch, sony):
+    from threading import Event
+    from hdr_finisher import denoise_high_iso
+    from hdr_finisher.models import RawImportSettings
+    from hdr_finisher.raw_pixel_cleanup import source_stamp
+
+    client, frame = context
+    path = tmp_path / "photo.ARW"
+    path.write_bytes(b"original")
+    frame.source_path = path
+    frame.source_decode = SimpleNamespace(stat_key=source_stamp(path))
+    frame.metadata = {"raw_development": {"signed_sensor_samples": True}}
+    frame.raw_import_settings = RawImportSettings()
+    frame.repairs = []
+    upload_started, upload_done, row_fit_started, row_fit_done = (Event() for _ in range(4))
+    bayer = np.arange(32 * 48 * 4, dtype="<f4").tobytes()
+    offsets = np.arange(32 * 4, dtype="<f4").reshape(32, 4)
+    model = {"variance": [.001, .00001, 0.], "bandSigma": .6}
+
+    class FakeSource:
+        frame = (48, 32)
+        flip = 0
+        sensor_calibration = {"noiseA": [.1, .2, .3, .4]}
+        has_rows = sony
+        decode_ms, row_fit_ms, model_fit_ms = 1., 2., 3.
+
+        def __init__(self, *_args, **kwargs):
+            assert kwargs["defer_rows"]
+
+        def packed_bands(self):
+            upload_started.set()
+            if sony:
+                assert row_fit_started.wait(5)
+            yield bayer[:192]
+            yield bayer[192:]
+            upload_done.set()
+
+        def finish_rows(self, cancelled):
+            row_fit_started.set()
+            assert upload_started.wait(5) and not cancelled()
+            row_fit_done.set()
+            return offsets
+
+        def fit_scene(self, cancelled):
+            assert upload_done.is_set() and row_fit_done.is_set() == sony and not cancelled()
+            return model
+
+    monkeypatch.setattr(denoise_high_iso, "HighIsoBayerSource", FakeSource)
+    response = client.get("/api/session/test-photo/denoise-high-iso")
+    assert response.status_code == 200, response.text
+    body = response.content
+    header_end = 4 + struct.unpack_from("<I", body)[0]
+    header = json.loads(body[4:header_end])
+    assert header["calibration"] == FakeSource.sensor_calibration and header["hasRows"] == sony
+    pos = header_end + len(bayer)
+    assert body[header_end:pos] == bayer
+    if sony:
+        assert body[pos:pos+offsets.nbytes] == offsets.tobytes()
+        pos += offsets.nbytes
+        assert struct.unpack_from("<d", body, pos)[0] == FakeSource.row_fit_ms
+        pos += 8
+    assert pos + 4 + struct.unpack_from("<I", body, pos)[0] == len(body)
+    assert json.loads(body[pos+4:]) == {"model": model, "modelMs": FakeSource.model_fit_ms}

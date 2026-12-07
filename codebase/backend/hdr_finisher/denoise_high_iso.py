@@ -1,5 +1,7 @@
 """Whole-sensor preparation for the bounded high-ISO WebGPU recipe."""
 
+from concurrent.futures import ThreadPoolExecutor
+from functools import cached_property
 from pathlib import Path
 from time import perf_counter
 
@@ -36,24 +38,49 @@ def row_curve(totals, counts):
     return curve - smooth(curve, 14)
 
 
-def estimate_rows(plane, heldout_columns=None):
-    """Estimate signed-DN offsets for one Bayer phase from flat working samples."""
+def _row_evidence(plane, heldout_columns, cancelled):
+    def check():
+        if cancelled and cancelled():
+            raise InterruptedError("High-ISO row fitting cancelled")
+
+    check()
     slow = cv2.GaussianBlur(plane, (0, 0), 8.)
-    dy, dx = np.gradient(slow)
-    positive = np.maximum(slow, 0)
-    flat = (np.hypot(dy, dx) < 1.7 + positive * .012) & (slow >= -100) & (slow < 500)
+    check()
     prediction = cv2.GaussianBlur(plane, (1, 49), sigmaX=0, sigmaY=8.)
-    cap = 120 + 2 * np.sqrt(positive)
-    residual = np.clip(plane - prediction, -cap, cap)
-    x = np.arange(plane.shape[1])
+    height, width = plane.shape
+    x = np.arange(width)
     train = np.ones(x.shape, dtype=bool)
     if heldout_columns is not None:
         left, right = heldout_columns
         train = (x < left - 16) | (x >= right + 16)
     banks = (x // 128) % 2
-    masks = [flat & (train & (banks == bank))[None, :] for bank in (0, 1)]
-    counts = np.array([mask.sum(axis=1) for mask in masks])
-    sums = np.array([(residual * mask).sum(axis=1, dtype=np.float64) for mask in masks])
+    bank_masks = [train & (banks == bank) for bank in (0, 1)]
+    counts = np.empty((2, height), dtype=np.int64)
+    sums = np.empty((2, height), dtype=np.float64)
+    # Keep both exact whole-plane blurs. Band only the pointwise scratch,
+    # retaining one adjacent row for the old gradient and summing full
+    # contiguous rows in NumPy's original order, including masked zeros.
+    for y in range(0, height, 64):
+        check()
+        bottom = min(height, y + 64)
+        top = max(0, y - 1)
+        dy = np.gradient(slow[top:min(height, bottom + 1)], axis=0)[y-top:bottom-top]
+        rows = slow[y:bottom]
+        dx = np.gradient(rows, axis=1)
+        positive = np.maximum(rows, 0)
+        flat = (np.hypot(dy, dx) < 1.7 + positive * .012) & (rows >= -100) & (rows < 500)
+        cap = 120 + 2 * np.sqrt(positive)
+        residual = np.clip(plane[y:bottom] - prediction[y:bottom], -cap, cap)
+        for bank, train_mask in enumerate(bank_masks):
+            mask = flat & train_mask[None, :]
+            counts[bank, y:bottom] = mask.sum(axis=1)
+            sums[bank, y:bottom] = (residual * mask).sum(axis=1, dtype=np.float64)
+    return counts, sums
+
+
+def estimate_rows(plane, heldout_columns=None, *, cancelled=None):
+    """Estimate signed-DN offsets for one Bayer phase from flat working samples."""
+    counts, sums = _row_evidence(plane, heldout_columns, cancelled)
     support = counts.min(axis=0)
     reliable = support >= 48
     reliable[:20] = reliable[-20:] = False
@@ -78,12 +105,13 @@ class HighIsoBayerSource:
     2×2 cell omitted. Apply orientation, lens remap and RAW calibration after
     high-ISO processing, just as for Fine Grain.
     """
-    def __init__(self, path, settings, *, cancelled=None, row_holdout=None, raw_exif=None):
+    def __init__(self, path, settings, *, cancelled=None, row_holdout=None, raw_exif=None, defer_rows=False):
         started = perf_counter()
         if raw_exif is None:
             raw_exif, _ = raw_import._read_raw_exif(path)
-        sony = (raw_exif.get("camera_maker") or "").casefold() == "sony"
+        self.has_rows = (raw_exif.get("camera_maker") or "").casefold() == "sony"
         self.rows = None
+        self._row_input = None
 
         def observe_original(sensor, camera, fit):
             colours = camera.raw_channel_to_rgb[camera.raw_pattern].ravel()
@@ -100,50 +128,77 @@ class HighIsoBayerSource:
             self.noise = noise
             self.project = project.astype(np.float32)
             self.neutral = (neutral / (project @ neutral)).astype(np.float32)
-            if sony:
-                start = perf_counter()
-                offsets = []
-                self.row_fits = []
-                for k, (dy, dx) in enumerate(np.ndindex(2, 2)):
-                    if cancelled and cancelled():
-                        raise InterruptedError("High-ISO row fitting cancelled")
-                    # Preserve the Step 13 fit's NumPy promotion from the
-                    # integer black level. It uses a float64 train plane.
-                    plane = sensor[dy::2, dx::2].astype(np.float32) - black[k]
-                    offset, report = estimate_rows(plane, row_holdout)
-                    offsets.append(offset)
-                    self.row_fits.append(report)
-                self.rows = np.stack(offsets, axis=1)
-                self.row_fit_ms = (perf_counter()-start)*1000
+            if self.has_rows:
+                if defer_rows:
+                    # Cleanup mutates LibRaw's mosaic in place. Keep only an
+                    # untreated uint16 copy until the upload's row fit ends.
+                    self._row_input = sensor.copy(), black, row_holdout
+                else:
+                    self._fit_rows(sensor, black, row_holdout, cancelled)
 
         self.row_fit_ms = 0.
         self.row_fits = []
-        self.sensor, profile, self.flip = prepare_bayer_sensor(
+        self.sensor, self.profile, self.flip = prepare_bayer_sensor(
             path, settings, cancelled=cancelled, observe_original=observe_original)
         self.frame = self.sensor.shape[1]//2, self.sensor.shape[0]//2
         self.decode_ms = (perf_counter()-started)*1000 - self.row_fit_ms
-        started = perf_counter()
-        h, w = self.sensor.shape
-        if self.flip in (5, 6):
-            h, w = w, h
+        profile = self.profile
         noise = self.noise
-        # Same stock signed AHD as Step 13, but only the measured windows
-        # are developed. This avoids holding a full-resolution RGB picture.
-        model = wave.estimate_adaptive_model_from_windows(
-            h, w, lambda *rect: read_unfiltered_bayer(self.sensor, profile, self.flip, *rect,
-                                                      cancelled=cancelled), workers=1)
         luma = wave.ACESCG_LUMINANCE.tolist()
-        self.calibration = {
+        self.sensor_calibration = {
             "cfa": profile.cfa.ravel().tolist(), "noiseA": noise[:, 0].tolist(),
             "noiseB": noise[:, 1].tolist(), "project": self.project.tolist(), "neutral": self.neutral.tolist(),
             "lab": profile.lab.tolist(), "whiteBalance": profile.white_balance.tolist(),
             "inverseRange": profile.inverse_range.tolist(), "acescg": profile.acescg.tolist(),
             "luma": luma, "opponent": wave.OPPONENT[1:].tolist(), "varianceLuma": luma,
-            "variance": [model.a, model.b, model.c],
-            "bandSigma": float(np.float32(np.linalg.norm(np.array(model.band_sigmas)[1:, 0]))),
             "readSigmaY": float(np.sqrt(np.sum(self.project**2 * noise[:, 1]))),
         }
+
+    def _fit_rows(self, sensor, black, holdout, cancelled):
+        started = perf_counter()
+
+        def phase(item):
+            k, (dy, dx) = item
+            if cancelled and cancelled():
+                raise InterruptedError("High-ISO row fitting cancelled")
+            # Preserve the Step 13 promotion from the integer black level.
+            plane = sensor[dy::2, dx::2].astype(np.float32) - black[k]
+            return estimate_rows(plane, holdout, cancelled=cancelled)
+
+        # Independent Bayer phases may finish out of order, but their row
+        # tables are joined in sensor phase order. Two phases bound scratch.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            offsets, reports = zip(*pool.map(phase, enumerate(np.ndindex(2, 2))), strict=True)
+        self.row_fits = list(reports)
+        self.rows = np.stack(offsets, axis=1)
+        self.row_fit_ms = (perf_counter()-started)*1000
+
+    def finish_rows(self, cancelled):
+        if self._row_input is not None:
+            original, self._row_input = self._row_input, None
+            self._fit_rows(*original, cancelled)
+        return self.rows
+
+    def fit_scene(self, cancelled=None):
+        started = perf_counter()
+        h, w = self.sensor.shape
+        if self.flip in (5, 6):
+            h, w = w, h
+        # Same stock signed AHD as Step 13, but only the measured windows
+        # are developed. This avoids holding a full-resolution RGB picture.
+        model = wave.estimate_adaptive_model_from_windows(
+            h, w, lambda *rect: read_unfiltered_bayer(self.sensor, self.profile, self.flip, *rect,
+                                                      cancelled=cancelled), workers=1)
         self.model_fit_ms = (perf_counter()-started)*1000
+        return {
+            "variance": [model.a, model.b, model.c],
+            "bandSigma": float(np.float32(np.linalg.norm(np.array(model.band_sigmas)[1:, 0]))),
+        }
+
+    @cached_property
+    def calibration(self):
+        """Complete synchronous calibration for the offline source verifier."""
+        return {**self.sensor_calibration, **self.fit_scene()}
 
     @property
     def prepared_nbytes(self):
@@ -159,11 +214,8 @@ class HighIsoBayerSource:
             np.subtract(self.sensor[2*y+dy:2*b:2, 2*x+dx:2*r:2], self.black[k], out=packed[..., k])
         return packed, None if self.rows is None else self.rows[y:b]
 
-    def stream(self, prefix):
-        """Send small sequential bands without staging a second whole sensor."""
-        yield prefix
-        if self.rows is not None:
-            yield self.rows.astype("<f4", copy=False).tobytes()
+    def packed_bands(self):
+        """Pack small sequential bands without staging a second Bayer copy."""
         width, height = self.frame
         for top in range(0, height, 32):
             packed, _ = self.packed_region((0, top, width, min(top+32, height)))

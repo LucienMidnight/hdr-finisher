@@ -4,21 +4,25 @@ The browser measures bounded source windows on its own GPU, so Grade and a
 running delivery never wait for another turn on the hidden delivery renderer.
 """
 from .export_timing import timed as _timed_stage
+import asyncio
 from collections import OrderedDict
 from concurrent.futures import Future
+from contextlib import aclosing
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 import json
 import struct
-from threading import RLock, Timer
+from threading import Event, RLock, Timer
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import perf_counter
 from uuid import uuid4
 
 import numpy as np
+from anyio import CancelScope
 from fastapi import APIRouter, HTTPException, Query, Body, Request
 from fastapi.responses import Response, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from .models import DenoiseLiveControls, PreviewKind
 from .library_diagnostics import log
 from .denoise_adaptive import (
@@ -31,6 +35,13 @@ _models = OrderedDict()
 _model_flights = {}
 _MODEL_LIMIT = 512
 _lock = RLock()
+
+
+class _HighIsoResponse(StreamingResponse):
+    async def stream_response(self, send):
+        # Close the fit owner even if sending a Bayer band disconnects.
+        async with aclosing(self.body_iterator):
+            await super().stream_response(send)
 
 
 @dataclass
@@ -357,6 +368,7 @@ def create_router(store):
     library_draws = {}
     micro_work = InstrumentWork(background=False)
     high_iso_work = InstrumentWork(capacity=1, background=False)
+    high_iso_fits = asyncio.Semaphore(1)
 
     @router.get("/api/session/{session_id}/denoise-micro")
     async def prepare_micro(request: Request, session_id: str):
@@ -438,29 +450,65 @@ def create_router(store):
                 raise MicroGrainUnavailable("High ISO is unavailable with a crop or geometry adjustment.")
             path, _ = current_raw_file(session)
             source = HighIsoBayerSource(path, settings, cancelled=lambda: not current(),
-                                        raw_exif=session.metadata.get("raw_exif"))
+                                        raw_exif=session.metadata.get("raw_exif"), defer_rows=True)
             if store.get(session_id) is not session or session.render_cache.source_epoch != epoch:
                 raise StaleRender("A newer edit replaced High ISO preparation.")
+            current_raw_file(session)
             packed_width, packed_height = source.frame
             width, height = 2 * packed_width, 2 * packed_height
             if source.flip in (5, 6):
                 width, height = height, width
             recorded_ev = session.metadata.get("raw_start_brightness", {}).get("recorded_brightness_ev", 0.)
             header = {"width": width, "height": height, "frame": source.frame, "flip": source.flip,
-                      "calibration": source.calibration, "hasRows": source.rows is not None,
+                      "calibration": source.sensor_calibration, "hasRows": source.has_rows,
                       "gain": float(2 ** (RAW_CALIBRATION_EV + recorded_ev)),
-                      "cpuMs": {"decode": source.decode_ms, "rows": source.row_fit_ms, "model": source.model_fit_ms}}
+                      "cpuMs": {"decode": source.decode_ms}}
             values = b""
             if session.metadata.get("lens_correction", {}).get("applied"):
                 grid = _lens_grid(session.metadata.get("raw_exif", {}), width, height, 0, settings.lens)
                 if grid is not None:
                     header["lens"], values = grid
             current_raw_file(session)
-            return source, pack_frame(header, values)
+            return source, pack_frame(header, values), session
+
+        async def stream(source, prefix, session):
+            stopped = Event()
+            cancelled = stopped.is_set
+
+            async def fit(work):
+                async with high_iso_fits:
+                    if cancelled():
+                        raise InterruptedError("Superseded High ISO source.")
+                    return await run_in_threadpool(work, cancelled)
+
+            rows = asyncio.create_task(fit(source.finish_rows)) if source.has_rows else None
+            try:
+                yield prefix
+                bands = source.packed_bands()
+                while (band := await run_in_threadpool(next, bands, None)) is not None:
+                    yield band
+                # Bayer upload doesn't need the untreated row offsets. The
+                # search does, so deliver that table before the late scene fit.
+                if rows is not None:
+                    offsets = (await asyncio.shield(rows))[:source.frame[1]]
+                    yield offsets.astype("<f4", copy=False).tobytes() + struct.pack("<d", source.row_fit_ms)
+                model = await fit(source.fit_scene)
+                current_raw_file(session)
+                yield pack_frame({"model": model, "modelMs": source.model_fit_ms})
+            except (InterruptedError, MicroGrainUnavailable):
+                # No footer means the renderer must discard the preparation.
+                return
+            finally:
+                stopped.set()
+                if rows is not None:
+                    # Never release the worker's scratch slot while it still
+                    # holds the original sensor.
+                    with CancelScope(shield=True):
+                        await asyncio.gather(rows, return_exceptions=True)
 
         try:
-            source, prefix = await high_iso_work.run(session_id, request, build)
-            return StreamingResponse(source.stream(prefix), media_type="application/octet-stream")
+            prepared = await high_iso_work.run(session_id, request, build)
+            return _HighIsoResponse(stream(*prepared), media_type="application/octet-stream")
         except KeyError as error:
             raise HTTPException(404, str(error)) from error
         except (StaleRender, InterruptedError) as error:
