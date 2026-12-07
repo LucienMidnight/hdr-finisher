@@ -11598,6 +11598,41 @@ No speed comparison or speed target.
 | IMG_0114 Micro Grain → Ultra HDR JPEG | 59–76 s | 18 MP, 1,000-nit target, two encode attempts per export |
 | DSC05622 Clean Grain → HDR JPEG XL | 174–194 s | 42 MP, 1,000-nit target, no retry |
 
+## December 8, 2026 — Fine Grain zoom waits (MacBook Neo)
+
+MacBook Neo A18 Pro, 8 GB, 1408 × 794, unpackaged Electron, Sony
+`_DSC7970.ARW` (42 MP). Shared GPU lock, another agent active on the Mac.
+`denoise-grain-latency.js --micro-lens-memory --micro-stages --micro-pixel-hashes`.
+Times are from each action to the accepted Grade picture. The before range
+covers two `fb68437f` replays. The final branch replay has only the lens-off
+zoom change. Treat changes within 10% as timing noise and distinguish cache
+rebuilds and workload variation from a change in the render path.
+
+| Action | Before | Final replay | Wait breakdown |
+| --- | ---: | ---: | --- |
+| Enable Fine Grain at Fit, lens off | 15.82–20.48 s | 19.97 s | 3.53–4.85 s Bayer source preparation and 12.13–15.20 s native reconstruction and reduction before. Fit unchanged. |
+| Fit → 78%, lens off | 14.59–16.80 s | **6.94 s** | Native reconstruction and reduction fell from 13.18–15.30 s to 5.42 s, and Bayer band requests from 66 to 18. An earlier run of the same zoom path took 7.27 s. |
+| Lensfun Auto at 78% | 10.23–16.31 s | 12.62 s | The slower baseline spent 6.01 s in RAW redevelopment (including 3.37 s Lensfun) and 5.02 s in native viewport reconstruction and reduction. Lens-on path unchanged. |
+| Luminance 50% → 60% at 78%, lens on | 4.31–5.05 s | 5.16 s | 3.48–4.21 s in native viewport reconstruction and reduction before. Final draw spent 4.34 s there, including 18 Bayer responses totaling 3.87 s. Slider path unchanged. |
+
+Bayer response times overlap with GPU work. At Fit the 66 responses alone
+summed to 11.23–14.09 s in the baseline. Two overlapping CPU requests made
+Fit slower, and doubling the width of a Fit band changed pixels. Neither
+trial shipped. Sliding Luminance changes rounded Bayer samples before
+AHD, so the already-demosaiced RGB is not reusable across slider values.
+The final replay also rebuilt the generated SDR viewport once after a
+moderate-pressure cache eviction (6.59 s versus 2.28 s with the cache hit).
+
+The zoom change skips bands outside the required display region without
+moving the original strip or core boundaries. Starting strips at the
+viewport's edges was fast but changed the captured bytes, so was rejected.
+All nine finished capture hashes matched the baseline in the final run,
+including lens-off 78% at 6215 × 4150. The app stayed on GPU and peaked at
+3.56 GB. CPU fallback and delivery were not changed. The separate locked
+Lensfun parity replay met the unchanged CPU export gates (mean < 1,
+p99 < 3). HDR ΔE ITP mean/p99 was 0.120/0.509 at Fit and 0.084/0.163
+at the 100% corner. SDR ΔE 2000 was 0.321/0.925 and 0.290/0.743.
+
 ## December 7, 2026 — Fine Grain with lens correction, and Step 13 cost (MacBook Neo)
 
 MacBook Neo, A18 Pro with 8 GB, `03604b0d`, unpackaged Electron at

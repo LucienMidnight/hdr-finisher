@@ -395,7 +395,7 @@ async function captureFinishedGrade(page, destination, visibleOnly = false) {
     if (!captured || captured.lane !== state.currentView || captured.longEdge !== requiredProcessingLongEdge()) {
       throw Error("Missing matching finished presentation texture.");
     }
-    if (!visibleOnly || !captured.region) {
+    if (!visibleOnly || (!captured.region && state.zoomMode === "fit")) {
       const { width, height, format } = captured.texture;
       return { width, height, region: captured.region, format };
     }
@@ -406,16 +406,17 @@ async function captureFinishedGrade(page, destination, visibleOnly = false) {
     const target = gpu.presentationTarget;
     const frame = gpu.lastPresentedFrame;
     const { region, format } = target || {};
-    if (!target?.valid || !region || frame?.applicationGeneration !== captured.generation) {
+    if (!target?.valid || frame?.execution !== "tiled" || frame.applicationGeneration !== captured.generation) {
       throw Error("Missing retained target for the accepted native picture.");
     }
     const visible = visibleOutputRect(frame.width, frame.height, { includeWhole: true });
-    if (!visible || !window.HDRViewportRequest.covers(region, visible)) {
+    const coverage = region || { x: 0, y: 0, width: target.width, height: target.height };
+    if (!visible || !window.HDRViewportRequest.covers(coverage, visible)) {
       throw Error("The native capture does not cover the visible viewport.");
     }
     return { width: visible.width, height: visible.height, format,
-      region: { ...visible, frameWidth: frame.width, frameHeight: frame.height }, sourceRegion: region,
-      offset: { x: visible.x - region.x, y: visible.y - region.y } };
+      region: { ...visible, frameWidth: frame.width, frameHeight: frame.height }, sourceRegion: region ?? null,
+      retained: true, offset: { x: visible.x - coverage.x, y: visible.y - coverage.y } };
   }, visibleOnly);
   assert.equal(metadata.format === "rgba16float", destination.includes("-hdr-"), "Wrong presentation colour format.");
   const descriptor = fs.openSync(`${destination}.rgba`, "w");
@@ -423,11 +424,11 @@ async function captureFinishedGrade(page, destination, visibleOnly = false) {
     for (let row = 0; row < metadata.height; row += 96) {
       const data = await page.evaluate(async ({ row, metadata }) => {
         const gpu = state.gpuPreview;
-        const target = metadata.sourceRegion ? gpu.presentationTarget : window.fineGrainCapture;
+        const target = metadata.retained ? gpu.presentationTarget : window.fineGrainCapture;
         const { width, height: fullHeight, format } = target.texture;
         const offset = metadata.offset || { x: 0, y: 0 };
         if (width < metadata.width + offset.x || fullHeight < metadata.height + offset.y
-            || format !== metadata.format || JSON.stringify(target.region) !== JSON.stringify(metadata.sourceRegion || metadata.region)) {
+            || format !== metadata.format || JSON.stringify(target.region ?? null) !== JSON.stringify(metadata.retained ? metadata.sourceRegion : metadata.region)) {
           throw Error("The finished presentation changed during capture.");
         }
         const height = Math.min(96, metadata.height - row);
@@ -1073,6 +1074,30 @@ async function compareMicroLensExport(page) {
 async function measureMicroLensMemory(page, harness) {
   const { file, settings } = microLensPhoto("off");
   const logPath = path.join(harness.userDataDirectory, "logs/backend.log");
+  const stages = process.argv.includes("--micro-stages");
+  const pixelHashes = process.argv.includes("--micro-pixel-hashes");
+  if (stages || pixelHashes) {
+    await page.waitForFunction(() => state.gpuPreview?.available);
+    await installFinishedGradeCapture(page, true, pixelHashes);
+  }
+  if (stages) {
+    await page.evaluate(() => {
+      const gpu = state.gpuPreview;
+      window.microTimings = { start: 0, spans: [] };
+      performance.setResourceTimingBufferSize(2000);
+      for (const name of ["developMicroGrainRegion", "writeMicroGrainRegion", "resizeNativeFineGrain", "measureFineGrain"]) {
+        const run = gpu[name];
+        gpu[name] = async function (...args) {
+          const start = performance.now();
+          try {
+            return await run.apply(this, args);
+          } finally {
+            window.microTimings.spans.push({ name, start, end: performance.now() });
+          }
+        };
+      }
+    });
+  }
   const samples = [];
   const { spawn } = require("node:child_process");
   const { createInterface } = require("node:readline");
@@ -1100,18 +1125,44 @@ while True:
     return state.currentView === lane && state.session && !state.importInProgress
       && picture?.lane === lane && picture.generation === state.previewGeneration[lane]
       && picture.generation !== generation && previewIdleNow()
-      && (picture.exact || picture.grainRoute?.route === "cpu")
+      && (picture.exact && picture.processedLongEdge === requiredProcessingLongEdge()
+        || picture.grainRoute?.route === "cpu")
       && (zoom === undefined || (zoom === "fit" ? state.zoomMode === "fit" : state.zoomPercent === zoom));
   };
   const run = async (action, operation, { lane = "hdr", zoom, update = false, grain = true } = {}) => {
     console.log(JSON.stringify({ start: action }));
     const offset = fs.statSync(logPath).size;
     const generation = update ? await page.evaluate(() => state.acceptedPresentation?.generation) : undefined;
+    if (stages) await page.evaluate(() => {
+      performance.clearResourceTimings();
+      window.microTimings = { start: performance.now(), spans: [] };
+    });
     const start = Date.now();
     const preceding = samples.at(-1);
     await operation();
     await page.waitForFunction(ready, { lane, zoom, generation }, { polling: "raf", timeout: 120000 });
     const acceptedAt = Date.now();
+    if (stages) {
+      const trace = await page.evaluate(() => {
+        const { start, spans } = window.microTimings;
+        return {
+          stages: state.gpuPreview.performanceMetrics.stages.filter(({ at, stage }) => at >= start
+            && !["fine-grain-reservation", "micro-grain-region", "denoise-cancel"].includes(stage))
+            .map(({ at, ...event }) => ({ ...event, atMs: Math.round(at - start) })),
+          spans: spans.filter(span => span.start >= start).map(({ name, start: at, end }) => ({
+            name, atMs: Math.round(at - start), ms: Math.round(end - at),
+          })),
+          requests: performance.getEntriesByType("resource").flatMap(entry => {
+            const url = new URL(entry.name);
+            if (!/denoise-|raw-settings|redevelop/.test(url.pathname)) return [];
+            return [{ path: url.pathname.split("/").slice(4).join("/"), region: ["x", "y", "width", "height"]
+              .map(key => url.searchParams.get(key)), atMs: Math.round(entry.startTime - start),
+              ms: Math.round(entry.duration), bytes: entry.decodedBodySize }];
+          }),
+        };
+      });
+      console.log(JSON.stringify({ trace: action, ...trace }));
+    }
     const view = await page.evaluate(() => ({
       id: state.session.session_id, zoom: state.zoomMode === "fit" ? "fit" : state.zoomPercent,
       lane: state.currentView, settings: state.editDocument.source.raw_import_settings,
@@ -1155,6 +1206,16 @@ while True:
       assert.equal(events.length, 0, `${action} started CPU Micro Grain work`);
     }
     if (process.platform === "darwin") assert.ok(peak.bytes <= 4e9, `${action} exceeded the Neo's 4 GB cap`);
+    if (grain && pixelHashes) {
+      const destination = path.join(output, `micro-${view.lane}-timing`);
+      await captureFinishedGrade(page, destination, true);
+      const hash = require("node:crypto").createHash("sha256");
+      for await (const chunk of fs.createReadStream(`${destination}.rgba`)) hash.update(chunk);
+      console.log(JSON.stringify({ pixels: action, sha256: hash.digest("hex"),
+        metadata: JSON.parse(fs.readFileSync(`${destination}.json`, "utf8")) }));
+      fs.rmSync(`${destination}.rgba`);
+      fs.rmSync(`${destination}.json`);
+    }
   };
   const zoom78 = () => page.evaluate(() => {
     els.zoomReadout.value = "78%";
@@ -1244,7 +1305,7 @@ while True:
   };
   try {
     const microLensParity = process.argv.includes("--micro-lens-export-parity");
-    if (phaseOne || microLensParity) {
+    if (phaseOne || microLensParity || process.argv.includes("--micro-pixel-hashes")) {
       if (phaseOne) assert.ok(["cpu", "gpu"].includes(phaseOne));
       assert.ok(!cleanGrade || ["small", "large"].includes(cleanGrade));
       await page.addInitScript(() => {

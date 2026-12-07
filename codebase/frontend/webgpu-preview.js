@@ -7687,11 +7687,11 @@
       }
       const displayGrainViewport = reduceCleanZoom && sourceOptions?.viewport && !sourceOptions.noiseView
         && !sourceOptions.originalSource && !sourceOptions.scopeAnalysis && !sourceOptions.frameAnchor;
-      // The Micro remap is defined at native size, but below 100% only the
-      // display rectangle needs to be reduced. Keep the original ROI for
-      // scopes and masks, and use the same bounded reduction as Clean Grain.
+      // Micro Grain (with or without Lensfun) is filtered at native size,
+      // then reduced on the display lattice. Only the tiles needed for the
+      // viewport need that reduction. Keep the original ROI for scopes and masks.
       const displayMicroViewport = sourceOptions?.displayViewport && sourceOptions?.tier !== "interactive"
-        && !sourceOptions?.noiseView && this.denoiseSourceSelector?.cache?.microLens;
+        && !sourceOptions?.noiseView && this.denoiseSourceSelector?.controls?.method === "micro_grain";
       const masksNeedSource = activeLocals.some(({ mask }) => maskUsesLuminance(mask) || maskHasHueLeaf(mask));
       // The Grain reconstruction comes from native runs, but Local colour
       // masks still read the unfiltered picture on the display grid.
@@ -10080,6 +10080,13 @@
         && height > ADAPTIVE_DENOISE_TILE && checkpoint?.wideTile !== false
         && SPLIT_GRAIN_FIT_TILE.width + 2 * margin + alignmentPad <= workEdge ? SPLIT_GRAIN_FIT_TILE : null;
       const fitScratchBytes = fitTile ? this.splitCleanGrainScratchBytes(margin, fitTile) : 0;
+      // The old lens-off zoom reduced the whole level. Fine Grain rounds
+      // through half-float scratch, so changing the reconstruction edges can
+      // change the result. Keep its original lattice and skip only bands
+      // whose samples cannot reach the requested display rectangle.
+      const wholeMicroGrid = Boolean(micro && displayRegion && !selector.cache.microLens);
+      const gridWidth = wholeMicroGrid ? proxy.width : outputRect.width;
+      const gridHeight = wholeMicroGrid ? proxy.height : outputRect.height;
       const sourceReach = 2 * resizeMargin + 2;
       const nativeExtent = (count, ratio, extent) => Math.min(extent, Math.ceil(count * ratio) + sourceReach);
       // Keep the original strip when it fits; otherwise use output-column
@@ -10091,10 +10098,10 @@
       };
       // A strip must stay inside one row of reconstruction tiles, resampling
       // reach included: a few rows more costs a second row of nearly all margin.
-      const stride = workCount(rowRatio, height, outputRect.height, Math.max(1,
+      const stride = workCount(rowRatio, height, gridHeight, Math.max(1,
         Math.floor(((fitTile?.height ?? ADAPTIVE_DENOISE_TILE) - (micro ? 0 : sourceReach)) / rowRatio)), workEdge - 2 * margin - alignmentPad);
       const fullWidth = width <= Math.min(workEdge, sourceTransport().SOURCE_TILE_REQUEST_EDGE);
-      const columns = workCount(columnRatio, width, outputRect.width, outputRect.width,
+      const columns = workCount(columnRatio, width, gridWidth, gridWidth,
         fullWidth && micro ? workEdge : Math.min(4096, workEdge - 2 * margin - alignmentPad));
       const chunkLayout = { stride, columns, resizeMargin };
       // A chunk number is meaningful only in the plan that wrote it. Adding
@@ -10144,7 +10151,7 @@
         extraBytes += bytes;
         outputs.push({ frame: { ...proxy, ...level }, rowRatio: ratios[0], columnRatio: ratios[1], box: reach });
       }
-      const scratchColumns = Math.max(...outputs.map(o => Math.min(o.frame.width, Math.ceil(columns * columnRatio / o.columnRatio) + 1)));
+      const scratchColumns = wholeMicroGrid ? Math.min(columns, outputRect.width) : Math.max(...outputs.map(o => Math.min(o.frame.width, Math.ceil(columns * columnRatio / o.columnRatio) + 1)));
       const scratchRows = Math.max(...outputs.map(o => Math.min(o.frame.height, Math.ceil(stride * rowRatio / o.rowRatio) + 1)));
       if (Math.max(proxy.width, proxy.height, stripUpload.maxWidth, stripUpload.maxRows) > textureLimit
           || Math.max(columns, maxRows, stride) > dispatchEdge) {
@@ -10245,20 +10252,30 @@
           pass.end();
         };
         let chunkIndex = 0;
-        for (let row = outputRect.y; row < outputBottom; row += stride) {
-          const count = Math.min(stride, outputBottom - row);
+        const firstChunkRow = wholeMicroGrid ? outputRect.y - outputRect.y % stride : outputRect.y;
+        const firstChunkColumn = wholeMicroGrid ? outputRect.x - outputRect.x % columns : outputRect.x;
+        for (let row = firstChunkRow; row < outputBottom; row += stride) {
+          const count = Math.min(stride, (wholeMicroGrid ? proxy.height : outputBottom) - row);
+          const displayRow = Math.max(row, outputRect.y);
+          const displayRows = Math.min(row + count, outputBottom) - displayRow;
           const y = Math.max(0, Math.floor(row * rowRatio) - resizeMargin);
           const bottom = Math.min(height, Math.ceil((row + count) * rowRatio) + resizeMargin);
-          for (let column = outputRect.x; column < outputRight; column += columns) {
+          for (let column = firstChunkColumn; column < outputRight; column += columns) {
             if (chunkIndex++ < nextChunk) continue;
             assertCurrent();
-            const cols = Math.min(columns, outputRight - column);
+            const cols = Math.min(columns, (wholeMicroGrid ? proxy.width : outputRight) - column);
+            const displayColumn = Math.max(column, outputRect.x);
+            const displayColumns = Math.min(column + cols, outputRight) - displayColumn;
             const x = Math.max(0, Math.floor(column * columnRatio) - resizeMargin);
             const right = Math.min(width, Math.ceil((column + cols) * columnRatio) + resizeMargin);
             const target = { x, y, width: right - x, height: bottom - y };
             if (micro) {
               const bandWidth = microBandFits ? microBandWidth : Math.min(microBandWidth, microCoreWidth);
               const bandFor = left => ({ ...target, x: left, width: Math.min(bandWidth, right - left) });
+              const reachStart = Math.floor(displayColumn * columnRatio) - resizeMargin;
+              const reachEnd = Math.ceil((displayColumn + displayColumns) * columnRatio) + resizeMargin;
+              const firstBand = wholeMicroGrid ? x + Math.max(0, Math.floor((reachStart - x) / bandWidth)) * bandWidth : x;
+              const endBand = wholeMicroGrid ? Math.min(right, reachEnd) : right;
               const fetchBand = async left => {
                 const region = this.microGrainSourceRegion(selector, bandFor(left));
                 const limit = microGpu.regionLimit(device, region);
@@ -10267,14 +10284,14 @@
               };
               // Prefetch one response while the current band is on the GPU.
               const fetchNext = left => fetchBand(left).then(body => ({ body }), error => ({ error }));
-              let pending = fetchNext(x);
+              let pending = fetchNext(firstBand);
               try {
-                for (let left = x; left < right; left += bandWidth) {
+                for (let left = firstBand; left < endBand; left += bandWidth) {
                   const { body, error } = await pending;
                   pending = null;
                   if (error) throw error;
                   assertCurrent();
-                  if (left + bandWidth < right) pending = fetchNext(left + bandWidth);
+                  if (left + bandWidth < endBand) pending = fetchNext(left + bandWidth);
                   const band = bandFor(left);
                   const prepared = await this.developMicroGrainRegion(selector, band, revision, current, false, body, action);
                   // Both cores use the same developed Bayer band. Each
@@ -10341,9 +10358,9 @@
                 };
                 for (const output of outputs) {
                   const { frame } = output;
-                  const [firstRow, rowCount] = frame === proxy ? [row, count]
+                  const [firstRow, rowCount] = frame === proxy ? [displayRow, displayRows]
                     : span(row, count, rowRatio, proxy.height, output.rowRatio, frame.height);
-                  const [firstColumn, columnCount] = frame === proxy ? [column, cols]
+                  const [firstColumn, columnCount] = frame === proxy ? [displayColumn, displayColumns]
                     : span(column, cols, columnRatio, proxy.width, output.columnRatio, frame.width);
                   if (!rowCount || !columnCount) continue;
                   const uniforms = delta => new Float32Array([width, height, frame.width, frame.height, y, target.height,

@@ -1007,7 +1007,7 @@ async function commitDenoiseControl(key, value) {
       return;
     }
     if (controls.method === "micro_grain") {
-      const bounded = viewport || (state.gpuPreview.denoiseSourceSelector.cache?.microLens && gradeDisplayViewportActive());
+      const bounded = viewport || gradeDisplayViewportActive();
       if (bounded && !runtime.microUpdating && state.acceptedPresentation?.exact
         && controls.microLuminance === current.microLuminance && controls.microColor === current.microColor
         && controls.microDetail === current.microDetail) return;
@@ -1189,8 +1189,7 @@ async function runLiveDenoise({ lane, sessionId, generation, controls, wholeFram
     // an exact-tier request is cancelled by every newer pointer value.
     const highIso = controls.method === "high_iso";
     const live = (provisional || interacting) && (clean || highIso || !viewport);
-    const displayMicro = controls.method === "micro_grain"
-      && state.gpuPreview.denoiseSourceSelector?.cache?.microLens && gradeDisplayViewportActive();
+    const displayMicro = controls.method === "micro_grain" && gradeDisplayViewportActive();
     const rendered = await renderGpuDraft(lane, { longEdge: refinementProxyLongEdge(), viewport: viewport || Boolean(displayMicro),
       tier: live ? "interactive" : "settled",
       reason: viewport && (clean || highIso) ? liveGrainControl === "grain_evenness"

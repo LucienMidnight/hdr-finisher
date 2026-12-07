@@ -1152,3 +1152,17 @@ No Grade drag or Fit presentation was tested. Keep NLM and the late repairs
 outside the live Grade graph, reuse the same tiles across view changes,
 and measure 15b with a graded photo before claiming responsiveness.
 [Stage receipts](../performance-table.md#december-7-2026--high-iso-step-15a-webgpu-baseline-macbook-neo)
+
+
+## December 8 — Fine Grain Step 19
+
+Lens-off Fit → 78% now takes 6.94 s instead of 14.59–16.80 s on the
+MacBook Neo. It skips unused Bayer bands (66 → 18) without moving the
+original reconstruction grid. Starting at new viewport edges and doubling
+Fit band width both changed finished bytes. Two overlapping CPU band
+requests made Fit slower. None of those trials shipped. The lens-on
+Luminance release still took 5.16 s, including 4.34 s in the bounded
+native reconstruction and reduction. A luminance change affects Bayer
+codes and therefore AHD, not just the late filter. First investigate
+reducing repeated CPU coefficient work within the existing memory share.
+[Measured waits](../performance-table.md#december-8-2026--fine-grain-zoom-waits-macbook-neo)

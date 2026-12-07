@@ -3845,7 +3845,7 @@
         "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.",
         "Python virtual environment and pinned backend dependencies.",
         "Source inputs/fixtures referenced by driver (originals read-only): DSC01212.ARW; IMG_0790.CR2; _DSC7970.ARW.",
-        "Run --micro-lens-memory for GPU routing and memory; run --micro-lens-export-parity for Fit/native corner finished CPU export agreement."
+        "Run --micro-lens-memory for GPU routing and memory (optional --micro-stages and --micro-pixel-hashes for paired speed checks); run --micro-lens-export-parity for Fit/native corner finished CPU export agreement."
       ],
       "platforms": {
         "os": [
