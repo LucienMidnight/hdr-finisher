@@ -254,7 +254,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_hot_pixel.py | Checks denoise hot pixel behavior and regression contracts. | 12 | 0.0191 | 0.0074 |  |
 | tests/test_denoise_informative.py | Shipping measurement rejects censored evidence without changing reconstruction. | 10 | 0.1298 | 0.0767 |  |
 | tests/test_denoise_lmmse.py | Checks denoise lmmse behavior and regression contracts. | 45 | 0.4025 | 0.2209 |  |
-| tests/test_denoise_measurement.py | Measurements belong to source pixels, survive restart, and reject stale work. | 19 | 2.607 | 1.2936 |  |
+| tests/test_denoise_measurement.py | Measurements belong to source pixels, survive restart, and reject stale work. | 21 | 2.607 | 1.2936 |  |
 | tests/test_denoise_model_windows.py | The Denoise noise model reads a few sample windows, so the preview corrects | 7 | 4.5804 | 1.815 |  |
 | tests/test_denoise_native_model.py | At full size the Denoise noise model is the source's own: one measurement per | 17 | 3.6798 | 1.7475 |  |
 | tests/test_denoise_noise_model_specks.py | Behavioural coverage for the isolated noise-model/RAW-speck research. | 12 | 0.0507 | 0.0244 |  |
@@ -324,7 +324,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_hdr_ceiling.py | Decoded HDR target enforcement and local correction. | 97 | 306.5033 | 6.8084 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; Conditional skip: not (resolve_binary('avifgainmaputil') and resolve_binary('avifdec')); pytest.skip("Bundled AVIF gain-map tools are unavailable."); pytest.skip(backend.capability.detail) |
 | tests/test_hdr_delivery.py | Check decoded HDR ceilings and the shipping Web Default AVIF round trip. | 6 | 19.7969 | 0.1811 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_hdr_from_sdr.py | Checks hdr from sdr behavior and regression contracts. | 17 | 0.5379 | 0.2298 |  |
-| tests/test_high_iso_bayer.py | Whole-sensor row fitting and signed packed views for the Step 15 source. | 2 | unknown | 0.2787 |  |
+| tests/test_high_iso_bayer.py | Whole-sensor row fitting and signed packed views for the Step 15 source. | 3 | unknown | 0.2787 |  |
 | tests/test_highlight_attenuate.py | AgX-style Attenuate colour handling (prototype, October 2026): results, not wording. | 8 | 0.0136 | 0.0054 |  |
 | tests/test_highlight_delivery_floor.py | Checks highlight delivery floor behavior and regression contracts. | 32 | 14.717 | 0.9426 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_highlight_edge_colour.py | Edge-colour highlight reconstruction (prototype, October 2026): results on a synthetic clip. | 4 | 1.3659 | 0.4904 |  |

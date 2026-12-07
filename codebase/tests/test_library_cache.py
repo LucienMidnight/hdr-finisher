@@ -378,6 +378,7 @@ def test_high_iso_fit_cache_is_lossless_and_keyed_to_the_render(tmp_path):
     from hdr_finisher.denoise_high_iso_cache import KEY, TERMS_BYTES, mount
     from hdr_finisher.models import AdjustmentState, RawImportSettings
     from hdr_finisher.render_cache import SourceMipIdentity
+    from hdr_finisher.sessions import source_stat_key
 
     cache = LibraryCache(tmp_path / "profile")
     source = tmp_path / "photo.arw"
@@ -387,6 +388,7 @@ def test_high_iso_fit_cache_is_lossless_and_keyed_to_the_render(tmp_path):
                               adjustments=AdjustmentState(), source_path=str(source), metadata={
                                   "raw_development":{"signed_sensor_samples": True}
                               })
+    session.source_decode = SimpleNamespace(stat_key=source_stat_key(source))
     session.render_cache = SimpleNamespace(source_identity=SourceMipIdentity(
         sha256(source.read_bytes()).hexdigest(), source.stat().st_size, 128, 96, "RAW test", "ACEScg test"))
     app = FastAPI()
@@ -424,5 +426,9 @@ def test_high_iso_fit_cache_is_lossless_and_keyed_to_the_render(tmp_path):
         assert client.put(target, params=params, headers={KEY:key}, content=payload).status_code == 204
         assert client.get(target, params=params).content == payload
         source.write_bytes(b"new source!")
-        assert client.get(target, params=params).headers[KEY] != key
-        assert client.get(target, params=params).status_code == 204
+        # A replacement with the same size cannot read or publish terms
+        # using the fingerprint of the file Grade originally decoded.
+        stale = client.get(target, params=params)
+        assert stale.status_code == 204 and KEY not in stale.headers
+        assert client.head(target, params=params).status_code == 204
+        assert client.put(target, params=params, headers={KEY:key}, content=payload).status_code == 404

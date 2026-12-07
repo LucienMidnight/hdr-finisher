@@ -1,12 +1,26 @@
 """Whole-sensor preparation for the bounded high-ISO WebGPU recipe."""
 
+from pathlib import Path
 from time import perf_counter
 
 import cv2
 import numpy as np
 
 from . import denoise_adaptive as wave, raw_import
-from .denoise_micro_grain import prepare_bayer_sensor, read_unfiltered_bayer
+from .denoise_micro_grain import MicroSourceUnavailable, prepare_bayer_sensor, read_unfiltered_bayer
+from .raw_pixel_cleanup import source_stamp
+
+
+def current_raw_file(session):
+    """Bind every new RAW read to the file that Grade originally decoded."""
+    path = Path(session.source_path)
+    stamp = source_stamp(path)
+    if stamp is None:
+        raise MicroSourceUnavailable("The High ISO RAW source is unavailable.")
+    decoded = session.source_decode
+    if decoded is None or stamp != decoded.stat_key:
+        raise MicroSourceUnavailable("The source photo has changed. Reopen the original photo before using High ISO.")
+    return path, stamp
 
 
 def smooth(profile, sigma):

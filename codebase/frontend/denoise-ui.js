@@ -521,9 +521,10 @@ function gradeGrainGpuEnabled(lane) {
 }
 
 function highIsoSourceOptions() {
-  const settings = state.editDocument?.source?.raw_import_settings;
+  const source = state.editDocument?.source;
+  const settings = source?.raw_import_settings;
   return {
-    highIsoSourceKey: highIsoSensorKey(settings),
+    highIsoSourceKey: JSON.stringify([source?.fingerprint_sha256, highIsoSensorKey(settings)]),
     highIsoLensKey: JSON.stringify(settings?.lens),
     highIsoDimensions: {width:state.session.source.width,height:state.session.source.height},
   };

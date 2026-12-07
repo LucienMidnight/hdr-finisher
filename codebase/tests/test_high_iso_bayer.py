@@ -30,3 +30,14 @@ def test_packed_source_reads_absolute_phase_and_row_index_at_odd_sensor_extent()
     np.testing.assert_array_equal(actual, [[[-10,-10,-5,-7],[-8,-8,-3,-5]],
                                            [[8,8,13,11],[10,10,15,13]]])
     np.testing.assert_array_equal(profile, [[4,5,6,7],[8,9,10,11]])
+
+
+def test_fit_cache_recipe_distinguishes_raw_levels(monkeypatch):
+    from hdr_finisher.denoise_high_iso_cache import recipe
+
+    monkeypatch.delenv("HDR_FINISHER_QUAL_RAW_LEVELS", raising=False)
+    normal = recipe()
+    monkeypatch.setenv("HDR_FINISHER_QUAL_RAW_LEVELS", "1")
+    assert recipe() != normal
+    monkeypatch.delenv("HDR_FINISHER_QUAL_RAW_LEVELS")
+    assert recipe() == normal

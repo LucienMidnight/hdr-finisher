@@ -421,3 +421,38 @@ def test_reduced_tiff_measures_float32_and_does_not_cache_half_fallback(context,
     np.testing.assert_array_equal(pixels, expected)
     assert not np.array_equal(pixels, half)
     assert scheduler.jobs == {}
+
+
+@pytest.mark.parametrize("replace_during_decode", [False, True])
+def test_high_iso_refuses_a_same_size_raw_replacement(context, tmp_path, monkeypatch, replace_during_decode):
+    from hdr_finisher import denoise_high_iso
+    from hdr_finisher.models import RawImportSettings
+    from hdr_finisher.raw_pixel_cleanup import source_stamp
+
+    client, frame = context
+    path = tmp_path / "photo.ARW"
+    path.write_bytes(b"original")
+    frame.source_path = path
+    frame.source_decode = SimpleNamespace(stat_key=source_stamp(path))
+    frame.metadata = {"raw_development": {"signed_sensor_samples": True}}
+    frame.raw_import_settings = RawImportSettings()
+    frame.repairs = []
+    replacement = tmp_path / "replacement.ARW"
+    replacement.write_bytes(b"replaced")
+    reads = []
+
+    def prepare(source, *_args, **_kwargs):
+        reads.append(source)
+        replacement.replace(path)
+        return SimpleNamespace(frame=(48, 32), flip=0, calibration={}, rows=None,
+                               decode_ms=0, row_fit_ms=0, model_fit_ms=0)
+
+    monkeypatch.setattr(denoise_high_iso, "HighIsoBayerSource", prepare)
+    if not replace_during_decode:
+        replacement.replace(path)
+    route = "/api/session/test-photo/denoise-high-iso"
+    response = client.get(route)
+    assert response.status_code == 422, response.text
+    assert "source photo has changed" in response.json()["detail"]
+    assert reads == ([path] if replace_during_decode else [])
+    assert client.get(route + "/lens").status_code == 422

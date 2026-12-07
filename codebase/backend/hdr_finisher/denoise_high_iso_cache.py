@@ -12,7 +12,9 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
 from .config import APP_VERSION, FRONTEND_DIR
-from .denoise_micro_grain import _source_file, unavailable_reason
+from .denoise_high_iso import current_raw_file
+from .denoise_micro_grain import unavailable_reason
+from .denoise_quality import raw_cache_suffix
 from .finishing import geometry_is_identity
 from .import_defaults import RAW_CALIBRATION_EV
 from .library_gpu_raw import NotEligible, _lens_grid
@@ -25,17 +27,22 @@ KEY = "X-High-Iso-Cache-Key"
 GAIN = "X-High-Iso-Gain"
 
 
-@lru_cache(maxsize=1)
 def recipe():
+    return _recipe(raw_cache_suffix())
+
+
+@lru_cache(maxsize=2)
+def _recipe(raw_levels):
     # Hash the actual high-ISO sources to invalidate exact terms when the
     # recipe changes, including untagged experimental builds.
     backend = Path(__file__).parent
     files = [backend / name for name in ("denoise_high_iso.py", "denoise_micro_grain.py",
-                                         "denoise_adaptive.py", "library_gpu_raw.py")]
+                                         "denoise_adaptive.py", "library_gpu_raw.py", "raw_pixel_cleanup.py",
+                                         "raw_speck_cleanup.py", "raw_import.py")]
     files += [FRONTEND_DIR / name for name in ("high-iso-gpu.js", "high-iso-grade.js",
                                               "library-gpu-raw.js", "micro-grain-gpu.js")]
     files += sorted((FRONTEND_DIR / "high-iso").glob("*.wgsl"))
-    identity = sha256(("high-iso-fit-v1:" + APP_VERSION).encode())
+    identity = sha256(("high-iso-fit-v1:" + APP_VERSION + raw_levels).encode())
     for file in files:
         # Packagers may omit the Python source files. Their version is part
         # of the source decoder identity in that case.
@@ -48,9 +55,9 @@ def cache_identity(session, width, height, adapter):
     if (unavailable_reason(session, check_source=False)
             or not geometry_is_identity(session.adjustments.shared.geometry)):
         raise ValueError("High ISO is unavailable for this session.")
-    source, stat = _source_file(session)
+    source, stamp = current_raw_file(session)
     identity = session.render_cache.source_identity
-    if identity is None or not identity.content_key or stat.st_size != identity.byte_size:
+    if identity is None or not identity.content_key or stamp[2] != identity.byte_size:
         raise ValueError("High ISO has no stable RAW identity.")
     native_height, native_width = session.image.shape[:2]
     if width > native_width or height > native_height or width * height * TERMS_BYTES > MAX_BYTES:
@@ -66,8 +73,8 @@ def cache_identity(session, width, height, adapter):
     # The RAW content and normalized source identity include the camera
     # calibration and orientation. Lens terms additionally key the exact
     # grid bytes so a calibration database change cannot reuse an old fit.
-    document = [recipe(), platform(), adapter, identity.payload(), stat.st_mtime_ns,
-                stat.st_ino, stat.st_ctime_ns, settings.model_dump(mode="json"), lens, gain, width, height]
+    document = [recipe(), platform(), adapter, identity.payload(), stamp,
+                settings.model_dump(mode="json"), lens, gain, width, height]
     key = sha256(json.dumps(document, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     return key, source, gain
 

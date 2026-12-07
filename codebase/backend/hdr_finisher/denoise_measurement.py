@@ -422,8 +422,8 @@ def create_router(store):
 
     @router.get("/api/session/{session_id}/denoise-high-iso")
     async def prepare_high_iso(request: Request, session_id: str):
-        from .denoise_high_iso import HighIsoBayerSource
-        from .denoise_micro_grain import MicroGrainUnavailable, _source_file, unavailable_reason
+        from .denoise_high_iso import HighIsoBayerSource, current_raw_file
+        from .denoise_micro_grain import MicroGrainUnavailable, unavailable_reason
         from .finishing import geometry_is_identity
         from .import_defaults import RAW_CALIBRATION_EV
         from .library_gpu_raw import NotEligible, _lens_grid, frame as pack_frame
@@ -436,7 +436,7 @@ def create_router(store):
                 raise MicroGrainUnavailable(reason.replace("Micro Grain", "High ISO"))
             if not geometry_is_identity(session.adjustments.shared.geometry):
                 raise MicroGrainUnavailable("High ISO is unavailable with a crop or geometry adjustment.")
-            path, _ = _source_file(session)
+            path, _ = current_raw_file(session)
             source = HighIsoBayerSource(path, settings, cancelled=lambda: not current(),
                                         raw_exif=session.metadata.get("raw_exif"))
             if store.get(session_id) is not session or session.render_cache.source_epoch != epoch:
@@ -455,6 +455,7 @@ def create_router(store):
                 grid = _lens_grid(session.metadata.get("raw_exif", {}), width, height, 0, settings.lens)
                 if grid is not None:
                     header["lens"], values = grid
+            current_raw_file(session)
             return source, pack_frame(header, values)
 
         try:
@@ -472,10 +473,13 @@ def create_router(store):
 
     @router.get("/api/session/{session_id}/denoise-high-iso/lens")
     def high_iso_lens(session_id: str):
+        from .denoise_high_iso import current_raw_file
+        from .denoise_micro_grain import MicroSourceUnavailable
         from .library_gpu_raw import NotEligible, _lens_grid, frame as pack_frame
 
         try:
             session = store.get(session_id)
+            current_raw_file(session)
             height, width = session.image.shape[:2]
             header = {"width": width, "height": height}
             if session.metadata.get("lens_correction", {}).get("applied"):
@@ -486,7 +490,7 @@ def create_router(store):
             return Response(pack_frame(header), media_type="application/octet-stream")
         except KeyError as error:
             raise HTTPException(404, str(error)) from error
-        except NotEligible as error:
+        except (MicroSourceUnavailable, NotEligible) as error:
             raise HTTPException(422, str(error)) from error
 
     def release_draw(key, owner=None):

@@ -200,6 +200,7 @@ async function main() {
               throw Error("Lensfun Auto did not apply to this source: " + JSON.stringify(lens));
             }
           }));
+          const offKey = await page.evaluate(() => state.gpuPreview.denoiseSourceSelector.cache.grain.fitKey);
           if (reopen) {
             const next = (await autoSave).url();
             const auto = await fitHashes(page,next);
@@ -208,6 +209,8 @@ async function main() {
             assert.notDeepEqual(auto,coldHashes,"Lensfun requires a different exact picture.");
             const offHit = cacheReply(page,"GET",200);
             void offHit.catch(()=>{});
+          assert.notEqual(await page.evaluate(() => state.gpuPreview.denoiseSourceSelector.cache.grain.fitKey),
+            offKey, "A guide from lens-off cannot match Lensfun Auto.");
             await time("lensOffAtFit", () => page.evaluate(async () => {
               els.lensMode.value = "off";
               await applyRawImportSettings();
