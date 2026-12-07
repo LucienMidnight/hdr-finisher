@@ -1,3 +1,112 @@
+## December 8, 2026 — High ISO Step 26b Fit batching with Step 25 (MacBook Neo)
+
+MacBook Neo (A18 Pro), 1408 × 794, fresh Electron profile under the shared
+GPU lock. The left values below are the earlier Step 25 Grade receipt for
+the same product code as `fe4a03ed`. The right values are one run with
+Step 26 batching added in this commit. Step 24 work could share the Mac's
+CPU time. The separate replays use Step 25's 5% timing band.
+
+| MacBook Neo action | DSC00786 (42 MP), Step 25 → Step 26b | DSC00636 (50 MP), Step 25 → Step 26b |
+| --- | ---: | ---: |
+| Cold High ISO at Fit, Lensfun Off | 22.90 → 20.13 s | 27.81 → 23.71 s |
+| First Lensfun Auto at Fit | 19.37 → 17.70 s | 22.23 → 19.25 s |
+| Fit → 100% | 1.88 → 2.05 s | 2.12 → 2.06 s |
+| Pan at 100% | 1.37 → 1.47 s | 1.45 → 1.67 s |
+| Slowest slider step at Fit | 100 → 59 ms | 63 → 59 ms |
+| Slowest slider step at 100% | 83 → 90 ms | 83 → 84 ms |
+| Sampled whole-app peak | 3.30 → 3.32 GB | 3.38 → 3.42 GB |
+
+The Bayer search overlapped the CPU scene fit. The cumulative wait for its
+validated model was 0.3 ms on each cold Fit before the late batches, even
+with 3.78 and 2.07 s of CPU model work. Both photos matched all four
+persisted Fit term hashes and all 16 slider mix hashes across Lensfun Off
+and Auto. Warm reopen used the saved Fit terms without reading Bayer
+again. Step 15a verified three RAWs and passed all 26 crop and gate
+comparisons. Its metrics file matched Step 25 byte-for-byte, including
+the worst mean ΔE 2000 of 0.00002310 and zero p99 throughout.
+[Step 25 Grade receipt](../../codebase/output/review/high-iso-denoise/step26b/step25-grade-reference.json) ·
+[Step 26b Grade receipt](../../codebase/output/review/high-iso-denoise/step26b/timings.json) ·
+[Step 15a metrics](../../codebase/output/review/high-iso-denoise/step26b/step15-metrics.json)
+
+## December 8, 2026 — High ISO Step 26 precision and Fit overhead (MacBook Neo)
+
+MacBook Neo (A18 Pro), 1408 × 794 points, base `944e8b83`. Five percent
+is the smallest useful whole-action gain. The experimental half-precision
+Bayer search had a separate 15% minimum and had to pass all 26 exact-GPU
+crop comparisons (mean ΔE 2000 < 1, p99 < 3).
+
+| Bayer search only, ABBA on the MacBook Neo | DSC00786 (42 MP) | DSC00636 (50 MP) |
+| --- | ---: | ---: |
+| Whole photo, 896 px cache-fill cores | 13.98 → 12.71 s (−9.1%) | 16.86 → 15.23 s (−9.7%) |
+| Unclipped 100% viewport, 448 px cores | 2.88 → 2.57 s (−10.7%) | 3.15 → 2.83 s (−10.1%) |
+
+ABBA entries are the mean of two runs per shader. The viewport was
+2816 × 1588 physical pixels with full overlapping native cores. Inputs
+were resident for the test and timings exclude source preparation and
+work after Bayer search. The Neo exposes `shader-f16`. The trial kept
+accumulation, the patch-box sum, and pilot gate arithmetic in float32. It
+converted samples to half after scaling signed Bayer by 1/8 and variance
+by 1/128, and bounded the normalized residual before squaring. The speed
+criterion failed on both RAWs and at both sizes, so production remains
+float32. The image gate passed 26/26. Both maxima were on the row-corrected
+Sony dim ring, mean 0.011411 (gentle) and p99 0.582005 (full).
+[Interleaved timings](../../codebase/output/review/high-iso-denoise/step26-half/timings.json) ·
+[Crop scores and native PNG filenames](../../codebase/output/review/high-iso-denoise/step26-half/metrics.json).
+
+The 896 px late-development trial used the Clean Grain-style up-front
+workspace check, with a 448 px fallback on refusal. It kept the same
+448 px reduction rectangles and the order of additions to each output
+pixel, but that was not sufficient. On the 42 MP Sony the persisted Fit
+terms and three of four Lensfun-Off slider mix hashes changed. Lensfun
+Auto, still on 448 px tiles, matched all five hashes. The wide
+late-development path is not kept. Late shader work was 4.39 s in the
+wide trial versus 6.33 s in the initial 448 px run. The runs had different
+CPU load and do not establish a matched whole-action gain.
+
+The retained 448 px path groups the cached Bayer copy, row correction,
+and late development passes in one submission per tile. Its scratch
+textures are reused only within the serialized Fit build and released
+after it. No sampling, float accumulation, cache share, or memory ceiling
+changed. The main Grade replay matched the baseline SHA-256 of the full
+persisted float32 terms and each of four rendered slider mixes, on both
+Sonys and with Lensfun Off and Auto. It used the directly served app after
+the test-only route override closed during the cache transfer.
+
+| Grade work on the MacBook Neo | DSC00786 (42 MP) | DSC00636 (50 MP) |
+| --- | ---: | ---: |
+| Cold Fit Bayer GPU work other than NLM | 6.64 → 4.87 s | 8.08 → 5.77 s |
+| Same work, separate candidate run | 4.84 s | 5.99 s |
+| Whole-app peak across the Off/Auto Grade replay | 3.19 → 2.75 GB | 3.38 → 2.98 GB |
+
+The GPU rows include row correction, cached Bayer copies and late
+development, but exclude sensor preparation, Bayer search, image
+reduction, and Lensfun assembly and remapping. The direct 448 px replay
+cut measured time in those stages by 27–29% with identical pictures.
+The Step 15a replay verified all three RAWs, passed all 26 comparisons and
+matched the previous full error receipt (worst mean ΔE 2000 0.0000231,
+p99 zero). Shared CPU load varied substantially over the whole trial. [Initial Grade baseline](../../codebase/output/review/high-iso-denoise/step26-before/timings.json) ·
+[Direct exact replay](../../codebase/output/review/high-iso-denoise/step26-direct-after/timings.json).
+
+Cold Fit showed more variation than the late GPU stages. The two old
+Grade runs spanned 24.90–29.26 s (42 MP) and 29.35–35.09 s (50 MP).
+The three new observations spanned 27.92–35.26 s and 30.27–46.25 s.
+The lighter-load samples in the last shared lock were 29.26 → 27.92 s
+and 35.09 → 30.27 s. In the direct parity replay alone, source
+preparation took 12.67/22.81 s versus 5.65/6.30 s in the initial baseline.
+Do not use those whole-action ranges as a controlled speed comparison.
+[Repeated baseline](../../codebase/output/review/high-iso-denoise/step26-repeat-before/timings.json) ·
+[Repeated candidate](../../codebase/output/review/high-iso-denoise/step26-repeat-after/timings.json).
+
+On `247747e0`, both 74% requests still refused the whole reduced-plane
+allocation before preparing any Bayer tile. With a fresh High ISO request
+at an already-set 74% zoom, the old/new time to refusal was 0.71/0.69 s
+on the 42 MP Sony and 0.18/0.21 s on the 50 MP Sony. From an accepted
+Fit picture, Step 23 and this replay reported 0.93/0.51 s and 1.34/0.91 s
+to the same refusal. These are not load times. There was no accepted
+74% picture to pan or adjust. [Cold 74% baseline](../../codebase/output/review/high-iso-denoise/step26-cold74-before/timings.json) ·
+[Cold 74% replay](../../codebase/output/review/high-iso-denoise/step26-cold74-after/timings.json) ·
+[Fit to 74% replay](../../codebase/output/review/high-iso-denoise/step26-fit74-after/timings.json).
+
 ## December 8, 2026 — High ISO Step 20 cold Fit (MacBook Neo)
 
 Click to accepted exact picture on the A18 Pro Neo at 1408 × 794, after

@@ -283,7 +283,7 @@
       }
       filteredCache = {texture:filteredUpload.resource,coverage:compiled.filteredCoverage(frame)};
     }
-    async function coreAt(core, timing, nextUse) {
+    async function coreAt(core, timing, nextUse, fitScratch) {
       const key = String(core);
       const hit = tileCache.get(key);
       if (hit) {
@@ -294,7 +294,7 @@
       limit ??= Math.max(1,Math.floor(renderer.denoiseTileBudget()/tileBytes));
       if (tileCache.size >= limit) evictCore(nextUse);
       const value = await module.prepareTile({frame, core, calibration, sceneCalibration,
-        gpuSource, filteredCache, gradePlanes:true, signal, timing});
+        gpuSource, filteredCache, gradePlanes:true, signal, timing, fitScratch});
       tileCache.set(key,value);
       return value;
     }
@@ -349,8 +349,8 @@
       try {
         for (const tile of tiles) {
           check();
-          scheduled?.read(String(tile));
-          const prepared = await coreAt(tile,timing,scheduled?.nextUse);
+          scheduled?.read?.(String(tile));
+          const prepared = await coreAt(tile,timing,scheduled?.nextUse,scheduled?.fitScratch);
           const bounds = transform(rect(...tile),flip,2*frame[0],2*frame[1]);
           const part = intersect(bounds, needed);
           const begin = performance.now();
@@ -386,23 +386,23 @@
         corrected?.release();
       }
     }
-    function withCore(area, check, action, use, timing) {
-      if (flip || header.lens) return onNative(area,check,action,use,timing);
+    function withCore(area, check, action, use, timing, fitScratch) {
+      if (flip || header.lens) return onNative(area,check,action,use,timing,{fitScratch});
       return (async () => {
         for (const tile of compiled.cores(frame,fields(area))) {
           check();
-          const prepared = await coreAt(tile,timing);
+          const prepared = await coreAt(tile,timing,undefined,fitScratch);
           check();
           await use(prepared.planes,rect(...tile));
         }
       })();
     }
-    async function reduceNative(check, action, timing, reduce) {
+    async function reduceNative(check, action, timing, fitScratch, reduce) {
       const lattice = compiled.cores([width/2,height/2],[0,0,width,height]);
       if (!header.lens) {
         for (const tile of lattice) {
           const area = rect(...tile);
-          await withCore(area,check,action,(source,bounds)=>reduce(area,source,bounds),timing);
+          await withCore(area,check,action,(source,bounds)=>reduce(area,source,bounds),timing,fitScratch);
         }
         return;
       }
@@ -424,7 +424,7 @@
       const nextUse = key => uses.get(key)?.[0] ?? Infinity;
       const read = key => uses.get(key).shift();
       for (const {area,input} of plan) {
-        await onNative(area,check,action,(source,bounds)=>reduce(area,source,bounds),timing,{input,nextUse,read});
+        await onNative(area,check,action,(source,bounds)=>reduce(area,source,bounds),timing,{input,nextUse,read,fitScratch});
       }
     }
     function blendParams(input, area, dest, controls, size = []) {
@@ -579,10 +579,10 @@
               await prepareSensor(action);
               check();
               await keepFiltered(action);
-              // Filter on a coarser lattice, but develop and sum in the original
-              // 448px order. Changing the reduction partitions changes rounding.
+              // Filter on a coarser lattice. Keep the original 448px
+              // reduction partitions and each output pixel's addition order.
+              const wholeSensor = [0,0,2*frame[0],2*frame[1]];
               if (filteredCache) {
-                const wholeSensor = [0,0,2*frame[0],2*frame[1]];
                 if (!filteredCache.coverage.covers(wholeSensor)) {
                   for (const core of compiled.cores(frame,wholeSensor,{edge:2*compiled.CORE_EDGE})) {
                     check();
@@ -590,7 +590,7 @@
                   }
                 }
               }
-              await reduceNative(check,action,timing,async (native,source,bounds) => {
+              const reduce = async (native,source,bounds) => {
                 const [r,b] = end(native);
                 const x = Math.floor(native.x/sx), y = Math.floor(native.y/sy);
                 const contribution = rect(x,y,Math.min(outWidth,Math.ceil(r/sx))-x,Math.min(outHeight,Math.ceil(b/sy))-y);
@@ -605,7 +605,10 @@
                   }
                 });
                 timing("reduce",performance.now()-begin);
-              });
+              };
+              const scratch = module.createFitScratch();
+              try { await reduceNative(check,action,timing,scratch,reduce); }
+              finally { scratch.close(); }
             }
             check();
             picture = {width:outWidth,height:outHeight,bands};

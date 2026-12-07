@@ -1187,3 +1187,13 @@ Luminance steps from 16.53–16.60 s to 30–96 ms. The released value settled
 with the current highlights in 57 ms. Bloom can share the compact guide
 at the same size. Initial HSL activation still builds that guide once.
 [Measured waits](../performance-table.md#december-8-2026--high-iso-step-22-review-macbook-neo)
+
+## December 8 — High ISO Step 26b
+
+Step 25 source preparation plus Step 26 GPU batching brought cold Fit to
+20.13/23.71 s on the 42/50 MP Sonys in one MacBook Neo replay. Fit slider
+steps peaked at 59 ms on both and native steps at 90/84 ms. The 100% pan
+took 1.47/1.67 s, 0.10/0.22 s longer than in the separate Step 25 run.
+Both Lensfun recipes kept exact Fit terms and slider results. The next
+check for the pan observation is a by-eye run on the Neo.
+[Grade replay](../performance-table.md#december-8-2026--high-iso-step-26b-fit-batching-with-step-25-macbook-neo)

@@ -281,12 +281,51 @@
       if (record) record(label,performance.now()-start);
       signalCheck(signal);
     };
+    // Only one developed shape is retained during a Fit build. The caller
+    // serializes tile submissions and releases this workspace with the Fit job.
+    function createFitScratch() {
+      const scratch = allocation(device,allocator);
+      const free = new Map(), sizes = new Map();
+      let shape, active = false;
+      return {
+        begin(sceneShape) {
+          if (active) throw Error("High-ISO Fit scratch already in use");
+          if (shape !== String(sceneShape)) {
+            scratch.close(); free.clear(); sizes.clear();
+            shape = String(sceneShape);
+          }
+          active = true;
+          const busy = new Set();
+          return {
+            texture(label,size) {
+              const key = String(size);
+              const available = free.get(key);
+              const resource = available?.pop() ?? scratch.texture(label,size);
+              sizes.set(resource,key);
+              busy.add(resource);
+              return resource;
+            },
+            drop(resource) {
+              if (!busy.delete(resource)) return;
+              const key = sizes.get(resource);
+              if (!free.has(key)) free.set(key,[]);
+              free.get(key).push(resource);
+            },
+            close() {
+              for (const resource of busy) this.drop(resource);
+              active = false;
+            },
+          };
+        },
+        close() { scratch.close(); free.clear(); sizes.clear(); },
+      };
+    }
     // frame: packed width/height. core: unrotated native [x, y, w, h].
     // readPacked gets absolute packed [left, top, right, bottom] bounds and
     // returns signed Float32 RGGB cells and a matching optional row profile.
     // The caller owns the returned pre-gate tile and each gated result.
     async function prepareTile({ frame, core, calibration, sceneCalibration, readPacked, gpuSource,
-      filteredCache, onlyFilter = false, gradePlanes, timing, capture, signal, memory }) {
+      filteredCache, onlyFilter = false, gradePlanes, timing, capture, signal, memory, fitScratch }) {
       if (closed) throw Error("High-ISO GPU module is closed");
       if (onlyFilter) {
         if (!filteredCache) throw Error("A High-ISO filtered-only tile needs a destination");
@@ -320,21 +359,29 @@
         if (capture) await capture(key, t, rect);
       };
       const stage = (label, encode) => batch(label,timing,encode,signal);
-      let prepared, gateParams, planes;
+      let prepared, gateParams, planes, scratch;
       sessions++;
       try {
         const start = performance.now();
         signalCheck(signal);
+        if (!onlyFilter && !capture) scratch = fitScratch?.begin(sceneShape);
+        const combined = scratch && reuse;
+        const inputCopies = [];
         let raw = tile.texture("packed Bayer",rawShape);
         let rows = null;
         if (gpuSource) {
-          const e = device.createCommandEncoder();
-          e.copyTextureToTexture({texture:gpuSource.texture,origin:input.slice(0,2)}, {texture:raw}, rawShape);
-          if (gpuSource.rows) {
-            rows = tile.buffer("row offsets",rawShape[1]*rgbaBytes,storage() | GPUBufferUsage.COPY_DST);
-            e.copyBufferToBuffer(gpuSource.rows,input[1]*rgbaBytes,rows,0,rows.size);
+          const uploaded = raw;
+          if (gpuSource.rows) rows = tile.buffer("row offsets",rawShape[1]*rgbaBytes,storage());
+          const copyInput = e => {
+            e.copyTextureToTexture({texture:gpuSource.texture,origin:input.slice(0,2)}, {texture:uploaded}, rawShape);
+            if (rows) e.copyBufferToBuffer(gpuSource.rows,input[1]*rgbaBytes,rows,0,rows.size);
+          };
+          if (combined) inputCopies.push(copyInput);
+          else {
+            const e = device.createCommandEncoder();
+            copyInput(e);
+            device.queue.submit([e.finish()]);
           }
-          device.queue.submit([e.finish()]);
         } else {
           const body = await readPacked(input,signal);
           signalCheck(signal);
@@ -356,8 +403,13 @@
         }
         if (rows) {
           const corrected = tile.texture("row-corrected Bayer",rawShape);
-          await stage("row offsets",e=>pipeline.correctRows(e,rawShape,{1:raw,3:corrected,4:rows}));
-          tile.drop(raw); tile.drop(rows);
+          const uncorrected = raw;
+          const correct = e=>pipeline.correctRows(e,rawShape,{1:uncorrected,3:corrected,4:rows});
+          if (combined) inputCopies.push(correct);
+          else {
+            await stage("row offsets",correct);
+            tile.drop(uncorrected); tile.drop(rows);
+          }
           raw = corrected;
         }
         await report("corrected",raw,localRawCore);
@@ -368,8 +420,10 @@
         }
         const filtered = tile.texture("NLM result",packedShape);
         if (reuse) {
-          await stage("reuse Bayer NLM",e=> e.copyTextureToTexture(
-            {texture:filteredCache.texture,origin:developed.slice(0,2)}, {texture:filtered}, packedShape));
+          const copyFiltered = e=>e.copyTextureToTexture(
+            {texture:filteredCache.texture,origin:developed.slice(0,2)}, {texture:filtered}, packedShape);
+          if (combined) inputCopies.push(copyFiltered);
+          else await stage("reuse Bayer NLM",copyFiltered);
         } else {
           const rawAtlas = tile.texture("NLM samples",atlas);
           const variance = tile.texture("NLM variance",atlas);
@@ -395,101 +449,127 @@
         }
         await report("nlm",filtered,localPackedCore);
 
-        // The unfiltered branch needs exactly the same demosaic context as the
-        // denoised branch. Copy its matching packed rectangle without a refit.
-        const original = tile.texture("untreated Bayer context",packedShape);
-        const g0 = tile.texture("green horizontal",packedShape);
-        const g1 = tile.texture("green vertical",packedShape);
-        const both = [original,filtered];
-        const green = both.map(()=>tile.texture("reconciled Bayer",packedShape));
-        await stage("green reconciliation",e=>{
-          e.copyTextureToTexture({texture:raw,origin:[developed[0]-input[0],developed[1]-input[1]]},
-            {texture:original},packedShape);
-          both.forEach((src,i)=>{
-            const next = (name,prev,dst)=>pipeline[name](e,packedShape,{0:config.green,1:src,2:prev,3:dst});
-            next("greenBlurX",null,g0); next("greenBlurY",g0,g1); next("greenResidual",g1,g0);
-            next("greenResidualX",g0,g1); next("reconcile",g1,green[i]);
-          });
-        });
-        for (const t of [g0,g1,raw,...both]) tile.drop(t);
-        const [untreated, developedRgb] = both.map(()=>tile.texture("ACEScg sensor context",sceneShape));
-        const ahdBytes = sceneShape[0]*sceneShape[1]*4;
-        const [gh,gv,votes] = ["AHD horizontal","AHD vertical","AHD votes"].map(n=>tile.buffer(n,ahdBytes,storage()));
-        await stage("float AHD",e=>{
-          for (const [i,dst] of [untreated,developedRgb].entries()) {
-            // The outer two pixels of the C interpolation planes are zero.
-            e.clearBuffer(gh); e.clearBuffer(gv);
-            pipeline.ahdGreen(e,sceneShape,{0:config.ahd,1:green[i],2:gh,3:gv});
-            pipeline.ahdVote(e,sceneShape,{0:config.ahd,1:green[i],2:gh,3:votes,4:labBuffer,10:gv});
-            pipeline.ahdScene(e,sceneShape,{0:config.ahd,1:green[i],2:gh,3:votes,4:dst,10:gv});
-          }
-        });
-        for (const t of [...green,gh,gv,votes]) tile.drop(t);
-        await report("untreated",untreated); await report("developed",developedRgb);
-
-        const modelStart = performance.now();
-        const sceneCal = sceneCalibration ? {...calibration, ...await sceneCalibration} : calibration;
-        signalCheck(signal);
-        if (sceneCalibration) timing?.("scene model wait",performance.now()-modelStart);
-        const scene = sceneParams(sceneCal,developed,core);
-        gateParams = config.scene = retained.buffer("scene",scene.byteLength,uniform());
-        device.queue.writeBuffer(config.scene,0,scene);
-
-        const sceneTex = name=>tile.texture(name,sceneShape);
-        const field = sceneTex("luminance fields"), blurred = sceneTex("blurred luminance fields");
-        const temp = sceneTex("separable blur"), mixed = sceneTex("fine grain blend");
-        const run = (e,name,ins,dst,shape=sceneShape)=>pipeline[name](e,shape,{
-          ...Object.fromEntries(ins.map((x,i)=>[i+1,x])),0:config.scene,5:dst,
-        });
-        const blur = (e,k,src,dst)=> {
-          run(e,`blur${k}_0`,[src],temp); run(e,`blur${k}_1`,[temp],dst);
+        const configureScene = async () => {
+          const modelStart = performance.now();
+          const sceneCal = sceneCalibration ? {...calibration, ...await sceneCalibration} : calibration;
+          signalCheck(signal);
+          if (sceneCalibration) timing?.("scene model wait",performance.now()-modelStart);
+          const scene = sceneParams(sceneCal,developed,core);
+          gateParams = config.scene = retained.buffer("scene",scene.byteLength,uniform());
+          device.queue.writeBuffer(config.scene,0,scene);
         };
-        await stage("fine grain and guides",e=>{
-          run(e,"fields",[developedRgb,untreated],field);
-          run(e,"fieldsBlur0",[field],temp); run(e,"fieldsBlur1",[temp],blurred);
-          run(e,"mixGrain",[developedRgb,field,blurred],mixed);
-        });
-        tile.drop(developedRgb);
-        if (!gradePlanes) for (const t of [untreated,field]) tile.drop(t);
-        await report("mixed",mixed);
-        const features = sceneTex("unrepaired luma and chroma"), work = sceneTex("colour scratch");
-        const tensors = sceneTex("edge tensors"), shoulders = sceneTex("chroma shoulders");
-        const fringe = sceneTex("fringe repair");
-        await stage("fringe repair",e=>{
-          run(e,"features",[mixed],features);
-          blur(e,0,features,work); run(e,"tensors",[work],tensors);
-          blur(e,1,tensors,work); blur(e,2,features,shoulders);
-          run(e,"repairFringe",[mixed,features,work,shoulders],fringe);
-        });
-        await report("fringe",fringe);
-        const repaired = sceneTex("repaired chroma");
-        await stage("speck repair",e=>{
-          blur(e,3,features,tensors); blur(e,4,features,shoulders);
-          run(e,"speckEvidence",[mixed,features,tensors,shoulders],work);
-          run(e,"repairSpecks",[fringe,work],repaired);
-        });
-        for (const t of [mixed,fringe,shoulders]) tile.drop(t);
-        await report("repaired",repaired);
-        prepared = retained.texture("pre-gate ACEScg and Y guide",coreShape);
-        await stage("guided colour",e=>{
-          run(e,"features",[repaired],features);
-          blur(e,5,features,tensors); run(e,"medianGuide",[features,tensors],work);
-          run(e,"guidedColour",[repaired,work,features,blurred],prepared,coreShape);
-        });
-        await report("pre_gate",prepared,[0,0,...coreShape]);
-        if (gradePlanes) {
-          planes = retained.texture("live slider planes", [...coreShape,GRADE_PLANE_LAYERS]);
-          await stage("Grade slider planes",e => pipeline.gradePlanes(e,coreShape,{
-            0:config.scene,1:prepared,2:untreated,3:field,4:blurred,6:planes,
-          }));
-          if (!capture) retained.drop(prepared);
+        const tempTile = scratch ?? tile;
+        // In a Fit batch, pooled outputs can be recycled after their last
+        // encoded read. Other resources stay alive until the submission ends.
+        const done = resource => { if (!scratch) tile.drop(resource); };
+        function* develop() {
+          // A filtered-cache hit already read the exact develop rectangle.
+          // Otherwise crop that same context out of the larger search input.
+          const original = reuse ? raw : tempTile.texture("untreated Bayer context",packedShape);
+          const g0 = tempTile.texture("green horizontal",packedShape);
+          const g1 = tempTile.texture("green vertical",packedShape);
+          const both = [original,filtered];
+          const green = both.map(()=>tempTile.texture("reconciled Bayer",packedShape));
+          yield ["green reconciliation",e=>{
+            if (!reuse) e.copyTextureToTexture({texture:raw,origin:[developed[0]-input[0],developed[1]-input[1]]},
+              {texture:original},packedShape);
+            both.forEach((src,i)=>{
+              const next = (name,prev,dst)=>pipeline[name](e,packedShape,{0:config.green,1:src,2:prev,3:dst});
+              next("greenBlurX",null,g0); next("greenBlurY",g0,g1); next("greenResidual",g1,g0);
+              next("greenResidualX",g0,g1); next("reconcile",g1,green[i]);
+            });
+          }];
+          for (const t of [g0,g1]) tempTile.drop(t);
+          if (!reuse) tempTile.drop(original);
+          done(raw); done(filtered);
+          const [untreated, developedRgb] = both.map(()=>tempTile.texture("ACEScg sensor context",sceneShape));
+          const ahdBytes = sceneShape[0]*sceneShape[1]*4;
+          const [gh,gv,votes] = ["AHD horizontal","AHD vertical","AHD votes"].map(n=>tile.buffer(n,ahdBytes,storage()));
+          yield ["float AHD",e=>{
+            for (const [i,dst] of [untreated,developedRgb].entries()) {
+              // The outer two pixels of the C interpolation planes are zero.
+              e.clearBuffer(gh); e.clearBuffer(gv);
+              pipeline.ahdGreen(e,sceneShape,{0:config.ahd,1:green[i],2:gh,3:gv});
+              pipeline.ahdVote(e,sceneShape,{0:config.ahd,1:green[i],2:gh,3:votes,4:labBuffer,10:gv});
+              pipeline.ahdScene(e,sceneShape,{0:config.ahd,1:green[i],2:gh,3:votes,4:dst,10:gv});
+            }
+          }];
+          for (const t of green) tempTile.drop(t);
+          for (const buf of [gh,gv,votes]) done(buf);
+          yield ["untreated",untreated]; yield ["developed",developedRgb];
+          yield ["scene calibration"];
+
+          const sceneTex = name=>tempTile.texture(name,sceneShape);
+          const field = sceneTex("luminance fields"), blurred = sceneTex("blurred luminance fields");
+          const temp = sceneTex("separable blur"), mixed = sceneTex("fine grain blend");
+          const run = (e,name,ins,dst,shape=sceneShape)=>pipeline[name](e,shape,{
+            ...Object.fromEntries(ins.map((x,i)=>[i+1,x])),0:config.scene,5:dst,
+          });
+          const blur = (e,k,src,dst)=> {
+            run(e,`blur${k}_0`,[src],temp); run(e,`blur${k}_1`,[temp],dst);
+          };
+          yield ["fine grain and guides",e=>{
+            run(e,"fields",[developedRgb,untreated],field);
+            run(e,"fieldsBlur0",[field],temp); run(e,"fieldsBlur1",[temp],blurred);
+            run(e,"mixGrain",[developedRgb,field,blurred],mixed);
+          }];
+          tempTile.drop(developedRgb);
+          if (!gradePlanes) for (const t of [untreated,field]) tempTile.drop(t);
+          yield ["mixed",mixed];
+          const features = sceneTex("unrepaired luma and chroma"), work = sceneTex("colour scratch");
+          const tensors = sceneTex("edge tensors"), shoulders = sceneTex("chroma shoulders");
+          const fringe = sceneTex("fringe repair");
+          yield ["fringe repair",e=>{
+            run(e,"features",[mixed],features);
+            blur(e,0,features,work); run(e,"tensors",[work],tensors);
+            blur(e,1,tensors,work); blur(e,2,features,shoulders);
+            run(e,"repairFringe",[mixed,features,work,shoulders],fringe);
+          }];
+          yield ["fringe",fringe];
+          const repaired = sceneTex("repaired chroma");
+          yield ["speck repair",e=>{
+            blur(e,3,features,tensors); blur(e,4,features,shoulders);
+            run(e,"speckEvidence",[mixed,features,tensors,shoulders],work);
+            run(e,"repairSpecks",[fringe,work],repaired);
+          }];
+          for (const t of [mixed,fringe,shoulders]) tempTile.drop(t);
+          yield ["repaired",repaired];
+          prepared = retained.texture("pre-gate ACEScg and Y guide",coreShape);
+          yield ["guided colour",e=>{
+            run(e,"features",[repaired],features);
+            blur(e,5,features,tensors); run(e,"medianGuide",[features,tensors],work);
+            run(e,"guidedColour",[repaired,work,features,blurred],prepared,coreShape);
+          }];
+          yield ["pre_gate",prepared,[0,0,...coreShape]];
+          if (gradePlanes) {
+            planes = retained.texture("live slider planes", [...coreShape,GRADE_PLANE_LAYERS]);
+            yield ["Grade slider planes",e=> pipeline.gradePlanes(e,coreShape,{
+              0:config.scene,1:prepared,2:untreated,3:field,4:blurred,6:planes,
+            })];
+          }
         }
+        if (scratch) {
+          // The Bayer search can overlap the scene fit. Join it here so
+          // demosaic and the scene passes can share one Fit submission.
+          await configureScene();
+          await stage("late Bayer development",encoder=>{
+            for (const encode of inputCopies) encode(encoder);
+            for (const [,encode] of develop()) if (typeof encode === "function") encode(encoder);
+          });
+        } else {
+          for (const [name,work,rect] of develop()) {
+            if (name === "scene calibration") await configureScene();
+            else if (typeof work === "function") await stage(name,work);
+            else await report(name,work,rect);
+          }
+        }
+        if (gradePlanes && !capture) retained.drop(prepared);
       } catch (error) {
         await device.queue.onSubmittedWorkDone().catch(()=>{});
         retained.close(); sessions--; throw error;
       } finally {
-        // All submitted work has completed, even when source capture fails.
-        await device.queue.onSubmittedWorkDone().catch(()=>{});
+        // Each submitted batch was awaited, including in the error path.
+        scratch?.close();
         tile.close();
       }
       let disposed = false;
@@ -517,7 +597,7 @@
         },
       });
     }
-    return Object.freeze({ prepareTile, close() {
+    return Object.freeze({ prepareTile, createFitScratch, close() {
       if (sessions) throw Error("Release the prepared high-ISO tiles before closing");
       if (!closed) { closed = true; persistent.close(); }
     } });
