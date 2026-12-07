@@ -65,19 +65,22 @@ class Weighted:
     h_squared: float | np.ndarray
     search: int
     seconds: float = 0.
+    squared_weights: np.ndarray | None = None
 
     def add(self, excess, value):
         w = np.exp(-excess / self.h_squared)
         self.denominator += w
         self.numerator += (w[..., None] if value.ndim == 3 else w) * value
+        if self.squared_weights is not None:
+            self.squared_weights += w*w
 
     def mean(self):
         den = self.denominator[..., None] if self.numerator.ndim == 3 else self.denominator
         return self.numerator / den
 
 
-def filter_radius(phases, noise, project, neutral, recipes):
-    """Match once per patch radius, reusing each cost for every active weight."""
+def filter_radius(phases, noise, project, neutral, recipes, *, effective_counts=None):
+    """Match once per patch radius, optionally reporting effective colour matches."""
     started = perf_counter()
     var = bayer.variance(phases, noise)
     brightness, protection = strength_maps(phases, noise, project, var)
@@ -95,6 +98,10 @@ def filter_radius(phases, noise, project, neutral, recipes):
 
     colours = {key: accumulator(key, phases) for key in sorted(colour_keys)}
     lum = {key: accumulator(key, y) for key in sorted(y_keys)}
+    if effective_counts is not None:
+        for key in {r.weight(r.colour) for r in recipes if r in effective_counts}:
+            # The centre patch already contributes one to the denominator.
+            colours[key].squared_weights = np.ones_like(y)
     setup_s = perf_counter() - started
     match_s = {r.search: 0. for r in recipes}
     t = perf_counter()
@@ -133,4 +140,6 @@ def filter_radius(phases, noise, project, neutral, recipes):
             output += (mean_y - project_y(output, project))[..., None] * neutral
             luma_s = light.seconds
         seconds = setup_s + match_s[recipe.search] + colour.seconds + luma_s + perf_counter() - t
+        if effective_counts is not None and recipe in effective_counts:
+            effective_counts[recipe] = colour.denominator**2 / colour.squared_weights
         yield recipe, output, seconds

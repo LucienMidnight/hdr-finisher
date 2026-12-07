@@ -170,7 +170,7 @@ def sweep_crop(args, key, row, packed, core, green, meta, noise, matrix, confide
     return pixels
 
 
-def photo(args, name, keys, areas, registration, float_conf, result):
+def photo_crops(args, name, keys, areas, registration, float_conf, result):
     print(name, flush=True)
     areas = {a["id"]: a for a in areas}
     ref = diag.Reference(next(args.refs.glob(f"{Path(name).stem}*xd3*")))
@@ -201,10 +201,16 @@ def photo(args, name, keys, areas, registration, float_conf, result):
             print(" ", key, flush=True)
             row = result["crops"][key]
             packed, core = step8.pack_crop(raw.raw_image_visible, row["rect"], meta)
-            pixels = sweep_crop(args, key, row, packed, core, green, meta, noise, matrix, confidence)
-            inset = step8.inset(key, pixels[DXO].shape)
-            row["inset_yx"] = [[s.start, s.stop] for s in inset]
-            add_sheets(args.output, result, name, key, pixels, row, inset, key in SHADOWS)
+            yield key, row, packed, core, (green, meta, noise, matrix, confidence), model
+
+
+def photo(args, name, keys, areas, registration, float_conf, result):
+    for key, row, packed, core, develop_args, _ in photo_crops(
+            args, name, keys, areas, registration, float_conf, result):
+        pixels = sweep_crop(args, key, row, packed, core, *develop_args)
+        inset = step8.inset(key, pixels[DXO].shape)
+        row["inset_yx"] = [[s.start, s.stop] for s in inset]
+        add_sheets(args.output, result, name, key, pixels, row, inset, key in SHADOWS)
 
 
 def main():

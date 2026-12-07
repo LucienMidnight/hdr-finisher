@@ -7,12 +7,26 @@ from PIL import Image, ImageDraw, ImageFont
 
 from settings import AXES
 
+GAP, TOP = 12, 76
 
-def add_sheets(output, result, photo, crop, pixels, row, inset, shadow):
+
+def panel_lefts(columns, panel_width):
     font = ImageFont.load_default(size=18)
-    for axis, (title, _, variants) in AXES.items():
-        columns = ("best-grain", *variants, "dxo-xd3")
-        levels = (100,) if axis == "combinations" else ((305, 100) if shadow else (305,))
+    x = GAP
+    for label in columns:
+        yield x
+        x += max(panel_width, ceil(font.getlength(label)) + 2) + GAP
+    yield x
+
+
+def add_sheets(output, result, photo, crop, pixels, row, inset, shadow=False, *,
+               axes=AXES, zooms=None, base=None):
+    font = ImageFont.load_default(size=18)
+    for axis, (title, _, variants) in axes.items():
+        columns = ("best-grain", *((base,) if base else ()), *variants, "dxo-xd3")
+        levels = zooms
+        if levels is None:
+            levels = (100,) if axis == "combinations" else ((305, 100) if shadow else (305,))
         for zoom in levels:
             panels = []
             for label in columns:
@@ -20,28 +34,26 @@ def add_sheets(output, result, photo, crop, pixels, row, inset, shadow):
                 if zoom == 305:
                     im = im.resize((round(im.width*3.05), round(im.height*3.05)), Image.Resampling.NEAREST)
                 panels.append((label, im))
-            widths = [max(im.width, ceil(font.getlength(label)) + 2) for label, im in panels]
-            gap, top = 12, 76
-            sheet = Image.new("RGB", (sum(widths) + (len(widths)+1)*gap, panels[0][1].height + top + gap),
-                              "#202225")
+            first = panels[0][1]
+            *lefts, right = panel_lefts(columns, first.width)
+            sheet = Image.new("RGB", (right, first.height + TOP + GAP), "#202225")
             draw = ImageDraw.Draw(sheet)
             heading = (f"{title}  |  {photo}  |  {crop}  |  {zoom}%  |  "
                        f"SDR lift {row['ev']:+.2f} EV  |  DxO {row['ref_ev']:+.2f} EV")
-            draw.text((gap, 12), heading, fill="white", font=font)
-            x = gap
-            for (label, im), width in zip(panels, widths, strict=True):
+            draw.text((GAP, 12), heading, fill="white", font=font)
+            for (label, im), x in zip(panels, lefts, strict=True):
                 draw.text((x, 44), label, fill="white", font=font)
-                sheet.paste(im, (x, top))
-                x += width + gap
+                sheet.paste(im, (x, TOP))
             file = f"{axis}-{crop}-{zoom}.png"
             sheet.save(output / file)
             result["sheets"].append({"axis": axis, "crop": crop, "zoom": zoom, "file": file,
                                      "width": sheet.width, "height": sheet.height, "columns": columns})
 
 
-def write_index(output, result, crop_order):
+def write_index(output, result, crop_order, *, axes=AXES,
+                heading="Step 9 · Bayer NLM controls", intro=None):
     sections, links = [], []
-    for axis, (title, description, _) in AXES.items():
+    for axis, (title, description, _) in axes.items():
         links.append(f'<li><a href="#{axis}">{escape(title)}</a></li>')
         crops = []
         for crop in crop_order:
@@ -60,11 +72,16 @@ def write_index(output, result, crop_order):
             crops.append(f"<h3>{escape(crop)}</h3>{''.join(panels)}")
         sections.append(f'<section id="{axis}"><h2>{escape(title)}</h2><p>{escape(description)}</p>'
                         f'{"".join(crops)}</section>')
+    if intro is None:
+        intro = """Each sheet includes Step 6 best-grain, the Step 8 Bayer NLM base, and registered DxO XD3.
+The Bayer sweep uses the Step 6 neutral SDR lift and DxO keeps its separate lift.
+In the blend sweep, compare fine and full-band settings at the same percentage.
+<a href="metrics.json">Crop scores and CPU timings</a>"""
     (output / "index.html").write_text(f"""<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Step 9 · Bayer NLM controls</title>
+<title>{escape(heading)}</title>
 <style>
 body {{ color:#eee; background:#202225; font:16px/1.5 system-ui,sans-serif; padding:20px; }}
 main {{ max-width:1540px; margin:auto; }} a {{ color:#a5ccff; }}
@@ -74,13 +91,10 @@ summary {{ cursor:pointer; }} details {{ margin-bottom:.45rem; }}
 .strip {{ overflow-x:auto; margin-top:.5rem; }} .strip img {{ display:block; max-width:none; }}
 </style>
 <main>
-<h1>Step 9 · Bayer NLM controls</h1>
+<h1>{escape(heading)}</h1>
 <p>Scroll each sheet sideways to compare the settings. The 305% insets use nearest-neighbour scaling,
 and the 100% sheets show the full crops at one image pixel per display pixel.</p>
-<p>Each sheet includes Step 6 best-grain, the Step 8 Bayer NLM base, and registered DxO XD3.
-The Bayer sweep uses the Step 6 neutral SDR lift and DxO keeps its separate lift.
-In the blend sweep, compare fine and full-band settings at the same percentage.
-<a href="metrics.json">Crop scores and CPU timings</a></p>
+<p>{intro}</p>
 <nav aria-label="Controls"><ul>{''.join(links)}</ul></nav>
 {''.join(sections)}
 </main>
