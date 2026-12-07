@@ -240,6 +240,16 @@ def test_raw_redevelopment_reuses_only_matching_sensor_repairs(tmp_path, monkeyp
     np.testing.assert_array_equal(decode(lens='off'), first)
     np.testing.assert_array_equal(decode(hot=False, harsh=False), sensor)
     np.testing.assert_array_equal(decode(), first)
+    # High ISO sees the untouched mosaic and original noise before the
+    # matching Grade repair list is applied to its own sensor.
+    with open_sensor(path) as raw:
+        observed = []
+        cleanup.apply_raw(raw, camera, RawImportSettings(), source_path=path,
+                          original_stamp=cleanup.source_stamp(path),
+                          observe_original=lambda original, _, fit: observed.append((original.copy(), fit)))
+        np.testing.assert_array_equal(raw.raw_image_visible, first)
+    np.testing.assert_array_equal(observed[0][0], sensor)
+    assert observed[0][1]['noise'] == [dict(a=0., b=.0022**2)] * 4
     assert counts == {'noise': 1, 'hot': 1, 'speck': 1}
 
     changed = decode(threshold=2.9)

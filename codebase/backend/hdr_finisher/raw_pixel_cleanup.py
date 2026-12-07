@@ -314,12 +314,13 @@ def _apply_cached(sensor, key, operation, cancelled):
     return count
 
 
-def apply_raw(raw, metadata, settings, *, cancelled=None, source_path=None, original_stamp=None):
+def apply_raw(raw, metadata, settings, *, cancelled=None, source_path=None, original_stamp=None,
+              observe_original=None):
     pixel = settings.pixel_cleanup
     diagnostic = dict(enabled=pixel.remove_hot_pixels, supported=metadata.raw_pattern.shape == (2, 2), repaired=0,
                       stage="signed_normalized_sensor_before_opposed_color")
     diagnostic.update(specks_enabled=pixel.even_out_specks, tamed=0)
-    if (pixel.remove_hot_pixels or pixel.even_out_specks) and diagnostic['supported']:
+    if (pixel.remove_hot_pixels or pixel.even_out_specks or observe_original is not None) and diagnostic['supported']:
         _check_cancelled(cancelled)
         sensor = raw.raw_image_visible
         key = None
@@ -334,6 +335,8 @@ def apply_raw(raw, metadata, settings, *, cancelled=None, source_path=None, orig
             if key is not None:
                 _cleanup_cache.put((key, 'noise'), config)
         diagnostic['noise_supported'] = config is not None
+        if observe_original is not None:
+            observe_original(sensor, metadata, config)
         if pixel.remove_hot_pixels:
             diagnostic['repaired'] = _apply_cached(sensor, (key, 'hot') if key is not None else None,
                 lambda repairs: apply(sensor, config, cancelled=cancelled, repairs=repairs), cancelled)

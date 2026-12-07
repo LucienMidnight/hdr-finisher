@@ -17,6 +17,11 @@ The file format permits up to 96 MiB per reduced picture, within the
 existing full-size setting. Filtered Bayer is not persisted. No allowance
 or ceiling changes.
 
+High ISO reads the ordinary RAW cleanup cache when its unmodified sensor
+matches. It reuses the fitted noise and sparse repair list under the existing
+24 MiB and 16-entry limits. It does not retain the unpacked sensor in that
+cache or add another full-size copy to Grade.
+
 ## December 5: Windows Library Edge Colour
 
 On the dedicated-GPU Windows profile, a Library Edge Colour development

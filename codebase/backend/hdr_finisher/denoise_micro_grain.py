@@ -347,6 +347,9 @@ def prepare_bayer_sensor(path, settings, *, cancelled=None, observe_original=Non
     import rawpy
     from . import raw_import, raw_pixel_cleanup, raw_speck_cleanup
 
+    pixel = settings.pixel_cleanup
+    stamp = (raw_pixel_cleanup.source_stamp(path) if observe_original is not None
+             and (pixel.remove_hot_pixels or pixel.even_out_specks) else None)
     try:
         raw_file = rawpy.imread(str(path))
     except (OSError, rawpy.LibRawIOError, rawpy.LibRawFileUnsupportedError, rawpy.LibRawDataError) as error:
@@ -356,17 +359,29 @@ def prepare_bayer_sensor(path, settings, *, cancelled=None, observe_original=Non
         mosaic = raw.raw_image_visible
         if camera.raw_pattern.shape != (2, 2):
             raise MicroGrainUnavailable("Micro Grain needs a Bayer RAW.")
-        config = raw_pixel_cleanup.configuration(mosaic, camera, cancelled=cancelled)
-        if config is None:
-            raise MicroGrainUnavailable("Could not measure this Bayer sensor's noise.")
-        profile = BayerProfile.from_camera(config, camera, raw_import._ahd_lab_matrix(raw))
+        def profile_for(config):
+            if config is None:
+                raise MicroGrainUnavailable("Could not measure this Bayer sensor's noise.")
+            return BayerProfile.from_camera(config, camera, raw_import._ahd_lab_matrix(raw))
+
         if observe_original is not None:
-            observe_original(mosaic, camera, config)
-        pixel = settings.pixel_cleanup
-        if pixel.remove_hot_pixels:
-            raw_pixel_cleanup.apply(mosaic, config, cancelled=cancelled)
-        if pixel.even_out_specks:
-            raw_speck_cleanup.apply(mosaic, config, pixel.speck_threshold, cancelled=cancelled)
+            def before_cleanup(sensor, camera, config):
+                nonlocal profile
+                profile = profile_for(config)
+                observe_original(sensor, camera, config)
+
+            # High ISO can reuse Grade's exact measured noise and sparse
+            # repairs, but still fits Sony rows on the untouched mosaic.
+            profile = None
+            raw_pixel_cleanup.apply_raw(raw, camera, settings, cancelled=cancelled,
+                                        source_path=path, original_stamp=stamp, observe_original=before_cleanup)
+        else:
+            config = raw_pixel_cleanup.configuration(mosaic, camera, cancelled=cancelled)
+            profile = profile_for(config)
+            if pixel.remove_hot_pixels:
+                raw_pixel_cleanup.apply(mosaic, config, cancelled=cancelled)
+            if pixel.even_out_specks:
+                raw_speck_cleanup.apply(mosaic, config, pixel.speck_threshold, cancelled=cancelled)
         raw_import._apply_raw_highlight_reconstruction(raw, camera, settings, cancelled=cancelled)
         return mosaic.copy(), profile, int(raw.sizes.flip)
 

@@ -1,3 +1,33 @@
+## December 8, 2026 — High ISO Step 20 cold Fit (MacBook Neo)
+
+Click to accepted exact picture on the A18 Pro Neo at 1408 × 794, after
+opening an ordinary Grade session with Lensfun Off. A fresh Electron
+profile for each run kept Fit cold. Baseline `9478404d` with instrumentation
+and the candidate ran consecutively in one shared GPU lock. Five percent is
+the smallest useful whole-action change. A CPU-contended first screen was
+not used for the comparison.
+
+| MacBook Neo action or stage | DSC00786 (42 MP) | DSC00636 (50 MP) |
+| --- | ---: | ---: |
+| Cold High ISO at Fit | 27.48 → 25.92 s | 32.32 → 28.87 s |
+| RAW decode and cleanup | 3.75 → 0.80 s | 4.30 → 0.86 s |
+| Sony row fit, before | 2.51 s | 3.31 s |
+| Noise model, before | 1.37 s | 1.40 s |
+| Bayer upload, before | 0.22 s | 0.29 s |
+| Exact Bayer NLM search, before | 12.38 s | 14.69 s |
+| Other GPU preparation, before | 6.71 s | 7.77 s |
+| Reduction, before | 0.18 s | 0.21 s |
+| Other setup and presentation, before | 0.34 s | 0.36 s |
+
+Grade's existing sensor cleanup fit and repair list avoid a repeat cleanup
+on a matching RAW. It still unpacks Bayer and measures Sony rows before
+applying the repairs. Full persisted float32 Fit terms and the default and
+three extreme slider previews matched the baseline byte-for-byte. A trial
+of bounded row strips matched the original row fits but was slower, so the
+row algorithm did not change.
+[Before](../../codebase/output/review/high-iso-denoise/step20-before/timings.json) ·
+[After](../../codebase/output/review/high-iso-denoise/step20-final/timings.json)
+
 ## December 8, 2026 — High ISO Step 17 persisted Fit (MacBook Neo)
 
 The real Grade driver reopens a disposable saved project at 1408 × 794 and
