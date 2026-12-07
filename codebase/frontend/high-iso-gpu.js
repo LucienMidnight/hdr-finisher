@@ -30,6 +30,34 @@
     if (x*x+y*y>=10 && x*x+y*y<=17) annulus.push(`vec2i(${x},${y})`);
   }
 
+  // Generate a straight-line Batcher network specialized to the annulus.
+  // Only ranks N/2−1 and N/2 are used, so discard the other outputs and
+  // any comparators that cannot reach them. The padded high inputs stay put.
+  function annulusMedian(n) {
+    const merge = (start,count,stride) => stride*2>=count ? [[start,start+stride]]
+      : [...merge(start,count,stride*2),...merge(start+stride,count,stride*2),
+        ...Array.from({length:count/(2*stride)-1},(_,i)=>[start+(2*i+1)*stride,start+(2*i+2)*stride])];
+    const sort = (start,count) => count===1 ? [] : [
+      ...sort(start,count/2),...sort(start+count/2,count/2),...merge(start,count,1),
+    ];
+    const lower = n/2-1, upper = n/2;
+    const live = new Set([lower,upper]);
+    const statements = [];
+    for (const [i,j] of sort(0,2**Math.ceil(Math.log2(n))).reverse()) {
+      if (j>=n || (!live.has(i) && !live.has(j))) continue;
+      statements.push(`{ let lo = s${i}; let hi = s${j};` +
+        (live.has(i)?` s${i} = min(lo,hi);`:"") + (live.has(j)?` s${j} = max(lo,hi);`:"") + " }");
+      live.add(i);
+      live.add(j);
+    }
+    const inputs = Array.from({length:n},(_,i)=>`var s${i} = (*samples)[${i}];`);
+    return `fn middle(samples: ptr<function,array<vec3f,ANNULUS_N>>) -> vec3f {
+      ${inputs.join("\n")}
+      ${statements.reverse().join("\n")}
+      return (s${lower}+s${upper})*0.5;
+    }\n`;
+  }
+
   function cropBounds([w, h], [x, y, cw, ch]) {
     if (![w, h, x, y, cw, ch].every(Number.isSafeInteger) || Math.min(w,h)<64 ||
         Math.min(x,y)<0 || Math.min(cw,ch)<1 || x+cw>2*w || y+ch>2*h) {
@@ -105,7 +133,8 @@
       module("Scene repairs", decl("K3",gaussian(12,3)) + decl("B3x2",b3x2) +
         [["K075",3,.75],["K125",5,1.25],["K14",6,1.4],["K085",4,.85],
           ["K055",2,.55],["K16",7,1.6],["K07",3,.7]].map(([k,r,s]) => decl(k,gaussian(r,s))).join("") +
-        `const ANNULUS_N = ${annulus.length};\nconst ANNULUS = array<vec2i,ANNULUS_N>(${annulus.join(",")});\n` + scene + grade),
+        `const ANNULUS_N = ${annulus.length};\nconst ANNULUS = array<vec2i,ANNULUS_N>(${annulus.join(",")});\n` +
+        annulusMedian(annulus.length) + scene + grade),
       ...window.HDRHighIsoAhdSources().map((source,i) => module(`Float AHD ${i}`,source)),
     ]);
     const U = "uniform", T = "texture", S = "target", R = "read-only-storage", W = "storage";

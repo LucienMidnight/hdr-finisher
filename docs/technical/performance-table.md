@@ -51,6 +51,42 @@ redeveloped the underlying RAW picture and remapped the prepared sensor recipe
 without a second High ISO Bayer transfer.
 [First-run timings](../../codebase/output/review/high-iso-denoise/step15b-grade/first-run-timings.json)
 
+## December 8, 2026 — High-ISO Step 16 exact speck repair (MacBook Neo)
+
+Same MacBook Neo (A18 Pro, 8 GB, Metal WebGPU), locked Electron at
+1408 × 794, 448 px source cores. The stock Step 15a and the new exact
+speck kernel ran twice per case, in opposite variant order, with the same
+resident signed RAW and both gates. These are submission-to-completion
+and upload timings, excluding RAW preparation and test fixture transport.
+Use the paired values below for the comparison. Sustained-load timings
+varied more than in the earlier, shorter baseline run.
+
+| Native case | Speck stage, stock → exact Step 16 | Upload + GPU, stock → exact Step 16 | Pruned trial only, upload + GPU |
+| --- | ---: | ---: | ---: |
+| 42 MP DSC00786 | 4.36 → 0.97 s | 35.67 → 32.16 s | 23.49 s |
+| 50 MP DSC00636 | 4.77 → 1.23 s | 39.74 → 38.74 s | 27.90 s |
+| DSC00786 100% clipped viewport | 118.3 → 28.9 ms | 1043 → 860 ms | 656 ms |
+
+The entries are medians of two runs. The 50 MP whole-frame ranges
+overlap (36.93–42.54 s stock, 37.34–40.13 s exact Step 16), so they do
+not establish an overall 50 MP gain. The speck stage itself is faster in
+every run. No larger tile or NLM math change was adopted. Even with the
+exact repair speed-up, cold whole-frame processing misses 10 s.
+
+The 896 px tile reduced the separate 42 MP whole-frame diagnostic from
+32.48 s to 28.05 s but raised peak GPU allocation from 44 MB to 143 MB
+and slowed processing the same 100% view without clipping tiles from
+1.16 s to 2.65 s. Keep the 448 px shared lattice. The fringe eigenvector
+and pair-variance reciprocal alternatives did not save time on the whole
+42 MP photo. Large offset batches, subgroup shuffles, weight early-out,
+and alternate staging did not show a repeatable win.
+
+The 2,172-offset trial is not used by the app. Its worst exact-vs-pruned
+ΔE 2000 mean/p99 were 1.119/5.192 for the full gate and 1.664/8.154 for
+gentle, both on the dim ring. Five of the 18 crop/gate pairs exceeded the
+original thresholds. [Native crop sheet and stage timings](../../codebase/output/review/high-iso-denoise/step16-pruned/index.html)
+· [Exact-kernel and tile screens](../../codebase/output/review/high-iso-denoise/step16-pruned/exact-tuning.json).
+
 ## December 7, 2026 — High-ISO Step 15a WebGPU baseline (MacBook Neo)
 
 Standalone tile pipeline on the MacBook Neo (A18 Pro, 8 GB, Metal WebGPU),

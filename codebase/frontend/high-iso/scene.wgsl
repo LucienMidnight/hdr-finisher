@@ -165,19 +165,6 @@ fn repairFringe(@builtin(global_invocation_id) id: vec3u) {
 
 const DIR = array<vec2i,8>(vec2i(2,0),vec2i(2,2),vec2i(0,2),vec2i(-2,2),
                             vec2i(-2,0),vec2i(-2,-2),vec2i(0,-2),vec2i(2,-2));
-fn sort(samples: ptr<function,array<vec3f,ANNULUS_N>>) {
-  // Parallel component medians. The order between channels is irrelevant.
-  for (var i=1; i<ANNULUS_N; i++) {
-    for (var j=i; j>0; j--) {
-      let a0=(*samples)[j-1]; let b0=(*samples)[j];
-      (*samples)[j-1]=min(a0,b0); (*samples)[j]=max(a0,b0);
-    }
-  }
-}
-fn middle(samples: ptr<function,array<vec3f,ANNULUS_N>>) -> vec3f {
-  sort(samples);
-  return ((*samples)[ANNULUS_N/2-1]+(*samples)[ANNULUS_N/2])*0.5;
-}
 @compute @workgroup_size(8,8)
 fn speckEvidence(@builtin(global_invocation_id) id: vec3u) {
   let p = vec2i(id.xy);
