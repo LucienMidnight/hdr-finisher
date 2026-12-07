@@ -1,3 +1,19 @@
+## December 7, 2026 — Offline Step 9 Bayer NLM sweep (MacBook Neo)
+
+Prototype in the same commit as this entry, measured from research base
+`8929c30f`. One serial observation per setting on seven native 512×512
+crops. Variant timings charge the shared patch matching used by that
+setting. Full-frame preparation, scoring and writes are outside the timing.
+
+| Machine / action | Range across seven crops | Conditions |
+| --- | ---: | --- |
+| MacBook Neo A18 Pro / Step 8 NLM reference | 6.82–9.72 s | Original 368 px context. Includes green reconciliation and crop confidence AHD. |
+| MacBook Neo A18 Pro / search 10 | 0.91–1.05 s | 128 px context and the same green reconciliation and crop AHD. |
+| MacBook Neo A18 Pro / search 30 | 7.08–8.21 s | Same 128 px context. Fewer broad shadow colour patches by eye. |
+| MacBook Neo A18 Pro / balanced | 3.91–4.56 s | 128 px context. Includes both weights, both crop developments and residual blend. |
+
+[Control sweep and crop timings](../../prototypes/high-iso-denoise/step9-nlm-sweep/NOTES.md).
+
 ## December 7, 2026 — Offline Step 8 Bayer denoise crops (MacBook Neo)
 
 Prototype in the same commit as this entry, measured on research base

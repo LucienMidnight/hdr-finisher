@@ -946,3 +946,11 @@ anchor. These are offline experiments, never production imports; findings:
 signed-AHD and LMMSE research libraries: discovered Visual C++ on Windows,
 unchanged Clang commands on macOS/Linux. Temporary compiler files stay outside
 the checkout; no production processing or packaged helper changes.
+
+### December 7: offline Bayer NLM sweep
+
+`prototypes/high-iso-denoise/step9-nlm-sweep/run_sweep.py` reuses Step 8
+Bayer packing, float confidence AHD and the Step 6 reference stack. The
+local `sweep.py` shares patch costs across the weight sets in `settings.py`.
+`sweep_page.py` writes the native and enlarged crop sheets and their index.
+[Controls and results](../../prototypes/high-iso-denoise/step9-nlm-sweep/NOTES.md).
