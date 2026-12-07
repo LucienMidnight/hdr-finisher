@@ -3106,7 +3106,13 @@
         const known = [this.lastPresentedFrame, ...this.proxies.values()].find(proxy =>
           proxy && proxy.sessionId === sessionId && proxy.lane === lane
           && proxy.sourceIdentity === (sourceOptions?.identity || "source"));
-        const workingSpace = known?.workingSpace || (sourceOptions?.nativeGeometryViewport
+        // RAW redevelopment can keep the current zoom without uploading a
+        // new Fit source first. A current Micro preparation is already a
+        // signed Bayer source in ACEScg, including generated SDR.
+        const cache = this.denoiseSourceSelector?.cache;
+        const preparedMicro = cache?.grain?.micro && !cache.grain.stale
+          && cache.preparedFrame === JSON.stringify([sessionId, lane, geometrySignature, sourceOptions?.identity || "source"]);
+        const workingSpace = known?.workingSpace || (preparedMicro ? "acescg" : sourceOptions?.nativeGeometryViewport
           ? (lane === "sdr" && sourceOptions.identity === "authored-sdr" ? "linear-srgb" : "acescg") : null);
         if (!(size?.width > 0 && size?.height > 0) || !workingSpace) return null;
         previousFrame = { width: size.width, height: size.height, longEdge, workingSpace };
@@ -6495,16 +6501,16 @@
         }
         if (options.fineGrainReduced) return validate(() => {
           const reduced = options.fineGrainReduced;
+          const origin = reduced.displayRegion || { x: 0, y: 0 };
+          const offset = { x: region.x - origin.x, y: region.y - origin.y };
           if (reduced.cleanGrainDelta) {
             // Blend only the region this tile reads, not the whole level.
-            const origin = reduced.displayRegion || { x: 0, y: 0 };
             denoiseParamBuffers.push(this.encodePreparedDenoise(encoder, reduced, region,
-              { texture: graph.denoiseResolvedTexture }, region, denoiseControls,
-              { x: region.x - origin.x, y: region.y - origin.y }).paramBuffer);
+              { texture: graph.denoiseResolvedTexture }, region, denoiseControls, offset).paramBuffer);
             encoder.copyTextureToTexture({ texture: graph.denoiseResolvedTexture }, { texture: graph.sourceTexture },
               { width: region.width, height: region.height });
           } else {
-            encoder.copyTextureToTexture({ texture: reduced.texture, origin: region }, {
+            encoder.copyTextureToTexture({ texture: reduced.texture, origin: offset }, {
               texture: noiseView ? graph.denoiseResolvedTexture : graph.sourceTexture,
             }, { width: region.width, height: region.height });
           }
@@ -7664,6 +7670,11 @@
       }
       const displayGrainViewport = reduceCleanZoom && sourceOptions?.viewport && !sourceOptions.noiseView
         && !sourceOptions.originalSource && !sourceOptions.scopeAnalysis && !sourceOptions.frameAnchor;
+      // The Micro remap is defined at native size, but below 100% only the
+      // display rectangle needs to be reduced. Keep the original ROI for
+      // scopes and masks, and use the same bounded reduction as Clean Grain.
+      const displayMicroViewport = sourceOptions?.displayViewport && sourceOptions?.tier !== "interactive"
+        && !sourceOptions?.noiseView && this.denoiseSourceSelector?.cache?.microLens;
       const masksNeedSource = activeLocals.some(({ mask }) => maskUsesLuminance(mask) || maskHasHueLeaf(mask));
       // The Grain reconstruction comes from native runs, but Local colour
       // masks still read the unfiltered picture on the display grid.
@@ -7939,8 +7950,9 @@
       }
       const reduceGrain = !microQuick && !sourceOptions?.clarityTierSource && !sourceOptions?.fineGrainUnderlayer && !sourceOptions?.originalSource
         && !sourceOptions?.delivery && !sourceOptions?.frameAnchor && (!sourceOptions?.measureOnly || scopeClean);
-      const boundedCleanReduction = reduceGrain && displayGrainViewport && plan.decision.mode === "tiled"
-        && cleanGrain?.gpu && this.denoiseSourceSelector?.controls?.method === "clean_grain";
+      const boundedGrainReduction = reduceGrain && plan.decision.mode === "tiled" && cleanGrain?.gpu
+        && (cleanGrain.micro ? displayMicroViewport : displayGrainViewport
+          && this.denoiseSourceSelector?.controls?.method === "clean_grain");
       if (backgroundUnderlayer && !sourceOptions?.originalSource) {
         if (underlayerGrain) {
           const key = this.reducedGrainKey(proxy, underlayerSelector);
@@ -7973,7 +7985,7 @@
           } finally { encoded.paramBuffer.destroy(); }
           sourceProxy = { ...proxy, ...fitDenoiseScratch, pixelFormat: "rgba16float", bindGroups: new Map() };
         } else return refuse("resident-denoise-unavailable");
-      } else if (reduceGrain && !proxy.coreOnly && !boundedCleanReduction) {
+      } else if (reduceGrain && !proxy.coreOnly && !boundedGrainReduction) {
         reducedGrain = await this.ensureFineGrainReduced(proxy, editRevision, currentRender,
           sourceOptions?.tier === "interactive" && !reduceCleanZoom, sourceOptions?.signal, sourceOptions?.action,
           sourceOptions?.checkpointGrainReduction, sourceOptions?.grainZoomLevels, sourceOptions?.cleanGrainZoomMoving,
@@ -7982,13 +7994,13 @@
       if (!currentRender()) return refuse("superseded-before-grain-blend");
       if (scopeClean && !reducedGrain && (!this.adaptiveDenoiseFor(proxy)
         || proxy.width !== scopeGrain.width || proxy.height !== scopeGrain.height)) return refuse("scope-clean-grain-unavailable");
-      if (reduceGrain && !boundedCleanReduction && !reducedGrain && cleanGrain?.gpu && !cleanGrain.micro
+      if (reduceGrain && !boundedGrainReduction && !reducedGrain && cleanGrain?.gpu && !cleanGrain.micro
           && this.denoiseSourceSelector?.controls?.method === "clean_grain"
           && sourceOptions?.cleanGrainZoomMoving?.()
           && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height)) {
         return refuse("grain-reduction-deferred-during-zoom");
       }
-      if (!boundedCleanReduction && !reducedGrain && (reductionFrame || (reduceCleanZoom && cleanGrain?.gpu
+      if (!boundedGrainReduction && !reducedGrain && (reductionFrame || (reduceCleanZoom && cleanGrain?.gpu
         && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height)))) {
         return refuse("reduced-clean-grain-unavailable");
       }
@@ -8001,7 +8013,7 @@
       }
       const fineGrainReduced = cleanGrainBlend || reducedGrain;
       // Another view may retire levels for its tiles while this one waits.
-      const approximateDenoise = Boolean(reduceGrain && !boundedCleanReduction && sourceOptions?.tier === "interactive"
+      const approximateDenoise = Boolean(reduceGrain && !boundedGrainReduction && sourceOptions?.tier === "interactive"
         && cleanGrain?.gpu && !fineGrainReduced
         && (proxy.width !== cleanGrain.width || proxy.height !== cleanGrain.height));
       if (fineGrainReduced && (reductionFrame || plan.decision.mode !== "tiled")) sourceProxy = fineGrainReduced;
@@ -8176,7 +8188,7 @@
         const tiledSource = noiseView || cleanGrain?.token || reductionFrame ? proxy : sourceProxy;
         const tiledOptions = {
           fineGrainReduced,
-          prepareDisplayGrain: boundedCleanReduction ? async (displayRegion) => {
+          prepareDisplayGrain: boundedGrainReduction ? async (displayRegion) => {
             const prepared = await this.ensureFineGrainReduced(proxy, editRevision, currentRender, false,
               sourceOptions.signal, sourceOptions.action, null, null, sourceOptions.cleanGrainZoomMoving,
               null, { displayRegion });
@@ -9228,7 +9240,7 @@
         const module = device.createShaderModule({ code: window.HDRWebGPUShaders.MICRO_GRAIN_SHADER_SOURCE });
         const layout = device.createPipelineLayout({ bindGroupLayouts: [adaptive.layout] });
         const names = { accumulate: "Accumulate", gate: "Gate", base: "Base",
-          colourDelta: "ColourDelta", output: "Output" };
+          colourDelta: "ColourDelta", output: "Output", lensInput: "LensInput" };
         adaptive.microGrainPipelines = Promise.all(Object.entries(names).map(async ([key, name]) => [
           key, await device.createComputePipelineAsync({ layout, compute: { module, entryPoint: `micro${name}Main` } }),
         ])).then(pairs => { adaptive.micro = Object.fromEntries(pairs); })
@@ -9892,12 +9904,16 @@
     }
 
     microGrainSourceRegion(selector, core) {
-      const { grain } = selector.cache;
-      const x = Math.max(0, core.x - MICRO_GRAIN_MARGIN);
-      const y = Math.max(0, core.y - MICRO_GRAIN_MARGIN);
+      const { grain, microLens } = selector.cache;
+      const mapped = microLens ? window.HDRMicroGrainGpu.lensSourceBounds({ ...grain, lens: microLens }, core) : core;
+      if (mapped.width * mapped.height > 4 * core.width * core.height) {
+        throw grainWorkRefused("unsupported_lens_correction", "Micro Grain lens correction maps too large a sensor region.");
+      }
+      const x = Math.max(0, mapped.x - MICRO_GRAIN_MARGIN);
+      const y = Math.max(0, mapped.y - MICRO_GRAIN_MARGIN);
       return { x, y,
-        width: Math.min(grain.width, core.x + core.width + MICRO_GRAIN_MARGIN) - x,
-        height: Math.min(grain.height, core.y + core.height + MICRO_GRAIN_MARGIN) - y };
+        width: Math.min(grain.width, mapped.x + mapped.width + MICRO_GRAIN_MARGIN) - x,
+        height: Math.min(grain.height, mapped.y + mapped.height + MICRO_GRAIN_MARGIN) - y };
     }
 
     async developMicroGrainRegion(selector, core, revision, current, retain, bayer = null, action) {
@@ -10849,7 +10865,7 @@
       const modelQuery = (experimental || gpuFine) && native <= 16384 ? query.replace(`long_edge=${apiEdge}`, `long_edge=${native}`) : query;
       const current = () => !signal?.aborted && isCurrent?.() !== false && generation === this.denoiseSelectorGeneration;
       if (!current()) return false;
-      let grain = null;
+      let grain = null, microLens = null;
       let model;
       const headers = initial => globalThis.HDRDiagnostics?.headers(action, initial) ?? initial;
       const micro = controls.method === "micro_grain";
@@ -10867,17 +10883,28 @@
           if (!response.ok) throw Object.assign(
             new Error((await response.json().catch(() => null))?.detail || "Micro Grain preparation failed."),
             { status: response.status });
-          const result = await response.json();
-          if (current()) await this.ensureMicroGrainPipelines();
+          const gpu = window.HDRMicroGrainGpu;
+          const result = gpu.readPreparation(await response.arrayBuffer());
+          if (current()) {
+            await this.ensureMicroGrainPipelines();
+            if (result.lens) {
+              const bytes = result.lens.values.byteLength;
+              if (bytes > Math.min(this.device.limits.maxStorageBufferBindingSize, this.device.limits.maxBufferSize)) {
+                throw grainWorkRefused("source_too_large", "Micro Grain lens grid exceeds the device's buffer limit.");
+              }
+              result.lens.pipeline = await gpu.lensPipeline(this.device);
+            }
+          }
           return result;
         });
         if (!current()) return false;
         if (!prepared) throw Object.assign(new Error("Micro Grain uses the CPU for this source."), {
           grainSourceKey: sourceKey, grainReason: this.grainFailures.get(sourceKey)?.reason,
         });
-        const { width, height, gain, model: measured } = prepared;
+        const { width, height, gain, model: measured, lens } = prepared;
         grain = { gpu: true, micro: true, fitKey: `${sessionId}|micro|${repairGeneration}|${refresh}`, sourceKey,
           width, height, gain, url, nativeEdge: Math.max(width, height) };
+        microLens = lens;
         model = measured;
       } else {
         model = await this.fetchDenoiseModel(`/api/session/${sessionId}/denoise-model/${lane}?${modelQuery}`,
@@ -10954,6 +10981,8 @@
       const cleanMargin = micro ? MICRO_GRAIN_MARGIN : grain?.split
         ? splitCleanGrainPlan(controls).margin : undefined;
       if (this.reuseDenoiseSetup && previous?.setupIdentity === setupIdentity
+          && (!microLens && !previous.cache?.microLens
+            || microLens && previous.cache?.microLens && previous.cache.grain.sourceKey === sourceKey)
           && Boolean(previous.cache?.adaptiveScratch?.split) === Boolean(grain?.split)
           && (!cleanMargin || previous.cache?.adaptiveScratch?.margin >= cleanMargin)
           && previous.cache?.algorithmVersion === ADAPTIVE_DENOISE_ALGORITHM_VERSION
@@ -10977,15 +11006,26 @@
       await this.ensureAdaptiveDenoisePipelines();
       if (!current()) return false;
       const settings = { name: "Adaptive", algorithm: ADAPTIVE_DENOISE_ALGORITHM_VERSION, levels: grain?.split ? 2 : 1 };
-      const splitReservation = grain?.split ? await this.reserveFineGrain("split-clean-grain-scratch", {
+      const reservation = grain?.split ? await this.reserveFineGrain("split-clean-grain-scratch", {
         planes: this.splitCleanGrainScratchBytes(cleanMargin),
+      }, action) : microLens ? await this.reserveFineGrain("micro-grain-lens-grid", {
+        grid: 2 * microLens.values.byteLength,
       }, action) : null;
       let scratch;
       try {
         if (!current()) return false;
         scratch = grain?.split ? this.createSplitCleanGrainScratch(cleanMargin) : this.createAdaptiveDenoiseScratch(cleanMargin);
+        if (microLens) {
+          microLens.buffer = this.device.createBuffer({ size: microLens.values.byteLength,
+            label: "micro-grain-lens-grid", usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+          this.device.queue.writeBuffer(microLens.buffer, 0, microLens.values);
+        }
+      } catch (error) {
+        microLens?.buffer?.destroy();
+        for (const texture of Object.values(scratch?.textures || {})) texture.destroy();
+        throw error;
       } finally {
-        if (splitReservation) this.gpuAllocator.releaseReservation(splitReservation);
+        if (reservation) this.gpuAllocator.releaseReservation(reservation);
       }
       const cache = {
         algorithmVersion: ADAPTIVE_DENOISE_ALGORITHM_VERSION,
@@ -10993,6 +11033,7 @@
         model,
         identity: cacheIdentity,
         grain,
+        microLens,
         grainFallbackKey: fallback ? sourceKey : null,
         grainFallbackReason,
         preparedFrame,
@@ -11000,7 +11041,7 @@
         levels: [],
         resolveScratch: [],
         adaptiveScratch: scratch,
-        byteSize: scratch.byteSize,
+        byteSize: scratch.byteSize + (microLens ? 2 * microLens.values.byteLength : 0),
         textureCount: scratch.textureCount,
       };
       this.denoiseSourceSelector = {
@@ -11101,6 +11142,7 @@
       const pipelines = this.adaptiveDenoisePipelines;
       const { model, grain } = selector.cache;
       const { textures: scratch, measurementNoise, fusedFit } = selector.cache.adaptiveScratch;
+      const lens = micro ? selector.cache.microLens : null;
       const frameWidth = source.width;
       const frameHeight = source.height;
       // What of the frame the source texture holds. A region source is fetched
@@ -11120,19 +11162,45 @@
       }
       const { width: tileWidth = ADAPTIVE_DENOISE_TILE, height: tileHeight = ADAPTIVE_DENOISE_TILE } =
         (split && selector.cache.adaptiveScratch.tile) || {};
+      const pad = ({ x, y, width, height }) => {
+        const x0 = Math.max(held.x, x - margin), y0 = Math.max(held.y, y - margin);
+        const x1 = Math.min(held.x + held.width, x + width + margin);
+        const y1 = Math.min(held.y + held.height, y + height + margin);
+        return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+      };
+      const addLensTile = output => {
+        const tile = window.HDRMicroGrainGpu.lensSourceBounds({ ...grain, lens }, output);
+        if (tile.x < held.x || tile.y < held.y || tile.x + tile.width > held.x + held.width
+            || tile.y + tile.height > held.y + held.height) {
+          throw grainWorkRefused("gpu_validation_error", "Micro Grain lens correction needs samples outside the developed area.");
+        }
+        const region = pad(tile);
+        // A mapped core may be larger than the adaptive scratch. Split the
+        // output in that case, keeping the existing scratch and its full halo.
+        const widthRatio = region.width / scratch.current.width;
+        const heightRatio = region.height / scratch.current.height;
+        if (widthRatio <= 1 && heightRatio <= 1) {
+          tiles.push({ tile, scratch: region, output });
+          return;
+        }
+        const horizontal = output.width > 1 && (widthRatio >= heightRatio || output.height <= 1);
+        const axis = horizontal ? "x" : "y", size = horizontal ? "width" : "height";
+        const cut = Math.floor(output[size] / 2);
+        if (!cut) throw grainWorkRefused("unsupported_lens_correction", "Micro Grain lens correction exceeds the filter's working area.");
+        addLensTile({ ...output, [size]: cut });
+        addLensTile({ ...output, [axis]: output[axis] + cut, [size]: output[size] - cut });
+      };
       for (let y = target.y; y < target.y + target.height; y += tileHeight) {
         for (let x = target.x; x < target.x + target.width; x += tileWidth) {
           const width = Math.min(tileWidth, target.x + target.width - x);
           const height = Math.min(tileHeight, target.y + target.height - y);
           const tile = { x, y, width, height };
-          if (split) {
+          if (lens) {
+            addLensTile(tile);
+          } else if (split) {
             tiles.push({ tile, scratch: splitGrainPad(tile, held, margin) });
           } else {
-            const x0 = Math.max(held.x, x - margin);
-            const y0 = Math.max(held.y, y - margin);
-            const x1 = Math.min(held.x + held.width, x + width + margin);
-            const y1 = Math.min(held.y + held.height, y + height + margin);
-            tiles.push({ tile, scratch: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } });
+            tiles.push({ tile, scratch: pad(tile) });
           }
         }
       }
@@ -11140,7 +11208,7 @@
       const evenness = grain?.fit ? (endpoints ? -1 : sizes.grainEvenness) : 0;
       // Large Splotches, fringes and Evenness all on.
       const dispatchesPerTile = split ? 94 : 1 + 5 + ADAPTIVE_DENOISE_LEVELS * 5 + 1
-        + (evenness ? 6 : 0) + (micro ? 30 : 0);
+        + (evenness ? 6 : 0) + (micro ? 30 : 0) + (lens ? 1 : 0);
       const paramBytes = Math.max(ADAPTIVE_DENOISE_SLOT, tiles.length * dispatchesPerTile * ADAPTIVE_DENOISE_SLOT);
       const maxBufferBytes = this.device.limits?.maxBufferSize ?? Infinity;
       if (paramBytes > maxBufferBytes) {
@@ -11202,8 +11270,10 @@
         ];
         const narrow = pipeline === measurementNoise && !!measurementNoise;
         const bindGroup = this.device.createBindGroup({
-          layout: partials || binding.packed || narrow || fitBindings ? pipeline.getBindGroupLayout(0) : pipelines.layout,
-          entries: partials ? entries.filter(entry => entry.binding < 4 || entry.binding === 6)
+          layout: binding.lens || partials || binding.packed || narrow || fitBindings ? pipeline.getBindGroupLayout(0) : pipelines.layout,
+          entries: binding.lens ? entries.filter(entry => [0, 5, 6].includes(entry.binding))
+            .concat({ binding: 9, resource: { buffer: binding.lens } })
+            : partials ? entries.filter(entry => entry.binding < 4 || entry.binding === 6)
             .concat({ binding: 9, resource: { buffer: partials } })
             : binding.packed ? entries.filter(entry => entry.binding < 4 || entry.binding === 6)
               .concat({ binding: 8, resource: view(binding.packed) })
@@ -11218,7 +11288,7 @@
         slot += 1;
       };
       let partialOffset = 0;
-      for (const { tile, scratch: region } of tiles) {
+      for (const { tile, scratch: region, output } of tiles) {
         if (split) {
           // WebGPU checks compute resource usage per dispatch. Keep the
           // dependent stages in queue order inside one pass per tile.
@@ -11323,7 +11393,7 @@
           partialOffset += Math.ceil(tile.width / GRAIN_FIT_BLOCK) * Math.ceil(tile.height / GRAIN_FIT_BLOCK);
         } else if (micro) {
           this.encodeMicroGrain(dispatch, pipelines, scratch, region, tile, destinationOrigin,
-            { width: frameWidth, height: frameHeight }, source.texture, sum, candidate, micro, common(0, 0));
+            { width: frameWidth, height: frameHeight }, source.texture, sum, candidate, micro, common(0, 0), lens, output);
         } else {
           const output = { src: sum.createView(), aux: current, out: candidate.texture };
           dispatch(endpoints ? pipelines.grainEndpoints : pipelines.final, output, common(0, 0), endpoints ? tile : region);
@@ -11540,7 +11610,7 @@
     }
 
     encodeMicroGrain(dispatch, pipelines, scratch, area, tile, destination,
-      frame, source, sum, candidate, controls, params) {
+      frame, source, sum, candidate, controls, params, lens, output) {
       const { micro, clean } = pipelines;
       const box = (src, intermediate, dst) => {
         const values = [...params];
@@ -11566,7 +11636,19 @@
       outputParams[21] = controls.gain;
       const correction = controls.color > 0 ? { aux: scratch.energy, aux2: scratch.current }
         : { aux: pipelines.dummySampled, aux2: pipelines.dummySampled };
-      dispatch(micro.output, { src: base.createView(), ...correction, out: candidate.texture }, outputParams, tile);
+      if (!lens) {
+        dispatch(micro.output, { src: base.createView(), ...correction, out: candidate.texture }, outputParams, tile);
+        return;
+      }
+      // sumB's last read was by the gate. Reuse it for unscaled float32
+      // Micro RGB, then apply vignette, remap, and calibration in that order.
+      dispatch(micro.lensInput, { src: base.createView(), ...correction, dst: scratch.sumB }, outputParams, tile);
+      const flags = (lens.gain_width ? 1 : 0) | (lens.coordinate_width ? 2 : 0);
+      dispatch(lens.pipeline, { src: scratch.sumB.createView(), out: candidate.texture, lens: lens.buffer }, [
+        frame.width, frame.height, tile.x, tile.y, output.x, output.y, output.width, output.height,
+        destination.x, destination.y, 0, 0, controls.gain, flags, lens.gain_width, lens.gain_height,
+        lens.coordinate_width, lens.coordinate_height, lens.gain_width * lens.gain_height, 0,
+      ], output);
     }
 
     encodeCleanGrain(dispatch, clean, scratch, area, tile, destination, frame, candidate, controls, microDelta = null) {
@@ -12192,6 +12274,7 @@
       }
       for (const item of selector.cache?.resolveScratch || []) item.texture?.destroy();
       for (const buffer of selector.cache?.resolveParamBuffers || []) buffer.destroy();
+      selector.cache?.microLens?.buffer.destroy();
       for (const texture of Object.values(selector.cache?.adaptiveScratch?.textures || {})) texture.destroy();
     }
 

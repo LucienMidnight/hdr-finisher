@@ -37,11 +37,12 @@ In Clean Grain, **Grain Evenness** leaves the grain pattern alone at 0% and even
 
 Fine Grain updates the visible area first when zoomed in, leaving the previous picture up while it works. At Fit it shows a quick preview before the more accurate picture. Fine Grain is for supported Bayer RAWs only. It isn't available with an authored SDR base, retouch repairs or Edge Colour highlight reconstruction.
 
-Denoise normally runs on the graphics card and shows no message. When it
-has to use the slower CPU, one line under the method menu says why,
-including when lens correction sends Fine Grain to the CPU or a CPU preview
-takes more than a couple of seconds. **Retry on GPU** is available for some
-temporary failures. If Fine Grain is on the CPU and a retry is unavailable,
+Denoise normally runs on the graphics card and shows no message. Fine Grain
+can stay on the graphics card with Lensfun correction on. When the app
+has to use the slower CPU, the line under the method menu explains why. It
+also shows when a CPU preview takes more than a couple of seconds.
+**Retry on GPU** is available for some temporary failures. If Fine Grain is
+on the CPU and a retry is unavailable,
 **Switch to Clean Grain** changes the method for the current grade. A reduced
 preview leaves full-size export available.
 

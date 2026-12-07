@@ -1625,15 +1625,25 @@ fn microColourDeltaMain(@builtin(global_invocation_id) id: vec3u) {
   textureStore(dstTex, p, vec4f(cleanCorrection(p, cleanRead(p).rgb), 0., 0.));
 }
 
+fn microRgb(p: vec2i) -> vec3f {
+  let base = textureLoad(srcTex, p, 0).rgb;
+  let colour = textureLoad(auxTex, p, 0).xy - textureLoad(aux2Tex, p, 0).xy;
+  let delta = fromOpponent(vec3f(0., colour * ap.strength.x));
+  return base + delta - vec3f(dot(delta, ACES_LUMA));
+}
+
 @compute @workgroup_size(8, 8)
 fn microOutputMain(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
   let at = vec2i(ap.tile.xy) + vec2i(id.xy);
-  let p = at - scratchOrigin();
-  let base = textureLoad(srcTex, p, 0).rgb;
-  let colour = textureLoad(auxTex, p, 0).xy - textureLoad(aux2Tex, p, 0).xy;
-  let delta = fromOpponent(vec3f(0., colour * ap.strength.x));
-  textureStore(outTex, at - vec2i(ap.dest.xy), vec4f((base + delta - vec3f(dot(delta, ACES_LUMA))) * ap.strength.y, 1.));
+  textureStore(outTex, at - vec2i(ap.dest.xy), vec4f(microRgb(at - scratchOrigin()) * ap.strength.y, 1.));
+}
+
+@compute @workgroup_size(8, 8)
+fn microLensInputMain(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(ap.tile.zw))) { return; }
+  let at = vec2i(ap.tile.xy) + vec2i(id.xy);
+  textureStore(dstTex, vec2i(id.xy), vec4f(microRgb(at - scratchOrigin()), 1.));
 }`;
 
   function grainResizeShader(clean) {

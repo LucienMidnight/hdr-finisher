@@ -1057,7 +1057,7 @@
       "test_count": 34,
       "seconds": {
         "windows": 0.6387,
-        "mac": 0.4236
+        "mac": 0.5373
       },
       "markers": [],
       "requirements": [],
@@ -2034,10 +2034,10 @@
       "suite": "node",
       "area": "micro",
       "purpose": "Micro Grain cancels an unread superseded response",
-      "test_count": 5,
+      "test_count": 6,
       "seconds": {
         "windows": 0.0643,
-        "mac": 0.0057
+        "mac": 0.0079
       },
       "markers": [],
       "requirements": [],

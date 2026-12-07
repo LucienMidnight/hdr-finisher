@@ -547,17 +547,9 @@
     workgroupBarrier();if(li<3u){atomicMax(&peaks[li],atomicLoad(&wgPeak[li]));}
   }`;
 
-  // Match the CPU Lensfun remapper on the turned picture. Use Keys bicubic
-  // per channel with frame-clamped taps and a signed central 2x2 range.
-  const REMAP = COMMON + TURN + LENS + FINISHING + /* wgsl */ `
-  @group(0) @binding(1) var<storage, read> inR: array<f32>;
-  @group(0) @binding(2) var<storage, read> inG: array<f32>;
-  @group(0) @binding(3) var<storage, read> inB: array<f32>;
-  fn at(k: i32, fr: i32, fc: i32) -> f32 {
-    let s = sensorOf(fr, fc); let i = u32(s.x * W() + s.y);
-    if (k == 0) { return inR[i]; } else if (k == 1) { return inG[i]; }
-    return inB[i];
-  }
+  // Shared with Grade Micro Grain. Each caller supplies at() for its input.
+  // Match CPU Lensfun's Keys bicubic taps and signed central 2x2 range.
+  const LENS_REMAP = /* wgsl */ `
   fn keysWeights(t: f32) -> vec4<f32> {
     let s = 1.0 - t; let t2 = t * t; let s2 = s * s;
     return vec4<f32>((-0.75 * t) * s2, 1.0 + t2 * (1.25 * t - 2.25),
@@ -569,6 +561,32 @@
   fn keysSum(w: vec4<f32>, v: vec4<f32>) -> f32 {
     return ((v.x * w.x + v.y * w.y) + v.z * w.z) + v.w * w.w;
   }
+  fn remapChannel(k: i32, t: vec2i) -> f32 {
+    let x = clamp(coordinate(k * 2, f32(t.x), f32(t.y)), 0.0, f32(OW() - 1));
+    let y = clamp(coordinate(k * 2 + 1, f32(t.x), f32(t.y)), 0.0, f32(OH() - 1));
+    let x0 = i32(floor(x)); let y0 = i32(floor(y));
+    let x1 = min(x0 + 1, OW() - 1); let y1 = min(y0 + 1, OH() - 1);
+    let cols = vec4<i32>(max(x0 - 1, 0), x0, x1, min(x0 + 2, OW() - 1));
+    let wx = keysWeights(x - f32(x0)); let wy = keysWeights(y - f32(y0));
+    let above = remapRow(k, max(y0 - 1, 0), cols);
+    let top = remapRow(k, y0, cols);
+    let bottom = remapRow(k, y1, cols);
+    let below = remapRow(k, min(y0 + 2, OH() - 1), cols);
+    let v = keysSum(wy, vec4<f32>(keysSum(wx, above), keysSum(wx, top),
+                                 keysSum(wx, bottom), keysSum(wx, below)));
+    return clamp(v, min(min(top.y, top.z), min(bottom.y, bottom.z)),
+                    max(max(top.y, top.z), max(bottom.y, bottom.z)));
+  }`;
+
+  const REMAP = COMMON + TURN + LENS + LENS_REMAP + FINISHING + /* wgsl */ `
+  @group(0) @binding(1) var<storage, read> inR: array<f32>;
+  @group(0) @binding(2) var<storage, read> inG: array<f32>;
+  @group(0) @binding(3) var<storage, read> inB: array<f32>;
+  fn at(k: i32, fr: i32, fc: i32) -> f32 {
+    let s = sensorOf(fr, fc); let i = u32(s.x * W() + s.y);
+    if (k == 0) { return inR[i]; } else if (k == 1) { return inG[i]; }
+    return inB[i];
+  }
   @compute @workgroup_size(16, 16)
   fn main(@builtin(global_invocation_id) g0: vec3<u32>, @builtin(local_invocation_index) li: u32) {
     let g = g0 + vec3<u32>(0u, p.dispatch.y, 0u);
@@ -578,22 +596,7 @@
     if (c < W() && r < H()) {
       let t = turned(r, c);
       var value = vec3<f32>(0.0);
-      for (var k = 0; k < 3; k++) {
-        let x = clamp(coordinate(k * 2, f32(t.x), f32(t.y)), 0.0, f32(OW() - 1));
-        let y = clamp(coordinate(k * 2 + 1, f32(t.x), f32(t.y)), 0.0, f32(OH() - 1));
-        let x0 = i32(floor(x)); let y0 = i32(floor(y));
-        let x1 = min(x0 + 1, OW() - 1); let y1 = min(y0 + 1, OH() - 1);
-        let cols = vec4<i32>(max(x0 - 1, 0), x0, x1, min(x0 + 2, OW() - 1));
-        let wx = keysWeights(x - f32(x0)); let wy = keysWeights(y - f32(y0));
-        let above = remapRow(k, max(y0 - 1, 0), cols);
-        let top = remapRow(k, y0, cols);
-        let bottom = remapRow(k, y1, cols);
-        let below = remapRow(k, min(y0 + 2, OH() - 1), cols);
-        let v = keysSum(wy, vec4<f32>(keysSum(wx, above), keysSum(wx, top),
-                                     keysSum(wx, bottom), keysSum(wx, below)));
-        value[k] = clamp(v, min(min(top.y, top.z), min(bottom.y, bottom.z)),
-                            max(max(top.y, top.z), max(bottom.y, bottom.z)));
-      }
+      for (var k = 0; k < 3; k++) { value[k] = remapChannel(k, t); }
       finish(value, r, c);
     }
     workgroupBarrier();
@@ -1859,6 +1862,7 @@
   }
   const exported = Object.freeze({ reclaimDecoded:async(needed)=>{let released=0;for(const [key,value] of decodedSources){if(released>=needed)break;released+=value.body.byteLength;await dropDecoded(key);}for(const [key,entry] of directScenes){if(released>=needed)break;released+=entry.bytes;entry.dispose();directScenes.delete(key);}return released;}, checkNativePlanes, nativeBytes:()=>[...directScenes.values()].reduce((n,e)=>n+(e.native?e.bytes:0),0), preflight, cachedDirect, forgetDirect, selectDirect, releaseNative, releaseSource, directBytes, rawBudget, handoffBody, shared:Object.freeze({gpu,retireIdleDevice,preparePipelines,COMMON,TURN,FINISHING,reducedSize,dngFootprint,uploadBuffer,yieldToWindow}), developRaw, thumbnail:(path,edge,signal,options)=>root.HDRLibraryForeground?.retry(()=>thumbnail(path,edge,signal,options),signal) ?? thumbnail(path,edge,signal,options), enabled, quantile, reducedSize, warmup, liveScene:(path, edge, signal, importance, sceneIdentity, grant, edges) => thumbnail(path, edge, signal, {liveScene:true,nativeMode:edge===100000,importance,sceneIdentity,grant,edges}) });
   root.HDRLibraryGpuRaw = exported;
+  root.HDRLensGridShader = Object.freeze({ grid: LENS, remap: LENS_REMAP });
   root.HDRMicroGrainAhdSources = microAhdSources;
   root.developRaw = developRaw;
 })(typeof window === "undefined" ? globalThis : window);

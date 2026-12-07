@@ -1105,3 +1105,14 @@ the existing scratch estimate admits only three 160 MB tile workspaces.
 No renderer, worker limit or drag path changed. Do not infer a drag
 speed gain from a repeatability probe.
 [Exactness replay](../audits/2026-12-05-pc-phase6-triage.md#december-6-cpu-grain-repeat-drift).
+
+### December 7: Fine Grain and Lensfun at 78% (MacBook Neo)
+
+The CPU rebuilt the full image on slider release (30.9 s reconstruction,
+0.8 s Lensfun, 36.0 s to the picture). The first GPU Lensfun trial still
+rebuilt the full zoom level. Keeping the Lensfun remap on the native grid
+and reducing only the visible area got the 50% → 60% Luminance release to
+4.06 s and Lensfun Auto to 12.36 s, at the requested 6,215 px processing
+size. Peak app memory was 3.20 GB. This is release timing, not evidence of
+20–30 fps or a separate timing for the GPU remap. Fit still reconstructs
+the whole picture in strips. [Locked replay](../performance-table.md#december-7-2026--fine-grain-with-lens-correction-and-step-13-cost-macbook-neo)

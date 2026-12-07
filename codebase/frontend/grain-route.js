@@ -46,7 +46,7 @@
   }
 
   const REASONS = {
-    unsupported_lens_correction: "lens correction is on",
+    unsupported_lens_correction: "this lens correction needs CPU processing",
     unsupported_grain_source: "the source or its geometry needs CPU processing",
     gpu_grain_not_selected: "GPU Denoise is turned off",
     user_selected_cpu: "CPU rendering is selected",

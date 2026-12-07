@@ -934,7 +934,8 @@ async function commitDenoiseControl(key, value) {
     const current = state.gpuPreview.denoiseSourceSelector.controls;
     const viewport = nativeDenoiseViewport(lane);
     if (controls.method === "micro_grain") {
-      if (viewport && !runtime.microUpdating && state.acceptedPresentation?.exact
+      const bounded = viewport || (state.gpuPreview.denoiseSourceSelector.cache?.microLens && gradeDisplayViewportActive());
+      if (bounded && !runtime.microUpdating && state.acceptedPresentation?.exact
         && controls.microLuminance === current.microLuminance && controls.microColor === current.microColor
         && controls.microDetail === current.microDetail) return;
       await denoiseInputQueue().submit({ lane, sessionId, generation: runtime.generation,
@@ -1112,7 +1113,9 @@ async function runLiveDenoise({ lane, sessionId, generation, controls, wholeFram
     // Native sliders need the coordinator's paced interactive snapshot too:
     // an exact-tier request is cancelled by every newer pointer value.
     const live = (provisional || interacting) && (clean || !viewport);
-    const rendered = await renderGpuDraft(lane, { longEdge: refinementProxyLongEdge(), viewport,
+    const displayMicro = controls.method === "micro_grain"
+      && state.gpuPreview.denoiseSourceSelector?.cache?.microLens && gradeDisplayViewportActive();
+    const rendered = await renderGpuDraft(lane, { longEdge: refinementProxyLongEdge(), viewport: viewport || Boolean(displayMicro),
       tier: live ? "interactive" : "settled",
       reason: viewport && clean ? liveGrainControl === "grain_evenness"
         ? "grade-grain-evenness" : "grade-grain-native-control" : "grade-grain-control" });

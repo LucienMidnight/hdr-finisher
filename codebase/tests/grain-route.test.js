@@ -24,9 +24,7 @@ test("the help line appears only when the slower CPU route is used or the method
   const memory = route({ route: "cpu", reason: "gpu_budget_exceeded" }, { canRetry: true });
   assert.deepEqual(memory, { message: "Clean Grain is using the slower CPU because graphics memory was short. "
     + "Export is unchanged.", action: "Retry on GPU" });
-  const lens = route({ route: "cpu", reason: "unsupported_lens_correction" }, { method: "micro_grain" });
-  assert.deepEqual(lens, { message: "Fine Grain is using the slower CPU because lens correction is on. "
-    + "Export is unchanged.", action: "Switch to Clean Grain" });
+  assert.deepEqual(route({ route: "gpu", method: "micro_grain" }, { method: "micro_grain" }), { message: "" });
   const reduced = route({ route: "cpu", reason: "gpu_unavailable", reduced: true, reducedEdge: 4096 });
   assert.match(reduced.message, /Preview limited to 4,096 px\. Export is full size/);
   const forced = route({ route: "cpu", reason: "gpu_grain_not_selected" });
@@ -118,7 +116,9 @@ test("cancellations do not latch and validation and source limits are distinct",
   assert.equal(failures.record("photo", "superseded", snapshot, device), null);
   assert.equal(failures.get("photo"), null);
   assert.equal(failureReason(new Error("Fine Grain calibration exceeds the supported source size.")), "source_too_large");
-  assert.equal(failureReason(new Error("Micro Grain does not support applied lens correction.")), "unsupported_lens_correction");
+  const lensFailure = { grainReason: "unsupported_lens_correction" };
+  const lens = failures.record("lens", failureReason(lensFailure), snapshot, device);
+  assert.equal(failures.canRetry(lens, snapshot, rebuilt, true), false);
   assert.equal(failureReason(new Error("Invalid Fine Grain calibration statistics")), "gpu_validation_error");
   assert.equal(failureReason({ name: "TimeoutError" }), "transport_timeout");
   assert.equal(failureReason(new Error("The GPU device was lost.")), "device_lost");

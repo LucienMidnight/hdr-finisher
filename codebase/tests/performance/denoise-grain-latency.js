@@ -389,36 +389,56 @@ async function measurePicture(page, button, method, { pan = false, switchMethod 
   }, { button, method, pan, switchMethod, drag, release, trace, reportOnly, splotchSize, recipe: baselineControls(method) });
 }
 
-async function captureFinishedGrade(page, destination) {
-  const metadata = await page.evaluate(() => {
-    const target = window.fineGrainCapture;
-    if (!target || target.lane !== state.currentView || target.longEdge !== requiredProcessingLongEdge()) {
+async function captureFinishedGrade(page, destination, visibleOnly = false) {
+  const metadata = await page.evaluate(visibleOnly => {
+    const captured = window.fineGrainCapture;
+    if (!captured || captured.lane !== state.currentView || captured.longEdge !== requiredProcessingLongEdge()) {
       throw Error("Missing matching finished presentation texture.");
     }
-    const { width, height, format } = target.texture;
-    return { width, height, region: target.region, format };
-  });
+    if (!visibleOnly || !captured.region) {
+      const { width, height, format } = captured.texture;
+      return { width, height, region: captured.region, format };
+    }
+    // Viewport draws are first assembled in the renderer's retained target.
+    // Read that target rather than calling getCurrentTexture() on the canvas
+    // that initiated the render, which can be the whole-photo underlayer.
+    const gpu = state.gpuPreview;
+    const target = gpu.presentationTarget;
+    const frame = gpu.lastPresentedFrame;
+    const { region, format } = target || {};
+    if (!target?.valid || !region || frame?.applicationGeneration !== captured.generation) {
+      throw Error("Missing retained target for the accepted native picture.");
+    }
+    const visible = visibleOutputRect(frame.width, frame.height, { includeWhole: true });
+    if (!visible || !window.HDRViewportRequest.covers(region, visible)) {
+      throw Error("The native capture does not cover the visible viewport.");
+    }
+    return { width: visible.width, height: visible.height, format,
+      region: { ...visible, frameWidth: frame.width, frameHeight: frame.height }, sourceRegion: region,
+      offset: { x: visible.x - region.x, y: visible.y - region.y } };
+  }, visibleOnly);
   assert.equal(metadata.format === "rgba16float", destination.includes("-hdr-"), "Wrong presentation colour format.");
   const descriptor = fs.openSync(`${destination}.rgba`, "w");
   try {
     for (let row = 0; row < metadata.height; row += 96) {
       const data = await page.evaluate(async ({ row, metadata }) => {
         const gpu = state.gpuPreview;
-        const target = window.fineGrainCapture;
+        const target = metadata.sourceRegion ? gpu.presentationTarget : window.fineGrainCapture;
         const { width, height: fullHeight, format } = target.texture;
-        if (width !== metadata.width || fullHeight !== metadata.height
-            || format !== metadata.format || JSON.stringify(target.region) !== JSON.stringify(metadata.region)) {
+        const offset = metadata.offset || { x: 0, y: 0 };
+        if (width < metadata.width + offset.x || fullHeight < metadata.height + offset.y
+            || format !== metadata.format || JSON.stringify(target.region) !== JSON.stringify(metadata.sourceRegion || metadata.region)) {
           throw Error("The finished presentation changed during capture.");
         }
-        const height = Math.min(96, fullHeight - row);
-        const rowBytes = width * (format === "rgba16float" ? 8 : 4);
+        const height = Math.min(96, metadata.height - row);
+        const rowBytes = metadata.width * (format === "rgba16float" ? 8 : 4);
         const bytesPerRow = Math.ceil(rowBytes / 256) * 256;
         const buffer = gpu.device.createBuffer({ size: bytesPerRow * height,
           usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
         try {
           const encoder = gpu.device.createCommandEncoder();
-          encoder.copyTextureToBuffer({ texture: target.texture, origin: { y: row } }, { buffer, bytesPerRow },
-            { width, height });
+          encoder.copyTextureToBuffer({ texture: target.texture, origin: { x: offset.x, y: offset.y + row } },
+            { buffer, bytesPerRow }, { width: metadata.width, height });
           gpu.device.queue.submit([encoder.finish()]);
           await buffer.mapAsync(GPUMapMode.READ);
           const bytes = new Uint8Array(buffer.getMappedRange());
@@ -431,7 +451,17 @@ async function captureFinishedGrade(page, destination) {
           buffer.destroy();
         }
       }, { row, metadata });
-      fs.writeSync(descriptor, Buffer.from(data, "base64"));
+      const bytes = Buffer.from(data, "base64");
+      if (visibleOnly) {
+        const hdr = metadata.format === "rgba16float";
+        for (let i = 0; i < bytes.length; i += hdr ? 8 : 4) {
+          if (hdr ? bytes.readUInt16LE(i + 6) !== 0x3c00 : bytes[i + 3] !== 255) {
+            const pixel = i / (hdr ? 8 : 4);
+            throw Error(`Incomplete capture at ${pixel % metadata.width},${row + Math.floor(pixel / metadata.width)}: ${JSON.stringify(metadata)}`);
+          }
+        }
+      }
+      fs.writeSync(descriptor, bytes);
     }
     fs.writeFileSync(`${destination}.json`, JSON.stringify(metadata));
   } finally {
@@ -439,11 +469,7 @@ async function captureFinishedGrade(page, destination) {
   }
 }
 
-async function measurePhaseOne(page, name, record, setZoom) {
-  const captures = path.resolve(process.env.HDR_FINISHER_GRAIN_CAPTURES || (phaseTwo ? "output/denoise-grain-phase2" : "output/denoise-grain-phase1"));
-  fs.mkdirSync(captures, { recursive: true });
-  const gpuRoute = phaseOne === "gpu";
-  const method = cleanGrade ? "clean_grain" : "clean_grain_off";
+async function installFinishedGradeCapture(page, enableGpu, capturePixels) {
   await page.evaluate(({ enableGpu, capturePixels }) => {
     const gpu = state.gpuPreview;
     if (!enableGpu) gpu.enableGradeCleanGrainGpu = false;
@@ -470,11 +496,19 @@ async function measurePhaseOne(page, name, record, setZoom) {
           const encoder = this.device.createCommandEncoder();
           encoder.copyTextureToTexture({ texture: source }, { texture }, { width, height });
           this.device.queue.submit([encoder.finish()]);
-          window.fineGrainCapture = { texture, region, lane, longEdge };
+          window.fineGrainCapture = { texture, region, lane, longEdge, generation: options.applicationGeneration };
         },
       });
     };
-  }, { enableGpu: gpuRoute, capturePixels: process.env.HDR_FINISHER_GRAIN_NO_CAPTURE !== "1" });
+  }, { enableGpu, capturePixels });
+}
+
+async function measurePhaseOne(page, name, record, setZoom) {
+  const captures = path.resolve(process.env.HDR_FINISHER_GRAIN_CAPTURES || (phaseTwo ? "output/denoise-grain-phase2" : "output/denoise-grain-phase1"));
+  fs.mkdirSync(captures, { recursive: true });
+  const gpuRoute = phaseOne === "gpu";
+  const method = cleanGrade ? "clean_grain" : "clean_grain_off";
+  await installFinishedGradeCapture(page, gpuRoute, process.env.HDR_FINISHER_GRAIN_NO_CAPTURE !== "1");
   const selectMethod = () => page.evaluate(async ({ method, cleanGrade }) => {
     if (cleanGrade) await commitDenoiseControl("splotch_size", cleanGrade);
     await commitDenoiseControl("method", "clean_grain");
@@ -964,7 +998,7 @@ async function measureBaseline(page, harness, name, record, setZoom) {
   }
 }
 
-async function measureMicroLensMemory(page, harness) {
+function microLensPhoto(mode) {
   const name = "_DSC7970.ARW";
   const file = reusePhoto(name, path.resolve(__dirname, "../../output/gpu-raw", name));
   const settings = {
@@ -972,22 +1006,72 @@ async function measureMicroLensMemory(page, harness) {
     pixel_cleanup: { remove_hot_pixels: false, even_out_specks: true, speck_threshold: 2.5 },
     highlight_reconstruction: { enabled: true, method: "opposed_color_v1", clipping_threshold: 1,
       edge_colour_expand_percent: 0.5 },
-    lens: { mode: "off", distortion: true, chromatic_aberration: true, vignetting: true },
+    lens: { mode, distortion: true, chromatic_aberration: true, vignetting: true },
   };
-  await page.evaluate(() => {
-    const create = URL.createObjectURL.bind(URL);
-    const revoke = URL.revokeObjectURL.bind(URL);
-    const previewBlobs = window.microLensPreviewBlobs = new Map();
-    URL.createObjectURL = blob => {
-      const url = create(blob);
-      if (blob.type === "image/avif" || blob.type === "image/png") previewBlobs.set(url, blob);
-      return url;
-    };
-    URL.revokeObjectURL = url => {
-      previewBlobs.delete(url);
-      revoke(url);
-    };
+  return { file, settings };
+}
+
+async function compareMicroLensExport(page) {
+  await page.waitForFunction(() => state.gpuPreview?.available);
+  await installFinishedGradeCapture(page, true, true);
+  await page.evaluate(async ({ file, settings }) => {
+    const selection = await desktop.grantSourcePath(file);
+    await openStagedDesktopSource({ ...selection, rawImportSettings: settings });
+    await commitDenoiseControl("method", "micro_grain");
+    await setDenoiseEnabled(true);
+  }, microLensPhoto("auto"));
+  const wait = async (lane, view) => {
+    await page.waitForFunction(({ lane, view }) => {
+      const picture = state.acceptedPresentation, capture = window.fineGrainCapture;
+      if (!picture || picture.lane !== lane || state.currentView !== lane
+          || picture.generation !== state.previewGeneration[lane] || !previewIdleNow()) return false;
+      if (picture.grainRoute?.route === "cpu") throw Error(`Unexpected CPU fallback: ${JSON.stringify(picture.grainRoute)}`);
+      if (!picture.exact || picture.grainRoute?.method !== "micro_grain" || picture.grainRoute.route !== "gpu"
+          || !state.gpuPreview.denoiseSourceSelector?.cache?.microLens?.coordinate_width
+          || !capture || capture.lane !== lane || capture.generation !== picture.generation) return false;
+      if (view === "Fit") return state.zoomMode === "fit" && !capture.region;
+      return state.zoomPercent === 100 && capture.region?.x === 0 && capture.region.y === 0
+        && capture.region.frameWidth === state.session.source.width && capture.region.frameHeight === state.session.source.height;
+    }, { lane, view }, { timeout: 90000 });
+    await captureFinishedGrade(page, path.join(output, `lens-${lane}-${view}`), true);
+    console.log(JSON.stringify({ case: `lens-${lane}-${view}`, route: "gpu" }));
+  };
+  for (const lane of ["hdr", "sdr"]) {
+    if (lane !== "hdr") {
+      await page.evaluate(async () => {
+        setZoomMode("fit");
+        await switchLane("sdr");
+      });
+    }
+    await wait(lane, "Fit");
+    await page.evaluate(() => {
+      els.zoomReadout.value = "100%";
+      commitZoomReadout();
+    });
+    await page.waitForFunction(() => state.zoomPercent === 100 && previewIdleNow(), null, { timeout: 90000 });
+    await page.evaluate(() => els.dropzone.scrollTo(0, 0));
+    await wait(lane, "corner");
+  }
+  const document = await page.evaluate(() => ({ ...structuredClone(state.editDocument),
+    global_adjustments: structuredClone(state.adjustments), local_adjustments: structuredClone(localAdjustments()) }));
+  fs.writeFileSync(path.join(output, "document.json"), JSON.stringify(document));
+  // Release the interactive session before rendering the reference. Never
+  // save its document to the test source's sidecar.
+  await page.evaluate(async () => {
+    window.fineGrainCapture.texture.destroy();
+    const response = await fetch("/api/session/current", { method: "DELETE" });
+    if (!response.ok) throw Error("Could not release the Grade test session.");
+    clearCurrentSessionView();
   });
+  require("node:child_process").execFileSync(require("../../tools/lib/platform.cjs").pythonExecutable(),
+    [path.join(__dirname, "micro_lens_export_parity.py"), output], { stdio: "inherit", env: { ...process.env,
+      HDR_FINISHER_FORCE_CPU_DELIVERY: "1", HDR_FINISHER_APP_DATA_DIR: path.join(output, "reference-app-data"),
+      HDR_FINISHER_SOURCE_CACHE_DIR: path.join(output, "reference-source-cache"),
+    } });
+}
+
+async function measureMicroLensMemory(page, harness) {
+  const { file, settings } = microLensPhoto("off");
   const logPath = path.join(harness.userDataDirectory, "logs/backend.log");
   const samples = [];
   const { spawn } = require("node:child_process");
@@ -1011,28 +1095,29 @@ while True:
   const census = createInterface({ input: sampler.stdout });
   census.on("line", line => samples.push(JSON.parse(line)));
   const firstSample = require("node:events").once(census, "line", { signal: AbortSignal.timeout(10000) });
-  const ready = ({ lane, reduced, zoom, generation }) => {
+  const ready = ({ lane, zoom, generation }) => {
     const picture = state.acceptedPresentation;
     return state.currentView === lane && state.session && !state.importInProgress
       && picture?.lane === lane && picture.generation === state.previewGeneration[lane]
       && picture.generation !== generation && previewIdleNow()
-      && (reduced ? picture.grainRoute?.reduced && picture.processedLongEdge === 4096 : picture.exact)
+      && (picture.exact || picture.grainRoute?.route === "cpu")
       && (zoom === undefined || (zoom === "fit" ? state.zoomMode === "fit" : state.zoomPercent === zoom));
   };
-  const run = async (action, operation, { lane = "hdr", reduced = false, zoom, update = false, hash = false } = {}) => {
+  const run = async (action, operation, { lane = "hdr", zoom, update = false, grain = true } = {}) => {
     console.log(JSON.stringify({ start: action }));
     const offset = fs.statSync(logPath).size;
     const generation = update ? await page.evaluate(() => state.acceptedPresentation?.generation) : undefined;
     const start = Date.now();
     const preceding = samples.at(-1);
     await operation();
-    await page.waitForFunction(ready, { lane, reduced, zoom, generation }, { polling: "raf", timeout: 180000 });
+    await page.waitForFunction(ready, { lane, zoom, generation }, { polling: "raf", timeout: 120000 });
     const acceptedAt = Date.now();
     const view = await page.evaluate(() => ({
       id: state.session.session_id, zoom: state.zoomMode === "fit" ? "fit" : state.zoomPercent,
       lane: state.currentView, settings: state.editDocument.source.raw_import_settings,
       lens: state.session.metadata.extra?.lens_correction, transport: state.acceptedPresentation.transport,
       edge: state.acceptedPresentation.processedLongEdge, route: state.acceptedPresentation.grainRoute,
+      exact: state.acceptedPresentation.exact, requestedEdge: requiredProcessingLongEdge(),
       linked: state.adjustments.sdr.linked_to_hdr,
     }));
     const [memory, cache] = await Promise.all([
@@ -1049,14 +1134,6 @@ while True:
     const gpuPid = roles.find(role => role.type === "GPU")?.pid;
     const events = fs.readFileSync(logPath).subarray(offset).toString().split(/\r?\n/)
       .filter(line => line.startsWith("{") && line.includes('"event":"micro_cpu_source"')).map(JSON.parse);
-    const hashValue = hash ? await page.evaluate(async lane => {
-      const cached = state.previewCache[lane];
-      const blob = window.microLensPreviewBlobs.get(cached?.url);
-      const bytes = cached?.raw ?? await blob?.arrayBuffer();
-      if (!cached?.reducedEdge || !bytes) throw Error("Missing reduced preview bytes");
-      const digest = await crypto.subtle.digest("SHA-256", bytes);
-      return { bytes: bytes.byteLength, sha256: new Uint8Array(digest).toHex() };
-    }, lane) : undefined;
     console.log(JSON.stringify({ action, ms: acceptedAt - start, startedAt: start, acceptedAt, ...view, id: undefined,
       appPeakBytes: peak.bytes, backendPeakBytes: Math.max(...readings.map(sample => footprint(sample, memory.backendPid))),
       gpuPeakBytes: Math.max(...readings.map(sample => footprint(sample, gpuPid))),
@@ -1065,14 +1142,19 @@ while True:
           || (row.pid === memory.backendPid ? "Backend" : undefined) })),
       sampleCount: readings.length, precedingSample: !readings.some(sample => sample.at >= start),
       microCacheBytes: cache.render_cache.micro_source_bytes,
-      previewKept: reduced && cache.render_cache.micro_source_bytes >= 4096 * 2735 * 12,
       cacheEvents: events.map(event => ({ reason: event.reason, outcome: event.outcome, ms: event.duration_ms,
         previewKept: event.preview_kept, beforeRefreshBytes: event.before_refresh_bytes,
         afterRefreshBytes: event.after_refresh_bytes, edge: event.edge_px,
         prepareMs: event.micro_prepare_ms, renderMs: event.micro_render_ms, lensMs: event.micro_lens_ms,
         finishMs: event.micro_source_finish_ms, resizeMs: event.micro_resize_ms })),
-      hash: hashValue,
     }));
+    if (grain) {
+      assert.equal(view.route?.route, "gpu", `${action} fell back: ${JSON.stringify(view.route)}`);
+      assert.equal(view.route.method, "micro_grain");
+      assert.ok(view.exact && view.edge >= view.requestedEdge, `${action} did not finish at the requested size`);
+      assert.equal(events.length, 0, `${action} started CPU Micro Grain work`);
+    }
+    if (process.platform === "darwin") assert.ok(peak.bytes <= 4e9, `${action} exceeded the Neo's 4 GB cap`);
   };
   const zoom78 = () => page.evaluate(() => {
     els.zoomReadout.value = "78%";
@@ -1085,7 +1167,7 @@ while True:
       const selection = await desktop.grantSourcePath(file);
       await openStagedDesktopSource({ ...selection, rawImportSettings: settings });
       await commitDenoiseControl("method", "micro_grain");
-    }, { file, settings }), { zoom: "fit" });
+    }, { file, settings }), { zoom: "fit", grain: false });
     await run("Micro Grain at Fit, lens off", () => page.evaluate(() => {
       state.denoise = { enabled: true, controls: structuredClone(state.denoise.controls) };
       state.denoiseRuntime.sdr.showOriginal = false;
@@ -1106,22 +1188,20 @@ while True:
         throw Error(`Lensfun moved the viewport from ${scrollLeft},${scrollTop} to ${els.dropzone.scrollLeft},${els.dropzone.scrollTop}`);
       }
       if (!state.denoise.enabled) throw Error("Lensfun disabled Micro Grain");
-    }), { reduced: true, zoom: 78, update: true, hash: true });
+    }), { zoom: 78, update: true });
     await run("Exposure +0.25 EV", () => page.evaluate(() =>
       commitAdjustmentValue("hdr.exposure", state.adjustments.hdr.exposure + 0.25, { manual: true })),
-    { reduced: true, zoom: 78, update: true, hash: true });
+    { zoom: 78, update: true });
     await run("HDR to generated SDR", () => page.locator("#view-sdr").click(),
-      { lane: "sdr", reduced: true, zoom: 78, hash: true });
+      { lane: "sdr", zoom: 78 });
     await run("Generated SDR to HDR", () => page.locator("#view-hdr").click(),
-      { reduced: true, zoom: 78, hash: true });
-    await run("Return to Fit", () => page.evaluate(() => setZoomMode("fit")), { reduced: true, zoom: "fit" });
-    await run("Return to 78%", zoom78, { reduced: true, zoom: 78 });
-    // The slider release Steve feels with lens correction on: a new Fine
-    // Grain setting cannot reuse the rendered CPU source.
-    await run("Fine Grain Luminance 50% to 60% at 78%", () => page.evaluate(async () => {
-      await updateLiveDenoiseControl("micro_luminance", 0.6);
-      await persistDenoiseSettings();
-    }), { reduced: true, zoom: 78, update: true });
+      { zoom: 78 });
+    await run("Return to Fit", () => page.evaluate(() => setZoomMode("fit")), { zoom: "fit" });
+    await run("Return to 78%", zoom78, { zoom: 78 });
+    // The slider release Steve feels, with a new Fine Grain setting.
+    await run("Fine Grain Luminance 50% to 60% at 78%", () => page.evaluate(() =>
+      commitDenoiseControl("micro_luminance", 0.6)), { zoom: 78, update: true });
+    assert.equal(await page.evaluate(() => state.gpuPreview.denoiseSourceSelector.controls.microLuminance), 0.6);
   } finally {
     sampler.kill();
     const prefix = process.argv.find(arg => arg.startsWith("--memory-log="))?.slice("--memory-log=".length);
@@ -1163,8 +1243,9 @@ while True:
     return result;
   };
   try {
-    if (phaseOne) {
-      assert.ok(["cpu", "gpu"].includes(phaseOne));
+    const microLensParity = process.argv.includes("--micro-lens-export-parity");
+    if (phaseOne || microLensParity) {
+      if (phaseOne) assert.ok(["cpu", "gpu"].includes(phaseOne));
       assert.ok(!cleanGrade || ["small", "large"].includes(cleanGrade));
       await page.addInitScript(() => {
         const match = window.matchMedia.bind(window);
@@ -1172,6 +1253,10 @@ while True:
       });
     }
     await page.goto(process.env.HDR_FINISHER_URL);
+    if (microLensParity) {
+      await compareMicroLensExport(page);
+      return;
+    }
     if (process.argv.includes("--micro-lens-memory")) {
       await measureMicroLensMemory(page, harness);
       return;

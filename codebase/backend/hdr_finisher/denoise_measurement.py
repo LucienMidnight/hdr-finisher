@@ -361,24 +361,34 @@ def create_router(store):
     async def prepare_micro(request: Request, session_id: str):
         from .denoise_adaptive import measurement_usage
         from .denoise_micro_grain import MicroGrainUnavailable, prepare_source
+        from .library_gpu_raw import NotEligible, _lens_grid, frame as pack_frame
 
         def build(current):
             frame = store.get(session_id)
-            if frame.metadata.get("lens_correction", {}).get("applied"):
-                raise MicroGrainUnavailable("Micro Grain uses the CPU with lens correction.")
             with measurement_usage("Grade Micro Grain Bayer source"):
                 source = prepare_source(frame, cancelled=lambda: not current())
             height, width = source.shape
-            return {"width": width, "height": height, "gain": float(source.gain), "model": source.model.as_dict()}
+            header = {"width": width, "height": height, "gain": float(source.gain), "model": source.model.as_dict()}
+            if frame.metadata.get("lens_correction", {}).get("applied"):
+                # Micro RGB is already oriented. Evaluate Lensfun in that
+                # native picture's coordinates, not in the preview's size.
+                grid = _lens_grid(frame.metadata.get("raw_exif", {}), width, height, 0, frame.raw_import_settings.lens)
+                if grid is not None:
+                    header["lens"], values = grid
+                    return pack_frame(header, values)
+            return pack_frame(header)
 
         try:
-            return await micro_work.run(session_id, request, build)
+            body = await micro_work.run(session_id, request, build)
+            return Response(body, media_type="application/octet-stream")
         except KeyError as error:
             raise HTTPException(404, str(error)) from error
         except (StaleRender, InterruptedError) as error:
             raise HTTPException(409, str(error)) from error
         except MicroGrainUnavailable as error:
             raise HTTPException(422, str(error)) from error
+        except NotEligible as error:
+            raise HTTPException(422, f"Micro Grain lens correction could not use the GPU: {error}") from error
 
     @router.post("/api/session/{session_id}/denoise-micro/region")
     async def micro_region(request: Request, session_id: str, controls: DenoiseLiveControls,

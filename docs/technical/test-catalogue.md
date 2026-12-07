@@ -103,7 +103,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 27 | 0.2854 | 0.1906 |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.1038 | 0.0681 |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0692 | 0.0255 |  |
-| tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 34 | 0.6387 | 0.4236 |  |
+| tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 34 | 0.6387 | 0.5373 |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0222 | 0.0146 |  |
 | tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 32 | 0.1427 | 0.0754 |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0235 | 0.0136 |  |
@@ -173,7 +173,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/mask-resample.test.js | only straighten and perspective leaves get a resampling plan | 14 | 1.0853 | 0.3874 |  |
 | tests/mask-sampling.test.js | projective brush fallback replays paint and erase in order and reuses the finished mask | 10 | 0.1098 | 0.0196 |  |
 | tests/match-preview-recovery.test.js | Match retries a peak handoff on GPU without CPU fallback | 15 | 0.4151 | 0.4006 |  |
-| tests/micro-grain-transport.test.js | Micro Grain cancels an unread superseded response | 5 | 0.0643 | 0.0057 |  |
+| tests/micro-grain-transport.test.js | Micro Grain cancels an unread superseded response | 6 | 0.0643 | 0.0079 |  |
 | tests/native-anchor-scheduling.test.js | Native anchors coalesce latest inputs and wait for foreground presentation | 10 | 1.25 | 1.3234 |  |
 | tests/navigation-thumbnail-scheduling.test.js | Navigate uses the retained lower picture once active zoom work settles | 6 | 0.5456 | 0.4555 |  |
 | tests/parity-bytes.test.js | byte histogram preserves the former sorted full-frame parity calculation exactly | 2 | 2.9456 | 2.1267 |  |
@@ -889,8 +889,17 @@ Denoise action-to-final-picture preparation, Recalculate, Fit/native zoom change
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): DSC01212.ARW; IMG_0790.CR2; _DSC7970.ARW.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): DSC01212.ARW; IMG_0790.CR2; _DSC7970.ARW. Run --micro-lens-memory for GPU routing and memory; run --micro-lens-export-parity for Fit/native corner finished CPU export agreement.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/performance/micro_lens_export_parity.py`
+
+Called by denoise-grain-latency.js --micro-lens-export-parity. Compares the finished HDR and SDR captures to a disposable CPU export reference. Runs only through its registered parent driver.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
+- Requirements: Pinned Python environment and native tools from setup. Parent driver: tests/performance/denoise-grain-latency.js.
+- Platforms: win, mac, linux. The parent captures the real display through Electron under the shared GPU lock.
 
 #### `tests/performance/proof_export_identity.py`
 
@@ -3081,7 +3090,7 @@ Denoise action-to-final-picture preparation, Recalculate, Fit/native zoom change
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
-- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): DSC01212.ARW; IMG_0790.CR2; _DSC7970.ARW.
+- Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal. Python virtual environment and pinned backend dependencies. Source inputs/fixtures referenced by driver (originals read-only): DSC01212.ARW; IMG_0790.CR2; _DSC7970.ARW. Run --micro-lens-memory for GPU routing and memory; run --micro-lens-export-parity for Fit/native corner finished CPU export agreement.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
 
 #### `tests/performance/denoise-input-coalescing.js`
@@ -3128,6 +3137,15 @@ Phase 5 exit gate 3: Detail peak residency remains bounded at 24 MP, 42 MP. Runs
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/performance/micro_lens_export_parity.py`
+
+Called by denoise-grain-latency.js --micro-lens-export-parity. Compares the finished HDR and SDR captures to a disposable CPU export reference. Runs only through its registered parent driver.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
+- Requirements: Pinned Python environment and native tools from setup. Parent driver: tests/performance/denoise-grain-latency.js.
+- Platforms: win, mac, linux. The parent captures the real display through Electron under the shared GPU lock.
 
 #### `tests/tiled-cpu-detail-parity.js`
 
@@ -3977,6 +3995,15 @@ The Highlight compression output ceiling holds whatever the shoulder anchor. Run
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock.
+
+#### `tests/performance/micro_lens_export_parity.py`
+
+Called by denoise-grain-latency.js --micro-lens-export-parity. Compares the finished HDR and SDR captures to a disposable CPU export reference. Runs only through its registered parent driver.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: parent minutes. Parent attempt deadline applies.
+- Requirements: Pinned Python environment and native tools from setup. Parent driver: tests/performance/denoise-grain-latency.js.
+- Platforms: win, mac, linux. The parent captures the real display through Electron under the shared GPU lock.
 
 #### `tests/performance/native-inspection-dpr.js`
 

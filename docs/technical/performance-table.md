@@ -11381,6 +11381,25 @@ Micro RGB 0.8–1.0 s, resize to 4096 px 2.0–2.3 s, preview encode 1.7 s.
 The slider release re-renders the whole photo on the CPU (86% of its
 wait). Exposure and SDR switches reuse the source (1.9–2.7 s).
 
+After enabling the GPU Lensfun grid in Grade, same MacBook Neo, RAW and
+1408 × 794 locked replay, based on `ed0d8304`. Grade rebuilt only the
+visible part of the 6,215 px zoom level. No CPU Grain preparation ran.
+
+| Action at 78%, lens on | CPU before → GPU after | Whole-app peak after |
+| --- | ---: | ---: |
+| Lensfun Auto | 36.1–38.8 s → 12.36 s | 3.20 GB |
+| Fine Grain Luminance 50% → 60% | 36.0 s → 4.06 s | 3.19 GB |
+
+The first GPU trial rebuilt the whole zoom level in 24.21 s on Lensfun
+Auto. Reusing the existing visible-area reduction kept the filter and
+remap on the native grid and removed the extra whole-photo work. Lens-off
+Fit and first 78% draw in the final replay were 15.11 and 13.47 s.
+
+The finished GPU Grade picture met the unchanged CPU export limits
+(mean < 1, p99 < 3) with Lensfun on. HDR ΔE ITP mean/p99 was
+0.120/0.509 at Fit and 0.084/0.163 in the 100% corner. SDR ΔE 2000
+was 0.321/0.925 and 0.290/0.743. All four captures stayed on the GPU.
+
 Step 13 high-ISO prototype (offline single-core NumPy, timed on a
 1024 × 1024 centre tile and scaled by area): Sony `DSC00786.ARW` about
 1,148 s (19 min) per photo, Canon `IMG_0790.CR2` about 459 s. Bayer

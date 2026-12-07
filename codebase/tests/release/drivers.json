@@ -3761,7 +3761,7 @@
         "export-proof"
       ],
       "tier": "full",
-      "protects": "Denoise action-to-final-picture preparation, Recalculate, Fit/native zoom changes and pan on 18 MP and 42 MP RAWs. Opt-in Clean Grain Grade trials cover matching HDR/SDR Fit reuse, timing, memory, CPU fallback and finished colour and HDR ceiling captures. Separate baseline covers native export and Proof timings.",
+      "protects": "Denoise action-to-final-picture preparation, Recalculate, Fit/native zoom changes and pan on 18 MP and 42 MP RAWs. Opt-in Fine Grain Lensfun checks cover the exact GPU route, app memory, and finished HDR/SDR agreement with CPU export at Fit and a native corner. Opt-in Clean Grain trials and delivery timings cover independent paths.",
       "launch": {
         "method": "electron"
       },
@@ -3779,7 +3779,8 @@
         "Shared GPU-run lock; real-app checks must not overlap.",
         "WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.",
         "Python virtual environment and pinned backend dependencies.",
-        "Source inputs/fixtures referenced by driver (originals read-only): DSC01212.ARW; IMG_0790.CR2; _DSC7970.ARW."
+        "Source inputs/fixtures referenced by driver (originals read-only): DSC01212.ARW; IMG_0790.CR2; _DSC7970.ARW.",
+        "Run --micro-lens-memory for GPU routing and memory; run --micro-lens-export-parity for Fit/native corner finished CPU export agreement."
       ],
       "platforms": {
         "os": [
@@ -13894,6 +13895,28 @@
         "notes": [
           "Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline."
         ]
+      }
+    },
+    {
+      "path": "tests/performance/micro_lens_export_parity.py",
+      "areas": ["detail", "export-proof", "preview"],
+      "tier": "full",
+      "protects": "Fine Grain with Lensfun in real Grade versus CPU export before encoding, at Fit and a native corner.",
+      "launch": {
+        "method": "helper",
+        "via": ["tests/performance/denoise-grain-latency.js"]
+      },
+      "brief": "Called by denoise-grain-latency.js --micro-lens-export-parity. Compares the finished HDR and SDR captures to a disposable CPU export reference. Runs only through its registered parent driver.",
+      "expectedMinutes": { "win": null, "mac": null },
+      "deadlineMinutes": null,
+      "deadlinePolicy": "Parent attempt deadline applies.",
+      "requirements": [
+        "Pinned Python environment and native tools from setup.",
+        "Parent driver: tests/performance/denoise-grain-latency.js."
+      ],
+      "platforms": {
+        "os": ["win", "mac", "linux"],
+        "notes": ["The parent captures the real display through Electron under the shared GPU lock."]
       }
     },
     {

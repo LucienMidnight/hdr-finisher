@@ -32,6 +32,107 @@
 
   const pipelinesByDevice = new WeakMap();
   const labTablesByDevice = new WeakMap();
+  const lensPipelinesByDevice = new WeakMap();
+
+  function readPreparation(body) {
+    const size = new DataView(body).getUint32(0, true);
+    const header = JSON.parse(new TextDecoder().decode(new Uint8Array(body, 4, size)));
+    const values = new Float32Array(body, 4 + size);
+    const { lens } = header;
+    if (!lens && values.length === 0) return header;
+    const validSize = (w, h) => (w === 0 && h === 0) || [w, h].every(n => Number.isSafeInteger(n) && n >= 2);
+    if (!lens || !validSize(lens.gain_width, lens.gain_height)
+        || !validSize(lens.coordinate_width, lens.coordinate_height)) throw Error("Invalid Micro Grain lens grid.");
+    const gainCount = lens.gain_width * lens.gain_height;
+    if (!values.length || values.length !== lens.floats
+        || values.length !== gainCount + 6 * lens.coordinate_width * lens.coordinate_height
+        || !values.every((v, i) => Number.isFinite(v) && (i >= gainCount || v > 0))) {
+      throw Error("Invalid Micro Grain lens grid values.");
+    }
+    // The binary payload is needed for bounds and one upload, not cache keys.
+    return { ...header, lens: { ...lens, values } };
+  }
+
+  function lensSourceBounds({ width, height, lens }, rect) {
+    if (!lens?.coordinate_width) return rect;
+    const { coordinate_width: gw, coordinate_height: gh, values } = lens;
+    const gainCount = lens.gain_width * lens.gain_height;
+    // Within a grid cell each channel's map is bilinear, so its extrema
+    // on the clipped cell occur at its corners, including interior nodes.
+    const knots = (first, count, extent, nodes) => {
+      const start = first * (nodes - 1) / Math.max(1, extent - 1);
+      const end = (first + count - 1) * (nodes - 1) / Math.max(1, extent - 1);
+      const points = [start];
+      for (let k = Math.floor(start) + 1; k < end; k++) points.push(k);
+      if (end > start) points.push(end);
+      return points.map(p => {
+        const low = Math.floor(p);
+        return [low, Math.min(low + 1, nodes - 1), p - low];
+      });
+    };
+    const cols = knots(rect.x, rect.width, width, gw), rows = knots(rect.y, rect.height, height, gh);
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const [y0, y1, fy] of rows) {
+      for (const [x0, x1, fx] of cols) {
+        const a = gainCount + 6 * (y0 * gw + x0), b = gainCount + 6 * (y0 * gw + x1);
+        const c = gainCount + 6 * (y1 * gw + x0), d = gainCount + 6 * (y1 * gw + x1);
+        const blend = k => (values[a + k] * (1 - fx) + values[b + k] * fx) * (1 - fy)
+          + (values[c + k] * (1 - fx) + values[d + k] * fx) * fy;
+        for (let k = 0; k < 6; k += 2) {
+          const x = blend(k), y = blend(k + 1);
+          minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+          minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+        }
+      }
+    }
+    const index = (v, extent) => Math.floor(Math.max(0, Math.min(v, extent - 1)));
+    // Keys uses -1 through +2. Keep the CPU route's spare pixel on each
+    // side for rounding differences in the GPU's grid interpolation.
+    const x = Math.max(0, index(minX, width) - 2), y = Math.max(0, index(minY, height) - 2);
+    return { x, y, width: Math.min(width, index(maxX, width) + 4) - x,
+      height: Math.min(height, index(maxY, height) + 4) - y };
+  }
+
+  function lensPipeline(device) {
+    if (!lensPipelinesByDevice.has(device)) {
+      const { grid, remap } = window.HDRLensGridShader;
+      const module = device.createShaderModule({ code: /* wgsl */ `
+struct LensWindow { dims: vec4f, tile: vec4f, dst: vec4f, misc: vec4f, lensc: vec4f };
+@group(0) @binding(6) var<uniform> p: LensWindow;
+@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(5) var dst: texture_storage_2d<rgba16float, write>;
+fn OW() -> i32 { return i32(p.dims.x); }
+fn OH() -> i32 { return i32(p.dims.y); }
+${grid}
+fn readVignetted(fr: i32, fc: i32) -> vec3f {
+  let px = textureLoad(src, vec2i(fc, fr) - vec2i(p.dims.zw), 0).rgb;
+  if (hasGain()) { return px * gain(f32(fr), f32(fc)); }
+  return px;
+}
+fn at(k: i32, fr: i32, fc: i32) -> f32 { return readVignetted(fr, fc)[k]; }
+${remap}
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(p.tile.zw))) { return; }
+  let out = vec2i(p.tile.xy) + vec2i(id.xy);
+  var value: vec3f;
+  if (hasGeometry()) {
+    for (var k = 0; k < 3; k++) { value[k] = remapChannel(k, out.yx); }
+  } else { value = readVignetted(out.y, out.x); }
+  textureStore(dst, out - vec2i(p.dst.xy), vec4f(value * p.misc.x, 1.));
+}` });
+      const visibility = GPUShaderStage.COMPUTE;
+      const bindGroupLayout = device.createBindGroupLayout({ entries: [
+        { binding: 0, visibility, texture: { sampleType: "unfilterable-float" } },
+        { binding: 5, visibility, storageTexture: { format: "rgba16float" } },
+        { binding: 6, visibility, buffer: { type: "uniform" } },
+        { binding: 9, visibility, buffer: { type: "read-only-storage" } },
+      ] });
+      const layout = device.createPipelineLayout({ bindGroupLayouts: [bindGroupLayout] });
+      lensPipelinesByDevice.set(device, device.createComputePipelineAsync({ layout, compute: { module, entryPoint: "main" } }));
+    }
+    return lensPipelinesByDevice.get(device);
+  }
 
   function ahdLabTable(device) {
     if (!labTablesByDevice.has(device)) {
@@ -162,5 +263,6 @@
     }
   }
 
-  window.HDRMicroGrainGpu = Object.freeze({ readBayer, develop, ahdPipelines, regionLimit, BAYER_PADDING });
+  window.HDRMicroGrainGpu = Object.freeze({ readBayer, develop, ahdPipelines, regionLimit, BAYER_PADDING,
+    readPreparation, lensSourceBounds, lensPipeline });
 })();
