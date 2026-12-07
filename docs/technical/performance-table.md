@@ -1,3 +1,29 @@
+## December 8, 2026 — High ISO Step 17 persisted Fit (MacBook Neo)
+
+The real Grade driver reopens a disposable saved project at 1408 × 794 and
+waits for the exact High ISO picture. Starting from Lensfun Off, it also
+builds Auto's different Fit result, then switches off and reuses the
+original terms. No cached Bayer file is needed. The two warm reopens each
+made zero High ISO Bayer requests. Disk load to resident Fit terms took
+148–171 ms. Each Fit file holds
+88.2 MB of float32 terms before its integrity digest.
+
+| MacBook Neo action | DSC00786 (42 MP) | DSC00636 (50 MP) |
+| --- | ---: | ---: |
+| Cold High ISO at Fit | 27.83 s | 32.42 s |
+| Fit → 100% | 1.99 s | 2.11 s |
+| Pan at 100% | 1.47 s | 1.48 s |
+| First Lensfun Auto at Fit | 22.31 s | 21.10 s |
+| Lensfun Off at Fit, cache hit | 4.25 s | 4.33 s |
+| Reopen saved Grade at Fit, cache hit | 4.67 s | 6.09 s |
+| Sampled whole-app peak | 3.067 GB | 3.265 GB |
+
+Fit cache restore reproduced the default preview and all three extreme
+slider combinations byte-for-byte. Source, output size, lens recipe and GPU
+identity misses, corruption fallback and lossless restore were checked
+separately. Cold Fit and the first Lensfun Auto still pay for exact processing.
+[Both-photo run](../../codebase/output/review/high-iso-denoise/step17/timings.json)
+
 ## December 8, 2026 — High ISO Step 17 filtered-Bayer reuse (MacBook Neo)
 
 Whole action to accepted Grade picture, both runs alone in the shared GPU

@@ -9017,19 +9017,24 @@
       void source.promise.then(result => result.close()).catch(() => {});
     }
 
-    async prepareHighIsoDenoise(sessionId, lane, frame, geometry, generation, controls, options) {
-      if (!options.gradeGpuGrain || !window.HDRHighIsoGrade) return false;
+    startHighIsoSource(sessionId, options) {
       const key = JSON.stringify([sessionId, options.highIsoSourceKey]);
       if (this.highIsoSource?.key !== key) {
         this.releaseHighIsoSource();
         const controller = new AbortController();
         const url = "/api/session/" + sessionId + "/denoise-high-iso";
-        const promise = window.HDRHighIsoGrade.open(this, url, controller.signal, options.action);
+        const picture = window.HDRHighIsoGrade.open(this, url, controller.signal, options.highIsoDimensions);
+        const promise = Promise.resolve(picture);
         const source = { key, controller, promise, lensKey: options.highIsoLensKey };
         this.highIsoSource = source;
-        void promise.catch(() => { if (this.highIsoSource === source) this.highIsoSource = null; });
       }
-      const source = this.highIsoSource;
+      return this.highIsoSource;
+    }
+
+    async prepareHighIsoDenoise(sessionId, lane, frame, geometry, generation, controls, options) {
+      if (!options.gradeGpuGrain || !window.HDRHighIsoGrade) return false;
+      const source = this.startHighIsoSource(sessionId, options);
+      const key = source.key;
       const highIso = await source.promise;
       if (generation !== this.denoiseSelectorGeneration || this.highIsoSource !== source
           || options.signal?.aborted || options.isCurrent?.() === false) return false;

@@ -928,10 +928,10 @@
       "suite": "node",
       "area": "grade",
       "purpose": "Grade loads immediately with an empty preview and locked controls, then returns to Library on failure",
-      "test_count": 18,
+      "test_count": 19,
       "seconds": {
         "windows": 1.032,
-        "mac": 1.059
+        "mac": 2.0625
       },
       "markers": [],
       "requirements": [],
@@ -4802,10 +4802,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Behaviour checks for the shared Library cache and its JPEG transport.",
-      "test_count": 21,
+      "test_count": 22,
       "seconds": {
         "windows": 33.3529,
-        "mac": 21.5475
+        "mac": 23.5167
       },
       "markers": [
         "parametrize",

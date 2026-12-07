@@ -314,7 +314,7 @@ class LibraryCache:
             raise ValueError('A file command owns this photo; cached pixels were not published.')
         return epoch
 
-    def publish(self, temporary, destination, source, epoch, retarget=False, accounted=True):
+    def publish(self, temporary, destination, source, epoch, retarget=False, accounted=True, *, grade_scratch=False):
         with _LOCK:
             db = self._ledger()
             db.execute('BEGIN IMMEDIATE')
@@ -322,6 +322,12 @@ class LibraryCache:
                 current, active = self._source_state(db, source)
                 if not retarget and (epoch != current or active):
                     raise ValueError('Photo moved or was deleted before cached pixels could be published.')
+                if grade_scratch:
+                    reserved = db.execute("SELECT size FROM grade_scratch WHERE path=? AND pid=?",
+                                          (str(temporary), os.getpid())).fetchone()
+                    if reserved is None or Path(temporary).stat().st_size != reserved[0]:
+                        raise ValueError("Grade cache publication does not match its disk reservation.")
+                    db.execute("DELETE FROM grade_scratch WHERE path=?", (str(temporary),))
                 os.replace(temporary, destination)
                 # This publication replaces the exact file queued for deletion.
                 db.execute('DELETE FROM pending_deletes WHERE path=?', (str(destination),))

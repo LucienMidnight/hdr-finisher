@@ -467,6 +467,9 @@ def create_router(store):
         except (MicroGrainUnavailable, NotEligible) as error:
             raise HTTPException(422, str(error)) from error
 
+    from .denoise_high_iso_cache import mount as mount_high_iso_fit_cache
+    mount_high_iso_fit_cache(router, store, _cache)
+
     @router.get("/api/session/{session_id}/denoise-high-iso/lens")
     def high_iso_lens(session_id: str):
         from .library_gpu_raw import NotEligible, _lens_grid, frame as pack_frame

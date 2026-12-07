@@ -520,6 +520,27 @@ function gradeGrainGpuEnabled(lane) {
     && gradeGrainGpuPreferred(lane);
 }
 
+function highIsoSourceOptions() {
+  const settings = state.editDocument?.source?.raw_import_settings;
+  return {
+    highIsoSourceKey: highIsoSensorKey(settings),
+    highIsoLensKey: JSON.stringify(settings?.lens),
+    highIsoDimensions: {width:state.session.source.width,height:state.session.source.height},
+  };
+}
+
+function prepareSavedHighIso(lane) {
+  if (state.denoise?.controls?.method !== "high_iso" || !gradeGrainGpuEnabled(lane)
+      || !window.HDRHighIsoGrade) return;
+  const renderer = state.gpuPreview;
+  const sessionId = state.session?.session_id;
+  const options = highIsoSourceOptions();
+  const size = gpuFrameSizeAt(settledProxyLongEdge());
+  const source = renderer.startHighIsoSource(sessionId,options);
+  const current = () => state.session?.session_id === sessionId && renderer.highIsoSource === source;
+  void source.promise.then(picture=>picture.warm(size?.width,size?.height,current)).catch(()=>{});
+}
+
 function gradeSourceIdentity(lane) {
   if (lane !== "sdr") return "source";
   return state.adjustments?.sdr?.use_authored_base !== false
@@ -761,10 +782,7 @@ async function recalculateDenoiseAnalysis(lane = state.currentView, options = {}
           Math.max(256, state.session.source?.width || 0, state.session.source?.height || 0),
           { signal: controller.signal, isCurrent, gradeGpuGrain, repairGeneration: state.repairSourceGeneration || 0,
             action: options.action, onCpuWork: run => trackGrainCpuWork(lane, method, run),
-            ...(method === "high_iso" ? {
-              highIsoSourceKey: highIsoSensorKey(state.editDocument?.source?.raw_import_settings),
-              highIsoLensKey: JSON.stringify(state.editDocument?.source?.raw_import_settings?.lens),
-            } : {}) },
+            ...(method === "high_iso" ? highIsoSourceOptions() : {}) },
         );
       } catch (error) {
         if (!current()) return false;

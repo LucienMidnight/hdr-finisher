@@ -369,3 +369,60 @@ def test_over_budget_publication_evicts_from_ledger_without_disk_rescan(tmp_path
     assert not old.exists() and recent.exists()
     monkeypatch.undo()
     assert cache.usage()['thumbnail_used_bytes'] == 40
+
+
+def test_high_iso_fit_cache_is_lossless_and_keyed_to_the_render(tmp_path):
+    from hashlib import sha256
+    from fastapi import APIRouter, FastAPI
+    from fastapi.testclient import TestClient
+    from hdr_finisher.denoise_high_iso_cache import KEY, TERMS_BYTES, mount
+    from hdr_finisher.models import AdjustmentState, RawImportSettings
+    from hdr_finisher.render_cache import SourceMipIdentity
+
+    cache = LibraryCache(tmp_path / "profile")
+    source = tmp_path / "photo.arw"
+    source.write_bytes(b"test source")
+    settings = RawImportSettings()
+    session = SimpleNamespace(image=np.empty((96, 128, 3), dtype=np.float32), raw_import_settings=settings,
+                              adjustments=AdjustmentState(), source_path=str(source), metadata={
+                                  "raw_development":{"signed_sensor_samples": True}
+                              })
+    session.render_cache = SimpleNamespace(source_identity=SourceMipIdentity(
+        sha256(source.read_bytes()).hexdigest(), source.stat().st_size, 128, 96, "RAW test", "ACEScg test"))
+    app = FastAPI()
+    router = APIRouter()
+    mount(router, {"id":session}, lambda:cache)
+    app.include_router(router)
+    target = "/api/session/id/denoise-high-iso/fit-cache"
+    params = {"width":32,"height":24,"adapter":"exact test adapter"}
+    payload = np.random.default_rng(19).normal(size=(32*24*TERMS_BYTES//4,)).astype("<f4").tobytes()
+    with TestClient(app) as client:
+        missing = client.get(target, params=params)
+        assert missing.status_code == 204
+        key = missing.headers[KEY]
+        assert client.head(target, params=params).status_code == 204
+        assert client.put(target, params=params, headers={KEY:key}, content=payload).status_code == 204
+        assert client.head(target, params=params).status_code == 200
+        hit = client.get(target, params=params)
+        assert hit.status_code == 200 and hit.content == payload
+        assert client.get(target, params={**params,"width":33}).status_code == 204
+        assert client.get(target, params={**params,"adapter":"another adapter"}).status_code == 204
+        session.raw_import_settings = settings.model_copy(update={"lens":settings.lens.model_copy(update={
+            "mode":"off" if settings.lens.mode != "off" else "auto"
+        })})
+        assert client.get(target, params=params).status_code == 204
+        assert client.put(target, params=params, headers={KEY:key}, content=payload).status_code == 409
+        session.raw_import_settings = settings
+        file, = cache.directory("library-full-pictures").glob("high-iso-fit-*.f32")
+        assert cache.usage()["full_size_used_bytes"] == len(payload) + 32
+        with file.open("r+b") as handle:
+            handle.seek(-1, 2)
+            value = handle.read(1)[0]
+            handle.seek(-1, 2)
+            handle.write(bytes([value ^ 1]))
+        assert client.get(target, params=params).status_code == 204
+        assert client.put(target, params=params, headers={KEY:key}, content=payload).status_code == 204
+        assert client.get(target, params=params).content == payload
+        source.write_bytes(b"new source!")
+        assert client.get(target, params=params).headers[KEY] != key
+        assert client.get(target, params=params).status_code == 204

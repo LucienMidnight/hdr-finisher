@@ -149,6 +149,7 @@ by the move. `bindEvents` and `markRefining` remain whole in their files.
 | `tone-equalizer.js` | Tone equalizer | `bindToneEqualizerEditor`, `drawToneEqualizerEditor` |
 | `denoise-ui.js` | Denoise panel | `loadDenoiseDocument`, `renderDenoiseControls`, `runLiveDenoise` |
 | `high-iso-grade.js`, `high-iso-gpu.js`, `high-iso/grade-*.wgsl` | Experimental High ISO Grade source | One streamed Bayer upload from `denoise_measurement.py`, an optional filtered-Bayer texture, 896 px Fit filtering and the original 448 px develop/reduction lattice |
+| `denoise_high_iso_cache.py` | Exact High ISO Fit reopen | Checksummed float32 reduction terms, streamed through the existing full-size disk ledger. High ISO starts early on saved Grade open and loads Bayer only on a miss or at native size |
 | `color-wheels.js` | Colour wheels and vignette centre | `bindColorWheels`, `bindVignetteCenter` |
 | `geometry-tools.js` | Crop, perspective, straighten, rotate | `bindCropEditor`, `bindPerspectiveEditor`, `beginStraightenGesture`, `rotateGeometry` |
 | `lanes-compare.js` | Switching HDR/SDR, compare views | `switchLane`, `bindCompareControl`, `renderComparisonPreview` |

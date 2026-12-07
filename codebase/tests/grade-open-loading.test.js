@@ -328,7 +328,7 @@ test('Electron load barrier remains blocked until main-frame completion and reje
 async function activateAtZoom({
   replace = true, previousSize = [6000, 4000], size = [6000, 4000],
   pan = [800, 600], extent = [1600, 1200], rotation = 0, pictureVisible = true, geometryDraft = false,
-  nativeDetail = false, cpuDetail = false, capacityRefusal = false, lane = "hdr",
+  nativeDetail = false, cpuDetail = false, capacityRefusal = false, lane = "hdr", tracePreparation = false,
 } = {}) {
   const { c } = harness();
   const view = { scrollLeft: pan[0], scrollTop: pan[1], clientWidth: 1000, clientHeight: 700 };
@@ -362,6 +362,9 @@ async function activateAtZoom({
       view.scrollHeight = view.clientHeight + extent[1];
     },
     settledProxyLongEdge: () => c.state.zoomMode === 'custom' ? 4096 : 1280,
+    prepareSavedHighIso: lane => {
+      if (tracePreparation) renders.push(['prepare', lane, c.state.session.session_id]);
+    },
     renderGpuDraft: async (lane, { longEdge }) => {
       assert.equal(lane, replace ? c.state.currentView : "hdr");
       if (nativeDetail) {
@@ -397,6 +400,14 @@ test('same-photo RAW redevelopment preserves zoom and pan for the first GPU and 
 test('RAW replacement keeps SDR for the first drawn image, while new photos start in HDR', async () => {
   await activateAtZoom({ lane: 'sdr' });
   await activateAtZoom({ lane: 'sdr', replace: false });
+});
+
+test('a new photo starts saved High ISO preparation before its first draw, unlike RAW redevelopment', async () => {
+  const opened = await activateAtZoom({ replace: false, tracePreparation: true });
+  assert.deepEqual(opened.slice(0, 2).map(([work]) => work), ['prepare', 'gpu']);
+  assert.deepEqual(opened[0], ['prepare', 'hdr', 'new']);
+  const replaced = await activateAtZoom({ tracePreparation: true });
+  assert.equal(replaced.some(([work]) => work === 'prepare'), false);
 });
 
 test('opening a Grade session leaves the existing picture after a bounded source capacity refusal', async () => {

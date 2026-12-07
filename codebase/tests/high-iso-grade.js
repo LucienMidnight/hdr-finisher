@@ -2,15 +2,50 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { chromium } = require("playwright");
 const reusePhoto = require("./helpers/reuse-test-photo.cjs");
 
 const smoke = process.argv.includes("--smoke");
 const nativeOnly = process.argv.includes("--native-only");
+const reopen = process.argv.includes("--reopen");
 const output = path.resolve(__dirname,"../output/review/high-iso-denoise",
   "step17");
 const wait = { timeout: 120000 };
+
+function cacheReply(page, method, status) {
+  return page.waitForResponse(res => new URL(res.url()).pathname.endsWith("/denoise-high-iso/fit-cache")
+    && res.request().method() === method && res.status() === status, wait);
+}
+
+function fitHashes(page, fitUrl) {
+  const query = new URL(fitUrl).searchParams;
+  return page.evaluate(async ([width,height]) => {
+    const renderer = state.gpuPreview;
+    const picture = await renderer.highIsoSource.promise;
+    const device = renderer.device;
+    const combos = [[1,1,.15,0],[0,0,0,1],[0,1,.5,1],[1,0,.5,0]];
+    const stride = Math.ceil(width*8/256)*256;
+    const staging = device.createBuffer({size:stride*height,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+    try {
+      const hashes = [];
+      for (const [highIsoLuminance,highIsoColor,highIsoGrain,highIsoShadowColor] of combos) {
+        const image = await picture.fit(width,height,{highIsoLuminance,highIsoColor,highIsoGrain,highIsoShadowColor},
+          ()=>true);
+        try {
+          const encoder = device.createCommandEncoder();
+          encoder.copyTextureToBuffer({texture:image.texture},{buffer:staging,bytesPerRow:stride},[width,height]);
+          device.queue.submit([encoder.finish()]);
+          await staging.mapAsync(GPUMapMode.READ);
+          hashes.push(Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",staging.getMappedRange()))).join(","));
+          staging.unmap();
+        } finally { image.dispose(); }
+      }
+      return hashes;
+    } finally { staging.destroy(); }
+  },[Number(query.get("width")),Number(query.get("height"))]);
+}
 
 async function ready(page, previous = null, native = false) {
   await page.waitForFunction(({previous,native}) => {
@@ -50,6 +85,7 @@ async function main() {
     }
   })();
   const rows = [];
+  const projects = reopen ? fs.mkdtempSync(path.join(os.tmpdir(),"hdr-high-iso-reopen-")) : null;
   try {
     await page.goto(process.env.HDR_FINISHER_URL);
     await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
@@ -84,8 +120,12 @@ async function main() {
       const denoiseHeader = page.locator('[data-group="denoise"] .group-toggle');
       if (await denoiseHeader.getAttribute("aria-expanded") === "false") await denoiseHeader.click();
       await page.locator("#denoise-method").selectOption("high_iso");
+      const firstSave = reopen ? cacheReply(page,"PUT",204) : null;
+      void firstSave?.catch(()=>{});
       await time("coldFit",() => page.locator("#denoise-bypass").click());
       assert.equal(reads.length-readStart,1);
+      const savedFit = reopen ? (await firstSave).url() : null;
+      const coldHashes = reopen ? await fitHashes(page,savedFit) : null;
       if (!smoke) {
         for (const zoom of nativeOnly ? ["100%"] : ["Fit","100%"]) {
           if (zoom === "100%") {
@@ -131,6 +171,8 @@ async function main() {
           }
         }
         if (!nativeOnly) {
+          const autoSave = reopen ? cacheReply(page,"PUT",204) : null;
+          void autoSave?.catch(()=>{});
           await page.locator("#zoom-fit").click();
           await ready(page);
           await time("lensAtFit", () => page.evaluate(async () => {
@@ -141,7 +183,37 @@ async function main() {
               throw Error("Lensfun Auto did not apply to this source: " + JSON.stringify(lens));
             }
           }));
+          if (reopen) {
+            const next = (await autoSave).url();
+            const auto = await fitHashes(page,next);
+            assert.notDeepEqual(auto,coldHashes,"Lensfun requires a different exact picture.");
+            const offHit = cacheReply(page,"GET",200);
+            void offHit.catch(()=>{});
+            await time("lensOffAtFit", () => page.evaluate(async () => {
+              els.lensMode.value = "off";
+              await applyRawImportSettings();
+            }));
+            await offHit;
+            assert.deepEqual(await fitHashes(page,savedFit),coldHashes);
+          }
         }
+      }
+      if (reopen) {
+        const project = path.join(projects,name + ".hdrfinisher");
+        await page.evaluate(async path => {
+          state.projectPath = path;
+          if (!await saveProjectFileToPath()) throw Error("Could not save disposable High ISO project");
+        },project);
+        const prior = reads.length;
+        const hit = cacheReply(page,"GET",200);
+        void hit.catch(()=>{});
+        await time("reopenFit",() => page.evaluate(async path => {
+          await openProjectFromPath(await desktop.grantProjectPath(path,"project-open"));
+        },project));
+        await hit;
+        assert.equal(reads.length,prior,"A warm reopen must skip Bayer preparation.");
+        assert.deepEqual(await fitHashes(page,savedFit),coldHashes,
+          "Fit cache must return the exact default and extreme slider pictures.");
       }
       row.bayerReads = reads.length-readStart;
       row.peakAppBytes = peak;
@@ -151,6 +223,9 @@ async function main() {
       console.log(JSON.stringify(row));
       assert.equal(row.bayerReads,1);
       assert.ok(samples > 0 && Number.isFinite(peak) && peak > 0);
+      for (const [key,value] of Object.entries(row)) {
+        if (/^(Fit|100%)/.test(key)) assert.ok(value.every(ms=>ms<200),name + " missed 200 ms during " + key);
+      }
       if (process.platform === "darwin") assert.ok(peak < 4e9,"High ISO Grade exceeded the 4 GB Mac ceiling.");
     }
   } finally {
@@ -159,6 +234,7 @@ async function main() {
     fs.mkdirSync(output,{recursive:true});
     fs.writeFileSync(path.join(output,"timings.json"),JSON.stringify({machine:process.platform,rows},null,2)+"\n");
     await browser.close();
+    if (projects) fs.rmSync(projects,{recursive:true,force:true});
   }
 }
 

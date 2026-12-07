@@ -439,6 +439,7 @@ async function activateDesktopSession(session, projectPath, openGeneration = nul
     window.HDRGradeSaving?.activated(session, projectPath);
     return;
   }
+  if (!redevelopment) prepareSavedHighIso(lane);
   let gpuReady = await renderGpuDraft(lane, { hideStatus: false, longEdge: settledProxyLongEdge() });
   if (openGeneration !== null && openGeneration !== state.importGeneration) return;
   // The first photo with a film stock waits for that stock's tables, and

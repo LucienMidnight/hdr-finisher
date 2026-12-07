@@ -6,7 +6,16 @@ float32 NLM result before green reconciliation, at four bytes per native pixel
 Grade whole-app and graphics admission checks, does not displace native
 slider tiles, and leaves with the sensor source on photo or recipe change.
 Lensfun invalidates the displayed and reduced planes but keeps this
-lens-independent result. No ceiling, cache allowance, or disk use changes.
+lens-independent result.
+
+Reduced Fit terms may also persist as disposable files in the existing
+full-size scene allowance. The cache charges a new file before writing,
+does not evict other pictures to make room, and publishes only complete,
+checksummed float32 terms. The optional transfer is admitted against the
+existing memory ceilings and cancelled when a new draw needs the GPU.
+The file format permits up to 96 MiB per reduced picture, within the
+existing full-size setting. Filtered Bayer is not persisted. No allowance
+or ceiling changes.
 
 ## December 5: Windows Library Edge Colour
 
