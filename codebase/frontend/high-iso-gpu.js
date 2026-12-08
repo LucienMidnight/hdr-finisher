@@ -20,6 +20,15 @@
     return values.map(x => x/sum);
   };
   const decl = (name, k) => `const ${name} = array<f32,${k.length}>(${k.map(x => x.toExponential()).join(",")});\n`;
+  const fringeKernels = [["K125",5,1.25],["K14",6,1.4],["K085",4,.85]];
+  const kernelSource = specs => specs.map(([k,r,s]) => decl(k,gaussian(r,s))).join("");
+  const wgsl = async name => {
+    const response = await fetch(new URL(`${name}.wgsl`, shaderDirectory));
+    if (!response.ok) throw Error(`Denoise shader ${name}: HTTP ${response.status}`);
+    return response.text();
+  };
+  const fringeShader = async () => kernelSource(fringeKernels) + await wgsl("fringe");
+  const cleanFringeShader = async () => (await Promise.all([fringeShader(), wgsl("fringe-clean-grain")])).join("\n");
   const pilot = gaussian(9, 3);
   const pilotEnergy = pilot.reduce((s, x) => s + x*x, 0)**2;
   const b3 = [1, 4, 6, 4, 1].map(x => x/16);
@@ -146,26 +155,22 @@
     };
   }
   async function compile(device) {
-    const wgsl = async name => {
-      const response = await fetch(new URL(`${name}.wgsl`, shaderDirectory));
-      if (!response.ok) throw Error(`High-ISO shader ${name}: HTTP ${response.status}`);
-      return response.text();
-    };
     const module = async (label, code) => {
       const m = device.createShaderModule({ label, code });
       const errors = (await m.getCompilationInfo()).messages.filter(e => e.type === "error");
       if (errors.length) throw Error(`${label}: ${errors.map(e => `${e.lineNum} ${e.message}`).join("\n")}`);
       return m;
     };
-    const [common, filter, staged, prepare, green, scene, coarse, grade] = await Promise.all(
-      ["nlm-common", "nlm-filter", "nlm-staged", "nlm-prepare", "green", "scene", "coarse-chroma", "grade-planes"].map(wgsl));
+    const [common, filter, staged, prepare, green, scene, coarse, grade, fringe] = await Promise.all([
+      ...["nlm-common", "nlm-filter", "nlm-staged", "nlm-prepare", "green", "scene", "coarse-chroma", "grade-planes"].map(wgsl),
+      fringeShader(),
+    ]);
     const [nlmPrep, nlm, cfaGreen, late, ...ahd] = await Promise.all([
       module("NLM guides", common + decl("K2",gaussian(8,2)) + decl("K3",pilot) + prepare),
       module("NLM filter", common + filter + staged),
       module("Reconcile greens", decl("K08",gaussian(3,.8)) + green),
       module("Scene repairs", decl("K3",gaussian(12,3)) + decl("B3",b3) + decl("B3x2",b3x2) +
-        [["K075",3,.75],["K125",5,1.25],["K14",6,1.4],["K085",4,.85],
-          ["K055",2,.55],["K16",7,1.6],["K07",3,.7]].map(([k,r,s]) => decl(k,gaussian(r,s))).join("") +
+        kernelSource([["K075",3,.75],["K055",2,.55],["K16",7,1.6],["K07",3,.7]]) + fringe +
         `const ANNULUS_N = ${annulus.length};\nconst ANNULUS = array<vec2i,ANNULUS_N>(${annulus.join(",")});\n` +
         annulusMedian(annulus.length) + scene + coarse + grade),
       ...window.HDRHighIsoAhdSources().map((source,i) => module(`Float AHD ${i}`,source)),
@@ -257,12 +262,13 @@
     return { nlm,green,ahd };
   }
 
-  function sceneParams(cal, developed, [x,y,cw,ch]) {
+  function sceneParams(cal, developed, [x,y,cw,ch], cleanFringes) {
     const scene = new ArrayBuffer(160);
     const s = new Float32Array(scene);
     s.set([...cal.luma,cal.luma.reduce((x,y)=>x+y,0)]);
     cal.opponent.forEach((row,i)=>s.set(row,4+4*i));
     s.set(cal.varianceLuma,12); s.set([...cal.variance,cal.bandSigma],16); s[20]=cal.readSigmaY;
+    s[21]=cleanFringes ? 1 : 0;
     new Int32Array(scene).set([x-2*developed[0],y-2*developed[1],cw,ch],24);
     cal.coarseSigma.forEach((sigma,i)=>s.set(sigma,28+4*i));
     return scene;
@@ -355,7 +361,7 @@
     // returns signed Float32 RGGB cells and a matching optional row profile.
     // The caller owns the returned pre-gate tile and each gated result.
     async function prepareTile({ frame, core, calibration, sceneCalibration, readPacked, gpuSource,
-      filteredCache, onlyFilter = false, gradePlanes, timing, capture, signal, memory, fitScratch }) {
+      filteredCache, onlyFilter = false, gradePlanes, timing, capture, signal, memory, fitScratch, cleanFringes = true }) {
       if (closed) throw Error("High-ISO GPU module is closed");
       if (onlyFilter) {
         if (!filteredCache) throw Error("A High-ISO filtered-only tile needs a destination");
@@ -488,7 +494,7 @@
           const sceneCal = sceneCalibration ? {...calibration, ...await sceneCalibration} : calibration;
           signalCheck(signal);
           if (sceneCalibration) timing?.("scene model wait",performance.now()-modelStart);
-          const scene = sceneParams(sceneCal,developed,core);
+          const scene = sceneParams(sceneCal,developed,core,cleanFringes);
           gateParams = config.scene = retained.buffer("scene",scene.byteLength,uniform());
           device.queue.writeBuffer(config.scene,0,scene);
         };
@@ -556,7 +562,8 @@
           yield ["fringe repair",e=>{
             run(e,"features",[mixed],features);
             blur(e,0,features,work); run(e,"tensors",[work],tensors);
-            blur(e,1,tensors,work); blur(e,2,features,shoulders);
+            blur(e,1,tensors,work);
+            if (cleanFringes) blur(e,2,features,shoulders);
             pipeline.repairFringe(e,sceneShape,{
               0:config.scene,1:mixed,2:features,3:work,4:shoulders,5:fringe,7:tensors,
             });
@@ -565,6 +572,7 @@
             pipeline.tangentEndpoint(e,sceneShape,{1:mixed,2:tensors,5:temp});
           }];
           yield ["fringe",fringe];
+          if (capture) yield ["tangent endpoints",temp];
           const repaired = sceneTex("repaired chroma");
           yield ["speck repair",e=>{
             blur(e,3,features,tensors,work); blur(e,4,features,shoulders,work);
@@ -693,5 +701,6 @@
     } });
   }
 
-  window.HDRHighIsoGpu = Object.freeze({ create, cores, cropBounds, filteredCoverage, CORE_EDGE, GRADE_PLANE_LAYERS });
+  window.HDRHighIsoGpu = Object.freeze({ create, cores, cropBounds, filteredCoverage, CORE_EDGE, GRADE_PLANE_LAYERS,
+    cleanFringeShader });
 })();

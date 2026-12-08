@@ -110,7 +110,7 @@ def main():
                     if source["crops"][key]["photo"] == photo:
                         crops[key] = capture_crop(output, options.receipt, source, key, raw,
                                                   develop_args, model, offsets)
-    manifest = {"crops": {key: crops[key] for key in selected}, "gates": list(GATES),
+    manifest = {"crops": {key: crops[key] for key in selected}, "gates": list(GATES), "fringe_recipe": "guarded-7px",
                 "step13_commit": (options.receipt.parent / "commit.txt").read_text(encoding="utf-8").strip()}
     (output / "reference.json").write_text(json.dumps(manifest, allow_nan=False, indent=2) + "\n",
                                            encoding="utf-8")

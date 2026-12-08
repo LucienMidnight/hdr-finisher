@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "step12-edge-colour"))
 from run_edge_colour import BEST, BEST_FRINGE, BEST_SPECK, REVIEW_INSETS
-from cleanup import edge_structure, fix_fringe, fix_specks, speck_evidence
+from cleanup import edge_structure, fix_fringe, fix_guarded_fringe, fix_specks, speck_evidence
 from measure import face_speck, rim_scores, shadow_guard, width_guard
 from stages import (BASE, CROPS, CROP_ORDER, DXO, GRAIN, LUMA, OPP, MACHINE,
                     PICK, PILOT, SETTING, build_confidence, cv2, filter_gated,
@@ -43,7 +43,7 @@ ASTRA_CANON_LAB = (37.9, 4.5)
 ASTRA_SONY_DN = ((4.296, 3.754), (4.133, 3.570), (4.326, 3.804), (4.002, 3.561))
 
 
-def develop(compact, develop_args, model, *, record=None, coarse_step=4, edge_cleanup=True):
+def develop(compact, develop_args, model, *, record=None, coarse_step=4, edge_cleanup=True, clean_fringes=True):
     """Replay the selected Step 12 path and keep its pre-grain gate guide."""
     _, meta, noise, _, _ = develop_args
     project, neutral = phase_luminance(meta, LUMA)
@@ -57,7 +57,13 @@ def develop(compact, develop_args, model, *, record=None, coarse_step=4, edge_cl
     style, = SETTING.colour
     base = step10.clean_colour(mixed, style, sigma, LUMA, OPP)
     structure = edge_structure(mixed @ LUMA, mixed @ OPP.T, sigma) if edge_cleanup else None
-    fringe = fix_fringe(mixed, sigma, BEST_FRINGE, LUMA, OPP, structure=structure)
+    if not clean_fringes:
+        fringe = mixed
+    elif edge_cleanup:
+        fringe = fix_guarded_fringe(mixed, sigma, LUMA, OPP, structure)
+    else:
+        # The published Step 13 review stays reproducible.
+        fringe = fix_fringe(mixed, sigma, BEST_FRINGE, LUMA, OPP)
     specks = speck_evidence(mixed, sigma, LUMA, OPP)
     repaired, _ = fix_specks(fringe, specks, BEST_SPECK, LUMA, OPP)
     guided = step10.clean_colour(repaired, style, sigma, LUMA, OPP)

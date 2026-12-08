@@ -3169,6 +3169,15 @@ ui refinement detail qa. Runs assertions and captures in an isolated Electron ap
 
 ### detail / diagnostic
 
+#### `tests/high-iso-fringe-review.js`
+
+Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 10 minutes. Wait for exact, GPU-rendered Grade frames with the shared GPU lock.
+- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1 only for the Clean Grain trial replay.
+- Platforms: mac. Uses Steve's Mac framing. Windows has no framing baseline.
+
 #### `tests/high-iso-grade.js`
 
 Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan, Lensfun and accepted updates for the four High ISO sliders. Verifies each release settles with the current controls and Lensfun changes the Fit identity. Samples whole app memory on the MacBook Neo and counts Bayer reads. --native-only skips Fit drags and Lensfun. --smoke checks cold Fit, the inactive comparison notice, Bayer reuse on bypass and GPU memory release when changing methods. --reopen checks exact Fit cache reuse from a saved grade. Add --display-parity to --reopen to compare visible 74% terms and five mixes before and after a pan against full-width reference strips, with Lensfun Off and Auto. Also compares the complete visible 100% pan against a redraw using the ordinary source upload. --measure-74 measures Fit to 74%, pan and slider times and app peak. Add --cold-74 to enable High ISO from an ordinary RAW view at 74% without building High ISO Fit terms. Use --photo=DSC00786.ARW or --photo=DSC00636.ARW for a focused replay.
@@ -3180,7 +3189,7 @@ Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, 
 
 #### `tests/high-iso-step15.js`
 
-Runs the Step 15 native tile and both shadow gates on the nine approved Step 13 crops. Four additional Sony row-corrected comparisons use a matching CPU reference. Verifies the shared Bayer preparation against that reference before processing. --timing-only measures the real 42 MP and 50 MP Sony photos and a 1408×794 viewport. No Grade UI is exercised.
+Runs the Step 15 native tile and both shadow gates on the nine approved Step 13 crops. Four additional Sony row-corrected comparisons use a matching CPU reference. Verifies the shared Bayer preparation against that reference before processing. The guarded Step 35 recipe must pass all 52 gate and strength comparisons against regenerated CPU references. --fringe-contract also checks shrink-only chroma, non-negative channels and exact tangent luminance on both Blue S inputs. --timing-only measures the real 42 MP and 50 MP Sony photos and a 1408×794 viewport. No Grade UI is exercised.
 
 - Expected minutes: Windows unknown; Mac 1.150.
 - Unmeasured default deadline: 10 minutes. The parity replay and explicit timing run are separate; each must finish under the default deadline.
@@ -4251,6 +4260,15 @@ Phase 2: editing measurement cannot request native sources or native masks. Runs
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
 - Requirements: Repository setup completed; Node/npm dependencies installed. Electron/Playwright and backend virtual environment with native tools from setup. Display session; machine window 2560x1440 Windows or 1408x794 Mac; disposable test profile. Shared GPU-run lock; real-app checks must not overlap. WebGPU-capable GPU for GPU assertions; fallback cases deliberately simulate loss/refusal.
 - Platforms: win, mac, linux. Windows and Mac timings are separate; unknown time is not zero. Linux has no timing baseline. MacBook Neo A18 Pro / 8 GB is the minimum supported machine; use machine settings and the shared lock. Conservative diagnostic tier: investigation, measurement or broad visual capture; not an automatic release gate.
+
+#### `tests/high-iso-fringe-review.js`
+
+Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse.
+
+- Expected minutes: Windows unknown; Mac unknown.
+- Unmeasured default deadline: 10 minutes. Wait for exact, GPU-rendered Grade frames with the shared GPU lock.
+- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1 only for the Clean Grain trial replay.
+- Platforms: mac. Uses Steve's Mac framing. Windows has no framing baseline.
 
 #### `tests/high-iso-grade.js`
 

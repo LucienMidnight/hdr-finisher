@@ -230,15 +230,6 @@ fn extraSmoothing(p: vec2i, v: vec3f) -> vec3f {
 @group(0) @binding(8) var guidedRgb: texture_2d<f32>;
 @group(0) @binding(9) var halfDelta: texture_2d<f32>;
 @group(0) @binding(10) var quarterDelta: texture_2d<f32>;
-fn boundedColourScale(rgb: vec3f, delta: vec3f) -> f32 {
-  var scale = 1.;
-  for (var i=0;i<3;i++) {
-    if (rgb[i]>=0. && delta[i]<0.) {
-      scale = min(scale,.999999*(rgb[i]/-delta[i]));
-    }
-  }
-  return scale;
-}
 @compute @workgroup_size(8,8)
 fn applyCoarse(@builtin(global_invocation_id) id: vec3u) {
   let out = vec2i(id.xy);

@@ -223,6 +223,7 @@ function renderDenoiseControls() {
   els.denoiseColor.closest(".control-row").classList.toggle("hidden", experimental);
   els.denoiseAdvancedToggle.classList.toggle("hidden", experimental);
   els.denoiseCleanControls.classList.toggle("hidden", settings.controls.method !== "clean_grain");
+  els.denoiseCleanFringes.closest("label").classList.toggle("hidden", !highIso && settings.controls.method !== "clean_grain");
   // Color Splotches at 0% is the off switch; older grades saved a separate one.
   const splotches = settings.controls.clean_splotches === false ? 0 : settings.controls.color_splotches;
   els.denoiseCleanFringes.checked = settings.controls.clean_fringes !== false;
@@ -554,7 +555,8 @@ function highIsoSourceOptions() {
   return {
     highIsoSourceKey: JSON.stringify([source?.fingerprint_sha256, highIsoSensorKey(settings)]),
     highIsoLensKey: JSON.stringify(settings?.lens),
-    highIsoDimensions: {width:state.session.source.width,height:state.session.source.height},
+    highIsoDimensions: { width: state.session.source.width, height: state.session.source.height,
+      cleanFringes: state.denoise.controls.clean_fringes !== false },
   };
 }
 
@@ -1147,6 +1149,8 @@ function denoiseRendererControls(controls) {
     grainEvenness: controls.grain_evenness,
     cleanSplotches: controls.clean_splotches !== false,
     cleanFringes: controls.clean_fringes !== false,
+    ...(controls.method === "clean_grain" && window.hdrFinisherDesktop?.cleanGrainFringeTuning
+      && window.hdrFinisherCleanGrainGuardedFringes === true ? { guardedFringes: true } : {}),
     protectColorEdges: controls.protect_color_edges === true,
     colorSplotches: controls.clean_splotches === false ? 0 : controls.color_splotches,
     splotchSize: controls.splotch_size,

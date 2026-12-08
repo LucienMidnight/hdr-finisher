@@ -517,6 +517,32 @@ still checks and waits for the reservation if needed. The recipes,
 precision, zoom levels and cache limits are unchanged.
 [Step 33 verification](../../technical/performance-table.md#december-8-2026--grade-slider-priority-step-33-macbook-neo)
 
+**December 8, Step 35b guarded High ISO fringe repair (Steve's decision).**
+Grade and the CPU reference now use the full-strength ±7 px repair. It
+reduces chroma only, backs off when both shoulders are more saturated or
+miss a bright ridge, and cannot make a non-negative channel negative.
+Steve chose it after reviewing the logo, Blue S and lighthouse. It cut
+nearly pure-red logo pixels from 14,947 to 2,836. A faint purple rim can
+remain where the old recipe removed it completely. The shorter, half
+strength and guided-colour alternatives are not part of Grade.
+
+High ISO and Clean Grain share the checked-by-default **Clean edge
+fringes** checkbox. In High ISO, off skips only the fringe colour update,
+not the edge-tangent brightness smoothing. Toggling it rebuilds the
+correction planes without re-uploading Bayer. On and off use distinct Fit
+entries, and caches from the old recipe are rebuilt. Clean Grain still
+uses its 5×5 median. Its guarded alternative is only available in Electron
+test mode with `HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1` and the renderer
+flag `hdrFinisherCleanGrainGuardedFringes` set to `true`. The flag is not
+saved. Steve will decide after a paired timing check.
+
+The MacBook Neo Grade replay matched the approved logo, Blue S and
+lighthouse at the default controls. All 52 regenerated CPU/GPU gate
+and strength comparisons passed (worst mean ΔE 2000 of 0.00528 and
+p99 zero). The GPU check also kept the edge-tangent brightness endpoints
+byte-identical with the checkbox on and off.
+[Approved Grade crops](../../../codebase/output/review/high-iso-denoise/step35/index.html)
+
 | Control | Default | What it does |
 | --- | --- | --- |
 | Denoise switch | Off in HDR and SDR | Off shows the original source through the current grade without rebuilding Denoise. On reuses compatible preparation. The previous picture stays visible until the selected result is ready. |
@@ -530,7 +556,7 @@ precision, zoom levels and cache limits are unchanged.
 | Medium · ~8 px | 50% | Soft blotches. |
 | Coarse · 16–32 px | 50% | Broad cloudy patches. Each size slider uses the measured amount at 50% and leaves that band alone at 0%. |
 | Grain Evenness | 100% | Evens out retained brightness grain using the fitted 18-pixel setting. At 0% it does not even out the grain. |
-| Clean edge fringes | On | Toggles the narrow bright-edge fringe correction for this rendition. |
+| Clean edge fringes | On | Clean Grain and High ISO share the fringe colour switch. High ISO keeps its brightness smoothing when this is off. |
 | Protect color edges | Off (Steve, November 25) | Keeps splotch cleanup from blending the two colours of a sharp colour boundary that continues at least 15 pixels each way. Other hues on the edge and splotches in flat areas are still cleaned (November 25 retune; the first version protected splotch rims across flat backgrounds). Off restores the November 24 pre-tuning splotch cleanup. Unavailable while Color Splotches is 0%. Temporary tuning switch (November 25). |
 | Color Splotches | 100% | Pulls outlying colour toward nearby colour while protecting coherent colour edges and preserving scene luminance. Blends live once prepared. At 0% splotch cleanup has no effect; this replaced the Clean color splotches checkbox on November 25. Older grades saved with that checkbox off show 0%, and raising the slider prepares the splotch pass again. |
 | Splotch Size | Small | Clean Grain. Small has a 12-pixel reach. Large adds a 28-pixel pass. Changing reach can require new preparation. |

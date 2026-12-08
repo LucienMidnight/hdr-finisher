@@ -67,7 +67,9 @@ async function start() {
     let peak = initial;
     const onStage = (name,elapsed) => { stages[name] = (stages[name]??0)+elapsed; };
     const prepared = await module.prepareTile({...all,core,filteredCache,gradePlanes:preGate,timing:onStage,memory:used=>{ peak=Math.max(peak,used); },
-      capture: preGate ? async (key,texture,rect) => { data[key] = await bytes(texture,rect); } : undefined});
+      capture: preGate ? async (key,texture,rect) => {
+        if (key !== "tangent endpoints") data[key] = await bytes(texture,rect);
+      } : undefined});
     try {
       const previous = Object.keys(stages);
       for (const mode of gateModes) {
@@ -96,6 +98,44 @@ async function start() {
   }
   window.step15 = {
     setup,setupTiming,run,photo:null,
+    async verifyFringe(core) {
+      const photo = window.step15.photo;
+      const { opponent } = photo.calibration;
+      async function readFringe(cleanFringes) {
+        const data = {};
+        // Leave cleanFringes unspecified when testing the shipping default.
+        const flags = cleanFringes ? {} : { cleanFringes: false };
+        const tile = await module.prepareTile({...photo,core,...flags,capture:async (name,texture,rect) => {
+          if (["mixed","fringe","tangent endpoints"].includes(name)) data[name] = await bytes(texture,rect);
+        }});
+        tile.dispose();
+        return data;
+      }
+      const off = await readFringe(false);
+      const guarded = await readFringe(true);
+      if (off.fringe !== off.mixed) throw Error("Fringe off changed the input colour");
+      if (guarded["tangent endpoints"] !== off["tangent endpoints"]) throw Error("Fringe checkbox changed edge-tangent luminance");
+      if (guarded.mixed !== off.mixed) throw Error("Fringe checkbox changed upstream preparation");
+      const c = (v,i) => Math.hypot(...opponent.map(row => row[0]*v[i]+row[1]*v[i+1]+row[2]*v[i+2]));
+      const input = from64(off.mixed);
+      const output = from64(guarded.fringe);
+      let changed = 0;
+      for (let i=0; i<input.length; i+=4) {
+        const before = c(input,i);
+        // Float32 RGB reconstruction can round by a few ULPs. Keep the
+        // tolerance at roundoff, relative to this pixel's RGB scale.
+        const eps = 3e-7*Math.max(1,Math.abs(input[i]),Math.abs(input[i+1]),Math.abs(input[i+2]));
+        const after = c(output,i);
+        if (after > before + eps) throw Error(`Guarded fringe added chroma at pixel ${i/4}`);
+        if (before - after > eps) changed++;
+        for (let k=0;k<3;k++) if (input[i+k]>=0 && output[i+k]<0) {
+          throw Error(`Guarded fringe made channel ${k} negative at pixel ${i/4}`);
+        }
+      }
+      if (!changed) throw Error("Guarded fixture did not exercise fringe correction");
+      if (fault) throw fault;
+      return input.length / 4;
+    },
     async verifyReuse(tiles) {
       const photo = window.step15.photo;
       const {frame} = photo;
@@ -170,6 +210,10 @@ async function crops(page,manifest,folder) {
       });
       const tiles = args.includes("--single-tile") ? [core] : await page.evaluate(({frame,core})=>
         Array.from(window.HDRHighIsoGpu.cores(frame,core,{clip:true})),{frame,core});
+      if (args.includes("--fringe-contract") && key === "786-blueS") {
+        const pixels = await page.evaluate(core=>window.step15.verifyFringe(core),core);
+        console.log(`${key} ${mode}: ${pixels} pixels checked for non-negative, shrink-only fringe and exact tangent endpoints`);
+      }
       if (["786-blueS","786-dim-ring","0790-shadow"].includes(key)) {
         await page.evaluate(tiles=>window.step15.verifyReuse(tiles),tiles);
         console.log(`${key} ${mode}: larger Fit filter and native cached tiles are bit-identical`);
@@ -297,6 +341,7 @@ async function main() {
       return;
     }
     const manifest = JSON.parse(fs.readFileSync(reference,"utf8"));
+    assert.equal(manifest.fringe_recipe, "guarded-7px", "Regenerate CPU references for the guarded fringe recipe");
     assert(selected.every(k=>manifest.crops[k]),"All selected crops need a CPU reference");
     if (args.includes("--verify-source")) {
       const photos = path.join(machineSettings().photosRoot,"HDR Test Images");

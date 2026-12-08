@@ -25,12 +25,12 @@ If you open another photo while Denoise is preparing or updating, the old work i
 
 ## Choose a method
 
-- **Clean Grain** is selected for new photos. **Color Noise** sits in the main panel: raise it first when colour blotches remain. **Color Splotches** pulls coloured blotches toward the nearby colour, blends live after preparation and switches off at 0%. **Splotch Size** starts at Small. Choose Large for a wider reach. **Protect color edges** starts off. Turn it on to stop splotch cleanup from blending the two colours of a long, sharp colour edge. **Clean edge fringes** separately reduces narrow colour fringes along bright edges. Both switches are saved separately for HDR and SDR.
+- **Clean Grain** is selected for new photos. **Color Noise** sits in the main panel: raise it first when colour blotches remain. **Color Splotches** pulls coloured blotches toward the nearby colour, blends live after preparation and switches off at 0%. **Splotch Size** starts at Small. Choose Large for a wider reach. **Protect color edges** starts off. Turn it on to stop splotch cleanup from blending the two colours of a long, sharp colour edge. **Clean edge fringes** separately reduces narrow colour fringes along bright edges. Denoise settings are shared by HDR and SDR.
 - **Fine Grain · Experimental** cleans noise in Bayer RAW sensor data before the app builds the colour image. It aims to leave finer brightness grain. It has three controls, all starting at 50%:
   - **Luminance** reduces speckling in brightness.
   - **Color** reduces coloured specks and blotches.
   - **Detail** protects fine texture. Raise it if hair or fabric starts to look too smooth.
-- **High ISO · Experimental** cleans noisy Bayer RAWs with the GPU in Grade. The current picture stays up while the exact preview prepares. The four sliders update as you drag once it is ready.
+- **High ISO · Experimental** cleans noisy Bayer RAWs with the GPU in Grade. The current picture stays up while the exact preview prepares. The four sliders update as you drag once it is ready. The shared **Clean edge fringes** checkbox starts on. Turn it off to skip fringe colour correction without losing edge brightness smoothing.
   - **Luminance** starts at 100%. Lower it to bring back original brightness detail, or raise it to 200% for more smoothing.
   - **Color** starts at 100%, with cleanup for colour fringes along soft shadow edges. Lower it to bring back original colour, or raise it to 200% for stronger cleanup.
   - **Grain** retains fine neutral grain, from 0% to 50%. It starts at 15%.

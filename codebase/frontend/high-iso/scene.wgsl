@@ -4,7 +4,7 @@ struct Scene {
   opponent1: vec4f,
   varianceLuma: vec4f,
   noise: vec4f, // a, b, c, band sigma
-  misc: vec4f,  // read sigma Y
+  misc: vec4f,  // read sigma Y, clean edge fringes (0 off, 1 on)
   crop: vec4i,  // local origin and core dimensions
   coarseSigma: array<vec4f,3>, // bands 2–4, two opponent components
 }
@@ -29,6 +29,10 @@ fn read(t: texture_2d<f32>, p: vec2i) -> vec4f {
 }
 fn lum(v: vec3f) -> f32 { return dot(v,cfg.luma.xyz); }
 fn chroma(v: vec3f) -> vec2f { return vec2f(dot(v,cfg.opponent0.xyz),dot(v,cfg.opponent1.xyz)); }
+fn colourDelta(delta: vec2f) -> vec3f {
+  let r = delta.x*cfg.opponent0.xyz+delta.y*cfg.opponent1.xyz;
+  return r-lum(r)/cfg.luma.w;
+}
 fn colour(v: vec3f, delta: vec2f) -> vec3f {
   let r = delta.x*cfg.opponent0.xyz+delta.y*cfg.opponent1.xyz;
   return v+r-lum(r)/cfg.luma.w;
@@ -137,15 +141,14 @@ fn tensors(@builtin(global_invocation_id) id: vec3u) {
   let dy = sobel(a,p,vec2i(0,1))*vec3f(1.5,1.,1.);
   textureStore(dst,p,vec4f(dot(dx,dx),dot(dx,dy),dot(dy,dy),0));
 }
-fn shoulder(p: vec2i, offset: vec2f) -> vec2f {
-  // OpenCV remap uses bilinear weights quantized to 1/32 pixel.
+
+fn shoulder(p: vec2i, offset: vec2f) -> vec3f {
   let q = round((vec2f(p)+offset)*32.)/32.;
   let base = vec2i(floor(q)); let f = fract(q);
-  let lo = mix(read(d,base).yz,read(d,base+vec2i(1,0)).yz,f.x);
-  let hi = mix(read(d,base+vec2i(0,1)).yz,read(d,base+vec2i(1,1)).yz,f.x);
+  let lo = mix(read(d,base).xyz,read(d,base+vec2i(1,0)).xyz,f.x);
+  let hi = mix(read(d,base+vec2i(0,1)).xyz,read(d,base+vec2i(1,1)).xyz,f.x);
   return mix(lo,hi,f.y);
 }
-
 fn sampleLuma(p: vec2i, offset: vec2f) -> f32 {
   let q = round((vec2f(p)+offset)*32.)/32.;
   let base = vec2i(floor(q));
@@ -180,21 +183,22 @@ fn repairFringe(@builtin(global_invocation_id) id: vec3u) {
   let p = vec2i(id.xy);
   if (!valid(p)) { return; }
   let v = textureLoad(a,p,0);
-  let uv = textureLoad(b,p,0).yz;
   let g = textureLoad(c,p,0).xyz;
-  let strength = length(vec2f(g.x-g.z,2.*g.y));
+  let strength = fringeEdgeStrength(g);
   let coherence = strength/max(g.x+g.z,1e-20);
   let slope = sqrt(0.5*(g.x+g.z+strength))/v.w;
-  let amount = smoothstep(0.16,0.40,slope)*smoothstep(0.45,0.75,coherence);
-  let theta = 0.5*atan2(2.*g.y,g.x-g.z);
-  let normal = vec2f(cos(theta),sin(theta));
-  let delta = 7.*normal;
-  let left = shoulder(p,-delta); let right = shoulder(p,delta);
-  let chord = right-left;
-  let t = clamp(dot(uv-left,chord)/max(dot(chord,chord),1e-20),0.,1.);
-  let correction = left+t*chord-uv;
-  let excess = max(1.-0.08*v.w/max(length(correction),1e-12),0.);
-  textureStore(dst,p,vec4f(colour(v.rgb,(uv+amount*(uv+excess*correction-uv))-uv),v.w));
+  let normal = fringeNormal(g);
+  var rgb = v.rgb;
+  if (cfg.misc.y != 0.) {
+    let uv = textureLoad(b,p,0).yz;
+    let amount = fringeWeight(slope,coherence);
+    let offset = 7.*normal;
+    let left = shoulder(p,-offset);
+    let right = shoulder(p,offset);
+    let delta = colourDelta(guardedFringe(uv,textureLoad(d,p,0).x,left,right,v.w,amount));
+    rgb = v.rgb+boundedColourScale(v.rgb,delta)*delta;
+  }
+  textureStore(dst,p,vec4f(rgb,v.w));
   let tangent = vec2f(-normal.y,normal.x);
   let edgeWeight = smoothstep(.12,.32,slope)*smoothstep(.30,.65,coherence)
     *(1.-.95*smoothstep(.55,.90,slope));

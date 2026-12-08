@@ -85,6 +85,39 @@ def fix_fringe(rgb, sigma, setting, luma, opponent, *, structure=None):
     return rgb_with_chroma(rgb, c, c + (amount*weight)[..., None]*(target-c), luma, opponent)
 
 
+def fix_guarded_fringe(rgb, sigma, luma, opponent, structure):
+    """Match Grade's full-strength guarded shoulder repair, seven pixels each way."""
+    y, uv = rgb @ luma, rgb @ opponent.T
+    amount, nx, ny = edge_guide(y, uv, sigma, structure)
+    xx, yy = np.meshgrid(np.arange(y.shape[1], dtype=np.float32),
+                         np.arange(y.shape[0], dtype=np.float32))
+    pilot = blur(np.dstack((y, uv)), .85)
+    left = sample(pilot, xx, yy, -7*nx, -7*ny)
+    right = sample(pilot, xx, yy, 7*nx, 7*ny)
+    chord = right[..., 1:] - left[..., 1:]
+    along = np.sum((uv-left[..., 1:])*chord, axis=-1)
+    t = np.clip(along / np.maximum(np.sum(chord*chord, axis=-1), 1e-20), 0, 1)
+    projected = left[..., 1:] + t[..., None]*chord
+
+    chroma = magnitude(uv)
+    shrink = smoothstep((chroma-magnitude(projected)) / np.maximum(.05*chroma+.08*sigma, 1e-6))
+    floor = 2*sigma + 1e-6
+    saturation = chroma / (np.maximum(pilot[..., 0], 0) + floor)
+    def shoulder_saturation(shoulder):
+        return magnitude(shoulder[..., 1:]) / (np.maximum(shoulder[..., 0], 0) + floor)
+    lower = np.minimum(shoulder_saturation(left), shoulder_saturation(right))
+    shoulder_ok = smoothstep((saturation-lower) / np.maximum(.10*saturation, 1e-4))
+    hi = np.maximum(left[..., 0], right[..., 0])
+    ridge_ok = 1-smoothstep((pilot[..., 0]-hi) / np.maximum(.25*hi+2*sigma, 1e-5))
+    correction = projected-uv
+    excess = np.maximum(1-.08*sigma / np.maximum(magnitude(correction), 1e-12), 0)
+    delta = ((amount*shrink*shoulder_ok*ridge_ok*excess)[..., None]*correction) @ opponent
+    delta -= (delta @ luma / luma.sum())[..., None]
+    scale = np.ones_like(rgb)
+    np.divide(.999999*rgb, -delta, out=scale, where=(rgb >= 0) & (delta < 0))
+    return rgb + np.minimum(1, scale.min(axis=-1))[..., None]*delta
+
+
 def shifted(field, offsets):
     reach = max(max(abs(dy), abs(dx)) for dy, dx in offsets)
     h, w = field.shape[:2]

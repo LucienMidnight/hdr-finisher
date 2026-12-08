@@ -117,10 +117,11 @@
 
   function preparedGrainControls(controls) {
     const { amount, luminance, colorNoise, detailRecovery, finestNoise, fineNoise,
-      mediumNoise, coarseNoise, method, grainEvenness, cleanSplotches, cleanFringes, protectColorEdges, splotchSize } = controls;
+      mediumNoise, coarseNoise, method, grainEvenness, cleanSplotches, cleanFringes, protectColorEdges, splotchSize, guardedFringes } = controls;
     return { amount, luminance, colorNoise, detailRecovery, finestNoise, fineNoise,
       mediumNoise, coarseNoise, method, ...(method === "clean_grain"
-        ? { cleanSplotches, cleanFringes, protectColorEdges, splotchSize } : { grainEvenness }) };
+        ? { cleanSplotches, cleanFringes, protectColorEdges, splotchSize, ...(guardedFringes ? { guardedFringes: true } : {}) }
+        : { grainEvenness }) };
   }
 
   function denoiseDeadline(signal, milliseconds) {
@@ -9095,6 +9096,7 @@
           grainEvenness: controls.grainEvenness ?? controls.grain_evenness ?? 1,
           cleanSplotches: (controls.cleanSplotches ?? controls.clean_splotches) !== false,
           cleanFringes: (controls.cleanFringes ?? controls.clean_fringes) !== false,
+          ...(controls.guardedFringes === true && window.hdrFinisherDesktop?.cleanGrainFringeTuning ? { guardedFringes: true } : {}),
           protectColorEdges: (controls.protectColorEdges ?? controls.protect_color_edges) === true,
           colorSplotches: (controls.cleanSplotches ?? controls.clean_splotches) === false
             ? 0 : (controls.colorSplotches ?? controls.color_splotches ?? 1),
@@ -9150,16 +9152,19 @@
       const source = this.startHighIsoSource(sessionId, options);
       const key = source.key;
       const highIso = await source.promise;
-      if (generation !== this.denoiseSelectorGeneration || this.highIsoSource !== source
-          || options.signal?.aborted || options.isCurrent?.() === false) return false;
+      const current = () => generation === this.denoiseSelectorGeneration && this.highIsoSource === source
+        && !options.signal?.aborted && options.isCurrent?.() !== false;
+      if (!current()) return false;
       if (source.lensKey !== options.highIsoLensKey) {
         await highIso.updateLens("/api/session/" + sessionId + "/denoise-high-iso/lens", options.action);
         source.lensKey = options.highIsoLensKey;
       }
-      if (generation !== this.denoiseSelectorGeneration || this.highIsoSource !== source
-          || options.signal?.aborted || options.isCurrent?.() === false) return false;
+      const cleanFringes = options.highIsoDimensions.cleanFringes !== false;
+      const pending = highIso.setCleanFringes(cleanFringes,current);
+      if (pending) await pending;
+      if (!current()) return false;
       const { width, height } = highIso;
-      const fitKey = JSON.stringify(["high-iso-fit-v4", key, source.lensKey]);
+      const fitKey = JSON.stringify(["high-iso-fit-v4", key, source.lensKey, cleanFringes]);
       const grain = { gpu: true, micro: true, highIso, width, height, fitKey, nativeEdge: Math.max(width, height) };
       const previous = this.denoiseSourceSelector;
       this.denoiseSourceSelector = {
@@ -9286,7 +9291,9 @@
       if (device !== this.device) throw new DOMException("The Denoise device was replaced.", "AbortError");
       if (!adaptive.splitCompilation) {
         adaptive.splitCompilation = (async () => {
-          const module = device.createShaderModule({ code: window.HDRWebGPUShaders.SPLIT_CLEAN_GRAIN_SHADER_SOURCE });
+          const trial = window.hdrFinisherDesktop?.cleanGrainFringeTuning;
+          const module = device.createShaderModule({ code: window.HDRWebGPUShaders.SPLIT_CLEAN_GRAIN_SHADER_SOURCE +
+            (trial ? await window.HDRHighIsoGpu.cleanFringeShader() : "") });
           const diagnostics = await module.getCompilationInfo();
           const errors = diagnostics.messages.filter(message => message.type === "error");
           if (errors.length) throw new Error(errors.map(error => error.message).join("\n"));
@@ -9308,6 +9315,8 @@
           if (supportsGrainWorkgroupFusion(device)) {
             entries.push(["boxXY", "splitBoxXYMain"], ["bandXY", "splitBandXYMain"]);
           }
+          if (trial) entries.push(["fringeFeatures", "splitFringeFeaturesMain"], ["fringeBlur", "splitFringeBlurMain"],
+            ["fringeTensors", "splitFringeTensorsMain"], ["guardedFringe", "splitGuardedFringeMain"]);
           entries.push(["load", "adaptiveLoadMain"], ["noise", "adaptiveNoiseMain"]);
           adaptive.split = Object.fromEntries(await Promise.all(entries.map(async ([name, entryPoint]) => [
             name, await device.createComputePipelineAsync({ layout: name === "pack" ? layout.pack : name === "liftWave" ? layout.wave : layout.shared,
@@ -11435,7 +11444,7 @@
       const endpoints = Boolean(candidate?.grainEndpoints);
       const evenness = grain?.fit ? (endpoints ? -1 : sizes.grainEvenness) : 0;
       // Large Splotches, fringes and Evenness all on.
-      const dispatchesPerTile = split ? 94 : 1 + 5 + ADAPTIVE_DENOISE_LEVELS * 5 + 1
+      const dispatchesPerTile = split ? 94 + (sizes.guardedFringes ? 6 : 0) : 1 + 5 + ADAPTIVE_DENOISE_LEVELS * 5 + 1
         + (evenness ? 6 : 0) + (micro ? 30 : 0) + (lens ? 1 : 0);
       const paramBytes = Math.max(ADAPTIVE_DENOISE_SLOT, tiles.length * dispatchesPerTile * ADAPTIVE_DENOISE_SLOT);
       const maxBufferBytes = this.device.limits?.maxBufferSize ?? Infinity;
@@ -11823,9 +11832,23 @@
           }
         }
         if (plan.fringes) {
-          box(area, n[3], n[2], n[1], 3);
-          run("fringe", area, n[4], n[2], { size: tile, from: areaQuarter,
-            bindings: { aux: q[9], aux2: n[3], aux3: n[1], sum: q[3] } });
+          if (sizes.guardedFringes) {
+            const blurFringe = (input, scratch, output, step) => {
+              run("fringeBlur", area, input, scratch, { step });
+              run("fringeBlur", area, scratch, output, { step, axis: 1 });
+            };
+            run("fringeFeatures", area, n[0], n[1]);
+            blurFringe(n[1], n[2], n[3], 0);
+            run("fringeTensors", area, n[3], n[2]);
+            blurFringe(n[2], n[3], n[4], 1);
+            blurFringe(n[1], n[2], n[3], 2);
+            run("guardedFringe", area, n[0], n[2], { size: tile, from: areaQuarter,
+              bindings: { aux: n[4], aux2: n[3], sum: q[9] } });
+          } else {
+            box(area, n[3], n[2], n[1], 3);
+            run("fringe", area, n[4], n[2], { size: tile, from: areaQuarter,
+              bindings: { aux: q[9], aux2: n[3], aux3: n[1], sum: q[3] } });
+          }
           fringe = n[2];
         }
       }

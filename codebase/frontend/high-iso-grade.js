@@ -115,7 +115,7 @@
     return programs.get(device);
   }
 
-  function open(renderer, url, signal, {width, height}) {
+  function open(renderer, url, signal, {width, height, cleanFringes = true}) {
     const {device,gpuAllocator} = renderer;
     const retained = [];
     let module;
@@ -135,8 +135,9 @@
     let header = {width,height,gain:1};
     let frame, calibration, sceneCalibration, flip, gpuSource, kernels, lensUpload, sensor;
     const adapter = JSON.stringify([renderer.adapterInfo?.vendor,renderer.adapterInfo?.architecture,
-      renderer.adapterInfo?.device,navigator.userAgent]).slice(0,512);
-    const cacheUrl = (w,h) => url + "/fit-cache?" + new URLSearchParams({width:w,height:h,adapter});
+      renderer.adapterInfo?.device,navigator.userAgent]);
+    const cacheUrl = (w,h) => url + "/fit-cache?" + new URLSearchParams({width:w,height:h,
+      adapter: `${cleanFringes ? "guarded-fringes" : "no-fringes"}:${adapter}`.slice(0,512)});
     const cacheable = (w,h) => w > 0 && h > 0 && pixelBytes*w*h <= maxDiskBytes;
     async function prepareRender() { kernels ??= await pipelines(device); }
     function prepareSensor(action) {
@@ -365,7 +366,7 @@
         if ((tileCache.size+1)*tileBytes + remapBytes > limit*tileBytes) evictCore(nextUse);
       }
       const value = await module.prepareTile({frame, core, calibration, sceneCalibration,
-        gpuSource, filteredCache, gradePlanes:true, signal:probeSignal ?? signal, timing, fitScratch});
+        gpuSource, filteredCache, gradePlanes:true, signal:probeSignal ?? signal, timing, fitScratch, cleanFringes});
       if (!probeSignal) tileCache.set(key,value);
       return value;
     }
@@ -990,7 +991,21 @@
     }
     const hasFit = (w,h) => fitted?.width === w && fitted.height === h;
     const zoomEdges = () => middleZoom && !closed ? [middleZoom.longEdge] : [];
-    return {width,height,native,writeNativeLens,fit,hasFit,zoomEdges,warm,updateLens,cancelFitSave,queueFitSave,clearPictures:() => run(() => true,clearPictures),close() {
+    let fringeChange;
+    function setCleanFringes(enabled, current) {
+      if (enabled === cleanFringes && !fringeChange) return;
+      // Serialize with draws and disk-cache saves, but keep the Bayer source.
+      const pending = run(() => !signal.aborted, () => {
+        if (!current() || enabled === cleanFringes) return;
+        clearPictures();
+        cleanFringes = enabled;
+      });
+      fringeChange = pending;
+      const done = () => { if (fringeChange === pending) fringeChange = null; };
+      void pending.then(done,done);
+      return pending;
+    }
+    return {width,height,native,writeNativeLens,fit,hasFit,zoomEdges,warm,updateLens,setCleanFringes,cancelFitSave,queueFitSave,clearPictures:() => run(() => true,clearPictures),close() {
       if (closed) return;
       closed = true;
       cancelFitSave();

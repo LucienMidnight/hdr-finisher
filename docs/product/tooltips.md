@@ -264,7 +264,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | Small | Small | name only (selected option, when clipped) | codebase/frontend/index.html:755 · [source](../../codebase/frontend/index.html#L755) |
 | Large | Large | name only (selected option, when clipped) | codebase/frontend/index.html:755::2 · [source](../../codebase/frontend/index.html#L755) |
 | Protect color edges | Leave splotch cleanup off sharp colour boundaries that run in a line, so skin, clothing and sky edges keep their colour. Turn off if it leaves splotches near edges. | fixed | codebase/frontend/index.html:757 · [source](../../codebase/frontend/index.html#L757) |
-| Clean edge fringes | Reduce narrow colour fringes along bright edges. | fixed | codebase/frontend/index.html:758 · [source](../../codebase/frontend/index.html#L758) |
+| Clean edge fringes | Reduce narrow colour fringes along bright edges. | fixed | codebase/frontend/index.html:759 · [source](../../codebase/frontend/index.html#L759) |
 | Noise size | How strongly each size of noise is removed. 50% is the measured amount; 0% leaves that size alone. Luminance and Color Noise still decide brightness versus colour. | fixed | codebase/frontend/index.html:765 · [source](../../codebase/frontend/index.html#L765) |
 
 ### grade / geometry
@@ -564,7 +564,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | --- | --- | --- | --- |
 | option.title | unavailable | dynamic expression | codebase/frontend/denoise-ui.js:206 · [source](../../codebase/frontend/denoise-ui.js#L206) |
 | highIsoOption.title | reason | dynamic expression | codebase/frontend/denoise-ui.js:213 · [source](../../codebase/frontend/denoise-ui.js#L213) |
-| reason — text used by dynamic tooltips | renderer?.deviceLost ? "device_lost" : "gpu_unavailable" | dynamic supporting definition | codebase/frontend/denoise-ui.js:677 · [source](../../codebase/frontend/denoise-ui.js#L677) |
+| reason — text used by dynamic tooltips | renderer?.deviceLost ? "device_lost" : "gpu_unavailable" | dynamic supporting definition | codebase/frontend/denoise-ui.js:679 · [source](../../codebase/frontend/denoise-ui.js#L679) |
 
 ### geometry tools
 

@@ -3785,6 +3785,23 @@
       }
     },
     {
+      "path": "tests/high-iso-fringe-review.js",
+      "areas": ["detail", "preview"],
+      "tier": "diagnostic",
+      "protects": "Grade's guarded High ISO default matches the approved crops, and the fringe checkbox reuses the Bayer source.",
+      "launch": {"method": "electron"},
+      "brief": "Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse.",
+      "expectedMinutes": {"win": null, "mac": null},
+      "deadlineMinutes": 10,
+      "deadlinePolicy": "Wait for exact, GPU-rendered Grade frames with the shared GPU lock.",
+      "requirements": [
+        "Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES.",
+        "Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE.",
+        "Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1 only for the Clean Grain trial replay."
+      ],
+      "platforms": {"os": ["mac"], "notes": ["Uses Steve's Mac framing. Windows has no framing baseline."]}
+    },
+    {
       "path": "tests/high-iso-step15.js",
       "areas": [
         "detail"
@@ -3797,7 +3814,7 @@
           "--verify-source"
         ]
       },
-      "brief": "Runs the Step 15 native tile and both shadow gates on the nine approved Step 13 crops. Four additional Sony row-corrected comparisons use a matching CPU reference. Verifies the shared Bayer preparation against that reference before processing. --timing-only measures the real 42 MP and 50 MP Sony photos and a 1408×794 viewport. No Grade UI is exercised.",
+      "brief": "Runs the Step 15 native tile and both shadow gates on the nine approved Step 13 crops. Four additional Sony row-corrected comparisons use a matching CPU reference. Verifies the shared Bayer preparation against that reference before processing. The guarded Step 35 recipe must pass all 52 gate and strength comparisons against regenerated CPU references. --fringe-contract also checks shrink-only chroma, non-negative channels and exact tangent luminance on both Blue S inputs. --timing-only measures the real 42 MP and 50 MP Sony photos and a 1408×794 viewport. No Grade UI is exercised.",
       "expectedMinutes": {
         "win": null,
         "mac": 1.15
