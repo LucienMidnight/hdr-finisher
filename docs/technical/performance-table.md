@@ -12390,3 +12390,32 @@ The 71.2% stop missed roughly 200 ms in this run. Worst frame gap was
 was slower than the historical 22.92 s Step 32 zoom run. Keep that
 historical comparison separate from the paired Grade replay.
 [Driver and receipts](../../codebase/output/review/high-iso-denoise/step33/)
+
+## December 8, 2026 — Guarded High ISO fringe replay, Step 35b (MacBook Neo)
+
+At `058ce524`, locked Electron at 1408 × 794 and Lensfun Auto. One
+replay of the Step 33 wheel sequence on DSC00786, then the immediate
+100% slider replay on DSC00786 and DSC05622. The Step 33 figures are
+the previous MacBook Neo runs, not a fresh paired baseline. The 5%
+regression check did not pass.
+
+| Action | Step 33 | Guarded Step 35b |
+| --- | ---: | ---: |
+| DSC00786 cold Fit, wheel replay | 27.46 s | 28.52 s |
+| Wheel, worst sampled frame gap | 18.7 ms | 50.8 ms |
+| Warm 71.2%, 49.6%, 41.5% after the last wheel step | 234 / 82 / 167 ms | 102 / 234 / 232 ms |
+| DSC00786 first Luminance move at 100% | 54 ms | 76 ms |
+| DSC05622 first Luminance move at 100% | 42 ms | 75 ms |
+
+All 1,284 wheel samples stayed covered, with no extra whole-photo Fit
+reduction above Fit. The same middle level was reused. Away from the
+three high-zoom outliers, wheel frame gaps stayed at or below 18.8 ms.
+The DSC00786 first-move renderer began at +3.7 ms on both builds. The
+first cached native work started at +12 vs +13 ms, but foreground
+submission moved from +30 to +55 ms. On DSC05622 the first GPU completion
+wait was 18 vs 32 ms. Neither move waited on a Fit save or on the High
+ISO source queue. The traces do not establish that the new fringe pass
+caused the slower samples. Have Steve try the wheel and first slider move
+before another timing run. The Clean Grain opt-in capture was not a
+paired timing comparison.
+[Replay and receipts](../../codebase/output/review/high-iso-denoise/step35b/)

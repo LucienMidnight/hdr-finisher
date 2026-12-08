@@ -1282,3 +1282,17 @@ DSC00786 went 456 / 42 → 43 / 39 ms. Already-submitted scope fences can
 still delay a Clean Grain picture. Fine Grain still spends much of each
 draw on native reconstruction and GPU readback.
 [Step 33 evidence](../performance-table.md#december-8-2026--grade-slider-priority-step-33-macbook-neo)
+
+## December 8 — Guarded High ISO fringes, Step 35b
+
+The approved fringe change adds no work to a held slider blend. In the
+MacBook Neo replay at 100% with Lensfun Auto, the DSC00786 first-move
+renderer still began at +3.7 ms and the first native remap was a cache
+hit at +13 ms. Submission was +55 ms rather than Step 33's +30 ms.
+DSC05622's foreground GPU completion wait was 32 ms rather than 18 ms.
+The first pictures took 76 / 75 ms instead of 54 / 42 ms. The Bayer source
+queue and Fit save were not the bottleneck. The wheel never exposed an
+uncovered area, but three zoom gestures had longer frame gaps. The
+single replay did not meet the 5% comparison. Try the gestures in Grade
+before running another timing comparison or changing the renderer.
+[Step 35b measurements](../performance-table.md#december-8-2026--guarded-high-iso-fringe-replay-step-35b-macbook-neo)
