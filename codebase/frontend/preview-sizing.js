@@ -47,10 +47,10 @@ function gradeFitProcessingEdge() {
   return edge;
 }
 
-function gradeDisplayViewportActive(longEdge = requiredProcessingLongEdge()) {
+function gradeDisplayViewportActive(longEdge = requiredProcessingLongEdge(), percent = state.zoomPercent) {
   return state.activeWorkflow === "grade" && state.previewResolutionOverride === false
-    && state.zoomMode === "custom" && state.zoomPercent > (state.fitZoomPercent || 0) + 0.001
-    && state.zoomPercent < 100 && longEdge < previewTargetLongEdge("full")
+    && state.zoomMode === "custom" && percent > (state.fitZoomPercent || 0) + 0.001
+    && percent < 100 && longEdge < previewTargetLongEdge("full")
     && state.gpuPreview?.executionOverride !== "direct";
 }
 

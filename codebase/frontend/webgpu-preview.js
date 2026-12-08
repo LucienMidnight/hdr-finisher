@@ -8076,9 +8076,10 @@
         reducedGrain = await this.ensureFineGrainReduced(proxy, editRevision, currentRender,
           sourceOptions?.tier === "interactive" && !reduceCleanZoom, sourceOptions?.signal, sourceOptions?.action,
           sourceOptions?.checkpointGrainReduction, sourceOptions?.grainZoomLevels, sourceOptions?.cleanGrainZoomMoving,
-          scopeClean ? scopeSelector : null);
+          scopeClean ? scopeSelector : null, { residentHighIsoFit: sourceOptions?.residentHighIsoFit });
       }
       if (!currentRender()) return refuse("superseded-before-grain-blend");
+      if (sourceOptions?.residentHighIsoFit && !reducedGrain) return refuse("resident-high-iso-fit-unavailable");
       if (scopeClean && !reducedGrain && (!this.adaptiveDenoiseFor(proxy)
         || proxy.width !== scopeGrain.width || proxy.height !== scopeGrain.height)) return refuse("scope-clean-grain-unavailable");
       if (reduceGrain && !boundedGrainReduction && !reducedGrain && cleanGrain?.gpu && !cleanGrain.micro
@@ -9590,7 +9591,7 @@
     }
 
     async ensureFineGrainReduced(proxy, revision, isCurrent, interactive, signal, action, canCheckpoint, zoomLevels, zoomMoving,
-      mapSelector, { beforeSubmit, allowWideTile = true, displayRegion, displayGrid, highIsoGuide } = {}) {
+      mapSelector, { beforeSubmit, allowWideTile = true, displayRegion, displayGrid, highIsoGuide, residentHighIsoFit } = {}) {
       const selector = mapSelector || (this.adaptiveDenoiseFor(proxy) ? this.denoiseSourceSelector : null);
       if (!selector) return null;
       const grain = selector.cache.grain;
@@ -9598,8 +9599,8 @@
       const controls = selector.controls;
       if (grain.highIso) {
         const out = await grain.highIso.fit(proxy.width, proxy.height, controls,
-          () => !signal?.aborted && isCurrent(), action, highIsoGuide, displayRegion);
-        return { ...proxy, ...out, bindGroups: new Map(),
+          () => !signal?.aborted && isCurrent(), action, highIsoGuide, displayRegion, residentHighIsoFit);
+        return out && { ...proxy, ...out, bindGroups: new Map(),
           releaseAfterRender: () => this.retireGpuResource(0, out.dispose) };
       }
       const clean = controls.method === "clean_grain";

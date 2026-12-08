@@ -12242,3 +12242,31 @@ matched its original upload route. The paired Fit and visible-region
 hash replay peaked at 3.29 GB against the existing 4 GB ceiling.
 
 [Normal-brightness crops and receipts](../../codebase/output/review/high-iso-denoise/step30/app/index.html)
+
+## December 8, 2026 — High ISO Step 31 zoom coverage (MacBook Neo)
+
+MacBook Neo / A18 Pro / 8 GB, 1408 × 794 Electron window, Lensfun Auto,
+DSC00786.ARW. One wheel replay each at `e0dbd6c5` and with the Step 31
+change, including a Luminance edit at 195.8% that invalidates the old Fit
+picture. Fit measured 16.1% in this window. Sharp time starts with the
+gesture and includes the wheel burst and quiet interval.
+
+| Action | Sharp time before → after | Worst frame gap after |
+| --- | ---: | ---: |
+| Five zoom-outs ending above 100% | 0.47–0.77 → 0.46–0.92 s | 18.6 ms |
+| Zoom-outs ending at 94.5%, 71.2%, 49.6% and 41.5% | 2.65 / 4.75 / 7.92 / 10.34 → 3.20 / 4.88 / 7.79 / 10.87 s | 18.7 ms |
+| Cold High ISO at 519%, then zoom out to 231% | 1.55 s with Step 31 | 18.6 ms |
+| Cold High ISO at 519%, then zoom out to 41.5% | About 19 s with Step 31, including the burst and the held view. The gesture logger stopped before sharp detail arrived. | 18.7 ms in the logged window |
+
+The first move after the Luminance edit held the old sharp view for 32 ms
+while reblending resident Fit terms. The old run showed the stale Fit
+picture during seven zoom-outs after the edit. The new run
+observed coverage by the current High ISO Fit picture or the sharp region
+on all 2,723 sampled animation frames. Starting at 519% with High ISO Fit
+unprepared, the viewer kept the covered region on all 1,491 sampled
+frames until each destination could replace it. Both runs with the fix
+started zero cold whole-photo reductions above Fit. Sharp detail at
+intermediate zooms remains the speed work.
+
+[Wheel replay and coverage](../../codebase/output/review/high-iso-denoise/step31/after/replay.json) ·
+[Mid-gesture at 41.5%](../../codebase/output/review/high-iso-denoise/step31/after/41.5.png)

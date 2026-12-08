@@ -476,6 +476,15 @@ in the Grade command batches. A view that does not fit takes the original
 bounded route. Bypass keeps the compatible Bayer source for this photo.
 [MacBook Neo replays](../../technical/performance-table.md#december-8-2026--high-iso-step-30-grade-speed-macbook-neo)
 
+**December 8, Step 31 High ISO zoom coverage.** The viewer uses the current
+denoised Fit picture while sharp detail catches up. After an edit at native
+zoom, it can refresh that picture from resident High ISO terms. If there is
+no matching Fit picture or resident terms, it keeps the last covered view
+until the visible region at the requested zoom is ready. Wheel input above
+Fit does not start a cold whole-photo reduction. An actual return to Fit
+can build one after wheel motion settles.
+[MacBook Neo coverage and timings](../../technical/performance-table.md#december-8-2026--high-iso-step-31-zoom-coverage-macbook-neo)
+
 | Control | Default | What it does |
 | --- | --- | --- |
 | Denoise switch | Off in HDR and SDR | Off shows the original source through the current grade without rebuilding Denoise. On reuses compatible preparation. The previous picture stays visible until the selected result is ready. |

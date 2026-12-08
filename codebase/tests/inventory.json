@@ -745,11 +745,11 @@
       "file": "tests/geometry-preview-recovery.test.js",
       "suite": "node",
       "area": "geometry",
-      "purpose": "capacity recovery requests the bounded route at the same reduced edge",
-      "test_count": 31,
+      "purpose": "a fully visible picture only returns viewport bounds when whole coverage is requested",
+      "test_count": 35,
       "seconds": {
         "windows": 9.1337,
-        "mac": 19.0182
+        "mac": 15.6694
       },
       "markers": [],
       "requirements": [],
@@ -4154,7 +4154,7 @@
       "test_count": 1,
       "seconds": {
         "windows": 0.191,
-        "mac": 0.0083
+        "mac": 0.0079
       },
       "markers": [],
       "requirements": [],
@@ -4207,10 +4207,10 @@
       "suite": "python",
       "area": "frontend",
       "purpose": "Checks frontend source workflow contract behavior and regression contracts.",
-      "test_count": 17,
+      "test_count": 16,
       "seconds": {
         "windows": 0.4283,
-        "mac": 0.0896
+        "mac": 0.0921
       },
       "markers": [],
       "requirements": [],

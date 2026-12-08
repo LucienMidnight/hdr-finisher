@@ -1087,6 +1087,9 @@ function renderGpuDraft(lane = state.currentView, options = {}) {
       allowInactive: Boolean(options.allowInactive),
       hideStatus: options.hideStatus !== false,
       preservePicture: Boolean(options.preservePicture),
+      residentHighIsoFit: options.residentHighIsoFit,
+      heldZoomViewport: options.heldZoomViewport,
+      isCurrent: options.isCurrent,
       coarse: Boolean(options.coarse),
       interactiveSnapshot: (tier === "interactive" || options.reason === "drag-coarse")
         && pacedPreviewInteraction(lane, options.reason || tier),
@@ -1391,8 +1394,10 @@ async function renderGpuDraftForView(lane, request) {
     clearStaleMicroGrainBackup(lane, sessionId, requestedGeometrySignature, sourceIdentity);
   }
   const canvas = els.previewCanvas;
+  const heldViewport = request.heldZoomViewport;
+  const zoomPercent = heldViewport?.percent ?? state.zoomPercent;
   const displayHighIsoViewport = () => state.denoise?.enabled && state.denoise.controls.method === "high_iso"
-    && gradeDisplayViewportActive(longEdge) && !highIsoUnavailable(lane);
+    && gradeDisplayViewportActive(longEdge, zoomPercent) && !highIsoUnavailable(lane);
   const liveDenoiseViewport = () => nativeDenoiseViewport(lane) || displayHighIsoViewport();
   const denoiseViewport = state.zoomMode === "custom" && !allowInactive && !request.underlayerOnly && !roiCatchUp
     // A backend Fit picture can leave no measured rect on the request.
@@ -1433,6 +1438,7 @@ async function renderGpuDraftForView(lane, request) {
   const micro = denoiseActive && microSelected && state.activeWorkflow === "grade" && !microGrainUnavailable(lane);
   const highIso = denoiseActive && denoiseMethod === "high_iso";
   const highIsoActive = highIso && !highIsoUnavailable(lane);
+  if ((heldViewport || request.residentHighIsoFit) && !highIsoActive) return refuse("high-iso-unavailable");
   if (highIsoActive && (request.backgroundUnderlayer || request.coarse)) return refuse("high-iso-exact-preview");
   if (request.backgroundUnderlayer && denoiseActive && microSelected && !micro) return refuse("resident-micro-unavailable");
   const microControls = micro ? denoiseRendererControls(state.denoise.controls) : null;
@@ -1523,8 +1529,8 @@ async function renderGpuDraftForView(lane, request) {
   }
   if (!request.backgroundUnderlayer && denoiseActive && (!microSelected || micro) && (!highIso || highIsoActive)) {
     if (!allowInactive) {
-      const regionOnly = Boolean(!reducedCleanGrainZoom && request.viewport && liveDenoiseViewport()
-        && longEdge === requiredProcessingLongEdge() && state.gpuPreview.executionOverride !== "direct");
+      const regionOnly = Boolean(!reducedCleanGrainZoom && (request.viewport || heldViewport) && liveDenoiseViewport()
+        && (heldViewport || longEdge === requiredProcessingLongEdge()) && state.gpuPreview.executionOverride !== "direct");
       if (regionOnly) state.panSourceController?.abort();
       await state.gpuPreview.retireDenoiseZoomResources?.(sessionId, lane, longEdge, regionOnly);
       if (request.isCurrent?.() === false) return refuse("superseded-before-denoise-preparation");
@@ -1577,11 +1583,12 @@ async function renderGpuDraftForView(lane, request) {
   }
   // A magnified pass fetches a region of the frame it will produce, so it has
   // to know that frame's exact size first.
+  const measureViewport = boundedPresentation ? (heldViewport?.measure || nativeGeometryOutputRect) : null;
   let viewportFrame;
   try {
     viewportFrame = await resolveGpuViewport(longEdge, request.viewport, {
       remeasure: geometryViewport || boundedPresentation, includeWhole: boundedPresentation,
-      measure: boundedPresentation ? nativeGeometryOutputRect : null, isCurrent: viewportCurrent,
+      measure: measureViewport, isCurrent: viewportCurrent,
     });
   } catch (error) {
     if (!viewportCurrent() || error?.status === 409) return refuse("superseded-before-viewport");
@@ -1591,6 +1598,7 @@ async function renderGpuDraftForView(lane, request) {
   if (!viewportFrame) return refuse("superseded-before-viewport");
   const { frameSize, viewport } = viewportFrame;
   if (sideBySideGeometryViewport && frameSize && !viewport) return deferOffscreen(frameSize);
+  if (heldViewport && !boundedPresentation) return refuse("high-iso-bounded-preview-unavailable");
   if (boundedPresentation && !viewport) return refuse("superseded-before-viewport");
   const liveEdit = tier === "interactive" && request.reason === "interactive" && state.previewScheduler?.interacting;
   const settledEdit = request.reason === "grade-edit-settle" && (tier === "settled" || tier === "refinement");
@@ -1637,7 +1645,7 @@ async function renderGpuDraftForView(lane, request) {
   // This still draws the live picture. Release installs the exact fit.
   const provisionalFit = !viewport && state.zoomMode === "fit" && state.cleanGrainFitDragLane === lane
     && state.previewScheduler?.interacting && denoiseActive && denoiseMethod === "clean_grain";
-  const displayViewport = Boolean(viewport && state.previewResolutionOverride === false && gradeDisplayViewportActive(longEdge));
+  const displayViewport = Boolean(viewport && state.previewResolutionOverride === false && gradeDisplayViewportActive(longEdge, zoomPercent));
   const sourceOptions = {
     identity: sourceIdentity,
     tier: provisionalFit ? "interactive" : tier,
@@ -1661,6 +1669,7 @@ async function renderGpuDraftForView(lane, request) {
       && !request.backgroundUnderlayer && (state.zoomMode === "fit"
         || request.reason === "zoom-whole-picture" || (state.previewResolutionOverride === false
           && state.zoomPercent <= state.fitZoomPercent + 0.001)),
+    residentHighIsoFit: request.residentHighIsoFit,
     cancelCoarseFetches: ["drag-coarse", "zoom-scale", "zoom-current-coarse", "zoom-whole-picture"].includes(request.reason),
     backgroundUnderlayer: request.backgroundUnderlayer,
     cancelUnderlayer: request.backgroundUnderlayer ? () => request.token?.cancel("superseded-at-renderer") : null,
@@ -1698,7 +1707,7 @@ async function renderGpuDraftForView(lane, request) {
     keepMountedRegion: request.backgroundUnderlayer || Boolean(heldSharpDetail || retainedDetail),
     coversViewport: boundedPresentation ? (region, width, height) => {
       if (nativeGeometryViewport ? !nativeGeometryViewportActive(lane, longEdge, capacityRecovery) : !liveDenoiseViewport()) return false;
-      const visible = nativeGeometryOutputRect({ width, height });
+      const visible = measureViewport({ width, height });
       viewportMoved = !window.HDRViewportRequest.covers(region, visible);
       return !viewportMoved;
     } : null,
@@ -1728,6 +1737,7 @@ async function renderGpuDraftForView(lane, request) {
       else if (!allowInactive && denoiseActive && denoiseMethod === "clean_grain" && state.zoomMode === "fit" && canvas.hdrSharpDetail) {
         parkCleanGrainLayers(canvas, lane);
       } else clearDenoiseDetail();
+      if (heldViewport && region) heldViewport.mount();
       if (retireGeometryUnderlayer) {
         canvas.hdrWholeFrame = null;
         state.gpuPreview.scopeSources?.delete(canvas);
@@ -1829,7 +1839,7 @@ async function renderGpuDraftForView(lane, request) {
         }
         return refuse("superseded-viewport-changed");
       }
-      if (reason === "app-memory-ceiling" && request.reason === "zoom-scale" && sourceOptions.isCurrent()) {
+      if (reason === "app-memory-ceiling" && request.reason === "zoom-scale" && !heldViewport && sourceOptions.isCurrent()) {
         // Zoom has no settle fallback of its own. Keep the mounted canvas
         // while the bounded CPU picture for this zoom is prepared.
         refuse(reason);
@@ -1998,6 +2008,7 @@ async function renderGpuDraftForView(lane, request) {
       return true;
   } catch (error) {
     if (request.backgroundUnderlayer) return refuse("background-underlayer-failed", error?.message);
+    if (request.residentHighIsoFit) return refuse("resident-high-iso-fit-unavailable", error?.message);
     if (!sourceOptions.isCurrent() || error?.name === "AbortError" || (denoiseActive && error?.status === 409)) {
       renderer?.grainEvent?.("grain_cancelled", "refused", "superseded", request.action, { lane, method: denoiseMethod });
       return refuse("superseded-during-render");
@@ -2158,14 +2169,14 @@ function visiblePreviewCanvasRect() {
  * fully visible frame is deliberate: a Fit viewport has no offscreen tiles to
  * skip and must keep the whole-frame path.
  */
-function visibleOutputRect(outputWidth, outputHeight, { includeWhole = false, element = null } = {}) {
+function visibleOutputRect(outputWidth, outputHeight, { includeWhole = false, element = null, box, bounds } = {}) {
   if (!previewIsVisible()) return null;
   const width = Math.max(1, Math.floor(Number(outputWidth) || 0));
   const height = Math.max(1, Math.floor(Number(outputHeight) || 0));
   const canvas = els.previewCanvas;
-  const box = (element || (canvas.hdrFrameRegion ? canvas.parentElement : canvas)).getBoundingClientRect();
+  box ||= (element || (canvas.hdrFrameRegion ? canvas.parentElement : canvas)).getBoundingClientRect();
   if (!(box.width > 0 && box.height > 0)) return null;
-  const viewport = els.dropzone.getBoundingClientRect();
+  const viewport = bounds || els.dropzone.getBoundingClientRect();
   const left = Math.max(box.left, viewport.left);
   const top = Math.max(box.top, viewport.top);
   const right = Math.min(box.right, viewport.right);

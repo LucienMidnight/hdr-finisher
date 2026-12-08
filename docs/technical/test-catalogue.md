@@ -81,7 +81,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/fit-filtering-compare.test.js | rgbaImage rejects wrong dimensions and byte counts | 14 | 0.0215 | 0.0039 |  |
 | tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.1347 | 0.0701 |  |
 | tests/geometry-math.test.js | neutral geometry is decided from geometry alone | 9 | 0.0747 | 0.0385 |  |
-| tests/geometry-preview-recovery.test.js | capacity recovery requests the bounded route at the same reduced edge | 31 | 9.1337 | 19.0182 |  |
+| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 35 | 9.1337 | 15.6694 |  |
 | tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 3 | 0.8544 | 0.1997 |  |
 | tests/gpu-allocator.test.js | the least recently used registered entry is evicted first | 8 | 0.0106 | 0.0075 |  |
 | tests/gpu-brush-mask.test.js | qualified brush bitmap reuses cache without a CPU mask request | 7 | 0.4434 | 0.2067 |  |
@@ -304,11 +304,11 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_folder_picker.py | Checks folder picker behavior and regression contracts. | 6 | 0.0097 | 0.0031 |  |
 | tests/test_frontend_controls_contract.py | Checks frontend controls contract behavior and regression contracts. | 11 | 1.0393 | 0.2299 |  |
 | tests/test_frontend_editor_layout_contract.py | Checks frontend editor layout contract behavior and regression contracts. | 11 | 0.5782 | 0.0318 |  |
-| tests/test_frontend_inventory_contract.py | Checks frontend inventory contract behavior and regression contracts. | 1 | 0.191 | 0.0083 |  |
+| tests/test_frontend_inventory_contract.py | Checks frontend inventory contract behavior and regression contracts. | 1 | 0.191 | 0.0079 |  |
 | tests/test_frontend_local_scope_contract.py | Checks frontend local scope contract behavior and regression contracts. | 20 | 0.036 | 0.0246 |  |
 | tests/test_frontend_presentation_contract.py | Checks frontend presentation contract behavior and regression contracts. | 6 | 1.0737 | 0.3493 |  |
 | tests/test_frontend_render_pipeline_contract.py | Checks frontend render pipeline contract behavior and regression contracts. | 15 | 0.9121 | 0.2718 |  |
-| tests/test_frontend_source_workflow_contract.py | Checks frontend source workflow contract behavior and regression contracts. | 17 | 0.4283 | 0.0896 |  |
+| tests/test_frontend_source_workflow_contract.py | Checks frontend source workflow contract behavior and regression contracts. | 16 | 0.4283 | 0.0921 |  |
 | tests/test_frontend_status_contract.py | Checks frontend status contract behavior and regression contracts. | 2 | 0.003 | 0.002 |  |
 | tests/test_gainmap_import.py | Checks gainmap import behavior and regression contracts. | 13 | 7.7812 | 0.8491 | needs_native_helper; Conditional skip: capabilities[capability_name].status != CapabilityStatus.AVAILABLE; Conditional skip: resolve('hdrf-avif-decode') is None; pytest.mark.skipif(     probe_capabilities()["avif_decoder"].status != CapabilityStatus.AVAILABLE,     reason="avifdec is unavailable", ); pytest.mark.skipif(     probe_capabilities()["avif_gain_map_decoder"].status != CapabilityStatus.AVAILABLE,     reason="AVIF gain-map decoder tools are unavailable", ); pytest.skip("Native AVIF handoff is not built on this platform"); pytest.skip(capabilities[capability_name].detail) |
 | tests/test_geometry_audit.py | Checks geometry audit behavior and regression contracts. | 94 | 1.0383 | 0.464 |  |

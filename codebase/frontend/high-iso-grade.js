@@ -675,8 +675,9 @@
         fitted = null;
       }
     }
-    function fit(outWidth, outHeight, controls, current, action, guide, displayRegion) {
+    function fit(outWidth, outHeight, controls, current, action, guide, displayRegion, residentOnly = false) {
       return run(current, async check => {
+        if (residentOnly && !hasFit(outWidth, outHeight)) return null;
         await prepareRender();
         check();
         const requested = displayRegion || rect(0,0,outWidth,outHeight);

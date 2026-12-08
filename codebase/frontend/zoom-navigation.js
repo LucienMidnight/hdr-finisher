@@ -99,11 +99,15 @@ function zoomNeedsWholePicture(lane) {
   return state.activeWorkflow === "grade" && canvas.style.display !== "none"
     && Boolean(canvas.hdrFrameRegion || canvas.hdrWholeFrame) && (canvas.hdrCpuMicroRegion
       ? state.acceptedPresentation?.generation !== state.previewGeneration[lane]
-      : !hasValidWholeBase(canvas, lane));
+      : highIsoZoomActive(lane) ? !hasHighIsoZoomBase(canvas, lane) : !hasValidWholeBase(canvas, lane));
 }
 
 function highIsoZoomActive(lane) {
   return state.denoise?.controls?.method === "high_iso" && gradeGrainGpuEnabled(lane);
+}
+
+function hasHighIsoZoomBase(canvas, lane) {
+  return canvas.hdrWholeFrame?.presentation?.grainRoute?.method === "high_iso" && hasValidWholeBase(canvas, lane);
 }
 
 function noteHeldZoomMotion(task, at = performance.now()) {
@@ -130,9 +134,13 @@ function shouldHoldZoomForWholePicture(lane) {
 function holdZoomForWholePicture(intent) {
   const lane = state.currentView;
   const sessionId = state.session?.session_id;
-  if (!shouldHoldZoomForWholePicture(lane)) return false;
+  if (!intent.viewport && !shouldHoldZoomForWholePicture(lane)) return false;
   const existing = pendingCustomZoom();
   if (existing) {
+    if (existing.viewportRunning && existing.intent.viewport !== intent.viewport) {
+      existing.restart = true;
+      state.renderCoordinator?.cancelLane(lane, "superseded-by-zoom", { detach: true });
+    }
     existing.intent = intent;
     if (intent.continuous) noteHeldZoomMotion(existing);
     else {
@@ -161,7 +169,7 @@ function holdZoomForWholePicture(intent) {
     // deferred layout over the new position, even in that gap.
     const inSession = () => pendingCustomZoom() === task && state.activeWorkflow === "grade"
       && !state.comparePeekActive && !state.beforePeekWanted && !geometryDraftActive()
-      && els.dropzone.scrollLeft === task.scroll.left && els.dropzone.scrollTop === task.scroll.top;
+      && (task.mounted || (els.dropzone.scrollLeft === task.scroll.left && els.dropzone.scrollTop === task.scroll.top));
     try {
       if (!inSession()) return;
       task.running = true;
@@ -178,10 +186,44 @@ function holdZoomForWholePicture(intent) {
       // Always try the resident Fit underlayer immediately so continuous wheel
       // zoom never stalls waiting for wheel inertia to end.
       const highIso = highIsoZoomActive(lane);
-      // High ISO deliberately has no soft underlayer renderer. A bounded
-      // viewport does not require one, and a real Fit can use saved terms.
+      const fit = highIso ? gpuFrameSizeAt(edge) : null;
+      const highIsoPicture = state.gpuPreview?.denoiseSourceSelector?.cache?.grain?.highIso;
+      const residentFit = fit && highIsoPicture?.hasFit(fit.width, fit.height);
+      const viewportZoom = Boolean(task.intent.viewport);
       let drawn = highIso || task.residentMissedKey === wholeKey ? false
         : await draw(() => drawResidentGradeUnderlayer(lane, edge, generation, current)).catch(() => false);
+      if (viewportZoom && current()) {
+        if (residentFit && task.residentMissedKey !== wholeKey) {
+          drawn = await draw(() => renderGpuDraft(lane, { tier: "refinement", longEdge: edge, viewport: false,
+            preservePicture: true, residentHighIsoFit: true, reason: "zoom-whole-picture", isCurrent: current })).catch(() => false);
+          if (!current()) return;
+          drawn = drawn && hasHighIsoZoomBase(els.previewCanvas, lane);
+        }
+        if (!drawn) {
+          const viewport = task.intent.viewport;
+          if (!viewport) {
+            task.restart = true;
+            return;
+          }
+          task.residentMissedKey = wholeKey;
+          const remaining = task.motionAt == null ? 0
+            : CONTINUOUS_ZOOM_SETTLE_MS - (performance.now() - task.motionAt);
+          if (remaining > 0) {
+            task.deferDelay = Math.ceil(remaining);
+            return;
+          }
+          // Keep the last covered view in place. Only the destination's
+          // visible pixels are owed, even if there has never been a Fit draw.
+          const heldZoomViewport = { ...viewport, mount: () => {
+            task.mounted = true;
+            viewport.mount();
+          } };
+          task.viewportRunning = true;
+          await draw(() => renderGpuDraft(lane, { tier: "refinement", longEdge: viewport.edge, viewport: true,
+            heldZoomViewport, preservePicture: true, reason: "zoom-scale", isCurrent: current }));
+          return;
+        }
+      }
       if (!drawn && current()) {
         task.residentMissedKey = wholeKey;
         // Only a genuinely cold Clean Grain reduction (missing reduced Fit
@@ -189,9 +231,7 @@ function holdZoomForWholePicture(intent) {
         // Warm Fit caches and non-Clean-Grain grades draw in ~5-15 ms and must
         // run immediately so zooming out never freezes on "Loading Fit".
         const coldCleanGrain = Boolean(state.gpuPreview?.needsColdCleanGrainReduction?.(edge));
-        const fit = highIso ? gpuFrameSizeAt(edge) : null;
-        const highIsoPicture = state.gpuPreview?.denoiseSourceSelector?.cache?.grain?.highIso;
-        const deferReduction = coldCleanGrain || (highIso && !highIsoPicture?.hasFit(fit?.width, fit?.height));
+        const deferReduction = coldCleanGrain || (highIso && !residentFit);
         if (deferReduction) {
           task.coldDeferred = true;
           const remaining = task.motionAt == null ? 0
@@ -232,6 +272,7 @@ function holdZoomForWholePicture(intent) {
     } finally {
       task.running = false;
       task.coldRunning = false;
+      task.viewportRunning = false;
       if (task.deferDelay != null && inSession()) {
         const delay = task.deferDelay;
         task.deferDelay = null;
@@ -776,10 +817,9 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   }
   const canvas = els.previewCanvas;
   const region = canvas.hdrFrameRegion;
-  // Above Fit, High ISO can refill the newly visible area directly. Holding
-  // this zoom-out for a full reduction can stall the entire wheel gesture.
   const highIsoViewport = nextPercent > previousFit + 0.001 && highIsoZoomActive(lane);
-  const checkCoverage = newIntent && !highIsoViewport && nextPercent < previousPercent && region && shouldHoldZoomForWholePicture(lane);
+  const checkCoverage = newIntent && region && (highIsoViewport ? !hasHighIsoZoomBase(canvas, lane)
+    : nextPercent < previousPercent && shouldHoldZoomForWholePicture(lane));
   const previousScroll = checkCoverage && { left: els.dropzone.scrollLeft, top: els.dropzone.scrollTop };
   const anchoredRect = anchor?.previewElement?.getBoundingClientRect();
   const oldRect = previewIsVisible()
@@ -816,6 +856,26 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   // anchored layout (including clamped scrolling) before it can paint. If it
   // would leave the patch, restore the mounted view and refresh its base first.
   if (checkCoverage && !sharpPatchCoversViewport(region)) {
+    if (highIsoViewport) {
+      const box = activePreviewElement().getBoundingClientRect();
+      const bounds = els.dropzone.getBoundingClientRect();
+      const left = els.dropzone.scrollLeft, top = els.dropzone.scrollTop;
+      const nextAnchor = zoomMotionAnchor;
+      intent.viewport = {
+        edge: requiredProcessingLongEdge(), percent: nextPercent,
+        measure: ({ width, height }) => visibleOutputRect(width, height, { includeWhole: true, box, bounds }),
+        mount: () => {
+          state.zoomMode = "custom";
+          state.zoomPercent = nextPercent;
+          zoomMotionAnchor = nextAnchor;
+          applyZoomGeometry();
+          els.dropzone.scrollLeft = left;
+          els.dropzone.scrollTop = top;
+          rememberZoomScroll();
+          scheduleNavigationThumbnail();
+        },
+      };
+    }
     state.zoomMode = previousMode;
     state.zoomPercent = previousPercent;
     zoomMotionAnchor = previousAnchor;

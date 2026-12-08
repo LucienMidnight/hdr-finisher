@@ -373,6 +373,8 @@
         interactiveSnapshot: Boolean(intent.interactiveSnapshot),
         hideStatus: intent.hideStatus !== false,
         preservePicture: Boolean(intent.preservePicture),
+        heldZoomViewport: intent.heldZoomViewport,
+        residentHighIsoFit: intent.residentHighIsoFit,
         sessionId: this.sessionId,
         token,
         isCurrent: intent.isCurrent ? () => token.isCurrent() && intent.isCurrent() : token.isCurrent,
@@ -428,10 +430,12 @@
         interactiveSnapshot: Boolean(intent.interactiveSnapshot),
         hideStatus: intent.hideStatus !== false,
         preservePicture: Boolean(intent.preservePicture),
+        heldZoomViewport: intent.heldZoomViewport,
+        residentHighIsoFit: Boolean(intent.residentHighIsoFit),
         allowInactive: Boolean(intent.allowInactive),
         backgroundUnderlayer,
         applicationGeneration: backgroundUnderlayer ? intent.applicationGeneration : undefined,
-        isCurrent: backgroundUnderlayer ? intent.isCurrent : null,
+        isCurrent: intent.isCurrent,
       };
       const st = this.laneState(lane);
       this.metrics.submits += 1;

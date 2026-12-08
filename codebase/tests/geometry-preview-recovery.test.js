@@ -52,6 +52,17 @@ function fixture() {
   return { context, els, state, accepted, box, retry: () => retry };
 }
 
+test("a fully visible picture only returns viewport bounds when whole coverage is requested", () => {
+  const { context, box } = fixture();
+  const element = { getBoundingClientRect: () => box(100, 100, 600, 400) };
+  assert.equal(context.visibleOutputRect(1200, 800, { element }), null);
+  assert.deepEqual({ ...context.visibleOutputRect(1200, 800, { element, includeWhole: true }) },
+    { x: 0, y: 0, width: 1200, height: 800 });
+  element.getBoundingClientRect = () => box(-100, 0, 1000, 600);
+  assert.deepEqual({ ...context.visibleOutputRect(1000, 600, { element }) },
+    { x: 100, y: 0, width: 800, height: 600 });
+});
+
 test("capacity recovery requests the bounded route at the same reduced edge", async () => {
   const { context, state, retry } = fixture();
   state.acceptedPresentation.processedLongEdge = 2048;
@@ -254,33 +265,96 @@ test("zoom-out above Fit only waits once the current patch cannot cover the next
   assert.equal(els.previewDenoiseDetail.hidden, true, "the current whole picture is now safe to uncover");
 });
 
-test("High ISO zoom-out replaces the visible patch without building Fit until the wheel settles at Fit", async () => {
-  const { c, state, canvas, region, retry } = mountPartialPicture(true);
+function mountHighIsoZoom(readyBase) {
+  const viewer = mountPartialPicture(readyBase);
+  const { c, state, canvas, region } = viewer;
   Object.assign(region, { gradeKey: "current", x: 375, y: 210, width: 650, height: 480 });
+  if (canvas.hdrWholeFrame) canvas.hdrWholeFrame.presentation = { grainRoute: { method: "high_iso" } };
   state.denoise = { enabled: true, controls: { method: "high_iso" } };
   c.gradeGrainGpuEnabled = () => true;
   c.denoiseUnderlayerEdge = () => 1500;
-  c.gpuFrameSizeAt = () => ({width:1500,height:1000});
+  c.gpuFrameSizeAt = () => ({ width: 1500, height: 1000 });
+  c.scheduleZoomRefinement = () => {};
+  return viewer;
+}
+
+test("High ISO zoom-out reuses resident Fit terms and keeps the updated denoised picture under later zooms", async () => {
+  const { c, els, state, canvas, retry } = mountHighIsoZoom(true);
+  state.gpuPreview = { denoiseSourceSelector: { cache: { grain: { highIso: {
+    hasFit: (width, height) => width === 1500 && height === 1000,
+  } } } } };
+  let draws = 0;
+  c.renderGpuDraft = async (_lane, options) => {
+    draws++;
+    assert.equal(options.residentHighIsoFit, true);
+    assert.equal(options.viewport, false);
+    assert.equal(els.previewDenoiseDetail.hidden, false);
+    canvas.hdrWholeFrame.key = "current";
+    return true;
+  };
+  c.setCustomZoom(90, null, { continuous: true });
+  assert.equal(state.zoomPercent, 150);
+  await retry().fn();
+  assert.equal(state.zoomPercent, 90);
+  assert.equal(els.previewDenoiseDetail.hidden, true, "the current denoised Fit is visible outside the patch");
+  c.setCustomZoom(80, null, { continuous: true });
+  assert.equal(state.zoomPercent, 80);
+  assert.equal(c.pendingCustomZoom(), null);
+  assert.equal(draws, 1);
+});
+
+test("High ISO zoom-out without Fit keeps the old view and renders only the latest destination region", async () => {
+  const { c, els, state, canvas, retry } = mountHighIsoZoom(false);
+  c.gpuFrameSizeAt = () => null;
+  state.gpuPreview = { denoiseSourceSelector: { cache: { grain: { highIso: {
+    hasFit: () => assert.fail("a Fit picture cannot match unknown dimensions"),
+  } } } } };
   let now = 1000;
   c.performance.now = () => now;
-  const refinements = [];
-  c.scheduleZoomRefinement = request => refinements.push([state.zoomMode,state.zoomPercent,request.continuous]);
-  c.drawResidentGradeUnderlayer = () => assert.fail("High ISO does not build a soft underlayer");
+  c.renderGpuDraft = () => assert.fail("wait for wheel motion to settle");
+  c.setCustomZoom(90, null, { continuous: true });
+  const mounted = [els.dropzone.scrollLeft, els.dropzone.scrollTop];
+  now += 100;
+  c.setCustomZoom(80, null, { continuous: true });
+  assert.equal(state.zoomPercent, 150);
+  assert.deepEqual([els.dropzone.scrollLeft, els.dropzone.scrollTop], mounted);
+  assert.equal(els.previewDenoiseDetail.hidden, false);
+  await retry().fn();
+  assert.equal(retry().delay, 200);
+  now += 200;
+  c.renderGpuDraft = async (_lane, options) => {
+    assert.equal(options.viewport, true);
+    const destination = options.heldZoomViewport;
+    assert.equal(destination.percent, 80);
+    const { frameWidth: width, frameHeight: height } = canvas.hdrFrameRegion;
+    const visible = destination.measure({ width, height });
+    assert.ok(visible.width > canvas.hdrFrameRegion.width);
+    assert.equal(state.zoomPercent, 150);
+    Object.assign(canvas.hdrFrameRegion, visible);
+    destination.mount();
+    assert.equal(options.isCurrent(), true);
+    return true;
+  };
+  await retry().fn();
+  assert.equal(c.pendingCustomZoom(), null);
+  assert.equal(state.zoomPercent, 80);
+  assert.equal(c.sharpPatchCoversViewport(canvas.hdrFrameRegion), true);
+  assert.equal(canvas.hdrWholeFrame, null);
+});
+
+test("High ISO builds cold Fit only when the wheel settles at Fit", async () => {
+  const { c, state, canvas, retry } = mountHighIsoZoom(true);
+  let now = 1000;
+  c.performance.now = () => now;
   const draws = [];
   c.renderGpuDraft = async (_lane, options) => {
     draws.push(options);
     canvas.hdrWholeFrame.key = "current";
     return true;
   };
-  c.setCustomZoom(145, null, { continuous: true });
   c.setCustomZoom(90, null, { continuous: true });
-  assert.equal(c.pendingCustomZoom(), null);
-  assert.equal(state.zoomPercent, 90);
-  assert.deepEqual(refinements, [["custom",145,true],["custom",90,true]]);
-  assert.deepEqual(draws, []);
-
   c.setZoomMode("fit", { continuous: true });
-  assert.equal(state.zoomPercent, 90);
+  assert.equal(state.zoomPercent, 150);
   await retry().fn();
   assert.equal(retry().delay, 200);
   assert.deepEqual(draws, []);

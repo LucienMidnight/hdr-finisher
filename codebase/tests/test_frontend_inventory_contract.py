@@ -45,5 +45,7 @@ def test_frontend_contract_split_preserves_the_reviewed_inventory() -> None:
     # preparation, live blend, and recalculation checks.
     # November 27: shared Curves replaced the old drag source assertion with
     # live pointer, keyboard, and preview checks (aab6d698).
-    assert len(test_names) == 82
+    # December 8: the Node viewport geometry test checks visible bounds in
+    # place of the source match for the helper's argument list.
+    assert len(test_names) == 81
     assert len(test_names) == len(set(test_names))

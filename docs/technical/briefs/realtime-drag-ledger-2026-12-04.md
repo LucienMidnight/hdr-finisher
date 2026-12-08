@@ -1239,3 +1239,14 @@ cores and made Fit → 100% take up to 9.4 s. The clipped cache with shared
 preparation scratch keeps the original allowance and first 100% now takes
 1.93/2.83 s. Final native frame hashes match.
 [Paired timings](../performance-table.md#december-8-2026--high-iso-step-30-grade-speed-macbook-neo)
+
+## December 8 — High ISO Step 31 zoom coverage
+
+On the MacBook Neo, the resident High ISO Fit picture covered the zoom
+while the visible region rendered. A Luminance edit at native zoom caused
+one 32 ms hold while the viewer redrew Fit from resident terms. A cold
+zoom with no usable Fit kept the last covered view and prepared the
+requested region. The warm replay's largest frame gap was 18.7 ms, while
+sharp detail at 49.6% and 41.5% took 7.79 and 10.87 s. The next speed work
+is the visible-region reduction at intermediate zooms.
+[Locked replay](../performance-table.md#december-8-2026--high-iso-step-31-zoom-coverage-macbook-neo)
