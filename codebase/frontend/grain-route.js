@@ -32,6 +32,12 @@
       MARGIN * snapshot.budget_bytes - Math.max(snapshot.resident_bytes, snapshot.allocator_bytes));
   }
 
+  // Fit and the active reduction get their working room first. Optional
+  // zoom levels share the existing Denoise cache and half the remaining room.
+  function zoomLevelBudget(tileBudget, occupied, snapshot, ownBytes = 0) {
+    return Math.min(tileBudget - occupied, (headroom(snapshot) - ownBytes) * 0.5);
+  }
+
   function microFallback(previous, error, action) {
     return {
       key: error?.grainSourceKey ?? previous?.key,
@@ -146,7 +152,7 @@
     }
   }
 
-  const api = { failureReason, headroom, microFallback, gpuPreferred, describe, Failures };
+  const api = { failureReason, headroom, zoomLevelBudget, microFallback, gpuPreferred, describe, Failures };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.HDRGrainRoute = api;
 })(globalThis);

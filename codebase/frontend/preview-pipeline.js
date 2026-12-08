@@ -1416,7 +1416,7 @@ async function renderGpuDraftForView(lane, request) {
     && !roiCatchUp && request.viewport !== false && (state.zoomMode !== "custom" || request.viewportRequested !== false)
     && nativeGeometryViewportActive(lane, longEdge, capacityRecovery);
   const boundedPresentation = denoiseViewport || nativeGeometryViewport;
-  const reducedCleanGrainZoom = denoiseViewport && cleanGrainZoomPolicy(lane) === "reduced"
+  const reducedCleanGrainZoom = denoiseViewport && state.denoise?.controls?.method === "clean_grain" && grainZoomPolicy(lane) === "reduced"
     && longEdge === requiredProcessingLongEdge();
   const sideBySideGeometryViewport = nativeGeometryViewport
     && (state.compareLayout === "side-horizontal" || state.compareLayout === "side-vertical");
@@ -1697,7 +1697,9 @@ async function renderGpuDraftForView(lane, request) {
         && state.editRevision === revision && currentWholeFrameKey(lane) === wholeFrameKey
         && !geometryDraftActive() : null,
     grainZoomLevels: state.activeWorkflow === "grade" && !allowInactive && !request.backgroundUnderlayer
-      && denoiseActive && denoiseMethod === "clean_grain" ? grainZoomLevels : null,
+      && denoiseActive && grainZoomMethod(denoiseMethod)
+      && (denoiseMethod === "clean_grain" || !viewport && longEdge === gradeFitProcessingEdge())
+      && !request.residentHighIsoFit ? grainZoomLevels : null,
     fineGrainGrade: liveGradeGrainSelected(lane),
     action: request.action,
     originalSource: !denoiseActive

@@ -12270,3 +12270,63 @@ intermediate zooms remains the speed work.
 
 [Wheel replay and coverage](../../codebase/output/review/high-iso-denoise/step31/after/replay.json) ·
 [Mid-gesture at 41.5%](../../codebase/output/review/high-iso-denoise/step31/after/41.5.png)
+
+## December 8, 2026 — High ISO Step 32 middle zoom (MacBook Neo)
+
+MacBook Neo / A18 Pro / 8 GB, 1408 × 794 Electron window, DSC00786.ARW,
+Lensfun Auto. Against the locked Step 31 replay at `650df64a`, with the
+same Luminance edit at 195.8%. The last column starts at the final wheel
+step, separating processing from the synthetic burst (40 steps for the
+jump to 41.5%). This is a 42 MP test, not a 61 MP qualification.
+
+| Zoom-out | Step 31 first input to sharp | Step 32 first input to sharp | Step 32 last step to sharp |
+| --- | ---: | ---: | ---: |
+| 116 → 94.5% | 3.20 s | 0.70 s | 568 ms |
+| 94.5 → 71.2% | 4.88 s | 0.33 s | 167 ms |
+| 71.2 → 49.6% | 7.79 s | 0.40 s | 166 ms |
+| 284.5 → 41.5% | 10.87 s | 1.45 s | 154 ms |
+
+The warm middle views shared the 2,817 px level and started no native
+reduction. The step to 94.5% still reduced the visible region. Its last
+run read 2,055 × 859 pixels across 18 native cores, down from the
+2,560 × 1,024 region and 28 cores in the batched trial without Grade
+edge clipping. All 1,272 sampled frames stayed covered, with an 18.8 ms
+maximum gap. No new whole-photo reduction started above Fit.
+
+Cold Fit with Auto was 24.22 s on Step 31 and 22.92–24.53 s in the Step 32
+replays. The companion takes 212 MB. The final warm Auto replay sampled
+2.52 GB across the app; the older 3.29 GB Step 30 measurement came from a
+different, stressed replay.
+
+Lensfun Off on DSC00786 reached 94.5% in 0.59 s and the three warm middle
+stops in 167 ms each after the last wheel step. Cold High ISO at 519%,
+without Fit, reached 41.5% in 9.57 s Auto and 9.49 s Off from first input
+(7.84 and 7.75 s from the last step). Neither built Fit during the replay.
+The two cold runs stayed covered and sampled 2.23 GB Auto and 2.18 GB
+Off. Warm Off reached 2.71 GB. One initial Fit → 383.8% gesture with
+Lensfun Off had a 31.7 ms gap. Its zoom-out gaps stayed at or below 18.8 ms.
+DSC05622 Auto reached the three warm middle stops in 164–170 ms after
+the last step, with an 18.8 ms worst gap and a 2.61 GB peak.
+
+The paired Clean Grain zoom replay on DSC00786 kept the same pixels at
+the three middle stops. Fit was 4.76 → 4.72 s and the middle-zoom sharp
+times changed by at most 1.7%. The worst sampled frame gap was larger in
+the single after run (68.0 vs 34.3 ms), despite similar sharp times.
+The cold 74% check with Local Hue and Luminance Range masks passed.
+
+The separate exactness diagnostic peaked at 3.59 GB while exercising
+reopen, Lensfun changes, pan and readback. Lensfun Off and Auto kept
+the exact Step 30 float32 Fit terms and six Fit mixes per mode. The
+clipped 74% terms and five mixes matched full-width strips before and
+after a pan in both modes. Cached-source native pans also matched.
+[Exactness receipt](../../codebase/output/review/high-iso-denoise/step32/app/terms-parity/timings.json)
+
+Against exact per-zoom reductions, natural-exposure SDR crop mean ΔE 2000
+was 0.42 / 0.48 / 0.56 at 41.5 / 49.6 / 71.2%. p99.9 was
+1.37 / 1.56 / 1.92, with maxima of 5.48 / 2.53 / 2.83. The crop pairs
+use the exact reduction on the left and the prepared middle level on the
+right, without an exposure lift.
+[Locked warm Auto replay](../../codebase/output/review/high-iso-denoise/step32/app/final-auto/replay.json) ·
+[41.5% crop](../../codebase/output/review/high-iso-denoise/step32/app/comparison-auto/pair-41.5.png) ·
+[49.6% crop](../../codebase/output/review/high-iso-denoise/step32/app/comparison-auto/pair-49.6.png) ·
+[71.2% crop](../../codebase/output/review/high-iso-denoise/step32/app/comparison-auto/pair-71.2.png)

@@ -5632,13 +5632,21 @@
       // upstream-sized tiles within that same scratch allowance.
       const coreAllowance = corePrefix && (cacheGrainEndpoints || preparedCores)
         ? baseUpstreamWork.width * baseUpstreamWork.height * 16 * 3 : 0;
+      // A pointwise High ISO Grade does not read beyond the presented
+      // pixels. Keep the Grade tile coordinates, but clip the input copy
+      // and reduction to the written rectangle. Neighbourhood effects and
+      // diagnostic consumers keep their declared halo reads.
+      const pointwiseHighIso = highIso && options.prepareDisplayGrain && cropPasses && !halo
+        && !detailActive && !localDetailActive && !activeLocals.length && !filmNeighbourhoodActive && !filmSpatialPlan;
+      const displayRead = tile => pointwiseHighIso
+        ? scaleContract.intersectPassRect(tile.haloRect, pictureRegion) : tile.haloRect;
       if (options.prepareDisplayGrain && upstreamTiles.length) {
         // Prepare only the source rectangle the upstream passes can read.
         // All filter taps remain anchored to the full display lattice.
         // Keep the entire current High ISO window ready for a slider drag
         // even when this pan only repaints the newly exposed Grade tiles.
         const reads = highIso && reusedTiles.length ? [...upstreamTiles, ...reusedTiles] : upstreamTiles;
-        const bounds = reads.map(({ haloRect }) => haloRect).reduce(scaleContract.unionPassRect);
+        const bounds = reads.map(displayRead).filter(Boolean).reduce(scaleContract.unionPassRect);
         // Skipping padded tiles must not move the strip or Bayer band boundaries.
         const displayGrid = visibleMicroEdit && !Contract.sameRect(viewportRequest.roi, viewportRequest.workRoi)
           ? Contract.foregroundTiles(plan.tiles, viewportRequest.roi).map(({ haloRect }) => haloRect)
@@ -6520,7 +6528,7 @@
       };
       // The denoised picture for one region, left in the graph's source
       // texture: copied from a kept tile, or reconstructed and kept.
-      const denoiseInto = async (region) => {
+      const denoiseInto = async (region, destinationOrigin) => {
         if (denoiseSelector !== this.denoiseSourceSelector) {
           throw new DOMException("Denoise draw cancelled.", "AbortError");
         }
@@ -6537,6 +6545,7 @@
           } else {
             encoder.copyTextureToTexture({ texture: reduced.texture, origin: offset }, {
               texture: noiseView ? graph.denoiseResolvedTexture : graph.sourceTexture,
+              origin: destinationOrigin,
             }, { width: region.width, height: region.height });
           }
         });
@@ -6742,10 +6751,9 @@
           core: scaleContract.tilePassRect(need, haloRect) } : tileWrites.get(tile);
         const { parameterBinding, bind } = bindingForTile(tile);
         if (denoiseActive) {
-          await denoiseInto({
-            x: tile.haloRect.x, y: tile.haloRect.y,
-            width: tile.haloRect.width, height: tile.haloRect.height,
-          });
+          const read = displayRead(tile);
+          if (read) await denoiseInto(read, pointwiseHighIso
+            ? { x: read.x - haloRect.x, y: read.y - haloRect.y } : undefined);
         }
         return validate(() => {
         if (!denoiseActive || noiseView) {
@@ -7626,17 +7634,23 @@
       const selector = this.denoiseSourceSelector;
       const grain = selector?.cache?.grain;
       const identity = `${sessionId}:${lane}:${longEdge}:${geometrySignature}:${sourceIdentity}`;
-      if (!grain?.highIso || selector.identity !== identity || !this.adaptiveDenoiseSelected()
-          || size?.width !== grain.width || size?.height !== grain.height) return null;
-      // Reuse the metadata confirmed by the previous upload at this scale.
-      // High ISO fills every input tile directly from its Bayer source.
-      const original = [this.lastPresentedFrame, ...this.proxies.values()].find(frame => this.adaptiveDenoiseFor(frame)
-        && frame.width === size.width && frame.height === size.height && Number.isSafeInteger(frame.sourceEpoch));
+      if (!grain?.highIso || !size || selector.identity !== identity || !this.adaptiveDenoiseSelected()) return null;
+      const native = size.width === grain.width && size.height === grain.height;
+      const middle = !native && grain.highIso.zoomEdges?.().includes(longEdge);
+      if (!native && !middle) return null;
+      // Native uses metadata confirmed by a previous upload at this scale.
+      // A resident middle level already has its pixels, so any trusted
+      // metadata for the same source is sufficient, regardless of scale.
+      const original = [this.lastPresentedFrame, ...this.proxies.values()].find(frame => frame
+        && Number.isSafeInteger(frame.sourceEpoch) && (native
+          ? this.adaptiveDenoiseFor(frame) && frame.width === size.width && frame.height === size.height
+          : frame.sessionId === sessionId && frame.lane === lane && frame.geometrySignature === geometrySignature
+            && frame.sourceIdentity === sourceIdentity && frame.workingSpace));
       if (!original) return null;
       const { x, y, width, height } = region;
       return { sessionId, lane, longEdge, geometrySignature, sourceIdentity,
-        width: original.width, height: original.height, region: { x, y, width, height },
-        sourceEpoch: original.sourceEpoch, workingSpace: original.workingSpace, pixelFormat: original.pixelFormat,
+        width: size.width, height: size.height, region: { x, y, width, height },
+        sourceEpoch: original.sourceEpoch, workingSpace: original.workingSpace, pixelFormat: middle ? "rgba16float" : original.pixelFormat,
         nativeFrameSize: original.nativeFrameSize, identity: `${identity}:region:${x},${y},${width},${height}`,
         byteSize: 0, highIsoNative: true };
     }
@@ -9571,6 +9585,14 @@
         && this.fineGrainReduced.has(this.reducedGrainKey(proxy, selector)));
     }
 
+    residentGrainZoomEdges(sessionId, options) {
+      const selector = this.denoiseSourceSelector;
+      const source = this.highIsoSource;
+      if (selector?.selected !== "resolved" || !source || source.lensKey !== options.highIsoLensKey
+          || source.key !== JSON.stringify([sessionId, options.highIsoSourceKey])) return [];
+      return selector.cache?.grain?.highIso?.zoomEdges?.() || [];
+    }
+
     needsColdCleanGrainReduction(edge) {
       const selector = this.denoiseSourceSelector;
       if (!selector || selector.selected !== "resolved") return false;
@@ -9599,7 +9621,8 @@
       const controls = selector.controls;
       if (grain.highIso) {
         const out = await grain.highIso.fit(proxy.width, proxy.height, controls,
-          () => !signal?.aborted && isCurrent(), action, highIsoGuide, displayRegion, residentHighIsoFit);
+          () => !signal?.aborted && isCurrent(), action, highIsoGuide, displayRegion, residentHighIsoFit,
+          zoomLevels && (() => zoomLevels(proxy.longEdge)));
         return out && { ...proxy, ...out, bindGroups: new Map(),
           releaseAfterRender: () => this.retireGpuResource(0, out.dispose) };
       }
@@ -10217,9 +10240,8 @@
       // This reduction's own working set comes first; then leave half of what remains.
       const ownBytes = stripUpload.maxWidth * stripUpload.maxRows * 8 + maxWidth * maxRows * 16 + columns * maxRows * 64
         + proxy.width * proxy.height * 24 + 2 * stripUpload.slots * stripUpload.chunkBytes + fitScratchBytes;
-      const spare = extraLevels.length ? Math.min(
-        this.denoiseTileBudget() - this.fineGrainReducedBytes() - proxy.width * proxy.height * 16,
-        (HDRGrainRoute.headroom(this.grainMemorySnapshot()) - ownBytes) * 0.5) : 0;
+      const spare = extraLevels.length ? HDRGrainRoute.zoomLevelBudget(this.denoiseTileBudget(),
+        this.fineGrainReducedBytes() + proxy.width * proxy.height * 16, this.grainMemorySnapshot(), ownBytes) : 0;
       // Caller provides levels in zoom-policy priority order (35%, 45%, 68% first).
       for (const level of extraLevels) {
         const ratios = [height / level.height, width / level.width];

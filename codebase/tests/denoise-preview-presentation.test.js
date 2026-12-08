@@ -159,10 +159,10 @@ function heldSharpFixture() {
   };
   const c = vm.createContext({
     state, performance, window: { HDRViewportRequest: require("../frontend/viewport-request").HDRViewportRequest },
-    document: { createElement: element }, cleanGrainZoomPolicy: () => null,
+    document: { createElement: element }, grainZoomPolicy: () => null,
     els: { previewCanvas: base, previewDenoiseDetail: detail, previewImage: element(), emptyState: element() },
     geometryDraftActive: () => false, geometryTransformIsNeutral: () => true, gpuPreviewEligible: () => true, nativeDenoiseViewport: () => true,
-    liveGradeGrainSelected: () => state.denoise.enabled, grainZoomLevels: async () => [], gradeGrainAction: () => null,
+    liveGradeGrainSelected: () => state.denoise.enabled, grainZoomMethod: () => null, grainZoomLevels: async () => [], gradeGrainAction: () => null,
     gradeGrainGpuPreferred: () => false, gradeSourceIdentity: () => "source", geometrySignature: () => "{}", denoiseNoiseViewActive: () => false,
     gpuLumaMaskOverlayOptions: () => null, projectReferenceWhiteNits: () => 203, requiredProcessingLongEdge: () => 5202,
     gpuFrameSizeAt: () => ({ width: 5202, height: 3464 }), localAdjustments: () => [], localsBypassed: () => true,
@@ -581,7 +581,7 @@ for (const method of ["standard", "clean_grain"]) {
     };
     const noop = () => {};
     const context = vm.createContext({
-      state, HDRGrainRoute, performance, cleanGrainZoomPolicy: () => null, window: { HDRViewportRequest: require("../frontend/viewport-request").HDRViewportRequest },
+      state, HDRGrainRoute, performance, grainZoomPolicy: () => null, window: { HDRViewportRequest: require("../frontend/viewport-request").HDRViewportRequest },
       els: { previewCanvas: canvas, previewDenoiseDetail: detail,
         previewImage: { style: {} }, emptyState: { style: {} } },
       geometryDraftActive: () => false, gpuPreviewEligible: () => true, nativeDenoiseViewport: () => true,
@@ -994,7 +994,7 @@ test("a temporary Micro Grain failure retries the exact Fit frame without drawin
     geometryTransformIsNeutral: () => true, gradeGrainAction: () => null, liveGradeGrainSelected: () => false, gradeGrainGpuPreferred: () => false,
     gradeSourceIdentity: () => "source", microGrainUnavailable: () => "", denoiseRendererControls: () => ({}),
     microGrainControlsMatch: () => true, geometrySignature: () => "{}", denoiseNoiseViewActive: () => false,
-    gpuLumaMaskOverlayOptions: () => null, projectReferenceWhiteNits: () => 203, requiredProcessingLongEdge: () => 1600,
+    grainZoomMethod: () => null, gpuLumaMaskOverlayOptions: () => null, projectReferenceWhiteNits: () => 203, requiredProcessingLongEdge: () => 1600,
     gpuFrameSizeAt: () => ({ width: 1600, height: 1065 }), localsBypassed: () => true,
     sampleCurvePoints: noop, setGpuSurfaceHdr: noop, acceptPresentation: noop, setZoomMode: noop,
     refinementProxyLongEdge: () => 1600, displayedLongEdge: () => 1600, renderReadouts: noop,

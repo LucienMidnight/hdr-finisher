@@ -500,12 +500,21 @@ async function setDenoiseEnabled(enabled, { action } = {}) {
   }
 }
 
-function cleanGrainZoomPolicy(lane) {
+// Bytes per pixel of the optional middle levels. Methods that keep the exact
+// display lattice can still prewarm these levels without changing that lattice.
+function grainZoomMethod(method = state.denoise?.controls?.method) {
+  if (method === "clean_grain") return { bytesPerPixel: 16 };
+  if (method === "high_iso") return { bytesPerPixel: 40, residentLevels: () =>
+    state.gpuPreview?.residentGrainZoomEdges?.(state.session.session_id, highIsoSourceOptions()) };
+  return null;
+}
+
+function grainZoomPolicy(lane) {
   const denoise = state.denoise;
   if (state.activeWorkflow !== "grade" || lane !== state.currentView
     || state.previewResolutionOverride !== false || state.zoomMode !== "custom"
     || state.zoomPercent <= (state.fitZoomPercent || 0) + 0.001 || !denoise?.enabled
-    || state.denoiseRuntime?.[lane]?.showOriginal || denoise.controls.method !== "clean_grain"
+    || state.denoiseRuntime?.[lane]?.showOriginal || !grainZoomMethod()
     || !gpuPreviewEligible(lane) || !gradeGrainGpuEnabled(lane)) return null;
   // A percentage just below 100 can round to the native integer lattice.
   return Math.round(displayedLongEdge("custom")) >= previewTargetLongEdge("full") ? "native" : "reduced";
@@ -520,7 +529,7 @@ function nativeDenoiseViewport(lane) {
   const nativeMicro = state.denoise?.controls?.method === "micro_grain"
     && gradeGrainGpuEnabled(lane)
     && requiredProcessingLongEdge() === previewTargetLongEdge("full");
-  return state.zoomMode === "custom" && (state.zoomPercent >= 100 || nativeMicro || cleanGrainZoomPolicy(lane))
+  return state.zoomMode === "custom" && (state.zoomPercent >= 100 || nativeMicro || grainZoomPolicy(lane))
     && (Boolean(state.denoise?.enabled) || (gradeGrainGpuPreferred(lane) && !nativeGeometryViewportActive(lane))
       || (state.activeWorkflow === "grade" && lane === state.currentView && Boolean(els.previewCanvas.hdrFrameRegion)
         && !els.previewCanvas.hdrFrameRegion.nativeGeometryViewport));

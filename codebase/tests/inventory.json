@@ -452,10 +452,10 @@
       "suite": "node",
       "area": "denoise",
       "purpose": "zoom diagnostics find the actual new picture even if animation callbacks did not run",
-      "test_count": 56,
+      "test_count": 57,
       "seconds": {
         "windows": 3.2857,
-        "mac": 4.8917
+        "mac": 4.1833
       },
       "markers": [],
       "requirements": [],
@@ -536,10 +536,10 @@
       "suite": "node",
       "area": "display",
       "purpose": "Fit uses the source scale needed by the displayed aspect and crop",
-      "test_count": 9,
+      "test_count": 10,
       "seconds": {
         "windows": 2.5244,
-        "mac": 2.7873
+        "mac": 5.4342
       },
       "markers": [],
       "requirements": [],
@@ -1012,10 +1012,10 @@
       "suite": "node",
       "area": "grade",
       "purpose": "scheduled coarse requests reach the renderer without downgrading settled requests",
-      "test_count": 27,
+      "test_count": 28,
       "seconds": {
         "windows": 0.2854,
-        "mac": 0.1906
+        "mac": 0.2249
       },
       "markers": [],
       "requirements": [],
@@ -7105,7 +7105,7 @@
       "test_count": 12,
       "seconds": {
         "windows": 1.7129,
-        "mac": 2.1354
+        "mac": 3.2219
       },
       "markers": [],
       "requirements": [],

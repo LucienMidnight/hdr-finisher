@@ -60,13 +60,13 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/denoise-compare-presentation.test.js | hdr clean_grain split-vertical waits for and presents its denoised comparison | 26 | 0.8824 | 0.8571 |  |
 | tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 12 | 0.0106 | 0.0074 |  |
 | tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 36 | 1.4031 | 1.1491 |  |
-| tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 56 | 3.2857 | 4.8917 |  |
+| tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 57 | 3.2857 | 4.1833 |  |
 | tests/denoise-source-load-ownership.test.js | adaptive source loading survives a grading supersession while its source stays current | 3 | 0.0014 | 0.0009 |  |
 | tests/desktop-memory-pressure.test.js | trims once per level rise, never at none | 15 | 0.0773 | 0.0512 |  |
 | tests/desktop-window-state.test.js | native window-state events update maximize/restore image and accessible name together | 1 | 0.0018 | 0.0014 |  |
 | tests/diagnostics.test.js | concurrent actions carry separate ids and preserve request headers | 4 | 0.0307 | 0.0154 |  |
 | tests/direct-mask-coordination.test.js | Direct masks use the foreground coordinator and preserve local order | 4 | 0.0742 | 0.0256 |  |
-| tests/display-driven-scale.test.js | Fit uses the source scale needed by the displayed aspect and crop | 9 | 2.5244 | 2.7873 |  |
+| tests/display-driven-scale.test.js | Fit uses the source scale needed by the displayed aspect and crop | 10 | 2.5244 | 5.4342 |  |
 | tests/edge-colour-range.test.js | non-finite input goes straight to CPU before reconstruction | 2 | 0.0101 | 0.0032 |  |
 | tests/edit-sync-retry.test.js | a Retouch acknowledgement cannot overwrite a slider edit made during source refresh | 18 | 0.7235 | 0.7383 |  |
 | tests/editing-mask-cache.test.js | measurement and magnified masks cannot evict unchanged Fit bitmaps | 7 | 0.0043 | 0.0026 |  |
@@ -100,7 +100,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.0501 | 0.0338 |  |
 | tests/grade-preview-settle.test.js | a zoomed tiled edit settles exactly once after edit sync and requests one scope | 14 | 4.7423 | 4.6862 |  |
 | tests/grade-realtime-report.test.js | a visited realtime cell must have a verified exact picture to qualify a baseline | 1 | 0.0014 | 0.0007 |  |
-| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 27 | 0.2854 | 0.1906 |  |
+| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 28 | 0.2854 | 0.2249 |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.1038 | 0.0681 |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0692 | 0.0255 |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 34 | 0.6387 | 0.5373 |  |
@@ -479,7 +479,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_watermark.py | Checks watermark behavior and regression contracts. | 26 | 26.9277 | 1.7447 | needs_native_helper; Conditional skip: backend.capability.status.value != 'available'; pytest.skip(backend.capability.detail) |
 | tests/test_zoom_block_compare.py | Validate PRD block alignment/area integration before trusting its verdicts. | 5 | 0.5517 | 0.1596 |  |
 | tests/test-catalogue.test.js | all release drivers have usable agent briefs, requirements and platform estimates | 5 | 0.1425 | 0.0314 |  |
-| tests/tier-acceptance-geometry.test.js | the tier target still comes from the source, not from the trimmed frame | 12 | 1.7129 | 2.1354 |  |
+| tests/tier-acceptance-geometry.test.js | the tier target still comes from the source, not from the trimmed frame | 12 | 1.7129 | 3.2219 |  |
 | tests/tile-scheduler.test.js | tiles are anchored to global output coordinates, not to an index | 17 | 0.273 | 0.1143 |  |
 | tests/tiled-cancellation-cleanup.test.js | Cancellation closes validation scope, releases peak target and temporary buffers | 15 | 0.1596 | 0.3993 |  |
 | tests/tiled-local-state.test.js | Local Detail prefixes preserve the original cache identity exactly | 4 | 0.1993 | 0.1104 |  |

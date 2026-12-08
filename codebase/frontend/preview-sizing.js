@@ -6,7 +6,7 @@ function normalizedPreviewResolution(value = state.previewResolution) {
 function previewResolutionLabel(value = state.previewResolution) {
   if (value === "display") {
     if (state.zoomMode === "custom" && requiredProcessingLongEdge() === previewTargetLongEdge("full")) return "Native resolution";
-    return cleanGrainZoomPolicy(state.currentView) === "reduced" && requiredProcessingLongEdge() < Math.floor(displayedLongEdge())
+    return grainZoomPolicy(state.currentView) === "reduced" && requiredProcessingLongEdge() < Math.floor(displayedLongEdge())
       ? "Reduced to fit memory" : "Fit / reduced resolution";
   }
   if (value === "native-region") return "Native region";
@@ -55,7 +55,8 @@ function gradeDisplayViewportActive(longEdge = requiredProcessingLongEdge(), per
 }
 
 function requiredProcessingLongEdge() {
-  if (state.zoomMode === "custom" && cleanGrainZoomPolicy(state.currentView) === "native") {
+  const policy = grainZoomPolicy(state.currentView);
+  if (policy === "native") {
     return previewTargetLongEdge("full");
   }
   if (state.previewResolutionOverride === false) {
@@ -67,7 +68,7 @@ function requiredProcessingLongEdge() {
       : state.zoomPercent >= 100 ? nativeEdge
       // A custom Grade zoom is in physical display pixels. The frame
       // uses that same lattice, and the viewport only shades what is visible.
-      : state.activeWorkflow === "grade" ? displayedLongEdge()
+      : state.activeWorkflow === "grade" ? residentGrainZoomEdge(policy) || displayedLongEdge()
       : reducedGrainZoomEdge(nativeEdge, steppedProcessingLongEdge(nativeEdge, displayedLongEdge()));
     return Math.round(Math.max(256, Math.min(nativeEdge, edge)));
   }
@@ -91,11 +92,34 @@ function requiredProcessingLongEdge() {
 function steppedProcessingLongEdge(nativeEdge, displayedEdge) {
   let edge = nativeEdge;
   for (let step = 1; step <= 16; step += 1) {
-    const next = Math.round(nativeEdge / 2 ** (step / 2));
+    const next = grainZoomStep(nativeEdge, step);
     if (next < displayedEdge || next < 1024) break;
     edge = next;
   }
   return edge;
+}
+
+function grainZoomStep(nativeEdge, step) {
+  return Math.round(nativeEdge / 2 ** (step / 2));
+}
+
+function residentGrainZoomEdge(policy = grainZoomPolicy(state.currentView)) {
+  const residentLevels = grainZoomMethod()?.residentLevels;
+  if (policy !== "reduced" || !residentLevels || !state.gpuPreview?.residentGrainZoomEdges
+      || state.gpuPreview.executionOverride === "direct") return 0;
+  const edge = displayedLongEdge();
+  const native = previewTargetLongEdge("full");
+  // The geometric midpoint between the first √2 step and native. Keep
+  // near-native views on their exact display lattice even on small GPUs.
+  const first = grainZoomStep(native, 1);
+  if (first < 1024 || edge >= Math.sqrt(first * native)) return 0;
+  let best = 0, distance = Infinity;
+  for (const level of residentLevels() || []) {
+    if (level <= gradeFitProcessingEdge()) continue;
+    const difference = Math.abs(Math.log(level / edge));
+    if (difference < distance) { best = level; distance = difference; }
+  }
+  return best;
 }
 
 /**
@@ -109,12 +133,12 @@ function reducedGrainZoomEdge(nativeEdge, edge, {
   budget = state.gpuPreview?.configuredGpuBudgetBytes?.(),
   fit = gradeFitProcessingEdge(),
 } = {}) {
-  if (!(budget > 0) || (!forceReduced && (state.zoomMode !== "custom" || cleanGrainZoomPolicy(state.currentView) !== "reduced"))) return edge;
+  if (!(budget > 0) || (!forceReduced && grainZoomPolicy(state.currentView) !== "reduced")) return edge;
   if (grainZoomEdgeFits(edge, nativeEdge, budget) || edge <= fit) return edge;
   // Walk the same nativeEdge / 2^(step/2) table as steppedProcessingLongEdge and
   // grainZoomLevels so prewarmed cache keys never miss by a rounding pixel.
   for (let step = 1; step <= 16; step += 1) {
-    const candidate = Math.round(nativeEdge / 2 ** (step / 2));
+    const candidate = grainZoomStep(nativeEdge, step);
     if (candidate >= edge) continue;
     if (candidate < fit) return fit;
     if (grainZoomEdgeFits(candidate, nativeEdge, budget)) return candidate;
@@ -122,10 +146,10 @@ function reducedGrainZoomEdge(nativeEdge, edge, {
   return fit;
 }
 
-/** Half the Denoise share of an otherwise empty budget, at 16 bytes a pixel. */
+/** Half the Denoise share of an otherwise empty budget. */
 function grainZoomEdgeFits(level, nativeEdge, budget) {
   const { width = 1, height = 1 } = state.session?.source || {};
-  return (level / nativeEdge) ** 2 * width * height * 16 <= budget * 0.9 * 0.25 / 2;
+  return (level / nativeEdge) ** 2 * width * height * (grainZoomMethod()?.bytesPerPixel || 16) <= budget * 0.9 * 0.25 / 2;
 }
 
 /**
@@ -140,7 +164,7 @@ async function grainZoomLevels(above = 0) {
   const fit = gradeFitProcessingEdge();
   const eligible = [];
   for (let step = 1; step <= 16; step += 1) {
-    const edge = Math.round(nativeEdge / 2 ** (step / 2));
+    const edge = grainZoomStep(nativeEdge, step);
     if (edge < fit * 1.2 || edge < 1024) break;
     if (edge > above && grainZoomEdgeFits(edge, nativeEdge, budget)) eligible.unshift(edge);
   }

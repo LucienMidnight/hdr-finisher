@@ -423,7 +423,7 @@ async function main() {
         row.coldHashes = coldHashes;
         if (process.env.HDR_FINISHER_HIGH_ISO_RECEIPT) row.coldTerms = await fitTermsHash(harness,savedFit);
       }
-      if (displayParity) row.displayOff = await verifyDisplay(page);
+      if (displayParity) row.displayOff = await verifyExactDisplay(page);
       if (!smoke) {
         for (const zoom of displayParity ? [] : nativeOnly ? ["100%"] : ["Fit","100%"]) {
           if (zoom === "100%") {
@@ -498,7 +498,7 @@ async function main() {
             row.autoHashes = auto;
             if (process.env.HDR_FINISHER_HIGH_ISO_RECEIPT) row.autoTerms = await fitTermsHash(harness,next);
             assert.notDeepEqual(auto,coldHashes,"Lensfun requires a different exact picture.");
-            if (displayParity) row.displayAuto = await verifyDisplay(page);
+            if (displayParity) row.displayAuto = await verifyExactDisplay(page);
             const offHit = cacheReply(page,"GET",200);
             void offHit.catch(()=>{});
             await time("lensOffAtFit", () => page.evaluate(async () => {
@@ -569,6 +569,13 @@ async function main() {
     await browser.close();
     if (projects) fs.rmSync(projects,{recursive:true,force:true});
   }
+}
+
+async function verifyExactDisplay(page) {
+  // Exercise the exact 74% fallback even if Fit also built a middle level.
+  await page.evaluate(() => { state.gpuPreview.residentGrainZoomEdges = () => []; });
+  try { return await verifyDisplay(page); }
+  finally { await page.evaluate(() => { delete state.gpuPreview.residentGrainZoomEdges; }); }
 }
 
 async function verifyDisplay(page) {
@@ -643,6 +650,14 @@ async function verifyDisplay(page) {
         const key = desc.label.slice(label.length);
         const [x,y,width,height] = key.split(",").map(Number);
         tiles.set(key,{region:{x,y,width,height},buffer});
+        // A clipped edge tile may be replaced during a pan by a differently
+        // sized buffer that overlaps it. Inspect only the terms still owned
+        // by the picture, not destroyed buffers from the preceding viewport.
+        const destroy = buffer.destroy;
+        buffer.destroy = function() {
+          if (tiles.get(key)?.buffer === this) tiles.delete(key);
+          return destroy.call(this);
+        };
         newTiles++;
       }
       return buffer;
@@ -673,15 +688,18 @@ async function verifyDisplay(page) {
             for (const [i,probe] of probes.entries()) {
               const bytes = probe.width*termsBytes;
               results[i].push(await hash(bytes*probe.height,(encoder,buffer) => {
+                let copied = 0;
                 for (const {region,buffer:sum} of tiles.values()) {
                   const part = intersection(region,probe);
                   if (part.width <= 0 || part.height <= 0) continue;
+                  copied += part.width*part.height;
                   for (let y=part.y;y<part.y+part.height;y++) {
                     const from = ((y-region.y)*region.width+part.x-region.x)*termsBytes;
                     const to = (y-probe.y)*bytes+(part.x-probe.x)*termsBytes;
                     encoder.copyBufferToBuffer(sum,from,buffer,to,part.width*termsBytes);
                   }
                 }
+                if (copied !== probe.width*probe.height) throw Error("Live display terms must cover the probe exactly once.");
               }));
             }
           } else if (allocated) {

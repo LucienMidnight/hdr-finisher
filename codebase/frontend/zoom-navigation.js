@@ -724,7 +724,10 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
         state.zoomRefinementInFlight = null;
       }
     }
-  }, continuous ? CONTINUOUS_ZOOM_SETTLE_MS : 0);
+  // A prepared level is just a viewport draw. Give a wheel burst one
+  // short coalescing interval without adding the cold reconstruction delay.
+  }, continuous ? (state.denoise?.controls?.method === "high_iso"
+    && residentGrainZoomEdge() === target ? 40 : CONTINUOUS_ZOOM_SETTLE_MS) : 0);
   state.zoomRefinementTimer = timer;
   zoomMotionTimer = continuous ? timer : 0;
 }

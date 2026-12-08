@@ -74,6 +74,25 @@ test('Clean Grain live controls use 60% only when no Amount is supplied', () => 
   }
 });
 
+test('High ISO middle levels can be reblended for edits, but never reused for another source or lens', () => {
+  const preview = new Preview(null);
+  const lens = { highIsoSourceKey: 'sensor', highIsoLensKey: 'auto' };
+  preview.highIsoSource = { key: JSON.stringify(['photo', 'sensor']), lensKey: 'auto' };
+  preview.denoiseSourceSelector = {
+    selected: 'resolved', cache: { grain: { highIso: { zoomEdges: () => [2817] } } },
+  };
+  assert.deepEqual([...preview.residentGrainZoomEdges('photo', lens)], [2817]);
+  assert.equal(preview.setDenoiseControls({ method: 'high_iso', highIsoLuminance: 0.83 }), true);
+  assert.deepEqual([...preview.residentGrainZoomEdges('photo', lens)], [2817],
+    'a slider edit reblends existing terms instead of reusing old finished pixels');
+  for (const [photo, options] of [['new-photo', lens], ['photo', { ...lens, highIsoLensKey: 'off' }],
+    ['photo', { ...lens, highIsoSourceKey: 'changed-raw' }]]) {
+    assert.equal(preview.residentGrainZoomEdges(photo, options).length, 0);
+  }
+  preview.denoiseSourceSelector.selected = 'original';
+  assert.equal(preview.residentGrainZoomEdges('photo', lens).length, 0);
+});
+
 test('the tiled grade input follows Denoise refresh, fit and the live reconstruction recipe', () => {
   const preview = new Preview(null);
   const controls = { amount: 0.75 };

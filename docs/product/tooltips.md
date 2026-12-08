@@ -564,7 +564,7 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 | --- | --- | --- | --- |
 | option.title | unavailable | dynamic expression | codebase/frontend/denoise-ui.js:206 · [source](../../codebase/frontend/denoise-ui.js#L206) |
 | highIsoOption.title | reason | dynamic expression | codebase/frontend/denoise-ui.js:213 · [source](../../codebase/frontend/denoise-ui.js#L213) |
-| reason — text used by dynamic tooltips | renderer?.deviceLost ? "device_lost" : "gpu_unavailable" | dynamic supporting definition | codebase/frontend/denoise-ui.js:668 · [source](../../codebase/frontend/denoise-ui.js#L668) |
+| reason — text used by dynamic tooltips | renderer?.deviceLost ? "device_lost" : "gpu_unavailable" | dynamic supporting definition | codebase/frontend/denoise-ui.js:677 · [source](../../codebase/frontend/denoise-ui.js#L677) |
 
 ### geometry tools
 

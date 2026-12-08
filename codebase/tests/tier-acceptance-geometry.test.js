@@ -60,7 +60,7 @@ function shell({ previewResolution = "4096" } = {}) {
       'const PREVIEW_RESOLUTION_OPTIONS = new Set(["1024", "2048", "4096", "full"]);',
       'const DEFAULT_PREVIEW_RESOLUTION = "1024";',
       declarations(
-        "normalizedPreviewResolution", "previewTargetLongEdge", "requiredProcessingLongEdge",
+        "normalizedPreviewResolution", "previewTargetLongEdge", "requiredProcessingLongEdge", "grainZoomPolicy", "grainZoomMethod", "residentGrainZoomEdge", "grainZoomStep",
         "steppedProcessingLongEdge", "deriveViewerState", "finishPerspectivePresentation",
         "acceptPreviewGeometry", "acceptPresentation", "residentAuthoringLongEdge", "renderDenoiseRoute", "currentGrainFrame",
         "scopePresentationIdentity", "gradeSourceIdentity", "microGrainPreviewKey", "retireStaleGradeExactLabel",
@@ -184,9 +184,9 @@ test("native geometry routing follows the zoom processing step and the clipped p
   const context = vm.createContext({ state, els: { dropzone, previewCanvas: {} }, window: { devicePixelRatio: 2 },
     geometryTransformIsNeutral: () => false, sourcePixelFrameDimensions: () => frame });
   vm.runInContext('const PREVIEW_RESOLUTION_OPTIONS = new Set(["full"]);\n' + declarations(
-    "normalizedPreviewResolution", "previewTargetLongEdge", "requiredProcessingLongEdge",
+    "normalizedPreviewResolution", "previewTargetLongEdge", "requiredProcessingLongEdge", "grainZoomMethod", "residentGrainZoomEdge", "grainZoomStep",
     "steppedProcessingLongEdge", "displayedLongEdge", "nativeGeometryViewportActive", "geometryViewportLayout",
-    "cleanGrainZoomPolicy", "gradeFitProcessingEdge", "reducedGrainZoomEdge", "grainZoomEdgeFits",
+    "grainZoomPolicy", "gradeFitProcessingEdge", "reducedGrainZoomEdge", "grainZoomEdgeFits",
   ), context);
   for (const percent of [99, 90, 75]) {
     state.zoomPercent = percent;

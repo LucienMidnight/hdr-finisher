@@ -1250,3 +1250,14 @@ requested region. The warm replay's largest frame gap was 18.7 ms, while
 sharp detail at 49.6% and 41.5% took 7.79 and 10.87 s. The next speed work
 is the visible-region reduction at intermediate zooms.
 [Locked replay](../performance-table.md#december-8-2026--high-iso-step-31-zoom-coverage-macbook-neo)
+
+## December 8 — High ISO Step 32 middle zoom
+
+Fit co-reduces a budgeted middle level from the same native cores. On
+DSC00786 with Lensfun Auto, the three measured middle stops were sharp
+154–167 ms after the final wheel step, with no extra Bayer or Lensfun
+work. The 94.5% exact viewport still took about 568 ms after the last
+step, including 146 ms to prepare its visible terms. The replay took
+no new native-route slider timings. The first native move and its
+background scope wait remain separate work toward 20–30 fps.
+[Locked replay](../performance-table.md#december-8-2026--high-iso-step-32-middle-zoom-macbook-neo)

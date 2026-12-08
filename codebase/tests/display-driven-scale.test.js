@@ -10,10 +10,15 @@ function scaleFixture(width, height, geometry = {}, zoomMode = "fit", zoomPercen
     activeWorkflow: "grade", currentView: "hdr", denoise: denoise  };
   const context = vm.createContext({ state, window: { devicePixelRatio: 1 },
     els: { dropzone: { getBoundingClientRect: () => view } },
-    gpuPreviewEligible: () => true, gradeGrainGpuEnabled: lane => Boolean(state.denoise?.enabled),
-    previewTargetLongEdge: () => Math.max(width, height) });
-  vm.runInContext(declarations("requiredProcessingLongEdge", "gradeFitProcessingEdge", "gradeDisplayViewportActive",
-    "steppedProcessingLongEdge", "reducedGrainZoomEdge", "grainZoomEdgeFits", "displayedLongEdge", "cleanGrainZoomPolicy"), context);
+    gpuPreviewEligible: () => true, gradeGrainGpuEnabled: lane => Boolean(state.denoise?.enabled)
+      && (state.denoise.controls.method !== "high_iso" || !context.highIsoUnavailable(lane)),
+    microGrainUnavailable: () => "",
+    geometryTransformIsNeutral: () => !state.adjustments.shared.geometry.crop,
+    previewTargetLongEdge: () => Math.max(width, height),
+    highIsoSourceOptions: () => ({ highIsoLensKey: state.lensKey }) });
+  vm.runInContext(declarations("requiredProcessingLongEdge", "grainZoomMethod", "residentGrainZoomEdge", "grainZoomStep", "gradeFitProcessingEdge", "gradeDisplayViewportActive",
+    "steppedProcessingLongEdge", "reducedGrainZoomEdge", "grainZoomEdgeFits", "displayedLongEdge", "grainZoomPolicy",
+    "highIsoUnavailable"), context);
   return { edge: () => context.requiredProcessingLongEdge(),
     displayViewport: () => context.gradeDisplayViewportActive(), state, view, window: context.window };
 }
@@ -98,13 +103,13 @@ test("Fit keeps one size whether or not the photo was opened side by side", () =
 test("Clean Grain prewarm uses canonical zoom edges and prioritizes 35%, 45% and 68%", async () => {
   const clean = { enabled: true, controls: { method: "clean_grain" } };
   const budget = 2 ** 31;
-  const runLevels = async (width, height) => {
+  const runLevels = async (width, height, denoise = clean) => {
     const view = { width: 1200, height: 800 };
     const state = {
       session: { source: { width, height } }, adjustments: { shared: { geometry: {} } },
       previewResolutionOverride: false, zoomMode: "fit", zoomPercent: 100, compareLayout: "single",
       fitZoomPercent: Math.min(1200 / width, 800 / height) * 100,
-      activeWorkflow: "grade", currentView: "hdr", denoise: clean ,
+      activeWorkflow: "grade", currentView: "hdr", denoise,
       gpuPreview: { configuredGpuBudgetBytes: () => budget },
     };
     const context = vm.createContext({
@@ -116,8 +121,8 @@ test("Clean Grain prewarm uses canonical zoom edges and prioritizes 35%, 45% and
       gpuFrameSizeAt: edge => ({ width: edge, height: Math.round(edge * height / width) }),
     });
     vm.runInContext(declarations(
-      "requiredProcessingLongEdge", "gradeFitProcessingEdge", "steppedProcessingLongEdge",
-      "reducedGrainZoomEdge", "grainZoomEdgeFits", "grainZoomLevels", "displayedLongEdge", "cleanGrainZoomPolicy",
+      "requiredProcessingLongEdge", "grainZoomMethod", "residentGrainZoomEdge", "grainZoomStep", "gradeFitProcessingEdge", "steppedProcessingLongEdge",
+      "reducedGrainZoomEdge", "grainZoomEdgeFits", "grainZoomLevels", "displayedLongEdge", "grainZoomPolicy",
     ), context);
     const levels = await context.grainZoomLevels();
     state.zoomMode = "custom";
@@ -136,4 +141,33 @@ test("Clean Grain prewarm uses canonical zoom edges and prioritizes 35%, 45% and
   const odd = await runLevels(7951, 5320);
   assert.equal(odd.requested(68), 5407);
   assert.ok(odd.edges.includes(3976), `expected 3976 in ${JSON.stringify(odd.edges)}`);
+  const highIso = await runLevels(7968, 5320, { enabled: true, controls: { method: "high_iso" } });
+  assert.deepEqual([...highIso.edges], [2817, 1992], "larger terms use the same level table with their own byte charge");
+  assert.equal(highIso.requested(68), 5418, "a prewarm candidate is not a resident level");
+});
+
+test("High ISO draws a warm middle level but keeps near-native, edited geometry and stale lens views exact", () => {
+  const method = { enabled: true, controls: { method: "high_iso" } };
+  const f = scaleFixture(7968, 5320, {}, "custom", 71.2, method);
+  f.state.lensKey = "auto";
+  f.state.gpuPreview = { available: true,
+    residentGrainZoomEdges: (_id, options) => options.highIsoLensKey === "auto" ? [2817, 1992] : [] };
+  assert.equal(f.edge(), 2817);
+  f.state.zoomPercent = 41.5;
+  assert.equal(f.edge(), 2817);
+  f.state.zoomPercent = 94.5;
+  assert.equal(f.edge(), 7530);
+  f.state.zoomPercent = 49.6;
+  f.state.lensKey = "off";
+  assert.equal(f.edge(), 3952);
+  f.state.lensKey = "auto";
+  f.state.adjustments.shared.geometry.crop = { width: 0.8, height: 0.8 };
+  assert.equal(f.edge(), 3952);
+  delete f.state.adjustments.shared.geometry.crop;
+  assert.equal(f.edge(), 2817);
+  f.state.denoiseRuntime = { hdr: { showOriginal: true } };
+  assert.equal(f.edge(), 3952);
+  f.state.denoiseRuntime.hdr.showOriginal = false;
+  f.state.denoise.enabled = false;
+  assert.equal(f.edge(), 3952);
 });

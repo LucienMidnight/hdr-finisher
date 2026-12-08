@@ -12,6 +12,7 @@ struct Params {
 @group(0) @binding(1) var dst: texture_storage_2d_array<rgba32float, write>;
 @group(0) @binding(2) var rgb: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(3) var<storage, read_write> sums: array<vec4f>;
+@group(0) @binding(4) var<storage, read_write> compactSums: array<vec2u>;
 @group(0) @binding(6) var<uniform> p: Params;
 
 fn OW() -> i32 { return i32(p.dims.x); }
@@ -75,28 +76,47 @@ fn lens(@builtin(global_invocation_id) id: vec3u) {
   textureStore(dst, vec2i(id.xy), i32(p.dst.w), vec4f(value,extra));
 }
 
-// Pixel-area reduction. Every invocation adds only the part of its pixel
-// footprint covered by this native core. Adjacent cores have no shared
-// samples and are dispatched in sequence, so no atomics are needed.
-@compute @workgroup_size(8,8)
-fn reduce(@builtin(global_invocation_id) id: vec3u) {
-  if (any(id.xy >= vec2u(p.tile.zw))) { return; }
-  let xy = vec2i(p.tile.xy) + vec2i(id.xy);
+fn reductionSum(xy: vec2i, layer: i32) -> vec4f {
   let lo = vec2f(xy) * p.reduction.xy;
   let hi = vec2f(xy + 1) * p.reduction.xy;
   let begin = max(vec2i(floor(lo)), vec2i(p.bounds.xy));
   let end = min(vec2i(ceil(hi)), vec2i(p.bounds.xy + p.bounds.zw));
-  let bandPixel = xy - vec2i(p.dst.xy);
-  let index = (bandPixel.y * i32(p.reduction.z) + bandPixel.x) * 5 + i32(id.z);
   var sum = vec4f(0.);
   for (var y = begin.y; y < end.y; y++) {
     for (var x = begin.x; x < end.x; x++) {
       let q = vec2i(x,y);
       let overlap = min(hi, vec2f(q + 1)) - max(lo, vec2f(q));
-      sum += (overlap.x * overlap.y) * term(q - vec2i(p.dims.zw), i32(id.z));
+      sum += (overlap.x * overlap.y) * term(q - vec2i(p.dims.zw), layer);
     }
   }
-  sums[index] += sum / (p.reduction.x * p.reduction.y);
+  return sum / (p.reduction.x * p.reduction.y);
+}
+
+// Pixel-area reduction. Adjacent cores have no shared samples and are
+// dispatched in sequence, so no atomics are needed.
+@compute @workgroup_size(8,8)
+fn reduce(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(p.tile.zw))) { return; }
+  let xy = vec2i(p.tile.xy) + vec2i(id.xy);
+  let bandPixel = xy - vec2i(p.dst.xy);
+  let index = (bandPixel.y * i32(p.reduction.z) + bandPixel.x) * 5 + i32(id.z);
+  sums[index] += reductionSum(xy, i32(id.z));
+}
+
+fn unpackTerm(v: vec2u) -> vec4f {
+  return vec4f(unpack2x16float(v.x), unpack2x16float(v.y));
+}
+
+// Only the opportunistic zoom levels round their accumulated terms. Exact
+// Fit, visible reductions and native Grade keep their original precision.
+@compute @workgroup_size(8,8)
+fn reduceCompact(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(p.tile.zw))) { return; }
+  let xy = vec2i(p.tile.xy) + vec2i(id.xy);
+  let bandPixel = xy - vec2i(p.dst.xy);
+  let index = (bandPixel.y * i32(p.reduction.z) + bandPixel.x) * 5 + i32(id.z);
+  let sum = unpackTerm(compactSums[index]) + reductionSum(xy, i32(id.z));
+  compactSums[index] = vec2u(pack2x16float(sum.xy), pack2x16float(sum.zw));
 }
 
 fn blend(base: vec4f, luminance: vec4f, color: vec4f, grain: vec4f, shadows: vec4f) -> vec4f {
@@ -124,4 +144,14 @@ fn reduced(@builtin(global_invocation_id) id: vec3u) {
   let bandPixel = xy - vec2i(p.dims.zw);
   let i = (bandPixel.y * i32(p.reduction.z) + bandPixel.x) * 5;
   textureStore(rgb, xy - vec2i(p.dst.xy), blend(sums[i],sums[i+1],sums[i+2],sums[i+3],sums[i+4]));
+}
+
+@compute @workgroup_size(8,8)
+fn reducedCompact(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(p.tile.zw))) { return; }
+  let xy = vec2i(p.tile.xy) + vec2i(id.xy);
+  let bandPixel = xy - vec2i(p.dims.zw);
+  let i = (bandPixel.y * i32(p.reduction.z) + bandPixel.x) * 5;
+  textureStore(rgb, xy - vec2i(p.dst.xy), blend(unpackTerm(compactSums[i]), unpackTerm(compactSums[i+1]),
+    unpackTerm(compactSums[i+2]), unpackTerm(compactSums[i+3]), unpackTerm(compactSums[i+4])));
 }

@@ -372,10 +372,11 @@ geometry edits, Edge Colour highlight reconstruction, retouch repairs and an
 authored SDR base make the method unavailable. High ISO reuses Grade's exact
 RAW noise fit and sparse pixel repairs when the sensor and settings match.
 Sony row offsets are still measured before those repairs. Fit uses the whole
-photo. Above Fit and below native zoom, Grade reduces the visible tiles and
-their required margins on the full photo's sampling grid. Pans keep the
-overlapping slider terms and prepare the newly visible area. Lens-off views
-on the unrotated sensor grid batch the same GPU passes as Fit. At native
+photo. Above Fit and below native zoom, Grade can reuse a prepared middle
+level or reduce the visible tiles and their required margins on the full
+photo's sampling grid. Pans keep the overlapping slider terms and prepare
+the newly visible area. Exact visible reductions batch the same GPU passes
+as Fit, including Lensfun. At native
 zoom Grade prepares the visible native tiles. With current frame metadata,
 it can draw straight from the High ISO tiles for views without local
 adjustments, mask overlays or Show Noise. Grade retains the previous picture
@@ -484,6 +485,20 @@ until the visible region at the requested zoom is ready. Wheel input above
 Fit does not start a cold whole-photo reduction. An actual return to Fit
 can build one after wheel motion settles.
 [MacBook Neo coverage and timings](../../technical/performance-table.md#december-8-2026--high-iso-step-31-zoom-coverage-macbook-neo)
+
+**December 8, Step 32 High ISO middle zoom.** Fit can prepare one middle
+level from the same 448 px native development pass. It shares the Clean Grain
+level table and optional cache admission, with packed slider terms at 40
+bytes per pixel instead of 80. The viewer draws only the region it needs and
+reblends the current controls. The level is discarded on incompatible
+source, Lensfun or geometry changes. Near-native zoom, a cold zoom with no
+usable level, and views that cannot afford the cache use the exact visible
+reduction. Its edge tiles stop at the actual Grade input rectangle, with
+neighbourhood effects retaining their required margins. Native and exact
+Fit keep their existing precision. A disk-only Fit reopen does not run
+native preparation just to fill an optional zoom level. Clean Grain keeps
+its existing display lattice.
+[Locked measurements and comparisons](../../technical/performance-table.md#december-8-2026--high-iso-step-32-middle-zoom-macbook-neo)
 
 | Control | Default | What it does |
 | --- | --- | --- |
