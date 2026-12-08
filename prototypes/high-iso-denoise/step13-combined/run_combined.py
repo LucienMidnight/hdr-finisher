@@ -65,8 +65,8 @@ def develop(compact, develop_args, model, *, record=None, coarse_step=4, edge_cl
     if coarse_step is not None:
         tangents = None
         if edge_cleanup:
-            default_y = smooth_tangent(mixed @ LUMA, sigma, structure, strength=.65, range_scale=2.)
-            refined_y = smooth_tangent(default_y, sigma, structure, strength=.70, range_scale=2.2) if record is not None else default_y
+            default_y = smooth_tangent(mixed @ LUMA, sigma, structure, strength=.65)
+            refined_y = smooth_tangent(default_y, sigma, structure, strength=.70) if record is not None else default_y
             tangents = default_y, refined_y
         result = repair_colour(guided, denoised, model, LUMA, OPP, step4=coarse_step,
                                extras=record is not None, tangents=tangents)

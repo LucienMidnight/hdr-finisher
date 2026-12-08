@@ -447,6 +447,19 @@ flat-texture patches beside the Blue S kept displayed grain RMS within
 0.01 display levels in the app captures.
 [MacBook Neo crops and timing](../../technical/performance-table.md#december-8-2026--high-iso-specks-and-edges-macbook-neo)
 
+**December 8, Step 30 edge and colour repair.** Steve approved Neon's Step 30 look on December 8. The small residual
+in the ear shadow on `_DSC7970` is an accepted trade-off for cleaner
+flat shadows.
+
+Rare Bayer structures keep their own signal. A gated neighbour check
+removes isolated bright and dark specks without replacing connected ridges
+with the broader colour fit. The edge-tangent repair now backs off on
+strong edges. The existing coarse colour bands use chromaticity to stop
+blue bleeding into adjacent neutral tones and cannot push a non-negative
+channel below zero. Colour's 200% endpoint uses the same guided bands.
+Grade and the CPU reference share the recipe and the Fit cache identity
+changed. All four sliders still blend the prepared terms.
+
 | Control | Default | What it does |
 | --- | --- | --- |
 | Denoise switch | Off in HDR and SDR | Off shows the original source through the current grade without rebuilding Denoise. On reuses compatible preparation. The previous picture stays visible until the selected result is ready. |

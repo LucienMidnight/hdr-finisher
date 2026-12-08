@@ -152,7 +152,8 @@ def main():
     manifest = cpu.read_json(SCRATCH / "reference.json")
     keys = opts.keys or tuple(manifest["crops"])
     assert set(keys) <= set(ORDER)
-    output = REVIEW / "step15-app-baseline" if set(keys) == set(ORDER) and not opts.no_rows else None
+    output = (Path(os.environ.get("HDR_FINISHER_HIGH_ISO_PARITY_REVIEW", REVIEW / "step15-app-baseline"))
+              if set(keys) == set(ORDER) and not opts.no_rows else None)
     if output:
         output.mkdir(parents=True, exist_ok=True)
     metrics = {}

@@ -3,6 +3,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
+import os
 import sys
 import time
 
@@ -13,7 +14,8 @@ import run_combined as cpu
 np, cv2, step8, step10 = cpu.np, cpu.cv2, cpu.step8, cpu.step10
 raw_import = step8.ahd.raw_import
 REVIEW = cpu.step1.CB / "output/review/high-iso-denoise"
-SCRATCH = cpu.step1.CB / "output/step15-baseline"
+SCRATCH = Path(os.environ.get("HDR_FINISHER_HIGH_ISO_PARITY_REFERENCE",
+                              cpu.step1.CB / "output/step15-baseline"))
 ORDER = (*cpu.CROP_ORDER, *(item[0] for item in cpu.EXTRA.values()))
 GATES = {cpu.GATE: cpu.shadow.ASTRA, cpu.GENTLE: cpu.shadow.GENTLE}
 

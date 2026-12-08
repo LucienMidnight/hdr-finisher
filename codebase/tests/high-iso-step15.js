@@ -9,7 +9,7 @@ const { pythonExecutable, machineSettings } = require("../tools/lib/platform.cjs
 
 const codebase = path.resolve(__dirname, "..");
 const tools = path.resolve(codebase,"../prototypes/high-iso-denoise/step15-baseline");
-const scratch = path.join(codebase,"output/step15-baseline");
+const scratch = path.resolve(process.env.HDR_FINISHER_HIGH_ISO_PARITY_REFERENCE || path.join(codebase,"output/step15-baseline"));
 const reference = path.join(scratch,"reference.json");
 
 async function start() {

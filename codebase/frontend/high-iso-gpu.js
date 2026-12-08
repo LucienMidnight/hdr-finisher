@@ -76,8 +76,13 @@
         developed[i+2] = Math.min(max[i],developed[i+2]+developed[i+2]%2);
       }
     }
+    // The impulse pass needs a valid NLM estimate one cell beyond each output
+    // edge, including where independently cached filter tiles meet.
+    const estimated = outer(developed.slice(0,2),developed.slice(2),1);
+    // The search reads pilot centres to 30+9 cells and patch variances to
+    // 30+1+8 cells. The existing 40-cell input also covers the impulse rim.
     const input = outer(developed.slice(0,2),developed.slice(2),NLM_SOURCE_HALO);
-    return { developed, input };
+    return { developed, estimated, input };
   }
   const sizeOf = ([x,y,r,b]) => [r-x,b-y];
 
@@ -171,7 +176,8 @@
       specs.push([name, kernel(device,m,entry,bindings,constants,workgroup)]);
     add("nlmH",nlmPrep,"horizontal",[[0,U],[1,T],[2,S],[3,S],[6,S]],undefined,[16,8]);
     add("nlmV",nlmPrep,"vertical",[[0,U],[4,T],[5,T],[7,S],[8,S]],undefined,[16,8]);
-    add("nlm",nlm,"nlm",[[0,U],[1,T],[2,T],[3,T],[4,R],[5,S]],undefined,[16,8]);
+    add("nlm",nlm,"nlm",[[0,U],[1,T],[2,T],[3,T],[4,R],[5,S],[6,S]],undefined,[16,8]);
+    add("clampImpulse",nlm,"clampImpulse",[[0,U],[5,S],[7,T],[8,T]]);
     add("correctRows",cfaGreen,"correctRows",[[1,T],[3,S],[4,R]]);
     add("greenBlurX",cfaGreen,"greenBlurX",[[0,U],[1,T],[3,S]]);
     for (const name of ["greenBlurY","greenResidualX"]) add(name,cfaGreen,name,[[1,T],[2,T],[3,S]]);
@@ -182,17 +188,18 @@
     for (const [name, ins, uniform] of [
       ["fields",2,true],["mixGrain",3,true],["features",1,true],["tensors",1,false],
       ["tangentEndpoint",2,false],["speckEvidence",4,false],["repairSpecks",2,true],
-      ["medianGuide",2,false],["guidedColour",4,true],["chromaHalf",2,true],
+      ["medianGuide",2,false],["guidedColour",4,true],
       ["chromaQuarter",2,false],["liftGuide",2,false],["poolGuide",1,false],
       ["guideResidual",1,false],["halfGuideNoise",2,false],
     ]) {
       add(name,late,name,[...(uniform?[[0,U]]:[]), ...Array.from({length:ins},(_,i)=>[i+1,T]),[5,S]]);
     }
+    add("chromaHalf",late,"chromaHalf",[[0,U],[1,T],[2,T],[5,S],[7,S]]);
     for (const [i, axis] of [[0,0],[1,1]]) {
       add(`fieldsBlur${i}`,late,"fieldsBlur",[[1,T],[5,S]],{axis});
       add(`guideNoise${i}`,late,"guideNoise",[[1,T],[5,S]],{axis});
       for (const step of new Set([2,COARSE_CHROMA_STEP])) {
-        add(`coarseBlur${step}_${i}`,late,"coarseBlur",[[1,T],[5,S]],{axis,step});
+        add(`coarseBlur${step}_${i}`,late,"coarseBlur",[[1,T],[2,T],[5,S]],{axis,step});
       }
       for (let k=0;k<6;k++) add(`blur${k}_${i}`,late,"gaussian",[[1,T],[5,S]],{axis,kernel:k});
     }
@@ -232,10 +239,11 @@
     };
   }
 
-  function bayerParams(cal, sourceShape, developed, input) {
+  function bayerParams(cal, sourceShape, developed, estimated, input) {
     const [w,h] = sizeOf(developed);
     const nlm = new ArrayBuffer(112);
-    new Int32Array(nlm).set([...sourceShape,developed[0]-input[0],developed[1]-input[1],w,h,0,0]);
+    new Int32Array(nlm).set([...sourceShape,estimated[0]-input[0],estimated[1]-input[1],
+      ...sizeOf(estimated),developed[0]-estimated[0],developed[1]-estimated[1]]);
     new Float32Array(nlm).set([...cal.noiseA,...cal.noiseB,...cal.project,...cal.neutral,pilotEnergy],8);
     const green = new ArrayBuffer(48);
     new Float32Array(green).set([...cal.noiseA,...cal.noiseB]);
@@ -362,7 +370,8 @@
       const input = reuse ? developed : bounds.input;
       const rawShape = sizeOf(input);
       const sceneShape = packedShape.map(n=>n*2), coreShape = core.slice(2);
-      const atlas = packedShape.map(n=>n+2*NLM_ATLAS_HALO);
+      const estimateShape = sizeOf(bounds.estimated);
+      const atlas = estimateShape.map(n=>n+2*NLM_ATLAS_HALO);
       const prepShape = [atlas[0],atlas[1]+18];
       if (Math.max(...sceneShape,...rawShape,...prepShape)>device.limits.maxTextureDimension2D ||
           sceneShape[0]*sceneShape[1]*4>Math.min(device.limits.maxBufferSize,device.limits.maxStorageBufferBindingSize) ||
@@ -371,7 +380,7 @@
       }
       const tile = allocation(device,allocator,memory);
       const retained = allocation(device,allocator,memory);
-      const uniforms = bayerParams(calibration,rawShape,developed,input);
+      const uniforms = bayerParams(calibration,rawShape,developed,bounds.estimated,input);
       const localPackedCore = [Math.floor(core[0]/2)-developed[0],Math.floor(core[1]/2)-developed[1],
         Math.ceil((core[0]+core[2])/2)-Math.floor(core[0]/2), Math.ceil((core[1]+core[3])/2)-Math.floor(core[1]/2)];
       const localRawCore = [localPackedCore[0]+developed[0]-input[0],localPackedCore[1]+developed[1]-input[1],
@@ -455,7 +464,10 @@
           await stage("Bayer NLM",e=>{
             pipeline.nlmH(e,prepShape,{0:config.nlm,1:raw,2:h2,3:h3,6:rawAtlas});
             pipeline.nlmV(e,atlas,{0:config.nlm,4:h2,5:h3,7:variance,8:coarse});
-            pipeline.nlm(e,packedShape,{0:config.nlm,1:rawAtlas,2:variance,3:coarse,4:lutBuffer,5:filtered});
+            // The horizontal guide intermediates are dead after nlmV. Reuse
+            // their storage for the colour fit and light/confidence.
+            pipeline.nlm(e,estimateShape,{0:config.nlm,1:rawAtlas,2:variance,3:coarse,4:lutBuffer,5:h2,6:h3});
+            pipeline.clampImpulse(e,packedShape,{0:config.nlm,5:filtered,7:h2,8:h3});
             if (filteredCache && core.every(n=>n%2===0)) {
               e.copyTextureToTexture({texture:filtered,origin:localPackedCore.slice(0,2)},
                 {texture:filteredCache.texture,origin:core.slice(0,2).map(n=>n/2)},localPackedCore.slice(2));
@@ -574,49 +586,49 @@
           const halfChroma = make("half chroma and variance",half);
           const halfWork = make("half chroma scratch",half);
           const halfLow = make("half chroma lowpass",half);
-          const halfDeltas = make("band 2 deltas",half);
+          const halfGuide = make("half chromaticity guide",half);
           const quarterChroma = make("quarter chroma and variance",quarter);
           const quarterWork = make("quarter chroma scratch",quarter);
           const quarterLow = make("quarter chroma lowpass",quarter);
-          const quarterDeltas = make("bands 3 and 4 deltas",quarter);
+          const quarterGuide = make("quarter chromaticity guide",quarter);
           const band3Deltas = make("band 3 deltas",quarter);
-          yield ["coarse chroma bands",e=>{
-            const lowpass = (step,src,tmp,dst,shape)=>{
-              run(e,`coarseBlur${step}_0`,[src],tmp,shape);
-              run(e,`coarseBlur${step}_1`,[tmp],dst,shape);
-            };
-            run(e,"features",[guided],features);
-            run(e,"chromaHalf",[features,blurred],halfChroma,half);
-            lowpass(2,halfChroma,halfWork,halfLow,half);
-            run(e,"coarseWiener0",[halfChroma,halfLow,halfWork],halfDeltas,half);
-            run(e,"chromaQuarter",[halfLow,halfChroma],quarterChroma,quarter);
-            lowpass(2,quarterChroma,quarterWork,quarterLow,quarter);
-            run(e,"coarseWiener1",[quarterChroma,quarterLow,quarterWork],band3Deltas,quarter);
-            lowpass(COARSE_CHROMA_STEP,quarterLow,quarterWork,quarterChroma,quarter);
-            run(e,"coarseWiener2",[quarterLow,quarterChroma,band3Deltas],quarterDeltas,quarter);
-          }];
-          tempTile.drop(band3Deltas);
-          if (!gradePlanes) tempTile.drop(blurred);
-
-          // Reuse lowpass scratch for the pooled guides and their noise maps.
           const normalized = sceneTex("chroma lift guide");
           yield ["coarse chroma lift guide",e=>{
-            run(e,"liftGuide",[features,quarterChroma],normalized);
-            run(e,"poolGuide",[normalized],halfChroma,half);
-            run(e,"poolGuide",[halfChroma],quarterLow,quarter);
+            run(e,"features",[guided],features);
+            pipeline.chromaHalf(e,half,{0:config.scene,1:features,2:blurred,5:halfChroma,7:quarterLow});
+            run(e,"liftGuide",[features,quarterLow],normalized);
+            run(e,"poolGuide",[normalized],halfWork,half);
+            run(e,"poolGuide",[halfWork],quarterLow,quarter);
             run(e,"guideResidual",[quarterLow],quarterWork,quarter);
             run(e,"guideNoise0",[quarterWork],quarterChroma,quarter);
-            run(e,"guideNoise1",[quarterChroma],quarterLow,quarter);
-            run(e,"halfGuideNoise",[halfChroma,quarterLow],halfLow,half);
+            run(e,"guideNoise1",[quarterChroma],quarterGuide,quarter);
+            run(e,"halfGuideNoise",[halfWork,quarterGuide],halfGuide,half);
           }];
-          for (const t of [halfChroma,halfWork,quarterChroma,quarterWork]) tempTile.drop(t);
+          if (!gradePlanes) tempTile.drop(blurred);
+          // Reuse guide and lowpass intermediates for the separable taps
+          // and final band sums. The layout still uses four half and five
+          // quarter textures, with no added passes.
+          yield ["coarse chroma bands",e=>{
+            const lowpass = (step,src,tmp,dst,guide,shape)=>{
+              run(e,`coarseBlur${step}_0`,[src,guide],tmp,shape);
+              run(e,`coarseBlur${step}_1`,[tmp,guide],dst,shape);
+            };
+            lowpass(2,halfChroma,halfWork,halfLow,halfGuide,half);
+            run(e,"coarseWiener0",[halfChroma,halfLow,halfGuide],halfWork,half);
+            run(e,"chromaQuarter",[halfLow,halfChroma],quarterChroma,quarter);
+            lowpass(2,quarterChroma,quarterWork,quarterLow,quarterGuide,quarter);
+            run(e,"coarseWiener1",[quarterChroma,quarterLow,quarterGuide],band3Deltas,quarter);
+            lowpass(COARSE_CHROMA_STEP,quarterLow,quarterWork,quarterChroma,quarterGuide,quarter);
+            run(e,"coarseWiener2",[quarterLow,quarterChroma,band3Deltas],quarterWork,quarter);
+          }];
+          for (const t of [halfChroma,halfLow,quarterChroma,quarterLow,band3Deltas]) tempTile.drop(t);
           prepared = retained.texture("pre-gate ACEScg and Y guide",coreShape);
           const extra = make("extra slider corrections",coreShape);
           yield ["coarse chroma lift",e=>pipeline.applyCoarse(e,coreShape,{
-            0:config.scene,1:features,2:normalized,3:halfLow,4:quarterLow,5:prepared,
-            7:extra,8:guided,9:halfDeltas,10:quarterDeltas,11:temp,
+            0:config.scene,1:features,2:normalized,3:halfGuide,4:quarterGuide,5:prepared,
+            7:extra,8:guided,9:halfWork,10:quarterWork,11:temp,
           })];
-          for (const t of [guided,features,normalized,temp,halfLow,quarterLow,halfDeltas,quarterDeltas]) tempTile.drop(t);
+          for (const t of [guided,features,normalized,temp,halfGuide,quarterGuide,halfWork,quarterWork]) tempTile.drop(t);
           yield ["pre_gate",prepared,[0,0,...coreShape]];
           yield ["extra",extra,[0,0,...coreShape]];
           if (gradePlanes) {

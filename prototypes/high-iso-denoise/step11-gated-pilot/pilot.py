@@ -65,6 +65,24 @@ def accumulate(total, exponent, value):
         np.maximum(total.best_weight, weight, out=total.best_weight)
 
 
+def _impulse_clamp(light, den_c, den_y):
+    """Selectively remove isolated Bayer-cell luminance impulses."""
+    h, w = light.shape
+    padded = cv2.copyMakeBorder(light, 1, 1, 1, 1, cv2.BORDER_REFLECT_101)
+    neighbours = np.sort(np.stack([
+        padded[y:y+h, x:x+w] for y in range(3) for x in range(3) if (y, x) != (1, 1)
+    ]), axis=0)
+    trust = _ramp(den_c, 2.5, 6.)
+    lo = neighbours[0] + trust * (neighbours[1] - neighbours[0])
+    hi = neighbours[7] + trust * (neighbours[6] - neighbours[7])
+    return light + (1 - _ramp(den_y, 1.5, 10.)) * (np.clip(light, lo, hi) - light)
+
+
+def _ramp(value, lo, hi):
+    t = np.clip((value - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
 def filter_gated(phases, noise, project, neutral, recipe, jobs, *, count_jobs=(), outlier_safe=False):
     """Compute (reach, gate) jobs in one offset stream for Steve's split NLM."""
     if (recipe.shadows, recipe.protection) != ("flat", "off") or recipe.lum == recipe.colour:
@@ -115,28 +133,22 @@ def filter_gated(phases, noise, project, neutral, recipe, jobs, *, count_jobs=()
                     exponent += chroma[gate.colour_deadzone]/power
                 accumulate(colour, exponent, shifted)
 
-    def add_center(total, values):
-        weight = np.maximum(total.best_weight, 1e-6)
-        total.numerator += (weight[..., None] if values.ndim == 3 else weight) * values
-        total.denominator += weight
-        if total.squared_weights is not None:
-            total.squared_weights += weight * weight
-
-    if outlier_safe:
-        light_blend = {}
-        for key, total in light_totals.items():
-            t = np.clip((total.denominator - 1.5) / 8.5, 0, 1)
-            light_blend[key] = t * t * (3 - 2 * t)
-            add_center(total, y)
-    means = {key: total.mean() for key, total in light_totals.items()}
     for (reach, gate), colour in colour_totals.items():
+        light = light_totals[reach, gate.deadzone, gate.h]
+        denominator, squared_weights = colour.denominator, colour.squared_weights
         if outlier_safe:
-            add_center(colour, phases)
-        output = colour.mean()
-        key = (reach, gate.deadzone, gate.h)
-        residual = means[key] - project_y(output, project)
-        if outlier_safe:
-            residual *= light_blend[key]
-        output += residual[..., None] * neutral
-        counts = None if colour.squared_weights is None else colour.denominator**2 / colour.squared_weights
+            rare = np.maximum(1 - _ramp(denominator, 1.5, 7.5), 1e-6)
+            wc = np.maximum(colour.best_weight, rare)
+            wy = np.maximum(light.best_weight, rare)
+            fitted_y = (light.numerator + wy * y) / (light.denominator + wy)
+            fitted_y = _impulse_clamp(fitted_y, denominator, light.denominator)
+            denominator = denominator + wc
+            output = (colour.numerator + wc[..., None] * phases) / denominator[..., None]
+            if squared_weights is not None:
+                squared_weights = squared_weights + wc * wc
+        else:
+            output = colour.mean()
+            fitted_y = light.mean()
+        output += (fitted_y - project_y(output, project))[..., None] * neutral
+        counts = None if squared_weights is None else denominator**2 / squared_weights
         yield (reach, gate), output, counts

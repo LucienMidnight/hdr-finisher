@@ -158,10 +158,10 @@ fn sampleLuma(p: vec2i, offset: vec2f) -> f32 {
 fn tangentLuma(p: vec2i, tangent: vec2f, amount: f32, sigma: f32, rangeScale: f32) -> f32 {
   let y = textureLoad(b,p,0).x;
   if (amount==0.) { return y; }
-  let t0 = sampleLuma(p,-2.5*tangent);
-  let t1 = sampleLuma(p,-1.25*tangent);
-  let t2 = sampleLuma(p,1.25*tangent);
-  let t3 = sampleLuma(p,2.5*tangent);
+  let t0 = sampleLuma(p,-2.2*tangent);
+  let t1 = sampleLuma(p,-1.1*tangent);
+  let t2 = sampleLuma(p,1.1*tangent);
+  let t3 = sampleLuma(p,2.2*tangent);
   let low = max(min(t0,t1),min(t2,t3));
   let high = min(max(t0,t1),max(t2,t3));
   let median = max(min(low,high),min(max(low,high),y));
@@ -196,8 +196,9 @@ fn repairFringe(@builtin(global_invocation_id) id: vec3u) {
   let excess = max(1.-0.08*v.w/max(length(correction),1e-12),0.);
   textureStore(dst,p,vec4f(colour(v.rgb,(uv+amount*(uv+excess*correction-uv))-uv),v.w));
   let tangent = vec2f(-normal.y,normal.x);
-  let edgeWeight = smoothstep(.12,.32,slope)*smoothstep(.30,.65,coherence);
-  let y = tangentLuma(p,tangent,.65*edgeWeight,v.w,2.);
+  let edgeWeight = smoothstep(.12,.32,slope)*smoothstep(.30,.65,coherence)
+    *(1.-.95*smoothstep(.55,.90,slope));
+  let y = tangentLuma(p,tangent,.65*edgeWeight,v.w,1.8);
   textureStore(auxDst,p,vec4f(y,tangent,edgeWeight));
 }
 
@@ -207,7 +208,7 @@ fn tangentEndpoint(@builtin(global_invocation_id) id: vec3u) {
   if (!valid(p)) { return; }
   let v = textureLoad(b,p,0);
   let sigma = textureLoad(a,p,0).w;
-  let endpoint = tangentLuma(p,v.yz,.70*v.w,sigma,2.2);
+  let endpoint = tangentLuma(p,v.yz,.70*v.w,sigma,1.8);
   textureStore(dst,p,vec4f(v.x,endpoint,0.,0.));
 }
 

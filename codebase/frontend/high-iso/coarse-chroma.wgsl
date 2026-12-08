@@ -29,6 +29,25 @@ fn chromaHalf(@builtin(global_invocation_id) id: vec3u) {
     }
   }
   textureStore(dst,p,vec4f(.25*sum,0.));
+  // The guide needs quarter variance before the chroma lowpass. Produce it
+  // on every second half cell using the same half-then-quarter arithmetic.
+  if (all(p%2==vec2i(0))) {
+    let last = vec2i(textureDimensions(dst))-1;
+    var v = 0.;
+    for (var j=0;j<2;j++) {
+      for (var i=0;i<2;i++) {
+        let halfCell = min(p+vec2i(i,j),last);
+        var halfVariance = 0.;
+        for (var dy=0;dy<2;dy++) {
+          for (var dx=0;dx<2;dx++) {
+            halfVariance += variance(edgeRead(b,2*halfCell+vec2i(dx,dy)).y);
+          }
+        }
+        v += .25*halfVariance;
+      }
+    }
+    textureStore(auxDst,p/2,vec4f(0.,0.,.25*v,0.));
+  }
 }
 @compute @workgroup_size(8,8)
 fn chromaQuarter(@builtin(global_invocation_id) id: vec3u) {
@@ -43,9 +62,19 @@ fn coarseBlur(@builtin(global_invocation_id) id: vec3u) {
   if (!valid(p)) { return; }
   let s = step*select(vec2i(1,0),vec2i(0,1),axis==1);
   let v = textureLoad(a,p,0);
-  let filtered = (read(a,p-2*s).xy+read(a,p+2*s).xy
-    +4.*(read(a,p-s).xy+read(a,p+s).xy)+6.*v.xy)/16.;
-  textureStore(dst,p,vec4f(filtered,v.zw));
+  let g = textureLoad(b,p,0);
+  let scale = .08+3.*g.w;
+  var sum = vec2f(0.);
+  var weightSum = 0.;
+  for (var i=-2;i<=2;i++) {
+    let q = p+i*s;
+    let diff = (read(b,q).yz-g.yz)/scale;
+    let density = 1.+dot(diff,diff);
+    let weight = B3[i+2]/(density*density);
+    sum += weight*read(a,q).xy;
+    weightSum += weight;
+  }
+  textureStore(dst,p,vec4f(sum/weightSum,v.zw));
 }
 
 fn shrink(uv: vec2f, energy: vec2f, varY: f32) -> vec4f {
@@ -201,6 +230,15 @@ fn extraSmoothing(p: vec2i, v: vec3f) -> vec3f {
 @group(0) @binding(8) var guidedRgb: texture_2d<f32>;
 @group(0) @binding(9) var halfDelta: texture_2d<f32>;
 @group(0) @binding(10) var quarterDelta: texture_2d<f32>;
+fn boundedColourScale(rgb: vec3f, delta: vec3f) -> f32 {
+  var scale = 1.;
+  for (var i=0;i<3;i++) {
+    if (rgb[i]>=0. && delta[i]<0.) {
+      scale = min(scale,.999999*(rgb[i]/-delta[i]));
+    }
+  }
+  return scale;
+}
 @compute @workgroup_size(8,8)
 fn applyCoarse(@builtin(global_invocation_id) id: vec3u) {
   let out = vec2i(id.xy);
@@ -211,7 +249,11 @@ fn applyCoarse(@builtin(global_invocation_id) id: vec3u) {
   let delta = lift(halfDelta,c,p,g,2)+lift(quarterDelta,d,p,g,4);
   let features = textureLoad(a,p,0).xyz;
   let lumaDelta = (textureLoad(auxInput,p,0).x-features.x)/cfg.luma.w;
-  textureStore(dst,out,vec4f(colour(v.rgb,delta.xy)+lumaDelta,v.w));
+  let correction = colour(vec3f(0.),delta.xy);
+  let clean = v.rgb+boundedColourScale(v.rgb,correction)*correction+lumaDelta;
+  textureStore(dst,out,vec4f(clean,v.w));
   let adjustment = extraSmoothing(p,features);
-  textureStore(auxDst,out,vec4f(adjustment.x/cfg.luma.w,adjustment.yz+delta.zw,0.));
+  let extraColour = adjustment.yz+delta.zw;
+  let bound = boundedColourScale(clean,colour(vec3f(0.),extraColour));
+  textureStore(auxDst,out,vec4f(adjustment.x/cfg.luma.w,bound*extraColour,0.));
 }

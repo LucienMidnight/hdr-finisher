@@ -9102,7 +9102,7 @@
       if (generation !== this.denoiseSelectorGeneration || this.highIsoSource !== source
           || options.signal?.aborted || options.isCurrent?.() === false) return false;
       const { width, height } = highIso;
-      const fitKey = JSON.stringify([key, source.lensKey]);
+      const fitKey = JSON.stringify(["high-iso-fit-v4", key, source.lensKey]);
       const grain = { gpu: true, micro: true, highIso, width, height, fitKey, nativeEdge: Math.max(width, height) };
       const previous = this.denoiseSourceSelector;
       this.denoiseSourceSelector = {
