@@ -14,6 +14,8 @@ struct Scene {
 @group(0) @binding(3) var c: texture_2d<f32>;
 @group(0) @binding(4) var d: texture_2d<f32>;
 @group(0) @binding(5) var dst: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(7) var auxDst: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(11) var auxInput: texture_2d<f32>;
 override axis = 0;
 override kernel = 0;
 override floorColour = 0.;
@@ -143,6 +145,36 @@ fn shoulder(p: vec2i, offset: vec2f) -> vec2f {
   let hi = mix(read(d,base+vec2i(0,1)).yz,read(d,base+vec2i(1,1)).yz,f.x);
   return mix(lo,hi,f.y);
 }
+
+fn sampleLuma(p: vec2i, offset: vec2f) -> f32 {
+  let q = round((vec2f(p)+offset)*32.)/32.;
+  let base = vec2i(floor(q));
+  let f = fract(q);
+  let lo = mix(read(b,base).x,read(b,base+vec2i(1,0)).x,f.x);
+  let hi = mix(read(b,base+vec2i(0,1)).x,read(b,base+vec2i(1,1)).x,f.x);
+  return mix(lo,hi,f.y);
+}
+
+fn tangentLuma(p: vec2i, tangent: vec2f, amount: f32, sigma: f32, rangeScale: f32) -> f32 {
+  let y = textureLoad(b,p,0).x;
+  if (amount==0.) { return y; }
+  let t0 = sampleLuma(p,-2.5*tangent);
+  let t1 = sampleLuma(p,-1.25*tangent);
+  let t2 = sampleLuma(p,1.25*tangent);
+  let t3 = sampleLuma(p,2.5*tangent);
+  let low = max(min(t0,t1),min(t2,t3));
+  let high = min(max(t0,t1),max(t2,t3));
+  let median = max(min(low,high),min(max(low,high),y));
+  let scale = max(rangeScale*sigma,.025*abs(y)+1e-5);
+  let taps = vec4f(t0,t1,t2,t3);
+  let diff = (taps-median)/scale;
+  let weights = exp(-.5*(diff*diff+vec4f(4.,1.,1.,4.)*(1./1.3)*(1./1.3)));
+  let centerDiff = (y-median)/scale;
+  let centerWeight = exp(-.5*centerDiff*centerDiff);
+  let estimate = (dot(weights,taps)+centerWeight*y)/(dot(weights,vec4f(1.))+centerWeight);
+  return y+amount*(estimate-y);
+}
+
 @compute @workgroup_size(8,8)
 fn repairFringe(@builtin(global_invocation_id) id: vec3u) {
   let p = vec2i(id.xy);
@@ -155,13 +187,28 @@ fn repairFringe(@builtin(global_invocation_id) id: vec3u) {
   let slope = sqrt(0.5*(g.x+g.z+strength))/v.w;
   let amount = smoothstep(0.16,0.40,slope)*smoothstep(0.45,0.75,coherence);
   let theta = 0.5*atan2(2.*g.y,g.x-g.z);
-  let delta = 7.*vec2f(cos(theta),sin(theta));
+  let normal = vec2f(cos(theta),sin(theta));
+  let delta = 7.*normal;
   let left = shoulder(p,-delta); let right = shoulder(p,delta);
   let chord = right-left;
   let t = clamp(dot(uv-left,chord)/max(dot(chord,chord),1e-20),0.,1.);
   let correction = left+t*chord-uv;
   let excess = max(1.-0.08*v.w/max(length(correction),1e-12),0.);
   textureStore(dst,p,vec4f(colour(v.rgb,(uv+amount*(uv+excess*correction-uv))-uv),v.w));
+  let tangent = vec2f(-normal.y,normal.x);
+  let edgeWeight = smoothstep(.12,.32,slope)*smoothstep(.30,.65,coherence);
+  let y = tangentLuma(p,tangent,.65*edgeWeight,v.w,2.);
+  textureStore(auxDst,p,vec4f(y,tangent,edgeWeight));
+}
+
+@compute @workgroup_size(8,8)
+fn tangentEndpoint(@builtin(global_invocation_id) id: vec3u) {
+  let p = vec2i(id.xy);
+  if (!valid(p)) { return; }
+  let v = textureLoad(b,p,0);
+  let sigma = textureLoad(a,p,0).w;
+  let endpoint = tangentLuma(p,v.yz,.70*v.w,sigma,2.2);
+  textureStore(dst,p,vec4f(v.x,endpoint,0.,0.));
 }
 
 const DIR = array<vec2i,8>(vec2i(2,0),vec2i(2,2),vec2i(0,2),vec2i(-2,2),

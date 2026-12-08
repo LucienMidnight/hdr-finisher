@@ -1099,7 +1099,7 @@
       "test_count": 2,
       "seconds": {
         "windows": null,
-        "mac": 0.0019
+        "mac": 0.0015
       },
       "markers": [],
       "requirements": [],
@@ -3310,10 +3310,10 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Measurements belong to source pixels, survive restart, and reject stale work.",
-      "test_count": 24,
+      "test_count": 23,
       "seconds": {
         "windows": 2.607,
-        "mac": 2.648
+        "mac": 2.5331
       },
       "markers": [
         "parametrize"
@@ -4493,7 +4493,7 @@
       "test_count": 5,
       "seconds": {
         "windows": null,
-        "mac": 0.0637
+        "mac": 0.0577
       },
       "markers": [],
       "requirements": [],

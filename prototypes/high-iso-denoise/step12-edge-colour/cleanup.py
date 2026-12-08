@@ -31,7 +31,7 @@ def gradients(field):
                  for dx, dy in ((1, 0), (0, 1)))
 
 
-def edge_guide(y, c, sigma):
+def edge_structure(y, c, sigma):
     """Use both brightness and colour to find coherent, including isoluminant, edges."""
     feature = blur(np.dstack((1.5*y, c)), 1.25)
     dx, dy = gradients(feature)
@@ -40,20 +40,25 @@ def edge_guide(y, c, sigma):
     strength = np.hypot(xx-yy, 2*xy)
     coherence = strength / np.maximum(xx+yy, 1e-20)
     slope = np.sqrt(.5*(xx+yy+strength)) / sigma
-    weight = smoothstep((slope-.16)/.24) * smoothstep((coherence-.45)/.30)
     angle = .5 * np.arctan2(2*xy, xx-yy)
-    return weight, np.cos(angle), np.sin(angle)
+    return slope, coherence, np.cos(angle), np.sin(angle)
+
+
+def edge_guide(y, c, sigma, structure=None):
+    slope, coherence, nx, ny = edge_structure(y, c, sigma) if structure is None else structure
+    weight = smoothstep((slope-.16)/.24) * smoothstep((coherence-.45)/.30)
+    return weight, nx, ny
 
 
 def sample(field, x, y, dx, dy):
     return cv2.remap(field, x+dx, y+dy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
 
 
-def fix_fringe(rgb, sigma, setting, luma, opponent):
+def fix_fringe(rgb, sigma, setting, luma, opponent, *, structure=None):
     """Repair chroma where a coherent edge can supply neighbouring evidence."""
     amount, radius = FRINGE[setting]
     y, c = rgb @ luma, rgb @ opponent.T
-    weight, nx, ny = edge_guide(y, c, sigma)
+    weight, nx, ny = edge_guide(y, c, sigma, structure)
     xx, yy = np.meshgrid(np.arange(y.shape[1], dtype=np.float32), np.arange(y.shape[0], dtype=np.float32))
     if setting.startswith("median"):
         # A median along the edge rejects one or two inconsistent chroma

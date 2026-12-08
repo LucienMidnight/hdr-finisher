@@ -181,7 +181,7 @@
     add("ahdScene",ahd[2],"main",[[0,U],[1,T],[2,R],[3,R],[4,S],[10,R]],undefined,[16,16]);
     for (const [name, ins, uniform] of [
       ["fields",2,true],["mixGrain",3,true],["features",1,true],["tensors",1,false],
-      ["repairFringe",4,true],["speckEvidence",4,false],["repairSpecks",2,true],
+      ["tangentEndpoint",2,false],["speckEvidence",4,false],["repairSpecks",2,true],
       ["medianGuide",2,false],["guidedColour",4,true],["chromaHalf",2,true],
       ["chromaQuarter",2,false],["liftGuide",2,false],["poolGuide",1,false],
       ["guideResidual",1,false],["halfGuideNoise",2,false],
@@ -200,7 +200,8 @@
       add(`coarseWiener${band}`,late,"coarseWiener",[[0,U],[1,T],[2,T],[3,T],[5,S]],
         {band,radiusBox:band === 0 ? 2 : 1});
     }
-    add("applyCoarse",late,"applyCoarse",[[0,U],[1,T],[2,T],[3,T],[4,T],[5,S],[7,S],[8,T],[9,T],[10,T]]);
+    add("repairFringe",late,"repairFringe",[[0,U],[1,T],[2,T],[3,T],[4,T],[5,S],[7,S]]);
+    add("applyCoarse",late,"applyCoarse",[[0,U],[1,T],[2,T],[3,T],[4,T],[5,S],[7,S],[8,T],[9,T],[10,T],[11,T]]);
     add("full",late,"shadowGate",[[0,U],[1,T],[5,S]],{floorColour:0});
     add("gentle",late,"shadowGate",[[0,U],[1,T],[5,S]],{floorColour:.30});
     add("gradePlanes",late,"gradePlanes",[[0,U],[1,T],[2,T],[3,T],[4,T],[6,"planes"],[11,T]]);
@@ -526,8 +527,8 @@
           const run = (e,name,ins,dst,shape=sceneShape)=>pipeline[name](e,shape,{
             ...Object.fromEntries(ins.map((x,i)=>[i+1,x])),0:config.scene,5:dst,
           });
-          const blur = (e,k,src,dst)=> {
-            run(e,`blur${k}_0`,[src],temp); run(e,`blur${k}_1`,[temp],dst);
+          const blur = (e,k,src,dst,scratch=temp)=> {
+            run(e,`blur${k}_0`,[src],scratch); run(e,`blur${k}_1`,[scratch],dst);
           };
           yield ["fine grain and guides",e=>{
             run(e,"fields",[developedRgb,untreated],field);
@@ -544,12 +545,17 @@
             run(e,"features",[mixed],features);
             blur(e,0,features,work); run(e,"tensors",[work],tensors);
             blur(e,1,tensors,work); blur(e,2,features,shoulders);
-            run(e,"repairFringe",[mixed,features,work,shoulders],fringe);
+            pipeline.repairFringe(e,sceneShape,{
+              0:config.scene,1:mixed,2:features,3:work,4:shoulders,5:fringe,7:tensors,
+            });
+            // Keep the two luminance endpoints in the old blur scratch.
+            // The following colour passes borrow work for their separable blurs.
+            pipeline.tangentEndpoint(e,sceneShape,{1:mixed,2:tensors,5:temp});
           }];
           yield ["fringe",fringe];
           const repaired = sceneTex("repaired chroma");
           yield ["speck repair",e=>{
-            blur(e,3,features,tensors); blur(e,4,features,shoulders);
+            blur(e,3,features,tensors,work); blur(e,4,features,shoulders,work);
             run(e,"speckEvidence",[mixed,features,tensors,shoulders],work);
             run(e,"repairSpecks",[fringe,work],repaired);
           }];
@@ -558,10 +564,10 @@
           const guided = sceneTex("guided colour");
           yield ["guided colour",e=>{
             run(e,"features",[repaired],features);
-            blur(e,5,features,tensors); run(e,"medianGuide",[features,tensors],work);
+            blur(e,5,features,tensors,work); run(e,"medianGuide",[features,tensors],work);
             run(e,"guidedColour",[repaired,work,features,blurred],guided);
           }];
-          for (const t of [repaired,temp,tensors,work]) tempTile.drop(t);
+          for (const t of [repaired,tensors,work]) tempTile.drop(t);
 
           const half = packedShape, quarter = half.map(n=>Math.ceil(n/2));
           const make = (name,shape)=>tempTile.texture(name,shape);
@@ -608,9 +614,9 @@
           const extra = make("extra slider corrections",coreShape);
           yield ["coarse chroma lift",e=>pipeline.applyCoarse(e,coreShape,{
             0:config.scene,1:features,2:normalized,3:halfLow,4:quarterLow,5:prepared,
-            7:extra,8:guided,9:halfDeltas,10:quarterDeltas,
+            7:extra,8:guided,9:halfDeltas,10:quarterDeltas,11:temp,
           })];
-          for (const t of [guided,features,normalized,halfLow,quarterLow,halfDeltas,quarterDeltas]) tempTile.drop(t);
+          for (const t of [guided,features,normalized,temp,halfLow,quarterLow,halfDeltas,quarterDeltas]) tempTile.drop(t);
           yield ["pre_gate",prepared,[0,0,...coreShape]];
           yield ["extra",extra,[0,0,...coreShape]];
           if (gradePlanes) {

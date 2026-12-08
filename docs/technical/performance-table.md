@@ -12179,3 +12179,20 @@ slider steps. Unpacked captures and exact timing receipts are in
 A separate cache and display parity replay on DSC00786 matched the full-width
 reference strips at 74% with Lensfun Off and Auto, matched six Fit mixes on
 saved-grade reopen, and used one Bayer read. The app peaked at 3.24 GB.
+
+## December 8, 2026 — High ISO specks and edges (MacBook Neo)
+
+Step 28 (`d07194fc`) and Step 29 ran in fresh 1408 × 794 Electron windows
+on the MacBook Neo, 8 GB, with Lensfun Off. Cold Fit starts when High ISO
+is enabled on the ready RAW. Fit → 100% ends at the first exact native
+picture. Both runs used the same Grade controls and crop positions.
+
+| RAW | Cold Fit, before → after | Fit → 100%, before → after |
+| --- | ---: | ---: |
+| DSC05622 | 20.16 → 19.59 s | 2.31 → 2.24 s |
+| DSC00786 | 20.01 → 19.77 s | 2.43 → 2.33 s |
+
+Cold Fit passed the +5% tolerance on both photos. After the change, the
+held Luminance and Color steps took 16–82 ms at Fit and 53–84 ms at 100%
+after the first native move. That first move took 447/499 ms, compared
+with 399/466 ms before. [Crops and timing receipts](../../codebase/output/review/high-iso-denoise/step29/app/index.html)

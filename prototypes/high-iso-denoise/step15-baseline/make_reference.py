@@ -41,7 +41,8 @@ def capture_crop(output, receipt_path, receipt, key, raw, develop_args, model, o
         _, edge, guide, sigma_y = cpu.develop(source, develop_args, model, record=record)
         final = {label: cpu.shadow.apply(edge, guide, gate, cpu.LUMA)[core] for label, gate in GATES.items()}
         if mode == "published":
-            historical = {label: cpu.shadow.apply(record["guided"], guide, gate, cpu.LUMA)[core]
+            _, old_edge, old_guide, _ = cpu.develop(source, develop_args, model, coarse_step=None, edge_cleanup=False)
+            historical = {label: cpu.shadow.apply(old_edge, old_guide, gate, cpu.LUMA)[core]
                           for label, gate in GATES.items()}
             for label, pixels in step8.pixels_for(row, historical).items():
                 approved = step10.extract_panel(receipt_path.parent, sheet, label, (w, h))

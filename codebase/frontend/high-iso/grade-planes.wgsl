@@ -1,7 +1,5 @@
 @group(0) @binding(6) var gradeDst: texture_storage_2d_array<rgba32float, write>;
-@group(0) @binding(11) var extraTerms: texture_2d<f32>;
-
-// The default is the Step 13 full gate, including its 15% grain residual.
+// The default uses the full shadow gate, including the 15% grain residual.
 // The other planes are linear corrections to that picture. Ramp is evaluated
 // here at native size, so filtering can act on C*ramp and C independently.
 @compute @workgroup_size(8,8)
@@ -18,7 +16,7 @@ fn gradePlanes(@builtin(global_invocation_id) id: vec3u) {
   let gatedChroma = ramp * cleanChroma;
   let baseline = select(vec3f(cleanY) + gatedChroma, clean.rgb, ramp == 1.);
   let residual = textureLoad(c,p,0).x - textureLoad(d,p,0).x;
-  let extra = textureLoad(extraTerms,out,0).xyz;
+  let extra = textureLoad(auxInput,out,0).xyz;
   let extraChroma = ramp*colour(vec3f(0.),extra.yz);
   // The luma and grain corrections are scalar on the sensor grid. The
   // chroma corrections have zero luminance, so R and B determine G.

@@ -42,7 +42,7 @@ def _recipe(raw_levels):
     files += [FRONTEND_DIR / name for name in ("high-iso-gpu.js", "high-iso-grade.js",
                                               "library-gpu-raw.js", "micro-grain-gpu.js")]
     files += sorted((FRONTEND_DIR / "high-iso").glob("*.wgsl"))
-    identity = sha256(("high-iso-fit-v2:" + APP_VERSION + raw_levels).encode())
+    identity = sha256(("high-iso-fit-v3:" + APP_VERSION + raw_levels).encode())
     for file in files:
         # Packagers may omit the Python source files. Their version is part
         # of the source decoder identity in that case.

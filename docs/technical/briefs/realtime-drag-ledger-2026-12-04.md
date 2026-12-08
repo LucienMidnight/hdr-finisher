@@ -1217,3 +1217,11 @@ took 1.47/1.67 s, 0.10/0.22 s longer than in the separate Step 25 run.
 Both Lensfun recipes kept exact Fit terms and slider results. The next
 check for the pan observation is a by-eye run on the Neo.
 [Grade replay](../performance-table.md#december-8-2026--high-iso-step-26b-fit-batching-with-step-25-macbook-neo)
+
+## December 8 — High ISO Step 29
+
+The Bayer and edge repairs run during preparation and the existing planes
+still carry both Luminance endpoints. On the MacBook Neo, DSC05622 and
+DSC00786 held Luminance/Color steps took 16–82 ms at Fit and 53–84 ms
+after the first 100% move. The first 100% move still took 447/499 ms.
+[Grade replay](../performance-table.md#december-8-2026--high-iso-specks-and-edges-macbook-neo)

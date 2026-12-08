@@ -2,6 +2,8 @@
 import cv2
 import numpy as np
 
+from cleanup import sample
+from controls import smoothstep
 from hdr_finisher import denoise_adaptive as ad
 from hdr_finisher import denoise_clean_split as split
 
@@ -9,7 +11,25 @@ from hdr_finisher import denoise_clean_split as split
 from hdr_finisher.denoise_high_iso import coarse_band_sigmas
 
 
-def repair_colour(rgb, denoised, model, luma, opponent, *, step4=4, extras=False):
+def smooth_tangent(y, sigma, structure, *, strength, range_scale):
+    slope, coherence, nx, ny = structure
+    amount = strength * smoothstep((slope - .12) / .20) * smoothstep((coherence - .30) / .35)
+    x, yy = np.meshgrid(np.arange(y.shape[1], dtype=np.float32),
+                        np.arange(y.shape[0], dtype=np.float32))
+    offsets = (-2.5, -1.25, 0, 1.25, 2.5)
+    taps = [sample(y, x, yy, -ny * s, nx * s) if s else y for s in offsets]
+    median = np.median(taps, axis=0)
+    scale = np.maximum(range_scale * sigma, .025 * np.abs(y) + 1e-5)
+    numerator = np.zeros_like(y)
+    density = np.zeros_like(y)
+    for s, tap in zip(offsets, taps, strict=True):
+        weight = np.exp(-.5 * ((s / 1.625) ** 2 + ((tap - median) / scale) ** 2))
+        numerator += weight * tap
+        density += weight
+    return y + amount * (numerator / density - y)
+
+
+def repair_colour(rgb, denoised, model, luma, opponent, *, step4=4, extras=False, tangents=None):
     y = rgb @ luma
     c = rgb @ opponent.T
     variance = split._variance(split._b3(split._b3(denoised @ luma, 1), 2), model)
@@ -50,6 +70,9 @@ def repair_colour(rgb, denoised, model, luma, opponent, *, step4=4, extras=False
         return result - ((result @ luma) / luma.sum())[..., None]
 
     clean = rgb + chroma_rgb(lift(half_delta, q3 + q4))
+    if tangents is not None:
+        default_y, refined_y = tangents
+        clean += ((default_y - y) / luma.sum())[..., None]
     if not extras:
         return clean
     # The extra smooth is a small guided spatial pass on native values, with
@@ -60,18 +83,34 @@ def repair_colour(rgb, denoised, model, luma, opponent, *, step4=4, extras=False
     padded, padded_guide = pad(values), pad(guide)
     scale = np.maximum(2.5 * np.sqrt(split._variance(y, model)), .01 * np.abs(y) + 1e-5)
     h, w = y.shape
-    sums = np.zeros_like(values)
-    weights = np.zeros_like(values)
+    if tangents is None:
+        default_y = refined_y = y
+    refined_pad = pad(refined_y)
+    refined_scale = np.maximum(2.5 * np.sqrt(split._variance(refined_y, model)), .01 * np.abs(refined_y) + 1e-5)
+    chroma_sum = np.zeros_like(c)
+    chroma_density = np.zeros_like(y)
+    y_sum = np.zeros_like(y)
+    y_density = np.zeros_like(y)
+    best = np.zeros_like(y)
     for row, wy in enumerate(ad.B3):
         for col, wx in enumerate(ad.B3):
             diff = padded_guide[row:row+h, col:col+w] - guide
             dy, dc = diff[..., 0] / scale, diff[..., 1:] / .08
             yw = wy * wx / (1 + dy * dy) ** 2
             cw = yw / (1 + np.sum(dc * dc, axis=-1))
-            weight = np.stack((yw, cw, cw), axis=-1)
-            weights += weight
-            sums += weight * padded[row:row+h, col:col+w]
-    smooth = sums / weights - values
-    extra_y = smooth[..., 0] * (.85 / luma.sum())
-    extra_c = chroma_rgb(.65 * smooth[..., 1:] + lift(half_extra, q3_extra + q4_extra))
+            chroma_density += cw
+            chroma_sum += cw[..., None] * padded[row:row+h, col:col+w, 1:]
+            if tangents is None or (row, col) != (2, 2):
+                sample_y = refined_pad[row:row+h, col:col+w]
+                diff_y = (sample_y - refined_y) / refined_scale
+                weight_y = wy * wx / (1 + diff_y * diff_y) ** 2
+                y_density += weight_y
+                y_sum += weight_y * sample_y
+                np.maximum(best, weight_y, out=best)
+    if tangents is not None:
+        center = np.minimum(ad.B3[2] ** 2, np.maximum(best, 1e-12))
+        y_density += center
+        y_sum += center * refined_y
+    extra_y = (refined_y - default_y + .85 * (y_sum / y_density - refined_y)) / luma.sum()
+    extra_c = chroma_rgb(.65 * (chroma_sum / chroma_density[..., None] - c) + lift(half_extra, q3_extra + q4_extra))
     return clean, extra_y, extra_c

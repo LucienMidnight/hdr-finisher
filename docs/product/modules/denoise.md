@@ -427,6 +427,26 @@ pixels. The full-strength colour correction is part of the
 High ISO grades use the new colour cleanup when opened. The app rebuilds
 their disposable Fit caches with the new recipe.
 
+**December 8, Step 29 specks and edges.** Steve chose Neon's Fix A after
+reviewing the DSC05622 eye at Luminance 100% and 200%. He rejected the early
+Bayer blur because it softened lashes and deferred an Edge Smoothness
+slider. The Bayer search now caps the centre weight at the strongest
+neighbour match and uses the broader colour estimate's brightness where the
+luminance search finds too few matches. High ISO smooths brightness along
+coherent edges using the fringe repair's direction and leaves flat areas
+outside this directional pass. Luminance above 100% blends in a stronger
+edge smooth and a five-by-five brightness smooth whose centre weight is
+limited by its strongest neighbour. The offline CPU reference uses the same
+recipe. Grade rebuilds existing High ISO Fit disk entries and still blends
+the prepared corrections when the controls move.
+
+On the CPU eye replay, the default reduced strong specks from 119 to one
+and rim roughness from 3.09 to 1.80, with lash contrast of 7.35 and flat
+iris grain RMS of 2.01. Luminance at 200% left zero strong specks. Two
+flat-texture patches beside the Blue S kept displayed grain RMS within
+0.01 display levels in the app captures.
+[MacBook Neo crops and timing](../../technical/performance-table.md#december-8-2026--high-iso-specks-and-edges-macbook-neo)
+
 | Control | Default | What it does |
 | --- | --- | --- |
 | Denoise switch | Off in HDR and SDR | Off shows the original source through the current grade without rebuilding Denoise. On reuses compatible preparation. The previous picture stays visible until the selected result is ready. |

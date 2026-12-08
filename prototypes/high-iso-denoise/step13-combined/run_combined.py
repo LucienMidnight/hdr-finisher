@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "step12-edge-colour"))
 from run_edge_colour import BEST, BEST_FRINGE, BEST_SPECK, REVIEW_INSETS
-from cleanup import fix_fringe, fix_specks, speck_evidence
+from cleanup import edge_structure, fix_fringe, fix_specks, speck_evidence
 from measure import face_speck, rim_scores, shadow_guard, width_guard
 from stages import (BASE, CROPS, CROP_ORDER, DXO, GRAIN, LUMA, OPP, MACHINE,
                     PICK, PILOT, SETTING, build_confidence, cv2, filter_gated,
@@ -21,7 +21,7 @@ from sweep_page import add_sheets
 import rows
 import shadow
 from combined_page import CUES, write_index
-from coarse_chroma import coarse_band_sigmas, repair_colour
+from coarse_chroma import coarse_band_sigmas, repair_colour, smooth_tangent
 
 
 SONY = "DSC00786.ARW"
@@ -43,26 +43,33 @@ ASTRA_CANON_LAB = (37.9, 4.5)
 ASTRA_SONY_DN = ((4.296, 3.754), (4.133, 3.570), (4.326, 3.804), (4.002, 3.561))
 
 
-def develop(compact, develop_args, model, *, record=None, coarse_step=4):
+def develop(compact, develop_args, model, *, record=None, coarse_step=4, edge_cleanup=True):
     """Replay the selected Step 12 path and keep its pre-grain gate guide."""
     _, meta, noise, _, _ = develop_args
     project, neutral = phase_luminance(meta, LUMA)
     untreated = prior.develop(compact, *develop_args)
     _, filtered, _ = next(filter_gated(compact, noise, project, neutral, PICK,
-                                       [(SETTING.search, PILOT)]))
+                                       [(SETTING.search, PILOT)], outlier_safe=edge_cleanup))
     denoised = prior.develop(filtered, *develop_args)
     mixed = step10.mix_grain(denoised, untreated, SETTING)
     band_sigma = np.float32(np.linalg.norm(np.array(model.band_sigmas)[1:, 0]))
     sigma = np.sqrt(step10.variance(denoised, model)) * band_sigma
     style, = SETTING.colour
     base = step10.clean_colour(mixed, style, sigma, LUMA, OPP)
-    fringe = fix_fringe(mixed, sigma, BEST_FRINGE, LUMA, OPP)
+    structure = edge_structure(mixed @ LUMA, mixed @ OPP.T, sigma) if edge_cleanup else None
+    fringe = fix_fringe(mixed, sigma, BEST_FRINGE, LUMA, OPP, structure=structure)
     specks = speck_evidence(mixed, sigma, LUMA, OPP)
     repaired, _ = fix_specks(fringe, specks, BEST_SPECK, LUMA, OPP)
     guided = step10.clean_colour(repaired, style, sigma, LUMA, OPP)
     edge = guided
     if coarse_step is not None:
-        result = repair_colour(guided, denoised, model, LUMA, OPP, step4=coarse_step, extras=record is not None)
+        tangents = None
+        if edge_cleanup:
+            default_y = smooth_tangent(mixed @ LUMA, sigma, structure, strength=.65, range_scale=2.)
+            refined_y = smooth_tangent(default_y, sigma, structure, strength=.70, range_scale=2.2) if record is not None else default_y
+            tangents = default_y, refined_y
+        result = repair_colour(guided, denoised, model, LUMA, OPP, step4=coarse_step,
+                               extras=record is not None, tangents=tangents)
         if record is None:
             edge = result
         else:
@@ -147,7 +154,7 @@ def capture(args, scratch, result, receipt):
                 args, photo, keys, areas[photo], registration, confidence, result):
             compact, core = prior.smaller_context(packed, core)
             # The historical Step 13 review pins the Step 12 picture.
-            base, edge, guide, sigma_y = develop(compact, develop_args, model, coarse_step=None)
+            base, edge, guide, sigma_y = develop(compact, develop_args, model, coarse_step=None, edge_cleanup=False)
             references = row.pop("views")
             del row["time_s"]
             row.update(photo=photo, rect=list(row["rect"]), read_sigma_scene_Y=sigma_y)
@@ -163,7 +170,7 @@ def capture(args, scratch, result, receipt):
             if photo == SONY:
                 top = (row["rect"][1] - core[0].start) // 2
                 corrected = compact - offsets[top:top + compact.shape[0], None, :]
-                row_base, row_edge, row_guide, _ = develop(corrected, develop_args, model, coarse_step=None)
+                row_base, row_edge, row_guide, _ = develop(corrected, develop_args, model, coarse_step=None, edge_cleanup=False)
                 if key == DARKBODY:
                     px = step8.pixels_for(row, {ROWS: row_base[core]})[ROWS]
                     sony = {label: display_row_rms(im) for label, im in ((BASE, pixels[BASE]), (ROWS, px))}

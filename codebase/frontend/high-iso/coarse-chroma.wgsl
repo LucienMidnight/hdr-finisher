@@ -1,6 +1,5 @@
 // Coarse Wiener deltas live on the same half- and quarter-size lattice as
 // Clean Grain. The RGB image and its fine luminance grain stay at native size.
-@group(0) @binding(7) var extraDst: texture_storage_2d<rgba32float, write>;
 override band = 0;
 override step = 2;
 override radiusBox = 1;
@@ -158,13 +157,18 @@ fn lift(delta: texture_2d<f32>, guide: texture_2d<f32>, p: vec2i, v: vec3f, scal
   return sum/max(density,1e-12);
 }
 
-// Both deltas use one guided 5×5 pass after the existing colour repair. The
-// 100% result still uses only the approved coarse Wiener deltas.
+// The extra brightness smooth uses the stronger tangent result as its
+// guide and limits the centre sample to the strongest neighbour weight.
 fn extraSmoothing(p: vec2i, v: vec3f) -> vec3f {
   let value = textureLoad(b,p,0).xyz;
   let lumaScale = max(2.5*sqrt(variance(v.x)),.01*abs(v.x)+1e-5);
-  var sum = vec3f(0.);
-  var density = vec2f(0.);
+  let tangent = textureLoad(auxInput,p,0).xy;
+  let tangentScale = max(2.5*sqrt(variance(tangent.y)),.01*abs(tangent.y)+1e-5);
+  var colourSum = vec2f(0.);
+  var colourDensity = 0.;
+  var ySum = 0.;
+  var yDensity = 0.;
+  var best = 0.;
   for (var j=-2;j<=2;j++) {
     for (var i=-2;i<=2;i++) {
       let q = p+vec2i(i,j);
@@ -174,11 +178,21 @@ fn extraSmoothing(p: vec2i, v: vec3f) -> vec3f {
       let space = B3[i+2]*B3[j+2];
       let lumaWeight = space/((1.+dy*dy)*(1.+dy*dy));
       let colourWeight = lumaWeight/(1.+dot(dc,dc));
-      sum += vec3f(lumaWeight,vec2f(colourWeight))*edgeRead(a,q).xyz;
-      density += vec2f(lumaWeight,colourWeight);
+      colourSum += colourWeight*edgeRead(a,q).yz;
+      colourDensity += colourWeight;
+      if (i!=0 || j!=0) {
+        let y = edgeRead(auxInput,q).y;
+        let diff = (y-tangent.y)/tangentScale;
+        let weight = space/((1.+diff*diff)*(1.+diff*diff));
+        ySum += weight*y;
+        yDensity += weight;
+        best = max(best,weight);
+      }
     }
   }
-  return (sum/vec3f(density.x,density.yy)-v)*vec3f(.85,.65,.65);
+  let centerWeight = min(B3[2]*B3[2],max(best,1e-12));
+  let smoothY = (ySum+centerWeight*tangent.y)/(yDensity+centerWeight);
+  return vec3f(tangent.y-tangent.x+.85*(smoothY-tangent.y),.65*(colourSum/colourDensity-v.yz));
 }
 
 // Bindings 1 and 2 carry linear and normalized colour guides here. The
@@ -195,7 +209,9 @@ fn applyCoarse(@builtin(global_invocation_id) id: vec3u) {
   let v = textureLoad(guidedRgb,p,0);
   let g = textureLoad(b,p,0).xyz;
   let delta = lift(halfDelta,c,p,g,2)+lift(quarterDelta,d,p,g,4);
-  textureStore(dst,out,vec4f(colour(v.rgb,delta.xy),v.w));
-  let adjustment = extraSmoothing(p,textureLoad(a,p,0).xyz);
-  textureStore(extraDst,out,vec4f(adjustment.x/cfg.luma.w,adjustment.yz+delta.zw,0.));
+  let features = textureLoad(a,p,0).xyz;
+  let lumaDelta = (textureLoad(auxInput,p,0).x-features.x)/cfg.luma.w;
+  textureStore(dst,out,vec4f(colour(v.rgb,delta.xy)+lumaDelta,v.w));
+  let adjustment = extraSmoothing(p,features);
+  textureStore(auxDst,out,vec4f(adjustment.x/cfg.luma.w,adjustment.yz+delta.zw,0.));
 }

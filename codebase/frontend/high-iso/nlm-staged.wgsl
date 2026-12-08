@@ -70,7 +70,7 @@ fn nlm(@builtin(local_invocation_id) lid: vec3u, @builtin(local_invocation_index
     pe = textureLoad(rawAtlas, atlas(qe), 0);
     ve = textureLoad(variance, atlas(qe), 0);
   }
-  var t = initial(p);
+  var t: Totals;
   for (var dy = -SEARCH; dy <= SEARCH; dy++) {
     for (var dx0 = -SEARCH; dx0 <= SEARCH; dx0 += BATCH) {
       for (var k = lane; k < SW * DH; k += W * H) {
@@ -112,5 +112,5 @@ fn nlm(@builtin(local_invocation_id) lid: vec3u, @builtin(local_invocation_index
       workgroupBarrier();
     }
   }
-  if (activePixel) { finish(out, t); }
+  if (activePixel) { finish(out, p, t); }
 }

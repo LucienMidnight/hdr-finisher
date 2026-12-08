@@ -66,6 +66,7 @@ class Weighted:
     search: int
     seconds: float = 0.
     squared_weights: np.ndarray | None = None
+    best_weight: np.ndarray | None = None
 
     def add(self, excess, value):
         w = np.exp(-excess / self.h_squared)

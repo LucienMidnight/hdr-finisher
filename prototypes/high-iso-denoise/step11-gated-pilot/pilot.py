@@ -61,9 +61,11 @@ def accumulate(total, exponent, value):
     total.numerator += (weight[..., None] if value.ndim == 3 else weight) * value
     if total.squared_weights is not None:
         total.squared_weights += weight*weight
+    if total.best_weight is not None:
+        np.maximum(total.best_weight, weight, out=total.best_weight)
 
 
-def filter_gated(phases, noise, project, neutral, recipe, jobs, *, count_jobs=()):
+def filter_gated(phases, noise, project, neutral, recipe, jobs, *, count_jobs=(), outlier_safe=False):
     """Compute (reach, gate) jobs in one offset stream for Steve's split NLM."""
     if (recipe.shadows, recipe.protection) != ("flat", "off") or recipe.lum == recipe.colour:
         raise ValueError("Gated sweep expects the flat, split-weight Step 10 recipe")
@@ -76,14 +78,20 @@ def filter_gated(phases, noise, project, neutral, recipe, jobs, *, count_jobs=()
     padded_y = cv2.copyMakeBorder(y, *([search]*4), cv2.BORDER_REFLECT_101)
     hc2, hl2 = ((H * (recipe.strength * amount))**2 for amount in (recipe.colour, recipe.lum))
     colour_totals, light_totals = {}, {}
+
+    def totals(values, h_squared, reach, count=False):
+        return Weighted(np.zeros_like(values) if outlier_safe else values.copy(),
+                        np.full_like(y, 0 if outlier_safe else 1), h_squared, reach,
+                        squared_weights=np.full_like(y, 0 if outlier_safe else 1) if count else None,
+                        best_weight=np.zeros_like(y) if outlier_safe else None)
+
     for job in jobs:
         reach, gate = job
-        colour_totals[job] = Weighted(phases.copy(), np.ones_like(y), hc2, reach,
-                                      squared_weights=np.ones_like(y) if job in count_jobs else None)
+        colour_totals[job] = totals(phases, hc2, reach, job in count_jobs)
         # Remedy 2 only changes colour weights. Share its unchanged Y fit.
         key = (reach, gate.deadzone, gate.h)
         if key not in light_totals:
-            light_totals[key] = Weighted(y.copy(), np.ones_like(y), hl2, reach)
+            light_totals[key] = totals(y, hl2, reach)
 
     use_max = any(gate.colour_deadzone is not None for _, gate in jobs)
     deadzones = {gate.deadzone for _, gate in jobs}
@@ -107,10 +115,28 @@ def filter_gated(phases, noise, project, neutral, recipe, jobs, *, count_jobs=()
                     exponent += chroma[gate.colour_deadzone]/power
                 accumulate(colour, exponent, shifted)
 
+    def add_center(total, values):
+        weight = np.maximum(total.best_weight, 1e-6)
+        total.numerator += (weight[..., None] if values.ndim == 3 else weight) * values
+        total.denominator += weight
+        if total.squared_weights is not None:
+            total.squared_weights += weight * weight
+
+    if outlier_safe:
+        light_blend = {}
+        for key, total in light_totals.items():
+            t = np.clip((total.denominator - 1.5) / 8.5, 0, 1)
+            light_blend[key] = t * t * (3 - 2 * t)
+            add_center(total, y)
     means = {key: total.mean() for key, total in light_totals.items()}
     for (reach, gate), colour in colour_totals.items():
+        if outlier_safe:
+            add_center(colour, phases)
         output = colour.mean()
-        mean_y = means[(reach, gate.deadzone, gate.h)]
-        output += (mean_y - project_y(output, project))[..., None] * neutral
+        key = (reach, gate.deadzone, gate.h)
+        residual = means[key] - project_y(output, project)
+        if outlier_safe:
+            residual *= light_blend[key]
+        output += residual[..., None] * neutral
         counts = None if colour.squared_weights is None else colour.denominator**2 / colour.squared_weights
         yield (reach, gate), output, counts
