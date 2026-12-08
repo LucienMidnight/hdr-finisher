@@ -956,10 +956,10 @@
       "suite": "node",
       "area": "grade",
       "purpose": "both lanes interleave the same live sections without losing their identity or fold state",
-      "test_count": 3,
+      "test_count": 4,
       "seconds": {
         "windows": 0.0109,
-        "mac": 0.0053
+        "mac": 0.0117
       },
       "markers": [],
       "requirements": [],

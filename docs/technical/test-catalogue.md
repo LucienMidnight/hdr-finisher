@@ -96,7 +96,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-module-collapse.test.js | opening a photo closes modules and RAW settings without changing adjustments | 1 | 0.0024 | 0.0021 |  |
 | tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 19 | 1.032 | 2.0625 |  |
 | tests/grade-opening.test.js | a failed http presentation POST retries without another picture and success is idempotent | 6 | 0.0106 | 0.0073 |  |
-| tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 3 | 0.0109 | 0.0053 |  |
+| tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 4 | 0.0109 | 0.0117 |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.0501 | 0.0338 |  |
 | tests/grade-preview-settle.test.js | starting a slider yields to the picture and a release with no edit restarts suspended instruments | 15 | 4.7423 | 6.6193 |  |
 | tests/grade-realtime-report.test.js | a visited realtime cell must have a verified exact picture to qualify a baseline | 1 | 0.0014 | 0.0007 |  |

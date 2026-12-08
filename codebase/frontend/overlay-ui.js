@@ -18,7 +18,7 @@ void (async () => {
   stylesheet.rel = "stylesheet";
   stylesheet.href = `/static/tone-preview.css${version}`;
   document.head.append(stylesheet);
-  for (const name of ["tone-preview-model", "tone-preview-gpu", "tone-preview-ui"]) {
+  for (const name of ["tone-preview-gpu", "tone-preview-ui"]) {
     await new Promise((resolve, reject) => {
       const script = document.createElement("script");
       script.src = `/static/${name}.js${version}`;

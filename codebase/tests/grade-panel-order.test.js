@@ -44,7 +44,7 @@ test("both lanes interleave the same live sections without losing their identity
   }
 });
 
-function displayHarness() {
+function displayHarness({ boot = false } = {}) {
   const elements = {
     "hdr-compression-display-note": { hidden: true },
     "hdr-compression-display-message": { textContent: "" },
@@ -52,15 +52,36 @@ function displayHarness() {
   };
   const edits = [];
   const state = { adjustments: { hdr: { highlight_compression_target_nits: 1000 } } };
-  const context = load("highlight-controls.js", {
-    state, HDRTonePreviewModel, projectReferenceWhiteNits: () => 203,
+  const context = {
+    state, projectReferenceWhiteNits: () => 203,
     document: { getElementById: id => elements[id] },
     beginGlobalEditGesture: control => edits.push(["begin", control.dataset.path]),
     commitAdjustmentValue: (controlPath, value) => { edits.push(["commit", controlPath, value]); state.adjustments.hdr.highlight_compression_target_nits = value; },
     endGlobalEditGesture: control => edits.push(["end", control.dataset.path]),
-  });
+  };
+  if (boot) {
+    // Run only the startup scripts needed by this readout. The overlay's
+    // async scripts have not loaded when the ordinary Grade boot calls it.
+    context.window = context;
+    const html = fs.readFileSync(path.join(__dirname, "../frontend/index.html"), "utf8");
+    for (const [, file] of html.matchAll(/<script src="\/static\/([^"?]+\.js)/g)) {
+      if (file === "app-boot.js") break;
+      if (["tone-preview-model.js", "highlight-controls.js"].includes(file)) load(file, context);
+    }
+  } else {
+    context.HDRTonePreviewModel = HDRTonePreviewModel;
+    load("highlight-controls.js", context);
+  }
   return { context, state, elements, edits };
 }
+
+test("Grade can show the display ceiling before the optional tone overlay loads", () => {
+  const { context, state, elements } = displayHarness({ boot: true });
+  state.displayTelemetry = { displays: [{ primary: true, max_luminance_nits: 613 }] };
+  context.renderHighlightDisplayNote();
+  assert.equal(elements["hdr-compression-display-note"].hidden, false);
+  assert.match(elements["hdr-compression-display-message"].textContent, /613 nit/);
+});
 
 test("display guidance is advisory, hidden for unknown or sufficient peaks, and uses the primary display", () => {
   const { context, state, elements, edits } = displayHarness();
