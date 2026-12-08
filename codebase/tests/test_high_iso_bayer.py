@@ -60,3 +60,35 @@ def test_fit_cache_recipe_distinguishes_raw_levels(monkeypatch):
     assert recipe() != normal
     monkeypatch.delenv("HDR_FINISHER_QUAL_RAW_LEVELS")
     assert recipe() == normal
+
+
+def test_high_iso_source_survives_metadata_only_changes(tmp_path):
+    # Dropping a Desktop photo into the app makes macOS add an access record
+    # (an xattr), which moves ctime only. That photo has not changed.
+    import os
+    import subprocess
+    import sys
+    from types import SimpleNamespace
+
+    import pytest
+
+    from hdr_finisher.denoise_high_iso import current_raw_file
+    from hdr_finisher.denoise_micro_grain import MicroSourceUnavailable
+    from hdr_finisher.sessions import source_stat_key
+
+    source = tmp_path / "photo.arw"
+    source.write_bytes(b"sensor bytes")
+    session = SimpleNamespace(source_path=str(source),
+                              source_decode=SimpleNamespace(stat_key=source_stat_key(source)))
+    before = source.stat().st_ctime_ns
+    if sys.platform == "darwin":
+        subprocess.run(["xattr", "-w", "user.hdr-test", "1", str(source)], check=True)
+    else:
+        os.chmod(source, 0o600)
+    assert source.stat().st_ctime_ns != before or sys.platform == "win32"
+    assert current_raw_file(session)[0] == source
+
+    stat = source.stat()
+    os.utime(source, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
+    with pytest.raises(MicroSourceUnavailable):
+        current_raw_file(session)

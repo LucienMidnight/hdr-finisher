@@ -55,7 +55,26 @@ function highIsoUnavailable(lane) {
   if (source) return source.replace("Fine Grain", "High ISO");
   if (!geometryTransformIsNeutral()) return "High ISO is unavailable with a crop or geometry adjustment.";
   if (state.renderingMode === "cpu" || !state.gpuPreview?.available) return "High ISO needs GPU rendering.";
+  const refusal = state.highIsoRefusal;
+  if (refusal && state.session && refusal.key === highIsoRefusalKey()) return refusal.reason;
   return "";
+}
+
+function highIsoRefusalKey() {
+  const { highIsoSourceKey, highIsoLensKey } = highIsoSourceOptions();
+  return JSON.stringify([state.session?.session_id, highIsoSourceKey, highIsoLensKey]);
+}
+
+// The backend refuses (422) a photo it cannot prepare, e.g. a RAW changed
+// since Grade decoded it. Retrying cannot help, so remember the reason for
+// this source until the photo or its RAW settings change. Grade then shows
+// the picture without High ISO and one steady message, instead of re-asking.
+function latchHighIsoUnavailable(error) {
+  if (error?.status !== 422 || state.denoise?.controls?.method !== "high_iso" || !state.session) return false;
+  state.highIsoRefusal = { key: highIsoRefusalKey(), reason: error.message || "High ISO is unavailable for this photo." };
+  state.gpuPreview?.releaseHighIsoSource();
+  renderDenoiseControls();
+  return true;
 }
 
 function highIsoSensorKey(settings) {
@@ -802,6 +821,7 @@ async function recalculateDenoiseAnalysis(lane = state.currentView, options = {}
         }
         state.gpuPreview.grainEvent?.("grain_preparation_failed", "refused", globalThis.HDRGrainRoute?.failureReason(error), options.action,
           { level: "error", lane, method });
+        if (method === "high_iso" && latchHighIsoUnavailable(error)) return false;
         console.warn("Denoise analysis failed.", error);
         return denoiseRetryError(lane, error?.message || error?.detail || "Denoise analysis failed.");
       }

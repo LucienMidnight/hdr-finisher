@@ -69,12 +69,15 @@ _MISSING = object()
 
 
 def source_stamp(path):
-    """Use the same file identity fields as the decoded-source cache."""
+    """Use the same file identity fields as the decoded-source cache.
+
+    Leave out ctime: macOS changes it for metadata alone (an access record
+    when a Desktop photo is dropped into the app)."""
     try:
         stat = path.stat()
     except OSError:
         return None
-    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
 
 
 def _check_cancelled(cancelled):

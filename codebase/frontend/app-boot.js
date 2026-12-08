@@ -220,6 +220,8 @@ function installPreviewWatchdog() {
       || state.zoomRefinementTimer || state.zoomRefinementInFlight) return;
     const denoise = state.denoiseRuntime?.[state.currentView];
     if (denoise?.analysisInFlight || denoise?.preparationAfterCommit) return;
+    // A High ISO error waits for Recalculate. Re-asking would only repeat it.
+    if (denoise?.status === "error" && state.denoise?.controls?.method === "high_iso") return;
     const cpuFlight = state.cpuPreviewInflight?.get(state.currentView);
     if (cpuFlight?.sessionId === state.session.session_id
       && cpuFlight.generation === state.previewGeneration[state.currentView]) return;

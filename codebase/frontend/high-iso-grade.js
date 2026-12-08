@@ -724,7 +724,8 @@
         await sensor?.catch(()=>{});
         if (module) {
           const response = await fetch(url,{signal,headers:globalThis.HDRDiagnostics?.headers?.(action)});
-          if (!response.ok) throw Error((await response.json().catch(() => null))?.detail || "High ISO Lensfun setup failed.");
+          if (!response.ok) throw Object.assign(Error((await response.json().catch(() => null))?.detail
+            || "High ISO Lensfun setup failed."), {status: response.status});
           const updated = window.HDRMicroGrainGpu.readPreparation(await response.arrayBuffer());
           if (updated.width !== width || updated.height !== height) throw Error("The High ISO Bayer source changed during RAW development.");
           check();

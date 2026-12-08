@@ -697,7 +697,7 @@ Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area
   active method and explain how to bypass it or choose another method.
   Library pictures can show the grade without High ISO.
 - Local and whole-grade SDR Match and CPU Global HSL sampling use the ordinary source when High ISO is active.
-- High ISO refuses new Bayer preparation if the RAW differs from the file Grade opened. Lensfun and the RAW cleanup recipe key the appropriate Fit caches.
+- High ISO refuses new Bayer preparation if the RAW differs from the file Grade opened. Lensfun and the RAW cleanup recipe key the appropriate Fit caches. The file check uses device, inode, size and modified time, not ctime: macOS changes ctime when a dropped Desktop photo gets an access record (December 8). A refusal is shown once and the picture stays without High ISO until the photo is reopened or its RAW settings change; Grade does not retry it.
 - High ISO releases the Bayer preparation when Denoise is bypassed, the method changes, or the active grade becomes ineligible. Releasing a High ISO slider settles the picture with the released controls and updated highlights.
 - Build Previews skips High ISO grades and reports **Denoise not applied**. Library does not serve saved finished screens or thumbnails for them. Grade shows the same notice on an inactive comparison that uses undenoised pixels.
 - High ISO keeps one compact exact guide alongside Fit for Global HSL and Bloom. The 50 MP Sony stayed under 4 GB on cold Fit and on a saved-grade reopen with a forced cache miss, so the Bayer row fit is unchanged. [Measurements](../../technical/performance-table.md#december-8-2026--high-iso-step-22-review-macbook-neo)

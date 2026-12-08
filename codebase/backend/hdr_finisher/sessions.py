@@ -277,8 +277,10 @@ class LoadedSession:
 
 
 def source_stat_key(path: Path) -> tuple[int, ...]:
+    # No ctime: macOS rewrites it for metadata alone (an access record when a
+    # Desktop photo is dropped into the app), which is not a changed photo.
     stat = path.stat()
-    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)
 
 
 @dataclass(frozen=True)

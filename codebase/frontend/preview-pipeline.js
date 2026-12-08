@@ -2004,6 +2004,8 @@ async function renderGpuDraftForView(lane, request) {
     }
     if (error?.status === 507) return sourceCapacityRefusal(error);
     if (highIsoActive) {
+      // A permanent refusal shows the picture without High ISO, once.
+      if (latchHighIsoUnavailable(error)) return renderGpuDraftForView(lane, request);
       denoiseRetryError(lane, error?.message || "High ISO could not draw the GPU preview.");
       return refuse("high-iso-unavailable", error?.message);
     }
