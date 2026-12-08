@@ -341,7 +341,7 @@ test('A zoom or foreground render can supersede a running scope at the same grad
 test('Overlapping peak measurements release only their own patch textures', async () => {
   const renderer = peakRenderer();
   const size = { width: 512, height: 256 };
-  const patches = [0, 128].map(x => ({ x, y: 0, width: 128, height: 128 }));
+  const patches = [0, 128, 256, 384].map(x => ({ x, y: 0, width: 128, height: 128 }));
   renderer.rankEditingPeakCandidates = async () => ({ ...size, working_space: 'acescg', patches });
   renderer.roiSourceHalo = () => 0;
   renderer.retireGpuResource = (_, release) => release();
@@ -371,13 +371,16 @@ test('Overlapping peak measurements release only their own patch textures', asyn
   const first = measure(1);
   await Promise.race([entered.promise, first.then(() => { throw new Error('First patch did not enter rendering'); })]);
   try {
-    assert.equal((await measure(2)).metrics.exactPeak, 130);
+    assert.equal(loaded.length, 2, 'start only the current patch and one lookahead while a render is busy');
+    const result = await measure(2);
+    assert.equal(result.metrics.exactPeak, 386);
+    assert.equal(result.metrics.tileCount, 4);
   } finally {
     continueFirst.resolve();
     await first;
   }
-  assert.equal((await first).metrics.exactPeak, 129);
-  assert.deepEqual(loaded.map(source => source.released), [1, 1, 1, 1]);
+  assert.equal((await first).metrics.exactPeak, 385);
+  assert.deepEqual(loaded.map(source => source.released), Array(8).fill(1));
   assert.equal(renderer.proxies.size, 0);
 });
 

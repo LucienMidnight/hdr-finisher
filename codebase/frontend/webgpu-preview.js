@@ -481,8 +481,18 @@
       return value;
     }
 
-    async acquireForegroundDeliveryBudget(isCurrent = () => true) {
-      const canClaim = () => isCurrent() && this.deliveryPriorityActive?.() !== false;
+    async refreshDeliveryActivity(active) {
+      // A delayed periodic report must not accumulate requests in front of
+      // the next actual draw. A foreground claim reports activity itself.
+      if (this.deliveryActivityReporting || this.deliveryWaitingCount > 0) return;
+      this.deliveryActivityReporting = true;
+      try { await this.reportDeliveryActivity(active); }
+      catch { /* A later heartbeat refreshes the lease. */ }
+      finally { this.deliveryActivityReporting = false; }
+    }
+
+    async acquireForegroundDeliveryBudget(isCurrent = () => true, signal) {
+      const canClaim = () => !signal?.aborted && isCurrent() && this.deliveryPriorityActive?.() !== false;
       if (!canClaim()) return false;
       if (!this.deliveryActivityTimer) return true;
       // Grade wins at the next bounded submission. Wait for the hidden
@@ -490,7 +500,7 @@
       this.deliveryWaitingCount = (this.deliveryWaitingCount || 0) + 1;
       try {
         while (canClaim()) {
-          const value = await this.reportDeliveryActivity(true);
+          const value = await this.reportDeliveryActivity(true, signal);
           if (!value.reserved) return canClaim();
           await new Promise(resolve => setTimeout(resolve, 20));
         }
@@ -1019,8 +1029,8 @@
         });
         this.available = true;
         if (!globalThis.location?.pathname?.endsWith("gpu-delivery.html")) {
-          this.deliveryActivityTimer ||= setInterval(() => this.reportDeliveryActivity().catch(()=>{}), 100);
-          this.reportDeliveryActivity(false).catch(()=>{});
+          this.deliveryActivityTimer ||= setInterval(() => void this.refreshDeliveryActivity(), 100);
+          void this.refreshDeliveryActivity(false);
         }
         this.detail = this.adapterInfo.fallback
           ? "WebGPU software adapter active; HDR presentation is not authoritative"
@@ -2027,10 +2037,10 @@
       // Max over the combined grid is identical to max over individual grids.
       let scopePeakTarget = !options.highlightAnchorOnly && ranked.patches.length
         ? this.ensureScopePeakTarget() : null;
-      // Fetch every patch's source region side by side, with one shared
-      // probe, rather than two round trips per patch in series. The renders
-      // still run one at a time in rank order. The patch budget above bounds
-      // what is resident at once.
+      // Share one metadata probe and overlap the next patch's upload with
+      // the current render. A full set of simultaneous background requests
+      // can occupy every connection to the sidecar and block Grade's GPU
+      // priority claim, even when all its source tiles are already resident.
       const nativeEdge = Math.max(sourceSize.width, sourceSize.height);
       const patchAbort = new AbortController();
       const sourceSignal = AbortSignal.any([patchAbort.signal, this.sourceAbortSignal(), ...(options.signal ? [options.signal] : [])]);
@@ -2047,24 +2057,25 @@
       const loadSource = (source, extra = {}) => this.loadProxyRegion(sessionId, lane, nativeEdge, signature, revision, identity,
         source.key, source.region, {isCurrent: current, signal: sourceSignal, peakPatchUpload: options.highlightAnchorOnly,
           regionMetadata, ...extra});
+      const prefetch = source => {
+        if (!source) return;
+        source.load = loadSource(source).then(proxy => {
+          source.proxy = proxy;
+          if (proxy?.allocatorEntry && this.gpuAllocator) source.pin = this.gpuAllocator.pin(proxy.allocatorEntry);
+          return proxy;
+        });
+        source.load.catch(() => null);
+      };
       try {
         if (sources.length > 1) {
           await loadSource(sources[0], {probeOnly: true});
           if (!current()) return null;
-          for (const source of sources) {
-            // Hold each region against budget eviction until its own render
-            // has pinned it, as a region loaded just in time would be.
-            source.load = loadSource(source).then(proxy => {
-              source.proxy = proxy;
-              if (proxy?.allocatorEntry && this.gpuAllocator) source.pin = this.gpuAllocator.pin(proxy.allocatorEntry);
-              return proxy;
-            });
-            source.load.catch(() => null);
-          }
+          prefetch(sources[0]);
         }
-        for (const source of sources) {
-          const {patch, region} = source;
+        for (const [index, source] of sources.entries()) {
           if (!current()) return null;
+          prefetch(sources[index + 1]);
+          const {patch, region} = source;
           let result;
           try {
             result = await this.renderTiledTo(canvas, sessionId, lane, adjustments, curveSampler, nativeEdge, locals, revision, null, white, sourceSize, {
@@ -3443,7 +3454,7 @@
       let proxyPin = null;
       try {
       if (this.deliveryActivityTimer
-        && !await this.acquireForegroundDeliveryBudget(() => sourceOptions?.isCurrent?.() !== false && !sourceOptions?.signal?.aborted)) {
+        && !await this.acquireForegroundDeliveryBudget(() => sourceOptions?.isCurrent?.() !== false, sourceOptions?.signal)) {
         return { rendered: false, refusals: ["superseded-before-admission"] };
       }
       if (sourceSize) this.maskSourceSize = {sessionId,...sourceSize};
@@ -7713,7 +7724,7 @@
       let directFilmValidationDevice = null;
       try {
       if (this.deliveryActivityTimer && !backgroundUnderlayer && !liveScopeProxy
-        && !await this.acquireForegroundDeliveryBudget(() => sourceOptions?.isCurrent?.() !== false)) {
+        && !await this.acquireForegroundDeliveryBudget(() => sourceOptions?.isCurrent?.() !== false, sourceOptions?.signal)) {
         return refuse("superseded-before-admission");
       }
       if (this.sessionId !== sessionId) this.resetSession(sessionId);

@@ -509,7 +509,12 @@ one bounded GPU copy at a time. Census, readback mapping and file upload stay
 outside that queue. A resident draw does not wait for a stale memory census
 unless the last sample showed the app over its ceiling. Intermediate
 slider blends do not replace reusable settled tiles or reusable Clean Grain
-endpoints. The recipes, precision, zoom levels and cache limits are unchanged.
+endpoints. Bounded peak estimation uploads the current patch and looks one
+patch ahead instead of uploading every region together. Periodic GPU
+activity reports cannot stack up ahead of a new Grade draw, and cancelled
+measurements stop waiting for a shared GPU reservation. The visible draw
+still checks and waits for the reservation if needed. The recipes,
+precision, zoom levels and cache limits are unchanged.
 [Step 33 verification](../../technical/performance-table.md#december-8-2026--grade-slider-priority-step-33-macbook-neo)
 
 | Control | Default | What it does |

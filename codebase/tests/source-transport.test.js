@@ -1581,6 +1581,38 @@ test("switching to Export drops Grade priority while its GPU work is still retir
   assert.equal(heartbeats.at(-1).active, true);
 });
 
+test("a delayed Grade heartbeat cannot backlog or block an interruptible draw claim", async () => {
+  const heartbeats = [];
+  const periodic = Promise.withResolvers();
+  const controller = new AbortController();
+  const Preview = loadPreview(async (url, options) => {
+    assert.equal(url, "/api/delivery/gpu/activity");
+    heartbeats.push(JSON.parse(options.body).active);
+    if (heartbeats.length === 1) await periodic.promise;
+    if (heartbeats.length === 2) {
+      assert.equal(options.signal, controller.signal);
+      await new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true }));
+    }
+    return { ok: true, json: async () => ({ reserved: 0 }) };
+  });
+  const preview = new Preview({});
+  preview.deliveryClientId = "grade";
+  preview.deliveryActivityTimer = 1;
+  const first = preview.refreshDeliveryActivity();
+  await preview.refreshDeliveryActivity();
+  assert.deepEqual(heartbeats, [false]);
+  const claim = preview.acquireForegroundDeliveryBudget(() => true, controller.signal);
+  assert.deepEqual(heartbeats, [false, true]);
+  periodic.resolve();
+  await first;
+  await preview.refreshDeliveryActivity();
+  assert.equal(heartbeats.length, 2, "the active claim owns the lease");
+  controller.abort();
+  assert.equal(await claim, false);
+  await preview.refreshDeliveryActivity();
+  assert.deepEqual(heartbeats, [false, true, false]);
+});
+
 test("Direct scratch allocation failure releases partial textures and records backoff", () => {
   const Preview = loadPreview(async () => assert.fail("Unexpected source request"));
   const preview = new Preview({});

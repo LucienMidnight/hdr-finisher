@@ -12346,7 +12346,47 @@ The Step 33 check uses the same machine, a fresh profile for each
 photo order and Lensfun mode, immediate and 450 ms idle first moves
 and a real High ISO pointer gesture. The target is about 100 ms for the
 first DSC00786 Lensfun Auto move, with no held-frame regression beyond
-5% timing noise and with existing Fit and zoom checks unchanged. The full
-Node and Python suites pass. Until the locked replay completes, there is
-no claimed Step 33 speedup or GPU parity result.
-[Trace driver](../../codebase/output/review/high-iso-denoise/step33/replay.cjs)
+5% timing noise and with existing Fit and zoom checks unchanged.
+
+On a plain locked replay after the boot-time script replacement routing
+had been removed, the long first move followed the second Auto RAW.
+DSC05622 took 471 ms in Step 32. The render started at +3 ms, but the
+old Fit cache upload held the source queue until +429 ms. Offscreen
+source uploads overlapped that wait. Only 5 ms elapsed from the first
+resident Lensfun remap to submission. A separate instrumented trace
+found another wait at the shared GPU budget request as background
+uploads and periodic reports accumulated. Those instrumented timings
+are not the paired replay. Peak uploads now keep one patch of lookahead,
+periodic reports do not overlap, and cancelled measurements release
+their claim request. Foreground GPU admission is still required.
+
+On the Neo, DSC00786 Auto at 100% went from 74 / 42 to 54 / 42 ms
+first/held immediately and 75 / 29 to 41 / 29 ms after idle. The real
+pointer gesture was 46 ms on both sides. DSC05622 Auto's 471 / 42 ms
+became 42 / 32 ms. Reversing Auto reproduced the long wait on DSC00786
+itself: the Fit upload held the old queue until +417 ms and the frame
+took 456 ms. The same replay after the change was 43 ms first and 39 ms
+held, while the trusted pointer result stayed about 46 ms. DSC05622 was
+slow even when first, so order was not the cause by itself. Reversing
+the Off replay gave DSC00786 622 → 119 ms and DSC05622 557 → 123 ms.
+The remaining DSC00786 Off wait was foreground native GPU tile work,
+not another long Fit save.
+
+In the main paired Grade replay, Auto Fit was 24.34 → 25.15 s on
+DSC00786 and 24.46 → 24.61 s on DSC05622. Off Fit was 21.77 → 21.86 s
+and 21.31 → 21.57 s, respectively. Those pairs were within 5%, but the
+reversed Auto DSC00786 Fit was 24.35 → 26.05 s. Some held and Clean/Fine
+samples were slower. Fine Grain still takes about a second at 100%.
+All 16 main and cross-order pairs matched their viewport pixels,
+histogram and bounded peak estimates exactly. The eight High ISO pointer
+replays also matched their settled scope. All 52 High ISO CPU/GPU
+comparisons passed, with all 13 metric records identical to Step 32.
+
+In the standalone High ISO Auto zoom replay, all 1,256 frames stayed
+covered and peak app footprint was 2.61 GB. The same 2,817 px level gave
+234 / 82 / 167 ms from the final wheel step at 71.2 / 49.6 / 41.5%.
+The 71.2% stop missed roughly 200 ms in this run. Worst frame gap was
+18.7 ms, and no new Fit reduction ran above Fit. Its cold Fit (27.46 s)
+was slower than the historical 22.92 s Step 32 zoom run. Keep that
+historical comparison separate from the paired Grade replay.
+[Driver and receipts](../../codebase/output/review/high-iso-denoise/step33/)

@@ -609,7 +609,7 @@
       "test_count": 23,
       "seconds": {
         "windows": 0.5699,
-        "mac": 1.1126
+        "mac": 0.739
       },
       "markers": [],
       "requirements": [],
@@ -1113,7 +1113,7 @@
       "test_count": 18,
       "seconds": {
         "windows": 0.0235,
-        "mac": 0.0136
+        "mac": 0.0081
       },
       "markers": [],
       "requirements": [],
@@ -2598,10 +2598,10 @@
       "suite": "node",
       "area": "source",
       "purpose": "in-place repair refresh retains native textures with their new source epoch",
-      "test_count": 68,
+      "test_count": 69,
       "seconds": {
         "windows": 1.8664,
-        "mac": 0.6594
+        "mac": 0.4224
       },
       "markers": [],
       "requirements": [],

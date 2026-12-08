@@ -186,7 +186,7 @@ test("native Maximum reads each exact neutral-paper patch value in one mapping",
   } };
   preview.rankEditingPeakCandidates = async () => ({ ...size, working_space: "acescg", patches, anchor });
   preview.roiSourceHalo = () => 0;
-  // One shared probe, then every region requested before the first render.
+  // A shared probe supplies the source identity for all rendered regions.
   const loads = [];
   preview.loadProxyRegion = async (...args) => {
     const [, , , , , , key, region, options] = args;
@@ -196,7 +196,6 @@ test("native Maximum reads each exact neutral-paper patch value in one mapping",
   };
   preview.renderTiledTo = async (...args) => {
     const { analysisPatch, analysisSource, peakReadback } = args[11];
-    assert.deepEqual(loads, ["probe", 0, 128, 256, 384]);
     assert.equal((await analysisSource).key.endsWith(`"x":${analysisPatch.x},"y":0,"width":128,"height":128}`), true);
     peakReadback.buffer.storage[peakReadback.offset / 4] = values[analysisPatch.x / 128];
     return { rendered: true, metrics: { exactPeak: null } };
@@ -205,6 +204,7 @@ test("native Maximum reads each exact neutral-paper patch value in one mapping",
     { highlightAnchorOnly: true });
   assert.equal(measured.highlightAnchor.value, 8.125);
   assert.equal(measured.metrics.tileCount, 4);
+  assert.deepEqual(loads, ["probe", 0, 128, 256, 384]);
   assert.deepEqual(maps, [values]);
   assert.equal(destroyed, true);
 

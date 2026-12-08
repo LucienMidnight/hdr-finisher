@@ -1269,6 +1269,16 @@ candidate removes peak-patch and Fit-transfer work from the visible edit's
 critical path except for a GPU stage or bounded copy already submitted.
 Intermediate blends keep their existing prepared inputs without allocating
 a new retained set of finished tiles. Resident pictures skip a needless
-census. Recheck the first and held moves for all three methods on both Sony
-files with Lensfun Auto and Off before claiming the 100 ms target or a
-change in held frame cost. [Step 33 status](../performance-table.md#december-8-2026--grade-slider-priority-step-33-macbook-neo)
+census. In the paired replay the long pause followed the second Auto RAW.
+DSC05622's old Fit upload was still holding the source queue at +429 ms.
+The first remap cache hit started then, so this was not a tile rebuild.
+An instrumented run also found foreground GPU budget requests queued
+behind peak uploads and activity reports. One patch of lookahead and
+one periodic report in flight keep those background requests bounded.
+DSC05622's first / held Auto times went 471 / 42 → 42 / 32 ms. On DSC00786
+Auto, the immediate first move went 74 → 54 ms with a 42 ms held median
+on both sides. After idle it went 75 → 41 ms. On the reversed photo order
+DSC00786 went 456 / 42 → 43 / 39 ms. Already-submitted scope fences can
+still delay a Clean Grain picture. Fine Grain still spends much of each
+draw on native reconstruction and GPU readback.
+[Step 33 evidence](../performance-table.md#december-8-2026--grade-slider-priority-step-33-macbook-neo)

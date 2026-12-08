@@ -71,7 +71,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/edit-sync-retry.test.js | a Retouch acknowledgement cannot overwrite a slider edit made during source refresh | 18 | 0.7235 | 0.7383 |  |
 | tests/editing-mask-cache.test.js | measurement and magnified masks cannot evict unchanged Fit bitmaps | 7 | 0.0043 | 0.0026 |  |
 | tests/electron-initial-load.test.js | initial load completes when finish-load has passed but stop-loading is pending | 8 | 0.2046 | 0.1896 |  |
-| tests/exact-peak-singleflight.test.js | Exact peak reuses only the same SDR source and Clean Grain preparation | 23 | 0.5699 | 1.1126 |  |
+| tests/exact-peak-singleflight.test.js | Exact peak reuses only the same SDR source and Clean Grain preparation | 23 | 0.5699 | 0.739 |  |
 | tests/export-patterns.test.js | live exported filename expands every token and sanitizes reserved characters | 2 | 0.0018 | 0.0019 |  |
 | tests/film-character-data.test.js | bootstrap exactly matches source metadata and every default has confidence and source | 1 | 0.0104 | 0.0028 |  |
 | tests/film-character.test.js | stock defaults update only inherited controls, including equal-value deliberate edits | 6 | 0.0063 | 0.0034 |  |
@@ -107,7 +107,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0222 | 0.0146 |  |
 | tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 32 | 0.1427 | 0.0754 |  |
 | tests/high-iso-gpu.test.js | Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile | 4 | unknown | 0.0521 |  |
-| tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0235 | 0.0136 |  |
+| tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0235 | 0.0081 |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.0044 | 0.0026 |  |
 | tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 5 | 0.009 | 0.0071 |  |
 | tests/hsl-picker.test.js | HSL picks visible image coordinates in CSS points at 1x, including pan | 16 | 0.0503 | 0.0338 |  |
@@ -213,7 +213,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/shared-export-status.test.js | shared export progress offers pause/resume and cancel, completion removes controls | 4 | 0.0189 | 0.0099 |  |
 | tests/shortcut-labels.test.js | Mac explicit bindings use Apple modifier order and distinguish Control from Command | 5 | 0.075 | 0.0044 |  |
 | tests/source-interpretation.test.js | unresolved interpretation stays visible and export stays blocked until real resolution | 1 | 0.0104 | 0.0015 |  |
-| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 68 | 1.8664 | 0.6594 |  |
+| tests/source-transport.test.js | in-place repair refresh retains native textures with their new source epoch | 69 | 1.8664 | 0.4224 |  |
 | tests/test_adjustments.py | Checks adjustments behavior and regression contracts. | 244 | 2.1982 | 0.6201 |  |
 | tests/test_advanced_finishing.py | Checks advanced finishing behavior and regression contracts. | 25 | 0.7072 | 0.2292 |  |
 | tests/test_ai_highlights_research.py | Checks ai highlights research behavior and regression contracts. | 15 | 0.7532 | 0.1159 |  |
