@@ -39,6 +39,15 @@ matches. It reuses the fitted noise and sparse repair list under the existing
 24 MiB and 16-entry limits. It does not retain the unpacked sensor in that
 cache or add another full-size copy to Grade.
 
+Step 30 shares High ISO's existing native tile allowance between Bayer
+cores and Lensfun-remapped cores. Remapped cores are clipped to the
+working viewport so adjacent Grade tiles do not retain copies of the
+same pixels in their halos. A remap stays live until the frame's encoder
+is done with it. If the working view would not fit alongside enough Bayer
+cores to build a missing remap, Grade uses the original bounded route.
+Bypass can keep one compatible High ISO preparation, as with the other
+Denoise methods. The allowances and admission ceilings are unchanged.
+
 ## December 5: Windows Library Edge Colour
 
 On the dedicated-GPU Windows profile, a Library Edge Colour development

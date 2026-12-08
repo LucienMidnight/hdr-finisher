@@ -6301,6 +6301,10 @@
       const keepBand = (prefix) => viewerTiles
         && (options.tier !== "interactive" || reusableDetailPrefixes.has(prefix));
       const corePins = [];
+      const highIsoReads = [];
+      const highIsoWindow = highIso && options.boundedPresentation && !options.roiCatchUp
+        ? upstreamTiles.map(tile=>tile.haloRect).reduce((a,b)=>a ? scaleContract.unionPassRect(a,b) : b, null)
+        : null;
       const tileAllocator = this.gpuAllocator;
       const nativeCores = nativePlan?.cores;
       const coreKey = (core) => nativeDenoiseCoreKey(storagePrefix, core);
@@ -6563,8 +6567,24 @@
           denoiseTilesUnsubmitted.push(key);
         }
         if (highIso) {
+          const current = () => isCurrent() && denoiseSelector === this.denoiseSourceSelector;
+          const tex = graph.denoiseResolvedTexture;
+          const blended = await highIso.writeNativeLens(region, highIsoWindow, denoiseControls, current, options.action,
+            write => validate(() => write(encoder)), tex);
+          if (blended) {
+            highIsoReads.push(blended);
+            denoiseParamBuffers.push(...blended.parameters);
+            validate(() => {
+              encoder.copyTextureToTexture({ texture: tex }, { texture: graph.sourceTexture }, extent);
+              if (kept) encoder.copyTextureToTexture({ texture: tex }, { texture: kept.texture }, extent);
+            });
+            if (blended.hit) denoiseTileHits += 1;
+            this.denoiseCounters.resolveCalls++;
+            denoiseTileResolves++;
+            return;
+          }
           const output = await highIso.native(region, denoiseControls,
-            () => isCurrent() && denoiseSelector === this.denoiseSourceSelector, options.action);
+            current, options.action);
           cleanGrainTransientTextures.push({ destroy: output.dispose });
           validate(() => {
             encoder.copyTextureToTexture({ texture: output.texture }, { texture: graph.sourceTexture }, extent);
@@ -7240,6 +7260,7 @@
       } finally {
         if (validations.length) validationError ||= await collectValidation();
         for (const pin of corePins) tileAllocator?.unpin(pin);
+        highIsoReads.forEach(read => read.release());
         localBuffers.forEach((entry) => entry.buffer.destroy());
         denoiseParamBuffers.forEach((buffer) => buffer.destroy());
         cleanGrainTransientTextures.forEach(texture => texture.destroy());

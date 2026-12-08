@@ -447,9 +447,9 @@ flat-texture patches beside the Blue S kept displayed grain RMS within
 0.01 display levels in the app captures.
 [MacBook Neo crops and timing](../../technical/performance-table.md#december-8-2026--high-iso-specks-and-edges-macbook-neo)
 
-**December 8, Step 30 edge and colour repair.** Steve approved Neon's Step 30 look on December 8. The small residual
-in the ear shadow on `_DSC7970` is an accepted trade-off for cleaner
-flat shadows.
+**December 8, Step 30 edge and colour repair.** Steve approved Neon's
+Step 30 look on December 8. The small residual in the ear shadow on
+`_DSC7970` is an accepted trade-off for cleaner flat shadows.
 
 Rare Bayer structures keep their own signal. A gated neighbour check
 removes isolated bright and dark specks without replacing connected ridges
@@ -459,6 +459,22 @@ blue bleeding into adjacent neutral tones and cannot push a non-negative
 channel below zero. Colour's 200% endpoint uses the same guided bands.
 Grade and the CPU reference share the recipe and the Fit cache identity
 changed. All four sliders still blend the prepared terms.
+
+The production CPU replay retained 98.6% of pre-Step-28 Blue S edge
+strength and 88.4% of the metal ridge strength. Blue minus red in the gap
+was 2.55 display levels on average and 9 at p95. The eye kept four strong
+specks, 1.69 tangent RMS and 7.36 lash RMS. The cheek dipole was 0.20.
+The regenerated CPU and GPU references passed all 52 gate and strength
+comparisons, with worst mean ΔE 2000 of 0.00515 and p99 zero.
+
+**December 8, Step 30 Grade speed.** Above Fit, zooming out updates the
+visible region without preparing a whole-photo reduction. An actual Fit
+can reuse warm terms and defers any cold reduction until wheel motion
+stops. Lensfun remaps share the existing native tile allowance and are
+clipped to the working viewport. Drag frames reuse those terms and blend
+in the Grade command batches. A view that does not fit takes the original
+bounded route. Bypass keeps the compatible Bayer source for this photo.
+[MacBook Neo replays](../../technical/performance-table.md#december-8-2026--high-iso-step-30-grade-speed-macbook-neo)
 
 | Control | Default | What it does |
 | --- | --- | --- |

@@ -237,6 +237,9 @@
     }
 
     const tileCache = new Map();
+    const nativeRemaps = new Map();
+    let remapBytes = 0;
+    let remapWindow;
     let fitted = null;
     let fittedGuide = null;
     let displayed = null;
@@ -274,6 +277,32 @@
     }
     const tileBytes = compiled.CORE_EDGE ** 2 * nativeLayers * 16;
     let limit;
+    function releaseRemap(entry) {
+      remapBytes -= entry.bytes;
+      entry.owner.release();
+    }
+    function forgetRemap(key, entry) {
+      nativeRemaps.delete(key);
+      entry.forgotten = true;
+      if (!entry.readers) releaseRemap(entry);
+    }
+    function evictRemap() {
+      for (const [key, entry] of nativeRemaps) {
+        if (entry.readers) continue;
+        forgetRemap(key, entry);
+        return true;
+      }
+      return false;
+    }
+    function clearRemaps() {
+      for (const [key, entry] of nativeRemaps) forgetRemap(key, entry);
+    }
+    function makeRemapRoom(bytes, budget) {
+      while (remapBytes+bytes > budget && evictRemap()) {}
+      if (remapBytes+bytes > budget) return false;
+      while (tileCache.size*tileBytes + remapBytes+bytes > limit*tileBytes) evictCore();
+      return true;
+    }
     async function keepFiltered(action) {
       limit ??= Math.max(1,Math.floor(renderer.denoiseTileBudget()/tileBytes));
       const filteredBytes = frame[0]*frame[1]*16;
@@ -298,7 +327,7 @@
         return hit;
       }
       limit ??= Math.max(1,Math.floor(renderer.denoiseTileBudget()/tileBytes));
-      if (tileCache.size >= limit) evictCore(nextUse);
+      if ((tileCache.size+1)*tileBytes + remapBytes > limit*tileBytes) evictCore(nextUse);
       const value = await module.prepareTile({frame, core, calibration, sceneCalibration,
         gpuSource, filteredCache, gradePlanes:true, signal, timing, fitScratch});
       tileCache.set(key,value);
@@ -348,21 +377,40 @@
       const sensor = transform(needed, flip === 5 ? 6 : flip === 6 ? 5 : flip, width, height);
       return {needed, tiles:[...compiled.cores(frame,fields(sensor))]};
     }
-    async function onNative(area, check, action, use, timing, scheduled, display = false) {
+    async function onNative(area, check, action, use, timing, scheduled, display = false, batchRemap = false) {
       const {lens} = header;
       const {needed, tiles} = scheduled?.input ?? nativeInput(area);
       if (display) makeDisplayRoom(needed.width*needed.height*nativeLayers*16 + (lens ? area.width*area.height*pixelBytes : 0));
       const oriented = await planesFor("High ISO native planes",needed,nativeLayers,action);
       let corrected;
       try {
-        for (const tile of tiles) {
+        if (lens && batchRemap) corrected = await planesFor("High ISO Lensfun planes",area,planes,action);
+        const remap = (encoder,params) => {
+          const {gain_width:gw,gain_height:gh,coordinate_width:cw,coordinate_height:ch} = lens;
+          const flags = (gw ? 1 : 0) | (cw ? 2 : 0);
+          for (let layer=0;layer<planes;layer++) {
+            params.push(dispatch(encoder,"lens",area,{0:view(oriented.resource),1:view(corrected.resource),9:{buffer:lens.buffer}},
+              [width,height,needed.x,needed.y,...fields(area),0,0,0,layer,1,flags,gw,gh,cw,ch,gw*gh,0]));
+          }
+        };
+        const pending = [];
+        const capacity = batchRemap ? Math.max(1,limit-Math.ceil(remapBytes/tileBytes)) : 1;
+        const assemble = async last => {
+          const begin = performance.now();
+          await submit((encoder,params) => {
+            pending.forEach(encode=>encode(encoder,params));
+            if (batchRemap && last) remap(encoder,params);
+          });
+          pending.length = 0;
+          timing?.("assemble native",performance.now()-begin);
+        };
+        for (const [index,tile] of tiles.entries()) {
           check();
           scheduled?.read?.(String(tile));
           const prepared = await coreAt(tile,timing,scheduled?.nextUse,scheduled?.fitScratch);
           const bounds = transform(rect(...tile),flip,2*frame[0],2*frame[1]);
           const part = intersect(bounds, needed);
-          const begin = performance.now();
-          await submit((encoder,params) => {
+          pending.push((encoder,params) => {
             if (flip === 0) {
               encoder.copyTextureToTexture({texture:prepared.planes,origin:[part.x-tile[0],part.y-tile[1]]},
                 {texture:oriented.resource,origin:[part.x-needed.x,part.y-needed.y]},[...extent(part),nativeLayers]);
@@ -371,26 +419,25 @@
                 [width,height,...tile.slice(0,2),...fields(part),needed.x,needed.y,flip,0],nativeLayers));
             }
           });
-          timing?.("assemble native",performance.now()-begin);
+          // A batch never reads a tile after LRU can recycle its slot.
+          const last = index === tiles.length-1;
+          if (last || pending.length >= capacity) await assemble(last);
         }
         check();
-        if (lens) {
+        if (lens && !batchRemap) {
           // Assembling the input may have replenished the native tile memo.
           if (display) makeDisplayRoom(area.width*area.height*pixelBytes);
           corrected = await planesFor("High ISO Lensfun planes",area,planes,action);
-          const {gain_width:gw,gain_height:gh,coordinate_width:cw,coordinate_height:ch} = lens;
-          const flags = (gw ? 1 : 0) | (cw ? 2 : 0);
           const begin = performance.now();
-          await submit((encoder,params) => {
-            for (let layer=0;layer<planes;layer++) {
-              params.push(dispatch(encoder,"lens",area,{0:view(oriented.resource),1:view(corrected.resource),9:{buffer:lens.buffer}},
-                [width,height,needed.x,needed.y,...fields(area),0,0,0,layer,1,flags,gw,gh,cw,ch,gw*gh,0]));
-            }
-          });
+          await submit(remap);
           timing?.("Lensfun remap",performance.now()-begin);
         }
         check();
-        return await use((corrected || oriented).resource, lens ? area : needed);
+        return await use((corrected || oriented).resource, lens ? area : needed, () => {
+          const owner = corrected;
+          corrected = null;
+          return owner;
+        });
       } finally {
         oriented.release();
         corrected?.release();
@@ -465,6 +512,70 @@
           check();
           return outputEntry(out,area);
         } catch (error) { out.release(); throw error; }
+      });
+    }
+    function writeNativeLens(area, viewport, controls, current, action, encode, destination) {
+      return run(current, async check => {
+        releaseFit(displayed);
+        displayed = null;
+        await prepareSensor(action);
+        check();
+        if (!header.lens || !viewport || fields(intersect(area,viewport)).some((x,i)=>x!==fields(area)[i])) return null;
+        const windowKey = String(fields(viewport));
+        const lattice = [width/2,height/2];
+        if (remapWindow?.key !== windowKey) {
+          const sizes = [...compiled.cores(lattice,fields(viewport))]
+            .map(core => nativeInput(intersect(rect(...core),viewport)).tiles.length);
+          const budget = Math.max(0,limit-Math.max(...sizes))*tileBytes;
+          remapWindow = { key:windowKey, budget, fits:viewport.width*viewport.height*pixelBytes <= budget };
+        }
+        // Do not thrash the cache if the entire working view is too large.
+        if (!remapWindow.fits) return null;
+        const tiles = [...compiled.cores(lattice,fields(area))].map(core=>intersect(rect(...core),viewport));
+        const reads = [];
+        const release = () => {
+          for (const {entry} of reads) {
+            if (--entry.readers === 0 && entry.forgotten) releaseRemap(entry);
+          }
+        };
+        let misses = 0;
+        let handedOff = false;
+        try {
+          // Cache on the native lattice. Adjacent Grade tiles overlap at
+          // their halo, so caching their individual remaps spends much of
+          // the existing budget on duplicate corrected pixels.
+          for (const bounds of tiles) {
+            const key = String(fields(bounds));
+            let entry = nativeRemaps.get(key);
+            if (entry) {
+              nativeRemaps.delete(key);
+              nativeRemaps.set(key,entry);
+            } else {
+              const bytes = bounds.width*bounds.height*pixelBytes;
+              if (!makeRemapRoom(bytes,remapWindow.budget)) return null;
+              const scratch = module.createFitScratch();
+              try {
+                await onNative(bounds,check,action,(_source,_bounds,take) => {
+                  makeRemapRoom(bytes,remapWindow.budget);
+                  entry = { owner:take(), bytes, readers:0, forgotten:false };
+                  nativeRemaps.set(key,entry);
+                  remapBytes += bytes;
+                },null,{fitScratch:scratch},false,true);
+              } finally { scratch.close(); }
+              misses++;
+            }
+            check();
+            entry.readers++;
+            reads.push({entry,bounds,part:intersect(area,bounds)});
+          }
+          const parameters = encode(encoder => reads.map(({entry,bounds,part}) => dispatch(encoder,
+            "native",part,{0:view(entry.owner.resource),2:destination.createView()},
+            blendParams(bounds,part,area,controls))));
+          handedOff = true;
+          return { parameters, hit:misses===0, release };
+        } finally {
+          if (!handedOff) release();
+        }
       });
     }
     async function restoreFit(response,bands,check) {
@@ -557,6 +668,7 @@
         const snapshot = renderer.grainMemorySnapshot(bytes);
         return Math.max(snapshot.resident_bytes,snapshot.allocator_bytes) + bytes <= snapshot.reservation_limit_bytes;
       };
+      while (!hasRoom() && evictRemap()) {}
       while (tileCache.size && !hasRoom()) evictCore();
       if (fitted && !hasRoom()) {
         releaseFit(fitted);
@@ -645,6 +757,7 @@
             if (!hit) {
               await prepareSensor(action);
               check();
+              if (!displayRegion) clearRemaps();
               await keepFiltered(action);
               // Filter on a coarser lattice. Keep the original 448px
               // reduction partitions and each output pixel's addition order.
@@ -717,6 +830,8 @@
       });
     }
     function clearPictures() {
+      clearRemaps();
+      remapWindow = null;
       for (const item of tileCache.values()) item.dispose();
       tileCache.clear();
       clearFits();
@@ -732,6 +847,8 @@
           const updated = window.HDRMicroGrainGpu.readPreparation(await response.arrayBuffer());
           if (updated.width !== width || updated.height !== height) throw Error("The High ISO Bayer source changed during RAW development.");
           check();
+          clearRemaps();
+          remapWindow = null;
           await installLens(updated.lens,action);
           renderer.recordStage("high-iso-lens-setup",{durationMs:performance.now()-start,lens:Boolean(updated.lens)});
         }
@@ -739,7 +856,7 @@
       });
     }
     const hasFit = (w,h) => fitted?.width === w && fitted.height === h;
-    return {width,height,native,fit,hasFit,warm,updateLens,clearPictures:() => run(() => true,clearPictures),close() {
+    return {width,height,native,writeNativeLens,fit,hasFit,warm,updateLens,clearPictures:() => run(() => true,clearPictures),close() {
       if (closed) return;
       closed = true;
       clearTimeout(saveTimer);

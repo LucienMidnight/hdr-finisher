@@ -12196,3 +12196,49 @@ Cold Fit passed the +5% tolerance on both photos. After the change, the
 held Luminance and Color steps took 16–82 ms at Fit and 53–84 ms at 100%
 after the first native move. That first move took 447/499 ms, compared
 with 399/466 ms before. [Crops and timing receipts](../../codebase/output/review/high-iso-denoise/step29/app/index.html)
+
+## December 8, 2026 — High ISO Step 30 Grade speed (MacBook Neo)
+
+MacBook Neo / A18 Pro / 8 GB, 1408 × 794 Electron window, normal brightness.
+The Lensfun Off app crop replay compares Step 29 (`80908fc6`) with the
+Step 30 look fix (`997feb77`). Cold Fit on DSC05622/DSC00786 took
+19.26/19.15 s before and 23.05/21.70 s after. Both exceed the 5% timing
+tolerance. The look adds the packed impulse check and heavier colour
+guidance to preparation. The figures are action-to-ready and do not
+isolate their costs from differences in source preparation.
+
+The separate Lensfun Auto replay compares the same Step 30 look before
+and after the scheduling and cache changes, on one fresh app profile per
+replay. Held time is input to the visible frame and excludes the first
+move. Each median and worst uses six successive held frames.
+
+| RAW | Cold Fit | Fit → 100% | First Luminance move | Held median / worst |
+| --- | ---: | ---: | ---: | ---: |
+| DSC05622 | 24.56 → 24.33 s | 2.93 → 1.93 s | 291 → 88 ms | 471/525 → 44/55 ms |
+| DSC00786 | 24.31 → 25.71 s | 3.10 → 2.83 s | 528 → 523 ms | 427/528 → 43/60 ms |
+
+The two native picture hashes match across the speed change. Every
+held step hit all 15 Grade tiles' remaps. GPU waits recorded across the
+frame fell from 103/121 to 1/3. DSC00786 still waits about half a second
+on the first move despite hitting all 15 remaps. The one Auto cold Fit
+sample on DSC00786 also exceeded a 5% change, by less than one percentage
+point. No Fit algorithm or budget changed in the speed work.
+
+Warm wheel steps at 231% and 519% settled in 253–266 ms, including the
+200 ms wheel quiet window, and returning to warm Fit took 79–82 ms. No
+whole Fit built during those steps. Opening High ISO required one Bayer
+GET per photo. Two subsequent bypass/enable cycles incurred no additional
+GETs. The separate baseline replay incurred zero for DSC05622 and two
+for DSC00786. A second replay started with no High ISO Fit picture.
+DSC00786 took 2.10 s from 519% to 231% and 266 ms going back, without
+a whole-photo build at either magnification. Only returning to Fit
+started the actual 18.90 s cold reduction, and bypass/re-enable still
+used the one initial Bayer transfer.
+
+DSC00786 matched both Lensfun modes' persisted Fit terms, six Fit mixes
+each and the visible 74% strip comparisons. The two native photo hashes
+above match the pre-speed build and the full visible native pan also
+matched its original upload route. The paired Fit and visible-region
+hash replay peaked at 3.29 GB against the existing 4 GB ceiling.
+
+[Normal-brightness crops and receipts](../../codebase/output/review/high-iso-denoise/step30/app/index.html)

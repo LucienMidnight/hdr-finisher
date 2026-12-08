@@ -481,7 +481,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test-catalogue.test.js | all release drivers have usable agent briefs, requirements and platform estimates | 5 | 0.1425 | 0.0314 |  |
 | tests/tier-acceptance-geometry.test.js | the tier target still comes from the source, not from the trimmed frame | 12 | 1.7129 | 2.1354 |  |
 | tests/tile-scheduler.test.js | tiles are anchored to global output coordinates, not to an index | 17 | 0.273 | 0.1143 |  |
-| tests/tiled-cancellation-cleanup.test.js | Cancellation closes validation scope, releases peak target and temporary buffers | 15 | 0.1596 | 0.1846 |  |
+| tests/tiled-cancellation-cleanup.test.js | Cancellation closes validation scope, releases peak target and temporary buffers | 15 | 0.1596 | 0.3993 |  |
 | tests/tiled-local-state.test.js | Local Detail prefixes preserve the original cache identity exactly | 4 | 0.1993 | 0.1104 |  |
 | tests/tiled-render-lifetime.test.js | direct renderTiledTo calls retain resources until their async lifetime ends | 5 | 0.0631 | 0.0395 |  |
 | tests/tone-preview.test.js | darwin endpoint tooltips name the platform's drag modifier | 10 | 0.1543 | 0.0641 |  |

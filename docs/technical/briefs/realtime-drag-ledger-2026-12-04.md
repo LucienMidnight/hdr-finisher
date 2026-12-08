@@ -1225,3 +1225,17 @@ still carry both Luminance endpoints. On the MacBook Neo, DSC05622 and
 DSC00786 held Luminance/Color steps took 16–82 ms at Fit and 53–84 ms
 after the first 100% move. The first 100% move still took 447/499 ms.
 [Grade replay](../performance-table.md#december-8-2026--high-iso-specks-and-edges-macbook-neo)
+
+## December 8 — High ISO Step 30
+
+On the MacBook Neo with Lensfun Auto, holding High ISO Luminance at 100%
+now reuses all 15 Grade tiles' remap terms. Median held frames on DSC05622
+and DSC00786 fell from 471/427 to 44/43 ms. The worst held frames were
+55/60 ms, and the queue fences observed per frame fell from 103/121 to
+1/3. The first 100% slider move was 88/523 ms. The slower DSC00786 move
+hit all 15 remaps, so a different part of Grade still holds that frame up.
+The full-size per-tile remap cache was dropped after it crowded out Bayer
+cores and made Fit → 100% take up to 9.4 s. The clipped cache with shared
+preparation scratch keeps the original allowance and first 100% now takes
+1.93/2.83 s. Final native frame hashes match.
+[Paired timings](../performance-table.md#december-8-2026--high-iso-step-30-grade-speed-macbook-neo)

@@ -7133,7 +7133,7 @@
       "test_count": 15,
       "seconds": {
         "windows": 0.1596,
-        "mac": 0.1846
+        "mac": 0.3993
       },
       "markers": [],
       "requirements": [],
