@@ -533,7 +533,12 @@ async function main() {
         const releasedHighIso = () => !state.gpuPreview.highIsoSource
           && !state.gpuPreview.gpuAllocator.snapshot().reservations.some(({kind}) => /^high[- ]iso/i.test(kind));
         assert.equal(await page.evaluate(releasedHighIso), false, "High ISO prepared GPU resources");
+        await page.evaluate(() => { window.checkedHighIsoSource = state.gpuPreview.highIsoSource; });
         assert.ok(await page.evaluate(() => queueEditCommand("undo")));
+        await page.waitForFunction(() => !state.denoise.enabled && previewIdleNow(), null, wait);
+        assert.ok(await page.evaluate(() => state.gpuPreview.highIsoSource === window.checkedHighIsoSource),
+          "Bypass keeps this photo's compatible Bayer source.");
+        await page.locator("#denoise-method").selectOption("clean_grain");
         await page.waitForFunction(releasedHighIso, null, wait);
       }
       row.bayerReads = reads.length-readStart;

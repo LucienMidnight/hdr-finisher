@@ -2224,8 +2224,14 @@ function invalidatePreview(lane, { local = false, markDirty = true, cascadeLinke
   // All Grade edits invalidate the view here, including history, bypass and
   // source geometry changes that make the full Bayer preparation unusable.
   const renderer = state.gpuPreview;
-  if (renderer?.highIsoSource && (!state.denoise?.enabled || state.denoise.controls.method !== "high_iso"
-      || highIsoUnavailable(state.currentView))) renderer.releaseHighIsoSource();
+  // As with the other Denoise methods, bypass changes what is drawn, not
+  // which sensor belongs to the current method. Real source changes, an
+  // incompatible grade and method replacement still retire it.
+  if (renderer?.highIsoSource && (state.denoise?.controls.method !== "high_iso"
+      || highIsoUnavailable(state.currentView)
+      || renderer.highIsoSource.key !== JSON.stringify([state.session?.session_id, highIsoSourceOptions().highIsoSourceKey]))) {
+    renderer.releaseHighIsoSource();
+  }
   if (lane === state.currentView) {
     cancelGeometryUnderlayer();
     clearPreviewCapacityRecovery();

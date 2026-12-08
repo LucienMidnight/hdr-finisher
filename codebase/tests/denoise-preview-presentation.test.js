@@ -275,6 +275,23 @@ test("live Denoise edits retire the whole picture drawn before them", () => {
   assert.equal(c.currentWholeFrameKey("hdr"), off, "controls of a disabled Denoise change no pixels");
 });
 
+test("High ISO bypass keeps this sensor but a new RAW recipe releases it", () => {
+  const { c, state } = heldSharpFixture();
+  state.denoise.controls.method = "high_iso";
+  let sensor = "original sensor";
+  c.highIsoUnavailable = () => "";
+  c.highIsoSourceOptions = () => ({highIsoSourceKey:sensor});
+  const renderer = state.gpuPreview;
+  const original = renderer.highIsoSource = {key:JSON.stringify([state.session.session_id,sensor])};
+  renderer.releaseHighIsoSource = () => { renderer.highIsoSource = null; };
+  state.denoise.enabled = false;
+  c.invalidatePreview("hdr", {markDirty:false});
+  assert.equal(renderer.highIsoSource, original);
+  sensor = "different cleanup";
+  c.invalidatePreview("hdr", {markDirty:false});
+  assert.equal(renderer.highIsoSource, null);
+});
+
 test("a CPU picture below native size never asks for strips, which refuse locals", () => {
   const { c } = heldSharpFixture();
   c.previewTargetLongEdge = () => 5202;

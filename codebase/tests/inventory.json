@@ -455,7 +455,7 @@
       "test_count": 56,
       "seconds": {
         "windows": 3.2857,
-        "mac": 3.4284
+        "mac": 4.8917
       },
       "markers": [],
       "requirements": [],
@@ -749,7 +749,7 @@
       "test_count": 31,
       "seconds": {
         "windows": 9.1337,
-        "mac": 9.6305
+        "mac": 19.0182
       },
       "markers": [],
       "requirements": [],
@@ -1099,7 +1099,7 @@
       "test_count": 2,
       "seconds": {
         "windows": null,
-        "mac": 0.0015
+        "mac": 0.0019
       },
       "markers": [],
       "requirements": [],

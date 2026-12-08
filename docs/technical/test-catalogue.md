@@ -60,7 +60,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/denoise-compare-presentation.test.js | hdr clean_grain split-vertical waits for and presents its denoised comparison | 26 | 0.8824 | 0.8571 |  |
 | tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 12 | 0.0106 | 0.0074 |  |
 | tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 36 | 1.4031 | 1.1491 |  |
-| tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 56 | 3.2857 | 3.4284 |  |
+| tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 56 | 3.2857 | 4.8917 |  |
 | tests/denoise-source-load-ownership.test.js | adaptive source loading survives a grading supersession while its source stays current | 3 | 0.0014 | 0.0009 |  |
 | tests/desktop-memory-pressure.test.js | trims once per level rise, never at none | 15 | 0.0773 | 0.0512 |  |
 | tests/desktop-window-state.test.js | native window-state events update maximize/restore image and accessible name together | 1 | 0.0018 | 0.0014 |  |
@@ -81,7 +81,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/fit-filtering-compare.test.js | rgbaImage rejects wrong dimensions and byte counts | 14 | 0.0215 | 0.0039 |  |
 | tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.1347 | 0.0701 |  |
 | tests/geometry-math.test.js | neutral geometry is decided from geometry alone | 9 | 0.0747 | 0.0385 |  |
-| tests/geometry-preview-recovery.test.js | capacity recovery requests the bounded route at the same reduced edge | 31 | 9.1337 | 9.6305 |  |
+| tests/geometry-preview-recovery.test.js | capacity recovery requests the bounded route at the same reduced edge | 31 | 9.1337 | 19.0182 |  |
 | tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 3 | 0.8544 | 0.1997 |  |
 | tests/gpu-allocator.test.js | the least recently used registered entry is evicted first | 8 | 0.0106 | 0.0075 |  |
 | tests/gpu-brush-mask.test.js | qualified brush bitmap reuses cache without a CPU mask request | 7 | 0.4434 | 0.2067 |  |
@@ -106,7 +106,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 34 | 0.6387 | 0.5373 |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0222 | 0.0146 |  |
 | tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 32 | 0.1427 | 0.0754 |  |
-| tests/high-iso-gpu.test.js | Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile | 2 | unknown | 0.0015 |  |
+| tests/high-iso-gpu.test.js | Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile | 2 | unknown | 0.0019 |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0235 | 0.0136 |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.0044 | 0.0026 |  |
 | tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 5 | 0.009 | 0.0071 |  |
@@ -3171,7 +3171,7 @@ ui refinement detail qa. Runs assertions and captures in an isolated Electron ap
 
 #### `tests/high-iso-grade.js`
 
-Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan, Lensfun and accepted updates for the four High ISO sliders. Verifies each release settles with the current controls and Lensfun changes the Fit identity. Samples whole app memory on the MacBook Neo and counts Bayer reads. --native-only skips Fit drags and Lensfun. --smoke checks cold Fit, the inactive comparison notice, and release of GPU memory on Undo. --reopen checks exact Fit cache reuse from a saved grade. Add --display-parity to --reopen to compare visible 74% terms and five mixes before and after a pan against full-width reference strips, with Lensfun Off and Auto. Also compares the complete visible 100% pan against a redraw using the ordinary source upload. --measure-74 measures Fit to 74%, pan and slider times and app peak. Add --cold-74 to enable High ISO from an ordinary RAW view at 74% without building High ISO Fit terms. Use --photo=DSC00786.ARW or --photo=DSC00636.ARW for a focused replay.
+Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan, Lensfun and accepted updates for the four High ISO sliders. Verifies each release settles with the current controls and Lensfun changes the Fit identity. Samples whole app memory on the MacBook Neo and counts Bayer reads. --native-only skips Fit drags and Lensfun. --smoke checks cold Fit, the inactive comparison notice, Bayer reuse on bypass and GPU memory release when changing methods. --reopen checks exact Fit cache reuse from a saved grade. Add --display-parity to --reopen to compare visible 74% terms and five mixes before and after a pan against full-width reference strips, with Lensfun Off and Auto. Also compares the complete visible 100% pan against a redraw using the ordinary source upload. --measure-74 measures Fit to 74%, pan and slider times and app peak. Add --cold-74 to enable High ISO from an ordinary RAW view at 74% without building High ISO Fit terms. Use --photo=DSC00786.ARW or --photo=DSC00636.ARW for a focused replay.
 
 - Expected minutes: Windows unknown; Mac 4.300.
 - Unmeasured default deadline: 10 minutes. Allow for cold native processing of both sources, then fail if an accepted picture never arrives.
@@ -4254,7 +4254,7 @@ Phase 2: editing measurement cannot request native sources or native masks. Runs
 
 #### `tests/high-iso-grade.js`
 
-Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan, Lensfun and accepted updates for the four High ISO sliders. Verifies each release settles with the current controls and Lensfun changes the Fit identity. Samples whole app memory on the MacBook Neo and counts Bayer reads. --native-only skips Fit drags and Lensfun. --smoke checks cold Fit, the inactive comparison notice, and release of GPU memory on Undo. --reopen checks exact Fit cache reuse from a saved grade. Add --display-parity to --reopen to compare visible 74% terms and five mixes before and after a pan against full-width reference strips, with Lensfun Off and Auto. Also compares the complete visible 100% pan against a redraw using the ordinary source upload. --measure-74 measures Fit to 74%, pan and slider times and app peak. Add --cold-74 to enable High ISO from an ordinary RAW view at 74% without building High ISO Fit terms. Use --photo=DSC00786.ARW or --photo=DSC00636.ARW for a focused replay.
+Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, pan, Lensfun and accepted updates for the four High ISO sliders. Verifies each release settles with the current controls and Lensfun changes the Fit identity. Samples whole app memory on the MacBook Neo and counts Bayer reads. --native-only skips Fit drags and Lensfun. --smoke checks cold Fit, the inactive comparison notice, Bayer reuse on bypass and GPU memory release when changing methods. --reopen checks exact Fit cache reuse from a saved grade. Add --display-parity to --reopen to compare visible 74% terms and five mixes before and after a pan against full-width reference strips, with Lensfun Off and Auto. Also compares the complete visible 100% pan against a redraw using the ordinary source upload. --measure-74 measures Fit to 74%, pan and slider times and app peak. Add --cold-74 to enable High ISO from an ordinary RAW view at 74% without building High ISO Fit terms. Use --photo=DSC00786.ARW or --photo=DSC00636.ARW for a focused replay.
 
 - Expected minutes: Windows unknown; Mac 4.300.
 - Unmeasured default deadline: 10 minutes. Allow for cold native processing of both sources, then fail if an accepted picture never arrives.
