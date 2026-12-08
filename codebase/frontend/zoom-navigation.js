@@ -102,6 +102,10 @@ function zoomNeedsWholePicture(lane) {
       : !hasValidWholeBase(canvas, lane));
 }
 
+function highIsoZoomActive(lane) {
+  return state.denoise?.controls?.method === "high_iso" && gradeGrainGpuEnabled(lane);
+}
+
 function noteHeldZoomMotion(task, at = performance.now()) {
   task.motionAt = at;
   if (task.coldRunning && !task.restart) {
@@ -173,7 +177,10 @@ function holdZoomForWholePicture(intent) {
       };
       // Always try the resident Fit underlayer immediately so continuous wheel
       // zoom never stalls waiting for wheel inertia to end.
-      let drawn = task.residentMissedKey === wholeKey ? false
+      const highIso = highIsoZoomActive(lane);
+      // High ISO deliberately has no soft underlayer renderer. A bounded
+      // viewport does not require one, and a real Fit can use saved terms.
+      let drawn = highIso || task.residentMissedKey === wholeKey ? false
         : await draw(() => drawResidentGradeUnderlayer(lane, edge, generation, current)).catch(() => false);
       if (!drawn && current()) {
         task.residentMissedKey = wholeKey;
@@ -182,7 +189,10 @@ function holdZoomForWholePicture(intent) {
         // Warm Fit caches and non-Clean-Grain grades draw in ~5-15 ms and must
         // run immediately so zooming out never freezes on "Loading Fit".
         const coldCleanGrain = Boolean(state.gpuPreview?.needsColdCleanGrainReduction?.(edge));
-        if (coldCleanGrain) {
+        const fit = highIso ? gpuFrameSizeAt(edge) : null;
+        const highIsoPicture = state.gpuPreview?.denoiseSourceSelector?.cache?.grain?.highIso;
+        const deferReduction = coldCleanGrain || (highIso && !highIsoPicture?.hasFit(fit?.width, fit?.height));
+        if (deferReduction) {
           task.coldDeferred = true;
           const remaining = task.motionAt == null ? 0
             : CONTINUOUS_ZOOM_SETTLE_MS - (performance.now() - task.motionAt);
@@ -195,7 +205,7 @@ function holdZoomForWholePicture(intent) {
         drawn = await draw(() => renderGpuDraft(lane, { tier: "refinement", longEdge: edge, viewport: false,
           preservePicture: true, reason: "zoom-whole-picture" })).catch(() => false);
         if (!drawn && current()
-            && (state.lastGpuDraftRefusal?.reason === "grain-reduction-deferred-during-zoom" || (coldCleanGrain && gradeZoomMoving()))) {
+            && (state.lastGpuDraftRefusal?.reason === "grain-reduction-deferred-during-zoom" || (deferReduction && gradeZoomMoving()))) {
           task.coldDeferred = true;
           task.motionAt = Math.max(task.motionAt ?? 0, performance.now());
           task.restart = true;
@@ -766,7 +776,10 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   }
   const canvas = els.previewCanvas;
   const region = canvas.hdrFrameRegion;
-  const checkCoverage = newIntent && nextPercent < previousPercent && region && shouldHoldZoomForWholePicture(lane);
+  // Above Fit, High ISO can refill the newly visible area directly. Holding
+  // this zoom-out for a full reduction can stall the entire wheel gesture.
+  const highIsoViewport = nextPercent > previousFit + 0.001 && highIsoZoomActive(lane);
+  const checkCoverage = newIntent && !highIsoViewport && nextPercent < previousPercent && region && shouldHoldZoomForWholePicture(lane);
   const previousScroll = checkCoverage && { left: els.dropzone.scrollLeft, top: els.dropzone.scrollTop };
   const anchoredRect = anchor?.previewElement?.getBoundingClientRect();
   const oldRect = previewIsVisible()

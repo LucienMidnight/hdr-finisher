@@ -254,6 +254,43 @@ test("zoom-out above Fit only waits once the current patch cannot cover the next
   assert.equal(els.previewDenoiseDetail.hidden, true, "the current whole picture is now safe to uncover");
 });
 
+test("High ISO zoom-out replaces the visible patch without building Fit until the wheel settles at Fit", async () => {
+  const { c, state, canvas, region, retry } = mountPartialPicture(true);
+  Object.assign(region, { gradeKey: "current", x: 375, y: 210, width: 650, height: 480 });
+  state.denoise = { enabled: true, controls: { method: "high_iso" } };
+  c.gradeGrainGpuEnabled = () => true;
+  c.denoiseUnderlayerEdge = () => 1500;
+  c.gpuFrameSizeAt = () => ({width:1500,height:1000});
+  let now = 1000;
+  c.performance.now = () => now;
+  const refinements = [];
+  c.scheduleZoomRefinement = request => refinements.push([state.zoomMode,state.zoomPercent,request.continuous]);
+  c.drawResidentGradeUnderlayer = () => assert.fail("High ISO does not build a soft underlayer");
+  const draws = [];
+  c.renderGpuDraft = async (_lane, options) => {
+    draws.push(options);
+    canvas.hdrWholeFrame.key = "current";
+    return true;
+  };
+  c.setCustomZoom(145, null, { continuous: true });
+  c.setCustomZoom(90, null, { continuous: true });
+  assert.equal(c.pendingCustomZoom(), null);
+  assert.equal(state.zoomPercent, 90);
+  assert.deepEqual(refinements, [["custom",145,true],["custom",90,true]]);
+  assert.deepEqual(draws, []);
+
+  c.setZoomMode("fit", { continuous: true });
+  assert.equal(state.zoomPercent, 90);
+  await retry().fn();
+  assert.equal(retry().delay, 200);
+  assert.deepEqual(draws, []);
+  now += 200;
+  await retry().fn();
+  assert.equal(state.zoomMode, "fit");
+  assert.equal(draws.length, 1);
+  assert.equal(draws[0].viewport, false);
+});
+
 for (const explicit of [false, true]) {
   test(`wheel momentum stops at Fit during a hold${explicit ? ", but an explicit smaller zoom wins" : " and after it finishes"}`, async () => {
     const { c, state, canvas, retry } = mountPartialPicture(true);

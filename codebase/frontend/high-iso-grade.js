@@ -738,7 +738,8 @@
         clearFits();
       });
     }
-    return {width,height,native,fit,warm,updateLens,clearPictures:() => run(() => true,clearPictures),close() {
+    const hasFit = (w,h) => fitted?.width === w && fitted.height === h;
+    return {width,height,native,fit,hasFit,warm,updateLens,clearPictures:() => run(() => true,clearPictures),close() {
       if (closed) return;
       closed = true;
       clearTimeout(saveTimer);
