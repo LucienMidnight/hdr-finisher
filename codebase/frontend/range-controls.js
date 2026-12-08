@@ -110,12 +110,13 @@ function bindSliderReadouts(root = document) {
     const sliders = output.closest(".control-row")?.querySelectorAll('input[type="range"]') || [];
     if (sliders.length !== 1) return;
     const slider = sliders[0];
-    // A 0-1 slider shown as a percentage is typed as a percentage. The readout
+    // A fractional slider shown as a percentage (0.9 shown as "90%", including
+    // ranges above 100% such as 0-2) is typed as a percentage. The readout
     // holds the typed text while it is being edited, so the unit is read from
     // it only between edits.
     let percentage = false;
     const scale = () => {
-      if (output.dataset.editing !== "true") percentage = output.textContent.includes("%") && Number(slider.max) <= 1;
+      if (output.dataset.editing !== "true") percentage = readoutIsFraction(output.textContent, slider);
       return percentage ? 100 : 1;
     };
     const decimals = () => Math.min(6, (String(Number(slider.step) || 1).split(".")[1] || "").length);
@@ -247,6 +248,18 @@ function normalizeManualNumber(textOrValue, rule) {
     value: Math.round(bounded * scale) / scale,
     clamped: bounded !== parsed,
   };
+}
+
+function readoutIsFraction(text, slider) {
+  if (!String(text ?? "").includes("%")) return false;
+  const shown = parseManualNumber(text);
+  const value = Number(slider.value);
+  const asPercent = Math.abs(shown - value * 100);
+  const asIs = Math.abs(shown - value);
+  // At zero both readings agree; fall back to the range: fractional sliders
+  // stop at a few whole units, percentage-valued ones run to 100 or more.
+  if (!Number.isFinite(shown) || asPercent === asIs) return Number(slider.max) <= 10;
+  return asPercent < asIs;
 }
 
 function parseManualNumber(text) {

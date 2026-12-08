@@ -74,6 +74,28 @@ test('a readout populated after binding accepts a typed percentage without clamp
  assert.equal(slider.value,'0.3');
 });
 
+test('a 0-200% readout takes typed percentages instead of clamping to 200%',()=>{
+ const bind=(sliderValue,shown,max)=>{
+  const listeners={};
+  const slider={value:sliderValue,min:'0',max,step:'0.01',disabled:false,dispatchEvent(){}};
+  const row={querySelectorAll:()=>[slider],querySelector:()=>({textContent:'Luminance'})};
+  const output={textContent:'',dataset:{},classList:{add(){},remove(){}},closest:()=>row,
+   setAttribute(){},removeAttribute(){},focus(){},addEventListener:(name,fn)=>{listeners[name]=fn;}};
+  const c=context();Object.assign(c,{state:{session:{}},clamp:(v,lo,hi)=>Math.min(hi,Math.max(lo,v)),
+   document:{createRange:()=>({selectNodeContents(){}})},
+   window:{getSelection:()=>({removeAllRanges(){},addRange(){}}),setTimeout(){}},
+   requestAnimationFrame:fn=>fn(),Event:class{},root:{querySelectorAll:()=>[output]}});
+  vm.runInContext('bindSliderReadouts(root)',c);
+  return (typed)=>{output.textContent=shown;listeners.dblclick({preventDefault(){}});
+   output.textContent=typed;listeners.keydown({key:'Enter',preventDefault(){}});return slider.value;};
+ };
+ assert.equal(bind('1','100%','2')('90'),'0.9');
+ assert.equal(bind('1','100%','2')('150'),'1.5');
+ assert.equal(bind('0','0%','2')('90'),'0.9');
+ // A slider whose value already is the percentage keeps typed numbers as-is.
+ assert.equal(bind('40','40%','100')('90'),'90');
+});
+
 test('Grade readout sync updates only changed labels, including replacement controls', () => {
  const c=context(), writes=[];
  const field=(key,value)=>{
