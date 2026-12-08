@@ -21,6 +21,7 @@ from sweep_page import add_sheets
 import rows
 import shadow
 from combined_page import CUES, write_index
+from coarse_chroma import coarse_band_sigmas, repair_colour
 
 
 SONY = "DSC00786.ARW"
@@ -42,7 +43,7 @@ ASTRA_CANON_LAB = (37.9, 4.5)
 ASTRA_SONY_DN = ((4.296, 3.754), (4.133, 3.570), (4.326, 3.804), (4.002, 3.561))
 
 
-def develop(compact, develop_args, model, *, record=None):
+def develop(compact, develop_args, model, *, record=None, coarse_step=4):
     """Replay the selected Step 12 path and keep its pre-grain gate guide."""
     _, meta, noise, _, _ = develop_args
     project, neutral = phase_luminance(meta, LUMA)
@@ -58,12 +59,20 @@ def develop(compact, develop_args, model, *, record=None):
     fringe = fix_fringe(mixed, sigma, BEST_FRINGE, LUMA, OPP)
     specks = speck_evidence(mixed, sigma, LUMA, OPP)
     repaired, _ = fix_specks(fringe, specks, BEST_SPECK, LUMA, OPP)
-    edge = step10.clean_colour(repaired, style, sigma, LUMA, OPP)
+    guided = step10.clean_colour(repaired, style, sigma, LUMA, OPP)
+    edge = guided
+    if coarse_step is not None:
+        result = repair_colour(guided, denoised, model, LUMA, OPP, step4=coarse_step, extras=record is not None)
+        if record is None:
+            edge = result
+        else:
+            edge, extra_y, extra_c = result
+            record.update(extra_y=extra_y, extra_c=extra_c)
     guide, sigma_y = shadow.guide_for(denoised, LUMA, project, noise)
     if record is not None:
         record.update(nlm=filtered, untreated=untreated, developed=denoised,
                       mixed=mixed, sigma=sigma, fringe=fringe, repaired=repaired,
-                      pre_gate=edge, guide=guide)
+                      guided=guided, pre_gate=edge, guide=guide)
     return base, edge, guide, sigma_y
 
 
@@ -137,7 +146,8 @@ def capture(args, scratch, result, receipt):
         for key, row, packed, core, develop_args, model in prior.photo_crops(
                 args, photo, keys, areas[photo], registration, confidence, result):
             compact, core = prior.smaller_context(packed, core)
-            base, edge, guide, sigma_y = develop(compact, develop_args, model)
+            # The historical Step 13 review pins the Step 12 picture.
+            base, edge, guide, sigma_y = develop(compact, develop_args, model, coarse_step=None)
             references = row.pop("views")
             del row["time_s"]
             row.update(photo=photo, rect=list(row["rect"]), read_sigma_scene_Y=sigma_y)
@@ -153,7 +163,7 @@ def capture(args, scratch, result, receipt):
             if photo == SONY:
                 top = (row["rect"][1] - core[0].start) // 2
                 corrected = compact - offsets[top:top + compact.shape[0], None, :]
-                row_base, row_edge, row_guide, _ = develop(corrected, develop_args, model)
+                row_base, row_edge, row_guide, _ = develop(corrected, develop_args, model, coarse_step=None)
                 if key == DARKBODY:
                     px = step8.pixels_for(row, {ROWS: row_base[core]})[ROWS]
                     sony = {label: display_row_rms(im) for label, im in ((BASE, pixels[BASE]), (ROWS, px))}

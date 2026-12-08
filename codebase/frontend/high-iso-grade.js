@@ -199,13 +199,16 @@
             const {value:{model,modelMs}} = await readJsonFrame(input);
             await input.finish();
             signal.throwIfAborted();
-            const {variance,bandSigma} = model ?? {};
+            const {variance,bandSigma,coarseSigma} = model ?? {};
             if (!Array.isArray(variance) || variance.length !== 3
-                || ![...variance,bandSigma,modelMs].every(Number.isFinite)) {
+                || ![...variance,bandSigma,modelMs].every(Number.isFinite)
+                || !Array.isArray(coarseSigma) || coarseSigma.length !== 3
+                || !coarseSigma.every(band => Array.isArray(band) && band.length === 2
+                  && band.every(sigma => Number.isFinite(sigma) && sigma >= 0))) {
               throw Error("Invalid High ISO scene calibration.");
             }
             renderer.recordStage("high-iso-model",{durationMs:modelMs});
-            return {variance,bandSigma};
+            return {variance,bandSigma,coarseSigma};
           } finally {
             await input.close();
           }

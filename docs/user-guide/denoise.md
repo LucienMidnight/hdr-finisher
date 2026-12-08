@@ -31,8 +31,8 @@ If you open another photo while Denoise is preparing or updating, the old work i
   - **Color** reduces coloured specks and blotches.
   - **Detail** protects fine texture. Raise it if hair or fabric starts to look too smooth.
 - **High ISO · Experimental** cleans noisy Bayer RAWs with the GPU in Grade. The current picture stays up while the exact preview prepares. The four sliders update as you drag once it is ready.
-  - **Luminance** blends brightness from the original development to the cleaned image. It starts at 100%.
-  - **Color** blends colour from the original development to the cleaned image. It starts at 100%.
+  - **Luminance** starts at 100%. Lower it to bring back original brightness detail, or raise it to 200% for more smoothing.
+  - **Color** starts at 100%, with cleanup for colour fringes along soft shadow edges. Lower it to bring back original colour, or raise it to 200% for stronger cleanup.
   - **Grain** retains fine neutral grain, from 0% to 50%. It starts at 15%.
   - **Shadow Color** controls how much colour the cleaning keeps in deep shadows. At the default 0%, cleanup is strongest. Try 30% when a dim subject loses real colour.
 

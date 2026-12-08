@@ -16,18 +16,24 @@ struct Params {
 
 fn OW() -> i32 { return i32(p.dims.x); }
 fn OH() -> i32 { return i32(p.dims.y); }
-fn term(q: vec2i, layer: i32) -> vec3f {
-  if (textureNumLayers(src) == 5u) { return textureLoad(src,q,layer,0).rgb; }
+fn neutralChroma(rb: vec2f) -> vec3f {
+  // ACEScg luminance. Recover the omitted green from ΔY = 0.
+  return vec3f(rb.x,-dot(rb,vec2f(.2722287,.0536895))/.6740818,rb.y);
+}
+fn term(q: vec2i, layer: i32) -> vec4f {
+  if (textureNumLayers(src) == 5u) { return textureLoad(src,q,layer,0); }
   switch layer {
-    case 0: { return textureLoad(src,q,0,0).rgb; }
-    case 1: { return vec3f(textureLoad(src,q,0,0).a); }
-    case 2: { return textureLoad(src,q,1,0).rgb; }
-    case 3: { return vec3f(textureLoad(src,q,1,0).a); }
-    default: { return textureLoad(src,q,2,0).rgb; }
+    case 0: { return vec4f(textureLoad(src,q,0,0).rgb,0.); }
+    case 1: { return vec4f(vec3f(textureLoad(src,q,0,0).a),textureLoad(src,q,1,0).a); }
+    case 2: { return vec4f(neutralChroma(textureLoad(src,q,1,0).xy),textureLoad(src,q,2,0).z); }
+    case 3: { return vec4f(vec3f(textureLoad(src,q,1,0).z),0.); }
+    default: { return vec4f(neutralChroma(textureLoad(src,q,2,0).xy),textureLoad(src,q,2,0).w); }
   }
 }
+var<private> remapAlpha: bool;
 fn at(k: i32, fr: i32, fc: i32) -> f32 {
-  let value = term(vec2i(fc,fr) - vec2i(p.dims.zw), i32(p.dst.w))[k];
+  let sample = term(vec2i(fc,fr) - vec2i(p.dims.zw), i32(p.dst.w));
+  let value = sample[select(k,3,remapAlpha)];
   if (hasGain()) { return value * gain(f32(fr), f32(fc)); }
   return value;
 }
@@ -58,7 +64,15 @@ fn lens(@builtin(global_invocation_id) id: vec3u) {
       value[k] = remapSample(k, xy.yx, p.dst.w == 0.);
     } else { value[k] = at(k, xy.y, xy.x); }
   }
-  textureStore(dst, vec2i(id.xy), i32(p.dst.w), vec4f(value, 0));
+  var extra = 0.;
+  if (p.dst.w == 1. || p.dst.w == 2. || p.dst.w == 4.) {
+    // Both extra denoise corrections follow the same green geometry, so
+    // extra luma stays neutral and extra chroma stays isoluminant.
+    remapAlpha = true;
+    if (hasGeometry()) { extra = remapSample(1,xy.yx,false); }
+    else { extra = at(1,xy.y,xy.x); }
+  }
+  textureStore(dst, vec2i(id.xy), i32(p.dst.w), vec4f(value,extra));
 }
 
 // Pixel-area reduction. Every invocation adds only the part of its pixel
@@ -74,7 +88,7 @@ fn reduce(@builtin(global_invocation_id) id: vec3u) {
   let end = min(vec2i(ceil(hi)), vec2i(p.bounds.xy + p.bounds.zw));
   let bandPixel = xy - vec2i(p.dst.xy);
   let index = (bandPixel.y * i32(p.reduction.z) + bandPixel.x) * 5 + i32(id.z);
-  var sum = vec3f(0.);
+  var sum = vec4f(0.);
   for (var y = begin.y; y < end.y; y++) {
     for (var x = begin.x; x < end.x; x++) {
       let q = vec2i(x,y);
@@ -82,13 +96,16 @@ fn reduce(@builtin(global_invocation_id) id: vec3u) {
       sum += (overlap.x * overlap.y) * term(q - vec2i(p.dims.zw), i32(id.z));
     }
   }
-  sums[index] += vec4f(sum / (p.reduction.x * p.reduction.y),0);
+  sums[index] += sum / (p.reduction.x * p.reduction.y);
 }
 
-fn blend(base: vec3f, luminance: vec3f, color: vec3f, grain: vec3f, shadows: vec3f) -> vec4f {
-  let scene = base + (1. - p.controls.x) * luminance + (1. - p.controls.y) * color
-    + (p.controls.z - .15) * grain + (p.controls.y * p.controls.w) * shadows;
-  return vec4f(scene * p.misc.x, 1.);
+fn blend(base: vec4f, luminance: vec4f, color: vec4f, grain: vec4f, shadows: vec4f) -> vec4f {
+  let c = min(p.controls.y,1.);
+  let scene = base.rgb + (1. - min(p.controls.x,1.)) * luminance.rgb + (1. - c) * color.rgb
+    + (p.controls.z - .15) * grain.rgb + (c * p.controls.w) * shadows.rgb;
+  let extra = max(p.controls.x - 1.,0.) * luminance.a
+    + max(p.controls.y - 1.,0.) * neutralChroma(vec2f(color.a,shadows.a));
+  return vec4f((scene + extra) * p.misc.x, 1.);
 }
 
 @compute @workgroup_size(8,8)
@@ -106,5 +123,5 @@ fn reduced(@builtin(global_invocation_id) id: vec3u) {
   let xy = vec2i(p.tile.xy) + vec2i(id.xy);
   let bandPixel = xy - vec2i(p.dims.zw);
   let i = (bandPixel.y * i32(p.reduction.z) + bandPixel.x) * 5;
-  textureStore(rgb, xy - vec2i(p.dst.xy), blend(sums[i].rgb,sums[i+1].rgb,sums[i+2].rgb,sums[i+3].rgb,sums[i+4].rgb));
+  textureStore(rgb, xy - vec2i(p.dst.xy), blend(sums[i],sums[i+1],sums[i+2],sums[i+3],sums[i+4]));
 }

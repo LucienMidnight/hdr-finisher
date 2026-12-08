@@ -393,8 +393,8 @@ sensor, with the same float32 slider planes and no approximation.
 
 | Setting | Range | Default |
 | --- | --- | --- |
-| Luminance | 0–100% | 100% |
-| Color | 0–100% | 100% |
+| Luminance | 0–200% | 100% |
+| Color | 0–200% | 100% |
 | Grain | 0–50% | 15% |
 | Shadow Color kept | 0–100% | 0% |
 
@@ -405,11 +405,27 @@ scene is
 `B + (1−l)(Yoriginal−Yclean) + (1−c)(Coriginal−Cclean·r)
 + (g−0.15)F + c·s(Cclean−Cclean·r)`,
 where `B` is the approved full-gate picture with 15% grain. At 30% Shadow
-Color the filtered colour is kept by `0.30 + 0.70·r`. Grade stores the
-five terms once, so a reduced picture blends the same pixel-area averages
-as the native picture. Lensfun shares the native coordinate, gain and Keys
-sampling used by Fine Grain. It keeps the anti-ringing clamp on the baseline
-and resamples the correction planes linearly.
+Color the filtered colour is kept by `0.30 + 0.70·r`. The original blend
+reaches its full weight at 100%. From 100% to 200%, Luminance adds a small
+edge-aware brightness smooth. Color adds a stronger wavelet correction and
+a small guided colour smooth. The extra colour follows the full shadow gate.
+Grade prepares the extra corrections with the standard cleanup, and the
+sliders blend them live. Three native layers and the existing five reduced
+layers hold all the corrections. Lensfun uses the usual Keys sampling with
+its anti-ringing clamp on the baseline. The added corrections follow the
+green-channel geometry to keep their brightness and colour effects separate.
+
+**December 8, Step 28 edge colour.** Steve chose Neon's Fix 1 after seeing
+the DSC05622 cheek crop. The wider colour cleanup removes the blue/yellow
+optical fringe revealed by noise reduction. Astra's RAW-domain averaging
+removed less of the fringe. High ISO applies a strength-2 Wiener correction
+after guided colour using the photo's measured noise in half-resolution band
+2 and quarter-resolution bands 3 and 4. Band 4 uses step 4. Clean Grain's
+luminance-preserving guided lift carries the chroma correction back to native
+pixels. The full-strength colour correction is part of the
+100% result, and dropping Color to 0% restores the original colour. Existing
+High ISO grades use the new colour cleanup when opened. The app rebuilds
+their disposable Fit caches with the new recipe.
 
 | Control | Default | What it does |
 | --- | --- | --- |

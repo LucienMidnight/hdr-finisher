@@ -1,4 +1,4 @@
-"""Capture the approved Step 13 CPU outputs and their signed Bayer inputs."""
+"""Capture High ISO CPU outputs and their signed Bayer inputs."""
 from argparse import ArgumentParser
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -41,7 +41,9 @@ def capture_crop(output, receipt_path, receipt, key, raw, develop_args, model, o
         _, edge, guide, sigma_y = cpu.develop(source, develop_args, model, record=record)
         final = {label: cpu.shadow.apply(edge, guide, gate, cpu.LUMA)[core] for label, gate in GATES.items()}
         if mode == "published":
-            for label, pixels in step8.pixels_for(row, final).items():
+            historical = {label: cpu.shadow.apply(record["guided"], guide, gate, cpu.LUMA)[core]
+                          for label, gate in GATES.items()}
+            for label, pixels in step8.pixels_for(row, historical).items():
                 approved = step10.extract_panel(receipt_path.parent, sheet, label, (w, h))
                 np.testing.assert_array_equal(pixels, approved, err_msg=f"{key} {label} vs Step 13")
         # Stage arrays are cores only. Bayer arrays are on the 2×2 lattice.
@@ -68,6 +70,7 @@ def capture_crop(output, receipt_path, receipt, key, raw, develop_args, model, o
                 "varianceLuma": step10.adaptive.ACESCG_LUMINANCE.tolist(),
                 "variance": [model.a, model.b, model.c],
                 "bandSigma": float(np.float32(np.linalg.norm(np.array(model.band_sigmas)[1:, 0]))),
+                "coarseSigma": cpu.coarse_band_sigmas(model).tolist(),
                 "readSigmaY": sigma_y}}
 
 

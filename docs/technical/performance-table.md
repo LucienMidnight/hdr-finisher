@@ -12146,3 +12146,36 @@ The accumulated wait once a scene tile needed the model was 0.4 / 0.5 ms.
 GPU search itself stayed within the 5% timing band (12.74 → 13.04 s and
 15.46 → 15.35 s). More scene workers would save CPU fit time, with no useful
 reduction in the accepted Fit wait on these runs.
+
+## December 8, 2026 — High ISO edge colour and slider range (MacBook Neo)
+
+MacBook Neo / A18 Pro / 8 GB, 1408 × 794 Electron window, Lensfun Off, fresh
+profile for each pass. The baseline was `9ae68e7f` and the paired runs used
+that base with the Step 28 edge-colour change. Cold Fit is measured from
+enabling High ISO on a ready RAW. Fit → 100% is measured to the first exact
+native picture. Each timing is one run. The step-3 trial used 24 packed cells
+of context. The selected step-4 recipe uses 30.
+
+| RAW | Cold Fit, previous / step 4 / step 3 | Fit → 100%, previous / step 4 / step 3 |
+| --- | ---: | ---: |
+| DSC05622 | 17.99 / 20.16 / 20.70 s | 2.11 / 2.31 / 2.19 s |
+| DSC00786 | 19.36 / 20.01 / 20.34 s | 1.88 / 2.43 / 2.20 s |
+| DSC05293 | 19.87 / 21.34 / 20.62 s | 1.95 / 2.30 / 2.00 s |
+
+DSC05622 exceeded the 5% cold-Fit tolerance, so both reaches were measured.
+Step 3 improved time to 100% in these runs. Its cold Fit was slower on both
+timed slider photos. On DSC05622's vertical shadow edge, step 4 removed more
+of the blue band in the real Grade crop. The selected version stays at step
+4. The earlier 22.4 / 28.9 s morning reference was DSC00786 / DSC00636
+with the standard Grade replay.
+
+On DSC05622 and DSC00786 the held Fit steps took 16–79 ms and successive
+native steps took 50–99 ms with values up to 200%. The first native slider
+step after zoom took 399 / 466 ms, compared with 282 / 434 ms in the paired
+baseline. The compact comparison timed the initial zoom without held Fit
+slider steps. Unpacked captures and exact timing receipts are in
+`codebase/output/review/high-iso-denoise/step28/`.
+
+A separate cache and display parity replay on DSC00786 matched the full-width
+reference strips at 74% with Lensfun Off and Auto, matched six Fit mixes on
+saved-grade reopen, and used one Bayer read. The app peaked at 3.24 GB.

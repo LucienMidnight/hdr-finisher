@@ -908,7 +908,8 @@ async function updateLiveDenoiseControl(key, value) {
   const runtime = state.denoiseRuntime[lane];
   clearGradeFineGrainWarmupTimer();
   state.gpuPreview?.cancelGradeFineGrainWarmup?.();
-  const next = clamp(value, 0, 1);
+  const max = key === "high_iso_luminance" || key === "high_iso_color" ? 2 : 1;
+  const next = clamp(value, 0, max);
   if (settings.controls.method === "micro_grain" && key.startsWith("micro_") && settings.controls[key] === next) return;
   settings.controls[key] = next;
   if (state.acceptedPresentation?.gradeKey) retireStaleGradeExactLabel(lane);

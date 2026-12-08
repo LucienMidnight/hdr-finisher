@@ -6,6 +6,7 @@ struct Scene {
   noise: vec4f, // a, b, c, band sigma
   misc: vec4f,  // read sigma Y
   crop: vec4i,  // local origin and core dimensions
+  coarseSigma: array<vec4f,3>, // bands 2–4, two opponent components
 }
 @group(0) @binding(0) var<uniform> cfg: Scene;
 @group(0) @binding(1) var a: texture_2d<f32>;
@@ -246,9 +247,8 @@ fn medianGuide(@builtin(global_invocation_id) id: vec3u) {
 }
 @compute @workgroup_size(8,8)
 fn guidedColour(@builtin(global_invocation_id) id: vec3u) {
-  let out = vec2i(id.xy);
-  if (!valid(out)) { return; }
-  let p = out+cfg.crop.xy;
+  let p = vec2i(id.xy);
+  if (!valid(p)) { return; }
   let v = textureLoad(a,p,0);
   let guide = textureLoad(b,p,0).xyz;
   let invSigma = 1./max(v.w*vec3f(3.5,4.,4.),vec3f(1e-10));
@@ -264,7 +264,7 @@ fn guidedColour(@builtin(global_invocation_id) id: vec3u) {
     }
   }
   let colourGuide = textureLoad(d,p,0).z/cfg.misc.x;
-  textureStore(dst,out,vec4f(colour(v.rgb,total/weights-textureLoad(c,p,0).yz),colourGuide));
+  textureStore(dst,p,vec4f(colour(v.rgb,total/weights-textureLoad(c,p,0).yz),colourGuide));
 }
 @compute @workgroup_size(8,8)
 fn shadowGate(@builtin(global_invocation_id) id: vec3u) {

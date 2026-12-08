@@ -5,9 +5,9 @@
   const shaderDirectory = new URL("./high-iso/", document.currentScript.src);
   const NLM_ATLAS_HALO = 31;
   const NLM_SOURCE_HALO = 40;
-  // Beyond the request: 23 raw pixels for late cleanup, 3 for grain,
-  // 5 for AHD, and 7 packed cells for green reconciliation.
-  const DEVELOP_HALO = 24;
+  // Aligned to the quarter-size chroma lattice in cropBounds.
+  const DEVELOP_HALO = 30;
+  const COARSE_CHROMA_STEP = 4;
   const CORE_EDGE = 448;
   const GRADE_PLANE_LAYERS = 3;
   const rgbaBytes = 16;
@@ -68,7 +68,16 @@
       .concat(hi.map((v,i) => Math.min(max[i],v+margin)));
     const near = [Math.floor(x/2), Math.floor(y/2)];
     const far = [Math.ceil((x+cw)/2), Math.ceil((y+ch)/2)];
-    return { developed: outer(near,far,developHalo), input: outer(near,far,developHalo+NLM_SOURCE_HALO) };
+    const developed = outer(near,far,developHalo);
+    if (developHalo) {
+      // Half/quarter pooling must start on the same image grid across tiles.
+      for (let i=0;i<2;i++) {
+        developed[i] -= developed[i]%2;
+        developed[i+2] = Math.min(max[i],developed[i+2]+developed[i+2]%2);
+      }
+    }
+    const input = outer(developed.slice(0,2),developed.slice(2),NLM_SOURCE_HALO);
+    return { developed, input };
   }
   const sizeOf = ([x,y,r,b]) => [r-x,b-y];
 
@@ -143,17 +152,17 @@
       if (errors.length) throw Error(`${label}: ${errors.map(e => `${e.lineNum} ${e.message}`).join("\n")}`);
       return m;
     };
-    const [common, filter, staged, prepare, green, scene, grade] = await Promise.all(
-      ["nlm-common", "nlm-filter", "nlm-staged", "nlm-prepare", "green", "scene", "grade-planes"].map(wgsl));
+    const [common, filter, staged, prepare, green, scene, coarse, grade] = await Promise.all(
+      ["nlm-common", "nlm-filter", "nlm-staged", "nlm-prepare", "green", "scene", "coarse-chroma", "grade-planes"].map(wgsl));
     const [nlmPrep, nlm, cfaGreen, late, ...ahd] = await Promise.all([
       module("NLM guides", common + decl("K2",gaussian(8,2)) + decl("K3",pilot) + prepare),
       module("NLM filter", common + filter + staged),
       module("Reconcile greens", decl("K08",gaussian(3,.8)) + green),
-      module("Scene repairs", decl("K3",gaussian(12,3)) + decl("B3x2",b3x2) +
+      module("Scene repairs", decl("K3",gaussian(12,3)) + decl("B3",b3) + decl("B3x2",b3x2) +
         [["K075",3,.75],["K125",5,1.25],["K14",6,1.4],["K085",4,.85],
           ["K055",2,.55],["K16",7,1.6],["K07",3,.7]].map(([k,r,s]) => decl(k,gaussian(r,s))).join("") +
         `const ANNULUS_N = ${annulus.length};\nconst ANNULUS = array<vec2i,ANNULUS_N>(${annulus.join(",")});\n` +
-        annulusMedian(annulus.length) + scene + grade),
+        annulusMedian(annulus.length) + scene + coarse + grade),
       ...window.HDRHighIsoAhdSources().map((source,i) => module(`Float AHD ${i}`,source)),
     ]);
     const U = "uniform", T = "texture", S = "target", R = "read-only-storage", W = "storage";
@@ -173,17 +182,28 @@
     for (const [name, ins, uniform] of [
       ["fields",2,true],["mixGrain",3,true],["features",1,true],["tensors",1,false],
       ["repairFringe",4,true],["speckEvidence",4,false],["repairSpecks",2,true],
-      ["medianGuide",2,false],["guidedColour",4,true],
+      ["medianGuide",2,false],["guidedColour",4,true],["chromaHalf",2,true],
+      ["chromaQuarter",2,false],["liftGuide",2,false],["poolGuide",1,false],
+      ["guideResidual",1,false],["halfGuideNoise",2,false],
     ]) {
       add(name,late,name,[...(uniform?[[0,U]]:[]), ...Array.from({length:ins},(_,i)=>[i+1,T]),[5,S]]);
     }
     for (const [i, axis] of [[0,0],[1,1]]) {
       add(`fieldsBlur${i}`,late,"fieldsBlur",[[1,T],[5,S]],{axis});
+      add(`guideNoise${i}`,late,"guideNoise",[[1,T],[5,S]],{axis});
+      for (const step of new Set([2,COARSE_CHROMA_STEP])) {
+        add(`coarseBlur${step}_${i}`,late,"coarseBlur",[[1,T],[5,S]],{axis,step});
+      }
       for (let k=0;k<6;k++) add(`blur${k}_${i}`,late,"gaussian",[[1,T],[5,S]],{axis,kernel:k});
     }
+    for (const band of [0,1,2]) {
+      add(`coarseWiener${band}`,late,"coarseWiener",[[0,U],[1,T],[2,T],[3,T],[5,S]],
+        {band,radiusBox:band === 0 ? 2 : 1});
+    }
+    add("applyCoarse",late,"applyCoarse",[[0,U],[1,T],[2,T],[3,T],[4,T],[5,S],[7,S],[8,T],[9,T],[10,T]]);
     add("full",late,"shadowGate",[[0,U],[1,T],[5,S]],{floorColour:0});
     add("gentle",late,"shadowGate",[[0,U],[1,T],[5,S]],{floorColour:.30});
-    add("gradePlanes",late,"gradePlanes",[[0,U],[1,T],[2,T],[3,T],[4,T],[6,"planes"]]);
+    add("gradePlanes",late,"gradePlanes",[[0,U],[1,T],[2,T],[3,T],[4,T],[6,"planes"],[11,T]]);
     return Object.fromEntries(await Promise.all(specs.map(async ([k,v]) => [k,await v])));
   }
 
@@ -229,12 +249,13 @@
   }
 
   function sceneParams(cal, developed, [x,y,cw,ch]) {
-    const scene = new ArrayBuffer(112);
+    const scene = new ArrayBuffer(160);
     const s = new Float32Array(scene);
     s.set([...cal.luma,cal.luma.reduce((x,y)=>x+y,0)]);
     cal.opponent.forEach((row,i)=>s.set(row,4+4*i));
     s.set(cal.varianceLuma,12); s.set([...cal.variance,cal.bandSigma],16); s[20]=cal.readSigmaY;
     new Int32Array(scene).set([x-2*developed[0],y-2*developed[1],cw,ch],24);
+    cal.coarseSigma.forEach((sigma,i)=>s.set(sigma,28+4*i));
     return scene;
   }
 
@@ -534,17 +555,68 @@
           }];
           for (const t of [mixed,fringe,shoulders]) tempTile.drop(t);
           yield ["repaired",repaired];
-          prepared = retained.texture("pre-gate ACEScg and Y guide",coreShape);
+          const guided = sceneTex("guided colour");
           yield ["guided colour",e=>{
             run(e,"features",[repaired],features);
             blur(e,5,features,tensors); run(e,"medianGuide",[features,tensors],work);
-            run(e,"guidedColour",[repaired,work,features,blurred],prepared,coreShape);
+            run(e,"guidedColour",[repaired,work,features,blurred],guided);
           }];
+          for (const t of [repaired,temp,tensors,work]) tempTile.drop(t);
+
+          const half = packedShape, quarter = half.map(n=>Math.ceil(n/2));
+          const make = (name,shape)=>tempTile.texture(name,shape);
+          const halfChroma = make("half chroma and variance",half);
+          const halfWork = make("half chroma scratch",half);
+          const halfLow = make("half chroma lowpass",half);
+          const halfDeltas = make("band 2 deltas",half);
+          const quarterChroma = make("quarter chroma and variance",quarter);
+          const quarterWork = make("quarter chroma scratch",quarter);
+          const quarterLow = make("quarter chroma lowpass",quarter);
+          const quarterDeltas = make("bands 3 and 4 deltas",quarter);
+          const band3Deltas = make("band 3 deltas",quarter);
+          yield ["coarse chroma bands",e=>{
+            const lowpass = (step,src,tmp,dst,shape)=>{
+              run(e,`coarseBlur${step}_0`,[src],tmp,shape);
+              run(e,`coarseBlur${step}_1`,[tmp],dst,shape);
+            };
+            run(e,"features",[guided],features);
+            run(e,"chromaHalf",[features,blurred],halfChroma,half);
+            lowpass(2,halfChroma,halfWork,halfLow,half);
+            run(e,"coarseWiener0",[halfChroma,halfLow,halfWork],halfDeltas,half);
+            run(e,"chromaQuarter",[halfLow,halfChroma],quarterChroma,quarter);
+            lowpass(2,quarterChroma,quarterWork,quarterLow,quarter);
+            run(e,"coarseWiener1",[quarterChroma,quarterLow,quarterWork],band3Deltas,quarter);
+            lowpass(COARSE_CHROMA_STEP,quarterLow,quarterWork,quarterChroma,quarter);
+            run(e,"coarseWiener2",[quarterLow,quarterChroma,band3Deltas],quarterDeltas,quarter);
+          }];
+          tempTile.drop(band3Deltas);
+          if (!gradePlanes) tempTile.drop(blurred);
+
+          // Reuse lowpass scratch for the pooled guides and their noise maps.
+          const normalized = sceneTex("chroma lift guide");
+          yield ["coarse chroma lift guide",e=>{
+            run(e,"liftGuide",[features,quarterChroma],normalized);
+            run(e,"poolGuide",[normalized],halfChroma,half);
+            run(e,"poolGuide",[halfChroma],quarterLow,quarter);
+            run(e,"guideResidual",[quarterLow],quarterWork,quarter);
+            run(e,"guideNoise0",[quarterWork],quarterChroma,quarter);
+            run(e,"guideNoise1",[quarterChroma],quarterLow,quarter);
+            run(e,"halfGuideNoise",[halfChroma,quarterLow],halfLow,half);
+          }];
+          for (const t of [halfChroma,halfWork,quarterChroma,quarterWork]) tempTile.drop(t);
+          prepared = retained.texture("pre-gate ACEScg and Y guide",coreShape);
+          const extra = make("extra slider corrections",coreShape);
+          yield ["coarse chroma lift",e=>pipeline.applyCoarse(e,coreShape,{
+            0:config.scene,1:features,2:normalized,3:halfLow,4:quarterLow,5:prepared,
+            7:extra,8:guided,9:halfDeltas,10:quarterDeltas,
+          })];
+          for (const t of [guided,features,normalized,halfLow,quarterLow,halfDeltas,quarterDeltas]) tempTile.drop(t);
           yield ["pre_gate",prepared,[0,0,...coreShape]];
+          yield ["extra",extra,[0,0,...coreShape]];
           if (gradePlanes) {
             planes = retained.texture("live slider planes", [...coreShape,GRADE_PLANE_LAYERS]);
             yield ["Grade slider planes",e=> pipeline.gradePlanes(e,coreShape,{
-              0:config.scene,1:prepared,2:untreated,3:field,4:blurred,6:planes,
+              0:config.scene,1:prepared,2:untreated,3:field,4:blurred,6:planes,11:extra,
             })];
           }
         }

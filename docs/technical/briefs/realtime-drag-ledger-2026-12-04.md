@@ -1,5 +1,15 @@
 # Realtime Grade drag ledger
 
+## December 8 — High ISO edge colour and 200% sliders
+
+The additional brightness and colour corrections are prepared with the
+other High ISO terms. Grade blends them on each drag within the existing
+three native layers and five reduced terms. Held Fit steps took 16–79 ms
+on DSC05622 and DSC00786 at values up to 200%. At 100% zoom the first slider
+step took 399 / 466 ms, and subsequent steps took 50–99 ms. The same first
+movement took 282 / 434 ms on the previous recipe. The first native move
+still needs Steve's hands-on check. [Paired timings](../performance-table.md#december-8-2026--high-iso-edge-colour-and-slider-range-macbook-neo).
+
 ## December 8 — High ISO Step 28
 
 Native High ISO draws can use Bayer tiles and reuse the visible frame's

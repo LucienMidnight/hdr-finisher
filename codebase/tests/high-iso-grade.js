@@ -29,7 +29,7 @@ function fitHashes(page, fitUrl) {
     const renderer = state.gpuPreview;
     const picture = await renderer.highIsoSource.promise;
     const device = renderer.device;
-    const combos = [[1,1,.15,0],[0,0,0,1],[0,1,.5,1],[1,0,.5,0]];
+    const combos = [[1,1,.15,0],[0,0,0,1],[0,1,.5,1],[1,0,.5,0],[2,1,.15,0],[1,2,.15,0]];
     const stride = Math.ceil(width*8/256)*256;
     const staging = device.createBuffer({size:stride*height,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
     try {
@@ -447,7 +447,7 @@ async function main() {
           for (const name of ["luminance","color","grain","shadow-color"]) {
             const slider = page.locator("#denoise-high-iso-" + name);
             const max = Number(await slider.getAttribute("max"));
-            const points = [0.37,0.72,0.28];
+            const points = max > 1 ? [0.37,0.72,1] : [0.37,0.72,0.28];
             const timings = [];
             for (const point of points) {
               const key = await page.evaluate(() => state.acceptedPresentation?.gradeKey);

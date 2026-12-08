@@ -8,9 +8,15 @@ from time import perf_counter
 import cv2
 import numpy as np
 
-from . import denoise_adaptive as wave, raw_import
+from . import denoise_adaptive as wave, denoise_clean_split as split, raw_import
 from .denoise_micro_grain import MicroSourceUnavailable, prepare_bayer_sensor, read_unfiltered_bayer
 from .raw_pixel_cleanup import source_stamp
+
+
+def coarse_band_sigmas(model):
+    """Opponent-channel noise amplitudes on the half/quarter wavelet lattice."""
+    return (np.asarray(model.band_sigmas, dtype=np.float32)[1:, 2:5].T
+            * np.asarray(split.BAND_SIGMA_RATIO[2:], dtype=np.float32)[:, None])
 
 
 def current_raw_file(session):
@@ -195,6 +201,7 @@ class HighIsoBayerSource:
         return {
             "variance": [model.a, model.b, model.c],
             "bandSigma": float(np.float32(np.linalg.norm(np.array(model.band_sigmas)[1:, 0]))),
+            "coarseSigma": coarse_band_sigmas(model).tolist(),
         }
 
     @cached_property

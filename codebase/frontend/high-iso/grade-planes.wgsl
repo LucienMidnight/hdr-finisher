@@ -1,4 +1,5 @@
 @group(0) @binding(6) var gradeDst: texture_storage_2d_array<rgba32float, write>;
+@group(0) @binding(11) var extraTerms: texture_2d<f32>;
 
 // The default is the Step 13 full gate, including its 15% grain residual.
 // The other planes are linear corrections to that picture. Ramp is evaluated
@@ -17,9 +18,11 @@ fn gradePlanes(@builtin(global_invocation_id) id: vec3u) {
   let gatedChroma = ramp * cleanChroma;
   let baseline = select(vec3f(cleanY) + gatedChroma, clean.rgb, ramp == 1.);
   let residual = textureLoad(c,p,0).x - textureLoad(d,p,0).x;
-  // Before lens remap, the luminance and grain terms carry the same value
-  // in every channel. Store each once, still at full float precision.
+  let extra = textureLoad(extraTerms,out,0).xyz;
+  let extraChroma = ramp*colour(vec3f(0.),extra.yz);
+  // The luma and grain corrections are scalar on the sensor grid. The
+  // chroma corrections have zero luminance, so R and B determine G.
   textureStore(gradeDst,out,0,vec4f(baseline,rawY - cleanY));
-  textureStore(gradeDst,out,1,vec4f(original - rawY - gatedChroma,residual));
-  textureStore(gradeDst,out,2,vec4f(cleanChroma - gatedChroma,0));
+  textureStore(gradeDst,out,1,vec4f((original - rawY - gatedChroma).rb,residual,extra.x));
+  textureStore(gradeDst,out,2,vec4f((cleanChroma - gatedChroma).rb,extraChroma.rb));
 }

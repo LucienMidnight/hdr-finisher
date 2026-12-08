@@ -46,6 +46,19 @@ def compare_crop(gpu, key, mode, row, output):
             rgb_stats = error_stats(ref[label], actual)
             display = step8.pixels_for(row, {"cpu": ref[label], "gpu": actual})
             gates[name] = {"scene": rgb_stats, **perceptual(display["cpu"], display["gpu"])}
+            if name == "full":
+                extra = np.fromfile(gpu / f"{key}-{mode}-extra.f32", dtype="<f4").reshape(*shape, 4)
+                delta_c = extra[..., 1:3] @ cpu.OPP
+                delta_c -= ((delta_c @ cpu.LUMA) / cpu.LUMA.sum())[..., None]
+                ramp = cpu.shadow.smoothstep(ref["guide"], .25, 1.)[..., None]
+                for axis, expected, delta in (
+                    ("luminance", ref["extra_y"][..., None], extra[..., :1]),
+                    ("color", ref["extra_c"] * ramp, delta_c * ramp),
+                ):
+                    endpoints = step8.pixels_for(row, {"cpu": ref[label] + expected, "gpu": actual + delta})
+                    check = perceptual(endpoints["cpu"], endpoints["gpu"])
+                    gates[name][f"{axis}_200"] = check
+                    gates[name]["passes"] &= check["passes"]
             single = gpu / f"{key}-{mode}-single-{name}.f32"
             if single.is_file():
                 untiled = np.fromfile(single, dtype="<f4").reshape(*shape, 4)[..., :3]

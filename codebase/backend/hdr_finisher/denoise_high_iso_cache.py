@@ -37,12 +37,12 @@ def _recipe(raw_levels):
     # recipe changes, including untagged experimental builds.
     backend = Path(__file__).parent
     files = [backend / name for name in ("denoise_high_iso.py", "denoise_micro_grain.py",
-                                         "denoise_adaptive.py", "library_gpu_raw.py", "raw_pixel_cleanup.py",
+                                         "denoise_adaptive.py", "denoise_clean_split.py", "library_gpu_raw.py", "raw_pixel_cleanup.py",
                                          "raw_speck_cleanup.py", "raw_import.py")]
     files += [FRONTEND_DIR / name for name in ("high-iso-gpu.js", "high-iso-grade.js",
                                               "library-gpu-raw.js", "micro-grain-gpu.js")]
     files += sorted((FRONTEND_DIR / "high-iso").glob("*.wgsl"))
-    identity = sha256(("high-iso-fit-v1:" + APP_VERSION + raw_levels).encode())
+    identity = sha256(("high-iso-fit-v2:" + APP_VERSION + raw_levels).encode())
     for file in files:
         # Packagers may omit the Python source files. Their version is part
         # of the source decoder identity in that case.

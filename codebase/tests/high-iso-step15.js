@@ -136,7 +136,7 @@ async function start() {
 
 const args = process.argv.slice(2);
 const selected = args.filter(a=>a.startsWith("--key=")).map(a=>a.slice(6));
-const stages = ["corrected","nlm","untreated","developed","mixed","fringe","repaired","pre_gate","full","gentle"];
+const stages = ["corrected","nlm","untreated","developed","mixed","fringe","repaired","pre_gate","extra","full","gentle"];
 const packed = new Set(["corrected","nlm"]);
 
 function views(rect,width,height) {
