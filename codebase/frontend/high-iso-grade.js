@@ -273,19 +273,23 @@
     let displayed = null;
     let filteredCache, filteredUpload;
     let tail = Promise.resolve();
-    let saveTimer, saveAbort;
+    let saveTimer, saveAbort, saveFlight;
+    let foregroundRuns = 0;
     let closed = false;
     // Fit, native tiles and other Grade consumers share one GPU source. Keep
     // cache eviction and destruction behind the last submitted consumer.
     const run = (current, work, background = false) => {
       if (!background) {
-        clearTimeout(saveTimer);
-        saveAbort?.abort();
+        foregroundRuns++;
+        cancelFitSave();
       }
       const check = () => { if (closed || !current()) throw cancel(); };
       const next = tail.then(() => { check(); return work(check); });
       tail = next.catch(() => {});
-      if (!background) void next.then(queueFitSave,()=>{});
+      if (!background) {
+        const finished = () => { foregroundRuns--; queueFitSave(); };
+        void next.then(finished,finished);
+      }
       return next;
     };
     const compiled = window.HDRHighIsoGpu;
@@ -346,19 +350,23 @@
       }
       filteredCache = {texture:filteredUpload.resource,coverage:compiled.filteredCoverage(frame)};
     }
-    async function coreAt(core, timing, nextUse, fitScratch) {
+    async function coreAt(core, timing, nextUse, fitScratch, probeSignal) {
       const key = String(core);
       const hit = tileCache.get(key);
       if (hit) {
-        tileCache.delete(key);
-        tileCache.set(key,hit);
+        if (!probeSignal) {
+          tileCache.delete(key);
+          tileCache.set(key,hit);
+        }
         return hit;
       }
-      limit ??= Math.max(1,Math.floor(renderer.denoiseTileBudget()/tileBytes));
-      if ((tileCache.size+1)*tileBytes + remapBytes > limit*tileBytes) evictCore(nextUse);
+      if (!probeSignal) {
+        limit ??= Math.max(1,Math.floor(renderer.denoiseTileBudget()/tileBytes));
+        if ((tileCache.size+1)*tileBytes + remapBytes > limit*tileBytes) evictCore(nextUse);
+      }
       const value = await module.prepareTile({frame, core, calibration, sceneCalibration,
-        gpuSource, filteredCache, gradePlanes:true, signal, timing, fitScratch});
-      tileCache.set(key,value);
+        gpuSource, filteredCache, gradePlanes:true, signal:probeSignal ?? signal, timing, fitScratch});
+      if (!probeSignal) tileCache.set(key,value);
       return value;
     }
     function dispatch(encoder, name, area, bindings, config, depth = 1) {
@@ -390,10 +398,11 @@
       }
       if (fault) throw Error(fault.message);
     }
-    const planesFor = (name, area, layers, action) => texture(name,[...extent(area),layers],"rgba32float",
-      area.width*area.height*layers*16,GPUTextureUsage.STORAGE_BINDING,action);
-    const outputFor = (area, action) => texture("High ISO preview blend",extent(area),"rgba16float",
-      area.width*area.height*8,GPUTextureUsage.STORAGE_BINDING,action);
+    const probeReservation = signal => signal ? { signal, reclaim:false } : undefined;
+    const planesFor = (name, area, layers, action, probeSignal) => texture(name,[...extent(area),layers],"rgba32float",
+      area.width*area.height*layers*16,GPUTextureUsage.STORAGE_BINDING,action,probeReservation(probeSignal));
+    const outputFor = (area, action, probeSignal) => texture("High ISO preview blend",extent(area),"rgba16float",
+      area.width*area.height*8,GPUTextureUsage.STORAGE_BINDING,action,probeReservation(probeSignal));
     function nativeInput(area) {
       const needed = header.lens ? window.HDRMicroGrainGpu.lensSourceBounds(header, area) : area;
       const sensor = transform(needed, flip === 5 ? 6 : flip === 6 ? 5 : flip, width, height);
@@ -402,8 +411,9 @@
     async function onNative(area, check, action, use, timing, scheduled, display = false, batchRemap = false) {
       const {lens} = header;
       const {needed, tiles} = scheduled?.input ?? nativeInput(area);
+      const probeSignal = scheduled?.probeSignal;
       if (display) makeDisplayRoom(needed.width*needed.height*nativeLayers*16 + (lens ? area.width*area.height*pixelBytes : 0));
-      const oriented = await planesFor("High ISO native planes",needed,nativeLayers,action);
+      const oriented = await planesFor("High ISO native planes",needed,nativeLayers,action,probeSignal);
       let corrected;
       try {
         if (lens && batchRemap) corrected = await planesFor("High ISO Lensfun planes",area,planes,action);
@@ -433,28 +443,35 @@
           const key = String(tile);
           scheduled?.read?.(key);
           const prepared = await coreAt(tile,timing,
-            held => copying.has(held) ? -Infinity : scheduled?.nextUse?.(held) ?? Infinity,scheduled?.fitScratch);
-          copying.add(key);
-          const bounds = transform(rect(...tile),flip,2*frame[0],2*frame[1]);
-          const part = intersect(bounds, needed);
-          pending.push((encoder,params) => {
-            if (flip === 0) {
-              encoder.copyTextureToTexture({texture:prepared.planes,origin:[part.x-tile[0],part.y-tile[1]]},
-                {texture:oriented.resource,origin:[part.x-needed.x,part.y-needed.y]},[...extent(part),nativeLayers]);
-            } else {
-              params.push(dispatch(encoder,"orient",part,{0:view(prepared.planes),1:view(oriented.resource)},
-                [width,height,...tile.slice(0,2),...fields(part),needed.x,needed.y,flip,0],nativeLayers));
-            }
-          });
-          // A batch never reads a tile after LRU can recycle its slot.
-          const last = index === tiles.length-1;
-          if (last || pending.length >= capacity) await assemble(last);
+            held => copying.has(held) ? -Infinity : scheduled?.nextUse?.(held) ?? Infinity,scheduled?.fitScratch,probeSignal);
+          try {
+            check();
+            copying.add(key);
+            const bounds = transform(rect(...tile),flip,2*frame[0],2*frame[1]);
+            const part = intersect(bounds, needed);
+            pending.push((encoder,params) => {
+              if (flip === 0) {
+                encoder.copyTextureToTexture({texture:prepared.planes,origin:[part.x-tile[0],part.y-tile[1]]},
+                  {texture:oriented.resource,origin:[part.x-needed.x,part.y-needed.y]},[...extent(part),nativeLayers]);
+              } else {
+                params.push(dispatch(encoder,"orient",part,{0:view(prepared.planes),1:view(oriented.resource)},
+                  [width,height,...tile.slice(0,2),...fields(part),needed.x,needed.y,flip,0],nativeLayers));
+              }
+            });
+            // A batch never reads a tile after LRU can recycle its slot.
+            // Probes have capacity one and never publish their work tiles.
+            const last = index === tiles.length-1;
+            if (last || pending.length >= capacity) await assemble(last);
+          } finally {
+            if (probeSignal && !tileCache.has(key)) prepared.dispose();
+          }
         }
         check();
         if (lens && !batchRemap) {
           // Assembling the input may have replenished the native tile memo.
           if (display) makeDisplayRoom(area.width*area.height*pixelBytes);
-          corrected = await planesFor("High ISO Lensfun planes",area,planes,action);
+          corrected = await planesFor("High ISO Lensfun planes",area,planes,action,probeSignal);
+          check();
           const begin = performance.now();
           await submit(remap);
           timing?.("Lensfun remap",performance.now()-begin);
@@ -470,14 +487,18 @@
         corrected?.release();
       }
     }
-    function withCore(area, check, action, use, timing, fitScratch, display = false) {
-      if (flip || header.lens) return onNative(area,check,action,use,timing,{fitScratch},display);
+    function withCore(area, check, action, use, timing, fitScratch, display = false, probeSignal) {
+      if (flip || header.lens) return onNative(area,check,action,use,timing,{fitScratch,probeSignal},display);
       return (async () => {
         for (const tile of compiled.cores(frame,fields(area))) {
           check();
-          const prepared = await coreAt(tile,timing,undefined,fitScratch);
-          check();
-          await use(prepared.planes,rect(...tile));
+          const prepared = await coreAt(tile,timing,undefined,fitScratch,probeSignal);
+          try {
+            check();
+            await use(prepared.planes,rect(...tile));
+          } finally {
+            if (probeSignal && !tileCache.has(String(tile))) prepared.dispose();
+          }
         }
       })();
     }
@@ -530,23 +551,28 @@
     }
     const outputEntry = (out, area) => ({texture:out.resource,width:area.width,height:area.height,
       byteSize:area.width*area.height*8,pixelFormat:"rgba16float",dispose:out.release});
-    function native(area, controls, current, action) {
-      return run(current, async check => {
-        releaseFit(displayed);
-        displayed = null;
+    function native(area, controls, current, action, measurement) {
+      const probeSignal = measurement
+        ? measurement.signal ? AbortSignal.any([signal,measurement.signal]) : signal
+        : null;
+      return run(() => !probeSignal?.aborted && current(), async check => {
+        if (!probeSignal) {
+          releaseFit(displayed);
+          displayed = null;
+        }
         await prepareSensor(action);
         check();
-        const out = await outputFor(area,action);
+        const out = await outputFor(area,action,probeSignal);
         try {
           await withCore(area,check,action,async (source,bounds) => {
             const part = intersect(area,bounds);
             await submit((encoder,params) => params.push(dispatch(encoder,"native",part,{0:view(source),2:out.resource.createView()},
               blendParams(bounds,part,area,controls))));
-          });
+          },null,null,false,probeSignal);
           check();
           return outputEntry(out,area);
         } catch (error) { out.release(); throw error; }
-      });
+      },Boolean(probeSignal));
     }
     function writeNativeLens(area, viewport, controls, current, action, encode, destination) {
       return run(current, async check => {
@@ -632,42 +658,54 @@
         header.gain = gain;
       } finally { await input.close(); }
     }
+    function cancelFitSave() {
+      clearTimeout(saveTimer);
+      saveAbort?.abort();
+    }
     function queueFitSave() {
       clearTimeout(saveTimer);
       const picture = fitted;
-      if (!picture?.pendingSave || signal.aborted || closed) return;
+      if (!picture?.pendingSave || signal.aborted || closed || foregroundRuns || saveAbort || renderer.gradeInteractionActive) return;
       saveTimer = setTimeout(() => {
         const controller = new AbortController();
         const transferSignal = AbortSignal.any([signal,controller.signal]);
         saveAbort = controller;
-        void run(() => !transferSignal.aborted && fitted === picture, async check => {
-          await persistFit(picture,transferSignal,check);
-          if (!transferSignal.aborted) picture.pendingSave = null;
-        },true).catch(()=>{}).finally(()=>{
-          if (saveAbort === controller) saveAbort = null;
+        const current = () => !transferSignal.aborted && !closed && fitted === picture;
+        saveFlight = persistFit(picture,transferSignal,current).then(()=>{
+          if (current()) picture.pendingSave = null;
+        }).finally(()=>{
+          saveAbort = saveFlight = null;
+          queueFitSave();
         });
       },350);
     }
-    async function persistFit(picture,transferSignal,check) {
+    async function persistFit(picture,transferSignal,current) {
       const {target,key,action} = picture.pendingSave;
+      const check = () => { if (!current()) throw cancel(); };
       let staging;
       try {
+        check();
         // The optional browser body and a bounded readback must fit before
         // retaining any data. Nothing is staged if memory is tight.
         const size = picture.width*picture.height*pixelBytes;
         const reservation = await renderer.reserveFineGrain("High ISO Fit cache transfer",
-          {highIso:3*size+transferBytes},action,{reclaim:false});
+          {highIso:3*size+transferBytes},action,{reclaim:false,signal:transferSignal});
         try {
           check();
           staging = device.createBuffer({size:transferBytes,usage:GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ});
           const chunks = [];
           for (const {sum} of picture.bands) {
+            check();
             const buffer = sum.resource;
             for (let offset=0;offset<buffer.size;offset+=transferBytes) {
               check();
               const size = Math.min(transferBytes,buffer.size-offset);
-              await submit(e=> e.copyBufferToBuffer(buffer,offset,staging,0,size));
+              // Only the bounded GPU copy borrows the source queue. The
+              // memory census, staging map and disk upload never own it.
+              await run(current,()=>submit(e=>e.copyBufferToBuffer(buffer,offset,staging,0,size)),true);
+              check();
               await staging.mapAsync(GPUMapMode.READ,0,size);
+              check();
               chunks.push(staging.getMappedRange(0,size).slice(0));
               staging.unmap();
             }
@@ -952,12 +990,11 @@
     }
     const hasFit = (w,h) => fitted?.width === w && fitted.height === h;
     const zoomEdges = () => middleZoom && !closed ? [middleZoom.longEdge] : [];
-    return {width,height,native,writeNativeLens,fit,hasFit,zoomEdges,warm,updateLens,clearPictures:() => run(() => true,clearPictures),close() {
+    return {width,height,native,writeNativeLens,fit,hasFit,zoomEdges,warm,updateLens,cancelFitSave,queueFitSave,clearPictures:() => run(() => true,clearPictures),close() {
       if (closed) return;
       closed = true;
-      clearTimeout(saveTimer);
-      saveAbort?.abort();
-      return Promise.allSettled([tail,sensor]).then(() => {
+      cancelFitSave();
+      return Promise.allSettled([tail,sensor,saveFlight]).then(() => {
         clearPictures();
         lensUpload?.release();
         filteredUpload?.release();

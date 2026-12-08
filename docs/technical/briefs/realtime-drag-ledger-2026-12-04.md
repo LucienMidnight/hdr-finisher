@@ -1261,3 +1261,14 @@ step, including 146 ms to prepare its visible terms. The replay took
 no new native-route slider timings. The first native move and its
 background scope wait remain separate work toward 20–30 fps.
 [Locked replay](../performance-table.md#december-8-2026--high-iso-step-32-middle-zoom-macbook-neo)
+
+## December 8 — Grade slider priority, Step 33
+
+The prior 523 ms High ISO first move on DSC00786 had 15 cache hits. The
+candidate removes peak-patch and Fit-transfer work from the visible edit's
+critical path except for a GPU stage or bounded copy already submitted.
+Intermediate blends keep their existing prepared inputs without allocating
+a new retained set of finished tiles. Resident pictures skip a needless
+census. Recheck the first and held moves for all three methods on both Sony
+files with Lensfun Auto and Off before claiming the 100 ms target or a
+change in held frame cost. [Step 33 status](../performance-table.md#december-8-2026--grade-slider-priority-step-33-macbook-neo)

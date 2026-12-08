@@ -12330,3 +12330,23 @@ right, without an exposure lift.
 [41.5% crop](../../codebase/output/review/high-iso-denoise/step32/app/comparison-auto/pair-41.5.png) ·
 [49.6% crop](../../codebase/output/review/high-iso-denoise/step32/app/comparison-auto/pair-49.6.png) ·
 [71.2% crop](../../codebase/output/review/high-iso-denoise/step32/app/comparison-auto/pair-71.2.png)
+
+## December 8, 2026 — Grade slider priority Step 33 (MacBook Neo)
+
+The Step 30 1408 × 794 Lensfun Auto replay at `e0dbd6c5` measured first
+100% High ISO slider moves of 523 ms on DSC00786 and 88 ms on DSC05622,
+with held medians of 43 and 44 ms. Those are historical, not Step 33
+before/after results. A cache hit on all 15 remap tiles rules out a
+remap rebuild for that 523 ms move. In the Step 32 implementation,
+offscreen peak probes and Fit transfers can hold the same source queue
+as the edit. The individual waits in the recorded 523 ms episode were
+not timed.
+
+The Step 33 check uses the same machine, a fresh profile for each
+photo order and Lensfun mode, immediate and 450 ms idle first moves
+and a real High ISO pointer gesture. The target is about 100 ms for the
+first DSC00786 Lensfun Auto move, with no held-frame regression beyond
+5% timing noise and with existing Fit and zoom checks unchanged. The full
+Node and Python suites pass. Until the locked replay completes, there is
+no claimed Step 33 speedup or GPU parity result.
+[Trace driver](../../codebase/output/review/high-iso-denoise/step33/replay.cjs)

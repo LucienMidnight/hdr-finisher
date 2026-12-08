@@ -15,8 +15,10 @@ function fixture() {
     sampleCurvePoints: () => {}, localAdjustments: () => [], projectReferenceWhiteNits: () => 203,
     requiredProcessingLongEdge: () => state.requestedEdge,
     recordEditingMeasurement: () => {} });
-  vm.runInContext(declarations('exactScopePeakKey', 'peakPreparationMatches', 'measureExactScopePeak', 'measureExactScopePeakInner'), context);
-  return { state, identity, jobs, cache, inflight, run: options => context.measureExactScopePeak(options) };
+  vm.runInContext(declarations('exactScopePeakKey', 'peakPreparationMatches', 'measureExactScopePeak', 'measureExactScopePeakInner',
+    'cancelExactScopePeakMeasurements'), context);
+  return { state, identity, jobs, cache, inflight, run: options => context.measureExactScopePeak(options),
+    yieldToEdit: context.cancelExactScopePeakMeasurements };
 }
 const result = { rendered: true, metrics: { exactPeak: 3, exactPeakLongEdge: 8000, tileCount: 100 } };
 
@@ -232,6 +234,24 @@ test('Concurrent peak requests share one bounded measurement, including forced r
   f.jobs[0].resolve(result); const [a, b] = await Promise.all([first, second]);
   assert.equal(a, b); assert.equal(a.exact, false); assert.equal(a.bounded, true); assert.equal(f.inflight.size, 0);
   assert.equal(await f.run(), a); assert.equal(f.jobs.length, 1);
+});
+
+test('Starting an edit cancels even a shared peak, and settling measures the final recipe', async () => {
+  const f = fixture(), first = f.run(), other = f.run();
+  f.state.previewScheduler = { interacting: true };
+  f.yieldToEdit();
+  assert.equal(f.jobs[0].options.signal.aborted, true);
+  assert.equal(await f.run({ force: true }), null);
+  assert.equal(f.state.gradePeakDeferred, true);
+  assert.equal(f.jobs.length, 1);
+  f.state.previewScheduler.interacting = false;
+  const final = f.run();
+  f.jobs[0].resolve(result);
+  assert.deepEqual(await Promise.all([first, other]), [null, null]);
+  assert.equal(f.cache.size, 0);
+  assert.equal(f.inflight.size, 1);
+  f.jobs[1].resolve({ ...result, metrics: { ...result.metrics, exactPeak: 4 } });
+  assert.equal((await final).peak, 4);
 });
 
 for (const change of ['generation', 'revision', 'session', 'import', 'zoom']) {

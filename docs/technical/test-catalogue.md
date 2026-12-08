@@ -71,7 +71,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/edit-sync-retry.test.js | a Retouch acknowledgement cannot overwrite a slider edit made during source refresh | 18 | 0.7235 | 0.7383 |  |
 | tests/editing-mask-cache.test.js | measurement and magnified masks cannot evict unchanged Fit bitmaps | 7 | 0.0043 | 0.0026 |  |
 | tests/electron-initial-load.test.js | initial load completes when finish-load has passed but stop-loading is pending | 8 | 0.2046 | 0.1896 |  |
-| tests/exact-peak-singleflight.test.js | Exact peak reuses only the same SDR source and Clean Grain preparation | 22 | 0.5699 | 0.7338 |  |
+| tests/exact-peak-singleflight.test.js | Exact peak reuses only the same SDR source and Clean Grain preparation | 23 | 0.5699 | 1.1126 |  |
 | tests/export-patterns.test.js | live exported filename expands every token and sanitizes reserved characters | 2 | 0.0018 | 0.0019 |  |
 | tests/film-character-data.test.js | bootstrap exactly matches source metadata and every default has confidence and source | 1 | 0.0104 | 0.0028 |  |
 | tests/film-character.test.js | stock defaults update only inherited controls, including equal-value deliberate edits | 6 | 0.0063 | 0.0034 |  |
@@ -98,15 +98,15 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-opening.test.js | a failed http presentation POST retries without another picture and success is idempotent | 6 | 0.0106 | 0.0073 |  |
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 3 | 0.0109 | 0.0053 |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.0501 | 0.0338 |  |
-| tests/grade-preview-settle.test.js | a zoomed tiled edit settles exactly once after edit sync and requests one scope | 14 | 4.7423 | 4.6862 |  |
+| tests/grade-preview-settle.test.js | starting a slider yields to the picture and a release with no edit restarts suspended instruments | 15 | 4.7423 | 6.6193 |  |
 | tests/grade-realtime-report.test.js | a visited realtime cell must have a verified exact picture to qualify a baseline | 1 | 0.0014 | 0.0007 |  |
 | tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 28 | 0.2854 | 0.2249 |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.1038 | 0.0681 |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0692 | 0.0255 |  |
-| tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 34 | 0.6387 | 0.5373 |  |
+| tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 35 | 0.6387 | 0.5195 |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0222 | 0.0146 |  |
 | tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 32 | 0.1427 | 0.0754 |  |
-| tests/high-iso-gpu.test.js | Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile | 2 | unknown | 0.0019 |  |
+| tests/high-iso-gpu.test.js | Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile | 4 | unknown | 0.0521 |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0235 | 0.0136 |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.0044 | 0.0026 |  |
 | tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 5 | 0.009 | 0.0071 |  |

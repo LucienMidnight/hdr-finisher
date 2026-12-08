@@ -500,6 +500,18 @@ native preparation just to fill an optional zoom level. Clean Grain keeps
 its existing display lattice.
 [Locked measurements and comparisons](../../technical/performance-table.md#december-8-2026--high-iso-step-32-middle-zoom-macbook-neo)
 
+**December 8, Step 33 Grade slider priority.** Grade stops pending scope
+and peak measurements when an edit takes priority and resumes them when it
+settles. The regular scopes can still update during a pause. High ISO's
+offscreen peak patches yield at a GPU stage boundary, without replacing the
+view's prepared native tiles. Exact Fit saving borrows the source queue for
+one bounded GPU copy at a time. Census, readback mapping and file upload stay
+outside that queue. A resident draw does not wait for a stale memory census
+unless the last sample showed the app over its ceiling. Intermediate
+slider blends do not replace reusable settled tiles or reusable Clean Grain
+endpoints. The recipes, precision, zoom levels and cache limits are unchanged.
+[Step 33 verification](../../technical/performance-table.md#december-8-2026--grade-slider-priority-step-33-macbook-neo)
+
 | Control | Default | What it does |
 | --- | --- | --- |
 | Denoise switch | Off in HDR and SDR | Off shows the original source through the current grade without rebuilding Denoise. On reuses compatible preparation. The previous picture stays visible until the selected result is ready. |

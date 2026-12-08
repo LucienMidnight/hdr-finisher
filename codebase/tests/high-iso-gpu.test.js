@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const test = require("node:test");
+const { declarations } = require("./frontend-source.js");
 const ctx = vm.createContext({window:{},URL,document:{currentScript:{src:"https://example.test/high-iso-gpu.js"}}});
 vm.runInContext(fs.readFileSync(path.join(__dirname,"../frontend/high-iso-gpu.js"),"utf8"),ctx);
 const gpu = ctx.window.HDRHighIsoGpu;
@@ -29,4 +30,85 @@ test("high-ISO input reaches beyond the core on the Bayer lattice without readin
   assert.equal(edge.estimated[0],0);
   assert.equal(edge.estimated[3],1000);
   assert.deepEqual(edge.input,[0,878,294,1000]);
+});
+
+function fitTransfer() {
+  const reservationPending = Promise.withResolvers(), mapPending = Promise.withResolvers(), uploadPending = Promise.withResolvers();
+  const events = [];
+  let ownsQueue = false;
+  const staging = {
+    async mapAsync() {
+      assert.equal(ownsQueue, false);
+      events.push("map");
+      await mapPending.promise;
+    },
+    getMappedRange: () => Uint8Array.of(3,4,5,6).buffer,
+    unmap: () => events.push("unmap"),
+    destroy: () => events.push("destroy"),
+  };
+  const context = vm.createContext({
+    Blob, transferBytes: 4, pixelBytes: 80, cacheKeyHeader: "X-High-Iso-Cache-Key",
+    cancel: () => new DOMException("replaced","AbortError"), GPUBufferUsage: {}, GPUMapMode: {},
+    device: { createBuffer: () => staging },
+    renderer: {
+      async reserveFineGrain() {
+        assert.equal(ownsQueue, false);
+        events.push("reserve");
+        return reservationPending.promise;
+      },
+      recordStage: (_stage, result) => events.push(result.status),
+    },
+    gpuAllocator: { releaseReservation: token => events.push(token) },
+    async run(current, work) {
+      assert.equal(ownsQueue, false);
+      assert.equal(current(), true);
+      ownsQueue = true;
+      try { return await work(); } finally { ownsQueue = false; }
+    },
+    async submit(encode) {
+      assert.equal(ownsQueue, true);
+      encode({ copyBufferToBuffer: (_buffer, offset, _staging, _start, size) => events.push([offset,size]) });
+    },
+    async fetch(url, { signal, body }) {
+      assert.equal(ownsQueue, false);
+      assert.equal(url, "/cache");
+      assert.deepEqual([...new Uint8Array(await body.arrayBuffer())], [3,4,5,6,3,4,5,6]);
+      assert.equal(signal.aborted, false);
+      events.push("upload");
+      return uploadPending.promise;
+    },
+  });
+  vm.runInContext(declarations("persistFit"), context);
+  const abort = new AbortController();
+  const picture = { width: 1, height: 1, bands: [{ sum: { resource: {size:8} } }],
+    pendingSave: { target:"/cache", key:"key" } };
+  return { reservationPending, mapPending, uploadPending, events, abort,
+    save: () => context.persistFit(picture,abort.signal,() => !abort.signal.aborted) };
+}
+
+const drain = () => new Promise(resolve => setImmediate(resolve));
+
+test("High ISO Fit cache shares only bounded GPU copies with visible work", async () => {
+  const f = fitTransfer(), save = f.save();
+  assert.deepEqual(f.events, ["reserve"]);
+  f.reservationPending.resolve("release");
+  await drain();
+  assert.deepEqual(f.events, ["reserve", [0,4], "map"]);
+  f.mapPending.resolve();
+  await drain();
+  assert.deepEqual(f.events, ["reserve", [0,4], "map", "unmap", [4,4], "map", "unmap", "upload"]);
+  f.uploadPending.resolve({status:204});
+  await save;
+  assert.deepEqual(f.events.slice(-3), [204, "destroy", "release"]);
+});
+
+test("High ISO Fit cache yields at the current readback without copying or uploading the rest", async () => {
+  const f = fitTransfer(), save = f.save();
+  f.reservationPending.resolve("release");
+  await drain();
+  assert.deepEqual(f.events, ["reserve", [0,4], "map"]);
+  f.abort.abort();
+  f.mapPending.resolve();
+  await save;
+  assert.deepEqual(f.events, ["reserve", [0,4], "map", "destroy", "release"]);
 });

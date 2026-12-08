@@ -811,6 +811,28 @@ test("memory retired by an admission estimate is free before the render it admit
   assert.equal(renderer.deferredDestroy.length, 1);
 });
 
+test("a stale census does not delay a resident Grade draw but is required for growth or known pressure", async () => {
+  const context = vm.createContext({ window: {}, performance });
+  for (const name of ["gpu-allocator.js", "webgpu-shaders.js", "webgpu-preview.js"]) vm.runInContext(frontendSource(name), context);
+  const renderer = new context.window.HDRWebGPUPreview(null);
+  renderer.unifiedGrainMemory = true;
+  mockGpuMemorySnapshot(renderer, () => 0);
+  const sample = totalBytes => ({ unifiedMemory: true, ceilingBytes: 4000, totalBytes, reservedBytes: 0, gpuBytes: 0 });
+  let refreshes = 0;
+  renderer.refreshGrainMemorySample = async () => {
+    refreshes++;
+    renderer.grainMemorySample = { ...sample(100), receivedAt: performance.now() };
+  };
+  renderer.grainMemorySample = { ...sample(100), receivedAt: -Infinity };
+  assert.equal(await renderer.admitGradeMemory("tiled", () => 0), true);
+  assert.equal(refreshes, 0);
+  assert.equal(await renderer.admitGradeMemory("tiled", () => 10), true);
+  assert.equal(refreshes, 1);
+  renderer.grainMemorySample = { ...sample(4001), receivedAt: -Infinity };
+  assert.equal(await renderer.admitGradeMemory("tiled", () => 0), true);
+  assert.equal(refreshes, 2);
+});
+
 test("Fit's native pass also fills the middle zooms, every pixel once, within the Denoise share", async () => {
   const regionWidth = 7968, regionHeight = 5320;
   const resource = label => ({ label, createView() { return this; }, destroy() { this.destroyed = true; } });

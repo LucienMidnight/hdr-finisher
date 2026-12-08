@@ -606,10 +606,10 @@
       "suite": "node",
       "area": "exact",
       "purpose": "Exact peak reuses only the same SDR source and Clean Grain preparation",
-      "test_count": 22,
+      "test_count": 23,
       "seconds": {
         "windows": 0.5699,
-        "mac": 0.7338
+        "mac": 1.1126
       },
       "markers": [],
       "requirements": [],
@@ -983,11 +983,11 @@
       "file": "tests/grade-preview-settle.test.js",
       "suite": "node",
       "area": "grade",
-      "purpose": "a zoomed tiled edit settles exactly once after edit sync and requests one scope",
-      "test_count": 14,
+      "purpose": "starting a slider yields to the picture and a release with no edit restarts suspended instruments",
+      "test_count": 15,
       "seconds": {
         "windows": 4.7423,
-        "mac": 4.6862
+        "mac": 6.6193
       },
       "markers": [],
       "requirements": [],
@@ -1054,10 +1054,10 @@
       "suite": "node",
       "area": "grain",
       "purpose": "the help line appears only when the slower CPU route is used or the method cannot run",
-      "test_count": 34,
+      "test_count": 35,
       "seconds": {
         "windows": 0.6387,
-        "mac": 0.5373
+        "mac": 0.5195
       },
       "markers": [],
       "requirements": [],
@@ -1096,10 +1096,10 @@
       "suite": "node",
       "area": "high",
       "purpose": "Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile",
-      "test_count": 2,
+      "test_count": 4,
       "seconds": {
         "windows": null,
-        "mac": 0.0019
+        "mac": 0.0521
       },
       "markers": [],
       "requirements": [],

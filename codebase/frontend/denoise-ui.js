@@ -932,6 +932,8 @@ async function updateLiveDenoiseControl(key, value) {
   if (runtime.splotchesTurnedOn && key === "color_splotches") return;
   if (key === "grain_evenness" && !liveGrainSelector(key, lane)) return;
   if (!settings.enabled || runtime.status !== "ready" || runtime.showOriginal || state.renderingMode === "cpu") return;
+  // Keyboard and typed values can submit a visible draw without pointerdown.
+  if (!state.previewScheduler?.interacting) yieldGradeMeasurementsForEdit();
   scheduleGradeFineGrainWarmup(key, lane);
   // Section 5.6: reconstruction is coalesced to one in-flight run plus one
   // latest pending state, so dragging a control costs runs rather than input

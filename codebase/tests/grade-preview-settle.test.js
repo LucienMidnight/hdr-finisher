@@ -149,6 +149,10 @@ function grade({ tiled = true, cpu = false, faster = false, blockDrag = false, c
     microGrainPreviewRequest: () => ({}),
     prepareInactivePreview() {},
     wakePendingHighlightAnchor(lane) { anchorWakes.push([lane, state.editRevision]); },
+    cancelExactScopePeakMeasurements() {},
+    cancelHighlightAnchorMeasurements() {},
+    resumeHighlightAnchorMeasurement() {},
+    debounceOverlayAndScopes() {},
     refreshOverlay() {},
     requestLiveOverlay() {},
     visiblePreviewCanvasRect() {},
@@ -162,7 +166,7 @@ function grade({ tiled = true, cpu = false, faster = false, blockDrag = false, c
   vm.runInContext('let zoomMotionTimer = 0;\n' + declarations("initializePreviewScheduler", "interactiveDraftGuaranteedTiled", "previewSourceCapacityRefused",
     "settlePreview", "settlePreviewInner", "settlePreviewFrame", "holdingNativeDenoisePictureForFit", "refreshScopes", "cancelGpuScopeRequests",
     "gpuScopeEligible", "liveScopeVisible", "gradeLiveScopeInterval", "liveTiledScopeSlot", "liveTiledScopePacing", "scopeFrameTimes", "refreshScopesAfterPresentation", "cancelCpuScopeRequests",
-    "scopePresentationIdentity", "scopePresentationMatches", "scopeWaitingForWholePicture", "wholeScopePresentation",
+    "scopePresentationIdentity", "scopePresentationMatches", "scopeWaitingForWholePicture", "wholeScopePresentation", "yieldGradeMeasurementsForEdit",
     "gradeSourceIdentity", "microGrainPreviewKey",
     "clearZoomScopeRefresh", "debouncePreview", "CONTINUOUS_ZOOM_SETTLE_MS", "scheduleZoomRefinement", "scheduleZoomScopeRefresh", "refineZoomView",
     "scheduleLocalPreview", "commitSelectedLocal"), c);
@@ -201,7 +205,7 @@ function grade({ tiled = true, cpu = false, faster = false, blockDrag = false, c
     state.acceptedPresentation.generation = state.previewGeneration.hdr;
   }
   return {
-    state, events, anchorWakes, dragRequest, local,
+    state, events, anchorWakes, dragRequest, local, context: c,
     savedBrushRadius: () => savedLocal?.mask.leaf.brush_radius,
     finishDrag: () => finishDrag(),
     finishPriorRender: () => finishPriorRender(),
@@ -231,6 +235,28 @@ function grade({ tiled = true, cpu = false, faster = false, blockDrag = false, c
     },
   };
 }
+
+test("starting a slider yields to the picture and a release with no edit restarts suspended instruments", () => {
+  const { state, context } = grade();
+  const scope = new AbortController();
+  let cancelledPeaks = 0, cancelledAnchors = 0, resumed = 0, refreshed = 0;
+  const cacheGate = [];
+  state.gpuScopeRequestInFlight = { controller: scope };
+  state.gpuPreview.setGradeInteractionActive = active => cacheGate.push(active);
+  context.cancelExactScopePeakMeasurements = () => { cancelledPeaks++; };
+  context.cancelHighlightAnchorMeasurements = () => { cancelledAnchors++; };
+  context.resumeHighlightAnchorMeasurement = () => { resumed++; };
+  context.debounceOverlayAndScopes = () => { refreshed++; };
+  state.previewScheduler.beginInteraction("luminance");
+  assert.equal(scope.signal.aborted, true);
+  assert.equal(cancelledPeaks, 1);
+  assert.equal(cancelledAnchors, 1);
+  assert.deepEqual(cacheGate, [true]);
+  state.previewScheduler.endInteraction();
+  assert.deepEqual(cacheGate, [true,false]);
+  assert.equal(resumed, 1);
+  assert.equal(refreshed, 1);
+});
 
 test("a zoomed tiled edit settles exactly once after edit sync and requests one scope", async () => {
   const { state, events, edit, tick } = grade();

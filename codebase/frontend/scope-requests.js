@@ -5,6 +5,17 @@ function clearZoomScopeRefresh() {
   restoreScopeFreshnessIfIdle();
 }
 
+function yieldGradeMeasurementsForEdit() {
+  const interruptedScope = [state.scopeRequestInFlight, state.gpuScopeRequestInFlight,
+    state.pendingScopeRequest, state.pendingGpuScopeRequest]
+    .some(request => request && !request.controller?.signal.aborted);
+  cancelCpuScopeRequests();
+  cancelGpuScopeRequests();
+  cancelExactScopePeakMeasurements();
+  cancelHighlightAnchorMeasurements();
+  return interruptedScope;
+}
+
 function suspendGradeInstruments() {
   cancelGeometryUnderlayer();
   state.gradeWorkGeneration = (state.gradeWorkGeneration || 0) + 1;

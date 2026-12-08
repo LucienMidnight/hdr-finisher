@@ -14,7 +14,7 @@ function deferred() {
 }
 
 function harness() {
-  const calls = { saves: [], renders: [], scopes: 0, resolves: [] };
+  const calls = { saves: [], renders: [], scopes: 0, resolves: [], yielded: 0 };
   const state = {
     session: { session_id: 'first' }, currentView: 'hdr', editRevision: 0,
     adjustments: { shared: { geometry: {} } },
@@ -31,6 +31,7 @@ function harness() {
     renderPreviewForLane: async () => true,
     renderLaneChrome() {}, invalidatePreview() {}, clamp: (x, a, b) => Math.min(b, Math.max(a, x)),
     debounceOverlayAndScopes: () => { calls.scopes++; }, markScopeUpdating() {}, restoreScopeFreshnessIfIdle() {},
+    yieldGradeMeasurementsForEdit: () => { calls.yielded++; },
     queueEditCommand: async (...args) => { calls.saves.push({ sessionId: state.session?.session_id, args }); return true; },
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../frontend/denoise-ui.js'), 'utf8'), context);
@@ -125,6 +126,7 @@ test('queued Denoise slider work is discarded when its photo is replaced', async
   h.replace();
   resolve.resolve(true);
   await Promise.all([first, second]);
+  assert.equal(h.calls.yielded, 2);
   assert.equal(h.calls.resolves.length, 1);
   assert.deepEqual(h.calls.renders, []);
   assert.equal(h.state.denoiseWholeFrameStale, undefined);

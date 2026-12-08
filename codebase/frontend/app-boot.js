@@ -242,11 +242,14 @@ function stopPreviewWatchdog() {
 
 function initializePreviewScheduler() {
   if (!window.HDRPreviewScheduler) return;
+  let interruptedScope = false;
   state.previewScheduler = new window.HDRPreviewScheduler({
     highQuality: () => previewNeedsRefinement(),
     interactiveScopeInterval: gradeLiveScopeInterval,
     onInteractionStart: control => {
       cancelGeometryUnderlayer();
+      interruptedScope = yieldGradeMeasurementsForEdit();
+      state.gpuPreview?.setGradeInteractionActive?.(true);
       const path = (control || "").replace(/^(?:current|hdr|sdr)\./, "");
       state.lateGradeDrag = /^(?:film_look\.(?:look_strength|scan_sharpening)$|bloom\.|vignette\.|output_exposure$)/.test(path)
         ? "scan" : path.startsWith("film_look.") ? "film" : null;
@@ -254,6 +257,13 @@ function initializePreviewScheduler() {
     },
     onInteractionEnd: outcome => {
       state.lateGradeDrag = null;
+      state.gpuPreview?.setGradeInteractionActive?.(false);
+      if (outcome === "released") {
+        resumeHighlightAnchorMeasurement(state.currentView);
+        if (interruptedScope || state.gradePeakDeferred) debounceOverlayAndScopes();
+      }
+      interruptedScope = false;
+      state.gradePeakDeferred = false;
       window.HDRGradeGesture?.endSlider(outcome);
     },
     onFrame: async (task) => {

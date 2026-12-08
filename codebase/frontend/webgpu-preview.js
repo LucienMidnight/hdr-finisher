@@ -5817,7 +5817,10 @@
           : denoiseSelector.cache.identity}|${JSON.stringify(denoiseTileControls)}${options.quickCpuGrain ? "|quick" : ""}`
         : null;
       const denoiseStateSeen = denoiseTileIdentity !== null && this.denoiseTileIdentity === denoiseTileIdentity;
-      if (denoiseTileIdentity !== null && !denoiseStateSeen) {
+      // Keep reusable endpoints and the last settled tiles. An intermediate
+      // slider value won't reuse a new set of already-blended tiles.
+      const transientDenoiseValue = options.tier === "interactive" && !cacheGrainEndpoints && !denoiseStateSeen;
+      if (denoiseTileIdentity !== null && !denoiseStateSeen && !transientDenoiseValue) {
         const grainToken = denoiseSelector.cache.grain?.token;
         this.dropDenoiseTiles([...this.denoiseTiles].filter(([, entry]) => (
           (!entry.grainToken || entry.grainToken !== grainToken) && !entry.endpoints && !entry.nativeCore
@@ -5825,7 +5828,7 @@
         this.denoiseTileIdentity = denoiseTileIdentity;
       }
       const primeDenoiseTiles = options.primeDenoiseTiles && !options.quickCpuGrain && !options.microQuick;
-      const denoiseTilePrefix = denoiseStateSeen || cacheGrainEndpoints || micro || primeDenoiseTiles
+      const denoiseTilePrefix = !transientDenoiseValue && (denoiseStateSeen || cacheGrainEndpoints || micro || primeDenoiseTiles)
         ? denoiseTileIdentity : null;
       const denoiseHeld = proxy.region || { x: 0, y: 0, width: proxy.width, height: proxy.height };
       const denoiseTileKey = (region) => {
@@ -6578,7 +6581,7 @@
         if (highIso) {
           const current = () => isCurrent() && denoiseSelector === this.denoiseSourceSelector;
           const tex = graph.denoiseResolvedTexture;
-          const blended = await highIso.writeNativeLens(region, highIsoWindow, denoiseControls, current, options.action,
+          const blended = !measureOnly && await highIso.writeNativeLens(region, highIsoWindow, denoiseControls, current, options.action,
             write => validate(() => write(encoder)), tex);
           if (blended) {
             highIsoReads.push(blended);
@@ -6593,7 +6596,7 @@
             return;
           }
           const output = await highIso.native(region, denoiseControls,
-            current, options.action);
+            current, options.action, measureOnly ? { signal: options.signal } : null);
           cleanGrainTransientTextures.push({ destroy: output.dispose });
           validate(() => {
             encoder.copyTextureToTexture({ texture: output.texture }, { texture: graph.sourceTexture }, extent);
@@ -9097,6 +9100,13 @@
       }
     }
 
+    setGradeInteractionActive(active) {
+      this.gradeInteractionActive = active;
+      const picture = this.highIsoSource?.picture;
+      if (active) picture?.cancelFitSave();
+      else picture?.queueFitSave();
+    }
+
     releaseHighIsoSource() {
       const source = this.highIsoSource;
       if (!source) return;
@@ -9118,7 +9128,7 @@
         const url = "/api/session/" + sessionId + "/denoise-high-iso";
         const picture = window.HDRHighIsoGrade.open(this, url, controller.signal, options.highIsoDimensions);
         const promise = Promise.resolve(picture);
-        const source = { key, controller, promise, lensKey: options.highIsoLensKey };
+        const source = { key, controller, picture, promise, lensKey: options.highIsoLensKey };
         this.highIsoSource = source;
       }
       return this.highIsoSource;
@@ -9720,9 +9730,10 @@
       }
     }
 
-    async refreshGrainMemorySample() {
+    async refreshGrainMemorySample(signal) {
       try {
-        const response = await fetch("/api/library/memory?fresh=true", { signal: AbortSignal.timeout(1500) });
+        const timeout = AbortSignal.timeout(1500);
+        const response = await fetch("/api/library/memory?fresh=true", { signal: signal ? AbortSignal.any([signal,timeout]) : timeout });
         if (response.ok) this.acceptGrainMemorySample(await response.json());
       } catch {
         // If the census is busy, retain the last completed sample.
@@ -9758,13 +9769,20 @@
       const sample = this.grainMemorySample;
       if (!(sample?.unifiedMemory ?? this.unifiedGrainMemory)) return true;
       if (!isCurrent()) return false;
-      if (!sample || performance.now() - sample.receivedAt >= 5000) await this.refreshGrainMemorySample();
-      if (!isCurrent()) return false;
       // The estimate can retire middle-zoom levels. Their memory must be free
       // before this generation allocates over it, not after it ends.
       const previous = this.deferredDestroy.length;
+      let bytes = requestedBytes();
+      // Resident draws don't need to poll the backend just because the
+      // census aged out. New allocations and known pressure still do.
+      if (!sample || (performance.now() - sample.receivedAt >= 5000
+          && (bytes !== 0 || sample.totalBytes > sample.ceilingBytes))) {
+        await this.refreshGrainMemorySample();
+        if (!isCurrent()) return false;
+        bytes = requestedBytes();
+      }
       const canReclaim = this.resourceRenderCount === 1 && !this.activeScopeCount;
-      let snapshot = this.grainMemorySnapshot(requestedBytes());
+      let snapshot = this.grainMemorySnapshot(bytes);
       const fitsSample = ({ requested_bytes, app_headroom_bytes, app_ram_bytes, app_budget_bytes }) =>
         requested_bytes <= (app_headroom_bytes ?? Infinity) && !(app_ram_bytes > app_budget_bytes);
       if (fitsSample(snapshot)) {
@@ -10043,11 +10061,13 @@
       return count > 0;
     }
 
-    async reserveFineGrain(kind, allocations, context = null, { reclaim = true } = {}) {
+    async reserveFineGrain(kind, allocations, context = null, { reclaim = true, signal } = {}) {
+      signal?.throwIfAborted();
       const bytes = Object.values(allocations).reduce((total, value) => total + value, 0);
       if (this.observeGradeMemory && (!this.grainMemorySample
           || (this.grainMemorySample.unifiedMemory && performance.now() - this.grainMemorySample.receivedAt >= 5000))) {
-        await this.refreshGrainMemorySample();
+        await this.refreshGrainMemorySample(signal);
+        signal?.throwIfAborted();
       }
       let snapshot = this.grainMemorySnapshot(bytes);
       if (reclaim && HDRGrainRoute.headroom(snapshot) < bytes && (context || this.observeGradeMemory)) {
@@ -10055,12 +10075,13 @@
         if (this.reclaimGrainResources(snapshot, context, true)) {
           await this.waitForSubmittedWork();
           if (snapshot.app_headroom_bytes != null && snapshot.app_headroom_bytes < bytes) {
-            await this.refreshGrainMemorySample();
+            await this.refreshGrainMemorySample(signal);
           }
         }
         if (generation !== this.resourceGeneration) throw new DOMException("Grain reservation was replaced.", "AbortError");
         snapshot = this.grainMemorySnapshot(bytes);
       }
+      signal?.throwIfAborted();
       if (HDRGrainRoute.headroom(snapshot) < bytes) {
         throw Object.assign(new Error(`Insufficient graphics memory for ${kind}.`), {
           grainReason: bytes > snapshot.reservation_limit_bytes && bytes > 0.9 * this.configuredGpuBudgetBytes()

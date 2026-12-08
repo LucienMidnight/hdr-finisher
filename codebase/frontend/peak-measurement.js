@@ -28,6 +28,11 @@ function cachedExactScopePeak(lane = state.currentView) {
   return exactScopePeakCache.get(exactScopePeakKey(lane)) ?? null;
 }
 
+function cancelExactScopePeakMeasurements() {
+  for (const flight of exactScopePeakInflight.values()) flight.controller.abort();
+  exactScopePeakInflight.clear();
+}
+
 /**
  * Estimate the finished peak from bounded source evidence and native patches.
  * A downsample alone can erase isolated speculars. Real source candidates
@@ -46,6 +51,10 @@ async function measureExactScopePeak({ lane = state.currentView, force = false, 
   if (state.importInProgress) return null;
   const key = exactScopePeakKey(lane);
   if (!force && exactScopePeakCache.has(key)) return exactScopePeakCache.get(key);
+  if (state.previewScheduler?.interacting) {
+    state.gradePeakDeferred = true;
+    return null;
+  }
   // A newer foreground render or viewport can make in-flight work stale
   // without changing the key of a completed, reusable measurement.
   const flightKey = JSON.stringify([key, state.importGeneration, state.gpuRenderSerial, requiredProcessingLongEdge()]);
