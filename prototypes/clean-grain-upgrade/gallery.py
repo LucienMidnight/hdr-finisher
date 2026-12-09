@@ -107,8 +107,9 @@ def main():
     index = captures()
     keys = list(dict.fromkeys(key for name in photos.values()
                 for vs in name["crops"].values() for key in vs if key not in {"off", "current"}))
-    columns = ["off", "grade", "current"] + sorted(keys, key=lambda k: (list(LABELS).index(k) if k in LABELS else 999, k))
-    sizes = {key: estimate(key) for key in keys}
+    extras = list(dict.fromkeys(findings.get("planned_stack_columns", []) + [k for k in keys if k not in LABELS]))
+    columns = [*LABELS, *extras]
+    sizes = {key: estimate(key) for key in columns if key not in {"off", "grade", "current"}}
     scale = {"A": "wavelet", "B": "wavelet", "C": "wavelet", "D": "wavelet",
              "E": "grain_fit", "F": "splotches", "G": "fringe"}
     families = {key: {**value, "reference_stock_stage": scale[key],
@@ -136,6 +137,14 @@ def main():
     receipt = {"scope": "Offline native scene-linear Clean Grain in production staged CPU default HDR Grade. No app changes.",
                "stage_gpu_ms_phase0": STOCK, "candidates": families, "additional_gpu_ms_estimates": sizes,
                "new_work_per_slider_move_ms_design_target": 0, "screens": SCREEN, "findings": findings,
+               "metric_definitions": {
+                   "outside_at_4px": "Signed scene-linear sRGB colour axis at 4 native samples outside the Off-registered transition; Y axis for the measured metal gap.",
+                   "shadow": "Signed mean scene-Y change on the stock's darkest crop quartile (absolute scene units).",
+                   "chroma": "RMS of opponent chroma residuals in an inset: Gaussian 6 minus 27 for broad and input minus Gaussian 1.5 for fine, with reflected crop boundaries.",
+                   "skin": "Blur sigma 2 pixels, CIEDE2000 mean/p95 from the registered cheek patch, relative to current CPU.",
+                   "vivid": "Baseline-direction projection of blurred chroma in the strongest 15% of stock crop pixels.",
+                   "grain": "Scene-Y RMS after subtracting Gaussian sigma 1.5, measured on the same inset.",
+               },
                "photos": records}
     (OUTPUT / "metrics.json").write_text(json.dumps(receipt, indent=2, allow_nan=False) + "\n")
     sections = []
@@ -152,6 +161,14 @@ def main():
         f'<td>{escape(v["control"])}</td><td>{escape(v["risk"])} {escape(v.get("note", ""))}</td></tr>'
         for v in FAMILIES.values())
     summary = "".join(f'<p>{escape(t)}</p>' for t in findings.get("summary", []))
+    if findings.get("advisor_reconciliation"):
+        summary += '<details><summary>Why the guidance results differ</summary>'
+        summary += "".join(f'<p>{escape(t)}</p>' for t in findings["advisor_reconciliation"])
+        summary += "</details>"
+    available = sum("image" in m for name in photos.values()
+                    for crop in name["crops"].values() for key, m in crop.items() if key in sizes)
+    planned = sum(len(rows) for rows in index.values()) * len(sizes)
+    summary += f"<p>Rendered candidate crops {available}/{planned}. A blank cell was not evaluated.</p>"
     missing = ", ".join(name for name in index if name not in photos)
     if missing:
         summary += f'<p>Still missing from this render: {escape(missing)}.</p>'

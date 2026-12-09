@@ -191,6 +191,9 @@ def main():
     p.add_argument("--stack", choices=("AB", "ABC", "ABD"))
     p.add_argument("--keys", nargs="+", choices=tuple(CANDIDATES))
     p.add_argument("--self-test", action="store_true")
+    p.add_argument("--resume", action="store_true", help="Keep already checkpointed variants.")
+    p.add_argument("--stack-only", action="store_true", help="Only the added stages of --stack.")
+    p.add_argument("--drop-e", action="store_true", help="Keep the stock variance guide in the extended stack.")
     args = p.parse_args()
     if args.self_test:
         suite()
@@ -198,14 +201,34 @@ def main():
     index = captures()
     names = args.names or list(index)
     candidates = {} if args.base else {k: CANDIDATES[k] for k in (args.keys or CANDIDATES)}
+    if args.stack_only and not args.stack:
+        p.error("--stack-only requires --stack")
     if args.stack:
+        if args.stack_only:
+            candidates.clear()
         best = CANDIDATES[args.stack]
-        best_e = replace(best, variance_guide=True)
-        candidates.update({f"{args.stack}+E": best_e, f"{args.stack}+E+F": replace(best_e, midtones=True),
-                           f"{args.stack}+E+F+G": replace(best_e, midtones=True, guarded=True)})
+        extended = args.stack
+        if not args.drop_e:
+            extended += "+E"
+            best = replace(best, variance_guide=True)
+            candidates[extended] = best
+        candidates.update({f"{extended}+F": replace(best, midtones=True),
+                           f"{extended}+F+G": replace(best, midtones=True, guarded=True)})
     (OUTPUT / "crops").mkdir(parents=True, exist_ok=True)
     receipt = OUTPUT / "photos.json"
     for name in names:
+        selected = candidates
+        if args.resume and receipt.exists():
+            existing = json.loads(receipt.read_text()).get(name)
+            if existing:
+                uses_grade = (OUTPUT / f"control/{name}.json").exists()
+                compatible = existing["calibration"].startswith("Grade") == uses_grade
+                if compatible:
+                    selected = {key: variant for key, variant in candidates.items()
+                                if any(key not in vs for vs in existing["crops"].values())}
+                    if not selected:
+                        continue
+
         def save(new):
             data = json.loads(receipt.read_text()) if receipt.exists() else {}
             photo = data.setdefault(name, {})
@@ -219,7 +242,7 @@ def main():
             tmp.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n")
             tmp.replace(receipt)
 
-        run_photo(name, index[name], candidates, checkpoint=save)
+        run_photo(name, index[name], selected, checkpoint=save)
 
 
 
