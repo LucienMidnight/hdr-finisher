@@ -35,15 +35,17 @@ Don't invent new ones first.
 
 ## 2. Hard constraints
 
-- **Speed.** Clean Grain must still feel like today's Clean Grain. Proposed
-  tolerance (AGENTS.md "work within tolerances"; tell Steve, then carry on):
-  - Cold preparation (Fit and the first native picture) may grow by at most
-    **20%** on the 42 MP Sony `DSC00264.ARW` on the MacBook Neo. Today's
-    split pipeline already costs about 1.9 s per native rebuild in Step 35.
-    20% leaves room for one or two extra passes. Noticeable growth beyond
-    that needs Steve.
-  - **No new work on slider moves.** Live sliders keep blending prepared
-    terms the way they do today (Color Splotches live blend, Fit endpoints).
+- **Speed (Steve, Dec 9).** No fixed preparation budget. Report each
+  candidate's cost (cold Fit, first native picture, rebuild, measured on
+  `DSC00264.ARW` on the MacBook Neo) beside its visible gain, and Steve
+  decides whether it is worth it. **Sliders must always stay very fast.**
+  Live sliders keep blending prepared terms as they do today (Color
+  Splotches live blend, Fit endpoints). A candidate that adds work to a
+  slider move needs a design that keeps the slider live.
+- **Clean Grain is the general-purpose denoiser (Steve, Dec 9).** It has to
+  be easy to use and very tunable, unlike High ISO's heavy fixed recipe. New
+  steps should map onto clear, existing or new user controls with sensible
+  defaults, and should not be hidden, fixed costs.
   - Memory stays inside the existing 4 GB MacBook Neo app ceiling and
     current cache shares (`memory-and-caches.md`).
 - **Clean Grain stays source-agnostic.** It runs on developed RGB from any
