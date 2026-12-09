@@ -43,13 +43,15 @@ ASTRA_CANON_LAB = (37.9, 4.5)
 ASTRA_SONY_DN = ((4.296, 3.754), (4.133, 3.570), (4.326, 3.804), (4.002, 3.561))
 
 
-def develop(compact, develop_args, model, *, record=None, coarse_step=4, edge_cleanup=True, clean_fringes=True):
+def develop(compact, develop_args, model, *, record=None, coarse_step=4, edge_cleanup=True, clean_fringes=True,
+            pilot_mode="current"):
     """Replay the selected Step 12 path and keep its pre-grain gate guide."""
     _, meta, noise, _, _ = develop_args
     project, neutral = phase_luminance(meta, LUMA)
     untreated = prior.develop(compact, *develop_args)
     _, filtered, _ = next(filter_gated(compact, noise, project, neutral, PICK,
-                                       [(SETTING.search, PILOT)], outlier_safe=edge_cleanup))
+                                       [(SETTING.search, PILOT)], outlier_safe=edge_cleanup,
+                                       pilot_mode=pilot_mode))
     denoised = prior.develop(filtered, *develop_args)
     mixed = step10.mix_grain(denoised, untreated, SETTING)
     band_sigma = np.float32(np.linalg.norm(np.array(model.band_sigmas)[1:, 0]))

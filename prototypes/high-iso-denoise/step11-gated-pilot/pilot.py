@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 
 import bayer
+import halo_pilot
 from sweep import H, Weighted, project_y
 
 
@@ -23,11 +24,14 @@ COLOUR_GAIN = .5
 
 
 class PilotDistance:
-    def __init__(self, phases, var, search, sigma):
+    def __init__(self, phases, var, search, sigma, prepared=None):
         size = max(3, round(6*sigma) | 1)
-        k = cv2.getGaussianKernel(size, sigma).ravel()
-        energy = float(np.sum(np.outer(k, k)**2))
-        self.image = cv2.GaussianBlur(phases, (size, size), sigma)
+        if prepared is None:
+            k = cv2.getGaussianKernel(size, sigma).ravel()
+            energy = float(np.sum(np.outer(k, k)**2))
+            self.image = cv2.GaussianBlur(phases, (size, size), sigma)
+        else:
+            self.image, energy = prepared
         self.var = energy * var
         self.search, self.sigma = search, sigma
         border = [search]*4
@@ -83,15 +87,23 @@ def _ramp(value, lo, hi):
     return t * t * (3 - 2 * t)
 
 
-def filter_gated(phases, noise, project, neutral, recipe, jobs, *, count_jobs=(), outlier_safe=False):
+def filter_gated(phases, noise, project, neutral, recipe, jobs, *, count_jobs=(), outlier_safe=False, pilot_mode="current"):
     """Compute (reach, gate) jobs in one offset stream for Steve's split NLM."""
     if (recipe.shadows, recipe.protection) != ("flat", "off") or recipe.lum == recipe.colour:
         raise ValueError("Gated sweep expects the flat, split-weight Step 10 recipe")
     if len({gate.sigma for _, gate in jobs}) != 1:
         raise ValueError("The gated jobs must share one coarse pilot")
     search = max(reach for reach, _ in jobs)
-    var = bayer.variance(phases, noise)
-    coarse = PilotDistance(phases, var, search, jobs[0][1].sigma)
+    sigma = jobs[0][1].sigma
+    if pilot_mode == "current":
+        var = bayer.variance(phases, noise)
+        prepared = None
+    else:
+        var, image, energy = halo_pilot.prepare(phases, noise, pilot_mode)
+        prepared = image, energy
+        if pilot_mode == "fix2":
+            sigma = 2.
+    coarse = PilotDistance(phases, var, search, sigma, prepared)
     y = project_y(phases, project)
     padded_y = cv2.copyMakeBorder(y, *([search]*4), cv2.BORDER_REFLECT_101)
     hc2, hl2 = ((H * (recipe.strength * amount))**2 for amount in (recipe.colour, recipe.lum))
