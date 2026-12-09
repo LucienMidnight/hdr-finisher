@@ -1252,7 +1252,22 @@ fn splitStoreBand(p: vec2i, power: vec3f) {
   let variance = textureLoad(aux3Tex, p, 0).x;
   let s = vec3f(ap.strength.x, ap.strength.y, ap.strength.y) * ap.sigma.xyz;
   let noise = s * s * variance;
-  let gain = max(max(power - noise, vec3f(0)) / max(power, vec3f(1e-20)), vec3f(ap.strength.w));
+  var gain = max(max(power - noise, vec3f(0)) / max(power, vec3f(1e-20)), vec3f(ap.strength.w));
+  if (ap.strength.z > 0.) {
+    // L2 uses a separate 3×3 SNR measurement with the unscaled noise model.
+    var smallPower = vec3f(0);
+    let dims = splitCoarseSize();
+    for (var y = -1; y <= 1; y++) {
+      for (var x = -1; x <= 1; x++) {
+        let q = p + vec2i(x,y);
+        let v = splitRead(srcTex,q,dims).xyz - splitRead(auxTex,q,dims).xyz;
+        smallPower += v*v;
+      }
+    }
+    let ratios = (smallPower / 9.) / max(variance * (ap.model.xyz * ap.model.xyz), vec3f(1e-20));
+    let keep = .90 * cleanRamp(ratios.x + ratios.y + ratios.z,10.,24.);
+    gain = vec3f(gain.x,max(gain.yz,vec2f(keep)));
+  }
   if (ap.frame.w == 0.) {
     textureStore(dstTex, p, vec4f(gain, 0));
   } else {
@@ -1439,7 +1454,7 @@ fn splitSpotGuidesMain(@builtin(global_invocation_id) id: vec3u) {
   let structure = cleanRamp(texture / max(localY + 3.*sigma,1e-6),.045,.15);
   let hi = cleanRamp(textureLoad(aux2Tex,raw,0).w,.065,.125);
   let dark = 1. - cleanRamp(textureLoad(aux3Tex,p,0).z,.006,.014);
-  let limit = (1. - .97*hi) * (1. - structure*cleanRamp(localY,.004,.015));
+  let limit = (1. - select(.97,.50,ap.strength.x > 0.)*hi) * (1. - structure*cleanRamp(localY,.004,.015));
   textureStore(dstTex,p,vec4f(limit,dark,hi,sigma));
 }
 

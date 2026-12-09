@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("hdrFinisherDesktop", Object.freeze({
   startupAccent: (() => { try { return JSON.parse(process.argv.find(value => value.startsWith("--hdr-finisher-accent="))?.slice("--hdr-finisher-accent=".length) || "null"); } catch { return null; } })(),
   startupTheme: process.argv.find(value => value.startsWith("--hdr-finisher-theme="))?.split("=")[1] || "modern-dark",
   cleanGrainFringeTuning: process.argv.includes("--hdr-finisher-clean-grain-fringe-tuning"),
+  cleanGrainUpgrade: process.argv.includes("--hdr-finisher-clean-grain-upgrade"),
   platform: process.platform,
   environment: () => ipcRenderer.invoke("desktop:environment"),
   reclaimLibraryStorage: () => ipcRenderer.invoke("desktop:reclaim-library-storage"),

@@ -852,6 +852,14 @@ stopped at its time guard. This is an offline recommendation for a
 switchable Grade trial, not a recipe or default change.
 [Clean Grain sprint](../../technical/briefs/clean-grain-upgrade-sprint-2026-12-09.md#7-log)
 
+**December 9 — Clean Grain Grade trial (experiment branch only).** A keeps
+colour at edges in L2, B increases L2–L4 colour strength by 1.6×, and F
+relaxes peak suppression in the Splotches endpoint from 97% to 50%. These
+changes run in existing WebGPU preparation passes. No controls, defaults,
+grade fields or delivery recipes change. The renderer-only mask requires
+`HDR_FINISHER_CLEAN_GRAIN_UPGRADE=1` in desktop test mode. The separate
+guarded fringe switch stays opt-in. [Trial protocol and control sketch](../../technical/briefs/clean-grain-upgrade-sprint-2026-12-09.md#phase-2-grade-trial-behind-a-dev-switch)
+
 Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
 
 | Date | What was tried | Result and disposition |

@@ -9099,6 +9099,9 @@
           cleanSplotches: (controls.cleanSplotches ?? controls.clean_splotches) !== false,
           cleanFringes: (controls.cleanFringes ?? controls.clean_fringes) !== false,
           ...(controls.guardedFringes === true && window.hdrFinisherDesktop?.cleanGrainFringeTuning ? { guardedFringes: true } : {}),
+          ...(controls.method === "clean_grain" && window.hdrFinisherDesktop?.cleanGrainUpgrade
+            && Number.isInteger(controls.cleanGrainUpgrade) && controls.cleanGrainUpgrade > 0
+            && controls.cleanGrainUpgrade <= 7 ? { cleanGrainUpgrade: controls.cleanGrainUpgrade } : {}),
           protectColorEdges: (controls.protectColorEdges ?? controls.protect_color_edges) === true,
           colorSplotches: (controls.cleanSplotches ?? controls.clean_splotches) === false
             ? 0 : (controls.colorSplotches ?? controls.color_splotches ?? 1),
@@ -11700,10 +11703,16 @@
         }
         const bandScale = [1, 1, .963727, .956410, .988937][level] * strengths.sizeMultiplier(level);
         const fineMultiplier = level < 2 ? strengths.fineMultiplier : 1;
+        // Dev mask bits: 1 = A (edge keep), 2 = B (coarse colour), 4 = F (midtone spots).
+        const upgrade = sizes.cleanGrainUpgrade ?? 0;
+        const edgeKeep = level === 2 && (upgrade & 1) && bandScale > 0 && strengths.chroma > 0;
+        const coarseColour = level >= 2 && (upgrade & 2) ? 1.6 : 1;
         run(stages.bandXY ? "bandXY" : "band", domain, input, out, {
           bindings: { aux: low, aux2: stages.bandXY ? null : horizontal, aux3: variance, sum },
           step, from, offset: origin(domain), axis: gainOnly ? 0 : sum ? 2 : 1,
-          strength: [strengths.luma * fineMultiplier, strengths.chroma * fineMultiplier, 0, level < 2 ? strengths.fineFloor : 0],
+          noise: edgeKeep ? model.band_sigmas.map(band => band[2]).concat(0) : undefined,
+          strength: [strengths.luma * fineMultiplier, strengths.chroma * fineMultiplier * coarseColour,
+            edgeKeep ? 1 : 0, level < 2 ? strengths.fineFloor : 0],
           sigma: model.band_sigmas.map(band => band[level] * bandScale).concat(0),
         });
       };
@@ -11815,6 +11824,7 @@
         run("rawPeak", quarter, q[0], q[6]);
         run("rawPeak", quarter, q[6], q[8], { axis: 1 });
         run("spotGuides", areaQuarter, q[4], q[9], { offset: coarseInset,
+          strength: [plan.splotches && (sizes.cleanGrainUpgrade & 4) ? 1 : 0, 0, 0, 0],
           bindings: { aux: q[7], aux2: q[8], aux3: q[1], sum: q[2] } });
 
         const repair = (domain, input, noise, gate, tap, tmp, pair, relative, out, step) => {

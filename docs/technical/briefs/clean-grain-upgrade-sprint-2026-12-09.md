@@ -191,6 +191,28 @@ Port the shortlisted pieces to WebGPU Clean Grain on
 `experiment/clean-grain-upgrade`, switchable like Step 35. Steve reviews
 real Grade screenshots and paired timings. **Steve's decision point.**
 
+Judge Splotches against the corrected ~23 fps baseline and the interleaved
+stock replay, using the drag ledger's 15% noise allowance (with live picture
+changes required). Cold Fit, zoom and Amount release use the ledger's 15% /
+30 ms noise screen for interpretation, not as adoption budgets.
+
+Control sketch, not built:
+
+- **A · Protect color edges.** A checkbox can choose stock or edge-aware
+  preparation. If this becomes a live Color Detail slider, prepare the two
+  lifted colour endpoint contributions and blend only the affected chroma.
+- **B · Color Smoothness.** Use stock (1.0×) and stronger (1.6×) L2–L4
+  prepared colour endpoints, leaving Color Noise in control of total colour
+  strength. A and B interact at L2. If independently draggable, keep only
+  the active control's endpoints inside the current cache share. Blended
+  wavelet deltas are provisional if following spot or fringe gates differ.
+  For exact live interpolation, bake endpoints after those nonlinear gates
+  and check the blend against the CPU. Do not keep four full native planes.
+- **F · Color Splotches.** Bake F into the Splotches endpoint alongside the
+  unchanged zero-Splotches result. This trial uses the existing live blend
+  between those two. It does not run the spot search or change the evenness
+  fit during a drag.
+
 ### Phase 3: land, deliver and review
 
 Make the approved recipe the default. Update the CPU reference for export
