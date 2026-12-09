@@ -13,7 +13,9 @@ const reusePhoto = require("./helpers/reuse-test-photo.cjs");
 const reference = path.resolve(process.env.HDR_FINISHER_STEP35_CAPTURES ||
   path.join(__dirname, "../output/review/high-iso-denoise/step35"));
 const baseline = process.argv.includes("--clean-grain-baseline");
-const output = path.resolve(__dirname, baseline ? "../output/review/clean-grain-upgrade/baseline"
+const upgradeReview = process.argv.includes("--clean-grain-upgrade");
+const output = path.resolve(__dirname, upgradeReview ? "../output/review/clean-grain-upgrade/phase2"
+  : baseline ? "../output/review/clean-grain-upgrade/baseline"
   : "../output/review/high-iso-denoise/step35b/grade");
 const wait = { timeout: 120000 };
 const only = process.argv.find(arg => arg.startsWith("--photo="))?.slice(8);
@@ -24,8 +26,8 @@ const shots = [
   ["P7310465.ORF", ["lighthouse",260,1652,1174,890,700]],
 ];
 
-function ready(page, { method = null, zoom = null, after = -1, cleanFringes = true, guarded = false } = {}) {
-  return page.waitForFunction(({method,zoom,after,cleanFringes,guarded}) => {
+function ready(page, { method = null, zoom = null, after = -1, cleanFringes = true, guarded = false, upgrade = 0 } = {}) {
+  return page.waitForFunction(({method,zoom,after,cleanFringes,guarded,upgrade}) => {
     const runtime = state.denoiseRuntime[state.currentView];
     if (method && (runtime.error || runtime.microBackup)) throw Error(runtime.error || "GPU fell back to CPU");
     const f = state.acceptedPresentation;
@@ -40,12 +42,12 @@ function ready(page, { method = null, zoom = null, after = -1, cleanFringes = tr
     const selector = state.gpuPreview.denoiseSourceSelector;
     if (selector.controls.cleanFringes !== cleanFringes) return false;
     return method === "high_iso" ? selector.controls.highIsoColor === 1
-      : Boolean(selector.controls.guardedFringes) === guarded;
-  }, {method,zoom,after,cleanFringes,guarded}, wait).catch(async error => {
+      : Boolean(selector.controls.guardedFringes) === guarded && (selector.controls.cleanGrainUpgrade || 0) === upgrade;
+  }, {method,zoom,after,cleanFringes,guarded,upgrade}, wait).catch(async error => {
     const details = await page.evaluate(() => ({ zoom:state.zoomPercent, held:Boolean(pendingCustomZoom()),
       status:state.denoiseRuntime[state.currentView]?.status, accepted:state.acceptedPresentation,
       controls:state.gpuPreview?.denoiseSourceSelector?.controls }));
-    console.error("Grade frame did not match",JSON.stringify({method,zoom,after,cleanFringes,guarded,details}));
+    console.error("Grade frame did not match",JSON.stringify({method,zoom,after,cleanFringes,guarded,upgrade,details}));
     throw error;
   });
 }
@@ -124,9 +126,20 @@ const baselinePhotos = [
   ["DSC00512.ARW", 6400, [["logo","Red logo in the Step 35 framing",394,2470,1970,720,570], ["wood","Dark wood beside the logo",100,.69,.62]]],
   ["DSC05622.ARW", 10000, [["eye","Eye catchlight and lashes",295,4450,1547,1460,720], ["cheek","Skin tone and cheek mottle",100,4172,1770,1504,740]]],
 ];
+if (upgradeReview) {
+  // Retain the exact Phase 1 edge framing and add actual-size versions.
+  for (const [, , crops] of baselinePhotos) for (const [id,subject,zoom,x,y] of [...crops]) {
+    if (zoom !== 100) crops.push([`${id}-100`,subject,100,x,y]);
+  }
+  baselinePhotos.push(["DSC04375.ARW", 100, [["iso100","Clean control",100,.52,.48]]]);
+}
 const baselineVariants = [["off","Denoise Off"], ["current","Current Clean Grain"], ["guarded","Guarded Clean Grain"]];
+const upgradeVariants = [["off","Denoise Off",0,false], ["current","Current Clean Grain",0,false],
+  ["ab","A+B · Edge keep and stronger colour cleanup",3,false], ["abf","A+B+F · Also midtone and sky cleanup",7,false],
+  ["abfg","A+B+F+G · Also guarded fringes",7,true]];
+const comparisonVariants = upgradeReview ? upgradeVariants : baselineVariants;
 const sonyTiming = "DSC00264.ARW";
-const expectedClean = guarded => ({ method: "clean_grain", guarded });
+const expectedClean = (guarded, upgrade = 0) => ({ method: "clean_grain", guarded, upgrade });
 const files = new Map();
 
 async function openBaselinePhoto(page, name) {
@@ -138,6 +151,7 @@ async function openBaselinePhoto(page, name) {
   const file = files.get(name);
   await page.evaluate(async file => {
     window.hdrFinisherCleanGrainGuardedFringes = false;
+    window.hdrFinisherCleanGrainUpgrade = 0;
     const selection = await desktop.grantSourcePath(file);
     await openStagedDesktopSource({...selection,rawImportSettings:{lens:{mode:"auto"}}});
     setZoomMode("fit");
@@ -181,7 +195,7 @@ async function baselineScreenshot(page, name, crop, variant) {
   assert.ok(info.clip.width > 40 && info.clip.height > 40, JSON.stringify(info));
   const file = `${path.parse(name).name}-${id}-${variant}.png`;
   await page.screenshot({path:path.join(output,file),clip:info.clip,
-    style:".grade-preview-navigator,.zoom-nav,.navigation-thumbnail,.overview-panel,#navigation-thumbnail,#zoom-overview {visibility:hidden !important}"});
+    style:".grade-preview-navigator,.zoom-nav,.navigation-thumbnail,.overview-panel,#navigation-thumbnail,#zoom-overview,#navigation-thumb {visibility:hidden !important}"});
   return { name,id,variant,file,subject:crop?.[1] || "Whole picture", ...info };
 }
 
@@ -192,7 +206,7 @@ function writeBaselinePage(rows) {
       if (!group.length) return "";
       const {zoom,sourceRect} = group[0];
       const subject = crops.find(([key]) => key === id)?.[1] || "Whole picture";
-      const figures = baselineVariants.map(([variant,label]) => {
+      const figures = comparisonVariants.map(([variant,label]) => {
         const row = group.find(frame => frame.variant === variant);
         return row ? `<figure><figcaption>${label}</figcaption><a href="${row.file}"><img loading="lazy" src="${row.file}" alt="${subject} · ${label}"></a></figure>`
           : `<figure><figcaption>${label} · not captured</figcaption></figure>`;
@@ -204,15 +218,19 @@ function writeBaselinePage(rows) {
   }).join("");
   const links = baselinePhotos.filter(([name]) => rows.some(row => row.name === name))
     .map(([name]) => '<a href="#'+path.parse(name).name+'">'+name+'</a>').join(" · ");
+  const heading = upgradeReview ? "Clean Grain in Grade · trial" : "Clean Grain baseline";
+  const intro = upgradeReview
+    ? "Look for less coloured mottle without softer edges or changed skin tone. Compare the blue S, the cloud, the cheek, and the ISO 100 control first. All pictures were captured in Grade with no added exposure. Click any picture to open it at its captured size. Nothing has changed in the default recipe."
+    : "Real Grade GPU captures with default Clean Grain settings and zero added exposure. The guarded variant is an opt-in experiment. Click a capture to inspect its original display pixels.";
   fs.writeFileSync(path.join(output,"index.html"),`<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Clean Grain baseline · real Grade</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading}</title>
 <link rel="stylesheet" href="../../../../frontend/visual-tokens.css">
 <style>body{background:var(--app);color:var(--body);font:var(--font-weight-regular) var(--font-size-lg)/var(--line-height-normal) var(--font-body);margin:2rem auto;padding:0 1.5rem;max-width:112rem}
 h1,h2,h3{color:var(--text)}section{border-top:1px solid var(--border);padding:1rem 0}p{margin:.4rem 0 1rem}
-.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}figure{margin:0;min-width:0}
+.strip{display:grid;grid-template-columns:repeat(${comparisonVariants.length},minmax(0,1fr));gap:1rem}figure{margin:0;min-width:0}
 img{display:block;max-width:100%;height:auto;margin:.4rem auto 0}figcaption{text-align:center}a{color:var(--accent-strong)}
 @media(max-width:620px){body{padding:0 .5rem}.strip{gap:.3rem}figcaption{overflow-wrap:anywhere}}</style>
-<h1>Clean Grain baseline</h1><p>Real Grade GPU captures with default Clean Grain settings and zero added exposure. The guarded variant is an opt-in experiment. Click a capture to inspect its original display pixels. <a href="captures.json">Capture coordinates and settings</a></p><nav aria-label="Photos">${links}</nav>${result}</html>`);
+<h1>${heading}</h1><p>${intro} <a href="captures.json">Capture coordinates and settings</a></p><nav aria-label="Photos">${links}</nav>${result}</html>`);
 }
 
 async function captureBaseline(page) {
@@ -229,25 +247,26 @@ async function captureBaseline(page) {
   for (const [name,,crops] of baselinePhotos) {
     if (only && name !== only) continue;
     await openBaselinePhoto(page,name);
-    for (const [variant] of baselineVariants) {
-      const guarded = variant === "guarded";
+    for (const [variant, , upgrade = 0, guarded = variant === "guarded"] of comparisonVariants) {
       const active = variant !== "off";
-      await page.evaluate(async guarded => {
+      await page.evaluate(async ({ guarded, upgrade }) => {
         setZoomMode("fit");
         if (state.denoise.enabled) await setDenoiseEnabled(false);
         window.hdrFinisherCleanGrainGuardedFringes = guarded;
-      },guarded);
+        window.hdrFinisherCleanGrainUpgrade = upgrade;
+      },{ guarded, upgrade });
       await ready(page,{zoom:"fit"});
-      if (active) await page.evaluate(async guarded => {
+      if (active) await page.evaluate(async ({ guarded, upgrade }) => {
         await setDenoiseEnabled(true);
         // Bypass keeps the last selector. Explicitly replace it when the
         // test-only renderer flag is changed, just like the Step 35 trial.
-        if (guarded && !state.gpuPreview.denoiseSourceSelector?.controls.guardedFringes) {
+        const controls = state.gpuPreview.denoiseSourceSelector?.controls;
+        if (Boolean(controls?.guardedFringes) !== guarded || (controls?.cleanGrainUpgrade || 0) !== upgrade) {
           invalidatePreview(state.currentView,{markDirty:false});
           await recalculateDenoise(state.currentView,{force:true});
         }
-      },guarded);
-      const options = active ? expectedClean(guarded) : {};
+      },{ guarded, upgrade });
+      const options = active ? expectedClean(guarded, upgrade) : {};
       await ready(page,{zoom:"fit",...options});
       rows.push(await baselineScreenshot(page,name,null,variant));
       for (const crop of crops) {
@@ -260,9 +279,11 @@ async function captureBaseline(page) {
       console.log(name, variant, "Fit and", crops.map(([id]) => id).join(", "));
     }
   }
-  assert.equal(rows.filter(row => !only || row.name === only).length,(only ? 1 : baselinePhotos.length)*9);
+  const expected = baselinePhotos.filter(([name]) => !only || name === only)
+    .reduce((sum,[,,crops]) => sum + 1 + crops.length, 0) * comparisonVariants.length;
+  assert.equal(rows.filter(row => !only || row.name === only).length,expected);
   for (const row of rows.filter(r => r.variant === "off")) {
-    for (const variant of ["current","guarded"]) {
+    for (const [variant] of comparisonVariants.slice(1)) {
       const comparison = rows.find(r => r.name === row.name && r.id === row.id && r.variant === variant);
       if (comparison) assert.deepEqual(comparison.sourceRect,row.sourceRect,`${row.name} ${row.id} framing drift`);
     }
@@ -335,6 +356,7 @@ async function beginBaselineAction(page, type, settings) {
     const start = p.start = performance.now();
     if (type === "fit") {
       window.hdrFinisherCleanGrainGuardedFringes = settings.guarded;
+      window.hdrFinisherCleanGrainUpgrade = settings.upgrade || 0;
       Object.assign(state.denoise.controls, settings.controls);
       invalidatePreview(state.currentView,{markDirty:false});
       document.querySelector("#denoise-recalculate").click();
@@ -412,44 +434,52 @@ async function timeBaseline(page) {
   const smoke = stress || process.argv.includes("--timing-smoke");
   const hz = stress ? 60 : 30;
   const outfile = path.join(output,stress ? "drag-stress.json" : smoke ? "timing-smoke.json" : "timings.json");
-  const run = async (pair,guarded) => {
+  let previous = expectedClean(false);
+  const run = async (pair,variant,guarded,upgrade) => {
     await page.evaluate(() => setZoomMode("fit"));
-    await ready(page,{zoom:"fit",...expectedClean(await page.evaluate(() => Boolean(window.hdrFinisherCleanGrainGuardedFringes)))});
+    await ready(page,{zoom:"fit",...previous});
+    const wanted = expectedClean(guarded, upgrade);
     const previousKey = await page.evaluate(() => state.gpuPreview.denoiseSourceSelector.cache.grain.fitKey);
-    const fitAction = await beginBaselineAction(page,"fit",{guarded,controls:recipe});
-    const fit = await finishBaselineAction(page,{zoom:"fit",...expectedClean(guarded)},fitAction);
+    const fitAction = await beginBaselineAction(page,"fit",{guarded,upgrade,controls:recipe});
+    const fit = await finishBaselineAction(page,{zoom:"fit",...wanted},fitAction);
     assert.notEqual(fit.fitKey,previousKey,"Cold Fit must use a fresh grain-calibration key");
     assert.ok(fit.stages.some(r => r.stage === "fine-grain-fit"),"Cold Fit must measure grain");
     assert.ok(fit.stages.some(r => r.stage === "fine-grain-reduced"),"Cold Fit must rebuild the reduced picture");
 
     const zoomAction = await beginBaselineAction(page,"zoom");
-    const zoom = await finishBaselineAction(page,{zoom:100,...expectedClean(guarded)},zoomAction);
+    const zoom = await finishBaselineAction(page,{zoom:100,...wanted},zoomAction);
     assert.equal(zoom.fitKey,fit.fitKey,"The first native frame must reuse the just-measured grain fit");
 
     const amountValue = +(recipe.amount + (recipe.amount >= .5 ? -.15 : .15)).toFixed(2);
     const amountAction = await beginBaselineAction(page,"amount",{value:amountValue});
-    const amount = await finishBaselineAction(page,{zoom:100,...expectedClean(guarded)},amountAction);
+    const amount = await finishBaselineAction(page,{zoom:100,...wanted},amountAction);
     assert.equal(amount.controls.amount,amountValue);
     assert.notEqual(amount.fitKey,zoom.fitKey,"Amount must rebuild the native fit");
 
     const drag = await beginBaselineAction(page,"splotches",{hz});
-    const splotches = await finishBaselineAction(page,{zoom:100,...expectedClean(guarded)},drag);
+    const splotches = await finishBaselineAction(page,{zoom:100,...wanted},drag);
     assert.ok(Math.abs(splotches.controls.colorSplotches-drag.value) < 1e-8);
     assert.equal(splotches.fitKey,amount.fitKey,"Color Splotches must reuse preparation");
     const firstInput = await page.evaluate(() => window.cgBaseline.start);
     const live = splotches.sampled.filter(e => e.at >= firstInput && e.paintAt < drag.after);
     const liveFrames = new Set(live.map(e => `${e.generation}:${e.sourceSerial}`)).size;
     const fps = liveFrames*1000/(drag.after-firstInput);
-    const row = {pair,variant:guarded ? "guarded" : "current",fit,zoom,amount,
+    const row = {pair,variant,fit,zoom,amount,
       splotches:{...splotches,inputHz:hz,liveFrames,dragMs:drag.after-firstInput,fps}};
     rows.push(row);
     fs.writeFileSync(outfile,JSON.stringify(rows,null,2)+"\n");
     console.log(pair || "warm-up",row.variant,
       JSON.stringify({fit:fit.ms,zoom:zoom.ms,amount:amount.ms,fps,release:splotches.ms}));
+    previous = wanted;
   };
+  const timingVariants = upgradeReview ? [upgradeVariants[1],upgradeVariants[3],upgradeVariants[4]]
+    : [["current","",0,false],["guarded","",0,true]];
   for (const pair of (smoke ? [0] : [0,1,2,3])) {
-    await run(pair,false);
-    await run(pair,true);
+    // Each measured recipe occupies every order position once on the Neo.
+    const offset = upgradeReview && pair ? pair - 1 : 0;
+    for (const [variant,,upgrade,guarded] of [...timingVariants.slice(offset),...timingVariants.slice(0,offset)]) {
+      await run(pair,variant,guarded,upgrade);
+    }
   }
 }
 
@@ -769,6 +799,16 @@ async function runBaseline(page) {
   await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
   assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainFringeTuning),true,
     "Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1");
+  if (upgradeReview) assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainUpgrade), true,
+    "Set HDR_FINISHER_CLEAN_GRAIN_UPGRADE=1");
+  if (upgradeReview && process.argv.includes("--parity")) {
+    const {run} = require("../../prototypes/clean-grain-upgrade/phase2-parity.cjs");
+    const enable = async page => {
+      await page.evaluate(() => setDenoiseEnabled(true));
+      await ready(page,{zoom:"fit",...expectedClean(false)});
+    };
+    return run({page,output,only,python:pythonExecutable(),openPhoto:openBaselinePhoto,enable});
+  }
   if (process.argv.includes("--slider-replay")) return replayCleanGrainSliders(page);
   if (process.argv.some(arg => ["--timing","--stages","--timing-smoke","--drag-stress"].includes(arg))) return timeBaseline(page);
   return captureBaseline(page);
@@ -779,7 +819,7 @@ async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
   const rows = [], timings = [];
-  if (baseline) {
+  if (baseline || upgradeReview) {
     try { return await runBaseline(page); } finally { await browser.close(); }
   }
   assert.ok(!only || shots.some(([name]) => name === only), `Unknown photo ${only}`);

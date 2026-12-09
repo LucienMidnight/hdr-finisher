@@ -860,6 +860,15 @@ grade fields or delivery recipes change. The renderer-only mask requires
 `HDR_FINISHER_CLEAN_GRAIN_UPGRADE=1` in desktop test mode. The separate
 guarded fringe switch stays opt-in. [Trial protocol and control sketch](../../technical/briefs/clean-grain-upgrade-sprint-2026-12-09.md#phase-2-grade-trial-behind-a-dev-switch)
 
+The Phase 2 review has 190 real Grade captures on 12 RAWs. On 23 native
+crop samples, stock is byte-exact against the pre-trial shader, and the
+worst CPU prototype/GPU ΔE2000 mean/p99 is 0.0224/0.1069
+(limits <1/<3). A+B+F stays close to stock on the ISO 100 control
+(0.046/0.191 display mean/p99). Review guarded fringes separately, especially
+the visibly changed X-Trans window moulding. No recipe adopted.
+[Grade review](../../../codebase/output/review/clean-grain-upgrade/phase2/index.html)
+· [Paired Neo timings](../../technical/performance-table.md#december-9-2026--clean-grain-abf-grade-trial-macbook-neo)
+
 Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
 
 | Date | What was tried | Result and disposition |

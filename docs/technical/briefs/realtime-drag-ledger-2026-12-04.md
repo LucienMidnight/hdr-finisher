@@ -1384,3 +1384,14 @@ Grade code or Denoise recipe changed in this measurement fix.
 The corrected stock Splotches replay measured roughly 43 ms per accepted
 refresh at 30 and 60 Hz input. It changes only the measurement, so there are
 no new per-module costs. [MacBook Neo replay](../performance-table.md#december-9-2026--clean-grain-30-and-60-hz-slider-replay-macbook-neo)
+
+## December 9 — Clean Grain A+B+F trial
+
+The locked DSC00264 MacBook Neo replay measured 28.5 fps current, 28.0 fps
+with A+B+F and 28.5 fps with A+B+F+G (about 35, 36 and 35 ms per accepted
+refresh). A, B and F operate during preparation, with no added passes,
+textures or work in the live Splotches blend. All nine held drags reused
+the grain fit and finished exactly on the GPU. There was no meaningful
+drag slowdown in this replay. No separate GPU stage timings were taken.
+Next, judge the crops before spending more on preparation or slider work.
+[Paired timings](../performance-table.md#december-9-2026--clean-grain-abf-grade-trial-macbook-neo)

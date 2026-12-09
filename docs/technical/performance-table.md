@@ -12660,3 +12660,24 @@ All 12 releases reached exact GPU frames. Eight matched before/after
 compositor crops had identical hashes. In a separate held 60 Hz Splotches
 capture, four of four compositor crops showed distinct changes from idle.
 [Replay receipts](../../codebase/output/review/clean-grain-upgrade/baseline/)
+
+## December 9, 2026 — Clean Grain A+B+F Grade trial (MacBook Neo)
+
+Medians (ranges), Sony `DSC00264.ARW`, 42 MP, lens Auto, Grade 1408×794,
+4 GB app setting, app revision `ac8e721a`. Three interleaved triplets with
+rotating order, after an uncounted warm-up triplet. Cold Fit forces fresh
+grain calibration and reduction on the already developed RAW, then first
+100%, then Amount 60→45%, then a 2 s Color Splotches drag at 30 inputs/s.
+
+| Clean Grain recipe | Cold Fit | Fit→100% | Amount release | Splotches drag | Splotches exact release | Machine |
+|---|---:|---:|---:|---:|---:|---|
+| Current | 5.44 (5.37–5.72) s | 577 (562–600) ms | 2.25 (2.22–2.44) s | 28.5 (28.0–29.0) fps | 66 (65–75) ms | MacBook Neo, A18 Pro / 8 GB |
+| A+B+F | 5.34 (5.21–5.36) s | 565 (549–565) ms | 2.23 (2.15–2.37) s | 28.0 (28.0–28.5) fps | 52 (50–76) ms | MacBook Neo, A18 Pro / 8 GB |
+| A+B+F+G | 5.59 (5.47–5.63) s | 637 (624–652) ms | 2.32 (2.26–2.33) s | 28.5 (28.5–28.5) fps | 63 (50–63) ms | MacBook Neo, A18 Pro / 8 GB |
+
+All nine measured holds reused the prepared grain fit and presented 56–58
+live GPU pictures. The accepted-frame-at-refresh counter stayed above the
+~23 fps reference. All actions finished on the GPU. The timing differences
+are inside the ledger noise allowance. The screenshots remain the decision
+point, especially the change at the bright X-Trans window with G enabled.
+[Timing receipt](../../codebase/output/review/clean-grain-upgrade/phase2/timings.json)
