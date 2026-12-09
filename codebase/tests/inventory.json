@@ -441,7 +441,7 @@
       "test_count": 36,
       "seconds": {
         "windows": 1.4031,
-        "mac": 1.1491
+        "mac": 1.2183
       },
       "markers": [],
       "requirements": [],
@@ -1012,10 +1012,10 @@
       "suite": "node",
       "area": "grade",
       "purpose": "scheduled coarse requests reach the renderer without downgrading settled requests",
-      "test_count": 28,
+      "test_count": 29,
       "seconds": {
         "windows": 0.2854,
-        "mac": 0.2249
+        "mac": 0.2125
       },
       "markers": [],
       "requirements": [],
@@ -1099,7 +1099,7 @@
       "test_count": 4,
       "seconds": {
         "windows": null,
-        "mac": 0.0521
+        "mac": 0.0479
       },
       "markers": [],
       "requirements": [],
@@ -3192,10 +3192,10 @@
       "suite": "python",
       "area": "denoise",
       "purpose": "Checks denoise document behavior and regression contracts.",
-      "test_count": 12,
+      "test_count": 13,
       "seconds": {
         "windows": 0.2526,
-        "mac": 0.1055
+        "mac": 0.1621
       },
       "markers": [
         "parametrize"

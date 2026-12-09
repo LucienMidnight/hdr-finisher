@@ -115,7 +115,7 @@
     return programs.get(device);
   }
 
-  function open(renderer, url, signal, {width, height, cleanFringes = true}) {
+  function open(renderer, url, signal, {width, height, cleanFringes = true, strongerHaloCleanup = false}) {
     const {device,gpuAllocator} = renderer;
     const retained = [];
     let module;
@@ -137,12 +137,17 @@
     const adapter = JSON.stringify([renderer.adapterInfo?.vendor,renderer.adapterInfo?.architecture,
       renderer.adapterInfo?.device,navigator.userAgent]);
     const cacheUrl = (w,h) => url + "/fit-cache?" + new URLSearchParams({width:w,height:h,
-      adapter: `${cleanFringes ? "guarded-fringes" : "no-fringes"}:${adapter}`.slice(0,512)});
+      adapter: `halo-${strongerHaloCleanup ? "shared" : "dual"}:${cleanFringes ? "guarded-fringes" : "no-fringes"}:${adapter}`.slice(0,512)});
     const cacheable = (w,h) => w > 0 && h > 0 && pixelBytes*w*h <= maxDiskBytes;
     async function prepareRender() { kernels ??= await pipelines(device); }
     function prepareSensor(action) {
       sensor ??= loadSensor(action).catch(error=>{ sensor = null; throw error; });
       return sensor;
+    }
+    async function prepareDevelop(action) {
+      await prepareSensor(action);
+      signal.throwIfAborted();
+      module ??= await window.HDRHighIsoGpu.create(device,gpuAllocator,{strongerHaloCleanup});
     }
     async function warm(w,h,current) {
       if (!current()) return;
@@ -248,17 +253,14 @@
           packedBytes:w*h*16, ...header.cpuMs, rows:rowsMs });
         await compilation;
         signal.throwIfAborted();
-        module = await window.HDRHighIsoGpu.create(device,gpuAllocator);
-        signal.throwIfAborted();
         ({frame,calibration,flip} = header);
         limit ??= Math.max(1,Math.floor(renderer.denoiseTileBudget()/tileBytes));
         sceneOwnsReader = true;
       } catch (error) {
-        module?.close();
-        module = null;
         lensUpload?.release();
         lensUpload = null;
         retained.splice(0).forEach(item => item.release());
+        gpuSource = null;
         throw error;
       } finally {
         if (!sceneOwnsReader) await input.close();
@@ -561,7 +563,7 @@
           releaseFit(displayed);
           displayed = null;
         }
-        await prepareSensor(action);
+        await prepareDevelop(action);
         check();
         const out = await outputFor(area,action,probeSignal);
         try {
@@ -579,7 +581,7 @@
       return run(current, async check => {
         releaseFit(displayed);
         displayed = null;
-        await prepareSensor(action);
+        await prepareDevelop(action);
         check();
         if (!header.lens || !viewport || fields(intersect(area,viewport)).some((x,i)=>x!==fields(area)[i])) return null;
         const windowKey = String(fields(viewport));
@@ -882,7 +884,7 @@
               }
             }
             if (!hit) {
-              await prepareSensor(action);
+              await prepareDevelop(action);
               check();
               if (!displayRegion) clearRemaps();
               await keepFiltered(action);
@@ -974,7 +976,7 @@
       return run(() => !signal.aborted, async check => {
         const start = performance.now();
         await sensor?.catch(()=>{});
-        if (module) {
+        if (gpuSource) {
           const response = await fetch(url,{signal,headers:globalThis.HDRDiagnostics?.headers?.(action)});
           if (!response.ok) throw Object.assign(Error((await response.json().catch(() => null))?.detail
             || "High ISO Lensfun setup failed."), {status: response.status});
@@ -991,21 +993,30 @@
     }
     const hasFit = (w,h) => fitted?.width === w && fitted.height === h;
     const zoomEdges = () => middleZoom && !closed ? [middleZoom.longEdge] : [];
-    let fringeChange;
-    function setCleanFringes(enabled, current) {
-      if (enabled === cleanFringes && !fringeChange) return;
-      // Serialize with draws and disk-cache saves, but keep the Bayer source.
+    let recipeChange;
+    function setRecipe(fringes, strongerHalo, current) {
+      const unchanged = () => fringes === cleanFringes && strongerHalo === strongerHaloCleanup;
+      if (unchanged() && !recipeChange) return;
+      // The displayed Grade frame is owned by the presenter. Retire the
+      // recipe's tiles/Fit here without clearing that frame or the raw Bayer.
       const pending = run(() => !signal.aborted, () => {
-        if (!current() || enabled === cleanFringes) return;
+        if (!current() || unchanged()) return;
         clearPictures();
-        cleanFringes = enabled;
+        cleanFringes = fringes;
+        if (strongerHalo !== strongerHaloCleanup) {
+          strongerHaloCleanup = strongerHalo;
+          filteredUpload?.release();
+          filteredUpload = filteredCache = null;
+          module?.close();
+          module = null;
+        }
       });
-      fringeChange = pending;
-      const done = () => { if (fringeChange === pending) fringeChange = null; };
+      recipeChange = pending;
+      const done = () => { if (recipeChange === pending) recipeChange = null; };
       void pending.then(done,done);
       return pending;
     }
-    return {width,height,native,writeNativeLens,fit,hasFit,zoomEdges,warm,updateLens,setCleanFringes,cancelFitSave,queueFitSave,clearPictures:() => run(() => true,clearPictures),close() {
+    return {width,height,native,writeNativeLens,fit,hasFit,zoomEdges,warm,updateLens,setRecipe,cancelFitSave,queueFitSave,clearPictures:() => run(() => true,clearPictures),close() {
       if (closed) return;
       closed = true;
       cancelFitSave();

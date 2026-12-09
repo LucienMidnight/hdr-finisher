@@ -978,3 +978,22 @@ tests/run-in-electron.js tests/high-iso-step15.js --verify-source`.
 viewport. Only the review crops and JSON stay in
 `output/review/high-iso-denoise/step15-app-baseline/`; the CPU reference
 scratch can be removed after comparison.
+
+### December 9: High ISO light-halo cleanup
+
+`frontend/high-iso/nlm-halo-pilot.wgsl` uses the median-anchored
+edge-stopping guides. The default has σ = 3 and σ = 2 passes. The
+saved `high_iso_stronger_halo_cleanup` option uses the shared σ = 2
+guide with matching energy and overlap LUT. Both options persist Fit
+terms under separate keys. Changing options drops recipe-specific
+terms while retaining the Bayer upload and last presented frame.
+
+`prototypes/high-iso-denoise/step11-gated-pilot/halo_pilot.py` is the
+offline CPU reference. Generate both reference sets by passing
+`--pilot fix1` or `--pilot fix2` with a separate `--output` to
+`step15-baseline/make_reference.py`. Under the GPU lock run
+`tests/high-iso-step15.js --pilot=fix1` or `--pilot=fix2` with
+`HDR_FINISHER_HIGH_ISO_PARITY_REFERENCE` set to the corresponding
+directory. The locked `tests/high-iso-halo-review.js` Grade driver
+uses the real checkbox and checks picture coverage and both disk
+caches. High ISO still has no Export or Proof route.

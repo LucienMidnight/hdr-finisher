@@ -93,6 +93,32 @@ def test_denoise_settings_are_versioned_undoable_and_project_persistent(
     assert reopened.denoise.controls == settings.controls
 
 
+def test_high_iso_halo_option_survives_saved_grade(tmp_path: Path) -> None:
+    from hdr_finisher.exporters import experimental_denoise_delivery_error
+
+    source = tmp_path / "halo-source.png"
+    Image.fromarray(np.full((12, 12, 3), 96, dtype=np.uint8)).save(source)
+    store = SessionStore()
+    payload = store.create_session(source, owns_source_path=False)
+    settings = DenoiseDocumentSettings(enabled=True, controls=DenoiseLiveControls(
+        method="high_iso", high_iso_stronger_halo_cleanup=True))
+    changed = store.apply_edit_commands(payload.session_id, [EditCommand(
+        expected_revision=0, command_type="set_denoise_settings",
+        payload={"denoise": settings.model_dump(mode="json")},
+    )])
+    assert changed.document.denoise.controls.high_iso_stronger_halo_cleanup is True
+
+    project = tmp_path / "stronger-halo.hdrfinisher"
+    save_project(store.get(payload.session_id), project)
+    reopened = open_project(store, project)
+    assert reopened.denoise == settings
+    # Until High ISO has a delivery path, never export an undenoised result
+    # under an enabled High ISO recipe, whichever halo option was saved.
+    assert experimental_denoise_delivery_error(reopened)
+    settings.controls.high_iso_stronger_halo_cleanup = False
+    assert experimental_denoise_delivery_error(type("Session", (), {"denoise": settings})())
+
+
 def test_new_denoise_settings_use_current_product_defaults() -> None:
     from dataclasses import asdict
     from hdr_finisher.denoise_adaptive import AdaptiveControls
@@ -103,7 +129,8 @@ def test_new_denoise_settings_use_current_product_defaults() -> None:
                     medium_noise=0.5, coarse_noise=0.5, method="clean_grain",
                     grain_evenness=1, clean_splotches=True, clean_fringes=True, protect_color_edges=False, color_splotches=1, splotch_size="small")
     expected |= dict(micro_luminance=0.5, micro_color=0.5, micro_detail=0.5)
-    expected |= dict(high_iso_luminance=1.0, high_iso_color=1.0, high_iso_grain=0.15, high_iso_shadow_color=0.0)
+    expected |= dict(high_iso_luminance=1.0, high_iso_color=1.0, high_iso_grain=0.15, high_iso_shadow_color=0.0,
+                     high_iso_stronger_halo_cleanup=False)
     assert DenoiseLiveControls().model_dump() == expected
     # The low-level Standard controls are also used by Fine Grain and the
     # historical research baseline, not as the authored Clean Grain default.

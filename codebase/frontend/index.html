@@ -731,6 +731,7 @@
             <div class="control-row"><div class="control-heading"><label for="denoise-high-iso-color" data-tooltip="0% keeps the original colour. 100% applies the standard cleanup. Above 100% cleans up colour further.">Color</label><output id="denoise-high-iso-color-value">100%</output></div><input id="denoise-high-iso-color" type="range" min="0" max="2" step="0.01" value="1"></div>
             <div class="control-row"><div class="control-heading"><label for="denoise-high-iso-grain" data-tooltip="Keeps more fine, neutral grain at higher settings.">Grain</label><output id="denoise-high-iso-grain-value">15%</output></div><input id="denoise-high-iso-grain" type="range" min="0" max="0.5" step="0.01" value="0.15"></div>
             <div class="control-row"><div class="control-heading"><label for="denoise-high-iso-shadow-color" data-tooltip="Raise to keep more colour in deep shadows. At 0%, shadow colour cleanup is strongest.">Shadow Color</label><output id="denoise-high-iso-shadow-color-value">0%</output></div><input id="denoise-high-iso-shadow-color" type="range" min="0" max="1" step="0.01" value="0"></div>
+            <label class="checkbox-row" data-tooltip="Cleans noise next to bright lights more strongly. Can soften fine detail a little."><input id="denoise-high-iso-stronger-halo-cleanup" type="checkbox"> Stronger light-halo cleanup</label>
           </div>
           <!-- PRD 6.3 progressive disclosure: Amount and Detail Recovery are
                always visible. Steve, November 25: Luminance and Color Noise

@@ -252,6 +252,7 @@ class AdaptiveControls:
     high_iso_color: float = 1.0
     high_iso_grain: float = 0.15
     high_iso_shadow_color: float = 0.0
+    high_iso_stronger_halo_cleanup: bool = False
 
     def size_multiplier(self, level: int) -> float:
         value = (self.finest_noise, self.fine_noise, self.medium_noise)[level] if level < 3 else self.coarse_noise

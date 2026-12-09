@@ -74,7 +74,7 @@ test('Clean Grain live controls use 60% only when no Amount is supplied', () => 
   }
 });
 
-test('High ISO middle levels can be reblended for edits, but never reused for another source or lens', () => {
+test('High ISO middle levels can be reblended for sliders, but not a different sensor, lens or halo recipe', () => {
   const preview = new Preview(null);
   const lens = { highIsoSourceKey: 'sensor', highIsoLensKey: 'auto' };
   preview.highIsoSource = { key: JSON.stringify(['photo', 'sensor']), lensKey: 'auto' };
@@ -86,11 +86,49 @@ test('High ISO middle levels can be reblended for edits, but never reused for an
   assert.deepEqual([...preview.residentGrainZoomEdges('photo', lens)], [2817],
     'a slider edit reblends existing terms instead of reusing old finished pixels');
   for (const [photo, options] of [['new-photo', lens], ['photo', { ...lens, highIsoLensKey: 'off' }],
-    ['photo', { ...lens, highIsoSourceKey: 'changed-raw' }]]) {
+    ['photo', { ...lens, highIsoSourceKey: 'changed-raw' }],
+    ['photo', { ...lens, highIsoDimensions: { strongerHaloCleanup: true } }]]) {
     assert.equal(preview.residentGrainZoomEdges(photo, options).length, 0);
   }
   preview.denoiseSourceSelector.selected = 'original';
   assert.equal(preview.residentGrainZoomEdges('photo', lens).length, 0);
+});
+
+test('the saved High ISO checkbox changes Fit identity without replacing the RAW source', async () => {
+  const preview = new Preview(null);
+  const options = { highIsoSourceKey: 'sensor', highIsoLensKey: 'auto', gradeGpuGrain: true };
+  const { window } = context;
+  context.AbortController = AbortController;
+  const selections = [];
+  const picture = {
+    width: 5000, height: 4000, close() {},
+    setRecipe(fringes, strongerHaloCleanup, current) {
+      assert.equal(current(), true);
+      selections.push({ fringes, strongerHaloCleanup });
+    },
+  };
+  window.HDRHighIsoGrade = { open: () => picture };
+  try {
+    const prepare = (strongerHaloCleanup = false) => preview.prepareHighIsoDenoise('photo', 'hdr',
+      { identity: 'frame', sourceIdentity: 'source' }, 'geometry', preview.denoiseSelectorGeneration,
+      { method: 'high_iso', highIsoStrongerHaloCleanup: strongerHaloCleanup },
+      { ...options, highIsoDimensions: { strongerHaloCleanup } });
+    assert.equal(await prepare(), true);
+    const original = preview.highIsoSource;
+    const defaultFit = preview.denoiseSourceSelector.cache.grain.fitKey;
+    assert.equal(preview.setDenoiseControls({ method: 'high_iso', highIsoStrongerHaloCleanup: true }), false,
+      'the checkbox is not a live blend of the old Fit');
+    assert.equal(await prepare(true), true);
+    assert.equal(preview.highIsoSource, original);
+    assert.notEqual(preview.denoiseSourceSelector.cache.grain.fitKey, defaultFit);
+    assert.equal(await prepare(), true);
+    assert.equal(preview.denoiseSourceSelector.cache.grain.fitKey, defaultFit);
+    assert.deepEqual(selections, [false, true, false].map(strongerHaloCleanup => ({ fringes: true, strongerHaloCleanup })));
+  } finally {
+    preview.releaseHighIsoSource();
+    delete window.HDRHighIsoGrade;
+    delete context.AbortController;
+  }
 });
 
 test('the tiled grade input follows Denoise refresh, fit and the live reconstruction recipe', () => {

@@ -12419,3 +12419,80 @@ caused the slower samples. Have Steve try the wheel and first slider move
 before another timing run. The Clean Grain opt-in capture was not a
 paired timing comparison.
 [Replay and receipts](../../codebase/output/review/high-iso-denoise/step35b/)
+
+## December 9, 2026 — High ISO halo pilots, Step 36 (MacBook Neo)
+
+Local experiment at `93fbfd7e`. MacBook Neo (Mac17,5), locked 1408 × 794
+Electron, Lensfun Auto, natural exposure. For each RAW, start from an
+accepted undenoised Grade and discard all High ISO prepared terms
+between Current, Fix 1 and Fix 2. Cold Fit uses ordinary batching.
+Measure guides separately in the same order with a diagnostic fence
+and no Fit disk cache. No CPU test suite overlapped either timing run.
+
+| Action | Current | Fix 1 | Fix 2 |
+| --- | ---: | ---: | ---: |
+| DSC00512 cold Fit | 5.50 s | 5.65 s | 5.94 s |
+| DSC00512 guide prep, all 15 filter tiles | 98 ms | 146 ms | 121 ms |
+| DSC05293 cold Fit | 24.81 s | 26.15 s | 25.91 s |
+| DSC05293 guide prep, all 54 filter tiles | 437 ms | 650 ms | 554 ms |
+
+Fix 2 on the logo and Fix 1 on the spotlight exceeded the 5% working
+comparison band for this single ordered cold Fit sample. Direct guide
+prep added 48 / 213 ms with Fix 1 and 23 / 118 ms with Fix 2. Those
+figures do not account for all of the wall-time difference. The raw
+search and blending are unchanged. Try the candidates in Grade before
+another timing run. The first changed Color picture took 24–29 ms
+across all six ordinary cases. Neither the move nor its release
+called tile preparation. The rejected early replay found a changed
+sensor key that retired the cache on edits. The final recipe identity
+is separate from that stable key.
+
+Both candidates suppress the spotlight oval and the logo halo.
+Fix 1 stays closer to Current on every guard crop. It restores median
+colour match weights to 78.6 on the logo and 197.3 on the spotlight
+from 1.4 and 2.5, compared with Fix 2's 167.0 and 378.0. All three
+recipes passed 52 CPU/GPU comparisons each, with worst mean ΔE 2000
+of 0.00547 and p99 zero. Neither candidate is on by default.
+[Grade review and timing receipts](../../codebase/output/review/high-iso-denoise/step36/)
+
+## December 9, 2026 — Landed High ISO halo cleanup, Step 36b (MacBook Neo)
+
+MacBook Neo (Mac17,5), locked 1408 × 794 Electron, Lensfun Auto.
+From research base `81de6cb3`, with the two edge-stopping CPU recipes at
+`038710d3` and the default/checkbox implementation in this landing
+change. The Grade check starts from an undenoised picture, with a fresh
+test profile and ordinary Fit batching. The Step 36 numbers came from a
+separate run. They are not a paired cold-Fit speed comparison.
+
+| Action | Step 36 Fix 1 | Landed Fix 1 |
+| --- | ---: | ---: |
+| DSC00512 cold Fit | 5.65 s | 5.43 s |
+| DSC05293 cold Fit | 26.15 s | 23.68 s |
+| DSC00512 first Color picture at Fit | 29.1 ms | 35.1 ms |
+| DSC05293 first Color picture at Fit | 23.9 ms | 32.3 ms |
+
+The earlier trial's spotlight penalty was +1.35 s against the old
+Gaussian pilot (24.81 s). The landed single sample did not reproduce
+it. Both first Color samples missed the 5% comparison, but neither
+prepared any new tiles during the move or release.
+
+For zoom, run the same Steps 31/32 wheel sequence on DSC00786 from the
+archived Step 36 Fix 1 app (`293e1693`) and the landed default, on the
+same Mac and with a new test profile each time. Lensfun Auto and the
+middle zoom level were the same. All 1,263 landed animation samples
+stayed covered and no extra Fit reduction ran above Fit. The full
+wait from the first wheel step to the ready picture was within 5%
+at all 12 stops (largest increase +3.9%). The wait after the **last**
+step exceeded 5% at four stops, most noticeably at 41.5% (83 → 167 ms),
+where both runs used the same resident level and neither logged new
+display-plane preparation. The largest frame gap was 34.1 ms versus
+33.5 ms on the archived app. This replay does not isolate a cause for
+the later settling or first Color results. Try them in Grade before
+spending another timing run.
+
+The four landed logo and spotlight crops matched the corresponding
+approved modes within the existing Denoise display tolerance. The
+spotlight crops were pixel-identical. The previous picture stayed
+pixel-identical during the toggle, with no uncovered frame in the
+254 samples. Both modes wrote and reread distinct Fit files.
+[Grade, wheel and parity receipts](../../codebase/output/review/high-iso-denoise/step36b/)

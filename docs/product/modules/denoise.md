@@ -543,6 +543,25 @@ p99 zero). The GPU check also kept the edge-tangent brightness endpoints
 byte-identical with the checkbox on and off.
 [Approved Grade crops](../../../codebase/output/review/high-iso-denoise/step35/index.html)
 
+**December 9, Step 36b High ISO light-halo cleanup (Steve's decision).**
+Fix 1 is the default after Steve found Fix 2 better on some photos and
+worse on others. Near bright lights a median-guided bilateral pilot keeps
+the patch search from losing matches. Fix 1 uses σ = 3 for the pilot and
+σ = 2 for variance. The High ISO-only **Stronger light-halo cleanup** option
+is off by default. On uses Fix 2's shared σ = 2 guide and can soften fine
+detail a little. The old unbounded guide is not selectable.
+
+The checkbox is saved with the grade. Changing it keeps the last picture
+visible while Grade rebuilds the requested view. It reuses the RAW upload,
+not the previous Bayer filter or correction planes. Each option can save
+and reopen its own exact Fit terms. Previously saved High ISO grades use
+Fix 1 and rebuild old Fit terms. Export and Proof still refuse enabled
+High ISO rather than delivering an undenoised image. The parity CPU code
+is an offline reference, not a delivery implementation. Both modes
+passed all 52 CPU/GPU comparisons. The locked Grade check also verified
+the approved crops, uninterrupted picture coverage and independent Fit
+cache reuse. [MacBook Neo verification and timings](../../technical/performance-table.md#december-9-2026--landed-high-iso-halo-cleanup-step-36b-macbook-neo)
+
 | Control | Default | What it does |
 | --- | --- | --- |
 | Denoise switch | Off in HDR and SDR | Off shows the original source through the current grade without rebuilding Denoise. On reuses compatible preparation. The previous picture stays visible until the selected result is ready. |
@@ -557,6 +576,7 @@ byte-identical with the checkbox on and off.
 | Coarse · 16–32 px | 50% | Broad cloudy patches. Each size slider uses the measured amount at 50% and leaves that band alone at 0%. |
 | Grain Evenness | 100% | Evens out retained brightness grain using the fitted 18-pixel setting. At 0% it does not even out the grain. |
 | Clean edge fringes | On | Clean Grain and High ISO share the fringe colour switch. High ISO keeps its brightness smoothing when this is off. |
+| Stronger light-halo cleanup | Off | High ISO only. Cleans noise more strongly next to bright lights, with a possible loss of fine detail. |
 | Protect color edges | Off (Steve, November 25) | Keeps splotch cleanup from blending the two colours of a sharp colour boundary that continues at least 15 pixels each way. Other hues on the edge and splotches in flat areas are still cleaned (November 25 retune; the first version protected splotch rims across flat backgrounds). Off restores the November 24 pre-tuning splotch cleanup. Unavailable while Color Splotches is 0%. Temporary tuning switch (November 25). |
 | Color Splotches | 100% | Pulls outlying colour toward nearby colour while protecting coherent colour edges and preserving scene luminance. Blends live once prepared. At 0% splotch cleanup has no effect; this replaced the Clean color splotches checkbox on November 25. Older grades saved with that checkbox off show 0%, and raising the slider prepares the splotch pass again. |
 | Splotch Size | Small | Clean Grain. Small has a 12-pixel reach. Large adds a 28-pixel pass. Changing reach can require new preparation. |
@@ -890,6 +910,7 @@ All nine fixes below are committed on the branch in `de20bf58` and `5105a4cc`. T
 | Micro Grain for v1 | **Waiting on Steve.** Decide whether Micro Grain needs quality changes before it goes into v1, since it currently looks less good than Clean Grain. [PRD §7](../PRD.md#7-waiting-on-steve) |
 | Grain size and colour | **Canon benchmark measured.** The next trial should preserve signed shadow brightness while reducing broad colour separately from fine brightness grain. Keep the fixed marks and visually check recognizable detail. Repeat the Sony and atrium checks before adopting the Canon targets. [Grain and colour tests](../../technical/research/denoise-v1-2026-11-16/grain-size-and-colour.md) · [DxO benchmark](../../technical/research/denoise-v1-2026-11-16/dxo-comparison.md) |
 | High-ISO overnight candidates | **Bayer NLM line in progress (December 7).** Steps 1–7 were superseded by Bayer NLM before demosaic (Steps 8–10), which removes black/white clumps. Steve chose Step 11's `…search-30+pilot` as the base; Steps 12–13 added edge fringe and speck repair, a shadow colour gate and Sony row correction; Steve carries both shadow colour gates (full and gentle) forward and will choose after in-app tests on more photos. Still open: a faint rim on the blue S right bend, a faint magenta surround near the red T, railing softer than DxO, and speed. Nothing goes into 0.9.5 until Steve approves crops. Sheets in `codebase/output/review/high-iso-denoise/`. [Prototypes](../../../prototypes/high-iso-denoise/) |
+| High ISO halo pilot (Steps 36 and 36b) | Fix 1 selected as the default. Fix 2 is the saved **Stronger light-halo cleanup** option. Both keep the 61 × 61 search and live slider blending unchanged. The Gaussian pilot is kept in offline historical references only. [Step 36 comparison](../../technical/performance-table.md#december-9-2026--high-iso-halo-pilots-step-36-macbook-neo) |
 | High-ISO Grade integration (Step 15b) | Experimental method with live slider planes in Grade. Both Sony RAWs stayed below 4 GB and all accepted slider updates stayed below 200 ms at Fit and 100%. On the Neo exact Step 20 cold Fit took 26–29 s, first Lensfun Auto 19–21 s and cached reopen 4.6–5.7 s. Continue on the ordinary RAW replacement cost for first Auto. Start saved High ISO work earlier only if Library selection and scrolling stay responsive. Qualify intermediate reduced zooms near the cache limit and review the row-on Sony and Lensfun look with Steve. CPU fallback and delivery are separate work. [MacBook Neo timings](../../technical/performance-table.md#december-8-2026--high-iso-step-20-cold-fit-macbook-neo) |
 | Export reuse | **On hold.** Export and Proof can share their GPU delivery result when admitted. Matching HDR and generated SDR share the Grain fit; an authored SDR base is measured separately. The CPU still has its existing Fine-to-Clean and identical-rendition reuse. Keep the trial off by default until a shorter whole delivery wait is measured under 4 GB. [GPU delivery design](../../technical/briefs/denoise-grain-gpu-design-2026-11-20.md) |
 | Library colour and experimental acceptance | **Open.** Isolate the mismatch with Off as a control. Compare exact saved thumbnails when a native render already exists. Review the fixed crop set and Steve's marks before accepting either Grain method for release. [Library trials](../../technical/briefs/denoise-mac-open-items-2026-11-20.md) · [Clean Grain acceptance](../../technical/briefs/denoise-clean-grain-fixes-2026-11-19.md) |

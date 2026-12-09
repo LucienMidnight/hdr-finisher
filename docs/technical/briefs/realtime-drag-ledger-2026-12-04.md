@@ -1296,3 +1296,26 @@ uncovered area, but three zoom gestures had longer frame gaps. The
 single replay did not meet the 5% comparison. Try the gestures in Grade
 before running another timing comparison or changing the renderer.
 [Step 35b measurements](../performance-table.md#december-8-2026--guarded-high-iso-fringe-replay-step-35b-macbook-neo)
+
+## December 9 — High ISO halo pilots, Step 36 experiment
+
+Both bilateral variants add work only to Bayer guide preparation. Keep
+the sensor identity stable when the dev pilot changes, or ordinary
+edits unnecessarily retire the Bayer source. With that fixed, the
+first changed Color picture took 24–29 ms on the MacBook Neo at Fit
+across Current and both pilots. Neither the held step nor its release
+called tile preparation. The blend and all existing budgets are
+unchanged. Steve has not approved either variant.
+[Cold Fit and guide prep](../performance-table.md#december-9-2026--high-iso-halo-pilots-step-36-macbook-neo)
+
+## December 9 — Landed High ISO halo cleanup, Step 36b
+
+Fix 1 is the default. The saved **Stronger light-halo cleanup** checkbox
+selects Fix 2. It keeps the Bayer upload and mounted picture, discards
+the old recipe's planes, and keys any on-disk Fit by the chosen recipe.
+Neither first Color step rebuilt a tile. In the MacBook Neo replay,
+first Color at Fit was 35 / 32 ms on the logo and spotlight (Step 36
+Fix 1 was 29 / 24 ms). Full wheel waits were within 5%, but some stops
+took longer to settle after the last step. No zoom sample lost coverage.
+Have Steve try the first move and zoom before another timing run.
+[Step 36b measurements](../performance-table.md#december-9-2026--landed-high-iso-halo-cleanup-step-36b-macbook-neo)

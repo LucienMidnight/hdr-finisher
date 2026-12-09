@@ -3802,6 +3802,22 @@
       "platforms": {"os": ["mac"], "notes": ["Uses Steve's Mac framing. Windows has no framing baseline."]}
     },
     {
+      "path": "tests/high-iso-halo-review.js",
+      "areas": ["detail", "preview"],
+      "tier": "diagnostic",
+      "protects": "The default and stronger High ISO halo recipes match the approved GPU Grade crops, preserve coverage on a checkbox change and keep separate Fit caches.",
+      "launch": {"method": "electron"},
+      "brief": "Uses the saved Stronger light-halo cleanup checkbox in real Grade. Checks the default and stronger logo and spotlight crops against Step 36, first slider reuse, and Fit disk-cache hits after each recipe change.",
+      "expectedMinutes": {"win": null, "mac": 1.5},
+      "deadlineMinutes": 10,
+      "deadlinePolicy": "Wait for accepted exact frames in the shared GPU lock, using a disposable Electron profile.",
+      "requirements": [
+        "Use the 1408 × 794 MacBook Neo window and retain the four Step 36 approved PNG crops.",
+        "Curated DSC00512.ARW and DSC05293.ARW, plus Steve's read-only DSC00512 grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE."
+      ],
+      "platforms": {"os": ["mac"], "notes": ["Capture framing is for the MacBook Neo. Windows timing is unmeasured."]}
+    },
+    {
       "path": "tests/high-iso-step15.js",
       "areas": [
         "detail"
@@ -3814,7 +3830,7 @@
           "--verify-source"
         ]
       },
-      "brief": "Runs the Step 15 native tile and both shadow gates on the nine approved Step 13 crops. Four additional Sony row-corrected comparisons use a matching CPU reference. Verifies the shared Bayer preparation against that reference before processing. The guarded Step 35 recipe must pass all 52 gate and strength comparisons against regenerated CPU references. --fringe-contract also checks shrink-only chroma, non-negative channels and exact tangent luminance on both Blue S inputs. --timing-only measures the real 42 MP and 50 MP Sony photos and a 1408×794 viewport. No Grade UI is exercised.",
+      "brief": "Runs the Step 15 native tile and both shadow gates on the nine approved Step 13 crops. Four additional Sony row-corrected comparisons use a matching CPU reference. Verifies the shared Bayer preparation against that reference before processing. Each landed halo recipe must pass all 52 gate and strength comparisons with the guarded fringe correction against CPU references for the same recipe. Defaults to --pilot=fix1. Use --pilot=fix2 and a separate matching reference directory for the stronger option. --fringe-contract also checks shrink-only chroma, non-negative channels and exact tangent luminance on both Blue S inputs. --timing-only measures the real 42 MP and 50 MP Sony photos and a 1408×794 viewport. No Grade UI is exercised.",
       "expectedMinutes": {
         "win": null,
         "mac": 1.15

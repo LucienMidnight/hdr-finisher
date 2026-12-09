@@ -59,7 +59,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/denoise-analysis-singleflight.test.js | CPU mode enable presents Clean Grain without entering the available GPU renderer | 10 | 1.1427 | 1.4702 |  |
 | tests/denoise-compare-presentation.test.js | hdr clean_grain split-vertical waits for and presents its denoised comparison | 26 | 0.8824 | 0.8571 |  |
 | tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 12 | 0.0106 | 0.0074 |  |
-| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 36 | 1.4031 | 1.1491 |  |
+| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 36 | 1.4031 | 1.2183 |  |
 | tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 57 | 3.2857 | 4.1833 |  |
 | tests/denoise-source-load-ownership.test.js | adaptive source loading survives a grading supersession while its source stays current | 3 | 0.0014 | 0.0009 |  |
 | tests/desktop-memory-pressure.test.js | trims once per level rise, never at none | 15 | 0.0773 | 0.0512 |  |
@@ -100,13 +100,13 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.0501 | 0.0338 |  |
 | tests/grade-preview-settle.test.js | starting a slider yields to the picture and a release with no edit restarts suspended instruments | 15 | 4.7423 | 6.6193 |  |
 | tests/grade-realtime-report.test.js | a visited realtime cell must have a verified exact picture to qualify a baseline | 1 | 0.0014 | 0.0007 |  |
-| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 28 | 0.2854 | 0.2249 |  |
+| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 29 | 0.2854 | 0.2125 |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.1038 | 0.0681 |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0692 | 0.0255 |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 35 | 0.6387 | 0.5195 |  |
 | tests/grain-work.test.js | CPU reason distinguishes eligibility and actual renderer refusal | 5 | 0.0222 | 0.0146 |  |
 | tests/graph-scale.test.js | the declared contract names every module the sprint asks about | 32 | 0.1427 | 0.0754 |  |
-| tests/high-iso-gpu.test.js | Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile | 4 | unknown | 0.0521 |  |
+| tests/high-iso-gpu.test.js | Fit and a shifted native viewport agree on every overlapping high-ISO sensor tile | 4 | unknown | 0.0479 |  |
 | tests/highlight-anchor.test.js | a measurement on the denoised source is not reused for the original, or for another reconstruction | 18 | 0.0235 | 0.0081 |  |
 | tests/highlight-delivery-floor.test.js | peak input and pasted state keep HDR headroom at 100-nit white | 3 | 0.0044 | 0.0026 |  |
 | tests/hsl-packing.test.js | HSL packs every bounded channel and range without touching existing slots | 5 | 0.009 | 0.0071 |  |
@@ -247,7 +247,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_classical.py | Behavioural checks for non-shipping, CPU-only classical prototypes. | 10 | 0.7198 | 0.4366 | needs_native_helper; pytest.mark.skipif(not BINARY.exists(), reason='Offline GALOSH binary not built') |
 | tests/test_denoise_dark_noise.py | Behavioural regression cases for the isolated dark-noise research adapters. | 11 | 0.8852 | 0.3956 |  |
 | tests/test_denoise_demosaic_noise.py | Checks denoise demosaic noise behavior and regression contracts. | 20 | 0.1355 | 0.0315 |  |
-| tests/test_denoise_document.py | Checks denoise document behavior and regression contracts. | 12 | 0.2526 | 0.1055 |  |
+| tests/test_denoise_document.py | Checks denoise document behavior and regression contracts. | 13 | 0.2526 | 0.1621 |  |
 | tests/test_denoise_early_outlier.py | Checks denoise early outlier behavior and regression contracts. | 20 | 0.0737 | 0.0201 |  |
 | tests/test_denoise_eval.py | Result-based checks for the CPU quality harness; no private corpus needed. | 11 | 0.3307 | 0.166 |  |
 | tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 17 | 8.5325 | 11.6849 | needs_native_helper; Conditional skip: enabled == '1' and (not hasattr(native, 'colour_guides_relative')); Conditional skip: not hasattr(native, 'colour_guides'); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
@@ -3187,9 +3187,18 @@ Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, 
 - Requirements: Repository setup, hardware WebGPU and the shared GPU lock. Curated DSC00786.ARW and DSC00636.ARW at 1408 × 794 on MacBook Neo.
 - Platforms: mac. Windows and Linux have separate, unmeasured app and GPU limits.
 
+#### `tests/high-iso-halo-review.js`
+
+Uses the saved Stronger light-halo cleanup checkbox in real Grade. Checks the default and stronger logo and spotlight crops against Step 36, first slider reuse, and Fit disk-cache hits after each recipe change.
+
+- Expected minutes: Windows unknown; Mac 1.500.
+- Unmeasured default deadline: 10 minutes. Wait for accepted exact frames in the shared GPU lock, using a disposable Electron profile.
+- Requirements: Use the 1408 × 794 MacBook Neo window and retain the four Step 36 approved PNG crops. Curated DSC00512.ARW and DSC05293.ARW, plus Steve's read-only DSC00512 grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE.
+- Platforms: mac. Capture framing is for the MacBook Neo. Windows timing is unmeasured.
+
 #### `tests/high-iso-step15.js`
 
-Runs the Step 15 native tile and both shadow gates on the nine approved Step 13 crops. Four additional Sony row-corrected comparisons use a matching CPU reference. Verifies the shared Bayer preparation against that reference before processing. The guarded Step 35 recipe must pass all 52 gate and strength comparisons against regenerated CPU references. --fringe-contract also checks shrink-only chroma, non-negative channels and exact tangent luminance on both Blue S inputs. --timing-only measures the real 42 MP and 50 MP Sony photos and a 1408×794 viewport. No Grade UI is exercised.
+Runs the Step 15 native tile and both shadow gates on the nine approved Step 13 crops. Four additional Sony row-corrected comparisons use a matching CPU reference. Verifies the shared Bayer preparation against that reference before processing. Each landed halo recipe must pass all 52 gate and strength comparisons with the guarded fringe correction against CPU references for the same recipe. Defaults to --pilot=fix1. Use --pilot=fix2 and a separate matching reference directory for the stronger option. --fringe-contract also checks shrink-only chroma, non-negative channels and exact tangent luminance on both Blue S inputs. --timing-only measures the real 42 MP and 50 MP Sony photos and a 1408×794 viewport. No Grade UI is exercised.
 
 - Expected minutes: Windows unknown; Mac 1.150.
 - Unmeasured default deadline: 10 minutes. The parity replay and explicit timing run are separate; each must finish under the default deadline.
@@ -4278,6 +4287,15 @@ Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, 
 - Unmeasured default deadline: 10 minutes. Allow for cold native processing of both sources, then fail if an accepted picture never arrives.
 - Requirements: Repository setup, hardware WebGPU and the shared GPU lock. Curated DSC00786.ARW and DSC00636.ARW at 1408 × 794 on MacBook Neo.
 - Platforms: mac. Windows and Linux have separate, unmeasured app and GPU limits.
+
+#### `tests/high-iso-halo-review.js`
+
+Uses the saved Stronger light-halo cleanup checkbox in real Grade. Checks the default and stronger logo and spotlight crops against Step 36, first slider reuse, and Fit disk-cache hits after each recipe change.
+
+- Expected minutes: Windows unknown; Mac 1.500.
+- Unmeasured default deadline: 10 minutes. Wait for accepted exact frames in the shared GPU lock, using a disposable Electron profile.
+- Requirements: Use the 1408 × 794 MacBook Neo window and retain the four Step 36 approved PNG crops. Curated DSC00512.ARW and DSC05293.ARW, plus Steve's read-only DSC00512 grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE.
+- Platforms: mac. Capture framing is for the MacBook Neo. Windows timing is unmeasured.
 
 #### `tests/performance/control-inventory.js`
 

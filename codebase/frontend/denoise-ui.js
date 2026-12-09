@@ -228,6 +228,9 @@ function renderDenoiseControls() {
   const splotches = settings.controls.clean_splotches === false ? 0 : settings.controls.color_splotches;
   els.denoiseCleanFringes.checked = settings.controls.clean_fringes !== false;
   els.denoiseCleanFringes.disabled = !editable;
+  const strongerHalo = els.denoiseHighIsoStrongerHaloCleanup;
+  strongerHalo.checked = settings.controls.high_iso_stronger_halo_cleanup === true;
+  strongerHalo.disabled = !editable;
   els.denoiseProtectEdges.checked = settings.controls.protect_color_edges === true;
   els.denoiseSplotchSize.value = settings.controls.splotch_size;
   els.denoiseSplotchSize.disabled = els.denoiseProtectEdges.disabled = !editable || splotches <= 0;
@@ -556,7 +559,8 @@ function highIsoSourceOptions() {
     highIsoSourceKey: JSON.stringify([source?.fingerprint_sha256, highIsoSensorKey(settings)]),
     highIsoLensKey: JSON.stringify(settings?.lens),
     highIsoDimensions: { width: state.session.source.width, height: state.session.source.height,
-      cleanFringes: state.denoise.controls.clean_fringes !== false },
+      cleanFringes: state.denoise.controls.clean_fringes !== false,
+      strongerHaloCleanup: state.denoise.controls.high_iso_stronger_halo_cleanup === true },
   };
 }
 
@@ -953,6 +957,8 @@ function liveGradeGrainSelected(lane) {
   const selector = state.gpuPreview?.denoiseSourceSelector;
   return gradeGrainGpuEnabled(lane) && selector?.cache?.grain?.gpu && selector.selected === "resolved"
     && selector.controls?.method === state.denoise.controls.method
+    && (state.denoise.controls.method !== "high_iso"
+      || Boolean(selector.cache.grain.strongerHaloCleanup) === Boolean(state.denoise.controls.high_iso_stronger_halo_cleanup))
     && selector.cache.preparedFrame === JSON.stringify([state.session?.session_id, lane, geometrySignature(), gradeSourceIdentity(lane)]);
 }
 
@@ -968,7 +974,9 @@ function liveGrainSelector(key, lane) {
 
 function liveGrainControl(key, lane) {
   if (state.denoise.controls.method === "micro_grain") return key.startsWith("micro_");
-  if (state.denoise.controls.method === "high_iso") return key.startsWith("high_iso_");
+  if (state.denoise.controls.method === "high_iso") {
+    return key.startsWith("high_iso_") && key !== "high_iso_stronger_halo_cleanup";
+  }
   return key === "grain_evenness" || (state.denoise.controls.method === "clean_grain"
     && (key === "color_splotches" || key === "splotch_size"));
 }
@@ -1131,7 +1139,10 @@ async function commitDenoiseControl(key, value) {
   runtime.saveFailed = !saved;
   if (!settings.enabled) return;
   if (!saved) return denoiseRetryError(lane, "Denoise settings could not be saved.");
-  await recalculateDenoise(lane, { operation: key === "method" ? "choose_grain_method" : "release_grain_control" });
+  await recalculateDenoise(lane, {
+    operation: key === "method" ? "choose_grain_method" : "release_grain_control",
+    preservePicture: key === "high_iso_stronger_halo_cleanup",
+  });
 }
 
 /** The renderer's names for a lane's live denoise controls. */
@@ -1157,7 +1168,8 @@ function denoiseRendererControls(controls) {
     ...(controls.method === "micro_grain" ? { microLuminance: controls.micro_luminance,
       microColor: controls.micro_color, microDetail: controls.micro_detail } : {}),
     ...(controls.method === "high_iso" ? { highIsoLuminance: controls.high_iso_luminance, highIsoColor: controls.high_iso_color,
-      highIsoGrain: controls.high_iso_grain, highIsoShadowColor: controls.high_iso_shadow_color } : {}),
+      highIsoGrain: controls.high_iso_grain, highIsoShadowColor: controls.high_iso_shadow_color,
+      highIsoStrongerHaloCleanup: controls.high_iso_stronger_halo_cleanup === true } : {}),
   };
 }
 

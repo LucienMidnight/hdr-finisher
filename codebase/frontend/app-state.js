@@ -308,7 +308,7 @@ const defaultDenoiseDocument = () => ({
     finest_noise: 0.5, fine_noise: 0.5, medium_noise: 0.5, coarse_noise: 0.5,
     method: "clean_grain", grain_evenness: 1, clean_splotches: true, clean_fringes: true, protect_color_edges: false, color_splotches: 1, splotch_size: "small",
     micro_luminance: 0.5, micro_color: 0.5, micro_detail: 0.5,
-    high_iso_luminance: 1, high_iso_color: 1, high_iso_grain: 0.15, high_iso_shadow_color: 0,
+    high_iso_luminance: 1, high_iso_color: 1, high_iso_grain: 0.15, high_iso_shadow_color: 0, high_iso_stronger_halo_cleanup: false,
   },
   analysis: { algorithm_version: "adaptive-atrous-v1" },
 });
@@ -973,6 +973,7 @@ const els = {
   denoiseEvenness: document.getElementById("denoise-evenness"),
   denoiseEvennessValue: document.getElementById("denoise-evenness-value"),
   denoiseCleanFringes: document.getElementById("denoise-clean-fringes"),
+  denoiseHighIsoStrongerHaloCleanup: document.getElementById("denoise-high-iso-stronger-halo-cleanup"),
   denoiseProtectEdges: document.getElementById("denoise-protect-edges"),
   denoiseSplotches: document.getElementById("denoise-splotches"),
   denoiseSplotchesValue: document.getElementById("denoise-splotches-value"),

@@ -24,7 +24,7 @@ def write_array(path, array):
     np.ascontiguousarray(array, dtype="<f4").tofile(path)
 
 
-def capture_crop(output, receipt_path, receipt, key, raw, develop_args, model, offsets):
+def capture_crop(output, receipt_path, receipt, key, raw, develop_args, model, offsets, pilot_mode):
     row = receipt["crops"][key]
     _, meta, noise, matrix, _ = develop_args
     packed, core = cpu.prior.smaller_context(*step8.pack_crop(raw.raw_image_visible, row["rect"], meta))
@@ -40,9 +40,9 @@ def capture_crop(output, receipt_path, receipt, key, raw, develop_args, model, o
         record = {}
         row_offsets = offsets[top//2:top//2+packed.shape[0]] if mode == "rows" else None
         source = packed if row_offsets is None else packed - row_offsets[:, None, :]
-        _, edge, guide, sigma_y = cpu.develop(source, develop_args, model, record=record)
+        _, edge, guide, sigma_y = cpu.develop(source, develop_args, model, record=record, pilot_mode=pilot_mode)
         final = {label: cpu.shadow.apply(edge, guide, gate, cpu.LUMA)[core] for label, gate in GATES.items()}
-        if mode == "published":
+        if mode == "published" and pilot_mode == "current":
             _, old_edge, old_guide, _ = cpu.develop(source, develop_args, model, coarse_step=None, edge_cleanup=False)
             historical = {label: cpu.shadow.apply(old_edge, old_guide, gate, cpu.LUMA)[core]
                           for label, gate in GATES.items()}
@@ -83,7 +83,10 @@ def main():
     parser.add_argument("--receipt", type=Path, default=REVIEW / "step13-combined/metrics.json")
     parser.add_argument("--output", type=Path, default=SCRATCH)
     parser.add_argument("--key", action="append", choices=ORDER, help="Capture just the selected crops")
+    parser.add_argument("--pilot", choices=("current", "fix1", "fix2"), default="fix1")
     options = parser.parse_args()
+    if options.pilot != "fix1" and options.output.resolve() == (cpu.step1.CB / "output/step15-baseline").resolve():
+        parser.error("Use a separate --output directory for a non-default pilot")
     cv2.setNumThreads(1)
     source = cpu.read_json(options.receipt)
     selected = options.key or ORDER
@@ -109,9 +112,9 @@ def main():
                 for key in selected:
                     if source["crops"][key]["photo"] == photo:
                         crops[key] = capture_crop(output, options.receipt, source, key, raw,
-                                                  develop_args, model, offsets)
+                                                  develop_args, model, offsets, options.pilot)
     manifest = {"crops": {key: crops[key] for key in selected}, "gates": list(GATES), "fringe_recipe": "guarded-7px",
-                "step13_commit": (options.receipt.parent / "commit.txt").read_text(encoding="utf-8").strip()}
+                "pilot_mode": options.pilot, "step13_commit": (options.receipt.parent / "commit.txt").read_text(encoding="utf-8").strip()}
     (output / "reference.json").write_text(json.dumps(manifest, allow_nan=False, indent=2) + "\n",
                                            encoding="utf-8")
 

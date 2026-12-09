@@ -25,11 +25,11 @@ test("high-ISO input reaches beyond the core on the Bayer lattice without readin
   const interior = plain(gpu.cropBounds(frame,[501,503,499,499]));
   assert.deepEqual(interior.developed,[220,220,530,532]);
   assert.deepEqual(interior.estimated,[219,219,531,533]);
-  assert.deepEqual(interior.input,[180,180,570,572]);
+  assert.deepEqual(interior.input,[178,178,572,574]);
   const edge = plain(gpu.cropBounds(frame,[0,1899,448,101]));
   assert.equal(edge.estimated[0],0);
   assert.equal(edge.estimated[3],1000);
-  assert.deepEqual(edge.input,[0,878,294,1000]);
+  assert.deepEqual(edge.input,[0,876,296,1000]);
 });
 
 function fitTransfer() {

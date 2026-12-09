@@ -30,7 +30,21 @@
   const fringeShader = async () => kernelSource(fringeKernels) + await wgsl("fringe");
   const cleanFringeShader = async () => (await Promise.all([fringeShader(), wgsl("fringe-clean-grain")])).join("\n");
   const pilot = gaussian(9, 3);
-  const pilotEnergy = pilot.reduce((s, x) => s + x*x, 0)**2;
+  const sharedPilot = gaussian(6, 2);
+  const pilotEnergy = k => k.reduce((s, x) => s + x*x, 0)**2;
+
+  // 19 compare/exchanges, specialized to return only the fifth element.
+  function median9() {
+    const pairs = [[1,2],[4,5],[7,8],[0,1],[3,4],[6,7],[1,2],[4,5],[7,8],
+      [0,3],[5,8],[4,7],[3,6],[1,4],[2,5],[4,7],[4,2],[6,4],[4,2]];
+    return `fn median9(p: vec2i) -> vec4f {
+      ${Array.from({length:9},(_,i)=>`var a${i} = textureLoad(input,
+        reflect101(p+vec2i(${i%3-1},${Math.floor(i/3)-1})),0);`).join("\n")}
+      ${pairs.map(([i,j],k)=>`let m${k} = min(a${i}, a${j});
+        a${j} = max(a${i}, a${j}); a${i} = m${k};`).join("\n")}
+      return a4;
+    }\n`;
+  }
   const b3 = [1, 4, 6, 4, 1].map(x => x/16);
   const b3x2 = Array(13).fill(0);
   for (let i=0; i<5; i++) for (let j=0; j<5; j++) b3x2[i+2*j] += b3[i]*b3[j];
@@ -89,8 +103,8 @@
     // edge, including where independently cached filter tiles meet.
     const estimated = outer(developed.slice(0,2),developed.slice(2),1);
     // The search reads pilot centres to 30+9 cells and patch variances to
-    // 30+1+8 cells. The existing 40-cell input also covers the impulse rim.
-    const input = outer(developed.slice(0,2),developed.slice(2),NLM_SOURCE_HALO);
+    // 30+1+8 cells. Add two cells for the median anchor and outer rim.
+    const input = outer(developed.slice(0,2),developed.slice(2),NLM_SOURCE_HALO + 2);
     return { developed, estimated, input };
   }
   const sizeOf = ([x,y,r,b]) => [r-x,b-y];
@@ -154,7 +168,7 @@
       pass.end();
     };
   }
-  async function compile(device) {
+  async function compile(device, strongerHaloCleanup) {
     const module = async (label, code) => {
       const m = device.createShaderModule({ label, code });
       const errors = (await m.getCompilationInfo()).messages.filter(e => e.type === "error");
@@ -162,11 +176,11 @@
       return m;
     };
     const [common, filter, staged, prepare, green, scene, coarse, grade, fringe] = await Promise.all([
-      ...["nlm-common", "nlm-filter", "nlm-staged", "nlm-prepare", "green", "scene", "coarse-chroma", "grade-planes"].map(wgsl),
+      ...["nlm-common", "nlm-filter", "nlm-staged", "nlm-halo-pilot", "green", "scene", "coarse-chroma", "grade-planes"].map(wgsl),
       fringeShader(),
     ]);
     const [nlmPrep, nlm, cfaGreen, late, ...ahd] = await Promise.all([
-      module("NLM guides", common + decl("K2",gaussian(8,2)) + decl("K3",pilot) + prepare),
+      module("NLM guides", common + decl("K2",gaussian(8,2)) + decl("K3",pilot) + decl("K2Shared",sharedPilot) + median9() + prepare),
       module("NLM filter", common + filter + staged),
       module("Reconcile greens", decl("K08",gaussian(3,.8)) + green),
       module("Scene repairs", decl("K3",gaussian(12,3)) + decl("B3",b3) + decl("B3x2",b3x2) +
@@ -179,8 +193,10 @@
     const specs = [];
     const add = (name, m, entry, bindings, constants, workgroup) =>
       specs.push([name, kernel(device,m,entry,bindings,constants,workgroup)]);
-    add("nlmH",nlmPrep,"horizontal",[[0,U],[1,T],[2,S],[3,S],[6,S]],undefined,[16,8]);
-    add("nlmV",nlmPrep,"vertical",[[0,U],[4,T],[5,T],[7,S],[8,S]],undefined,[16,8]);
+    const tuning = { SHARED_PILOT:strongerHaloCleanup };
+    add("nlmAnchor",nlmPrep,"anchor",[[0,U],[1,T],[9,S],[10,S]],undefined,[16,8]);
+    add("nlmH",nlmPrep,"bilateralHorizontal",[[0,U],[1,T],[2,S],[3,S],[6,S],[11,T],[12,T]],tuning,[16,8]);
+    add("nlmV",nlmPrep,"bilateralVertical",[[0,U],[4,T],[5,T],[7,S],[8,S],[11,T],[12,T]],tuning,[16,8]);
     add("nlm",nlm,"nlm",[[0,U],[1,T],[2,T],[3,T],[4,R],[5,S],[6,S]],undefined,[16,8]);
     add("clampImpulse",nlm,"clampImpulse",[[0,U],[5,S],[7,T],[8,T]]);
     add("correctRows",cfaGreen,"correctRows",[[1,T],[3,S],[4,R]]);
@@ -244,12 +260,12 @@
     };
   }
 
-  function bayerParams(cal, sourceShape, developed, estimated, input) {
+  function bayerParams(cal, sourceShape, developed, estimated, input, energy) {
     const [w,h] = sizeOf(developed);
     const nlm = new ArrayBuffer(112);
     new Int32Array(nlm).set([...sourceShape,estimated[0]-input[0],estimated[1]-input[1],
       ...sizeOf(estimated),developed[0]-estimated[0],developed[1]-estimated[1]]);
-    new Float32Array(nlm).set([...cal.noiseA,...cal.noiseB,...cal.project,...cal.neutral,pilotEnergy],8);
+    new Float32Array(nlm).set([...cal.noiseA,...cal.noiseB,...cal.project,...cal.neutral,energy],8);
     const green = new ArrayBuffer(48);
     new Float32Array(green).set([...cal.noiseA,...cal.noiseB]);
     new Uint32Array(green).set(cal.cfa.flatMap((v,i)=>v===1?[i]:[]),8);
@@ -276,8 +292,9 @@
 
   // Use the caller's WebGPU device and allocator. No lens, rotation,
   // calibration gain, display transform or Grade adjustment is applied here.
-  async function create(device, allocator) {
-    const pipeline = await compile(device);
+  async function create(device, allocator, {strongerHaloCleanup = false} = {}) {
+    const energy = pilotEnergy(strongerHaloCleanup ? sharedPilot : pilot);
+    const pipeline = await compile(device,strongerHaloCleanup);
     const persistent = allocation(device,allocator);
     let closed = false;
     let sessions = 0;
@@ -285,7 +302,7 @@
     const storage = () => GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
     const lut = new Float32Array(61*61);
     for (let y=-30;y<=30;y++) for (let x=-30;x<=30;x++) {
-      lut[(y+30)*61+x+30] = 6*(1-Math.exp(-(x*x+y*y)/36));
+      lut[(y+30)*61+x+30] = 6*(1-Math.exp(-(x*x+y*y)/(strongerHaloCleanup ? 16 : 36)));
     }
     const lab = new Float32Array(65536);
     const f = Math.fround;
@@ -361,7 +378,8 @@
     // returns signed Float32 RGGB cells and a matching optional row profile.
     // The caller owns the returned pre-gate tile and each gated result.
     async function prepareTile({ frame, core, calibration, sceneCalibration, readPacked, gpuSource,
-      filteredCache, onlyFilter = false, gradePlanes, timing, capture, signal, memory, fitScratch, cleanFringes = true }) {
+      filteredCache, onlyFilter = false, gradePlanes, timing, capture,
+      signal, memory, fitScratch, cleanFringes = true }) {
       if (closed) throw Error("High-ISO GPU module is closed");
       if (onlyFilter) {
         if (!filteredCache) throw Error("A High-ISO filtered-only tile needs a destination");
@@ -386,7 +404,7 @@
       }
       const tile = allocation(device,allocator,memory);
       const retained = allocation(device,allocator,memory);
-      const uniforms = bayerParams(calibration,rawShape,developed,bounds.estimated,input);
+      const uniforms = bayerParams(calibration,rawShape,developed,bounds.estimated,input,energy);
       const localPackedCore = [Math.floor(core[0]/2)-developed[0],Math.floor(core[1]/2)-developed[1],
         Math.ceil((core[0]+core[2])/2)-Math.floor(core[0]/2), Math.ceil((core[1]+core[3])/2)-Math.floor(core[1]/2)];
       const localRawCore = [localPackedCore[0]+developed[0]-input[0],localPackedCore[1]+developed[1]-input[1],
@@ -467,9 +485,13 @@
           const coarse = tile.texture("NLM pilot",atlas);
           const h2 = tile.texture("NLM horizontal variance",prepShape);
           const h3 = tile.texture("NLM horizontal pilot",prepShape);
+          const guide = tile.texture("NLM median anchor",rawShape);
+          const scale = tile.texture("NLM anchor range scale",rawShape);
           await stage("Bayer NLM",e=>{
-            pipeline.nlmH(e,prepShape,{0:config.nlm,1:raw,2:h2,3:h3,6:rawAtlas});
-            pipeline.nlmV(e,atlas,{0:config.nlm,4:h2,5:h3,7:variance,8:coarse});
+            pipeline.nlmAnchor(e,rawShape,{0:config.nlm,1:raw,9:guide,10:scale});
+            const extra = {11:guide,12:scale};
+            pipeline.nlmH(e,prepShape,{0:config.nlm,1:raw,2:h2,3:h3,6:rawAtlas,...extra});
+            pipeline.nlmV(e,atlas,{0:config.nlm,4:h2,5:h3,7:variance,8:coarse,...extra});
             // The horizontal guide intermediates are dead after nlmV. Reuse
             // their storage for the colour fit and light/confidence.
             pipeline.nlm(e,estimateShape,{0:config.nlm,1:rawAtlas,2:variance,3:coarse,4:lutBuffer,5:h2,6:h3});
@@ -480,7 +502,7 @@
             }
           });
           if (filteredCache && core.every(n=>n%2===0)) filteredCache.coverage.remember(core);
-          for (const t of [rawAtlas,variance,coarse,h2,h3]) tile.drop(t);
+          for (const t of [rawAtlas,variance,coarse,h2,h3,guide,scale]) tile.drop(t);
         }
         if (onlyFilter) {
           retained.close();

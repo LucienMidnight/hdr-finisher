@@ -12,7 +12,7 @@ const tools = path.resolve(codebase,"../prototypes/high-iso-denoise/step15-basel
 const scratch = path.resolve(process.env.HDR_FINISHER_HIGH_ISO_PARITY_REFERENCE || path.join(codebase,"output/step15-baseline"));
 const reference = path.join(scratch,"reference.json");
 
-async function start() {
+async function start(strongerHaloCleanup) {
   const gpu = await navigator.gpu?.requestAdapter({powerPreference:"high-performance"});
   if (!gpu || gpu.info.isFallbackAdapter) throw Error("Hardware WebGPU required");
   const device = await gpu.requestDevice();
@@ -20,7 +20,7 @@ async function start() {
   device.addEventListener("uncapturederror", ev => { fault ||= ev.error; });
   device.lost.then(info => { fault ||= Error(`GPU device lost: ${info.message}`); });
   const allocator = new window.HDRGpuAllocator({budgetBytes:2*1024**3});
-  const module = await window.HDRHighIsoGpu.create(device,allocator);
+  const module = await window.HDRHighIsoGpu.create(device,allocator,{strongerHaloCleanup});
   const idle = allocator.usedBytes();
   const from64 = s => new Float32Array(Uint8Array.from(atob(s),v=>v.charCodeAt(0)).buffer);
   function setup({frame, input, rows, calibration, core, capture}) {
@@ -175,6 +175,8 @@ async function start() {
 }
 
 const args = process.argv.slice(2);
+const pilotMode = args.find(a=>a.startsWith("--pilot="))?.slice(8) ?? "fix1";
+assert.ok(["fix1","fix2"].includes(pilotMode), "Choose --pilot=fix1 or --pilot=fix2");
 const selected = args.filter(a=>a.startsWith("--key=")).map(a=>a.slice(6));
 const stages = ["corrected","nlm","untreated","developed","mixed","fringe","repaired","pre_gate","extra","full","gentle"];
 const packed = new Set(["corrected","nlm"]);
@@ -330,7 +332,7 @@ async function main() {
     })[file]!=null,file);
     if (!present) await page.addScriptTag({url:new URL(file,staticUrl).toString()});
   }
-  console.log("WebGPU",JSON.stringify(await page.evaluate(start)));
+  console.log("WebGPU",JSON.stringify(await page.evaluate(start,pilotMode === "fix2")));
   try {
     if (args.includes("--compile-only")) return;
     if (args.includes("--timing-only")) {
@@ -341,6 +343,7 @@ async function main() {
       return;
     }
     const manifest = JSON.parse(fs.readFileSync(reference,"utf8"));
+    assert.equal(manifest.pilot_mode,pilotMode,"Use CPU references for the same Bayer pilot");
     assert.equal(manifest.fringe_recipe, "guarded-7px", "Regenerate CPU references for the guarded fringe recipe");
     assert(selected.every(k=>manifest.crops[k]),"All selected crops need a CPU reference");
     if (args.includes("--verify-source")) {

@@ -979,6 +979,7 @@ class DenoiseLiveControls(BaseModel):
     high_iso_color: float = Field(default=1.0, ge=0.0, le=2.0)
     high_iso_grain: float = Field(default=0.15, ge=0.0, le=0.5)
     high_iso_shadow_color: float = Field(default=0.0, ge=0.0, le=1.0)
+    high_iso_stronger_halo_cleanup: bool = False
     grain_evenness: float = Field(default=1.0, ge=0.0, le=1.0)
     clean_splotches: bool = True
     clean_fringes: bool = True

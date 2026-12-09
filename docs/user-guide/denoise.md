@@ -30,7 +30,7 @@ If you open another photo while Denoise is preparing or updating, the old work i
   - **Luminance** reduces speckling in brightness.
   - **Color** reduces coloured specks and blotches.
   - **Detail** protects fine texture. Raise it if hair or fabric starts to look too smooth.
-- **High ISO · Experimental** cleans noisy Bayer RAWs with the GPU in Grade. The current picture stays up while the exact preview prepares. The four sliders update as you drag once it is ready. The shared **Clean edge fringes** checkbox starts on. Turn it off to skip fringe colour correction without losing edge brightness smoothing.
+- **High ISO · Experimental** cleans noisy Bayer RAWs with the GPU in Grade. The current picture stays up while the exact preview prepares. The four sliders update as you drag once it is ready. The shared **Clean edge fringes** checkbox starts on. Turn it off to skip fringe colour correction without losing edge brightness smoothing. **Stronger light-halo cleanup** starts off and is saved with the grade. Try it when noise clings to bright lights. It can soften fine detail a little.
   - **Luminance** starts at 100%. Lower it to bring back original brightness detail, or raise it to 200% for more smoothing.
   - **Color** starts at 100%, with cleanup for colour fringes along soft shadow edges. Lower it to bring back original colour, or raise it to 200% for stronger cleanup.
   - **Grain** retains fine neutral grain, from 0% to 50%. It starts at 15%.
