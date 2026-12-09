@@ -2,6 +2,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const { createHash } = require("node:crypto");
 const path = require("node:path");
 const os = require("node:os");
 const { execFileSync } = require("node:child_process");
@@ -270,13 +271,36 @@ async function captureBaseline(page) {
 
 async function installBaselineProbe(page) {
   await page.evaluate(() => {
-    window.cgBaseline = { events:[], stages:[], start:0, splitTiles:0 };
+    window.cgBaseline = { events:[], sampled:[], stages:[], start:0, splitTiles:0 };
     window.addEventListener("hdrfinisher:preview-presented",({detail}) => {
       if (detail.lane === state.currentView && detail.sessionId === state.session?.session_id) {
         const f = state.acceptedPresentation;
         window.cgBaseline.events.push({ ...detail, exact:f?.exact, route:f?.grainRoute?.route });
       }
     });
+    const accept = acceptPresentation;
+    acceptPresentation = (...args) => {
+      const result = accept(...args);
+      const p = window.cgBaseline;
+      const frame = state.acceptedPresentation;
+      if (frame?.schedulerTier !== "interactive" || frame.grainRoute?.method !== "clean_grain"
+          || frame.grainRoute.route !== "gpu") return result;
+      const sampled = p.sampled;
+      const { sessionId,lane,generation,sourceSerial } = frame;
+      const at = performance.now();
+      const value = state.gpuPreview.denoiseSourceSelector?.controls?.[p.drag?.key || "colorSplotches"];
+      // The app's notice is guarded by the *newest dispatched* draw. Starting
+      // the next blend can suppress the notice without replacing this picture.
+      // Sample the accepted picture at rAF, ignoring dispatches still in flight.
+      requestAnimationFrame(() => {
+        const mounted = state.acceptedPresentation;
+        if (sampled === p.sampled && mounted?.sessionId === sessionId && lane === state.currentView
+          && mounted.generation === generation && mounted.sourceSerial === sourceSerial) {
+          sampled.push({at,paintAt:performance.now(),generation,sourceSerial,value});
+        }
+      });
+      return result;
+    };
     const encode = state.gpuPreview.encodeSplitCleanGrain;
     state.gpuPreview.encodeSplitCleanGrain = function(...args) {
       window.cgBaseline.splitTiles++;
@@ -298,6 +322,7 @@ async function beginBaselineAction(page, type, settings) {
   return page.evaluate(async ({type,settings}) => {
     const p = window.cgBaseline;
     p.events = [];
+    p.sampled = [];
     p.stages = [];
     p.splitTiles = 0;
     const input = (selector,value) => {
@@ -363,7 +388,7 @@ async function finishBaselineAction(page, options, action) {
       && frame.generation === f.generation && frame.presentedAt >= after);
     const alreadyPainted = alreadyExact != null && alreadyExact === f.sourceSerial && f.exact;
     return { ms:e ? e.presentedAt-after : alreadyPainted ? 0 : null,
-      alreadyPainted, events:p.events, stages:p.stages, splitTiles:p.splitTiles,
+      alreadyPainted, events:p.events, sampled:p.sampled, stages:p.stages, splitTiles:p.splitTiles,
       fitKey:state.gpuPreview.denoiseSourceSelector?.cache.grain?.fitKey,
       controls:state.gpuPreview.denoiseSourceSelector?.controls,
       picture:{ generation:f.generation, sourceSerial:f.sourceSerial,
@@ -411,9 +436,9 @@ async function timeBaseline(page) {
     const splotches = await finishBaselineAction(page,{zoom:100,...expectedClean(guarded)},drag);
     assert.ok(Math.abs(splotches.controls.colorSplotches-drag.value) < 1e-8);
     assert.equal(splotches.fitKey,amount.fitKey,"Color Splotches must reuse preparation");
-    const live = splotches.events.filter(e => e.route === "gpu" && e.presentedAt < drag.after);
     const firstInput = await page.evaluate(() => window.cgBaseline.start);
-    const liveFrames = new Set(live.filter(e => e.submittedAt >= firstInput).map(e => e.serial)).size;
+    const live = splotches.sampled.filter(e => e.at >= firstInput && e.paintAt < drag.after);
+    const liveFrames = new Set(live.map(e => `${e.generation}:${e.sourceSerial}`)).size;
     const fps = liveFrames*1000/(drag.after-firstInput);
     const row = {pair,variant:guarded ? "guarded" : "current",fit,zoom,amount,
       splotches:{...splotches,inputHz:hz,liveFrames,dragMs:drag.after-firstInput,fps}};
@@ -426,6 +451,187 @@ async function timeBaseline(page) {
     await run(pair,false);
     await run(pair,true);
   }
+}
+
+async function replayCleanGrainSliders(page) {
+  await openBaselinePhoto(page,sonyTiming);
+  const toggle = page.locator('[data-group="denoise"] .group-toggle');
+  if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+  await page.locator("#denoise-bypass").click();
+  await ready(page,{zoom:"fit",...expectedClean(false)});
+  await installBaselineProbe(page);
+  await finishBaselineAction(page,{zoom:100,...expectedClean(false)},await beginBaselineAction(page,"zoom"));
+  // Start with the same calibrated Amount as the Phase 0 Splotches replay.
+  const initial = await page.evaluate(() => state.denoise.controls.amount);
+  const amount = +(initial + (initial >= .5 ? -.15 : .15)).toFixed(2);
+  await finishBaselineAction(page,{zoom:100,...expectedClean(false)},await beginBaselineAction(page,"amount",{value:amount}));
+
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll("#denoise-amount,#denoise-color,#denoise-splotches")) {
+      for (const type of ["input","pointermove","pointerup","change"]) el.addEventListener(type, event => {
+        const drag = window.cgBaseline.drag;
+        if (drag?.id !== el.id) return;
+        const at = performance.now();
+        if (type === "pointermove" && event.isTrusted) drag.moves++;
+        if (type === "pointerup") drag.release = at;
+        if (type === "change" && drag.release == null) drag.release = at;
+        if (type === "input") drag.inputs.push({at,value:Number(el.value),held:state.previewScheduler.interacting});
+      },true);
+    }
+  });
+  const rows = [];
+  const stalledSplotches = [];
+  const receipt = path.join(output,"slider-replay.json");
+  const cdp = await page.context().newCDPSession(page);
+  const cases = [["splotches","colorSplotches"],["amount","amount"],["color","colorNoise"]];
+  const reset = async (id, key, value) => {
+    await page.evaluate(({id,value}) => {
+      const el = document.getElementById(id);
+      if (Number(el.value) === value) return;
+      el.value = value;
+      el.dispatchEvent(new Event("input",{bubbles:true}));
+      el.dispatchEvent(new Event("change",{bubbles:true}));
+    },{id,value});
+    await page.waitForFunction(({key,value}) =>
+      state.gpuPreview.denoiseSourceSelector?.controls?.[key] === value,{key,value},wait);
+    await ready(page,{zoom:100,...expectedClean(false)});
+  };
+  for (const [control,key] of cases) {
+    const id = "denoise-"+control;
+    const slider = page.locator("#"+id);
+    const original = Number(await slider.inputValue());
+    for (const kind of ["value","mouse"]) {
+      for (const hz of [30,60]) {
+        await reset(id,key,original);
+        await slider.scrollIntoViewIfNeeded();
+        const box = await slider.boundingBox();
+        assert.ok(box && box.width >= 100,"The slider must be visible and allow distinct mouse steps");
+        await page.evaluate(({id,key}) => {
+          const p = window.cgBaseline;
+          p.events = [];
+          p.sampled = [];
+          p.drag = { id,key,inputs:[],moves:0,refusals:{...state.gpuDraftRefusals} };
+        },{id,key});
+        if (kind === "value" && control === "splotches") await beginBaselineAction(page,"splotches",{hz});
+        else if (kind === "value") await page.evaluate(async ({id,hz}) => {
+          const el = document.getElementById(id);
+          state.previewScheduler.beginInteraction(id);
+          const start = performance.now();
+          for (let i=0;i<2*hz;i++) {
+            if (i > 0) await new Promise(resolve => setTimeout(resolve,Math.max(0,start+i*1000/hz-performance.now())));
+            el.value = ((96-(i <= 70 ? i : 140-i))/100).toFixed(2);
+            el.dispatchEvent(new Event("input",{bubbles:true}));
+          }
+          await new Promise(resolve => setTimeout(resolve,Math.max(0,start+2000-performance.now())));
+          el.dispatchEvent(new Event("change",{bubbles:true}));
+        },{id,hz});
+        else {
+          const x = v => box.x+v*box.width;
+          const y = box.y+box.height/2;
+          const mouse = (type,value,pressed) => cdp.send("Input.dispatchMouseEvent",{
+            type,x:x(value),y,button:pressed || type === "mouseReleased" ? "left" : "none",
+            buttons:pressed ? 1 : 0,force:pressed ? .5 : 0,
+            ...(type === "mouseMoved" ? {} : {clickCount:1}),
+          });
+          let value = .96;
+          await mouse("mouseMoved",value,false);
+          await mouse("mousePressed",value,true);
+          const started = performance.now();
+          const moves = [];
+          for (let i=1;i<=hz*2;i++) {
+            await new Promise(resolve => setTimeout(resolve,Math.max(0,started+i*1000/hz-performance.now())));
+            const step = i <= 70 ? i : 140-i;
+            value = .96-step/100;
+            // Don't let the browser's acknowledgement of one move set the
+            // cadence of the next. Keep normal Chromium pointer dispatch.
+            moves.push(mouse("mouseMoved",value,true).then(() => null,error => error));
+          }
+          const error = (await Promise.all(moves)).find(Boolean);
+          await mouse("mouseReleased",value,false);
+          if (error) throw error;
+        }
+        const value = Number(await slider.inputValue());
+        await page.waitForFunction(({key,value}) => state.gpuPreview.denoiseSourceSelector?.controls?.[key] === value
+          && !state.denoiseInputQueue?.busy,{key,value},wait);
+        await ready(page,{zoom:100,...expectedClean(false)});
+        const row = await page.evaluate(async ({id,kind,hz,value}) => {
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const p = window.cgBaseline;
+          const { inputs,moves,release,refusals } = p.drag;
+          const start = inputs[0]?.at;
+          const duration = (release-start)/1000;
+          const notices = p.events.filter(e => e.route === "gpu" && e.tier === "interactive"
+            && e.submittedAt >= start && e.presentedAt < release);
+          const live = p.sampled.filter(e => e.at >= start && e.paintAt < release);
+          const final = state.acceptedPresentation;
+          const exactPaint = p.events.findLast(e => e.exact && e.sourceSerial === final.sourceSerial && e.generation === final.generation);
+          p.drag = null;
+          return { id,kind,hz,value,moves,inputs:inputs.length,held:inputs.filter(e => e.held).length,
+            inputHz:(inputs.length-1)*1000/(inputs.at(-1)?.at-start),duration,
+            fps:new Set(live.map(e => `${e.generation}:${e.sourceSerial}`)).size/duration,
+            liveValues:[...new Set(live.map(f => f.value))],
+            noticeFps:new Set(notices.map(e => e.serial)).size/duration,
+            releaseMs:exactPaint ? Math.max(0,exactPaint.presentedAt-release) : null,
+            refusals:Object.fromEntries(Object.entries(state.gpuDraftRefusals)
+              .map(([k,v]) => [k,v-(refusals[k] || 0)]).filter(([,v]) => v)),
+            inputsAndFrames:{inputs,sampled:p.sampled,events:p.events,release},
+          };
+        },{id,kind,hz,value});
+        const clip = await page.locator("#dropzone").evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return { x:Math.round(r.x+r.width/2)-96,y:Math.round(r.y+r.height/2)-96,width:192,height:192 };
+        });
+        row.exactCropSha256 = createHash("sha256").update(await page.screenshot({clip})).digest("hex");
+        rows.push(row);
+        fs.writeFileSync(receipt,JSON.stringify(rows,null,2)+"\n");
+        const { inputsAndFrames, liveValues, ...summary } = row;
+        console.log(JSON.stringify({ ...summary, liveValues:liveValues.length }));
+        assert.equal(row.held,row.inputs,"Delivered slider inputs must belong to the held drag");
+        if (kind === "value") assert.equal(row.inputs,2*hz,"The synthetic stream must deliver every step");
+        else assert.ok(row.moves > 2 && row.inputHz > 0,"The slider must receive trusted pointer moves");
+        assert.notEqual(row.releaseMs,null,"The last value must reach the screen on the GPU");
+        // Splotches should always blend its already prepared terms live in
+        // this warm replay. The other controls actually rebuild the image:
+        // record their cold-source stalls separately from a missing notice.
+        if (control === "splotches" && !(row.fps > 0 && liveValues.length > 1)) {
+          stalledSplotches.push(`${kind} ${hz} Hz`);
+        }
+      }
+    }
+  }
+
+  // The event and app acceptance counters are not compositor readbacks.
+  // Repeat a 60 Hz hold with independent crops to see if the pixels change
+  // before release. Keep this separate so readback cannot pace the FPS runs.
+  await reset("denoise-splotches","colorSplotches",1);
+  try {
+    const clip = await page.locator("#dropzone").evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return { x:Math.round(r.x+r.width/2)-128,y:Math.round(r.y+r.height/2)-128,width:256,height:256,scale:1 };
+    });
+    const crop = async () => {
+      const result = await cdp.send("Page.captureScreenshot",{format:"png",clip});
+      return createHash("sha256").update(result.data,"base64").digest("hex");
+    };
+    const idle = await crop();
+    assert.equal(await crop(),idle,"The idle compositor crop must be stable");
+    const drag = beginBaselineAction(page,"splotches",{hz:60});
+    const crops = [];
+    for (let i=0;i<5;i++) {
+      await new Promise(resolve => setTimeout(resolve,150));
+      const sample = await crop();
+      const held = await page.evaluate(() => state.previewScheduler.interacting);
+      if (held) crops.push(sample);
+    }
+    await finishBaselineAction(page,{zoom:100,...expectedClean(false)},await drag);
+    const changedDuringHold = new Set(crops.filter(hash => hash !== idle)).size;
+    console.log(JSON.stringify({compositorCrops:crops.length,changedDuringHold}));
+    fs.writeFileSync(path.join(output,"slider-compositor.json"),JSON.stringify({idle,crops,changedDuringHold},null,2)+"\n");
+    assert.ok(changedDuringHold >= 2,"The compositor must show changing pixels before release");
+  } finally {
+    await cdp.detach();
+  }
+  assert.deepEqual(stalledSplotches,[],"Splotches must paint changing values during a held drag");
 }
 
 // The shipped Split graph has one fused compute pass per tile, so its
@@ -563,6 +769,7 @@ async function runBaseline(page) {
   await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
   assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainFringeTuning),true,
     "Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1");
+  if (process.argv.includes("--slider-replay")) return replayCleanGrainSliders(page);
   if (process.argv.some(arg => ["--timing","--stages","--timing-smoke","--drag-stress"].includes(arg))) return timeBaseline(page);
   return captureBaseline(page);
 }

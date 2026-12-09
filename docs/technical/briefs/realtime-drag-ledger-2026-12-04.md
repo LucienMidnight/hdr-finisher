@@ -1348,7 +1348,39 @@ drag at 30 distinct inputs/s measured 26.5 fps current versus 24.0 fps
 guarded. Both rendered exact GPU frames and reused the Amount release's
 grain fit. The 65–66 ms median release wait and roughly 4 ms difference
 per live picture do not clear the ledger's noise rule. A separate 60 Hz
-synthetic replay starved both variants of live pictures until release,
-without rebuilding calibration. Check how the paced interactive requests
-are replaced under rapid input before treating this as a shader cost.
+synthetic replay recorded no live notices for either variant, without
+rebuilding calibration. The cg-1b replay below found that the old counter
+missed live pictures.
 [Paired timings and stage costs](../performance-table.md#december-9-2026--clean-grain-guarded-fringe-pairing-macbook-neo)
+
+## December 9 — Clean Grain 60 Hz slider investigation (cg-1b)
+
+On the MacBook Neo, replay the original 2-second input stream and trusted
+mouse drags at 30 and 60 Hz on DSC00264 at 100%. Count distinct GPU frames
+presented during the hold and record delivered input cadence and exact
+release. Any repeatable zero-frame hold is a failure. Use the ledger's
+existing 15% / 30 ms noise rule for nonzero cadence comparisons and allow
+two 60 Hz refresh intervals (33 ms) for release-to-paint sampling jitter.
+No released pixel changes are intended.
+
+The stock app received all 120 Splotches inputs in two seconds and accepted
+52 GPU pictures during the hold. The old notice counter saw none because
+the next draw had started by the time the preceding draw's animation-frame
+callback ran. Four independent compositor crops showed distinct pixels
+before release. The harness now samples the GPU picture that is actually
+accepted at animation-frame time. It counts neither a queued draw nor a
+picture that was already replaced before the refresh.
+
+The faster trusted replay found a separate native Amount stall: all 61
+inputs arrived at 29.8 Hz, but the first draw waited on the source for the
+whole two-second hold without encoding any Denoise tiles. It was superseded
+on release, when the exact new fit took a further 3.46 s to reach the
+screen. Color Noise can also wait on a first source fetch. Routing these
+edits through the bounded Clean Grain queue, like Splotches, did not remove
+the source wait and was reverted. The next work is to measure and reuse the
+native raw region before the first weight-changing edit under the existing
+memory limits, then measure the remaining visible reconstruction. No
+Grade code or Denoise recipe changed in this measurement fix.
+The corrected stock Splotches replay measured roughly 43 ms per accepted
+refresh at 30 and 60 Hz input. It changes only the measurement, so there are
+no new per-module costs. [MacBook Neo replay](../performance-table.md#december-9-2026--clean-grain-30-and-60-hz-slider-replay-macbook-neo)

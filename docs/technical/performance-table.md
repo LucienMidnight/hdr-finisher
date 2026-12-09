@@ -12617,10 +12617,11 @@ A cold Fit still required 12.03–13.87 s on the two photos.
 
 Each Splotches drag reused its grain fit. Both variants delivered 21–24
 split tile encodes across a drag and release, with no full reduced-picture
-rebuild. In a separate 60 Hz stress pair (100→30→80%), both variants
-painted zero live frames but reached exact GPU output in 82 ms (current)
-and 63 ms (guarded) after release. That result is specific to the synthetic
-high-rate stream and is not a guarded-only regression.
+rebuild. In a separate 60 Hz stress pair (100→30→80%), the old
+presentation-notice counter recorded zero live frames for either variant.
+Both reached exact GPU output after release, in 82 ms (current) and 63 ms
+(guarded). The stock replay below confirmed compositor updates that the
+counter missed.
 
 On one separate stock Fit, the timestamped GPU passes spent **1,249 ms**
 on wavelet bands, **278 ms** on guided lift, **867 ms** on splotches and
@@ -12632,3 +12633,30 @@ resize and presentation are not in those numbers. Wall time was 5.45 s,
 including 1.49 s of calibration and 3.92 s of split reconstruction and
 reduction.
 [Review crops and timing receipts](../../codebase/output/review/clean-grain-upgrade/baseline/)
+
+## December 9, 2026 — Clean Grain 30 and 60 Hz slider replay (MacBook Neo)
+
+| Action | 30 Hz target | 60 Hz target | Machine and conditions |
+| --- | ---: | ---: | --- |
+| Warm Color Splotches, synthetic, old counter → accepted GPU frames at refresh | 0 → 23.1 fps | 0 → 23.0 fps | MacBook Neo A18 Pro / 8 GB, Grade 1408×794, stock `46ccaa81`, DSC00264.ARW (42 MP, lens Auto), 100% zoom. Same two runs and app code for both counts. All 60/120 inputs reached the slider at 30.1/60.0 Hz. |
+| Warm Color Splotches, trusted mouse | 26.8 fps | 22.6 fps | Same Mac and setup. After Chromium coalescing, the slider received 29.5/51.2 inputs/s. |
+
+These are counting corrections, not app speedups. The December 9 phase 0
+stock 30 Hz notice rate (26.5 fps median) was possible when the next render
+had not yet started at the callback. Its zero at 60 Hz contradicts the
+compositor, not the shader. Independent 60 Hz capture changed before release.
+The exact GPU release check still uses the settled frame notice.
+
+The same 100% replay found a separate cold-source gap. Amount showed **0/0
+fps** on the 30/60 Hz synthetic and mouse holds. Trusted input arrived at
+29.7/59.7 Hz, and exact release took 2.80/3.42 s. Color Noise showed **0/0 fps**
+synthetically and **0/2.9 fps** with trusted input (29.9/52.6 Hz), then
+settled in 711/477 ms after mouse-up. These are two-second holds in one
+replay, not steady-state reconstruction estimates. Both controls can stall
+before preparing the first visible Denoise tiles. Routing them through the
+Splotches queue did not remove that source wait.
+
+All 12 releases reached exact GPU frames. Eight matched before/after
+compositor crops had identical hashes. In a separate held 60 Hz Splotches
+capture, four of four compositor crops showed distinct changes from idle.
+[Replay receipts](../../codebase/output/review/clean-grain-upgrade/baseline/)

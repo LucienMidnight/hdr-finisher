@@ -186,6 +186,18 @@ before moving on to the newest input. It still needs to build the
 packed colour cores if they are absent, so feedback may come only
 after release on a large view. Micro Grain is unchanged.
 
+**December 9 follow-up.** The reported 60 Hz Color Splotches stall was a
+test counter dropping notices when the next draw started before the
+current draw's animation-frame callback. Compositor captures confirm the
+stock app continued changing the visible picture throughout the hold.
+The measurement now samples the accepted GPU picture at refresh time.
+Amount and Color Noise do not share the fast prepared Splotches blend.
+A native Amount edit can spend its whole hold waiting for source pixels.
+Sending it through the Splotches draw queue still needed those pixels, so
+that experiment was dropped. No picture, cache or scheduling changes were
+made.
+[MacBook Neo replay](../../technical/performance-table.md#december-9-2026--clean-grain-30-and-60-hz-slider-replay-macbook-neo)
+
 ### December 3 - Less GPU work for the same Clean Grain picture
 
 Fit reduces the same full native Clean Grain result using 1024 × 768
