@@ -599,6 +599,7 @@ async function runQueuedGpuScopeRequest(request) {
     state.pendingGpuScopeRequest = null;
     if (next) void runQueuedGpuScopeRequest(next);
     else if (!applied) restoreScopeFreshnessIfIdle();
+    globalThis.wakeNavigationThumbnail?.();
   }
 }
 
@@ -747,6 +748,7 @@ async function runScopeRequest(request) {
         restoreScopeFreshnessIfIdle();
         if (isCurrent() && scopeWaitingForWholePicture(request.lane)) refreshScopesAfterPresentation(request.lane);
       }
+      globalThis.wakeNavigationThumbnail?.();
     }
   }
 }

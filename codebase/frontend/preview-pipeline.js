@@ -509,7 +509,10 @@ async function renderPreviewForLane(
   try {
     return await record.promise;
   } finally {
-    if (inflight.get(lane) === record) inflight.delete(lane);
+    if (inflight.get(lane) === record) {
+      inflight.delete(lane);
+      globalThis.wakeNavigationThumbnail?.();
+    }
   }
 }
 
@@ -1104,6 +1107,7 @@ function renderGpuDraft(lane = state.currentView, options = {}) {
     if (state.gpuDraftInFlight === pending) {
       state.gpuDraftInFlight = null;
       state.gpuDraftInFlightTier = null;
+      globalThis.wakeNavigationThumbnail?.();
     }
   });
   return pending;

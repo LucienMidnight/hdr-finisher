@@ -131,6 +131,41 @@ for (const continuous of [false, true]) {
   });
 }
 
+test("the Navigator starts at settled zoom even when the picture already covers it", async () => {
+  const { c, state, viewer, tick } = fixture();
+  viewer.target = state.acceptedPresentation.processedLongEdge;
+  Object.assign(state, { zoomMode: "custom", zoomPercent: 100, fitZoomPercent: 50, editRevision: 1 });
+  state.session.source = { width: 7000 };
+  c.renderGpuDraft = async () => assert.fail("Existing exact picture must not render again");
+  const requests = [];
+  c.els.navigationThumbImage = {};
+  Object.assign(c, {
+    navigationWindowWanted: () => true, updateNavigationViewport() {},
+    Image: class { async decode() {} },
+    URL: { createObjectURL: () => "blob:navigator" },
+    syncGlobalEditState: async () => true,
+    cpuPreviewReason: () => "test",
+    fetch: async url => { requests.push(url); return { ok: true, blob: async () => ({}) }; },
+  });
+  c.window.HDRWholeImagePreviewPipe.request = (_type, _edge, request) => ({ ...request, longEdge: 512 });
+  state.gpuPreview = { renderNavigationProxy: async () => null };
+  c.sampleCurvePoints = c.projectReferenceWhiteNits = () => 203;
+  c.localAdjustments = () => [];
+  vm.runInContext(declarations("navigationThumbnail", "NAVIGATION_RETRY_LIMIT", "NAVIGATION_MOTION_DELAY_MS",
+    "navigationThumbnailBlocker", "scheduleNavigationThumbnail", "wakeNavigationThumbnail",
+    "recordNavigationBlock", "finishNavigationThumbnail", "refreshNavigationThumbnail"), c);
+  const accepted = state.acceptedPresentation;
+  c.scheduleZoomRefinement();
+  c.scheduleNavigationThumbnail();
+  assert.equal(requests.length, 0);
+  await tick(0);
+  assert.equal(state.acceptedPresentation, accepted);
+  assert.ok(state.zoomScopeTimer, "The 200 ms scope countdown is still armed");
+  assert.equal(requests.length, 1);
+  assert.match(requests[0], /purpose=navigation/);
+  assert.equal(c.els.navigationThumbImage.src, "blob:navigator");
+});
+
 test("five rapid zooms produce one scope refresh for the final exact picture", async () => {
   const { c, viewer, scopes, tick } = fixture();
   for (let i = 0; i < 5; i += 1) {

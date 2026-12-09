@@ -1342,6 +1342,7 @@
     finishActiveRender() {
       this.activeRenderCount = Math.max(0, this.activeRenderCount - 1);
       this.flushDeferredDestroy();
+      if (!this.activeRenderCount && !this.activeScopeCount) this.onPreviewWorkIdle?.();
     }
 
     sourceLoadIsCurrent(canvas, serial, resourceGeneration, options) {

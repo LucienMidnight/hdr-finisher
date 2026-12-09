@@ -71,6 +71,7 @@
       this.onError = typeof options.onError === "function" ? options.onError : null;
       this.onFollowUpStart = typeof options.onFollowUpStart === "function" ? options.onFollowUpStart : null;
       this.onChange = typeof options.onChange === "function" ? options.onChange : null;
+      this.onIdle = typeof options.onIdle === "function" ? options.onIdle : null;
       this.catchUpDelayMs = clampDelay(options.catchUpDelayMs, DEFAULT_CATCH_UP_DELAY_MS);
       this.panDelayMs = clampDelay(options.panDelayMs, DEFAULT_PAN_DELAY_MS);
 
@@ -545,6 +546,7 @@
       if (refusal) this.recordRefusal(st, entry, refusal);
       if (error) entry.reject(error);
       else entry.resolve(value);
+      if (!st.inFlight && !st.pending) this.onIdle?.();
     }
 
     recordRefusal(st, entry, reason, detail = null) {

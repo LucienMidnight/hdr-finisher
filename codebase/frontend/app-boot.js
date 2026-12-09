@@ -69,6 +69,7 @@ async function initializeGpuPreview() {
   if (!window.HDRWebGPUPreview) return;
   state.gpuFailurePolicy = window.HDRRenderFailurePolicy ? new window.HDRRenderFailurePolicy() : null;
   const renderer = state.gpuPreview = new window.HDRWebGPUPreview(els.previewCanvas);
+  renderer.onPreviewWorkIdle = wakeNavigationThumbnail;
   renderer.observeGradeMemory = true;
   renderer.deliveryPriorityActive = () => state.activeWorkflow !== "export";
   renderer.unifiedGrainMemory = state.desktopEnvironment?.unifiedMemory;
@@ -265,6 +266,8 @@ function initializePreviewScheduler() {
       interruptedScope = false;
       state.gradePeakDeferred = false;
       window.HDRGradeGesture?.endSlider(outcome);
+      // The scheduler clears its interaction flag after notifying us.
+      if (globalThis.wakeNavigationThumbnail) queueMicrotask(wakeNavigationThumbnail);
     },
     onFrame: async (task) => {
       if (state.localMaskDraftDirty || gradeZoomMoving() || pendingCustomZoom()) return false;
@@ -362,6 +365,7 @@ function initializePreviewScheduler() {
   state.renderCoordinator = window.HDRRenderCoordinator
     ? new window.HDRRenderCoordinator({
       dispatch: (request) => renderGpuDraftInner(request.lane, request),
+      onIdle: globalThis.wakeNavigationThumbnail,
       beginForeground: () => window.HDRGradeForeground?.begin(),
       present: (request) => (state.acceptedPresentation?.lane === request.lane
         ? state.acceptedPresentation

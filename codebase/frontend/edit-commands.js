@@ -261,7 +261,9 @@ async function syncGlobalEditState() {
     setPerspectiveStatus("Perspective changes could not be saved. Try Reset again or review the edit error.", "failed");
   }
   if (!applied) return false;
-  return state.globalEditDirty || state.globalEditSyncPending ? syncGlobalEditState() : true;
+  if (state.globalEditDirty || state.globalEditSyncPending) return syncGlobalEditState();
+  globalThis.wakeNavigationThumbnail?.();
+  return true;
 }
 
 async function resetRepairSource(previousRepairs, documentState, sourceEpoch) {

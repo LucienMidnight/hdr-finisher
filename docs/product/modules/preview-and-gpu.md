@@ -1,3 +1,17 @@
+## December 9, 2026 — Navigator scheduling
+
+At settled zoom the Navigator starts when foreground render or scope work
+finishes. It does not add a fixed wait or wait for the next scope timer.
+Continuous zoom coalesces thumbnail requests. The current thumbnail stays on
+screen until a matching replacement is ready to show. An unavailable Micro
+Grain source still needs a newer matching whole picture. Transient cancellations
+are bounded, with one eligible GPU retry before using the CPU. The diagnostic
+log records one outcome with the wait and its longest blocker.
+
+The healthy wanted-to-shown target is 100–200 ms. Fast checks verify immediate
+admission once settled, but do not measure the GPU draw or on-screen latency
+on a full photo. Fit still does not pre-warm the Navigator.
+
 ## December 4, 2026 — Screen-resolution Grade preview (review branch)
 
 Automatic Grade preview renders to the physical display grid in custom

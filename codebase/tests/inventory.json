@@ -2076,10 +2076,10 @@
       "suite": "node",
       "area": "navigation",
       "purpose": "Navigate uses the retained lower picture once active zoom work settles",
-      "test_count": 6,
+      "test_count": 11,
       "seconds": {
         "windows": 0.5456,
-        "mac": 0.4555
+        "mac": 1.8343
       },
       "markers": [],
       "requirements": [],
@@ -7326,10 +7326,10 @@
       "suite": "node",
       "area": "zoom",
       "purpose": "single-action zoom finishes ahead of one settled scope refresh",
-      "test_count": 96,
+      "test_count": 97,
       "seconds": {
         "windows": 27.3861,
-        "mac": 29.3821
+        "mac": 40.6854
       },
       "markers": [],
       "requirements": [],

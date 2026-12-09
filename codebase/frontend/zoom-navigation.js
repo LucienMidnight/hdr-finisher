@@ -388,19 +388,21 @@ function fitGeometryRegionIsWholePicture(region) {
     && region.lane === state.currentView && nativeGeometryViewportActive(state.currentView, region.processingEdge));
 }
 
-const navigationThumbnail = { timer: 0, controller: null, key: "", url: "", inflightKey: "", waitingForMicro: null };
+const navigationThumbnail = { timer: 0, intent: null, key: "", url: "", failedKey: "" };
+const NAVIGATION_RETRY_LIMIT = 3;
+const NAVIGATION_MOTION_DELAY_MS = 50;
 
-function clearNavigationThumbnail() {
-  window.clearTimeout(navigationThumbnail.timer);
-  navigationThumbnail.timer = 0;
-  navigationThumbnail.controller?.abort();
-  navigationThumbnail.controller = null;
-  navigationThumbnail.key = "";
-  navigationThumbnail.waitingForMicro = null;
+function resetNavigationThumbnail() {
   if (navigationThumbnail.url) URL.revokeObjectURL(navigationThumbnail.url);
-  navigationThumbnail.url = "";
+  navigationThumbnail.key = navigationThumbnail.url = navigationThumbnail.failedKey = "";
   els.navigationThumbImage.removeAttribute("src");
   els.navigationThumb.classList.add("hidden");
+}
+
+function clearNavigationThumbnail() {
+  const intent = navigationThumbnail.intent;
+  if (intent) finishNavigationThumbnail(intent, "cancelled");
+  resetNavigationThumbnail();
 }
 
 const NAVIGATION_WINDOW_MODES = ["auto", "always", "off"];
@@ -478,82 +480,162 @@ function updateNavigationViewport() {
   outline.height = `${rect.height / frameHeight * 100}%`;
 }
 
-function scheduleNavigationThumbnail() {
+function scheduleNavigationThumbnail({ continuous = false } = {}) {
+  const nav = navigationThumbnail;
+  const sessionId = state.session?.session_id, lane = state.currentView;
+  if (nav.intent && (!navigationWindowWanted() || nav.intent.sessionId !== sessionId || nav.intent.lane !== lane)) {
+    finishNavigationThumbnail(nav.intent, "cancelled");
+  }
+  if (nav.url && (nav.sessionId !== sessionId || nav.lane !== lane)) resetNavigationThumbnail();
   updateNavigationViewport();
-  window.clearTimeout(navigationThumbnail.timer);
-  navigationThumbnail.timer = 0;
-  if (!navigationWindowWanted()) return;
-  navigationThumbnail.timer = window.setTimeout(() => { void refreshNavigationThumbnail(); }, 300);
+  if (!navigationWindowWanted()) {
+    nav.failedKey = "";
+    return;
+  }
+  const intent = nav.intent ||= { sessionId, lane, wantedAt: performance.now(), blocked: new Map(), retries: 0, gpuCancellations: 0 };
+  if (continuous) intent.motionUntil = performance.now() + NAVIGATION_MOTION_DELAY_MS;
+  wakeNavigationThumbnail();
 }
 
-function navigationThumbnailWorkPending() {
+function navigationThumbnailBlocker() {
   const lane = state.currentView;
+  if (state.importInProgress) return "import";
+  if (state.zoomRefinementTimer || state.zoomRefinementInFlight) return "zoom";
+  if (state.previewScheduler?.interacting) return "interaction";
   const work = state.renderCoordinator?.state(lane);
-  return Boolean(state.importInProgress || state.zoomRefinementTimer || state.zoomRefinementInFlight
-    || state.zoomScopeTimer || state.gpuDraftInFlight || state.previewScheduler?.interacting
-    || state.cpuPreviewInflight?.has(lane) || work?.inFlight || work?.pending || work?.panTimerPending
-    || state.gpuScopeRequestInFlight || state.scopeRequestInFlight
-    || state.gpuPreview?.activeRenderCount > 0 || state.gpuPreview?.activeScopeCount > 0);
+  if (state.gpuDraftInFlight || state.cpuPreviewInflight?.has(lane)
+    || work?.inFlight || work?.pending || state.gpuPreview?.activeRenderCount > 0) return "render";
+  if (state.gpuScopeRequestInFlight || state.scopeRequestInFlight || state.gpuPreview?.activeScopeCount > 0) return "scope";
+  const accepted = state.acceptedPresentation;
+  if (!scopePresentationMatches(accepted, lane) || !(accepted.processedLongEdge > 0)) return "presentation";
+  return null;
 }
 
-function navigationThumbnailWorkReady() {
-  const accepted = state.acceptedPresentation;
-  return !navigationThumbnailWorkPending()
-    && scopePresentationMatches(accepted, state.currentView) && accepted.processedLongEdge > 0;
+function recordNavigationBlock(intent, blocker, now = performance.now()) {
+  if (intent.blocker === blocker) return;
+  if (intent.blocker) intent.blocked.set(intent.blocker,
+    (intent.blocked.get(intent.blocker) || 0) + now - intent.blockedSince);
+  intent.blocker = blocker;
+  intent.blockedSince = now;
 }
 
-async function refreshNavigationThumbnail(retry = true) {
-  navigationThumbnail.timer = 0;
-  if (!navigationWindowWanted()) return;
-  if (navigationThumbnailWorkPending()) {
-    navigationThumbnail.timer = window.setTimeout(() => { void refreshNavigationThumbnail(retry); }, 300);
+function finishNavigationThumbnail(intent, outcome, reason = null) {
+  const nav = navigationThumbnail;
+  if (nav.intent !== intent) return;
+  nav.intent = null;
+  window.clearTimeout(nav.timer);
+  nav.timer = 0;
+  intent.controller?.abort();
+  if (outcome === "cached") return;
+  if (outcome === "failed") nav.failedKey = intent.key;
+  const now = performance.now();
+  recordNavigationBlock(intent, null, now);
+  const [blocker, blockedMs] = [...intent.blocked].reduce((longest, pair) => pair[1] > longest[1] ? pair : longest, [null, 0]);
+  globalThis.HDRDiagnostics?.event?.("grade", "navigation_thumbnail_outcome", {
+    lane: intent.lane, route: intent.route ?? null, outcome, reason, blocker,
+    elapsed_ms: Math.round(now - intent.wantedAt), blocked_ms: Math.round(blockedMs),
+  });
+}
+
+function wakeNavigationThumbnail() {
+  const nav = navigationThumbnail, intent = nav.intent;
+  if (!intent) return;
+  if (!navigationWindowWanted() || state.session?.session_id !== intent.sessionId || state.currentView !== intent.lane) {
+    finishNavigationThumbnail(intent, "cancelled");
     return;
   }
-  // The overview grades its own whole-picture proxy. Once active work settles,
-  // it can follow the current picture even if the requested zoom was refused.
-  // No current picture means wait for a presentation, not another poll.
-  if (!navigationThumbnailWorkReady()) return;
-  const sessionId = state.session.session_id;
-  const lane = state.currentView;
-  if (await syncGlobalEditState() === false || state.session?.session_id !== sessionId) return;
-  if (!navigationThumbnailWorkReady()) {
-    if (navigationThumbnailWorkPending() && !navigationThumbnail.timer) {
-      navigationThumbnail.timer = window.setTimeout(() => { void refreshNavigationThumbnail(retry); }, 300);
-    }
+  if (intent.running) { intent.wakeAfterWork = true; return; }
+  window.clearTimeout(nav.timer);
+  nav.timer = 0;
+  const blocker = navigationThumbnailBlocker();
+  if (blocker) { recordNavigationBlock(intent, blocker); return; }
+  const waiting = intent.waitingForMicro, accepted = state.acceptedPresentation;
+  if (waiting && state.editRevision === waiting.revision && scopePresentationMatches(waiting.presentation, intent.lane)
+    && (waiting.accepted === accepted || !wholeScopePresentation(accepted))) {
+    recordNavigationBlock(intent, "micro_source");
     return;
   }
-  const request = window.HDRWholeImagePreviewPipe.request("navigation", state.session.source.width,
-    { sessionId, lane, editRevision: state.editRevision, generation: state.previewGeneration[lane],
-      geometrySignature: geometrySignature(), includeLocals: !localsBypassed() });
-  const presentation = scopePresentationIdentity(lane);
-  const accepted = state.acceptedPresentation;
-  const key = JSON.stringify([request, presentation]);
-  const waiting = navigationThumbnail.waitingForMicro;
-  if (waiting?.key === key && (waiting.accepted === accepted || !wholeScopePresentation(accepted))) return;
-  if (navigationThumbnail.key === key && navigationThumbnail.url) return;
-  if (navigationThumbnail.inflightKey === key && navigationThumbnail.controller) return;
-  navigationThumbnail.controller?.abort();
-  const controller = new AbortController();
-  navigationThumbnail.controller = controller;
-  navigationThumbnail.inflightKey = key;
-  const isCurrent = () => !controller.signal.aborted && controller === navigationThumbnail.controller
-    && scopePresentationMatches(presentation, lane) && scopePresentationMatches(state.acceptedPresentation, lane)
-    && state.session?.session_id === sessionId && state.currentView === lane
-    && state.editRevision === request.editRevision && !state.globalEditDirty
-    && state.previewGeneration[lane] === request.generation
-    && geometrySignature() === request.geometrySignature
-    && navigationWindowWanted()
-    && request.includeLocals === !localsBypassed()
-    && !state.previewScheduler?.interacting && !state.gpuDraftInFlight
-    && !state.zoomRefinementTimer && !state.zoomRefinementInFlight;
-  const reschedule = () => {
-    if (retry && isCurrent() && !navigationThumbnail.timer) {
-      navigationThumbnail.timer = window.setTimeout(() => { void refreshNavigationThumbnail(false); }, 300);
-    }
+  const now = performance.now();
+  const delay = Math.max(0, (intent.motionUntil || 0) - now, (intent.retryAt || 0) - now);
+  recordNavigationBlock(intent, delay ? (intent.retryAt > now ? "retry" : "motion") : null, now);
+  nav.timer = window.setTimeout(() => {
+    nav.timer = 0;
+    return refreshNavigationThumbnail(intent);
+  }, delay);
+}
+
+async function refreshNavigationThumbnail(intent) {
+  const nav = navigationThumbnail;
+  if (nav.intent !== intent || intent.running) return;
+  if (!navigationWindowWanted() || state.session?.session_id !== intent.sessionId || state.currentView !== intent.lane) {
+    finishNavigationThumbnail(intent, "cancelled");
+    return;
+  }
+  const blocker = navigationThumbnailBlocker();
+  if (blocker) { recordNavigationBlock(intent, blocker); return; }
+  const { sessionId, lane } = intent;
+  const readRequest = () => {
+    const request = window.HDRWholeImagePreviewPipe.request("navigation", state.session.source.width,
+      { sessionId, lane, editRevision: state.editRevision, generation: state.previewGeneration[lane],
+        geometrySignature: geometrySignature(), includeLocals: !localsBypassed() });
+    const presentation = scopePresentationIdentity(lane);
+    return { request, presentation, key: JSON.stringify([request, presentation]) };
   };
+  const cached = key => nav.key === key || nav.failedKey === key;
+  if (!state.globalEditDirty && !state.globalEditSyncPending && cached(readRequest().key)) {
+    finishNavigationThumbnail(intent, "cached");
+    return;
+  }
+
+  intent.running = true;
+  let retry = false;
+  let url = null;
   try {
+    recordNavigationBlock(intent, "edit_sync");
+    if (await syncGlobalEditState() === false) {
+      return; // A later successful edit sync, not a timer, retries the save.
+    }
+    if (nav.intent !== intent || state.session?.session_id !== sessionId || state.currentView !== lane) return;
+    const blocker = navigationThumbnailBlocker();
+    if (blocker) { recordNavigationBlock(intent, blocker); return; }
+    const { request, presentation, key } = readRequest();
+    if (cached(key)) { finishNavigationThumbnail(intent, "cached"); return; }
+    if (intent.key !== key) {
+      Object.assign(intent, { key, retries: 0, gpuCancellations: 0, useCpu: false, retryAt: 0 });
+    }
+    intent.waitingForMicro = null;
+    recordNavigationBlock(intent, null);
+    const accepted = state.acceptedPresentation;
+    const controller = intent.controller = new AbortController();
+    const isCurrent = () => !controller.signal.aborted && nav.intent === intent
+      && scopePresentationMatches(presentation, lane) && scopePresentationMatches(state.acceptedPresentation, lane)
+      && state.editRevision === request.editRevision && !state.globalEditDirty
+      && geometrySignature() === request.geometrySignature && navigationWindowWanted()
+      && request.includeLocals === !localsBypassed()
+      && !state.previewScheduler?.interacting && !state.gpuDraftInFlight
+      && !state.zoomRefinementTimer && !state.zoomRefinementInFlight;
+
+    const retryTransient = (reason, waitForWhole = false) => {
+      if (!isCurrent()) return;
+      if (intent.retries >= NAVIGATION_RETRY_LIMIT) {
+        finishNavigationThumbnail(intent, "failed", reason);
+        return;
+      }
+      intent.retries++;
+      if (waitForWhole) {
+        intent.waitingForMicro = { accepted, presentation, revision: request.editRevision };
+        recordNavigationBlock(intent, "micro_source");
+        // A whole frame may already have arrived during the failed request.
+        retry = true;
+      } else {
+        intent.retryAt = performance.now() + 30 * intent.retries;
+        recordNavigationBlock(intent, "retry");
+        retry = true;
+      }
+    };
     let blob;
-    if (gpuPreviewEligible(lane) && state.activeWorkflow !== "proof") {
+    if (!intent.useCpu && intent.gpuCancellations < 2 && gpuPreviewEligible(lane) && state.activeWorkflow !== "proof") {
+      intent.route = "gpu";
       const renderer = state.gpuPreview;
       const previousRefusal = renderer.lastRenderRefusal;
       try {
@@ -562,15 +644,22 @@ async function refreshNavigationThumbnail(retry = true) {
           { width: state.session.source.width, height: state.session.source.height },
           { applicationGeneration: request.generation, isCurrent, signal: controller.signal });
       } catch (error) {
-        if (auxiliaryGpuCancelled(error)) { reschedule(); return; }
+        if (auxiliaryGpuCancelled(error)) {
+          if (isCurrent()) intent.gpuCancellations++;
+          retryTransient("gpu_cancelled");
+          return;
+        }
       }
       if (!blob && auxiliaryGpuRefusalCancelled(renderer, previousRefusal)) {
-        reschedule();
+        if (isCurrent()) intent.gpuCancellations++;
+        retryTransient("gpu_cancelled");
         return;
       }
     }
     if (!isCurrent()) return;
     if (!blob) {
+      intent.useCpu = true;
+      intent.route = "cpu";
       const response = await fetch(`/api/session/${sessionId}/preview/${lane}?purpose=navigation`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -579,41 +668,42 @@ async function refreshNavigationThumbnail(retry = true) {
           long_edge: request.longEdge, execution: "whole", hdr_display: false, ...microGrainPreviewRequest(lane) }),
         signal: controller.signal,
       });
-      if (!response.ok) {
-        const conflict = response.status === 409 ? await safeJson(response) : null;
-        if (!isCurrent()) return;
-        if (conflict?.detail?.code === "micro_navigation_source_unavailable") {
-          navigationThumbnail.waitingForMicro = { key, accepted };
-          if (state.acceptedPresentation !== accepted && wholeScopePresentation(state.acceptedPresentation)) {
-            reschedule();
-          }
-        } else {
-          reschedule();
-        }
+      if (!isCurrent()) return;
+      if (response.status === 409) {
+        const conflict = await safeJson(response);
+        retryTransient("preview_conflict", conflict?.detail?.code === "micro_navigation_source_unavailable");
         return;
       }
+      if (!response.ok) { finishNavigationThumbnail(intent, "failed", "preview_unavailable"); return; }
       blob = await response.blob();
     }
     if (!blob || !isCurrent()) return;
-    navigationThumbnail.waitingForMicro = null;
-    const url = URL.createObjectURL(blob);
-    const previous = navigationThumbnail.url;
-    navigationThumbnail.url = url;
-    navigationThumbnail.key = key;
-    els.navigationThumbImage.style.visibility="hidden";
-    els.navigationThumbImage.onerror=()=>{els.navigationThumbImage.style.visibility="hidden";};
-    els.navigationThumbImage.onload = ()=>{els.navigationThumbImage.style.visibility="";updateNavigationViewport();};
+    url = URL.createObjectURL(blob);
+    // Decode off-screen so a failed or superseded result never replaces the
+    // current overview, even briefly.
+    const decoded = new Image();
+    decoded.src = url;
+    await decoded.decode();
+    if (!isCurrent()) return;
+    const previous = nav.url;
+    Object.assign(nav, { url, key, sessionId, lane });
     els.navigationThumbImage.src = url;
+    url = null;
     if (previous) URL.revokeObjectURL(previous);
+    updateNavigationViewport();
+    finishNavigationThumbnail(intent, "shown");
   } catch (error) {
-    if (!auxiliaryGpuCancelled(error) && isCurrent()) {
+    if (nav.intent === intent && !auxiliaryGpuCancelled(error)) {
       console.warn("Navigation thumbnail unavailable", error);
-      reschedule();
+      finishNavigationThumbnail(intent, "failed", "render_failed");
     }
   } finally {
-    if (navigationThumbnail.controller === controller) {
-      navigationThumbnail.controller = null;
-      navigationThumbnail.inflightKey = "";
+    if (url) URL.revokeObjectURL(url);
+    intent.controller = null;
+    intent.running = false;
+    if (nav.intent === intent && (retry || intent.wakeAfterWork)) {
+      intent.wakeAfterWork = false;
+      wakeNavigationThumbnail();
     }
   }
 }
@@ -718,7 +808,7 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
     if (sameScale) await previous.done.catch(() => false);
     if (state.zoomRefinementTimer !== timer) return;
     state.zoomRefinementTimer = 0;
-    if (pendingCustomZoom() || !ownsZoom()) return;
+    if (pendingCustomZoom() || !ownsZoom()) { globalThis.wakeNavigationThumbnail?.(); return; }
     if (!currentScale()) {
       scheduleZoomRefinement();
       return;
@@ -754,6 +844,7 @@ function scheduleZoomRefinement({ continuous = false } = {}) {
     } finally {
       if (state.zoomRefinementInFlight === flight) {
         state.zoomRefinementInFlight = null;
+        globalThis.wakeNavigationThumbnail?.();
       }
     }
   // A prepared level is just a viewport draw. Give a wheel burst one
@@ -909,7 +1000,7 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
           els.dropzone.scrollLeft = left;
           els.dropzone.scrollTop = top;
           rememberZoomScroll();
-          scheduleNavigationThumbnail();
+          scheduleNavigationThumbnail({ continuous });
         },
       };
     }
@@ -934,7 +1025,7 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   syncSharpPatchVisibility(lane);
   if (hadRegion && !els.previewCanvas.hdrFrameRegion) applyZoomGeometry();
   syncOverlayPlacement();
-  scheduleNavigationThumbnail();
+  scheduleNavigationThumbnail({ continuous });
   // A replay can return to the zoom it started from, whose sharp picture the
   // new base just hid.
   if (changed || replay || interrupted) scheduleZoomRefinement({ continuous });

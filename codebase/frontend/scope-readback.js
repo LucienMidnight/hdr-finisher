@@ -128,6 +128,7 @@
   resource.busy = false;
   renderer.activeScopeCount = Math.max(0, renderer.activeScopeCount - 1);
   renderer.flushDeferredDestroy();
+  if (!renderer.activeRenderCount && !renderer.activeScopeCount) renderer.onPreviewWorkIdle?.();
   }
 
   const HDRScopeReadback = Object.freeze({ readPeak, readAnalysis, releaseAnalysis });
