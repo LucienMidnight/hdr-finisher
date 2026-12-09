@@ -1,0 +1,214 @@
+# Clean Grain upgrade mini sprint (December 9, 2026)
+
+Working file for the sprint. Record what was tried, what was measured and
+what Steve decided. When the sprint ends, move the outcome into the
+[Denoise PRD](../../product/modules/denoise.md) (methods tried, decisions)
+and archive this brief.
+
+- Repo branch: `research/unified-multiscale-grade` (24 local commits ahead of
+  origin on Dec 9, nothing pushed). Offline prototypes go in
+  `prototypes/clean-grain-upgrade/`. Review pages go in
+  `codebase/output/review/clean-grain-upgrade/`. App changes stay on
+  `experiment/clean-grain-upgrade` until Steve approves the look.
+- Agent briefs and advisor reports go in
+  `~/HDR Finisher Tool/ai-handoff-2026-12-06-denoise/` with a `cg-` prefix.
+  Same folder as the High ISO step briefs.
+- Research library: `~/HDR Finisher Tool/denoise-research/INDEX.md`.
+
+## 1. Goal (Steve, December 9)
+
+Clean Grain is the **quick** Denoise. It should stay performant and be enough
+for a nice filmic look on clean and moderately noisy photos, up to about
+ISO 1600. It should not smooth the photo flat. It should turn noise into
+pleasing, even, near-neutral grain, without blotches, spots or colourful
+confetti. High ISO · Experimental stays the slow, heavy option. Clean Grain
+may be renamed later.
+
+Two problems to fix:
+
+1. **Sharp edges are not preserved well.** Steve calls it edge contamination.
+   High ISO solved this "quite neatly".
+2. **Colour mottle.** High ISO handles it much better, though not completely.
+
+Approach: borrow High ISO's processing steps where they are cheap enough.
+Don't invent new ones first.
+
+## 2. Hard constraints
+
+- **Speed.** Clean Grain must still feel like today's Clean Grain. Proposed
+  tolerance (AGENTS.md "work within tolerances"; tell Steve, then carry on):
+  - Cold preparation (Fit and the first native picture) may grow by at most
+    **20%** on the 42 MP Sony `DSC00264.ARW` on the MacBook Neo. Today's
+    split pipeline already costs about 1.9 s per native rebuild in Step 35.
+    20% leaves room for one or two extra passes. Noticeable growth beyond
+    that needs Steve.
+  - **No new work on slider moves.** Live sliders keep blending prepared
+    terms the way they do today (Color Splotches live blend, Fit endpoints).
+  - Memory stays inside the existing 4 GB MacBook Neo app ceiling and
+    current cache shares (`memory-and-caches.md`).
+- **Clean Grain stays source-agnostic.** It runs on developed RGB from any
+  source: Bayer, X-Trans (`DSCF6495.RAF`), DNG, HDR files and authored SDR.
+  High ISO steps that need Bayer samples cannot move as they are. This
+  covers Bayer NLM, the gated pilot, Bayer speck checks and the Sony row
+  table. Only their RGB-domain ideas can transfer.
+- **Look rules (Steve, Dec 7).** Fix the noise floor first, then edges.
+  Prefer clean, neutral, fine grain over smoothing. Judge at 100% by eye at
+  natural exposure, with no +EV boosting of review crops. Skin and colour
+  rendition must not shift (Nov 20). No automatic shadow darkening.
+- **Lightroom first** for anything new (copy its simple approach), and
+  revisit a standard approach that failed only a numeric gate.
+- **Output changes need Steve's approval** from real Grade screenshots, not
+  CPU renders alone. Step 35 showed CPU crops look darker and softer than the
+  app, so Steve could not judge them.
+- **Delivery.** Clean Grain ships through export and Proof (CPU, and GPU
+  where admitted). Any adopted change needs the CPU reference, WebGPU Grade,
+  export and Proof to agree within the Denoise parity limits (mean < 1,
+  p99 < 3, ΔE ITP HDR / ΔE 2000 SDR) and the exact HDR ceiling. This is
+  "still strict" territory in AGENTS.md.
+
+## 3. Photo set
+
+ISO from file metadata. The main set is Steve's target range. Stress photos
+only check that nothing breaks.
+
+| Role | Photos |
+| --- | --- |
+| Main (ISO 500–1000) | `A7R00619.ARW` (500), `P7310465.ORF` (640), `DSC00264.ARW` (800, 42 MP timing photo), `DSC01212.ARW` (800), `P1010004.ORF` (800), `DSC08360.ARW` (1000) |
+| Upper edge (3200) | `IMG_0790.CR2` (Canon fire scene), `PA310516.ORF`, `DSCF6495.RAF` (X-Trans, non-Bayer check) |
+| Known edge crops | `DSC00786.ARW` blue S / metal 7 / gap (12800), `DSC00512.ARW` red logo (6400), `DSC05622.ARW` eye and cheek (10000, keep in every denoise test) |
+| Clean control | One ISO 100 photo (e.g. `DSC04375.ARW`). Clean Grain must leave it essentially unchanged. |
+
+Sony `_DSC7970.ARW` (ear shadow, Dec 3 lab) has no ISO in the metadata.
+Phase 0 confirms its ISO before it is used.
+
+## 4. What exists today
+
+### Clean Grain pipeline (built)
+
+Adaptive wavelet filter with a measured noise model, an 18 px brightness
+grain fit (Grain Evenness), and split resolution. The two finest brightness
+bands and the fringe pass run native. The next band and Small splotches run
+at half resolution. The coarsest bands and Large splotches run at quarter.
+A guided lift brings colour corrections back to native. Then come the
+Color Splotches pass (live blend), the 5×5 median bright-edge fringe pass
+(Clean edge fringes, default on) and Protect color edges (default off).
+Code: `denoise_clean_split.py`, `denoise_adaptive.py`, `denoise_grain.py`,
+and the `split*` passes in `codebase/frontend/webgpu-preview.js`.
+
+### High ISO pieces and whether they can transfer
+
+| High ISO step | What it does | Domain | Transfer candidate? |
+| --- | --- | --- | --- |
+| Step 35b guarded ±7 px fringe repair | Chroma-only, shrink-only, shoulder-saturation and bright-ridge guards, non-negative bound | RGB, after demosaic | **Yes, already ported.** Behind `HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1` plus a renderer flag. Step 35 timing: Clean Grain settle 1.90 → 2.49 s (different warm states, not paired). Steve's decision is still open: "decide after a paired timing check". Neon found that today's 5×5 `splitFringe` barely fires. |
+| Step 28 wide colour Wiener | Strength-2 Wiener on chroma in half-res band 2 and quarter-res bands 3–4, using measured noise, carried back by Clean Grain's own guided lift | RGB | **Yes, main mottle candidate.** It already uses Clean Grain's lift. It runs at reduced resolution, so it should be cheap. |
+| Step 30 chromaticity-guided coarse bands | Coarse colour bands use chromaticity, so blue cannot bleed into neighbouring neutral tones. A channel that was non-negative is never pushed below zero. | RGB | **Yes, main edge-contamination candidate.** |
+| Step 29/30 edge-tangent brightness smoothing | Smooths brightness along coherent edges, using the fringe repair's structure tensor. Backs off on strong edges. | RGB | **Maybe.** Cleaner ragged edges. Needs the structure tensor, which the guarded fringe pass already computes. |
+| Step 13 shadow colour gate | Chroma fades to grey at constant luminance below about 1σ of read noise. Full and gentle (30% floor) versions. | RGB plus a noise model | **Maybe, gentle form only.** At ISO ≤1600 real dim colour matters more. Astra's full gate erased a dim red ring. |
+| Step 30 gated neighbour speck check | Removes isolated bright and dark specks | Bayer | RGB analogue exists as the Dec 3 "Light/Dark Specks" lab (kept off). Low priority. |
+| Bayer NLM, gated pilot, Step 36 halo pilot | Black/white clump removal, thin-gap preservation | Bayer, about 12 s per 42 MP | **No.** Too slow, and Bayer-only. |
+| Sony row correction | Per-row offsets | Bayer, Sony | No. |
+
+### Clean Grain candidates already prototyped but never decided
+
+These were built offline for Clean Grain and never put to Steve as an app
+change. The High ISO work moved on to Bayer NLM. Start from them; don't
+rebuild them.
+
+- **Dec 7 Step 4 `var-guide-fix`.** A real shipping bug. The Clean Grain
+  threshold followed local brightness, so dark noise dips survived more than
+  bright ones (dark/bright skew 1.31 → 1.03, shadow darkening −2.9% → +0.2%,
+  no measurable cost). `prototypes/high-iso-denoise/step4-pits/`.
+- **Dec 7 Step 2 `l1-gate-fix`.** The Color Cleanup Level 1 dark-shadow gate
+  was saturating. The fix cut fine/broad colour −57%/−39% on the lifted
+  Sony body and left the cheek unchanged. Skin blurred-p95 screen missed.
+  `prototypes/high-iso-denoise/step2-colour-cleanup/`.
+- **Dec 7 Astra `l2-gain-adj`** (0.8 L2 gain bend) and **Step 7 L2 chroma
+  edge keep.** Blue S colour transition 6.75 → 6.20 px, halo −17%.
+  `prototypes/high-iso-denoise/step6-best-stack/` and `step7-edges/`.
+- **Dec 7 `best-grain` stack** (the four above plus 3 px neutral grain).
+  Texture 10.65/8.04 → 5.83/4.53 px (DxO XD3 about 2.9). Broad colour
+  −35%/−19%. Detail at least 0.957.
+- **Dec 3 Colour Specks and Background Mottling lab.** Sony grey backdrop
+  fine colour 0.27× current. Olympus sky broad colour 0.47×. Detail at least
+  96.6%. Steve was asked to review "the two colour controls first" and no
+  decision is recorded.
+  [Research note](../research/clean-grain-specks-mottle-2026-12-03.md).
+- **Dec 4 Grain Evenness decoupling.** Crop sign-off still open (PRD).
+
+### Tried and rejected: don't repeat
+
+| Idea | Why it failed | Source |
+| --- | --- | --- |
+| Luminance-exact (Y) wavelet basis | Dimmed lights | Dec 7 Step 1 |
+| Measured/unbounded coarse decay, wide luma windows | Softened lettering and railing | Dec 7 Step 1 |
+| Strong coarse chroma; "Safe" chroma | Greyed real colour detail (blue S / red T edge scores 0.91/0.41 → 0.78/0.23) | Dec 7 Steps 1b and 6 |
+| Dark-pit damper | Small gain, +6–9 s | Dec 7 Step 4 |
+| Confidence AHD vote; weighted AHD R/B clamp | Gain cancelled by the noise refit; clamp doubled demosaic time | Dec 7 Steps 5 and 7 |
+| Cleaning flats much harder than edges (round 4) | Edges stayed noisy and mottled, and stood out more | Steve, Nov 20 |
+| Brightness-guided colour cleanup; nearby patch healing | Bled across real detail; softened lashes and hair | Nov 18 |
+| Whole-image smoothing for specks | Lost hair, faces and flame edges | Nov 18 |
+| Dark Specks pass in Clean Grain | 7/12 Canon pits against a target of 10 | Nov 19 |
+| Early Bayer blur (High ISO) | Softened lashes | Steve, Dec 8 Step 29 |
+| Protect-near-clipped for fringes | Leaves real highlight fringes uncleaned | Steve, Step 34 |
+| Grain fit with fixed grids or a smaller Fit image | Missed visual tolerance | Nov 20 |
+| Fixed-order CPU tile arithmetic | AVIF gain map amplified tiny differences over p99.9 | Dec 6 |
+
+## 5. Plan
+
+Each phase ends with something Steve can look at. One decision at a time.
+
+### Phase 0: baseline and advice (no output change)
+
+- **Sol (`cg-0-baseline`).** Real Grade screenshots at natural exposure, at
+  100% and Fit, on the main set, with Clean Grain at defaults. Mark the
+  edge-contamination and mottle locations. Add paired MacBook Neo timings
+  for cold Fit, Fit→100%, a Color Splotches drag and native rebuild, today
+  versus the guarded-fringe flag. That timing pair is the check Steve asked
+  for at Step 35. Confirm `_DSC7970` ISO.
+- **Neon and Astra (`cg-0-consult`, read-only, run in parallel).** Using
+  this file and the code, answer three questions. Which High ISO RGB steps
+  give the most for edges and mottle at ISO ≤1600 per millisecond? What
+  exactly causes Clean Grain's edge contamination? Is it wavelet shrinkage
+  halos, the lift, splotch bleed or the fringe pass? Which undecided Dec 3
+  and Dec 7 candidates still apply on top of today's split pipeline?
+
+### Phase 1: offline candidates, one sheet
+
+CPU prototypes on today's split Clean Grain. Each candidate alone, then the
+best stack. Expected candidates, finalised after Phase 0: guarded fringe
+(already on GPU), Step 30 chromaticity-guided coarse bands, Step 28 wide
+colour Wiener, `var-guide-fix`, and optionally the gentle shadow gate and
+edge-tangent smoothing. Each candidate gets an estimated GPU cost. Measures:
+edge width and halo on the blue S, red T and logo; broad and fine chroma
+on flats; grain size against DxO; signed shadow brightness; and the skin
+screen on the cheek.
+
+### Phase 2: Grade trial behind a dev switch
+
+Port the shortlisted pieces to WebGPU Clean Grain on
+`experiment/clean-grain-upgrade`, switchable like Step 35. Steve reviews
+real Grade screenshots and paired timings. **Steve's decision point.**
+
+### Phase 3: land, deliver and review
+
+Make the approved recipe the default. Update the CPU reference for export
+and Proof. Run parity and HDR-ceiling checks and the relevant release
+drivers (export/Proof are strict). Neon and Astra review the final diff.
+Update the PRD, user guide and tooltips, then archive this brief.
+
+## 6. Team
+
+| Role | Agent | Use |
+| --- | --- | --- |
+| Coding, measuring, app trials | Codex `gpt-6.2-sol`, high | Phases 0–3. Commit each verified piece immediately and keep context small (Sol 400 crashes). |
+| Consultants | Antigravity `gemini-4-neon`, Codex `gpt-6.2-astra` | Read-only advice and CPU sketches in scratch folders, no commits. Final review once Steve approves landing. |
+| Coordinator | Claude | Briefs, this file, checks every 5–10 min, one decision at a time to Steve. |
+
+GPU and Electron runs always go through `tools/gpu-run-lock.py`. Never
+overlap them.
+
+## 7. Log
+
+| Date | Step | Result |
+| --- | --- | --- |
+| Dec 9 | Sprint opened | Docs reviewed (Denoise PRD, Dec 3 lab, Dec 7 Steps 1–13 notes, Step 28–36 High ISO, Step 35 Clean Grain guarded flag). Phase 0 started. |
