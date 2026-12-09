@@ -34,7 +34,8 @@ def log(event, **fields):
     with _lock:
         if ("reason" in fields
                 and (event, fields["reason"]) != ("highlight_edge_colour", "no_clipped_pixels")
-                and event not in {"writer_pause", "writer_resume", "helper_pause", "helper_resume", "kept_picture_replaced", "kept_picture_cancelled"}):
+                and event not in {"writer_pause", "writer_resume", "helper_pause", "helper_resume", "kept_picture_replaced",
+                                  "kept_picture_cancelled", "grade_resolution_outcome"}):
             _recent.append(record)
     if _sink is not None:
         _sink(record)

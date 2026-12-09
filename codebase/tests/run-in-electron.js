@@ -568,6 +568,12 @@ let startupTimer;
         dialog.showSaveDialog = async () => ({ canceled: false, filePath });
       }, path.resolve(selectedPath));
     },
+    quit: async () => {
+      const closed = app.waitForEvent("close", { timeout: 30000 });
+      await Promise.all([closed, app.evaluate(({ app: electronApp }) => electronApp.quit())]);
+      const events = fs.readFileSync(mainEventsPath, "utf8").trim().split("\n").map(line => JSON.parse(line));
+      if (!events.some(({ event }) => event === "quit")) throw Error("Electron disconnected without completing Quit");
+    },
     close: async ({ afterShutdown } = {}) => {
       console.log("[runner] driver end (harness.close)");
       let closeDeadline;

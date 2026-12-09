@@ -3,7 +3,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
+const { execFileSync } = require("node:child_process");
 const { chromium } = require("playwright");
+const { pythonExecutable } = require("../tools/lib/platform.cjs");
 const root = path.resolve(__dirname, ".."), output = path.join(root, "output", "library-grade-saving");
 fs.mkdirSync(output, { recursive: true });
 const folder = fs.mkdtempSync(path.join(output, "photos-"));
@@ -15,7 +17,6 @@ const readBytes = () => fs.readFileSync(photos[0] + ".hdrf");
 const exposure = grade => grade.global_adjustments.hdr.exposure;
 (async () => {
   const browser = await chromium.launch({ headless: true, channel: "msedge" });
-  let popout;
   try {
     const page = await browser.newPage(), errors = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -41,12 +42,25 @@ const exposure = grade => grade.global_adjustments.hdr.exposure;
       await page.locator("#app-dialog[open]").waitFor();
       assert.equal(await page.locator("#app-dialog-title").textContent(), "Grade changed elsewhere");
     };
-    const stageConflict = async (mine, theirs) => {
+    const stageConflict = async (mine, theirs, { python = false } = {}) => {
       await edit(mine);
-      const outside = read(photos[0]);
-      outside.grade.global_adjustments.hdr.exposure = theirs;
-      const bytes = Buffer.from(JSON.stringify(outside));
-      fs.writeFileSync(photos[0] + ".hdrf", bytes);
+      const sidecar = photos[0] + ".hdrf";
+      if (python) {
+        execFileSync(pythonExecutable(), ["-c", [
+          "import json, pathlib, sys",
+          "path = pathlib.Path(sys.argv[1])",
+          "doc = json.loads(path.read_text(encoding='utf-8'))",
+          "hdr = doc['grade']['global_adjustments']['hdr']",
+          "hdr.update(exposure=float(sys.argv[2]), contrast=0.0)",
+          "path.write_text(json.dumps(doc), encoding='utf-8')",
+        ].join("\n"), sidecar, String(theirs)]);
+        assert.match(readBytes().toString(), /"contrast": 0\.0/);
+      } else {
+        const outside = read(photos[0]);
+        outside.grade.global_adjustments.hdr.exposure = theirs;
+        fs.writeFileSync(sidecar, JSON.stringify(outside));
+      }
+      const bytes = readBytes();
       await conflict();
       assert.deepEqual(readBytes(), bytes, "Checking a conflict cannot overwrite the competing writer");
       await answer("Cancel");
@@ -100,20 +114,18 @@ const exposure = grade => grade.global_adjustments.hdr.exposure;
     console.log("PASS: sidecar save and reopen, both grades and crop, autosave off, save state, and browsing.");
 
     if (process.argv.includes("--close-mine")) {
-      // A detached Library keeps the backend alive after the main window
-      // closes so its ordinary queued settings write can finish.
-      await page.evaluate(() => activateWorkflowTab("import"));
-      const opened = page.context().waitForEvent("page");
-      await page.frameLocator("#library-frame").locator("#popout-library").click();
-      popout = await opened;
-      await popout.locator("#library-grid").waitFor();
-      await page.bringToFront();
-      await page.evaluate(() => activateWorkflowTab("grade"));
-      await closeWith("Keep my grade", await stageConflict(2, 3));
+      const bytes = await stageConflict(2, 3, { python: true });
+      await Promise.all([global.HDRFinisherElectronTestHarness.quit(), (async () => {
+        await conflict();
+        assert.deepEqual(readBytes(), bytes, "Quit leaves the file untouched until the user chooses");
+        await answer("Keep my grade");
+      })()]);
+      assert.ok(page.isClosed(), "Keep my grade completes the first Quit request");
       await checkMineOnDisk(2, 3);
+      assert.match(readBytes().toString(), /"contrast": 0\.0/);
       assert.deepEqual(fs.readFileSync(photos[0]), original);
       assert.deepEqual(errors, []);
-      console.log("PASS: Close with Keep my grade closes the window and writes the selected grade, retaining the competing grade.");
+      console.log("PASS: Quit with Keep my grade exits and saves both the chosen grade and the Python-written previous grade.");
       return;
     }
 
@@ -223,7 +235,6 @@ const exposure = grade => grade.global_adjustments.hdr.exposure;
     assert.deepEqual(errors, []);
     console.log("PASS: Both conflict choices switch photos and leave the chosen grade on disk. Close with the file's grade closes the window without rewriting the file.");
   } finally {
-    try { await popout?.close(); }
-    finally { try { await browser.close(); } finally { fs.rmSync(folder,{recursive:true,force:true}); } }
+    try { await browser.close(); } finally { fs.rmSync(folder,{recursive:true,force:true}); }
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });

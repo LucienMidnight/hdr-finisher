@@ -1,7 +1,7 @@
 from copy import deepcopy
 from pathlib import Path
 import pytest
-from test_library_grades import setup, saved, edit, settings, outside
+from test_library_grades import setup, saved, edit, settings, outside, resolve_review
 from hdr_finisher.library_copies import LibraryCopies, source
 from hdr_finisher.library_marks import LibraryMarks, MarkChange
 from hdr_finisher.library_grades import LibraryGrades, grade_key
@@ -103,7 +103,7 @@ def test_keep_both_brings_external_grade_into_copy(setup):
     photo,store,session,marks,grades=setup;c=copies(setup);saved(setup)
     edit(store,session,2);doc=settings(photo);external=deepcopy(doc["grade"]);external["global_adjustments"]["hdr"]["exposure"]=4;doc["grade"]=external;outside(photo,doc)
     grades.check(str(session.session_id),True)
-    grades.resolve(str(session.session_id),"both",external);marks.writer.drain()
+    resolve_review(grades, str(session.session_id), "both");marks.writer.drain()
     result=settings(photo)
     assert result["grade"]["global_adjustments"]["hdr"]["exposure"]==2
     assert result["virtual_copies"][0]["grade"]["global_adjustments"]["hdr"]["exposure"]==4

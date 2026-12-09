@@ -2,6 +2,7 @@
 from copy import deepcopy
 from datetime import timedelta
 import errno
+import json
 import os
 from pathlib import Path
 from weakref import ref
@@ -16,7 +17,7 @@ from hdr_finisher.library_grades import LibraryGrades, grade_saved_at, same_save
 from hdr_finisher.library_marks import LibraryMarks, MarkChange
 from hdr_finisher.projects import open_document
 from hdr_finisher.sessions import SessionStore
-from test_library_grades import edit, outside, saved, settings, setup
+from test_library_grades import edit, outside, resolve_review, saved, settings, setup
 
 
 def grade_client(marks, store):
@@ -38,6 +39,91 @@ def restore_draft(client, store, grades, photo, key, draft):
     assert attached["recovery"] == draft
     return grade_command(client, opened.session_id, "load", document=attached["recovery"],
                          recovery=True, reuse_source=True)["session"]
+
+
+def python_rival(setup):
+    photo, store, session, marks, grades = setup
+    saved(setup)
+    edit(store, session, 2)
+    document = settings(photo)
+    document["grade"]["global_adjustments"]["hdr"].update(exposure=3.0, contrast=0.0)
+    outside(photo, document)
+    return document
+
+
+@pytest.mark.parametrize("choice", ["mine", "file", "both"])
+def test_grade_choice_uses_exact_server_fingerprint_for_python_rival(setup, choice):
+    photo, store, session, marks, grades = setup
+    document = python_rival(setup)
+    client = grade_client(marks, store)
+    sid = str(session.session_id)
+    imported = document["grade"]
+    checked = grade_command(client, sid, "check", unsaved=True)
+    exact = grades.manage.signature(imported)
+    assert checked["external_fingerprint"] == exact and "external" not in checked
+    # A browser reserializes 0.0 (and 3.0) as integers.
+    normalized = json.loads(json.dumps(imported), parse_float=lambda n: int(float(n)) if float(n).is_integer() else float(n))
+    assert grades.manage.signature(normalized) != exact
+    result = grade_command(client, sid, "resolve", choice=choice, external_fingerprint=exact,
+                           expected_revision=checked["revision"])
+    assert not result["conflict"]
+
+    if choice == "file":
+        assert result["reload"] and settings(photo) == document
+        loaded = grade_command(client, sid, "load", document=normalized, expected_revision=result["revision"])
+        assert grades.manage.signature(grades._get(str(photo))["baseline"]) == exact
+        assert grades.manage.signature(grades._get(str(photo))["indexed_grade"]) == exact
+        current = store.get(loaded["session"]["session_id"])
+        assert current.adjustments.hdr.exposure == 3
+        sid = str(current.session_id)
+        assert not grade_command(client, sid, "check").get("reload")
+        edit(store, current, 4)
+        document["grade"]["global_adjustments"]["hdr"]["exposure"] = 5.0
+        outside(photo, document)
+        second = grade_command(client, sid, "check")
+        assert second["conflict"] and second["external_fingerprint"] != exact
+        assert not grade_command(client, sid, "resolve", choice="mine", expected_revision=second["revision"],
+                                 external_fingerprint=second["external_fingerprint"])["conflict"]
+        assert settings(photo)["grade"]["global_adjustments"]["hdr"]["exposure"] == 4
+    else:
+        written = settings(photo)
+        assert written["grade"]["global_adjustments"]["hdr"]["exposure"] == 2
+        assert grades.manage.signature(written["grade_history"]["previous_grade"]) == exact
+        if choice == "both":
+            assert grades.manage.signature(written["virtual_copies"][0]["grade"]) == exact
+
+
+@pytest.mark.parametrize("bad_review,outcome", [
+    ("missing", "rejected"), ("malformed", "rejected"), ("stale", "changed_again"), ("edited", "rejected"),
+])
+def test_grade_choice_rejects_invalid_or_stale_review(setup, monkeypatch, bad_review, outcome):
+    photo, store, session, marks, grades = setup
+    document = python_rival(setup)
+    client = grade_client(marks, store)
+    sid = str(session.session_id)
+    reviewed = grade_command(client, sid, "check", unsaved=True)
+    detail = {"external_fingerprint": reviewed["external_fingerprint"], "expected_revision": reviewed["revision"]}
+    if bad_review == "missing":
+        del detail["external_fingerprint"]
+    elif bad_review == "malformed":
+        detail["external_fingerprint"] = "not-a-fingerprint"
+    elif bad_review == "stale":
+        document["grade"]["global_adjustments"]["hdr"]["contrast"] = 0
+        outside(photo, document)
+        assert grade_command(client, sid, "check")["external_fingerprint"] != detail["external_fingerprint"]
+    else:
+        edit(store, session, 4)
+    disk = Path(str(photo) + ".hdrf").read_bytes()
+    events = []
+    monkeypatch.setattr("hdr_finisher.library_manage_grades.log", lambda event, **fields: events.append((event, fields)))
+    reply = grade_command(client, sid, "resolve", choice="mine", **detail)
+    assert reply["conflict"] and reply["resolution_message"]
+    assert reply.get("changed_again") if outcome == "changed_again" else reply["resolution_retry"]
+    assert Path(str(photo) + ".hdrf").read_bytes() == disk
+    assert session.adjustments.hdr.exposure == (4 if bad_review == "edited" else 2)
+    assert [(event, fields["outcome"], fields["revision"]) for event, fields in events] == [
+        ("grade_resolution_outcome", outcome, reviewed["revision"]),
+    ]
 
 
 def test_saving_open_copy_after_folder_observes_removal_keeps_grade_for_review(setup):
@@ -63,7 +149,11 @@ def test_saving_open_copy_after_folder_observes_removal_keeps_grade_for_review(s
     assert grades.manage.review([key])["rows"]
     assert settings(photo) == document
 
-    assert not grades.resolve(sid, "restore_copy", None)["conflict"]
+    client = grade_client(marks, store)
+    checked = grade_command(client, sid, "check")
+    assert checked["external_fingerprint"] == grades.manage.signature(None)
+    assert not grade_command(client, sid, "resolve", choice="restore_copy",
+                             external_fingerprint=checked["external_fingerprint"], expected_revision=checked["revision"])["conflict"]
     restored = settings(photo)
     assert restored["grade"] == original
     assert restored["virtual_copies"][0]["photo_id"] == key.split(SEPARATOR)[1]
@@ -236,7 +326,8 @@ def test_removed_copy_restores_explicitly_reopened_draft(setup, autosave, restor
         assert checked["copy_removed"] and checked["dirty"]
         if restore_from == "Grade":
             marks.writer.drain()
-            resolved = grade_command(client, sid, "resolve", choice="restore_copy", document=checked["external"])
+            resolved = grade_command(client, sid, "resolve", choice="restore_copy", expected_revision=checked["revision"],
+                                     external_fingerprint=checked["external_fingerprint"])
             assert not resolved["conflict"] and not resolved["dirty"]
             assert same_saved_snapshot(settings(photo)["virtual_copies"][0]["grade"],
                                        store.get(sid).edit_document().model_dump(mode="json"))
@@ -275,9 +366,11 @@ def test_live_copy_restore_prefers_open_document_over_stored_intent(setup):
     with grade_client(marks, store) as client:
         grade_command(client, opened.session_id, "attach", item_key=key)
         outside(photo, document)
-        assert grade_command(client, opened.session_id, "check")["copy_removed"]
+        checked = grade_command(client, opened.session_id, "check")
+        assert checked["copy_removed"]
         marks.writer.drain()
-        resolved = grade_command(client, opened.session_id, "resolve", choice="restore_copy")
+        resolved = grade_command(client, opened.session_id, "resolve", choice="restore_copy", expected_revision=checked["revision"],
+                                 external_fingerprint=checked["external_fingerprint"])
         assert not resolved["conflict"] and not resolved["dirty"]
     assert same_saved_snapshot(settings(photo)["virtual_copies"][0]["grade"],
                                opened.edit_document().model_dump(mode="json"))
@@ -294,7 +387,8 @@ def test_use_file_keeps_old_screen_dirty_until_loaded(setup, edit_again):
     outside(photo, document)
     with grade_client(marks, store) as client:
         checked = grade_command(client, sid, "check", unsaved=True)
-        result = grade_command(client, sid, "resolve", choice="file", document=checked["external"])
+        result = grade_command(client, sid, "resolve", choice="file", expected_revision=checked["revision"],
+                               external_fingerprint=checked["external_fingerprint"])
         assert result["reload"] and result["dirty"]
         assert same_saved_snapshot(store.get(sid).edit_document().model_dump(mode="json"), mine)
         detail = {"document": result["grade"], "expected_revision": result["revision"]}
@@ -402,7 +496,7 @@ def test_unwritten_grade_stays_flagged_when_disk_matches_its_baseline(setup, pro
     assert attached["grade"]["global_adjustments"] == authored["global_adjustments"]
     assert status["conflict"] and grades.describe([str(photo)])[str(photo)]["import_waiting"]
     assert settings(photo) == (changed if protected else baseline)
-    assert grades.resolve(sid, "mine", grades.external(sid))["conflict"] is False
+    assert resolve_review(grades, sid, "mine")["conflict"] is False
     assert settings(photo)["grade"]["global_adjustments"] == authored["global_adjustments"]
 
 
@@ -484,7 +578,7 @@ def test_offline_grade_queue_does_not_replace_unread_marks_or_albums(setup, monk
         offline.setattr(Path, "is_file", lambda p: False if p == photo else is_file(p))
         offline.setattr(Path, "is_dir", lambda p: False if p == photo.parent else is_dir(p))
         offline.setattr(marks, "_document", lambda *a: None)
-        result = grades.save(sid) if action == "save" else grades.resolve(sid, "mine", document["grade"])
+        result = grades.save(sid) if action == "save" else resolve_review(grades, sid, "mine")
         assert result["pending"] and result["reason"] == "offline"
     marks.writer.drain()
     written = settings(photo)
@@ -761,7 +855,7 @@ def test_opening_a_known_import_in_grade_keeps_the_conflict_choice(setup):
     attached = grades.attach(session_id)
     assert attached["conflict"] and attached["grade"] == local
     assert grades.check(session_id)["conflict"]
-    resolved = grades.resolve(session_id, "both", imported)
+    resolved = resolve_review(grades, session_id, "both")
     assert not resolved["conflict"]
     assert settings(photo)["grade"] == local
     assert settings(photo)["virtual_copies"][0]["grade"] == imported
@@ -867,7 +961,9 @@ def test_removing_a_virtual_copy_requires_resolving_its_import(setup):
     assert grades._get(key)["baseline"] == imported
 
 
-@pytest.mark.parametrize("failure,choice,rival_arrives", [("offline", "mine", False), ("locked", "both", False), ("locked", "both", True)])
+@pytest.mark.parametrize("failure,choice,rival_arrives", [
+    ("offline", "mine", False), ("paused", "mine", False), ("locked", "both", False), ("locked", "both", True),
+])
 def test_grade_resolution_queues_durably_when_the_write_is_unavailable(setup, monkeypatch, failure, choice, rival_arrives):
     photo, store, session, marks, grades = setup
     LibraryCopies(marks)
@@ -875,7 +971,7 @@ def test_grade_resolution_queues_durably_when_the_write_is_unavailable(setup, mo
     local = edit(store, session, 2)
     document = settings(photo)
     imported = document["grade"]
-    imported["global_adjustments"]["hdr"]["exposure"] = 3
+    imported["global_adjustments"]["hdr"].update(exposure=3.0, contrast=0.0)
     outside(photo, document)
     session_id = str(session.session_id)
     assert grades.save(session_id)["conflict"]
@@ -883,17 +979,26 @@ def test_grade_resolution_queues_durably_when_the_write_is_unavailable(setup, mo
         if failure == "offline":
             is_file = Path.is_file
             unavailable.setattr(Path, "is_file", lambda p: False if p == photo else is_file(p))
+        elif failure == "paused":
+            marks.writer.pause(True)
         else:
             unavailable.setattr(marks, "_write_sidecar", lambda *a, **k: (_ for _ in ()).throw(OSError(errno.EBUSY, "Busy")))
-        result = grades.resolve(session_id, choice, imported)
+        result = resolve_review(grades, session_id, choice)
         assert result["pending"] and not result["conflict"] and not result["dirty"]
-        assert result["reason"] == failure
+        assert result["reason"] == ("" if failure == "paused" else failure)
         assert marks.writer._snapshot(str(photo))
         assert result["recovery_ticket"] is None and "recovery" not in grades._get(str(photo))
     if rival_arrives:
         rival = deepcopy(document)
         rival["grade"]["global_adjustments"]["hdr"]["exposure"] = 4
         outside(photo, rival)
+    if failure == "paused":
+        marks.writer.pause(False)
+        marks.writer.drain()
+        written = settings(photo)
+        assert written["grade"]["global_adjustments"] == local["global_adjustments"]
+        assert marks.writer.fingerprint(written["grade_history"]["previous_grade"]) == marks.writer.fingerprint(imported)
+        return
     restarted = LibraryMarks(marks.database.parent)
     recovered = LibraryGrades(restarted, SessionStore())
     LibraryCopies(restarted)
@@ -926,7 +1031,7 @@ def test_queued_keep_both_seeds_copy_before_any_folder_read(setup):
     edit(store, session, 2)
     assert grades.save(sid)["conflict"]
     marks.writer.pause(True)
-    assert grades.resolve(sid, "both", document["grade"])["pending"]
+    assert resolve_review(grades, sid, "both")["pending"]
     marks.writer.pause(False)
     store.clear()
     marks.writer.drain()
@@ -958,7 +1063,7 @@ def test_conflict_choice_does_not_discard_a_separate_recovery_draft(setup, queue
     sid = str(reopened.session_id)
     assert grades.attach(sid)["recovery"] == draft
     marks.writer.pause(queued)
-    status = grades.resolve(sid, "mine", document["grade"])
+    status = resolve_review(grades, sid, "mine")
     assert not status["conflict"] and status["pending"] == queued
     store.clear()
     marks.writer.pause(False)
@@ -980,7 +1085,7 @@ def test_unavailable_use_file_reports_retry_instead_of_a_second_conflict(setup, 
     assert grades.save(session_id)["conflict"]
     is_file = Path.is_file
     monkeypatch.setattr(Path, "is_file", lambda p: False if p == photo else is_file(p))
-    result = grades.resolve(session_id, "file", imported)
+    result = resolve_review(grades, session_id, "file")
     assert result["resolution_retry"] and result["resolution_message"] and not result.get("changed_again")
     assert result["conflict"] and result["dirty"] and not result["pending"]
     assert settings(photo) == document
@@ -1001,7 +1106,7 @@ def test_use_file_grade_clears_matching_loaded_draft_without_rewriting_file(setu
     assert grades.check(sid, unsaved=True)["conflict"]
     assert grades._get(str(photo))["recovery"] == draft
 
-    result = grades.resolve(sid, "file", imported)
+    result = resolve_review(grades, sid, "file")
     assert result["reload"] and not result["dirty"]
     assert "recovery" not in grades._get(str(photo))
     assert settings(photo) == document
@@ -1054,7 +1159,7 @@ def test_unedited_default_does_not_get_a_save_date(setup, action):
         outside(photo, document)
         session_id = str(session.session_id)
         assert grades.check(session_id, unsaved=True)["conflict"]
-        assert not grades.resolve(session_id, "mine", imported)["conflict"]
+        assert not resolve_review(grades, session_id, "mine")["conflict"]
         grade = settings(photo)["grade"]
     assert grade is not None and grade_saved_at(grade) is None
 

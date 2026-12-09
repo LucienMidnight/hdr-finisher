@@ -1494,6 +1494,9 @@ async function requestClose(record, quit = false) {
   }
   const done = Promise.withResolvers();
   const request = record.closeRequest = { quit, done: done.promise };
+  const vetoed = reason => desktopEvent("app", "photo_close_outcome", {
+    operation: request.quit ? "quit" : "close", outcome: "vetoed", reason,
+  });
   const askRenderer = (command) => {
     if (!isCurrent() || !backend || !record.ready || window.webContents.isCrashed()) return false;
     return new Promise(resolve => {
@@ -1508,6 +1511,7 @@ async function requestClose(record, quit = false) {
   try {
     if (windowFailure?.hasFailed()) {
       // Acknowledged photo edits remain in recovery after renderer loss.
+      vetoed("renderer_failed");
       await windowFailure.showFailure();
       return;
     }
@@ -1516,7 +1520,9 @@ async function requestClose(record, quit = false) {
       choose: () => choosePhotoTransition("close now", true),
       save: () => askRenderer("save"),
     });
-    if (!allowed || !isCurrent() || windowFailure?.hasFailed()) return;
+    if (!allowed) { vetoed("photo_transition_declined"); return; }
+    if (!isCurrent()) return;
+    if (windowFailure?.hasFailed()) { vetoed("renderer_failed"); return; }
     if (!request.quit && windows.has("library") && backend) {
       // Library stays connected to the same engine, so retire Grade's photo
       // and pending imports before releasing the window that owns them.
@@ -1538,6 +1544,7 @@ async function requestClose(record, quit = false) {
       window.close();
     }
   } catch (error) {
+    vetoed("close_error");
     if (isCurrent()) await dialog.showMessageBox(window, {
       type: "error", message: "Grade could not close.", detail: error.message, buttons: ["OK"],
     }).catch(cause => console.warn("Could not show the Grade close error:", cause));

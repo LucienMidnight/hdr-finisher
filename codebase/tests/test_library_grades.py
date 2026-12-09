@@ -57,6 +57,12 @@ def saved(setup):
     return settings(photo)["grade"]
 
 
+def resolve_review(grades, session_id, choice, review=None):
+    if review is None:
+        review = grades.status(session_id)
+    return grades.resolve(session_id, choice, review.get("external_fingerprint"), review["revision"])
+
+
 def test_grain_pattern_starts_from_source_and_survives_project_reopen(setup):
     from hashlib import sha256
     from hdr_finisher.models import AdjustmentState, SharedAdjustments
@@ -823,7 +829,7 @@ def test_grade_conflict_preserves_both_choices_and_cancel_pauses(setup, choice):
     assert grades.save(str(session.session_id))["conflict"]
     assert settings(photo)["grade"] == external
     assert grades._get(str(photo))["recovery"] == mine
-    result = grades.resolve(str(session.session_id), choice, external)
+    result = resolve_review(grades, str(session.session_id), choice)
     if choice == "cancel":
         assert result["conflict"]
         assert grades.check(str(session.session_id))["conflict"]
@@ -850,11 +856,60 @@ def test_external_grade_changed_again_while_notice_open_does_not_choose_silently
     document["grade"]["global_adjustments"]["hdr"]["exposure"] = 3
     outside(photo, document)
     grades.save(str(session.session_id))
-    expected = deepcopy(document["grade"])
+    review = grades.status(str(session.session_id))
     document["grade"]["global_adjustments"]["hdr"]["exposure"] = 4
     outside(photo, document)
-    assert grades.resolve(str(session.session_id), "mine", expected)["changed_again"]
+    assert resolve_review(grades, str(session.session_id), "mine", review)["changed_again"]
     assert settings(photo)["grade"] == document["grade"]
+
+
+@pytest.mark.parametrize("held", [False, True])
+def test_conflict_checks_only_write_and_log_exact_transitions(setup, monkeypatch, held):
+    photo, store, session, marks, grades = setup
+    baseline = saved(setup)
+    edit(store, session, 2)
+    sid = str(session.session_id)
+    if held:
+        assert grades.save(sid)["pending"]
+    events, writes = [], []
+    monkeypatch.setattr("hdr_finisher.library_grades.log", lambda event, **fields:
+                        events.append((fields["transition"], fields["caller"])) if event == "grade_conflict" else None)
+    put = grades._put
+
+    def count_write(*args):
+        writes.append(args[0])
+        return put(*args)
+
+    monkeypatch.setattr(grades, "_put", count_write)
+    disk = settings(photo)
+    disk["grade"]["global_adjustments"]["hdr"].update(exposure=3.0, contrast=0)
+    outside(photo, disk)
+    if held:
+        marks.writer.drain()
+    for _ in range(5):
+        assert grades.check(sid)["conflict"]
+    assert writes == [str(photo)]
+    assert events == [("opened", "writer" if held else "check")]
+
+    def review_change():
+        outside(photo, disk)
+        for _ in range(5):
+            assert grades.check(sid)["conflict"]
+        state = grades._get(str(photo))
+        assert marks.writer.fingerprint(state["external"]) == marks.writer.fingerprint(disk["grade"])
+
+    disk["grade"]["global_adjustments"]["hdr"]["contrast"] = 0.0
+    review_change()
+    disk["grade"]["saved_at"] = "2026-12-09T00:00:00+00:00"
+    review_change()
+    assert events[-2:] == [("external_changed", "check")] * 2
+    assert len(writes) == 3
+    disk["grade"] = grades._get(str(photo))["held_grade"] if held else baseline
+    outside(photo, disk)
+    for _ in range(5):
+        assert not grades.check(sid)["conflict"]
+    assert events[-1] == ("cleared", "check") and len(events) == 4
+    assert len(writes) == 4
 
 
 def test_queued_autosave_rechecks_grade_before_write(setup):
@@ -1066,7 +1121,26 @@ def test_conflict_clears_when_the_file_returns_to_the_saved_grade(setup):
 
     assert not grades.check(str(session.session_id), unsaved=True)["conflict"]
     assert grades._get(str(photo))["previous_grade"] == external
-    assert "changed_again" not in grades.resolve(str(session.session_id), "mine", external)
+    assert "changed_again" not in resolve_review(grades, str(session.session_id), "mine")
+
+
+def test_resolving_a_rival_that_reverted_after_review_does_not_save_the_open_draft(setup):
+    photo, store, session, _, grades = setup
+    saved(setup)
+    baseline = settings(photo)
+    sid = str(session.session_id)
+    edit(store, session, 2)
+    rival = deepcopy(baseline)
+    rival["grade"]["global_adjustments"]["hdr"]["exposure"] = 3.0
+    outside(photo, rival)
+    review = grades.check(sid)
+    assert review["conflict"]
+
+    outside(photo, baseline)
+    reply = resolve_review(grades, sid, "mine", review)
+    assert not reply["conflict"] and reply["resolution_retry"] and reply["resolution_message"]
+    assert reply["dirty"] and session.adjustments.hdr.exposure == 2
+    assert settings(photo) == baseline
 
 
 @pytest.mark.serial  # Native helper/process startup deadlines need uncontended CPU.

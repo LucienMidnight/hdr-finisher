@@ -100,7 +100,8 @@ class LibraryHistory:
                 if not online and not document.get("grade"):
                     document["grade"] = deepcopy(state.get("desired") if state.get("pending") else state.get("indexed_grade", state.get("baseline")))
                 if online and (state.get("pending") or session):
-                    if grades._check(path, state, document.get("grade")): raise ValueError("The grade changed elsewhere; nothing was reverted.")
+                    if grades._check(path, state, document.get("grade"), caller="history"):
+                        raise ValueError("The grade changed elsewhere; nothing was reverted.")
                 elif not state.get("pending"): state["baseline"] = deepcopy(document.get("grade"))
                 accepted = state.get("desired") if state.get("pending") else document.get("grade")
                 current = session.edit_document().model_dump(mode="json") if session else accepted

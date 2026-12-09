@@ -37,6 +37,13 @@ Ordinary dirty drafts without a known conflict keep the same Save, Don't save
 and Cancel choices. The Electron driver checks the transition and sidecar for
 both conflict choices, as well as Cancel's draft retention.
 
+Grade's conflict dialog now sends a backend fingerprint of the reviewed file
+grade and the open edit revision. Python-authored settings keep their exact
+number types through a choice, including queued writes and reloading the
+file's grade. If the file or the open edit changes during review, Grade keeps
+the draft open and says why the transition did not finish. Unchanged conflict
+checks no longer rewrite the Library index or repeat the same log entry.
+
 ### December 6, 2026 — Stable Details scrollbar track
 
 The Library Details control pane always shows the track, with thumb and

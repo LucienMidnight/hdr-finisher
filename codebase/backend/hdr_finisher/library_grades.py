@@ -275,6 +275,7 @@ class LibraryGrades:
                 default = session.edit_document().model_dump(mode="json")
             # An observed import belongs to the conflict dialog, not the new
             # session. Opening starts with this computer's grade.
+            was_conflict = bool(state.get("conflict"))
             if state.get("import_waiting") or "held_grade" in state:
                 self._observe_grade(state, grade)
                 if state.get("import_waiting"):
@@ -294,6 +295,8 @@ class LibraryGrades:
                 if field in (document or {}).get("grade_history", {}) and field not in state:
                     state[field] = deepcopy(document["grade_history"][field])
             self._put(path, state)
+            if state.get("conflict") and not was_conflict:
+                self._log_conflict(path, "opened", "attach")
             with self.store._lock:
                 if self.store.get(session_id) is not session:
                     raise ValueError("The photo changed while reading its settings.")
@@ -364,8 +367,15 @@ class LibraryGrades:
                             if field in document.get("grade_history", {}) and field not in state:
                                 state[field] = deepcopy(document["grade_history"][field])
                         if document.get("grade_default"): state["default"] = document["grade_default"]
-                        if state != before:
+                        had_conflict, has_conflict = bool(before.get("conflict")), bool(state.get("conflict"))
+                        external_changed = had_conflict and has_conflict and (
+                            json.dumps(before.get("external"), sort_keys=True) !=
+                            json.dumps(state.get("external"), sort_keys=True))
+                        if state != before or external_changed:
                             db.execute("INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (str(path), json.dumps(state)))
+                            if had_conflict != has_conflict or external_changed:
+                                self._log_conflict(path, "external_changed" if external_changed else
+                                                   "opened" if has_conflict else "cleared", "folder_check")
             finally: db.close()
 
     def states_for(self, paths, *, imports_only=False):
@@ -414,8 +424,17 @@ class LibraryGrades:
         self.wait_session(session_id)
         return self.status(session_id)
 
-    def _hold_conflict(self, path, state, grade, *, db=None):
-        if state.get("pending"):
+    @staticmethod
+    def _log_conflict(path, transition, caller):
+        log("grade_conflict", photo=path, transition=transition, caller=caller)
+
+    def _hold_conflict(self, path, state, grade, *, caller, db=None, copy_removed=False):
+        was_conflict, had_pending = bool(state.get("conflict")), bool(state.get("pending"))
+        resolving = state.get("resolving_grade")
+        before = json.dumps(state, sort_keys=True)
+        if copy_removed:
+            state["copy_removed"] = True
+        if had_pending:
             state["held_grade"] = state.pop("desired")
             state["held_recovery_version"] = state.pop("desired_recovery_version", None)
         for field in ("resolving_grade", "resolution_copy"):
@@ -425,11 +444,14 @@ class LibraryGrades:
             state["import_waiting"] = True
         else:
             state.pop("import_waiting", None)
+        if json.dumps(state, sort_keys=True) == before:
+            return
         if db is None:
             self._put(path, state)
         else:
             db.execute("INSERT OR REPLACE INTO photo_grades VALUES (?, ?)", (path, json.dumps(state)))
-        log("grade_conflict", photo=path, action="saving paused; both grades retained")
+        self._log_conflict(path, "reheld" if had_pending and (was_conflict or resolving) else
+                           "external_changed" if was_conflict else "opened", caller)
 
     def hold_removed_copy(self, path):
         # Recovery can commit outside the marks lock. Classify the current
@@ -445,8 +467,7 @@ class LibraryGrades:
                     if not row:
                         return False
                     state = json.loads(row[0])
-                    state["copy_removed"] = True
-                    self._hold_conflict(path, state, None, db=db)
+                    self._hold_conflict(path, state, None, caller="copy_removed", db=db, copy_removed=True)
                     return True
             finally:
                 db.close()
@@ -477,12 +498,13 @@ class LibraryGrades:
         finally:
             db.close()
 
-    def _check(self, path, state, grade):
+    def _check(self, path, state, grade, *, caller):
         if "held_grade" in state and not state.get("pending"):
-            before = deepcopy(state)
+            before = json.dumps(state, sort_keys=True)
             self._observe_grade(state, grade)
-            if state != before:
+            if json.dumps(state, sort_keys=True) != before:
                 self._put(path, state)
+                self._log_conflict(path, "external_changed" if state["conflict"] else "cleared", caller)
             return state["conflict"]
         baseline = state.get("baseline")
         exact = state.get("resolving_grade", False)
@@ -491,7 +513,7 @@ class LibraryGrades:
             # An interrupted acknowledgement may find our own whole-file save.
             if state.get("pending") and comparable(grade) == comparable(state.get("desired")):
                 return False
-            self._hold_conflict(path, state, grade)
+            self._hold_conflict(path, state, grade, caller=caller)
             return True
         if state.get("conflict"):
             # The file holds our last saved grade again, so nothing conflicts any
@@ -501,7 +523,7 @@ class LibraryGrades:
             state["indexed_grade"] = grade
             state.pop("import_waiting", None)
             self._put(path, state)
-            log("grade_conflict_cleared", photo=path, action="file matches the saved grade; other grade kept as previous")
+            self._log_conflict(path, "cleared", caller)
         return False
 
     def save(self, session_id):
@@ -560,7 +582,7 @@ class LibraryGrades:
                     if current():
                         session.grade_notice = report or grade_notice
                 return self.status(session_id)
-            if not unreadable and self._check(path, state, raw_grade):
+            if not unreadable and self._check(path, state, raw_grade, caller="save"):
                 return self.status(session_id)
             previous = local_grade(state) if state.get("pending") or "held_grade" in state or unreadable else raw_grade
             desired = date_grade(desired, previous if previous is not None else state.get("default"))
@@ -617,9 +639,9 @@ class LibraryGrades:
                 raw_grade = document.get("grade")
                 if (not state.get("resolving_grade") and raw_grade is not None and notice(validate_saved_document(raw_grade))
                         and state.get("grade_read_consent") != identity(raw_grade)):
-                    self._hold_conflict(path, state, raw_grade)
+                    self._hold_conflict(path, state, raw_grade, caller="writer")
                     return document
-                if self._check(path, state, raw_grade):
+                if self._check(path, state, raw_grade, caller="writer"):
                     return document  # Other fields still save, with the external grade intact.
             elif "held_grade" in state:
                 return document
@@ -661,9 +683,11 @@ class LibraryGrades:
             state = self._get(path)
             source = str(self.marks.source_path(path))
             reason = self.marks._rows([source]).get(source, {}).get("write_reason", "")
+            conflict = bool(state.get("conflict"))
+            review = {"external_fingerprint": self.manage.signature(state.get("external"))} if conflict else {}
             with self.store._lock:
                 session = self.store.get(session_id)
-                return {"conflict": bool(state.get("conflict")), "pending": bool(state.get("pending")),
+                return {"conflict": conflict, "pending": bool(state.get("pending")), **review,
                         "copy_removed": bool(state.get("copy_removed")),
                         "dirty": bool(session.dirty), "reason": reason, "revision": session.edit_revision,
                         "grade_notice": session.grade_notice, **(name or {}), **self.recovery_info(session)}
@@ -698,24 +722,21 @@ class LibraryGrades:
             with self.store._lock:
                 dirty = self.store.get(session_id).dirty
             if "held_grade" in state and not state.get("pending"):
-                self._check(path, state, grade)
+                self._check(path, state, grade, caller="check")
             elif grade_key(grade) != grade_key(state.get("baseline")):
                 if unsaved or dirty or state.get("pending") or state.get("conflict") or state.get("import_waiting"):
-                    self._check(path, state, grade)
+                    self._check(path, state, grade, caller="check")
                 else:
                     result = self.status(session_id, name=name)
                     if not result["dirty"] and result["recovery_durable"]:
                         result.update(reload=True, grade=grade)
                     return result
             elif state.get("conflict"):
-                self._check(path, state, grade)
+                self._check(path, state, grade, caller="check")
             return self.status(session_id, name=name)
 
-    def resolve(self, session_id, choice, expected_external):
-        return self.manage.resolve_session(session_id, choice, expected_external)
-
-    def external(self, session_id):
-        return self._get(self.path(session_id)).get("external")
+    def resolve(self, session_id, choice, external_fingerprint, expected_revision):
+        return self.manage.resolve_session(session_id, choice, external_fingerprint, expected_revision)
 
     def attention(self):
         groups = {}

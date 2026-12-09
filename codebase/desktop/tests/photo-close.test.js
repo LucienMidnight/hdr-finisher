@@ -11,6 +11,7 @@ const nextTurn = () => new Promise(resolve => setImmediate(resolve));
 function setupClose({ dirty = true, sidecar = false, library = false } = {}) {
   const handlers = new Map();
   const events = [];
+  const diagnostics = [];
   const prompts = [];
   const retirements = [];
   const window = {
@@ -24,6 +25,7 @@ function setupClose({ dirty = true, sidecar = false, library = false } = {}) {
     ipcMain: { handle: (name, callback) => handlers.set(name, callback), on() {} },
     validateSender: event => event.record, mainWindow: window, windowFailure: null,
     shuttingDown: false, beginShutdown: () => events.push('quit'), dispatchPendingOpenPaths() {},
+    desktopEvent: (area, event, data) => diagnostics.push([area, event, data.operation, data.outcome, data.reason]),
     documentState: { dirty, sidecar, displayName: 'Project' },
     safeSuggestedName: value => value, updateWindowDocumentState() {}, leaveCurrentPhoto,
     backend: { url: 'http://localhost', authoringSecret: 'test' },
@@ -43,7 +45,7 @@ function setupClose({ dirty = true, sidecar = false, library = false } = {}) {
     source.slice(source.indexOf('async function choosePhotoTransition('), source.indexOf('async function beginShutdown()')) +
     '\nregisterIpc();', context);
   return {
-    context, events, prompts, retirements,
+    context, events, prompts, retirements, diagnostics,
     close: quit => context.requestClose(editor, quit),
     complete: allowed => handlers.get('desktop:complete-photo-close')({ record: editor }, allowed),
     saved: () => handlers.get('desktop:set-document-state')({ record: editor }, { dirty: false }),
@@ -51,13 +53,14 @@ function setupClose({ dirty = true, sidecar = false, library = false } = {}) {
 }
 
 test('overlapping window close and Quit share one decision, and Cancel clears both', async () => {
-  const { close, context, events, prompts } = setupClose();
+  const { close, context, events, prompts, diagnostics } = setupClose();
   const attempt = close();
   await close(true);
   assert.equal(prompts.length, 1);
   prompts[0](2);
   await attempt;
   assert.deepEqual(events, []);
+  assert.deepEqual(diagnostics, [['app', 'photo_close_outcome', 'quit', 'vetoed', 'photo_transition_declined']]);
 
   context.documentState.dirty = false;
   await close();

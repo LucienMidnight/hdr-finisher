@@ -1,7 +1,9 @@
 """Reviewed grade choices run one photo at a time in the settings writer."""
 from collections import deque
+from copy import deepcopy
 import json
 from pathlib import Path
+import re
 from time import time
 from uuid import uuid4
 
@@ -420,18 +422,46 @@ class ManageGrades:
                     db.close()
                 self.undo_batches -= expired
 
-    def resolve_session(self, session_id, choice, imported):
+    def resolve_session(self, session_id, choice, external_fingerprint, expected_revision):
+        try:
+            return self._resolve_session(session_id, choice, external_fingerprint, expected_revision)
+        except Exception as error:
+            log("grade_resolution_outcome", choice=choice, revision=expected_revision,
+                outcome="retry", reason=type(error).__name__)
+            raise
+
+    def _resolve_session(self, session_id, choice, external_fingerprint, expected_revision):
         path = self.grades.path(session_id)
+
+        def reply(outcome, reason, status=None, **extra):
+            if status is None:
+                status = self.grades.status(session_id)
+            log("grade_resolution_outcome", photo=path, choice=choice, revision=expected_revision,
+                outcome=outcome, reason=reason)
+            return {**status, **extra}
+
         if choice == "cancel":
-            return self.grades.status(session_id)
+            return reply("rejected", "cancelled")
+        if not isinstance(external_fingerprint, str) or not re.fullmatch(r"[a-f0-9]{64}", external_fingerprint):
+            return reply("rejected", "invalid_fingerprint", resolution_retry=True,
+                         resolution_message="The file's grade was not verified. Review the current conflict and try again.")
         self.grades.wait_path(path)
         with self.writer._lane:
-            state = self.grades._get(path)
-            with self.grades.store._lock:
+            with self.marks._lock, self.grades.store._lock:
+                state = self.grades._get(path)
                 revision = self.grades.store.get(session_id).edit_revision
-            plan = {"local": self.signature(local_grade(state)), "imported": self.signature(imported),
+                if revision != expected_revision:
+                    return reply("rejected", "revision_changed", resolution_retry=True,
+                                 resolution_message="The grade was edited again. The newer edits are still open.")
+                if not state.get("conflict"):
+                    return reply("rejected", "conflict_cleared", resolution_retry=True,
+                                 resolution_message="The conflict is no longer current. Check the grade and try again.")
+                if self.signature(state.get("external")) != external_fingerprint:
+                    return reply("changed_again", "review_changed", changed_again=True,
+                                 resolution_message="The file's grade changed again. Review the latest grade before choosing.")
+            plan = {"local": self.signature(local_grade(state)), "imported": external_fingerprint,
                     "choice": choice, "retain": True, "copy": uuid4().hex if choice == "both" else None,
-                    "revision": revision}
+                    "revision": expected_revision}
             reason = None
             try:
                 result, outcome = self._attempt(path, plan, live_id=session_id)
@@ -440,30 +470,33 @@ class ManageGrades:
                 reason = self.writer.classify(error)
             if result in ("offline", "retry"):
                 reason = "offline" if result == "offline" else reason
-                if choice not in ("file", "restore_copy") and self._queue_session(path, session_id, plan, imported, reason):
-                    status = self.grades.status(session_id)
+                if choice not in ("file", "restore_copy") and self._queue_session(path, session_id, plan, reason):
                     message = f"Your grade choice is kept in the Library. Writing will retry: {REASONS[reason]}." if reason else "Your grade choice is kept in the Library and is waiting to write."
-                    return {**status, "resolution_message": message}
+                    return reply("queued", reason or "writer_not_ready", resolution_message=message)
                 detail = f"{REASONS[reason].capitalize()}." if reason else "The grade is not ready to apply."
-                return {**self.grades.status(session_id), "resolution_retry": True,
-                        "resolution_message": detail + " The grades were left alone. Try the choice again."}
+                return reply("retry", reason or "writer_not_ready", resolution_retry=True,
+                             resolution_message=detail + " The grades were left alone. Try the choice again.")
         if result != "done":
             self.grades.check(session_id, unsaved=True)
             status = self.grades.status(session_id)
             if outcome is not None and status["conflict"]:
-                return {**status, "changed_again": True, "resolution_message": result + " Review the latest grade before choosing."}
+                return reply("changed_again", result, status, changed_again=True,
+                             resolution_message=result + " Review the latest grade before choosing.")
             if outcome is None:
-                return {**status, "resolution_retry": True, "resolution_message": result}
-            return status  # The file can also have gone back to the local grade.
+                return reply("retry", result, status, resolution_retry=True, resolution_message=result)
+            # The file can also go back to the saved local grade. The stale
+            # choice still must not be treated as having saved the draft.
+            return reply("changed_again", result, status, resolution_retry=True,
+                         resolution_message="The file's grade changed while you were choosing and no longer conflicts. Try again to continue.")
         status = self.grades.status(session_id)
         if choice == "file":
             if status["revision"] != outcome["revision"]:
-                return {**status, "resolution_retry": True,
-                        "resolution_message": "The grade was edited again. The newer edits are still open."}
-            return {**status, "reload": True, "grade": outcome["chosen"]}
-        return status
+                return reply("retry", "revision_changed", status, resolution_retry=True,
+                             resolution_message="The grade was edited again. The newer edits are still open.")
+            return reply("written", "file_selected_without_rewrite", status, reload=True, grade=outcome["chosen"])
+        return reply("written", "settings_replaced", status)
 
-    def _queue_session(self, path, session_id, plan, imported, reason):
+    def _queue_session(self, path, session_id, plan, reason):
         physical = source(path)
         try:
             document = None if reason == "offline" else self.marks._document(Path(physical))
@@ -477,6 +510,7 @@ class ManageGrades:
                     and state.get("conflict") and self.signature(previous) == plan["local"]
                     and self.signature(state.get("external")) == plan["imported"]):
                 return False
+            imported = deepcopy(state["external"])
             chosen = date_grade(session.edit_document().model_dump(mode="json"), previous if previous is not None else state.get("default"))
             queue_local_grade(state, chosen)
             state.update(baseline=imported, indexed_grade=imported, previous_grade=imported,

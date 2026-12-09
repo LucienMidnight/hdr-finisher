@@ -886,10 +886,10 @@
       "suite": "node",
       "area": "grade",
       "purpose": "Grade does not reload an external edit over a slider change made while checking",
-      "test_count": 29,
+      "test_count": 30,
       "seconds": {
         "windows": 0.0315,
-        "mac": 0.0877
+        "mac": 0.2285
       },
       "markers": [],
       "requirements": [],
@@ -4838,7 +4838,7 @@
       "test_count": 21,
       "seconds": {
         "windows": 17.1742,
-        "mac": 6.4555
+        "mac": 6.3249
       },
       "markers": [
         "parametrize"
@@ -5210,10 +5210,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries.",
-      "test_count": 51,
+      "test_count": 54,
       "seconds": {
         "windows": 48.0886,
-        "mac": 14.8069
+        "mac": 15.9483
       },
       "markers": [
         "needs_native_helper",
@@ -5318,10 +5318,10 @@
       "suite": "python",
       "area": "library",
       "purpose": "Grade review is index-only, and the writer never replaces a stale review.",
-      "test_count": 82,
+      "test_count": 90,
       "seconds": {
         "windows": 79.8624,
-        "mac": 33.0511
+        "mac": 34.4267
       },
       "markers": [
         "parametrize"

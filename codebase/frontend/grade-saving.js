@@ -119,7 +119,10 @@
       render();
       return true;
     } finally {
-      if (replacement === pending) replacement = null;
+      if (replacement === pending) {
+        replacement = null;
+        globalThis.wakeNavigationThumbnail?.();
+      }
       resolve();
     }
   }
@@ -141,8 +144,17 @@
     status.post({ id: "grade-save", severity: "info", message: "Restoring the virtual copy. See Library Activity for progress." });
   }
   let conflictReply = null;
-  async function resolve({ allowDefer = false } = {}) {
-    if (asking) return false;
+  const leaveStayedOpen = (detail, actionLabel) => {
+    status.post({ id: "grade-save", severity: "attention",
+      message: actionLabel === "closing the app" ? `The app stayed open. ${detail}` : `The grade stayed open. ${detail}` });
+    return false;
+  };
+  async function resolve({ allowDefer = false, actionLabel, onBlocked } = {}) {
+    const blocked = detail => {
+      onBlocked?.();
+      return leaveStayedOpen(detail, actionLabel);
+    };
+    if (asking) return blocked("A grade choice is already open.");
     asking = true;
     let finishReply;
     const id = current;
@@ -150,11 +162,11 @@
     const isCurrent = () => attached === attachment && sessionIsCurrent(id);
     try {
       await flush();
-      if (!isCurrent()) return false;
+      if (!isCurrent()) return blocked("The current photo changed while checking the grade.");
       const checked = await command("check", { unsaved: state.documentDirty }, id);
-      if (!isCurrent()) return false;
+      if (!isCurrent()) return blocked("The current photo changed while checking the grade.");
       result = checked;
-      if (!result.conflict) return true;
+      if (!result.conflict) { conflictShown = false; return true; }
       conflictShown = true;
       const name = currentName || state.session.source.filename;
       const choice = checked.copy_removed ? await chooseRemovedCopy(name, { open: true, allowDefer }) : await window.HDRDialogs.choose(
@@ -162,27 +174,32 @@
         [{ label: "Cancel", value: "cancel", cancel: true },
          { label: "Keep both", value: "both" }, { label: "Use the file's grade", value: "file" }, { label: "Keep my grade", value: "mine", primary: true }],
         { title: "Grade changed elsewhere" });
-      if (!isCurrent()) return false;
+      if (!isCurrent()) return blocked("The current photo changed while waiting for your choice.");
       if (choice === "later") {
         await flush();
-        return isCurrent() && "later";
+        return isCurrent() ? "later" : blocked("The current photo changed while keeping the draft.");
       }
       // The dialog has closed, but a new leave must see the settled reply.
       conflictReply = new Promise(resolve => { finishReply = resolve; });
       const generation = state.globalEditGeneration;
-      const resolved = await command("resolve", { choice: choice || "cancel", document: checked.external }, id);
-      if (!isCurrent()) return false;
+      const resolved = await command("resolve", { choice: choice || "cancel",
+        external_fingerprint: checked.external_fingerprint, expected_revision: checked.revision }, id);
+      if (!isCurrent()) return blocked("The current photo changed while applying your choice.");
       result = resolved;
-      if (!choice || choice === "cancel") return false;
-      if (result.resolution_message) status.post({ id: "grade-save", severity: result.changed_again || result.resolution_retry ? "attention" : "info", message: result.resolution_message });
-      if (result.changed_again || result.resolution_retry || result.conflict) return false;
-      if (applying() || generation !== state.globalEditGeneration || result.revision !== state.editRevision) return false;
+      if (!result.conflict) conflictShown = false;
+      if (!choice || choice === "cancel") return actionLabel ? blocked("You cancelled the grade choice.") : false;
+      if (result.changed_again || result.resolution_retry || result.conflict)
+        return blocked(result.resolution_message || "The grade conflict is still unresolved. Review it before trying again.");
+      if (applying() || generation !== state.globalEditGeneration || result.revision !== state.editRevision)
+        return blocked("The grade was edited again. The newer edits are still open.");
       if (result.reload) {
-        if (!await load(result.grade, id, result.revision)) return false;
+        if (!await load(result.grade, id, result.revision)) return blocked("The file's grade did not finish loading.");
       }
       else state.documentDirty = Boolean(result.dirty);
-      conflictShown = false;
+      if (resolved.resolution_message) status.post({ id: "grade-save", severity: "info", message: resolved.resolution_message });
       return true;
+    } catch (error) {
+      return blocked(error.message);
     } finally {
       conflictReply = null;
       finishReply?.();
@@ -201,7 +218,7 @@
     let released = false;
     return () => { if (!released) { released = true; projectOpenPauses -= 1; } };
   }
-  async function save({ automatic = false, waitForDisk = false } = {}) {
+  async function save({ automatic = false, waitForDisk = false, actionLabel, onBlocked } = {}) {
     const id = current;
     if (!automatic) {
       await revertFlight;
@@ -214,12 +231,12 @@
       }
     }
     if (!id || id !== current || busy) return false;
-    const flight = performSave({ automatic, waitForDisk });
+    const flight = performSave({ automatic, waitForDisk, actionLabel, onBlocked });
     saveFlight = flight;
     try { return await flight; }
     finally { if (saveFlight === flight) saveFlight = null; }
   }
-  async function performSave({ automatic, waitForDisk }) {
+  async function performSave({ automatic, waitForDisk, actionLabel, onBlocked }) {
     const id = current, attached = attachment;
     const isCurrent = () => attached === attachment && sessionIsCurrent(id);
     busy = true; saving = true; render();
@@ -244,15 +261,20 @@
         }
       }
       if (result.grade_notice) { busy = false; await reviewGradeNotice(); return false; }
+      if (!result.conflict) conflictShown = false;
       state.documentDirty = Boolean(result.dirty) || result.conflict || savedToken !== `${state.editRevision}:${state.globalEditGeneration}`;
       if (result.conflict && (!automatic || !conflictShown)) {
         busy = false;
-        return await resolve();
+        return await resolve({ actionLabel, onBlocked });
       }
       return !result.conflict && !state.documentDirty && !applying() && !recoveryPending() && (!waitForDisk || (!result.reason && !result.pending));
     } catch (error) {
       if (attached !== attachment) return false;
       if (isCurrent()) state.documentDirty = true;
+      if (actionLabel) {
+        onBlocked?.();
+        return leaveStayedOpen(error.message, actionLabel);
+      }
       status.post({ id: "grade-save", severity: "error", message: error.message });
       return false;
     } finally { busy = false; saving = false; render(); syncDesktopDocumentState(); }
@@ -261,60 +283,79 @@
     const attached = attachment;
     if (!current) return null;
     const isCurrent = () => attached === attachment && sessionIsCurrent(current);
+    let outcome = "vetoed", reason = "photo_changed";
+    const block = (why, detail) => {
+      reason = why;
+      return detail ? leaveStayedOpen(detail, actionLabel) : false;
+    };
+    const photoChanged = () => block("photo_changed", "The current photo changed while checking the grade.");
+    const finish = (why = "allowed") => {
+      if (!isCurrent()) return photoChanged();
+      outcome = "allowed"; reason = why;
+      return true;
+    };
     leaving = true;  // The background check must not ask or report over this choice.
     try {
       if (replacement) await replacement.promise;
       await saveFlight;
-      if (!isCurrent()) return false;
+      if (!isCurrent()) return photoChanged();
       await flush({ durable: false });
       if (conflictReply) await conflictReply;
-      if (!isCurrent()) return false;
+      if (!isCurrent()) return photoChanged();
       // Resolve a known competing grade before offering Save or Discard.
       // The conflict choice itself keeps or replaces the current draft.
       if (result.conflict) {
-        const choice = await resolve({ allowDefer: true });
-        if (choice === "later") return isCurrent();
-        if (!choice) return false;
+        const choice = await resolve({ allowDefer: true, actionLabel });
+        if (choice === "later") return finish("restore_deferred");
+        if (!choice) return block("conflict_unresolved");
       }
       // With Autosave off, let the user drop a dirty draft before asking
       // SQLite to commit it. Save still requires the normal durability gate.
       if (autosave() || !state.documentDirty) {
         await flush();
-        if (!isCurrent()) return false;
+        if (!isCurrent()) return photoChanged();
         const id = current;
         const checked = await command("check", { unsaved: state.documentDirty }, id);
-        if (!isCurrent() || id !== current) return false;
+        if (!isCurrent() || id !== current) return photoChanged();
         result = checked;
+        if (!result.conflict) conflictShown = false;
         if (result.conflict) {
-          const choice = await resolve({ allowDefer: true });
-          if (choice === "later") return isCurrent();
-          if (!choice) return false;
+          const choice = await resolve({ allowDefer: true, actionLabel });
+          if (choice === "later") return finish("restore_deferred");
+          if (!choice) return block("conflict_unresolved");
         }
         if (applying() || recoveryPending()) await flush();
       }
-      if (!isCurrent()) return false;
+      if (!isCurrent()) return photoChanged();
       const before = actionLabel.startsWith("opening ") ? actionLabel : actionLabel.includes("close") ? "closing the app" : actionLabel;
-      let discarded = false;
+      let saveChoice = "save", saveExplained = false;
       const allowed = await window.HDRPhotoTransition.leaveCurrentPhoto({ dirty: state.documentDirty,
-        save: () => isCurrent() && save(), choose: async () => {
+        save: () => isCurrent() && save({ actionLabel, onBlocked: () => { saveExplained = true; } }), choose: async () => {
           if (autosave()) return "save";
           const choice = await window.HDRDialogs.choose(
             `Save changes to ${currentName || state.session.source.filename} before ${before}?`,
             [{ label: "Cancel", value: "cancel", cancel: true }, { label: "Don't save", value: "discard" },
              { label: "Save", value: "save", primary: true }], { title: "Unsaved changes" });
-          discarded = choice === "discard";
+          saveChoice = choice;
           return choice;
         } });
-      if (allowed && discarded) {
-        if (!isCurrent()) return false;
+      if (!allowed) return saveChoice === "save"
+        ? block("save_failed", saveExplained ? null : "The grade could not be saved. Check its save status and try again.")
+        : block("cancelled", "You cancelled the save choice.");
+      if (saveChoice === "discard") {
+        if (!isCurrent()) return photoChanged();
         await command("discard", {}, current);
         if (isCurrent()) recovery = null;
       }
-      return allowed && isCurrent();
+      return finish();
     } catch (error) {
-      status.post({ id: "grade-save", severity: "error", message: error.message });
-      return false;
-    } finally { leaving = false; }
+      return block("error", error.message);
+    } finally {
+      leaving = false;
+      globalThis.HDRDiagnostics?.event?.("grade", "leave_outcome", {
+        action_label: actionLabel, revision: state.editRevision, outcome, reason,
+      });
+    }
   }
   async function prepare(selection) {
     const response = await fetch("/api/library/open-settings", { method: "POST",
@@ -382,6 +423,7 @@
       const checked = await command("check", { unsaved: state.documentDirty }, sessionId);
       if (!isCurrent() || leaving) return;
       result = checked;
+      if (!result.conflict) conflictShown = false;
       if (result.session) await refresh(result.session);
       if (result.reload) {
         // The sidecar check used an earlier clean snapshot. A newer local

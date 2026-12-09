@@ -5,7 +5,7 @@ import sqlite3
 from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
-from .library_grades import LibraryGrades
+from .library_grades import LibraryGrades, grade_key
 from .models import EditDocument, EditCommand
 from .projects import open_document, validate_saved_document
 
@@ -14,6 +14,7 @@ class GradeRequest(BaseModel):
     action: Literal["attach", "capture", "save", "check", "resolve", "load", "discard", "discard-for-paste", "durability"]
     choice: Literal["mine", "file", "both", "cancel", "restore_copy"] = "cancel"
     document: dict | None = None
+    external_fingerprint: str | None = None
     expected_revision: int | None = None
     recovery: bool = False
     reuse_source: bool = False
@@ -152,11 +153,9 @@ def add_grade_routes(router, marks, store):
             if request.action == "save":
                 return grades.save(session_id)
             if request.action == "check":
-                result = grades.check(session_id, request.unsaved)
-                result["external"] = grades.external(session_id)
-                return result
+                return grades.check(session_id, request.unsaved)
             if request.action == "resolve":
-                return grades.resolve(session_id, request.choice, request.document)
+                return grades.resolve(session_id, request.choice, request.external_fingerprint, request.expected_revision)
             if request.action == "discard-for-paste":
                 path = grades.path(session_id)
                 with store.recovery_guard([path], library=True):
@@ -186,7 +185,14 @@ def add_grade_routes(router, marks, store):
                     if request.expected_revision is not None and previous.edit_revision != request.expected_revision:
                         raise HTTPException(409, "The grade was edited again. The newer edits are still open.")
                     state = grades._get(path)
-                    document = request.document or state["default"]
+                    settled = not (request.recovery or request.preserve_recovery or state.get("pending") or state.get("conflict"))
+                    saved = request.document
+                    already_indexed = settled and grade_key(saved) == grade_key(state.get("baseline"))
+                    if already_indexed:
+                        # The writer already knows the exact file grade. A
+                        # browser round trip can change its JSON number types.
+                        saved = state.get("baseline")
+                    document = saved or state["default"]
                     session = open_document(store, validate_saved_document(document), marks.source_path(path), reuse_session_id=session_id if request.reuse_source else None)
                     errors = getattr(marks, "picture_errors", None)
                     warning = errors.get(path) if errors else None
@@ -196,8 +202,8 @@ def add_grade_routes(router, marks, store):
                     grades.sessions[new_id] = path
                     session._grade_store = store
                     grades.starts[new_id] = document
-                    if not request.recovery and not request.preserve_recovery and not state.get("pending") and not state.get("conflict"):
-                        state.update(baseline=request.document, indexed_grade=request.document)
+                    if settled and not already_indexed:
+                        state.update(baseline=saved, indexed_grade=saved)
                         state.pop("import_waiting", None)
                         grades._put(path, state)
                     session._recovery_draft = session._recovery_ticket = None

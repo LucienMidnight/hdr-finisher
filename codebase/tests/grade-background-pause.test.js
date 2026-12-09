@@ -161,7 +161,8 @@ for (const transition of ["opening another photo", "closing the app"]) {
     assert.deepEqual(actions, ["attach", "durability"]);
     resolve({ok: false, json: async () => ({detail: "database or disk is full"})});
     assert.equal(await leave, false);
-    assert.equal(errors.at(-1).message, "database or disk is full");
+    assert.equal(errors.at(-1).severity, "attention");
+    assert.match(errors.at(-1).message, /stayed open.*disk is full/);
   });
 }
 
@@ -187,10 +188,11 @@ function savingHarness(request) {
       c.HDRGradeSaving.activated(next);
     },
     fetch: async (url, {body}) => {
-      const {action, choice} = JSON.parse(body);
+      const data = JSON.parse(body);
+      const {action, choice} = data;
       actions.push(action);
       if (action === "attach") return {ok: true, json: async () => ({session})};
-      const reply = await request(action, url.split("/").at(-1), choice);
+      const reply = await request(action, url.split("/").at(-1), choice, data);
       return {ok: !reply.detail, json: async () => reply};
     },
   });
@@ -341,7 +343,33 @@ test("A late conflict reload cannot replace a photo opened since the leave start
   assert.equal(await leaving, false);
   assert.equal(c.state.session, another);
   assert.equal(c.state.documentDirty, true);
-  assert.deepEqual(errors, []);
+  assert.equal(errors.at(-1).severity, "attention");
+  assert.match(errors.at(-1).message, /app stayed open/);
+});
+
+test("Quit sends the exact reviewed grade token and explains a rejected choice", async () => {
+  const fingerprint = "e".repeat(64);
+  const message = "The grade was edited again. The newer edits are still open.";
+  const events = [], choices = [];
+  const { c, session, saving, errors } = savingHarness(async (action, _id, _choice, data) => {
+    if (action === "check") return { conflict: true, revision: 1, external_fingerprint: fingerprint };
+    if (action === "resolve") {
+      choices.push(data);
+      return { conflict: true, revision: 2, resolution_retry: true, resolution_message: message };
+    }
+    return {};
+  });
+  await saving.open(session);
+  saving.activated(session);
+  c.state.documentDirty = true;
+  c.HDRDialogs = { choose: async () => "mine" };
+  c.HDRDiagnostics = { event: (area, event, detail) => events.push([area, event, detail.outcome]) };
+  assert.equal(await saving.leave("closing the app"), false);
+  assert.deepEqual(choices, [{ action: "resolve", choice: "mine", external_fingerprint: fingerprint, expected_revision: 1 }]);
+  assert.equal(c.state.documentDirty, true);
+  assert.deepEqual(events, [["grade", "leave_outcome", "vetoed"]]);
+  assert.equal(errors.at(-1).severity, "attention");
+  assert.ok(errors.at(-1).message.includes(message));
 });
 
 test("Autosave off can discard a failed recovery without waiting for durability", async () => {
@@ -388,7 +416,7 @@ test("Autosave off still blocks leaving when a requested save or discard fails",
   c.HDRDialogs.choose = async () => "discard";
   assert.equal(await saving.leave("opening another photo"), false);
   assert.deepEqual(h.actions, ["attach", "save", "discard"]);
-  assert.equal(h.errors.at(-1).message, "disk full");
+  assert.match(h.errors.at(-1).message, /stayed open.*disk full/);
 });
 
 for (const transition of ["manual Save", "leave"]) {
@@ -429,7 +457,7 @@ test("a source replacement payload is tracked before the next check or leave", a
   assert.equal(h.label(), "Saving…");
   assert.equal(await saving.leave("closing the app"), false);
   assert.deepEqual(h.actions, ["attach", "durability"]);
-  assert.equal(h.errors.at(-1).message, "database or disk is full");
+  assert.match(h.errors.at(-1).message, /stayed open.*disk is full/);
 });
 
 for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) {

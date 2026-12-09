@@ -6295,12 +6295,12 @@
         "library"
       ],
       "tier": "area",
-      "protects": "Grade autosave, sidecar recovery and both conflict choices on photo switch and Close.",
+      "protects": "Grade autosave, sidecar recovery and conflict choices on photo switch, Close, and Quit.",
       "launch": {
         "method": "electron",
         "followupArgs": [["--close-mine"]]
       },
-      "brief": "Checks autosave, Cancel, recovery and both conflict choices while switching photos. The main window closes with Use the file's grade. The --close-mine follow-up checks native Close with Keep my grade while a detached Library lets the queued sidecar write finish. Both use disposable originals and verify the competing file is untouched before an explicit choice.",
+      "brief": "Checks autosave, Cancel, recovery and both conflict choices while switching photos. The main window closes with Use the file's grade. The --close-mine follow-up checks native Quit with Keep my grade against a Python-authored competing grade with floating-point values. It verifies that Electron actually quits and that the exact competing grade is retained. Both runs use disposable originals and verify the competing file is untouched before an explicit choice.",
       "expectedMinutes": {
         "win": null,
         "mac": null

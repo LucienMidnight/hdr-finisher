@@ -91,7 +91,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/gpu-param-layout.test.js | the global parameter list pins Tone endpoint allocations without moving existing positions | 10 | 0.3078 | 0.1936 |  |
 | tests/gpu-pass-layout.test.js | local and mask pass slots have one frozen position list | 7 | 0.2027 | 0.1323 |  |
 | tests/gpu-pass-probe.test.js | GPU pass probe leaves disabled encoders untouched | 3 | 0.0096 | 0.0039 |  |
-| tests/grade-background-pause.test.js | Grade does not reload an external edit over a slider change made while checking | 29 | 0.0315 | 0.0877 |  |
+| tests/grade-background-pause.test.js | Grade does not reload an external edit over a slider change made while checking | 30 | 0.0315 | 0.2285 |  |
 | tests/grade-library-pictures.test.js | publication starts after saving, defers capture, and preserves release timing | 13 | 0.0402 | 0.0286 |  |
 | tests/grade-module-collapse.test.js | opening a photo closes modules and RAW settings without changing adjustments | 1 | 0.0024 | 0.0021 |  |
 | tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 20 | 1.032 | 1.8401 |  |
@@ -346,7 +346,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_album_commands.py | Album creation commands on disposable sources, each one undo step. | 4 | 0.9223 | 0.2472 |  |
 | tests/test_library_cache.py | Behaviour checks for the shared Library cache and its JPEG transport. | 22 | 33.3529 | 23.5167 |  |
 | tests/test_library_collections.py | Tag management, albums and the Library index, on temporary copies only. | 11 | 4.878 | 1.2779 |  |
-| tests/test_library_copies.py | Checks library copies behavior and regression contracts. | 21 | 17.1742 | 6.4555 |  |
+| tests/test_library_copies.py | Checks library copies behavior and regression contracts. | 21 | 17.1742 | 6.3249 |  |
 | tests/test_library_cpu_bands.py | Checks library cpu bands behavior and regression contracts. | 12 | 0.0781 | 0.0313 |  |
 | tests/test_library_direct_draw.py | Which reduced Library scenes the page may draw from its own planes. | 2 | 0.0061 | 0.0033 |  |
 | tests/test_library_dng.py | Checks library dng behavior and regression contracts. | 33 | 0.2205 | 0.0671 |  |
@@ -366,13 +366,13 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_folder_stream.py | Folder streaming reads the index first and bounds discovery/reconciliation. | 13 | 4.6059 | 0.4481 |  |
 | tests/test_library_gpu_raw.py | Camera RAW Library thumbnails developed on the GPU: the backend half. | 32 | 1.3945 | 0.3417 | Conditional skip: profile is None; pytest.skip("Lensfun profile unavailable") |
 | tests/test_library_grade_pictures.py | Saved-grade hand-offs: identity, persistent pixels, and no development. | 18 | 8.6765 | 2.886 |  |
-| tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 51 | 48.0886 | 14.8069 | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; Conditional skip: not FILE_COMMANDS_SUPPORTED; pytest.skip("File commands require Windows or macOS."); pytest.skip(f"{capability} is not available") |
+| tests/test_library_grades.py | Slice 3 Stage A: real grade documents, disposable files, writer/recovery boundaries. | 54 | 48.0886 | 15.9483 | needs_native_helper; Conditional skip: capabilities[capability].status != CapabilityStatus.AVAILABLE; Conditional skip: not FILE_COMMANDS_SUPPORTED; pytest.skip("File commands require Windows or macOS."); pytest.skip(f"{capability} is not available") |
 | tests/test_library_grants.py | Checks library grants behavior and regression contracts. | 7 | 0.2345 | 0.0275 |  |
 | tests/test_library_health.py | Stage B health, controls and diagnostics on disposable photos only. | 13 | 25.5456 | 5.4481 |  |
 | tests/test_library_history.py | Checks library history behavior and regression contracts. | 16 | 5.3916 | 4.5629 |  |
 | tests/test_library_lane_progress.py | Exercise the real helper lanes with deterministic decode checkpoints. | 1 | 0.0636 | 0.052 |  |
 | tests/test_library_live.py | Stored source identity, read-only grades and the existing cache controls. | 45 | 21.2979 | 7.5747 | Conditional skip: logical_cpus() < 2; pytest.skip("One logical CPU") |
-| tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 82 | 79.8624 | 33.0511 |  |
+| tests/test_library_manage_grades.py | Grade review is index-only, and the writer never replaces a stale review. | 90 | 79.8624 | 34.4267 |  |
 | tests/test_library_marks.py | Checks library marks behavior and regression contracts. | 16 | 1.5851 | 0.1958 |  |
 | tests/test_library_measurement_identity.py | Checks library measurement identity behavior and regression contracts. | 2 | 0.8697 | 0.329 |  |
 | tests/test_library_membership.py | Pins/album scope on disposable photos and app data only. | 14 | 5.1649 | 1.243 |  |
@@ -1607,7 +1607,7 @@ Library grade clipboard, single confirmation and settings persistence, virtual-c
 
 #### `tests/library-grade-saving.js`
 
-Checks autosave, Cancel, recovery and both conflict choices while switching photos. The main window closes with Use the file's grade. The --close-mine follow-up checks native Close with Keep my grade while a detached Library lets the queued sidecar write finish. Both use disposable originals and verify the competing file is untouched before an explicit choice.
+Checks autosave, Cancel, recovery and both conflict choices while switching photos. The main window closes with Use the file's grade. The --close-mine follow-up checks native Quit with Keep my grade against a Python-authored competing grade with floating-point values. It verifies that Electron actually quits and that the exact competing grade is retained. Both runs use disposable originals and verify the competing file is untouched before an explicit choice.
 
 - Expected minutes: Windows unknown; Mac 0.227.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
