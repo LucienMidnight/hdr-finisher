@@ -3171,11 +3171,11 @@ ui refinement detail qa. Runs assertions and captures in an isolated Electron ap
 
 #### `tests/high-iso-fringe-review.js`
 
-Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse.
+Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse. --clean-grain-baseline takes matched natural-exposure Fit and detail screenshots of eleven curated RAWs and records the crop coordinates. The baseline is independent of the approved High ISO PNGs.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 10 minutes. Wait for exact, GPU-rendered Grade frames with the shared GPU lock.
-- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1 only for the Clean Grain trial replay.
+- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1 for --clean-grain-trial or --clean-grain-baseline.
 - Platforms: mac. Uses Steve's Mac framing. Windows has no framing baseline.
 
 #### `tests/high-iso-grade.js`
@@ -4281,11 +4281,11 @@ Phase 2: editing measurement cannot request native sources or native masks. Runs
 
 #### `tests/high-iso-fringe-review.js`
 
-Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse.
+Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse. --clean-grain-baseline takes matched natural-exposure Fit and detail screenshots of eleven curated RAWs and records the crop coordinates. The baseline is independent of the approved High ISO PNGs.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 10 minutes. Wait for exact, GPU-rendered Grade frames with the shared GPU lock.
-- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1 only for the Clean Grain trial replay.
+- Requirements: Use the 1408 × 794 MacBook Neo window and the approved Step 35 PNGs. Override their directory with HDR_FINISHER_STEP35_CAPTURES. Use the curated DSC00512.ARW, DSC00786.ARW and P7310465.ORF plus Steve's read-only DSC00512 logo grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE. Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1 for --clean-grain-trial or --clean-grain-baseline.
 - Platforms: mac. Uses Steve's Mac framing. Windows has no framing baseline.
 
 #### `tests/high-iso-grade.js`

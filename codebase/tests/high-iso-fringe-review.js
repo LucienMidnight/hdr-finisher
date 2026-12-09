@@ -11,7 +11,9 @@ const reusePhoto = require("./helpers/reuse-test-photo.cjs");
 
 const reference = path.resolve(process.env.HDR_FINISHER_STEP35_CAPTURES ||
   path.join(__dirname, "../output/review/high-iso-denoise/step35"));
-const output = path.resolve(__dirname, "../output/review/high-iso-denoise/step35b/grade");
+const baseline = process.argv.includes("--clean-grain-baseline");
+const output = path.resolve(__dirname, baseline ? "../output/review/clean-grain-upgrade/baseline"
+  : "../output/review/high-iso-denoise/step35b/grade");
 const wait = { timeout: 120000 };
 const only = process.argv.find(arg => arg.startsWith("--photo="))?.slice(8);
 const trial = process.argv.includes("--clean-grain-trial");
@@ -24,10 +26,11 @@ const shots = [
 function ready(page, { method = null, zoom = null, after = -1, cleanFringes = true, guarded = false } = {}) {
   return page.waitForFunction(({method,zoom,after,cleanFringes,guarded}) => {
     const runtime = state.denoiseRuntime[state.currentView];
-    if (method && runtime.error) throw Error(runtime.error);
+    if (method && (runtime.error || runtime.microBackup)) throw Error(runtime.error || "GPU fell back to CPU");
     const f = state.acceptedPresentation;
-    if (!f?.exact || f.generation <= after || !previewIdleNow() || !presentationCoversView(state.currentView,f)) return false;
-    if (zoom && (state.zoomMode !== "custom" || state.zoomPercent !== zoom || !els.previewCanvas.hdrFrameRegion)) return false;
+    if (!f?.exact || f.sessionId !== state.session?.session_id || f.generation <= after || !previewIdleNow() || !presentationCoversView(state.currentView,f)) return false;
+    if (zoom === "fit" && state.zoomMode !== "fit") return false;
+    if (typeof zoom === "number" && (state.zoomMode !== "custom" || state.zoomPercent !== zoom || !els.previewCanvas.hdrFrameRegion)) return false;
     if (!method) return viewerState().status === "ready" && !f.denoiseEnabled;
     if (f.grainRoute?.method !== method || f.grainRoute.route !== "gpu") return false;
     const selector = state.gpuPreview.denoiseSourceSelector;
@@ -43,19 +46,21 @@ function ready(page, { method = null, zoom = null, after = -1, cleanFringes = tr
   });
 }
 
-async function frame(page, [,zoom,x,y]) {
+async function frame(page, [,zoom,x,y], fractions = false) {
   await page.evaluate(zoom => setCustomZoom(zoom),zoom);
   // A jump between sharp regions may first hold the old viewport. Let the
   // zoom mount before panning so the pan cannot cancel the held request.
   await page.waitForFunction(zoom => state.zoomMode === "custom" && state.zoomPercent === zoom
     && !pendingCustomZoom(),zoom,wait);
-  return page.evaluate(([x,y]) => {
+  return page.evaluate(async ([x,y,fractions]) => {
     const {width,height} = state.session.source, view = els.dropzone;
+    if (fractions) { x *= width; y *= height; }
     const v = view.getBoundingClientRect();
     const r = activePreviewElement().getBoundingClientRect();
     view.scrollLeft += r.left+x*r.width/width-v.left-view.clientWidth/2;
     view.scrollTop += r.top+y*r.height/height-v.top-view.clientHeight/2;
-  },[x,y]);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  },[x,y,fractions]);
 }
 
 async function screenshot(page, shot, label, rows, compareApproved) {
@@ -102,11 +107,181 @@ assert mean < .01 and tail < 1, "Grade crop differs from the approved Step 35 lo
   return file;
 }
 
+const baselinePhotos = [
+  ["A7R00619.ARW", 500, [["oak-sky","Backlit oak against sky",100,.54,.36], ["cloud","Flat cloud",100,.77,.33]]],
+  ["P7310465.ORF", 640, [["lighthouse","Lighthouse light and violet rim",100,.365,.33], ["night-sky","Dark blue sky",100,.68,.43]]],
+  ["DSC00264.ARW", 800, [["straw","Dark straw against the lit window",100,.46,.29], ["glass","Shadow and colour in the glass",100,.58,.68]]],
+  ["DSC01212.ARW", 800, [["star","High-contrast neon lettering",100,.46,.26], ["shadow","Shadow on the steps",100,.48,.75]]],
+  ["P1010004.ORF", 800, [["tissue","White tissue against the background",100,.52,.24], ["box","Flat side of the tissue box",100,.73,.59]]],
+  ["DSC08360.ARW", 1000, [["skyline","Branch and land against the sky",100,.23,.83], ["stars","Star field and dark sky",100,.57,.45]]],
+  ["IMG_0790.CR2", 3200, [["flame","Flame edge against dark air",100,.56,.13], ["dark-air","Flat dark air next to the fire",100,.78,.23]]],
+  ["DSCF6495.RAF", 3200, [["moulding","Moulding at the bright window",100,.12,.48], ["floor","Muted flat floor",100,.58,.87]]],
+  ["DSC00786.ARW", 12800, [["s7","Blue S, metal 7 and the dark gap",519,5043,2400,1580,760], ["body","Shadow on the camera body",100,.74,.69]]],
+  ["DSC00512.ARW", 6400, [["logo","Red logo in the Step 35 framing",394,2470,1970,720,570], ["wood","Dark wood beside the logo",100,.69,.62]]],
+  ["DSC05622.ARW", 10000, [["eye","Eye catchlight and lashes",295,4450,1547,1460,720], ["cheek","Skin tone and cheek mottle",100,4172,1770,1504,740]]],
+];
+const baselineVariants = [["off","Denoise Off"], ["current","Current Clean Grain"], ["guarded","Guarded Clean Grain"]];
+const expectedClean = guarded => ({ method: "clean_grain", guarded });
+const files = new Map();
+
+async function openBaselinePhoto(page, name) {
+  if (!files.has(name)) {
+    const folder = { "P1010004.ORF":"library-mixed-v1-run", "DSCF6495.RAF":"library-mixed-v1-run",
+      "DSC08360.ARW":"realtime-matrix", "DSC00264.ARW":"gpu-denoise-measurement" }[name] || "gpu-raw";
+    files.set(name,reusePhoto(name,path.resolve(__dirname,"../output",folder,name)));
+  }
+  const file = files.get(name);
+  await page.evaluate(async file => {
+    window.hdrFinisherCleanGrainGuardedFringes = false;
+    const selection = await desktop.grantSourcePath(file);
+    await openStagedDesktopSource({...selection,rawImportSettings:{lens:{mode:"auto"}}});
+    setZoomMode("fit");
+  },file);
+  await ready(page,{zoom:"fit"});
+  const session = await page.evaluate(() => ({
+    source:state.session.source, mode:state.denoise.controls.method, exposure:state.adjustments.hdr.exposure,
+    lane:state.currentView, width:innerWidth, height:innerHeight,
+  }));
+  assert.equal(session.mode,"clean_grain");
+  assert.equal(session.exposure,0);
+  assert.equal(session.lane,"hdr");
+  assert.deepEqual([session.width,session.height],[1408,794],"Use the MacBook Neo window");
+}
+
+async function baselineScreenshot(page, name, crop, variant) {
+  const id = crop?.[0] || "fit";
+  const info = await page.evaluate(([isFit,cropWidth,cropHeight]) => {
+    const v = els.dropzone, r = v.getBoundingClientRect();
+    const image = activePreviewElement().getBoundingClientRect();
+    const {width,height} = state.session.source;
+    const d = devicePixelRatio;
+    const w = isFit ? image.width : Math.min(v.clientWidth-8, cropWidth/d);
+    const h = isFit ? image.height : Math.min(v.clientHeight-8, cropHeight/d);
+    const cx = isFit ? image.left+image.width/2 : r.left+v.clientWidth/2;
+    const cy = isFit ? image.top+image.height/2 : r.top+v.clientHeight/2;
+    const x = Math.ceil(Math.max(r.left,image.left,cx-w/2));
+    const y = Math.ceil(Math.max(r.top,image.top,cy-h/2));
+    const right = Math.floor(Math.min(r.left+v.clientWidth,image.right,cx+w/2));
+    const bottom = Math.floor(Math.min(r.top+v.clientHeight,image.bottom,cy+h/2));
+    const f = state.acceptedPresentation;
+    return { clip:{x,y,width:right-x,height:bottom-y}, zoom:state.zoomMode === "fit" ? "Fit" : state.zoomPercent,
+      sourceSize:[width,height], sourceRect:[
+        Math.round((x-image.left)*width/image.width), Math.round((y-image.top)*height/image.height),
+        Math.round((right-x)*width/image.width), Math.round((bottom-y)*height/image.height),
+      ], physicalScale:d, exposure:state.adjustments.hdr.exposure, rawSettings:f.rawSettingsKey,
+      route:f.grainRoute?.route || f.transport, acceptedRegion:f.region,
+      controls:state.denoise.controls, viewport:[v.scrollLeft,v.scrollTop] };
+  },[!crop,crop?.[5] || 580,crop?.[6] || 394]);
+  assert.equal(info.exposure,0);
+  assert.ok(info.clip.width > 40 && info.clip.height > 40, JSON.stringify(info));
+  const file = `${path.parse(name).name}-${id}-${variant}.png`;
+  await page.screenshot({path:path.join(output,file),clip:info.clip,
+    style:".grade-preview-navigator,.zoom-nav,.navigation-thumbnail,.overview-panel,#navigation-thumbnail,#zoom-overview {visibility:hidden !important}"});
+  return { name,id,variant,file,subject:crop?.[1] || "Whole picture", ...info };
+}
+
+function writeBaselinePage(rows) {
+  const result = baselinePhotos.map(([name,iso,crops]) => {
+    const sections = ["fit",...crops.map(([id]) => id)].map(id => {
+      const group = rows.filter(row => row.name === name && row.id === id);
+      if (!group.length) return "";
+      const {zoom,sourceRect} = group[0];
+      const subject = crops.find(([key]) => key === id)?.[1] || "Whole picture";
+      const figures = baselineVariants.map(([variant,label]) => {
+        const row = group.find(frame => frame.variant === variant);
+        return row ? `<figure><figcaption>${label}</figcaption><a href="${row.file}"><img loading="lazy" src="${row.file}" alt="${subject} · ${label}"></a></figure>`
+          : `<figure><figcaption>${label} · not captured</figcaption></figure>`;
+      }).join("");
+      return `<h3>${subject} · ${zoom === "Fit" ? zoom : zoom+"% zoom"}</h3>
+        <p>Source rectangle <code>${sourceRect.join(", ")}</code> (x, y, width, height)</p><div class="strip">${figures}</div>`;
+    }).join("");
+    return sections && `<section id="${path.parse(name).name}"><h2>${name} · ISO ${iso}</h2>${sections}</section>`;
+  }).join("");
+  const links = baselinePhotos.filter(([name]) => rows.some(row => row.name === name))
+    .map(([name]) => '<a href="#'+path.parse(name).name+'">'+name+'</a>').join(" · ");
+  fs.writeFileSync(path.join(output,"index.html"),`<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Clean Grain baseline · real Grade</title>
+<link rel="stylesheet" href="../../../../frontend/visual-tokens.css">
+<style>body{background:var(--app);color:var(--body);font:var(--font-weight-regular) var(--font-size-lg)/var(--line-height-normal) var(--font-body);margin:2rem auto;padding:0 1.5rem;max-width:112rem}
+h1,h2,h3{color:var(--text)}section{border-top:1px solid var(--border);padding:1rem 0}p{margin:.4rem 0 1rem}
+.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}figure{margin:0;min-width:0}
+img{display:block;max-width:100%;height:auto;margin:.4rem auto 0}figcaption{text-align:center}a{color:var(--accent-strong)}
+@media(max-width:620px){body{padding:0 .5rem}.strip{gap:.3rem}figcaption{overflow-wrap:anywhere}}</style>
+<h1>Clean Grain baseline</h1><p>Real Grade GPU captures with default Clean Grain settings and zero added exposure. The guarded variant is an opt-in experiment. Click a capture to inspect its original display pixels. <a href="captures.json">Capture coordinates and settings</a></p><nav aria-label="Photos">${links}</nav>${result}</html>`);
+}
+
+async function captureBaseline(page) {
+  const receipt = path.join(output,"captures.json");
+  const rows = only && fs.existsSync(receipt) ? JSON.parse(fs.readFileSync(receipt,"utf8"))
+    .filter(row => row.name !== only).map(row => ({...row,
+      subject:baselinePhotos.find(([name]) => name === row.name)?.[2].find(([id]) => id === row.id)?.[1]
+        || row.subject,
+    })) : [];
+  const save = () => {
+    fs.writeFileSync(path.join(output,"captures.json"),JSON.stringify(rows,null,2)+"\n");
+    writeBaselinePage(rows);
+  };
+  for (const [name,,crops] of baselinePhotos) {
+    if (only && name !== only) continue;
+    await openBaselinePhoto(page,name);
+    for (const [variant] of baselineVariants) {
+      const guarded = variant === "guarded";
+      const active = variant !== "off";
+      await page.evaluate(async guarded => {
+        setZoomMode("fit");
+        if (state.denoise.enabled) await setDenoiseEnabled(false);
+        window.hdrFinisherCleanGrainGuardedFringes = guarded;
+      },guarded);
+      await ready(page,{zoom:"fit"});
+      if (active) await page.evaluate(async guarded => {
+        await setDenoiseEnabled(true);
+        // Bypass keeps the last selector. Explicitly replace it when the
+        // test-only renderer flag is changed, just like the Step 35 trial.
+        if (guarded && !state.gpuPreview.denoiseSourceSelector?.controls.guardedFringes) {
+          invalidatePreview(state.currentView,{markDirty:false});
+          await recalculateDenoise(state.currentView,{force:true});
+        }
+      },guarded);
+      const options = active ? expectedClean(guarded) : {};
+      await ready(page,{zoom:"fit",...options});
+      rows.push(await baselineScreenshot(page,name,null,variant));
+      for (const crop of crops) {
+        const [id,,zoom,x,y] = crop;
+        await frame(page,[id,zoom,x,y],x < 1);
+        await ready(page,{zoom,...options});
+        rows.push(await baselineScreenshot(page,name,crop,variant));
+      }
+      save();
+      console.log(name, variant, "Fit and", crops.map(([id]) => id).join(", "));
+    }
+  }
+  assert.equal(rows.filter(row => !only || row.name === only).length,(only ? 1 : baselinePhotos.length)*9);
+  for (const row of rows.filter(r => r.variant === "off")) {
+    for (const variant of ["current","guarded"]) {
+      const comparison = rows.find(r => r.name === row.name && r.id === row.id && r.variant === variant);
+      if (comparison) assert.deepEqual(comparison.sourceRect,row.sourceRect,`${row.name} ${row.id} framing drift`);
+    }
+  }
+}
+
+async function runBaseline(page) {
+  assert.ok(!only || baselinePhotos.some(([name]) => name === only), `Unknown photo ${only}`);
+  page.on("pageerror", error => console.error("Grade",error));
+  await page.goto(process.env.HDR_FINISHER_URL);
+  await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
+  assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainFringeTuning),true,
+    "Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1");
+  return captureBaseline(page);
+}
+
 async function main() {
   assert.ok(global.HDRFinisherElectronTestHarness, "Use run-in-electron.js under the GPU lock");
   const browser = await chromium.launch();
   const page = await browser.newPage();
   const rows = [], timings = [];
+  if (baseline) {
+    try { return await runBaseline(page); } finally { await browser.close(); }
+  }
   assert.ok(!only || shots.some(([name]) => name === only), `Unknown photo ${only}`);
   const stateOf = () => page.evaluate(() => ({generation:state.acceptedPresentation?.generation ?? -1,
     mode:state.zoomPercent, ready:state.denoiseRuntime[state.currentView].status}));

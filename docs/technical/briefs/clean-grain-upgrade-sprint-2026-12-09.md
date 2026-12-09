@@ -78,8 +78,8 @@ only check that nothing breaks.
 | Known edge crops | `DSC00786.ARW` blue S / metal 7 / gap (12800), `DSC00512.ARW` red logo (6400), `DSC05622.ARW` eye and cheek (10000, keep in every denoise test) |
 | Clean control | One ISO 100 photo (e.g. `DSC04375.ARW`). Clean Grain must leave it essentially unchanged. |
 
-Sony `_DSC7970.ARW` (ear shadow, Dec 3 lab) has no ISO in the metadata.
-Phase 0 confirms its ISO before it is used.
+Sony `_DSC7970.ARW` (ear shadow, Dec 3 lab) is ISO 6400. Phase 0
+verified both the RAW EXIF sensitivity and recommended exposure index.
 
 ## 4. What exists today
 
@@ -212,4 +212,5 @@ overlap them.
 | Date | Step | Result |
 | --- | --- | --- |
 | Dec 9 | Sprint opened | Docs reviewed (Denoise PRD, Dec 3 lab, Dec 7 Steps 1–13 notes, Step 28–36 High ISO, Step 35 Clean Grain guarded flag). Phase 0 started. |
+| Dec 9 | Phase 0 Grade crops | 99 natural-exposure screenshots on the MacBook Neo, with matched Off, current and guarded frames at Fit and two detail views for each of 11 RAWs. The crop coordinates are in the [review page](../../../codebase/output/review/clean-grain-upgrade/baseline/index.html). No output or default change. |
 | Dec 9 | cg-0 Astra consult | Measured on the blue S (CPU, ISO 12800). The main source of edge softening is wavelet chroma shrinkage at the native L0/L1 and half-res L2 levels (width 5.33 → 6.91 px). The lift, splotches and stock fringe each changed width by less than 0.03 px. Best first trial: L2 chroma edge keep plus coarse strength 2.0. Width 6.90 → 6.35 px, spill −24%, body broad chroma −6.9%. Astra's ranking: 1 L2 edge keep, 2 Step 28 strength, 3 var-guide-fix, 4 guarded fringe (timing decides), 5 Step 30 chromaticity bands (tested as a challenger). [Answer](../../../../ai-handoff-2026-12-06-denoise/cg-0-astra-answer.md) |
