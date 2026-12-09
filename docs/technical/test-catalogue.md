@@ -94,7 +94,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-background-pause.test.js | Grade does not reload an external edit over a slider change made while checking | 30 | 0.0315 | 0.2285 |  |
 | tests/grade-library-pictures.test.js | publication starts after saving, defers capture, and preserves release timing | 13 | 0.0402 | 0.0286 |  |
 | tests/grade-module-collapse.test.js | opening a photo closes modules and RAW settings without changing adjustments | 1 | 0.0024 | 0.0021 |  |
-| tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 20 | 1.032 | 1.8401 |  |
+| tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 21 | 1.032 | 6.9829 |  |
 | tests/grade-opening.test.js | a failed http presentation POST retries without another picture and success is idempotent | 6 | 0.0106 | 0.0073 |  |
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 4 | 0.0109 | 0.0117 |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.0501 | 0.0338 |  |
@@ -3171,7 +3171,7 @@ ui refinement detail qa. Runs assertions and captures in an isolated Electron ap
 
 #### `tests/high-iso-fringe-review.js`
 
-Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse. --clean-grain-baseline takes matched natural-exposure Fit and detail screenshots of eleven curated RAWs and records the crop coordinates. The baseline is independent of the approved High ISO PNGs.
+Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse. --clean-grain-baseline takes matched natural-exposure Fit and detail screenshots of eleven curated RAWs and records the crop coordinates. The baseline is independent of the approved High ISO PNGs. Add --timing for three interleaved warmed stock/guarded pairs on DSC00264.ARW after both warm-ups, or --stages for a separate stock cold-Fit GPU timestamp diagnostic. The timestamp replay splits tile passes only in the test renderer. --drag-stress runs a separate 60 Hz pair and retains zero-live-frame outcomes.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 10 minutes. Wait for exact, GPU-rendered Grade frames with the shared GPU lock.
@@ -4281,7 +4281,7 @@ Phase 2: editing measurement cannot request native sources or native masks. Runs
 
 #### `tests/high-iso-fringe-review.js`
 
-Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse. --clean-grain-baseline takes matched natural-exposure Fit and detail screenshots of eleven curated RAWs and records the crop coordinates. The baseline is independent of the approved High ISO PNGs.
+Compares the logo, Blue S and lighthouse at natural exposure against the approved Step 35 guarded crops. Confirms the shared checkbox changes each GPU picture without a Bayer re-upload. Use --photo=DSC00512.ARW for one photo. --clean-grain-trial also checks the opt-in guarded Clean Grain lighthouse. --clean-grain-baseline takes matched natural-exposure Fit and detail screenshots of eleven curated RAWs and records the crop coordinates. The baseline is independent of the approved High ISO PNGs. Add --timing for three interleaved warmed stock/guarded pairs on DSC00264.ARW after both warm-ups, or --stages for a separate stock cold-Fit GPU timestamp diagnostic. The timestamp replay splits tile passes only in the test renderer. --drag-stress runs a separate 60 Hz pair and retains zero-live-frame outcomes.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 10 minutes. Wait for exact, GPU-rendered Grade frames with the shared GPU lock.

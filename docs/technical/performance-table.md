@@ -12608,3 +12608,27 @@ including the photo switch and the cold and cached Fit handoffs.
 A cached Fit return on DSC05293 took 30 ms and made no Bayer request.
 A cold Fit still required 12.03–13.87 s on the two photos.
 [Locked replay receipts and trial crops](../../codebase/output/review/fine-grain/step37/)
+
+## December 9, 2026 — Clean Grain guarded-fringe pairing (MacBook Neo)
+
+| Action | Speed bar | Observation | Machine and conditions |
+| --- | --- | --- | --- |
+| Clean Grain cold Fit, first 100%, Amount release and native Color Splotches, current → guarded fringe | Judge the preparation cost beside the visible gain. Keep sliders fast. | Medians (ranges), current → guarded: cold Fit **5.48 (5.24–5.50) → 5.60 (5.50–5.80) s**; Fit→100% **580 (549–580) → 666 (598–666) ms**; Amount release **2.18 (2.15–2.44) → 2.35 (2.33–2.37) s**; drag **26.5 (25.0–27.5) → 24.0 (22.5–26.0) fps**; drag release to exact **65 (49–65) → 66 (64–67) ms**. | MacBook Neo A18 Pro / 8 GB, Grade 1408×794, `217289a6`, `DSC00264.ARW` (5320×7968, lens Auto, default Clean Grain). Three interleaved A/B pairs after an uncounted warm-up pair. Fit force-rebuilt calibration and split reduction on an already developed RAW, then first native at 100%. Amount 60→45%. Splotches 100→40% at 30 distinct inputs/s for 2 s. Exact GPU paint, no CPU fallback. |
+
+Each Splotches drag reused its grain fit. Both variants delivered 21–24
+split tile encodes across a drag and release, with no full reduced-picture
+rebuild. In a separate 60 Hz stress pair (100→30→80%), both variants
+painted zero live frames but reached exact GPU output in 82 ms (current)
+and 63 ms (guarded) after release. That result is specific to the synthetic
+high-rate stream and is not a guarded-only regression.
+
+On one separate stock Fit, the timestamped GPU passes spent **1,249 ms**
+on wavelet bands, **278 ms** on guided lift, **867 ms** on splotches and
+shared colour guides, **209 ms** on the stock fringe pass, **866 ms** on
+grain-fit calibration kernels and **62 ms** packing the output. The
+diagnostic times the same dispatches with stage boundaries inserted into
+the fused split passes, so these are GPU-cost estimates. Source reads,
+resize and presentation are not in those numbers. Wall time was 5.45 s,
+including 1.49 s of calibration and 3.92 s of split reconstruction and
+reduction.
+[Review crops and timing receipts](../../codebase/output/review/clean-grain-upgrade/baseline/)

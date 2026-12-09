@@ -1340,3 +1340,15 @@ look for exact shared work between scene-wide guide preparation and the
 visible Bayer/AHD work, and measure provisional feedback separately from
 exact settling. The 20–30 fps goal remains open.
 [Step 37 measurements](../performance-table.md#december-9-2026--fine-grain-covered-zoom-step-37-macbook-neo)
+
+## December 9 — Clean Grain guarded-fringe baseline
+
+On the MacBook Neo at 100% on the 42 MP Sony, a two-second Color Splotches
+drag at 30 distinct inputs/s measured 26.5 fps current versus 24.0 fps
+guarded. Both rendered exact GPU frames and reused the Amount release's
+grain fit. The 65–66 ms median release wait and roughly 4 ms difference
+per live picture do not clear the ledger's noise rule. A separate 60 Hz
+synthetic replay starved both variants of live pictures until release,
+without rebuilding calibration. Check how the paced interactive requests
+are replaced under rapid input before treating this as a shader cost.
+[Paired timings and stage costs](../performance-table.md#december-9-2026--clean-grain-guarded-fringe-pairing-macbook-neo)

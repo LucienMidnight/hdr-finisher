@@ -32,6 +32,9 @@ function ready(page, { method = null, zoom = null, after = -1, cleanFringes = tr
     if (zoom === "fit" && state.zoomMode !== "fit") return false;
     if (typeof zoom === "number" && (state.zoomMode !== "custom" || state.zoomPercent !== zoom || !els.previewCanvas.hdrFrameRegion)) return false;
     if (!method) return viewerState().status === "ready" && !f.denoiseEnabled;
+    if (f.grainRoute?.method === method && f.grainRoute.route === "cpu") {
+      throw Error(`GPU fell back to CPU: ${f.grainRoute.reason || f.fallbackReason || "unknown reason"}`);
+    }
     if (f.grainRoute?.method !== method || f.grainRoute.route !== "gpu") return false;
     const selector = state.gpuPreview.denoiseSourceSelector;
     if (selector.controls.cleanFringes !== cleanFringes) return false;
@@ -121,6 +124,7 @@ const baselinePhotos = [
   ["DSC05622.ARW", 10000, [["eye","Eye catchlight and lashes",295,4450,1547,1460,720], ["cheek","Skin tone and cheek mottle",100,4172,1770,1504,740]]],
 ];
 const baselineVariants = [["off","Denoise Off"], ["current","Current Clean Grain"], ["guarded","Guarded Clean Grain"]];
+const sonyTiming = "DSC00264.ARW";
 const expectedClean = guarded => ({ method: "clean_grain", guarded });
 const files = new Map();
 
@@ -264,13 +268,302 @@ async function captureBaseline(page) {
   }
 }
 
+async function installBaselineProbe(page) {
+  await page.evaluate(() => {
+    window.cgBaseline = { events:[], stages:[], start:0, splitTiles:0 };
+    window.addEventListener("hdrfinisher:preview-presented",({detail}) => {
+      if (detail.lane === state.currentView && detail.sessionId === state.session?.session_id) {
+        const f = state.acceptedPresentation;
+        window.cgBaseline.events.push({ ...detail, exact:f?.exact, route:f?.grainRoute?.route });
+      }
+    });
+    const encode = state.gpuPreview.encodeSplitCleanGrain;
+    state.gpuPreview.encodeSplitCleanGrain = function(...args) {
+      window.cgBaseline.splitTiles++;
+      return encode.apply(this,args);
+    };
+    // Read existing stage receipts without enabling extra render timestamps.
+    const record = state.gpuPreview.recordStage;
+    state.gpuPreview.recordStage = function(stage,detail) {
+      if (["fine-grain-fit","fine-grain-fit-hit","fine-grain-reduced","fine-grain-reduced-hit",
+        "denoise-resolve","denoise-analysis"].includes(stage)) {
+        window.cgBaseline.stages.push({ stage,...detail });
+      }
+      return record.call(this,stage,detail);
+    };
+  });
+}
+
+async function beginBaselineAction(page, type, settings) {
+  return page.evaluate(async ({type,settings}) => {
+    const p = window.cgBaseline;
+    p.events = [];
+    p.stages = [];
+    p.splitTiles = 0;
+    const input = (selector,value) => {
+      const control = document.querySelector(selector);
+      control.value = String(value);
+      control.dispatchEvent(new Event("input",{bubbles:true}));
+      return control;
+    };
+    const change = control => control.dispatchEvent(new Event("change",{bubbles:true}));
+    const start = p.start = performance.now();
+    if (type === "fit") {
+      window.hdrFinisherCleanGrainGuardedFringes = settings.guarded;
+      Object.assign(state.denoise.controls, settings.controls);
+      invalidatePreview(state.currentView,{markDirty:false});
+      document.querySelector("#denoise-recalculate").click();
+    } else if (type === "zoom") {
+      document.querySelector("#zoom-actual").click();
+    } else if (type === "amount") {
+      const el = document.querySelector("#denoise-amount");
+      state.previewScheduler.beginInteraction(el.id);
+      change(input("#denoise-amount",settings.value));
+    } else if (type === "splotches") {
+      const el = document.querySelector("#denoise-splotches");
+      if (Number(el.value) !== 1) throw Error("Color Splotches did not start at its 100% default");
+      state.previewScheduler.beginInteraction(el.id);
+      // Traverse distinct integer slider values with a fixed input cadence.
+      // The 60 Hz stress replay reverses direction after reaching 30%.
+      const { hz } = settings;
+      for (let step = 1; step <= 2*hz; step++) {
+        if (step > 1) await new Promise(resolve => setTimeout(resolve,Math.max(0,start+(step-1)*1000/hz-performance.now())));
+        input("#denoise-splotches",(step <= 70 ? 100-step : 30+step-70)/100);
+      }
+      await new Promise(resolve => setTimeout(resolve,Math.max(0,start+2000-performance.now())));
+      const valueAtRelease = Number(el.value);
+      const selector = state.gpuPreview.denoiseSourceSelector;
+      const frame = state.acceptedPresentation;
+      const alreadyExact = frame?.exact && frame?.grainRoute?.route === "gpu"
+        && Math.abs(selector?.controls?.colorSplotches-valueAtRelease) < 1e-8
+        && presentationCoversView(state.currentView,frame) ? frame.sourceSerial : null;
+      p.release = performance.now();
+      change(el);
+      return { type, after:p.release, value:valueAtRelease, alreadyExact };
+    }
+    return {type,after:start,value:settings?.value};
+  },{type,settings});
+}
+
+async function finishBaselineAction(page, options, action) {
+  if (action.type === "splotches" || action.type === "amount") {
+    await page.waitForFunction(({type,value}) => {
+      const selector = state.gpuPreview.denoiseSourceSelector;
+      const key = type === "amount" ? "amount" : "colorSplotches";
+      return Math.abs(selector?.controls?.[key]-value) < 1e-8 && !state.denoiseInputQueue?.busy;
+    },action,wait);
+  }
+  await ready(page,options);
+  const result = await page.evaluate(async ({after,alreadyExact}) => {
+    // preview-presented is emitted on the painted animation frame.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const f = state.acceptedPresentation;
+    const p = window.cgBaseline;
+    const e = p.events.findLast(frame => frame.sourceSerial === f.sourceSerial
+      && frame.generation === f.generation && frame.presentedAt >= after);
+    const alreadyPainted = alreadyExact != null && alreadyExact === f.sourceSerial && f.exact;
+    return { ms:e ? e.presentedAt-after : alreadyPainted ? 0 : null,
+      alreadyPainted, events:p.events, stages:p.stages, splitTiles:p.splitTiles,
+      fitKey:state.gpuPreview.denoiseSourceSelector?.cache.grain?.fitKey,
+      controls:state.gpuPreview.denoiseSourceSelector?.controls,
+      picture:{ generation:f.generation, sourceSerial:f.sourceSerial,
+        longEdge:f.processedLongEdge, region:f.region, execution:f.execution,
+        route:f.grainRoute, zoom:state.zoomPercent, zoomMode:state.zoomMode },
+    };
+  },action);
+  assert.ok(result.ms !== null, `No post-action paint for ${JSON.stringify(result.picture)}; last events ${JSON.stringify(result.events.slice(-3))}`);
+  return result;
+}
+
+async function timeBaseline(page) {
+  await openBaselinePhoto(page,sonyTiming);
+  const recipe = await page.evaluate(() => ({...state.denoise.controls}));
+  await page.locator("#denoise-bypass").click();
+  await ready(page,{zoom:"fit",...expectedClean(false)});
+  await installBaselineProbe(page);
+  if (process.argv.includes("--stages")) return profileBaselineStages(page,recipe);
+  const rows = [];
+  const stress = process.argv.includes("--drag-stress");
+  const smoke = stress || process.argv.includes("--timing-smoke");
+  const hz = stress ? 60 : 30;
+  const outfile = path.join(output,stress ? "drag-stress.json" : smoke ? "timing-smoke.json" : "timings.json");
+  const run = async (pair,guarded) => {
+    await page.evaluate(() => setZoomMode("fit"));
+    await ready(page,{zoom:"fit",...expectedClean(await page.evaluate(() => Boolean(window.hdrFinisherCleanGrainGuardedFringes)))});
+    const previousKey = await page.evaluate(() => state.gpuPreview.denoiseSourceSelector.cache.grain.fitKey);
+    const fitAction = await beginBaselineAction(page,"fit",{guarded,controls:recipe});
+    const fit = await finishBaselineAction(page,{zoom:"fit",...expectedClean(guarded)},fitAction);
+    assert.notEqual(fit.fitKey,previousKey,"Cold Fit must use a fresh grain-calibration key");
+    assert.ok(fit.stages.some(r => r.stage === "fine-grain-fit"),"Cold Fit must measure grain");
+    assert.ok(fit.stages.some(r => r.stage === "fine-grain-reduced"),"Cold Fit must rebuild the reduced picture");
+
+    const zoomAction = await beginBaselineAction(page,"zoom");
+    const zoom = await finishBaselineAction(page,{zoom:100,...expectedClean(guarded)},zoomAction);
+    assert.equal(zoom.fitKey,fit.fitKey,"The first native frame must reuse the just-measured grain fit");
+
+    const amountValue = +(recipe.amount + (recipe.amount >= .5 ? -.15 : .15)).toFixed(2);
+    const amountAction = await beginBaselineAction(page,"amount",{value:amountValue});
+    const amount = await finishBaselineAction(page,{zoom:100,...expectedClean(guarded)},amountAction);
+    assert.equal(amount.controls.amount,amountValue);
+    assert.notEqual(amount.fitKey,zoom.fitKey,"Amount must rebuild the native fit");
+
+    const drag = await beginBaselineAction(page,"splotches",{hz});
+    const splotches = await finishBaselineAction(page,{zoom:100,...expectedClean(guarded)},drag);
+    assert.ok(Math.abs(splotches.controls.colorSplotches-drag.value) < 1e-8);
+    assert.equal(splotches.fitKey,amount.fitKey,"Color Splotches must reuse preparation");
+    const live = splotches.events.filter(e => e.route === "gpu" && e.presentedAt < drag.after);
+    const firstInput = await page.evaluate(() => window.cgBaseline.start);
+    const liveFrames = new Set(live.filter(e => e.submittedAt >= firstInput).map(e => e.serial)).size;
+    const fps = liveFrames*1000/(drag.after-firstInput);
+    const row = {pair,variant:guarded ? "guarded" : "current",fit,zoom,amount,
+      splotches:{...splotches,inputHz:hz,liveFrames,dragMs:drag.after-firstInput,fps}};
+    rows.push(row);
+    fs.writeFileSync(outfile,JSON.stringify(rows,null,2)+"\n");
+    console.log(pair || "warm-up",row.variant,
+      JSON.stringify({fit:fit.ms,zoom:zoom.ms,amount:amount.ms,fps,release:splotches.ms}));
+  };
+  for (const pair of (smoke ? [0] : [0,1,2,3])) {
+    await run(pair,false);
+    await run(pair,true);
+  }
+}
+
+// The shipped Split graph has one fused compute pass per tile, so its
+// generic presentation timestamps cannot isolate wavelets and colour.
+// For this separate diagnostic only, put stage boundaries between the
+// exact same dispatches and time the resulting passes on the device.
+async function installBaselineGpuTrace(page) {
+  return page.evaluate(() => {
+    const gpu = state.gpuPreview, {device} = gpu;
+    if (!device.features.has("timestamp-query")) return false;
+    const trace = new Map(), queryPool = [];
+    const capacity = 32;
+    // Each GPU submission resolves its queries before the next one writes
+    // these slots. Reuse Metal sample buffers rather than allocating a large
+    // one for each source strip or retaining them until after the Fit builds.
+    const querySet = index => queryPool[index] ||= device.createQuerySet({type:"timestamp",count:capacity});
+    const nativeBegin = GPUCommandEncoder.prototype.beginComputePass;
+    const nativeFinish = GPUCommandEncoder.prototype.finish;
+    const nativeAdaptive = gpu.encodeAdaptiveDenoise;
+    const nativeSplit = gpu.encodeSplitCleanGrain;
+    let mode = null, stage = null;
+    gpu.encodeAdaptiveDenoise = function(encoder, ...args) {
+      const prior = mode;
+      mode = args[7]?.grainFit ? "grain fit" : args[0].cache.grain?.split ? "split" : null;
+      try { return nativeAdaptive.call(this,encoder,...args); }
+      finally { mode = prior; }
+    };
+    gpu.encodeSplitCleanGrain = function(dispatch,stages,...args) {
+      const dispatches = [];
+      const names = new Map(Object.entries(stages).map(([name,pipeline]) => [pipeline,name]));
+      nativeSplit.call(this,(...params) => dispatches.push(params),stages,...args);
+      const fringe = dispatches.findIndex(([pipeline]) => names.get(pipeline) === "fringe");
+      const startFringe = fringe - (stages.boxXY ? 1 : 2);
+      let color = false;
+      for (const [i,params] of dispatches.entries()) {
+        const name = names.get(params[0]);
+        if (name === "luma") color = true;
+        if (name === "liftWave" || name === "spotLift") stage = "guided lift";
+        else if (fringe >= 0 && i >= startFringe && i <= fringe) stage = "fringe";
+        else if (name === "pack" || name === "output") stage = "pack/output";
+        else stage = color ? "splotches + shared color guides" : "wavelet bands";
+        dispatch(...params);
+      }
+      stage = null;
+    };
+    GPUCommandEncoder.prototype.beginComputePass = function(descriptor) {
+      if (mode === null) return nativeBegin.call(this,descriptor);
+      const encoder = this;
+      let item = trace.get(encoder);
+      if (!item) trace.set(encoder,item = []);
+      const nextBatch = () => {
+        let batch = item.at(-1);
+        if (!batch || batch.labels.length*2 === capacity) {
+          batch = { labels:[], queries:querySet(item.length) };
+          item.push(batch);
+        }
+        return batch;
+      };
+      let pass, previous;
+      return {
+        setPipeline(pipeline) {
+          const label = mode === "grain fit" ? mode : stage || "other";
+          if (!pass || label !== previous) {
+            pass?.end();
+            const batch = nextBatch(), i = 2*batch.labels.length;
+            pass = nativeBegin.call(encoder,{timestampWrites:{querySet:batch.queries,
+              beginningOfPassWriteIndex:i,endOfPassWriteIndex:i+1}});
+            batch.labels.push(label);
+            previous = label;
+          }
+          pass.setPipeline(pipeline);
+        },
+        setBindGroup(...args) { pass.setBindGroup(...args); },
+        dispatchWorkgroups(...args) { pass.dispatchWorkgroups(...args); },
+        end() { pass?.end(); },
+      };
+    };
+    GPUCommandEncoder.prototype.finish = function(...args) {
+      for (const item of trace.get(this) || []) {
+        const size = item.labels.length*16;
+        item.resolved = device.createBuffer({size,usage:GPUBufferUsage.QUERY_RESOLVE|GPUBufferUsage.COPY_SRC});
+        item.reader = device.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+        this.resolveQuerySet(item.queries,0,item.labels.length*2,item.resolved,0);
+        this.copyBufferToBuffer(item.resolved,0,item.reader,0,size);
+      }
+      return nativeFinish.apply(this,args);
+    };
+    window.cgReadFitTrace = async () => {
+      GPUCommandEncoder.prototype.beginComputePass = nativeBegin;
+      GPUCommandEncoder.prototype.finish = nativeFinish;
+      gpu.encodeAdaptiveDenoise = nativeAdaptive;
+      gpu.encodeSplitCleanGrain = nativeSplit;
+      const stages = {};
+      for (const {labels,resolved,reader} of [...trace.values()].flat()) {
+        try {
+          if (!reader) continue;
+          await reader.mapAsync(GPUMapMode.READ);
+          const ns = new BigUint64Array(reader.getMappedRange());
+          labels.forEach((label,i) => {
+            if (ns[i*2+1] < ns[i*2]) throw Error("Invalid GPU timestamp order");
+            const group = stages[label] ||= { ms:0, passes:0 };
+            group.ms += Number(ns[i*2+1]-ns[i*2])/1e6;
+            group.passes++;
+          });
+        } finally { reader?.destroy(); resolved?.destroy(); }
+      }
+      queryPool.forEach(queries => queries.destroy());
+      return stages;
+    };
+    return true;
+  });
+}
+
+async function profileBaselineStages(page,controls) {
+  const timestamps = await installBaselineGpuTrace(page);
+  const action = await beginBaselineAction(page,"fit",{guarded:false,controls});
+  const fit = await finishBaselineAction(page,{zoom:"fit",...expectedClean(false)},action);
+  const durations = timestamps ? await page.evaluate(() => window.cgReadFitTrace()) : null;
+  if (durations) for (const stage of ["wavelet bands","guided lift","splotches + shared color guides","fringe","grain fit"]) {
+    assert.ok(durations[stage]?.ms > 0,`No GPU timestamp for ${stage}`);
+  }
+  fs.writeFileSync(path.join(output,"stage-costs.json"),JSON.stringify({durations,fit},null,2)+"\n");
+  console.log("Fit stage costs",JSON.stringify({durations,fitMs:fit.ms,stages:fit.stages.slice(-5)}));
+}
+
 async function runBaseline(page) {
   assert.ok(!only || baselinePhotos.some(([name]) => name === only), `Unknown photo ${only}`);
   page.on("pageerror", error => console.error("Grade",error));
+  page.on("console", msg => {
+    if (["warning","error"].includes(msg.type()) && /query set|webgpu|gpu validation/i.test(msg.text())) {
+      console.error("Grade GPU",msg.text().slice(0,300));
+    }
+  });
   await page.goto(process.env.HDR_FINISHER_URL);
   await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
   assert.equal(await page.evaluate(() => window.hdrFinisherDesktop.cleanGrainFringeTuning),true,
     "Set HDR_FINISHER_CLEAN_GRAIN_FRINGE_TUNING=1");
+  if (process.argv.some(arg => ["--timing","--stages","--timing-smoke","--drag-stress"].includes(arg))) return timeBaseline(page);
   return captureBaseline(page);
 }
 

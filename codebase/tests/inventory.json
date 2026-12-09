@@ -928,10 +928,10 @@
       "suite": "node",
       "area": "grade",
       "purpose": "Grade loads immediately with an empty preview and locked controls, then returns to Library on failure",
-      "test_count": 20,
+      "test_count": 21,
       "seconds": {
         "windows": 1.032,
-        "mac": 1.8401
+        "mac": 6.9829
       },
       "markers": [],
       "requirements": [],
