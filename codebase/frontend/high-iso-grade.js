@@ -728,12 +728,13 @@
     function releaseFit(picture) {
       picture?.bands.forEach(({sum}) => sum.release());
     }
-    let middleZoom;
+    let middleZoom, zoomLevelEvicted = false;
     function clearMiddleZoom() {
       releaseFit(middleZoom);
       middleZoom = null;
     }
     function clearFits() {
+      zoomLevelEvicted = false;
       clearMiddleZoom();
       releaseFit(fitted);
       fitted = null;
@@ -756,8 +757,14 @@
       };
       while (!hasRoom() && evictRemap()) {}
       while (tileCache.size && !hasRoom()) evictCore();
-      if (!hasRoom()) clearMiddleZoom();
+      if (middleZoom && !hasRoom()) {
+        renderer.recordStage("high-iso-zoom-level-evicted",{longEdge:middleZoom.longEdge});
+        zoomLevelEvicted = true;
+        clearMiddleZoom();
+      }
       if (fitted && !hasRoom()) {
+        renderer.recordStage("high-iso-zoom-level-evicted",{longEdge:Math.max(fitted.width,fitted.height)});
+        zoomLevelEvicted = true;
         releaseFit(fitted);
         fitted = null;
       }
@@ -1032,6 +1039,11 @@
     }
     const hasFit = (w,h) => fitted?.width === w && fitted.height === h;
     const zoomEdges = () => middleZoom && !closed ? [middleZoom.longEdge] : [];
+    const takeEvictedZoomLevel = () => {
+      const evicted = zoomLevelEvicted;
+      zoomLevelEvicted = false;
+      return evicted;
+    };
     let recipeChange;
     const matchesRecipe = (fringes,strongerHalo) => fringes === cleanFringes && strongerHalo === strongerHaloCleanup;
     function setRecipe(fringes, strongerHalo, current) {
@@ -1056,7 +1068,7 @@
       void pending.then(done,done);
       return pending;
     }
-    return {width,height,native,writeNativeLens,fit,prepareFit,hasFit,zoomEdges,warm,updateLens,setRecipe,matchesRecipe,cancelFitSave,queueFitSave,clearPictures:() => run(() => true,clearPictures),close() {
+    return {width,height,native,writeNativeLens,fit,prepareFit,hasFit,zoomEdges,takeEvictedZoomLevel,warm,updateLens,setRecipe,matchesRecipe,cancelFitSave,queueFitSave,clearPictures:() => run(() => true,clearPictures),close() {
       if (closed) return;
       closed = true;
       cancelFitSave();

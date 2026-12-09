@@ -112,20 +112,16 @@ function hasHighIsoZoomBase(canvas, lane) {
 
 function residentHighIsoZoomFit(edge = denoiseUnderlayerEdge()) {
   const size = gpuFrameSizeAt(edge);
-  const picture = state.gpuPreview?.matchingHighIsoPicture(state.session?.session_id, highIsoSourceOptions());
+  const picture = state.gpuPreview?.matchingHighIsoPicture?.(state.session?.session_id, highIsoSourceOptions());
   return Boolean(size && picture?.hasFit(size.width, size.height));
 }
 
-function hasPendingHighIsoZoomCover(canvas, lane) {
-  const refresh = activeHighIsoFitRefresh(lane);
-  const base = canvas.hdrWholeFrame;
-  // Only the same photo's old complete picture can cover the view. It is
-  // never adopted as exact for the new recipe. Once the new Fit is resident,
-  // the normal held-zoom path can mount it without a full reduction.
-  return Boolean(refresh && base?.sessionId === refresh.sessionId && base.lane === lane
-    && base.geometrySignature === refresh.geometry && !state.geometryPresentationPending
-    && canvas.width > 1 && canvas.height > 1 && canvas.style.display !== "none"
-    && !residentHighIsoZoomFit());
+function hasColdHighIsoZoomCover(canvas, lane) {
+  // The same photo's complete old picture can cover motion even if no
+  // refresh is queued (method switch or eviction). It is never exact for
+  // the new grade. Once current Fit terms are ready, the held-zoom path
+  // can draw those without a cold reduction.
+  return hasMountedWholeBase(canvas, lane) && !residentHighIsoZoomFit();
 }
 
 function noteHeldZoomMotion(task, at = performance.now()) {
@@ -140,7 +136,7 @@ function noteHeldZoomMotion(task, at = performance.now()) {
 
 function shouldHoldZoomForWholePicture(lane) {
   if (!state.session?.session_id || !zoomNeedsWholePicture(lane)) return false;
-  if (highIsoZoomActive(lane) && hasPendingHighIsoZoomCover(els.previewCanvas, lane)) return false;
+  if (highIsoZoomActive(lane) && hasColdHighIsoZoomCover(els.previewCanvas, lane)) return false;
   // Never lock zoom waiting on a multi-second cold Clean Grain Fit rebuild.
   // When a covering Fit canvas is already mounted, move immediately and let
   // scheduleZoomRefinement rebuild the exact Fit picture once scrolling stops.
@@ -312,6 +308,7 @@ function holdZoomForWholePicture(intent) {
 }
 
 function setZoomMode(mode, { replay = false, continuous = false } = {}) {
+  if (state.gradeOpen?.keepPicture) return;
   if (!replay) discardQueuedZoom();
   if (mode === "actual") {
     setCustomZoom(100);
@@ -821,6 +818,7 @@ function shouldKeepHdrGpuSurface(lane) {
 }
 
 function setCustomZoom(percent, anchor = null, { continuous = false, replay = false, steps = 1 } = {}) {
+  if (state.gradeOpen?.keepPicture) return;
   if (!continuous && !replay) discardQueuedZoom();
   const nextPercent = clamp(Number(percent) || 100, MIN_ZOOM_PERCENT, MAX_ZOOM_PERCENT);
   const previousPercent = state.zoomPercent;
@@ -839,7 +837,7 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   const region = canvas.hdrFrameRegion;
   const highIsoViewport = nextPercent > previousFit + 0.001 && highIsoZoomActive(lane);
   const checkCoverage = newIntent && region && (highIsoViewport ? !hasHighIsoZoomBase(canvas, lane)
-    && !hasPendingHighIsoZoomCover(canvas, lane)
+    && !hasColdHighIsoZoomCover(canvas, lane)
     : nextPercent < previousPercent && shouldHoldZoomForWholePicture(lane));
   const previousScroll = checkCoverage && { left: els.dropzone.scrollLeft, top: els.dropzone.scrollTop };
   const anchoredRect = anchor?.previewElement?.getBoundingClientRect();
@@ -925,6 +923,7 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
 }
 
 function applyZoomGeometry() {
+  if (state.gradeOpen?.keepPicture) return;
   const preview = activePreviewElement();
   const visible = previewIsVisible();
   els.dropzone.classList.toggle("zoom-custom", state.zoomMode === "custom");
@@ -1138,6 +1137,7 @@ function stepZoom(direction) {
 
 function handleViewerWheel(event) {
   if (event.isTrusted) window.HDRGradeForeground?.input();
+  if (state.gradeOpen?.keepPicture) { event.preventDefault(); return; }
   const candidates = [activePreviewElement()];
   if (state.compareLayout !== "single") {
     if (els.comparisonCanvas.style.display !== "none") candidates.push(els.comparisonCanvas);

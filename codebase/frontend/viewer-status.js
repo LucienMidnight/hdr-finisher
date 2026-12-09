@@ -313,6 +313,11 @@ function acceptPresentation(lane, schedulerTier, width, height, transport, fallb
 }
 
 function acceptPreviewGeometry(width, height, longEdge) {
+  if (state.gradeOpen?.keepPicture) {
+    state.gradeOpen.keepPicture = false;
+    els.dropzone.scrollLeft = 0;
+    els.dropzone.scrollTop = 0;
+  }
   if (state.geometryTransformHandoffSignature === geometrySignature()) {
     state.geometryTransformHandoffSignature = null;
     clearRotateDraftTransformProperties();

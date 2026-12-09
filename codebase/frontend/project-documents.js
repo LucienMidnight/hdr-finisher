@@ -171,15 +171,21 @@ async function openStagedDesktopSource(selection) {
   const keepHighIso = Boolean(selection.replaceSessionId && state.gpuPreview?.highIsoSource
     && highIsoSensorKey(selection.rawImportSettings) === highIsoSensorKey(state.editDocument?.source?.raw_import_settings));
   if (!selection.replaceSessionId) {
-    state.gradeOpen = { generation, path: selection.path, name, started: Number.isFinite(selection.clickedAt) ? selection.clickedAt - performance.timeOrigin : performance.now(), fromLibrary: selection.fromLibrary };
+    const canvas = els.previewCanvas, lane = state.currentView;
+    const keepPicture = Boolean(state.gradeOpen?.keepPicture || (state.activeWorkflow === "grade"
+      && state.compareLayout === "single" && !state.comparePeekActive && !geometryDraftActive()
+      && highIsoZoomActive(lane) && (hasMountedWholeBase(canvas, lane)
+        || (state.acceptedPresentation?.grainRoute?.method === "high_iso"
+          && presentationCoversView(lane, state.acceptedPresentation)))));
+    state.gradeOpen = { generation, path: selection.path, name, started: Number.isFinite(selection.clickedAt) ? selection.clickedAt - performance.timeOrigin : performance.now(), fromLibrary: selection.fromLibrary, keepPicture };
     gradeOpenStage("grade_open_started");
-    retireActiveSession();
+    retireActiveSession(null, { preservePicture: keepPicture });
     state.session = null;
     state.editDocument = null;
     state.documentDirty = false;
     state.renderCoordinator?.noteSource(null);
     state.gpuPreview?.resetSession();
-    clearPreviewImage();
+    if (!keepPicture) clearPreviewImage();
     clearComparisonPreview();
     drawHistogram(null);
     for (const list of [els.technicalPreviewList, els.technicalSourceList, els.sourcePreviewList, els.previewOutputList, els.metadataList]) list?.replaceChildren();
@@ -392,7 +398,7 @@ async function activateDesktopSession(session, projectPath, openGeneration = nul
     && !state.cropMode && !geometryDraftActive() && !holdingNativeDenoisePictureForFit()
     && scopePresentationMatches(state.acceptedPresentation, lane) && viewerState().status === "ready"
     && (!applyDefaultWhite || session.edit_document.hdr_reference_white_nits === defaultWhite);
-  retireActiveSession(session.session_id, { preservePicture: redevelopment, retainPreview });
+  retireActiveSession(session.session_id, { preservePicture: redevelopment || state.gradeOpen?.keepPicture, retainPreview });
   if (!reuseRawSource) gradeOpening.reset(openingJobId, importedSessionId);
   // Re-developing the open photo keeps its panels open (Steve, November 25).
   if (!stayOnTab && !redevelopment) collapseGradeModules();

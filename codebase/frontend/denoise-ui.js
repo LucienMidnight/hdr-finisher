@@ -1167,7 +1167,9 @@ async function commitDenoiseControl(key, value) {
     ? state.gpuPreview.pendingGradeFineGrainFit(gradeFineGrainFitRequest(lane)) : null;
   const highIsoRecipeEdit = settings.controls.method === "high_iso"
     && (key === "high_iso_stronger_halo_cleanup" || key === "clean_fringes");
-  if (highIsoRecipeEdit && settings.enabled && gradeGrainGpuEnabled(lane)) queueHighIsoRecipeFit(lane);
+  const highIsoMethodChange = key === "method" && (previous === "high_iso" || settings.controls.method === "high_iso");
+  if ((highIsoRecipeEdit || highIsoMethodChange && state.zoomMode === "custom")
+      && settings.controls.method === "high_iso" && gradeGrainGpuEnabled(lane)) queueHighIsoRecipeFit(lane);
   invalidateDenoisePreparation(lane, { dirty: true });
   const generation = runtime.generation;
   invalidatePreview(lane, { markDirty: false });
@@ -1208,7 +1210,7 @@ async function commitDenoiseControl(key, value) {
   if (!saved) return denoiseRetryError(lane, "Denoise settings could not be saved.");
   await recalculateDenoise(lane, {
     operation: key === "method" ? "choose_grain_method" : "release_grain_control",
-    preservePicture: highIsoRecipeEdit,
+    preservePicture: highIsoRecipeEdit || highIsoMethodChange,
   });
 }
 

@@ -12531,3 +12531,30 @@ single 23.71 s sample in Step 36b. These are separate observations,
 not regressions established by the warm replay. Steve should try the
 updated zoom before another timing run.
 [Locked recipe and wheel receipts](../../codebase/output/review/high-iso-denoise/step36c/)
+
+## December 9, 2026 — High ISO picture coverage, Step 36d (MacBook Neo)
+
+Locked 1408 × 794 Electron, Lensfun Auto, fresh disposable profiles, base
+commit `b03de190`. The baseline compositor replay confirmed that opening
+DSC05622 from DSC05293 cleared Grade for the load (635 uncovered samples).
+The final replay used copies of both saved grades and found no black or
+uncovered frame in 3,020 compositor samples, including the 20.46 s photo
+handoff. The loads are different workloads, not a speed comparison.
+
+The 2,817 px middle level returned at idle on both photos without first
+leaving 288% zoom. After pressure reclaim, 47.2% → 58.8% settled on that
+level in 0.24–0.29 s across the whole synthetic gesture. On DSC05622, the
+saved Brush and Film grade's first 288% → 52.2% middle draw was sharp in
+3.58 s including the wheel burst. Before the mask repair, it was refused
+altogether despite the middle level being resident. The brush's exact
+strip result matched the full mask at both Fit and the middle level.
+
+The Steps 31/32 replay on DSC00786 had 1,257 covered samples, no uncovered
+samples and no extra whole-picture reduction above Fit. The 284.5% →
+41.5% middle stop was sharp 167 ms after the last wheel step. Across the
+12 full waits, one exceeded the 5% slowdown gate against Step 36c
+(272.9% → 195.8%, 1.270 → 1.351 s, +6.4%). All other stops were no more
+than 3.6% slower. The native route and 18.6 ms peak frame gap at the slow
+stop were unchanged within the existing wheel gap allowance. Steve should
+try that native stop by eye before another timing run.
+[Locked compositor and wheel receipts](../../codebase/output/review/high-iso-denoise/step36d/)

@@ -571,6 +571,19 @@ existing memory limits. A matching cached Fit is usable without rebuilding
 the picture from Bayer. The optional middle zoom is rebuilt separately if
 it was not resident. [MacBook Neo zoom replay](../../technical/performance-table.md#december-9-2026--high-iso-checkbox-zoom-step-36c-macbook-neo)
 
+**December 9, Step 36d High ISO picture coverage.** Switching photos in
+Grade keeps the outgoing High ISO picture and its layout during the import
+until the new photo has pixels. The outgoing picture is not a preview of
+the new photo. On the same photo, only a complete mounted picture can cover
+a wider zoom while Fit is cold. Returning from another Denoise method at
+zoom, or losing a zoom level to an allocation, schedules Fit and middle
+recovery at idle. No memory allowance or Denoise recipe changed.
+The DSC05622 replay also exposed a separate refusal from its feathered
+brush mask. That viewport now uses the exact mask strips without loading
+an unused colour mip. The mask's pixels and the admission limits are
+unchanged.
+[Compositor replay on MacBook Neo](../../technical/performance-table.md#december-9-2026--high-iso-picture-coverage-step-36d-macbook-neo)
+
 | Control | Default | What it does |
 | --- | --- | --- |
 | Denoise switch | Off in HDR and SDR | Off shows the original source through the current grade without rebuilding Denoise. On reuses compatible preparation. The previous picture stays visible until the selected result is ready. |

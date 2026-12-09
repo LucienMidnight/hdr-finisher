@@ -829,7 +829,7 @@ test('gesture diagnostics count each resolve once and evaluate each zoom key onc
     requiredProcessingLongEdge: () => 640, geometrySignature: () => 'geo',
     currentWholeFrameKey: () => { keyReads++; return key; },
     previewIsVisible: () => true, sharpPatchCoversViewport: () => { layoutReads++; return true; } });
-  vm.runInContext(declarations('hasValidWholeBase'), ui);
+  vm.runInContext(declarations('hasMountedWholeBase', 'hasValidWholeBase'), ui);
   vm.runInContext(frontendSource('grade-gesture-diagnostics.js'), ui);
   const gesture = ui.window.HDRGradeGesture;
   gesture.beginSlider('detail.texture');

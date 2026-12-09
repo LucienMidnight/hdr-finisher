@@ -45,7 +45,7 @@ function fixture() {
   vm.runInContext('let previewCapacityRecovery = null; const PREVIEW_RESOLUTION_OPTIONS = new Set(["full", "auto"]);\n' + declarations(
     "nativeGeometryViewportActive", "geometryViewportLayout", "nativeGeometryOutputRect", "previewIsVisible",
     "activePreviewElement", "visibleOutputRect", "clearPreviewCapacityRecovery", "schedulePreviewCapacityRecovery",
-    "refineZoomView", "holdingNativeDenoisePictureForFit", "fitGeometryRegionIsWholePicture", "regionCoversWholeFrame", "hasValidWholeBase", "currentWholeFrameKey", "applyZoomGeometry", "acceptPreviewGeometry",
+    "refineZoomView", "holdingNativeDenoisePictureForFit", "fitGeometryRegionIsWholePicture", "regionCoversWholeFrame", "hasMountedWholeBase", "hasValidWholeBase", "currentWholeFrameKey", "applyZoomGeometry", "acceptPreviewGeometry",
     "markPreviewUnavailable", "previewStatusText", "finishFailedGeometryHandoff", "viewerState", "deriveViewerState",
     "presentationCoversView", "installPreviewWatchdog", "stopPreviewWatchdog",
   ), context);
@@ -272,7 +272,6 @@ function mountHighIsoZoom(readyBase) {
   if (canvas.hdrWholeFrame) canvas.hdrWholeFrame.presentation = { grainRoute: { method: "high_iso" } };
   state.denoise = { enabled: true, controls: { method: "high_iso" } };
   c.gradeGrainGpuEnabled = () => true;
-  c.activeHighIsoFitRefresh = () => null;
   c.highIsoSourceOptions = () => ({});
   c.denoiseUnderlayerEdge = () => 1500;
   c.gpuFrameSizeAt = () => ({ width: 1500, height: 1000 });
@@ -344,31 +343,39 @@ test("High ISO zoom-out without Fit keeps the old view and renders only the late
   assert.equal(canvas.hdrWholeFrame, null);
 });
 
-test("a High ISO checkbox change can use last Fit for zoom coverage without accepting that grade as exact", () => {
+test("cold High ISO zoom can use the same photo's complete old Fit without accepting it as exact", () => {
   const { c, els, state, canvas } = mountHighIsoZoom(true);
   const previousFit = canvas.hdrWholeFrame;
-  const refresh = { sessionId: state.session.session_id, geometry: c.geometrySignature() };
-  c.activeHighIsoFitRefresh = () => refresh;
   c.setCustomZoom(90, null, { continuous: true });
   assert.equal(state.zoomPercent, 90);
   assert.equal(c.pendingCustomZoom(), null);
-  assert.equal(els.previewDenoiseDetail.hidden, true, "the same photo's complete prior picture covers the wider view");
+  assert.equal(els.previewDenoiseDetail.hidden, true, "the complete prior picture covers the wider view");
   assert.equal(canvas.hdrWholeFrame, previousFit);
   assert.equal(c.hasValidWholeBase(canvas, "hdr"), false, "the old recipe is still not an exact Fit");
-  canvas.hdrWholeFrame = { ...previousFit, sessionId: "other-photo" };
-  c.setCustomZoom(80, null, { continuous: true });
-  assert.equal(state.zoomPercent, 90, "a whole picture from another photo cannot cover the new view");
-  assert.equal(c.pendingCustomZoom().intent.percent, 80);
 });
 
+for (const incomplete of ["other photo", "missing tiles"]) {
+  test(`cold High ISO zoom cannot uncover a base from ${incomplete}`, () => {
+    const { c, state, canvas } = mountHighIsoZoom(true);
+    if (incomplete === "other photo") canvas.hdrWholeFrame.sessionId = "other-photo";
+    else canvas.hdrMissingPreviewTiles = { missing: [{x:0,y:0,width:100,height:100}] };
+    c.setCustomZoom(80, null, { continuous: true });
+    assert.equal(state.zoomPercent, 150);
+    assert.equal(c.pendingCustomZoom().intent.percent, 80);
+  });
+}
+
 test("High ISO builds cold Fit only when the wheel settles at Fit", async () => {
-  const { c, state, canvas, retry } = mountHighIsoZoom(true);
+  const { c, state, canvas, retry } = mountHighIsoZoom(false);
   let now = 1000;
   c.performance.now = () => now;
   const draws = [];
   c.renderGpuDraft = async (_lane, options) => {
     draws.push(options);
-    canvas.hdrWholeFrame.key = "current";
+    Object.assign(canvas, { width: 1200, height: 800, hdrWholeFrame: {
+      key: "current", lane: "hdr", sessionId: "photo", geometrySignature: c.geometrySignature(),
+      presentation: { grainRoute: { method: "high_iso" } },
+    }});
     return true;
   };
   c.setCustomZoom(90, null, { continuous: true });

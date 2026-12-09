@@ -455,7 +455,7 @@
       "test_count": 57,
       "seconds": {
         "windows": 3.2857,
-        "mac": 4.1833
+        "mac": 4.0124
       },
       "markers": [],
       "requirements": [],
@@ -746,10 +746,10 @@
       "suite": "node",
       "area": "geometry",
       "purpose": "a fully visible picture only returns viewport bounds when whole coverage is requested",
-      "test_count": 36,
+      "test_count": 38,
       "seconds": {
         "windows": 9.1337,
-        "mac": 15.359
+        "mac": 15.1573
       },
       "markers": [],
       "requirements": [],
@@ -928,10 +928,10 @@
       "suite": "node",
       "area": "grade",
       "purpose": "Grade loads immediately with an empty preview and locked controls, then returns to Library on failure",
-      "test_count": 19,
+      "test_count": 20,
       "seconds": {
         "windows": 1.032,
-        "mac": 2.0625
+        "mac": 1.8401
       },
       "markers": [],
       "requirements": [],
@@ -1015,7 +1015,7 @@
       "test_count": 29,
       "seconds": {
         "windows": 0.2854,
-        "mac": 0.2422
+        "mac": 0.2424
       },
       "markers": [],
       "requirements": [],
@@ -6008,10 +6008,10 @@
       "suite": "python",
       "area": "mask",
       "purpose": "Exact masks for a region only (Viewport-Bounded GPU Preview PRD 5.1).",
-      "test_count": 60,
+      "test_count": 62,
       "seconds": {
         "windows": 9.8908,
-        "mac": 4.3186
+        "mac": 5.0512
       },
       "markers": [
         "parametrize"

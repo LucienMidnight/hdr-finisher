@@ -77,7 +77,7 @@ test("a cached Clean Grain patch covers a return to zoom, but not a different vi
   });
   vm.runInContext(declarations("cleanGrainLayerIdentity", "cacheCleanGrainLayer",
     "drawCleanGrainLayer", "adoptCachedCleanGrainPatch", "sharpPatchCoversViewport",
-    "hasValidWholeBase", "syncSharpPatchVisibility", "refineZoomView", "holdingNativeDenoisePictureForFit"), context);
+    "hasMountedWholeBase", "hasValidWholeBase", "syncSharpPatchVisibility", "refineZoomView", "holdingNativeDenoisePictureForFit"), context);
   const key = context.cleanGrainLayerIdentity("hdr", edge);
   const first = { key, element: element(), renderer, region: accepted, entry: {} };
   const second = { key, element: element(), renderer, region: other };

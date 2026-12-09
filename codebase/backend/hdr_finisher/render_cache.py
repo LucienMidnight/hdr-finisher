@@ -2146,6 +2146,13 @@ class SessionRenderCache:
         area = max(0, min(size[0], right) - left) * max(0, min(size[1], bottom) - top)
         if not area:
             return size, "empty", 0, 0, None, None, 0
+        leaf = expression.leaf
+        if (expression.operator == "leaf" and leaf is not None and leaf.type == "brush"
+                and (leaf.mask_feather > 0.0 or leaf.mask_shift_edge != 0.0)
+                and geometry_resample_stage(adjustments.shared.geometry) == "index"):
+            # This brush needs the whole mask's normalization, not its RGB
+            # source. Use the existing strips even when the colour mip is cold.
+            return size, "brush-strips", 0, 0, None, None, area * 24 + width * 256 * 64
         scale = min(1.0, long_edge / max(source_width, source_height))
         resident_mip = disk_mip = None
         mip_scratch = 0
@@ -2211,21 +2218,27 @@ class SessionRenderCache:
         if method == "empty":
             return np.empty((0, 0), dtype=np.uint8), size
         right, bottom = min(right, size[0]), min(bottom, size[1])
-        with mask_cache_lock(self._lock):
-            with mask_phase("source"):
-                if resident_mip is not None:
-                    source = resident_mip
-                elif disk_mip is not None:
-                    store, identity = disk_mip
-                    source, state = store.level(identity, edge, self.image, persist=False, cached_only=True)
-                    self._source_level_states[edge] = state
-                else:
-                    source = self._source_level_locked(edge, PreviewKind.HDR, persist=False)
-                scale = min(1.0, edge / max(self.image.shape[:2]))
-                context = self.color_context
+        if method == "brush-strips":
+            source_height, source_width = self.image.shape[:2]
+            width, height = downsample_target_dimensions(source_width, source_height, edge)
+            # Brush evaluation only reads the dimensions and coordinates.
+            source = np.broadcast_to(np.float32(0), (height, width, 3))
+        else:
+            with mask_cache_lock(self._lock):
+                with mask_phase("source"):
+                    if resident_mip is not None:
+                        source = resident_mip
+                    elif disk_mip is not None:
+                        store, identity = disk_mip
+                        source, state = store.level(identity, edge, self.image, persist=False, cached_only=True)
+                        self._source_level_states[edge] = state
+                    else:
+                        source = self._source_level_locked(edge, PreviewKind.HDR, persist=False)
+                    scale = min(1.0, edge / max(self.image.shape[:2]))
+                    context = self.color_context
         with mask_phase("compute"):
             geometry = adjustments.shared.geometry
-            if method == "strips":
+            if method in {"strips", "brush-strips"}:
                 with TemporaryDirectory(prefix="viewport-mask-", dir=proof_scratch_root()) as directory:
                     mask = compile_geometry_fixed_mask_to_frame(
                         source, expression, geometry, Path(directory) / "mask.u8",

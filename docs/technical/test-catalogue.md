@@ -50,7 +50,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/brush-native-shift.test.js | native Shift plan uses native sigma and the complete summed finite halo | 8 | 0.3995 | 0.2124 |  |
 | tests/brush-regional-erase.test.js | paint qualification excludes erasers; native attenuation retains repaint and frame placement | 4 | 0.253 | 0.1036 |  |
 | tests/color-wheels.test.js | hdr: stationary puck is exact; pad input and drawing share radius | 3 | 0.0143 | 0.0046 |  |
-| tests/control-panel-values.test.js | fine slider markings use the latest value once and cannot reappear after pointer leave | 7 | 0.0334 | 0.0201 |  |
+| tests/control-panel-values.test.js | fine slider markings use the latest value once and cannot reappear after pointer leave | 8 | 0.0334 | 0.0307 |  |
 | tests/cpu-preview-singleflight.test.js | Concurrent identical CPU preview requests share one computation | 6 | 0.1858 | 0.1321 |  |
 | tests/curve-sampling.test.js | index.html samples the same bounded monotone curves | 5 | 0.079 | 0.0153 |  |
 | tests/delivery-activity.test.js | active exports can exceed 60 seconds indefinitely | 3 | 0.0115 | 0.0056 |  |
@@ -60,7 +60,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/denoise-compare-presentation.test.js | hdr clean_grain split-vertical waits for and presents its denoised comparison | 26 | 0.8824 | 0.8571 |  |
 | tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 12 | 0.0106 | 0.0074 |  |
 | tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 36 | 1.4031 | 1.2183 |  |
-| tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 57 | 3.2857 | 4.1833 |  |
+| tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 57 | 3.2857 | 4.0124 |  |
 | tests/denoise-source-load-ownership.test.js | adaptive source loading survives a grading supersession while its source stays current | 3 | 0.0014 | 0.0009 |  |
 | tests/desktop-memory-pressure.test.js | trims once per level rise, never at none | 15 | 0.0773 | 0.0512 |  |
 | tests/desktop-window-state.test.js | native window-state events update maximize/restore image and accessible name together | 1 | 0.0018 | 0.0014 |  |
@@ -81,7 +81,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/fit-filtering-compare.test.js | rgbaImage rejects wrong dimensions and byte counts | 14 | 0.0215 | 0.0039 |  |
 | tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.1347 | 0.0701 |  |
 | tests/geometry-math.test.js | neutral geometry is decided from geometry alone | 9 | 0.0747 | 0.0385 |  |
-| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 35 | 9.1337 | 15.6694 |  |
+| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 38 | 9.1337 | 15.1573 |  |
 | tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 3 | 0.8544 | 0.1997 |  |
 | tests/gpu-allocator.test.js | the least recently used registered entry is evicted first | 8 | 0.0106 | 0.0075 |  |
 | tests/gpu-brush-mask.test.js | qualified brush bitmap reuses cache without a CPU mask request | 7 | 0.4434 | 0.2067 |  |
@@ -94,13 +94,13 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/grade-background-pause.test.js | Grade does not reload an external edit over a slider change made while checking | 29 | 0.0315 | 0.0877 |  |
 | tests/grade-library-pictures.test.js | publication starts after saving, defers capture, and preserves release timing | 13 | 0.0402 | 0.0286 |  |
 | tests/grade-module-collapse.test.js | opening a photo closes modules and RAW settings without changing adjustments | 1 | 0.0024 | 0.0021 |  |
-| tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 19 | 1.032 | 2.0625 |  |
+| tests/grade-open-loading.test.js | Grade loads immediately with an empty preview and locked controls, then returns to Library on failure | 20 | 1.032 | 1.8401 |  |
 | tests/grade-opening.test.js | a failed http presentation POST retries without another picture and success is idempotent | 6 | 0.0106 | 0.0073 |  |
 | tests/grade-panel-order.test.js | both lanes interleave the same live sections without losing their identity or fold state | 4 | 0.0109 | 0.0117 |  |
 | tests/grade-paste.test.js | paste selection preserves partial choices and inactive lane values | 19 | 0.0501 | 0.0338 |  |
 | tests/grade-preview-settle.test.js | starting a slider yields to the picture and a release with no edit restarts suspended instruments | 15 | 4.7423 | 6.6193 |  |
 | tests/grade-realtime-report.test.js | a visited realtime cell must have a verified exact picture to qualify a baseline | 1 | 0.0014 | 0.0007 |  |
-| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 29 | 0.2854 | 0.2125 |  |
+| tests/grade-speed.test.js | scheduled coarse requests reach the renderer without downgrading settled requests | 29 | 0.2854 | 0.2424 |  |
 | tests/grade-tile-reuse.test.js | catch-up reuses tiles when the saved revision is the only change | 6 | 0.1038 | 0.0681 |  |
 | tests/grading-preset-files.test.js | saved grading presets round trip without changing settings | 7 | 0.0692 | 0.0255 |  |
 | tests/grain-route.test.js | the help line appears only when the slower CPU route is used or the method cannot run | 35 | 0.6387 | 0.5195 |  |
@@ -413,7 +413,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_log_timeline.py | Checks log timeline behavior and regression contracts. | 1 | 0.5373 | 0.0453 |  |
 | tests/test_machine_tooling.py | Tooling checks use disposable locks and small child processes, never the GPU. | 11 | 5.4806 | 4.9497 | mac_only; posix_only; pytest.mark.skipif(os.name == 'nt', reason='POSIX groups; Windows uses existing taskkill /T'); pytest.mark.skipif(sys.platform != 'darwin', reason='macOS physical-footprint diagnostic') |
 | tests/test_mask_blur_strips.py | Checks mask blur strips behavior and regression contracts. | 48 | 0.3108 | 0.1128 |  |
-| tests/test_mask_region.py | Exact masks for a region only (Viewport-Bounded GPU Preview PRD 5.1). | 60 | 9.8908 | 4.3186 |  |
+| tests/test_mask_region.py | Exact masks for a region only (Viewport-Bounded GPU Preview PRD 5.1). | 62 | 9.8908 | 5.0512 |  |
 | tests/test_mask_softness.py | The soft-mask rule (Viewport-Bounded GPU Preview PRD 5.1). | 8 | 10.6514 | 4.0974 |  |
 | tests/test_mask_work.py | Checks mask work behavior and regression contracts. | 12 | 1.4786 | 1.1862 |  |
 | tests/test_media_browser_locations.py | Saved browser locations are shortcuts only; Library pins stay separate (Steve, November 13, 2026). | 1 | 0.0909 | 0.0095 |  |
@@ -3205,6 +3205,15 @@ Runs the Step 15 native tile and both shadow gates on the nine approved Step 13 
 - Requirements: Repository setup, pinned Python dependencies and hardware WebGPU. Generate the CPU references using prototypes/high-iso-denoise/step15-baseline/make_reference.py and the original Step 13 review. Use the shared GPU lock and disposable Electron profile. Curated RAWs DSC00786.ARW, IMG_0790.CR2 and DSC05622.ARW; DSC00636.ARW for timing.
 - Platforms: mac. Baseline measured on MacBook Neo with the 1408×794 Electron window. Windows and Linux have not been qualified.
 
+#### `tests/high-iso-zoom-coverage.js`
+
+Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom.
+
+- Expected minutes: Windows unknown; Mac 5.400.
+- Unmeasured default deadline: 10 minutes. Allow exact cold preparation on both RAWs and use a disposable profile under the shared GPU lock.
+- Requirements: Curated DSC05293.ARW and DSC05622.ARW at the 1408 × 794 test window. Optionally set HDR_FINISHER_STEP36D_GRADES to a read-only folder containing the two saved grades. Only disposable test sidecars are written.
+- Platforms: mac. Calibrated on MacBook Neo. Windows timing and capture have not been qualified.
+
 #### `tests/library-denoise-reuse.js`
 
 Exact Library Denoise setup reuse, identical redraw pixels and control-only reconstruction. Runs assertions and captures in an isolated Electron app. This is a diagnostic, not a release gate; inspect its measurements, captures and prerequisites before interpreting an error.
@@ -4296,6 +4305,15 @@ Uses the saved Stronger light-halo cleanup checkbox in real Grade. Checks the de
 - Unmeasured default deadline: 10 minutes. Wait for accepted exact frames in the shared GPU lock, using a disposable Electron profile.
 - Requirements: Use the 1408 × 794 MacBook Neo window and retain the four Step 36 approved PNG crops. Curated DSC00512.ARW and DSC05293.ARW, plus Steve's read-only DSC00512 grade. Override the grade path with HDR_FINISHER_STEP35_LOGO_GRADE.
 - Platforms: mac. Capture framing is for the MacBook Neo. Windows timing is unmeasured.
+
+#### `tests/high-iso-zoom-coverage.js`
+
+Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom.
+
+- Expected minutes: Windows unknown; Mac 5.400.
+- Unmeasured default deadline: 10 minutes. Allow exact cold preparation on both RAWs and use a disposable profile under the shared GPU lock.
+- Requirements: Curated DSC05293.ARW and DSC05622.ARW at the 1408 × 794 test window. Optionally set HDR_FINISHER_STEP36D_GRADES to a read-only folder containing the two saved grades. Only disposable test sidecars are written.
+- Platforms: mac. Calibrated on MacBook Neo. Windows timing and capture have not been qualified.
 
 #### `tests/performance/control-inventory.js`
 

@@ -35,7 +35,7 @@ function harness() {
   for (const name of ['session-import.js', 'project-documents.js', 'scope-requests.js', 'zoom-navigation.js']) {
     vm.runInContext(frontend(name), c);
   }
-  vm.runInContext(declarations('gradeSourceIdentity', 'microGrainPreviewKey', 'previewSourceCapacityRefused', 'regionCoversWholeFrame', 'hasValidWholeBase'), c);
+  vm.runInContext(declarations('gradeSourceIdentity', 'microGrainPreviewKey', 'previewSourceCapacityRefused', 'regionCoversWholeFrame', 'hasMountedWholeBase', 'hasValidWholeBase'), c);
   const realRetirement = c.retireActiveSession;
   Object.assign(c, { retireActiveSession, setImportCancelVisible, showUploadError });
   c.renderSourceFilename = name => events.push(name);
@@ -56,6 +56,26 @@ test('Grade loads immediately with an empty preview and locked controls, then re
   assert.equal(c.state.gradeOpen, null);
   assert.equal(c.state.importInProgress, false);
   assert.ok(events.includes('Source is missing.'));
+});
+test('a High ISO photo stays mounted while its replacement loads, but is not the active session', async () => {
+  const { c, events, panels, resolve } = harness();
+  Object.assign(c.state, { activeWorkflow: 'grade', currentView: 'hdr', compareLayout: 'single',
+    denoise: { enabled: true, controls: { method: 'high_iso' } } });
+  c.geometryDraftActive = () => false;
+  c.geometrySignature = () => 'geo';
+  c.gradeGrainGpuEnabled = () => true;
+  c.els.previewCanvas = { style: { display: 'block' }, width: 1400, height: 900,
+    hdrWholeFrame: { sessionId: 'old', lane: 'hdr', geometrySignature: 'geo' } };
+  c.retireActiveSession = (_, options) => events.push(options?.preservePicture ? 'keep' : 'discard');
+  const flight = c.openStagedDesktopSource({ path: 'D:/photos/next.arw' });
+  assert.equal(c.state.session, null);
+  assert.equal(c.state.gradeOpen.keepPicture, true);
+  assert.ok(events.includes('keep'));
+  assert.ok(!events.includes('clear'));
+  assert.ok(panels.every(p => p.inert));
+  resolve({ response: { ok: false }, payload: { detail: 'Source is missing.' } });
+  await flight;
+  assert.ok(events.includes('clear'), 'the retained view does not survive a failed open');
 });
 test('a superseded open cannot clear the newer loading state or report its failure', async () => {
   const { c, events, resolve } = harness();

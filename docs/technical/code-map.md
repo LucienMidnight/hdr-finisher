@@ -993,6 +993,16 @@ native pass at idle. Foreground viewport work can interrupt the
 preparation. Exact Fit from disk is published before its optional
 middle zoom is rebuilt. `zoom-navigation.js` can temporarily use the
 last whole picture of the same photo and geometry to cover the wheel.
+The same completeness check excludes partial canvases after a method
+change or eviction. An idle refill also follows a switch back to High ISO
+at zoom or a displayed allocation that displaced a zoom level. On photo
+switch, `project-documents.js` retains the outgoing layout without accepting
+it for the new session. The first new picture in `viewer-status.js` releases
+the layout. `tests/high-iso-zoom-coverage.js` samples compositor pixels rather
+than inferring coverage from a visible canvas.
+The reduced feathered-brush route in `render_cache.py` uses the same
+normalization strips with frame dimensions alone, avoiding a cold RGB mip
+for viewport mask tiles.
 
 `prototypes/high-iso-denoise/step11-gated-pilot/halo_pilot.py` is the
 offline CPU reference. Generate both reference sets by passing

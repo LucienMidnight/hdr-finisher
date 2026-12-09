@@ -209,3 +209,27 @@ def test_warm_reduced_wide_mask_strips_match_whole_compile(leaf) -> None:
     region, size = cache.compiled_local_mask_region(adjustments, local, edge, rect)
     assert size == whole.shape[::-1]
     np.testing.assert_array_equal(region, whole[top:bottom, left:right])
+
+
+@pytest.mark.parametrize("geometry_name", ["none", "crop-quarter-turn"])
+def test_cold_feathered_brush_region_matches_whole_without_loading_a_source_mip(monkeypatch, geometry_name):
+    from hdr_finisher.models import AdjustmentState, LocalAdjustment
+    from hdr_finisher.render_cache import SessionRenderCache
+
+    image = _image()
+    reference = SessionRenderCache(image, None, eager_peak_candidates=False)
+    cold = SessionRenderCache(image, None, eager_peak_candidates=False)
+    adjustments = AdjustmentState.model_validate({"shared": {"geometry": GEOMETRIES[geometry_name]}})
+    local = LocalAdjustment(mask=_expression({**BRUSH, "mask_feather": .0085}))
+    edge = 620
+    expected = reference.compiled_local_mask(adjustments, local, edge, spatial_only=True)
+    assert np.ptp(expected) > 0
+
+    def unexpected_mip(*_args, **_kwargs):
+        pytest.fail("A coordinate-only brush must not build or fetch a colour mip")
+
+    monkeypatch.setattr(cold, "_source_level_locked", unexpected_mip)
+    left, top, right, bottom = (36, 52, 278, 309)
+    region, size = cold.compiled_local_mask_region(adjustments, local, edge, (left, top, right, bottom))
+    assert size == expected.shape[::-1]
+    np.testing.assert_array_equal(region, expected[top:bottom, left:right])

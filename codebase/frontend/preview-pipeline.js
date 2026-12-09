@@ -1216,12 +1216,16 @@ function currentWholeFrameKey(lane, generation = state.previewGeneration[lane]) 
     Boolean(window.matchMedia?.("(dynamic-range: high)").matches)]);
 }
 
-function hasValidWholeBase(canvas, lane) {
+function hasMountedWholeBase(canvas, lane) {
   const base = canvas.hdrWholeFrame;
   return Boolean(base && canvas.style.display !== "none" && canvas.width > 1 && canvas.height > 1
+    && !canvas.hdrMissingPreviewTiles
     && base.sessionId === state.session?.session_id && base.lane === lane
-    && base.geometrySignature === geometrySignature() && !state.geometryPresentationPending
-    && base.key === currentWholeFrameKey(lane));
+    && base.geometrySignature === geometrySignature() && !state.geometryPresentationPending);
+}
+
+function hasValidWholeBase(canvas, lane) {
+  return hasMountedWholeBase(canvas, lane) && canvas.hdrWholeFrame.key === currentWholeFrameKey(lane);
 }
 
 function adoptGradeWholePicture(lane) {
@@ -1271,7 +1275,7 @@ function syncSharpPatchVisibility(lane) {
   const validBase = hasValidWholeBase(canvas, lane);
   const fitView = state.zoomMode === "fit" || (state.activeWorkflow === "grade"
     && state.previewResolutionOverride === false && state.zoomPercent <= state.fitZoomPercent + 0.001);
-  if (fitView && (validBase || (highIsoZoomActive(lane) && hasPendingHighIsoZoomCover(canvas, lane)))) {
+  if (fitView && (validBase || (highIsoZoomActive(lane) && hasColdHighIsoZoomCover(canvas, lane)))) {
     if (canvas.hdrSharpDetail) parkCleanGrainLayers(canvas, lane);
     else clearDenoiseDetail();
     return;
@@ -1282,8 +1286,7 @@ function syncSharpPatchVisibility(lane) {
   // Zoom-out waits for a matching base before it can leave the patch. Pans
   // and resizes move immediately: show one covering picture while they refine,
   // without mixing an older base and a partial patch.
-  const hasCoveringBase = canvas.hdrWholeFrame && canvas.width > 1 && canvas.height > 1
-    && canvas.style.display !== "none";
+  const hasCoveringBase = hasMountedWholeBase(canvas, lane);
   const show = (covered || !hasCoveringBase) && (!validBase
     || ((region.gradeKey ?? canvas.hdrWholeFrame.key) === canvas.hdrWholeFrame.key && covered));
   for (const layer of canvas.hdrSharpLayers || []) {
@@ -1943,6 +1946,10 @@ async function renderGpuDraftForView(lane, request) {
     if (sharpLayer && !sharpLayer.element.hidden && state.acceptedPresentation?.exact
         && state.acceptedPresentation.generation === generation) {
       sharpLayer.presentation = state.acceptedPresentation;
+    }
+    if (highIsoActive && !allowInactive && !activeHighIsoFitRefresh(lane)
+        && renderer.matchingHighIsoPicture(sessionId, highIsoSourceOptions())?.takeEvictedZoomLevel()) {
+      queueHighIsoRecipeFit(lane);
     }
     const exactEdge = refinementProxyLongEdge();
     const visibleEdge = Math.min(exactEdge, Math.max(1, displayedLongEdge()));
