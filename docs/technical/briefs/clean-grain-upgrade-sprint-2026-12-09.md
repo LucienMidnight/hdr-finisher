@@ -212,3 +212,4 @@ overlap them.
 | Date | Step | Result |
 | --- | --- | --- |
 | Dec 9 | Sprint opened | Docs reviewed (Denoise PRD, Dec 3 lab, Dec 7 Steps 1–13 notes, Step 28–36 High ISO, Step 35 Clean Grain guarded flag). Phase 0 started. |
+| Dec 9 | cg-0 Astra consult | Measured on the blue S (CPU, ISO 12800). The main source of edge softening is wavelet chroma shrinkage at the native L0/L1 and half-res L2 levels (width 5.33 → 6.91 px). The lift, splotches and stock fringe each changed width by less than 0.03 px. Best first trial: L2 chroma edge keep plus coarse strength 2.0. Width 6.90 → 6.35 px, spill −24%, body broad chroma −6.9%. Astra's ranking: 1 L2 edge keep, 2 Step 28 strength, 3 var-guide-fix, 4 guarded fringe (timing decides), 5 Step 30 chromaticity bands (tested as a challenger). [Answer](../../../../ai-handoff-2026-12-06-denoise/cg-0-astra-answer.md) |
