@@ -562,6 +562,15 @@ passed all 52 CPU/GPU comparisons. The locked Grade check also verified
 the approved crops, uninterrupted picture coverage and independent Fit
 cache reuse. [MacBook Neo verification and timings](../../technical/performance-table.md#december-9-2026--landed-high-iso-halo-cleanup-step-36b-macbook-neo)
 
+**December 9, Step 36c High ISO recipe changes at zoom.** Changing
+**Stronger light-halo cleanup** or **Clean edge fringes** first refreshes
+the visible view. The last Fit picture of the same photo can cover zoom
+motion in the meantime, but is not accepted as the new recipe. Grade
+prepares that recipe's exact Fit and optional middle zoom at idle under the
+existing memory limits. A matching cached Fit is usable without rebuilding
+the picture from Bayer. The optional middle zoom is rebuilt separately if
+it was not resident. [MacBook Neo zoom replay](../../technical/performance-table.md#december-9-2026--high-iso-checkbox-zoom-step-36c-macbook-neo)
+
 | Control | Default | What it does |
 | --- | --- | --- |
 | Denoise switch | Off in HDR and SDR | Off shows the original source through the current grade without rebuilding Denoise. On reuses compatible preparation. The previous picture stays visible until the selected result is ready. |

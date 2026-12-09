@@ -987,6 +987,12 @@ saved `high_iso_stronger_halo_cleanup` option uses the shared σ = 2
 guide with matching energy and overlap LUT. Both options persist Fit
 terms under separate keys. Changing options drops recipe-specific
 terms while retaining the Bayer upload and last presented frame.
+After either High ISO recipe checkbox changes, `denoise-ui.js` queues
+`high-iso-grade.js` to prepare Fit and the middle zoom from the same
+native pass at idle. Foreground viewport work can interrupt the
+preparation. Exact Fit from disk is published before its optional
+middle zoom is rebuilt. `zoom-navigation.js` can temporarily use the
+last whole picture of the same photo and geometry to cover the wheel.
 
 `prototypes/high-iso-denoise/step11-gated-pilot/halo_pilot.py` is the
 offline CPU reference. Generate both reference sets by passing
@@ -996,4 +1002,6 @@ offline CPU reference. Generate both reference sets by passing
 `HDR_FINISHER_HIGH_ISO_PARITY_REFERENCE` set to the corresponding
 directory. The locked `tests/high-iso-halo-review.js` Grade driver
 uses the real checkbox and checks picture coverage and both disk
-caches. High ISO still has no Export or Proof route.
+caches. Its `--zoom-recipe` replay changes both options at 234% on
+DSC05293, wheels out and checks Fit and middle reuse. High ISO still
+has no Export or Proof route.

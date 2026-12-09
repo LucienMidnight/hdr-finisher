@@ -9166,7 +9166,7 @@
       if (!current()) return false;
       const { width, height } = highIso;
       const fitKey = JSON.stringify(["high-iso-fit-v5", key, source.lensKey, cleanFringes, strongerHaloCleanup]);
-      const grain = { gpu: true, micro: true, highIso, width, height, fitKey, strongerHaloCleanup, nativeEdge: Math.max(width, height) };
+      const grain = { gpu: true, micro: true, highIso, width, height, fitKey, nativeEdge: Math.max(width, height) };
       const previous = this.denoiseSourceSelector;
       this.denoiseSourceSelector = {
         identity: frame.identity, selected: "resolved", generation, controls,
@@ -9616,14 +9616,18 @@
         && this.fineGrainReduced.has(this.reducedGrainKey(proxy, selector)));
     }
 
-    residentGrainZoomEdges(sessionId, options) {
+    matchingHighIsoPicture(sessionId, options) {
       const selector = this.denoiseSourceSelector;
       const source = this.highIsoSource;
       if (selector?.selected !== "resolved" || !source || source.lensKey !== options.highIsoLensKey
-          || source.key !== JSON.stringify([sessionId, options.highIsoSourceKey])) return [];
-      const grain = selector.cache?.grain;
-      if (Boolean(grain?.strongerHaloCleanup) !== Boolean(options.highIsoDimensions?.strongerHaloCleanup)) return [];
-      return grain?.highIso?.zoomEdges?.() || [];
+          || source.key !== JSON.stringify([sessionId, options.highIsoSourceKey])) return null;
+      const picture = selector.cache?.grain?.highIso;
+      const recipe = options.highIsoDimensions;
+      return picture?.matchesRecipe(recipe.cleanFringes !== false, recipe.strongerHaloCleanup === true) ? picture : null;
+    }
+
+    residentGrainZoomEdges(sessionId, options) {
+      return this.matchingHighIsoPicture(sessionId, options)?.zoomEdges() || [];
     }
 
     needsColdCleanGrainReduction(edge) {
@@ -12085,7 +12089,8 @@
       if (!selector?.cache || selector.selected !== "resolved") return false;
       if (selector.cache.grain?.highIso) {
         if (controls.method !== "high_iso"
-            || Boolean(controls.highIsoStrongerHaloCleanup) !== Boolean(selector.cache.grain.strongerHaloCleanup)) return false;
+            || !selector.cache.grain.highIso.matchesRecipe(controls.cleanFringes !== false,
+              controls.highIsoStrongerHaloCleanup === true)) return false;
         selector.controls = controls;
         return true;
       }

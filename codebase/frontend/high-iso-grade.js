@@ -807,8 +807,50 @@
       }
       return null;
     }
-    function fit(outWidth, outHeight, controls, current, action, guide, displayRegion, residentOnly = false, levels) {
-      return run(current, async check => {
+    async function prepareReduction(check,action,displayRegion,timing) {
+      await prepareDevelop(action);
+      check();
+      if (!displayRegion) clearRemaps();
+      await keepFiltered(action);
+      // Filter on a coarser lattice. Keep the original 448px
+      // reduction partitions and each output pixel's addition order.
+      if (!displayRegion && filteredCache) {
+        const wholeSensor = [0,0,2*frame[0],2*frame[1]];
+        if (!filteredCache.coverage.covers(wholeSensor)) {
+          for (const core of compiled.cores(frame,wholeSensor,{edge:2*compiled.CORE_EDGE})) {
+            check();
+            await module.prepareTile({frame,core,calibration,gpuSource,filteredCache,onlyFilter:true,signal,timing});
+          }
+        }
+      }
+    }
+    async function reduceGrids(grids, check, action, timing, display) {
+      const partsFor = native => grids.flatMap(({width:w,height:h,bands,compact}) => {
+        const sx = width/w, sy = height/h;
+        const [r,b] = end(native);
+        const x = Math.floor(native.x/sx), y = Math.floor(native.y/sy);
+        const contribution = rect(x,y,Math.min(w,Math.ceil(r/sx))-x,Math.min(h,Math.ceil(b/sy))-y);
+        return bands.map(band => ({band,part:intersect(band.region,contribution),sx,sy,compact}))
+          .filter(({part}) => nonempty(part));
+      });
+      const reduce = async (native,source,bounds,parts) => {
+        const begin = performance.now();
+        await submit((encoder,params) => {
+          for (const {band,part,sx,sy,compact} of parts) {
+            params.push(dispatch(encoder,compact ? "reduceCompact" : "reduce",part,
+              {0:view(source),[compact ? 4 : 3]:{buffer:band.sum.resource}},
+              [width,height,bounds.x,bounds.y,...fields(part),band.region.x,band.region.y,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+                sx,sy,band.region.width,0,...fields(native)],planes));
+          }
+        });
+        timing("reduce",performance.now()-begin);
+      };
+      const scratch = module.createFitScratch();
+      try { return await reduceNative(check,action,timing,partsFor,reduce,display,scratch); }
+      finally { scratch?.close(); }
+    }
+    function fit(outWidth, outHeight, controls, current, action, guide, displayRegion, residentOnly = false, levels, prepareOnly = false) {
+      const pending = run(prepareOnly ? () => !foregroundRuns && current() : current, async check => {
         if (residentOnly && !hasFit(outWidth, outHeight)) return null;
         await prepareRender();
         check();
@@ -859,6 +901,7 @@
           }
           for (const region of fullBands(outWidth,outHeight,rowsPerBand)) missing.set(region.y,region);
         }
+        let builtFit = false, restoredFit = false;
         if (missing.size) {
           const bands = [];
           const start = performance.now();
@@ -875,7 +918,8 @@
               makeDisplayRoom(bytes+requested.width*requested.height*8);
             }
             const name = displayRegion ? region => "High ISO display terms " + fields(region) : "High ISO reduced planes";
-            await allocateBands(missing.values(),bands,name,pixelBytes,action);
+            await allocateBands(missing.values(),bands,name,pixelBytes,action,prepareOnly ? {reclaim:false} : undefined);
+            check();
             if (response?.status === 200) {
               try { await restoreFit(response,bands,check); hit = true; }
               catch (error) {
@@ -884,48 +928,12 @@
               }
             }
             if (!hit) {
-              await prepareDevelop(action);
-              check();
-              if (!displayRegion) clearRemaps();
-              await keepFiltered(action);
-              // Filter on a coarser lattice. Keep the original 448px
-              // reduction partitions and each output pixel's addition order.
-              if (!displayRegion && filteredCache) {
-                const wholeSensor = [0,0,2*frame[0],2*frame[1]];
-                if (!filteredCache.coverage.covers(wholeSensor)) {
-                  for (const core of compiled.cores(frame,wholeSensor,{edge:2*compiled.CORE_EDGE})) {
-                    check();
-                    await module.prepareTile({frame,core,calibration,gpuSource,filteredCache,onlyFilter:true,signal,timing});
-                  }
-                }
-              }
+              await prepareReduction(check,action,displayRegion,timing);
               if (!displayRegion && !guide && !residentOnly) {
                 companion = await prepareMiddleZoom(levels,outWidth*outHeight*pixelBytes,action,check);
               }
               const grids = [{width:outWidth,height:outHeight,bands}, ...(companion ? [companion] : [])];
-              const partsFor = native => grids.flatMap(({width:w,height:h,bands,compact}) => {
-                const sx = width/w, sy = height/h;
-                const [r,b] = end(native);
-                const x = Math.floor(native.x/sx), y = Math.floor(native.y/sy);
-                const contribution = rect(x,y,Math.min(w,Math.ceil(r/sx))-x,Math.min(h,Math.ceil(b/sy))-y);
-                return bands.map(band => ({band,part:intersect(band.region,contribution),sx,sy,compact}))
-                  .filter(({part}) => nonempty(part));
-              });
-              const reduce = async (native,source,bounds,parts) => {
-                const begin = performance.now();
-                await submit((encoder,params) => {
-                  for (const {band,part,sx,sy,compact} of parts) {
-                    params.push(dispatch(encoder,compact ? "reduceCompact" : "reduce",part,
-                      {0:view(source),[compact ? 4 : 3]:{buffer:band.sum.resource}},
-                      [width,height,bounds.x,bounds.y,...fields(part),band.region.x,band.region.y,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-                        sx,sy,band.region.width,0,...fields(native)],planes));
-                  }
-                });
-                timing("reduce",performance.now()-begin);
-              };
-              const scratch = module.createFitScratch();
-              try { nativeCores = await reduceNative(check,action,timing,partsFor,reduce,Boolean(displayRegion),scratch); }
-              finally { scratch?.close(); }
+              nativeCores = await reduceGrids(grids,check,action,timing,Boolean(displayRegion));
             }
             check();
             picture = {width:outWidth,height:outHeight,bandWidth,bands:[...kept,...bands]};
@@ -933,6 +941,8 @@
             else if (guide) fittedGuide = picture;
             else {
               fitted = picture;
+              builtFit = !hit;
+              restoredFit = hit;
               if (companion) middleZoom = companion;
               if (!hit && key) fitted.pendingSave = {target,key,action};
             }
@@ -946,6 +956,33 @@
             releaseFit(companion);
             throw error;
           }
+        }
+        if (prepareOnly) {
+          // Publish a disk hit before preparing the optional middle. The
+          // caller schedules another idle turn so a Fit draw can take over.
+          if (restoredFit) return Boolean(!middleZoom && levels);
+          if (!builtFit && !middleZoom && levels) {
+            const start = performance.now();
+            const stages = {};
+            const timing = (label, ms) => { stages[label] = (stages[label] || 0) + ms; };
+            // Use the same coarse Bayer filtering lattice as a cold Fit.
+            // Otherwise Lensfun revisits and repeatedly filters its borders.
+            await prepareReduction(check,action,false,timing);
+            const companion = await prepareMiddleZoom(levels,outWidth*outHeight*pixelBytes,action,check);
+            if (companion) {
+              try {
+                const nativeCores = await reduceGrids([companion],check,action,timing,false);
+                check();
+                middleZoom = companion;
+                renderer.recordStage("high-iso-middle-zoom-planes",{middleZoom:companion.longEdge,
+                  middleZoomBytes:companion.bytes,nativeCores,durationMs:performance.now()-start,stages});
+              } catch (error) {
+                releaseFit(companion);
+                throw error;
+              }
+            } else renderer.recordStage("high-iso-middle-zoom-skipped",{reason:"no-admissible-level"});
+          }
+          return;
         }
         const area = requested;
         if (displayRegion && !picture.compact) makeDisplayRoom(area.width*area.height*8);
@@ -963,8 +1000,10 @@
           check();
           return { ...outputEntry(out,area), ...(displayRegion ? {displayRegion:area} : {}) };
         } catch (error) { out.release(); throw error; }
-      });
+      },prepareOnly);
+      return prepareOnly ? pending.finally(queueFitSave) : pending;
     }
+    const prepareFit = (w,h,current,levels) => fit(w,h,null,current,null,false,null,false,levels,true);
     function clearPictures() {
       clearRemaps();
       remapWindow = null;
@@ -994,8 +1033,9 @@
     const hasFit = (w,h) => fitted?.width === w && fitted.height === h;
     const zoomEdges = () => middleZoom && !closed ? [middleZoom.longEdge] : [];
     let recipeChange;
+    const matchesRecipe = (fringes,strongerHalo) => fringes === cleanFringes && strongerHalo === strongerHaloCleanup;
     function setRecipe(fringes, strongerHalo, current) {
-      const unchanged = () => fringes === cleanFringes && strongerHalo === strongerHaloCleanup;
+      const unchanged = () => matchesRecipe(fringes,strongerHalo);
       if (unchanged() && !recipeChange) return;
       // The displayed Grade frame is owned by the presenter. Retire the
       // recipe's tiles/Fit here without clearing that frame or the raw Bayer.
@@ -1016,7 +1056,7 @@
       void pending.then(done,done);
       return pending;
     }
-    return {width,height,native,writeNativeLens,fit,hasFit,zoomEdges,warm,updateLens,setRecipe,cancelFitSave,queueFitSave,clearPictures:() => run(() => true,clearPictures),close() {
+    return {width,height,native,writeNativeLens,fit,prepareFit,hasFit,zoomEdges,warm,updateLens,setRecipe,matchesRecipe,cancelFitSave,queueFitSave,clearPictures:() => run(() => true,clearPictures),close() {
       if (closed) return;
       closed = true;
       cancelFitSave();

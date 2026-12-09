@@ -3807,7 +3807,7 @@
       "tier": "diagnostic",
       "protects": "The default and stronger High ISO halo recipes match the approved GPU Grade crops, preserve coverage on a checkbox change and keep separate Fit caches.",
       "launch": {"method": "electron"},
-      "brief": "Uses the saved Stronger light-halo cleanup checkbox in real Grade. Checks the default and stronger logo and spotlight crops against Step 36, first slider reuse, and Fit disk-cache hits after each recipe change.",
+      "brief": "Uses the saved Stronger light-halo cleanup checkbox in real Grade. Checks the default and stronger logo and spotlight crops against Step 36, first slider reuse, and Fit disk-cache hits after each recipe change. Use --zoom-recipe for the DSC05293-only replay: change both checkboxes at 234%, wheel out without blank frames, reuse Fit and the middle zoom, and restore a saved recipe at 100%.",
       "expectedMinutes": {"win": null, "mac": 1.5},
       "deadlineMinutes": 10,
       "deadlinePolicy": "Wait for accepted exact frames in the shared GPU lock, using a disposable Electron profile.",

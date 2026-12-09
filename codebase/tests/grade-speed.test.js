@@ -74,12 +74,15 @@ test('Clean Grain live controls use 60% only when no Amount is supplied', () => 
   }
 });
 
-test('High ISO middle levels can be reblended for sliders, but not a different sensor, lens or halo recipe', () => {
+test('High ISO middle levels can be reblended for sliders, but not a different sensor, lens or checkbox recipe', () => {
   const preview = new Preview(null);
-  const lens = { highIsoSourceKey: 'sensor', highIsoLensKey: 'auto' };
+  const lens = { highIsoSourceKey: 'sensor', highIsoLensKey: 'auto', highIsoDimensions: {} };
   preview.highIsoSource = { key: JSON.stringify(['photo', 'sensor']), lensKey: 'auto' };
   preview.denoiseSourceSelector = {
-    selected: 'resolved', cache: { grain: { highIso: { zoomEdges: () => [2817] } } },
+    selected: 'resolved', cache: { grain: { highIso: {
+      matchesRecipe: (fringes, stronger) => fringes && !stronger,
+      zoomEdges: () => [2817],
+    } } },
   };
   assert.deepEqual([...preview.residentGrainZoomEdges('photo', lens)], [2817]);
   assert.equal(preview.setDenoiseControls({ method: 'high_iso', highIsoLuminance: 0.83 }), true);
@@ -87,7 +90,8 @@ test('High ISO middle levels can be reblended for sliders, but not a different s
     'a slider edit reblends existing terms instead of reusing old finished pixels');
   for (const [photo, options] of [['new-photo', lens], ['photo', { ...lens, highIsoLensKey: 'off' }],
     ['photo', { ...lens, highIsoSourceKey: 'changed-raw' }],
-    ['photo', { ...lens, highIsoDimensions: { strongerHaloCleanup: true } }]]) {
+    ['photo', { ...lens, highIsoDimensions: { strongerHaloCleanup: true } }],
+    ['photo', { ...lens, highIsoDimensions: { cleanFringes: false } }]]) {
     assert.equal(preview.residentGrainZoomEdges(photo, options).length, 0);
   }
   preview.denoiseSourceSelector.selected = 'original';
@@ -102,6 +106,10 @@ test('the saved High ISO checkbox changes Fit identity without replacing the RAW
   const selections = [];
   const picture = {
     width: 5000, height: 4000, close() {},
+    matchesRecipe(fringes, strongerHaloCleanup) {
+      const current = selections.at(-1);
+      return current?.fringes === fringes && current.strongerHaloCleanup === strongerHaloCleanup;
+    },
     setRecipe(fringes, strongerHaloCleanup, current) {
       assert.equal(current(), true);
       selections.push({ fringes, strongerHaloCleanup });
@@ -117,7 +125,9 @@ test('the saved High ISO checkbox changes Fit identity without replacing the RAW
     const original = preview.highIsoSource;
     const defaultFit = preview.denoiseSourceSelector.cache.grain.fitKey;
     assert.equal(preview.setDenoiseControls({ method: 'high_iso', highIsoStrongerHaloCleanup: true }), false,
-      'the checkbox is not a live blend of the old Fit');
+      'the halo checkbox is not a live blend of the old Fit');
+    assert.equal(preview.setDenoiseControls({ method: 'high_iso', cleanFringes: false }), false,
+      'the fringe checkbox is not a live blend of the old Fit');
     assert.equal(await prepare(true), true);
     assert.equal(preview.highIsoSource, original);
     assert.notEqual(preview.denoiseSourceSelector.cache.grain.fitKey, defaultFit);

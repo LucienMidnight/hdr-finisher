@@ -564,6 +564,68 @@ function highIsoSourceOptions() {
   };
 }
 
+let highIsoFitRefresh = null;
+
+function queueHighIsoRecipeFit(lane) {
+  const renderer = state.gpuPreview;
+  const sessionId = state.session.session_id;
+  const geometry = geometrySignature();
+  const runtime = state.denoiseRuntime[lane];
+  const { highIsoSourceKey, highIsoLensKey, highIsoDimensions: { cleanFringes, strongerHaloCleanup } } = highIsoSourceOptions();
+  const key = JSON.stringify([sessionId, highIsoSourceKey]);
+  const refresh = highIsoFitRefresh = { sessionId, lane, geometry, key, lens: highIsoLensKey, cleanFringes, strongerHaloCleanup };
+  const current = () => activeHighIsoFitRefresh(lane) === refresh && state.gpuPreview === renderer
+    && state.denoiseRuntime[lane] === runtime;
+  const idle = () => current() && previewIdleNow() && !pendingCustomZoom()
+    && !state.zoomRefinementTimer && !state.zoomRefinementInFlight
+    && !runtime.dirty && !runtime.analysisInFlight && !runtime.preparationAfterCommit;
+  const retry = () => window.setTimeout(prepare, 200);
+  const prepare = async () => {
+    if (!current()) return;
+    const source = renderer.highIsoSource;
+    const picture = source?.picture;
+    if (!idle() || source?.key !== key || source.lensKey !== highIsoLensKey
+        || !picture?.matchesRecipe(refresh.cleanFringes, refresh.strongerHaloCleanup)) {
+      if (state.denoiseRuntime[lane]?.status !== "error") retry();
+      return;
+    }
+    const edge = denoiseUnderlayerEdge();
+    const size = gpuFrameSizeAt(edge);
+    if (!size || Math.max(size.width, size.height) >= Math.max(picture.width, picture.height)) return;
+    try {
+      const needsCompanion = await picture.prepareFit(size.width, size.height, idle,
+        edge === gradeFitProcessingEdge() ? () => grainZoomLevels(edge) : null);
+      if (needsCompanion && current()) {
+        retry();
+        return;
+      }
+      // A mid-zoom already on screen can now adopt the resident level.
+      // Don't leave its status waiting for a size that had no draw queued.
+      if (idle() && state.acceptedPresentation?.processedLongEdge !== requiredProcessingLongEdge()) {
+        scheduleZoomRefinement();
+      }
+      if (highIsoFitRefresh === refresh) highIsoFitRefresh = null;
+    } catch (error) {
+      // Foreground work takes precedence. A newer recipe or source simply
+      // retires this request. An actual GPU refusal is not retried.
+      if (error?.name === "AbortError" && current()) retry();
+      else if (current()) console.warn("Could not prepare the High ISO zoom base in the background.", error);
+    }
+  };
+  retry();
+}
+
+function activeHighIsoFitRefresh(lane) {
+  const refresh = highIsoFitRefresh;
+  if (!refresh || refresh.lane !== lane || state.currentView !== lane
+      || state.session?.session_id !== refresh.sessionId || geometrySignature() !== refresh.geometry
+      || !highIsoZoomActive(lane)) return null;
+  const { highIsoSourceKey, highIsoLensKey, highIsoDimensions } = highIsoSourceOptions();
+  return refresh.key === JSON.stringify([refresh.sessionId, highIsoSourceKey]) && refresh.lens === highIsoLensKey
+    && refresh.cleanFringes === highIsoDimensions.cleanFringes
+    && refresh.strongerHaloCleanup === highIsoDimensions.strongerHaloCleanup ? refresh : null;
+}
+
 function prepareSavedHighIso(lane) {
   if (!state.denoise?.enabled || state.denoise.controls.method !== "high_iso" || !gradeGrainGpuEnabled(lane)
       || !window.HDRHighIsoGrade) return;
@@ -753,7 +815,8 @@ async function recalculateDenoiseForView(lane, options) {
     return false;
   }
   if (options.renderAfter !== false) {
-    const currentEdge = nativePreparation ? refinementProxyLongEdge() : longEdge;
+    // A recipe checkbox can finish saving after navigation has moved on.
+    const currentEdge = nativePreparation || method === "high_iso" ? refinementProxyLongEdge() : longEdge;
     state.gpuPreview.retargetPreparedDenoise?.(state.session.session_id, lane, currentEdge,
       geometrySignature(), sourceIdentity);
     const rendered = await renderGpuDraft(lane, {
@@ -958,7 +1021,8 @@ function liveGradeGrainSelected(lane) {
   return gradeGrainGpuEnabled(lane) && selector?.cache?.grain?.gpu && selector.selected === "resolved"
     && selector.controls?.method === state.denoise.controls.method
     && (state.denoise.controls.method !== "high_iso"
-      || Boolean(selector.cache.grain.strongerHaloCleanup) === Boolean(state.denoise.controls.high_iso_stronger_halo_cleanup))
+      || selector.cache.grain.highIso?.matchesRecipe(state.denoise.controls.clean_fringes !== false,
+        state.denoise.controls.high_iso_stronger_halo_cleanup === true))
     && selector.cache.preparedFrame === JSON.stringify([state.session?.session_id, lane, geometrySignature(), gradeSourceIdentity(lane)]);
 }
 
@@ -1101,6 +1165,9 @@ async function commitDenoiseControl(key, value) {
   const releaseValue = settings.controls[key];
   const warmed = state.renderingMode !== "cpu" && state.gpuPreview?.pendingGradeFineGrainFit && state.session.source && CLEAN_GRAIN_FIT_SLIDERS.has(key)
     ? state.gpuPreview.pendingGradeFineGrainFit(gradeFineGrainFitRequest(lane)) : null;
+  const highIsoRecipeEdit = settings.controls.method === "high_iso"
+    && (key === "high_iso_stronger_halo_cleanup" || key === "clean_fringes");
+  if (highIsoRecipeEdit && settings.enabled && gradeGrainGpuEnabled(lane)) queueHighIsoRecipeFit(lane);
   invalidateDenoisePreparation(lane, { dirty: true });
   const generation = runtime.generation;
   invalidatePreview(lane, { markDirty: false });
@@ -1141,7 +1208,7 @@ async function commitDenoiseControl(key, value) {
   if (!saved) return denoiseRetryError(lane, "Denoise settings could not be saved.");
   await recalculateDenoise(lane, {
     operation: key === "method" ? "choose_grain_method" : "release_grain_control",
-    preservePicture: key === "high_iso_stronger_halo_cleanup",
+    preservePicture: highIsoRecipeEdit,
   });
 }
 

@@ -110,6 +110,24 @@ function hasHighIsoZoomBase(canvas, lane) {
   return canvas.hdrWholeFrame?.presentation?.grainRoute?.method === "high_iso" && hasValidWholeBase(canvas, lane);
 }
 
+function residentHighIsoZoomFit(edge = denoiseUnderlayerEdge()) {
+  const size = gpuFrameSizeAt(edge);
+  const picture = state.gpuPreview?.matchingHighIsoPicture(state.session?.session_id, highIsoSourceOptions());
+  return Boolean(size && picture?.hasFit(size.width, size.height));
+}
+
+function hasPendingHighIsoZoomCover(canvas, lane) {
+  const refresh = activeHighIsoFitRefresh(lane);
+  const base = canvas.hdrWholeFrame;
+  // Only the same photo's old complete picture can cover the view. It is
+  // never adopted as exact for the new recipe. Once the new Fit is resident,
+  // the normal held-zoom path can mount it without a full reduction.
+  return Boolean(refresh && base?.sessionId === refresh.sessionId && base.lane === lane
+    && base.geometrySignature === refresh.geometry && !state.geometryPresentationPending
+    && canvas.width > 1 && canvas.height > 1 && canvas.style.display !== "none"
+    && !residentHighIsoZoomFit());
+}
+
 function noteHeldZoomMotion(task, at = performance.now()) {
   task.motionAt = at;
   if (task.coldRunning && !task.restart) {
@@ -122,6 +140,7 @@ function noteHeldZoomMotion(task, at = performance.now()) {
 
 function shouldHoldZoomForWholePicture(lane) {
   if (!state.session?.session_id || !zoomNeedsWholePicture(lane)) return false;
+  if (highIsoZoomActive(lane) && hasPendingHighIsoZoomCover(els.previewCanvas, lane)) return false;
   // Never lock zoom waiting on a multi-second cold Clean Grain Fit rebuild.
   // When a covering Fit canvas is already mounted, move immediately and let
   // scheduleZoomRefinement rebuild the exact Fit picture once scrolling stops.
@@ -186,9 +205,7 @@ function holdZoomForWholePicture(intent) {
       // Always try the resident Fit underlayer immediately so continuous wheel
       // zoom never stalls waiting for wheel inertia to end.
       const highIso = highIsoZoomActive(lane);
-      const fit = highIso ? gpuFrameSizeAt(edge) : null;
-      const highIsoPicture = state.gpuPreview?.denoiseSourceSelector?.cache?.grain?.highIso;
-      const residentFit = fit && highIsoPicture?.hasFit(fit.width, fit.height);
+      const residentFit = highIso && residentHighIsoZoomFit(edge);
       const viewportZoom = Boolean(task.intent.viewport);
       let drawn = highIso || task.residentMissedKey === wholeKey ? false
         : await draw(() => drawResidentGradeUnderlayer(lane, edge, generation, current)).catch(() => false);
@@ -822,6 +839,7 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   const region = canvas.hdrFrameRegion;
   const highIsoViewport = nextPercent > previousFit + 0.001 && highIsoZoomActive(lane);
   const checkCoverage = newIntent && region && (highIsoViewport ? !hasHighIsoZoomBase(canvas, lane)
+    && !hasPendingHighIsoZoomCover(canvas, lane)
     : nextPercent < previousPercent && shouldHoldZoomForWholePicture(lane));
   const previousScroll = checkCoverage && { left: els.dropzone.scrollLeft, top: els.dropzone.scrollTop };
   const anchoredRect = anchor?.previewElement?.getBoundingClientRect();

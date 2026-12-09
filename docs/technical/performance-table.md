@@ -12496,3 +12496,38 @@ spotlight crops were pixel-identical. The previous picture stayed
 pixel-identical during the toggle, with no uncovered frame in the
 254 samples. Both modes wrote and reread distinct Fit files.
 [Grade, wheel and parity receipts](../../codebase/output/review/high-iso-denoise/step36b/)
+
+## December 9, 2026 — High ISO checkbox zoom, Step 36c (MacBook Neo)
+
+MacBook Neo (Mac17,5), locked 1408 × 794 Electron, Lensfun Auto, fresh
+profile. Compared against Step 36b (`49a7d440`). The final DSC05293
+replay sampled 4,527 covered frames and no uncovered frames.
+
+- **Stronger light-halo cleanup at 234%.** The exact native patch changed
+  after 2.8 s. In the immediate wheel-out to 58.8%, the first frame moved
+  in 16.5 ms with no hold. The cold visible patch took 4.29 s to sharpen.
+  Steve's Step 36b session held the old zoom on a similar gesture for 9.0 s.
+  The exact Fit and 2,817 px middle level were both resident after 28.5 s
+  from the toggle, including the intervening wheel work. After that the
+  58.8% → 47.2% zoom-out was sharp in 200 ms without rebuilding any terms.
+- **Clean edge fringes at 234%.** The exact patch changed after 1.28 s.
+  Fit and the same middle level were resident after 9.2 s. Winding out to
+  47.2% started in 16.8 ms and settled in 1.18 s across the full wheel
+  burst, with no new display or Fit terms.
+- **Return to the saved default at 100%.** The disk read and upload
+  took 289 ms and rendered zero native cores. The toggle and return to
+  exact Fit took 7.4 s end to end, including replacing the native patch
+  before leaving 100%. The optional middle level finished in the
+  background 29.0 s after the toggle. Fit did not wait for it.
+
+The Steps 31/32 warm wheel replay on DSC00786 stayed within 5% of the
+Step 36b full gesture-to-ready waits at all 12 stops (-4.5% to +1.3%).
+All 1,255 frame samples were covered, no extra whole-photo Fit
+reduction ran above Fit, and the peak measured app footprint was
+2.62 GB. Some last-step-to-sharp samples varied by more than 5%
+despite unchanged routes and levels (for example 400 → 421 ms at
+166%). The ordinary initial cold Fit also took 25.10 s here versus a
+single 23.71 s sample in Step 36b. These are separate observations,
+not regressions established by the warm replay. Steve should try the
+updated zoom before another timing run.
+[Locked recipe and wheel receipts](../../codebase/output/review/high-iso-denoise/step36c/)

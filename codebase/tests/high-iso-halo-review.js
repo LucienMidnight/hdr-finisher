@@ -147,6 +147,153 @@ function compareApprovedCrops(id) {
   return JSON.parse(execFileSync(pythonExecutable(),["-W","ignore","-c",python,helpers,output,prior,id],{encoding:"utf8"}));
 }
 
+async function zoomRecipeReview(page) {
+  const name = "DSC05293.ARW";
+  const file = reusePhoto(name,path.resolve(__dirname,"../output/gpu-raw",name));
+  const scratch = path.join(path.dirname(output),"step36c");
+  fs.mkdirSync(scratch,{recursive:true});
+  const rows = [];
+  const clock = () => performance.now();
+  const stages = () => page.evaluate(() => haloTrace.stages.slice());
+  const frameReady = (zoom, stronger, fringes) => page.waitForFunction(({zoom,stronger,fringes}) => {
+    const f = state.acceptedPresentation, runtime = state.denoiseRuntime[state.currentView];
+    if (runtime.error) throw Error(runtime.error);
+    if (!f?.exact || !previewIdleNow() || pendingCustomZoom() || state.zoomRefinementTimer
+        || !presentationCoversView(state.currentView,f) || f.processedLongEdge !== requiredProcessingLongEdge()
+        || f.gradeKey !== currentWholeFrameKey(state.currentView) || viewerState().status !== "ready") return false;
+    if (zoom == null ? state.zoomMode !== "fit" : state.zoomMode !== "custom" || Math.abs(state.zoomPercent-zoom)>1) return false;
+    const controls = state.gpuPreview.denoiseSourceSelector?.controls;
+    return f.grainRoute?.method === "high_iso" && f.grainRoute.route === "gpu"
+      && controls?.highIsoStrongerHaloCleanup === stronger && controls.cleanFringes === fringes;
+  },{zoom,stronger,fringes},wait);
+  const prewarmed = () => page.waitForFunction(() => {
+    const renderer = state.gpuPreview;
+    const source = renderer.matchingHighIsoPicture(state.session.session_id,highIsoSourceOptions());
+    const size = gpuFrameSizeAt(denoiseUnderlayerEdge());
+    if (!source?.hasFit(size.width,size.height)) return false;
+    return source.zoomEdges()[0] || false;
+  },null,{ timeout:45000 }).then(handle => handle.jsonValue()).catch(async error => {
+    console.error("High ISO warmup",await page.evaluate(() => ({
+      zoom:state.zoomPercent, idle:previewIdleNow(), runtime:state.denoiseRuntime[state.currentView].status,
+      zoomTimer:state.zoomRefinementTimer, zoomInFlight:Boolean(state.zoomRefinementInFlight),
+      pending:Boolean(activeHighIsoFitRefresh(state.currentView)), stages:haloTrace.stages.slice(-5),
+    })));
+    throw error;
+  });
+  const openAt = zoom => page.evaluate(zoom => zoom == null ? setZoomMode("fit") : setCustomZoom(zoom),zoom);
+  const wheel = async target => {
+    const {x,y,percent} = await page.evaluate(() => {
+      const r = els.dropzone.getBoundingClientRect();
+      return {x:r.left+r.width/2,y:r.top+r.height/2,percent:requestedZoomPercent()};
+    });
+    const delta = Math.log(percent/target)/0.0022;
+    const steps = Math.max(5,Math.ceil(Math.abs(delta)/22));
+    await page.mouse.move(x,y);
+    for (let i=0;i<steps;i++) await page.mouse.wheel(0,delta/steps);
+  };
+  const startCoverage = () => page.evaluate(() => {
+    const probe = window.recipeZoomCoverage = { fit:0, patch:0, missing:0, stop:false };
+    const sample = () => {
+      if (probe.stop) return;
+      const canvas = els.previewCanvas, base = canvas.hdrWholeFrame, region = canvas.hdrFrameRegion;
+      const detail = canvas.hdrSharpDetail?.element || els.previewDenoiseDetail;
+      if (region && !detail.hidden && sharpPatchCoversViewport(region)) probe.patch++;
+      else if (base?.sessionId === state.session.session_id && base.geometrySignature === geometrySignature()
+          && canvas.width > 1 && canvas.height > 1 && canvas.checkVisibility()) probe.fit++;
+      else probe.missing++;
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  let coverageStarted = false;
+  try {
+    await page.evaluate(async file => {
+      state.appPreferences.gradeAutosave = false;
+      await openStagedDesktopSource({...await desktop.grantSourcePath(file),rawImportSettings:{lens:{mode:"auto"}}});
+    },file);
+    await ready(page);
+    const header = page.locator('[data-group="denoise"] .group-toggle');
+    if (await header.getAttribute("aria-expanded") === "false") await header.click();
+    await page.locator("#denoise-method").selectOption("high_iso");
+    const save = () => page.waitForResponse(res => res.url().includes("/denoise-high-iso/fit-cache?")
+      && res.request().method() === "PUT" && res.status() === 204,wait);
+    const saveDefault = save();
+    void saveDefault.catch(() => {});
+    await page.locator("#denoise-bypass").click();
+    await frameReady(null,false,true);
+    await saveDefault;
+    await startCoverage();
+    coverageStarted = true;
+    for (const [id,control,checked,stronger,fringes] of [
+      ["stronger",checkbox,true,true,true],
+      ["fringes","#denoise-clean-fringes",false,true,false],
+    ]) {
+      await openAt(234);
+      await frameReady(234,id === "fringes",true);
+      const prior = (await stages()).length;
+      const started = clock();
+      await page.locator(control).setChecked(checked);
+      await frameReady(234,stronger,fringes);
+      const nativeMs = clock()-started;
+      let coldMotionMs;
+      if (id === "stronger") {
+        const motionAt = clock();
+        // Move while the new whole-picture terms are still cold. The scroll
+        // must reach its target even though only the previous Fit can cover it.
+        await wheel(58.8);
+        await page.waitForFunction(() => Math.abs(state.zoomPercent-58.8) < 1 && !pendingCustomZoom(),null,{timeout:3000});
+        coldMotionMs = clock()-motionAt;
+      }
+      const middle = await prewarmed();
+      const preparedMs = clock()-started;
+      if (id === "stronger") await frameReady(58.8,stronger,fringes);
+      const fitSteps = (await stages()).slice(prior).filter(s => s.stage === "high-iso-fit-planes");
+      assert.equal(fitSteps.length,1,"Prepare Fit once for the new recipe while still zoomed");
+      assert.equal(fitSteps[0].middleZoom,middle);
+      const before = (await stages()).length;
+      const sharp = clock();
+      await wheel(47.2);
+      await frameReady(47.2,stronger,fringes);
+      const wheelMs = clock()-sharp;
+      assert.equal(await page.evaluate(() => state.acceptedPresentation.processedLongEdge),middle);
+      assert.equal((await stages()).slice(before).filter(s => /-(fit|display)-planes$/.test(s.stage)).length,0,
+        "Zoom-out must reuse the prepared middle instead of reconstructing the whole level or viewport");
+      await openAt(null);
+      await frameReady(null,stronger,fringes);
+      assert.equal((await stages()).filter(s => s.stage === "high-iso-fit-planes").length,
+        (await stages()).slice(0,before).filter(s => s.stage === "high-iso-fit-planes").length,"Fit must also reuse its terms");
+      rows.push({id,nativeMs,coldMotionMs,preparedMs,wheelMs,middle,fit:fitSteps[0]});
+    }
+    await page.locator("#denoise-clean-fringes").check();
+    await frameReady(null,true,true);
+    await openAt(100);
+    await frameReady(100,true,true);
+    const prior = (await stages()).length;
+    const started = clock();
+    await page.locator(checkbox).uncheck();
+    await frameReady(100,false,true);
+    await page.waitForFunction(index => haloTrace.stages.slice(index).some(s => s.stage === "high-iso-fit-planes"),prior,wait);
+    const restoreMs = clock()-started;
+    const restore = (await stages()).slice(prior).find(s => s.stage === "high-iso-fit-planes");
+    assert.equal(restore.cacheHit,true,"Returning to the original recipe must read its exact disk Fit");
+    assert.equal(restore.nativeCores,0,"A cached Fit must not rerender any native cores");
+    await openAt(null);
+    await frameReady(null,false,true);
+    const fitMs = clock()-started;
+    const middle = await prewarmed();
+    rows.push({id:"cached-original",restoreMs,fitMs,middleMs:clock()-started,middle,restore});
+  } finally {
+    const coverage = coverageStarted
+      ? await page.evaluate(() => { recipeZoomCoverage.stop = true; return recipeZoomCoverage; }) : null;
+    const log = path.join(global.HDRFinisherElectronTestHarness.userDataDirectory,"logs/backend.log");
+    const gestures = fs.existsSync(log) ? fs.readFileSync(log,"utf8").split("\n")
+      .filter(line => line.includes('"event":"zoom_gesture"')).map(line => JSON.parse(line)) : [];
+    fs.writeFileSync(path.join(scratch,"recipe-zoom.json"),JSON.stringify({name,rows,coverage,gestures},null,2)+"\n");
+    console.log("Recipe zoom",JSON.stringify({rows,coverage}));
+    if (rows.length === 3) assert.ok(coverage.patch > 0 && coverage.fit > 0 && coverage.missing === 0,JSON.stringify(coverage));
+  }
+}
+
 async function main() {
   assert.ok(global.HDRFinisherElectronTestHarness, "Use run-in-electron and the GPU lock");
   fs.mkdirSync(output,{recursive:true});
@@ -159,10 +306,15 @@ async function main() {
     && res.request().method() === method && res.status() === status,wait);
   const begin = promise => (void promise.catch(() => {}),promise);
   page.on("pageerror", error => console.error("Grade",error));
+  if (process.argv.includes("--zoom-recipe")) page.on("console", message => {
+    if (message.text().startsWith("Could not prepare the High ISO zoom base")) console.error("Grade",message.text());
+  });
+  const zoomRecipe = process.argv.includes("--zoom-recipe");
   try {
     await page.goto(process.env.HDR_FINISHER_URL);
     await page.waitForFunction(() => state.gpuPreview?.available,null,wait);
     await installTrace(page);
+    if (zoomRecipe) return await zoomRecipeReview(page);
     const header = page.locator('[data-group="denoise"] .group-toggle');
     const methods = page.locator("#denoise-method");
     const denoise = page.locator("#denoise-bypass");
@@ -257,7 +409,7 @@ async function main() {
     }
   } finally {
     const machine = process.platform === "darwin" ? execFileSync("sysctl",["-n","hw.model"],{encoding:"utf8"}).trim() : os.machine();
-    fs.writeFileSync(path.join(output,"grade.json"),JSON.stringify({machine,captures:rows,timings},null,2)+"\n");
+    if (!zoomRecipe) fs.writeFileSync(path.join(output,"grade.json"),JSON.stringify({machine,captures:rows,timings},null,2)+"\n");
     await browser.close();
   }
 }

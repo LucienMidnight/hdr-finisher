@@ -1269,8 +1269,9 @@ function syncSharpPatchVisibility(lane) {
   const region = canvas.hdrFrameRegion;
   if (!region || canvas.hdrCpuMicroRegion) return;
   const validBase = hasValidWholeBase(canvas, lane);
-  if (validBase && (state.zoomMode === "fit" || (state.activeWorkflow === "grade"
-      && state.previewResolutionOverride === false && state.zoomPercent <= state.fitZoomPercent + 0.001))) {
+  const fitView = state.zoomMode === "fit" || (state.activeWorkflow === "grade"
+    && state.previewResolutionOverride === false && state.zoomPercent <= state.fitZoomPercent + 0.001);
+  if (fitView && (validBase || (highIsoZoomActive(lane) && hasPendingHighIsoZoomCover(canvas, lane)))) {
     if (canvas.hdrSharpDetail) parkCleanGrainLayers(canvas, lane);
     else clearDenoiseDetail();
     return;

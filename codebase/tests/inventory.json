@@ -312,10 +312,10 @@
       "suite": "node",
       "area": "control",
       "purpose": "fine slider markings use the latest value once and cannot reappear after pointer leave",
-      "test_count": 7,
+      "test_count": 8,
       "seconds": {
         "windows": 0.0334,
-        "mac": 0.0201
+        "mac": 0.0307
       },
       "markers": [],
       "requirements": [],
@@ -746,10 +746,10 @@
       "suite": "node",
       "area": "geometry",
       "purpose": "a fully visible picture only returns viewport bounds when whole coverage is requested",
-      "test_count": 35,
+      "test_count": 36,
       "seconds": {
         "windows": 9.1337,
-        "mac": 15.6694
+        "mac": 15.359
       },
       "markers": [],
       "requirements": [],
@@ -1015,7 +1015,7 @@
       "test_count": 29,
       "seconds": {
         "windows": 0.2854,
-        "mac": 0.2125
+        "mac": 0.2422
       },
       "markers": [],
       "requirements": [],

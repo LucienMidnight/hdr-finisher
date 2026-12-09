@@ -38,7 +38,7 @@ If you open another photo while Denoise is preparing or updating, the old work i
 
 High ISO supports Lensfun. It needs a supported Bayer RAW and GPU rendering. Crop, geometry changes, retouch repairs, Edge Colour highlight reconstruction and an authored SDR base make it unavailable. Live Library pictures can show the grade without High ISO. Build Previews skips High ISO grades and reports **Denoise not applied**. Grade also shows that notice when the inactive HDR or SDR comparison uses an undenoised picture. Bypass Denoise or select Clean Grain or Fine Grain before building Proof or exporting.
 
-While you zoom, Grade can show the denoised Fit picture enlarged until sharp detail is ready. If you turn on High ISO while zoomed in and there is no denoised Fit picture to use, Grade keeps the last covered view until it finishes the area you asked to see.
+While you zoom, Grade can show the denoised Fit picture enlarged until sharp detail is ready. If you turn on High ISO while zoomed in and there is no denoised Fit picture to use, Grade keeps the last covered view until it finishes the area you asked to see. When you change either High ISO checkbox, you can keep zooming with the previous Fit picture as cover while Grade prepares the new one.
 
 **Simple** is retired. Saved grades and presets that used Simple or had no recorded method now use Clean Grain. They keep your existing slider values and other edits, though the noise and colour can look different.
 

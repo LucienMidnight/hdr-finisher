@@ -272,6 +272,8 @@ function mountHighIsoZoom(readyBase) {
   if (canvas.hdrWholeFrame) canvas.hdrWholeFrame.presentation = { grainRoute: { method: "high_iso" } };
   state.denoise = { enabled: true, controls: { method: "high_iso" } };
   c.gradeGrainGpuEnabled = () => true;
+  c.activeHighIsoFitRefresh = () => null;
+  c.highIsoSourceOptions = () => ({});
   c.denoiseUnderlayerEdge = () => 1500;
   c.gpuFrameSizeAt = () => ({ width: 1500, height: 1000 });
   c.scheduleZoomRefinement = () => {};
@@ -280,9 +282,9 @@ function mountHighIsoZoom(readyBase) {
 
 test("High ISO zoom-out reuses resident Fit terms and keeps the updated denoised picture under later zooms", async () => {
   const { c, els, state, canvas, retry } = mountHighIsoZoom(true);
-  state.gpuPreview = { denoiseSourceSelector: { cache: { grain: { highIso: {
+  state.gpuPreview = { matchingHighIsoPicture: () => ({
     hasFit: (width, height) => width === 1500 && height === 1000,
-  } } } } };
+  }) };
   let draws = 0;
   c.renderGpuDraft = async (_lane, options) => {
     draws++;
@@ -306,9 +308,9 @@ test("High ISO zoom-out reuses resident Fit terms and keeps the updated denoised
 test("High ISO zoom-out without Fit keeps the old view and renders only the latest destination region", async () => {
   const { c, els, state, canvas, retry } = mountHighIsoZoom(false);
   c.gpuFrameSizeAt = () => null;
-  state.gpuPreview = { denoiseSourceSelector: { cache: { grain: { highIso: {
+  state.gpuPreview = { matchingHighIsoPicture: () => ({
     hasFit: () => assert.fail("a Fit picture cannot match unknown dimensions"),
-  } } } } };
+  }) };
   let now = 1000;
   c.performance.now = () => now;
   c.renderGpuDraft = () => assert.fail("wait for wheel motion to settle");
@@ -340,6 +342,23 @@ test("High ISO zoom-out without Fit keeps the old view and renders only the late
   assert.equal(state.zoomPercent, 80);
   assert.equal(c.sharpPatchCoversViewport(canvas.hdrFrameRegion), true);
   assert.equal(canvas.hdrWholeFrame, null);
+});
+
+test("a High ISO checkbox change can use last Fit for zoom coverage without accepting that grade as exact", () => {
+  const { c, els, state, canvas } = mountHighIsoZoom(true);
+  const previousFit = canvas.hdrWholeFrame;
+  const refresh = { sessionId: state.session.session_id, geometry: c.geometrySignature() };
+  c.activeHighIsoFitRefresh = () => refresh;
+  c.setCustomZoom(90, null, { continuous: true });
+  assert.equal(state.zoomPercent, 90);
+  assert.equal(c.pendingCustomZoom(), null);
+  assert.equal(els.previewDenoiseDetail.hidden, true, "the same photo's complete prior picture covers the wider view");
+  assert.equal(canvas.hdrWholeFrame, previousFit);
+  assert.equal(c.hasValidWholeBase(canvas, "hdr"), false, "the old recipe is still not an exact Fit");
+  canvas.hdrWholeFrame = { ...previousFit, sessionId: "other-photo" };
+  c.setCustomZoom(80, null, { continuous: true });
+  assert.equal(state.zoomPercent, 90, "a whole picture from another photo cannot cover the new view");
+  assert.equal(c.pendingCustomZoom().intent.percent, 80);
 });
 
 test("High ISO builds cold Fit only when the wheel settles at Fit", async () => {

@@ -3189,7 +3189,7 @@ Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, 
 
 #### `tests/high-iso-halo-review.js`
 
-Uses the saved Stronger light-halo cleanup checkbox in real Grade. Checks the default and stronger logo and spotlight crops against Step 36, first slider reuse, and Fit disk-cache hits after each recipe change.
+Uses the saved Stronger light-halo cleanup checkbox in real Grade. Checks the default and stronger logo and spotlight crops against Step 36, first slider reuse, and Fit disk-cache hits after each recipe change. Use --zoom-recipe for the DSC05293-only replay: change both checkboxes at 234%, wheel out without blank frames, reuse Fit and the middle zoom, and restore a saved recipe at 100%.
 
 - Expected minutes: Windows unknown; Mac 1.500.
 - Unmeasured default deadline: 10 minutes. Wait for accepted exact frames in the shared GPU lock, using a disposable Electron profile.
@@ -4290,7 +4290,7 @@ Opens the curated 42 and 50 MP Sony RAWs in Grade. Times cold Fit, native zoom, 
 
 #### `tests/high-iso-halo-review.js`
 
-Uses the saved Stronger light-halo cleanup checkbox in real Grade. Checks the default and stronger logo and spotlight crops against Step 36, first slider reuse, and Fit disk-cache hits after each recipe change.
+Uses the saved Stronger light-halo cleanup checkbox in real Grade. Checks the default and stronger logo and spotlight crops against Step 36, first slider reuse, and Fit disk-cache hits after each recipe change. Use --zoom-recipe for the DSC05293-only replay: change both checkboxes at 234%, wheel out without blank frames, reuse Fit and the middle zoom, and restore a saved recipe at 100%.
 
 - Expected minutes: Windows unknown; Mac 1.500.
 - Unmeasured default deadline: 10 minutes. Wait for accepted exact frames in the shared GPU lock, using a disposable Electron profile.
