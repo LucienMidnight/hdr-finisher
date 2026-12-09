@@ -828,6 +828,18 @@ Use the locked [release driver inventory](../../../codebase/tests/release/driver
 
 ## 5. Methods tried
 
+**December 9 — Clean Grain offline edge and colour screen.** The focused
+Phase 1 candidate is half-grid colour edge keep plus 1.6× coarse colour
+Wiener. It narrowed the blue S and reduced the adjacent broad camera-body
+mottle while retaining fine brightness grain. Coarse chromaticity guidance
+narrowed the edge further in the stack but gave back almost all the mottle
+gain. The quarter-grid variance guide increased red-logo spill and was
+dropped. The low-saturation boost taper helped preserve vivid colour but
+also shut off needed cleanup in the warm wood. The full native matrix was
+stopped at its time guard. This is an offline recommendation for a
+switchable Grade trial, not a recipe or default change.
+[Clean Grain sprint](../../technical/briefs/clean-grain-upgrade-sprint-2026-12-09.md#7-log)
+
 Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
 
 | Date | What was tried | Result and disposition |
