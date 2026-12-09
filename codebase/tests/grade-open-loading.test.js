@@ -10,7 +10,7 @@ function harness() {
   const panels = [0, 1].map(() => ({ inert: false, setAttribute() {}, removeAttribute() {} }));
   const events = [];
   const c = {
-    performance, console, setTimeout, clearTimeout, URLSearchParams,
+    performance, console, setTimeout, clearTimeout, setInterval, clearInterval, URLSearchParams,
     location:{origin:'http://test'},HDRGradeOpening:{create:()=>({connect:async()=> 'renderer',acknowledge(){},retire(){},close(){},reset(){}})},
     addEventListener() {},
     state: { session: { session_id: 'old' }, editDocument: {}, documentDirty: true,
@@ -56,6 +56,36 @@ test('Grade loads immediately with an empty preview and locked controls, then re
   assert.equal(c.state.gradeOpen, null);
   assert.equal(c.state.importInProgress, false);
   assert.ok(events.includes('Source is missing.'));
+});
+test('the elapsed count keeps running while the ready photo draws, then stops with the message', async () => {
+  const { c, resolve } = harness();
+  let clock = 0;
+  const shown = [];
+  c.performance = { now: () => clock, timeOrigin: 0 };
+  c.setIndeterminatePreviewMessage = message => { shown.push(message); c.state.previewStatusEntry = { message }; };
+  c.hidePreviewMessage = () => { c.state.previewStatusEntry = null; };
+  const tick = () => new Promise(r => setTimeout(r, 300));
+  const session = { session_id: 'new' };
+  c.projectIo.fetchSession = async () => ({ response: { ok: true }, payload: { session } });
+  c.HDRGradeSaving.open = async opened => opened;
+  c.recordSuccessfulMediaImport = async () => {};
+  c.activateDesktopSession = async () => {
+    clock = 9000;
+    await tick();
+    assert.match(shown.at(-1), /^Drawing the photo · 9\.0s elapsed$/);
+    clock = 14000;
+    await tick();
+    assert.match(shown.at(-1), /still working normally · 14\.0s elapsed$/);
+    c.hidePreviewMessage();
+  };
+  const flight = c.openStagedDesktopSource({ path: 'D:/photos/big.ARW' });
+  resolve({ response: { ok: true }, payload: { job_id: 'j', state: 'ready', session_id: 'new' } });
+  await flight;
+  const count = shown.length;
+  clock = 20000;
+  await tick();
+  assert.equal(shown.length, count, 'the count stops once the photo is shown');
+  assert.equal(c.state.previewStatusEntry, null);
 });
 test('a High ISO photo stays mounted while its replacement loads, but is not the active session', async () => {
   const { c, events, panels, resolve } = harness();

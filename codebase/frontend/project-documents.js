@@ -207,6 +207,7 @@ async function openStagedDesktopSource(selection) {
   const request = (url, options) => fetch(url, { ...options, headers: diagnostics?.headers(action, options?.headers) ?? options?.headers });
   if (state.gradeOpen?.generation === generation) state.gradeOpen.action = action;
   let openingJobId = null, completed = false;
+  let openingLabel = "Starting import", elapsedEntry = null, elapsedTimer = 0;
   const finishForeground = selection.replaceSessionId ? window.HDRGradeForeground?.begin() : null;
   try {
     if (state.activeImportJobId) {
@@ -233,7 +234,22 @@ async function openStagedDesktopSource(selection) {
         return;
       }
     }
+    // A timer, not the progress poll, drives the count: after the backend is
+    // ready the photo still uploads and draws, and a slow poll must not stall it.
+    const startedAt = performance.now();
+    const showElapsed = () => {
+      if (generation !== state.importGeneration || state.previewStatusEntry !== elapsedEntry) {
+        window.clearInterval(elapsedTimer);
+        return;
+      }
+      const elapsed = (performance.now() - startedAt) / 1000;
+      const reassurance = elapsed >= 10 ? " · still working normally" : "";
+      setIndeterminatePreviewMessage(`${openingLabel}${reassurance} · ${elapsed.toFixed(1)}s elapsed`);
+      elapsedEntry = state.previewStatusEntry;
+    };
     setIndeterminatePreviewMessage("Starting import · 0.0s elapsed");
+    elapsedEntry = state.previewStatusEntry;
+    elapsedTimer = window.setInterval(showElapsed, 250);
     setImportCancelVisible(true);
     const recoveryChoice = selection.replaceSessionId ? null : await window.HDRGradeSaving.prepare(selection);
     if (generation !== state.importGeneration || recoveryChoice === "removed-copy") return;
@@ -268,13 +284,10 @@ async function openStagedDesktopSource(selection) {
       throw new Error(job?.detail || "The source file could not be opened.");
     }
     openingJobId = state.activeImportJobId = job.job_id;
-    const startedAt = performance.now();
     let firstPoll = true;
     while (generation === state.importGeneration && state.activeImportJobId === job.job_id) {
-      const elapsed = (performance.now() - startedAt) / 1000;
-      const label = job.phase_label || "Preparing source";
-      const reassurance = elapsed >= 10 ? " · still working normally" : "";
-      setIndeterminatePreviewMessage(`${label}${reassurance} · ${elapsed.toFixed(1)}s elapsed`);
+      openingLabel = job.state === "ready" ? "Drawing the photo" : job.phase_label || "Preparing source";
+      showElapsed();
       if (job.state === "ready" && job.session_id) {
         const { response: sessionResponse, payload } = await projectIo.fetchSession(request, job.session_id);
         if (generation !== state.importGeneration || state.activeImportJobId !== job.job_id) return;
@@ -342,6 +355,7 @@ async function openStagedDesktopSource(selection) {
     if (selection.fromLibrary) activateWorkflowTab("import");
     showUploadError(error.message || `Could not open ${name}.`);
   } finally {
+    window.clearInterval(elapsedTimer);
     finishForeground?.();
     action?.finish(completed ? "success" : "cancelled", completed ? {} : { route: "refused", reason: "source_open_cancelled" });
     if (!completed && openingJobId) void projectIo.cancelImportJob(fetch, openingJobId).catch(()=>{});
