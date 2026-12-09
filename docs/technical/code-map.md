@@ -1004,6 +1004,15 @@ The reduced feathered-brush route in `render_cache.py` uses the same
 normalization strips with frame dimensions alone, avoiding a cold RGB mip
 for viewport mask tiles.
 
+The same mounted cover and photo handoff also serve GPU Fine Grain.
+`zoom-navigation.js` allows zoom-out above Fit to start from a complete
+mounted cover and keeps the original display renderer. A cold Fit
+handoff retains the magnified layout until Fit is ready.
+`webgpu-preview.js` passes the viewport's
+cancellation signal to its Bayer requests. The optional `--fine-grain`
+mode of `tests/high-iso-zoom-coverage.js` exercises both changes on
+the two Sony RAWs.
+
 `prototypes/high-iso-denoise/step11-gated-pilot/halo_pilot.py` is the
 offline CPU reference. Generate both reference sets by passing
 `--pilot fix1` or `--pilot fix2` with a separate `--output` to

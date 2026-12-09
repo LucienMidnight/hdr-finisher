@@ -12558,3 +12558,53 @@ than 3.6% slower. The native route and 18.6 ms peak frame gap at the slow
 stop were unchanged within the existing wheel gap allowance. Steve should
 try that native stop by eye before another timing run.
 [Locked compositor and wheel receipts](../../codebase/output/review/high-iso-denoise/step36d/)
+
+## December 9, 2026 — Fine Grain covered zoom, Step 37 (MacBook Neo)
+
+MacBook Neo, 1408 × 794 locked Electron, curated 42 MP RAWs with disposable
+copies of the saved grades, and one run per photo and revision. Baseline `2a017d99`.
+Time runs from the action to an accepted exact Grade picture. A gesture
+includes its synthetic wheel input. The two slider columns are not a
+speedup claim. The captured-pixel sampler runs alongside these timings.
+
+| MacBook Neo action | DSC05293 before → exact covered route | DSC05622 before → exact covered route |
+| --- | ---: | ---: |
+| Enable Fine Grain at Fit | 11.93 → 12.20 s | 26.76 → 25.31 s |
+| Detail release at Fit | 10.88 → 12.17 s | 26.29 → 25.84 s |
+| Luminance release at 100% | 2.56 → 2.69 s | 16.81 → 16.52 s |
+| Colour release at 230% | 1.28 → 1.30 s | 15.05 → 14.47 s |
+| First 230% → 55% after the edit | 18.26 → 6.89 s | 21.22 → 9.13 s |
+| Repeat 42% → 55%, same settings | 1.78 → 1.76 s | 2.34 → 3.04 s |
+| Whole-app high water during the measured photo actions | 2.48 → 2.52 GB | 2.87 → 2.86 GB |
+
+The two cold post-edit zooms used the existing 4,382 px processing
+lattice and renderer. Skipping the Fit rebuild cut the wait by 57–62%. The
+repeat zooms hit the reduced-picture cache without a Bayer request but
+still paid to draw Grade. Returning to cold Fit still owes the full
+reduction. On DSC05622 the compact 1,024 px HSL guide alone took 12.84 s
+of the 100% release and 12.69 s of the 230% release. The fast and first
+slider, cold load and one-second warm zoom targets remain open.
+The heavy grade's first 55% → 42% stop took 19.31 s instead of 11.29 s.
+The first reduction was superseded after 7.06 s and restarted at the
+same size. The retry finished on the GPU with no pressure refusal.
+The trigger for that supersession is unknown. Try that stop in Grade
+before another timing run.
+
+The prepared 2,817 px trial had 0.25–0.31 s repeated warm zooms, but
+three of its four natural-exposure Grade crop comparisons missed the
+mean <1 / p99.9 <3 Delta E 2000 gate. The worst p99.9 was 10.674,
+so the trial was removed. The bounded display canvas trial also failed
+at 4,382 px (worst 1.186 mean / 12.827 p99.9) and was removed.
+The retained display route passed on the two fixed-framing 55%
+Grade crops (worst 0.0371 mean / 1.0301 p99.9). No processing-size
+or finished-colour tolerance changed.
+
+The paired DSC00786 wheel replays used the same Mac, setup and script.
+No full stop slowed more than 1.1% for High ISO (12
+stops) or 2.5% for Clean Grain (four stops), inside the 5% limit.
+The baseline compositor captured 808 uncovered frames when the photo
+changed. The retained route showed none in its 1,709-frame confirmation,
+including the photo switch and the cold and cached Fit handoffs.
+A cached Fit return on DSC05293 took 30 ms and made no Bayer request.
+A cold Fit still required 12.03–13.87 s on the two photos.
+[Locked replay receipts and trial crops](../../codebase/output/review/fine-grain/step37/)

@@ -172,10 +172,11 @@ async function openStagedDesktopSource(selection) {
     && highIsoSensorKey(selection.rawImportSettings) === highIsoSensorKey(state.editDocument?.source?.raw_import_settings));
   if (!selection.replaceSessionId) {
     const canvas = els.previewCanvas, lane = state.currentView;
+    const grainMethod = coveredGrainZoomMethod(lane);
     const keepPicture = Boolean(state.gradeOpen?.keepPicture || (state.activeWorkflow === "grade"
       && state.compareLayout === "single" && !state.comparePeekActive && !geometryDraftActive()
-      && highIsoZoomActive(lane) && (hasMountedWholeBase(canvas, lane)
-        || (state.acceptedPresentation?.grainRoute?.method === "high_iso"
+      && grainMethod && (hasMountedWholeBase(canvas, lane)
+        || (state.acceptedPresentation?.grainRoute?.method === grainMethod
           && presentationCoversView(lane, state.acceptedPresentation)))));
     state.gradeOpen = { generation, path: selection.path, name, started: Number.isFinite(selection.clickedAt) ? selection.clickedAt - performance.timeOrigin : performance.now(), fromLibrary: selection.fromLibrary, keepPicture };
     gradeOpenStage("grade_open_started");

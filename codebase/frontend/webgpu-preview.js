@@ -6627,11 +6627,12 @@
           if (!prepared && band && band.width > region.width
               && (band.width + 2 * MICRO_GRAIN_MARGIN) * (band.height + 2 * MICRO_GRAIN_MARGIN) <= 3000000
               && !window.HDRMicroGrainGpu.regionLimit(this.device, this.microGrainSourceRegion(denoiseSelector, band))) {
-            prepared = await this.developMicroGrainRegion(denoiseSelector, band, options.editRevision, current, true, null, options.action);
+            prepared = await this.developMicroGrainRegion(denoiseSelector, band, options.editRevision, current,
+              true, null, options.action, options.signal);
             microBandSources.set(region.y, prepared);
           }
           const encoded = await this.writeMicroGrainRegion(denoiseSelector, region, { texture }, region,
-            options.editRevision, current, encoder, prepared, !measureOnly, options.action);
+            options.editRevision, current, encoder, prepared, !measureOnly, options.action, options.signal);
           denoiseParamBuffers.push(encoded.paramBuffer);
           if (!prepared) cleanGrainTransientTextures.push(encoded.source);
           validate(() => {
@@ -10143,7 +10144,7 @@
         height: Math.min(grain.height, mapped.y + mapped.height + MICRO_GRAIN_MARGIN) - y };
     }
 
-    async developMicroGrainRegion(selector, core, revision, current, retain, bayer = null, action) {
+    async developMicroGrainRegion(selector, core, revision, current, retain, bayer = null, action, signal) {
       const { grain } = selector.cache;
       const region = this.microGrainSourceRegion(selector, core);
       const gpu = window.HDRMicroGrainGpu;
@@ -10151,13 +10152,13 @@
       if (limit) throw grainWorkRefused(limit.reason, "Micro Grain Bayer region exceeds its GPU or source limit.", limit);
       const reservation = await this.reserveFineGrain("micro-grain-region", {
         bayer: (region.width + gpu.BAYER_PADDING) * (region.height + gpu.BAYER_PADDING) * 36,
-      }, action);
+      }, action, { signal });
       try {
         if (this.injectMicroGrainFailure) {
           this.injectMicroGrainFailure = false;
           throw new Error("Injected Micro Grain GPU failure.");
         }
-        const body = bayer || await gpu.readBayer(grain, region, selector.controls, revision, current, retain, undefined, action);
+        const body = bayer || await gpu.readBayer(grain, region, selector.controls, revision, current, retain, signal, action);
         return await gpu.develop(this.device, grain, region, body, current);
       } catch (error) {
         if (error.grainLimit) {
@@ -10170,13 +10171,13 @@
     }
 
     async writeMicroGrainRegion(selector, core, candidate, destination, revision, current, sharedEncoder = null, prepared = null,
-      retainSource = Boolean(sharedEncoder), action) {
+      retainSource = Boolean(sharedEncoder), action, signal) {
       const start = performance.now();
       const { grain } = selector.cache;
       const controls = selector.controls;
       let source, encoded, retained = false;
       try {
-        source = prepared || await this.developMicroGrainRegion(selector, core, revision, current, retainSource, null, action);
+        source = prepared || await this.developMicroGrainRegion(selector, core, revision, current, retainSource, null, action, signal);
         if (!current()) throw new DOMException("Micro Grain was replaced.", "AbortError");
         const encoder = sharedEncoder || this.device.createCommandEncoder();
         const { device } = this;

@@ -60,7 +60,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/denoise-compare-presentation.test.js | hdr clean_grain split-vertical waits for and presents its denoised comparison | 26 | 0.8824 | 0.8571 |  |
 | tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 12 | 0.0106 | 0.0074 |  |
 | tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 36 | 1.4031 | 1.2183 |  |
-| tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 57 | 3.2857 | 4.0124 |  |
+| tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 57 | 3.2857 | 4.0613 |  |
 | tests/denoise-source-load-ownership.test.js | adaptive source loading survives a grading supersession while its source stays current | 3 | 0.0014 | 0.0009 |  |
 | tests/desktop-memory-pressure.test.js | trims once per level rise, never at none | 15 | 0.0773 | 0.0512 |  |
 | tests/desktop-window-state.test.js | native window-state events update maximize/restore image and accessible name together | 1 | 0.0018 | 0.0014 |  |
@@ -81,7 +81,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/fit-filtering-compare.test.js | rgbaImage rejects wrong dimensions and byte counts | 14 | 0.0215 | 0.0039 |  |
 | tests/font-tokens.test.js | size tokens never go below the minimum | 3 | 0.1347 | 0.0701 |  |
 | tests/geometry-math.test.js | neutral geometry is decided from geometry alone | 9 | 0.0747 | 0.0385 |  |
-| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 38 | 9.1337 | 15.1573 |  |
+| tests/geometry-preview-recovery.test.js | a fully visible picture only returns viewport bounds when whole coverage is requested | 39 | 9.1337 | 16.0401 |  |
 | tests/geometry-resample.test.js | the plan and Pillow bicubic reproduce the export geometry stage pixel for pixel | 3 | 0.8544 | 0.1997 |  |
 | tests/gpu-allocator.test.js | the least recently used registered entry is evicted first | 8 | 0.0106 | 0.0075 |  |
 | tests/gpu-brush-mask.test.js | qualified brush bitmap reuses cache without a CPU mask request | 7 | 0.4434 | 0.2067 |  |
@@ -3207,11 +3207,11 @@ Runs the Step 15 native tile and both shadow gates on the nine approved Step 13 
 
 #### `tests/high-iso-zoom-coverage.js`
 
-Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom.
+Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom. The optional --fine-grain mode measures Fit, native sliders, exact display zoom, and photo-switch coverage.
 
 - Expected minutes: Windows unknown; Mac 5.400.
 - Unmeasured default deadline: 10 minutes. Allow exact cold preparation on both RAWs and use a disposable profile under the shared GPU lock.
-- Requirements: Curated DSC05293.ARW and DSC05622.ARW at the 1408 × 794 test window. Optionally set HDR_FINISHER_STEP36D_GRADES to a read-only folder containing the two saved grades. Only disposable test sidecars are written.
+- Requirements: Curated DSC05293.ARW and DSC05622.ARW at the 1408 × 794 test window. Optionally set HDR_FINISHER_STEP36D_GRADES for High ISO or HDR_FINISHER_STEP37_GRADES for Fine Grain to a read-only folder containing the two saved grades. Only disposable test sidecars are written.
 - Platforms: mac. Calibrated on MacBook Neo. Windows timing and capture have not been qualified.
 
 #### `tests/library-denoise-reuse.js`
@@ -4308,11 +4308,11 @@ Uses the saved Stronger light-halo cleanup checkbox in real Grade. Checks the de
 
 #### `tests/high-iso-zoom-coverage.js`
 
-Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom.
+Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom. The optional --fine-grain mode measures Fit, native sliders, exact display zoom, and photo-switch coverage.
 
 - Expected minutes: Windows unknown; Mac 5.400.
 - Unmeasured default deadline: 10 minutes. Allow exact cold preparation on both RAWs and use a disposable profile under the shared GPU lock.
-- Requirements: Curated DSC05293.ARW and DSC05622.ARW at the 1408 × 794 test window. Optionally set HDR_FINISHER_STEP36D_GRADES to a read-only folder containing the two saved grades. Only disposable test sidecars are written.
+- Requirements: Curated DSC05293.ARW and DSC05622.ARW at the 1408 × 794 test window. Optionally set HDR_FINISHER_STEP36D_GRADES for High ISO or HDR_FINISHER_STEP37_GRADES for Fine Grain to a read-only folder containing the two saved grades. Only disposable test sidecars are written.
 - Platforms: mac. Calibrated on MacBook Neo. Windows timing and capture have not been qualified.
 
 #### `tests/performance/control-inventory.js`

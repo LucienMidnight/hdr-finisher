@@ -1319,3 +1319,24 @@ Fix 1 was 29 / 24 ms). Full wheel waits were within 5%, but some stops
 took longer to settle after the last step. No zoom sample lost coverage.
 Have Steve try the first move and zoom before another timing run.
 [Step 36b measurements](../performance-table.md#december-9-2026--landed-high-iso-halo-cleanup-step-36b-macbook-neo)
+
+## December 9 — Fine Grain covered zoom, Step 37
+
+Fine Grain's native proxy was already ready 4 ms into Steve's 11.70 s
+DSC05622 release. The 1,024 px feathered HSL guide took another 10.89 s
+on that edit, followed by 0.80 s for the native Grade picture. Fine Grain
+changes samples before demosaic, unlike a mix of High ISO's prepared
+terms or Clean Grain's reusable colour/Evenness endpoints. The compact
+guide and the visible projection still need their new input.
+
+The landed preview keeps a covering picture and avoids a separate Fit
+rebuild on the exact magnified foreground route. This helps zoom after
+a slider release, not the speed of that release. Waiting until Fit is
+actually requested moves the cost to that return. A test reconstructing a
+smaller middle level concurrently with Fit got repeated warm zooms under
+0.32 s, but the natural-exposure colour comparison exceeded the p99.9
+limit, so it was dropped. Leave the processing lattice in place. Next,
+look for exact shared work between scene-wide guide preparation and the
+visible Bayer/AHD work, and measure provisional feedback separately from
+exact settling. The 20–30 fps goal remains open.
+[Step 37 measurements](../performance-table.md#december-9-2026--fine-grain-covered-zoom-step-37-macbook-neo)

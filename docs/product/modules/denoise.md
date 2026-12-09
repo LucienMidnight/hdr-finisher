@@ -584,6 +584,19 @@ an unused colour mip. The mask's pixels and the admission limits are
 unchanged.
 [Compositor replay on MacBook Neo](../../technical/performance-table.md#december-9-2026--high-iso-picture-coverage-step-36d-macbook-neo)
 
+**December 9, Step 37 Fine Grain coverage and zoom.** Grade uses the same
+mounted-picture handoff for GPU Fine Grain. The last complete Fit can cover
+zoom motion after an edit without being marked current. Above Fit, Grade
+draws the destination viewport at its original processing resolution
+without rebuilding Fit first. Returning to a cold Fit keeps the previous
+layout mounted until that exact rebuild finishes. Opening another photo
+keeps the outgoing picture until the new one is ready. Superseded native
+Bayer requests can now stop with their Grade draw. The reduced middle-level
+trial and a separate trial of the bounded display canvas both missed the
+existing visible-colour limit. Fine Grain keeps its original display
+renderer. The saved recipe and delivery paths are unchanged.
+[MacBook Neo measurements](../../technical/performance-table.md#december-9-2026--fine-grain-covered-zoom-step-37-macbook-neo)
+
 | Control | Default | What it does |
 | --- | --- | --- |
 | Denoise switch | Off in HDR and SDR | Off shows the original source through the current grade without rebuilding Denoise. On reuses compatible preparation. The previous picture stays visible until the selected result is ready. |
@@ -929,6 +942,7 @@ All nine fixes below are committed on the branch in `de20bf58` and `5105a4cc`. T
 | Micro Grain with lens correction | **GPU in Grade.** Fit, zoom and pan use the same native reconstruction order as CPU delivery. Extreme mappings, unsupported geometry and GPU failures still use the existing CPU fallback, which can reuse equivalent Bayer preparation. CPU fallback speed remains open. [MacBook Neo measurements](../../technical/performance-table.md#december-7-2026--fine-grain-with-lens-correction-and-step-13-cost-macbook-neo) |
 | Fine Grain wait reductions (Step 19) | **Lens-off display zoom sped up on the Neo.** The 42 MP Sony’s Fit-to-78% wait fell from 14.59–16.80 s to 6.94 s with matching finished pixels. Cold Fit and the lens-on slider still spend most of their work preparing and filtering native Bayer bands. Running two band requests together was slower, and wider Fit bands changed pixels, so neither change was kept. Lensfun RAW redevelopment also remains open. [Wait breakdown and measurements](../../technical/performance-table.md#december-8-2026--fine-grain-zoom-waits-macbook-neo) |
 | Fine Grain Fit and controls (Step 21) | On the 42 MP Sony the Neo enabled Fine Grain at Fit in 11.77–16.07 s, down from 15.41–20.98 s. Grade reuses eligible RAW cleanup work and speeds up native Bayer preparation. For the measured pointwise grade with Lensfun on at 78%, Luminance settled in 2.82–2.83 s, down from 4.92–5.83 s, with identical finished pixels. Held control feedback took 321–358 ms. Faster exact settling, cold Fit and Lensfun redevelopment remain open. [Measurements and parity](../../technical/performance-table.md#december-8-2026--fine-grain-fit-and-lens-on-controls-macbook-neo) |
+| Fine Grain sliders and warm zoom (Step 37) | **Open.** A new slider setting changes Bayer samples before demosaic. On a grade with feathered HSL, it also rebuilds a compact whole-photo colour guide before drawing the visible tiles. Find shared work between those requests without substituting a different source or weakening the colour gate. The smaller prepared zoom level failed that gate. [Replay](../../technical/performance-table.md#december-9-2026--fine-grain-covered-zoom-step-37-macbook-neo) |
 | Micro Grain for v1 | **Waiting on Steve.** Decide whether Micro Grain needs quality changes before it goes into v1, since it currently looks less good than Clean Grain. [PRD §7](../PRD.md#7-waiting-on-steve) |
 | Grain size and colour | **Canon benchmark measured.** The next trial should preserve signed shadow brightness while reducing broad colour separately from fine brightness grain. Keep the fixed marks and visually check recognizable detail. Repeat the Sony and atrium checks before adopting the Canon targets. [Grain and colour tests](../../technical/research/denoise-v1-2026-11-16/grain-size-and-colour.md) · [DxO benchmark](../../technical/research/denoise-v1-2026-11-16/dxo-comparison.md) |
 | High-ISO overnight candidates | **Bayer NLM line in progress (December 7).** Steps 1–7 were superseded by Bayer NLM before demosaic (Steps 8–10), which removes black/white clumps. Steve chose Step 11's `…search-30+pilot` as the base; Steps 12–13 added edge fringe and speck repair, a shadow colour gate and Sony row correction; Steve carries both shadow colour gates (full and gentle) forward and will choose after in-app tests on more photos. Still open: a faint rim on the blue S right bend, a faint magenta surround near the red T, railing softer than DxO, and speed. Nothing goes into 0.9.5 until Steve approves crops. Sheets in `codebase/output/review/high-iso-denoise/`. [Prototypes](../../../prototypes/high-iso-denoise/) |

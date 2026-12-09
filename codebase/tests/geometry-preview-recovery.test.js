@@ -499,6 +499,27 @@ test("cold Clean Grain Fit moves zoom immediately (both custom and Fit) when a c
   assert.equal(refined?.continuous, true);
 });
 
+test("Fine Grain zoom after a slider edit can use the mounted Fit picture as cover", () => {
+  const { c, state, els } = mountPartialPicture(true);
+  Object.assign(state, {
+    denoise: { enabled: true, controls: { method: "micro_grain" } },
+    previewResolutionOverride: false,
+  });
+  c.gradeGrainGpuEnabled = () => true;
+  const scheduled = [];
+  c.scheduleZoomRefinement = options => scheduled.push(options);
+  c.setCustomZoom(80, { clientX: 400, clientY: 300 }, { continuous: true });
+  assert.equal(state.zoomPercent, 80);
+  assert.equal(c.pendingCustomZoom(), null);
+  assert.equal(els.previewDenoiseDetail.hidden, true);
+  assert.equal(c.hasValidWholeBase(els.previewCanvas, "hdr"), false, "the cover is not the current edit");
+
+  c.setZoomMode("fit");
+  assert.equal(state.zoomMode, "custom", "returning to cold Fit keeps the covering layout until exact Fit is drawn");
+  assert.equal(c.pendingCustomZoom().intent.mode, "fit");
+  assert.equal(scheduled.length, 1);
+});
+
 test("resumed wheel motion cancels a cold Fit handoff and keeps the covered picture when no Fit base is mounted", async () => {
   const { c, state, canvas, retry } = mountPartialPicture(false);
   let now = 1000, completeFirst, draws = 0;

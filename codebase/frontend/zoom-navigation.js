@@ -106,6 +106,11 @@ function highIsoZoomActive(lane) {
   return state.denoise?.controls?.method === "high_iso" && gradeGrainGpuEnabled(lane);
 }
 
+function coveredGrainZoomMethod(lane) {
+  if (highIsoZoomActive(lane)) return "high_iso";
+  return state.denoise?.controls?.method === "micro_grain" && gradeGrainGpuEnabled(lane) ? "micro_grain" : null;
+}
+
 function hasHighIsoZoomBase(canvas, lane) {
   return canvas.hdrWholeFrame?.presentation?.grainRoute?.method === "high_iso" && hasValidWholeBase(canvas, lane);
 }
@@ -134,13 +139,20 @@ function noteHeldZoomMotion(task, at = performance.now()) {
   }
 }
 
-function shouldHoldZoomForWholePicture(lane) {
-  if (!state.session?.session_id || !zoomNeedsWholePicture(lane)) return false;
-  if (highIsoZoomActive(lane) && hasColdHighIsoZoomCover(els.previewCanvas, lane)) return false;
+function shouldHoldZoomForWholePicture(lane, { aboveFit = false, returningToFit = false } = {}) {
+  const canvas = els.previewCanvas;
+  const fineGrain = coveredGrainZoomMethod(lane) === "micro_grain";
+  // Fine Grain's reduced renderer can leave only the displayed part of the
+  // image on the canvas. Keep that layout until a cold Fit actually paints.
+  const partialFineFit = returningToFit && fineGrain && canvas.hdrMissingPreviewTiles;
+  if (!state.session?.session_id || (!partialFineFit && !zoomNeedsWholePicture(lane))) return false;
+  if (highIsoZoomActive(lane) && hasColdHighIsoZoomCover(canvas, lane)) return false;
+  // A slider makes Fit stale. Use the complete mounted picture to move out
+  // above Fit and let the original exact display route draw the destination.
+  if (aboveFit && fineGrain && hasMountedWholeBase(canvas, lane)) return false;
   // Never lock zoom waiting on a multi-second cold Clean Grain Fit rebuild.
   // When a covering Fit canvas is already mounted, move immediately and let
   // scheduleZoomRefinement rebuild the exact Fit picture once scrolling stops.
-  const canvas = els.previewCanvas;
   const hasCoveringBase = Boolean(canvas.hdrWholeFrame && canvas.width > 1 && canvas.height > 1
     && canvas.style.display !== "none");
   return !(hasCoveringBase && state.gpuPreview?.needsColdCleanGrainReduction?.(denoiseUnderlayerEdge()));
@@ -149,7 +161,8 @@ function shouldHoldZoomForWholePicture(lane) {
 function holdZoomForWholePicture(intent) {
   const lane = state.currentView;
   const sessionId = state.session?.session_id;
-  if (!intent.viewport && !shouldHoldZoomForWholePicture(lane)) return false;
+  const returningToFit = intent.mode === "fit" || intent.percent <= state.fitZoomPercent + 0.001;
+  if (!intent.viewport && !shouldHoldZoomForWholePicture(lane, { returningToFit })) return false;
   const existing = pendingCustomZoom();
   if (existing) {
     if (existing.viewportRunning && existing.intent.viewport !== intent.viewport) {
@@ -203,7 +216,12 @@ function holdZoomForWholePicture(intent) {
       const highIso = highIsoZoomActive(lane);
       const residentFit = highIso && residentHighIsoZoomFit(edge);
       const viewportZoom = Boolean(task.intent.viewport);
-      let drawn = highIso || task.residentMissedKey === wholeKey ? false
+      // A background Fit draw preserves the foreground's partial-canvas
+      // marker. A Fine Grain return from that canvas needs the exact
+      // foreground handoff, even when its reduced Fit pixels are cached.
+      const finePartialFit = !viewportZoom && coveredGrainZoomMethod(lane) === "micro_grain"
+        && els.previewCanvas.hdrMissingPreviewTiles;
+      let drawn = highIso || finePartialFit || task.residentMissedKey === wholeKey ? false
         : await draw(() => drawResidentGradeUnderlayer(lane, edge, generation, current)).catch(() => false);
       if (viewportZoom && current()) {
         if (residentFit && task.residentMissedKey !== wholeKey) {
@@ -838,7 +856,7 @@ function setCustomZoom(percent, anchor = null, { continuous = false, replay = fa
   const highIsoViewport = nextPercent > previousFit + 0.001 && highIsoZoomActive(lane);
   const checkCoverage = newIntent && region && (highIsoViewport ? !hasHighIsoZoomBase(canvas, lane)
     && !hasColdHighIsoZoomCover(canvas, lane)
-    : nextPercent < previousPercent && shouldHoldZoomForWholePicture(lane));
+    : nextPercent < previousPercent && shouldHoldZoomForWholePicture(lane, { aboveFit: nextPercent > previousFit + 0.001 }));
   const previousScroll = checkCoverage && { left: els.dropzone.scrollLeft, top: els.dropzone.scrollTop };
   const anchoredRect = anchor?.previewElement?.getBoundingClientRect();
   const oldRect = previewIsVisible()

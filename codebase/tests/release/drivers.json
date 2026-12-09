@@ -3821,15 +3821,15 @@
       "path": "tests/high-iso-zoom-coverage.js",
       "areas": ["detail", "preview"],
       "tier": "diagnostic",
-      "protects": "The actual Grade picture stays covered during High ISO method changes, checkbox changes, zooms, pressure reclaim and a photo switch.",
+      "protects": "Grade picture coverage during High ISO method changes, checkbox changes, zooms, pressure reclaim and photo switches, with an opt-in Fine Grain replay.",
       "launch": {"method": "electron"},
-      "brief": "Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom.",
+      "brief": "Replays Grade on the two Sony RAWs while sampling Electron compositor pixels. Proves the probe detects both uncovered and opaque black pixels before the replay. Checks resident Fit and middle reuse after restoring High ISO at a native zoom. The optional --fine-grain mode measures Fit, native sliders, exact display zoom, and photo-switch coverage.",
       "expectedMinutes": {"win": null, "mac": 5.4},
       "deadlineMinutes": 10,
       "deadlinePolicy": "Allow exact cold preparation on both RAWs and use a disposable profile under the shared GPU lock.",
       "requirements": [
         "Curated DSC05293.ARW and DSC05622.ARW at the 1408 × 794 test window.",
-        "Optionally set HDR_FINISHER_STEP36D_GRADES to a read-only folder containing the two saved grades. Only disposable test sidecars are written."
+        "Optionally set HDR_FINISHER_STEP36D_GRADES for High ISO or HDR_FINISHER_STEP37_GRADES for Fine Grain to a read-only folder containing the two saved grades. Only disposable test sidecars are written."
       ],
       "platforms": {"os": ["mac"], "notes": ["Calibrated on MacBook Neo. Windows timing and capture have not been qualified."]}
     },
