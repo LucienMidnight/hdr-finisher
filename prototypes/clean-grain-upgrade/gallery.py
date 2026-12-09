@@ -14,10 +14,10 @@ FAMILIES = {
           "textures": "None", "control": "Protect color edges, off by default. Test wavelet protection and existing splotch protection together before combining the switches.",
           "risk": "Can preserve coarse colour noise near real edges."},
     "B": {"label": "B · More coarse colour cleanup", "gpu_ms": [0, 10], "dispatches": "0",
-          "textures": "None", "control": "Color Smoothness (new), subordinate to Color Noise. Neutral is 1.0×.",
+          "textures": "None", "control": "Color Smoothness (new), subordinate to Color Noise. Neutral is 1.0×, and a conservative trial default is 1.11×.",
           "risk": "Can thin low-contrast colour or add spill if used without A."},
     "C": {"label": "C · Boost neutrals, taper vivid colour", "gpu_ms": [5, 15], "dispatches": "0 if fused",
-          "textures": "Reuse chromaticity guide", "control": "Part of Color Smoothness; no second slider.",
+          "textures": "Reuse chromaticity guide", "control": "Part of Color Smoothness. No second slider.",
           "risk": "Low-saturation skin and foliage can still be interpreted as noise.",
           "note": "Range includes B. Peak is 1.6×, ramp to 1.0× from 0.06 to 0.24 pooled normalized chroma."},
     "D": {"label": "D · Guided L2–L4 blur + zero-Y/channel bound", "gpu_ms": [15, 75],
@@ -34,7 +34,7 @@ FAMILIES = {
           "risk": "Can change skin or coherent tint across boundaries. Stock 97% suppression becomes 50%; structure gate stays."},
     "G": {"label": "G · Guarded fringe repair", "gpu_ms": [280, 420], "dispatches": "Adds native feature/tensor/shoulder work",
           "textures": "Native tile scratch; no new retained endpoint in the Phase 0 implementation",
-          "control": "Clean edge fringes. Keep stock on; keep alternate recipe opt-in.",
+          "control": "Clean edge fringes. Keep stock on and the alternate recipe opt-in.",
           "risk": "More work for optical rims, not a fix for colour blotches. Still check fine coloured lines.",
           "note": "Advisor estimate only. Phase 0 paired wall-time medians added 115 ms cold Fit, 86 ms first 100%, and 163 ms Amount release. Drag 26.5 → 24.0 fps and release 65 → 66 ms at 30 Hz input; neither recipe painted during the separate 60 Hz stress."},
 }
@@ -131,7 +131,12 @@ def main():
                     **compare(cpu, register_shot(grade, cpu.shape, matrix), zoom=row["zoom"], wide=True),
                     "offset_source_px_from_off": matrix[:, 2].round(4).tolist(),
                 }
-        records[name] = {**data, "coordinates": {r["id"]: {"source_rect_xywh": r["sourceRect"],
+        calibration_path = OUTPUT / f"control/{name}.json"
+        records[name] = {**data, "capture_controls": index[name][0]["controls"],
+                         "raw_settings": json.loads(index[name][0]["rawSettings"]),
+                         "exposure_ev": index[name][0]["exposure"],
+                         "grade_calibration_receipt": relpath(calibration_path) if calibration_path.exists() else None,
+                         "coordinates": {r["id"]: {"source_rect_xywh": r["sourceRect"],
             "grade_capture_zoom": r["zoom"], "grade_capture": relpath(r["folder"] / r["file"]),
             "grade_off_capture": relpath(r["folder"] / r["off"])} for r in index[name]}}
     receipt = {"scope": "Offline native scene-linear Clean Grain in production staged CPU default HDR Grade. No app changes.",
