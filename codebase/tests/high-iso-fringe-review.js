@@ -361,8 +361,9 @@ async function beginBaselineAction(page, type, settings) {
         && Math.abs(selector?.controls?.colorSplotches-valueAtRelease) < 1e-8
         && presentationCoversView(state.currentView,frame) ? frame.sourceSerial : null;
       p.release = performance.now();
+      const heldSplitTiles = p.splitTiles;
       change(el);
-      return { type, after:p.release, value:valueAtRelease, alreadyExact };
+      return { type, after:p.release, value:valueAtRelease, alreadyExact, heldSplitTiles };
     }
     return {type,after:start,value:settings?.value};
   },{type,settings});
@@ -443,10 +444,12 @@ async function timeBaseline(page) {
     const fps = liveFrames*1000/(drag.after-firstInput);
     if (cnTiming) {
       assert.ok(liveFrames > 0, "No live Splotches frames");
-      assert.equal(splotches.splitTiles,0,"Live Splotches must use the prepared endpoints");
+      // Releasing the control can also resume background tiles and
+      // scopes. Only the held interaction must be a pure endpoint blend.
+      assert.equal(drag.heldSplitTiles,0,"Held Splotches must use the prepared endpoints");
     }
     const row = {pair,variant:on ? (cnTiming ? "cn" : "guarded") : "current",fit,zoom,amount,
-      splotches:{...splotches,inputHz:hz,liveFrames,dragMs:drag.after-firstInput,fps}};
+      splotches:{...splotches,heldSplitTiles:drag.heldSplitTiles,inputHz:hz,liveFrames,dragMs:drag.after-firstInput,fps}};
     rows.push(row);
     fs.writeFileSync(outfile,JSON.stringify(rows,null,2)+"\n");
     console.log(pair || "warm-up",row.variant,

@@ -59,7 +59,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/denoise-analysis-singleflight.test.js | CPU mode enable presents Clean Grain without entering the available GPU renderer | 10 | 1.1427 | 1.4702 |  |
 | tests/denoise-compare-presentation.test.js | hdr clean_grain split-vertical waits for and presents its denoised comparison | 26 | 0.8824 | 0.8571 |  |
 | tests/denoise-measurement-fit.test.js | CPU and GPU host fit sparse or repeated brightness observations alike | 12 | 0.0106 | 0.0074 |  |
-| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 37 | 1.4031 | 1.4973 |  |
+| tests/denoise-ownership.test.js | Denoise off starts saving its own photo alongside a delayed redraw | 38 | 1.4031 | 1.7405 |  |
 | tests/denoise-preview-presentation.test.js | zoom diagnostics find the actual new picture even if animation callbacks did not run | 57 | 3.2857 | 4.0613 |  |
 | tests/denoise-source-load-ownership.test.js | adaptive source loading survives a grading supersession while its source stays current | 3 | 0.0014 | 0.0009 |  |
 | tests/desktop-memory-pressure.test.js | trims once per level rise, never at none | 15 | 0.0773 | 0.0512 |  |
@@ -247,10 +247,10 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_denoise_classical.py | Behavioural checks for non-shipping, CPU-only classical prototypes. | 10 | 0.7198 | 0.4366 | needs_native_helper; pytest.mark.skipif(not BINARY.exists(), reason='Offline GALOSH binary not built') |
 | tests/test_denoise_dark_noise.py | Behavioural regression cases for the isolated dark-noise research adapters. | 11 | 0.8852 | 0.3956 |  |
 | tests/test_denoise_demosaic_noise.py | Checks denoise demosaic noise behavior and regression contracts. | 20 | 0.1355 | 0.0315 |  |
-| tests/test_denoise_document.py | Checks denoise document behavior and regression contracts. | 13 | 0.2526 | 0.3484 |  |
+| tests/test_denoise_document.py | Checks denoise document behavior and regression contracts. | 13 | 0.2526 | 0.1999 |  |
 | tests/test_denoise_early_outlier.py | Checks denoise early outlier behavior and regression contracts. | 20 | 0.0737 | 0.0201 |  |
 | tests/test_denoise_eval.py | Result-based checks for the CPU quality harness; no private corpus needed. | 11 | 0.3307 | 0.166 |  |
-| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 18 | 8.5325 | 29.616 | needs_native_helper; Conditional skip: enabled == '1' and (not hasattr(native, 'colour_guides_relative')); Conditional skip: not hasattr(native, 'colour_guides'); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
+| tests/test_denoise_grain.py | Checks denoise grain behavior and regression contracts. | 19 | 8.5325 | 22.3376 | needs_native_helper; Conditional skip: enabled == '1' and (not hasattr(native, 'colour_guides_relative')); Conditional skip: not hasattr(native, 'colour_guides'); pytest.skip("Run machine setup to build the optional native filters."); pytest.skip("Run machine setup to rebuild the optional native filters.") |
 | tests/test_denoise_hot_pixel.py | Checks denoise hot pixel behavior and regression contracts. | 12 | 0.0191 | 0.0074 |  |
 | tests/test_denoise_informative.py | Shipping measurement rejects censored evidence without changing reconstruction. | 10 | 0.1298 | 0.0767 |  |
 | tests/test_denoise_lmmse.py | Checks denoise lmmse behavior and regression contracts. | 45 | 0.4025 | 0.2209 |  |
@@ -381,7 +381,7 @@ Source: `codebase/tests/inventory.json`. Seconds are summed case time, not paral
 | tests/test_library_os_junk.py | Checks library os junk behavior and regression contracts. | 3 | 0.1449 | 0.0115 |  |
 | tests/test_library_overlay_identity.py | Checks library overlay identity behavior and regression contracts. | 2 | 0.9571 | 0.3218 |  |
 | tests/test_library_overlays.py | Checks library overlays behavior and regression contracts. | 54 | 1.6643 | 0.6122 |  |
-| tests/test_library_paste.py | Selective bulk paste exercises saved documents, virtual items and durable work. | 32 | 14.7613 | 9.8301 |  |
+| tests/test_library_paste.py | Selective bulk paste exercises saved documents, virtual items and durable work. | 32 | 14.7613 | 7.1073 |  |
 | tests/test_library_picture_errors.py | Failed pictures are durable cache results, never repeated decoder jobs. | 42 | 17.1539 | 2.8456 |  |
 | tests/test_library_pictures.py | Checks library pictures behavior and regression contracts. | 24 | 3.1299 | 0.809 |  |
 | tests/test_library_pins.py | Checks library pins behavior and regression contracts. | 2 | 12.3324 | 10.9874 |  |

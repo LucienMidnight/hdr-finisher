@@ -12735,3 +12735,23 @@ work alone.
 | Action | Backend export time | Conditions |
 | --- | ---: | --- |
 | Native Ultra HDR Export with Stronger mottle removal | GPU 831 ms, forced CPU 238 ms | cg-14 shipping implementation, MacBook Neo A18 Pro / 8 GB, 1408×794, 192×128 TIFF, Small Splotches at 100%, grain evenness 100%, 1000 nits, separate full-size Proof per route. GPU Export and Proof had zero fallbacks. Tiny fixture, not a real-photo delivery speed baseline. |
+
+## December 10, 2026 — Shipping Stronger mottle removal in Grade
+
+MacBook Neo A18 Pro / 8 GB, app memory limit 4 GB, 1408×794 Grade
+window, 42 MP Sony DSC00264.ARW, Lens Auto, commit `b06e2e8e`. Three
+interleaved off/on pairs after one warm-up of each. Cold Fit starts from
+the developed RAW but forces fresh grain calibration and reduction.
+Fit→100% reuses calibration. Amount release is 60→45%. The Splotches
+hold is two seconds at 30 Hz. All measured pictures stayed on the GPU.
+
+| Checkbox | Cold Fit | Fit→100% | Amount release | Splotches drag | Exact release |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Off | 5.631 s (5.431–5.671) | 617 ms (565–624) | 2.296 s (2.282–2.391) | 28.0 fps (28.0–29.0) | 56 ms (49–65) |
+| On | 7.074 s (6.904–7.974) | 854 ms (830–866) | 2.454 s (2.452–2.610) | 29.5 fps (26.5–30.0) | 58 ms (52–66) |
+
+Median paired overhead was 1.473 s at Fit, 249 ms at first 100%, and
+170 ms at Amount release. The prior CN experiment's measured overheads
+were 1.330 s and 268 ms for the two zoom cases. No held Splotches drag
+encoded a new Clean Grain tile. Some background preparation resumed after
+release. [Timing receipt](../../codebase/output/clean-grain-cn/timings.json)

@@ -1403,3 +1403,12 @@ native endpoint tiles. A scene-wide colour guide would have to assemble
 the already reconstructed stock endpoint across the streamed Fit
 rectangles. No persistent guide or new cross-zoom cache was built.
 [Paired timings and profile](../performance-table.md#cn-grade-speed-recheck)
+
+## December 10 — Shipping Stronger mottle removal
+
+On the Neo, CN off/on median held Splotches cadence was 28.0/29.5 fps.
+Both recipes performed zero Clean Grain tile reconstructions during all
+eight held drags, including warm-ups. A diagnostic trace found the extra
+CN tile work after release, when background work resumed. The timing
+assertion measures the held interval separately from that work. Neither
+recipe lost GPU presentation. [Shipping Grade timings](../performance-table.md#december-10-2026--shipping-stronger-mottle-removal-in-grade)
