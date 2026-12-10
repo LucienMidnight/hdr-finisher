@@ -12827,3 +12827,22 @@ Even the matched 18-tile pair was 55 ms apart. The difference is before
 presentation, but the receipt does not isolate its cause. Steve's
 hands-on check is next before spending another timing run.
 [Timing receipt](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-seam-timings.json)
+
+### CN chair shadow-colour recheck
+
+December 10, DSC00264.ARW at 1408×794 and the 4 GB app setting. Both
+locked sessions measured three cold reconstructions and first painted native
+frames after a warm-up. All frames used the GPU.
+
+| CN recipe | Cold Fit median (range) | Fit→100% median (range) | Machine |
+|---|---:|---:|---|
+| Before (`a96d54a1`) | 7.57 (7.47–7.79) s | 936 (918–965) ms | MacBook Neo, A18 Pro / 8 GB |
+| Diffuse warm-material guard | 8.30 (7.95–9.63) s | 984 (950–1,158) ms | MacBook Neo, A18 Pro / 8 GB |
+
+Cold Fit rose 9.7%, inside the 15% screen. Fit→100% rose 48 ms, outside
+the 30 ms screen. The extra wait is before submission, not the 3–7 ms
+it takes to present. The zoom ranges overlap and native tile counts vary
+(18–32 before, 18–32 after). The trace does not distinguish the candidate
+arithmetic from native preparation or GPU scheduling. Steve should try
+the zoom by hand before a further timing run.
+[Timing receipt](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-shadow-timings.json)

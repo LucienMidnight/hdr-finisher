@@ -51,7 +51,9 @@ checks the saved pixels and makes the 1:1 comparison page.
 mode checks the AW/CN CPU references in `mottle2_reference.py`.
 `mottle-review.cjs` and `mottle_parity.py` check the test-only prepared
 Grade endpoints. Their same-input CPU and GPU samples cover ROG earbud
-red gain, the T* gaps and ink, and the blue S's 4–30 px plate ring and ink.
+red gain, the T* gaps and ink, the blue S's 4–30 px plate ring and ink,
+and the shadow hue and patchiness on the chair, seat and camera body.
+The 200% Grade chair check also measures broad red-over-blue warmth.
 The T* plate check scans both axes in native readbacks and the 100% Grade
 capture, then compares one continuous crop against four aligned tiles.
 `mottle-gallery.cjs` builds the full-device flip review.

@@ -985,6 +985,19 @@ routes. The stroke keeps 96.2% of its displayed red, and the dim ring
 keeps 89.0% of its colour. Current, AW and delivery are unchanged.
 [Grade review](../../../codebase/output/review/clean-grain-upgrade/mottle2/index.html)
 
+**December 10 — CN chair shadow colour (test mode only).** The lettering
+surround introduced in `73d28644` mistook clusters on brown upholstery for
+ink and replaced real diffuse colour with an estimate biased toward neutral.
+CN now retains the ordinary patch match where the existing wide guide
+supports yellow-brown material above the shadow noise floor. The change
+adds no passes or texture storage and does not affect stock Clean Grain, AW
+or delivery. At 200%,
+chair red-over-blue warmth rose from 13.39 to 19.21 codes (Current 18.88),
+patch spread fell from 7.60 to 3.83 (AW 3.91, High ISO 2.75), and the
+least warm patch rose from 0.01 to 9.57. Matched native CPU and GPU tests
+check hue and large patches on the chair, seat and camera body.
+[Grade review](../../../codebase/output/review/clean-grain-upgrade/mottle2/index.html)
+
 Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
 
 | Date | What was tried | Result and disposition |

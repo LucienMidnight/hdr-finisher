@@ -2061,7 +2061,13 @@ fn splitMottleCNDeltaMain(@builtin(global_invocation_id) id: vec3u) {
     let neutral = (1.-.9*dark)*background.zw;
     let ink = mix(end,stock.xy,dark);
     let repair = mix(neutral,ink,max(keepBright,keepDim));
-    end = mix(end,repair,surround);
+    // Warm material can seed the lettering mask as scattered saturated
+    // cells. A wide red-over-blue signal with green support is a diffuse
+    // yellow tint, not a red/magenta spill. Keep the patch match only
+    // where the diffuse material also clears the shadow noise floor.
+    let warmMaterial = smoothstep(.18,.42,background.x/sig)
+      *smoothstep(-.06,.025,-background.y/sig)*smoothstep(1.45,1.65,light);
+    end = mix(end,repair,surround*(1.-warmMaterial));
   }
   textureStore(dstTex,at,vec4f(end-stock.xy,1.,0.));
 }

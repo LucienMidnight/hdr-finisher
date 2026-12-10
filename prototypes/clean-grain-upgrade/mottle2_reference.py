@@ -139,7 +139,7 @@ def dilate(channel, radius):
     return cv2.dilate(channel, np.ones((2 * radius + 1,) * 2, np.uint8))
 
 
-def mark_surround(stock_uv, end, fine, sig, qg, qstd):
+def mark_surround(stock_uv, end, fine, sig, qg, qstd, wide):
     """Restore nearby plate colour without including the ink in the estimate."""
     coarse_light = qg[..., 2]
     chroma = magnitude(qg[..., :2])
@@ -156,6 +156,11 @@ def mark_surround(stock_uv, end, fine, sig, qg, qstd):
     reach = split.sample(split.sample(field[..., 3], qg.shape[:2], 2), sig.shape, 4)
     light = fine[..., 2] / sig
     surround = smooth(.0005, .014, reach) * (1 - smooth(10, 16, light))
+    # Keep the ordinary patch match on wide, coherent warm material. The
+    # green support separates yellow-brown material from red/magenta spill.
+    warm_material = smooth(.18, .42, wide[..., 0] / sig) * smooth(-.06, .025, -wide[..., 1] / sig)
+    warm_material *= smooth(1.45, 1.65, light)
+    surround *= 1 - warm_material
     if not surround.any():
         return end
     bg = split.sample(field[..., :2] / np.maximum(field[..., 2:3], .02), sig.shape, 8)
@@ -191,8 +196,9 @@ def chroma_nlm(stock, shift, qvar):
     env = (1 - smooth(8.5, 15, fine[..., 2] / sig))
     env *= 1 - smooth(9, 16, lift(dilate(q[..., 2], 2)) / sig)
     env *= 1 - smooth(2.5, 5, lift(edge) / sig)
+    bg = lift(split.box(split.pool(qg[..., :2], 2), 8), 8)
     if not env.any():
-        end = mark_surround(uv, uv, fine, sig, qg, qstd)
+        end = mark_surround(uv, uv, fine, sig, qg, qstd, bg)
         return split._bounded(stock, (end - uv) @ RGB_FROM_CHROMA,
                               np.all(stock >= 0, axis=-1, keepdims=True))
 
@@ -214,7 +220,6 @@ def chroma_nlm(stock, shift, qvar):
         target += q_clean[idx] * tap[..., None]
         weight += tap
     target /= np.maximum(weight[..., None], 1e-12)
-    bg = lift(split.box(split.pool(qg[..., :2], 2), 8), 8)
     dim = lift(split.box(q[..., :2], 3))
     direction = dim / np.maximum(magnitude(dim)[..., None], 1e-9)
     def dot(a, b):
@@ -249,7 +254,7 @@ def chroma_nlm(stock, shift, qvar):
     weak_tint = .9 * (1 - smooth(.70, 1.2, light))
     weak_tint *= (1 - smooth(.45, .92, magnitude(fine[..., :2]) / sig)) * cast
     end *= 1 - weak_tint[..., None]
-    end = mark_surround(uv, uv + env[..., None] * (end - uv), fine, sig, qg, qstd)
+    end = mark_surround(uv, uv + env[..., None] * (end - uv), fine, sig, qg, qstd, bg)
     rgb_delta = (end - uv) @ RGB_FROM_CHROMA
     # Do not let already-signed read-noise pixels pin one positive channel
     # at zero and keep an electric-blue residual. Fully positive pixels

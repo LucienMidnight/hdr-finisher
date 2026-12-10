@@ -6,7 +6,7 @@ import sys
 import cv2
 import numpy as np
 
-from edge_metrics import difference, halo_rows
+from edge_metrics import difference, halo_rows, lab
 from metrics import edge_lines
 from mottle2_reference import wide_colour, chroma_nlm
 from hdr_finisher import denoise_adaptive as ad, denoise_clean_split as split
@@ -119,10 +119,58 @@ def check_lettering(id, images, x, y):
     return rows
 
 
-def display_chroma(image):
+def display_rgb(image):
     rgb = np.clip(acescg_to_linear_srgb(image), 0, 1)
-    rgb = 255 * np.where(rgb <= .0031308, 12.92 * rgb, 1.055 * rgb ** (1 / 2.4) - .055)
+    return 255 * np.where(rgb <= .0031308, 12.92 * rgb, 1.055 * rgb ** (1 / 2.4) - .055)
+
+
+def display_chroma(image):
+    rgb = display_rgb(image)
     return rgb[..., [0, 2]] - rgb[..., 1:2]
+
+
+def flat_patches(image, width):
+    radius = width // 2
+    return cv2.blur(image, (width, width))[radius:-radius, radius:-radius]
+
+
+def warmth(image, width):
+    rb = flat_patches(image[..., 0] - image[..., 2], width)
+    return dict(mean=float(rb.mean()), patchStd=float(rb.std()), minimum=float(rb.min()))
+
+
+def check_shadow(id, images):
+    # 15 native pixels match the 31-device-pixel patches at 200%. Bound hue
+    # drift by the chroma *across* the stock hue, not desaturation toward
+    # neutral. A hue angle alone is unstable on the near-neutral camera body.
+    patches = {key: lab(flat_patches(images[key], 15))[..., 1:] for key in ("current", "cn")}
+    original, cleaned = (patches[key].mean(axis=(0, 1)) for key in ("current", "cn"))
+    length = np.linalg.norm(original)
+    if length > 1:
+        cross = abs(original[0] * cleaned[1] - original[1] * cleaned[0]) / length
+        assert original @ cleaned >= 0, (id, original, cleaned)
+    else:
+        cross = np.linalg.norm(cleaned - original)
+    spread = {key: float(np.linalg.norm(values.std(axis=(0, 1)))) for key, values in patches.items()}
+    assert cross <= 1 and spread["cn"] <= spread["current"], (id, cross, spread)
+    rows = dict(hueDrift=float(cross), patchSpread=spread)
+    if id == "chair":
+        rows["warmth"] = {key: warmth(display_rgb(images[key]), 15) for key in ("current", "cn")}
+        stock, cn = (rows["warmth"][key] for key in ("current", "cn"))
+        assert cn["mean"] >= stock["mean"] and cn["minimum"] >= .25 * stock["mean"], rows
+    return rows
+
+
+def check_grade_chair(files):
+    rows = {}
+    for key, file in files.items():
+        rgb = cv2.imread(file, cv2.IMREAD_COLOR)[300:860, 90:940, ::-1].astype(np.float32)
+        rows[key] = warmth(rgb, 31)
+    cn = rows["cn"]
+    assert cn["mean"] >= rows["current"]["mean"], rows
+    assert cn["patchStd"] <= min(3.91, rows["aw"]["patchStd"]), rows
+    assert cn["minimum"] >= 5, rows
+    return rows
 
 
 def plate_steps(chroma, x, y):
@@ -222,6 +270,11 @@ def main(file):
     diffs = {key: difference(gpu["current"],gpu[key]) for key in variants}
     findings = dict(name=meta["name"], id=meta["id"], sample=meta["sample"], parity=pairs,
                     trialDifference=diffs if variants != ["s"] else diffs["s"])
+    if meta.get("checkShadow"):
+        findings["shadowColour"] = {route: check_shadow(meta["id"], images)
+                                    for route, images in (("cpu", cpu), ("gpu", gpu))}
+        if capture := meta.get("shadowCapture"):
+            findings["shadowColour"]["grade"] = check_grade_chair(capture)
     if meta["id"] == "logo":
         x, y, dx, dy, component = edge_lines("logo")["red_logo"]
         line = x + 2379 - sx, y + 1898 - sy, dx, dy, component

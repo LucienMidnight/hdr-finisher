@@ -24,6 +24,13 @@ const controls = [
 ];
 const timingVariants = [["current","Current Clean Grain",0,false],["s","S · Broad Mottle",8,false]];
 const variants = [timingVariants[0],["high_iso","High ISO"],timingVariants[1]];
+// Registered flat material at native scale. The chair includes the entire
+// shadow Steve marked in the 200% Grade capture, not just its central tile.
+const shadowCrops = {
+  chair: [255,4347,425,280],
+  seat: [5968,3536,432,304],
+  body: [3176,288,432,304],
+};
 function recipe(strongerMottle) {
   if (!strongerMottle) return {spots,variants,timingVariants};
   const pair = [timingVariants[0],["aw","AW · Protected wide average",9,false],["cn","CN · Two-scale chroma NLM",10,false]];
@@ -95,7 +102,10 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,
       if (strongerMottle) await page.evaluate(() => state.gpuPreview.ensureCleanGrainMottlePipelines(2));
       assert.ok(await installStockShader(page), "Set HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION="
         + (strongerMottle ? "c653e190" : "dd186525"));
-      const samples = [...photoSpots,...controls.filter(row=>row[0]===name)].map(([, , id, , rect])=>[id,rect]);
+      const samples = [...photoSpots,...controls.filter(row=>row[0]===name)].map(([, , id, , rect])=>{
+        const shadow = strongerMottle && shadowCrops[id];
+        return [id,shadow || rect,Boolean(shadow)];
+      });
       // The halo line is on the lit lettering. Sample the dark inner rim
       // separately, including both speckles Steve marked at 200%.
       if (strongerMottle && name==="DSC00512.ARW") samples.push(["earbud-rim",[2560,1920,96,128]]);
@@ -116,13 +126,29 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,
           assert.ok(shot.contentScale.every(s=>s===1), "Expected one capture pixel per native pixel");
           seamCapture = {file:receipt(shot.file),origin:shot.image.slice(0,2).map(v=>-v*shot.physicalScale)};
         }
+        let shadowCapture;
+        if (strongerMottle && id==="chair" && !parityOnly) {
+          const shots = Object.fromEntries(["current","aw","high_iso","cn"].map(key=>
+            [key,rows.find(r=>r.id===id && r.zoom===200 && r.variant===key)]));
+          if (Object.values(shots).every(Boolean)) {
+            for (const shot of Object.values(shots)) {
+              assert.deepEqual(shot.image,shots.cn.image);
+              assert.deepEqual(shot.contentScale,[2,2]);
+            }
+            // Keep the native and screenshot crops registered.
+            const [x,y] = shots.cn.image;
+            assert.deepEqual(sourceRect,[45-x,150-y,425,280]);
+            shadowCapture = Object.fromEntries(Object.entries(shots).map(([key,shot])=>[key,receipt(shot.file)]));
+          }
+        }
         const directory = fs.mkdtempSync(receipt("readback-"));
         try {
           const file=path.join(directory,"meta.json");
           for (const [key,bytes] of Object.entries(images)) {
             fs.writeFileSync(path.join(directory,key+".rgba16f"),Buffer.from(bytes,"base64"));
           }
-          fs.writeFileSync(file,JSON.stringify({...meta,id,name,tileSpan,seamCapture,variants:trials.map(([key])=>key)}));
+          fs.writeFileSync(file,JSON.stringify({...meta,id,name,tileSpan,seamCapture,shadowCapture,
+            checkShadow:strongerMottle && Boolean(shadowCrops[id]),variants:trials.map(([key])=>key)}));
           const score=JSON.parse(execFileSync(python,[path.join(__dirname,"mottle_parity.py"),file],{encoding:"utf8"}));
           score.stockExact = true;
           score.trialExact = strongerMottle ? exact : exact.s;
