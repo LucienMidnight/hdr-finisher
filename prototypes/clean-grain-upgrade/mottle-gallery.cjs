@@ -69,7 +69,7 @@ a{color:var(--accent-strong)}
 <p>Real Grade screenshots at natural exposure on the MacBook Neo. The full 2816 × 1588 PNGs are displayed at one PNG pixel per device pixel. A frame can scroll on a smaller display. ${stronger ? "AW and CN are test-only. Each changes" : "Broad Mottle is test-only and changes"} the full-strength Color Splotches result. Neither the default nor the delivery recipe changed.</p>
 ${spots.map(([name,iso,id,subject])=>`<details${id==="chair" ? " open" : ""}><summary>${subject} · ${name} · ISO ${iso}</summary>
 ${[100,200].map(zoom=>comparison(id,zoom)).join("")}</details>`).join("")}
-<p><a href="captures.json">Capture coordinates</a> · <a href="cpu-screen.json">CPU head-to-head</a> · <a href="parity.json">CPU/GPU parity</a> · <a href="timings.json">MacBook Neo timings</a></p>
+<p><a href="captures.json">Capture coordinates</a> · <a href="cpu-screen.json">CPU head-to-head</a> · <a href="parity.json">CPU/GPU parity</a> · <a href="timings.json">MacBook Neo timings</a>${stronger && fs.existsSync(path.join(output,"cn-guard-timings.json")) ? ' · <a href="cn-guard-timings.json">CN earbud fix timings</a>' : ""}</p>
 </main>
 <script>
 const cards=[...document.querySelectorAll("[data-flip]")];

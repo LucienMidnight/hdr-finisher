@@ -10,15 +10,19 @@ const root = path.resolve(__dirname, "../..");
 
 // Optional exact comparison with the frozen pre-trial shader, keeping the
 // host, source samples, GPU and dispatch graph constant.
-function oldShader() {
-  const ref = process.env.HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION;
+function shaderAtRevision(ref, shader) {
   if (!ref) return null;
   assert.match(ref, /^[a-f0-9]{8,40}$/i);
   const file = "codebase/frontend/webgpu-shaders.js";
   const code = execFileSync("git", ["show", `${ref}:${file}`], { cwd:root, encoding:"utf8" });
   const module = {exports:{}};
   new Function("require", "module", code)(createRequire(path.join(root,file)),module);
-  return module.exports.HDRWebGPUShaders.SPLIT_CLEAN_GRAIN_SHADER_SOURCE;
+  return module.exports.HDRWebGPUShaders[shader];
+}
+
+function oldShader() {
+  return shaderAtRevision(process.env.HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION,
+    "SPLIT_CLEAN_GRAIN_SHADER_SOURCE");
 }
 
 const phase2Variants = [["current",0,false],["b",2,false],["f",4,false],["bf",6,false],["bfg",6,true]];
@@ -167,4 +171,4 @@ async function run({page,output,only,python,openPhoto,enable}) {
     `The ${variant} switch did not change any sampled GPU pixels`);
 }
 
-module.exports = {run,getRows,installStockShader};
+module.exports = {run,getRows,installStockShader,shaderAtRevision};

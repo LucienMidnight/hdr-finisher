@@ -1987,8 +1987,11 @@ fn splitMottleCNDeltaMain(@builtin(global_invocation_id) id: vec3u) {
   let stroke = smoothstep(2.4,4.5,length(local-bg)/sig)*smoothstep(.175,.35,support);
   // The dim guard can preserve isolated blue read noise as a real object.
   // Require low light and excess blue unsupported by the broader tint.
+  // Do not borrow that tint from across an edge unless the local match
+  // corroborates it.
   let isolatedBlue = smoothstep(.10,.30,(bg.x-dim.x)/sig)
-    *(1.-smoothstep(.15,.42,-bg.x/sig))*(1.-smoothstep(.8,2.8,edge.z/sig));
+    *(1.-smoothstep(.15,.42,-bg.x/sig))*(1.-smoothstep(.8,2.8,edge.z/sig))
+    *(1.-smoothstep(.5,1.5,length(bg-targetUv)/sig));
   let end = mix(stock.xy+.98*(1.-stroke)*delta,bg,isolatedBlue);
   textureStore(dstTex,vec2i(id.xy),vec4f(amount*(end-stock.xy),1.,0.));
 }

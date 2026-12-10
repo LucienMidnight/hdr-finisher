@@ -12769,3 +12769,20 @@ work, although AW would still need its native cleanup. Neither route
 was timed or admitted under the memory budget in this trial.
 [Paired timing receipt](../../codebase/output/review/clean-grain-upgrade/mottle2/timings.json) ·
 [Separate GPU stage trace](../../codebase/output/review/clean-grain-upgrade/mottle2/stage-costs.json)
+
+### CN earbud guard recheck
+
+Three paired Grade runs on the same 42 MP Sony and 1408×794 window, after
+one warm-up per variant. Only the CN delta shader changed between runs
+(`327bd8e8` vs the local hue guard). A forced recalculation rebuilt the
+fit and reduction before measuring the first 100% picture.
+
+| CN recipe | Cold Fit median (range) | Fit→100% median (range) | Machine |
+|---|---:|---:|---|
+| Before | 7.20 (7.19–7.58) s | 917 (881–951) ms | MacBook Neo, A18 Pro / 8 GB |
+| Earbud guard | 7.11 (7.07–7.51) s | 898 (882–915) ms | MacBook Neo, A18 Pro / 8 GB |
+
+Both medians are inside the existing 15% / 30 ms timing-noise screen.
+All accepted pictures stayed on the GPU. The guard adds no dispatch
+and does not run during live blending.
+[Paired timing receipt](../../codebase/output/review/clean-grain-upgrade/mottle2/cn-guard-timings.json)

@@ -948,6 +948,15 @@ shipping Grade nor Photo Library, Proof or Export changes. Both
 candidates are ready for Steve's review. No new default is proposed.
 [Grade review](../../../codebase/output/review/clean-grain-upgrade/mottle2/index.html)
 
+**December 10 — CN earbud edge guard (test mode only).** Steve preferred CN
+on most crops, but found scattered red speckles inside the dark ROG earbud
+rim. CN's blue-island override was treating the shadow as blue relative to
+the wide average, then borrowing red from the lit lettering. It now accepts
+the wider tint only where the edge-aware local match agrees. The signed
+shadow blend stays in place to avoid reopening the isolated blue/cyan marks.
+Dark dots were already present in Current and AW. This change preserves the
+mottle, red T*, dim ring and halo checks without changing the default.
+
 Round 3 is implemented as **Micro Grain · Experimental**. The round 4 flat-area-only treatment is not included. [App design and evidence](../../technical/briefs/denoise-micro-grain-app-2026-11-20.md)
 
 | Date | What was tried | Result and disposition |

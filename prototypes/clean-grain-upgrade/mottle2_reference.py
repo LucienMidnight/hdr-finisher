@@ -202,10 +202,13 @@ def chroma_nlm(stock, shift, qvar):
 
     # Small blue/cyan islands can fool the dim-colour guard even when
     # there is no edge. Restore the broad background tint only when it
-    # does not support the excess blue and the region is very dark.
+    # does not support the excess blue and the region is very dark. The
+    # wide tint can include a bright light across an edge. Accept it as
+    # a replacement only if the edge-aware local match corroborates it.
     light = lift(split.box(q[..., 2], 2)) / sig
     isolated_blue = smooth(.10, .30, (bg[..., 0] - dim[..., 0]) / sig)
     isolated_blue *= (1 - smooth(.15, .42, -bg[..., 0] / sig)) * (1 - smooth(.8, 2.8, light))
+    isolated_blue *= 1 - smooth(.5, 1.5, magnitude(bg - target) / sig)
     end = uv + (.98 * (1 - stroke))[..., None] * delta
     end += (bg - end) * isolated_blue[..., None]
     rgb_delta = (env[..., None] * (end - uv)) @ RGB_FROM_CHROMA

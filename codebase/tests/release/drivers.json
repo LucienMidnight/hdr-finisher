@@ -3801,7 +3801,7 @@
         "Colour trial: --clean-grain-upgrade requires HDR_FINISHER_CLEAN_GRAIN_UPGRADE=1 for B and F. Captures twelve matched RAWs at Fit and native zoom. Add --timing for three interleaved triplets, or --parity for identical-input CPU prototype comparisons using Phase 0 receipts and the Phase 1 ISO 100 control. Parity helpers under prototypes/clean-grain-upgrade are called only by this driver.",
         "Edges-only review: --clean-grain-edges writes full 2× Retina Grade frames at 100% and 200% for six RAWs and checks matched-source CPU/GPU samples. Add --timing for interleaved stock/guarded pairs on DSC00264.",
         "Colour mottle: --clean-grain-mottle uses the same test gate and full-device Grade capture at 100% and 200%. Set HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION=dd186525 for stock identity. Add --timing for paired stock/Broad Mottle replay on DSC00264.",
-        "Stronger colour mottle: --clean-grain-mottle2 compares AW and CN with stock/High ISO, using c653e190 for stock identity. --timing rotates stock/AW/CN on the same Sony."
+        "Stronger colour mottle: --clean-grain-mottle2 compares AW and CN with stock/High ISO, using c653e190 for stock identity. The native DSC00512 inner earbud rim checks CPU and GPU red gain on stock-dark pixels. --cn-only refreshes only CN screenshots. --timing rotates stock/AW/CN on DSC00264, or, with --cn-only and revision 327bd8e8, pairs the previous and current CN delta shader."
       ],
       "platforms": {"os": ["mac"], "notes": ["Uses Steve's Mac framing. Windows has no framing baseline."]}
     },

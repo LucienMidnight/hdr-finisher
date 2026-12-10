@@ -50,7 +50,8 @@ checks the saved pixels and makes the 1:1 comparison page.
 `mottle_screen.py` compares colour-mottle endpoints offline. Its `--stronger`
 mode checks the AW/CN CPU references in `mottle2_reference.py`.
 `mottle-review.cjs` and `mottle_parity.py` check the test-only prepared
-Grade endpoints, and `mottle-gallery.cjs` builds the full-device flip review.
+Grade endpoints and screen CPU and GPU red gain on the dark ROG earbud rim.
+`mottle-gallery.cjs` builds the full-device flip review.
 
 ## The three parts
 

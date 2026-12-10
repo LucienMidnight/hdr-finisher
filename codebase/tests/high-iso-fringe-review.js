@@ -436,15 +436,22 @@ async function timeBaseline(page) {
   await installBaselineProbe(page);
   if (process.argv.includes("--stages")) return profileBaselineStages(page,recipe);
   const rows = [];
+  const cnOnly = strongerMottle && process.argv.includes("--cn-only");
   const stress = process.argv.includes("--drag-stress");
   const smoke = stress || process.argv.includes("--timing-smoke");
   const hz = stress ? 60 : 30;
-  const outfile = path.join(output,stress ? "drag-stress.json" : smoke ? "timing-smoke.json" : "timings.json");
+  const outfile = path.join(output,cnOnly ? (smoke ? "cn-timing-smoke.json" : "cn-guard-timings.json")
+    : stress ? "drag-stress.json" : smoke ? "timing-smoke.json" : "timings.json");
+  if (cnOnly) await require("../../prototypes/clean-grain-upgrade/mottle-review.cjs")
+    .cnTimingPipelines(page, process.env.HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION);
   let previous = expectedClean(false);
   const run = async (pair,variant,guarded,upgrade) => {
     await page.evaluate(() => setZoomMode("fit"));
     await ready(page,{zoom:"fit",...previous});
     const wanted = expectedClean(guarded, upgrade);
+    if (cnOnly) await page.evaluate(variant => {
+      state.gpuPreview.adaptiveDenoisePipelines.split.mottleCNDelta = window.cgMottleCNVariants[variant];
+    },variant);
     const previousKey = await page.evaluate(() => state.gpuPreview.denoiseSourceSelector.cache.grain.fitKey);
     const fitAction = await beginBaselineAction(page,"fit",{guarded,upgrade,controls:recipe});
     const fit = await finishBaselineAction(page,{zoom:"fit",...wanted},fitAction);
@@ -455,6 +462,13 @@ async function timeBaseline(page) {
     const zoomAction = await beginBaselineAction(page,"zoom");
     const zoom = await finishBaselineAction(page,{zoom:100,...wanted},zoomAction);
     assert.equal(zoom.fitKey,fit.fitKey,"The first native frame must reuse the just-measured grain fit");
+    if (cnOnly) {
+      rows.push({pair,variant,fit,zoom});
+      fs.writeFileSync(outfile,JSON.stringify(rows,null,2)+"\n");
+      console.log(pair || "warm-up",variant,JSON.stringify({fit:fit.ms,zoom:zoom.ms}));
+      previous = wanted;
+      return;
+    }
 
     const amountValue = +(recipe.amount + (recipe.amount >= .5 ? -.15 : .15)).toFixed(2);
     const amountAction = await beginBaselineAction(page,"amount",{value:amountValue});
@@ -478,12 +492,13 @@ async function timeBaseline(page) {
       JSON.stringify({fit:fit.ms,zoom:zoom.ms,amount:amount.ms,fps,release:splotches.ms}));
     previous = wanted;
   };
-  const timingVariants = mottleReview ? require("../../prototypes/clean-grain-upgrade/mottle-review.cjs").recipe(strongerMottle).timingVariants
+  const timingVariants = cnOnly ? [["before","",10,false],["after","",10,false]]
+    : mottleReview ? require("../../prototypes/clean-grain-upgrade/mottle-review.cjs").recipe(strongerMottle).timingVariants
     : edgeReview ? require("../../prototypes/clean-grain-upgrade/edge-review.cjs").timingVariants
     : upgradeReview ? [upgradeVariants[1],upgradeVariants[3],upgradeVariants[4]]
     : [["current","",0,false],["guarded","",0,true]];
   for (const pair of (smoke ? [0] : [0,1,2,3])) {
-    // Each measured recipe occupies every order position once on the Neo.
+    // Rotate order to account for warm-up and order-dependent costs.
     const offset = (upgradeReview || edgeReview || mottleReview) && pair ? (pair - 1) % timingVariants.length : 0;
     for (const [variant,,upgrade,guarded] of [...timingVariants.slice(offset),...timingVariants.slice(0,offset)]) {
       await run(pair,variant,guarded,upgrade);

@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {execFileSync} = require("node:child_process");
 const {capture} = require("./edge-review.cjs");
-const {getRows,installStockShader} = require("./phase2-parity.cjs");
+const {getRows,installStockShader,shaderAtRevision} = require("./phase2-parity.cjs");
 
 // Native Grade crops chosen before the comparison, at natural exposure.
 const spots = [
@@ -33,15 +33,37 @@ function recipe(strongerMottle) {
   };
 }
 
+async function cnTimingPipelines(page, revision) {
+  const source = shaderAtRevision(revision, "CLEAN_GRAIN_MOTTLE_SHADER_SOURCE");
+  assert.ok(source, "Set HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION=327bd8e8 for CN timing");
+  await page.evaluate(async code => {
+    const {device,adaptiveDenoisePipelines:{split,splitLayouts}} = state.gpuPreview;
+    const layout = device.createPipelineLayout({bindGroupLayouts:[splitLayouts.wave]});
+    const module = device.createShaderModule({code});
+    window.cgMottleCNVariants = {
+      before: await device.createComputePipelineAsync({
+        layout, compute:{module,entryPoint:"splitMottleCNDeltaMain"},
+      }),
+      after: split.mottleCNDelta,
+    };
+  },source);
+}
+
 async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,strongerMottle}) {
   const {spots,variants,timingVariants} = recipe(strongerMottle);
   const trials = timingVariants.slice(1);
   const lastTrial = trials.at(-1)[0];
   const parityOnly = process.argv.includes("--parity");
+  const cnOnly = process.argv.includes("--cn-only");
+  assert.ok(!cnOnly || strongerMottle, "--cn-only requires --clean-grain-mottle2");
+  const captureVariants = cnOnly ? [trials.at(-1)] : variants;
   const receipt = file => path.join(output,file);
   const read = file => only && fs.existsSync(receipt(file))
     ? JSON.parse(fs.readFileSync(receipt(file))).filter(row=>row.name!==only) : [];
-  const rows = read("captures.json"), parity = read("parity.json");
+  const rows = parityOnly || cnOnly
+    ? fs.existsSync(receipt("captures.json")) ? JSON.parse(fs.readFileSync(receipt("captures.json"))) : []
+    : read("captures.json");
+  const parity = read("parity.json");
   const save = (file, data) => fs.writeFileSync(receipt(file),JSON.stringify(data,null,2)+"\n");
   const photos = [...new Set([...spots,...controls].map(([name])=>name))];
   assert.ok(!only || photos.includes(only), `Unknown mottle photo ${only}`);
@@ -51,7 +73,7 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,
     const photoSpots = spots.filter(row=>row[0]===name);
     const header = page.locator('[data-group="denoise"] .group-toggle');
     if (await header.getAttribute("aria-expanded")==="false") await header.click();
-    for (const [variant,,upgrade] of !parityOnly && photoSpots.length ? variants : [trials.at(-1)]) {
+    for (const [variant,,upgrade] of !parityOnly && photoSpots.length ? captureVariants : [trials.at(-1)]) {
       const highIso = variant==="high_iso";
       await page.evaluate(async ({upgrade,highIso}) => {
         setZoomMode("fit");
@@ -78,7 +100,10 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,
         for (const zoom of [100,200]) {
           await frame(page,[id,zoom,x+w/2,y+h/2]);
           await ready(page,{zoom,...options});
-          rows.push({...await capture(page,output,spot,variant,zoom),crop:spot[4]});
+          const row = {...await capture(page,output,spot,variant,zoom),crop:spot[4]};
+          const prior = rows.findIndex(other => other.file === row.file);
+          if (prior < 0) rows.push(row);
+          else rows[prior] = row;
         }
         save("captures.json",rows);
       }
@@ -86,7 +111,11 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,
       if (strongerMottle) await page.evaluate(() => state.gpuPreview.ensureCleanGrainMottlePipelines(2));
       assert.ok(await installStockShader(page), "Set HDR_FINISHER_COMPARE_CLEAN_GRAIN_REVISION="
         + (strongerMottle ? "c653e190" : "dd186525"));
-      for (const [, , id, , sourceRect] of [...photoSpots,...controls.filter(row=>row[0]===name)]) {
+      const samples = [...photoSpots,...controls.filter(row=>row[0]===name)].map(([, , id, , rect])=>[id,rect]);
+      // The halo line is on the lit lettering. Sample the dark inner rim
+      // separately, including both speckles Steve marked at 200%.
+      if (strongerMottle && name==="DSC00512.ARW") samples.push(["earbud-rim",[2560,1920,96,128]]);
+      for (const [id,sourceRect] of samples) {
         const variants = timingVariants.map(([key,,mask,guard])=>[key,mask,guard]);
         const {images,...meta} = await getRows(page,{id,sourceRect,margin:strongerMottle ? 336 : 228},variants);
         assert.equal(images.current,images.previous,"Stock native RGBA16F readback differs from the frozen shader");
@@ -113,4 +142,4 @@ async function run({page,output,only,python,openPhoto,ready,frame,expectedClean,
   console.log(`${rows.length} matched Grade captures, ${parity.length} same-input CPU/GPU samples`);
 }
 
-module.exports={run,recipe};
+module.exports={run,recipe,cnTimingPipelines};

@@ -10,6 +10,7 @@ from edge_metrics import difference, halo_rows
 from metrics import edge_lines
 from mottle2_reference import wide_colour, chroma_nlm
 from hdr_finisher import denoise_adaptive as ad, denoise_clean_split as split
+from hdr_finisher.color import acescg_to_linear_srgb
 
 
 def broad_mottle(stock, shift, qvar):
@@ -38,6 +39,17 @@ def broad_mottle(stock, shift, qvar):
     return split.apply(stock, None, (.96 * dark * (1 - stroke))[..., None] * delta, 1)
 
 
+def rim_red_gain(current, candidate):
+    """Linear display red before clipping or the Grade transfer curve."""
+    stock = acescg_to_linear_srgb(current)
+    dark = stock.max(axis=-1) <= .0022
+    assert dark.any(), "No stock-dark pixels in the fixed ROG inner-rim crop"
+    gain = (acescg_to_linear_srgb(candidate)[..., 0] - stock[..., 0])[dark]
+    # 0.001 linear is about three code values in the near-black sRGB toe.
+    return {"dark_pixels": int(dark.sum()), "max": float(gain.max()),
+            "p99": float(np.percentile(gain, 99))}
+
+
 def main(file):
     meta = json.loads(file.read_text())
     rx, ry, rw, rh = meta["region"]
@@ -63,12 +75,12 @@ def main(file):
     variants = meta.get("variants", ["s"])
     mix = np.float32(controls.color_splotches)
     even = np.float32(controls.grain_evenness) * shift[..., None]
-    pairs = {}
+    pairs, cpu = {}, {}
     gpu = {key: load(key, sh, sw) for key in ("current", *variants)}
     for key in gpu:
         end = stock if key == "current" else recipes[key](stock, shift, qvar)
-        cpu = ((start + mix * (end - start)) + even)[core]
-        pairs[key] = difference(gpu[key],cpu)
+        cpu[key] = ((start + mix * (end - start)) + even)[core]
+        pairs[key] = difference(gpu[key],cpu[key])
     diffs = {key: difference(gpu["current"],gpu[key]) for key in variants}
     findings = dict(name=meta["name"], id=meta["id"], sample=meta["sample"], parity=pairs,
                     trialDifference=diffs if variants != ["s"] else diffs["s"])
@@ -80,6 +92,11 @@ def main(file):
         for metric in ("red_at_4px", "width_px_at_0.01"):
             for key in variants:
                 assert findings["halo"][key][metric] <= findings["halo"]["current"][metric], findings["halo"]
+    if meta["id"] == "earbud-rim":
+        gains = {route: rim_red_gain(images["current"], images["cn"])
+                 for route, images in (("cpu", cpu), ("gpu", gpu))}
+        assert all(g["max"] < .001 and g["p99"] < .0005 for g in gains.values()), gains
+        findings["dark_rim_red_gain"] = gains
     print(json.dumps(findings, allow_nan=False))
 
 
