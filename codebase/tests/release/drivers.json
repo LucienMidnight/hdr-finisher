@@ -12448,7 +12448,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "status manager interaction. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "Shared status-bar priority, folding, delayed bars, actions, and notice lifecycle in isolated Electron. Pass --raw-status-shots=<folder> for the optional DSC00512.ARW open check and two status crops.",
       "expectedMinutes": {
         "win": null,
         "mac": null
@@ -12740,7 +12740,7 @@
       "launch": {
         "method": "electron"
       },
-      "brief": "The viewer tools around the picture: the Navigate window, the View menu's Navigate Window and Preview Compares choices, Before / After, the Local Adjustments eye, perspective guides under zoom, the Vignette scale sliders and outline, and a crowded status bar. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.",
+      "brief": "The viewer tools around the picture: the Navigate window, the View menu's Navigate Window and Preview Compares choices, Before / After, the Local Adjustments eye, perspective guides under zoom, the Vignette scale sliders and outline. A crowded status bar must show the error alone and count all other activities.",
       "expectedMinutes": {
         "win": null,
         "mac": null

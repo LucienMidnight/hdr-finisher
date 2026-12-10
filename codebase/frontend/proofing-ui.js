@@ -15,13 +15,12 @@
   let autoFallbackNotice = false;
   let buildStage = null;
 
-  // A proof build runs through four observable steps, and the encode dominates
-  // the wall clock, so the weights are spaced to match rather than evenly.
+  // The build reports stages but not how much encoding work remains.
   const PROOF_BUILD_STAGES = {
-    encoding: { percent: 6, copy: () => `Encoding ${proofFormatLabel()} delivery bytes…` },
-    reusing: { percent: 45, copy: () => `Reusing the encoded ${proofFormatLabel()} artifact…` },
-    decoding: { percent: 82, copy: () => "Decoding the proof preview…" },
-    presenting: { percent: 96, copy: () => "Presenting the proof…" },
+    encoding: () => `Encoding ${proofFormatLabel()} delivery bytes…`,
+    reusing: () => `Reusing the encoded ${proofFormatLabel()} artifact…`,
+    decoding: () => "Decoding the proof preview…",
+    presenting: () => "Presenting the proof…",
   };
 
   bindProofEvents();
@@ -544,8 +543,8 @@
       nodeId: "proof-build-status",
       copyId: "proof-build-status-copy",
       severity: "progress",
-      message: buildStage ? `${prefix} · ${buildStage.copy()}` : `${prefix}…`,
-      progress: buildStage ? buildStage.percent : "indeterminate",
+      message: buildStage ? `${prefix} · ${buildStage()}` : `${prefix}…`,
+      progress: "indeterminate",
     });
   }
 

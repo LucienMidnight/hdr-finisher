@@ -21,8 +21,8 @@
         SEVERITY_RANK[a.entry.severity] - SEVERITY_RANK[b.entry.severity]
         || (a.entry.severity === "progress" && ((b.entry.id === "batch-export") - (a.entry.id === "batch-export")))
         || b.sequence - a.sequence);
-      folded.forEach(({ node }) => { node.hidden = true; });
-      if (winner) winner.node.hidden = false;
+      folded.forEach(({ node }) => { if (!node.hidden) node.hidden = true; });
+      if (winner?.node.hidden) winner.node.hidden = false;
       if (!folded.length) {
         overflowNode?.remove();
         overflowNode = null;
@@ -38,8 +38,8 @@
       const count = `+${folded.length}`;
       if (overflowNode.textContent !== count) overflowNode.textContent = count;
       const summary = folded.map((record) => record.entry.message).join(" · ");
-      if (overflowNode.title !== summary) {
-        overflowNode.title = summary;
+      if (overflowNode.dataset.tip !== summary) {
+        overflowNode.dataset.tip = summary;
         overflowNode.setAttribute("aria-label", `${folded.length} more activities: ${summary}`);
       }
     };
@@ -141,15 +141,17 @@
       const severity = SEVERITIES.has(entry.severity) ? entry.severity : "info";
       const normalized = { ...entry, id: String(entry.id), severity, message: String(entry.message || "") };
       const previous = entries.get(normalized.id);
-      const continuing = severity === "progress" && previous?.entry.severity === "progress" && !entry.restartProgress;
-      const startedAt = continuing ? previous.startedAt : performance.now();
+      const continuing = severity === "progress" && previous?.entry.severity === "progress";
+      const startedAt = Number.isFinite(normalized.progressStartedAt) ? normalized.progressStartedAt
+        : continuing ? previous.startedAt : performance.now();
       const displayCopy = global.HDRShortcuts?.text(normalized.message) ?? normalized.message;
       if (continuing && ["nodeId", "copyId", "progressId", "dismissible"].every((key) => previous.entry[key] === normalized[key])
         && sameActions(actionsFor(previous.entry), actionsFor(normalized))) {
         previous.entry = normalized;
         previous.sequence = ++sequence;
+        previous.startedAt = startedAt;
         if (previous.copy.textContent !== displayCopy) previous.copy.textContent = displayCopy;
-        if (previous.copy.title !== normalized.message) previous.copy.title = normalized.message;
+        if (previous.copy.dataset.nativeTooltip !== normalized.message) previous.copy.dataset.nativeTooltip = normalized.message;
         syncProgress(previous);
         syncVisibleEntry();
         return previous.node;
@@ -171,7 +173,7 @@
       if (normalized.copyId) copy.id = normalized.copyId;
       copy.className = "status-entry-copy";
       copy.textContent = displayCopy;
-      copy.title = normalized.message;
+      copy.dataset.nativeTooltip = normalized.message;
       node.append(copy);
 
       const actions = actionsFor(normalized);

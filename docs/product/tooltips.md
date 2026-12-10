@@ -10,7 +10,7 @@ Dynamic entries show the JavaScript expression/template, with supporting definit
 
 ## Coverage and limits
 
-This inventory contains **838 source entries**, not 838 distinct hover messages. Shared helpers can produce many messages; multiple sources can feed one control. It scans HTML and JavaScript in frontend and the desktop shell (including embedded markup), title/data-tooltip/data-tip/data-native-tooltip attributes and assignments, authored title-tooltip spans, accessible-label fallbacks, and selected-option names. No app or photo is opened.
+This inventory contains **842 source entries**, not 842 distinct hover messages. Shared helpers can produce many messages; multiple sources can feed one control. It scans HTML and JavaScript in frontend and the desktop shell (including embedded markup), title/data-tooltip/data-tip/data-native-tooltip attributes and assignments, authored title-tooltip spans, accessible-label fallbacks, and selected-option names. No app or photo is opened.
 
 Runtime names, paths, errors, backend capability messages, custom album/label meanings and selected values have no finite list of text: their expression is recorded. Arbitrary computed property names, new helper APIs, external content and native operating-system menus are not discoverable by this static scanner. Supporting expressions are conservative and may include strings that are not shown as tooltips. When adding a new tooltip mechanism, extend the extractor and its fixture test.
 
@@ -792,8 +792,8 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| els.viewerBranchNote.textContent | canShow ? &#96;${state.proofDirty ? "Stale Chromium Proof" : "Chromium Proof"} · ${proofSizeLabel()} · ${proofFormatLabel(state.proofArtifact.format)} · ${activeResult ? "Reconstructed preview" : proofPreviewLabel()} · scopes: authored HDR.&#96; : "Authored HDR · No proof preview shown." | dynamic expression | codebase/frontend/proofing-ui.js:470 · [source](../../codebase/frontend/proofing-ui.js#L470) |
-| els.viewerBranchNote.textContent | branchCopy[state.currentView] | dynamic expression | codebase/frontend/proofing-ui.js:475 · [source](../../codebase/frontend/proofing-ui.js#L475) |
+| els.viewerBranchNote.textContent | canShow ? &#96;${state.proofDirty ? "Stale Chromium Proof" : "Chromium Proof"} · ${proofSizeLabel()} · ${proofFormatLabel(state.proofArtifact.format)} · ${activeResult ? "Reconstructed preview" : proofPreviewLabel()} · scopes: authored HDR.&#96; : "Authored HDR · No proof preview shown." | dynamic expression | codebase/frontend/proofing-ui.js:469 · [source](../../codebase/frontend/proofing-ui.js#L469) |
+| els.viewerBranchNote.textContent | branchCopy[state.currentView] | dynamic expression | codebase/frontend/proofing-ui.js:474 · [source](../../codebase/frontend/proofing-ui.js#L474) |
 
 ## Export
 
@@ -1211,8 +1211,8 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| branchCopy / hdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1428 · [source](../../codebase/frontend/app-state.js#L1428) |
-| branchCopy / sdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1429 · [source](../../codebase/frontend/app-state.js#L1429) |
+| branchCopy / hdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1429 · [source](../../codebase/frontend/app-state.js#L1429) |
+| branchCopy / sdr | Displays the active HDR grade or SDR fallback with current adjustments applied. Switch renditions in the Control Panel or use the layout buttons to view them side-by-side. | fixed (dynamic lookup) | codebase/frontend/app-state.js:1430 · [source](../../codebase/frontend/app-state.js#L1430) |
 
 ### control panel
 
@@ -1299,25 +1299,29 @@ Clipped lane, scope, preview and filename labels use their visible text; dynamic
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| els.lensSettingsNote.dataset.tooltip | applied?.applied ? &#96;Applied ${applied.profile?.lens_maker &#124;&#124; ""} ${applied.profile?.lens_model &#124;&#124; "selected profile"}. Re-development is required after changing these controls.&#96; : applied?.warning &#124;&#124; applied?.reason &#124;&#124; "Auto applies only one exact profile match. Off and Manual are always available." | dynamic expression | codebase/frontend/session-import.js:469 · [source](../../codebase/frontend/session-import.js#L469) |
-| module.title | available ? "" : unavailableReason | dynamic expression | codebase/frontend/session-import.js:495 · [source](../../codebase/frontend/session-import.js#L495) |
-| option.title | &#96;${profile.mount &#124;&#124; "Unknown mount"} · ${profile.distortion ? "distortion" : "no distortion data"} · ${profile.chromatic_aberration ? "CA" : "no CA data"} · ${profile.vignetting ? "vignetting" : "no vignetting data"}&#96; | dynamic expression | codebase/frontend/session-import.js:567 · [source](../../codebase/frontend/session-import.js#L567) |
-| els.lensSettingsNote.dataset.tooltip | Save or relink the durable source before re-development. | fixed | codebase/frontend/session-import.js:709 · [source](../../codebase/frontend/session-import.js#L709) |
-| els.lensSettingsNote.dataset.tooltip | Choose a manual Lensfun profile or switch to Auto/Off. | fixed | codebase/frontend/session-import.js:714 · [source](../../codebase/frontend/session-import.js#L714) |
+| els.lensSettingsNote.dataset.tooltip | applied?.applied ? &#96;Applied ${applied.profile?.lens_maker &#124;&#124; ""} ${applied.profile?.lens_model &#124;&#124; "selected profile"}. Re-development is required after changing these controls.&#96; : applied?.warning &#124;&#124; applied?.reason &#124;&#124; "Auto applies only one exact profile match. Off and Manual are always available." | dynamic expression | codebase/frontend/session-import.js:457 · [source](../../codebase/frontend/session-import.js#L457) |
+| module.title | available ? "" : unavailableReason | dynamic expression | codebase/frontend/session-import.js:483 · [source](../../codebase/frontend/session-import.js#L483) |
+| option.title | &#96;${profile.mount &#124;&#124; "Unknown mount"} · ${profile.distortion ? "distortion" : "no distortion data"} · ${profile.chromatic_aberration ? "CA" : "no CA data"} · ${profile.vignetting ? "vignetting" : "no vignetting data"}&#96; | dynamic expression | codebase/frontend/session-import.js:555 · [source](../../codebase/frontend/session-import.js#L555) |
+| els.lensSettingsNote.dataset.tooltip | Save or relink the durable source before re-development. | fixed | codebase/frontend/session-import.js:697 · [source](../../codebase/frontend/session-import.js#L697) |
+| els.lensSettingsNote.dataset.tooltip | Choose a manual Lensfun profile or switch to Auto/Off. | fixed | codebase/frontend/session-import.js:702 · [source](../../codebase/frontend/session-import.js#L702) |
 
 ### status manager
 
 | Control / visible name | Text | Flags | ID and source |
 | --- | --- | --- | --- |
-| overflowNode.title | folded.map((record) =&gt; record.entry.message).join(" · ") | dynamic expression | codebase/frontend/status-manager.js:38 · [source](../../codebase/frontend/status-manager.js#L38) |
-| copy.title | normalized.message | dynamic expression | codebase/frontend/status-manager.js:124 · [source](../../codebase/frontend/status-manager.js#L124) |
-| normalized — text used by dynamic tooltips | { ...entry, id: String(entry.id), severity, message: String(entry.message &#124;&#124; "") } | dynamic supporting definition | codebase/frontend/status-manager.js:106 · [source](../../codebase/frontend/status-manager.js#L106) |
-| severity — text used by dynamic tooltips | SEVERITIES.has(entry.severity) ? entry.severity : "info" | dynamic supporting definition | codebase/frontend/status-manager.js:105 · [source](../../codebase/frontend/status-manager.js#L105) |
-| SEVERITIES — text used by dynamic tooltips | new Set(["info", "progress", "success", "error", "attention"]) | dynamic supporting definition | codebase/frontend/status-manager.js:5 · [source](../../codebase/frontend/status-manager.js#L5) |
-| progress aria-label | normalized.progressLabel &#124;&#124; normalized.message &#124;&#124; "Progress" | dynamic expression | codebase/frontend/status-manager.js:131 · [source](../../codebase/frontend/status-manager.js#L131) |
-| button aria-label | action.label | dynamic expression; name/status supplied at runtime | codebase/frontend/status-manager.js:149 · [source](../../codebase/frontend/status-manager.js#L149) |
-| button.dataset.tooltip | action.label | dynamic expression; name/status supplied at runtime | codebase/frontend/status-manager.js:152 · [source](../../codebase/frontend/status-manager.js#L152) |
-| dismiss aria-label | &#96;Dismiss ${normalized.message}&#96; | dynamic expression | codebase/frontend/status-manager.js:162 · [source](../../codebase/frontend/status-manager.js#L162) |
+| overflowNode.dataset.tip | summary | dynamic expression | codebase/frontend/status-manager.js:42 · [source](../../codebase/frontend/status-manager.js#L42) |
+| summary — text used by dynamic tooltips | folded.map((record) =&gt; record.entry.message).join(" · ") | dynamic supporting definition | codebase/frontend/status-manager.js:40 · [source](../../codebase/frontend/status-manager.js#L40) |
+| overflowNode aria-label | &#96;${folded.length} more activities: ${summary}&#96; | dynamic expression | codebase/frontend/status-manager.js:43 · [source](../../codebase/frontend/status-manager.js#L43) |
+| progress aria-label | label | dynamic expression; name/status supplied at runtime | codebase/frontend/status-manager.js:113 · [source](../../codebase/frontend/status-manager.js#L113) |
+| label — text used by dynamic tooltips | entry.progressLabel &#124;&#124; entry.message &#124;&#124; "Progress" | dynamic supporting definition | codebase/frontend/status-manager.js:112 · [source](../../codebase/frontend/status-manager.js#L112) |
+| previous.copy.dataset.nativeTooltip | normalized.message | dynamic expression | codebase/frontend/status-manager.js:154 · [source](../../codebase/frontend/status-manager.js#L154) |
+| normalized — text used by dynamic tooltips | { ...entry, id: String(entry.id), severity, message: String(entry.message &#124;&#124; "") } | dynamic supporting definition | codebase/frontend/status-manager.js:142 · [source](../../codebase/frontend/status-manager.js#L142) |
+| severity — text used by dynamic tooltips | SEVERITIES.has(entry.severity) ? entry.severity : "info" | dynamic supporting definition | codebase/frontend/status-manager.js:141 · [source](../../codebase/frontend/status-manager.js#L141) |
+| SEVERITIES — text used by dynamic tooltips | new Set(["info", "progress", "success", "error", "attention"]) | dynamic supporting definition | codebase/frontend/status-manager.js:6 · [source](../../codebase/frontend/status-manager.js#L6) |
+| copy.dataset.nativeTooltip | normalized.message | dynamic expression | codebase/frontend/status-manager.js:176 · [source](../../codebase/frontend/status-manager.js#L176) |
+| button aria-label | action.label | dynamic expression; name/status supplied at runtime | codebase/frontend/status-manager.js:190 · [source](../../codebase/frontend/status-manager.js#L190) |
+| button.dataset.tooltip | action.label | dynamic expression; name/status supplied at runtime | codebase/frontend/status-manager.js:193 · [source](../../codebase/frontend/status-manager.js#L193) |
+| dismiss aria-label | &#96;Dismiss ${normalized.message}&#96; | dynamic expression | codebase/frontend/status-manager.js:203 · [source](../../codebase/frontend/status-manager.js#L203) |
 
 ### tooltips
 

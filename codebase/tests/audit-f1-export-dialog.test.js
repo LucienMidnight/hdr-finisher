@@ -40,6 +40,7 @@ test("export asks again for a different occupant and binds each retry to its app
   const native = identity("2"), first = identity("3"), later = identity("4");
   const attempts = [], prompts = [], statuses = [];
   const context = vm.createContext({
+    performance,
     state: { session: { session_id: "photo" } },
     els: { exportFormat: { value: "sdr_jpeg" }, exportFilename: { value: "delivery" },
       exportDirectory: { value: "/tmp" }, exportConfirmButton: {},

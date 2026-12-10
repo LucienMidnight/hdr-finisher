@@ -69,7 +69,7 @@ test("one activity wins at any width and the marker counts and names the others"
   assert.equal(current(), "error");
   assert.equal(error.getAttribute("role"), "alert");
   assert.equal(marker().textContent, "+3");
-  assert.match(marker().title, /Review.*Exporting.*Saving/);
+  assert.match(marker().dataset.tip, /Review.*Exporting.*Saving/);
   error.children.at(-1).children.at(-1).click();
   assert.equal(current(), "attention");
   for (const id of ["attention", "batch-export", "save"]) bar.clear(id);
@@ -94,4 +94,9 @@ test("a quick job never shows a bar and updates don't restart a long job's delay
   assert.equal(progress(long).getAttribute("aria-label"), "Export progress");
   const known = bar.post({ id: "known", severity: "progress", message: "Batch export", progress: 0, showProgressImmediately: true });
   assert.equal(progress(known).value, 0);
+  const mask = bar.post({ id: "mask", severity: "progress", progress: "indeterminate", progressStartedAt: 1100 });
+  tick(599);
+  assert.equal(progress(mask), undefined);
+  tick(1);
+  assert.equal(progress(mask).tagName, "progress", "late notices still count the time already spent working");
 });

@@ -6,7 +6,10 @@ success and information. Batch export leads other progress. The `+N` marker
 lists other activity on hover or focus. The idle line says Ready.
 
 Progress starts as text. The bar appears after one second of ongoing work,
-unless the job is already known to be long.
+unless the job is already known to be long. Single and batch export still
+use their reported progress. Proof, viewer tiers, Denoise preparation,
+project saves and path mask work use a moving bar without a percentage
+when they do not know how much work is left.
 
 Opening a photo or project keeps its filename, current stage and elapsed time
 on one line through the first painted Grade picture. A staged RAW import keeps

@@ -632,14 +632,14 @@ test("changing histogram channels after cancelling a project relink reuses the v
   context.projectIo = { openDesktopProject: async () => ({ response: { ok: false }, payload: {} }) };
   context.confirmUnsavedTransition = async () => true;
   context.documentTransitionToken = () => "photo";
-  context.beginProjectOpenStatus = () => 0;
+  context.beginProjectOpenStatus = () => ({ clear() {}, fail: message => assert.fail(message) });
   context.projectOpenNeedsSourceRelink = () => true;
   context.hidePreviewMessage = () => {};
   context.status = { clear() {}, get() {}, post: ({ message }) => assert.fail(message) };
   context.els.projectOpen = {};
   context.window.requestAnimationFrame = resolve => resolve();
   context.window.clearInterval = () => {};
-  vm.runInContext(declarations("openProjectFromPath"), context);
+  vm.runInContext(declarations("claimSessionReplacement", "openProjectFromPath"), context);
 
   await context.openProjectFromPath({ path: "missing-source.hdrfinisher", grant: "project" });
   assert.equal(relinked, 1);

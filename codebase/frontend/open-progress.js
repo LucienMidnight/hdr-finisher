@@ -14,7 +14,7 @@
     "color_conversion", "highlight_edge_colour", "raw_lens_checkpoint_store",
     "lens_correction", "lens_profile", "lens_vignette", "lens_coordinates",
     "lens_remap", "lens_complete", "lens_setup", "dng_opcodes", "dng_colour",
-    "session_indexing", "source_analysis",
+    "session_indexing", "analysis",
   ]);
 
   function phaseGroup(phase) {

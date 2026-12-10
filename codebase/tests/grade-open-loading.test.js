@@ -32,7 +32,7 @@ function harness() {
     drawHistogram: () => events.push('clear-scopes'), renderSourceFilename: name => events.push(name),
     renderReadouts() {}, renderSessionChrome() {}, updateExportAvailability() {}, setIndeterminatePreviewMessage() {},
     syncViewerStatusEntry() {}, hidePreviewMessage() {}, previewStatusText: value => String(value),
-    showUploadError: error => { events.push(error); vm.runInContext("photoOpenStatus", c)?.fail(error); },
+    showUploadError: error => { events.push(error); c.state.photoOpenStatus?.fail(error); },
   };
   c.window = c;
   vm.createContext(c);
@@ -76,7 +76,7 @@ test('opening keeps one channel from decode through the first painted frame', as
   c.recordSuccessfulMediaImport = async () => {};
   c.activateDesktopSession = async () => {
     c.state.session = session;
-    vm.runInContext("photoOpenStatus.drawing(state.session.session_id)", c);
+    c.state.photoOpenStatus.drawing(session.session_id);
     c.setIndeterminatePreviewMessage("Preview pipeline drawing");
     assert.deepEqual([...statuses.keys()], ["import"]);
     c.hidePreviewMessage();
@@ -144,6 +144,7 @@ test('only completed opens teach the estimator about recent backend stages', () 
   let clock = 0, stored;
   const storage = { getItem: () => stored, setItem: (_key, data) => { stored = data; } };
   const { create, phaseGroup } = require("../frontend/open-progress.js");
+  assert.equal(phaseGroup("analysis"), phaseGroup("session_indexing"));
   const options = { now: () => clock, storage };
   const progress = create("raw", options);
   progress.advance(phaseGroup("developing_raw"));

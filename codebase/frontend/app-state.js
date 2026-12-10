@@ -361,6 +361,8 @@ const state = {
   localMaskDraftPending: null,
   viewerTierStatusEntry: null,
   previewStatusEntry: null,
+  photoOpenStatus: null,
+  openingPreviewFailure: null,
   pathMaskProgressTimer: 0,
   pathMaskProgressTarget: null,
   pathMaskProgressStartedAt: 0,

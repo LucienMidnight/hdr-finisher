@@ -730,16 +730,23 @@ function bindEvents() {
     if (!await confirmUnsavedTransition("replace the source with a test pattern")) return;
     const confirmedDocument = documentTransitionToken();
     const importGeneration = claimSessionReplacement();
-    status.post({ id: "proof", severity: "progress", message: "Generating delivery proof test pattern…", progress: "indeterminate" });
+    const channel = "proof-test-pattern";
+    status.post({ id: channel, severity: "progress", message: "Generating delivery proof test pattern…", progress: "indeterminate" });
+    const patternStatus = status.get(channel);
     try {
       const response = await fetch("/api/proof/test-pattern");
       if (importGeneration !== state.importGeneration) return;
       if (!response.ok) throw new Error(`Test pattern failed with HTTP ${response.status}.`);
       const file = new File([await response.blob()], "hdr_delivery_proof_pattern.tiff", { type: "image/tiff" });
       if (importGeneration !== state.importGeneration) return;
+      status.clear(channel);
       await importByteFile(file, "replace the source with a test pattern", confirmedDocument, importGeneration);
     } catch (error) {
-      status.post({ id: "proof", severity: "error", message: error?.message || "The delivery proof test pattern could not be generated." });
+      if (importGeneration === state.importGeneration) {
+        status.post({ id: channel, severity: "error", message: error?.message || "The delivery proof test pattern could not be generated." });
+      }
+    } finally {
+      if (status.get(channel) === patternStatus) status.clear(channel);
     }
   });
   els.emptyImportButton.addEventListener("click", requestSourceImport);

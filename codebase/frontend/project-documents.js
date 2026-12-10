@@ -11,10 +11,8 @@ function projectOpenNeedsSourceRelink(payload) {
   return projectIo.needsSourceRelink(payload);
 }
 
-let photoOpenStatus = null;
-
 function beginPhotoOpenStatus(name, generation, { id = "import", kind, cancellable = false } = {}) {
-  photoOpenStatus?.clear();
+  state.photoOpenStatus?.clear();
   // Access to localStorage itself can fail in some browser profiles.
   let storage;
   try { storage = window.localStorage; } catch { /* Use the built-in estimates. */ }
@@ -28,7 +26,7 @@ function beginPhotoOpenStatus(name, generation, { id = "import", kind, cancellab
   const cancel = [{ id: "cancel-import", label: "Cancel import", run: cancelActiveImport }];
   let label = id === "project-open" ? "Reading project" : "Preparing source";
   let targetSession = null, timer = 0;
-  const current = () => photoOpenStatus === activity && generation === state.importGeneration;
+  const current = () => state.photoOpenStatus === activity && generation === state.importGeneration;
   const publish = () => {
     if (!current()) { activity.clear(); return; }
     const elapsed = Math.floor((performance.now() - startedAt) / 1000);
@@ -41,8 +39,8 @@ function beginPhotoOpenStatus(name, generation, { id = "import", kind, cancellab
   };
   const close = () => {
     window.clearInterval(timer);
-    if (photoOpenStatus !== activity) return false;
-    photoOpenStatus = null;
+    if (state.photoOpenStatus !== activity) return false;
+    state.photoOpenStatus = null;
     return true;
   };
   const complete = (learn) => {
@@ -83,7 +81,7 @@ function beginPhotoOpenStatus(name, generation, { id = "import", kind, cancellab
         message: state.session ? "Import cancelled. Current image kept." : "Import cancelled." });
     },
   };
-  photoOpenStatus = activity;
+  state.photoOpenStatus = activity;
   state.previewStatusEntry = null;
   status.clear("viewer");
   publish();
@@ -206,7 +204,7 @@ const gradeOpening = window.HDRGradeOpening.create({fetch, socket:url=>new WebSo
   url:location.origin.replace(/^http/,"ws")+"/api/import-opening", current:id=>id===state.session?.session_id});
 window.HDRGradeOpenPresented = sessionId => {
   void gradeOpening.acknowledge(sessionId);
-  const activity = photoOpenStatus;
+  const activity = state.photoOpenStatus;
   if (activity) window.requestAnimationFrame(() => {
     if (sessionId === state.session?.session_id) activity.presented(sessionId);
   });
@@ -452,7 +450,7 @@ function retainedRedevelopmentZoom(session) {
 // stayOnTab: a background reload of the open photo (paste, outside change) keeps the current page.
 async function activateDesktopSession(session, projectPath, openGeneration = null,
   { stayOnTab = false, openingJobId = null, importedSessionId = null, replaceSessionId = null, reuseRawSource = false, preserveRawDevelopmentDraft = false, keepHighIso = false } = {}) {
-  const openingStatus = openGeneration !== null && photoOpenStatus?.current() ? photoOpenStatus : null;
+  const openingStatus = openGeneration !== null && state.photoOpenStatus?.current() ? state.photoOpenStatus : null;
   const redevelopment = Boolean(replaceSessionId && state.session?.session_id === replaceSessionId
     && session.session_id === replaceSessionId);
   const lane = redevelopment && state.currentView === "sdr" ? "sdr" : "hdr";

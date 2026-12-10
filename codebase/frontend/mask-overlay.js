@@ -94,6 +94,7 @@ function beginPathMaskProgress(local) {
       severity: "progress",
       message: "Updating feather…",
       progress: "indeterminate",
+      progressStartedAt: state.pathMaskProgressStartedAt,
     });
   }, 400);
 }

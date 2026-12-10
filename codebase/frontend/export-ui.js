@@ -206,7 +206,7 @@ async function exportCurrentSession() {
 }
 
 async function exportWithDiagnostics(action) {
-  status.post({ id: "export", severity: "progress", message: "Export queued…", progress: "indeterminate" });
+  status.post({ id: "export", severity: "progress", message: "Export queued…" });
   const pendingApplied = await (state.editCommandQueue || Promise.resolve(true));
   const globalsApplied = pendingApplied === false ? false : await syncGlobalEditState();
   const editsApplied = globalsApplied === false
@@ -237,7 +237,8 @@ async function exportWithDiagnostics(action) {
     nativeOverwrite = selection.overwriteTarget || null;
   }
   els.exportConfirmButton.disabled = true;
-  status.post({ id: "export", severity: "progress", message: "Rendering full-resolution HDR and SDR endpoints…", progress: "indeterminate" });
+  status.post({ id: "export", severity: "progress", message: "Rendering full-resolution HDR and SDR endpoints…",
+    progress: "indeterminate", progressStartedAt: performance.now() });
   els.exportResult.classList.add("hidden");
   state.lastExportMessage = "";
   // The export reports its own stage and fraction while the request runs.
@@ -247,7 +248,7 @@ async function exportWithDiagnostics(action) {
     if (!exportPolling) return;
     try {
       const live = await safeJson(await fetch(`/api/session/${exportSessionId}/export/progress`));
-      if (exportPolling && live?.running && live.label) {
+      if (exportPolling && live?.running && live.label && Number.isFinite(live.fraction)) {
         const left = Number.isFinite(live.eta_s) && live.eta_s > 0 ? ` · about ${formatSecondsLeft(live.eta_s)} left` : "";
         status.update("export", { severity: "progress", message: `${live.label}…${left}`, progress: 100 * live.fraction,
           progressLabel: "Export progress" });
@@ -271,7 +272,8 @@ async function exportWithDiagnostics(action) {
         status.post({ id: "export", severity: "success", message: "Export cancelled; the existing file was left unchanged." });
         return;
       }
-      status.post({ id: "export", severity: "progress", message: "Replacing the existing file and validating the result…", progress: "indeterminate" });
+      status.post({ id: "export", severity: "progress", message: "Replacing the existing file and validating the result…",
+        progress: "indeterminate", progressStartedAt: performance.now() });
       globalThis.HDRDiagnostics?.event("export", "overwrite_approved", {}, action);
       const overwriteTarget = detail.overwrite_target ?? null;
       response = await requestSessionExport(outputPath, Boolean(overwriteTarget), pathGrant, overwriteTarget, action);

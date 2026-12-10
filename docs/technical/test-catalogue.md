@@ -5305,7 +5305,7 @@ source disclosures interaction. Runs assertions and captures in an isolated Elec
 
 #### `tests/status-manager-interaction.js`
 
-status manager interaction. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+Shared status-bar priority, folding, delayed bars, actions, and notice lifecycle in isolated Electron. Pass --raw-status-shots=<folder> for the optional DSC00512.ARW open check and two status crops.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.
@@ -5323,7 +5323,7 @@ The Technical scope type is a short, plain-language readout that fits the scopes
 
 #### `tests/view-tools-interaction.js`
 
-The viewer tools around the picture: the Navigate window, the View menu's Navigate Window and Preview Compares choices, Before / After, the Local Adjustments eye, perspective guides under zoom, the Vignette scale sliders and outline, and a crowded status bar. Runs assertions and captures in an isolated Electron app. A failure usually means the protected behaviour changed or setup/input prerequisites were not met; inspect the first assertion and run log.
+The viewer tools around the picture: the Navigate window, the View menu's Navigate Window and Preview Compares choices, Before / After, the Local Adjustments eye, perspective guides under zoom, the Vignette scale sliders and outline. A crowded status bar must show the error alone and count all other activities.
 
 - Expected minutes: Windows unknown; Mac unknown.
 - Unmeasured default deadline: 15 minutes. Measured current-platform median: max(30 seconds, 1.7 times typical; 1.25 times above 20 minutes). Unmeasured: max(5 minutes, 3 times latest complete local success), or 15-minute default. Primary and follow-ups share it; retry keeps the same cutoff; selection cap may stop earlier.

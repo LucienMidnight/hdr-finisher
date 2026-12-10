@@ -1,5 +1,5 @@
 function claimSessionReplacement() {
-  photoOpenStatus?.clear();
+  state.photoOpenStatus?.clear();
   state.projectOpenGeneration += 1;
   if (state.projectOpenController && els.projectOpen) els.projectOpen.disabled = false;
   state.projectOpenController?.abort();
@@ -124,7 +124,7 @@ async function uploadFile(file, { confirmedDocument = documentTransitionToken(),
 }
 
 function showUploadError(message) {
-  if (photoOpenStatus?.current()) photoOpenStatus.fail(previewStatusText(message));
+  if (state.photoOpenStatus?.current()) state.photoOpenStatus.fail(previewStatusText(message));
   else status.post({ id: "import", severity: "error", message: previewStatusText(message) });
   hidePreviewMessage();
   if (state.session) {
@@ -879,12 +879,12 @@ function retireActiveSession(replacementSessionId = null, { preservePicture = fa
 }
 
 async function cancelActiveImport() {
-  if (!state.importInProgress && !state.gradeOpen && !photoOpenStatus?.canCancel()) return;
+  if (!state.importInProgress && !state.gradeOpen && !state.photoOpenStatus?.canCancel()) return;
   const libraryOpen = Boolean(state.gradeOpen?.fromLibrary);
   const loadingGrade = Boolean(state.gradeOpen);
   const jobId = state.activeImportJobId;
   const redeveloping = state.rawRedevelopGeneration === state.importGeneration;
-  photoOpenStatus?.clear();
+  state.photoOpenStatus?.clear();
   state.importGeneration += 1;
   const cancelledGeneration = state.importGeneration;
   if (redeveloping) state.rawRedevelopGeneration = cancelledGeneration;
@@ -900,7 +900,7 @@ async function cancelActiveImport() {
     clearComparisonPreview();
     drawHistogram(null);
   }
-  status.post({ id: "import", severity: "progress", message: "Cancelling import…" });
+  status.post({ id: "import", severity: "progress", message: "Cancelling import…", progress: "indeterminate" });
   updateExportAvailability();
   if (jobId) {
     await projectIo.cancelImportJob(fetch, jobId).catch(() => null);
@@ -916,7 +916,7 @@ function finishCancelledImport() {
   state.importInProgress = false;
   hidePreviewMessage();
   if (!state.session) clearPreviewImage();
-  if (photoOpenStatus?.current()) photoOpenStatus.cancelled();
+  if (state.photoOpenStatus?.current()) state.photoOpenStatus.cancelled();
   else status.post({
     id: "import",
     severity: "success",

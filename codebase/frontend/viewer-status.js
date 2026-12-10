@@ -366,9 +366,9 @@ function markPreviewUnavailable(reason) {
   // Unavailable keeps the last valid presentation on screen. It reports that
   // the selected tier could not be produced; it never blanks the viewer.
   state.previewUnavailableReason = String(reason || "").trim() || "Preview failed to render";
-  if (photoOpenStatus?.isDrawing()) {
+  if (state.photoOpenStatus?.isDrawing()) {
     state.openingPreviewFailure = { sessionId: state.session.session_id, reason: state.previewUnavailableReason };
-    photoOpenStatus.fail(state.previewUnavailableReason);
+    state.photoOpenStatus.fail(state.previewUnavailableReason);
   }
   // A geometry commit normally hands its temporary CSS transform to the first
   // accepted authoritative frame. If this tier is truthfully unavailable,
@@ -434,7 +434,7 @@ function clearGpuSurfaceHdr() {
 }
 
 function syncViewerStatusEntry() {
-  if (photoOpenStatus?.current()) return;
+  if (state.photoOpenStatus?.current()) return;
   const next = state.previewStatusEntry || state.viewerTierStatusEntry;
   if (!next) {
     status.clear("viewer");
@@ -471,9 +471,9 @@ function setPreviewError(message) {
   if (state.perspectiveApplyOperation?.signature === geometrySignature()) {
     setPerspectiveStatus(`Perspective saved, but the preview failed: ${message}. Change preview tier or try again.`, "previewFailed");
   }
-  if (photoOpenStatus?.isDrawing()) {
+  if (state.photoOpenStatus?.isDrawing()) {
     state.previewStatusEntry = null;
-    photoOpenStatus.fail(message);
+    state.photoOpenStatus.fail(message);
     return;
   }
   state.previewStatusEntry = {

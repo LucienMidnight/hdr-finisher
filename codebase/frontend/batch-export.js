@@ -183,7 +183,7 @@
   // The shared status bar shows export progress from any page.
   function appStatus(j,done,counts){
     const bar=window.HDRStatus;if(!bar)return;
-    if(!done){bar.post({id:"batch-export",severity:"progress",message:`${j.state==="paused"?"Export paused":"Exporting"} ${Math.min(j.completed+1,j.total)} of ${j.total}${j.stage&&j.state!=="paused"?` · ${j.stage}`:""}${j.estimated_seconds?` · about ${remaining(j.estimated_seconds)} left`:""}`,progress:100*overall(j),progressLabel:"Overall export progress",actions:[
+    if(!done){bar.post({id:"batch-export",severity:"progress",message:`${j.state==="paused"?"Export paused":"Exporting"} ${Math.min(j.completed+1,j.total)} of ${j.total}${j.stage&&j.state!=="paused"?` · ${j.stage}`:""}${j.estimated_seconds?` · about ${remaining(j.estimated_seconds)} left`:""}`,progress:100*overall(j),progressLabel:"Overall export progress",showProgressImmediately:j.total>1||j.state==="paused",actions:[
       {label:j.state==="paused"?"Resume the current export":"Pause the current export",icon:j.state==="paused"?"player-play":"player-pause",run:()=>control(j.state==="paused"?"resume":"pause",j.id).catch(report)},
       {label:"Cancel the current export",icon:"ban",run:()=>control("cancel",j.id).catch(report)}]});return;}
     if(bar.get("batch-export")?.severity!=="progress")return;
